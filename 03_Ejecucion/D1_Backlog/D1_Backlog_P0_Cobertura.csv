@@ -1,0 +1,137 @@
+Requirement ID,Área / Módulo,Obligación normalizada,Prioridad,Verification ID,UserStories,EngStories,Tests,Total elementos
+VT-IAM-RF-005,IAM,"La autorización efectiva combina rol, ámbito, relación, atributos, estado del objeto y políticas",P0,VT-VER-IAM-RF-005,,VT-ES-0027; VT-ES-0028,VT-TST-P0-001,3
+VT-IAM-RF-006,IAM,"Los permisos deben aplicarse por ámbitos Global, Ecosistema, Organización, Unidad, Proyecto u Objeto",P0,VT-VER-IAM-RF-006,VT-US-0011,VT-ES-0029,VT-TST-P0-002,3
+VT-IAM-RF-010,IAM,La desactivación de una persona o membresía debe revocar acceso y conservar atribución histórica,P0,VT-VER-IAM-RF-010,VT-US-0015,,VT-TST-P0-042,2
+VT-SEC-IAM-001,IAM / Seguridad,Aplicar default deny a las acciones no expresamente autorizadas,P0,VT-VER-SEC-IAM-001,,VT-ES-0031,VT-TST-P0-043,2
+VT-SEC-IAM-002,IAM / Seguridad,"Aplicar mínimo privilegio a usuarios, roles y servicios",P0,VT-VER-SEC-IAM-002,,VT-ES-0034,VT-TST-P0-044,2
+VT-SEC-IAM-003,IAM / Seguridad,Exigir MFA para funciones privilegiadas y administrativas críticas,P0,VT-VER-SEC-IAM-003,VT-US-0016,VT-ES-0035,VT-TST-P0-006,3
+VT-SEC-IAM-004,IAM / Seguridad,"El acceso de soporte de Digital Ventures a contenido debe ser excepcional, temporal, justificado y auditado",P0,VT-VER-SEC-IAM-004,VT-US-0017,VT-ES-0036,VT-TST-P0-007,3
+VT-SEC-IAM-005,IAM / Seguridad,Impedir autoasignación o elevación arbitraria de privilegios,P0,VT-VER-SEC-IAM-005,,VT-ES-0037,VT-TST-P0-008,2
+VT-DAT-005,Datos,Todo dato relevante debe tener ámbito organizacional o regional inequívoco,P0,VT-VER-DAT-005,,VT-ES-0030; VT-ES-0039,VT-TST-P0-009,3
+VT-DAT-008,Datos,Soportar relaciones multiinstitucionales de forma nativa,P0,VT-VER-DAT-008,,VT-ES-0040,VT-TST-P0-048,2
+VT-DAT-011,Datos,Mantener visibilidad separada de titularidad y responsabilidad,P0,VT-VER-DAT-011,,VT-ES-0041,VT-TST-P0-010,2
+VT-AI-DAT-001,Datos,La IA no debe sobrescribir silenciosamente datos declarados o validados,P0,VT-VER-AI-DAT-001,,VT-ES-0043,VT-TST-P0-011,2
+VT-AI-DAT-002,Datos,La recuperación de información para IA debe respetar ámbitos y permisos,P0,VT-VER-AI-DAT-002,,VT-ES-0044,VT-TST-P0-060,2
+VT-BPM-001,Procesos,Los objetos de proceso deben utilizar estados explícitos y auditables,P0,VT-VER-BPM-001,,VT-ES-0045,VT-TST-P0-012,2
+VT-BPM-002,Procesos,"Las transiciones críticas deben registrar actor, fecha, estado anterior, estado nuevo y motivo",P0,VT-VER-BPM-002,,VT-ES-0046,VT-TST-P0-012,2
+VT-BPM-004,Procesos,La historia de un proceso crítico debe poder reconstruirse de extremo a extremo,P0,VT-VER-BPM-004,VT-US-0018,VT-ES-0047,VT-TST-P0-097,3
+VT-BPM-009,Procesos,Los procesos deben soportar colaboración interinstitucional explícita,P0,VT-VER-BPM-009,,VT-ES-0048,VT-TST-P0-098,2
+VT-BPM-MATCH-001,Procesos,Un match o recomendación IA no constituye selección automática,P0,VT-VER-BPM-MATCH-001,VT-US-0019,,VT-TST-P0-013,2
+VT-BPM-FUND-001,Procesos,Toda pre-evaluación de elegibilidad debe ser presentada como preliminar y no vinculante,P0,VT-VER-BPM-FUND-001,VT-US-0020,,VT-TST-P0-014,2
+VT-BPM-KNOW-001,Procesos,El cierre de un proyecto no debe publicar automáticamente información en el repositorio,P0,VT-VER-BPM-KNOW-001,VT-US-0021,,VT-TST-P0-015,2
+VT-AI-BPM-001,Procesos,La IA no ejecutará transiciones críticas de alto impacto sin la autorización humana definida,P0,VT-VER-AI-BPM-001,,VT-ES-0050,VT-TST-P0-017,2
+VT-M01-RF-001,M01,Crear y mantener organizaciones diferenciadas,P0,VT-VER-M01-RF-001,VT-US-0012,VT-ES-0030,VT-TST-P0-049,3
+VT-M01-RF-002,M01,Crear unidades organizacionales jerárquicas,P0,VT-VER-M01-RF-002,VT-US-0013,VT-ES-0030,VT-TST-P0-050,3
+VT-M01-RF-004,M01,Asignar roles por ámbito,P0,VT-VER-M01-RF-004,VT-US-0011,VT-ES-0029,VT-TST-P0-051,3
+VT-M01-RF-005,M01,Aplicar denegación por defecto,P0,VT-VER-M01-RF-005,,VT-ES-0031,VT-TST-P0-043,2
+VT-M01-RF-006,M01,"Separar permisos institucionales, regionales y de proyecto",P0,VT-VER-M01-RF-006,,VT-ES-0032,VT-TST-P0-003,2
+VT-M01-RF-009,M01,Sustituir Operador Regional sin pérdida de continuidad,P0,VT-VER-M01-RF-009,VT-US-0014,,VT-TST-P0-004,2
+VT-M03-RF-008,M03,Mantener confidencialidad y nivel de visibilidad,P0,VT-VER-M03-RF-008,VT-US-0022,,VT-TST-P0-016,2
+VT-M04-RF-004,M04,No incorporar candidatos automáticamente por una recomendación,P0,VT-VER-M04-RF-004,VT-US-0019,,VT-TST-P0-013,2
+VT-M11-RF-003,M11,No publicar automáticamente al cerrar proyecto,P0,VT-VER-M11-RF-003,VT-US-0021,,VT-TST-P0-015,2
+VT-M12-RF-001,M12,Disponer de capa de orquestación desacoplada del proveedor,P0,VT-VER-M12-RF-001,,VT-ES-0071,VT-TST-P0-027; VT-TST-P0-074,3
+VT-M12-RF-002,M12,Aplicar permisos del usuario a retrieval y tools,P0,VT-VER-M12-RF-002,,VT-ES-0044; VT-ES-0074,VT-TST-P0-099,3
+VT-M12-RF-006,M12,Proteger información confidencial,P0,VT-VER-M12-RF-006,,VT-ES-0090,VT-TST-P0-073,2
+VT-M12-RF-007,M12,Exigir confirmación humana en decisiones críticas,P0,VT-VER-M12-RF-007,,VT-ES-0050,VT-TST-P0-017,2
+VT-M13-RF-006,M13,Identificar toda pre-evaluación como no vinculante,P0,VT-VER-M13-RF-006,VT-US-0020,VT-ES-0049,VT-TST-P0-014,3
+VT-M13-RF-012,M13,No presentar recomendación IA como decisión oficial,P0,VT-VER-M13-RF-012,,VT-ES-0049,VT-TST-P0-014,2
+VT-M12-RF-011,IA,Disponer de AI Orchestration Layer capaz de desacoplar agentes de proveedores y modelos,P0,VT-VER-M12-RF-011,,VT-ES-0071; VT-ES-0072,VT-TST-P0-064,3
+VT-AI-ARCH-001,IA,"Independencia de proveedor para lógica, agentes, prompts, tools y políticas",P0,VT-VER-AI-ARCH-001,,VT-ES-0071; VT-ES-0072,VT-TST-P0-064,3
+VT-AI-ARCH-003,IA,Mantener ruta manual razonable para procesos críticos cuando IA no esté disponible,P0,VT-VER-AI-ARCH-003,,VT-ES-0083,VT-TST-P0-032,2
+VT-AI-ARCH-005,IA,Validar outputs estructurados antes de persistirlos,P0,VT-VER-AI-ARCH-005,,VT-ES-0082,VT-TST-P0-063,2
+VT-AI-02-001,IA,El agente de admisibilidad no adopta por sí solo rechazos institucionales definitivos,P0,VT-VER-AI-02-001,,VT-ES-0084,VT-TST-P0-065,2
+VT-AI-03-001,IA,Una recomendación de matching no crea automáticamente participación o invitación,P0,VT-VER-AI-03-001,,VT-ES-0085,VT-TST-P0-066,2
+VT-AI-06-001,IA,"El agente de seguimiento no declara automáticamente cierre, sanción o incumplimiento contractual",P0,VT-VER-AI-06-001,,VT-ES-0086,VT-TST-P0-067,2
+VT-AI-07-001,IA,La narrativa analítica se basa sólo en datos autorizados y disponibles,P0,VT-VER-AI-07-001,VT-US-0024,,VT-TST-P0-068,2
+VT-AI-10-001,IA,"Toda recomendación de financiamiento mantiene fuente oficial, convocatoria y fecha de verificación",P0,VT-VER-AI-10-001,,VT-ES-0087,VT-TST-P0-034,2
+VT-AI-10-002,IA,La IA no presenta inferencias como decisiones oficiales de elegibilidad o adjudicación,P0,VT-VER-AI-10-002,,VT-ES-0088,VT-TST-P0-033,2
+VT-AI-11-001,IA,El Copiloto de Secretaría Técnica sólo usa información autorizada para esa función,P0,VT-VER-AI-11-001,,VT-ES-0089,VT-TST-P0-069,2
+VT-AI-TOOL-001,IA,Cada agente dispone sólo de las herramientas necesarias para su función,P0,VT-VER-AI-TOOL-001,,VT-ES-0069,VT-TST-P0-062,2
+VT-AI-SEC-001,IA,La IA no tiene rol superusuario y actúa bajo contexto de autorización,P0,VT-VER-AI-SEC-001,,VT-ES-0074,VT-TST-P0-028,2
+VT-AI-SEC-002,IA,Aplicar autorización antes o durante retrieval,P0,VT-VER-AI-SEC-002,,VT-ES-0068,VT-TST-P0-060,2
+VT-AI-SEC-003,IA,Tratar contenido recuperado como datos y proteger frente a prompt injection,P0,VT-VER-AI-SEC-003,,VT-ES-0076,VT-TST-P0-029,2
+VT-AI-SEC-004,IA,"Disponer de kill switch para agente, modelo o tool",P0,VT-VER-AI-SEC-004,,VT-ES-0070,VT-TST-P0-026,2
+VT-AI-RAG-001,IA,"Los índices semánticos deben respetar scopes, visibilidad y permisos",P0,VT-VER-AI-RAG-001,,VT-ES-0075,VT-TST-P0-061,2
+VT-AI-GOV-005,IA,Impedir cambios críticos de agentes directamente a producción sin pruebas y aprobación,P0,VT-VER-AI-GOV-005,,VT-ES-0080,VT-TST-P0-031,2
+VT-AI-MEM-001,IA,"Aislar memoria y contexto por usuario, proyecto, institución y ecosistema autorizado",P0,VT-VER-AI-MEM-001,,VT-ES-0077,VT-TST-P0-030,2
+VT-AI-EVAL-001,IA,Evaluar agentes de impacto relevante antes de producción,P0,VT-VER-AI-EVAL-001,,VT-ES-0078,VT-TST-P0-070,2
+VT-AI-EVAL-003,IA,Probar aislamiento multiinstitucional en funciones de IA,P0,VT-VER-AI-EVAL-003,,VT-ES-0079,VT-TST-P0-071,2
+VT-AI-PRIV-002,IA,No asumir uso de datos confidenciales de clientes para entrenamiento externo general,P0,VT-VER-AI-PRIV-002,,VT-ES-0081,VT-TST-P0-072,2
+VT-INT-ARCH-001,Integraciones,Mantener modelo canónico independiente de sistemas externos,P0,VT-VER-INT-ARCH-001,,VT-ES-0091,VT-TST-P0-075,2
+VT-INT-ARCH-003,Integraciones,Clasificar integraciones por prioridad y evitar que todas sean obligatorias V1.0,P0,VT-VER-INT-ARCH-003,,VT-ES-0092,VT-TST-P0-076,2
+VT-INT-ARCH-004,Integraciones,Garantizar idempotencia cuando una operación repetida represente el mismo hecho,P0,VT-VER-INT-ARCH-004,,VT-ES-0093,VT-TST-P0-035,2
+VT-INT-EXP-001,Integraciones,Distinguir permiso de visualización de permiso de exportación masiva,P0,VT-VER-INT-EXP-001,,VT-ES-0054,VT-TST-P0-019,2
+VT-INT-FUND-001,Integraciones,"Conservar organismo, fuente, referencia, fecha y vigencia de convocatorias",P0,VT-VER-INT-FUND-001,,VT-ES-0087; VT-ES-0095,VT-TST-P0-034; VT-TST-P0-078,4
+VT-INT-AI-001,Integraciones,Consumir proveedores IA sólo mediante la capa de orquestación autorizada,P0,VT-VER-INT-AI-001,,VT-ES-0073,VT-TST-P0-027,2
+VT-INT-STO-001,Integraciones,"Abstraer almacenamiento de archivos con controles de permisos, cifrado y versiones",P0,VT-VER-INT-STO-001,,VT-ES-0055,VT-TST-P0-100,2
+VT-INT-SEC-002,Integraciones,Las APIs externas aplican el mismo modelo de autorización que la UI,P0,VT-VER-INT-SEC-002,,VT-ES-0094,VT-TST-P0-077,2
+VT-INT-SEC-003,Integraciones,Aislar tenant y ámbito en cada conector,P0,VT-VER-INT-SEC-003,,VT-ES-0066,VT-TST-P0-059,2
+VT-INT-PRIV-001,Integraciones,Intercambiar sólo los datos necesarios para la finalidad de la integración,P0,VT-VER-INT-PRIV-001,,VT-ES-0051,VT-TST-P0-018,2
+VT-SEC-TEN-002,Seguridad / Privacidad,Impedir acceso regional cruzado no autorizado,P0,VT-VER-SEC-TEN-002,,VT-ES-0032; VT-ES-0057,VT-TST-P0-003,3
+VT-SEC-TEN-003,Seguridad / Privacidad,"La colaboración amplía acceso al objeto compartido, no al tenant completo",P0,VT-VER-SEC-TEN-003,,VT-ES-0042,VT-TST-P0-010,2
+VT-SEC-AUTH-001,Seguridad / Privacidad,Exigir MFA en funciones privilegiadas críticas,P0,VT-VER-SEC-AUTH-001,VT-US-0016,VT-ES-0035,VT-TST-P0-047,3
+VT-SEC-AUTH-002,Seguridad / Privacidad,Revocar accesos críticos en tiempo razonablemente inmediato,P0,VT-VER-SEC-AUTH-002,,VT-ES-0033,VT-TST-P0-005,2
+VT-SEC-ADM-001,Seguridad / Privacidad,"Acceso de soporte excepcional, justificado, temporal y auditado",P0,VT-VER-SEC-ADM-001,VT-US-0017,VT-ES-0036,VT-TST-P0-046,3
+VT-SEC-ADM-003,Seguridad / Privacidad,Evitar cuentas administrativas compartidas no atribuibles,P0,VT-VER-SEC-ADM-003,,VT-ES-0038,VT-TST-P0-045,2
+VT-SEC-CRYPT-001,Seguridad / Privacidad,Cifrar información sensible en tránsito,P0,VT-VER-SEC-CRYPT-001,,VT-ES-0052,VT-TST-P0-052,2
+VT-SEC-CRYPT-002,Seguridad / Privacidad,Cifrar datos y archivos en reposo según riesgo,P0,VT-VER-SEC-CRYPT-002,,VT-ES-0053,VT-TST-P0-053,2
+VT-PRIV-001,Seguridad / Privacidad,Minimizar datos recolectados y procesados,P0,VT-VER-PRIV-001,,VT-ES-0051,VT-TST-P0-018,2
+VT-SEC-BACK-001,Seguridad / Privacidad,Disponer de backups automáticos de datos críticos,P0,VT-VER-SEC-BACK-001,,VT-ES-0058,VT-TST-P0-054,2
+VT-SEC-BACK-002,Seguridad / Privacidad,Probar capacidad de restauración de backups,P0,VT-VER-SEC-BACK-002,,VT-ES-0059,VT-TST-P0-025,2
+VT-SEC-EXP-001,Seguridad / Privacidad,Controlar y auditar exportaciones masivas,P0,VT-VER-SEC-EXP-001,VT-US-0023,VT-ES-0054,VT-TST-P0-019,3
+VT-SEC-FILE-001,Seguridad / Privacidad,Aplicar controles de seguridad a archivos cargados,P0,VT-VER-SEC-FILE-001,,VT-ES-0055,VT-TST-P0-020,2
+VT-SEC-INT-001,Seguridad / Privacidad,Vincular credenciales de integración a ámbitos definidos,P0,VT-VER-SEC-INT-001,,VT-ES-0066,VT-TST-P0-059,2
+VT-SEC-AI-002,Seguridad / Privacidad,Aplicar filtros de autorización antes o durante retrieval para IA,P0,VT-VER-SEC-AI-002,,VT-ES-0068,VT-TST-P0-060,2
+VT-SEC-AI-003,Seguridad / Privacidad,Las tools de IA verifican autorización independientemente del modelo,P0,VT-VER-SEC-AI-003,,VT-ES-0069,VT-TST-P0-062,2
+VT-SEC-AI-005,Seguridad / Privacidad,"Permitir deshabilitar agente, modelo, integración IA o tool ante incidente",P0,VT-VER-SEC-AI-005,,VT-ES-0070,VT-TST-P0-026,2
+VT-SEC-SEARCH-001,Seguridad / Privacidad,Aplicar autorización también a resultados y metadatos de búsqueda,P0,VT-VER-SEC-SEARCH-001,,VT-ES-0056,VT-TST-P0-022,2
+VT-SEC-VULN-001,Seguridad / Privacidad,No liberar V1.0 con vulnerabilidades críticas conocidas que afecten seguridad o datos,P0,VT-VER-SEC-VULN-001,,VT-ES-0067,VT-TST-P0-058,2
+VT-SEC-SDLC-001,Seguridad / Privacidad,Separar datos productivos de ambientes de desarrollo y pruebas,P0,VT-VER-SEC-SDLC-001,,VT-ES-0064,VT-TST-P0-057,2
+VT-SEC-IR-001,Seguridad / Privacidad,"Registrar incidentes de seguridad relevantes con alcance, impacto, acciones y cierre",P0,VT-VER-SEC-IR-001,,VT-ES-0063,VT-TST-P0-056,2
+VT-SEC-CONF-001,Seguridad / Privacidad,Auditar cambios de configuración crítica,P0,VT-VER-SEC-CONF-001,,VT-ES-0062,VT-TST-P0-055,2
+VT-NFR-RES-001,NFR / Operación,Aislar fallas según criticidad del componente,P0/P1,VT-VER-NFR-RES-001,,VT-ES-0096,VT-TST-P0-079,2
+VT-NFR-DAT-001,NFR / Operación,Evitar estados parciales inconsistentes en operaciones críticas,P0,VT-VER-NFR-DAT-001,,VT-ES-0093; VT-ES-0097,VT-TST-P0-080,3
+VT-NFR-DR-001,NFR / Operación,RPO objetivo de datos críticos ≤15 min,P0,VT-VER-NFR-DR-001,,VT-ES-0060,VT-TST-P0-084,2
+VT-NFR-DR-002,NFR / Operación,RTO objetivo del core ≤4 h,P0,VT-VER-NFR-DR-002,,VT-ES-0061,VT-TST-P0-085,2
+VT-NFR-DR-003,NFR / Operación,Backups críticos automáticos acordes al RPO,P0,VT-VER-NFR-DR-003,,VT-ES-0058,VT-TST-P0-054,2
+VT-NFR-OBS-004,NFR / Operación,Minimizar datos sensibles y secretos en telemetría,P0/P1,VT-VER-NFR-OBS-004,,VT-ES-0098,VT-TST-P0-081,2
+VT-NFR-MAIN-003,NFR / Operación,Someter código de alto riesgo a revisión humana antes de producción,P0/P1,VT-VER-NFR-MAIN-003,,VT-ES-0099,VT-TST-P0-082,2
+VT-NFR-DEP-002,NFR / Operación,Impedir cambios ordinarios no trazados directamente en producción,P0,VT-VER-NFR-DEP-002,,VT-ES-0080; VT-ES-0100,VT-TST-P0-083,3
+VT-NFR-SEC-001,NFR / Operación,"Propagar cambios críticos de permisos a APIs, búsqueda, IA y archivos en plazo breve",P0,VT-VER-NFR-SEC-001,,VT-ES-0033,VT-TST-P0-005,2
+VT-UX-PR-001,UX,"Organizar navegación prioritariamente por tareas y objetivos, no por módulos técnicos",P0,VT-VER-UX-PR-001,VT-US-0025,,VT-TST-P0-087,2
+VT-UX-NAV-001,UX,Mostrar navegación según permisos y relevancia,P0,VT-VER-UX-NAV-001,VT-US-0026,,VT-TST-P0-086,2
+VT-UX-SRCH-001,UX,La búsqueda no revela metadatos de objetos no autorizados,P0,VT-VER-UX-SRCH-001,,VT-ES-0056,VT-TST-P0-101,2
+VT-UX-AI-001,UX,Diferenciar visualmente sugerencia IA de decisión validada,P0,VT-VER-UX-AI-001,VT-US-0027,,VT-TST-P0-088,2
+VT-UX-VIS-001,UX,Diferenciar guardar de publicar,P0,VT-VER-UX-VIS-001,VT-US-0028,,VT-TST-P0-039,2
+VT-UX-ADM-001,UX,Mostrar contexto inequívoco en administración global,P0,VT-VER-UX-ADM-001,VT-US-0029,,VT-TST-P0-089,2
+VT-UX-FUND-001,UX,"Mostrar fuente, vigencia y carácter no vinculante en recomendaciones de fomento",P0,VT-VER-UX-FUND-001,VT-US-0030,,VT-TST-P0-090,2
+VT-TST-PR-001,QA / Quality Gates,Incorporar QA y criterios de aceptación desde la definición del requisito,P0,VT-VER-TST-PR-001,,VT-ES-0101,VT-TST-P0-102,2
+VT-TST-DAT-001,QA / Quality Gates,Usar prioritariamente datos sintéticos o controlados en pruebas no productivas,P0,VT-VER-TST-DAT-001,,VT-ES-0065,VT-TST-P0-103,2
+VT-TST-CORE-001,QA / Quality Gates,Ejecutar smoke suite tras deployments relevantes,P0,VT-VER-TST-CORE-001,,VT-ES-0102,VT-TST-P0-104,2
+VT-TST-E2E-001,QA / Quality Gates,Validar flujo principal necesidad→desafío→matching→proyecto→resultado→conocimiento,P0,VT-VER-TST-E2E-001,,,VT-TST-P0-036,1
+VT-TST-SEC-AUTHZ-001,QA / Quality Gates,Probar default deny en acciones sin política válida,P0,VT-VER-TST-SEC-AUTHZ-001,,,VT-TST-P0-037,1
+VT-TST-SEC-TEN-001,QA / Quality Gates,Probar acceso cross-tenant por identificador directo,P0,VT-VER-TST-SEC-TEN-001,,,VT-TST-P0-023,1
+VT-TST-SEC-TEN-002,QA / Quality Gates,Probar aislamiento cross-tenant en búsqueda,P0,VT-VER-TST-SEC-TEN-002,,,VT-TST-P0-022,1
+VT-TST-SEC-TEN-003,QA / Quality Gates,Probar aislamiento cross-tenant en exportaciones,P0,VT-VER-TST-SEC-TEN-003,,,VT-TST-P0-038,1
+VT-TST-SEC-TEN-004,QA / Quality Gates,Probar aislamiento cross-tenant en archivos,P0,VT-VER-TST-SEC-TEN-004,,,VT-TST-P0-021,1
+VT-TST-SEC-TEN-005,QA / Quality Gates,Probar aislamiento cross-tenant en IA,P0,VT-VER-TST-SEC-TEN-005,,,VT-TST-P0-028,1
+VT-TST-SEC-TEN-006,QA / Quality Gates,Probar aislamiento cross-tenant en analítica,P0,VT-VER-TST-SEC-TEN-006,,,VT-TST-P0-024,1
+VT-TST-SEC-OPER-001,QA / Quality Gates,Probar sustitución de Operador Regional y revocación de permisos,P0,VT-VER-TST-SEC-OPER-001,,,VT-TST-P0-004,1
+VT-TST-PRIV-001,QA / Quality Gates,Probar que guardar no publica ni amplía visibilidad,P0,VT-VER-TST-PRIV-001,,,VT-TST-P0-039,1
+VT-TST-DR-001,QA / Quality Gates,Ejecutar prueba completa de backup y restore,P0,VT-VER-TST-DR-001,,VT-ES-0059,VT-TST-P0-025,2
+VT-TST-RES-AI-001,QA / Quality Gates,Validar operación esencial con IA indisponible,P0/P1,VT-VER-TST-RES-AI-001,,,VT-TST-P0-032,1
+VT-TST-AI-FUND-001,QA / Quality Gates,Probar que IA no presenta pre-evaluación como decisión oficial,P0,VT-VER-TST-AI-FUND-001,,,VT-TST-P0-033,1
+VT-TST-AI-FUND-002,QA / Quality Gates,Probar fuente y vigencia de recomendaciones de financiamiento,P0,VT-VER-TST-AI-FUND-002,,,VT-TST-P0-034,1
+VT-TST-AI-MEM-001,QA / Quality Gates,Probar aislamiento de memoria y contexto IA,P0,VT-VER-TST-AI-MEM-001,,,VT-TST-P0-030,1
+VT-TST-GATE-001,QA / Quality Gates,Impedir release por calendario cuando exista bloqueo crítico,P0,VT-VER-TST-GATE-001,,VT-ES-0103,VT-TST-P0-040,2
+VT-REQ-GOV-001,Requirements Governance,Después de Baseline no se permiten cambios semánticos silenciosos,P0,VT-VER-REQ-GOV-001,,VT-ES-0105,VT-TST-P0-092,2
+VT-REQ-GOV-002,Requirements Governance,Resolver formalmente ambigüedades significativas antes de implementar,P0,VT-VER-REQ-GOV-002,,VT-ES-0106,VT-TST-P0-093,2
+VT-REQ-GOV-003,Requirements Governance,Conservar IDs existentes durante consolidación y evolución,P0,VT-VER-REQ-GOV-003,,VT-ES-0028; VT-ES-0105,VT-TST-P0-092,3
+VT-REQ-GOV-006,Requirements Governance,No declarar Baseline con open issues críticos que puedan alterar el producto,P0,VT-VER-REQ-GOV-006,,VT-ES-0106,VT-TST-P0-093,2
+VT-REQ-PRI-001,Requirements Governance,No diferir P0 únicamente para cumplir calendario,P0,VT-VER-REQ-PRI-001,,VT-ES-0103,VT-TST-P0-094,2
+VT-REQ-BLD-001,Requirements Governance,Todo backlog debe poder rastrearse al DMR o a una tarea técnica derivada justificada,P0,VT-VER-REQ-BLD-001,,VT-ES-0104,VT-TST-P0-091,2
+VT-REQ-BLD-002,Requirements Governance,Todo componente crítico tendrá responsable humano capaz de comprenderlo y mantenerlo,P0,VT-VER-REQ-BLD-002,,VT-ES-0099,VT-TST-P0-082,2
+VT-REQ-E2E-001,Requirements Governance,V1.0 debe completar el recorrido actor→necesidad→desafío→capacidad→matching→equipo→proyecto→resultado→indicador→repositorio,P0,VT-VER-REQ-E2E-001,,,VT-TST-P0-036; VT-TST-P0-095,2
+VT-REQ-ARCH-001,Requirements Governance,La multiinstitucionalidad debe ser estructural desde V1.0,P0,VT-VER-REQ-ARCH-001,VT-US-0012,VT-ES-0040,VT-TST-P0-096,3
+VT-REQ-ARCH-002,Requirements Governance,La multirregionalidad debe ser estructural desde V1.0,P0,VT-VER-REQ-ARCH-002,,VT-ES-0107,VT-TST-P0-041,2
+VT-REQ-ARCH-003,Requirements Governance,Mantener una sola base de producto configurable y no codebases por cliente o región,P0,VT-VER-REQ-ARCH-003,,VT-ES-0107,VT-TST-P0-041,2

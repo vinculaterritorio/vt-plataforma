@@ -1,0 +1,14 @@
+Code,File,Valid,SheetCount_or_Doc,Bytes
+ANX-00,ANX-00_VinculaTerritorio_Indice_Maestro_Control_Documental_V1_0_Baseline.xlsx,True,4,11774
+ANX-01,ANX-01_VinculaTerritorio_Master_Requirements_Register_MRR_V1_0_Baseline.xlsx,True,3,47985
+ANX-02,ANX-02_VinculaTerritorio_Requirements_Traceability_Matrix_RTM_V1_0_Baseline.xlsx,True,6,107385
+ANX-03,ANX-03_VinculaTerritorio_Decision_Log_V1_0_Baseline.xlsx,True,3,26518
+ANX-04,ANX-04_VinculaTerritorio_Risk_Register_V1_0_Baseline.xlsx,True,3,19193
+ANX-05,ANX-05_VinculaTerritorio_Open_Issues_Register_V1_0_Baseline.xlsx,True,3,13004
+ANX-06,ANX-06_VinculaTerritorio_Exceptions_Register_V1_0_Baseline.xlsx,True,5,9600
+ANX-07,ANX-07_VinculaTerritorio_Matriz_P0_P3_V1_0_Baseline.xlsx,True,3,41693
+ANX-08,ANX-08_VinculaTerritorio_Catalogo_Modulos_Funcionalidades_V1_0_Baseline.xlsx,True,4,20607
+ANX-09,ANX-09_VinculaTerritorio_Catalogo_Agentes_IA_V1_0_Baseline.xlsx,True,4,12250
+ANX-10,ANX-10_VinculaTerritorio_Catalogo_Integraciones_V1_0_Baseline.xlsx,True,3,11529
+ANX-11,ANX-11_VinculaTerritorio_Security_Quality_Gates_V1_0_Baseline.xlsx,True,6,16250
+ANX-12,ANX-12_VinculaTerritorio_Scope_Freeze_Certificate_V1_0_Baseline.docx,True,1,38977
