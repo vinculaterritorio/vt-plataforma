@@ -1,0 +1,56 @@
+<!-- @dsCard group="IA" name="AI Suggestion Panel (aplicar tras editar) + Skeleton" -->
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panel IA · VS-01</title><style>:root{--azul:#2F6FED;--azul-050:#EAF1FF;--azul-700:#17324D;--tinta:#101828;--gris:#667085;--linea:#D9E0E8;--fondo:#F4F6F8;--verde:#128A7E;--verde-050:#EAF7F2;--ambar:#D98E04;--ambar-050:#FDF4E3;--blanco:#fff;--rojo:#B42318;--rojo-050:#FEF3F2;--r:10px;--r-sm:6px;--sombra:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.10);--fuente:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;padding:28px;font-family:var(--fuente);color:var(--tinta);background:var(--fondo);font-size:14px;line-height:1.5}
+h1{font-size:17px;margin:0 0 4px}
+.nota{color:var(--gris);font-size:12px;margin:0 0 20px}
+.fila{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.bloque{background:var(--blanco);border:1px solid var(--linea);border-radius:var(--r);padding:18px;box-shadow:var(--sombra);margin-bottom:16px}
+.et{font-size:10.5px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px}
+label{display:block;font-weight:600;font-size:13px;margin:0 0 5px}
+.hint{font-weight:400;color:var(--gris);font-size:12px}
+input,textarea,select{width:100%;max-width:340px;font:inherit;padding:9px 11px;border:1px solid var(--linea);border-radius:var(--r-sm);background:#fff;color:var(--tinta)}
+input:focus,textarea:focus,select:focus,button:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.btn{font:inherit;font-weight:600;border-radius:var(--r-sm);padding:9px 15px;border:1px solid transparent;cursor:pointer}
+.btn-1{background:var(--azul);color:#fff}.btn-1:hover{background:#255ed6}
+.btn-2{background:#fff;color:var(--tinta);border-color:var(--linea)}.btn-2:hover{background:var(--fondo)}
+.btn-txt{background:none;border:0;color:var(--azul);font-weight:600;cursor:pointer;font:inherit;padding:9px 4px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;text-transform:uppercase}
+.b-borrador{background:var(--ambar-050);color:var(--ambar)}.b-privado{background:var(--fondo);color:var(--gris)}
+.b-ok{background:var(--verde-050);color:var(--verde)}.b-azul{background:var(--azul-050);color:var(--azul)}.b-err{background:var(--rojo-050);color:var(--rojo)}
+.alerta{border-radius:var(--r-sm);padding:11px 13px;font-size:13px;margin-bottom:12px;border:1px solid;max-width:520px}
+.a-info{background:var(--azul-050);border-color:#c7dafd;color:var(--azul-700)}
+.a-ok{background:var(--verde-050);border-color:#bfe5dc;color:#0c6b61}
+.a-err{background:var(--rojo-050);border-color:#fbd3ce;color:var(--rojo)}
+.a-warn{background:var(--ambar-050);border-color:#f5dfae;color:#8a5b02}
+.pie{margin-top:18px;border-top:1px dashed var(--linea);padding-top:10px;font-size:11px;color:var(--gris)}
+.pie code{background:#fff;border:1px solid var(--linea);border-radius:4px;padding:1px 5px}
+
+.ia{border:1px solid #c7dafd;background:linear-gradient(180deg,#f7faff,#fff);border-radius:var(--r);padding:16px;max-width:420px;margin-bottom:16px}
+.ia h2{margin:0 0 3px;font-size:14px;color:var(--azul-700)}
+.sug{border:1px dashed var(--azul);background:var(--azul-050);border-radius:var(--r-sm);padding:11px;margin:11px 0}
+.sug .et2{font-size:10.5px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
+.orig{border-left:3px solid var(--gris);background:var(--fondo);padding:9px 11px;border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:13px;max-width:420px}
+.orig .et2{font-size:10.5px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.sk{height:11px;margin:0 0 9px;border-radius:6px;background:linear-gradient(90deg,#e9edf3 25%,#dfe5ee 37%,#e9edf3 63%);background-size:400% 100%;animation:sk 1.4s ease infinite}
+.sk-t{height:15px;width:46%;margin-bottom:12px}.sk-l2{width:90%}.sk-l3{width:68%}
+.sk-b{border:1px dashed var(--linea);border-radius:var(--r-sm);padding:12px;margin:11px 0}
+@keyframes sk{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+</style></head><body>
+<h1>AI Suggestion Panel · Skeleton</h1>
+<p class="nota">Original y sugerencia siempre distinguibles; nada se incorpora sin acción del usuario. <b>Corrección UI-06:</b> al editar, Aplicar toma el texto editado del textarea (no el original) y el historial registra "aplicada con edición".</p>
+<div class="orig"><div class="et2">Información original — ingresada por la persona</div>Los productores pierden fruta porque no alcanzan a enfriarla ni a llevarla a tiempo al centro de acopio.</div>
+<div class="ia"><h2>Asistencia para estructurar</h2><p class="hint" style="margin:0 0 10px">La IA propone; tú decides. Nada se incorpora solo.</p>
+<div class="sug"><div class="et2">Sugerencia IA — generada por VinculaTerritorio</div>
+<b>Síntesis del problema</b>
+<textarea rows="3" style="max-width:100%;margin:6px 0 9px">Productores de frambuesa del secano interior pierden parte de su cosecha por falta de frío en las primeras 48 horas. [editado por la persona]</textarea>
+<div class="fila" style="margin:0"><button class="btn btn-1" style="padding:6px 12px">Aplicar lo editado</button><button class="btn-txt">Descartar</button></div>
+<p class="hint" style="margin:6px 0 0">UI-06: este botón envía el contenido actual del textarea.</p></div>
+</div>
+<div class="ia" aria-busy="true"><h2>Generando sugerencias…</h2>
+<div class="sk-b" aria-hidden="true"><div class="sk sk-t"></div><div class="sk"></div><div class="sk sk-l2"></div><div class="sk sk-l3"></div></div>
+<p class="hint" style="margin:0">Skeleton con la forma del contenido que llega; respeta prefers-reduced-motion.</p></div>
+<p class="pie">WF-06 · <code>VT-AI-01-001</code> <code>VT-AI-01-003</code> <code>VT-UX-AI-001</code> <code>VT-AI-IAM-001</code> · corrección <code>UI-06</code> · texto de ejemplo del prototipo C1.</p>
+</body></html>

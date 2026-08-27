@@ -1,0 +1,50 @@
+<!-- @dsCard group="Datos" name="Table/List navegable por teclado + Empty State" -->
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tabla y Empty State · VS-01</title><style>:root{--azul:#2F6FED;--azul-050:#EAF1FF;--azul-700:#17324D;--tinta:#101828;--gris:#667085;--linea:#D9E0E8;--fondo:#F4F6F8;--verde:#128A7E;--verde-050:#EAF7F2;--ambar:#D98E04;--ambar-050:#FDF4E3;--blanco:#fff;--rojo:#B42318;--rojo-050:#FEF3F2;--r:10px;--r-sm:6px;--sombra:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.10);--fuente:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;padding:28px;font-family:var(--fuente);color:var(--tinta);background:var(--fondo);font-size:14px;line-height:1.5}
+h1{font-size:17px;margin:0 0 4px}
+.nota{color:var(--gris);font-size:12px;margin:0 0 20px}
+.fila{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.bloque{background:var(--blanco);border:1px solid var(--linea);border-radius:var(--r);padding:18px;box-shadow:var(--sombra);margin-bottom:16px}
+.et{font-size:10.5px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px}
+label{display:block;font-weight:600;font-size:13px;margin:0 0 5px}
+.hint{font-weight:400;color:var(--gris);font-size:12px}
+input,textarea,select{width:100%;max-width:340px;font:inherit;padding:9px 11px;border:1px solid var(--linea);border-radius:var(--r-sm);background:#fff;color:var(--tinta)}
+input:focus,textarea:focus,select:focus,button:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.btn{font:inherit;font-weight:600;border-radius:var(--r-sm);padding:9px 15px;border:1px solid transparent;cursor:pointer}
+.btn-1{background:var(--azul);color:#fff}.btn-1:hover{background:#255ed6}
+.btn-2{background:#fff;color:var(--tinta);border-color:var(--linea)}.btn-2:hover{background:var(--fondo)}
+.btn-txt{background:none;border:0;color:var(--azul);font-weight:600;cursor:pointer;font:inherit;padding:9px 4px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;text-transform:uppercase}
+.b-borrador{background:var(--ambar-050);color:var(--ambar)}.b-privado{background:var(--fondo);color:var(--gris)}
+.b-ok{background:var(--verde-050);color:var(--verde)}.b-azul{background:var(--azul-050);color:var(--azul)}.b-err{background:var(--rojo-050);color:var(--rojo)}
+.alerta{border-radius:var(--r-sm);padding:11px 13px;font-size:13px;margin-bottom:12px;border:1px solid;max-width:520px}
+.a-info{background:var(--azul-050);border-color:#c7dafd;color:var(--azul-700)}
+.a-ok{background:var(--verde-050);border-color:#bfe5dc;color:#0c6b61}
+.a-err{background:var(--rojo-050);border-color:#fbd3ce;color:var(--rojo)}
+.a-warn{background:var(--ambar-050);border-color:#f5dfae;color:#8a5b02}
+.pie{margin-top:18px;border-top:1px dashed var(--linea);padding-top:10px;font-size:11px;color:var(--gris)}
+.pie code{background:#fff;border:1px solid var(--linea);border-radius:4px;padding:1px 5px}
+
+table{width:100%;border-collapse:collapse;max-width:640px;background:#fff}
+th,td{text-align:left;padding:0;border-bottom:1px solid var(--linea);font-size:13.5px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--gris);padding:11px 8px}
+td .fila-lnk{display:block;padding:11px 8px;color:inherit;text-decoration:none}
+tbody tr:hover{background:var(--azul-050)}
+td:first-child .fila-lnk{font-weight:600;color:var(--azul)}
+.vacio{text-align:center;padding:44px 20px;color:var(--gris);max-width:640px;background:#fff;border:1px solid var(--linea);border-radius:var(--r)}
+.vacio .ico{font-size:30px;margin-bottom:8px}
+</style></head><body>
+<h1>Table/List · Empty State</h1>
+<p class="nota"><b>Corrección UI-04:</b> la fila deja de ser un tr con onclick, mudo para el teclado — la celda de título es un enlace real, tabulable y accionable con Enter. Patrón obligatorio para WF-03/WF-04.</p>
+<div class="bloque" style="padding:0;overflow:hidden"><table><thead><tr><th>Título</th><th>Tipo</th><th>Estado</th><th>Visibilidad</th></tr></thead>
+<tbody>
+<tr><td><a class="fila-lnk" href="#detalle">Pérdidas post-cosecha en productores de frambuesa</a></td><td><span class="fila-lnk">Necesidad</span></td><td><span class="fila-lnk"><span class="badge b-borrador">Borrador</span></span></td><td><span class="fila-lnk"><span class="badge b-privado">Privada</span></span></td></tr>
+<tr><td><a class="fila-lnk" href="#detalle2">Desafío de acopio compartido</a></td><td><span class="fila-lnk">Desafío</span></td><td><span class="fila-lnk"><span class="badge b-borrador">Borrador</span></span></td><td><span class="fila-lnk"><span class="badge b-privado">No publicado</span></span></td></tr>
+</tbody></table></div>
+<div class="vacio"><div class="ico" aria-hidden="true">&#128450;</div>
+<p>Aún no existen necesidades registradas en este contexto.</p>
+<button class="btn btn-1">Registrar primera necesidad</button></div>
+<p class="pie">WF-03/WF-04 · <code>VT-M03-RF-001</code> <code>VT-SEC-TEN-001</code> <code>VT-UX-ACC-001</code> · corrección <code>UI-04</code>. Ejemplo de contenido: caso del prototipo C1.</p>
+</body></html>

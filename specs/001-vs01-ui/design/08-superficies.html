@@ -1,0 +1,57 @@
+<!-- @dsCard group="Superficies" name="Modal y Drawer" -->
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modal y Drawer · VS-01</title><style>:root{--azul:#2F6FED;--azul-050:#EAF1FF;--azul-700:#17324D;--tinta:#101828;--gris:#667085;--linea:#D9E0E8;--fondo:#F4F6F8;--verde:#128A7E;--verde-050:#EAF7F2;--ambar:#D98E04;--ambar-050:#FDF4E3;--blanco:#fff;--rojo:#B42318;--rojo-050:#FEF3F2;--r:10px;--r-sm:6px;--sombra:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.10);--fuente:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;padding:28px;font-family:var(--fuente);color:var(--tinta);background:var(--fondo);font-size:14px;line-height:1.5}
+h1{font-size:17px;margin:0 0 4px}
+.nota{color:var(--gris);font-size:12px;margin:0 0 20px}
+.fila{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.bloque{background:var(--blanco);border:1px solid var(--linea);border-radius:var(--r);padding:18px;box-shadow:var(--sombra);margin-bottom:16px}
+.et{font-size:10.5px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px}
+label{display:block;font-weight:600;font-size:13px;margin:0 0 5px}
+.hint{font-weight:400;color:var(--gris);font-size:12px}
+input,textarea,select{width:100%;max-width:340px;font:inherit;padding:9px 11px;border:1px solid var(--linea);border-radius:var(--r-sm);background:#fff;color:var(--tinta)}
+input:focus,textarea:focus,select:focus,button:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.btn{font:inherit;font-weight:600;border-radius:var(--r-sm);padding:9px 15px;border:1px solid transparent;cursor:pointer}
+.btn-1{background:var(--azul);color:#fff}.btn-1:hover{background:#255ed6}
+.btn-2{background:#fff;color:var(--tinta);border-color:var(--linea)}.btn-2:hover{background:var(--fondo)}
+.btn-txt{background:none;border:0;color:var(--azul);font-weight:600;cursor:pointer;font:inherit;padding:9px 4px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;text-transform:uppercase}
+.b-borrador{background:var(--ambar-050);color:var(--ambar)}.b-privado{background:var(--fondo);color:var(--gris)}
+.b-ok{background:var(--verde-050);color:var(--verde)}.b-azul{background:var(--azul-050);color:var(--azul)}.b-err{background:var(--rojo-050);color:var(--rojo)}
+.alerta{border-radius:var(--r-sm);padding:11px 13px;font-size:13px;margin-bottom:12px;border:1px solid;max-width:520px}
+.a-info{background:var(--azul-050);border-color:#c7dafd;color:var(--azul-700)}
+.a-ok{background:var(--verde-050);border-color:#bfe5dc;color:#0c6b61}
+.a-err{background:var(--rojo-050);border-color:#fbd3ce;color:var(--rojo)}
+.a-warn{background:var(--ambar-050);border-color:#f5dfae;color:#8a5b02}
+.pie{margin-top:18px;border-top:1px dashed var(--linea);padding-top:10px;font-size:11px;color:var(--gris)}
+.pie code{background:#fff;border:1px solid var(--linea);border-radius:4px;padding:1px 5px}
+
+.demo{position:relative;height:360px;background:#2b3038;border-radius:var(--r);overflow:hidden;margin-bottom:16px}
+.velo{position:absolute;inset:0;background:rgba(16,24,40,.45);display:grid;place-items:center;padding:20px}
+.modal{background:#fff;border-radius:var(--r);box-shadow:0 24px 60px rgba(16,24,40,.30);width:min(440px,100%);padding:20px}
+.modal h2{font-size:16px;margin:0 0 8px}
+.modal ul{margin:8px 0 0;padding-left:18px;color:var(--gris);font-size:13px}
+.modal ul li{margin-bottom:4px}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(320px,86%);background:#fff;border-left:1px solid var(--linea);box-shadow:-14px 0 44px rgba(16,24,40,.20);padding:18px;overflow:auto}
+.drawer h2{font-size:16px;margin:0 0 8px}
+.opt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--linea);background:#fff;border-radius:var(--r);padding:11px;margin-bottom:8px;cursor:pointer;font:inherit;font-size:13px}
+.opt[aria-checked="true"]{border-color:var(--azul);box-shadow:0 0 0 2px var(--azul-050)}
+</style></head><body>
+<h1>Modal · Drawer</h1>
+<p class="nota">Modal: única acción del recorrido que crea una entidad nueva (WF-08 paso 7); enuncia qué ocurre y qué no. Drawer: cambio de contexto sin abandonar la pantalla; hoja lateral en escritorio, inferior en móvil. Ambos: foco atrapado, Esc y clic en velo cierran, foco devuelto al origen.</p>
+<div class="demo"><div class="velo"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+<h2 id="mt">Crear el desafío en borrador</h2>
+<p style="margin:0;font-size:13px">Se creará un desafío en estado <b>borrador</b> a partir de la necesidad.</p>
+<ul><li>La necesidad original se conserva y queda vinculada.</li><li>Nada se publica: la visibilidad sigue siendo privada.</li><li>El envío a admisibilidad no es de este incremento.</li></ul>
+<div class="fila" style="margin:16px 0 0;justify-content:flex-end"><button class="btn btn-2">Cancelar</button><button class="btn btn-1">Crear desafío en borrador</button></div>
+</div></div></div>
+<div class="demo"><div class="velo" style="place-items:stretch;padding:0"><aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dt">
+<h2 id="dt">Cambiar contexto</h2>
+<p class="hint" style="margin:0 0 12px">Cambiar de contexto recalcula los permisos que ya tienes autorizados; no otorga permisos nuevos.</p>
+<button class="opt" role="radio" aria-checked="true">Universidad Adventista de Chile · Gestor institucional</button>
+<button class="opt" role="radio" aria-checked="false">Secretaría Técnica Ñuble · Gestor regional</button>
+<button class="btn-txt" style="padding-left:0">Abrir la pantalla completa de contextos</button>
+</aside></div></div>
+<p class="pie">WF-08 / chip de contexto · <code>VT-M03-RF-002</code> <code>VT-IAM-RF-011</code> · misma función constructora que el Context Selector (coherencia IAM).</p>
+</body></html>

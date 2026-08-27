@@ -1,0 +1,58 @@
+<!-- @dsCard group="Formularios" name="Checkbox y Combobox por contexto" -->
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Checkbox y Combobox · VS-01</title><style>:root{--azul:#2F6FED;--azul-050:#EAF1FF;--azul-700:#17324D;--tinta:#101828;--gris:#667085;--linea:#D9E0E8;--fondo:#F4F6F8;--verde:#128A7E;--verde-050:#EAF7F2;--ambar:#D98E04;--ambar-050:#FDF4E3;--blanco:#fff;--rojo:#B42318;--rojo-050:#FEF3F2;--r:10px;--r-sm:6px;--sombra:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.10);--fuente:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;padding:28px;font-family:var(--fuente);color:var(--tinta);background:var(--fondo);font-size:14px;line-height:1.5}
+h1{font-size:17px;margin:0 0 4px}
+.nota{color:var(--gris);font-size:12px;margin:0 0 20px}
+.fila{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.bloque{background:var(--blanco);border:1px solid var(--linea);border-radius:var(--r);padding:18px;box-shadow:var(--sombra);margin-bottom:16px}
+.et{font-size:10.5px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.05em;margin:0 0 10px}
+label{display:block;font-weight:600;font-size:13px;margin:0 0 5px}
+.hint{font-weight:400;color:var(--gris);font-size:12px}
+input,textarea,select{width:100%;max-width:340px;font:inherit;padding:9px 11px;border:1px solid var(--linea);border-radius:var(--r-sm);background:#fff;color:var(--tinta)}
+input:focus,textarea:focus,select:focus,button:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.btn{font:inherit;font-weight:600;border-radius:var(--r-sm);padding:9px 15px;border:1px solid transparent;cursor:pointer}
+.btn-1{background:var(--azul);color:#fff}.btn-1:hover{background:#255ed6}
+.btn-2{background:#fff;color:var(--tinta);border-color:var(--linea)}.btn-2:hover{background:var(--fondo)}
+.btn-txt{background:none;border:0;color:var(--azul);font-weight:600;cursor:pointer;font:inherit;padding:9px 4px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;text-transform:uppercase}
+.b-borrador{background:var(--ambar-050);color:var(--ambar)}.b-privado{background:var(--fondo);color:var(--gris)}
+.b-ok{background:var(--verde-050);color:var(--verde)}.b-azul{background:var(--azul-050);color:var(--azul)}.b-err{background:var(--rojo-050);color:var(--rojo)}
+.alerta{border-radius:var(--r-sm);padding:11px 13px;font-size:13px;margin-bottom:12px;border:1px solid;max-width:520px}
+.a-info{background:var(--azul-050);border-color:#c7dafd;color:var(--azul-700)}
+.a-ok{background:var(--verde-050);border-color:#bfe5dc;color:#0c6b61}
+.a-err{background:var(--rojo-050);border-color:#fbd3ce;color:var(--rojo)}
+.a-warn{background:var(--ambar-050);border-color:#f5dfae;color:#8a5b02}
+.pie{margin-top:18px;border-top:1px dashed var(--linea);padding-top:10px;font-size:11px;color:var(--gris)}
+.pie code{background:#fff;border:1px solid var(--linea);border-radius:4px;padding:1px 5px}
+
+.chk{display:flex;gap:9px;align-items:flex-start;max-width:520px;margin-bottom:10px;cursor:pointer;font-weight:400}
+.chk input{width:16px;height:16px;max-width:16px;margin:2px 0 0;accent-color:var(--azul);cursor:pointer}
+.chk[data-dis]{opacity:.55;cursor:not-allowed}
+.cbx{position:relative;max-width:340px}
+.cbx ul{margin:4px 0 0;padding:4px;list-style:none;background:#fff;border:1px solid var(--linea);border-radius:var(--r-sm);box-shadow:0 10px 28px rgba(16,24,40,.16)}
+.cbx li{padding:8px 10px;border-radius:4px;font-size:13.5px;cursor:pointer}
+.cbx li:hover{background:var(--azul-050)}
+.cbx li[aria-selected="true"]{background:var(--azul-050);color:var(--azul-700);font-weight:600}
+.cbx li[aria-disabled="true"]{color:var(--gris);cursor:not-allowed;background:none}
+</style></head><body>
+<h1>Checkbox · Combobox</h1>
+<p class="nota"><b>Corrección UI-02:</b> Checkbox existe y vive en un flujo real (confirmaciones de WF-05/08). <b>Corrección UI-05:</b> las opciones del combobox se deshabilitan según el ecosistema del contexto activo, no por lista estática.</p>
+<div class="bloque"><p class="et">Checkbox (UI-02)</p>
+<label class="chk"><input type="checkbox" checked> <span>Confirmo que la información ingresada representa a mi organización.</span></label>
+<label class="chk"><input type="checkbox"> <span>Deseo recibir notificaciones no críticas por correo. <span class="hint">(VT-UX-NOT-001)</span></span></label>
+<label class="chk" data-dis><input type="checkbox" disabled> <span>Opción no disponible en este contexto.</span></label>
+</div>
+<div class="bloque"><p class="et">Combobox — Territorio (contexto activo: Ecosistema Ñuble)</p>
+<label for="t">Territorio <span class="hint">— lista controlada; flechas para recorrer, Enter elige, Esc cierra</span></label>
+<div class="cbx"><input id="t" type="text" role="combobox" aria-expanded="true" aria-autocomplete="list" value="Chi">
+<ul role="listbox">
+<li role="option" aria-selected="true">Chillán</li>
+<li role="option">Chillán Viejo</li>
+<li role="option" aria-disabled="true" title="Fuera del ecosistema activo">Concepción — Ecosistema Biobío</li>
+</ul></div>
+<p class="hint" style="margin-top:8px">Regla UI-05: lo seleccionable se deriva de ctx.ecosystemId; un territorio de otro ecosistema aparece pero no se elige.</p>
+</div>
+<p class="pie">WF-05 · <code>VT-M03-RF-001</code> <code>VT-SEC-DAT-001</code> · correcciones <code>UI-02</code> <code>UI-05</code> · brecha de datos <code>B-02</code>.</p>
+</body></html>
