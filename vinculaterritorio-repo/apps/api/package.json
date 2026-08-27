@@ -1,0 +1,4 @@
+{ "name": "@vt/api", "version": "0.1.0", "private": true,
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "@vt/contracts": "workspace:*", "@vt/auth": "workspace:*" },
+  "devDependencies": { "vitest": "^2.1.0", "typescript": "^5.6.0" } }

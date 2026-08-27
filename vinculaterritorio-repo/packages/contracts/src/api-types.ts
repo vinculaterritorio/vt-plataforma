@@ -1,0 +1,70 @@
+/**
+ * Tipos espejo del contrato OpenAPI VS-01 — specs/001-vs01/contracts/openapi.yaml.
+ * Fuente de campos: DDL real (db/migrations/0002) vía data/modelo-logico.md. No inventar campos aquí:
+ * si no está en el DDL o en el OpenAPI, no existe.
+ */
+
+export type NeedStatus = "draft" | "structured" | "converted" | "archived";
+export type ChallengeStatus = "draft" | "submitted" | "admissible" | "published" | "closed";
+export type Visibility = "private" | "ecosystem" | "public";
+
+export interface Need {
+  id: string;
+  title: string;
+  description: string;
+  /** Inmutable desde que existe — la IA nunca lo sobrescribe (VT-AI-01-001). */
+  originalText: string | null;
+  territory: string | null;
+  status: NeedStatus;
+  visibility: Visibility;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NeedDraftInput {
+  title?: string;
+  description?: string;
+  territory?: string | null;
+}
+
+export interface Challenge {
+  id: string;
+  needId: string | null;
+  title: string;
+  objective: string | null;
+  scope: string | null;
+  status: ChallengeStatus;
+  visibility: Visibility;
+  createdAt: string;
+}
+
+export interface ChallengeDraftInput {
+  title?: string;
+  objective?: string;
+  scope?: string;
+}
+
+/** Códigos estables del envelope de error (B3 §30-31). */
+export const ErrorCodes = {
+  AUTH_REQUIRED: "VT_AUTH_REQUIRED",
+  AUTH_FORBIDDEN: "VT_AUTH_FORBIDDEN",
+  TENANT_ACCESS_DENIED: "VT_TENANT_ACCESS_DENIED",
+  CONTEXT_INVALID: "VT_CONTEXT_INVALID",
+  NEED_ALREADY_CONVERTED: "VT_NEED_ALREADY_CONVERTED",
+  VALIDATION_FAILED: "VT_VALIDATION_FAILED",
+  CONFLICT: "VT_CONFLICT",
+  AI_PROVIDER_UNAVAILABLE: "VT_AI_PROVIDER_UNAVAILABLE",
+  NOT_FOUND: "VT_NOT_FOUND",
+} as const;
+export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
+
+/** Error de dominio: viaja al envelope sin stack ni SQL (B3 §32). */
+export class DomainError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DomainError";
+  }
+}

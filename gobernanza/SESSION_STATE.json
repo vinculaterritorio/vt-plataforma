@@ -5,11 +5,11 @@
   "estado_fase": "abierta",
   "prompt_rector": "gobernanza/PROMPT_ARRANQUE.md (restaurado L-012; PROMPT_F1.md superado)",
   "gate_anterior": {
-    "id": "G-F0",
+    "id": "G-CODE-01",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-F0.md (con addendum L-013)"
+    "acta": "gobernanza/gates/G-CODE-01.md (previos: G-F0+addendum, G-F1, G-F2)"
   },
-  "modulo_en_curso": "diseno-visual + specs/001-vs01",
+  "modulo_en_curso": "CODE-03 (siguiente; CODE-02 bloqueado por P-15)",
   "modulos_f1": ["D1 modelo-logico", "D2 metricas", "D3 preguntas-negocio", "D4 dimensiones", "D5 privacidad"],
   "wip": 1,
   "iteracion": 0,

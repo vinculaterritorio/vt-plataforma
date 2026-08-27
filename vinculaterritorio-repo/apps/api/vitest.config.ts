@@ -1,0 +1,12 @@
+import { defineConfig } from "vitest/config";
+import { resolve } from "node:path";
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@vt/contracts": resolve(__dirname, "../../packages/contracts/src/index.ts"),
+      "@vt/auth": resolve(__dirname, "../../packages/auth/src/index.ts"),
+    },
+  },
+  test: { include: ["src/**/*.test.ts"] },
+});
