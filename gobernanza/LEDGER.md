@@ -21,3 +21,5 @@ Formato: `L-### | fecha | actor | hecho | evidencia`. Nunca se edita una entrada
 **L-008** | 2026-08-27 | Concilio (F0) | **Gate G-F0 cerrado: APPROVE_WITH_FINDINGS.** Findings: (1) workflows CI ausentes de la evidencia importada; (2) PROMPT_ARRANQUE original incompleto (L-002); (3) X-05 abierto (repo en cuenta `vinculaterritorio`, no Org `dv-cl`); (4) completitud de la importación sin confirmar (31 vs ~34). Objeciones de CONTRA en el acta. | `gobernanza/gates/G-F0.md`.
 
 **L-009** | 2026-08-27 | Claude (F0) | Push de F0 a `origin/main` autorizado por H-5 (L-004). | `git push` posterior a este commit; hash en SESSION_STATE.
+
+**L-010** | 2026-08-27 | Claude (F0) | `gobernanza/PROMPT_F1.md` redactado por el agente como plan rector de F1 (P-13: su uso por el dueño constituye aprobación). Define modulos D1 datos / D2 metricas / D3 UI VS-01, gate G-F1 y prohibiciones. | `gobernanza/PROMPT_F1.md`, este commit.
