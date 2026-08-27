@@ -1,6 +1,6 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-08-27",
+  "actualizado": "2026-08-27 (diseno v2)",
   "fase_actual": "F2",
   "estado_fase": "abierta",
   "prompt_rector": "gobernanza/PROMPT_ARRANQUE.md (restaurado L-012; PROMPT_F1.md superado)",
@@ -9,7 +9,7 @@
     "veredicto": "APPROVE_WITH_FINDINGS",
     "acta": "gobernanza/gates/G-CODE-01.md (previos: G-F0+addendum, G-F1, G-F2)"
   },
-  "modulo_en_curso": "CODE-03 (siguiente; CODE-02 bloqueado por P-15)",
+  "modulo_en_curso": "CODE-02 packages/ui (desbloqueado por L-021: Tanda 0 lista, seguir PLAN-DE-CONSTRUCCION Tanda 1 con Button) o CODE-03 API",
   "modulos_f1": ["D1 modelo-logico", "D2 metricas", "D3 preguntas-negocio", "D4 dimensiones", "D5 privacidad"],
   "wip": 1,
   "iteracion": 0,
