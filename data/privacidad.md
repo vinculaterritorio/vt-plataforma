@@ -1,0 +1,58 @@
+# D5 — Privacidad del dato: PII, small-N, retención y mapeo Ley 21.719
+
+**Módulo:** F1-D5 · **Rol:** PRIV-LEGAL + SEC-ARCH + BI · **Cierra:** BI-04 (mecanismo; valores pendientes) y BE-03 (mapeo **preliminar**; la validación es legal — A4-OI-012)
+**Fuentes:** B4 Parte IV (§85–99) y §101 (CL-0..CL-3) · VT-PRIV-001/RET-001/PORT-001/AGG-001 (ANX-01) · `data/modelo-logico.md` (D1) · GOBERNANZA_A8 §L-06
+**Advertencia obligatoria:** el mapeo §4 es preliminar, hecho por el agente sin skill `compliance-cl` disponible; **no sustituye asesoría legal** (B4 §86: "los fundamentos jurídicos concretos deberán validarse con asesoría legal vigente antes de producción"). Owner de la validación: Legal + Privacy (P-04).
+
+## 1. Clasificación PII/sensibilidad por columna (esquema VS-01 real)
+
+| Tabla.columna | ¿PII? | Clase B4 propuesta | Nota |
+|---|---|---|---|
+| `person.full_name` | **Sí** | CL-2 | Dato personal identificativo |
+| `authentication_identity.email` | **Sí** | CL-2 | Dato personal + credencial de contacto |
+| `authentication_identity.subject` | Seudónimo | CL-2 | Identificador del IdP — no exponer en logs |
+| `membership.*` | Indirecta | CL-1/CL-2 | Revela afiliación laboral de una persona |
+| `need.title/description/original_text` | Potencial | **CL-2 por defecto** | Contenido institucional confidencial; puede contener datos personales incidentales (VT-SEC-DAT-001) |
+| `challenge.*` (texto) | Potencial | CL-2 por defecto | Ídem |
+| `audit_event.detail` (jsonb) | **Riesgo** | — | ⚠️ Regla dura: el jsonb no almacena texto libre de usuario ni PII — solo IDs y metadata (B4 §95-96, VT-NFR-OBS-004). Debe verificarse por test. |
+| `organization.legal_name` | No (persona jurídica) | CL-1 | Bajo 21.719 los datos de personas jurídicas quedan en general fuera; el nombre puede identificar a personas en empresas unipersonales — tratar con criterio |
+| Resto (ids, timestamps, status) | No | CL-1 | |
+
+## 2. Reglas operativas derivadas (vinculantes para la construcción)
+
+1. **Logs y telemetría:** nunca `full_name`, `email`, `subject`, ni texto de `need`/`challenge` (B4 §95; VT-NFR-OBS-004 P0/P1). Correlación por IDs (B4 §96).
+2. **`audit_event.detail`:** contrato de contenido = `{ids, códigos, contadores}`; prohibido texto libre. Test propuesto: inserción con texto de usuario → falla lint/CI.
+3. **IA:** minimización antes del provider (B4 §105-106): no enviar email/RUT/nombres cuando no sean funcionalmente necesarios; CL-3 deny-by-default (VT-DEC-SECARCH-018).
+4. **Export/portabilidad:** VT-PRIV-PORT-001 — scope por cliente, jamás datos de otras organizaciones (B4 §32-33).
+
+## 3. Small-N (BI-04) — mecanismo ahora, valores con firma
+
+- **Mecanismo (vinculante):** toda vista comparativa interinstitucional o territorial pasa por un filtro de tamaño de celda; una celda bajo el umbral se suprime o se agrega hacia arriba (D4 §2.3), nunca se muestra (B4 §89-90; VT-PRIV-AGG-001; VT-M10-RF-007/008).
+- **Valores:** B4 §90 exige umbral "según indicador y contexto" — fijarlos es decisión, no destilación. `[VACÍO: umbral por métrica M-01..M-15 (n mínimo de organizaciones/personas por celda) | Privacy + Data + Product | BI-04]` → registrada como **P-16**.
+- **Regla puente:** mientras no haya umbrales firmados, **ninguna comparación interinstitucional se habilita** (Q-R4 bloqueada — coherente con D3).
+
+## 4. Mapeo preliminar Ley 21.719 (vigencia 01-12-2026) — BE-03
+
+Estado: `✔ cubierto por diseño` (existe requisito/arquitectura) · `◐ parcial` · `✗ sin cobertura en el corpus`.
+
+| Obligación (preliminar) | Estado | Ancla en el corpus | Brecha / acción |
+|---|---|---|---|
+| Bases de licitud por tratamiento documentadas | ◐ | B4 §86 Data Purpose Registry ("dato → finalidad → base contractual/legal") — definido, no poblado | Poblar el registry por tratamiento antes de producción (P-04) |
+| Derechos ARCOP (acceso, rectificación, cancelación, oposición, **portabilidad**) | ◐ | B4 §93 data-subject workflows; VT-PRIV-PORT-001 | Workflows no diseñados como specs; plazos de respuesta sin definir |
+| Deber de información/transparencia a titulares | ◐ | WF-01 muestra aviso de privacidad (prototipo) | Texto legal real inexistente `[VACÍO | Legal]` |
+| Notificación de vulneraciones a la Agencia (y titulares cuando proceda) | ◐ | B4 §84 severidades; VT-SEC-IR-001 registro de incidentes | El runbook de incidente **no incluye** paso de notificación regulatoria — agregar a A4-OI-021 |
+| Transferencias internacionales (Auth0/OpenAI/Vertex procesan fuera de Chile) | ◐ | B4 §98 residency ("no asumir que todo procesa en Chile"); A4-OI-013 | Mapa de flujos CL-2/CL-3 (B4 §99) pendiente pre-Gate H; cláusulas de proveedores sin revisar |
+| Régimen responsable/encargado por módulo | ◐ | B4 §87 (rol depende de finalidad/contrato) — decisión tomada, matriz sin poblar | A4-OI-012 |
+| Retención y supresión por categoría | ✗ | Retention Matrix exigida (B4 §30) y **vacía** | A4-OI-011; `[VACÍO: plazos por entidad de D1 | Legal + Privacy]` |
+| Delegado/modelo de prevención de infracciones | ✗ | Sin mención en el corpus | Decisión organizacional de Digital Ventures (P-04) |
+| Datos de NNA u otras categorías especiales | ✗ | Sin mención; M07 (oportunidades/estudiantes) podría tocar menores | Evaluar en spec de M07 (VS-03+) |
+
+**Lectura ejecutiva:** el diseño B4 apunta en la dirección correcta (minimización, purpose registry, residency map), pero **ninguna obligación está operacionalizada** y la vigencia es 19 días después del día 85 del plan. La acción mínima sigue siendo la de la auditoría: encargar el mapeo validado como entregable de A4-OI-012 con fecha (P-04).
+
+## Anclado en evidencia
+B4 §§30, 84-99, 101, 105-106; VT-PRIV-*, VT-NFR-OBS-004, VT-SEC-IR-001, VT-M10-RF-007/008 (ANX-01); columnas reales de D1; L-06 (GOBERNANZA_A8).
+
+## Vacíos que requieren decisión humana
+P-16 (umbrales small-N) · A4-OI-011 (retención) · P-04 (validación legal 21.719 + delegado) · texto legal de privacidad de WF-01.
+
+**Mini-gate D5:** APPROVE_WITH_FINDINGS. Objeción CONTRA acogida: *"un mapeo legal hecho por el agente puede dar falsa seguridad"* → advertencia obligatoria en cabecera, estado ◐/✗ conservador (nada marcado ✔), y cierre de BE-03 condicionado a validación legal.
