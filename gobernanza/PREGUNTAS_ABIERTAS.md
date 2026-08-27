@@ -1,0 +1,19 @@
+# PREGUNTAS ABIERTAS — las contesta el dueño del proyecto, no el agente
+
+Fuente: `AUDITORIA_MULTIROL_2026-08-27.md` §Preguntas abiertas (P-01..P-10) + F0 (P-11..P-13). Única fecha dura documentada en el corpus: **Ley 21.719 vigente 01-12-2026**.
+
+| # | Pregunta | Quién decide | Qué bloquea | Fecha límite conocida |
+|---|---|---|---|---|
+| P-01 | ~~¿Dónde vive la copia canónica de `vinculaterritorio-repo`?~~ **Parcialmente respondida el 27-08**: importada a este repo (`2016919`). Restan workflows CI y confirmación de completitud → P-12. | Tech Lead + Sponsor | Verificabilidad de los 🟡 D2/D3/D8/D9/D11 | — |
+| P-02 | ¿Sesionó el Gate G0 el 24-08? ¿Dónde queda el acta y qué decidió el Steering (fecha, capacidad, roster de aprobadores)? | Sponsor / Steering | Control del programa; KPI del libro V1.1 | — |
+| P-03 | ¿Quién es el dueño de analítica/BI (métricas, tableros, small-N)? ¿Se acepta Product+Data compartido? (X-02) | Sponsor | BI-01/BI-02; specs D2/D3 de F1 | Antes de VS-03 |
+| P-04 | ¿Se encarga el mapeo Ley 21.719 como parte de A4-OI-012, y a quién? (BE-03) | Legal + Privacy | Cumplimiento en go-live; A4-OI-011/012 | Vigencia 01-12-2026; plan día 85 = 12-11-2026 |
+| P-05 | "Compartible con Secretaría Técnica" en WF-05: ¿se retira de VS-01 o se adelanta la policy? (X-01 / C-07) | Product + Tech Lead | Prototipo↔backlog VS-01 coherentes | Antes del gate C1-A |
+| P-06 | Este repo (con el baseline congelado dentro) vive en la cuenta `vinculaterritorio`: ¿migra a la Org `dv-cl` al cerrar A4, o excepción en ANX-06? (X-05) | Sponsor + Tech Lead | Regla E1-WP01 "nada fuera de cuentas DV" | Cierre de A4 |
+| P-07 | Las 4 prioridades mixtas P0/P1 (HZ-004 / C-04): ¿cuándo se normalizan y quién firma si alguna baja? | Requirements Lead | Definición de release blockers | Refinamiento D1 |
+| P-08 | ¿Se autoriza la actualización viva de trazabilidad (sin CR) para C-01 (ANX-02↔Backlog P0) y C-02 (ANX-03↔59 decisiones B3/B4)? | Requirements Lead | Conciliación de registros rectores | Antes de Gate G/RC |
+| P-09 | Accesibilidad (A4-OI-022): ¿se fija ya "WCAG 2.1 AA + últimos 2 majors de Chrome/Edge/Firefox/Safari"? | Product + UX | Cierre B6; design system en curso | — |
+| P-10 | ¿Cuál es la primera ola del backlog P1 (199 sin historia) y entran VT-DAT-007, VT-INT-BI-001 y VT-M10-RF-001..005? | Product + Requirements Lead | Planificación post-VS-01 | — |
+| P-11 | GitHub: sin plan Team no hay branch protection en repos privados → la regla "suite cross-tenant como condición de merge" no es exigible (checklist A4/G5). ¿Se contrata? | Sponsor (presupuesto A10) | C6/D2 del checklist; CI obligatoria | — |
+| P-12 | **BE-02 residual:** subir los workflows CI declarados en Registro Día 0 §8 y confirmar si los 31 archivos importados son la totalidad (~34 declarados). | Tech Lead (equipo macOS) | Cierre definitivo de BE-02; gate D del checklist | — |
+| P-13 | Pegar el texto original completo de F0–F2 del `PROMPT_ARRANQUE.md` (llegó truncado — L-002), o aprobar que F1 se ejecute según el plan propuesto por el agente en la próxima sesión. | Dueño del proyecto | Apertura de F1 | — |

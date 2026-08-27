@@ -1,0 +1,23 @@
+# LEDGER — append-only
+
+Formato: `L-### | fecha | actor | hecho | evidencia`. Nunca se edita una entrada; los errores se corrigen con una entrada nueva que cite la anterior.
+
+---
+
+**L-001** | 2026-08-27 | Claude (F0) | Verificación pre-movimiento del manifiesto SHA-256: **13/13 OK** (método: `tr -d '\r' < manifest | sha256sum -c`, por CRLF documentado en BE-10). | Salida en transcript de sesión F0; reproducible en `definicion/02_Baseline_Controlado/Anexos/VinculaTerritorio_DMR_V1_0_Baseline_Annexes/`.
+
+**L-002** | 2026-08-27 | Claude (F0) | `gobernanza/PROMPT_ARRANQUE.md` guardado **reconstruido**: las secciones F0–F2 y el encabezado de F3 no llegaron íntegros al agente y quedaron marcados `[VACÍO]`. Pendiente: el dueño pega el original completo. | `gobernanza/PROMPT_ARRANQUE.md`, commit `4725587`.
+
+**L-003** | 2026-08-27 | Claude (F0) | Búsqueda de `vinculaterritorio-repo` como repo remoto independiente: **8 candidatos no encontrados** (cuentas `vinculaterritorio` y `dv-cl`). En paralelo, el dueño subió su contenido **dentro** de `requerimientos` (commit upstream `2016919`, 31 archivos: migraciones 0001–0003, `db/tests/cross-tenant.sql`, 10 ADR + plantilla, infra staging, servicios need/challenge, contratos). **BE-02 pasa de Bloqueante a parcialmente resuelto**: la evidencia está versionada, pero (a) los **workflows CI declarados en Registro Día 0 §8 no están** (no existe `.github/workflows/`), y (b) Registro Día 0 §8 declara ~34 archivos vs 31 subidos — falta confirmación de completitud. | `git log 2016919`; árbol `vinculaterritorio-repo/`.
+
+**L-004** | 2026-08-27 | Dueño del proyecto | Decisiones humanas registradas: **H-5** = trabajar directamente en `main` y sincronizar a `origin` ("actualiza directamente en main… sincronizar todos los cambios hacia git"). **H-3** = auditoría commiteada en la raíz. **H-1** = evidencia técnica importada vía `2016919`. Directriz adicional: `vinculaterritorio-repo/` es la **base final unificada**; toda integración a ella exige criterio experto de los tres roles ("precaución con la integración…"). | Mensajes del dueño, sesión 27-08-2026.
+
+**L-005** | 2026-08-27 | Claude (F0) | F0.1 ejecutado: `git mv` de los 63 documentos a `definicion/` (nombres intactos; `00_LEEME.md` ya venía renombrado a `README.md` upstream en `32080c8`). Verificación post-movimiento del manifiesto: **13/13 OK**. | Commit `aae29d6`.
+
+**L-006** | 2026-08-27 | Claude (F0) | F0.2 higiene (BE-10): `.gitignore` (locks `~$*`, residuos SO, node_modules, builds, secretos), `.gitattributes` con `definicion/** -text`, lock de Word des-versionado (`git rm --cached`; permanece en disco). **H-4 resuelta como "solo proteger"**: no se restauraron los bytes LF del manifiesto (habría sido una escritura dentro de `definicion/` sin autorización expresa). | Commit `f914823`.
+
+**L-007** | 2026-08-27 | Claude (F0) | F0.3: artefactos de gobernanza (`LEDGER.md`, `SESSION_STATE.json`, `CONCILIACIONES.md`, `PREGUNTAS_ABIERTAS.md`, `gates/G-F0.md`, `MCP_SETUP.md`), `definicion/INDICE_DEFINICION.md` (único archivo nuevo dentro de `definicion/`, es índice, no contenido), esqueleto `specs/` y `data/` (solo README), `README.md` raíz nuevo (declaración de proyecto) y `.mcp.json`. **No** se crean `apps/`/`packages/` en raíz: ya existen dentro de `vinculaterritorio-repo/` (evitar duplicación, L-004). ADR: hogar único = `vinculaterritorio-repo/docs/adr/`. | Commit F0.3.
+
+**L-008** | 2026-08-27 | Concilio (F0) | **Gate G-F0 cerrado: APPROVE_WITH_FINDINGS.** Findings: (1) workflows CI ausentes de la evidencia importada; (2) PROMPT_ARRANQUE original incompleto (L-002); (3) X-05 abierto (repo en cuenta `vinculaterritorio`, no Org `dv-cl`); (4) completitud de la importación sin confirmar (31 vs ~34). Objeciones de CONTRA en el acta. | `gobernanza/gates/G-F0.md`.
+
+**L-009** | 2026-08-27 | Claude (F0) | Push de F0 a `origin/main` autorizado por H-5 (L-004). | `git push` posterior a este commit; hash en SESSION_STATE.
