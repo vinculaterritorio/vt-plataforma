@@ -1,0 +1,242 @@
+openapi: 3.0.3
+info:
+  title: VinculaTerritorio API — VS-01
+  version: 0.1.0
+  description: >
+    Contrato mínimo del primer vertical slice (cierra BE-04). Convenciones B3 §27-33:
+    versionado /api/v1, acciones de negocio como endpoints explícitos, envelope de error
+    uniforme con códigos VT_* estables. El organizationId JAMÁS viaja del cliente al
+    servidor como autoridad: se deriva de la sesión (ADR-026). Autenticación: cookie de
+    sesión BFF (S-001); por eso no hay bearer tokens aquí.
+servers:
+  - url: /api/v1
+tags:
+  - {name: session, description: S-001/S-002}
+  - {name: context, description: S-003}
+  - {name: needs, description: S-005/S-006/S-007}
+  - {name: challenges, description: S-007}
+  - {name: audit, description: S-008}
+paths:
+  /session:
+    get:
+      tags: [session]
+      summary: Sesión actual e identidad canónica
+      responses:
+        "200":
+          description: Sesión activa
+          content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /contexts:
+    get:
+      tags: [context]
+      summary: Membresías activas y vigentes del usuario (vista active_membership)
+      responses:
+        "200":
+          description: Lista de contextos disponibles; nunca incluye revocadas como utilizables
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/ContextOption"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /contexts/actions/activate:
+    post:
+      tags: [context]
+      summary: Activar contexto (revalida membresía server-side; audita ContextSwitched)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [membershipId], properties: {membershipId: {type: string, format: uuid}}}}}
+      responses:
+        "200": {description: Contexto activado, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "403": {description: Membresía inválida o revocada — VT_CONTEXT_INVALID, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /needs:
+    get:
+      tags: [needs]
+      summary: Necesidades del contexto activo (RLS; solo tenant propio)
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [draft, structured, converted, archived]}}
+        - {name: q, in: query, schema: {type: string}, description: Búsqueda por título}
+      responses:
+        "200": {description: Lista, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Need"}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+    post:
+      tags: [needs]
+      summary: Crear necesidad en borrador (organización derivada del contexto; privada por defecto)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
+      responses:
+        "201": {description: Creada (status=draft, visibility=private), content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "403": {description: Sin permiso need.create, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /needs/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [needs]
+      summary: Detalle (404 si no existe o no es visible — política B3 §33)
+      responses:
+        "200": {description: Detalle, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [needs]
+      summary: Guardado progresivo del borrador (no publica; original_text inmutable)
+      requestBody:
+        content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
+      responses:
+        "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "409": {description: Conflicto de concurrencia (B-06/B3 §50), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /needs/{id}/actions/structure-with-ai:
+    post:
+      tags: [needs]
+      summary: Solicitar sugerencias de estructuración (AI-01; HITL — no persiste nada por sí sola)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Sugerencias diferenciadas del original, content: {application/json: {schema: {$ref: "#/components/schemas/AiSuggestions"}}}}
+        "503": {description: IA no disponible — VT_AI_PROVIDER_UNAVAILABLE; el guardado sigue operativo, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /needs/{id}/actions/apply-suggestion:
+    post:
+      tags: [needs]
+      summary: Aplicar una sugerencia (texto final decidido por la persona — UI-06; audita con performed_by_ai)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [suggestionId, finalText, disposition], properties: {suggestionId: {type: string}, finalText: {type: string, description: "Texto tal como quedó tras la edición humana"}, disposition: {type: string, enum: [applied, applied_edited, discarded]}}}}}
+      responses:
+        "200": {description: Registrada, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+  /needs/{id}/actions/convert:
+    post:
+      tags: [needs]
+      summary: Convertir en desafío (transaccional; conserva la Need y el vínculo)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
+      responses:
+        "201": {description: Challenge draft creado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /challenges:
+    get:
+      tags: [challenges]
+      summary: Desafíos del contexto activo
+      responses:
+        "200": {description: Lista, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Challenge"}}}}}
+  /challenges/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [challenges]
+      responses:
+        "200": {description: Detalle con need de origen, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [challenges]
+      summary: Editar borrador (no publica)
+      requestBody:
+        content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
+      responses:
+        "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+  /audit/{subjectType}/{subjectId}:
+    get:
+      tags: [audit]
+      summary: Historial de negocio de un objeto (WF-10; append-only; sin logs técnicos)
+      parameters:
+        - {name: subjectType, in: path, required: true, schema: {type: string, enum: [need, challenge]}}
+        - {name: subjectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: Eventos, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AuditEvent"}}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+components:
+  responses:
+    Unauthorized:
+      description: Sin sesión — VT_AUTH_REQUIRED
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    NotFound:
+      description: No existe o no autorizado (indistinguibles por política — B3 §33)
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+              description: Estable, no depende del texto (B3 §31)
+              enum: [VT_AUTH_REQUIRED, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND]
+            message: {type: string, description: Sin stack traces, SQL ni rutas internas (B3 §32)}
+            correlationId: {type: string}
+            details: {type: array, items: {type: object}}
+    Session:
+      type: object
+      required: [identityId, displayName]
+      properties:
+        identityId: {type: string, format: uuid}
+        displayName: {type: string}
+        activeContext: {$ref: "#/components/schemas/ContextOption"}
+    ContextOption:
+      type: object
+      required: [membershipId, organizationId, organizationName, role]
+      properties:
+        membershipId: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid}
+        organizationName: {type: string}
+        role: {type: string}
+        ecosystemId: {type: string, format: uuid, nullable: true, description: Brecha B-01 — opcional hasta que exista la entidad}
+        ecosystemName: {type: string, nullable: true}
+        lastUsed: {type: boolean, description: Brecha B-04}
+    NeedDraftInput:
+      type: object
+      properties:
+        title: {type: string, maxLength: 300}
+        description: {type: string}
+        territory: {type: string, nullable: true, description: Debe pertenecer a la lista controlada del ecosistema activo (UI-05/B-02)}
+        expectedVersion: {type: integer, description: Precondición optimista (B-06); opcional en VS-01}
+    Need:
+      type: object
+      required: [id, title, status, visibility, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        description: {type: string}
+        originalText: {type: string, nullable: true, readOnly: true, description: Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001)}
+        territory: {type: string, nullable: true}
+        status: {type: string, enum: [draft, structured, converted, archived]}
+        visibility: {type: string, enum: [private, ecosystem, public], description: private por defecto; cambiar visibilidad es acción explícita futura (VT-SEC-VIS-001)}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ChallengeDraftInput:
+      type: object
+      properties:
+        title: {type: string}
+        objective: {type: string}
+        scope: {type: string}
+    Challenge:
+      type: object
+      required: [id, title, status, visibility]
+      properties:
+        id: {type: string, format: uuid}
+        needId: {type: string, format: uuid, nullable: true, description: Vínculo trazable (VT-M03-RF-002); null si creación directa (VT-M03-RF-003)}
+        title: {type: string}
+        objective: {type: string, nullable: true}
+        scope: {type: string, nullable: true}
+        status: {type: string, enum: [draft, submitted, admissible, published, closed], description: Solo draft es alcanzable en VS-01}
+        visibility: {type: string, enum: [private, ecosystem, public]}
+        createdAt: {type: string, format: date-time}
+    AiSuggestions:
+      type: object
+      required: [suggestions]
+      properties:
+        suggestions:
+          type: array
+          items:
+            type: object
+            required: [suggestionId, kind, text]
+            properties:
+              suggestionId: {type: string}
+              kind: {type: string, description: síntesis | objetivo | antecedente faltante | clasificación preliminar (WF-06)}
+              text: {type: string}
+    AuditEvent:
+      type: object
+      required: [eventType, occurredAt, performedByAi]
+      properties:
+        eventType: {type: string}
+        actorDisplayName: {type: string, nullable: true}
+        performedByAi: {type: boolean}
+        occurredAt: {type: string, format: date-time}
+        detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}
