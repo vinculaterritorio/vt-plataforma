@@ -2,7 +2,7 @@
 
 Plataforma de vinculación universidad–territorio (Ñuble/Biobío, Chile): necesidades y desafíos territoriales, matching asistido por IA con humano en el circuito, e indicadores de impacto para instituciones, GOREs y empresas.
 
-**Estado (27-08-2026):** definición V1.0 congelada y verificada · Fase F0 (reestructura SDD) cerrada · VS-01 en preparación · Gate G0 en curso.
+**Estado (27-08-2026):** definición V1.0 congelada y verificada · Fase F0 (reestructura SDD) cerrada · VS-01 en preparación · estado del Gate G0 del plan: sin acta en el corpus (P-02)
 
 ## Mapa del repositorio
 

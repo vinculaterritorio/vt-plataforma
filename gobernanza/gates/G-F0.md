@@ -40,3 +40,19 @@
 ## Consecuencia
 
 F0 cerrada. **F1 no se abre sin respuesta a P-13** (texto original o aprobación del plan F1 propuesto). Los findings F-1/F-2 no bloquean F1 documental, pero sí el cierre definitivo de BE-02 y el gate D del checklist.
+
+---
+
+## Addendum (27-08-2026, L-013) — criterio original restaurado
+
+El texto original de F0 (restaurado en L-012) fija el criterio: *"cero archivos fuera de `definicion/` salvo la estructura nueva"*. El acta había verificado una paráfrasis más débil ("cero archivos nuevos **dentro** de `definicion/`"). Verificación del criterio original:
+
+| Elemento fuera de `definicion/` | ¿Estructura nueva? | Disposición |
+|---|---|---|
+| `gobernanza/`, `data/`, `specs/`, `README.md`, `.gitignore`, `.gitattributes`, `.mcp.json` | Sí | Conforme |
+| `vinculaterritorio-repo/` | No | **Excepción autorizada** (L-004: base final unificada) |
+| `AUDITORIA_MULTIROL_2026-08-27.md` | No | **Excepción autorizada** (H-3: dueño decidió raíz) |
+| `apps/`, `packages/`, `adr/` en raíz | Previstos y ausentes | **Enmienda L-004/L-007**: viven en `vinculaterritorio-repo/`; promoción futura → P-14 |
+
+- **F-5 (nuevo):** el acta original verificó un criterio parafraseado, no el rector — consecuencia directa de la truncación (F-3). Corregido por este addendum; el veredicto `APPROVE_WITH_FINDINGS` se mantiene.
+- **Corrección de F-2:** la importación trae **30** archivos, no 31 (L-011).

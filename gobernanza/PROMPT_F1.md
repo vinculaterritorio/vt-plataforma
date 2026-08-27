@@ -1,5 +1,7 @@
 # Prompt F1 — Destilación por dominio
 
+> **SUPERADO (L-012, 27-08-2026):** el texto original de F1 fue restaurado en `PROMPT_ARRANQUE.md` §F1 y es el rector. Este documento se conserva como registro del plan derivado; donde difiera del original (módulos D4 dimensional y D5 privacidad ausentes aquí; D2 sin definición de fórmulas; D3-UI adelantado desde F2), **manda el original**.
+
 **Destino:** Claude Code (CLI) · **Repo:** `F:\Code\VT\requerimientos` · **Rama:** `main` (H-5)
 **Insumos obligatorios:** `gobernanza/SESSION_STATE.json` · `gobernanza/PROMPT_ARRANQUE.md` §0 (los 7 invariantes rigen completos) · `AUDITORIA_MULTIROL_2026-08-27.md` · `gobernanza/gates/G-F0.md`
 **Nota P-13:** el texto original de F1 se perdió (L-002). Este prompt es el plan del agente; **su uso por el dueño constituye la aprobación que P-13 exige** y así se registra en el ledger.

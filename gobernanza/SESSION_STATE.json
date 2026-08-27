@@ -1,30 +1,29 @@
 {
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-08-27",
-  "fase_actual": "F0",
-  "estado_fase": "cerrada",
-  "gate": {
+  "fase_actual": "F1",
+  "estado_fase": "abierta",
+  "prompt_rector": "gobernanza/PROMPT_ARRANQUE.md (restaurado L-012; PROMPT_F1.md superado)",
+  "gate_anterior": {
     "id": "G-F0",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-F0.md"
+    "acta": "gobernanza/gates/G-F0.md (con addendum L-013)"
   },
-  "siguiente_fase": "F1",
-  "modulo_en_curso": null,
+  "modulo_en_curso": "D1",
+  "modulos_f1": ["D1 modelo-logico", "D2 metricas", "D3 preguntas-negocio", "D4 dimensiones", "D5 privacidad"],
   "wip": 1,
   "iteracion": 0,
   "bounded_loop_max": 3,
   "rama": "main",
   "commit_base_auditoria": "157485f",
   "commit_importacion_evidencia": "2016919",
+  "orden_sesion_27_08": "L-014: dueño autoriza encadenar F1 -> diseño visual (DesignSync) -> F2 -> construcción modular con gates, en esta línea de trabajo",
   "bloqueos": [
-    "F1: el texto original de F1/F2 del PROMPT_ARRANQUE no llegó íntegro (L-002) — el dueño debe pegarlo o aprobar el plan de F1 propuesto en PREGUNTAS_ABIERTAS P-13",
-    "Evidencia BE-02 residual: workflows CI ausentes de vinculaterritorio-repo/ y completitud sin confirmar (31 vs ~34 archivos declarados)"
+    "P-12: workflows CI, plantilla PR y .gitignore de vinculaterritorio-repo pendientes desde el equipo macOS (BE-02 residual)",
+    "D2/D3: fórmulas y preguntas quedan en estado PROPUESTA hasta firma del dueño de analítica (P-03)"
   ],
   "decisiones_humanas_pendientes": [
-    "P-01..P-10 de la auditoría (ver gobernanza/PREGUNTAS_ABIERTAS.md)",
-    "P-11 (X-05): ubicación definitiva del repo (cuenta vinculaterritorio vs Org dv-cl)",
-    "P-12 (BE-02 residual): subir workflows CI y confirmar completitud de la importación",
-    "P-13: pegar PROMPT_ARRANQUE original completo (F0-F2)"
+    "P-01..P-12, P-14, P-15 (ver gobernanza/PREGUNTAS_ABIERTAS.md); P-13 cerrada (L-012)"
   ],
   "invariantes": {
     "definicion_solo_lectura": true,
