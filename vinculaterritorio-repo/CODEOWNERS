@@ -1,0 +1,18 @@
+# Propiedad del código (Paquete Coordinado §V, WP02).
+# Equipos de la Org dv-cl. Los 7 equipos deben existir ANTES del primer PR:
+# un equipo inexistente hace que la regla se ignore en silencio.
+
+*                       @dv-cl/tech-lead
+
+# Seguridad y aislamiento: cambios revisados por Security y Data, sin excepción.
+/db/migrations/         @dv-cl/tech-lead @dv-cl/security @dv-cl/data
+/db/tests/              @dv-cl/tech-lead @dv-cl/security @dv-cl/qa
+/packages/auth/         @dv-cl/tech-lead @dv-cl/iam @dv-cl/security
+/packages/ai-sdk/       @dv-cl/tech-lead @dv-cl/ai @dv-cl/security
+
+# Las decisiones de arquitectura las aprueba el Tech Lead.
+/docs/adr/              @dv-cl/tech-lead
+
+# Infraestructura y despliegue.
+/infra/                 @dv-cl/tech-lead @dv-cl/devsecops
+/.github/workflows/     @dv-cl/tech-lead @dv-cl/devsecops

@@ -1,0 +1,54 @@
+#!/usr/bin/env node
+/**
+ * Hace cumplir la regla de dependencias del ADR-001.
+ *
+ * Los módulos de dominio sólo se comunican por contratos publicados.
+ * Prohibido: importar el interior de otro módulo (apps/api/src/modules/<otro>/...).
+ * Permitido: @vt/contracts y los paquetes compartidos.
+ *
+ * Se ejecuta en el job `lint` de cada Pull Request.
+ */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const RAIZ = new URL("..", import.meta.url).pathname;
+const MODULOS = join(RAIZ, "apps/api/src/modules");
+const IMPORT_RE = /(?:import|from|require\()\s*['"]([^'"]+)['"]/g;
+
+function archivos(dir) {
+  let out = [];
+  let entradas;
+  try { entradas = readdirSync(dir); } catch { return out; }
+  for (const e of entradas) {
+    const p = join(dir, e);
+    if (statSync(p).isDirectory()) out = out.concat(archivos(p));
+    else if (/\.(ts|tsx|mts)$/.test(p)) out.push(p);
+  }
+  return out;
+}
+
+const infracciones = [];
+let modulos = [];
+try { modulos = readdirSync(MODULOS).filter(m => statSync(join(MODULOS, m)).isDirectory()); } catch {}
+
+for (const modulo of modulos) {
+  for (const archivo of archivos(join(MODULOS, modulo))) {
+    const src = readFileSync(archivo, "utf8");
+    for (const [, spec] of src.matchAll(IMPORT_RE)) {
+      // Import relativo que sale del módulo hacia otro módulo hermano.
+      const m = spec.match(/(?:\.\.\/)+modules\/([a-z0-9-]+)\//i)
+             || spec.match(/^@\/modules\/([a-z0-9-]+)\//i);
+      if (m && m[1] !== modulo) {
+        infracciones.push(`${relative(RAIZ, archivo)} → importa el interior de "${m[1]}" (${spec})`);
+      }
+    }
+  }
+}
+
+if (infracciones.length) {
+  console.error("ADR-001: los módulos sólo pueden comunicarse por @vt/contracts.\n");
+  for (const i of infracciones) console.error("  ✗ " + i);
+  console.error(`\n${infracciones.length} infracción(es) de frontera.`);
+  process.exit(1);
+}
+console.log(`ADR-001 verificado: ${modulos.length} módulo(s) revisado(s), sin cruces de frontera.`);
