@@ -23,23 +23,48 @@ export interface MemStore {
 
 const now = () => new Date().toISOString();
 
-/** Fixtures del seed real (db/tests/seed-test-tenants.sql) — Org A / Org B. */
+/**
+ * Fixtures: las personas y organizaciones del PROTOTIPO C1 congelado
+ * (definicion/03_Ejecucion/C1_Diseno/C1_Prototipo_VS-01/prototipo.html — CONTEXTOS/NOMBRES),
+ * incluida la membresía REVOCADA para demostrar VT-IAM-RF-010 en vivo.
+ * Datos del corpus, no inventados (VT-SEC-SDLC-001: sintéticos en pruebas).
+ */
 export function seed(): MemStore {
   const s: MemStore = { organization: [], person: [], vt_identity: [], membership: [], need: [], challenge: [], audit_event: [] };
-  const mk = (name: string, kind: string, person: string) => {
-    const org = { id: randomUUID(), legal_name: name, kind, created_at: now() };
-    const per = { id: randomUUID(), full_name: person, created_at: now() };
-    const idn = { id: randomUUID(), person_id: per.id, created_at: now() };
-    const mem = { id: randomUUID(), vt_identity_id: idn.id, organization_id: org.id, role: "gestor_institucional", status: "active", valid_from: now(), valid_until: null };
-    s.organization.push(org); s.person.push(per); s.vt_identity.push(idn); s.membership.push(mem);
-    return { org, idn, mem, per };
+  const org = (legal_name: string, kind: string, eco: string | null) => {
+    const o = { id: randomUUID(), legal_name, kind, eco, created_at: now() };
+    s.organization.push(o); return o;
   };
-  const a = mk("Org A", "universidad", "Persona A");
-  const b = mk("Org B", "empresa", "Persona B");
-  s.need.push({ id: randomUUID(), organization_id: a.org.id, created_by: a.idn.id, title: "Necesidad privada de A", description: "Sólo A debe verla", original_text: "Sólo A debe verla", territory: null, status: "draft", visibility: "private", created_at: now(), updated_at: now() });
-  const nb = { id: randomUUID(), organization_id: b.org.id, created_by: b.idn.id, title: "Necesidad privada de B", description: "Sólo B debe verla", original_text: "Sólo B debe verla", territory: null, status: "draft", visibility: "private", created_at: now(), updated_at: now() };
-  s.need.push(nb);
-  s.challenge.push({ id: randomUUID(), organization_id: b.org.id, need_id: nb.id, created_by: b.idn.id, title: "Desafío privado de B", objective: null, scope: null, status: "draft", visibility: "private", created_at: now(), updated_at: now() });
+  const person = (full_name: string) => {
+    const p = { id: randomUUID(), full_name, created_at: now() };
+    const i = { id: randomUUID(), person_id: p.id, created_at: now() };
+    s.person.push(p); s.vt_identity.push(i); return i;
+  };
+  const member = (idn: Row, o: Row, role: string, status: "active" | "revoked" = "active") => {
+    const m = { id: randomUUID(), vt_identity_id: idn.id, organization_id: o.id, role, status, valid_from: now(), valid_until: null };
+    s.membership.push(m); return m;
+  };
+
+  const unach = org("Universidad Adventista de Chile", "universidad", "Ñuble");
+  const stn   = org("Secretaría Técnica Ñuble", "operador", "Ñuble");
+  const andes = org("Consultora Andes SpA", "empresa", null);
+  const agro  = org("Agrícola Las Vegas Ltda.", "empresa", "Ñuble");
+  const ubb   = org("Universidad del Biobío", "universidad", "Biobío");
+
+  const maria   = person("María Fuentes");   // caso crítico multi-membresía (Paquete §III.3)
+  const rodrigo = person("Rodrigo Pérez");
+  const carla   = person("Carla Muñoz");
+
+  member(maria, unach, "gestor_institucional");
+  member(maria, stn, "gestor_regional");
+  member(maria, andes, "gestor_institucional", "revoked"); // aparece deshabilitada; activarla → 403
+  member(rodrigo, agro, "representante_empresarial");
+  member(carla, ubb, "gestor_institucional");
+
+  // Necesidad de ejemplo del propio prototipo (placeholder de WF-05) para María/UnACh.
+  s.need.push({ id: randomUUID(), organization_id: unach.id, created_by: maria.id, title: "Pérdidas post-cosecha en productores de frambuesa", description: "Los productores pierden fruta porque no alcanzan a enfriarla ni a llevarla a tiempo al centro de acopio.", original_text: "Los productores pierden fruta porque no alcanzan a enfriarla ni a llevarla a tiempo al centro de acopio.", territory: "San Carlos", status: "draft", visibility: "private", created_at: now(), updated_at: now() });
+  // Necesidad de OTRA organización (Agrícola) — objetivo del test cross-tenant "aunque conozca su ID".
+  s.need.push({ id: randomUUID(), organization_id: agro.id, created_by: rodrigo.id, title: "Trazabilidad de origen en miel", description: "Sólo Agrícola Las Vegas debe verla", original_text: "Sólo Agrícola Las Vegas debe verla", territory: "Quillón", status: "draft", visibility: "private", created_at: now(), updated_at: now() });
   return s;
 }
 

@@ -31,7 +31,7 @@ const contexts = store.membership.map((m) => {
   const idn = store.vt_identity.find((i) => i.id === m.vt_identity_id)!;
   const per = store.person.find((p) => p.id === idn.person_id)!;
   const org = store.organization.find((o) => o.id === m.organization_id)!;
-  return { membershipId: m.id as string, organizationId: org.id as string, organizationName: org.legal_name as string, role: m.role as string, who: per.full_name as string, identityId: idn.id as string };
+  return { membershipId: m.id as string, organizationId: org.id as string, organizationName: org.legal_name as string, role: m.role as string, who: per.full_name as string, identityId: idn.id as string, ecosystemName: (org.eco as string) ?? null, revoked: m.status === "revoked" };
 });
 
 const err = (res: ServerResponse, status: number, code: string, message: string, correlationId: string) => {
@@ -81,10 +81,11 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     if (path === "/api/v1/contexts/actions/activate" && req.method === "POST") {
       const { membershipId } = await readBody(req);
       const c = contexts.find((x) => x.membershipId === membershipId);
-      if (!c) return err(res, 403, "VT_CONTEXT_INVALID", "Membresía inválida o revocada.", correlationId);
+      if (!c || c.revoked) return err(res, 403, "VT_CONTEXT_INVALID", "Membresía inválida o revocada.", correlationId);
       const sid = randomUUID();
       sessions.set(sid, { identityId: c.identityId, membershipId: c.membershipId, organizationId: c.organizationId, who: c.who, orgName: c.organizationName, role: c.role });
       res.setHeader("set-cookie", `vt_sid=${sid}; Path=/; HttpOnly; SameSite=Lax`);
+      store.audit_event.push({ id: store.audit_event.length + 1, organization_id: c.organizationId, actor_identity: c.identityId, event_type: "ContextSwitched", subject_type: "membership", subject_id: c.membershipId, performed_by_ai: false, detail: JSON.stringify({ subjectId: c.membershipId }), correlation_id: correlationId, occurred_at: new Date().toISOString() });
       return json(res, 200, { identityId: c.identityId, displayName: c.who, activeContext: { membershipId: c.membershipId, organizationId: c.organizationId, organizationName: c.organizationName, role: c.role } });
     }
 
@@ -108,6 +109,30 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     if (m && req.method === "PATCH") return json(res, 200, await needs.guardarBorrador(tx, ctx, m[1], await readBody(req)));
     m = /^\/api\/v1\/needs\/([a-f0-9-]+)\/actions\/convert$/.exec(path);
     if (m && req.method === "POST") return json(res, 201, await needs.convertirEnDesafio(tx, ctx, m[1], await readBody(req)));
+
+    // ── AI-01 (S-006) — adapter MOCK del contrato (VT-ES-0021: provider mock/adapter en VS-01).
+    // Las sugerencias son las del prototipo C1 congelado (contenido del corpus, no inventado).
+    m = /^\/api\/v1\/needs\/([a-f0-9-]+)\/actions\/structure-with-ai$/.exec(path);
+    if (m && req.method === "POST") {
+      if (req.headers["x-demo-ia-caida"] === "1")
+        return err(res, 503, "VT_AI_PROVIDER_UNAVAILABLE", "La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.", correlationId);
+      await needs.obtenerNecesidad(tx, ctx, m[1]); // valida existencia + tenant (404 si es ajena)
+      store.audit_event.push({ id: store.audit_event.length + 1, organization_id: s.organizationId, actor_identity: s.identityId, event_type: "AsistenciaIAUtilizada", subject_type: "need", subject_id: m[1], performed_by_ai: true, detail: JSON.stringify({ subjectId: m[1] }), correlation_id: correlationId, occurred_at: new Date().toISOString() });
+      return json(res, 200, { suggestions: [
+        { suggestionId: "sug-1", kind: "Síntesis del problema", text: "Productores de frambuesa del secano interior pierden parte de su cosecha por falta de frío y de logística de acopio en las primeras 48 horas." },
+        { suggestionId: "sug-2", kind: "Objetivo esperado", text: "Reducir la pérdida post-cosecha mediante una solución de acopio y enfriamiento compartida entre productores." },
+        { suggestionId: "sug-3", kind: "Antecedente faltante", text: "No se indica el volumen anual estimado ni el número de productores afectados." },
+        { suggestionId: "sug-4", kind: "Capacidad potencialmente necesaria", text: "Ingeniería en alimentos · logística · agronegocios. (No ejecuta matching todavía.)" },
+      ] });
+    }
+    m = /^\/api\/v1\/needs\/([a-f0-9-]+)\/actions\/apply-suggestion$/.exec(path);
+    if (m && req.method === "POST") {
+      const need = await needs.obtenerNecesidad(tx, ctx, m[1]);
+      const b = await readBody(req); // { suggestionId, finalText, disposition: applied|applied_edited|discarded }
+      const ev = b.disposition === "discarded" ? "SugerenciaDescartada" : b.disposition === "applied_edited" ? "SugerenciaAplicadaConEdicion" : "SugerenciaAplicada";
+      store.audit_event.push({ id: store.audit_event.length + 1, organization_id: s.organizationId, actor_identity: s.identityId, event_type: ev, subject_type: "need", subject_id: m[1], performed_by_ai: true, detail: JSON.stringify({ subjectId: m[1], suggestionId: b.suggestionId }), correlation_id: correlationId, occurred_at: new Date().toISOString() });
+      return json(res, 200, need);
+    }
     if (path === "/api/v1/challenges" && req.method === "GET") return json(res, 200, await challenges.listarDesafios(tx, ctx));
     m = /^\/api\/v1\/challenges\/([a-f0-9-]+)$/.exec(path);
     if (m && req.method === "GET") return json(res, 200, await challenges.obtenerDesafio(tx, ctx, m[1]));
@@ -134,7 +159,8 @@ createServer(async (req, res) => {
   if (path === "/" || path === "/index.html") return serveFile(res, join(REPO_ROOT, "apps/api/src/demo/index.html"));
   if (path === "/favicon.ico") { res.writeHead(204); return res.end(); }
   if (path === "/docs") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(SWAGGER); }
-  if (path === "/prototipo") return serveFile(res, join(WORKSPACE, "definicion/03_Ejecucion/C1_Diseno/C1_Prototipo_VS-01/prototipo.html"));
+  if (path === "/prototipo") return serveFile(res, join(REPO_ROOT, "apps/api/src/demo/prototipo-conectado.html")); // WF-01..10 contra la API real
+  if (path === "/prototipo-congelado") return serveFile(res, join(WORKSPACE, "definicion/03_Ejecucion/C1_Diseno/C1_Prototipo_VS-01/prototipo.html"));
   if (path === "/contracts/openapi.yaml") return serveFile(res, join(WORKSPACE, "specs/001-vs01/contracts/openapi.yaml"));
   if (path.startsWith("/design/")) return serveFile(res, safeJoin(join(WORKSPACE, "specs/001-vs01-ui/design"), path.slice(8)));
   res.writeHead(404); res.end("no existe");

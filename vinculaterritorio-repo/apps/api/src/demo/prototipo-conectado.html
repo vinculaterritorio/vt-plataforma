@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VS-01 · Prototipo conectado · VinculaTerritorio</title>
+<style>
+:root{
+  --azul:#2F6FED; --azul-050:#EAF1FF; --azul-700:#17324D;
+  --tinta:#101828; --gris:#667085; --linea:#D9E0E8; --fondo:#F4F6F8;
+  --verde:#128A7E; --verde-050:#EAF7F2; --ambar:#D98E04; --ambar-050:#FDF4E3;
+  --blanco:#fff; --rojo:#B42318; --rojo-050:#FEF3F2;
+  --r:10px; --r-sm:6px; --sombra:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.10);
+  --fuente:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--fuente);color:var(--tinta);background:#2b3038;font-size:14px;line-height:1.5}
+
+/* ---------- Chrome del prototipo (no forma parte del producto) ---------- */
+.chrome{position:sticky;top:0;z-index:50;background:#1d2229;color:#fff;padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #000}
+.chrome b{font-size:13px;letter-spacing:.02em}
+.chrome .tag{background:#333a44;border-radius:999px;padding:3px 9px;font-size:11px;color:#cfd6e0}
+.chrome select,.chrome button{font:inherit;font-size:12px;background:#2b323b;color:#fff;border:1px solid #444d59;border-radius:var(--r-sm);padding:5px 9px;cursor:pointer}
+.chrome button[aria-pressed="true"]{background:var(--azul);border-color:var(--azul)}
+.chrome .sp{flex:1}
+
+/* ---------- Marco de dispositivo ---------- */
+.marco{position:relative;margin:22px auto;background:var(--blanco);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45);transition:max-width .25s}
+.marco[data-vp="desktop"]{max-width:1180px}
+.marco[data-vp="movil"]{max-width:390px}
+
+/* ---------- Barra de contexto (WF-02/03: contexto siempre visible) ---------- */
+.ctxbar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--azul-700);color:#fff;flex-wrap:wrap}
+.ctxbar .marca{font-weight:700;letter-spacing:.02em}
+.ctxbar .chip{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
+  border-radius:999px;padding:5px 12px;font-size:12.5px;cursor:pointer;color:#fff}
+.ctxbar .chip:hover,.ctxbar .chip:focus-visible{background:rgba(255,255,255,.2)}
+.ctxbar .quien{margin-left:auto;font-size:12.5px;color:#cfe0ff}
+
+nav.tabs{display:flex;gap:2px;padding:0 10px;background:var(--blanco);border-bottom:1px solid var(--linea);overflow-x:auto}
+nav.tabs button{font:inherit;background:none;border:0;border-bottom:2px solid transparent;padding:12px 14px;color:var(--gris);cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-current="page"]{color:var(--azul);border-bottom-color:var(--azul);font-weight:600}
+
+main{padding:22px;background:var(--fondo);min-height:520px}
+.marco[data-vp="movil"] main{padding:14px}
+
+/* ---------- Componentes del design system ---------- */
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--gris);margin:0 0 18px}
+.card{background:var(--blanco);border:1px solid var(--linea);border-radius:var(--r);padding:18px;box-shadow:var(--sombra);margin-bottom:16px}
+.grid2{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.marco[data-vp="movil"] .grid2{grid-template-columns:1fr}
+label{display:block;font-weight:600;font-size:13px;margin:0 0 5px}
+.hint{font-weight:400;color:var(--gris);font-size:12px}
+input[type=text],textarea,select{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--linea);border-radius:var(--r-sm);background:#fff;color:var(--tinta)}
+input:focus,textarea:focus,select:focus,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.campo{margin-bottom:14px}
+.btn{font:inherit;font-weight:600;border-radius:var(--r-sm);padding:9px 15px;border:1px solid transparent;cursor:pointer}
+.btn-1{background:var(--azul);color:#fff}
+.btn-1:hover{background:#255ed6}
+.btn-2{background:#fff;color:var(--tinta);border-color:var(--linea)}
+.btn-2:hover{background:var(--fondo)}
+.btn-txt{background:none;border:0;color:var(--azul);font-weight:600;cursor:pointer;font:inherit;padding:9px 4px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:999px;text-transform:uppercase}
+.b-borrador{background:var(--ambar-050);color:var(--ambar)}
+.b-privado{background:var(--fondo);color:var(--gris)}
+.b-ok{background:var(--verde-050);color:var(--verde)}
+.b-azul{background:var(--azul-050);color:var(--azul)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--linea);font-size:13.5px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--gris)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--azul-050)}
+.vacio{text-align:center;padding:44px 20px;color:var(--gris)}
+.vacio .ico{font-size:30px;margin-bottom:8px}
+.alerta{border-radius:var(--r-sm);padding:11px 13px;font-size:13px;margin-bottom:14px;border:1px solid}
+.a-info{background:var(--azul-050);border-color:#c7dafd;color:var(--azul-700)}
+.a-ok{background:var(--verde-050);border-color:#bfe5dc;color:#0c6b61}
+.a-err{background:var(--rojo-050);border-color:#fbd3ce;color:var(--rojo)}
+.a-warn{background:var(--ambar-050);border-color:#f5dfae;color:#8a5b02}
+
+/* Panel IA — original vs sugerencia siempre distinguibles */
+.ia{border:1px solid #c7dafd;background:linear-gradient(180deg,#f7faff,#fff);border-radius:var(--r);padding:16px}
+.ia h3{margin:0 0 3px;font-size:14px;color:var(--azul-700)}
+.sug{border:1px dashed var(--azul);background:var(--azul-050);border-radius:var(--r-sm);padding:11px;margin:11px 0}
+.sug .et{font-size:10.5px;font-weight:700;color:var(--azul);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
+.orig{border-left:3px solid var(--gris);background:var(--fondo);padding:9px 11px;border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:13px}
+.orig .et{font-size:10.5px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+
+/* Stepper WF-08 */
+.stepper{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:18px}
+.stepper span{font-size:11.5px;padding:5px 11px;border-radius:999px;background:var(--fondo);color:var(--gris);border:1px solid var(--linea)}
+.stepper span[data-on]{background:var(--azul);color:#fff;border-color:var(--azul)}
+.stepper span[data-done]{background:var(--verde-050);color:var(--verde);border-color:#bfe5dc}
+
+/* Timeline WF-10 */
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 20px 26px;border-left:2px solid var(--linea)}
+.tl li:last-child{border-left-color:transparent;padding-bottom:0}
+.tl li::before{content:"";position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--azul);border:2px solid #fff;box-shadow:0 0 0 1px var(--linea)}
+.tl li[data-ia]::before{background:var(--verde)}
+.tl .cuando{font-size:11.5px;color:var(--gris)}
+
+/* Selector de contexto WF-02 */
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--linea);background:#fff;border-radius:var(--r);padding:14px;margin-bottom:10px;cursor:pointer;font:inherit}
+.opt:hover{border-color:var(--azul);background:var(--azul-050)}
+.opt[aria-checked="true"]{border-color:var(--azul);box-shadow:0 0 0 2px var(--azul-050)}
+.opt .ini{width:38px;height:38px;flex:0 0 38px;border-radius:9px;background:var(--azul-050);color:var(--azul);display:grid;place-items:center;font-weight:700}
+.opt .nom{font-weight:600}
+.opt .rol{color:var(--gris);font-size:12.5px}
+.opt[disabled]{opacity:.55;cursor:not-allowed;background:var(--fondo)}
+
+/* ---------- Combobox (lista controlada con búsqueda · WF-05) ---------- */
+.cbx{position:relative}
+.cbx input{padding-right:30px}
+.cbx input[aria-expanded="true"]{border-color:var(--azul)}
+.cbx input[aria-invalid="true"]{border-color:var(--rojo);background:var(--rojo-050)}
+.cbx input:disabled{background:var(--fondo);color:var(--gris);cursor:not-allowed}
+.cbx .caret{position:absolute;right:11px;top:10px;font-size:11px;color:var(--gris);pointer-events:none}
+.cbx ul{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:#fff;
+  border:1px solid var(--linea);border-radius:var(--r-sm);box-shadow:0 10px 28px rgba(16,24,40,.16);max-height:196px;overflow:auto}
+.cbx ul[hidden]{display:none}
+.cbx li{padding:8px 10px;border-radius:4px;font-size:13.5px;cursor:pointer}
+.cbx li:hover{background:var(--azul-050)}
+.cbx li[aria-selected="true"]{background:var(--azul-050);color:var(--azul-700);font-weight:600}
+.cbx li[aria-disabled="true"],.cbx li[aria-disabled="true"]:hover{color:var(--gris);cursor:not-allowed;background:none}
+.cbx li.sinres{color:var(--gris);cursor:default}
+.cbx li.sinres:hover{background:none}
+.err-campo{color:var(--rojo);font-size:12px;margin:5px 0 0}
+
+/* ---------- Velo compartido por Modal y Drawer ---------- */
+.velo{position:absolute;inset:0;z-index:60;background:rgba(16,24,40,.45);display:grid;place-items:center;padding:20px}
+.velo[hidden]{display:none}
+.hoja-cab{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
+.hoja-cab h2{flex:1;margin:0}
+.cerrar{background:none;border:0;font:inherit;font-size:16px;line-height:1;color:var(--gris);cursor:pointer;border-radius:var(--r-sm);padding:3px 8px}
+.cerrar:hover{background:var(--fondo);color:var(--tinta)}
+
+/* ---------- Modal ---------- */
+.modal{background:#fff;border-radius:var(--r);box-shadow:0 24px 60px rgba(16,24,40,.30);width:min(460px,100%);max-height:100%;overflow:auto;padding:20px}
+.modal ul{margin:8px 0 0;padding-left:18px;color:var(--gris);font-size:13px}
+.modal ul li{margin-bottom:4px}
+
+/* ---------- Drawer (hoja lateral en escritorio, inferior en móvil) ---------- */
+.drawer{position:absolute;top:0;right:0;bottom:0;z-index:70;width:min(360px,86%);background:#fff;border-left:1px solid var(--linea);
+  box-shadow:-14px 0 44px rgba(16,24,40,.20);padding:18px;overflow:auto;transform:translateX(100%);transition:transform .22s ease}
+.drawer[data-abierto]{transform:none}
+.drawer[hidden]{display:none}
+.marco[data-vp="movil"] .drawer{top:auto;left:0;width:auto;max-height:80%;border-left:0;border-top:1px solid var(--linea);
+  border-radius:14px 14px 0 0;transform:translateY(100%);box-shadow:0 -14px 44px rgba(16,24,40,.24)}
+.marco[data-vp="movil"] .drawer[data-abierto]{transform:none}
+
+/* ---------- Toast ---------- */
+.toasts{position:absolute;right:16px;bottom:16px;z-index:80;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.marco[data-vp="movil"] .toasts{left:12px;right:12px;bottom:12px;align-items:stretch}
+.toast{pointer-events:auto;display:flex;gap:9px;align-items:flex-start;max-width:340px;background:var(--azul-700);color:#fff;
+  border-radius:var(--r);padding:11px 13px;font-size:13px;box-shadow:0 12px 30px rgba(16,24,40,.28);animation:t-in .18s ease}
+.toast[data-t="ok"]{background:#0c6b61}
+.toast[data-t="err"]{background:var(--rojo)}
+.toast .ico{font-weight:700;opacity:.9}
+.toast .txt{flex:1}
+.toast button{background:none;border:0;color:inherit;opacity:.75;cursor:pointer;font:inherit;padding:0 2px}
+.toast button:hover{opacity:1}
+@keyframes t-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- Loading / Skeleton ---------- */
+.sk{height:11px;margin:0 0 9px;border-radius:6px;background:linear-gradient(90deg,#e9edf3 25%,#dfe5ee 37%,#e9edf3 63%);
+  background-size:400% 100%;animation:sk 1.4s ease infinite}
+.sk-t{height:15px;width:46%;margin-bottom:12px}
+.sk-l2{width:90%}
+.sk-l3{width:68%}
+.sk-bloque{border:1px dashed var(--linea);border-radius:var(--r-sm);padding:12px;margin:11px 0}
+@keyframes sk{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.btn[data-cargando]{position:relative;color:transparent !important;pointer-events:none}
+.btn[data-cargando]:disabled{opacity:1}
+.btn[data-cargando]::after{content:"";position:absolute;top:50%;left:50%;width:15px;height:15px;margin:-8px 0 0 -8px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.45);border-top-color:#fff;animation:giro .7s linear infinite}
+.btn-2[data-cargando]::after{border-color:rgba(16,24,40,.22);border-top-color:var(--tinta)}
+@keyframes giro{to{transform:rotate(1turn)}}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:reduce){
+  .sk,.toast,.btn[data-cargando]::after{animation:none}
+  .drawer{transition:none}
+}
+
+/* Pie de trazabilidad de cada pantalla (ayuda de revisión del gate) */
+.traza{margin-top:18px;border-top:1px dashed var(--linea);padding-top:10px;font-size:11.5px;color:var(--gris)}
+.traza code{background:var(--fondo);border:1px solid var(--linea);border-radius:4px;padding:1px 5px;font-size:11px}
+.oculto{display:none !important}
+.login{max-width:390px;margin:34px auto}
+.login .marca{font-size:26px;font-weight:800;color:var(--azul);letter-spacing:-.02em;text-align:center}
+.login .lema{text-align:center;color:var(--gris);margin:4px 0 22px}
+</style>
+</head>
+<body>
+
+<div class="chrome">
+  <b>VS-01 · Prototipo CONECTADO a la API</b>
+  <span class="tag">WF-01 → WF-10</span>
+  <label class="tag" style="display:flex;gap:6px;align-items:center">Persona
+    <select id="persona" aria-label="Identidad simulada"><option>— inicia sesión —</option></select>
+  </label>
+  <span class="sp"></span>
+  <button id="vp-desktop" aria-pressed="true">Escritorio</button>
+  <button id="vp-movil" aria-pressed="false">Móvil</button>
+  <button id="ia-off" aria-pressed="false" title="Simula la caída del servicio de IA">IA caída</button>
+</div>
+
+<div class="marco" data-vp="desktop" id="marco">
+
+  <!-- barra de contexto: oculta antes de autenticar -->
+  <div class="ctxbar oculto" id="ctxbar">
+    <span class="marca">VinculaTerritorio</span>
+    <button class="chip" id="chip-ctx" aria-haspopup="true">
+      <span id="chip-org">—</span> · <span id="chip-rol" style="opacity:.85">—</span>
+      <span aria-hidden="true">▾</span>
+    </button>
+    <span class="quien" id="quien">—</span>
+  </div>
+
+  <nav class="tabs oculto" id="tabs" aria-label="Navegación principal">
+    <button data-ir="home" aria-current="page">Inicio</button>
+    <button data-ir="lista">Necesidades y desafíos</button>
+    <button data-ir="admin" id="tab-admin">Administración</button>
+  </nav>
+
+  <main id="main">
+
+    <!-- ============ WF-01 · LOGIN ============ -->
+    <section data-p="login">
+      <div class="login">
+        <div class="marca">VinculaTerritorio</div>
+        <p class="lema">De la necesidad territorial a la evidencia de impacto</p>
+        <div class="card">
+          <div class="alerta a-err oculto" id="err-login">No fue posible iniciar sesión. Verifica tus datos e inténtalo nuevamente.</div>
+          <div class="alerta a-warn oculto" id="err-exp">Tu sesión expiró por inactividad. Vuelve a ingresar para continuar.</div>
+          <div class="campo">
+            <label for="correo">Correo institucional</label>
+            <input type="text" id="correo" value="m.gestor@unach.cl" autocomplete="username">
+          </div>
+          <div class="campo">
+            <label for="clave">Contraseña</label>
+            <input type="text" id="clave" value="••••••••" autocomplete="current-password">
+          </div>
+          <div class="fila" style="margin-top:6px">
+            <button class="btn btn-1" id="btn-entrar">Iniciar sesión</button>
+            <button class="btn btn-2" id="btn-sso">Acceso institucional</button>
+          </div>
+          <p class="hint" style="margin:14px 0 0">
+            Tus datos se tratan conforme a la política de privacidad. La sesión se cierra automáticamente por inactividad.
+          </p>
+          <div class="fila" style="margin-top:8px">
+            <button class="btn-txt" id="sim-err">Simular error</button>
+            <button class="btn-txt" id="sim-exp">Simular sesión expirada</button>
+          </div>
+        </div>
+        <p class="traza">
+          <b>WF-01 · Login.</b> Sin complejidad de Auth0 visible, operable por teclado, sin exponer información interna.
+          Requisitos: <code>VT-INT-IAM-001</code> <code>VT-SEC-API-001</code>
+        </p>
+      </div>
+    </section>
+
+    <!-- ============ WF-02 · SELECCIÓN DE CONTEXTO ============ -->
+    <section data-p="contexto" class="oculto">
+      <h1>¿Desde dónde vas a trabajar?</h1>
+      <p class="sub">Selecciona la organización y función con la que actuarás. Esto no otorga permisos nuevos: activa los que ya tienes autorizados.</p>
+      <div class="card" role="radiogroup" aria-label="Contextos disponibles" id="lista-ctx"></div>
+      <div class="fila">
+        <button class="btn btn-1" id="btn-continuar">Continuar</button>
+        <span class="hint" id="ultimo-ctx"></span>
+      </div>
+      <p class="traza">
+        <b>WF-02 · Selección de contexto.</b> Sólo membresías activas; una membresía revocada aparece deshabilitada y no es utilizable;
+        el backend revalida la selección. Requisitos: <code>VT-UX-CTX-001</code> <code>VT-UX-CTX-002</code>
+        <code>VT-IAM-RF-002</code> <code>VT-IAM-RF-011</code>
+      </p>
+    </section>
+
+    <!-- ============ WF-03 · INICIO / MI TRABAJO ============ -->
+    <section data-p="home" class="oculto">
+      <h1>Hola, <span id="saludo-nombre">—</span></h1>
+      <p class="sub">Estás trabajando como <b id="saludo-ctx">—</b>. Sólo verás información de este contexto.</p>
+      <div class="grid2">
+        <div>
+          <div class="card">
+            <h2>Acciones rápidas</h2>
+            <div class="fila">
+              <button class="btn btn-1" data-ir="nueva">Registrar necesidad</button>
+              <button class="btn btn-2" id="btn-continuar-borrador">Continuar borrador</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Mi trabajo reciente</h2>
+            <div id="home-vacio" class="vacio">
+              <div class="ico" aria-hidden="true">🗂️</div>
+              <p>Aún no existen necesidades registradas en este contexto.</p>
+              <button class="btn btn-1" data-ir="nueva">Registrar primera necesidad</button>
+            </div>
+            <table id="home-tabla" class="oculto">
+              <thead><tr><th>Título</th><th>Tipo</th><th>Estado</th></tr></thead>
+              <tbody id="home-filas"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h2>Tu contexto</h2>
+            <p style="margin:0 0 4px"><b id="panel-org">—</b></p>
+            <p class="hint" style="margin:0 0 10px" id="panel-rol">—</p>
+            <span class="badge b-azul" id="panel-eco">—</span>
+            <p class="hint" style="margin:12px 0 0">Cambiar de contexto recalcula tus permisos efectivos.</p>
+            <button class="btn btn-2" style="margin-top:10px;width:100%" data-ir="contexto">Cambiar contexto</button>
+          </div>
+        </div>
+      </div>
+      <p class="traza">
+        <b>WF-03 · Inicio / Mi trabajo.</b> Contexto activo visible, sin áreas para las que no hay permiso, empty state con acción.
+        Requisitos: <code>VT-UX-IAM-001</code> <code>VT-SEC-TEN-001</code>
+      </p>
+    </section>
+
+    <!-- ============ WF-04 · LISTA ============ -->
+    <section data-p="lista" class="oculto">
+      <h1>Necesidades y desafíos</h1>
+      <p class="sub">Sólo se muestran los registros del contexto activo.</p>
+      <div class="card">
+        <div class="fila" style="margin-bottom:14px">
+          <input type="text" id="buscar" placeholder="Buscar por título…" style="max-width:260px" aria-label="Buscar">
+          <select id="filtro" aria-label="Filtrar por tipo" style="max-width:190px">
+            <option value="todos">Todos</option>
+            <option value="Necesidad">Necesidades</option>
+            <option value="Desafío">Desafíos</option>
+          </select>
+          <span class="sp" style="flex:1"></span>
+          <button class="btn btn-1" data-ir="nueva">Nueva necesidad</button>
+        </div>
+        <div id="lista-vacia" class="vacio">
+          <div class="ico" aria-hidden="true">🗂️</div>
+          <p>Aún no existen necesidades registradas en este contexto.</p>
+          <button class="btn btn-1" data-ir="nueva">Registrar primera necesidad</button>
+        </div>
+        <table id="lista-tabla" class="oculto">
+          <thead><tr><th>Título</th><th>Tipo</th><th>Estado</th><th>Visibilidad</th><th>Creado</th></tr></thead>
+          <tbody id="lista-filas"></tbody>
+        </table>
+      </div>
+      <p class="traza"><b>WF-04 · Lista.</b> Filtros, búsqueda y empty state. Requisitos: <code>VT-M03-RF-001</code> <code>VT-SEC-TEN-001</code></p>
+    </section>
+
+    <!-- ============ WF-05 · NUEVA NECESIDAD ============ -->
+    <section data-p="nueva" class="oculto">
+      <h1>Registrar una necesidad</h1>
+      <p class="sub">Guardar no publica. La necesidad queda privada de tu organización hasta que decidas otra cosa.</p>
+      <div class="alerta a-ok oculto" id="ok-guardado">Borrador guardado. Puedes continuar más tarde desde “Mi trabajo”.</div>
+      <div class="card">
+        <div class="campo">
+          <label for="n-titulo">Título <span class="hint">— describe el problema en una frase</span></label>
+          <input type="text" id="n-titulo" placeholder="Ej.: Pérdidas post-cosecha en productores de frambuesa">
+        </div>
+        <div class="campo">
+          <label for="n-desc">Descripción <span class="hint">— cuéntalo con tus palabras; la IA puede ayudarte a estructurarlo después</span></label>
+          <textarea id="n-desc" rows="5" placeholder="Describe la situación, a quiénes afecta y qué se ha intentado…"></textarea>
+        </div>
+        <div class="campo">
+          <label for="n-org">Organización solicitante</label>
+          <input type="text" id="n-org" disabled>
+          <p class="hint" style="margin:5px 0 0">Se deriva de tu contexto activo. No se solicita información que ya tenemos.</p>
+        </div>
+        <div class="campo">
+          <label for="n-terr">Territorio <span class="hint">— opcional; escribe para buscar</span></label>
+          <div class="cbx" id="cbx-terr">
+            <input type="text" id="n-terr" role="combobox" aria-expanded="false" aria-controls="n-terr-lista"
+                   aria-autocomplete="list" aria-describedby="n-terr-ayuda" autocomplete="off" placeholder="Ej.: Chillán">
+            <span class="caret" aria-hidden="true">▾</span>
+            <ul id="n-terr-lista" role="listbox" aria-label="Territorios del ecosistema" hidden></ul>
+          </div>
+          <p class="hint" id="n-terr-ayuda" style="margin:5px 0 0">Lista controlada del ecosistema activo. ↑ ↓ para recorrer, Enter para elegir, Esc para cerrar.</p>
+          <p class="err-campo oculto" id="n-terr-err">Selecciona un territorio de la lista o deja el campo vacío.</p>
+        </div>
+        <div class="campo">
+          <label for="n-conf">Confidencialidad inicial</label>
+          <select id="n-conf"><option>Privada de mi organización (recomendado)</option><option>Compartible con Secretaría Técnica</option></select>
+        </div>
+        <div class="fila">
+          <button class="btn btn-1" id="btn-guardar">Guardar borrador</button>
+          <button class="btn btn-2" id="btn-guardar-seguir">Guardar y estructurar con IA</button>
+          <button class="btn-txt" data-ir="lista">Cancelar</button>
+        </div>
+      </div>
+      <p class="traza">
+        <b>WF-05 · Nueva necesidad.</b> Formulario progresivo, organización derivada del contexto, visibilidad privada por defecto,
+        guardar ≠ publicar. Requisitos: <code>VT-M03-RF-001</code> <code>VT-UX-FRM-002</code> <code>VT-SEC-DAT-001</code>
+      </p>
+    </section>
+
+    <!-- ============ WF-07 + WF-06 · DETALLE CON PANEL IA ============ -->
+    <section data-p="detalle" class="oculto">
+      <div class="fila" style="margin-bottom:6px">
+        <h1 style="margin:0" id="d-titulo">—</h1>
+        <span class="badge b-borrador">Borrador</span>
+        <span class="badge b-privado">Privada</span>
+      </div>
+      <p class="sub">Creada por <span id="d-autor">—</span> · <span id="d-org">—</span></p>
+      <div class="grid2">
+        <div>
+          <div class="card">
+            <h2>Descripción original</h2>
+            <div class="orig"><div class="et">Información original — ingresada por la persona</div><span id="d-desc">—</span></div>
+            <div id="d-estructura" class="oculto" style="margin-top:16px">
+              <h2>Estructura resultante</h2>
+              <div id="d-estructura-cuerpo"></div>
+            </div>
+            <div class="fila" style="margin-top:16px">
+              <button class="btn btn-1" id="btn-convertir">Convertir en desafío</button>
+              <button class="btn btn-2" data-ir="historial">Ver historial</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="ia">
+            <h3>Asistencia para estructurar</h3>
+            <p class="hint" style="margin:0 0 10px">La IA propone; tú decides. Nada se incorpora solo.</p>
+            <div class="alerta a-warn oculto" id="ia-caida">
+              La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.
+            </div>
+            <button class="btn btn-1" id="btn-ia" style="width:100%">Ayúdame a estructurar esta necesidad</button>
+            <div id="ia-salida"></div>
+            <p class="hint" style="margin:12px 0 0">La IA sólo usa información que ya estás autorizado a ver.</p>
+          </div>
+        </div>
+      </div>
+      <p class="traza">
+        <b>WF-07 · Detalle · WF-06 · Asistencia IA.</b> Panel contextual (no chat genérico); original y sugerencia siempre distinguibles;
+        aplicar / editar / descartar; la indisponibilidad de IA no impide guardar.
+        Requisitos: <code>VT-AI-01-001</code> <code>VT-AI-01-003</code> <code>VT-AI-IAM-001</code> <code>VT-SEC-AI-001</code> <code>VT-AI-PRIV-001</code>
+      </p>
+    </section>
+
+    <!-- ============ WF-08 · CONVERSIÓN ============ -->
+    <section data-p="convertir" class="oculto">
+      <h1>Convertir en desafío</h1>
+      <p class="sub">Reutilizamos lo que ya registraste. La necesidad original se conserva y queda vinculada.</p>
+      <div class="stepper" id="stepper"></div>
+      <div class="card">
+        <div id="paso-cuerpo"></div>
+        <div class="fila" style="margin-top:16px">
+          <button class="btn btn-2" id="btn-atras">Atrás</button>
+          <button class="btn btn-1" id="btn-siguiente">Siguiente</button>
+        </div>
+      </div>
+      <p class="traza">
+        <b>WF-08 · Conversión Need → Challenge.</b> Stepper de 7 pasos, reutiliza información, la Need original no se elimina,
+        relación trazable. Requisito: <code>VT-M03-RF-002</code>
+      </p>
+    </section>
+
+    <!-- ============ WF-09 · DETALLE DEL DESAFÍO ============ -->
+    <section data-p="desafio" class="oculto">
+      <div class="fila" style="margin-bottom:6px">
+        <h1 style="margin:0" id="c-titulo">—</h1>
+        <span class="badge b-borrador">Borrador</span>
+        <span class="badge b-privado">No publicado</span>
+      </div>
+      <p class="sub">Originado desde la necesidad <button class="btn-txt" style="padding:0" id="c-origen">—</button></p>
+      <div class="alerta a-info">Este desafío todavía no está publicado. El envío a revisión de admisibilidad estará disponible en el siguiente incremento.</div>
+      <div class="card" id="c-cuerpo"></div>
+      <div class="fila">
+        <button class="btn btn-2" data-ir="historial">Ver historial</button>
+        <button class="btn btn-2" id="c-volver">Volver a la necesidad</button>
+      </div>
+      <p class="traza">
+        <b>WF-09 · Detalle del desafío.</b> Estado, Need de origen, indicación explícita de no publicado.
+        Requisitos: <code>VT-M03-RF-002</code> <code>VT-M03-RF-003</code> <code>VT-SEC-VIS-001</code>
+      </p>
+    </section>
+
+    <!-- ============ WF-10 · HISTORIAL ============ -->
+    <section data-p="historial" class="oculto">
+      <h1>Historial y trazabilidad</h1>
+      <p class="sub">Eventos de negocio, no registros técnicos. No puede ser editado.</p>
+      <div class="card"><ul class="tl" id="tl"></ul></div>
+      <p class="traza">
+        <b>WF-10 · Historial.</b> Actor y fecha en cada evento; sugerencias aplicadas y descartadas quedan registradas; sin logs técnicos.
+        Requisitos: <code>VT-SEC-AUD-001</code> <code>VT-SEC-IAM-006</code>
+      </p>
+    </section>
+
+    <!-- ============ ESTADO DE PERMISO ============ -->
+    <section data-p="admin" class="oculto">
+      <h1>Administración</h1>
+      <div class="card">
+        <div class="alerta a-err" style="margin:0">
+          <b>No tienes permisos para esta área en el contexto actual.</b><br>
+          Estás actuando como <span id="perm-ctx">—</span>. Si necesitas acceso, solicítalo al administrador de tu organización.
+        </div>
+      </div>
+      <p class="traza">
+        <b>Permission State.</b> Las áreas no autorizadas no se ocultan silenciosamente cuando se accede por URL directa: se explican.
+        Requisitos: <code>VT-UX-ADM-001</code> <code>VT-SEC-TEN-001</code>
+      </p>
+    </section>
+
+  </main>
+
+  <!-- ====== Componentes transversales del design system: Modal, Drawer y Toast ====== -->
+
+  <div class="velo" id="velo-modal" hidden>
+    <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-t" aria-describedby="modal-c" tabindex="-1">
+      <div class="hoja-cab">
+        <h2 id="modal-t">—</h2>
+        <button class="cerrar" id="modal-x" aria-label="Cerrar sin confirmar">✕</button>
+      </div>
+      <div id="modal-c"></div>
+      <div class="fila" style="margin-top:16px;justify-content:flex-end">
+        <button class="btn btn-2" id="modal-no">Cancelar</button>
+        <button class="btn btn-1" id="modal-si">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="velo" id="velo-drawer" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-t" tabindex="-1" hidden>
+    <div class="hoja-cab">
+      <h2 id="drawer-t">Cambiar contexto</h2>
+      <button class="cerrar" id="drawer-x" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="hint" style="margin:0 0 12px">Sólo aparecen tus membresías. Cambiar de contexto recalcula los permisos que ya tienes autorizados; no otorga permisos nuevos.</p>
+    <div id="drawer-ctx"></div>
+    <button class="btn-txt" id="drawer-todos" style="padding-left:0">Abrir la pantalla completa de contextos</button>
+  </aside>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+"use strict";
+/* PROTOTIPO CONECTADO — mismo markup WF-01..10 del prototipo C1 congelado
+   (definicion/.../prototipo.html); este script sustituye el estado simulado por
+   la API real del arnés local (/api/v1/*): sesión por cookie, tenant derivado
+   del servidor, auditoría append-only y errores con envelope VT_*. */
+
+const $  = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const fmtF = iso => new Date(iso).toLocaleString("es-CL",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+
+const S = { persona:null, ctx:null, ctxs:[], needId:null, challengeId:null, iaCaida:false, editadas:{}, paso:0, pasoVals:{} };
+
+async function api(p,opt={}){
+  const headers = {"content-type":"application/json", ...(opt.headers||{})};
+  if (S.iaCaida) headers["x-demo-ia-caida"]="1";
+  const r = await fetch(p,{...opt,headers});
+  const body = await r.json().catch(()=>({}));
+  return {status:r.status, body};
+}
+
+/* ---------- navegación (idéntica al original) ---------- */
+function ir(p){
+  $$("section[data-p]").forEach(s=>s.classList.toggle("oculto", s.dataset.p!==p));
+  const enApp = !["login","contexto"].includes(p);
+  $("#ctxbar").classList.toggle("oculto", p==="login");
+  $("#tabs").classList.toggle("oculto", !enApp);
+  $$("nav.tabs button").forEach(b=>b.setAttribute("aria-current", b.dataset.ir===p?"page":"false"));
+  if(p==="home") pintarHome();
+  if(p==="lista") pintarLista();
+  if(p==="historial") pintarHistorial();
+  if(p==="admin") $("#perm-ctx").textContent = S.ctx ? `${S.ctx.role} en ${S.ctx.organizationName}` : "—";
+  $("#main").scrollIntoView({block:"start"});
+}
+
+/* ---------- design system transversal (igual que el original) ---------- */
+function toast(txt, tipo="info", ms=4600){
+  const t = document.createElement("div");
+  t.className = "toast"; t.dataset.t = tipo;
+  t.innerHTML = `<span class="ico" aria-hidden="true">${{ok:"✓",err:"!",info:"i"}[tipo]||"i"}</span><span class="txt"></span>`;
+  t.querySelector(".txt").textContent = txt;
+  const x = document.createElement("button");
+  x.type="button"; x.textContent="✕"; x.setAttribute("aria-label","Descartar aviso");
+  x.onclick = ()=>t.remove(); t.appendChild(x);
+  $("#toasts").appendChild(t); setTimeout(()=>t.remove(), ms); return t;
+}
+const FOCABLE='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+function atrapar(caja,ev){
+  if(ev.key!=="Tab")return;
+  const f=$$(FOCABLE,caja).filter(e=>e.offsetParent!==null||e===caja);
+  if(!f.length)return;
+  const a=f[0],z=f[f.length-1];
+  if(ev.shiftKey&&document.activeElement===a){ev.preventDefault();z.focus();}
+  else if(!ev.shiftKey&&document.activeElement===z){ev.preventDefault();a.focus();}
+}
+let modalSi=null,modalVolver=null;
+function abrirModal({titulo,cuerpo,confirmar="Confirmar",cancelar="Cancelar",onConfirmar}){
+  $("#modal-t").textContent=titulo; $("#modal-c").innerHTML=cuerpo;
+  $("#modal-si").textContent=confirmar; $("#modal-no").textContent=cancelar;
+  modalSi=onConfirmar||null; modalVolver=document.activeElement;
+  $("#velo-modal").hidden=false; $("#modal").focus();
+}
+function cerrarModal(){
+  if($("#velo-modal").hidden)return;
+  $("#velo-modal").hidden=true; modalSi=null;
+  if(modalVolver&&modalVolver.focus)modalVolver.focus();
+}
+let drawerVolver=null;
+function abrirDrawer(){
+  drawerVolver=document.activeElement; pintarDrawerCtx();
+  $("#velo-drawer").hidden=false;
+  const d=$("#drawer"); d.hidden=false;
+  requestAnimationFrame(()=>{d.dataset.abierto="1";d.focus();});
+}
+function cerrarDrawer(){
+  const d=$("#drawer"); if(d.hidden)return;
+  delete d.dataset.abierto; $("#velo-drawer").hidden=true;
+  setTimeout(()=>{d.hidden=true;},220);
+  if(drawerVolver&&drawerVolver.focus)drawerVolver.focus();
+}
+function esqueleto(n=3){
+  return `<div aria-hidden="true">`+Array.from({length:n},()=>
+    `<div class="sk-bloque"><div class="sk sk-t"></div><div class="sk"></div><div class="sk sk-l2"></div><div class="sk sk-l3"></div></div>`).join("")+`</div>`;
+}
+function cargando(btn,on){
+  if(on){btn.dataset.cargando="1";btn.setAttribute("aria-busy","true");btn.disabled=true;}
+  else{delete btn.dataset.cargando;btn.removeAttribute("aria-busy");btn.disabled=false;}
+}
+function combobox(caja,opciones,{err,alElegir}={}){
+  const input=$("input",caja),lista=$("ul",caja);
+  let visibles=[],activo=-1;
+  const abrir=()=>{lista.hidden=false;input.setAttribute("aria-expanded","true");};
+  const cerrar=()=>{lista.hidden=true;input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");activo=-1;};
+  function pintar(){
+    const q=input.value.trim().toLowerCase();
+    visibles=opciones.filter(o=>o.v.toLowerCase().includes(q));
+    lista.innerHTML="";
+    if(!visibles.length){const li=document.createElement("li");li.className="sinres";li.setAttribute("role","presentation");li.textContent="Sin resultados. Prueba con otro nombre.";lista.appendChild(li);return;}
+    visibles.forEach((o,i)=>{
+      const li=document.createElement("li");
+      li.id=input.id+"-op-"+i; li.setAttribute("role","option");
+      li.setAttribute("aria-selected",String(i===activo));
+      if(o.inactiva)li.setAttribute("aria-disabled","true");
+      li.textContent=o.v;
+      li.onmousedown=ev=>{ev.preventDefault();elegir(i);};
+      lista.appendChild(li);
+    });
+  }
+  function marcar(i){
+    activo=i;
+    $$('li[role="option"]',lista).forEach((li,j)=>li.setAttribute("aria-selected",String(j===i)));
+    const li=lista.children[i];
+    if(li){input.setAttribute("aria-activedescendant",li.id);li.scrollIntoView({block:"nearest"});}
+  }
+  function elegir(i){
+    const o=visibles[i]; if(!o||o.inactiva)return;
+    input.value=o.v; cerrar(); validar();
+    if(alElegir)alElegir(o);
+  }
+  function validar(){
+    const v=input.value.trim();
+    const ok=v===""||opciones.some(o=>!o.inactiva&&o.v.toLowerCase()===v.toLowerCase());
+    input.setAttribute("aria-invalid",String(!ok));
+    if(err)err.classList.toggle("oculto",ok);
+    return ok;
+  }
+  input.addEventListener("focus",()=>{abrir();pintar();});
+  input.addEventListener("input",()=>{activo=-1;abrir();pintar();});
+  input.addEventListener("blur",()=>{cerrar();validar();});
+  input.addEventListener("keydown",ev=>{
+    if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){
+      ev.preventDefault();
+      if(lista.hidden){abrir();pintar();}
+      const habil=visibles.map((o,i)=>o.inactiva?-1:i).filter(i=>i>=0);
+      if(!habil.length)return;
+      let pos=habil.indexOf(activo);
+      if(pos<0)pos=ev.key==="ArrowDown"?0:habil.length-1;
+      else pos=ev.key==="ArrowDown"?(pos+1)%habil.length:(pos-1+habil.length)%habil.length;
+      marcar(habil[pos]);
+    }else if(ev.key==="Enter"){
+      if(!lista.hidden&&activo>=0){ev.preventDefault();elegir(activo);}
+    }else if(ev.key==="Escape"){ if(!lista.hidden){ev.stopPropagation();cerrar();} }
+  });
+  return {validar,valor:()=>input.value.trim()};
+}
+const TERRITORIOS=[
+  {v:"Ñuble — Región"},{v:"Chillán"},{v:"Chillán Viejo"},{v:"Bulnes"},{v:"Quillón"},
+  {v:"San Carlos"},{v:"Coihueco"},{v:"Pinto"},{v:"Biobío — Región"},{v:"Concepción"},
+  {v:"Los Ángeles"},{v:"Sin definir todavía"},
+  {v:"Maule — Región (fuera del ecosistema activo)",inactiva:true}
+];
+
+/* ---------- WF-02: contextos desde la API (misma construcción para pantalla y drawer) ---------- */
+function opcionCtx(c,marcada,alElegir){
+  const b=document.createElement("button");
+  b.className="opt"; b.type="button"; b.setAttribute("role","radio");
+  b.setAttribute("aria-checked",String(!!marcada));
+  if(c.revoked){b.disabled=true;}
+  const ini=c.organizationName.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+  b.innerHTML=`<span class="ini" aria-hidden="true">${ini}</span>
+    <span><span class="nom">${c.organizationName}</span><br>
+    <span class="rol">${c.role.replace(/_/g," ")}${c.ecosystemName?" · Ecosistema "+c.ecosystemName:""}</span>
+    ${c.revoked?'<br><span class="badge b-privado" style="margin-top:6px">Revocada — no utilizable</span>':""}</span>`;
+  b.onclick=()=>{ if(c.revoked)return; alElegir(c,b); };
+  return b;
+}
+function ctxsDePersona(){ return S.ctxs.filter(c=>c.who===S.persona); }
+let seleccion=null;
+function pintarContextos(){
+  const cont=$("#lista-ctx"); cont.innerHTML="";
+  const lista=ctxsDePersona();
+  lista.forEach((c,i)=>{
+    cont.appendChild(opcionCtx(c,!c.revoked&&i===0,(sel,b)=>{
+      seleccion=sel;
+      $$(".opt",cont).forEach(o=>o.setAttribute("aria-checked","false"));
+      b.setAttribute("aria-checked","true");
+    }));
+  });
+  seleccion=lista.find(c=>!c.revoked)||null;
+  $("#ultimo-ctx").textContent=lista.length>1?"Último contexto utilizado: "+lista[0].organizationName:"Tienes una sola membresía; igualmente queda visible.";
+}
+async function activar(sel){
+  const r=await api("/api/v1/contexts/actions/activate",{method:"POST",body:JSON.stringify({membershipId:sel.membershipId})});
+  if(r.status!==200){ toast(`${r.body.error?.code}: ${r.body.error?.message}`,"err"); return false; }
+  S.ctx={...r.body.activeContext, ecosystemName:sel.ecosystemName, who:r.body.displayName};
+  $("#chip-org").textContent=S.ctx.organizationName;
+  $("#chip-rol").textContent=S.ctx.role.replace(/_/g," ");
+  $("#quien").textContent=S.ctx.who;
+  $("#saludo-nombre").textContent=S.ctx.who.split(" ")[0];
+  $("#saludo-ctx").textContent=`${S.ctx.role.replace(/_/g," ")} · ${S.ctx.organizationName}`;
+  $("#panel-org").textContent=S.ctx.organizationName;
+  $("#panel-rol").textContent=S.ctx.role.replace(/_/g," ");
+  $("#panel-eco").textContent=S.ctx.ecosystemName?"Ecosistema "+S.ctx.ecosystemName:"—";
+  $("#n-org").value=S.ctx.organizationName;
+  $("#tab-admin").style.display = S.ctx.role==="gestor_regional" ? "" : "none";
+  return true;
+}
+function pintarDrawerCtx(){
+  const cont=$("#drawer-ctx"); cont.innerHTML="";
+  ctxsDePersona().forEach(c=>{
+    cont.appendChild(opcionCtx(c,!!(S.ctx&&c.membershipId===S.ctx.membershipId),async sel=>{
+      if(S.ctx&&sel.membershipId===S.ctx.membershipId){cerrarDrawer();return;}
+      if(await activar(sel)){
+        cerrarDrawer();
+        toast(`Contexto activo: ${sel.role.replace(/_/g," ")} en ${sel.organizationName}`,"ok");
+        ir("home");
+      }
+    }));
+  });
+}
+
+/* ---------- WF-03/04: listas desde la API (aisladas por tenant en el servidor) ---------- */
+async function registros(){
+  const [n,c]=await Promise.all([api("/api/v1/needs"),api("/api/v1/challenges")]);
+  const needs=(n.status===200?n.body:[]).map(x=>({id:x.id,titulo:x.title,estado:x.status,tipo:"Necesidad",ir:"detalle",cuando:fmtF(x.created_at)}));
+  const chals=(c.status===200?c.body:[]).map(x=>({id:x.id,titulo:x.title,estado:x.status,tipo:"Desafío",ir:"desafio",cuando:fmtF(x.created_at)}));
+  return [...needs,...chals];
+}
+const filaHTML=x=>`<tr data-ir="${x.ir}" data-id="${x.id}"><td>${x.titulo}</td><td>${x.tipo}</td><td><span class="badge b-borrador">${x.estado}</span></td></tr>`;
+async function pintarHome(){
+  const r=await registros();
+  $("#home-vacio").classList.toggle("oculto",r.length>0);
+  $("#home-tabla").classList.toggle("oculto",r.length===0);
+  const draft=r.find(x=>x.tipo==="Necesidad"&&x.estado==="draft");
+  $("#btn-continuar-borrador").disabled=!draft;
+  $("#btn-continuar-borrador").dataset.id=draft?draft.id:"";
+  $("#home-filas").innerHTML=r.map(filaHTML).join("");
+}
+async function pintarLista(){
+  const q=$("#buscar").value.toLowerCase(),f=$("#filtro").value;
+  const r=(await registros()).filter(x=>x.titulo.toLowerCase().includes(q)&&(f==="todos"||x.tipo===f));
+  $("#lista-vacia").classList.toggle("oculto",r.length>0);
+  $("#lista-tabla").classList.toggle("oculto",r.length===0);
+  $("#lista-filas").innerHTML=r.map(x=>
+    `<tr data-ir="${x.ir}" data-id="${x.id}"><td>${x.titulo}</td><td>${x.tipo}</td>
+     <td><span class="badge b-borrador">${x.estado}</span></td>
+     <td><span class="badge b-privado">Privada</span></td><td>${x.cuando}</td></tr>`).join("");
+}
+
+/* ---------- WF-07 + WF-06: detalle e IA contra la API ---------- */
+async function cargarNeed(id){
+  const r=await api("/api/v1/needs/"+id);
+  if(r.status!==200){ toast(`${r.body.error?.code}: ${r.body.error?.message}`,"err"); return false; }
+  S.needId=id; S.editadas={};
+  $("#d-titulo").textContent=r.body.title;
+  $("#d-desc").textContent=r.body.original_text||r.body.description;
+  $("#d-autor").textContent=S.ctx.who;
+  $("#d-org").textContent=S.ctx.organizationName;
+  $("#d-estructura-cuerpo").innerHTML=""; $("#d-estructura").classList.add("oculto");
+  $("#ia-salida").innerHTML=""; $("#ia-caida").classList.add("oculto");
+  return true;
+}
+async function cargarChallenge(id){
+  const r=await api("/api/v1/challenges/"+id);
+  if(r.status!==200){ toast(`${r.body.error?.code}: ${r.body.error?.message}`,"err"); return false; }
+  S.challengeId=id;
+  $("#c-titulo").textContent=r.body.title;
+  $("#c-origen").textContent=r.body.need_id?"la necesidad de origen":"(creación directa)";
+  $("#c-origen").dataset.needId=r.body.need_id||"";
+  $("#c-cuerpo").innerHTML=`
+    <p><b>Objetivo:</b> ${r.body.objective??"—"}</p>
+    <p><b>Alcance:</b> ${r.body.scope??"—"}</p>
+    <p><b>Organización responsable:</b> ${S.ctx.organizationName}</p>
+    <p><b>Responsable:</b> ${S.ctx.who}</p>
+    <p><b>Confidencialidad:</b> privada — no publicado</p>`;
+  return true;
+}
+function pintarIA(sugs){
+  const cont=$("#ia-salida"); cont.innerHTML="";
+  sugs.forEach(s=>{
+    const d=document.createElement("div"); d.className="sug";
+    d.innerHTML=`<div class="et">Sugerencia IA — generada por VinculaTerritorio</div>
+      <b>${s.kind}</b><p style="margin:5px 0 9px">${s.text}</p>
+      <div class="fila">
+        <button class="btn btn-1" data-a="ap" style="padding:6px 12px">Aplicar</button>
+        <button class="btn btn-2" data-a="ed" style="padding:6px 12px">Editar</button>
+        <button class="btn-txt" data-a="de">Descartar</button>
+      </div>`;
+    d.querySelector('[data-a="ap"]').onclick=async()=>{
+      // UI-06: si la persona editó, se aplica EL TEXTO EDITADO y se registra "con edición".
+      const ta=d.querySelector("textarea");
+      const finalText=ta?ta.value:s.text;
+      const editada=!!ta&&ta.value!==s.text;
+      const r=await api(`/api/v1/needs/${S.needId}/actions/apply-suggestion`,{method:"POST",
+        body:JSON.stringify({suggestionId:s.suggestionId,finalText,disposition:editada?"applied_edited":"applied"})});
+      if(r.status!==200){ toast(`${r.body.error?.code}`,"err"); return; }
+      $("#d-estructura-cuerpo").insertAdjacentHTML("beforeend",
+        `<div class="sug" style="border-style:solid"><div class="et">Aplicado ${editada?"con edición":""} desde sugerencia IA</div><b>${s.kind}</b><p style="margin:5px 0 0">${finalText}</p></div>`);
+      $("#d-estructura").classList.remove("oculto");
+      toast(`Sugerencia aplicada${editada?" con edición":""}: ${s.kind}`,"ok");
+      d.remove();
+    };
+    d.querySelector('[data-a="ed"]').onclick=()=>{
+      const t=document.createElement("textarea"); t.rows=3; t.value=s.text;
+      d.querySelector("p").replaceWith(t); t.focus();
+    };
+    d.querySelector('[data-a="de"]').onclick=async()=>{
+      await api(`/api/v1/needs/${S.needId}/actions/apply-suggestion`,{method:"POST",
+        body:JSON.stringify({suggestionId:s.suggestionId,finalText:null,disposition:"discarded"})});
+      toast(`Sugerencia descartada: ${s.kind}`,"info");
+      d.remove();
+    };
+    cont.appendChild(d);
+  });
+}
+
+/* ---------- WF-08: stepper → POST convert ---------- */
+const PASOS=["Problema","Objetivo","Alcance","Actores","Territorio","Confidencialidad","Revisión"];
+function pintarPaso(){
+  $("#stepper").innerHTML=PASOS.map((p,i)=>
+    `<span ${i===S.paso?'data-on':''} ${i<S.paso?'data-done':''}>${i+1}. ${p}</span>`).join("");
+  const cuerpo=$("#paso-cuerpo");
+  if(S.paso===PASOS.length-1){
+    cuerpo.innerHTML=`<h2>Revisión</h2>
+      <div class="alerta a-info">Al confirmar se crea un <b>desafío en borrador</b> mediante <code style="font-size:12px">POST /needs/{id}/actions/convert</code>. La necesidad original se conserva y queda vinculada.</div>
+      <p><b>Título:</b> ${$("#d-titulo").textContent}</p>
+      <p><b>Organización:</b> ${S.ctx.organizationName}</p>
+      <p><b>Visibilidad:</b> privada — no se publica</p>`;
+    $("#btn-siguiente").textContent="Crear desafío en borrador";
+  }else{
+    const def={0:$("#d-desc").textContent,1:"Reducir la pérdida post-cosecha con acopio compartido.",2:"Comuna de Chillán y alrededores.",
+               3:"Productores de frambuesa · municipio · universidad.",4:"Ñuble",5:"Privada de mi organización"}[S.paso];
+    cuerpo.innerHTML=`<h2>${PASOS[S.paso]}</h2>
+      <p class="hint">Reutilizado de la necesidad. Puedes ajustarlo.</p>
+      <textarea rows="4" id="paso-txt">${S.pasoVals[S.paso]??def??""}</textarea>`;
+    $("#btn-siguiente").textContent="Siguiente";
+  }
+  $("#btn-atras").disabled=S.paso===0;
+}
+async function crearDesafio(){
+  const r=await api(`/api/v1/needs/${S.needId}/actions/convert`,{method:"POST",
+    body:JSON.stringify({objective:S.pasoVals[1]??null,scope:S.pasoVals[2]??null})});
+  if(r.status!==201){ toast(`${r.body.error?.code}: ${r.body.error?.message}`,"err"); return; }
+  toast("Desafío en borrador creado. La necesidad original se conserva.","ok");
+  await cargarChallenge(r.body.id);
+  ir("desafio");
+}
+
+/* ---------- WF-10: historial desde la auditoría real ---------- */
+async function pintarHistorial(){
+  const fuentes=[];
+  if(S.needId)fuentes.push(api("/api/v1/audit/need/"+S.needId));
+  if(S.challengeId)fuentes.push(api("/api/v1/audit/challenge/"+S.challengeId));
+  const rs=await Promise.all(fuentes);
+  const evs=rs.flatMap(r=>r.status===200?r.body:[]).sort((a,b)=>a.occurredAt.localeCompare(b.occurredAt));
+  const NOMBRE={NeedCreated:"Necesidad creada en estado borrador",NeedUpdated:"Borrador guardado",NeedConverted:"Necesidad convertida en desafío",
+    ChallengeCreated:"Desafío en borrador creado",ContextSwitched:"Contexto activado",AsistenciaIAUtilizada:"Asistencia IA utilizada para estructurar",
+    SugerenciaAplicada:"Sugerencia IA aplicada",SugerenciaAplicadaConEdicion:"Sugerencia IA aplicada con edición",SugerenciaDescartada:"Sugerencia IA descartada"};
+  $("#tl").innerHTML=evs.map(e=>
+    `<li ${e.performedByAi?"data-ia":""}><b>${NOMBRE[e.eventType]??e.eventType}</b><br><span class="cuando">${e.actorDisplayName??"—"} · ${fmtF(e.occurredAt)}${e.performedByAi?" · con IA":""}</span></li>`).join("")
+    || `<li>Sin eventos todavía. (El historial es la auditoría real del servidor, no un registro local.)</li>`;
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener("click",async ev=>{
+  const t=ev.target.closest("[data-ir]");
+  if(!t)return;
+  const destino=t.dataset.ir;
+  if(destino==="detalle"&&t.dataset.id){ if(await cargarNeed(t.dataset.id)) ir("detalle"); return; }
+  if(destino==="desafio"&&t.dataset.id){ if(await cargarChallenge(t.dataset.id)) ir("desafio"); return; }
+  ir(destino);
+});
+$("#modal-x").onclick=$("#modal-no").onclick=cerrarModal;
+$("#modal-si").onclick=()=>{const f=modalSi;cerrarModal();if(f)f();};
+$("#velo-modal").onclick=ev=>{if(ev.target===$("#velo-modal"))cerrarModal();};
+$("#modal").addEventListener("keydown",ev=>atrapar($("#modal"),ev));
+$("#drawer-x").onclick=$("#velo-drawer").onclick=cerrarDrawer;
+$("#drawer").addEventListener("keydown",ev=>atrapar($("#drawer"),ev));
+$("#drawer-todos").onclick=()=>{cerrarDrawer();pintarContextos();ir("contexto");};
+document.addEventListener("keydown",ev=>{
+  if(ev.key!=="Escape")return;
+  if(!$("#velo-modal").hidden)cerrarModal();
+  else if(!$("#drawer").hidden)cerrarDrawer();
+});
+const cbxTerritorio=combobox($("#cbx-terr"),TERRITORIOS,{err:$("#n-terr-err")});
+
+$("#btn-entrar").onclick=$("#btn-sso").onclick=async()=>{
+  $("#err-login").classList.add("oculto");$("#err-exp").classList.add("oculto");
+  const r=await api("/api/v1/contexts");
+  if(r.status!==200){$("#err-login").classList.remove("oculto");return;}
+  S.ctxs=r.body;
+  const sel=$("#persona");
+  if(!sel.dataset.cargado){
+    sel.innerHTML="";
+    [...new Set(S.ctxs.map(c=>c.who))].forEach(w=>{
+      const o=document.createElement("option");o.value=w;
+      const n=S.ctxs.filter(c=>c.who===w).length;
+      o.textContent=w+(n>1?" (multi-membresía)":"");
+      sel.appendChild(o);
+    });
+    sel.dataset.cargado="1";
+  }
+  S.persona=sel.value;
+  pintarContextos(); ir("contexto");
+};
+$("#sim-err").onclick=()=>{$("#err-login").classList.remove("oculto");$("#err-exp").classList.add("oculto");};
+$("#sim-exp").onclick=()=>{$("#err-exp").classList.remove("oculto");$("#err-login").classList.add("oculto");};
+
+$("#btn-continuar").onclick=async()=>{ if(seleccion&&await activar(seleccion)) ir("home"); };
+$("#chip-ctx").onclick=abrirDrawer;
+
+$("#btn-guardar").onclick=$("#btn-guardar-seguir").onclick=async ev=>{
+  const botonId=ev.currentTarget.id; // capturar ANTES de await: currentTarget es null tras el dispatch
+  if(!cbxTerritorio.validar()){$("#n-terr").focus();toast("Revisa el territorio antes de guardar.","err");return;}
+  const title=$("#n-titulo").value.trim()||"Pérdidas post-cosecha en productores de frambuesa";
+  const description=$("#n-desc").value.trim()||"Los productores pierden fruta porque no alcanzan a enfriarla ni a llevarla a tiempo al centro de acopio.";
+  const r=await api("/api/v1/needs",{method:"POST",body:JSON.stringify({title,description,territory:cbxTerritorio.valor()||null})});
+  if(r.status!==201){toast(`${r.body.error?.code}: ${r.body.error?.message}`,"err");return;}
+  $("#ok-guardado").classList.remove("oculto");
+  S.challengeId=null;
+  await cargarNeed(r.body.id);
+  if(botonId==="btn-guardar-seguir"){
+    $("#ok-guardado").classList.add("oculto");
+    toast("Borrador guardado en el servidor. Nada se ha publicado.","ok");
+    ir("detalle");
+  }
+};
+$("#btn-continuar-borrador").onclick=async ev=>{
+  const id=ev.currentTarget.dataset.id;
+  if(id&&await cargarNeed(id)) ir("detalle");
+};
+
+$("#btn-ia").onclick=async ev=>{
+  const b=ev.currentTarget;
+  cargando(b,true);
+  $("#ia-salida").innerHTML=`<p class="sr" role="status">Generando sugerencias…</p>`+esqueleto();
+  const r=await api(`/api/v1/needs/${S.needId}/actions/structure-with-ai`,{method:"POST"});
+  cargando(b,false);
+  if(r.status===503){
+    $("#ia-caida").classList.remove("oculto");$("#ia-salida").innerHTML="";
+    toast(r.body.error?.message??"IA no disponible.","err");
+    return;
+  }
+  if(r.status!==200){$("#ia-salida").innerHTML="";toast(`${r.body.error?.code}`,"err");return;}
+  $("#ia-caida").classList.add("oculto");
+  pintarIA(r.body.suggestions);
+};
+
+$("#btn-convertir").onclick=()=>{S.paso=0;S.pasoVals={};pintarPaso();ir("convertir");};
+$("#btn-atras").onclick=()=>{const t=$("#paso-txt");if(t)S.pasoVals[S.paso]=t.value;if(S.paso>0){S.paso--;pintarPaso();}};
+$("#btn-siguiente").onclick=()=>{
+  const t=$("#paso-txt"); if(t)S.pasoVals[S.paso]=t.value;
+  if(S.paso<PASOS.length-1){S.paso++;pintarPaso();return;}
+  abrirModal({
+    titulo:"Crear el desafío en borrador",
+    cuerpo:`<p style="margin:0">Se creará un desafío en estado <b>borrador</b> a partir de “${$("#d-titulo").textContent}”.</p>
+      <ul>
+        <li>La necesidad original se conserva y queda vinculada.</li>
+        <li>Nada se publica: la visibilidad sigue siendo privada.</li>
+        <li>El envío a revisión de admisibilidad no forma parte de este incremento.</li>
+      </ul>`,
+    confirmar:"Crear desafío en borrador",
+    onConfirmar:crearDesafio
+  });
+};
+$("#c-origen").onclick=$("#c-volver").onclick=async()=>{ if(S.needId&&await cargarNeed(S.needId)) ir("detalle"); };
+
+$("#buscar").oninput=$("#filtro").onchange=pintarLista;
+$("#persona").onchange=e=>{
+  cerrarModal();cerrarDrawer();$("#toasts").innerHTML="";
+  S.persona=e.target.value;S.ctx=null;S.needId=S.challengeId=null;
+  pintarContextos(); ir("contexto");
+};
+$("#ia-off").onclick=e=>{S.iaCaida=!S.iaCaida;e.currentTarget.setAttribute("aria-pressed",String(S.iaCaida));};
+$("#vp-desktop").onclick=()=>{$("#marco").dataset.vp="desktop";$("#vp-desktop").setAttribute("aria-pressed","true");$("#vp-movil").setAttribute("aria-pressed","false");};
+$("#vp-movil").onclick=()=>{$("#marco").dataset.vp="movil";$("#vp-movil").setAttribute("aria-pressed","true");$("#vp-desktop").setAttribute("aria-pressed","false");};
+
+ir("login");
+
+</script>
+</body>
+</html>
