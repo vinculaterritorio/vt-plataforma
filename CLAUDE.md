@@ -10,6 +10,8 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 - Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`); las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
 - Specs vigentes: `specs/` (S-### citan VT-*). Modelo de datos destilado: `data/`. Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
 - El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md` (valida y/o construye interfaces vía Claude Design).
+- **Stack tecnológico rector:** `STACK_TECNOLOGICO_SAAS.docx` (raíz) — TypeScript end-to-end sobre GCP; sus decisiones del Anexo §12 no se cambian sin ADR/CR-VT. No introducir FastAPI/Python, Tailwind, Redis, DuckDB ni S3: evaluados y rechazados por evidencia el 27-08 (L-025).
+- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm --dir apps/api test` (7/7) · `pnpm run boundaries` · `pnpm run check:contrast` (39/39 AA) · `swagger-cli validate` del OpenAPI. Se ejecutan, no se declaran.
 
 ## Sistema visual
 
