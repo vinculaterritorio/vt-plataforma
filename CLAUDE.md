@@ -1,0 +1,63 @@
+# CLAUDE.md — VinculaTerritorio
+
+Instrucciones permanentes para cualquier agente o persona que trabaje en este repositorio.
+**Colocado en la raíz por orden del dueño (paquete de diseño 27-08-2026, L-021).** La consolidación F4 lo ampliará; no reemplazará estas reglas.
+
+## Gobernanza (resumen — texto rector en `gobernanza/PROMPT_ARRANQUE.md`)
+
+- `definicion/` es baseline congelado: **no se edita jamás**; discrepancias → `gobernanza/CONCILIACIONES.md`.
+- `vinculaterritorio-repo/` es la base final de código y evidencia (L-004). Los ADR viven en `vinculaterritorio-repo/docs/adr/`.
+- Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`); las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
+- Specs vigentes: `specs/` (S-### citan VT-*). Modelo de datos destilado: `data/`. Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
+- El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md` (valida y/o construye interfaces vía Claude Design).
+
+## Sistema visual
+
+- La fuente única de verdad es `vinculaterritorio-repo/packages/ui/src/styles/tokens.css` (espejo de diseño: `specs/001-vs01-ui/design/tokens/tokens.css`). No se define ningún color, tamaño, espaciado, radio, sombra ni duración fuera de ese archivo.
+- **Ningún componente escribe `--vt-p-*`** (primitivos) ni un literal de color. Solo consume `--vt-sem-*`, `--vt-space-*`, `--vt-radius-*`, `--vt-font-*`, `--vt-motion-*`, `--vt-ease-*`, `--vt-density-*` y, excepcionalmente, `--vt-cmp-*`.
+- Un token nuevo de capa 3 (`--vt-cmp-*`) requiere justificación escrita en el PR: qué decisión irreductible representa y por qué no se deduce de la capa semántica.
+- La marca es conmutable por tenant (`--vt-tenant-brand-*`, once variables). El cobre (`--vt-sem-ai-*`) y los colores de feedback no lo son.
+- El espaciado se escribe por nombre (`var(--vt-space-lg)`), nunca `16px`.
+- Iconografía: **Lucide** (propuesta del dueño 27-08 por ausencia de set licenciado; ratificación pendiente — L-023). Los glifos de los previews son provisionales.
+- Orden de construcción de UI: `specs/001-vs01-ui/handoff/PLAN-DE-CONSTRUCCION.md` (tandas 0–5; Button fija el lenguaje de estados; Table se presupuesta como tres componentes).
+
+## Accesibilidad — no negociable
+
+- WCAG 2.2 AA: 4.5:1 texto, 3:1 bordes de control y estados. `pnpm run check:contrast` (en `vinculaterritorio-repo/`) debe pasar.
+- El color nunca es el único portador de significado: todo estado lleva además texto o forma (icono, subrayado, barra lateral, patrón).
+- Operable íntegramente por teclado. Orden de tabulación = orden visual.
+- Una fila de tabla accionable se activa mediante un **enlace o botón real** dentro de la celda de título. Nunca `onclick` sobre `<tr>`, nunca `tabindex` sobre elementos no interactivos.
+- El anillo de foco (`:focus-visible`) nunca se suprime. En contenedores con `overflow:hidden` se usa `.vt-focus-inset`.
+- Objetivos táctiles ≥44px bajo 768px. La densidad compact no existe en móvil.
+- Campos de contraseña `type="password"`. Etiquetas siempre visibles, nunca solo `placeholder`.
+- Todo componente nuevo pasa `axe` sin violaciones y tiene una prueba de recorrido por teclado.
+
+## Reglas de producto
+
+- **Guardar ≠ publicar.** Toda pantalla que guarde algo enuncia en texto quién puede verlo.
+- **Cambiar de contexto recalcula permisos ya autorizados; no otorga nuevos.** Tras conmutar contexto, la vista se revalida contra el servidor; nunca se asume continuidad de permisos. El `organizationId` jamás viaja del cliente como autoridad (ADR-026).
+- El combobox de contexto deshabilita opciones **según el ecosistema del contexto activo**, resuelto en tiempo de ejecución, no por una lista estática.
+- **Panel de IA**: el texto original y la sugerencia son siempre distinguibles (fondo, borde y subrayado punteado, no solo color). Nada se incorpora sin acción explícita. «Aplicar» toma el texto tal como quedó tras la edición de la persona, y el evento se registra como *aplicada con edición* cuando el texto difiere de la sugerencia original.
+- Los errores dicen **qué pasó y qué hacer**. Nunca stack traces, identificadores internos, nombres de servicio ni códigos sin traducción.
+- Multi-tenancy y RLS en toda tabla de dominio; toda query bajo `withTenantContext`; nada de PII en logs ni en `audit_event.detail` (`data/privacidad.md` §2).
+- Si un dato o una decisión no está en el brief, se marca `TBD` con la pregunta concreta que hay que responder. No se inventa.
+
+## Movimiento
+
+- Duraciones: `100ms` estados, `150ms` despliegue en sitio, `250ms` entrada de capa. Nada supera 250ms.
+- No se anima nunca: entrada de filas/celdas/valores de tabla, cambios de cifra, el reemplazo de skeleton por contenido, los badges de estado, el cambio de contexto.
+- `prefers-reduced-motion: reduce` está en el CSS base y no se contrarresta.
+
+## Antipatrones prohibidos
+
+Gradientes decorativos · sombras difusas sin borde · emojis como iconografía · texto gris claro sobre gris · más de un tono por estado en un badge · densidad única · modales para todo (el modal es solo para confirmar lo irreversible) · animación de entrada en contenido de datos · «AI sparkles» moradas.
+
+## Definición de terminado de un componente
+
+1. Los cinco estados interactivos: rest, hover, active, focus-visible, disabled. Y donde corresponda: loading, error, readonly.
+2. Las dos densidades, comfortable y compact.
+3. Los dos temas, claro y oscuro, verificados con `check:contrast`.
+4. Comportamiento responsive declarado en 1440 / 1024 / 390.
+5. Prueba de teclado y `axe` sin violaciones.
+6. Regla de uso escrita: «úsalo cuando… / no lo uses para…».
+7. Cero literales de color y cero `--vt-p-*` en el archivo del componente.

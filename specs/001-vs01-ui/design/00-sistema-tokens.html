@@ -1,0 +1,135 @@
+<!-- @dsCard group="Fundaciones" name="Sistema de tokens — 3 capas, claro/oscuro, contraste medido" -->
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sistema de tokens · VinculaTerritorio VS-01</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens/tokens.css">
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:40px 36px 64px}
+.mono{font-family:var(--vt-font-mono)}
+.k{font-family:var(--vt-font-mono);font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--vt-sem-text-tertiary);margin:0 0 4px}
+.lead{font-size:14.5px;line-height:1.6;color:var(--vt-sem-text-secondary);margin:0 0 18px;max-width:var(--vt-measure-prose)}
+.card{background:var(--vt-sem-bg-surface);border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-md);box-shadow:var(--vt-sem-elev-raised);padding:20px;margin-bottom:var(--vt-space-xl)}
+.ramp{display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:center;margin-bottom:10px}
+.ramp .n{font-family:var(--vt-font-mono);font-size:11.5px;color:var(--vt-sem-text-secondary)}
+.ramp .sw{display:flex;gap:2px}
+.ramp .sw i{flex:1;height:30px;border-radius:3px;display:block}
+.chip{font-family:var(--vt-font-mono);font-size:11.5px;font-weight:500;padding:5px 9px;border-radius:var(--vt-radius-xs);background:var(--vt-sem-bg-surface);border:var(--vt-border-hair) solid var(--vt-sem-border-default);color:var(--vt-sem-text-secondary)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:var(--vt-space-lg)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--vt-sem-text-tertiary);padding:9px 12px;border-bottom:var(--vt-border-hair) solid var(--vt-sem-border-default)}
+td{padding:9px 12px;border-bottom:var(--vt-border-hair) solid var(--vt-sem-border-subtle);font-size:13.5px;color:var(--vt-sem-text-secondary)}
+td.mono{font-size:11.5px}
+.btn{font-family:var(--vt-font-ui);font-size:13.5px;font-weight:600;min-height:var(--vt-density-control);border-radius:var(--vt-radius-sm);padding:8px 14px;cursor:pointer;border:var(--vt-border-hair) solid transparent}
+.btn-p{background:var(--vt-sem-int-rest);color:var(--vt-sem-int-on-fill);border-color:var(--vt-sem-int-hover)}
+.btn-s{background:var(--vt-sem-int-subtle-rest);color:var(--vt-sem-text-primary);border-color:var(--vt-sem-border-control)}
+.demo-focus{outline:var(--vt-ring-width) solid var(--vt-sem-focus-ring);outline-offset:var(--vt-ring-offset)}
+.dark{background:var(--vt-sem-bg-canvas);border:var(--vt-border-hair) solid var(--vt-sem-border-subtle);border-radius:var(--vt-radius-md);padding:18px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:var(--vt-radius-xs);border:var(--vt-border-hair) solid}
+</style></head><body><div class="wrap">
+
+<header style="border-bottom:var(--vt-border-thick) solid var(--vt-sem-text-primary);padding-bottom:20px;margin-bottom:30px">
+  <p class="k">VinculaTerritorio VS-01 · Sistema · implementación de «VS-02 01 Sistema de tokens.dc.html»</p>
+  <h1 style="font-size:34px;line-height:1.12;font-weight:700;letter-spacing:-.022em;margin:0 0 10px;color:var(--vt-sem-text-primary)">Tokens, fundaciones y reglas</h1>
+  <p class="lead">Tres capas explícitas — primitivo, tenant, semántico — más tipografía, espaciado, elevación, densidad, movimiento, foco y modo oscuro. Ningún componente consume un primitivo. Contraste medido con <span class="mono">check-contrast.mjs</span> sobre los hex reales: <b>39/39 pares en verde</b> tras una corrección respecto de la base (anillo de foco claro → marca-600; brand-500 medía 2.96:1 sobre lienzo).</p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+    <span class="chip">Marca: Cobre y grafito</span><span class="chip">Libre Franklin + IBM Plex Mono</span><span class="chip">Marca por tenant: sí</span><span class="chip">Oscuro: requisito de release</span><span class="chip">Iconos: Lucide (provisional, L-023)</span>
+  </div>
+</header>
+
+<section class="card">
+  <p class="k">Capa 1 · Primitivos — 6 rampas OkLCh de 11 pasos</p>
+  <p class="lead" style="margin-bottom:14px">El paso significa lo mismo en todas: 600 relleno interactivo, 700 texto sobre blanco, 300 texto sobre oscuro, 50/100 superficie teñida. Nadie escribe <span class="mono">--vt-p-*</span> en un componente.</p>
+  <div id="ramps"></div>
+</section>
+
+<section class="card">
+  <p class="k">Capa 2 · Semánticos — lo único que consume un componente</p>
+  <table>
+    <thead><tr><th>Token</th><th>Rol</th><th>Muestra</th></tr></thead>
+    <tbody id="sem"></tbody>
+  </table>
+</section>
+
+<div class="grid2">
+<section class="card">
+  <p class="k">Tipografía</p>
+  <p style="font-size:34px;font-weight:700;line-height:1.12;letter-spacing:-.022em;margin:0 0 6px;color:var(--vt-sem-text-primary)">Display 34/700</p>
+  <p style="font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-.018em;margin:0 0 6px;color:var(--vt-sem-text-primary)">Title 24/700 — «Mi trabajo»</p>
+  <p style="font-size:16px;font-weight:600;margin:0 0 6px;color:var(--vt-sem-text-primary)">Section 16/600</p>
+  <p style="font-size:14.5px;margin:0 0 6px">Body 14.5/400 · interlineado 1.6</p>
+  <p style="font-size:13.5px;color:var(--vt-sem-text-secondary);margin:0 0 6px">Support 13.5/400</p>
+  <p class="mono" style="font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--vt-sem-text-tertiary);margin:0">Mono 12.5 · fechas y cifras · 2026-08-27</p>
+</section>
+<section class="card">
+  <p class="k">Espaciado (base 4) · radios · foco</p>
+  <div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:14px" id="esp"></div>
+  <p style="font-size:13px;color:var(--vt-sem-text-secondary);margin:0 0 14px">Radios: xs 4 · sm 6 · md 8 · lg 12 · pill. Borde 1px en todo; <b>2px reservado al anillo de foco</b>.</p>
+  <div style="display:flex;gap:14px;flex-wrap:wrap">
+    <button class="btn btn-p demo-focus">Foco sobre relleno</button>
+    <button class="btn btn-s demo-focus">Foco sobre superficie</button>
+  </div>
+</section>
+</div>
+
+<section class="card">
+  <p class="k">Elevación — sombra y borde siempre juntos · 5 niveles</p>
+  <div class="grid2">
+    <div style="border:var(--vt-border-hair) solid var(--vt-sem-border-subtle);border-radius:var(--vt-radius-md);padding:14px"><p class="k">0 flat</p><p style="font-size:13px;margin:0;color:var(--vt-sem-text-secondary)">Tabla, lista, contenido en card.</p></div>
+    <div style="border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-md);padding:14px;box-shadow:var(--vt-sem-elev-raised)"><p class="k">1 raised</p><p style="font-size:13px;margin:0;color:var(--vt-sem-text-secondary)">Card, panel, barra fija.</p></div>
+    <div style="border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-md);padding:14px;box-shadow:var(--vt-sem-elev-overlay)"><p class="k">2 overlay</p><p style="font-size:13px;margin:0;color:var(--vt-sem-text-secondary)">Drawer, panel IA anclado.</p></div>
+    <div style="border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-md);padding:14px;box-shadow:var(--vt-sem-elev-modal)"><p class="k">3 modal</p><p style="font-size:13px;margin:0;color:var(--vt-sem-text-secondary)">Solo con scrim y foco atrapado; solo lo irreversible.</p></div>
+    <div style="border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-md);padding:14px;box-shadow:var(--vt-sem-elev-popover)"><p class="k">4 popover</p><p style="font-size:13px;margin:0;color:var(--vt-sem-text-secondary)">Combobox, menú de fila, selector de contexto.</p></div>
+  </div>
+</section>
+
+<section class="card">
+  <p class="k">Densidad — dos modos reales (compact no existe en móvil)</p>
+  <p class="lead" style="margin-bottom:12px">Comfortable: fila 44 / control 40. Compact: fila 36 / control 32, cuerpo 13.5. Preferencia de la persona, recordada por usuario; bajo 768px se fuerza comfortable con objetivos de 44px.</p>
+  <div class="grid2">
+    <div><p class="k">comfortable</p><table><tbody>
+      <tr><td style="padding:0;height:var(--vt-density-row)"><a href="#d" style="display:block;padding:var(--vt-density-cell-y) var(--vt-density-cell-x);font-size:14.5px;color:var(--vt-sem-text-link);text-decoration:none">Pérdidas post-cosecha en frambuesa</a></td><td class="mono" style="text-align:right">2026-03-14</td></tr>
+    </tbody></table></div>
+    <div data-vt-density="compact"><p class="k">compact</p><table><tbody>
+      <tr><td style="padding:0;height:var(--vt-density-row)"><a href="#d" style="display:block;padding:var(--vt-density-cell-y) var(--vt-density-cell-x);font-size:13.5px;color:var(--vt-sem-text-link);text-decoration:none">Pérdidas post-cosecha en frambuesa</a></td><td class="mono" style="text-align:right">2026-03-14</td></tr>
+    </tbody></table></div>
+  </div>
+</section>
+
+<section class="card" style="margin-bottom:0">
+  <p class="k">Modo oscuro — derivado, no invertido · mismo marcado, otro atributo</p>
+  <div data-vt-theme="dark" class="dark">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+      <button class="btn btn-p">Registrar necesidad</button>
+      <button class="btn btn-s">Filtros</button>
+      <span class="badge" style="background:var(--vt-sem-fb-warning-surface);color:var(--vt-sem-fb-warning-text);border-color:var(--vt-sem-fb-warning-border)">◐ Borrador</span>
+      <span class="badge" style="background:var(--vt-sem-fb-success-surface);color:var(--vt-sem-fb-success-text);border-color:var(--vt-sem-fb-success-border)">● Publicada</span>
+    </div>
+    <div style="background:var(--vt-sem-ai-surface);border:var(--vt-border-hair) solid var(--vt-sem-ai-border);border-radius:var(--vt-radius-sm);padding:12px;max-width:520px">
+      <p class="k" style="color:var(--vt-sem-ai-marker)">Sugerencia IA — cobre, no conmutable</p>
+      <p style="font-size:13.5px;margin:0;color:var(--vt-sem-ai-text)">La IA propone; tú decides. Nada se incorpora solo.</p>
+    </div>
+  </div>
+  <p style="font-size:12px;color:var(--vt-sem-text-tertiary);margin:12px 0 0" class="mono">Verificación: node tokens/check-contrast.mjs → 39/39 ✓ (claro, oscuro y contrato de rampa tenant)</p>
+</section>
+
+</div>
+<script>
+// Rampas y semánticos renderizados leyendo los tokens computados — cero hex duplicado en este archivo.
+const ramps=["neutral","brand","accent","success","warning","danger","info"];
+const steps=["50","100","200","300","400","500","600","700","800","900","950"];
+const cs=getComputedStyle(document.documentElement);
+document.getElementById("ramps").innerHTML=ramps.map(r=>{
+  const st=r==="neutral"?steps.concat("1000"):steps;
+  return `<div class="ramp"><span class="n">${r}</span><span class="sw">${st.map(s=>{
+    const v=cs.getPropertyValue(`--vt-p-${r}-${s}`).trim();
+    return `<i style="background:${v}" title="--vt-p-${r}-${s} ${v}"></i>`;}).join("")}</span></div>`;
+}).join("");
+const sem=[["--vt-sem-bg-canvas","Lienzo de la aplicación"],["--vt-sem-bg-surface","Superficie de contenido"],["--vt-sem-text-primary","Texto primario"],["--vt-sem-text-secondary","Texto secundario"],["--vt-sem-text-link","Enlace / fila accionable"],["--vt-sem-int-rest","Relleno interactivo"],["--vt-sem-int-selected-bg","Selección"],["--vt-sem-focus-ring","Anillo de foco (claro: marca-600 — perfeccionado)"],["--vt-sem-border-control","Borde de control (≥3:1)"],["--vt-sem-ai-marker","Marcador IA (cobre, fijo)"],["--vt-sem-fb-warning-text","Feedback advertencia"],["--vt-sem-fb-danger-text","Feedback peligro"]];
+document.getElementById("sem").innerHTML=sem.map(([t,rol])=>{
+  return `<tr><td class="mono">${t}</td><td>${rol}</td><td><span style="display:inline-block;width:64px;height:22px;border-radius:4px;border:1px solid var(--vt-sem-border-default);background:var(${t});vertical-align:middle"></span></td></tr>`;}).join("");
+const esp=["hair","xs","sm","md","lg","xl","2xl","3xl"];
+document.getElementById("esp").innerHTML=esp.map(e=>{
+  const v=cs.getPropertyValue(`--vt-space-${e}`).trim();
+  return `<span title="--vt-space-${e} ${v}" style="display:block;width:${v};height:${v};min-width:2px;min-height:2px;background:var(--vt-sem-int-selected-bg);border:1px solid var(--vt-sem-int-selected-border);border-radius:2px"></span>`;}).join("");
+</script>
+</body></html>

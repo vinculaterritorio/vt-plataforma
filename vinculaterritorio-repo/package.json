@@ -8,7 +8,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "build": "turbo run build",
-    "boundaries": "node scripts/check-boundaries.mjs"
+    "boundaries": "node scripts/check-boundaries.mjs",
+    "check:contrast": "node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css"
   },
   "devDependencies": {
     "turbo": "^2.1.0",

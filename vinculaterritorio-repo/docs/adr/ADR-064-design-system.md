@@ -1,6 +1,6 @@
 # ADR-064 — Estrategia de design system (packages/ui)
 
-**Estado:** BLOQUEADO_POR_DECISION (P-15: Product + UX + Tech Lead) · **Fecha:** 2026-08-27
+**Estado:** Decidido en lo sustantivo (L-021: tokens propios de producción entregados por el dueño; residual radix/headless → Tech Lead en Tanda 1) · **Fecha:** 2026-08-27
 
 ## Contexto
 Dos estrategias conviven sin decision: (a) el README del prototipo C1 (definicion/, vigente) declara que los tokens/CSS "migran directo a /packages/ui"; (b) MCP_SETUP.md propone shadcn como base. La spec visual vigente es `specs/001-vs01-ui/design/` (tokens del prototipo + correcciones de auditoria), sincronizada a Claude Design.
