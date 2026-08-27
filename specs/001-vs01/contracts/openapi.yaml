@@ -62,7 +62,7 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
-        "201": {description: Creada (status=draft, visibility=private), content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "201": {description: "Creada (status=draft, visibility=private)", content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "403": {description: Sin permiso need.create, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -159,7 +159,7 @@ components:
               type: string
               description: Estable, no depende del texto (B3 §31)
               enum: [VT_AUTH_REQUIRED, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND]
-            message: {type: string, description: Sin stack traces, SQL ni rutas internas (B3 §32)}
+            message: {type: string, description: "Sin stack traces, SQL ni rutas internas (B3 §32)"}
             correlationId: {type: string}
             details: {type: array, items: {type: object}}
     Session:
