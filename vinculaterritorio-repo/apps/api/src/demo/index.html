@@ -1,0 +1,127 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo local VS-01 · VinculaTerritorio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/design/tokens/tokens.css">
+<style>
+.wrap{max-width:1080px;margin:0 auto;padding:28px 24px 64px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--vt-sem-int-active);color:var(--vt-sem-int-on-fill);border-radius:var(--vt-radius-md);padding:12px 16px;margin-bottom:18px}
+.top b{letter-spacing:-.01em}
+.chip{font-size:12.5px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:var(--vt-radius-pill);padding:4px 12px;color:#fff}
+.top select{font:inherit;font-size:13px;border-radius:var(--vt-radius-sm);border:1px solid var(--vt-sem-border-control);padding:6px 9px;min-height:0}
+.tag{font-family:var(--vt-font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;background:var(--vt-sem-ai-surface);border:1px solid var(--vt-sem-ai-border);color:var(--vt-sem-ai-text);border-radius:var(--vt-radius-xs);padding:3px 8px}
+.card{background:var(--vt-sem-bg-surface);border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-md);box-shadow:var(--vt-sem-elev-raised);padding:18px;margin-bottom:16px}
+h1{font-size:24px;font-weight:700;letter-spacing:-.018em;margin:0 0 4px}
+h2{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--vt-sem-text-tertiary);margin:0 0 10px;font-family:var(--vt-font-mono)}
+p.sub{color:var(--vt-sem-text-secondary);margin:0 0 16px;max-width:var(--vt-measure-prose)}
+label{display:block;font-weight:600;font-size:13px;margin:0 0 5px}
+input,textarea{width:100%;max-width:var(--vt-measure-form);font:inherit;font-size:14px;padding:8px 11px;border:1px solid var(--vt-sem-border-control);border-radius:var(--vt-radius-sm);background:var(--vt-sem-bg-surface);color:var(--vt-sem-text-primary)}
+.btn{font:inherit;font-size:13.5px;font-weight:600;min-height:var(--vt-density-control);border-radius:var(--vt-radius-sm);padding:8px 15px;cursor:pointer;border:1px solid transparent}
+.b1{background:var(--vt-sem-int-rest);color:var(--vt-sem-int-on-fill);border-color:var(--vt-sem-int-hover)}
+.b1:hover{background:var(--vt-sem-int-hover)}
+.b2{background:var(--vt-sem-int-subtle-rest);color:var(--vt-sem-text-primary);border-color:var(--vt-sem-border-control)}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--vt-sem-text-tertiary);padding:9px 10px;border-bottom:1px solid var(--vt-sem-border-default)}
+td{padding:0;border-bottom:1px solid var(--vt-sem-border-subtle);font-size:13.5px}
+td a,td span.c{display:block;padding:11px 10px;color:var(--vt-sem-text-link);text-decoration:none}
+td span.c{color:var(--vt-sem-text-secondary)}
+.badge{display:inline-flex;gap:4px;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:var(--vt-radius-xs);border:1px solid}
+.b-draft{background:var(--vt-sem-fb-warning-surface);color:var(--vt-sem-fb-warning-text);border-color:var(--vt-sem-fb-warning-border)}
+.b-conv{background:var(--vt-sem-fb-success-surface);color:var(--vt-sem-fb-success-text);border-color:var(--vt-sem-fb-success-border)}
+.out{font-family:var(--vt-font-mono);font-size:11.5px;line-height:1.6;background:var(--vt-sem-bg-sunken);border:1px solid var(--vt-sem-border-subtle);border-radius:var(--vt-radius-sm);padding:12px;white-space:pre-wrap;max-height:220px;overflow:auto;color:var(--vt-sem-text-secondary)}
+.ok{color:var(--vt-sem-fb-success-text)} .bad{color:var(--vt-sem-fb-danger-text)}
+.links a{margin-right:16px}
+</style></head><body><div class="wrap">
+
+<div class="top">
+  <b>VinculaTerritorio</b><span class="chip" id="ctxchip">sin contexto</span>
+  <span style="flex:1"></span>
+  <label style="margin:0;color:#fff;font-weight:400;font-size:12.5px">Contexto:&nbsp;
+  <select id="ctxsel"><option value="">— activar membresía —</option></select></label>
+</div>
+
+<h1>Demo local VS-01 <span class="tag">arnés en memoria · no producción</span></h1>
+<p class="sub">Estos botones llaman por HTTP a los <b>servicios de dominio reales</b> (los mismos con 7/7 tests): el tenant se deriva de la sesión —jamás del cliente—, la auditoría es append-only y la conversión conserva la necesidad. La persistencia es en memoria porque esta máquina no tiene PostgreSQL; en staging las mismas llamadas corren contra RLS real.</p>
+
+<div class="card links"><h2>También servido aquí</h2>
+  <a href="/prototipo" target="_blank">Prototipo navegable C1 (WF-01..10)</a>
+  <a href="/design/00-sistema-tokens.html" target="_blank">Sistema de tokens (39/39 AA)</a>
+  <a href="/design/04-contexto.html" target="_blank">Design system v2</a>
+  <a href="/docs" target="_blank">Swagger UI del contrato</a>
+</div>
+
+<div class="card"><h2>Registrar necesidad (POST /api/v1/needs)</h2>
+  <div class="fila" style="align-items:flex-end">
+    <div style="flex:1;min-width:260px"><label for="t">Título</label><input id="t" placeholder="Ej.: Pérdidas post-cosecha en frambuesa"></div>
+    <button class="btn b1" onclick="crear()">Crear borrador</button>
+  </div>
+  <p class="sub" style="margin:10px 0 0;font-size:12px">Guardar no publica: nace <i>draft + private</i> (default del DDL). El botón envía además <span style="font-family:var(--vt-font-mono)">organizationId:"org-B"</span> malicioso — el servicio lo ignora (regla T2).</p>
+</div>
+
+<div class="card"><h2>Necesidades del contexto activo (GET /api/v1/needs — aislado por tenant)</h2>
+  <table><thead><tr><th>Título</th><th>Estado</th><th style="text-align:right">Acciones</th></tr></thead><tbody id="rows"><tr><td><span class="c">Activa un contexto…</span></td><td></td><td></td></tr></tbody></table>
+</div>
+
+<div class="card"><h2>Prueba de aislamiento cross-tenant en vivo</h2>
+  <div class="fila">
+    <button class="btn b2" onclick="crossTenant()">Intentar leer por ID una necesidad de la OTRA organización</button>
+  </div>
+  <div class="out" id="xout">Resultado esperado: 404 VT_NOT_FOUND — inexistente y no-autorizado son indistinguibles (B3 §33).</div>
+</div>
+
+<div class="card"><h2>Salida (última respuesta de la API)</h2><div class="out" id="out">—</div></div>
+
+<script>
+const out=(o,cls)=>{const el=document.getElementById("out");el.textContent=typeof o==="string"?o:JSON.stringify(o,null,2);el.className="out "+(cls||"");};
+const api=async(p,opt)=>{const r=await fetch(p,{headers:{"content-type":"application/json"},...opt});const b=await r.json().catch(()=>({}));return{status:r.status,body:b}};
+let ctxs=[],active=null;
+
+async function init(){
+  ctxs=(await api("/api/v1/contexts")).body;
+  const sel=document.getElementById("ctxsel");
+  ctxs.forEach(c=>{const o=document.createElement("option");o.value=c.membershipId;o.textContent=`${c.organizationName} · ${c.role}`;sel.appendChild(o);});
+  sel.onchange=async e=>{
+    if(!e.target.value)return;
+    const r=await api("/api/v1/contexts/actions/activate",{method:"POST",body:JSON.stringify({membershipId:e.target.value})});
+    active=r.body.activeContext;
+    document.getElementById("ctxchip").textContent=`${r.body.displayName} — ${active.organizationName}`;
+    out(r.body); await lista();
+  };
+}
+async function lista(){
+  const r=await api("/api/v1/needs");
+  const tb=document.getElementById("rows");
+  if(r.status!==200){tb.innerHTML=`<tr><td><span class="c">${r.body.error?.code??r.status}</span></td><td></td><td></td></tr>`;return;}
+  tb.innerHTML=r.body.map(n=>`<tr>
+    <td><a href="#" onclick="ver('${n.id}');return false">${n.title}</a></td>
+    <td><span class="c"><span class="badge ${n.status==="converted"?"b-conv":"b-draft"}">${n.status}</span></span></td>
+    <td style="text-align:right"><span class="c">
+      ${n.status!=="converted"?`<button class="btn b2" style="min-height:0;padding:4px 10px" onclick="convertir('${n.id}')">Convertir en desafío</button>`:""}
+      <button class="btn b2" style="min-height:0;padding:4px 10px" onclick="audit('${n.id}')">Historial</button></span></td>
+  </tr>`).join("")||`<tr><td><span class="c">Sin necesidades en este contexto.</span></td><td></td><td></td></tr>`;
+}
+async function crear(){
+  const title=document.getElementById("t").value||"Necesidad de demostración";
+  const r=await api("/api/v1/needs",{method:"POST",body:JSON.stringify({title,description:"creada desde la demo local",organizationId:"org-B-malicioso"})});
+  out(r.body,r.status===201?"ok":"bad"); await lista();
+}
+async function ver(id){out((await api("/api/v1/needs/"+id)).body);}
+async function convertir(id){
+  const r=await api(`/api/v1/needs/${id}/actions/convert`,{method:"POST",body:JSON.stringify({objective:"objetivo de demo"})});
+  out(r.body,r.status===201?"ok":"bad"); await lista();
+}
+async function audit(id){out((await api("/api/v1/audit/need/"+id)).body);}
+async function crossTenant(){
+  if(!active){document.getElementById("xout").textContent="Activa primero un contexto.";return;}
+  const f=await api("/api/v1/_demo/foreign-need-id");   // ID REAL de una need de la OTRA organización (endpoint solo-demo)
+  const rr=await api("/api/v1/needs/"+f.body.id);       // lectura directa por ID conocido — semántica TC0
+  const ok=rr.status===404;
+  document.getElementById("xout").innerHTML=
+    `GET /api/v1/needs/${f.body.id}\n(need real de la OTRA organización, ID conocido)\n→ <b class="${ok?"ok":"bad"}">${rr.status} ${rr.body.error?.code}</b> — ${rr.body.error?.message}\n`+
+    (ok?`El aislamiento se cumple: conocer el ID no otorga acceso (VT-SEC-TEN-001; misma regla que db/tests/cross-tenant.sql).`
+       :`FALLO DE AISLAMIENTO — revisar mem-db/servicios.`);
+}
+init();
+</script>
+</div></body></html>
