@@ -132,6 +132,7 @@ createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
   if (path.startsWith("/api/")) return api(req, res, path);
   if (path === "/" || path === "/index.html") return serveFile(res, join(REPO_ROOT, "apps/api/src/demo/index.html"));
+  if (path === "/favicon.ico") { res.writeHead(204); return res.end(); }
   if (path === "/docs") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(SWAGGER); }
   if (path === "/prototipo") return serveFile(res, join(WORKSPACE, "definicion/03_Ejecucion/C1_Diseno/C1_Prototipo_VS-01/prototipo.html"));
   if (path === "/contracts/openapi.yaml") return serveFile(res, join(WORKSPACE, "specs/001-vs01/contracts/openapi.yaml"));

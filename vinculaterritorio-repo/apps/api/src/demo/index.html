@@ -74,20 +74,33 @@ td span.c{color:var(--vt-sem-text-secondary)}
 
 <script>
 const out=(o,cls)=>{const el=document.getElementById("out");el.textContent=typeof o==="string"?o:JSON.stringify(o,null,2);el.className="out "+(cls||"");};
-const api=async(p,opt)=>{const r=await fetch(p,{headers:{"content-type":"application/json"},...opt});const b=await r.json().catch(()=>({}));return{status:r.status,body:b}};
 let ctxs=[],active=null;
+
+async function activar(membershipId){
+  const r=await fetch("/api/v1/contexts/actions/activate",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({membershipId})});
+  const b=await r.json();
+  if(r.status!==200){out(b,"bad");return null;}
+  active=b.activeContext;
+  document.getElementById("ctxsel").value=membershipId;
+  document.getElementById("ctxchip").textContent=`${b.displayName} — ${active.organizationName}`;
+  return b;
+}
+
+// fetch con recuperación: si la sesión murió (p.ej. reinicio del servidor), re-activa la membresía y reintenta una vez.
+const api=async(p,opt,reintento)=>{
+  const r=await fetch(p,{headers:{"content-type":"application/json"},...opt});
+  const b=await r.json().catch(()=>({}));
+  if(r.status===401&&!reintento&&active){await activar(active.membershipId);return api(p,opt,true);}
+  return{status:r.status,body:b};
+};
 
 async function init(){
   ctxs=(await api("/api/v1/contexts")).body;
   const sel=document.getElementById("ctxsel");
   ctxs.forEach(c=>{const o=document.createElement("option");o.value=c.membershipId;o.textContent=`${c.organizationName} · ${c.role}`;sel.appendChild(o);});
-  sel.onchange=async e=>{
-    if(!e.target.value)return;
-    const r=await api("/api/v1/contexts/actions/activate",{method:"POST",body:JSON.stringify({membershipId:e.target.value})});
-    active=r.body.activeContext;
-    document.getElementById("ctxchip").textContent=`${r.body.displayName} — ${active.organizationName}`;
-    out(r.body); await lista();
-  };
+  sel.onchange=async e=>{ if(!e.target.value)return; const b=await activar(e.target.value); if(b){out(b);await lista();} };
+  // Flujo completo desde el primer segundo: se activa automáticamente el primer contexto (Persona A · Org A).
+  if(ctxs.length){const b=await activar(ctxs[0].membershipId); if(b){out(b);await lista();}}
 }
 async function lista(){
   const r=await api("/api/v1/needs");
@@ -102,6 +115,7 @@ async function lista(){
   </tr>`).join("")||`<tr><td><span class="c">Sin necesidades en este contexto.</span></td><td></td><td></td></tr>`;
 }
 async function crear(){
+  if(!active){out("Activa primero un contexto en el selector de arriba.","bad");return;}
   const title=document.getElementById("t").value||"Necesidad de demostración";
   const r=await api("/api/v1/needs",{method:"POST",body:JSON.stringify({title,description:"creada desde la demo local",organizationId:"org-B-malicioso"})});
   out(r.body,r.status===201?"ok":"bad"); await lista();
