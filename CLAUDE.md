@@ -13,6 +13,23 @@ WIP=1. No contestes P-01..P-20. No edites definicion/.
 Qué: `spec.md` · Carpetas: `MAPA.md` · Plan: `gobernanza/PLAN_EJECUCION.md` · Concilio: `AGENTS.md`.
 GUI de producto: `specs/001-vs01-ui/design/30-shell.html` … `34-conversion-historial.html` (C1 no es look final).
 
+## Estado actual (rama `dev`, commit 9e60c4d)
+
+| Spec | Estado | Detalle |
+|------|--------|---------|
+| **S-001** | ✅ Completado | OAuth2 PKCE + mock OIDC (1.865ms), HttpOnly SameSite cookies |
+| **S-003** | ✅ Completado | Context Switching modal, ADR-026 server-side validation, RLS |
+| **S-004** | ✅ Completado | Needs List con filtros (status, search), mock data (4 needs) |
+| **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
+| **E2E Tests** | ✅ Completado | OAuth, contexto, necesidades, componentes (Playwright) |
+| **Tokens** | ✅ Verificado | 39/39 contraste AA, tokens.css centralizado |
+| **S-005** | ⏳ Pendiente | Pantalla necesidad con IA (usa Tanda 1) |
+| **Tanda 2** | ⏳ Pendiente | Combobox, Alert, Toast, Card, Skeleton, Empty State |
+| **CODE-03** | ⏳ Pendiente | 14 endpoints HTTP, policy guards, vitest |
+
+**Rama:** `dev` (GitHub) — protege `main` del trabajo en progreso.
+**Próximo:** S-005 (necesidad + IA) o CODE-03 (endpoints REST).
+
 ## Gobernanza (resumen — texto rector en `gobernanza/PROMPT_ARRANQUE.md`)
 
 - `definicion/` es baseline congelado: **no se edita jamás**; discrepancias → `gobernanza/CONCILIACIONES.md`.
