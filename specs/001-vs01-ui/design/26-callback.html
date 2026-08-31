@@ -1,0 +1,213 @@
+<!-- @dsCard group="autenticación" name="Callback · Auth0 · estados loading/success/error · 1440 / 1024 / 390 · claro/oscuro" -->
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Callback · VinculaTerritorio VS-01</title><style>
+:root{
+--vt-p-neutral-50:#F8F8FA;--vt-p-neutral-100:#EFF0F3;--vt-p-neutral-200:#DEE1E7;--vt-p-neutral-300:#C9CDD6;--vt-p-neutral-400:#ABB0BA;--vt-p-neutral-500:#888E99;--vt-p-neutral-600:#6B707B;--vt-p-neutral-700:#545962;--vt-p-neutral-800:#41444C;--vt-p-neutral-900:#2F3238;--vt-p-neutral-950:#1E2025;--vt-p-neutral-1000:#111316;
+--vt-p-brand-50:#F2F9FF;--vt-p-brand-100:#E3F0FF;--vt-p-brand-200:#CAE0FF;--vt-p-brand-300:#ACCCFF;--vt-p-brand-400:#86ACFF;--vt-p-brand-500:#6188EB;--vt-p-brand-600:#4569C9;--vt-p-brand-700:#3352A7;--vt-p-brand-800:#253E86;--vt-p-brand-900:#192D65;--vt-p-brand-950:#0E1D46;
+--vt-p-danger-50:#FFF3F0;--vt-p-danger-100:#FFE6E0;--vt-p-danger-200:#FFCDC4;--vt-p-danger-300:#FFB0A3;--vt-p-danger-400:#FF8779;--vt-p-danger-500:#E05E52;--vt-p-danger-600:#BD3E35;--vt-p-danger-700:#9C2923;--vt-p-danger-800:#7C1C17;--vt-p-danger-900:#5D110E;--vt-p-danger-950:#400806;
+--vt-p-success-50:#F0FCF3;--vt-p-success-100:#E0F7E7;--vt-p-success-200:#C2EDD0;--vt-p-success-300:#9FDFB4;--vt-p-success-400:#71C590;--vt-p-success-500:#43A46B;--vt-p-success-600:#1B854F;--vt-p-success-700:#006B3B;--vt-p-success-800:#00532B;--vt-p-success-900:#003D1E;--vt-p-success-950:#002912;
+--vt-p-white:#FFFFFF;
+--vt-tenant-brand-50:var(--vt-p-brand-50);--vt-tenant-brand-100:var(--vt-p-brand-100);--vt-tenant-brand-200:var(--vt-p-brand-200);--vt-tenant-brand-300:var(--vt-p-brand-300);--vt-tenant-brand-400:var(--vt-p-brand-400);--vt-tenant-brand-500:var(--vt-p-brand-500);--vt-tenant-brand-600:var(--vt-p-brand-600);--vt-tenant-brand-700:var(--vt-p-brand-700);--vt-tenant-brand-800:var(--vt-p-brand-800);--vt-tenant-brand-900:var(--vt-p-brand-900);--vt-tenant-brand-950:var(--vt-p-brand-950);
+--vt-sem-bg-canvas:var(--vt-p-neutral-100);
+--vt-sem-bg-surface:var(--vt-p-white);
+--vt-sem-text-primary:var(--vt-p-neutral-900);
+--vt-sem-text-secondary:var(--vt-p-neutral-700);
+--vt-sem-text-tertiary:var(--vt-p-neutral-600);
+--vt-sem-border-default:var(--vt-p-neutral-300);
+--vt-sem-int-rest:var(--vt-tenant-brand-600);
+--vt-sem-int-hover:var(--vt-tenant-brand-700);
+--vt-sem-int-on-fill:var(--vt-p-white);
+--vt-sem-int-subtle-hover:var(--vt-p-neutral-100);
+--vt-sem-int-disabled-bg:var(--vt-p-neutral-200);
+--vt-sem-int-disabled-text:var(--vt-p-neutral-500);
+--vt-sem-int-disabled-border:var(--vt-p-neutral-300);
+--vt-sem-focus-ring:var(--vt-tenant-brand-600);
+--vt-sem-elev-raised:0 1px 2px rgba(30,32,37,.07);
+--vt-sem-fb-danger-surface:var(--vt-p-danger-50);
+--vt-sem-fb-danger-border:var(--vt-p-danger-300);
+--vt-sem-fb-danger-text:var(--vt-p-danger-800);
+--vt-sem-fb-success-surface:var(--vt-p-success-50);
+--vt-sem-fb-success-border:var(--vt-p-success-300);
+--vt-sem-fb-success-text:var(--vt-p-success-800);
+--vt-font-ui:"Libre Franklin","Segoe UI",system-ui,sans-serif;
+--vt-space-xs:4px;--vt-space-sm:8px;--vt-space-md:12px;--vt-space-lg:16px;--vt-space-xl:24px;--vt-space-2xl:32px;
+--vt-radius-sm:6px;--vt-radius-lg:12px;--vt-radius-md:8px;--vt-border-hair:1px;--vt-ring-width:2px;--vt-ring-offset:2px;
+--vt-density-control:40px;
+--vt-motion-fast:100ms;--vt-ease-standard:cubic-bezier(.2,0,.38,1);
+}
+[data-vt-theme="dark"]{
+--vt-sem-bg-canvas:var(--vt-p-neutral-950);
+--vt-sem-bg-surface:var(--vt-p-neutral-900);
+--vt-sem-text-primary:var(--vt-p-neutral-50);
+--vt-sem-text-secondary:var(--vt-p-neutral-300);
+--vt-sem-text-tertiary:var(--vt-p-neutral-400);
+--vt-sem-border-default:var(--vt-p-neutral-700);
+--vt-sem-int-rest:var(--vt-tenant-brand-500);
+--vt-sem-int-hover:var(--vt-tenant-brand-400);
+--vt-sem-int-subtle-hover:var(--vt-p-neutral-800);
+--vt-sem-int-disabled-bg:var(--vt-p-neutral-800);
+--vt-sem-int-disabled-text:var(--vt-p-neutral-600);
+--vt-sem-int-disabled-border:var(--vt-p-neutral-700);
+--vt-sem-focus-ring:var(--vt-tenant-brand-500);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:var(--vt-font-ui);font-size:14.5px;line-height:1.5;background:var(--vt-sem-bg-canvas);color:var(--vt-sem-text-primary);transition:background-color var(--vt-motion-fast) var(--vt-ease-standard),color var(--vt-motion-fast) var(--vt-ease-standard)}
+.vt-login{max-width:400px;margin:8vh auto;padding:var(--vt-space-2xl);background:var(--vt-sem-bg-surface);border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-lg);box-shadow:var(--vt-sem-elev-raised)}
+.vt-brand{display:block;font-weight:700;font-size:18px;letter-spacing:-.02em;margin-bottom:var(--vt-space-2xl);text-align:center;color:var(--vt-sem-text-primary)}
+.vt-h2{font-size:18px;font-weight:700;line-height:1.2;margin-bottom:var(--vt-space-lg);color:var(--vt-sem-text-primary)}
+.vt-caption{font-size:12.5px;color:var(--vt-sem-text-secondary);margin-bottom:var(--vt-space-lg);text-align:center;line-height:1.4}
+.vt-btn{font-family:var(--vt-font-ui);font-size:13.5px;font-weight:600;min-height:var(--vt-density-control);padding:0 var(--vt-space-lg);border-radius:var(--vt-radius-sm);cursor:pointer;border:var(--vt-border-hair) solid transparent;display:inline-flex;align-items:center;justify-content:center;width:100%;gap:var(--vt-space-sm);transition:background var(--vt-motion-fast) var(--vt-ease-standard);outline:none}
+.vt-btn:hover:not(:disabled){background:var(--vt-sem-int-hover)}
+.vt-btn:active:not(:disabled){opacity:.92}
+.vt-btn:focus-visible{outline:var(--vt-ring-width) solid var(--vt-sem-focus-ring);outline-offset:var(--vt-ring-offset)}
+.vt-btn:disabled{background:var(--vt-sem-int-disabled-bg);color:var(--vt-sem-int-disabled-text);border-color:var(--vt-sem-int-disabled-border);cursor:not-allowed;opacity:.6}
+.vt-btn-p{background:var(--vt-sem-int-rest);color:var(--vt-sem-int-on-fill)}
+.vt-frame{border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-sm);overflow:hidden;margin-bottom:var(--vt-space-lg);box-shadow:var(--vt-sem-elev-raised)}
+.vt-frame-h{font-family:var(--vt-font-ui);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:8px 12px;background:var(--vt-sem-text-tertiary);opacity:.3;color:var(--vt-sem-text-tertiary);border-bottom:var(--vt-border-hair) solid var(--vt-sem-border-default)}
+.vt-app{display:grid;grid-template-columns:1fr;min-height:100vh;background:var(--vt-sem-bg-canvas)}
+.wrap{max-width:1280px;margin:0 auto;padding:var(--vt-space-xl)}
+.k{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--vt-sem-text-tertiary)}
+.vt-row{display:flex;flex-wrap:wrap;gap:var(--vt-space-sm);margin-bottom:var(--vt-space-lg)}
+button[type="button"].vt-btn-s{background:var(--vt-sem-bg-surface);color:var(--vt-sem-text-primary);border-color:var(--vt-sem-border-default);font-size:13px}
+button[type="button"].vt-btn-s:hover:not(:disabled){background:var(--vt-sem-int-subtle-hover)}
+.vt-foot{margin-top:var(--vt-space-2xl);padding-top:var(--vt-space-lg);border-top:var(--vt-border-hair) solid var(--vt-sem-border-default);font-family:var(--vt-font-ui);font-size:11.5px;color:var(--vt-sem-text-tertiary);text-align:center}
+.vt-spinner{display:inline-block;width:20px;height:20px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vt-err{border:var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);background:var(--vt-sem-fb-danger-surface);color:var(--vt-sem-fb-danger-text);padding:var(--vt-space-md) var(--vt-space-lg);border-radius:var(--vt-radius-md);margin-bottom:var(--vt-space-lg);text-align:left}
+.vt-err p{margin:0 0 var(--vt-space-sm)}
+.vt-err p:last-child{margin:0}
+.vt-success{border:var(--vt-border-hair) solid var(--vt-sem-fb-success-border);background:var(--vt-sem-fb-success-surface);color:var(--vt-sem-fb-success-text);padding:var(--vt-space-md) var(--vt-space-lg);border-radius:var(--vt-radius-md);margin-bottom:var(--vt-space-lg);text-align:center}
+.vt-success p{margin:0}
+.vt-link{color:var(--vt-sem-int-rest);text-decoration:underline;text-underline-offset:3px;cursor:pointer;display:inline;background:none;border:none;font-family:inherit;font-size:inherit}
+.vt-link:hover{text-decoration-color:var(--vt-sem-int-hover)}
+.vt-link:focus-visible{outline:var(--vt-ring-width) solid var(--vt-sem-focus-ring);outline-offset:var(--vt-ring-offset);border-radius:2px}
+@media (max-width:767px){
+  .vt-login{margin:12vh auto;padding:var(--vt-space-xl);max-width:100%;margin-left:var(--vt-space-lg);margin-right:var(--vt-space-lg)}
+  .vt-brand{font-size:16px}
+}
+</style></head><body>
+
+<div class="wrap" style="max-width:1280px;margin:0 auto;padding:var(--vt-space-xl)">
+  <p class="k">Entrega 3 · Callback Auth0 (3 estados)</p>
+  <h1 style="font-size:24px;font-weight:700;margin-bottom:var(--vt-space-lg)">Callback — Autenticación</h1>
+  <div class="vt-row">
+    <button type="button" class="vt-btn vt-btn-s" id="theme">Tema oscuro</button>
+    <button type="button" class="vt-btn vt-btn-s" id="state-loading">Mostrar: Cargando</button>
+    <button type="button" class="vt-btn vt-btn-s" id="state-success">Mostrar: Éxito</button>
+    <button type="button" class="vt-btn vt-btn-s" id="state-error">Mostrar: Error</button>
+  </div>
+</div>
+
+<!-- Estado LOADING -->
+<div class="vt-frame" style="max-width:1440px;margin:0 auto var(--vt-space-2xl)" id="frame-loading">
+  <div class="vt-frame-h">1440 · Estado: CARGANDO</div>
+  <div class="vt-app">
+    <div class="vt-login">
+      <span class="vt-brand">VinculaTerritorio</span>
+      <div style="text-align:center;padding:var(--vt-space-xl) 0">
+        <div class="vt-spinner" aria-hidden="true" style="margin:0 auto var(--vt-space-lg)"></div>
+        <h2 class="vt-h2">Autenticando...</h2>
+        <p class="vt-caption">Redirigiendo de Auth0. Un momento.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Estado SUCCESS (invisible en producción) -->
+<div class="vt-frame" style="max-width:1440px;margin:0 auto var(--vt-space-2xl)" id="frame-success" hidden>
+  <div class="vt-frame-h">1440 · Estado: ÉXITO (redirect automático a /)</div>
+  <div class="vt-app">
+    <div class="vt-login">
+      <span class="vt-brand">VinculaTerritorio</span>
+      <div class="vt-success">
+        <p>Autenticación completada. Redirigiendo...</p>
+      </div>
+      <div style="text-align:center;padding:var(--vt-space-xl) 0">
+        <div class="vt-spinner" aria-hidden="true" style="margin:0 auto var(--vt-space-lg);color:var(--vt-sem-fb-success-text)"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Estado ERROR -->
+<div class="vt-frame" style="max-width:1440px;margin:0 auto var(--vt-space-2xl)" id="frame-error" hidden>
+  <div class="vt-frame-h">1440 · Estado: ERROR</div>
+  <div class="vt-app">
+    <div class="vt-login">
+      <span class="vt-brand">VinculaTerritorio</span>
+      <div class="vt-err">
+        <p><strong>Autenticación fallida</strong></p>
+        <p>No pudimos verificar tus credenciales con Auth0. Verifica que estés usando credenciales válidas de tu institución.</p>
+      </div>
+      <a href="25-login.html" class="vt-btn vt-btn-p">Reintentar login</a>
+    </div>
+  </div>
+</div>
+
+<div class="vt-frame" style="max-width:1024px;margin:0 auto var(--vt-space-2xl)">
+  <div class="vt-frame-h">1024 · Estado: CARGANDO</div>
+  <div class="vt-app">
+    <div class="vt-login">
+      <span class="vt-brand">VinculaTerritorio</span>
+      <div style="text-align:center;padding:var(--vt-space-xl) 0">
+        <div class="vt-spinner" aria-hidden="true" style="margin:0 auto var(--vt-space-lg)"></div>
+        <h2 class="vt-h2">Autenticando...</h2>
+        <p class="vt-caption">Redirigiendo de Auth0. Un momento.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="vt-frame" style="max-width:390px;margin:0 auto var(--vt-space-2xl)">
+  <div class="vt-frame-h">390 · Estado: CARGANDO</div>
+  <div class="vt-app">
+    <div class="vt-login">
+      <span class="vt-brand">VinculaTerritorio</span>
+      <div style="text-align:center;padding:var(--vt-space-xl) 0">
+        <div class="vt-spinner" aria-hidden="true" style="margin:0 auto var(--vt-space-lg)"></div>
+        <h2 class="vt-h2">Autenticando...</h2>
+        <p class="vt-caption">Redirigiendo de Auth0. Un momento.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" style="max-width:1280px;margin:0 auto;padding:var(--vt-space-xl)">
+  <p class="vt-foot">VT-INT-IAM-001 · S-001 · Callback post-login OIDC · Maneja estados loading, success, error · Error message clara con acción "Reintentar"</p>
+</div>
+
+<script>
+const themeBtn = document.getElementById('theme');
+const html = document.documentElement;
+const stateLoadingBtn = document.getElementById('state-loading');
+const stateSuccessBtn = document.getElementById('state-success');
+const stateErrorBtn = document.getElementById('state-error');
+const frameLoading = document.getElementById('frame-loading');
+const frameSuccess = document.getElementById('frame-success');
+const frameError = document.getElementById('frame-error');
+
+themeBtn.addEventListener('click', () => {
+  const isDark = html.getAttribute('data-vt-theme') === 'dark';
+  html.setAttribute('data-vt-theme', isDark ? '' : 'dark');
+  themeBtn.textContent = isDark ? 'Tema oscuro' : 'Tema claro';
+});
+
+stateLoadingBtn.addEventListener('click', () => {
+  frameLoading.hidden = false;
+  frameSuccess.hidden = true;
+  frameError.hidden = true;
+});
+
+stateSuccessBtn.addEventListener('click', () => {
+  frameLoading.hidden = true;
+  frameSuccess.hidden = false;
+  frameError.hidden = true;
+});
+
+stateErrorBtn.addEventListener('click', () => {
+  frameLoading.hidden = true;
+  frameSuccess.hidden = true;
+  frameError.hidden = false;
+});
+</script>
+</body></html>

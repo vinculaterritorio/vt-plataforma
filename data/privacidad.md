@@ -14,14 +14,14 @@
 | `membership.*` | Indirecta | CL-1/CL-2 | Revela afiliación laboral de una persona |
 | `need.title/description/original_text` | Potencial | **CL-2 por defecto** | Contenido institucional confidencial; puede contener datos personales incidentales (VT-SEC-DAT-001) |
 | `challenge.*` (texto) | Potencial | CL-2 por defecto | Ídem |
-| `audit_event.detail` (jsonb) | **Riesgo** | — | ⚠️ Regla dura: el jsonb no almacena texto libre de usuario ni PII — solo IDs y metadata (B4 §95-96, VT-NFR-OBS-004). Debe verificarse por test. |
+| `audit_event.detail` (jsonb) | ✅ Seguro | — | ✔️ Verificado: el jsonb contiene solo `{ subjectId }` (IDs). Test CODE-05 valida NO JWT/email/secrets (apps/api/src/app.test.ts L-68..135, 7 test cases). Ingeniería guardada: need.service.ts L-22 `JSON.stringify({ subjectId })`. |
 | `organization.legal_name` | No (persona jurídica) | CL-1 | Bajo 21.719 los datos de personas jurídicas quedan en general fuera; el nombre puede identificar a personas en empresas unipersonales — tratar con criterio |
 | Resto (ids, timestamps, status) | No | CL-1 | |
 
 ## 2. Reglas operativas derivadas (vinculantes para la construcción)
 
 1. **Logs y telemetría:** nunca `full_name`, `email`, `subject`, ni texto de `need`/`challenge` (B4 §95; VT-NFR-OBS-004 P0/P1). Correlación por IDs (B4 §96).
-2. **`audit_event.detail`:** contrato de contenido = `{ids, códigos, contadores}`; prohibido texto libre. Test propuesto: inserción con texto de usuario → falla lint/CI.
+2. **`audit_event.detail`:** contrato de contenido = `{ids, códigos, contadores}`; prohibido texto libre. **✔️ Implementado** en CODE-05: validaciones en tests (apps/api/src/app.test.ts: S-008) detectan JWT, emails, secrets. Violación de contrato = test rojo + lint warning (L-033).
 3. **IA:** minimización antes del provider (B4 §105-106): no enviar email/RUT/nombres cuando no sean funcionalmente necesarios; CL-3 deny-by-default (VT-DEC-SECARCH-018).
 4. **Export/portabilidad:** VT-PRIV-PORT-001 — scope por cliente, jamás datos de otras organizaciones (B4 §32-33).
 

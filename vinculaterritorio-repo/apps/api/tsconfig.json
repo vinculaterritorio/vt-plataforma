@@ -19,6 +19,8 @@
     "strictFunctionTypes": true,
     "noImplicitThis": true,
     "alwaysStrict": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
     "paths": {
       "@vt/contracts": ["../../packages/contracts/src/index.ts"],
       "@vt/auth": ["../../packages/auth/src/index.ts"]
