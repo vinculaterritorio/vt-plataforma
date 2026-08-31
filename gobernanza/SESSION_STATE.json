@@ -1,16 +1,16 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-08-31 (L-047: deploy Vercel no GCP; STACK v1.3)",
+  "actualizado": "2026-08-31 (L-050: CODE-05 OAuth2 PKCE + BFF sesión completado; vitest 21/21 PASS)",
   "fase_actual": "F4",
   "estado_fase": "en_ejecucion",
   "prompt_rector": "gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
-    "id": "G-CODE-03",
-    "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-CODE-03.md (L-035 implementación + L-038 verificación; ADR-068 hallazgo no bloqueante)"
+    "id": "G-CODE-05",
+    "veredicto": "READY_FOR_HANDOFF",
+    "acta": "gobernanza/gates/G-CODE-05.md (L-050: RFC 7636 PKCE, mock OIDC localhost:9090, vt_sid BFF session)"
   },
-  "modulo_actual": "CODE-05 Auth0 BFF",
-  "codigo_04_veredicto": "APPROVE_WITH_FINDINGS (L-044: FE, L-042.1: UI/UX, L-043: CONTRA)",
+  "modulo_actual": "CODE-06 CI/CD workflows || Frontend: LoginPage + SessionProvider (bloqueado P-20 Lucide ratif)",
+  "codigo_05_veredicto": "READY_FOR_HANDOFF (L-050: backend OAuth2 completado; frontend pendiente)",
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
     "G-F1: APPROVE_WITH_FINDINGS",
@@ -18,9 +18,11 @@
     "G-CODE-01: APPROVE",
     "G-CODE-02: APPROVE_WITH_FINDINGS",
     "G-F3: APPROVE_WITH_FINDINGS",
-    "G-CODE-03: APPROVE_WITH_FINDINGS (L-038 verificado)"
+    "G-CODE-03: APPROVE_WITH_FINDINGS (L-038 verificado)",
+    "G-CODE-04: APPROVE_WITH_FINDINGS (L-044: FE, L-042: UI/UX, L-043: CONTRA)",
+    "G-CODE-05-backend: READY_FOR_HANDOFF (L-050: OAuth2 PKCE, mock OIDC, BFF vt_sid session)"
   ],
-  "modulo_en_curso": "Tanda 1 § Textarea (L-041, 3º átomo) || código: CODE-04 vt-web (design hi-fi handoff 30-34) || sesión: CODE-05 AUTH0 BFF (bloqueo A6)",
+  "modulo_en_curso": "CODE-05 (backend DONE, frontend TODO) || Tanda 1 § Textarea (L-041, 3º átomo) || SESSION: OAuth2 callback handoff FE implementador",
   "modulos_f1": ["D1 modelo-logico", "D2 metricas", "D3 preguntas-negocio", "D4 dimensiones", "D5 privacidad"],
   "wip": 1,
   "iteracion": 0,
