@@ -2,14 +2,20 @@
  * Root layout — sets up session provider and global styles
  */
 
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { SessionProvider } from '@/contexts/SessionContext';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
   title: 'VinculaTerritorio — Gestión de necesidades y desafíos',
   description: 'Plataforma de vinculación universidad-territorio',
-  viewport: 'width=device-width, initial-scale=1',
+};
+
+// Next 15 saca viewport de `metadata` a su propio export. Dejarlo dentro era un
+// aviso en cada ruta de la aplicación, no sólo aquí.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
 };
 
 export default function RootLayout({

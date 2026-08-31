@@ -78,14 +78,14 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             <button
               key={ctx.membershipId}
               className={`${styles.option} ${
-                session?.activeContext.membershipId === ctx.membershipId
+                session?.activeContext?.membershipId === ctx.membershipId
                   ? styles.active
                   : ''
               }`}
               onClick={() => handleActivate(ctx.membershipId)}
               disabled={loading}
               aria-pressed={
-                session?.activeContext.membershipId === ctx.membershipId
+                session?.activeContext?.membershipId === ctx.membershipId
               }
             >
               <div className={styles.optionContent}>

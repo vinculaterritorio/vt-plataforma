@@ -1,0 +1,121 @@
+/**
+ * Elegir contexto de trabajo — S-003, WF-02.
+ * Cero literales de color y cero primitivos --vt-p-*.
+ */
+
+.pagina {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-canvas);
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 520px;
+  padding: var(--vt-space-2xl);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-lg);
+  box-shadow: var(--vt-sem-elev-raised);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vt-sem-text-primary);
+}
+
+.lead {
+  margin: 0 0 var(--vt-space-xl);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--vt-sem-text-secondary);
+}
+
+.estado {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--vt-sem-text-secondary);
+}
+
+.error {
+  margin: 0 0 var(--vt-space-lg);
+  padding: var(--vt-space-md);
+  font-size: 12.5px;
+  line-height: 1.45;
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.lista {
+  margin: 0 0 var(--vt-space-xl);
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+/* Fila accionable = botón real dentro de la celda, nunca onclick sobre el contenedor. */
+.opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--vt-space-hair);
+  width: 100%;
+  min-height: var(--vt-density-row);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  font-family: var(--vt-font-ui);
+  text-align: left;
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  cursor: pointer;
+  transition: background var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.opcion:hover:not(:disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.opcion:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.opcion:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.org {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.rol {
+  font-size: 12px;
+  color: var(--vt-sem-text-secondary);
+}
+
+.estadoOpcion {
+  font-size: 11.5px;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.nota {
+  margin: 0;
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--vt-sem-text-tertiary);
+}

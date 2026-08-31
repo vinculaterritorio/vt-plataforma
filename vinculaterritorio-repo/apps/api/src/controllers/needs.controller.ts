@@ -1,12 +1,15 @@
 /**
  * NeedsController — S-005, S-006, S-007.
- * GET /needs: lista (RLS + policy need.view)
- * POST /needs: crear (policy need.create)
- * GET /needs/{id}: detalle (RLS)
- * PATCH /needs/{id}: guardar borrador
- * POST /needs/{id}/actions/structure-with-ai: mock IA
- * POST /needs/{id}/actions/apply-suggestion: audita performed_by_ai
- * POST /needs/{id}/actions/convert: 409 si ya convertido
+ *
+ * Toda lectura y escritura va a PostgreSQL a través de `need.service`, dentro de
+ * `withTenantContext`. Antes había un `Map` en memoria que filtraba por organización
+ * **en JavaScript**: eso es filtrado de servidor, no aislamiento, y S-004 dice
+ * explícitamente que la separación debe ser verificable por la respuesta de la API y
+ * no por un filtro de la aplicación (B4 §18). Ahora quien decide qué filas existen es
+ * la política de RLS.
+ *
+ * El `organizationId` no aparece en ninguna firma: sale del contexto de la sesión
+ * (ADR-026), y el servicio lo toma de ahí.
  */
 import {
   Controller,
@@ -16,331 +19,206 @@ import {
   Body,
   Param,
   Req,
-  Query,
-  BadRequestException,
-  NotFoundException,
-  ConflictException,
-  UseGuards,
   HttpCode,
+  UnauthorizedException,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { Request } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
-import { AuditController } from "./audit.controller";
+import { enTransaccion, hayBaseDeDatos } from "../db/pool";
+import { AiNoDisponible, obtenerAsistente } from "../modules/ai";
 
-// Mock in-memory DB para VS-01 (antes de conexión real)
-interface MockNeed {
-  id: string;
-  title: string;
-  description: string;
-  originalText: string | null;
-  territory: string | null;
-  status: "draft" | "structured" | "converted" | "archived";
-  visibility: "private" | "ecosystem" | "public";
-  createdAt: string;
-  updatedAt: string;
-  organizationId: string;
-  createdBy: string;
+type Fila = Record<string, unknown>;
+
+/** Exige sesión **con contexto activo**: sin organización no hay nada que consultar. */
+export function exigirContexto(req: Request): RequestContext {
+  const ctx: RequestContext | undefined = (req as any).context;
+  if (!ctx) {
+    throw new UnauthorizedException({
+      error: {
+        code: "VT_AUTH_REQUIRED",
+        message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
+        correlationId: (req as any).correlationId || "",
+      },
+    });
+  }
+  if (!ctx.organizationId) {
+    throw new UnauthorizedException({
+      error: {
+        code: "VT_CONTEXT_INVALID",
+        message: "Elige un contexto de trabajo para continuar.",
+        correlationId: (req as any).correlationId || "",
+      },
+    });
+  }
+  return ctx;
 }
 
-const mockNeeds = new Map<string, MockNeed>();
+/** Sin base no se sirve dominio: es preferible decirlo a inventar datos. */
+export function exigirBaseDeDatos(req: Request): void {
+  if (!hayBaseDeDatos()) {
+    throw new ServiceUnavailableException({
+      error: {
+        code: "VT_CONFLICT",
+        message: "El servicio no está disponible en este momento. Inténtalo más tarde.",
+        correlationId: (req as any).correlationId || "",
+      },
+    });
+  }
+}
+
+/** Fila de `need` → forma del contrato (OpenAPI §Need). */
+export function comoNecesidad(fila: Fila) {
+  return {
+    id: fila.id,
+    title: fila.title,
+    description: fila.description,
+    originalText: fila.original_text ?? null,
+    territory: fila.territory ?? null,
+    status: fila.status,
+    visibility: fila.visibility,
+    createdAt: fila.created_at,
+    updatedAt: fila.updated_at,
+  };
+}
+
+const EVENTO_POR_DISPOSICION: Record<string, string> = {
+  applied: "SuggestionApplied",
+  applied_edited: "SuggestionAppliedWithEdits",
+  discarded: "SuggestionDiscarded",
+};
 
 @Controller("needs")
 export class NeedsController {
   @Get()
-  async listNeeds(
-    @Req() req: Request,
-    @Query("status") status?: string,
-    @Query("q") q?: string,
-  ) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    // FIXME: consultar DB con RLS
-    // Por ahora retornar needs mock filtradas por organización
-    const needs = Array.from(mockNeeds.values()).filter(
-      (n) => n.organizationId === ctx.organizationId && (!status || n.status === status),
-    );
-
-    if (q) {
-      return needs.filter((n) => n.title.toLowerCase().includes(q.toLowerCase()));
-    }
-
-    return needs;
+  async listNeeds(@Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => needService.listarNecesidades(tx, ctx));
+    return filas.map(comoNecesidad);
   }
 
   @Post()
   @HttpCode(201)
   async createNeed(@Body() input: NeedDraftInput, @Req() req: Request) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    // FIXME: verificar policy need.create
-    // Por ahora permitir
-
-    const id = require("crypto").randomUUID();
-    const now = new Date().toISOString();
-
-    const need: MockNeed = {
-      id,
-      title: input.title || "",
-      description: input.description || "",
-      originalText: input.description || null,
-      territory: input.territory || null,
-      status: "draft",
-      visibility: "private",
-      createdAt: now,
-      updatedAt: now,
-      organizationId: ctx.organizationId,
-      createdBy: ctx.identityId,
-    };
-
-    mockNeeds.set(id, need);
-
-    // R-05: Auditar creación de necesidad
-    AuditController.recordEvent({
-      eventType: "Created",
-      actorDisplayName: ctx.displayName || null,
-      performedByAi: false,
-      occurredAt: now,
-      detail: {
-        needId: id,
-        organizationId: ctx.organizationId,
-      },
-      organizationId: ctx.organizationId,
-      subjectType: "need",
-      subjectId: id,
-    });
-
-    return need;
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    // Un borrador puede nacer sin título (S-005): no se valida aquí.
+    const fila = await enTransaccion((tx) => needService.crearNecesidad(tx, ctx, input ?? {}));
+    return comoNecesidad(fila);
   }
 
   @Get(":id")
   async getNeed(@Param("id") id: string, @Req() req: Request) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    const need = mockNeeds.get(id);
-
-    // RLS: solo si pertenece a la organización del contexto
-    if (!need || need.organizationId !== ctx.organizationId) {
-      throw new NotFoundException({
-        error: {
-          code: "VT_NOT_FOUND",
-          message: "La necesidad no existe o no está disponible.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    return need;
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const fila = await enTransaccion((tx) => needService.obtenerNecesidad(tx, ctx, id));
+    return comoNecesidad(fila);
   }
 
   @Patch(":id")
-  async updateNeedDraft(@Param("id") id: string, @Body() input: NeedDraftInput, @Req() req: Request) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    const need = mockNeeds.get(id);
-
-    if (!need || need.organizationId !== ctx.organizationId) {
-      throw new NotFoundException({
-        error: {
-          code: "VT_NOT_FOUND",
-          message: "La necesidad no existe o no está disponible.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    // Precondición optimista: verificar expectedVersion si viene en input
-    // Por ahora, permitir actualización
-    const updated: MockNeed = {
-      ...need,
-      title: input.title !== undefined ? input.title : need.title,
-      description: input.description !== undefined ? input.description : need.description,
-      territory: input.territory !== undefined ? input.territory : need.territory,
-      updatedAt: new Date().toISOString(),
-    };
-
-    mockNeeds.set(id, updated);
-
-    // R-05: Auditar actualización de necesidad
-    AuditController.recordEvent({
-      eventType: "Updated",
-      actorDisplayName: ctx.displayName || null,
-      performedByAi: false,
-      occurredAt: updated.updatedAt,
-      detail: {
-        needId: id,
-        organizationId: ctx.organizationId,
-      },
-      organizationId: ctx.organizationId,
-      subjectType: "need",
-      subjectId: id,
-    });
-
-    return updated;
+  async updateNeedDraft(
+    @Param("id") id: string,
+    @Body() input: NeedDraftInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const fila = await enTransaccion((tx) => needService.guardarBorrador(tx, ctx, id, input ?? {}));
+    return comoNecesidad(fila);
   }
 
   @Post(":id/actions/structure-with-ai")
   @HttpCode(200)
   async structureWithAi(@Param("id") id: string, @Req() req: Request) {
-    const ctx: RequestContext | undefined = (req as any).context;
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
 
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
+    // La necesidad se lee primero: si no es de esta organización, RLS la hace
+    // inexistente y no se llega a pedir asistencia sobre algo ajeno.
+    const necesidad = await enTransaccion((tx) => needService.obtenerNecesidad(tx, ctx, id));
+
+    const iaCaidaSimulada = req.headers["x-demo-ia-caida"] === "1";
+
+    try {
+      if (iaCaidaSimulada) throw new AiNoDisponible("caída simulada para pruebas");
+
+      const asistente = obtenerAsistente();
+      // Contexto mínimo: sólo el texto de esta necesidad (VT-AI-PRIV-001).
+      const resultado = await asistente.estructurar({
+        title: String(necesidad.title ?? ""),
+        description: String(necesidad.description ?? ""),
+        territory: (necesidad.territory as string | null) ?? null,
       });
-    }
 
-    const need = mockNeeds.get(id);
+      // Linaje: qué produjo la sugerencia. Códigos estables, nunca texto libre.
+      await enTransaccion((tx) =>
+        needService.auditar(tx, ctx, "AiAssistanceRequested", "need", id, true, {
+          provider: resultado.provider,
+          model: resultado.model,
+        }),
+      );
 
-    if (!need || need.organizationId !== ctx.organizationId) {
-      throw new NotFoundException({
-        error: {
-          code: "VT_NOT_FOUND",
-          message: "La necesidad no existe o no está disponible.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
+      return { suggestions: resultado.suggestions };
+    } catch (error) {
+      if (!(error instanceof AiNoDisponible)) throw error;
 
-    // FIXME: verificar header x-demo-ia-caida para test de degradación
-    // Por ahora retornar sugerencias mock
-    if ((req as any).headers["x-demo-ia-caida"] === "1") {
+      // Se registra que se intentó y no se pudo: el historial no puede mentir por
+      // omisión. El motivo va como código, no como el mensaje del proveedor.
+      await enTransaccion((tx) =>
+        needService.auditar(tx, ctx, "AiAssistanceUnavailable", "need", id, true, {
+          outcomeCode: "VT_AI_PROVIDER_UNAVAILABLE",
+        }),
+      );
+
+      // Qué pasó y qué hacer. La indisponibilidad de la IA no impide guardar
+      // (ADR-006, VT-AI-ARCH-003), y el texto lo dice.
       throw new ServiceUnavailableException({
         error: {
           code: "VT_AI_PROVIDER_UNAVAILABLE",
-          message: "La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.",
+          message:
+            "La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.",
           correlationId: (req as any).correlationId || "",
         },
       });
     }
-
-    // FIXME: auditar AsistenciaIAUtilizada
-    return {
-      suggestions: [
-        {
-          suggestionId: "sug-1",
-          kind: "Síntesis del problema",
-          text: "Productores de frambuesa del secano interior pierden parte de su cosecha por falta de frío y de logística de acopio en las primeras 48 horas.",
-        },
-        {
-          suggestionId: "sug-2",
-          kind: "Objetivo esperado",
-          text: "Reducir la pérdida post-cosecha mediante una solución de acopio y enfriamiento compartida entre productores.",
-        },
-        {
-          suggestionId: "sug-3",
-          kind: "Antecedente faltante",
-          text: "No se indica el volumen anual estimado ni el número de productores afectados.",
-        },
-        {
-          suggestionId: "sug-4",
-          kind: "Capacidad potencialmente necesaria",
-          text: "Ingeniería en alimentos · logística · agronegocios. (No ejecuta matching todavía.)",
-        },
-      ],
-    };
   }
 
   @Post(":id/actions/apply-suggestion")
   @HttpCode(200)
   async applySuggestion(
     @Param("id") id: string,
-    @Body() input: { suggestionId: string; finalText: string; disposition: "applied" | "applied_edited" | "discarded" },
+    @Body()
+    input: {
+      suggestionId: string;
+      finalText: string;
+      disposition: "applied" | "applied_edited" | "discarded";
+    },
     @Req() req: Request,
   ) {
-    const ctx: RequestContext | undefined = (req as any).context;
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
 
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
+    const disposicion = input?.disposition ?? "applied";
+    const eventType = EVENTO_POR_DISPOSICION[disposicion] ?? "SuggestionApplied";
+
+    return enTransaccion(async (tx) => {
+      // Descartar no escribe nada en la necesidad; sólo deja constancia.
+      const fila =
+        disposicion === "discarded"
+          ? await needService.obtenerNecesidad(tx, ctx, id)
+          : await needService.guardarBorrador(tx, ctx, id, { description: input?.finalText ?? "" });
+
+      // performed_by_ai distingue lo propuesto por IA de lo hecho por una persona
+      // (HITL, DMR §32). En `detail` sólo van identificadores y códigos.
+      await needService.auditar(tx, ctx, eventType, "need", id, true, {
+        suggestionId: input?.suggestionId ?? null,
+        disposition: disposicion,
       });
-    }
 
-    const need = mockNeeds.get(id);
-
-    if (!need || need.organizationId !== ctx.organizationId) {
-      throw new NotFoundException({
-        error: {
-          code: "VT_NOT_FOUND",
-          message: "La necesidad no existe o no está disponible.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    // R-05: Auditar aplicación de sugerencia con performed_by_ai=true
-    const eventTypeMap = {
-      applied: "SuggestionApplied",
-      applied_edited: "SuggestionAppliedWithEdits",
-      discarded: "SuggestionDiscarded",
-    };
-
-    AuditController.recordEvent({
-      eventType: eventTypeMap[input.disposition],
-      actorDisplayName: ctx.displayName || null,
-      performedByAi: true,
-      occurredAt: new Date().toISOString(),
-      detail: {
-        needId: id,
-        suggestionId: input.suggestionId,
-        disposition: input.disposition,
-        organizationId: ctx.organizationId,
-      },
-      organizationId: ctx.organizationId,
-      subjectType: "need",
-      subjectId: id,
+      return comoNecesidad(fila);
     });
-
-    return need;
   }
 
   @Post(":id/actions/convert")
@@ -350,74 +228,23 @@ export class NeedsController {
     @Body() input: { title?: string; objective?: string; scope?: string },
     @Req() req: Request,
   ) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    const need = mockNeeds.get(id);
-
-    if (!need || need.organizationId !== ctx.organizationId) {
-      throw new NotFoundException({
-        error: {
-          code: "VT_NOT_FOUND",
-          message: "La necesidad no existe o no está disponible.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    if (need.status === "converted") {
-      throw new ConflictException({
-        error: {
-          code: "VT_NEED_ALREADY_CONVERTED",
-          message: "Esta necesidad ya fue convertida en desafío.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    // FIXME: crear desafío en BD
-    // Por ahora retornar mock
-    const challengeId = require("crypto").randomUUID();
-    const now = new Date().toISOString();
-
-    // Marcar need como convertida
-    need.status = "converted";
-    need.updatedAt = now;
-
-    // R-05: Auditar conversión a desafío
-    AuditController.recordEvent({
-      eventType: "ConvertedToChallenge",
-      actorDisplayName: ctx.displayName || null,
-      performedByAi: false,
-      occurredAt: now,
-      detail: {
-        needId: id,
-        challengeId,
-        organizationId: ctx.organizationId,
-      },
-      organizationId: ctx.organizationId,
-      subjectType: "need",
-      subjectId: id,
-    });
-
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    // Una sola transacción: o se crea el desafío y la necesidad queda convertida,
+    // o no ocurre ninguna de las dos cosas (S-007).
+    const fila = await enTransaccion((tx) =>
+      needService.convertirEnDesafio(tx, ctx, id, input ?? {}),
+    );
     return {
-      id: challengeId,
-      needId: id,
-      title: input.title || need.title,
-      objective: input.objective || null,
-      scope: input.scope || null,
-      status: "draft",
-      visibility: "private",
-      createdAt: now,
+      id: fila.id,
+      needId: fila.need_id ?? null,
+      title: fila.title,
+      objective: fila.objective ?? null,
+      scope: fila.scope ?? null,
+      status: fila.status,
+      visibility: fila.visibility,
+      createdAt: fila.created_at,
+      updatedAt: fila.updated_at,
     };
   }
 }

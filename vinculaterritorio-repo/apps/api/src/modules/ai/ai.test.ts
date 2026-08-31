@@ -1,0 +1,174 @@
+/**
+ * Asistencia de IA — S-006, ADR-006.
+ *
+ * Lo que se prueba aquí no es la calidad del modelo (no se puede) sino lo que sí es
+ * responsabilidad nuestra: qué sale de la plataforma hacia el proveedor, qué entra de
+ * vuelta, y que una caída no se convierta en un error del producto.
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { AsistenteGemini } from "./gemini.adapter";
+import { AsistenteMock } from "./mock.adapter";
+import { AiNoDisponible } from "./ai.port";
+import { obtenerAsistente, reiniciarAsistente } from "./ai.registry";
+
+const OPCIONES = {
+  apiKey: "clave-de-prueba",
+  model: "gemini-2.5-flash-lite",
+  tier: "free" as const,
+  aceptoUsoDeDatos: true,
+  timeoutMs: 5_000,
+};
+
+const ENTRADA = {
+  title: "Pérdida post-cosecha de frambuesa",
+  description: "Los productores pierden fruta por falta de frío.",
+  territory: "Ñuble",
+};
+
+function respuestaDeGemini(objeto: unknown) {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(objeto) }] } }],
+    }),
+  } as unknown as Response;
+}
+
+describe("S-006 · adaptador de Gemini", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    reiniciarAsistente();
+  });
+
+  it("el nivel gratuito no arranca sin declararlo: su contenido alimenta al proveedor", () => {
+    expect(() => new AsistenteGemini({ ...OPCIONES, aceptoUsoDeDatos: false })).toThrow(
+      /nivel gratuito/i,
+    );
+    // Declarado, o de pago, sí.
+    expect(() => new AsistenteGemini(OPCIONES)).not.toThrow();
+    expect(
+      () => new AsistenteGemini({ ...OPCIONES, tier: "paid", aceptoUsoDeDatos: false }),
+    ).not.toThrow();
+  });
+
+  it("envía SÓLO el texto de la necesidad: ni identidad, ni organización, ni correo", async () => {
+    let cuerpoEnviado = "";
+    vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
+      cuerpoEnviado = String(opciones.body);
+      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] });
+    });
+
+    await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
+
+    expect(cuerpoEnviado).toContain("Pérdida post-cosecha");
+    expect(cuerpoEnviado).toContain("Ñuble");
+    // Contexto mínimo (VT-AI-PRIV-001): nada que identifique a nadie.
+    expect(cuerpoEnviado).not.toMatch(/@/);
+    expect(cuerpoEnviado).not.toMatch(/identityId|organizationId|membershipId|vt_identity/);
+  });
+
+  it("manda la clave en la cabecera, nunca en la URL", async () => {
+    let urlLlamada = "";
+    let cabeceras: Record<string, string> = {};
+    vi.stubGlobal("fetch", async (url: string, opciones: RequestInit) => {
+      urlLlamada = url;
+      cabeceras = opciones.headers as Record<string, string>;
+      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] });
+    });
+
+    await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
+
+    expect(cabeceras["x-goog-api-key"]).toBe("clave-de-prueba");
+    expect(urlLlamada).not.toContain("clave-de-prueba");
+    expect(urlLlamada).toContain("gemini-2.5-flash-lite:generateContent");
+  });
+
+  it("numera las sugerencias por su cuenta: el identificador no lo pone el modelo", async () => {
+    vi.stubGlobal("fetch", async () =>
+      respuestaDeGemini({
+        suggestions: [
+          { kind: "Síntesis del problema", text: "Primera" },
+          { kind: "Objetivo esperado", text: "Segunda" },
+        ],
+      }),
+    );
+
+    const { suggestions, provider, model } = await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
+    expect(suggestions.map((s) => s.suggestionId)).toEqual(["sug-1", "sug-2"]);
+    expect(provider).toBe("gemini");
+    expect(model).toBe("gemini-2.5-flash-lite");
+  });
+
+  it("descarta sugerencias vacías y normaliza una clase desconocida", async () => {
+    vi.stubGlobal("fetch", async () =>
+      respuestaDeGemini({
+        suggestions: [
+          { kind: "Inventada", text: "Vale" },
+          { kind: "Objetivo esperado", text: "   " },
+        ],
+      }),
+    );
+
+    const { suggestions } = await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]!.kind).toBe("Sugerencia");
+  });
+
+  it.each([
+    ["error HTTP", { ok: false, status: 429, json: async () => ({}) }],
+    ["cuerpo sin candidatos", { ok: true, status: 200, json: async () => ({}) }],
+    [
+      "texto que no es JSON",
+      { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: "lo siento" }] } }] }) },
+    ],
+    [
+      "cero sugerencias",
+      { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: '{"suggestions":[]}' }] } }] }) },
+    ],
+  ])("convierte %s en indisponibilidad, no en un fallo del producto", async (_que, respuesta) => {
+    vi.stubGlobal("fetch", async () => respuesta as unknown as Response);
+    await expect(new AsistenteGemini(OPCIONES).estructurar(ENTRADA)).rejects.toBeInstanceOf(
+      AiNoDisponible,
+    );
+  });
+
+  it("una caída de red es indisponibilidad y no propaga el detalle del proveedor", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("getaddrinfo ENOTFOUND generativelanguage.googleapis.com");
+    });
+    await expect(new AsistenteGemini(OPCIONES).estructurar(ENTRADA)).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof AiNoDisponible && !error.message.includes("generativelanguage"),
+    );
+  });
+});
+
+describe("S-006 · registro de asistentes (ADR-006 §1 y §5)", () => {
+  beforeEach(() => reiniciarAsistente());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    reiniciarAsistente();
+  });
+
+  it("sin configurar nada, el asistente es el mock: ningún proveedor se enciende solo", () => {
+    expect(obtenerAsistente()).toBeInstanceOf(AsistenteMock);
+  });
+
+  it("el kill switch corta sin desplegar", () => {
+    vi.stubEnv("AI_KILL_SWITCH", "true");
+    expect(() => obtenerAsistente()).toThrow(AiNoDisponible);
+  });
+
+  it("un proveedor no registrado no se invoca", () => {
+    vi.stubEnv("AI_PROVIDER", "el-que-sea");
+    expect(() => obtenerAsistente()).toThrow(AiNoDisponible);
+  });
+
+  it("gemini sin clave queda deshabilitado en vez de tumbar la API", () => {
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "");
+    expect(() => obtenerAsistente()).toThrow(AiNoDisponible);
+  });
+});

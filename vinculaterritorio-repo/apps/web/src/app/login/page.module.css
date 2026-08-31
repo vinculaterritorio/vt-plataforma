@@ -1,0 +1,182 @@
+/**
+ * Pantalla de acceso — S-001, WF-01.
+ * Cero literales de color y cero primitivos --vt-p-*: todo por la capa semántica.
+ */
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-canvas);
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 400px;
+  padding: var(--vt-space-2xl);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-lg);
+  box-shadow: var(--vt-sem-elev-raised);
+}
+
+.marca {
+  display: block;
+  margin-bottom: var(--vt-space-2xl);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: var(--vt-sem-text-primary);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vt-sem-text-primary);
+}
+
+.ayuda {
+  margin: 0 0 var(--vt-space-2xl);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--vt-sem-text-secondary);
+}
+
+.estado {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: 12.5px;
+  color: var(--vt-sem-text-secondary);
+}
+
+/* El estado no lo lleva sólo el color: lleva borde propio y texto explícito. */
+.aviso {
+  margin: 0 0 var(--vt-space-lg);
+  padding: var(--vt-space-md);
+  font-size: 12.5px;
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vt-space-sm);
+  width: 100%;
+  min-height: var(--vt-density-control);
+  padding: 0 var(--vt-space-lg);
+  font-family: var(--vt-font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--vt-sem-int-on-fill);
+  background: var(--vt-sem-int-rest);
+  border: var(--vt-border-hair) solid transparent;
+  border-radius: var(--vt-radius-sm);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.boton:hover {
+  background: var(--vt-sem-int-hover);
+}
+
+.boton:active {
+  opacity: 0.92;
+}
+
+.boton:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.boton + .boton {
+  margin-top: var(--vt-space-sm);
+}
+
+.pie {
+  max-width: 400px;
+  margin: var(--vt-space-lg) 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--vt-sem-text-tertiary);
+}
+
+@media (max-width: 767px) {
+  .tarjeta {
+    padding: var(--vt-space-xl);
+  }
+}
+
+/* ---- Puerta de servicio (sólo desarrollo) --------------------------------
+   Separada visualmente del acceso real: borde propio, rótulo y aviso. El
+   estado no lo lleva sólo el color. */
+
+.desarrollo {
+  margin-top: var(--vt-space-xl);
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) dashed var(--vt-sem-border-default);
+}
+
+.desarrolloTitulo {
+  margin: 0 0 var(--vt-space-xs);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.desarrolloAviso {
+  margin: 0 0 var(--vt-space-md);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.botonSecundario {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vt-space-sm);
+  width: 100%;
+  min-height: var(--vt-density-control);
+  padding: 0 var(--vt-space-lg);
+  font-family: var(--vt-font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  text-decoration: none;
+  transition: background var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.botonSecundario + .botonSecundario {
+  margin-top: var(--vt-space-sm);
+}
+
+.botonSecundario:hover {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.botonSecundario:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.contextos {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--vt-sem-text-tertiary);
+}

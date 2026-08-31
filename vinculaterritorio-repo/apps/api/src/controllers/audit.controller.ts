@@ -1,90 +1,64 @@
 /**
- * AuditController — S-008.
- * GET /audit/{subjectType}/{subjectId}: historial de negocio (WF-10).
- * Append-only; sin logs técnicos.
+ * AuditController — S-008. Historial de negocio de un objeto (WF-10).
+ *
+ * Lee `audit_event` bajo RLS: la política de tenant decide qué eventos existen para
+ * esta sesión, de modo que el historial de otra organización no es «vacío», es
+ * inexistente. Antes se filtraba un array en memoria y se devolvía 200 con lista
+ * vacía, lo que confirmaba que el objeto existía en alguna parte (contra B3 §33).
+ *
+ * Append-only: aquí no hay más que lectura.
  */
 import { Controller, Get, Param, Req, BadRequestException, NotFoundException } from "@nestjs/common";
 import { Request } from "express";
-import type { RequestContext } from "@vt/contracts";
+import * as needService from "../modules/needs/need.service";
+import { enTransaccion } from "../db/pool";
+import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 
-interface MockAuditEvent {
-  eventType: string;
-  actorDisplayName: string | null;
-  performedByAi: boolean;
-  occurredAt: string;
-  detail: Record<string, unknown>;
-  organizationId: string;
-  subjectType: string;
-  subjectId: string;
-}
-
-const mockAuditEvents: MockAuditEvent[] = [];
+const TIPOS = ["need", "challenge"] as const;
 
 @Controller("audit")
 export class AuditController {
   @Get(":subjectType/:subjectId")
   async getAuditHistory(
-    @Param("subjectType") subjectType: "need" | "challenge",
+    @Param("subjectType") subjectType: string,
     @Param("subjectId") subjectId: string,
     @Req() req: Request,
   ) {
-    const ctx: RequestContext | undefined = (req as any).context;
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
 
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    // FIXME: verificar que el recurso (need/challenge) exista y pertenezca a la organización
-    // Por ahora, retornar eventos mock filtrados
-
-    if (!["need", "challenge"].includes(subjectType)) {
+    if (!TIPOS.includes(subjectType as (typeof TIPOS)[number])) {
       throw new BadRequestException({
         error: {
           code: "VT_VALIDATION_FAILED",
-          message: "subjectType debe ser 'need' o 'challenge'",
+          message: "El tipo de elemento debe ser 'need' o 'challenge'.",
           correlationId: (req as any).correlationId || "",
         },
       });
     }
 
-    const events = mockAuditEvents.filter(
-      (e) =>
-        e.organizationId === ctx.organizationId &&
-        e.subjectType === subjectType &&
-        e.subjectId === subjectId,
+    const eventos = await enTransaccion((tx) =>
+      needService.listarAuditoria(tx, ctx, subjectType, subjectId),
     );
 
-    if (events.length === 0) {
-      // TODO: decidir si retornar array vacío o 404
-      // Por ahora retornar array vacío (más compatible con cliente)
+    // Toda necesidad nace con su evento de creación: sin ningún evento visible, o el
+    // objeto no es de esta organización o no existe, y ambas cosas se responden igual.
+    if (eventos.length === 0) {
+      throw new NotFoundException({
+        error: {
+          code: "VT_NOT_FOUND",
+          message: "No encontramos ese elemento en tu organización activa.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
     }
 
-    return events.map((e) => ({
-      eventType: e.eventType,
-      actorDisplayName: e.actorDisplayName,
-      performedByAi: e.performedByAi,
-      occurredAt: e.occurredAt,
-      detail: e.detail,
+    return eventos.map((evento) => ({
+      eventType: evento.event_type,
+      actorDisplayName: evento.actor_name ?? null,
+      performedByAi: evento.performed_by_ai,
+      occurredAt: evento.occurred_at,
+      detail: evento.detail,
     }));
-  }
-
-  /**
-   * Registra un evento de auditoría (para uso interno).
-   */
-  static recordEvent(event: MockAuditEvent) {
-    mockAuditEvents.push(event);
-  }
-
-  /**
-   * Limpia eventos (para tests).
-   */
-  static clearEvents() {
-    mockAuditEvents.length = 0;
   }
 }

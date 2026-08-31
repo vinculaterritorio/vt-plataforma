@@ -1,37 +1,49 @@
 /**
  * SessionController — S-001, S-002.
  * GET /session: sesión actual e identidad canónica.
- * sin policy guard (sesión pública).
+ *
+ * Sin policy guard: responder «no hay sesión» no revela nada. Lo que sí exige
+ * sesión es todo lo demás.
  */
-import { Controller, Get, Req, BadRequestException } from "@nestjs/common";
+import { Controller, Get, Req, UnauthorizedException } from "@nestjs/common";
 import type { Request } from "express";
 import type { RequestContext } from "@vt/contracts";
+import type { VtSession } from "../auth/session.store";
 
 @Controller("session")
 export class SessionController {
   @Get()
   getCurrentSession(@Req() req: Request) {
     const ctx: RequestContext | undefined = (req as any).context;
+    const sesion: VtSession | undefined = (req as any).session;
 
-    if (!ctx) {
-      throw new BadRequestException({
+    if (!ctx || !sesion) {
+      // R-07: la ausencia de sesión es 401, no 400.
+      throw new UnauthorizedException({
         error: {
           code: "VT_AUTH_REQUIRED",
-          message: "Inicia sesión activando un contexto.",
+          message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
           correlationId: (req as any).correlationId || "",
         },
       });
     }
 
     return {
-      identityId: ctx.identityId,
-      displayName: "Usuario", // FIXME: obtener displayName real desde identidad
-      activeContext: {
-        membershipId: ctx.membershipId,
-        organizationId: ctx.organizationId,
-        organizationName: "Organización", // FIXME: obtener nombre real
-        role: ctx.role,
-      },
+      identityId: sesion.identityId,
+      displayName: sesion.displayName,
+      // El cliente avisa antes de que caduque en vez de romper con un 401 seco
+      // (S-001: «expiración dirige a WF-01 con mensaje de sesión expirada»).
+      expiresAt: sesion.idleExpiresAt.toISOString(),
+      absoluteExpiresAt: sesion.absoluteExpiresAt.toISOString(),
+      // Sesión recién abierta: autenticada y todavía sin contexto elegido (WF-02).
+      activeContext: sesion.membershipId
+        ? {
+            membershipId: sesion.membershipId,
+            organizationId: sesion.organizationId,
+            organizationName: sesion.organizationName ?? "Organización",
+            role: sesion.role,
+          }
+        : null,
     };
   }
 }

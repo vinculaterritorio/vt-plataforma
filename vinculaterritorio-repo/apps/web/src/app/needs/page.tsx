@@ -7,6 +7,7 @@
 import { Shell } from '@/components/Shell';
 import { NeedsList } from '@/components/NeedsList';
 import { useSession } from '@/contexts/SessionContext';
+import { AccesoRequerido, ContextoRequerido } from '@/components/AccesoRequerido';
 import styles from './page.module.css';
 
 export default function NeedsPage() {
@@ -23,9 +24,15 @@ export default function NeedsPage() {
   if (!session) {
     return (
       <Shell>
-        <div className={styles.error} role="alert">
-          No se pudo iniciar sesión.
-        </div>
+        <AccesoRequerido />
+      </Shell>
+    );
+  }
+
+  if (!session.activeContext) {
+    return (
+      <Shell>
+        <ContextoRequerido />
       </Shell>
     );
   }

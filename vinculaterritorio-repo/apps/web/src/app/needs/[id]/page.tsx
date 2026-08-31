@@ -4,20 +4,22 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { Badge } from '@/components/Badge';
-import { getNeed, getAuditLog } from '@/services/needs';
+import { getNeed } from '@/services/needs';
 import { getAuditLog as getAuditEvents } from '@/services/audit';
 import type { Need } from '@/services/needs';
 import type { AuditEvent } from '@/services/audit';
 import styles from './page.module.css';
 
 interface NeedDetailPageProps {
-  params: { id: string };
+  // Next 15: los parámetros de ruta llegan como Promise y se desenvuelven con use().
+  params: Promise<{ id: string }>;
 }
 
 export default function NeedDetailPage({ params }: NeedDetailPageProps) {
+  const { id } = use(params);
   const [need, setNeed] = useState<Need | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,10 +29,10 @@ export default function NeedDetailPage({ params }: NeedDetailPageProps) {
     (async () => {
       try {
         setLoading(true);
-        const needData = await getNeed(params.id);
+        const needData = await getNeed(id);
         setNeed(needData);
 
-        const auditEvents = await getAuditEvents('need', params.id);
+        const auditEvents = await getAuditEvents('need', id);
         setEvents(auditEvents);
 
         setError(null);
@@ -44,7 +46,7 @@ export default function NeedDetailPage({ params }: NeedDetailPageProps) {
         setLoading(false);
       }
     })();
-  }, [params.id]);
+  }, [id]);
 
   if (loading) {
     return (

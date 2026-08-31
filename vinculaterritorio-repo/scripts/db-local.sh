@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+#
+# PostgreSQL local para VinculaTerritorio — ADR-042, ADR-043.
+#
+# Levanta un clúster propio del proyecto, aparte del PostgreSQL que ya tengas en el
+# 5432. Es deliberado: así el proyecto no depende de una instalación que no controla
+# ni pelea por el puerto, y borrarlo entero no se lleva nada más por delante.
+#
+#   ./scripts/db-local.sh up       init + start + migrate + seed (idempotente)
+#   ./scripts/db-local.sh start | stop | status
+#   ./scripts/db-local.sh migrate | seed
+#   ./scripts/db-local.sh psql     abre una sesión como vt_migrator
+#   ./scripts/db-local.sh reset    BORRA el clúster y lo vuelve a crear
+#
+# Autenticación: `trust` y escucha SÓLO en 127.0.0.1. Es un clúster de desarrollo con
+# datos sintéticos en un puerto no estándar; no lleva contraseña a propósito, para
+# que no haya una credencial que perder ni que versionar por error. No uses este
+# script para nada que no sea tu máquina.
+set -euo pipefail
+
+PUERTO="${VT_PG_PORT:-55432}"
+DATOS="${VT_PG_DATA:-$HOME/.vinculaterritorio/pgdata}"
+SOCKET="${VT_PG_SOCKET:-/tmp/vtpg}"
+BASE="vt_dev"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOG="$(dirname "$DATOS")/postgres.log"
+
+export PGHOST=127.0.0.1
+export PGPORT="$PUERTO"
+
+# La cadena que va en apps/api/.env
+export VT_DATABASE_URL="postgresql://vt_app@127.0.0.1:${PUERTO}/${BASE}"
+
+info() { printf '\033[1m%s\033[0m\n' "$*"; }
+
+corriendo() { pg_ctl -D "$DATOS" status > /dev/null 2>&1; }
+
+cmd_init() {
+  if [ -d "$DATOS" ]; then info "El clúster ya existe en $DATOS"; return 0; fi
+  info "Creando clúster en $DATOS"
+  mkdir -p "$(dirname "$DATOS")" "$SOCKET"
+  initdb -D "$DATOS" -U postgres --auth=trust -E UTF8 > /dev/null
+}
+
+cmd_start() {
+  mkdir -p "$SOCKET"
+  if corriendo; then info "Ya estaba corriendo en el puerto $PUERTO"; return 0; fi
+  info "Arrancando PostgreSQL en 127.0.0.1:$PUERTO"
+  pg_ctl -D "$DATOS" -l "$LOG" -w \
+    -o "-p $PUERTO -k $SOCKET -c listen_addresses=127.0.0.1" start > /dev/null
+}
+
+cmd_stop() {
+  if ! corriendo; then info "No estaba corriendo"; return 0; fi
+  pg_ctl -D "$DATOS" -m fast stop > /dev/null
+  info "Detenido"
+}
+
+cmd_roles() {
+  # vt_migrator es dueño del esquema; necesita CREATEROLE porque 0003 crea
+  # vt_app_runtime. En producción ese rol lo crea quien administre la base, no una
+  # migración: aquí se concede para que el entorno local sea de un solo comando.
+  psql -U postgres -d postgres -tAc \
+    "SELECT 1 FROM pg_roles WHERE rolname='vt_migrator'" | grep -q 1 || \
+    psql -U postgres -d postgres -qc "CREATE ROLE vt_migrator LOGIN CREATEROLE"
+
+  psql -U postgres -d postgres -tAc \
+    "SELECT 1 FROM pg_database WHERE datname='$BASE'" | grep -q 1 || \
+    psql -U postgres -d postgres -qc "CREATE DATABASE $BASE OWNER vt_migrator"
+}
+
+cmd_migrate() {
+  cmd_roles
+  info "Aplicando migraciones"
+  for archivo in "$REPO"/db/migrations/*.sql; do
+    printf '  %-38s ' "$(basename "$archivo")"
+    if psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$archivo" > /tmp/vt-migrate.log 2>&1; then
+      echo "ok"
+    else
+      echo "FALLÓ"; sed 's/^/    /' /tmp/vt-migrate.log; exit 1
+    fi
+  done
+
+  # vt_app_runtime es NOLOGIN por diseño (ADR-043): nadie se conecta como él. El rol
+  # de login es miembro suyo y el pool hace SET ROLE al abrir cada conexión.
+  psql -U postgres -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='vt_app'" | grep -q 1 || \
+    psql -U postgres -d postgres -qc "CREATE ROLE vt_app LOGIN"
+  psql -U postgres -d postgres -qc "GRANT vt_app_runtime TO vt_app"
+  psql -U postgres -d "$BASE" -qc "GRANT CONNECT ON DATABASE $BASE TO vt_app"
+}
+
+cmd_seed() {
+  info "Sembrando datos de desarrollo (sintéticos)"
+  psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seeds/dev.sql"
+}
+
+cmd_status() {
+  if corriendo; then
+    info "PostgreSQL $(psql -U postgres -d postgres -tAc "SELECT split_part(version(),' ',2)") en 127.0.0.1:$PUERTO"
+    echo "  DATABASE_URL=$VT_DATABASE_URL"
+    psql -U vt_migrator -d "$BASE" -tAc \
+      "SELECT '  tablas: ' || count(*) FROM pg_tables WHERE schemaname='public'" 2>/dev/null || true
+    psql -U vt_migrator -d "$BASE" -tAc \
+      "SELECT '  sesiones vigentes: ' || count(*) FROM vt_session WHERE revoked_at IS NULL" 2>/dev/null || true
+  else
+    info "Detenido. Arranca con: ./scripts/db-local.sh start"
+  fi
+}
+
+cmd_psql() { psql -U vt_migrator -d "$BASE"; }
+
+cmd_reset() {
+  info "Borrando el clúster completo"
+  corriendo && pg_ctl -D "$DATOS" -m immediate stop > /dev/null || true
+  rm -rf "$DATOS"
+  cmd_up
+}
+
+cmd_up() {
+  cmd_init; cmd_start; cmd_migrate; cmd_seed; cmd_status
+  echo
+  info "Pon esto en apps/api/.env:"
+  echo "  DATABASE_URL=$VT_DATABASE_URL"
+}
+
+case "${1:-up}" in
+  up) cmd_up ;;
+  init) cmd_init ;;
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  status) cmd_status ;;
+  migrate) cmd_migrate ;;
+  seed) cmd_seed ;;
+  psql) cmd_psql ;;
+  reset) cmd_reset ;;
+  *) echo "Uso: $0 {up|init|start|stop|status|migrate|seed|psql|reset}"; exit 2 ;;
+esac

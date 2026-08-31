@@ -1,129 +1,63 @@
 /**
  * ChallengesController — S-007.
- * GET /challenges: lista (RLS)
- * GET /challenges/{id}: detalle con need de origen
- * PATCH /challenges/{id}: editar borrador (no publica)
+ *
+ * Como en necesidades, todo pasa por `challenge.service` dentro de
+ * `withTenantContext`: el aislamiento lo da RLS, no un filtro en JavaScript.
+ * Publicar no es un PATCH de `status` (B3 §29); en VS-01 sólo se edita el borrador.
  */
-import { Controller, Get, Patch, Param, Body, Req, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Controller, Get, Patch, Body, Param, Req } from "@nestjs/common";
 import { Request } from "express";
-import type { RequestContext } from "@vt/contracts";
+import type { ChallengeDraftInput } from "@vt/contracts";
+import * as challengeService from "../modules/challenges/challenge.service";
+import { enTransaccion } from "../db/pool";
+import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 
-interface MockChallenge {
-  id: string;
-  needId: string | null;
-  title: string;
-  objective: string | null;
-  scope: string | null;
-  status: "draft" | "submitted" | "admissible" | "published" | "closed";
-  visibility: "private" | "ecosystem" | "public";
-  createdAt: string;
-  organizationId: string;
+type Fila = Record<string, unknown>;
+
+/** Fila de `challenge` → forma del contrato (OpenAPI §Challenge). */
+function comoDesafio(fila: Fila) {
+  return {
+    id: fila.id,
+    needId: fila.need_id ?? null,
+    title: fila.title,
+    objective: fila.objective ?? null,
+    scope: fila.scope ?? null,
+    status: fila.status,
+    visibility: fila.visibility,
+    createdAt: fila.created_at,
+    updatedAt: fila.updated_at,
+  };
 }
-
-const mockChallenges = new Map<string, MockChallenge>();
 
 @Controller("challenges")
 export class ChallengesController {
   @Get()
   async listChallenges(@Req() req: Request) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    // FIXME: consultar DB con RLS
-    // Por ahora retornar challenges mock filtrados por organización
-    const challenges = Array.from(mockChallenges.values()).filter(
-      (c) => c.organizationId === ctx.organizationId,
-    );
-
-    return challenges;
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => challengeService.listarDesafios(tx, ctx));
+    return filas.map(comoDesafio);
   }
 
   @Get(":id")
   async getChallenge(@Param("id") id: string, @Req() req: Request) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    const challenge = mockChallenges.get(id);
-
-    if (!challenge || challenge.organizationId !== ctx.organizationId) {
-      throw new NotFoundException({
-        error: {
-          code: "VT_NOT_FOUND",
-          message: "El desafío no existe o no está disponible.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    return challenge;
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const fila = await enTransaccion((tx) => challengeService.obtenerDesafio(tx, ctx, id));
+    return comoDesafio(fila);
   }
 
   @Patch(":id")
   async updateChallengeDraft(
     @Param("id") id: string,
-    @Body() input: { title?: string; objective?: string; scope?: string },
+    @Body() input: ChallengeDraftInput,
     @Req() req: Request,
   ) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    const challenge = mockChallenges.get(id);
-
-    if (!challenge || challenge.organizationId !== ctx.organizationId) {
-      throw new NotFoundException({
-        error: {
-          code: "VT_NOT_FOUND",
-          message: "El desafío no existe o no está disponible.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    if (challenge.status !== "draft") {
-      throw new BadRequestException({
-        error: {
-          code: "VT_CONFLICT",
-          message: "Solo un desafío en borrador puede editarse en VS-01.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    const updated: MockChallenge = {
-      ...challenge,
-      title: input.title !== undefined ? input.title : challenge.title,
-      objective: input.objective !== undefined ? input.objective : challenge.objective,
-      scope: input.scope !== undefined ? input.scope : challenge.scope,
-    };
-
-    mockChallenges.set(id, updated);
-    return updated;
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const fila = await enTransaccion((tx) =>
+      challengeService.editarBorrador(tx, ctx, id, input ?? {}),
+    );
+    return comoDesafio(fila);
   }
 }

@@ -18,7 +18,39 @@ export interface ContextOption {
 export interface Session {
   identityId: string;
   displayName: string;
-  activeContext: ContextOption;
+  /**
+   * null cuando la sesión está autenticada pero todavía no eligió contexto (WF-02).
+   * Acceder no otorga contexto: elegirlo es S-003 y se revalida en el servidor.
+   */
+  activeContext: ContextOption | null;
+  /** Caducidad por inactividad; se empuja con cada petición. ISO-8601. */
+  expiresAt?: string;
+  /** Caducidad absoluta; ésta no se empuja. ISO-8601. */
+  absoluteExpiresAt?: string;
+}
+
+/**
+ * Mecanismos de acceso disponibles en el entorno (S-001).
+ * La pantalla de acceso los usa para no ofrecer un botón muerto.
+ */
+export interface MecanismoDeAcceso {
+  id: string;
+  etiqueta: string;
+  ruta: string;
+}
+
+export async function getAuthStatus(): Promise<{
+  disponible: boolean;
+  mecanismos: MecanismoDeAcceso[];
+}> {
+  return apiClient.get('/auth/status');
+}
+
+/**
+ * Cierra la sesión del BFF y devuelve la URL de cierre del proveedor (S-001).
+ */
+export async function logout(): Promise<{ logoutUrl: string }> {
+  return apiClient.post<{ logoutUrl: string }>('/auth/logout');
 }
 
 /**

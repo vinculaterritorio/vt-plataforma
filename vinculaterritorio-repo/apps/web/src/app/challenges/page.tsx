@@ -6,6 +6,7 @@
 
 import { Shell } from '@/components/Shell';
 import { useSession } from '@/contexts/SessionContext';
+import { AccesoRequerido, ContextoRequerido } from '@/components/AccesoRequerido';
 import styles from './page.module.css';
 
 export default function ChallengesPage() {
@@ -22,9 +23,15 @@ export default function ChallengesPage() {
   if (!session) {
     return (
       <Shell>
-        <div className={styles.error} role="alert">
-          No se pudo iniciar sesión.
-        </div>
+        <AccesoRequerido />
+      </Shell>
+    );
+  }
+
+  if (!session.activeContext) {
+    return (
+      <Shell>
+        <ContextoRequerido />
       </Shell>
     );
   }

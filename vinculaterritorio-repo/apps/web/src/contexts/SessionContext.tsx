@@ -20,7 +20,8 @@ interface SessionContextType {
   session: Session | null;
   loading: boolean;
   error: Error | null;
-  refreshSession: () => Promise<void>;
+  /** Devuelve la sesión recargada para poder decidir sin esperar al re-render. */
+  refreshSession: () => Promise<Session | null>;
   activateContext: (membershipId: string) => Promise<void>;
 }
 
@@ -37,9 +38,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const data = await getSession();
       setSession(data);
       setError(null);
+      return data;
     } catch (err) {
       setError(err instanceof Error ? err : new Error('Failed to load session'));
       setSession(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -65,6 +68,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Load session on mount
   useEffect(() => {
     refreshSession();
+  }, [refreshSession]);
+
+  /**
+   * Revalidar al volver a la pestaña. Una sesión puede caducar o revocarse mientras
+   * la persona estaba en otro sitio; sin esto, la primera acción después de volver
+   * falla con un 401 en lugar de avisar antes.
+   */
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') void refreshSession();
+    };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => document.removeEventListener('visibilitychange', alVolver);
   }, [refreshSession]);
 
   return (

@@ -5,6 +5,16 @@
 
 const API_BASE = '/api/v1';
 
+/** Manda a /login con el motivo y el destino, sin apilar redirecciones. */
+function redirigirAPuertaUnica(): void {
+  const actual = `${window.location.pathname}${window.location.search}`;
+  if (window.location.pathname === '/login') return;
+  const destino = new URL('/login', window.location.origin);
+  destino.searchParams.set('reason', 'expirada');
+  destino.searchParams.set('redirect_to', actual);
+  window.location.assign(destino.toString());
+}
+
 export interface ApiError {
   error: {
     code: string;
@@ -36,6 +46,17 @@ class ApiClient {
       const error = new Error(errorData.error.message);
       (error as any).code = errorData.error.code;
       (error as any).status = response.status;
+
+      // Un 401 en cualquier punto significa lo mismo: la sesión ya no vale. En vez de
+      // dejar el error suelto para que cada pantalla lo interprete a su manera, se
+      // vuelve a la puerta única con el motivo y con la ruta a la que se iba, que es
+      // lo que pide S-001 («expiración dirige a WF-01 con mensaje de sesión
+      // expirada»). GET /session queda fuera: es la llamada que *pregunta* si hay
+      // sesión, y responder 401 es una respuesta válida, no una expulsión.
+      if (response.status === 401 && typeof window !== 'undefined' && path !== '/session') {
+        redirigirAPuertaUnica();
+      }
+
       throw error;
     }
 

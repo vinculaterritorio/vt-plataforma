@@ -3,9 +3,10 @@
   "compilerOptions": {
     "module": "commonjs",
     "target": "ES2020",
-    "lib": ["ES2020"],
+    "lib": [
+      "ES2020"
+    ],
     "outDir": "./dist",
-    "rootDir": "./src",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -22,10 +23,23 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "paths": {
-      "@vt/contracts": ["../../packages/contracts/src/index.ts"],
-      "@vt/auth": ["../../packages/auth/src/index.ts"]
-    }
+      "@vt/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@vt/auth": [
+        "../../packages/auth/src/index.ts"
+      ]
+    },
+    "moduleResolution": "node"
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "**/*.test.ts"]
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.test.ts",
+    "src/demo"
+  ],
+  "_nota": "src/demo es el arnés de demo (no producción) y usa import.meta; queda fuera del build."
 }

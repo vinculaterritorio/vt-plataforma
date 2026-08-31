@@ -32,6 +32,12 @@
   border: var(--vt-border-hair) solid var(--vt-sem-fb-success-border);
 }
 
+.status_archived {
+  background: var(--vt-sem-bg-canvas);
+  color: var(--vt-sem-text-tertiary);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+}
+
 .status_success {
   background: var(--vt-sem-fb-success-surface);
   color: var(--vt-sem-fb-success-text);

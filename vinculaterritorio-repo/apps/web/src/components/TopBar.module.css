@@ -68,6 +68,41 @@
   flex: 1;
 }
 
+.persona {
+  font-size: 12.5px;
+  color: var(--vt-sem-text-secondary);
+  white-space: nowrap;
+}
+
+.salir {
+  padding: var(--vt-space-xs) var(--vt-space-md);
+  min-height: var(--vt-density-control);
+  font-family: var(--vt-font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  background: transparent;
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.salir:hover:not(:disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.salir:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.salir:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 /* Responsive: on mobile, brand shrinks */
 @media (max-width: 767px) {
   .brand {
@@ -77,5 +112,10 @@
   .chip {
     font-size: 12px;
     padding: var(--vt-space-xs) var(--vt-space-sm);
+  }
+
+  /* Bajo 768px el nombre cede el sitio; la acción de salir no se esconde nunca. */
+  .persona {
+    display: none;
   }
 }

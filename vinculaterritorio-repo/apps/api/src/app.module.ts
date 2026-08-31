@@ -8,6 +8,7 @@ import { Response } from "express";
 import { randomUUID } from "crypto";
 import { RequestContextMiddleware } from "./request-context";
 import { PolicyGuard } from "./guards/policy.guard";
+import { AuthController } from "./auth";
 import { SessionController } from "./controllers/session.controller";
 import { ContextController } from "./controllers/context.controller";
 import { NeedsController } from "./controllers/needs.controller";
@@ -83,7 +84,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 }
 
 @Module({
-  controllers: [SessionController, ContextController, NeedsController, ChallengesController, AuditController],
+  controllers: [AuthController, SessionController, ContextController, NeedsController, ChallengesController, AuditController],
   providers: [PolicyGuard],
 })
 export class AppModule implements NestModule {
