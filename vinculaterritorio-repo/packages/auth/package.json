@@ -1,2 +1,11 @@
 { "name": "@vt/auth", "version": "0.1.0", "private": true, "main": "src/index.ts", "types": "src/index.ts",
-  "dependencies": { "@vt/contracts": "workspace:*" } }
+  "dependencies": {
+    "@vt/contracts": "workspace:*",
+    "jsonwebtoken": "^9.0.3",
+    "node-fetch": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.6",
+    "@types/node-fetch": "^2.6.9"
+  }
+}

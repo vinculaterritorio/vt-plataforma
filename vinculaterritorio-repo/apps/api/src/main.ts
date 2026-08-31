@@ -2,13 +2,32 @@
  * Bootstrap NestJS para VS-01 API.
  * Registra middleware de RequestContext (cls-hooked) y guards de policy.
  * ADR-068: NestJS 10+ reemplaza Node.js nativo de demo (L-033).
+ * CODE-05: Inicia mock OIDC server en desarrollo.
  */
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
+import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
 
 async function bootstrap() {
+  // Inicia mock OIDC server en desarrollo (bloqueo A6)
+  if (process.env.NODE_ENV === "development" || !process.env.NODE_ENV) {
+    try {
+      startOIDCMockServer(9090);
+    } catch (err) {
+      console.warn("Mock OIDC server no pudo iniciarse (puerto 9090 en uso?):", (err as Error).message);
+    }
+  }
+
   const app = await NestFactory.create(AppModule);
+
+  // CORS PRIMERO (antes de cualquier otro middleware)
+  app.enableCors({
+    origin: true,
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
 
   // Prefix global para todos los endpoints
   app.setGlobalPrefix("api/v1");
