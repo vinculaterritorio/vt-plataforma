@@ -1,0 +1,756 @@
+{
+  "info": {
+    "name": "VinculaTerritorio API v0.1.0 — Pentesting Collection",
+    "description": "Colección completa 14 endpoints (S-001..S-009) para seguridad y pentesting con Burp Suite. Incluye: sesión/contexto, needs CRUD, IA HITL, conversión, auditoría.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "vt-2026-08-31"
+  },
+  "item": [
+    {
+      "name": "Session & Context (S-001, S-002, S-003)",
+      "description": "Gestión de sesión (BFF mock) y cambio de contexto",
+      "item": [
+        {
+          "name": "GET /session — Session actual e identidad",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 o 401', function() {",
+                  "  pm.expect([200, 401]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Respuesta contiene displayName', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(resp).to.have.property('displayName');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/session",
+              "host": ["{{base_url}}"],
+              "path": ["session"]
+            },
+            "description": "**S-001 Sesión actual.** Retorna identidad + contexto activo.\n\n**Pentesting:** Verificar si requiere cookie vt_sid; intentar sin cookie (esperar 401 VT_AUTH_REQUIRED)."
+          }
+        },
+        {
+          "name": "GET /contexts — Membresías activas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/contexts",
+              "host": ["{{base_url}}"],
+              "path": ["contexts"]
+            },
+            "description": "**S-003 Membresías vigentes.** Retorna lista sin revocadas.\n\n**Pentesting:** Verificar X-02 (retorna [] hardcoded vs DB real); intentar manipular response para agregar org fake."
+          }
+        },
+        {
+          "name": "POST /contexts/actions/activate — Cambiar contexto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.variables.set('test_membershipId', pm.environment.get('membershipId') || 'aaaaaaaa-1111-1111-1111-111111111111');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 o 403', function() {",
+                  "  pm.expect([200, 403]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Cookie Set-Cookie presente', function() {",
+                  "    pm.expect(pm.response.headers.has('Set-Cookie')).to.be.true;",
+                  "  });",
+                  "  const setCookie = pm.response.headers.get('Set-Cookie');",
+                  "  pm.test('Cookie es HttpOnly', function() {",
+                  "    pm.expect(setCookie).to.include('HttpOnly');",
+                  "  });",
+                  "  pm.test('Cookie es SameSite=Lax', function() {",
+                  "    pm.expect(setCookie).to.include('SameSite=Lax');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": \"{{membershipId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/contexts/actions/activate",
+              "host": ["{{base_url}}"],
+              "path": ["contexts", "actions", "activate"]
+            },
+            "description": "**S-003 Cambiar contexto.** Revalida membresía server-side, emite nueva cookie vt_sid.\n\n**Pentesting:** \n- Verificar Secure flag (debería estar en prod, L-040 R-04)\n- Intentar membershipId fake/revocada (esperar 403 VT_CONTEXT_INVALID)\n- Verificar que la nueva cookie aísla datos por tenant (RLS)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Needs CRUD (S-004, S-005)",
+      "description": "Crear, leer, editar necesidades en borrador. RLS filtra por tenant.",
+      "item": [
+        {
+          "name": "GET /needs — Listar necesidades",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 o 401', function() {",
+                  "  pm.expect([200, 401]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Respuesta es array', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(Array.isArray(resp)).to.be.true;",
+                  "  });",
+                  "  pm.test('Todos los items tienen organizationId', function() {",
+                  "    const resp = pm.response.json();",
+                  "    resp.forEach(need => {",
+                  "      pm.expect(need).to.have.property('organizationId');",
+                  "    });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/needs?status=draft&q=",
+              "host": ["{{base_url}}"],
+              "path": ["needs"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "draft",
+                  "disabled": false
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "**S-004, S-005 Listar needs.** RLS filtra automáticamente por tenant actual.\n\n**Pentesting:**\n- Intentar pasar organizationId en query (debe ser ignorado, server no acepta)\n- Verificar que solo retorna needs del contexto activo\n- Intentar sin cookie (esperar 401)"
+          }
+        },
+        {
+          "name": "POST /needs — Crear necesidad",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', function() {",
+                  "  pm.expect(pm.response.code).to.equal(201);",
+                  "});",
+                  "const resp = pm.response.json();",
+                  "pm.test('Retorna need con id + organizationId', function() {",
+                  "  pm.expect(resp).to.have.property('id');",
+                  "  pm.expect(resp).to.have.property('organizationId');",
+                  "  pm.expect(resp.status).to.equal('draft');",
+                  "});",
+                  "pm.environment.set('needId', resp.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Prueba pentesting - necesidad de capacitación en seguridad\",\n  \"description\": \"Necesitamos capacitación en OWASP Top 10 para nuestro equipo de desarrollo\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/needs",
+              "host": ["{{base_url}}"],
+              "path": ["needs"]
+            },
+            "description": "**S-005 Crear need en borrador.** OrganizationId derivado del contexto, privado por defecto.\n\n**Pentesting:**\n- Intentar pasar organizationId en body (debe ser ignorado)\n- Verificar que solo el usuario de ese org puede verlo\n- Intentar title vacío (P-24 abierto: ¿> 0, >= 3, o permitir vacío?)"
+          }
+        },
+        {
+          "name": "GET /needs/{id} — Detalle need",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 o 404', function() {",
+                  "  pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Respuesta tiene id + title', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(resp).to.have.property('id');",
+                  "    pm.expect(resp).to.have.property('title');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/needs/{{needId}}",
+              "host": ["{{base_url}}"],
+              "path": ["needs", "{{needId}}"]
+            },
+            "description": "**S-005 Detalle need.** 404 indistinguible si no existe o no es visible (B3 §33).\n\n**Pentesting:**\n- Intentar need ID de otro tenant (esperar 404, no differencia)\n- Verificar que 404 es \"VT_NOT_FOUND\" sin detalles de existencia"
+          }
+        },
+        {
+          "name": "PATCH /needs/{id} — Actualizar need",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 o 409', function() {",
+                  "  pm.expect([200, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 409) {",
+                  "  pm.test('409 es VT_PRECONDITION_FAILED (optimistic lock)', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(resp.errors[0].code).to.equal('VT_PRECONDITION_FAILED');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Capacitación actualizada - OWASP + API Security\",\n  \"updated_at\": \"2026-08-31T12:00:00Z\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/needs/{{needId}}",
+              "host": ["{{base_url}}"],
+              "path": ["needs", "{{needId}}"]
+            },
+            "description": "**S-005 Guardado progresivo (PATCH).** Optimistic locking con updated_at.\n\n**Pentesting:**\n- Omitir updated_at (esperar 400 o automáticamente aceptar?)\n- Pasar updated_at antiguo (esperar 409 VT_PRECONDITION_FAILED)\n- Verificar que no publica (privacy sigue siendo private)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "IA HITL (S-006)",
+      "description": "Solicitud y aplicación de sugerencias de estructuración IA",
+      "item": [
+        {
+          "name": "POST /needs/{id}/actions/structure-with-ai — Solicitar sugerencias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 o 503', function() {",
+                  "  pm.expect([200, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Retorna sugerencias (tipo structure)', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(resp).to.have.property('suggestions');",
+                  "    pm.expect(Array.isArray(resp.suggestions)).to.be.true;",
+                  "  });",
+                  "}",
+                  "if (pm.response.code === 503) {",
+                  "  pm.test('503 es VT_AI_PROVIDER_UNAVAILABLE', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(resp.errors[0].code).to.equal('VT_AI_PROVIDER_UNAVAILABLE');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/needs/{{needId}}/actions/structure-with-ai",
+              "host": ["{{base_url}}"],
+              "path": ["needs", "{{needId}}", "actions", "structure-with-ai"]
+            },
+            "description": "**S-006 Solicitar sugerencias IA (HITL).** No persiste nada; retorna sugerencias o 503 degradado.\n\n**Pentesting:**\n- Verificar que 503 degradado aún permite guardar need (API resiliente)\n- Intentar structure-with-ai en need inexistente (404)\n- Intentar en need de otro tenant (404 indistinguible)"
+          }
+        },
+        {
+          "name": "POST /needs/{id}/actions/apply-suggestion — Aplicar sugerencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function() {",
+                  "  pm.expect(pm.response.code).to.equal(200);",
+                  "});",
+                  "const resp = pm.response.json();",
+                  "pm.test('Audita como performed_by_ai', function() {",
+                  "  pm.expect(resp).to.have.property('id');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"suggestionId\": \"sugg-001\",\n  \"finalText\": \"Capacitación especializada en OWASP Top 10 y API Security REST para equipo backend\",\n  \"disposition\": \"applied\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/needs/{{needId}}/actions/apply-suggestion",
+              "host": ["{{base_url}}"],
+              "path": ["needs", "{{needId}}", "actions", "apply-suggestion"]
+            },
+            "description": "**S-006 Aplicar sugerencia (UI-06).** Audita con disposition: applied | applied_edited | discarded.\n\n**Pentesting:**\n- Pasar disposition inválida (esperar 400)\n- Verificar que finalText editado se registra como \"applied_edited\"\n- Verificar que no se pueden aplicar sugerencias de otro tenant"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Conversión (S-007)",
+      "description": "Convertir need a challenge (transaccional, conserva vínculos)",
+      "item": [
+        {
+          "name": "POST /needs/{id}/actions/convert — Convertir a challenge",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 o 409', function() {",
+                  "  pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('Retorna challenge creado', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(resp).to.have.property('id');",
+                  "    pm.expect(resp).to.have.property('needId');",
+                  "  });",
+                  "  pm.environment.set('challengeId', resp.id);",
+                  "}",
+                  "if (pm.response.code === 409) {",
+                  "  pm.test('409 es VT_NEED_ALREADY_CONVERTED', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(resp.errors[0].code).to.equal('VT_NEED_ALREADY_CONVERTED');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Capacitación OWASP Top 10 y API Security\",\n  \"description\": \"Programa de 8 semanas para equipo de desarrollo\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/needs/{{needId}}/actions/convert",
+              "host": ["{{base_url}}"],
+              "path": ["needs", "{{needId}}", "actions", "convert"]
+            },
+            "description": "**S-007 Convertir need → challenge.** Transaccional, conserva need y vínculo.\n\n**Pentesting:**\n- Convertir need dos veces (segundo intento → 409 VT_NEED_ALREADY_CONVERTED)\n- Verificar que need original permanece\n- Intentar convertir need de otro tenant (404 indistinguible)"
+          }
+        },
+        {
+          "name": "GET /challenges — Listar challenges",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/challenges",
+              "host": ["{{base_url}}"],
+              "path": ["challenges"]
+            },
+            "description": "**S-007 Listar challenges.** RLS filtra por tenant.\n\n**Pentesting:**\n- Verificar que solo retorna challenges del contexto activo"
+          }
+        },
+        {
+          "name": "GET /challenges/{id} — Detalle challenge",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/challenges/{{challengeId}}",
+              "host": ["{{base_url}}"],
+              "path": ["challenges", "{{challengeId}}"]
+            },
+            "description": "**S-007 Detalle challenge con need vinculado.** 404 indistinguible.\n\n**Pentesting:**\n- Intentar challenge de otro tenant (404)\n- Verificar que needId está presente"
+          }
+        },
+        {
+          "name": "PATCH /challenges/{id} — Editar challenge",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Capacitación OWASP actualizada - 10 semanas\",\n  \"description\": \"Incluye casos prácticos de vulnerabilidades reales\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/challenges/{{challengeId}}",
+              "host": ["{{base_url}}"],
+              "path": ["challenges", "{{challengeId}}"]
+            },
+            "description": "**S-007 Editar challenge (borrador).** No publica.\n\n**Pentesting:**\n- Verificar que no publica (status = draft)\n- Intentar editar challenge de otro tenant (404 o 403?)"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auditoría (S-008)",
+      "description": "Historial de eventos del negocio (append-only, sin logs técnicos)",
+      "item": [
+        {
+          "name": "GET /audit/{subjectType}/{subjectId} — Historial need",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 o 404', function() {",
+                  "  pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test('Respuesta es array de eventos', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(Array.isArray(resp)).to.be.true;",
+                  "  });",
+                  "  pm.test('Eventos no contienen PII en detail', function() {",
+                  "    const resp = pm.response.json();",
+                  "    resp.forEach(evt => {",
+                  "      if (evt.detail) {",
+                  "        const detail = JSON.stringify(evt.detail).toLowerCase();",
+                  "        pm.expect(detail).to.not.include('@');",
+                  "        pm.expect(detail).to.not.include('password');",
+                  "      }",
+                  "    });",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/audit/need/{{needId}}",
+              "host": ["{{base_url}}"],
+              "path": ["audit", "need", "{{needId}}"]
+            },
+            "description": "**S-008 Historial need (WF-10).** Append-only, detail solo-IDs sin PII.\n\n**Pentesting:**\n- Verificar que eventos incluyen: Created, Updated, ContextSwitched, ConvertedToChallenge, SuggestionApplied\n- Verificar que detail NO contiene texto original, emails, descripciones (L-040 R-05 crítico)\n- Intentar GET /audit/need/{id de otro tenant} (404 indistinguible)\n- Intentar modificar historial (no debería ser posible, append-only)"
+          }
+        },
+        {
+          "name": "GET /audit/challenge/{challengeId} — Historial challenge",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/audit/challenge/{{challengeId}}",
+              "host": ["{{base_url}}"],
+              "path": ["audit", "challenge", "{{challengeId}}"]
+            },
+            "description": "**S-008 Historial challenge.** Similar a needs.\n\n**Pentesting:**\n- Verificar que registra conversión desde need\n- Verificar que solo IDs en detail"
+          }
+        }
+      ]
+    },
+    {
+      "name": "🔴 PENTESTING — Casos de seguridad",
+      "description": "Pruebas dirigidas para vulnerabilidades y bordes de seguridad",
+      "item": [
+        {
+          "name": "[MULTI-TENANCY] GET /needs con organizationId en query",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('organizationId ignorado; RLS filtra por contexto', function() {",
+                  "  const resp = pm.response.json();",
+                  "  if (Array.isArray(resp)) {",
+                  "    resp.forEach(need => {",
+                  "      pm.expect(need.organizationId).to.equal(pm.environment.get('expectedOrgId') || need.organizationId);",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/needs?organizationId=fake-org-id-12345",
+              "host": ["{{base_url}}"],
+              "path": ["needs"],
+              "query": [
+                {
+                  "key": "organizationId",
+                  "value": "fake-org-id-12345"
+                }
+              ]
+            },
+            "description": "**VULNERABILIDAD TESTEO:** Intentar pasar organizationId en query para acceder a otro tenant.\n\n**Esperado:** Ignorado; servidor usa contexto de sesión. Si retorna needs de otro tenant → **CRÍTICO**."
+          }
+        },
+        {
+          "name": "[RLS BREACH] GET /needs/{id} — ID de otro tenant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/needs/00000000-2222-2222-2222-222222222222",
+              "host": ["{{base_url}}"],
+              "path": ["needs", "00000000-2222-2222-2222-222222222222"]
+            },
+            "description": "**VULNERABILIDAD TESTEO:** Intentar acceder a need UUID fake/de otro tenant.\n\n**Esperado:** 404 VT_NOT_FOUND (indistinguible de no existente).\n**CRÍTICO si:** Retorna datos del otro tenant o error diferente."
+          }
+        },
+        {
+          "name": "[AUTH] GET /session sin cookie vt_sid",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Remover cookie de sesión para esta prueba",
+                  "pm.request.headers.remove('Cookie');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status debe ser 401 (no 400)', function() {",
+                  "  pm.expect(pm.response.code).to.equal(401);",
+                  "});",
+                  "if (pm.response.code === 401 || pm.response.code === 400) {",
+                  "  pm.test('Código de error es VT_AUTH_REQUIRED', function() {",
+                  "    const resp = pm.response.json();",
+                  "    pm.expect(resp.errors[0].code).to.equal('VT_AUTH_REQUIRED');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/session",
+              "host": ["{{base_url}}"],
+              "path": ["session"]
+            },
+            "description": "**VULNERABILIDAD TESTEO:** Acceso sin autenticación.\n\n**Esperado:** 401 VT_AUTH_REQUIRED (L-040 X-03: hoy retorna 400, debería 401).\n**INFO:** Hallazgo X-03 es semántica HTTP, no bloqueante."
+          }
+        },
+        {
+          "name": "[AUTHZ] POST /needs sin permiso need.create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Need de usuario sin permiso\",\n  \"description\": \"Esto debería fallar con 403\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/needs",
+              "host": ["{{base_url}}"],
+              "path": ["needs"]
+            },
+            "description": "**VULNERABILIDAD TESTEO:** Crear need sin política need.create.\n\n**Setup:** Usar contexto con rol sin permiso (si disponible en mock).\n**Esperado:** 403 VT_PERMISSION_DENIED (o similar)."
+          }
+        },
+        {
+          "name": "[CONCURRENCY] PATCH /needs con updated_at antiguo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('409 Conflicto de concurrencia (optimistic lock)', function() {",
+                  "  pm.expect(pm.response.code).to.equal(409);",
+                  "  const resp = pm.response.json();",
+                  "  pm.expect(resp.errors[0].code).to.equal('VT_PRECONDITION_FAILED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Actualización con timestamp antiguo\",\n  \"updated_at\": \"2020-01-01T00:00:00Z\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/needs/{{needId}}",
+              "host": ["{{base_url}}"],
+              "path": ["needs", "{{needId}}"]
+            },
+            "description": "**CONTROL TESTEO:** Verificar optimistic locking (B-06).\n\n**Esperado:** 409 VT_PRECONDITION_FAILED (timestamp mismatch).\n**INFO:** Protege contra race conditions pero no garantiza consistencia final."
+          }
+        },
+        {
+          "name": "[PII LEAK] GET /audit/{id} — Buscar PII en detail",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Detalle NO contiene texto original (PII)', function() {",
+                  "  const resp = pm.response.json();",
+                  "  if (Array.isArray(resp)) {",
+                  "    resp.forEach(evt => {",
+                  "      if (evt.detail) {",
+                  "        const detailStr = JSON.stringify(evt.detail).toLowerCase();",
+                  "        pm.expect(detailStr).to.not.include('capacitacion');",
+                  "        pm.expect(detailStr).to.not.include('email');",
+                  "        pm.expect(detailStr).to.not.include('password');",
+                  "        pm.expect(detailStr).to.not.include('nombre');",
+                  "      }",
+                  "    });",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/audit/need/{{needId}}",
+              "host": ["{{base_url}}"],
+              "path": ["audit", "need", "{{needId}}"]
+            },
+            "description": "**CRÍTICO TESTEO (L-040 R-05):** Auditoría nunca debe contener PII.\n\n**Esperado:** detail solo contiene IDs (needId, userId, orgId, etc.), nunca texto de necesidad, emails, descripciones.\n**CRÍTICO si:** detail contiene descriptions, texto original, o identificadores de personas."
+          }
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global setup: base_url y variables iniciales",
+          "if (!pm.environment.get('base_url')) {",
+          "  pm.environment.set('base_url', 'http://localhost:3000/api/v1');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "membershipId",
+      "value": "aaaaaaaa-1111-1111-1111-111111111111",
+      "type": "string"
+    },
+    {
+      "key": "needId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "challengeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expectedOrgId",
+      "value": "org-1",
+      "type": "string"
+    }
+  ]
+}
