@@ -39,7 +39,7 @@
     "P-21..P-25: sesión/auditoría/validación; P-25 residual = host PG + si Nest va a Vercel",
   ],
   "decisiones_humanas_pendientes": [
-    "P-01..P-12, P-14 residual (aplanar apps/), P-16..P-24; P-13 y P-15 sustantivo cerrados; C-01..C-04 hallazgos capitalizados"
+    "P-01..P-12, P-14 residual, P-16..P-25 (P-25: Vercel hecho; residual PG + alcance API); P-13 y P-15 sustantivo cerrados"
   ],
   "invariantes": {
     "definicion_solo_lectura": true,

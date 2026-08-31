@@ -27,6 +27,7 @@ import {
 import { Request } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
+import { AuditController } from "./audit.controller";
 
 // Mock in-memory DB para VS-01 (antes de conexión real)
 interface MockNeed {
@@ -115,7 +116,21 @@ export class NeedsController {
 
     mockNeeds.set(id, need);
 
-    // FIXME: auditar NeedCreated
+    // R-05: Auditar creación de necesidad
+    AuditController.recordEvent({
+      eventType: "Created",
+      actorDisplayName: ctx.displayName || null,
+      performedByAi: false,
+      occurredAt: now,
+      detail: {
+        needId: id,
+        organizationId: ctx.organizationId,
+      },
+      organizationId: ctx.organizationId,
+      subjectType: "need",
+      subjectId: id,
+    });
+
     return need;
   }
 
@@ -187,7 +202,21 @@ export class NeedsController {
 
     mockNeeds.set(id, updated);
 
-    // FIXME: auditar NeedUpdated
+    // R-05: Auditar actualización de necesidad
+    AuditController.recordEvent({
+      eventType: "Updated",
+      actorDisplayName: ctx.displayName || null,
+      performedByAi: false,
+      occurredAt: updated.updatedAt,
+      detail: {
+        needId: id,
+        organizationId: ctx.organizationId,
+      },
+      organizationId: ctx.organizationId,
+      subjectType: "need",
+      subjectId: id,
+    });
+
     return updated;
   }
 
@@ -288,7 +317,29 @@ export class NeedsController {
       });
     }
 
-    // FIXME: auditar SugerenciaAplicada/SugerenciaAplicadaConEdicion/SugerenciaDescartada con performed_by_ai=true
+    // R-05: Auditar aplicación de sugerencia con performed_by_ai=true
+    const eventTypeMap = {
+      applied: "SuggestionApplied",
+      applied_edited: "SuggestionAppliedWithEdits",
+      discarded: "SuggestionDiscarded",
+    };
+
+    AuditController.recordEvent({
+      eventType: eventTypeMap[input.disposition],
+      actorDisplayName: ctx.displayName || null,
+      performedByAi: true,
+      occurredAt: new Date().toISOString(),
+      detail: {
+        needId: id,
+        suggestionId: input.suggestionId,
+        disposition: input.disposition,
+        organizationId: ctx.organizationId,
+      },
+      organizationId: ctx.organizationId,
+      subjectType: "need",
+      subjectId: id,
+    });
+
     return need;
   }
 
@@ -342,7 +393,22 @@ export class NeedsController {
     need.status = "converted";
     need.updatedAt = now;
 
-    // FIXME: auditar ChallengeCreated + NeedConverted
+    // R-05: Auditar conversión a desafío
+    AuditController.recordEvent({
+      eventType: "ConvertedToChallenge",
+      actorDisplayName: ctx.displayName || null,
+      performedByAi: false,
+      occurredAt: now,
+      detail: {
+        needId: id,
+        challengeId,
+        organizationId: ctx.organizationId,
+      },
+      organizationId: ctx.organizationId,
+      subjectType: "need",
+      subjectId: id,
+    });
+
     return {
       id: challengeId,
       needId: id,

@@ -51,6 +51,15 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         if (errorObj.error?.code) {
           code = errorObj.error.code;
           message = errorObj.error.message || message;
+
+          // R-07: VT_AUTH_REQUIRED retorna 401, no 400
+          if (code === "VT_AUTH_REQUIRED") {
+            status = 401;
+          }
+          // R-03: VT_CONTEXT_INVALID retorna 403
+          else if (code === "VT_CONTEXT_INVALID") {
+            status = 403;
+          }
         } else {
           code = status === 400 ? "VT_VALIDATION_FAILED" : status === 404 ? "VT_NOT_FOUND" : "VT_CONFLICT";
           message = errorObj.message || message;

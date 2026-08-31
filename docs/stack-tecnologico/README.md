@@ -1,6 +1,6 @@
 # Stack tecnológico — fuentes del Word
 
-El documento rector con formato es `F:\Code\VT\STACK_TECNOLOGICO_SAAS.docx` (**v1.2**, 31-08-2026). Solo afirma lo que el árbol contiene.
+El documento rector con formato es `F:\Code\VT\STACK_TECNOLOGICO_SAAS.docx` (**v1.3**, 31-08-2026). Deploy ahora: Vercel, no GCP.
 
 Espejo Markdown (agentes): `F:\Code\VT\STACK_TECNOLOGICO_SAAS.md`.
 

@@ -24,6 +24,7 @@ const MOCK_MEMBERSHIPS = new Map<string, any[]>([
         ecosystemId: null,
         ecosystemName: null,
         lastUsed: true,
+        status: "active",
       },
     ],
   ],
@@ -38,6 +39,17 @@ const MOCK_MEMBERSHIPS = new Map<string, any[]>([
         ecosystemId: null,
         ecosystemName: null,
         lastUsed: false,
+        status: "active",
+      },
+      {
+        membershipId: "membership-revoked",
+        organizationId: "org-3",
+        organizationName: "Organización Revocada",
+        role: "member",
+        ecosystemId: null,
+        ecosystemName: null,
+        lastUsed: false,
+        status: "revoked",
       },
     ],
   ],
@@ -69,15 +81,37 @@ export class ContextController {
       });
     }
 
-    // FIXME: validar membershipId en DB
-    // Por ahora, crear sesión fake
+    // R-03: Validar que membershipId existe y no está revocado
+    let membership = null;
+    let userId = null;
+
+    // Buscar la membresía en el mock
+    for (const [uid, memberships] of MOCK_MEMBERSHIPS.entries()) {
+      const found = memberships.find((m) => m.membershipId === membershipId);
+      if (found) {
+        membership = found;
+        userId = uid;
+        break;
+      }
+    }
+
+    if (!membership || membership.status === "revoked") {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_CONTEXT_INVALID",
+          message: "Membresía inválida o revocada.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
     const sid = randomUUID();
     const session = {
-      identityId: "user-1",
+      identityId: userId || "user-1",
       membershipId,
-      organizationId: "org-1",
+      organizationId: membership.organizationId,
       displayName: "Usuario Demo",
-      role: "member",
+      role: membership.role,
     };
 
     RequestContextMiddleware.registerSession(sid, session);
@@ -85,7 +119,10 @@ export class ContextController {
     // Auditar ContextSwitched (en VS-01, mock)
     // TODO: registrar en audit_event
 
-    res.setHeader("set-cookie", `vt_sid=${sid}; Path=/; HttpOnly; SameSite=Lax`);
+    // R-04: Cookie Secure flag condicional a NODE_ENV === 'production'
+    const isProduction = process.env.NODE_ENV === 'production';
+    const secureFlag = isProduction ? '; Secure' : '';
+    res.setHeader("set-cookie", `vt_sid=${sid}; Path=/; HttpOnly; SameSite=Lax${secureFlag}`);
     return res.status(200).json({
       identityId: session.identityId,
       displayName: session.displayName,

@@ -906,9 +906,9 @@ def build() -> None:
         doc,
         "v1.1 parecía un manual SaaS genérico y copió actas que el árbol desmiente (17/17, Secure, Drizzle, worker, RBAC real). "
         "v1.3: Vercel ahora, GCP aplazado. El Map de sesión no es deployable en λ. "
-        "No se inventa el host de PostgreSQL.",
+        "No se inventa el host de PostgreSQL. "
         "PolicyGuard no es ADR-027. Los tests que son expect(true) no son evidencia. "
-        "Quien implemente contra un párrafo « NestJS listo para producción » y no contra need.service.ts + 0003_roles_rls.sql "
+        "Quien implemente contra un párrafo «NestJS listo para producción» y no contra need.service.ts + 0003_roles_rls.sql "
         "está construyendo otro producto.",
         align="justify",
         italic=True,
