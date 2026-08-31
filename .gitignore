@@ -3,6 +3,10 @@
 *.tmp
 .DS_Store
 Thumbs.db
+.claude/scheduled_tasks.lock
+
+# Wrapper antiguo (git root es F:\Code\VT)
+/requerimientos/
 
 # Dependencias y builds (futuro codigo)
 node_modules/

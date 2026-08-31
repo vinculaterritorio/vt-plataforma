@@ -1,0 +1,74 @@
+<!-- @dsCard group="flujos" name="WF-08 Conversión, WF-09 Desafío, WF-10 Historial" -->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conversión e historial · VS-01</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens/tokens.css">
+<link rel="stylesheet" href="vt-app.css">
+</head>
+<body>
+<div class="vt-app">
+  <header class="vt-top">
+    <span class="vt-brand">VinculaTerritorio</span>
+    <button type="button" class="vt-chip"><span class="org">UnACh</span><span class="rol">gestora</span></button>
+    <span class="vt-grow"></span>
+    <button type="button" class="vt-btn vt-btn-t" id="theme">Oscuro</button>
+  </header>
+  <nav class="vt-nav"><a href="32-mi-trabajo.html">Mi trabajo</a><a href="33-necesidad-ia.html">Need</a><a href="34-conversion-historial.html" aria-current="page">Desafío</a></nav>
+  <main class="vt-main">
+    <p class="vt-bc">Need · Convertir a desafío</p>
+    <h1 class="vt-h1">Crear desafío en borrador</h1>
+    <div class="vt-step" role="list">
+      <span>1 Problema</span><span>2 Objetivo</span><span aria-current="step">3 Alcance</span>
+      <span>4 Actores</span><span>5 Territorio</span><span>6 Confidencialidad</span><span>7 Revisión</span>
+    </div>
+    <p class="vt-caption" style="margin-bottom:var(--vt-space-lg)">Reutiliza lo ingresado en la necesidad. La Need no se elimina. El desafío nace privado y no publicado. Envío a admisibilidad no es de este incremento.</p>
+    <form class="vt-form">
+      <div class="vt-field"><label for="alc">Alcance</label><textarea id="alc">Comunas del secano interior de Ñuble; diseño hídrico y formación a agricultores de pequeña escala.</textarea></div>
+      <button type="button" class="vt-btn vt-btn-p" id="open">Continuar a revisión…</button>
+    </form>
+
+    <dialog id="dlg" style="border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-lg);padding:var(--vt-space-xl);max-width:440px;background:var(--vt-sem-bg-overlay);box-shadow:var(--vt-sem-elev-modal);color:var(--vt-sem-text-primary)">
+      <h2 class="vt-h1" style="font-size:19px">Confirmar creación</h2>
+      <ul class="vt-caption">
+        <li>Se crea un desafío en borrador, privado, no publicado.</li>
+        <li>La necesidad se conserva y queda vinculada.</li>
+        <li>Nadie fuera de UnACh lo ve todavía.</li>
+        <li>El envío a revisión no está en VS-01.</li>
+      </ul>
+      <div class="vt-row" style="margin-top:var(--vt-space-lg)">
+        <button type="button" class="vt-btn vt-btn-p" id="ok">Crear desafío en borrador</button>
+        <button type="button" class="vt-btn vt-btn-s" id="no">Cancelar</button>
+      </div>
+    </dialog>
+
+    <section id="ch" hidden style="margin-top:var(--vt-space-3xl)">
+      <span class="vt-badge">No publicado</span>
+      <h2 class="vt-h1" style="font-size:19px;margin-top:var(--vt-space-sm)">Desafío · Riego tecnificado en el secano interior</h2>
+      <p class="vt-caption">Origen: <a href="33-necesidad-ia.html">necesidad vinculada</a>. No hay CTA de publicar ni de admisibilidad.</p>
+    </section>
+
+    <h2 class="vt-h1" style="font-size:19px;margin-top:var(--vt-space-3xl)">Historial de negocio</h2>
+    <ol class="vt-tl">
+      <li>NeedCreated · María · <span class="mono">31-08 09:12</span></li>
+      <li class="ai">SuggestionAppliedEdited · asistencia IA · <span class="mono">31-08 09:18</span></li>
+      <li>ChallengeCreated · María · <span class="mono">31-08 09:22</span></li>
+    </ol>
+    <p class="vt-caption">Vista de negocio, no logs. Append-only. Sin editar ni borrar.</p>
+    <p class="vt-foot">WF-08 · WF-09 · WF-10 · S-007 · S-008 · VT-M03-RF-002 · VT-SEC-VIS-001 · VT-SEC-AUD-001</p>
+  </main>
+</div>
+<script>
+document.getElementById('theme').onclick=()=>{
+  const on=document.documentElement.getAttribute('data-vt-theme')==='dark';
+  document.documentElement.setAttribute('data-vt-theme', on?'':'dark');
+};
+const d=document.getElementById('dlg');
+document.getElementById('open').onclick=()=>d.showModal();
+document.getElementById('no').onclick=()=>d.close();
+document.getElementById('ok').onclick=()=>{d.close();document.getElementById('ch').hidden=false};
+</script>
+</body>
+</html>

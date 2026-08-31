@@ -143,9 +143,11 @@ El código no puede adelantar a las decisiones. Bloqueantes por orden de urgenci
 | 4 | Manual de marca institucional, si existe | Nada aún; entra por la capa tenant sin tocar componentes |
 | 5 | Gobierno de rampas de tenant: quién valida y con qué herramienta | Puesta en producción multi-tenant |
 
-Con la 1 resuelta, la Entrega 2 (21 componentes con anatomía, estados y reglas de uso) y la
-Entrega 3 (shell y las 5 pantallas en los tres breakpoints) se pueden diseñar y entregar como
-referencia visual para las tandas de arriba.
+Con la 1 resuelta **como default de trabajo (Lucide, L-023; P-20 ratifica)**, la Entrega 3 de pantallas vive en el repo:
+
+`specs/001-vs01-ui/design/30-shell.html` … `34-conversion-historial.html`
+
+La Entrega 2 (anatomía 21 componentes) sigue pendiente como hoja única; los átomos 01–10 cubren familias. CODE-04 recrea 30–34 en Next, no copia el HTML.
 
 ---
 

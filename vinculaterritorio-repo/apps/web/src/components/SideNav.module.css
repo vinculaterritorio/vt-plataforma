@@ -1,0 +1,69 @@
+/**
+ * SideNav — responsive navigation using token variables
+ */
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border-right: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  width: 240px;
+  min-height: calc(100vh - 60px);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  color: var(--vt-sem-text-secondary);
+  text-decoration: none;
+  border-radius: var(--vt-radius-sm);
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.link:hover {
+  background: var(--vt-sem-int-subtle-hover);
+  color: var(--vt-sem-text-primary);
+}
+
+.link:active {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+.link:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.link.active {
+  background: var(--vt-sem-int-selected-bg);
+  color: var(--vt-sem-int-rest);
+  font-weight: 600;
+  border-left: var(--vt-border-thick) solid var(--vt-sem-int-selected-border);
+  padding-left: calc(var(--vt-space-md) - var(--vt-border-thick));
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Hide on mobile */
+@media (max-width: 1023px) {
+  .nav {
+    display: none;
+  }
+}

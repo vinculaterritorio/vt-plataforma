@@ -1,0 +1,84 @@
+/**
+ * AppModule — configuración principal de NestJS.
+ * Registra middleware de RequestContext, guards de policy, controladores.
+ * ADR-068: NestJS 10+ reemplaza Node.js nativo de demo (L-033).
+ */
+import { Module, MiddlewareConsumer, NestModule, ExceptionFilter, Catch, ArgumentsHost } from "@nestjs/common";
+import { Response } from "express";
+import { randomUUID } from "crypto";
+import { RequestContextMiddleware } from "./request-context";
+import { PolicyGuard } from "./guards/policy.guard";
+import { SessionController } from "./controllers/session.controller";
+import { ContextController } from "./controllers/context.controller";
+import { NeedsController } from "./controllers/needs.controller";
+import { ChallengesController } from "./controllers/challenges.controller";
+import { AuditController } from "./controllers/audit.controller";
+import { DomainError } from "@vt/contracts";
+
+/**
+ * Filtro de excepciones global — envelope de error VT_*.
+ * Convención B3 §30-31: códigos estables, sin stack ni SQL.
+ */
+@Catch()
+export class GlobalExceptionFilter implements ExceptionFilter {
+  catch(exception: any, host: ArgumentsHost) {
+    const ctx = host.switchToHttp();
+    const response = ctx.getResponse<Response>();
+    const request = ctx.getRequest<any>();
+
+    let status = 500;
+    let code = "VT_CONFLICT";
+    let message = "Error interno del servidor.";
+
+    if (exception instanceof DomainError) {
+      status =
+        exception.code === "VT_NOT_FOUND"
+          ? 404
+          : exception.code === "VT_NEED_ALREADY_CONVERTED"
+            ? 409
+            : exception.code === "VT_VALIDATION_FAILED"
+              ? 400
+              : 403;
+      code = exception.code;
+      message = exception.message;
+    } else if (exception.response) {
+      // Excepciones de NestJS (BadRequestException, NotFoundException, etc.)
+      status = exception.getStatus?.() || 500;
+      const exceptionResponse = exception.getResponse?.();
+
+      if (typeof exceptionResponse === "object" && exceptionResponse !== null) {
+        const errorObj = exceptionResponse as Record<string, any>;
+        if (errorObj.error?.code) {
+          code = errorObj.error.code;
+          message = errorObj.error.message || message;
+        } else {
+          code = status === 400 ? "VT_VALIDATION_FAILED" : status === 404 ? "VT_NOT_FOUND" : "VT_CONFLICT";
+          message = errorObj.message || message;
+        }
+      }
+    } else if (exception.message) {
+      message = exception.message;
+    }
+
+    const correlationId = request.correlationId || randomUUID();
+
+    response.status(status).json({
+      error: {
+        code,
+        message,
+        correlationId,
+        details: [],
+      },
+    });
+  }
+}
+
+@Module({
+  controllers: [SessionController, ContextController, NeedsController, ChallengesController, AuditController],
+  providers: [PolicyGuard],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestContextMiddleware).forRoutes("*");
+  }
+}

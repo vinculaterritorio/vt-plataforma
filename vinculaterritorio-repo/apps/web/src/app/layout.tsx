@@ -1,0 +1,31 @@
+/**
+ * Root layout — sets up session provider and global styles
+ */
+
+import type { Metadata } from 'next';
+import { SessionProvider } from '@/contexts/SessionContext';
+import '@/styles/globals.css';
+
+export const metadata: Metadata = {
+  title: 'VinculaTerritorio — Gestión de necesidades y desafíos',
+  description: 'Plataforma de vinculación universidad-territorio',
+  viewport: 'width=device-width, initial-scale=1',
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="es" data-vt-theme="light">
+      <head>
+        <meta charSet="utf-8" />
+        <link rel="icon" href="/favicon.ico" />
+      </head>
+      <body>
+        <SessionProvider>{children}</SessionProvider>
+      </body>
+    </html>
+  );
+}

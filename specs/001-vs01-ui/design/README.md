@@ -1,5 +1,15 @@
-# Design System VS-01 — bundle Claude Design
+# Design System VS-01 — Claude Design + pantallas
 
-10 previews autocontenidos (HTML+CSS, tokens del prototipo C1 `definicion/03_Ejecucion/C1_Diseno/C1_Prototipo_VS-01/prototipo.html:8-16`), cubren los 21 componentes del gate C1-A agrupados por familia, **con las correcciones de la auditoría 27-08 aplicadas**: UI-01 (password), UI-02 (Checkbox existe), UI-04 (filas de tabla tabulables), UI-05 (combobox por ecosistema del contexto), UI-06 (aplicar toma lo editado). Modo oscuro: sin definir en el corpus — no se inventa.
+Los previews `01..10-*.html` son **átomos** (Entrega 1). No son la GUI de producto.
 
-Sincronizado a claude.ai/design con DesignSync (proyecto "VinculaTerritorio VS-01"). Estos previews son la **spec visual**; el código real vive en `vinculaterritorio-repo/packages/ui` (pendiente P-15: tokens propios vs shadcn).
+| Archivo | Qué es |
+|---|---|
+| `tokens/tokens.css` | Código de producción (espejo en `packages/ui`) |
+| `vt-app.css` | Shell compartido (solo semánticos) |
+| `30-shell.html` | Chrome 1440 / 390, IA degradada, tema |
+| `31-acceso-contexto.html` | WF-01/02 — password, revocada disabled |
+| `32-mi-trabajo.html` | WF-03/04 — enlace real en título, cards en 390 |
+| `33-necesidad-ia.html` | WF-05..07 — org readonly, territorio, HITL aplicar=editado |
+| `34-conversion-historial.html` | WF-08..10 — stepper, modal irreversible, timeline |
+
+C1 `definicion/.../prototipo.html` es histórico. Prompts: `../handoff/PROMPT_CLAUDE_DESIGN.md`. Skill Cursor: `.cursor/skills/claude-design-vt/`.

@@ -1,0 +1,81 @@
+/**
+ * TopBar — uses only token variables, no literal colors
+ */
+
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  box-shadow: var(--vt-sem-elev-raised);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  color: var(--vt-sem-text-primary);
+  white-space: nowrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  padding: var(--vt-space-xs) var(--vt-space-md);
+  background: var(--vt-sem-int-subtle-rest);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-pill);
+  font-family: var(--vt-font-ui);
+  font-size: 13px;
+  color: var(--vt-sem-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    border-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.chip:hover {
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-border-default);
+}
+
+.chip:active {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+.chip:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.org {
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+}
+
+.role {
+  font-weight: 400;
+  color: var(--vt-sem-text-tertiary);
+  font-size: 12px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Responsive: on mobile, brand shrinks */
+@media (max-width: 767px) {
+  .brand {
+    font-size: 13px;
+  }
+
+  .chip {
+    font-size: 12px;
+    padding: var(--vt-space-xs) var(--vt-space-sm);
+  }
+}

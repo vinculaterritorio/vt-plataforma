@@ -1,0 +1,78 @@
+/* Import tokens from UI package */
+@import '../../node_modules/@vt/ui/src/styles/tokens.css';
+
+/* Base styles */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: var(--vt-sem-bg-canvas);
+  color: var(--vt-sem-text-primary);
+  font-family: var(--vt-font-ui);
+  font-size: 14.5px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--vt-sem-text-link);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--vt-p-brand-800);
+}
+
+/* Focus ring (never suppress) */
+*:focus {
+  outline: none;
+}
+
+*:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/* For overflow:hidden containers, use inset shadow */
+.vt-focus-inset:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--vt-ring-offset) var(--vt-sem-bg-surface),
+    0 0 0 calc(var(--vt-ring-offset) + var(--vt-ring-width)) var(--vt-sem-focus-ring);
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Mobile: force comfortable density and 44px touch targets */
+@media (max-width: 767px) {
+  :root {
+    --vt-density-row: 48px;
+    --vt-density-control: 44px;
+    --vt-density-cell-y: 12px;
+    --vt-density-cell-x: 14px;
+  }
+
+  [data-vt-density="compact"] {
+    --vt-density-row: 48px;
+    --vt-density-control: 44px;
+    --vt-density-cell-y: 12px;
+    --vt-density-cell-x: 14px;
+  }
+}

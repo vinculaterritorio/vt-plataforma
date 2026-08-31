@@ -2,7 +2,7 @@
 
 Plataforma SaaS B2B **multi-tenant** de vinculación universidad–territorio (Ñuble/Biobío, Chile): necesidades y desafíos territoriales, matching asistido por IA con humano en el circuito, e indicadores de impacto para instituciones, GOREs y empresas.
 
-**Estado (27-08-2026):** definición V1.0 congelada y verificada · F0 (reestructura SDD) ✅ · F1 (diseño de datos, 5 módulos) ✅ · F2 (spec VS-01 + OpenAPI válido) ✅ · CODE-01 (servicios de dominio, 7/7 tests) ✅ · Diseño v2 (sistema de tokens 3 capas, 39/39 WCAG 2.2 AA) ✅ · estado del Gate G0 del plan: sin acta en el corpus (P-02).
+**Estado (31-08-2026):** F0–F2 ✅ · CODE-01 ✅ · CODE-02 Button (P-20) ✅ · CODE-03 NestJS **abierto** (ADR-068) · F3 concilio ✅ · `spec.md` entrada ✅ · pantallas hi-fi `design/30..34` ✅ · Gate G0 del programa: sin acta (P-02). Hogar git: `F:\Code\VT`.
 
 ## Mapa del repositorio
 
@@ -15,17 +15,19 @@ Plataforma SaaS B2B **multi-tenant** de vinculación universidad–territorio (�
 | [specs/](specs/) | Specs vigentes `S-###` por slice: [specs/001-vs01/](specs/001-vs01/) (spec, plan, tasks, data-model, **OpenAPI**) y [specs/001-vs01-ui/](specs/001-vs01-ui/) (design system + handoff). Ante conflicto con `definicion/`, manda `specs/` **con la conciliación citada** | Spec vigente |
 | [data/](data/) | Modelo de datos destilado: modelo lógico, métricas, preguntas de negocio, dimensiones, privacidad/Ley 21.719 | Derivado |
 | [AUDITORIA_MULTIROL_2026-08-27.md](AUDITORIA_MULTIROL_2026-08-27.md) | Auditoría multi-rol (UI/BI/BE) sobre el corpus completo — insumo obligatorio del proceso | Auditoría |
-| [STACK_TECNOLOGICO_SAAS.docx](STACK_TECNOLOGICO_SAAS.docx) | **Stack tecnológico base SaaS** derivado de la evidencia del repo: decisiones por capa, seguridad, ambientes, brechas priorizadas y hoja de ruta | Arquitectura |
-| [CLAUDE.md](CLAUDE.md) | Reglas permanentes para agentes y personas: gobernanza + sistema visual + accesibilidad + producto | Reglas |
-| [.claude/agents/ui-ux.md](.claude/agents/ui-ux.md) | **Rol UI/UX**: valida cada interfaz contra el sistema de diseño y/o la construye, publicando vía Claude Design | Rol del concilio |
+| [STACK_TECNOLOGICO_SAAS.docx](STACK_TECNOLOGICO_SAAS.docx) | **Stack tecnológico SaaS v1.1** (31-08): capas, MER, modelo relacional, sesión, Anexo §12. Espejo Markdown junto al Word. | Arquitectura |
+| [spec.md](spec.md) | Entrada de producto (el *qué*) | F4 |
+| [MAPA.md](MAPA.md) | Contrato de carpetas documental vs código | Estructura |
+| [CLAUDE.md](CLAUDE.md) | Cómo se trabaja aquí | Reglas |
+| [AGENTS.md](AGENTS.md) | Concilio BE / BI / FE / ui-ux | Roles |
+| [gobernanza/PROMPT_CONCILIO.md](gobernanza/PROMPT_CONCILIO.md) | Prompt experto para Claude Code | Orquestador |
+| [.cursor/mcp.json](.cursor/mcp.json) | MCP Claude Design + Playwright en Cursor | Plugins |
 
 Los ADR viven en [vinculaterritorio-repo/docs/adr/](vinculaterritorio-repo/docs/adr/) (único hogar; ADR-001..067).
 
 ## Stack tecnológico (resumen — detalle en STACK_TECNOLOGICO_SAAS.docx)
 
-**TypeScript end-to-end sobre Google Cloud**, por baseline congelado y evidencia ejecutada:
-Next.js + React (vt-web, BFF con sesión en cookie HttpOnly) · NestJS/Fastify (vt-api: RequestContext → Policy → caso de uso) · PostgreSQL 18 + RLS FORCE + pgvector + Drizzle · Auth0 (OIDC+PKCE; Auth0 autentica, VT autoriza) · Cloud Tasks/Pub-Sub + outbox · Cloud Storage con cuarentena y signed URLs · OpenTelemetry + Cloud Operations · OpenTofu + Cloud Run · GitHub Actions + WIF · monorepo pnpm/Turborepo.
-**Multi-tenancy:** `organization_id` derivado de la identidad autenticada (jamás de header/path/payload) + RLS con contexto local a transacción — implementado y probado (suite cross-tenant 8/8; test T2 rechaza tenant del cliente).
+**Deploy ahora:** Vercel (no GCP). Next.js en `apps/web` encaja; NestJS con sesión en memoria no. Host de Postgres: P-25. Detalle: [STACK_TECNOLOGICO_SAAS.docx](STACK_TECNOLOGICO_SAAS.docx) v1.3.
 
 ## Sistema de diseño
 
@@ -71,4 +73,4 @@ Multi-tenancy y RLS en toda tabla · nada de PII en logs ni en `audit_event.deta
 Continúa desde gobernanza/SESSION_STATE.json. Fase actual: F<n>/CODE-<nn>. WIP=1.
 ```
 
-Una fase o módulo por sesión; gate antes de avanzar (actas en [gobernanza/gates/](gobernanza/gates/)). MCP del proyecto en [.mcp.json](.mcp.json) — ver [gobernanza/MCP_SETUP.md](gobernanza/MCP_SETUP.md); para el carril de diseño, invoca el agente **ui-ux**.
+Una fase o módulo por sesión; gate antes de avanzar (actas en [gobernanza/gates/](gobernanza/gates/)). Cursor: [.cursor/mcp.json](.cursor/mcp.json) y `/design`. Claude Code: [.mcp.json](.mcp.json). Guía: [gobernanza/MCP_SETUP.md](gobernanza/MCP_SETUP.md).

@@ -1,0 +1,90 @@
+<!-- @dsCard group="producto" name="Shell 1440 / 1024 / 390" -->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell · VinculaTerritorio VS-01</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens/tokens.css">
+<link rel="stylesheet" href="vt-app.css">
+</head>
+<body>
+<div class="wrap" style="max-width:1280px;margin:0 auto;padding:var(--vt-space-xl)">
+  <p class="k" style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--vt-sem-text-tertiary)">Entrega 3 · no es el prototipo C1</p>
+  <h1 class="vt-h1">Shell de producto</h1>
+  <p class="vt-lead">Barra de contexto, nav, degradación de IA. Tres anchos. Claro y oscuro (interruptor). Compact no existe bajo 768px.</p>
+  <div class="vt-row">
+    <button type="button" class="vt-btn vt-btn-s" id="theme">Tema oscuro</button>
+    <button type="button" class="vt-btn vt-btn-s" id="ai">Simular IA caída</button>
+  </div>
+</div>
+
+<div class="vt-frame" style="max-width:1440px;margin:0 auto var(--vt-space-2xl)">
+  <div class="vt-frame-h">1440 · María · UnACh / gestora institucional</div>
+  <div class="vt-app" id="app">
+    <header class="vt-top">
+      <span class="vt-brand">VinculaTerritorio</span>
+      <button type="button" class="vt-chip" aria-haspopup="dialog" aria-label="Contexto activo: Universidad de Aconcagua, gestora institucional. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos.">
+        <span class="org">UnACh</span><span class="rol">gestora institucional</span>
+      </button>
+      <span class="vt-grow"></span>
+    </header>
+    <nav class="vt-nav" aria-label="Principal">
+      <a href="32-mi-trabajo.html" aria-current="page"><svg class="vt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Mi trabajo</span></a>
+      <a href="32-mi-trabajo.html"><svg class="vt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Necesidades</span></a>
+      <a href="33-necesidad-ia.html"><svg class="vt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg><span>Desafíos</span></a>
+      <a href="33-necesidad-ia.html"><svg class="vt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Historial</span></a>
+    </nav>
+    <main class="vt-main">
+      <div class="vt-banner" id="deg" hidden>Asistencia no disponible. Puedes seguir guardando; el original no se pierde.</div>
+      <p class="vt-bc">UnACh · Mi trabajo</p>
+      <h1 class="vt-h1">Mi trabajo</h1>
+      <p class="vt-caption" style="margin-bottom:var(--vt-space-lg)">Solo tu organización ve estos borradores. Guardar no publica.</p>
+      <div class="vt-row">
+        <a class="vt-btn vt-btn-p" href="33-necesidad-ia.html">Registrar necesidad</a>
+        <button type="button" class="vt-btn vt-btn-s">Continuar borrador</button>
+      </div>
+      <p class="vt-caption">La pestaña Administración no aparece: el contexto activo no es Secretaría Técnica.</p>
+    </main>
+    <nav class="vt-bottom" aria-label="Móvil">
+      <a href="32-mi-trabajo.html">Trabajo</a>
+      <a href="32-mi-trabajo.html">Needs</a>
+      <a href="33-necesidad-ia.html">IA</a>
+      <button type="button" class="vt-chip" style="border:0;background:transparent">UnACh</button>
+    </nav>
+  </div>
+</div>
+
+<div class="vt-frame" style="max-width:390px;margin:0 auto var(--vt-space-2xl)">
+  <div class="vt-frame-h">390 · bottom nav · objetivos ≥44px · compact ignorado</div>
+  <div class="vt-app" style="min-height:640px">
+    <header class="vt-top"><span class="vt-brand">VT</span>
+      <button type="button" class="vt-chip"><span class="org">UnACh</span></button>
+    </header>
+    <main class="vt-main">
+      <h1 class="vt-h1">Mi trabajo</h1>
+      <a class="vt-btn vt-btn-p" href="33-necesidad-ia.html" style="width:100%;justify-content:center">Registrar necesidad</a>
+    </main>
+    <nav class="vt-bottom">
+      <a href="32-mi-trabajo.html">Trabajo</a>
+      <a href="32-mi-trabajo.html">Lista</a>
+      <a href="33-necesidad-ia.html">Nueva</a>
+      <a href="31-acceso-contexto.html">Contexto</a>
+    </nav>
+  </div>
+</div>
+
+<p class="vt-foot" style="max-width:1280px;margin:0 auto;padding:var(--vt-space-xl)">WF-03 · S-004 · VT-UX-IAM-001 · VT-UX-CTX-001 · shell Entrega 3. Membresía revocada: ver 31-acceso-contexto.html</p>
+<script>
+document.getElementById('theme').onclick=()=>{
+  const on=document.documentElement.getAttribute('data-vt-theme')==='dark';
+  document.documentElement.setAttribute('data-vt-theme', on?'':'dark');
+  document.getElementById('theme').textContent=on?'Tema oscuro':'Tema claro';
+};
+document.getElementById('ai').onclick=()=>{
+  const b=document.getElementById('deg'); b.hidden=!b.hidden;
+};
+</script>
+</body>
+</html>

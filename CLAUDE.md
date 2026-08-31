@@ -1,7 +1,17 @@
 # CLAUDE.md — VinculaTerritorio
 
 Instrucciones permanentes para cualquier agente o persona que trabaje en este repositorio.
-**Colocado en la raíz por orden del dueño (paquete de diseño 27-08-2026, L-021).** La consolidación F4 lo ampliará; no reemplazará estas reglas.
+**Hogar:** `F:\Code\VT`. **Colocado en la raíz por orden del dueño (L-021).** F4 amplía; no reemplaza.
+
+## Arranque (Claude Code / Cursor)
+
+```
+Lee MAPA.md, spec.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
+WIP=1. No contestes P-01..P-20. No edites definicion/.
+```
+
+Qué: `spec.md` · Carpetas: `MAPA.md` · Plan: `gobernanza/PLAN_EJECUCION.md` · Concilio: `AGENTS.md`.
+GUI de producto: `specs/001-vs01-ui/design/30-shell.html` … `34-conversion-historial.html` (C1 no es look final).
 
 ## Gobernanza (resumen — texto rector en `gobernanza/PROMPT_ARRANQUE.md`)
 
@@ -9,8 +19,9 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 - `vinculaterritorio-repo/` es la base final de código y evidencia (L-004). Los ADR viven en `vinculaterritorio-repo/docs/adr/`.
 - Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`); las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
 - Specs vigentes: `specs/` (S-### citan VT-*). Modelo de datos destilado: `data/`. Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
-- El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md` (valida y/o construye interfaces vía Claude Design).
-- **Stack tecnológico rector:** `STACK_TECNOLOGICO_SAAS.docx` (raíz) — TypeScript end-to-end sobre GCP; sus decisiones del Anexo §12 no se cambian sin ADR/CR-VT. No introducir FastAPI/Python, Tailwind, Redis, DuckDB ni S3: evaluados y rechazados por evidencia el 27-08 (L-025).
+- El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md`. En **Cursor**, Claude Design entra por `.cursor/mcp.json` + skill `claude-design-vt` + comando `/design` (ver `gobernanza/MCP_SETUP.md`). En Claude Code, DesignSync. Los HTML de C1 no son freeze visual; pantallas hi-fi: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.
+- **Stack tecnológico rector:** `STACK_TECNOLOGICO_SAAS.docx` v1.3 — TypeScript; NestJS 10+; MER = DDL. **Deploy ahora: Vercel, no GCP** (P-25). Anexo §12 no se deroga. No FastAPI, Redis, S3, JWT-en-cliente. No afirmar tests HTTP ni Drizzle como si existieran (L-046/L-047).
+- **Backend (vt-api):** **NestJS 10+** (ADR-068, L-033). Middleware RequestContext inyecta tenant desde cookie; Guard evalúa policies (need.create/view); RLS obligatorio (`withTenantContext` en servicios). Sesión BFF Auth0 es CODE-05; CODE-03 usa mock HttpOnly.
 - **Verificaciones que deben pasar antes de declarar terminado:** `pnpm --dir apps/api test` (7/7) · `pnpm run boundaries` · `pnpm run check:contrast` (39/39 AA) · `swagger-cli validate` del OpenAPI. Se ejecutan, no se declaran.
 
 ## Sistema visual
@@ -21,7 +32,7 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 - La marca es conmutable por tenant (`--vt-tenant-brand-*`, once variables). El cobre (`--vt-sem-ai-*`) y los colores de feedback no lo son.
 - El espaciado se escribe por nombre (`var(--vt-space-lg)`), nunca `16px`.
 - Iconografía: **Lucide** (propuesta del dueño 27-08 por ausencia de set licenciado; ratificación pendiente — L-023). Los glifos de los previews son provisionales.
-- Orden de construcción de UI: `specs/001-vs01-ui/handoff/PLAN-DE-CONSTRUCCION.md` (tandas 0–5; Button fija el lenguaje de estados; Table se presupuesta como tres componentes).
+- Orden de construcción de UI: `specs/001-vs01-ui/handoff/PLAN-DE-CONSTRUCCION.md` (tandas 0–5; Button fija el lenguaje de estados; Table se presupuesta como tres componentes). Referencia de **pantallas**: `specs/001-vs01-ui/design/30-shell.html` … `34-conversion-historial.html`.
 
 ## Accesibilidad — no negociable
 

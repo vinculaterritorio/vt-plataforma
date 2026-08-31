@@ -1,0 +1,163 @@
+/**
+ * NeedsList — table + card view (responsive)
+ * No literal colors; saves ≠ publishes; RLS enforced
+ */
+
+.list {
+  width: 100%;
+}
+
+.loading,
+.error {
+  padding: var(--vt-space-2xl) var(--vt-space-lg);
+  text-align: center;
+  color: var(--vt-sem-text-secondary);
+}
+
+.error {
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  color: var(--vt-sem-fb-danger-text);
+  border-radius: var(--vt-radius-md);
+}
+
+.empty {
+  text-align: center;
+  padding: var(--vt-space-3xl) var(--vt-space-lg);
+  color: var(--vt-sem-text-tertiary);
+}
+
+.empty p {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: 16px;
+}
+
+.cta {
+  display: inline-block;
+  padding: var(--vt-space-sm) var(--vt-space-lg);
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-text-on-fill);
+  border-radius: var(--vt-radius-sm);
+  font-weight: 600;
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.cta:hover {
+  background: var(--vt-sem-int-hover);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--vt-sem-bg-surface);
+  border-radius: var(--vt-radius-md);
+  overflow: hidden;
+  box-shadow: var(--vt-sem-elev-raised);
+  font-size: 13.5px;
+}
+
+.table thead {
+  background: var(--vt-sem-bg-sunken);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.table th {
+  text-align: left;
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.table td {
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  vertical-align: middle;
+}
+
+.table tbody tr:hover {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.titleLink {
+  color: var(--vt-sem-text-link);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.titleLink:hover {
+  color: var(--vt-sem-int-hover);
+  text-decoration: underline;
+}
+
+.titleLink:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+  border-radius: var(--vt-radius-xs);
+}
+
+.date {
+  font-family: var(--vt-font-mono);
+  font-size: 12px;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.visibility {
+  color: var(--vt-sem-text-tertiary);
+  font-size: 12px;
+}
+
+/* Mobile: hide table, show cards */
+.table {
+  display: table;
+}
+
+.cards {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .table {
+    display: none;
+  }
+
+  .cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+  }
+}
+
+.card {
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  padding: var(--vt-space-md);
+  box-shadow: var(--vt-sem-elev-raised);
+}
+
+.cardTitle {
+  display: block;
+  color: var(--vt-sem-text-link);
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: var(--vt-space-sm);
+  text-decoration: none;
+}
+
+.cardTitle:hover {
+  text-decoration: underline;
+}
+
+.cardMeta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--vt-sem-text-tertiary);
+  display: flex;
+  gap: var(--vt-space-sm);
+  align-items: center;
+  flex-wrap: wrap;
+}

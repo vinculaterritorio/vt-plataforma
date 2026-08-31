@@ -1,0 +1,125 @@
+<!-- @dsCard group="flujos" name="WF-05..07 Necesidad e IA" -->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Necesidad e IA · VS-01</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens/tokens.css">
+<link rel="stylesheet" href="vt-app.css">
+</head>
+<body>
+<div class="vt-app">
+  <header class="vt-top">
+    <span class="vt-brand">VinculaTerritorio</span>
+    <button type="button" class="vt-chip"><span class="org">UnACh</span><span class="rol">gestora institucional</span></button>
+    <span class="vt-grow"></span>
+    <button type="button" class="vt-btn vt-btn-t" id="theme">Oscuro</button>
+    <button type="button" class="vt-btn vt-btn-s" id="down">IA caída</button>
+  </header>
+  <nav class="vt-nav" aria-label="Principal">
+    <a href="32-mi-trabajo.html"><span>Mi trabajo</span></a>
+    <a href="33-necesidad-ia.html" aria-current="page"><span>Necesidades</span></a>
+  </nav>
+  <main class="vt-main">
+    <div class="vt-banner" id="deg" hidden>Asistencia no disponible. Puedes seguir guardando; el original no se pierde.</div>
+    <p class="vt-bc">UnACh · Necesidad en borrador</p>
+    <h1 class="vt-h1">Riego tecnificado en el secano interior</h1>
+    <p class="vt-caption" style="margin-bottom:var(--vt-space-lg)">Visibilidad: <strong>privada · solo tu organización</strong>. Guardar no publica. No existe «Compartible con Secretaría Técnica» en VS-01 (P-05).</p>
+    <div class="vt-split">
+      <form class="vt-form" id="form">
+        <div class="vt-field">
+          <label for="org">Organización</label>
+          <input id="org" name="org" readonly value="UnACh — deriva del contexto, no es editable">
+        </div>
+        <div class="vt-field">
+          <label for="title">Título</label>
+          <input id="title" name="title" value="Riego tecnificado en el secano interior">
+        </div>
+        <div class="vt-field">
+          <label for="orig">Texto original</label>
+          <textarea id="orig" name="orig" readonly>Los pequeños agricultores del secano no acceden a tecnificación de riego; la universidad puede aportar diseño hídrico y formación.</textarea>
+          <p class="vt-help">Inmutable. La IA no lo sobrescribe (S-006 / VT-AI-01-001).</p>
+        </div>
+        <div class="vt-field">
+          <label for="desc">Descripción (estructura)</label>
+          <textarea id="desc" name="desc">Necesidad de incorporar riego tecnificado para explotaciones de secano en comunas del Ñuble, con acompañamiento técnico universitario.</textarea>
+        </div>
+        <div class="vt-field">
+          <label for="terr">Territorio</label>
+          <select id="terr" name="terr">
+            <option>Chillán</option>
+            <option selected>San Carlos</option>
+            <option>Coihueco</option>
+            <option disabled>Concepción (fuera del ecosistema Ñuble)</option>
+            <option disabled>Talcahuano (fuera del ecosistema Ñuble)</option>
+          </select>
+          <p class="vt-help">Lista controlada del ecosistema activo. Las comunas ajenas se ven y no se eligen (UI-05 / B-02).</p>
+        </div>
+        <div class="vt-row">
+          <button type="button" class="vt-btn vt-btn-s" id="save">Guardar borrador</button>
+          <button type="button" class="vt-btn vt-btn-p" id="ask">Ayúdame a estructurar</button>
+        </div>
+        <p class="vt-caption" id="saved" hidden>Borrador guardado. Sigue siendo privado. Nadie fuera de UnACh lo ve.</p>
+      </form>
+      <aside class="vt-ai" id="panel">
+        <h2>Asistencia de estructuración</h2>
+        <p class="vt-caption" style="margin-bottom:var(--vt-space-md)">Original y sugerencia se distinguen por superficie, borde y subrayado punteado — no solo por color. Nada se incorpora sin tu acción. Aplicar usa el texto que hayas editado.</p>
+        <div id="sk" hidden>
+          <p class="vt-caption">Generando…</p>
+          <div style="height:72px;background:var(--vt-sem-bg-sunken);border-radius:var(--vt-radius-sm);margin-bottom:var(--vt-space-sm)"></div>
+          <div style="height:72px;background:var(--vt-sem-bg-sunken);border-radius:var(--vt-radius-sm)"></div>
+        </div>
+        <div id="sugs">
+          <article class="vt-sug">
+            <p class="orig">Original (extracto): «pequeños agricultores del secano no acceden a tecnificación»</p>
+            <p class="prop" id="p1">Problema: brecha de acceso a riego tecnificado en el secano de Ñuble, con pérdida de productividad en explotaciones de pequeña escala.</p>
+            <textarea id="e1" hidden>Problema: brecha de acceso a riego tecnificado en el secano de Ñuble, con pérdida de productividad en explotaciones de pequeña escala.</textarea>
+            <div class="vt-row">
+              <button type="button" class="vt-btn vt-btn-p" id="ap1">Aplicar</button>
+              <button type="button" class="vt-btn vt-btn-s" id="ed1">Editar</button>
+              <button type="button" class="vt-btn vt-btn-t" id="dc1">Descartar</button>
+            </div>
+            <p class="vt-caption" id="st1" hidden></p>
+          </article>
+        </div>
+      </aside>
+    </div>
+    <p class="vt-foot">WF-05 · WF-06 · WF-07 · S-005 · S-006 · VT-M03-RF-001 · VT-UX-FRM-002 · VT-SEC-DAT-001 · VT-AI-01-001 · VT-AI-01-003 · VT-UX-AI-001 · UI-06 aplicar=editado</p>
+  </main>
+  <nav class="vt-bottom"><a href="32-mi-trabajo.html">Trabajo</a><a href="33-necesidad-ia.html">Need</a><a href="31-acceso-contexto.html">Salir</a></nav>
+</div>
+<script>
+document.getElementById('theme').onclick=()=>{
+  const on=document.documentElement.getAttribute('data-vt-theme')==='dark';
+  document.documentElement.setAttribute('data-vt-theme', on?'':'dark');
+};
+document.getElementById('down').onclick=()=>{
+  document.getElementById('deg').hidden=false;
+  document.getElementById('ask').disabled=true;
+};
+document.getElementById('save').onclick=()=>{document.getElementById('saved').hidden=false};
+document.getElementById('ask').onclick=()=>{
+  const sk=document.getElementById('sk'), sg=document.getElementById('sugs');
+  sk.hidden=false; sg.hidden=true;
+  setTimeout(()=>{sk.hidden=true; sg.hidden=false;}, 400);
+};
+document.getElementById('ed1').onclick=()=>{
+  document.getElementById('p1').hidden=true;
+  document.getElementById('e1').hidden=false;
+};
+document.getElementById('ap1').onclick=()=>{
+  const ta=document.getElementById('e1');
+  const text=ta.hidden?document.getElementById('p1').textContent:ta.value;
+  document.getElementById('desc').value=text;
+  const orig='Problema: brecha de acceso a riego tecnificado en el secano de Ñuble, con pérdida de productividad en explotaciones de pequeña escala.';
+  document.getElementById('st1').hidden=false;
+  document.getElementById('st1').textContent=text===orig?'Aplicada.':'Aplicada con edición.';
+};
+document.getElementById('dc1').onclick=()=>{
+  document.getElementById('st1').hidden=false;
+  document.getElementById('st1').textContent='Descartada. El original no cambió.';
+};
+</script>
+</body>
+</html>

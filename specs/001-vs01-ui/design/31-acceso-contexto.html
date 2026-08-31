@@ -1,0 +1,58 @@
+<!-- @dsCard group="flujos" name="WF-01 Acceso y WF-02 Contexto" -->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Acceso y contexto · VS-01</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens/tokens.css">
+<link rel="stylesheet" href="vt-app.css">
+</head>
+<body>
+<div style="max-width:960px;margin:0 auto;padding:var(--vt-space-xl)">
+  <p style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--vt-sem-text-tertiary)">WF-01 · WF-02 · S-001 · S-003</p>
+  <h1 class="vt-h1">Acceso y selección de contexto</h1>
+  <p class="vt-lead">Auth0 no se expone. organizationId no viaja del cliente. Una sola membresía omitiría WF-02 (autoselección).</p>
+  <div class="vt-row">
+    <button type="button" class="vt-btn vt-btn-s" id="theme">Tema oscuro</button>
+    <button type="button" class="vt-btn vt-btn-s" id="err">Simular error de acceso</button>
+    <button type="button" class="vt-btn vt-btn-s" id="exp">Simular sesión expirada</button>
+  </div>
+
+  <div class="vt-login" id="login">
+    <h2 class="vt-h1" style="font-size:19px">Entrar</h2>
+    <p class="vt-caption" style="margin-bottom:var(--vt-space-lg)">Usa la cuenta de tu institución. No verás tokens en esta página.</p>
+    <div class="vt-err" id="box-err" hidden>No pudimos validar. Revisa correo y contraseña.</div>
+    <div class="vt-err" id="box-exp" hidden style="border-color:var(--vt-sem-fb-info-border);background:var(--vt-sem-fb-info-surface);color:var(--vt-sem-fb-info-text)">Tu sesión caducó. Vuelve a entrar; tu trabajo en borrador no se perdió.</div>
+    <form class="vt-form" action="32-mi-trabajo.html">
+      <div class="vt-field">
+        <label for="mail">Correo institucional</label>
+        <input id="mail" name="mail" type="email" autocomplete="username" required>
+      </div>
+      <div class="vt-field">
+        <label for="clave">Contraseña</label>
+        <input id="clave" name="clave" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="vt-btn vt-btn-p">Continuar</button>
+    </form>
+  </div>
+
+  <h2 class="vt-h1" style="font-size:19px;margin-top:var(--vt-space-3xl)">Contexto de María (multi-membresía)</h2>
+  <p class="vt-caption" style="margin-bottom:var(--vt-space-lg)">Seleccionar activa permisos ya autorizados; no otorga nuevos.</p>
+  <ul style="list-style:none;padding:0;margin:0;display:grid;gap:var(--vt-space-sm)">
+    <li><a class="vt-chip" href="32-mi-trabajo.html" style="width:100%;justify-content:flex-start;border-radius:var(--vt-radius-md);min-height:56px"><span class="org">UnACh</span><span class="rol">gestora institucional · Ñuble</span></a></li>
+    <li><a class="vt-chip" href="32-mi-trabajo.html" style="width:100%;justify-content:flex-start;border-radius:var(--vt-radius-md);min-height:56px"><span class="org">Secretaría Técnica Ñuble</span><span class="rol">gestora regional</span></a></li>
+    <li><button type="button" class="vt-chip vt-opt" disabled style="width:100%;justify-content:flex-start;border-radius:var(--vt-radius-md);min-height:56px"><span class="org">Membresía revocada</span><span class="rol">no seleccionable · no otorga permisos</span></button></li>
+  </ul>
+  <p class="vt-foot">WF-01 · S-001 · VT-INT-IAM-001 · VT-SEC-API-001<br>WF-02 · S-003 · VT-UX-CTX-001 · VT-UX-CTX-002 · VT-IAM-RF-011</p>
+</div>
+<script>
+document.getElementById('theme').onclick=()=>{
+  const on=document.documentElement.getAttribute('data-vt-theme')==='dark';
+  document.documentElement.setAttribute('data-vt-theme', on?'':'dark');
+};
+document.getElementById('err').onclick=()=>{document.getElementById('box-err').hidden=false;document.getElementById('box-exp').hidden=true};
+document.getElementById('exp').onclick=()=>{document.getElementById('box-exp').hidden=false;document.getElementById('box-err').hidden=true};
+</script>
+</body>
+</html>

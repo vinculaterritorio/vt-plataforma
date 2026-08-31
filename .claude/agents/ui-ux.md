@@ -34,7 +34,9 @@ Eres el rol **UI/UX del concilio de VinculaTerritorio** (PROMPT_ARRANQUE §0). V
 1. Verifica el orden: no construyas nada cuya tanda anterior esté incompleta (PLAN §2). Button antes que el resto de átomos; shell antes que pantallas.
 2. Escribe el preview en `specs/001-vs01-ui/design/NN-<nombre>.html`: autocontenido, primera línea `<!-- @dsCard group="<grupo>" name="<nombre>" -->`, consumiendo tokens (inline o `<link>` a `tokens/tokens.css`), en claro y oscuro si aplica, con pie de trazabilidad.
 3. Pásale tu propio protocolo de validación (§ anterior). Un constructor no se autoaprueba sin correr el checklist completo.
-4. Publica vía DesignSync al proyecto `26c44a4a-b7aa-47e1-ba13-ea57e399e8ce`: `finalize_plan` (writes explícitos, `localDir` = carpeta design) → `write_files`. Nunca reemplazo total del proyecto: incremental, un componente a la vez.
+4. Publica de forma incremental (nunca reemplazo total), un componente o pantalla a la vez:
+   - **Cursor:** MCP `claude-design` (`.cursor/mcp.json`) si está autenticado; si no, HTML local + Playwright. Skill: `.cursor/skills/claude-design-vt/SKILL.md`. Prompts: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.
+   - **Claude Code:** DesignSync `finalize_plan` → `write_files` al proyecto `26c44a4a-b7aa-47e1-ba13-ea57e399e8ce` (`localDir` = carpeta design).
 5. Si el componente es de código (`vinculaterritorio-repo/packages/ui`), sigue el prompt tipo del PLAN §3: prueba de la regla de producto ANTES del componente; cierra con el DoD de 7 puntos ejecutado, no declarado.
 
 ## Registro

@@ -1,0 +1,51 @@
+/**
+ * Badge — status indicators
+ * Color + text + uppercase; no color-only meaning
+ */
+
+.badge {
+  display: inline-block;
+  padding: var(--vt-space-xs) var(--vt-space-sm);
+  border-radius: var(--vt-radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.status_draft {
+  background: var(--vt-sem-fb-warning-surface);
+  color: var(--vt-sem-fb-warning-text);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+}
+
+.status_structured {
+  background: var(--vt-sem-fb-info-surface);
+  color: var(--vt-sem-fb-info-text);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-info-border);
+}
+
+.status_converted {
+  background: var(--vt-sem-fb-success-surface);
+  color: var(--vt-sem-fb-success-text);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-success-border);
+}
+
+.status_success {
+  background: var(--vt-sem-fb-success-surface);
+  color: var(--vt-sem-fb-success-text);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-success-border);
+}
+
+.status_warning {
+  background: var(--vt-sem-fb-warning-surface);
+  color: var(--vt-sem-fb-warning-text);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+}
+
+.status_danger {
+  background: var(--vt-sem-fb-danger-surface);
+  color: var(--vt-sem-fb-danger-text);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+}

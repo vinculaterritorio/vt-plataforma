@@ -1,29 +1,45 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-08-27 (diseno v2)",
-  "fase_actual": "F2",
-  "estado_fase": "abierta",
-  "prompt_rector": "gobernanza/PROMPT_ARRANQUE.md (restaurado L-012; PROMPT_F1.md superado)",
+  "actualizado": "2026-08-31 (L-047: deploy Vercel no GCP; STACK v1.3)",
+  "fase_actual": "F4",
+  "estado_fase": "en_ejecucion",
+  "prompt_rector": "gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
-    "id": "G-CODE-01",
+    "id": "G-CODE-03",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-CODE-01.md (previos: G-F0+addendum, G-F1, G-F2)"
+    "acta": "gobernanza/gates/G-CODE-03.md (L-035 implementación + L-038 verificación; ADR-068 hallazgo no bloqueante)"
   },
-  "modulo_en_curso": "CODE-02 packages/ui (desbloqueado por L-021: Tanda 0 lista, seguir PLAN-DE-CONSTRUCCION Tanda 1 con Button) o CODE-03 API",
+  "modulo_actual": "CODE-05 Auth0 BFF",
+  "codigo_04_veredicto": "APPROVE_WITH_FINDINGS (L-044: FE, L-042.1: UI/UX, L-043: CONTRA)",
+  "gates_cerrados": [
+    "G-F0: APPROVE_WITH_FINDINGS",
+    "G-F1: APPROVE_WITH_FINDINGS",
+    "G-F2: APPROVE_WITH_FINDINGS",
+    "G-CODE-01: APPROVE",
+    "G-CODE-02: APPROVE_WITH_FINDINGS",
+    "G-F3: APPROVE_WITH_FINDINGS",
+    "G-CODE-03: APPROVE_WITH_FINDINGS (L-038 verificado)"
+  ],
+  "modulo_en_curso": "Tanda 1 § Textarea (L-041, 3º átomo) || código: CODE-04 vt-web (design hi-fi handoff 30-34) || sesión: CODE-05 AUTH0 BFF (bloqueo A6)",
   "modulos_f1": ["D1 modelo-logico", "D2 metricas", "D3 preguntas-negocio", "D4 dimensiones", "D5 privacidad"],
   "wip": 1,
   "iteracion": 0,
   "bounded_loop_max": 3,
   "rama": "main",
+  "hogar_repo": "F:\\Code\\VT",
   "commit_base_auditoria": "157485f",
   "commit_importacion_evidencia": "2016919",
-  "orden_sesion_27_08": "L-014: dueño autoriza encadenar F1 -> diseño visual (DesignSync) -> F2 -> construcción modular con gates, en esta línea de trabajo",
+  "orden_sesion_31_08": "Dueño: ejecutar lo necesario para Claude Code + Claude Design en Cursor. F3/F4 y pantallas hi-fi locales. MCP design requiere Authenticate en Settings.",
   "bloqueos": [
-    "P-12: workflows CI, plantilla PR y .gitignore de vinculaterritorio-repo pendientes desde el equipo macOS (BE-02 residual)",
-    "D2/D3: fórmulas y preguntas quedan en estado PROPUESTA hasta firma del dueño de analítica (P-03)"
+    "ADR-068: Ratificación NestJS (no bloquea CODE-03; refactorización reversible)",
+    "A6/CODE-05: Auth0 BFF (sesión mock hasta entonces; R-02/R-05/R-06)",
+    "P-11: GitHub Team plan (cross-tenant.sql CI, C-04)",
+    "P-25: Deploy Vercel (hecho); residual host Postgres y alcance de vt-api",
+    "P-20: Ratificación Lucide (iconografía Button+Badge bloqueada)",
+    "P-21..P-25: sesión/auditoría/validación; P-25 residual = host PG + si Nest va a Vercel",
   ],
   "decisiones_humanas_pendientes": [
-    "P-01..P-12, P-14, P-15 (ver gobernanza/PREGUNTAS_ABIERTAS.md); P-13 cerrada (L-012)"
+    "P-01..P-12, P-14 residual (aplanar apps/), P-16..P-24; P-13 y P-15 sustantivo cerrados; C-01..C-04 hallazgos capitalizados"
   ],
   "invariantes": {
     "definicion_solo_lectura": true,

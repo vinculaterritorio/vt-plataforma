@@ -1,0 +1,41 @@
+/**
+ * Needs page
+ */
+
+.page {
+  width: 100%;
+}
+
+.loading,
+.error {
+  text-align: center;
+  padding: var(--vt-space-3xl) var(--vt-space-lg);
+  color: var(--vt-sem-text-secondary);
+}
+
+.error {
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  color: var(--vt-sem-fb-danger-text);
+  border-radius: var(--vt-radius-md);
+}
+
+.header {
+  margin-bottom: var(--vt-space-3xl);
+}
+
+.breadcrumb {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+}

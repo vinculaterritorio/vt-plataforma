@@ -1,0 +1,147 @@
+/**
+ * ContextSwitcher modal — S-003
+ * Recalculates permissions on activation; no literal colors
+ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--vt-sem-bg-scrim);
+  display: grid;
+  place-items: center;
+  z-index: 100;
+  padding: var(--vt-space-lg);
+}
+
+.modal {
+  background: var(--vt-sem-bg-surface);
+  border-radius: var(--vt-radius-lg);
+  box-shadow: var(--vt-sem-elev-modal);
+  width: min(480px, 100%);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: var(--vt-space-2xl);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--vt-space-lg);
+  margin-bottom: var(--vt-space-2xl);
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.closeBtn {
+  background: none;
+  border: 0;
+  font-size: 24px;
+  color: var(--vt-sem-text-tertiary);
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--vt-radius-sm);
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.closeBtn:hover {
+  background: var(--vt-sem-int-subtle-hover);
+  color: var(--vt-sem-text-secondary);
+}
+
+.closeBtn:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.error {
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  color: var(--vt-sem-fb-danger-text);
+  border-radius: var(--vt-radius-sm);
+  padding: var(--vt-space-md);
+  margin-bottom: var(--vt-space-lg);
+  font-size: 13px;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-int-subtle-rest);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--vt-font-ui);
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    border-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.option:hover:not(:disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-border-default);
+}
+
+.option:active:not(:disabled) {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+.option:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.option.active {
+  background: var(--vt-sem-int-selected-bg);
+  border-color: var(--vt-sem-int-selected-border);
+  border-width: var(--vt-border-thick);
+}
+
+.optionContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  flex: 1;
+}
+
+.optionName {
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  font-size: 14px;
+}
+
+.optionRole {
+  font-weight: 400;
+  color: var(--vt-sem-text-tertiary);
+  font-size: 12px;
+}
+
+.optionEcosystem {
+  font-weight: 400;
+  color: var(--vt-sem-text-tertiary);
+  font-size: 11px;
+}

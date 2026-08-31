@@ -1,8 +1,10 @@
 # Prompt de arranque — SDD sobre VinculaTerritorio
-**Destino:** Claude Code (CLI) · **Repo:** `F:\Code\VT\requerimientos` → raíz de código
+**Destino:** Claude Code (CLI) · **Repo:** `F:\Code\VT`
 **Insumo obligatorio:** `AUDITORIA_MULTIROL_2026-08-27.md` (commit `157485f`)
 
 > **Nota de restauración (L-012):** este archivo fue guardado inicialmente con F0–F2 truncados (L-002, P-13). El 27-08-2026 el dueño autorizó su restauración; el texto íntegro se recuperó verbatim desde la conversación original donde fue pegado. Este es el texto rector. `PROMPT_F1.md` queda **superado** donde difiera de este documento.
+>
+> **Enmienda 31-08-2026 (L-036):** el hogar del repositorio es `F:\Code\VT` (ya no el wrapper `requerimientos/` como raíz). Código sigue en `vinculaterritorio-repo/` (L-004). Orquestación diaria: `gobernanza/PROMPT_CONCILIO.md`. GUI de producto: `specs/001-vs01-ui/design/30-shell.html` (C1 no es freeze visual).
 
 ---
 

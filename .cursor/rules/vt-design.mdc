@@ -1,0 +1,14 @@
+---
+description: GUI VS-01 — tokens, Claude Design y previews HTML
+globs: specs/001-vs01-ui/**/*.{html,css,md},vinculaterritorio-repo/packages/ui/**/*.{css,tsx,ts}
+alwaysApply: false
+---
+
+Los HTML de C1 y los previews `01..10-*.html` son base, no freeze visual. Las pantallas de producto se construyen con `PROMPT_CLAUDE_DESIGN.md` y el skill `claude-design-vt`.
+
+- Fuente de color/espacio: `tokens.css`. Cero hex y cero `--vt-p-*` en componentes.
+- Iconos Lucide. Cero emoji. DoD de 7 puntos en `CLAUDE.md`.
+- Guardar ≠ publicar. Panel IA: aplicar = texto editado. Fila = enlace real.
+- No pintar M10, matching, ni «Compartible con Secretaría Técnica» (P-05).
+- Publicar a Claude Design de forma incremental (proyecto `26c44a4a` o «Pantallas»).
+- En Cursor el MCP de diseño vive en `.cursor/mcp.json` (no en `.mcp.json` de Claude Code).

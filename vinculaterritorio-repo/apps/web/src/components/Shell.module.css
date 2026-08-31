@@ -1,0 +1,37 @@
+/**
+ * Shell layout — responsive grid
+ */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--vt-sem-bg-canvas);
+  color: var(--vt-sem-text-primary);
+}
+
+.container {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.main {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--vt-space-2xl);
+  background: var(--vt-sem-bg-canvas);
+}
+
+/* Mobile: side nav hidden, full width main */
+@media (max-width: 1023px) {
+  .main {
+    padding: var(--vt-space-xl);
+  }
+}
+
+@media (max-width: 767px) {
+  .main {
+    padding: var(--vt-space-lg);
+  }
+}

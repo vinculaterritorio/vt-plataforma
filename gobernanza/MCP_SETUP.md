@@ -1,24 +1,48 @@
-# MCP del proyecto — qué hay, para qué, y qué requiere autorización
+# MCP y plugins — Cursor + Claude Code
 
-Los servidores declarados en [`.mcp.json`](../.mcp.json) (alcance proyecto, versionado) se cargan al abrir Claude Code en este repo; la primera vez pide aprobarlos. Requisito ya verificado: Node v24 + npx v11 instalados.
+Hay **dos archivos** porque Cursor y Claude Code no leen el mismo sitio.
 
-| Servidor | Para qué en este proyecto | Autenticación |
+| Cliente | Archivo | Qué carga |
 |---|---|---|
-| `context7` | Documentación actualizada de librerías del stack (Next.js, NestJS, PostgreSQL/pgvector, Auth0, Terraform) al escribir specs y código | Ninguna |
-| `playwright` | Abrir y auditar `definicion/03_Ejecucion/C1_Diseno/C1_Prototipo_VS-01/prototipo.html` (accesibilidad UI-04, estados, teclado) y, después, pruebas E2E de `apps/web` | Ninguna (descarga browser en primer uso) |
-| `shadcn` | Design system de `vinculaterritorio-repo/packages/ui` (stack B2: Next.js): componentes accesibles como base de los 21 componentes del prototipo | Ninguna |
-| `github` (HTTP oficial) | Issues (carga D1), PRs, branch protection (P-11), gestión del repo `vinculaterritorio/requerimientos` | OAuth: ejecutar `/mcp` en una sesión interactiva y autorizar GitHub |
+| **Cursor** (este IDE) | [`.cursor/mcp.json`](../.cursor/mcp.json) | Lo que el Agent ve en esta sesión |
+| **Claude Code** (CLI) | [`.mcp.json`](../.mcp.json) | DesignSync nativo + los mismos servidores HTTP/stdio |
 
-## Diseño
+Requisito: Node + npx. La primera vez Cursor pide aprobar cada servidor (Settings → MCP).
 
-- **Canva** ya está conectado como conector claude.ai de la cuenta (generación/edición/exportación de diseños y presentaciones — útil para el deck ejecutivo y material del gate). No requiere instalación aquí.
-- **Figma MCP no se instala a propósito**: la decisión vigente DA-07 fija el carril C1 en HTML sin Figma (ver C-06). Si el Steering revierte DA-07, se agrega en ese momento.
+## Servidores del concilio
 
-## Diferidos (agregar cuando exista el recurso)
+| Servidor | Para qué en VT | Auth | Nota |
+|---|---|---|---|
+| **claude-design** | Crear/leer/sync proyectos de [claude.ai/design](https://claude.ai/design) desde el Agent | OAuth Anthropic (Settings → MCP → Authenticate) | Endpoint oficial `https://api.anthropic.com/v1/design/mcp`. Si 404/410, es un bug conocido del login-OAT; no instalar proxies no oficiales. Caer a DesignSync o a HTML local. |
+| **playwright** | Auditar previews, recorrer WF, abrir claude.ai/design en el navegador del IDE | Ninguna (baja el browser al primer uso) | Sustituye el “ir a pegar el prompt a mano” cuando el MCP de Design no autentica |
+| **context7** | Docs actuales de Next/Nest/PG/Auth0 al escribir spec o código | Ninguna | |
+| **github** | Issues VS-01, PRs, protección de `main` (P-11) | OAuth GitHub | |
 
-- **Postgres MCP** (`@modelcontextprotocol/server-postgres` o el de GCP Cloud SQL): cuando exista una base de datos real donde aplicar las migraciones 0001–0003 y correr `db/tests/cross-tenant.sql`. Requiere connection string en variable de entorno, nunca en `.mcp.json`.
-- **Terraform/GCP**: cuando se active la infra de `vinculaterritorio-repo/infra/envs/staging/`.
+**shadcn MCP no se registra en Cursor.** P-15 resolvió tokens propios; el design system es `packages/ui` + `tokens.css`, no shadcn/Tailwind (L-025).
 
-## Conectores claude.ai ya disponibles en la cuenta
+## Plugins Cursor (no MCP)
 
-Canva, Gmail, Google Calendar, Google Drive, Notion, SurveyMonkey, Typeform. Pendientes de autorización (si se necesitaran): Cognito Forms, Docusign, Jotform, Microsoft 365 — se autorizan desde la configuración de conectores en claude.ai.
+| Plugin / skill | Estado | Uso en VT |
+|---|---|---|
+| **ui-ux-pro-max** | Ya instalado en esta máquina | Densidad SaaS, a11y, empty/error. **No** paleta ni tipo: mandan tokens VT |
+| **claude-design-vt** | Proyecto: `.cursor/skills/claude-design-vt/` | Se dispara con “mockup / GUI / Claude Design / pantallas” |
+| Comando `/design` | `.cursor/commands/design.md` | Un archivo de Entrega 2/3 por turno |
+| Agente **ui-ux** | `.claude/agents/ui-ux.md` | Valida DoD 7 puntos y publica (DesignSync si existe) |
+
+## Cómo activar Claude Design en este Cursor (una vez)
+
+1. Recarga la ventana o `MCP: Restart Servers`.
+2. Settings → **MCP** → `claude-design` → **Authenticate** (cuenta Pro/Max/Team con Claude Design habilitado).
+3. Si autentica: el Agent usa el MCP. Proyecto destino `26c44a4a` o «VinculaTerritorio VS-01 — Pantallas».
+4. Si falla: di «usa el skill claude-design-vt en local» — se construye HTML en `specs/001-vs01-ui/design/` y Playwright abre el preview.
+5. Prompts listos: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.
+
+## Qué no se instala (a propósito)
+
+- **Figma MCP** — DA-07: carril HTML/Claude Design, no Figma (C-06).
+- **MCP no oficiales** que automatizan Chrome contra APIs internas de claude.ai (sesión, ToS, A8).
+- **Postgres / Terraform MCP** — cuando exista Cloud SQL / OpenTofu de verdad; connection string nunca en el JSON.
+
+## Diseño en claude.ai (conectores de cuenta, no de repo)
+
+Canva y el resto de conectores viven en la cuenta claude.ai. No hace falta duplicarlos aquí. El carril de producto VS-01 es Claude Design + este repo.
