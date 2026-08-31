@@ -16,6 +16,7 @@ export interface RequestContext {
     readonly ecosystemId?: string;
     readonly role: string;
     readonly scope: readonly string[];
+    readonly displayName?: string;
 }
 /** Marca a quién se atribuye la acción: persona o agente actuando por ella (DMR §32). */
 export type Actor = {

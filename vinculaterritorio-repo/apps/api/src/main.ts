@@ -9,6 +9,25 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
 
+// Carga .env manualmente
+import { readFileSync, existsSync } from 'fs';
+import { resolve } from 'path';
+const envPath = resolve(process.cwd(), '../../..', '.env');
+if (existsSync(envPath)) {
+  try {
+    const envContent = readFileSync(envPath, 'utf-8');
+    envContent.split('\n').forEach(line => {
+      if (line.startsWith('#') || !line.trim()) return;
+      const [key, ...valueParts] = line.split('=');
+      if (key && key.trim()) {
+        process.env[key.trim()] = valueParts.join('=').trim();
+      }
+    });
+  } catch (err) {
+    // Silencio si falla
+  }
+}
+
 async function bootstrap() {
   // Inicia mock OIDC server en desarrollo (bloqueo A6)
   if (process.env.NODE_ENV === "development" || !process.env.NODE_ENV) {

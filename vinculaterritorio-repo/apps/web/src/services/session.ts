@@ -23,9 +23,32 @@ export interface Session {
 
 /**
  * Get current session and identity (S-001)
+ * Calls /auth/status endpoint which returns 200 with session or 401 if not authenticated
  */
 export async function getSession(): Promise<Session> {
-  return apiClient.get<Session>('/session');
+  const response = await apiClient.get<{
+    authenticated: true;
+    session: {
+      identityId: string;
+      email: string;
+      displayName: string;
+      organizationId?: string;
+      role?: string;
+    };
+  }>('/auth/status');
+
+  // Transform backend response to frontend Session type
+  // TODO: once backend provides active membership context, integrate here
+  return {
+    identityId: response.session.identityId,
+    displayName: response.session.displayName,
+    activeContext: {
+      membershipId: '', // Placeholder: will be populated from /contexts
+      organizationId: response.session.organizationId || '',
+      organizationName: '', // Placeholder
+      role: response.session.role || '',
+    },
+  };
 }
 
 /**

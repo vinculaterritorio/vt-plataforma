@@ -3,3 +3,15 @@ export type { ButtonProps } from "./components/button/button";
 
 export { Input } from "./components/input/input";
 export type { InputProps } from "./components/input/input";
+
+export { Textarea } from "./components/textarea/textarea";
+export type { TextareaProps } from "./components/textarea/textarea";
+
+export { Select } from "./components/select/select";
+export type { SelectProps, SelectOption } from "./components/select/select";
+
+export { Checkbox } from "./components/checkbox/checkbox";
+export type { CheckboxProps } from "./components/checkbox/checkbox";
+
+export { Radio, RadioGroup } from "./components/radio/radio";
+export type { RadioProps, RadioGroupProps } from "./components/radio/radio";

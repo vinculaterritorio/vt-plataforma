@@ -46,15 +46,82 @@ interface MockNeed {
 
 const mockNeeds = new Map<string, MockNeed>();
 
+// Datos mock iniciales para S-004 (Mi trabajo)
+const initializeMockNeeds = () => {
+  if (mockNeeds.size > 0) return; // Ya inicializados
+
+  const baseNeeds: MockNeed[] = [
+    {
+      id: "need-001",
+      title: "Necesidad de mejora en el sistema de transporte",
+      description: "Se requiere optimizar rutas de transporte público en la región",
+      originalText: "Transporte público ineficiente",
+      territory: "Zipaquirá",
+      status: "structured",
+      visibility: "ecosystem",
+      createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      organizationId: "org-andes",
+      createdBy: "user-1",
+    },
+    {
+      id: "need-002",
+      title: "Programa de capacitación en tecnología digital",
+      description: "Formación técnica para comunidades rurales",
+      originalText: "Brecha digital en zonas rurales",
+      territory: "Cundinamarca",
+      status: "draft",
+      visibility: "private",
+      createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+      organizationId: "org-andes",
+      createdBy: "user-1",
+    },
+    {
+      id: "need-003",
+      title: "Fortalecimiento de servicios de salud rural",
+      description: "Acceso equitativo a servicios médicos de calidad",
+      originalText: "Insuficientes servicios de salud",
+      territory: "Meta",
+      status: "converted",
+      visibility: "public",
+      createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+      organizationId: "org-andes",
+      createdBy: "user-1",
+    },
+    {
+      id: "need-004",
+      title: "Control de calidad del agua potable",
+      description: "Monitoreo y mejora de potabilización",
+      originalText: "Agua contaminada en acueductos rurales",
+      territory: "Boyacá",
+      status: "draft",
+      visibility: "ecosystem",
+      createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+      organizationId: "org-andes",
+      createdBy: "user-1",
+    },
+  ];
+
+  baseNeeds.forEach((need) => mockNeeds.set(need.id, need));
+};
+
 @Controller("needs")
 export class NeedsController {
+  constructor() {
+    // Inicializar datos mock al instanciar
+    initializeMockNeeds();
+  }
+
   @Get()
   async listNeeds(
     @Req() req: Request,
     @Query("status") status?: string,
     @Query("q") q?: string,
   ) {
-    const ctx: RequestContext | undefined = (req as any).context;
+    const ctx: RequestContext | undefined = (req as any).requestContext;
 
     if (!ctx) {
       throw new BadRequestException({
@@ -66,17 +133,39 @@ export class NeedsController {
       });
     }
 
-    // FIXME: consultar DB con RLS
-    // Por ahora retornar needs mock filtradas por organización
-    const needs = Array.from(mockNeeds.values()).filter(
-      (n) => n.organizationId === ctx.organizationId && (!status || n.status === status),
+    // S-004: Listar necesidades del contexto activo con filtros
+    // RLS: solo necesidades de la organización activa
+    let needs = Array.from(mockNeeds.values()).filter(
+      (n) => n.organizationId === ctx.organizationId,
     );
 
-    if (q) {
-      return needs.filter((n) => n.title.toLowerCase().includes(q.toLowerCase()));
+    // Filtro por estado
+    if (status) {
+      needs = needs.filter((n) => n.status === status);
     }
 
-    return needs;
+    // Búsqueda por título/descripción
+    if (q) {
+      needs = needs.filter(
+        (n) =>
+          n.title.toLowerCase().includes(q.toLowerCase()) ||
+          n.description.toLowerCase().includes(q.toLowerCase()),
+      );
+    }
+
+    return {
+      total: needs.length,
+      needs: needs.map((n) => ({
+        id: n.id,
+        title: n.title,
+        description: n.description,
+        status: n.status,
+        territory: n.territory,
+        visibility: n.visibility,
+        createdAt: n.createdAt,
+        updatedAt: n.updatedAt,
+      })),
+    };
   }
 
   @Post()

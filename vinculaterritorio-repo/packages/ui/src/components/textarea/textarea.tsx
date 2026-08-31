@@ -1,0 +1,122 @@
+import React, { useState } from "react";
+import styles from "./textarea.module.css";
+
+type Variant = "primary" | "secondary" | "tertiary";
+type Size = "comfortable" | "compact";
+
+/**
+ * Textarea component — multi-line text input
+ *
+ * Use when: collecting longer-form user text (descriptions, comments, feedback).
+ * Don't use for: single-line input (use Input instead), passwords, or read-only content.
+ *
+ * States: rest, hover, focus, disabled, error, readonly, loading
+ * Densities: comfortable (min 5 rows) and compact (min 4 rows)
+ * Themes: light and dark, verified by check:contrast
+ */
+
+export interface TextareaProps
+  extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "size"> {
+  variant?: Variant;
+  size?: Size;
+  label?: string;
+  error?: string;
+  loading?: boolean;
+  helpText?: string;
+  maxLength?: number;
+  rows?: number;
+}
+
+export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
+  (
+    {
+      variant = "primary",
+      size = "comfortable",
+      label,
+      error,
+      loading = false,
+      disabled = false,
+      readOnly = false,
+      helpText,
+      maxLength,
+      rows = size === "comfortable" ? 5 : 4,
+      value,
+      onChange,
+      className,
+      ...props
+    },
+    ref
+  ) => {
+    const baseClass = styles.textarea;
+    const variantClass = styles[`variant-${variant}`];
+    const sizeClass = styles[`size-${size}`];
+    const stateClasses = [
+      loading ? styles.loading : "",
+      error ? styles.error : "",
+      readOnly ? styles.readonly : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const wrapperClasses = [styles.wrapper, sizeClass]
+      .filter(Boolean)
+      .join(" ");
+
+    const hasError = error && error.length > 0;
+    const charCount = value ? String(value).length : 0;
+    const showCharCount = maxLength && value;
+
+    return (
+      <div className={styles.container}>
+        <div className={styles.labelContainer}>
+          {label && (
+            <label htmlFor={props.id} className={styles.label}>
+              {label}
+            </label>
+          )}
+          {showCharCount && (
+            <span className={styles.charCount} aria-live="polite">
+              {charCount}/{maxLength}
+            </span>
+          )}
+        </div>
+        <div className={wrapperClasses}>
+          <textarea
+            ref={ref}
+            className={[baseClass, variantClass, stateClasses, className]
+              .filter(Boolean)
+              .join(" ")}
+            disabled={disabled || loading}
+            readOnly={readOnly}
+            value={value}
+            onChange={onChange}
+            rows={rows}
+            maxLength={maxLength}
+            aria-invalid={hasError}
+            aria-describedby={
+              hasError ? `${props.id}-error` : undefined
+            }
+            {...props}
+          />
+          {loading && (
+            <span className={styles.spinner} aria-hidden="true">
+              ◈
+            </span>
+          )}
+        </div>
+        {helpText && !hasError && (
+          <p className={styles["help-text"]} id={`${props.id}-help`}>
+            {helpText}
+          </p>
+        )}
+        {hasError && (
+          <p className={styles["error-text"]} id={`${props.id}-error`}>
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+);
+
+Textarea.displayName = "Textarea";

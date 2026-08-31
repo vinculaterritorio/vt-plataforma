@@ -1,0 +1,294 @@
+/* Textarea — Multi-line input with states and variants */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+.labelContainer {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--vt-space-md);
+}
+
+.label {
+  display: block;
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--vt-sem-text-primary);
+}
+
+.charCount {
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.wrapper {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  background: var(--vt-sem-bg-surface);
+  border-radius: var(--vt-radius-sm);
+  transition: all var(--vt-motion-fast) var(--vt-ease-out);
+  padding: var(--vt-space-sm);
+}
+
+.textarea {
+  flex: 1;
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: text;
+  border: none;
+  background: transparent;
+  color: var(--vt-sem-text-primary);
+  outline: none;
+  min-width: 0;
+  resize: vertical;
+  padding: 0;
+  margin: 0;
+}
+
+.textarea::placeholder {
+  color: var(--vt-sem-text-tertiary);
+  font-weight: 400;
+}
+
+/* Densidad: comfortable (min 5 rows) */
+.wrapper.size-comfortable {
+  min-height: auto;
+}
+
+.wrapper.size-comfortable .textarea {
+  font-size: 14px;
+}
+
+/* Densidad: compact (min 4 rows) */
+.wrapper.size-compact {
+  min-height: auto;
+}
+
+.wrapper.size-compact .textarea {
+  font-size: 13px;
+}
+
+/* ─────────────────────────────────────── */
+/* Variante: primario (borde brand) */
+
+.variant-primary {
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+}
+
+.wrapper:not(.readonly):not(.loading) .variant-primary:hover {
+  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+}
+
+.wrapper:not(.readonly):not(.loading) .variant-primary:focus {
+  border-color: var(--vt-sem-int-rest);
+}
+
+.variant-primary:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+.variant-primary:disabled {
+  background: var(--vt-sem-int-disabled-fill);
+  border-color: var(--vt-sem-int-disabled-border);
+  color: var(--vt-sem-int-disabled-text);
+  cursor: not-allowed;
+}
+
+/* ─────────────────────────────────────── */
+/* Variante: secundario (fondo sutil) */
+
+.variant-secondary {
+  background: var(--vt-sem-int-subtle-rest);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  color: var(--vt-sem-text-primary);
+}
+
+.wrapper:not(.readonly):not(.loading) .variant-secondary:hover {
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+}
+
+.variant-secondary:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+.variant-secondary:disabled {
+  background: var(--vt-sem-bg-sunken);
+  border-color: var(--vt-sem-border-subtle);
+  color: var(--vt-sem-text-tertiary);
+  cursor: not-allowed;
+}
+
+/* ─────────────────────────────────────── */
+/* Variante: terciario (sin borde visible) */
+
+.variant-tertiary {
+  background: transparent;
+  border: var(--vt-border-hair) solid transparent;
+  color: var(--vt-sem-text-primary);
+}
+
+.wrapper:not(.readonly):not(.loading) .variant-tertiary:hover {
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+}
+
+.variant-tertiary:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+.variant-tertiary:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--vt-sem-text-tertiary);
+  cursor: not-allowed;
+}
+
+/* ─────────────────────────────────────── */
+/* Estado: error */
+
+.textarea.error {
+  border-color: var(--vt-sem-fb-danger-solid);
+}
+
+.wrapper .textarea.error:focus-visible {
+  outline: 2px solid var(--vt-sem-fb-danger-solid);
+  outline-offset: 2px;
+}
+
+/* ─────────────────────────────────────── */
+/* Estado: readonly */
+
+.textarea.readonly {
+  background: var(--vt-sem-bg-sunken);
+  color: var(--vt-sem-text-tertiary);
+  cursor: default;
+  resize: none;
+}
+
+.wrapper .textarea.readonly:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+  border-color: var(--vt-sem-border-control);
+}
+
+/* ─────────────────────────────────────── */
+/* Estado: loading */
+
+.textarea.loading {
+  padding-right: var(--vt-space-2xl);
+}
+
+.spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  animation: spin 1s linear infinite;
+  font-size: 0.9em;
+  line-height: 1;
+  position: absolute;
+  right: var(--vt-space-sm);
+  top: var(--vt-space-sm);
+  color: var(--vt-sem-text-tertiary);
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ─────────────────────────────────────── */
+/* Help and error text */
+
+.help-text {
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vt-sem-text-tertiary);
+  margin: 0;
+  padding: 0 0 0 var(--vt-space-xs);
+}
+
+.error-text {
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vt-sem-fb-danger-text);
+  margin: 0;
+  padding: 0 0 0 var(--vt-space-xs);
+}
+
+/* ─────────────────────────────────────── */
+/* Accesibilidad: prefers-reduced-motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapper {
+    transition: none;
+  }
+
+  .textarea {
+    transition: none;
+  }
+
+  .spinner {
+    animation: none;
+  }
+}
+
+/* ─────────────────────────────────────── */
+/* Accesibilidad: focus visible obligatorio */
+
+.textarea:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* En contenedores con overflow:hidden usar .vt-focus-inset */
+.textarea.vt-focus-inset:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--vt-ring-offset) var(--vt-sem-bg-surface),
+    0 0 0 calc(var(--vt-ring-offset) + var(--vt-ring-width))
+      var(--vt-sem-focus-ring);
+}
+
+/* ─────────────────────────────────────── */
+/* Móvil: objetivos táctiles ≥44px */
+
+@media (max-width: 768px) {
+  .wrapper {
+    min-height: auto;
+    padding: var(--vt-space-sm);
+  }
+
+  .label {
+    font-size: 14px;
+  }
+
+  .textarea {
+    font-size: 16px;
+  }
+
+  .wrapper.size-compact .textarea {
+    font-size: 16px;
+  }
+}

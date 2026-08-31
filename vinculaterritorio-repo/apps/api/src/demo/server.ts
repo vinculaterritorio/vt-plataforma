@@ -10,8 +10,9 @@
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
-import { join, resolve, normalize, extname } from "node:path";
+import { join, resolve, normalize, extname, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError } from "@vt/contracts";
 import * as needs from "../modules/needs/need.service";
@@ -19,7 +20,9 @@ import * as challenges from "../modules/challenges/challenge.service";
 import { seed, makeTx, type MemStore } from "./mem-db";
 
 const PORT = 8787;
-const REPO_ROOT = resolve(import.meta.dirname, "../../../.."); // vinculaterritorio-repo
+// En CommonJS, __dirname y __filename están disponibles globalmente
+// Por seguridad, usamos una ruta relativa desde process.cwd()
+const REPO_ROOT = resolve(process.cwd(), "../../../.."); // vinculaterritorio-repo (desde apps/api)
 const WORKSPACE = resolve(REPO_ROOT, "..");                     // raíz del repositorio
 
 const store: MemStore = seed();
@@ -105,10 +108,10 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
       return json(res, 201, await needs.crearNecesidad(tx, ctx, { title: body.title, description: body.description, territory: body.territory ?? null }));
     }
     let m = /^\/api\/v1\/needs\/([a-f0-9-]+)$/.exec(path);
-    if (m && req.method === "GET") return json(res, 200, await needs.obtenerNecesidad(tx, ctx, m[1]));
-    if (m && req.method === "PATCH") return json(res, 200, await needs.guardarBorrador(tx, ctx, m[1], await readBody(req)));
+    if (m && req.method === "GET") return json(res, 200, await needs.obtenerNecesidad(tx, ctx, m[1]!));
+    if (m && req.method === "PATCH") return json(res, 200, await needs.guardarBorrador(tx, ctx, m[1]!, await readBody(req)));
     m = /^\/api\/v1\/needs\/([a-f0-9-]+)\/actions\/convert$/.exec(path);
-    if (m && req.method === "POST") return json(res, 201, await needs.convertirEnDesafio(tx, ctx, m[1], await readBody(req)));
+    if (m && req.method === "POST") return json(res, 201, await needs.convertirEnDesafio(tx, ctx, m[1]!, await readBody(req)));
 
     // ── AI-01 (S-006) — adapter MOCK del contrato (VT-ES-0021: provider mock/adapter en VS-01).
     // Las sugerencias son las del prototipo C1 congelado (contenido del corpus, no inventado).
@@ -116,7 +119,7 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     if (m && req.method === "POST") {
       if (req.headers["x-demo-ia-caida"] === "1")
         return err(res, 503, "VT_AI_PROVIDER_UNAVAILABLE", "La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.", correlationId);
-      await needs.obtenerNecesidad(tx, ctx, m[1]); // valida existencia + tenant (404 si es ajena)
+      await needs.obtenerNecesidad(tx, ctx, m[1]!); // valida existencia + tenant (404 si es ajena)
       store.audit_event.push({ id: store.audit_event.length + 1, organization_id: s.organizationId, actor_identity: s.identityId, event_type: "AsistenciaIAUtilizada", subject_type: "need", subject_id: m[1], performed_by_ai: true, detail: JSON.stringify({ subjectId: m[1] }), correlation_id: correlationId, occurred_at: new Date().toISOString() });
       return json(res, 200, { suggestions: [
         { suggestionId: "sug-1", kind: "Síntesis del problema", text: "Productores de frambuesa del secano interior pierden parte de su cosecha por falta de frío y de logística de acopio en las primeras 48 horas." },
@@ -127,15 +130,15 @@ async function api(req: IncomingMessage, res: ServerResponse, path: string) {
     }
     m = /^\/api\/v1\/needs\/([a-f0-9-]+)\/actions\/apply-suggestion$/.exec(path);
     if (m && req.method === "POST") {
-      const need = await needs.obtenerNecesidad(tx, ctx, m[1]);
+      const need = await needs.obtenerNecesidad(tx, ctx, m[1]!);
       const b = await readBody(req); // { suggestionId, finalText, disposition: applied|applied_edited|discarded }
       const ev = b.disposition === "discarded" ? "SugerenciaDescartada" : b.disposition === "applied_edited" ? "SugerenciaAplicadaConEdicion" : "SugerenciaAplicada";
-      store.audit_event.push({ id: store.audit_event.length + 1, organization_id: s.organizationId, actor_identity: s.identityId, event_type: ev, subject_type: "need", subject_id: m[1], performed_by_ai: true, detail: JSON.stringify({ subjectId: m[1], suggestionId: b.suggestionId }), correlation_id: correlationId, occurred_at: new Date().toISOString() });
+      store.audit_event.push({ id: store.audit_event.length + 1, organization_id: s.organizationId, actor_identity: s.identityId, event_type: ev, subject_type: "need", subject_id: m[1]!, performed_by_ai: true, detail: JSON.stringify({ subjectId: m[1]!, suggestionId: b.suggestionId }), correlation_id: correlationId, occurred_at: new Date().toISOString() });
       return json(res, 200, need);
     }
     if (path === "/api/v1/challenges" && req.method === "GET") return json(res, 200, await challenges.listarDesafios(tx, ctx));
     m = /^\/api\/v1\/challenges\/([a-f0-9-]+)$/.exec(path);
-    if (m && req.method === "GET") return json(res, 200, await challenges.obtenerDesafio(tx, ctx, m[1]));
+    if (m && req.method === "GET") return json(res, 200, await challenges.obtenerDesafio(tx, ctx, m[1]!));
     m = /^\/api\/v1\/audit\/(need|challenge)\/([a-f0-9-]+)$/.exec(path);
     if (m && req.method === "GET") {
       const rows = store.audit_event.filter((e) => e.organization_id === s.organizationId && e.subject_type === m![1] && e.subject_id === m![2]);

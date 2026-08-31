@@ -1,0 +1,163 @@
+/**
+ * LoginPage styles — uses VinculaTerritorio tokens (WCAG 2.2 AA)
+ * Zero color literals, zero --vt-p-* primitives
+ */
+
+.container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: var(--vt-sem-bg-canvas);
+  padding: var(--vt-space-lg);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-2xl);
+  width: 100%;
+  max-width: var(--vt-measure-form);
+  padding: var(--vt-space-3xl);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-lg);
+  box-shadow: var(--vt-sem-elev-raised);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vt-sem-text-primary);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xl);
+}
+
+.description {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-tertiary);
+  text-align: center;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vt-space-sm);
+  min-height: var(--vt-density-control);
+  padding: var(--vt-space-sm) var(--vt-space-lg);
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-int-on-fill);
+  border: var(--vt-border-hair) solid transparent;
+  border-radius: var(--vt-radius-md);
+  font-family: var(--vt-font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.button:hover {
+  background: var(--vt-sem-int-hover);
+}
+
+.button:active {
+  background: var(--vt-sem-int-active);
+}
+
+.button:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.button:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  cursor: not-allowed;
+}
+
+.buttonText {
+  font-weight: 600;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  text-align: center;
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  padding-top: var(--vt-space-lg);
+}
+
+.legal {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.link {
+  color: var(--vt-sem-text-link);
+  text-decoration: underline;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.link:hover {
+  color: var(--vt-sem-int-hover);
+}
+
+.link:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+  border-radius: var(--vt-radius-xs);
+}
+
+/* Responsive: mobile */
+@media (max-width: 767px) {
+  .card {
+    padding: var(--vt-space-xl);
+    gap: var(--vt-space-xl);
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .subtitle {
+    font-size: 14px;
+  }
+
+  .container {
+    padding: var(--vt-space-sm);
+  }
+}
+
+/* Dark mode adjustments (if needed) */
+[data-vt-theme='dark'] .card {
+  background: var(--vt-sem-bg-raised);
+}

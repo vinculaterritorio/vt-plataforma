@@ -80,7 +80,7 @@ export function NeedsList({ status }: NeedsListProps) {
                 </Link>
               </td>
               <td role="gridcell">
-                <Badge status={need.status}>{need.status}</Badge>
+                <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>{need.status}</Badge>
               </td>
               <td role="gridcell" className={styles.date}>
                 {new Date(need.updatedAt).toLocaleDateString('es-ES', {
@@ -109,7 +109,7 @@ export function NeedsList({ status }: NeedsListProps) {
               {need.title}
             </Link>
             <p className={styles.cardMeta}>
-              <Badge status={need.status}>{need.status}</Badge>
+              <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>{need.status}</Badge>
               {need.visibility === 'private' && 'Solo tu organización'}
               {need.visibility === 'ecosystem' && 'Ecosistema'}
               {need.visibility === 'public' && 'Público'}

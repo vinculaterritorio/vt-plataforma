@@ -12,7 +12,7 @@
 
 import { Controller, Get, Req, Res, Query, HttpException, HttpStatus } from "@nestjs/common";
 import { Request, Response } from "express";
-import { OAuthService, SessionService, DecodedIdToken } from "@vt/auth";
+import { OAuthService, SessionService, DecodedIdToken } from "./services";
 
 /**
  * Almacenamiento de PKCE en flight (código → { codeVerifier, state }).
@@ -23,12 +23,18 @@ const pkceInFlight = new Map<
   { codeVerifier: string; state: string; expiresAt: number }
 >();
 
+// Instancias globales de servicios
+const oauthService = new OAuthService(
+  process.env.AUTH0_DOMAIN || "http://localhost:9090",
+  process.env.AUTH0_CLIENT_ID || "mock-client-id",
+  process.env.AUTH0_CLIENT_SECRET || "mock-client-secret",
+  process.env.OIDC_REDIRECT_URI || "http://localhost:3000/api/v1/auth/callback"
+);
+
+const sessionService = new SessionService();
+
 @Controller("auth")
 export class AuthController {
-  constructor(
-    private oauthService: OAuthService,
-    private sessionService: SessionService
-  ) {}
 
   /**
    * GET /api/v1/auth/login
@@ -42,7 +48,7 @@ export class AuthController {
   @Get("login")
   login(@Res() res: Response, @Query("redirect_to") redirectTo?: string) {
     try {
-      const pkce = this.oauthService.generatePKCE();
+      const pkce = oauthService.generatePKCE();
       const state = this.generateState();
 
       // Almacena PKCE y state para validación en /callback
@@ -53,7 +59,9 @@ export class AuthController {
       });
 
       // Construye URL de autorización
-      const authUrl = new URL(`${process.env.AUTH0_DOMAIN}/authorize`);
+      const domain = process.env.AUTH0_DOMAIN || "localhost:9090";
+      const protocol = domain.includes("://") ? "" : "http://";
+      const authUrl = new URL(`${protocol}${domain}/authorize`);
       authUrl.searchParams.set("client_id", process.env.AUTH0_CLIENT_ID || "mock-client-id");
       authUrl.searchParams.set("response_type", "code");
       authUrl.searchParams.set("scope", "openid profile email");
@@ -117,19 +125,19 @@ export class AuthController {
       }
 
       // Intercambia código por token
-      const tokens = await this.oauthService.exchangeCodeForToken(
+      const tokens = await oauthService.exchangeCodeForToken(
         code,
         pkceData.codeVerifier
       );
 
       // Decodifica id_token (sin validación de firma en dev)
-      const idToken: DecodedIdToken = this.oauthService.decodeIdToken(
+      const idToken: DecodedIdToken = oauthService.decodeIdToken(
         tokens.id_token,
         process.env.NODE_ENV !== "production"
       );
 
       // Crea sesión en servidor
-      const vt_sid = this.sessionService.createSession(
+      const vt_sid = sessionService.createSession(
         idToken.sub,
         idToken.email,
         idToken.name || "User",
@@ -178,7 +186,7 @@ export class AuthController {
       const vt_sid = sidMatch?.[1];
 
       if (vt_sid) {
-        this.sessionService.destroySession(vt_sid);
+        sessionService.destroySession(vt_sid);
       }
 
       res.clearCookie("vt_sid");
@@ -208,7 +216,7 @@ export class AuthController {
         throw new HttpException("Not authenticated", HttpStatus.UNAUTHORIZED);
       }
 
-      const session = this.sessionService.getSession(vt_sid);
+      const session = sessionService.getSession(vt_sid);
 
       if (!session) {
         throw new HttpException("Session expired", HttpStatus.UNAUTHORIZED);

@@ -1,5 +1,5 @@
 /* Import tokens from UI package */
-@import '../../node_modules/@vt/ui/src/styles/tokens.css';
+@import './tokens.css';
 
 /* Base styles */
 * {
@@ -25,10 +25,11 @@ body {
 a {
   color: var(--vt-sem-text-link);
   text-decoration: none;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
 a:hover {
-  color: var(--vt-p-brand-800);
+  color: var(--vt-sem-int-hover);
 }
 
 /* Focus ring (never suppress) */

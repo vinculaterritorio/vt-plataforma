@@ -7,17 +7,15 @@
 import { useEffect, useState } from 'react';
 import { Shell } from '@/components/Shell';
 import { Badge } from '@/components/Badge';
-import { getNeed, getAuditLog } from '@/services/needs';
-import { getAuditLog as getAuditEvents } from '@/services/audit';
+import { getNeed } from '@/services/needs';
+import { getAuditLog } from '@/services/audit';
 import type { Need } from '@/services/needs';
 import type { AuditEvent } from '@/services/audit';
 import styles from './page.module.css';
+import { useParams } from 'next/navigation';
 
-interface NeedDetailPageProps {
-  params: { id: string };
-}
-
-export default function NeedDetailPage({ params }: NeedDetailPageProps) {
+export default function NeedDetailPage() {
+  const params = useParams() as { id: string };
   const [need, setNeed] = useState<Need | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,7 +28,7 @@ export default function NeedDetailPage({ params }: NeedDetailPageProps) {
         const needData = await getNeed(params.id);
         setNeed(needData);
 
-        const auditEvents = await getAuditEvents('need', params.id);
+        const auditEvents = await getAuditLog('need', params.id);
         setEvents(auditEvents);
 
         setError(null);
@@ -70,7 +68,7 @@ export default function NeedDetailPage({ params }: NeedDetailPageProps) {
         <div className={styles.header}>
           <h1 className={styles.title}>{need.title}</h1>
           <div className={styles.meta}>
-            <Badge status={need.status}>{need.status}</Badge>
+            <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>{need.status}</Badge>
             <span className={styles.visibility}>
               {need.visibility === 'private' && 'Solo tu organización'}
               {need.visibility === 'ecosystem' && 'Ecosistema'}
