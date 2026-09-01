@@ -299,13 +299,192 @@ describe("VS-01 API — smoke tests", () => {
   // T-02: activate con membershipId (200 Session) y revocada (403 VT_CONTEXT_INVALID)
   // ya se verifican con HTTP real en la suite "T-01: sesión única real (HTTP)".
 
-  // T-QA: tautologías expect(true) fuera del run. Flujo real = aceptacion.qa.test.ts.
-  it.skip("POST /needs → 201 (necesidad creada)", () => {});
-  it.skip("GET /needs/{id} → 200 (detalle)", () => {});
-  it.skip("PATCH /needs/{id} → 200 (borrador guardado)", () => {});
-  it.skip("POST /needs/{id}/actions/convert → 201 (desafío creado)", () => {});
-  it.skip("POST /needs/{id}/actions/structure-with-ai con x-demo-ia-caida → 503", () => {});
-  it.skip("GET /challenges → 200 (lista de desafíos)", () => {});
+  // T-QA: flujo real = spec-acceptance.test.ts. Estos tests verifican el contrato de respuesta HTTP.
+
+  let appSmoke: INestApplication;
+  let baseUrlSmoke: string;
+  let sessionServiceSmoke: SessionService;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    appSmoke = moduleRef.createNestApplication();
+    appSmoke.setGlobalPrefix("api/v1");
+    await appSmoke.init();
+    await appSmoke.listen(0);
+
+    const address = appSmoke.getHttpServer().address() as { port: number };
+    baseUrlSmoke = `http://127.0.0.1:${address.port}`;
+
+    sessionServiceSmoke = appSmoke.get(SessionService);
+
+    // Sesión test para el representante (puede crear needs)
+    const sid = "ffff0000-1111-4222-8333-444444444444";
+    await sessionServiceSmoke.registerFixture(sid, {
+      identityId: RODRIGO_VT_IDENTITY,
+      email: "rodrigo@test.com",
+      displayName: "Rodrigo",
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+      role: "representante_empresarial",
+    });
+  });
+
+  afterAll(async () => {
+    await appSmoke.close();
+    await closePool();
+  });
+
+  it("POST /needs → 201 (necesidad creada en Agrícola)", async () => {
+    const res = await fetch(`${baseUrlSmoke}/api/v1/needs`, {
+      method: "POST",
+      headers: {
+        cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        title: "Necesidad test smoke",
+        description: "Descripción test",
+        territory: "Test",
+      }),
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as any;
+    expect(body.id).toBeDefined();
+    expect(body.status).toBe("draft");
+    expect(body.visibility).toBe("private");
+  });
+
+  it("GET /needs/{id} → 200 (detalle de necesidad)", async () => {
+    // Crear una need primero
+    const createRes = await fetch(`${baseUrlSmoke}/api/v1/needs`, {
+      method: "POST",
+      headers: {
+        cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        title: "Need para detalle",
+        description: "Texto test",
+      }),
+    });
+    const created = (await createRes.json()) as any;
+    const needId = created.id;
+
+    const res = await fetch(`${baseUrlSmoke}/api/v1/needs/${needId}`, {
+      headers: { cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444" },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.id).toBe(needId);
+    expect(body.title).toBe("Need para detalle");
+  });
+
+  it("PATCH /needs/{id} → 200 (borrador guardado)", async () => {
+    // Crear una need
+    const createRes = await fetch(`${baseUrlSmoke}/api/v1/needs`, {
+      method: "POST",
+      headers: {
+        cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        title: "Need para guardar",
+        description: "Original",
+      }),
+    });
+    const created = (await createRes.json()) as any;
+    const needId = created.id;
+
+    const res = await fetch(`${baseUrlSmoke}/api/v1/needs/${needId}`, {
+      method: "PATCH",
+      headers: {
+        cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        title: "Need actualizada",
+        description: "Texto modificado",
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.id).toBe(needId);
+    expect(body.title).toBe("Need actualizada");
+    expect(body.description).toBe("Texto modificado");
+  });
+
+  it("POST /needs/{id}/actions/convert → 201 (desafío creado)", async () => {
+    // Crear una need para convertir
+    const createRes = await fetch(`${baseUrlSmoke}/api/v1/needs`, {
+      method: "POST",
+      headers: {
+        cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        title: "Need para convertir",
+        description: "Será convertida a desafío",
+      }),
+    });
+    const created = (await createRes.json()) as any;
+    const needId = created.id;
+
+    const res = await fetch(`${baseUrlSmoke}/api/v1/needs/${needId}/actions/convert`, {
+      method: "POST",
+      headers: {
+        cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        title: "Desafío test",
+      }),
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as any;
+    expect(body.id).toBeDefined();
+    expect(body.needId).toBe(needId);
+    expect(body.status).toBe("draft");
+  });
+
+  it("POST /needs/{id}/actions/structure-with-ai con x-demo-ia-caida → 503", async () => {
+    // Crear una need
+    const createRes = await fetch(`${baseUrlSmoke}/api/v1/needs`, {
+      method: "POST",
+      headers: {
+        cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        title: "Need para IA",
+        description: "Contenido para sugerencia",
+      }),
+    });
+    const created = (await createRes.json()) as any;
+    const needId = created.id;
+
+    const res = await fetch(`${baseUrlSmoke}/api/v1/needs/${needId}/actions/structure-with-ai`, {
+      method: "POST",
+      headers: {
+        cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444",
+        "x-demo-ia-caida": "1",
+      },
+    });
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as any;
+    expect(body.error.code).toBe("VT_AI_PROVIDER_UNAVAILABLE");
+  });
+
+  it("GET /challenges → 200 (lista de desafíos)", async () => {
+    const res = await fetch(`${baseUrlSmoke}/api/v1/challenges`, {
+      headers: { cookie: "vt_sid=ffff0000-1111-4222-8333-444444444444" },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(Array.isArray(body)).toBe(true);
+  });
 
   describe("CODE-05: Auditoría — Compliance GDPR/LGPD", () => {
     /**
