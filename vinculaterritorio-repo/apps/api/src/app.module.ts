@@ -4,6 +4,7 @@
  * ADR-068: NestJS 10+ reemplaza Node.js nativo de demo (L-033).
  */
 import { Module, MiddlewareConsumer, NestModule, ExceptionFilter, Catch, ArgumentsHost } from "@nestjs/common";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { Response } from "express";
 import { randomUUID } from "crypto";
 import { RequestContextMiddleware } from "./request-context";
@@ -14,12 +15,21 @@ import { ContextController } from "./controllers/context.controller";
 import { NeedsController } from "./controllers/needs.controller";
 import { ChallengesController } from "./controllers/challenges.controller";
 import { AuditController } from "./controllers/audit.controller";
+import { AdminMembershipsController } from "./controllers/admin-memberships.controller";
 import { DomainError } from "@vt/contracts";
 
 /**
  * Filtro de excepciones global — envelope de error VT_*.
  * Convención B3 §30-31: códigos estables, sin stack ni SQL.
  */
+const STATUS_TO_CODE: Record<number, string> = {
+  400: "VT_VALIDATION_FAILED",
+  401: "VT_AUTH_REQUIRED",
+  403: "VT_AUTH_FORBIDDEN",
+  404: "VT_NOT_FOUND",
+  409: "VT_CONFLICT",
+};
+
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   catch(exception: any, host: ArgumentsHost) {
@@ -62,9 +72,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
             status = 403;
           }
         } else {
-          code = status === 400 ? "VT_VALIDATION_FAILED" : status === 404 ? "VT_NOT_FOUND" : "VT_CONFLICT";
+          code = STATUS_TO_CODE[status] ?? "VT_CONFLICT";
           message = errorObj.message || message;
         }
+      } else if (typeof exceptionResponse === "string") {
+        // HttpException("texto", status): el código sale del status, no se
+        // degrada a VT_CONFLICT genérico (un 401 jamás debe decir "conflicto").
+        code = STATUS_TO_CODE[status] ?? "VT_CONFLICT";
+        message = exceptionResponse;
       }
     } else if (exception.message) {
       message = exception.message;
@@ -85,8 +100,24 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
 @Module({
   imports: [AuthModule],
-  controllers: [SessionController, ContextController, NeedsController, ChallengesController, AuditController],
-  providers: [PolicyGuard],
+  controllers: [
+    SessionController,
+    ContextController,
+    NeedsController,
+    ChallengesController,
+    AuditController,
+    // R-2: mantenedor de membresías de la org del contexto (membership.manage).
+    AdminMembershipsController,
+  ],
+  providers: [
+    // T-07: PolicyGuard registrado GLOBAL de verdad (antes era provider muerto).
+    // Handlers sin @RequirePolicy (auth/session/contexts) pasan sin evaluación;
+    // los de dominio exigen contexto activo (roles.md §2, regla honesta).
+    { provide: APP_GUARD, useClass: PolicyGuard },
+    // T-01: filtro global registrado de verdad (antes estaba definido y muerto).
+    // R-07: VT_AUTH_REQUIRED → 401 · R-03: VT_CONTEXT_INVALID → 403.
+    { provide: APP_FILTER, useClass: GlobalExceptionFilter },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

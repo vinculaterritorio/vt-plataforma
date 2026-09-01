@@ -1,18 +1,34 @@
 /**
- * LoginPage — S-001 (Autenticación y sesión)
- * Public route (no authentication required)
- * Displays "Acceder con Google" button that initiates OAuth2 PKCE flow
+ * LoginPage — S-001. En local el mock OIDC exige elegir persona del corpus
+ * (T-QA / data/roles.md §3). Cada botón envía login_hint; sin hint el IdP
+ * muestra el picker HTML.
  */
 
 'use client';
 
 import styles from './page.module.css';
 
+const PERSONAS = [
+  {
+    hint: 'google-oauth2|123456',
+    label: 'María Fuentes',
+    detail: 'UnACh · ST Ñuble',
+  },
+  {
+    hint: 'google-oauth2|rodrigo',
+    label: 'Rodrigo Pérez',
+    detail: 'Agrícola Las Vegas',
+  },
+  {
+    hint: 'google-oauth2|carla',
+    label: 'Carla Muñoz',
+    detail: 'Universidad del Biobío',
+  },
+] as const;
+
 export default function LoginPage() {
-  const handleLogin = () => {
-    // Redirect to backend OAuth2 login endpoint
-    // Backend will handle PKCE generation and redirect to OIDC provider
-    window.location.href = '/api/v1/auth/login';
+  const handleLogin = (hint: string) => {
+    window.location.href = `/api/v1/auth/login?login_hint=${encodeURIComponent(hint)}`;
   };
 
   return (
@@ -25,16 +41,24 @@ export default function LoginPage() {
 
         <div className={styles.content}>
           <p className={styles.description}>
-            Accede con tu cuenta para comenzar
+            Entorno local: elige con qué persona del corpus Ñuble/Biobío ingresas.
+            En producción esto será tu cuenta institucional.
           </p>
 
-          <button
-            onClick={handleLogin}
-            className={styles.button}
-            aria-label="Acceder con Google"
-          >
-            <span className={styles.buttonText}>Acceder con Google</span>
-          </button>
+          <div className={styles.personas}>
+            {PERSONAS.map((p) => (
+              <button
+                key={p.hint}
+                type="button"
+                onClick={() => handleLogin(p.hint)}
+                className={styles.button}
+                aria-label={`Ingresar como ${p.label}`}
+              >
+                <span className={styles.buttonText}>{p.label}</span>
+                <span className={styles.personaDetail}>{p.detail}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className={styles.footer}>

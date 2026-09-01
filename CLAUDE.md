@@ -6,9 +6,11 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 ## Arranque (Claude Code / Cursor)
 
 ```
-Lee MAPA.md, spec.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
-WIP=1. No contestes P-01..P-20. No edites definicion/.
+Lee MAPA.md, spec.md, gobernanza/PROMPT_NUBLE.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
+WIP=1. No contestes P-01..P-26. No edites definicion/.
 ```
+
+**Para qué (Ñuble):** `gobernanza/PROMPT_NUBLE.md` — un solo prompt; cópialo entero. Exige tomarse el desarrollo en serio: el listón es un actor de Ñuble usando el producto, no un login mock.
 
 Qué: `spec.md` · Carpetas: `MAPA.md` · Plan: `gobernanza/PLAN_EJECUCION.md` · Concilio: `AGENTS.md`.
 GUI de producto: `specs/001-vs01-ui/design/30-shell.html` … `34-conversion-historial.html` (C1 no es look final).

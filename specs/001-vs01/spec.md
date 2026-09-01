@@ -22,8 +22,8 @@
 
 ## S-003 — Contexto activo
 **Estado:** Definida · **Origen:** VT-UX-CTX-001/002 (P0), VT-IAM-RF-011; VT-US-0003; WF-02; ADR-026; vista `active_membership` (`0001:60-64`).
-**Comportamiento:** GET contexts lista solo `active_membership` del usuario; activar contexto revalida server-side la membresía, reconstruye `RequestContext` y audita `ContextSwitched`; el `organizationId` de cliente se ignora siempre.
-**Criterio:** activar una membresía revocada → 403 `VT_CONTEXT_INVALID` y el contexto anterior persiste; tras activar, `/needs` solo devuelve filas de esa organización (RLS); el chip de contexto muestra org+rol en toda pantalla autenticada.
+**Comportamiento:** GET contexts lista solo `active_membership` del usuario; activar contexto revalida server-side la membresía, reconstruye `RequestContext` y audita `ContextSwitched`; el `organizationId` de cliente se ignora siempre. El chip muestra **org + rol**; el valor de `membership.role` es uno de los ids de [`data/roles.md`](../../data/roles.md) (`gestor_institucional` · `gestor_regional` · `representante_empresarial`) con la etiqueta UI de esa tabla — no `admin`/`member`.
+**Criterio:** activar una membresía revocada → 403 `VT_CONTEXT_INVALID` y el contexto anterior persiste; tras activar, `/needs` solo devuelve filas de esa organización (RLS); el chip de contexto muestra org+rol (etiqueta de `data/roles.md`) en toda pantalla autenticada.
 **Fuera de alcance:** ecosistema como entidad (brecha B-01 — el campo viaja como opcional). **Verificado por:** VT-TST-VS01-003/004.
 
 ## S-004 — Inicio / Mi trabajo

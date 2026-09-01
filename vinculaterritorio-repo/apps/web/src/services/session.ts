@@ -9,6 +9,7 @@ export interface ContextOption {
   membershipId: string;
   organizationId: string;
   organizationName: string;
+  /** Id snake_case del catálogo (data/roles.md §1); la etiqueta UI sale de services/roles.ts */
   role: string;
   ecosystemId?: string | null;
   ecosystemName?: string | null;
@@ -18,37 +19,17 @@ export interface ContextOption {
 export interface Session {
   identityId: string;
   displayName: string;
-  activeContext: ContextOption;
+  /** El servidor emite null explícito hasta que se active una membresía (CU-3). */
+  activeContext?: ContextOption | null;
 }
 
 /**
  * Get current session and identity (S-001)
- * Calls /auth/status endpoint which returns 200 with session or 401 if not authenticated
+ * GET /session → 200 Session (activeContext incluido si hay contexto activo)
+ * | 401 {error:{code:"VT_AUTH_REQUIRED"}}
  */
 export async function getSession(): Promise<Session> {
-  const response = await apiClient.get<{
-    authenticated: true;
-    session: {
-      identityId: string;
-      email: string;
-      displayName: string;
-      organizationId?: string;
-      role?: string;
-    };
-  }>('/auth/status');
-
-  // Transform backend response to frontend Session type
-  // TODO: once backend provides active membership context, integrate here
-  return {
-    identityId: response.session.identityId,
-    displayName: response.session.displayName,
-    activeContext: {
-      membershipId: '', // Placeholder: will be populated from /contexts
-      organizationId: response.session.organizationId || '',
-      organizationName: '', // Placeholder
-      role: response.session.role || '',
-    },
-  };
+  return apiClient.get<Session>('/session');
 }
 
 /**
@@ -59,8 +40,9 @@ export async function getContexts(): Promise<ContextOption[]> {
 }
 
 /**
- * Activate a context (revalides server-side; audits ContextSwitched) — S-003
- * organizationId never travels as authority; membershipId is revalidated on server
+ * Activate a context (revalidated server-side; audits ContextSwitched) — S-003
+ * organizationId never travels as authority; membershipId is revalidated on server.
+ * 200 → Session con el contexto ya activo dentro | 403 VT_CONTEXT_INVALID.
  */
 export async function activateContext(
   membershipId: string

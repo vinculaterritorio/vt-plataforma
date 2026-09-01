@@ -25,6 +25,6 @@ Diseño en este IDE: skill `.cursor/skills/claude-design-vt/` · comando `/desig
 ## Arranque de sesión
 
 ```
-Lee gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
-WIP=1. No contestes P-01..P-20.
+Lee gobernanza/PROMPT_NUBLE.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
+WIP=1. No contestes P-01..P-26.
 ```

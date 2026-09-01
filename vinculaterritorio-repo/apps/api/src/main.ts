@@ -19,7 +19,9 @@ if (existsSync(envPath)) {
     envContent.split('\n').forEach(line => {
       if (line.startsWith('#') || !line.trim()) return;
       const [key, ...valueParts] = line.split('=');
-      if (key && key.trim()) {
+      // T02-F1: el entorno del proceso GANA — el .env solo rellena lo ausente.
+      // (El .env de la raíz pertenece a otro contexto y no debe pisar la config dev.)
+      if (key && key.trim() && !(key.trim() in process.env)) {
         process.env[key.trim()] = valueParts.join('=').trim();
       }
     });

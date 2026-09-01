@@ -11,6 +11,9 @@ Este paquete contiene **el sistema de diseño de la v2** — tres capas de token
 espaciado, elevación, densidad, movimiento, foco y modo oscuro — más el plan de construcción
 de los 21 componentes y las 5 pantallas que aún no están implementadas.
 
+El ZIP de direcciones de color/tipografía (`UI mockups, color directions and typography.zip`)
+vive aquí (T-00; antes estaba suelto en la raíz). Catálogo de roles de producto: `data/roles.md`.
+
 Estado a la fecha del handoff:
 
 | Entrega | Contenido | Estado |

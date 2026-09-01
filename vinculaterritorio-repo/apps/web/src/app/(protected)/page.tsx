@@ -20,12 +20,25 @@ export default function HomePage() {
 
   const ctx = session.activeContext;
 
+  // CU-2: sin contexto no se ofrecen acciones que van a fallar — se guía.
+  if (!ctx) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <h1 className={styles.title}>Mi trabajo</h1>
+          <p className={styles.subtitle}>
+            Para comenzar, elige un contexto con el botón «Elegir contexto» de la
+            barra superior. Ahí defines con qué organización trabajas.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <p className={styles.breadcrumb}>
-          {ctx.organizationName} · Mi trabajo
-        </p>
+        <p className={styles.breadcrumb}>{`${ctx.organizationName} · Mi trabajo`}</p>
         <h1 className={styles.title}>Mi trabajo</h1>
         <p className={styles.subtitle}>
           Solo tu organización ve estos borradores. Guardar no publica.
@@ -36,9 +49,6 @@ export default function HomePage() {
         <Link href="/needs/new" className={`${styles.btn} ${styles.btnPrimary}`}>
           Registrar necesidad
         </Link>
-        <button className={`${styles.btn} ${styles.btnSecondary}`}>
-          Continuar borrador
-        </button>
       </div>
 
       <NeedsList status="draft" />

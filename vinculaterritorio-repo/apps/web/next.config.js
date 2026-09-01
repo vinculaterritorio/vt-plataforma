@@ -4,7 +4,7 @@ const nextConfig = {
     tsconfigPath: './tsconfig.json',
   },
   reactStrictMode: true,
-  swcMinify: true,
+  transpilePackages: ["@vt/ui"],
   // BFF pattern: proxear /api/v1/* hacia backend en puerto 3001
   async rewrites() {
     return {

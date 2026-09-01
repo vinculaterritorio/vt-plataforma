@@ -15,3 +15,6 @@ export type { CheckboxProps } from "./components/checkbox/checkbox";
 
 export { Radio, RadioGroup } from "./components/radio/radio";
 export type { RadioProps, RadioGroupProps } from "./components/radio/radio";
+
+export { Badge } from "./components/badge/badge";
+export type { BadgeProps, BadgeTone, NeedStatus } from "./components/badge/badge";

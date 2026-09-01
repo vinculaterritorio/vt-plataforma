@@ -107,12 +107,16 @@ export class SessionService {
    * Para desarrollo: registra una sesión pre-hecha (fixtures).
    */
   registerFixture(vt_sid: string, session: Partial<VTSession>): void {
+    // CB2-5/CB3-4: costura de forja de sesiones — SOLO tests/dev.
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("registerFixture no está disponible en producción.");
+    }
     const now = Date.now();
 
     const fullSession: VTSession = {
       identityId: session.identityId || randomUUID(),
       email: session.email || `user-${randomUUID()}@example.com`,
-      displayName: session.displayName || "Mock User",
+      displayName: session.displayName || "",
       organizationId: session.organizationId || undefined,
       membershipId: session.membershipId || undefined,
       role: session.role || undefined,

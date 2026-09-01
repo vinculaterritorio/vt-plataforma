@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { describe, it, expect } from 'vitest';
 import { Checkbox } from './checkbox';
+
+expect.extend(toHaveNoViolations);
 
 describe('Checkbox', () => {
   it('renders with label', () => {
@@ -68,17 +71,73 @@ describe('Checkbox', () => {
     expect(checkbox).toHaveClass('indeterminate');
   });
 
-  it('keyboard navigation works', async () => {
-    const { container } = render(
-      <Checkbox id="test" label="Test" />
-    );
-    const checkbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+  describe('Keyboard navigation', () => {
+    it('is reachable with Tab in document order and toggles with Space', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <button>Before</button>
+          <Checkbox id="test" label="Acepto los términos" />
+        </>
+      );
+      const checkbox = screen.getByLabelText('Acepto los términos') as HTMLInputElement;
 
-    checkbox.focus();
-    expect(checkbox).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+      await user.tab();
+      expect(checkbox).toHaveFocus();
 
-    await userEvent.keyboard(' ');
-    expect(checkbox.checked).toBe(true);
+      await user.keyboard(' ');
+      expect(checkbox.checked).toBe(true);
+      await user.keyboard(' ');
+      expect(checkbox.checked).toBe(false);
+    });
+
+    it('is not reachable with Tab when disabled', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Checkbox id="test" label="Deshabilitado" disabled />
+          <button>After</button>
+        </>
+      );
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+  });
+
+  describe('Accessibility', () => {
+    it('has no accessibility violations (rest, with label)', async () => {
+      const { container } = render(
+        <Checkbox id="test" label="Acepto los términos" />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (checked)', async () => {
+      const { container } = render(
+        <Checkbox id="test" label="Acepto los términos" checked onChange={() => {}} />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (with error)', async () => {
+      const { container } = render(
+        <Checkbox id="test" label="Acepto los términos" error="Debes aceptar para continuar" />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (disabled)', async () => {
+      const { container } = render(
+        <Checkbox id="test" label="Acepto los términos" disabled />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
   });
 
   it('calls onChange handler', async () => {

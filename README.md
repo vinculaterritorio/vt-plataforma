@@ -13,9 +13,13 @@ Plataforma SaaS B2B **multi-tenant** de vinculación universidad–territorio (�
 | [vinculaterritorio-repo/](vinculaterritorio-repo/) | **Base final unificada de código y evidencia técnica**: migraciones 0001–0003 con RLS probada, servicios de dominio con tests, tokens de producción, suite cross-tenant, ADR, infra staging (OpenTofu), monorepo pnpm/turbo. Integraciones con criterio de los tres roles y gate. | Código/evidencia |
 | [gobernanza/](gobernanza/) | Proceso SDD: prompt rector, ledger append-only (L-001..), estado de sesión, conciliaciones, preguntas abiertas (P-01..), actas de gates | Proceso |
 | [specs/](specs/) | Specs vigentes `S-###` por slice: [specs/001-vs01/](specs/001-vs01/) (spec, plan, tasks, data-model, **OpenAPI**) y [specs/001-vs01-ui/](specs/001-vs01-ui/) (design system + handoff). Ante conflicto con `definicion/`, manda `specs/` **con la conciliación citada** | Spec vigente |
-| [data/](data/) | Modelo de datos destilado: modelo lógico, métricas, preguntas de negocio, dimensiones, privacidad/Ley 21.719 | Derivado |
+| [data/](data/) | Destilado F1: modelo lógico, [roles.md](data/roles.md) (T-00), métricas, preguntas, dimensiones, privacidad | Derivado |
+| [docs/iam/](docs/iam/) | Índice IAM → `data/roles.md` + ADR-026/027/043/045 | Índice |
+| [docs/api/](docs/api/) | Colecciones Postman y guía Burp (movidas de la raíz, T-00) | Operaciones |
+| [docs/operaciones/](docs/operaciones/) | Guía de deploy local | Operaciones |
+| [gobernanza/evidencia/](gobernanza/evidencia/) | Actas CODE-03 / status local **supersedidas por GAPS_VS01** | Evidencia |
 | [AUDITORIA_MULTIROL_2026-08-27.md](AUDITORIA_MULTIROL_2026-08-27.md) | Auditoría multi-rol (UI/BI/BE) sobre el corpus completo — insumo obligatorio del proceso | Auditoría |
-| [STACK_TECNOLOGICO_SAAS.docx](STACK_TECNOLOGICO_SAAS.docx) | **Stack tecnológico SaaS v1.1** (31-08): capas, MER, modelo relacional, sesión, Anexo §12. Espejo Markdown junto al Word. | Arquitectura |
+| [STACK_TECNOLOGICO_SAAS.docx](STACK_TECNOLOGICO_SAAS.docx) | **Stack tecnológico SaaS v1.3** (31-08): capas, MER, sesión, Vercel. Espejo Markdown junto al Word. v1.2 en `docs/stack-tecnologico/_archive/`. | Arquitectura |
 | [spec.md](spec.md) | Entrada de producto (el *qué*) | F4 |
 | [MAPA.md](MAPA.md) | Contrato de carpetas documental vs código | Estructura |
 | [CLAUDE.md](CLAUDE.md) | Cómo se trabaja aquí | Reglas |

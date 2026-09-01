@@ -10,31 +10,29 @@
  * - GET /api/v1/auth/status
  */
 
-import { Controller, Get, Req, Res, Query, HttpException, HttpStatus } from "@nestjs/common";
+import { Controller, Get, Req, Res, Query, HttpException, HttpStatus, Inject } from "@nestjs/common";
 import { Request, Response } from "express";
-import { OAuthService, SessionService, DecodedIdToken } from "./services";
+import { randomUUID } from "crypto";
+import { OAuthService, SessionService, DecodedIdToken } from "@vt/auth";
+import { resolveOidcConfig } from "./oidc.config";
+import { resolveIdentity } from "../../db/identity.repository";
+import { findActiveMembership, toContextOption } from "../../db/membership.repository";
 
 /**
  * Almacenamiento de PKCE en flight (código → { codeVerifier, state }).
- * En producción: usar sesión con soporte a estado distribuido (Redis).
+ * In-process: válido en dev local; en serverless requiere store durable (TBD ARQ).
  */
 const pkceInFlight = new Map<
   string,
   { codeVerifier: string; state: string; expiresAt: number }
 >();
 
-// Instancias globales de servicios
-const oauthService = new OAuthService(
-  process.env.AUTH0_DOMAIN || "http://localhost:9090",
-  process.env.AUTH0_CLIENT_ID || "mock-client-id",
-  process.env.AUTH0_CLIENT_SECRET || "mock-client-secret",
-  process.env.OIDC_REDIRECT_URI || "http://localhost:3000/api/v1/auth/callback"
-);
-
-const sessionService = new SessionService();
-
 @Controller("auth")
 export class AuthController {
+  constructor(
+    @Inject(OAuthService) private readonly oauthService: OAuthService,
+    @Inject(SessionService) private readonly sessionService: SessionService
+  ) {}
 
   /**
    * GET /api/v1/auth/login
@@ -46,9 +44,13 @@ export class AuthController {
    * Respuesta: 302 redirect a OIDC provider
    */
   @Get("login")
-  login(@Res() res: Response, @Query("redirect_to") redirectTo?: string) {
+  login(
+    @Res() res: Response,
+    @Query("redirect_to") redirectTo?: string,
+    @Query("login_hint") loginHint?: string,
+  ) {
     try {
-      const pkce = oauthService.generatePKCE();
+      const pkce = this.oauthService.generatePKCE();
       const state = this.generateState();
 
       // Almacena PKCE y state para validación en /callback
@@ -58,20 +60,23 @@ export class AuthController {
         expiresAt: Date.now() + 10 * 60 * 1000, // 10 min
       });
 
-      // Construye URL de autorización
-      const domain = process.env.AUTH0_DOMAIN || "localhost:9090";
-      const protocol = domain.includes("://") ? "" : "http://";
-      const authUrl = new URL(`${protocol}${domain}/authorize`);
-      authUrl.searchParams.set("client_id", process.env.AUTH0_CLIENT_ID || "mock-client-id");
+      // Construye URL de autorización (defaults coherentes: API :3001, mock :9090)
+      const cfg = resolveOidcConfig();
+      const authUrl = new URL(`${cfg.domain}/authorize`);
+      authUrl.searchParams.set("client_id", cfg.clientId);
       authUrl.searchParams.set("response_type", "code");
       authUrl.searchParams.set("scope", "openid profile email");
-      authUrl.searchParams.set("redirect_uri", process.env.OIDC_REDIRECT_URI || "http://localhost:3000/api/v1/auth/callback");
+      authUrl.searchParams.set("redirect_uri", cfg.redirectUri);
       authUrl.searchParams.set("code_challenge", pkce.codeChallenge);
       authUrl.searchParams.set("code_challenge_method", "S256");
       authUrl.searchParams.set("state", state);
 
       if (redirectTo) {
         authUrl.searchParams.set("redirect_to", redirectTo);
+      }
+      // Solo dev: el mock OIDC elige persona del corpus con login_hint.
+      if (loginHint) {
+        authUrl.searchParams.set("login_hint", loginHint);
       }
 
       return res.redirect(authUrl.toString());
@@ -104,9 +109,14 @@ export class AuthController {
     @Query("redirect_to") redirectTo?: string
   ) {
     try {
-      // Manejo de errores del OIDC provider
+      // CF3-6: no se propaga el código crudo del proveedor al usuario;
+      // el detalle queda en el log del servidor.
       if (error) {
-        throw new HttpException(`Auth error: ${error}`, HttpStatus.BAD_REQUEST);
+        console.error("OIDC provider error:", error);
+        throw new HttpException(
+          "No se pudo completar el ingreso. Intenta nuevamente.",
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       if (!code || !state) {
@@ -125,22 +135,23 @@ export class AuthController {
       }
 
       // Intercambia código por token
-      const tokens = await oauthService.exchangeCodeForToken(
+      const tokens = await this.oauthService.exchangeCodeForToken(
         code,
         pkceData.codeVerifier
       );
 
       // Decodifica id_token (sin validación de firma en dev)
-      const idToken: DecodedIdToken = oauthService.decodeIdToken(
+      const idToken: DecodedIdToken = this.oauthService.decodeIdToken(
         tokens.id_token,
         process.env.NODE_ENV !== "production"
       );
 
-      // Crea sesión en servidor
-      const vt_sid = sessionService.createSession(
+      // displayName del seed (person.full_name), no del claim name del id_token (CB2-4).
+      const identity = await resolveIdentity(idToken.sub);
+      const vt_sid = this.sessionService.createSession(
         idToken.sub,
         idToken.email,
-        idToken.name || "User",
+        identity?.displayName || idToken.name || "",
         tokens.expires_in
       );
 
@@ -155,8 +166,10 @@ export class AuthController {
         maxAge: tokens.expires_in * 1000,
       });
 
-      // Redirige a home (o redirectTo si fue especificado)
-      const target = redirectTo || "/";
+      // Redirige a la web app (el callback vive en :3001; un redirect relativo
+      // dejaría al navegador en el API, que solo sirve /api/v1 → 404).
+      const appBase = process.env.APP_BASE_URL || "http://localhost:3000";
+      const target = redirectTo || `${appBase}/`;
       return res.redirect(target);
     } catch (error) {
       console.error("Callback error:", error);
@@ -186,14 +199,15 @@ export class AuthController {
       const vt_sid = sidMatch?.[1];
 
       if (vt_sid) {
-        sessionService.destroySession(vt_sid);
+        this.sessionService.destroySession(vt_sid);
       }
 
       res.clearCookie("vt_sid");
-      return res.redirect("/?message=logged_out");
+      const appBase = process.env.APP_BASE_URL || "http://localhost:3000";
+      return res.redirect(`${appBase}/?message=logged_out`);
     } catch (error) {
       console.error("Logout error:", error);
-      return res.redirect("/");
+      return res.redirect(process.env.APP_BASE_URL || "http://localhost:3000");
     }
   }
 
@@ -206,31 +220,37 @@ export class AuthController {
    * Respuesta: 200 { session } o 401
    */
   @Get("status")
-  status(@Req() req: Request) {
+  async status(@Req() req: Request) {
     try {
       const cookie = req.headers.cookie || "";
       const sidMatch = /vt_sid=([a-f0-9-]+)/.exec(cookie);
       const vt_sid = sidMatch?.[1];
 
       if (!vt_sid) {
-        throw new HttpException("Not authenticated", HttpStatus.UNAUTHORIZED);
+        throw new HttpException("No has iniciado sesión. Ingresa para continuar.", HttpStatus.UNAUTHORIZED);
       }
 
-      const session = sessionService.getSession(vt_sid);
+      const session = this.sessionService.getSession(vt_sid);
 
       if (!session) {
-        throw new HttpException("Session expired", HttpStatus.UNAUTHORIZED);
+        throw new HttpException("Tu sesión expiró. Vuelve a ingresar para continuar.", HttpStatus.UNAUTHORIZED);
       }
 
+      // T-03: forma contractual Session (openapi.yaml) desde PG — vista
+      // active_membership + person del seed (displayName, no id_token CB2-4).
+      const identity = await resolveIdentity(session.identityId);
+      const membership =
+        identity && session.membershipId
+          ? await findActiveMembership(identity.vtIdentityId, session.membershipId)
+          : null;
+
+      // Solo la forma contractual: el FE ya consume GET /session (T-02);
+      // el bloque legado {authenticated, session:{email…}} exponía email
+      // en el wire (CB-2) sin ningún consumidor restante.
       return {
-        authenticated: true,
-        session: {
-          identityId: session.identityId,
-          email: session.email,
-          displayName: session.displayName,
-          organizationId: session.organizationId,
-          role: session.role,
-        },
+        identityId: session.identityId,
+        displayName: identity?.displayName ?? session.displayName,
+        activeContext: membership ? toContextOption(membership) : null,
       };
     } catch (error) {
       if (error instanceof HttpException) {
@@ -241,7 +261,6 @@ export class AuthController {
   }
 
   private generateState(): string {
-    const { randomUUID } = require("crypto");
     return randomUUID();
   }
 }

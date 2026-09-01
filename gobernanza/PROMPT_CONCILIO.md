@@ -6,10 +6,12 @@ Rector: `gobernanza/PROMPT_ARRANQUE.md`. Invariantes 1–7 siempre.
 Antes de tocar nada: `gobernanza/SESSION_STATE.json` + `gobernanza/LEDGER.md`.
 Si el estado contradice el ledger, manda el ledger y corrige el JSON.
 Mapa: `MAPA.md`. Qué: `spec.md`. Plan: `gobernanza/PLAN_EJECUCION.md`.
+**Para qué (un prompt):** `gobernanza/PROMPT_NUBLE.md`. Léelo entero. El dueño calificó el resultado de mediocre: no respondas con más gobernanza; cierra una brecha usable. No lo contestes como pregunta: es el marco.
 
 ## Producto
 
-SaaS B2B multi-tenant universidad–territorio (Ñuble/Biobío). Slice: VS-01.
+SaaS B2B multi-tenant universidad–territorio (**Región de Ñuble**; Biobío es contraste de arnés). Slice: VS-01.
+Universidad, industria y Estado (GORE, CORFO, SERCOTEC y pares) no son “tipos de usuario”: son **organizaciones**. Quién hace qué ya está en C1 Brief L35–37 y `data/roles.md` §1: la industria **registra** la necesidad; la universidad **estructura**; ST = contexto. Un login mock no declara SaaS.
 Stack: `STACK_TECNOLOGICO_SAAS.docx` + B2. Prohibido FastAPI, Tailwind, Redis, DuckDB, S3, JWT-en-cliente.
 
 ## Capas
@@ -48,6 +50,7 @@ No abras la fase siguiente solo.
 
 ## Orden vigente
 
+Backlog de tickets: `gobernanza/OBJETIVO_SAAS.md`. Norte: `PROMPT_NUBLE.md` (no detenerse en mock OIDC).
 CODE-03 `vt-api` NestJS (ADR-068) → CODE-04 vt-web (WITH_FINDINGS) → resto Tanda 1 UI → CODE-05 Auth0 → CODE-06 CI.
 Demo `apps/api/src/demo` = arnés, no producción.
 Diseño: `.cursor/skills/claude-design-vt/` · `PROMPT_CLAUDE_DESIGN.md`.

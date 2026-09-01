@@ -1,0 +1,91 @@
+/**
+ * Soporte común de controllers HTTP — T-03.
+ * - requireCtx / domainCtx: sesión obligatoria y traducción sub IdP → uuid
+ *   vt_identity para los FKs del DDL (created_by, actor_identity).
+ * - Mappers fila PG (snake_case) → DTO wire (openapi.yaml, camelCase).
+ *   El wire de auditoría NO lleva actorDisplayName (CB2-7) ni PII.
+ */
+import { UnauthorizedException } from "@nestjs/common";
+import type { Request } from "express";
+import type { RequestContext } from "@vt/contracts";
+import { resolveIdentity } from "../db/identity.repository";
+
+type Row = Record<string, unknown>;
+
+function correlationId(req: Request): string {
+  return ((req as { correlationId?: string }).correlationId as string) || "";
+}
+
+export function requireCtx(req: Request): RequestContext {
+  const ctx = (req as unknown as { context?: RequestContext }).context;
+  if (!ctx?.identityId) {
+    throw new UnauthorizedException({
+      error: {
+        code: "VT_AUTH_REQUIRED",
+        message: "Sesión requerida.",
+        correlationId: correlationId(req),
+      },
+    });
+  }
+  return ctx;
+}
+
+/**
+ * Contexto para servicios de dominio: identityId = uuid de vt_identity.
+ * La sesión guarda el sub del IdP (CB2-3 → T-10); los FKs exigen el uuid.
+ */
+export async function domainCtx(req: Request): Promise<RequestContext> {
+  const ctx = requireCtx(req);
+  const resolved = await resolveIdentity(ctx.identityId);
+  if (!resolved) {
+    // Sesión sin identidad canónica provisionada (T-10): no hay actor válido.
+    throw new UnauthorizedException({
+      error: {
+        code: "VT_AUTH_REQUIRED",
+        message: "Inicia sesión para continuar.",
+        correlationId: correlationId(req),
+      },
+    });
+  }
+  return { ...ctx, identityId: resolved.vtIdentityId };
+}
+
+// T-07: requireTenant() se retiró — la exigencia de contexto activo vive en
+// UNA sola fuente: PolicyGuard (@RequirePolicy en cada handler de dominio).
+// RLS (0003) sigue siendo la barrera física aunque el guard fallara.
+
+const iso = (v: unknown): string =>
+  v instanceof Date ? v.toISOString() : v == null ? "" : String(v);
+
+/** Need wire (openapi.yaml schema Need). */
+export const toNeedDto = (r: Row) => ({
+  id: String(r.id),
+  title: String(r.title ?? ""),
+  description: String(r.description ?? ""),
+  originalText: (r.original_text as string | null) ?? null,
+  territory: (r.territory as string | null) ?? null,
+  status: String(r.status),
+  visibility: String(r.visibility),
+  createdAt: iso(r.created_at),
+  updatedAt: iso(r.updated_at),
+});
+
+/** Challenge wire (openapi.yaml schema Challenge). */
+export const toChallengeDto = (r: Row) => ({
+  id: String(r.id),
+  needId: (r.need_id as string | null) ?? null,
+  title: String(r.title ?? ""),
+  objective: (r.objective as string | null) ?? null,
+  scope: (r.scope as string | null) ?? null,
+  status: String(r.status),
+  visibility: String(r.visibility),
+  createdAt: iso(r.created_at),
+});
+
+/** AuditEvent wire — sin actorDisplayName (CB2-7); detail solo IDs/códigos. */
+export const toAuditEventDto = (r: Row) => ({
+  eventType: String(r.event_type),
+  performedByAi: Boolean(r.performed_by_ai),
+  occurredAt: iso(r.occurred_at),
+  detail: (r.detail as Record<string, unknown>) ?? {},
+});

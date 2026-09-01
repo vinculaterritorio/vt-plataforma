@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '@/contexts/SessionContext';
 import { getContexts } from '@/services/session';
 import type { ContextOption } from '@/services/session';
+import { getRoleLabel } from '@/services/roles';
 import styles from './ContextSwitcher.module.css';
 
 interface ContextSwitcherProps {
@@ -78,21 +79,22 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             <button
               key={ctx.membershipId}
               className={`${styles.option} ${
-                session?.activeContext.membershipId === ctx.membershipId
+                session?.activeContext?.membershipId === ctx.membershipId
                   ? styles.active
                   : ''
               }`}
               onClick={() => handleActivate(ctx.membershipId)}
               disabled={loading}
+              aria-label={`${ctx.organizationName}, ${getRoleLabel(ctx.role)}`}
               aria-pressed={
-                session?.activeContext.membershipId === ctx.membershipId
+                session?.activeContext?.membershipId === ctx.membershipId
               }
             >
               <div className={styles.optionContent}>
                 <div className={styles.optionName}>
                   {ctx.organizationName}
                 </div>
-                <div className={styles.optionRole}>{ctx.role}</div>
+                <div className={styles.optionRole}>{getRoleLabel(ctx.role)}</div>
                 {ctx.ecosystemName && (
                   <div className={styles.optionEcosystem}>
                     {ctx.ecosystemName}

@@ -16,7 +16,42 @@ tags:
   - {name: needs, description: S-005/S-006/S-007}
   - {name: challenges, description: S-007}
   - {name: audit, description: S-008}
+  - {name: admin, description: "R-2 (OBJETIVO_SAAS) — mantenedor de membresías de la organización del contexto activo. Policy membership.manage: rol gestor_institucional | gestor_regional (PROPUESTA R-2 ratificable por el dueño; NO es P-05)"}
 paths:
+  /auth/login:
+    get:
+      tags: [session]
+      summary: Inicia el flujo OAuth2 PKCE (S-001) — redirige al proveedor OIDC
+      responses:
+        "302": {description: Redirect al endpoint /authorize del proveedor OIDC}
+  /auth/callback:
+    get:
+      tags: [session]
+      summary: Callback OIDC — canjea code+PKCE, crea sesión server-side y setea cookie vt_sid
+      parameters:
+        - {name: code, in: query, schema: {type: string}}
+        - {name: state, in: query, schema: {type: string}}
+      responses:
+        "302":
+          description: Redirect a la web app; Set-Cookie vt_sid (HttpOnly; SameSite=Lax)
+          headers:
+            Set-Cookie: {schema: {type: string}, description: "vt_sid=<uuid>; HttpOnly; SameSite=Lax"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /auth/logout:
+    get:
+      tags: [session]
+      summary: Destruye la sesión server-side y borra la cookie vt_sid
+      responses:
+        "302": {description: Redirect a la web app}
+  /auth/status:
+    get:
+      tags: [session]
+      summary: Sesión actual para el cliente BFF (equivalente a GET /session)
+      responses:
+        "200":
+          description: Sesión activa
+          content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
   /session:
     get:
       tags: [session]
@@ -128,6 +163,53 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+  /admin/memberships:
+    get:
+      tags: [admin]
+      summary: Membresías (activas Y revocadas) de la organización del contexto activo — nunca de otra
+      responses:
+        "200": {description: "Lista. fullName (PII) visible SOLO para administradores de la propia org — PROPUESTA R-2 pendiente de ratificación", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AdminMembership"}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: "Sin contexto (VT_CONTEXT_INVALID) o rol sin membership.manage (VT_AUTH_FORBIDDEN)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    post:
+      tags: [admin]
+      summary: Alta de membresía activa (org derivada del contexto, ADR-026). Revocada del mismo rol → se REACTIVA (200), no se duplica (UNIQUE identidad-org-rol)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [vtIdentityId, role], properties: {vtIdentityId: {type: string, format: uuid}, role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
+      responses:
+        "201": {description: Creada (audita MembershipCreated), content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "200": {description: Reactivada en su lugar (audita MembershipReactivated), content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "400": {description: Rol fuera del catálogo — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: Identidad inexistente, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Ya existe activa con ese rol — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/memberships/{id}/actions/revoke:
+    post:
+      tags: [admin]
+      summary: Revocar (status→revoked; jamás DELETE). Audita MembershipRevoked
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Revocada, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "404": {description: "Inexistente o de OTRA organización — indistinguibles (B3 §33)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Propia membresía del contexto activo (te dejarías fuera) o ya revocada — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/memberships/{id}/actions/reactivate:
+    post:
+      tags: [admin]
+      summary: Reactivar una revocada/suspendida (misma pertenencia a la org del contexto). Audita MembershipReactivated
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Reactivada, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "404": {description: Inexistente o de otra organización, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Ya activa — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/persons:
+    get:
+      tags: [admin]
+      summary: "Búsqueda de personas para el alta (LIMIT 10). PROPUESTA CB3-2 pendiente de ratificación: directorio global de full_name visible solo bajo membership.manage"
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, minLength: 2}}
+      responses:
+        "200": {description: Coincidencias, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/PersonOption"}}}}}
+        "400": {description: q ausente o menor a 2 caracteres — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /audit/{subjectType}/{subjectId}:
     get:
       tags: [audit]
@@ -166,7 +248,7 @@ components:
       type: object
       required: [identityId, displayName]
       properties:
-        identityId: {type: string, format: uuid}
+        identityId: {type: string, description: "uuid canónico de vt_identity. TRANSICIÓN (CB2-3, G-T-03): hasta que T-10 implemente el provisioning S-002, en dev viaja el sub del IdP (no uuid); el formato uuid es exigible desde T-10"}
         displayName: {type: string}
         activeContext: {$ref: "#/components/schemas/ContextOption"}
     ContextOption:
@@ -231,12 +313,29 @@ components:
               suggestionId: {type: string}
               kind: {type: string, description: síntesis | objetivo | antecedente faltante | clasificación preliminar (WF-06)}
               text: {type: string}
+    AdminMembership:
+      type: object
+      description: "Fila del mantenedor R-2. fullName = person.full_name (PII) — visible SOLO a administradores de la propia organización (PROPUESTA ratificable)"
+      required: [membershipId, personId, fullName, role, status, validFrom]
+      properties:
+        membershipId: {type: string, format: uuid}
+        personId: {type: string, format: uuid}
+        fullName: {type: string}
+        role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+        status: {type: string, enum: [active, suspended, revoked]}
+        validFrom: {type: string, format: date-time}
+    PersonOption:
+      type: object
+      required: [vtIdentityId, fullName]
+      properties:
+        vtIdentityId: {type: string, format: uuid, description: Valor que espera POST /admin/memberships}
+        fullName: {type: string}
     AuditEvent:
       type: object
+      description: "Vista de negocio del evento. CB2-7/G-T-03: NO transporta identidad del actor en el wire (actorDisplayName retirado; actor_identity queda en la fila PG para peritaje con permisos propios)"
       required: [eventType, occurredAt, performedByAi]
       properties:
         eventType: {type: string}
-        actorDisplayName: {type: string, nullable: true}
         performedByAi: {type: boolean}
         occurredAt: {type: string, format: date-time}
         detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}
