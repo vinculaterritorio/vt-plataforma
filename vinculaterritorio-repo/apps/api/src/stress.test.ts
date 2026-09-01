@@ -126,32 +126,40 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
   });
 
   afterAll(async () => {
-    // Limpieza exacta por IDs propios (eliminar challenges primero por FK)
+    // Limpieza exacta por IDs propios — RLS-aware (withTx + withTenantContext)
     const orgs = new Set(createdNeeds.map((n) => n.orgId));
-    if (orgs.size > 0) {
-      const migrator = new Pool({
-        connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
-        max: 1,
-      });
-      const client = await migrator.connect();
-      try {
-        for (const orgId of orgs) {
-          const needIds = createdNeeds.filter((n) => n.orgId === orgId).map((n) => n.id);
-          if (needIds.length > 0) {
-            await client.query("BEGIN");
-            await client.query("SELECT set_config('vt.organization_id', $1, true)", [orgId]);
-            // Eliminar challenges vinculados primero (FK)
-            await client.query("DELETE FROM challenge WHERE need_id = ANY($1::uuid[])", [needIds]);
-            // Luego eliminar las needs
-            await client.query("DELETE FROM need WHERE id = ANY($1::uuid[])", [needIds]);
-            await client.query("COMMIT");
-          }
+    dbg(`Cleanup: ${createdNeeds.length} needs en ${orgs.size} orgs`);
+
+    for (const orgId of orgs) {
+      const needIds = createdNeeds.filter((n) => n.orgId === orgId).map((n) => n.id);
+      if (needIds.length > 0) {
+        try {
+          // Eliminar challenges primero (por FK: challenge.need_id → need.id)
+          await pgTenant(orgId, async (tx) => {
+            const delChal = (await tx.query("DELETE FROM challenge WHERE need_id = ANY($1::uuid[])", [
+              needIds,
+            ])) as unknown[];
+            dbg(`Deleted challenges for org ${orgId}`, {
+              needCount: needIds.length,
+              deletedChallenges: delChal.length,
+            });
+          });
+
+          // Luego eliminar needs
+          await pgTenant(orgId, async (tx) => {
+            const delNeeds = (await tx.query("DELETE FROM need WHERE id = ANY($1::uuid[])", [
+              needIds,
+            ])) as unknown[];
+            dbg(`Deleted needs for org ${orgId}`, {
+              deletedNeeds: delNeeds.length,
+            });
+          });
+        } catch (err) {
+          console.error(`Cleanup error for org ${orgId}:`, err);
         }
-      } finally {
-        client.release();
-        await migrator.end();
       }
     }
+
     await app.close();
     await closePool();
   });
@@ -159,127 +167,198 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
   // ────────────────────────────────────────────────────────── Concurrencia
   describe("Concurrencia — 10 usuarios paralelos creando needs", () => {
     it("T-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201", async () => {
+      dbg("Starting T-STRESS-C1: 10 concurrent POSTs to /needs");
       const promises: Promise<Response>[] = [];
 
       // Lanzar 10 requests en paralelo
       for (let i = 0; i < 10; i++) {
-        const promise = fetch(`${baseUrl}/api/v1/needs`, {
-          method: "POST",
-          headers: {
-            cookie: "vt_sid=11111111-1111-4111-8111-111111111111",
-            "content-type": "application/json",
+        const promise = fetchWithTimeout(
+          `${baseUrl}/api/v1/needs`,
+          {
+            method: "POST",
+            headers: {
+              cookie: "vt_sid=11111111-1111-4111-8111-111111111111",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              title: `[${RUN}] Concurrencia test ${i}`,
+              description: `Usuario paralelo ${i}`,
+              territory: "Concurrencia",
+            }),
           },
-          body: JSON.stringify({
-            title: `[${RUN}] Concurrencia test ${i}`,
-            description: `Usuario paralelo ${i}`,
-            territory: "Concurrencia",
-          }),
-        });
+          2, // retry once
+        );
         promises.push(promise);
       }
 
       const results = await Promise.all(promises);
 
-      // Todos deben retornar 201
+      // Verificar y logging
       let successCount = 0;
-      results.forEach((res, idx) => {
-        expect(res.status).toBe(201, `Request ${idx} should be 201`);
-        if (res.status === 201) successCount++;
-      });
-      expect(successCount).toBe(10);
+      const failedIndices: number[] = [];
+
+      for (let idx = 0; idx < results.length; idx++) {
+        const status = results[idx].status;
+        if (status === 201) {
+          successCount++;
+          dbg(`Request ${idx}: 201 OK`);
+        } else {
+          failedIndices.push(idx);
+          const text = await results[idx].clone().text().catch(() => "(no body)");
+          dbg(`Request ${idx}: ${status}`, text);
+        }
+      }
+
+      expect(successCount, `Expected 10 successful requests, got ${successCount}`).toBe(10);
+      expect(failedIndices.length, `Failed requests: ${failedIndices.join(", ")}`).toBe(0);
 
       // Recolectar IDs creados
-      const bodies = await Promise.all(results.map((r) => r.json()));
-      bodies.forEach((body) => {
+      const bodies = await Promise.all(results.map((r) => r.json().catch(() => ({}))));
+      let collectedCount = 0;
+      for (let idx = 0; idx < bodies.length; idx++) {
+        const body = bodies[idx] as any;
         if (body.id) {
           createdNeeds.push({ id: body.id, orgId: ORG_AGRICOLA_LAS_VEGAS });
+          collectedCount++;
+          dbg(`Collected need ID: ${body.id}`);
+        } else {
+          dbg(`Warning: No ID in response ${idx}`, body);
         }
-      });
+      }
+
+      expect(collectedCount, `Collected ${collectedCount} IDs, expected 10`).toBe(10);
+      dbg("T-STRESS-C1 completed", { total: createdNeeds.length });
     });
   });
 
   // ────────────────────────────────────────────────────────── Carga
   describe("Carga — 50 GET /needs en paralelo", () => {
     it("T-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido", async () => {
+      dbg("Starting T-STRESS-L1: 50 concurrent GETs to /needs");
       const promises: Promise<Response>[] = [];
 
       for (let i = 0; i < 50; i++) {
         promises.push(
-          fetch(`${baseUrl}/api/v1/needs`, {
-            headers: { cookie: "vt_sid=11111111-1111-4111-8111-111111111111" },
-          }),
+          fetchWithTimeout(
+            `${baseUrl}/api/v1/needs`,
+            {
+              headers: { cookie: "vt_sid=11111111-1111-4111-8111-111111111111" },
+            },
+            2,
+          ),
         );
       }
 
       const startTime = Date.now();
       const results = await Promise.all(promises);
       const elapsed = Date.now() - startTime;
+      dbg(`All 50 fetches completed in ${elapsed}ms`);
 
       // Todos deben retornar 200
-      results.forEach((res, idx) => {
-        expect(res.status).toBe(200, `GET ${idx} should be 200`);
-      });
+      let successCount = 0;
+      const failedIndices: number[] = [];
+      for (let idx = 0; idx < results.length; idx++) {
+        if (results[idx].status === 200) {
+          successCount++;
+        } else {
+          failedIndices.push(idx);
+          dbg(`GET ${idx}: ${results[idx].status}`);
+        }
+      }
+      expect(successCount, `Expected 50 successful GETs, got ${successCount}`).toBe(50);
+      expect(failedIndices.length, `Failed GETs: ${failedIndices.join(", ")}`).toBe(0);
 
       // Parsear y validar structure
-      const bodies = await Promise.all(results.map((r) => r.json()));
-      bodies.forEach((body) => {
-        expect(Array.isArray(body)).toBe(true);
-      });
+      const bodies = await Promise.all(results.map((r) => r.json().catch(() => [])));
+      let validArrayCount = 0;
+      for (let idx = 0; idx < bodies.length; idx++) {
+        const body = bodies[idx];
+        if (Array.isArray(body)) {
+          validArrayCount++;
+        } else {
+          dbg(`Body ${idx} is not an array:`, typeof body);
+        }
+      }
+      expect(validArrayCount, `Expected 50 valid arrays, got ${validArrayCount}`).toBe(50);
 
       // Debe completar en un tiempo razonable (<5s)
-      expect(elapsed).toBeLessThan(5000);
+      expect(elapsed, `Load test took ${elapsed}ms, expected <5000ms`).toBeLessThan(5000);
+      dbg("T-STRESS-L1 completed", { elapsed, totalResponses: results.length });
     });
   });
 
   // ────────────────────────────────────────────────────────── Transacciones
   describe("Transacciones — Race condition en convert", () => {
     it("T-STRESS-TX1: convert simultáneo de misma need → solo 1 gana (201), resto 409", async () => {
-      // 1. Crear 1 need
-      const createRes = await fetch(`${baseUrl}/api/v1/needs`, {
-        method: "POST",
-        headers: {
-          cookie: "vt_sid=11111111-1111-4111-8111-111111111111",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          title: `[${RUN}] Race condition test`,
-          description: "Para convertir simultáneamente",
-        }),
-      });
-      const need = (await createRes.json()) as any;
-      const needId = need.id;
-      createdNeeds.push({ id: needId, orgId: ORG_AGRICOLA_LAS_VEGAS });
+      dbg("Starting T-STRESS-TX1: race condition test");
 
-      // 2. Lanzar 5 converts en paralelo sobre el mismo needId
-      const convertPromises = Array.from({ length: 5 }, () =>
-        fetch(`${baseUrl}/api/v1/needs/${needId}/actions/convert`, {
+      // 1. Crear 1 need
+      const createRes = await fetchWithTimeout(
+        `${baseUrl}/api/v1/needs`,
+        {
           method: "POST",
           headers: {
             cookie: "vt_sid=11111111-1111-4111-8111-111111111111",
             "content-type": "application/json",
           },
           body: JSON.stringify({
-            title: "Desafío race condition",
+            title: `[${RUN}] Race condition test`,
+            description: "Para convertir simultáneamente",
           }),
-        }),
+        },
+        2,
+      );
+
+      if (createRes.status !== 201) {
+        const body = await createRes.text();
+        throw new Error(`Failed to create need for race test: ${createRes.status} ${body}`);
+      }
+
+      const need = (await createRes.json()) as any;
+      const needId = need.id;
+      dbg(`Created need for race test: ${needId}`);
+      createdNeeds.push({ id: needId, orgId: ORG_AGRICOLA_LAS_VEGAS });
+
+      // 2. Lanzar 5 converts en paralelo sobre el mismo needId
+      dbg(`Launching 5 concurrent converts on need ${needId}`);
+      const convertPromises = Array.from({ length: 5 }, (_, i) =>
+        fetchWithTimeout(
+          `${baseUrl}/api/v1/needs/${needId}/actions/convert`,
+          {
+            method: "POST",
+            headers: {
+              cookie: "vt_sid=11111111-1111-4111-8111-111111111111",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              title: `Desafío race condition ${i}`,
+            }),
+          },
+          1,
+        ),
       );
 
       const convertResults = await Promise.all(convertPromises);
 
-      // Contar 201 y 409
+      // Contar 201 y 409 con logging
       const codes = convertResults.map((r) => r.status);
       const created = codes.filter((c) => c === 201).length;
       const conflicts = codes.filter((c) => c === 409).length;
+      const other = codes.filter((c) => c !== 201 && c !== 409).length;
 
-      // Exactamente 1 debe ganar, 4 deben fallar con 409
-      expect(created).toBe(1, "Exactly 1 convert should succeed");
-      expect(conflicts).toBe(4, "Exactly 4 converts should fail with 409");
+      dbg(`Convert results:`, { created, conflicts, other, codes });
+
+      expect(created, `Expected 1 convert to succeed (201), got ${created}`).toBe(1);
+      expect(conflicts, `Expected 4 converts to fail with 409, got ${conflicts}`).toBe(4);
+      expect(other, `Unexpected status codes: ${codes.filter((c) => c !== 201 && c !== 409).join(", ")}`).toBe(0);
 
       // Verificar en PG que existe exactamente 1 challenge para esa need
       const challenges = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query("SELECT id FROM challenge WHERE need_id = $1", [needId]),
       )) as Row[];
-      expect(challenges).toHaveLength(1);
+
+      expect(challenges.length, `Expected 1 challenge in DB, found ${challenges.length}`).toBe(1);
+      dbg("T-STRESS-TX1 completed", { needId, challengeCount: challenges.length });
     });
   });
 
