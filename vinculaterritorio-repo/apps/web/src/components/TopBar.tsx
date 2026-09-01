@@ -8,6 +8,7 @@
 import styles from './TopBar.module.css';
 import { useSession } from '@/contexts/SessionContext';
 import { getRoleLabel } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
 
 interface TopBarProps {
   onContextClick?: () => void;
@@ -34,7 +35,7 @@ export function TopBar({ onContextClick }: TopBarProps) {
     );
   }
 
-  const ctx = session.activeContext;
+  const ctx = workingOrganization(session);
 
   if (!ctx) {
     // CU-1: sin contexto activo, el chip sigue siendo la única puerta al
@@ -58,7 +59,11 @@ export function TopBar({ onContextClick }: TopBarProps) {
     );
   }
 
-  const roleLabel = getRoleLabel(ctx.role);
+  const roleLabel = ctx.role
+    ? getRoleLabel(ctx.role)
+    : session.platformAdmin
+      ? 'Administración de plataforma'
+      : '';
 
   return (
     <header className={styles.topBar} role="banner">
@@ -67,7 +72,7 @@ export function TopBar({ onContextClick }: TopBarProps) {
         className={styles.chip}
         onClick={onContextClick}
         aria-haspopup="dialog"
-        aria-label={`Contexto activo: ${ctx.organizationName}, ${roleLabel}. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos.`}
+        aria-label={`Contexto activo: ${ctx.organizationName}${roleLabel ? `, ${roleLabel}` : ''}. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos.`}
       >
         <span className={styles.org}>{ctx.organizationName}</span>
         <span className={styles.role}>{roleLabel}</span>

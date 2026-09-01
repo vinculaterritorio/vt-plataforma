@@ -14,6 +14,28 @@ export function needStatusLabel(status: string): string {
   return NEED_STATUS_LABEL[status] ?? status;
 }
 
+const CHALLENGE_STATUS_LABEL: Record<string, string> = {
+  draft: "Borrador",
+  submitted: "Enviado",
+  admissible: "Admisible",
+  published: "Publicado",
+  closed: "Cerrado",
+};
+
+export function challengeStatusLabel(status: string): string {
+  return CHALLENGE_STATUS_LABEL[status] ?? status;
+}
+
+const MEMBERSHIP_STATUS_LABEL: Record<string, string> = {
+  active: "Activa",
+  suspended: "Suspendida",
+  revoked: "Revocada",
+};
+
+export function membershipStatusLabel(status: string): string {
+  return MEMBERSHIP_STATUS_LABEL[status] ?? status;
+}
+
 export function visibilityLabel(visibility: string): string {
   if (visibility === "private") return "Privada · solo tu organización";
   if (visibility === "ecosystem") return "Ecosistema";
@@ -32,6 +54,10 @@ const AUDIT_LABEL: Record<string, string> = {
   NeedConverted: "Convertida en desafío",
   ChallengeCreated: "Desafío creado",
   ContextSwitched: "Contexto activado",
+  MembershipCreated: "Membresía otorgada",
+  MembershipRevoked: "Membresía revocada",
+  MembershipReactivated: "Membresía reactivada",
+  MembershipRoleChanged: "Rol de membresía cambiado",
 };
 
 export function auditEventLabel(eventType: string): string {

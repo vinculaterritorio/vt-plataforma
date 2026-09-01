@@ -21,30 +21,35 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       size = "comfortable",
       loading = false,
       disabled = false,
+      type = "button",
       className,
       children,
       ...props
     },
     ref
   ) => {
-    const baseClass = styles.button;
-    const variantClass = styles[`variant-${variant}`];
-    const sizeClass = styles[`size-${size}`];
-    const stateClass = loading ? styles.loading : "";
+    const classes = [
+      styles.button,
+      styles[`variant-${variant}`],
+      styles[`size-${size}`],
+      loading ? styles.loading : "",
+      className,
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     return (
       <button
         ref={ref}
-        className={[baseClass, variantClass, sizeClass, stateClass, className]
-          .filter(Boolean)
-          .join(" ")}
-        disabled={disabled || loading}
+        className={classes}
         {...props}
+        type={type}
+        data-vt-density={size === "compact" ? "compact" : undefined}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
       >
         {loading && (
-          <span className={styles["spinner"]} aria-hidden="true">
-            ◈
-          </span>
+          <span className={styles.spinner} aria-hidden="true" />
         )}
         <span className={styles.label}>{children}</span>
       </button>

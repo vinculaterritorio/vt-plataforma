@@ -21,12 +21,10 @@ import {
   ORG_AGRICOLA_LAS_VEGAS,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
-  MARIA_SUB,
-  RODRIGO_SUB,
-  CARLA_SUB,
+  MARIA_VT_IDENTITY,
+  RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
-
-const CARLA_VT_IDENTITY = "00000000-0000-4000-8000-000000000033"; // seed-dev.sql:43
 
 describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
   let app: INestApplication;
@@ -50,24 +48,24 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     sessionService = app.get(SessionService);
 
     // María con contexto UnACh (gestor_institucional → administra, PROPUESTA R-2).
-    sessionService.registerFixture(SID_MARIA, {
-      identityId: MARIA_SUB,
+    await sessionService.registerFixture(SID_MARIA, {
+      identityId: MARIA_VT_IDENTITY,
       displayName: "María Fuentes",
       organizationId: ORG_UNACH,
       membershipId: MEMBERSHIP_MARIA_UNACH,
       role: "gestor_institucional",
     });
     // Rodrigo con contexto Agrícola (representante_empresarial → NO administra).
-    sessionService.registerFixture(SID_RODRIGO, {
-      identityId: RODRIGO_SUB,
+    await sessionService.registerFixture(SID_RODRIGO, {
+      identityId: RODRIGO_VT_IDENTITY,
       displayName: "Rodrigo Pérez",
       organizationId: ORG_AGRICOLA_LAS_VEGAS,
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
     });
     // Carla sin contexto: solo para listar SUS contextos activables.
-    sessionService.registerFixture(SID_CARLA, {
-      identityId: CARLA_SUB,
+    await sessionService.registerFixture(SID_CARLA, {
+      identityId: CARLA_VT_IDENTITY,
       displayName: "Carla Muñoz",
     });
   });

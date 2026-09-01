@@ -31,12 +31,13 @@ if (existsSync(envPath)) {
 }
 
 async function bootstrap() {
-  // Inicia mock OIDC server en desarrollo (bloqueo A6)
-  if (process.env.NODE_ENV === "development" || !process.env.NODE_ENV) {
+  // El mock OIDC NO se levanta en el producto. Solo tests (aceptacion.qa) o
+  // VT_OIDC_MOCK=1 lo arrancan. El dueño pidió Google real, no un picker.
+  if (process.env.VT_OIDC_MOCK === "1") {
     try {
       startOIDCMockServer(9090);
     } catch (err) {
-      console.warn("Mock OIDC server no pudo iniciarse (puerto 9090 en uso?):", (err as Error).message);
+      console.warn("Mock OIDC no pudo iniciarse:", (err as Error).message);
     }
   }
 

@@ -7,6 +7,7 @@
 
 import { NeedsList } from '@/components/NeedsList';
 import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
 
 export default function NeedsPage() {
@@ -24,7 +25,8 @@ export default function NeedsPage() {
     );
   }
 
-  if (!session.activeContext) {
+  const org = workingOrganization(session);
+  if (!org) {
     return (
       <div className={styles.page}>
         <div className={styles.header}>
@@ -42,7 +44,7 @@ export default function NeedsPage() {
     <div className={styles.page}>
       <div className={styles.header}>
         <p className={styles.breadcrumb}>
-          {`${session.activeContext.organizationName} · Necesidades`}
+          {`${org.organizationName} · Necesidades`}
         </p>
         <h1 className={styles.title}>Necesidades</h1>
       </div>

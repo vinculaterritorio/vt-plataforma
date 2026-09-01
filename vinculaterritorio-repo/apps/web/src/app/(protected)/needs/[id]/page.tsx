@@ -23,6 +23,7 @@ import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/la
 import { Badge } from '@/components/Badge';
 import { useSession } from '@/contexts/SessionContext';
 import { canEditNeedDraft, canStructureNeed } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
 import { useParams } from 'next/navigation';
 import styles from './page.module.css';
 
@@ -45,10 +46,11 @@ export default function NeedDetailPage() {
   const [suggestions, setSuggestions] = useState<AiSuggestion[]>([]);
   const [edits, setEdits] = useState<Record<string, string>>({});
 
-  const orgName = session?.activeContext?.organizationName ?? 'tu organización';
-  const role = session?.activeContext?.role;
-  const canEdit = canEditNeedDraft(role);
-  const canStructure = canStructureNeed(role);
+  const org = workingOrganization(session);
+  const orgName = org?.organizationName ?? 'tu organización';
+  const role = org?.role;
+  const canEdit = canEditNeedDraft(role, session?.platformAdmin);
+  const canStructure = canStructureNeed(role, session?.platformAdmin);
   const locked = need?.status === 'converted' || need?.status === 'archived';
   const fieldsReadOnly = locked || !canEdit;
 

@@ -44,8 +44,12 @@ const DOMAIN_POLICIES = [
   "challenge.view",
   "audit.view",
   "membership.manage",
+  "platform.admin",
 ] as const;
 export type DomainPolicy = (typeof DOMAIN_POLICIES)[number];
+
+/** Operaciones de plataforma: no exigen membresía ni tenant (C-16). */
+const PLATFORM_POLICIES = ["platform.admin"] as const;
 
 /**
  * PROPUESTA operativa R-2 (gobernanza/OBJETIVO_SAAS.md R-2) — ratificable por
@@ -115,12 +119,32 @@ export class PolicyGuard implements CanActivate {
       });
     }
 
+    // C-16: capacidad de plataforma. No se finge un rol del catálogo.
+    if ((PLATFORM_POLICIES as readonly string[]).includes(requiredPolicy)) {
+      if (!ctx.platformAdmin) {
+        throw new ForbiddenException({
+          error: {
+            code: "VT_AUTH_FORBIDDEN",
+            message: "Esta acción es de quien administra la plataforma.",
+            correlationId,
+          },
+        });
+      }
+      return true;
+    }
+
     // 2. Contexto activo con membresía real: organizationId + membershipId +
     //    rol del catálogo. Falta cualquiera → el contexto no habilita dominio.
     const hasActiveContext =
       Boolean(ctx.organizationId) &&
       Boolean(ctx.membershipId) &&
       (ROLE_CATALOG as readonly string[]).includes(ctx.role);
+
+    // Act-as: org en sesión, sin membresía inventada. Con membresía real
+    // el rol del catálogo sigue mandando (C1 Brief L35: la universidad no origina).
+    if (ctx.platformAdmin && ctx.organizationId && !hasActiveContext) {
+      return true;
+    }
 
     if (!hasActiveContext) {
       throw new ForbiddenException({

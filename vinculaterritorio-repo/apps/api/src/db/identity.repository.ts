@@ -1,39 +1,73 @@
 /**
- * Resolución identidad IdP → identidad canónica (T-03).
+ * Resolución identidad IdP → identidad canónica (T-03 + T-10 / S-002).
  *
- * La sesión BFF guarda como identityId el `sub` del IdP (deuda CB2-3: el
- * provisioning canónico con uuid en el wire es T-10). Aquí se resuelve ese sub
- * contra `authentication_identity` (DDL 0001) para obtener el uuid de
- * `vt_identity` que exigen los FKs de dominio (need.created_by,
- * audit_event.actor_identity) y el `full_name` de `person` para display.
+ * La sesión BFF guarda identityId = uuid de vt_identity (tabla session, 0008).
+ * El `sub` del IdP se resuelve aquí contra authentication_identity (o por uuid).
  *
- * SEED FIXTURE (no es lógica S-002; prohibido merge por email, ADR-045):
- * el sub del mock OIDC "google-oauth2|123456" se divide en el primer '|'
- * → provider='google-oauth2', subject='123456'. Rodrigo/Carla: google-oauth2|rodrigo y |carla.
+ * splitSub:
+ *  - `provider|subject` (mock `google-oauth2|123456`) → esas partes
+ *  - sub sin pipe (Google real) → provider=`google` (comentario DDL 0001:29)
  *
- * Tablas de identidad: sin RLS (0003 les da SELECT a vt_app_runtime); la
- * resolución ocurre ANTES de existir contexto de tenant, por diseño.
+ * JIT (AUTH_ALLOW_JIT_PROVISIONING, default true fuera de production):
+ *  primer login crea person + vt_identity + authentication_identity en UNA
+ *  transacción. UNIQUE (provider, subject). Cero merge por email (ADR-045).
+ *  Sin membresía: eso es R-2 (un gestor asigna organización).
+ *
+ * Tablas de identidad: sin RLS; la resolución ocurre ANTES de tenant.
  */
 import { getPool } from "@vt/auth";
 
 export interface ResolvedIdentity {
   /** uuid de vt_identity — el que entra a los FKs de dominio. */
   vtIdentityId: string;
-  /** person.full_name — displayName del seed, no del id_token (CB2-4). */
+  /** person.full_name — no el claim name del id_token si ya hay fila (CB2-4). */
   displayName: string;
+  personId: string;
+  deactivated: boolean;
 }
 
-function splitSub(sub: string): { provider: string; subject: string } {
+export interface IdTokenClaims {
+  email?: string;
+  name?: string;
+  emailVerified?: boolean;
+}
+
+export function splitSub(sub: string): { provider: string; subject: string } {
   const i = sub.indexOf("|");
   return i > 0
     ? { provider: sub.slice(0, i), subject: sub.slice(i + 1) }
-    : { provider: "mock-oidc", subject: sub };
+    : { provider: "google", subject: sub };
 }
 
-export async function resolveIdentity(sub: string): Promise<ResolvedIdentity | null> {
-  const { provider, subject } = splitSub(sub);
+export function isJitProvisioningEnabled(): boolean {
+  const raw = process.env.AUTH_ALLOW_JIT_PROVISIONING;
+  if (raw === "false" || raw === "0") return false;
+  if (raw === "true" || raw === "1") return true;
+  return process.env.NODE_ENV !== "production";
+}
+
+export async function resolveIdentity(subOrVtId: string): Promise<ResolvedIdentity | null> {
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (UUID_RE.test(subOrVtId)) {
+    const byId = await getPool().query(
+      `SELECT vi.id AS vt_identity_id, p.id AS person_id, p.full_name, p.deactivated_at
+         FROM vt_identity vi
+         JOIN person p ON p.id = vi.person_id
+        WHERE vi.id = $1`,
+      [subOrVtId],
+    );
+    const row = byId.rows[0];
+    if (!row) return null;
+    return {
+      vtIdentityId: String(row.vt_identity_id),
+      displayName: String(row.full_name),
+      personId: String(row.person_id),
+      deactivated: row.deactivated_at != null,
+    };
+  }
+  const { provider, subject } = splitSub(subOrVtId);
   const res = await getPool().query(
-    `SELECT vi.id AS vt_identity_id, p.full_name
+    `SELECT vi.id AS vt_identity_id, p.id AS person_id, p.full_name, p.deactivated_at
        FROM authentication_identity ai
        JOIN vt_identity vi ON vi.id = ai.vt_identity_id
        JOIN person p ON p.id = vi.person_id
@@ -42,5 +76,64 @@ export async function resolveIdentity(sub: string): Promise<ResolvedIdentity | n
   );
   const row = res.rows[0];
   if (!row) return null;
-  return { vtIdentityId: String(row.vt_identity_id), displayName: String(row.full_name) };
+  return {
+    vtIdentityId: String(row.vt_identity_id),
+    displayName: String(row.full_name),
+    personId: String(row.person_id),
+    deactivated: row.deactivated_at != null,
+  };
+}
+
+/**
+ * Lookup; si no hay fila y JIT está activo, provisiona. Null = no hay fila y
+ * no se puede crear (JIT apagado). Nunca busca por email.
+ */
+export async function resolveOrProvisionIdentity(
+  sub: string,
+  claims: IdTokenClaims = {},
+): Promise<ResolvedIdentity | null> {
+  const existing = await resolveIdentity(sub);
+  if (existing) return existing;
+  if (!isJitProvisioningEnabled()) return null;
+  return provisionIdentity(sub, claims);
+}
+
+async function provisionIdentity(sub: string, claims: IdTokenClaims): Promise<ResolvedIdentity> {
+  const { provider, subject } = splitSub(sub);
+  const displayName =
+    (claims.name && claims.name.trim()) || "Cuenta vinculada";
+  const email = claims.email?.trim() || null;
+  const emailVerified = Boolean(claims.emailVerified);
+
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const person = await client.query<{ id: string }>(
+      `INSERT INTO person (full_name) VALUES ($1) RETURNING id`,
+      [displayName],
+    );
+    const personId = person.rows[0]?.id;
+    if (!personId) throw new Error("JIT person insert vacío");
+    const identity = await client.query<{ id: string }>(
+      `INSERT INTO vt_identity (person_id) VALUES ($1) RETURNING id`,
+      [personId],
+    );
+    const vtIdentityId = identity.rows[0]?.id;
+    if (!vtIdentityId) throw new Error("JIT vt_identity insert vacío");
+    await client.query(
+      `INSERT INTO authentication_identity (vt_identity_id, provider, subject, email, email_verified)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [vtIdentityId, provider, subject, email, emailVerified],
+    );
+    await client.query("COMMIT");
+    return { vtIdentityId, displayName, personId, deactivated: false };
+  } catch (err) {
+    await client.query("ROLLBACK");
+    // Carrera UNIQUE: otro request provisionó el mismo subject.
+    const raced = await resolveIdentity(sub);
+    if (raced) return raced;
+    throw err;
+  } finally {
+    client.release();
+  }
 }

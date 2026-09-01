@@ -28,6 +28,8 @@ import {
   MEMBERSHIP_MARIA_ANDES_REVOKED,
   MEMBERSHIP_RODRIGO_AGRICOLA,
   RODRIGO_SUB,
+  MARIA_VT_IDENTITY,
+  RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 
 // Corpus C1 (data/roles.md §3): María Fuentes, sub del mock OIDC local.
@@ -75,8 +77,8 @@ describe("T-01: sesión única real (HTTP)", () => {
 
   it("GET /api/v1/session con cookie vt_sid (sesión vía SessionService) → 200 schema Session", async () => {
     const sid = "11111111-2222-4333-8444-555555555555";
-    sessionService.registerFixture(sid, {
-      identityId: MARIA_SUB,
+    await sessionService.registerFixture(sid, {
+      identityId: MARIA_VT_IDENTITY,
       email: "maria.fuentes@example.com",
       displayName: "María Fuentes",
       organizationId: ORG_UNACH,
@@ -90,7 +92,7 @@ describe("T-01: sesión única real (HTTP)", () => {
     expect(res.status).toBe(200);
 
     const body = (await res.json()) as any;
-    expect(body.identityId).toBe(MARIA_SUB);
+    expect(body.identityId).toBe(MARIA_VT_IDENTITY);
     expect(body.displayName).toBe("María Fuentes");
     expect(body.activeContext.membershipId).toBe(MEMBERSHIP_MARIA_UNACH);
     expect(body.activeContext.organizationId).toBe(ORG_UNACH);
@@ -100,8 +102,8 @@ describe("T-01: sesión única real (HTTP)", () => {
 
   it("GET /api/v1/contexts → array plano de ContextOption sin la revocada (contrato)", async () => {
     const sid = "22222222-3333-4444-8555-666666666666";
-    sessionService.registerFixture(sid, {
-      identityId: MARIA_SUB,
+    await sessionService.registerFixture(sid, {
+      identityId: MARIA_VT_IDENTITY,
       email: "maria.fuentes@example.com",
       displayName: "María Fuentes",
     });
@@ -124,8 +126,8 @@ describe("T-01: sesión única real (HTTP)", () => {
 
   it("POST /contexts/actions/activate {membershipId} válido → 200 schema Session (T-02c)", async () => {
     const sid = "33333333-4444-4555-8666-777777777777";
-    sessionService.registerFixture(sid, {
-      identityId: MARIA_SUB,
+    await sessionService.registerFixture(sid, {
+      identityId: MARIA_VT_IDENTITY,
       email: "maria.fuentes@example.com",
       displayName: "María Fuentes",
     });
@@ -139,7 +141,7 @@ describe("T-01: sesión única real (HTTP)", () => {
     expect(res.status).toBe(200); // contrato: 200, no 201
 
     const body = (await res.json()) as any;
-    expect(body.identityId).toBe(MARIA_SUB);
+    expect(body.identityId).toBe(MARIA_VT_IDENTITY);
     expect(body.activeContext.organizationId).toBe(ORG_ST_NUBLE); // derivado server-side
     expect(body.activeContext.role).toBe("gestor_regional");
 
@@ -160,8 +162,8 @@ describe("T-01: sesión única real (HTTP)", () => {
 
   it("R-03: activate con membresía revocada → 403 VT_CONTEXT_INVALID", async () => {
     const sid = "44444444-5555-4666-8777-888888888888";
-    sessionService.registerFixture(sid, {
-      identityId: MARIA_SUB,
+    await sessionService.registerFixture(sid, {
+      identityId: MARIA_VT_IDENTITY,
       email: "maria.fuentes@example.com",
       displayName: "María Fuentes",
     });
@@ -179,8 +181,8 @@ describe("T-01: sesión única real (HTTP)", () => {
 
   it("GET /api/v1/needs con cookie vt_sid → 200 array plano de Need del tenant activo", async () => {
     const sid = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-    sessionService.registerFixture(sid, {
-      identityId: MARIA_SUB,
+    await sessionService.registerFixture(sid, {
+      identityId: MARIA_VT_IDENTITY,
       email: "maria.fuentes@example.com",
       displayName: "María Fuentes",
       organizationId: ORG_UNACH,
@@ -217,8 +219,8 @@ describe("T-01: sesión única real (HTTP)", () => {
     it("POST /needs con sesión pero SIN contexto activo → 403 VT_CONTEXT_INVALID (guard, antes del servicio)", async () => {
       const sid = "55555555-6666-4777-8888-999999999999";
       // Sesión válida (identidad) pero sin membresía activada — como recién logueado.
-      sessionService.registerFixture(sid, {
-        identityId: MARIA_SUB,
+      await sessionService.registerFixture(sid, {
+        identityId: MARIA_VT_IDENTITY,
         email: "maria.fuentes@example.com",
         displayName: "María Fuentes",
       });
@@ -239,8 +241,8 @@ describe("T-01: sesión única real (HTTP)", () => {
 
     it("POST /needs CON contexto de gestor_institucional → 403 (C1 Brief L35: ingresa la industria)", async () => {
       const sid = "66666666-7777-4888-8999-aaaaaaaaaaaa";
-      sessionService.registerFixture(sid, {
-        identityId: MARIA_SUB,
+      await sessionService.registerFixture(sid, {
+        identityId: MARIA_VT_IDENTITY,
         email: "maria.fuentes@example.com",
         displayName: "María Fuentes",
         organizationId: ORG_UNACH,
@@ -264,8 +266,8 @@ describe("T-01: sesión única real (HTTP)", () => {
 
     it("POST /needs CON contexto representante_empresarial → 201 draft+private", async () => {
       const sid = "77777777-8888-4999-8aaa-bbbbbbbbbbbb";
-      sessionService.registerFixture(sid, {
-        identityId: RODRIGO_SUB,
+      await sessionService.registerFixture(sid, {
+        identityId: RODRIGO_VT_IDENTITY,
         email: "rodrigo.perez@example.com",
         displayName: "Rodrigo Pérez",
         organizationId: ORG_AGRICOLA_LAS_VEGAS,

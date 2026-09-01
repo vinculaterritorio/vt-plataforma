@@ -1,15 +1,15 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-01 (L-069: G-R-1b — need.create solo industria; Rodrigo registra en UI. T-QA2 suite ya exigía el 403)",
-  "fase_actual": "FASE B — OBJETIVO_SAAS.md encadenado: R-2 + T-11 en paralelo; luego R-3/T-05/T-09/T-12",
+  "actualizado": "2026-09-01 (L-077: snapshot operacional C-17; no es M10)",
+  "modulo_en_curso": "Siguiente: GD-1a file_asset en detalle. Indicadores en /indicators (reiniciar API).",
+  "fase_actual": "FASE B — C-16 platform_admin + C-17 snapshot operacional OBSERVADOS; A6 Auth0 humano",
   "estado_fase": "en_ejecucion",
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
-    "id": "G-R-1b",
+    "id": "G-R-4",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-R-1b.md (L-069)"
+    "acta": "gobernanza/gates/G-R-4.md (L-071)"
   },
-  "modulo_en_curso": "Siguiente: R-2-UI · R-4 A6-prep. T-QA2 suite presente (spec-acceptance). R-1b cerrado L-069",
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
     "G-F1: APPROVE_WITH_FINDINGS",
@@ -29,10 +29,12 @@
     "G-T-04: APPROVE_WITH_FINDINGS (formalización L-057, acta G-T-04.md)",
     "G-T-07: APPROVE_WITH_FINDINGS (L-062, PolicyGuard + CHECK membership.role)",
     "G-T-08: APPROVE_WITH_FINDINGS (L-060, panel IA HITL + @vt/ui en formularios)",
-    "G-R-1b: APPROVE_WITH_FINDINGS (L-069, need.create solo representante_empresarial)"
+    "G-R-1b: APPROVE_WITH_FINDINGS (L-069, need.create solo representante_empresarial)",
+    "G-T-QA2: APPROVE_WITH_FINDINGS (L-070)",
+    "G-R-4: APPROVE_WITH_FINDINGS (L-071, Google OIDC + JIT + Gemini 2.5)"
   ],
   "wip": 0,
-  "iteracion": 2,
+  "iteracion": 1,
   "bounded_loop_max": 3,
   "rama": "dev",
   "hogar_repo": "F:\\Code\\VT",
@@ -42,30 +44,28 @@
   "postgres_local": "F:\\tools\\pgsql :55432 vt_dev (DEPLOY_LOCAL.md)",
   "matriz_aceptacion": "gobernanza/MATRIZ_ACEPTACION_VS01.md",
   "hallazgos_abiertos": [
-    "CB2-3 → T-10: Session.identityId = sub del IdP, contrato exige uuid",
-    "CB-2 → ARQ: email retenido en VTSession",
-    "T02-F3/H-1 → T-12: artefactos compilados trackeados",
-    "T03-F1 → T-07: GRANT vista active_membership en 0004",
-    "TQA-F1: filas extra authentication_identity mock-oidc vs google-oauth2",
+    "R4-F1: AUTH0_DOMAIN en .env local debe apuntar a accounts.google.com (dueño)",
+    "R4-F2: GEMINI_API_KEY pegada en .env local (no versionado); reiniciar API para que deje de responder 503",
+    "R4-F3: Google nuevo sin membresía — se desbloquea reclamando platform_admin (C-16) o con alta R-2",
     "T08-F1/CU4-4: marcador IA contraste + tamaño",
-    "T08-F2: provider IA real (ADR-063)",
-    "T09-F1: /challenges placeholder",
+    "T09-F1: /challenges ya lista y edita vía API (L-075); falta e2e vivo",
     "P-05: visibilidad Secretaría Técnica / X-01",
-    "P-25 residual: host PG productivo + sesión Map muere en Vercel",
+    "P-25 residual: host PG productivo; sesión PG local ok, Vercel TBD",
     "P-26: cómo entran GORE/CORFO/SERCOTEC (no seed)",
-    "R1b-F1: universidad no estructura needs de empresa (RLS tenant; no se inventa sharing)"
+    "R1b-F1: universidad no estructura needs de empresa (RLS tenant; no se inventa sharing)",
+    "GD-1a: file_asset API existe; falta UI en detalle de necesidad",
   ],
   "bloqueos": [
-    "A6: Auth0 tenant real (mock OIDC local vale en dev)",
+    "A6: Auth0 tenant real (Google OIDC cubre el ingreso ahora; Auth0 sigue humano)",
     "P-11/P-12: plan GitHub + CI",
     "P-20: ratificación Lucide",
-    "P-21: framework HTTP e2e (Playwright ya presente)",
     "P-25 residual: host PostgreSQL productivo y vt-api en Vercel",
     "P-05: visibilidad Secretaría Técnica / X-01",
-    "P-26: GORE/CORFO/SERCOTEC como org vs M13 vs incremento"
+    "P-26: GORE/CORFO/SERCOTEC como org vs M13 vs incremento",
+    "H-2: rotar secret Google en Cloud Console"
   ],
   "decisiones_humanas_pendientes": [
-    "P-01..P-12, P-14 residual, P-16..P-26 (P-13 y P-15 sustantivo cerrados); H-2 rotación secret Google"
+    "P-01..P-12, P-14 residual, P-16..P-26 (P-13 y P-15 sustantivo cerrados); H-2 rotación secret Google; pegar GEMINI_API_KEY"
   ],
   "invariantes": {
     "definicion_solo_lectura": true,

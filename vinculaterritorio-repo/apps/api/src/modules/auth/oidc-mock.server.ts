@@ -1,36 +1,48 @@
 /**
- * Mock OIDC Server — simula Auth0 localmente
- * Resuelve bloqueo A6 (tenant Auth0 DV) en desarrollo.
+ * Mock OIDC Server — IdP local de desarrollo (bloqueo A6).
+ *
+ * R-4: firma RS256 con un par de claves generado al vuelo y publica la pública
+ * en /.well-known/jwks.json (kid fijo). Así el API ejercita EXACTAMENTE el
+ * camino de producción: discovery → jwks → verify. HS256 con secret MURIÓ.
  *
  * Endpoints:
- * - GET /.well-known/openid-configuration
- * - GET /authorize
- * - POST /token
+ * - GET /.well-known/openid-configuration (issuer dinámico por Host)
+ * - GET /.well-known/jwks.json
+ * - GET /authorize (sin login_hint → página «Quién ingresa» con tokens del DS)
+ * - POST /token (id_token RS256; aud = client_id del request)
  * - GET /userinfo
  *
- * Diseño: no necesita BD; genera JWT en memoria.
+ * S-002: un login_hint con forma `provider|subject` que NO esté en el corpus
+ * también entra (como haría cualquier cuenta Google real) — es el camino del
+ * provisioning JIT del primer login.
+ *
  * NUNCA usar en producción.
  */
 
 import * as http from "http";
 import * as url from "url";
-import { randomUUID } from "crypto";
+import { generateKeyPairSync, randomUUID } from "crypto";
+import { readFileSync } from "fs";
+import { resolve } from "path";
 import * as jwt from "jsonwebtoken";
 
-const MOCK_SECRET = "mock-secret-key-dev-only";
+/** Par RS256 del proceso (efímero por diseño: reiniciar rota la clave). */
+const { publicKey: MOCK_PUBLIC_KEY, privateKey: MOCK_PRIVATE_KEY } = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+});
+const MOCK_KID = "vt-mock-rs256-1";
 
 interface TokenPayload {
   sub: string;
   email: string;
   name: string;
+  email_verified: boolean;
   aud: string;
   iss: string;
   iat: number;
   exp: number;
 }
 
-// Personas del corpus (db/seed-dev.sql / data/roles.md §3). El displayName
-// real sale de `person` en PG; estos claims son solo el vehículo del sub.
 // Personas del corpus C1 (data/roles.md §3 / db/seed-dev.sql).
 // El displayName en /session sale de person.full_name (PG), no de estos claims.
 const mockUsers: Record<string, { sub: string; email: string; name: string }> = {
@@ -51,19 +63,80 @@ const mockUsers: Record<string, { sub: string; email: string; name: string }> = 
   },
 };
 
-const CORPUS_PICKER: { sub: string; label: string }[] = [
-  { sub: "google-oauth2|123456", label: "María Fuentes — UnACh / ST Ñuble" },
-  { sub: "google-oauth2|rodrigo", label: "Rodrigo Pérez — Agrícola Las Vegas" },
-  { sub: "google-oauth2|carla", label: "Carla Muñoz — Universidad del Biobío" },
+const CORPUS_PICKER: { sub: string; name: string; detail: string }[] = [
+  { sub: "google-oauth2|123456", name: "María Fuentes", detail: "UnACh · ST Ñuble" },
+  { sub: "google-oauth2|rodrigo", name: "Rodrigo Pérez", detail: "Agrícola Las Vegas Ltda." },
+  { sub: "google-oauth2|carla", name: "Carla Muñoz", detail: "Universidad del Biobío" },
 ];
+
+/** `provider|subject` — cualquier cuenta con esa forma entra (camino JIT S-002). */
+const SUB_SHAPE = /^[a-z0-9][a-z0-9._-]*\|.+$/i;
 
 const authorizationCodes = new Map<string, { sub: string; exp: number }>();
 const pkceStore = new Map<string, { challenge: string; exp: number }>();
 
 /**
- * Inicia servidor OIDC mock en puerto 9090.
+ * tokens.css del sistema visual, leído de disco al iniciar (ruta resuelta
+ * desde ESTE archivo, no desde cwd) e inyectado en <style>: la página usa
+ * var(--vt-sem-*) reales y queda sincronizada sola con el design system.
+ */
+function loadTokensCss(): string {
+  try {
+    const tokensPath = resolve(__dirname, "../../../../..", "packages/ui/src/styles/tokens.css");
+    return readFileSync(tokensPath, "utf-8");
+  } catch (err) {
+    console.warn("[mock-oidc] tokens.css no disponible:", (err as Error).message);
+    return "";
+  }
+}
+
+/** Página «Quién ingresa» — solo tokens del DS; cero literales de color. */
+function renderPickerPage(tokensCss: string, links: string): string {
+  return `<!DOCTYPE html>
+<html lang="es" data-vt-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceso — VinculaTerritorio (dev)</title>
+<style>
+${tokensCss}
+/* Espejo de apps/web login page.module.css — misma tarjeta, mismos tokens. */
+.vt-login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:var(--vt-space-lg)}
+.vt-card{display:flex;flex-direction:column;gap:var(--vt-space-xl);background:var(--vt-sem-bg-surface);border:var(--vt-border-hair) solid var(--vt-sem-border-subtle);border-radius:var(--vt-radius-lg);box-shadow:var(--vt-sem-elev-raised);padding:var(--vt-space-3xl);width:100%;max-width:var(--vt-measure-form)}
+.vt-header{display:flex;flex-direction:column;gap:var(--vt-space-sm);text-align:center}
+.vt-title{margin:0;font-size:28px;font-weight:700;line-height:1.2;color:var(--vt-sem-text-primary)}
+.vt-subtitle{margin:0;font-size:16px;font-weight:400;line-height:1.5;color:var(--vt-sem-text-secondary)}
+.vt-help{margin:0;font-size:14px;line-height:1.6;color:var(--vt-sem-text-tertiary);text-align:center}
+.vt-personas{display:flex;flex-direction:column;gap:var(--vt-space-sm);margin:0;padding:0;list-style:none}
+.vt-persona{display:flex;flex-direction:column;justify-content:center;gap:var(--vt-space-hair);min-height:var(--vt-density-row);padding:var(--vt-space-sm) var(--vt-space-lg);background:var(--vt-sem-int-subtle-rest);border:var(--vt-border-hair) solid var(--vt-sem-border-default);border-radius:var(--vt-radius-md);text-decoration:none;color:var(--vt-sem-text-primary)}
+.vt-persona:hover{background:var(--vt-sem-int-subtle-hover);border-color:var(--vt-sem-border-strong)}
+.vt-persona:active{background:var(--vt-sem-int-subtle-active)}
+.vt-persona-name{font-weight:600;font-size:14px}
+.vt-persona-detail{color:var(--vt-sem-text-secondary);font-size:12px}
+@media (max-width:767px){.vt-card{padding:var(--vt-space-xl)}.vt-title{font-size:24px}.vt-subtitle{font-size:14px}.vt-login{padding:var(--vt-space-sm)}}
+</style>
+</head>
+<body>
+<main class="vt-login">
+  <section class="vt-card" aria-labelledby="vt-login-title">
+    <div class="vt-header">
+      <h1 class="vt-title" id="vt-login-title">VinculaTerritorio</h1>
+      <p class="vt-subtitle">Necesidades del territorio · Región de Ñuble</p>
+    </div>
+    <p class="vt-help">Entorno de desarrollo: elige con quién ingresar. Proveedor de identidad simulado; el ingreso de producción es Google.</p>
+    <ul class="vt-personas">${links}</ul>
+  </section>
+</main>
+</body>
+</html>`;
+}
+
+/**
+ * Inicia servidor OIDC mock en puerto 9090 (o el indicado; 0 = efímero).
  */
 export function startOIDCMockServer(port: number = 9090): http.Server {
+  const tokensCss = loadTokensCss();
+
   const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Access-Control-Allow-Origin", "*");
@@ -80,17 +153,31 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
     const pathname = parsedUrl.pathname || "";
     const query = parsedUrl.query;
 
+    const host = String(req.headers.host || `localhost:${port}`);
+    const issuer = `http://${host}`;
+
     // GET /.well-known/openid-configuration
     if (pathname === "/.well-known/openid-configuration") {
       const config = {
-        issuer: "http://localhost:9090",
-        authorization_endpoint: "http://localhost:9090/authorize",
-        token_endpoint: "http://localhost:9090/token",
-        userinfo_endpoint: "http://localhost:9090/userinfo",
-        jwks_uri: "http://localhost:9090/.well-known/jwks.json",
+        issuer,
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/token`,
+        userinfo_endpoint: `${issuer}/userinfo`,
+        jwks_uri: `${issuer}/.well-known/jwks.json`,
+        id_token_signing_alg_values_supported: ["RS256"],
       };
       res.writeHead(200);
       res.end(JSON.stringify(config));
+      return;
+    }
+
+    // GET /.well-known/jwks.json — clave pública RS256 del proceso.
+    if (pathname === "/.well-known/jwks.json") {
+      const jwk = MOCK_PUBLIC_KEY.export({ format: "jwk" });
+      res.writeHead(200);
+      res.end(
+        JSON.stringify({ keys: [{ ...jwk, kid: MOCK_KID, alg: "RS256", use: "sig" }] }),
+      );
       return;
     }
 
@@ -100,21 +187,20 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
       const codeChallenge = (query.code_challenge as string) || "";
       const hint = typeof query.login_hint === "string" ? query.login_hint : "";
 
-      // Sin login_hint: pantalla de elección (dev). Con hint válido: 302 al callback.
-      if (!hint || !(hint in mockUsers)) {
+      // Sin login_hint utilizable: página de elección (solo dev).
+      // Un hint con forma provider|subject SIEMPRE entra (camino JIT S-002).
+      if (!hint || !SUB_SHAPE.test(hint)) {
         const q = new URLSearchParams();
         for (const [k, v] of Object.entries(query)) {
           if (typeof v === "string" && k !== "login_hint") q.set(k, v);
         }
         const links = CORPUS_PICKER.map((p) => {
           const href = `/authorize?${q.toString()}&login_hint=${encodeURIComponent(p.sub)}`;
-          return `<li><a href="${href}">${p.label}</a></li>`;
+          return `<li><a class="vt-persona" href="${href}"><span class="vt-persona-name">${p.name}</span><span class="vt-persona-detail">${p.detail}</span></a></li>`;
         }).join("");
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.writeHead(200);
-        res.end(
-          `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Ingresar — VinculaTerritorio (dev)</title></head><body><h1>Quién ingresa</h1><p>Mock OIDC local. No es Auth0.</p><ul>${links}</ul></body></html>`,
-        );
+        res.end(renderPickerPage(tokensCss, links));
         return;
       }
 
@@ -147,6 +233,7 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
         const params = new URLSearchParams(body);
         const code = params.get("code");
         const grantType = params.get("grant_type");
+        const clientId = params.get("client_id") || "vt-local-dev";
 
         if (grantType !== "authorization_code") {
           res.writeHead(400);
@@ -169,20 +256,30 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
           return;
         }
 
-        const user = (mockUsers as any)[codeData.sub];
+        const user = mockUsers[codeData.sub];
 
         const payload: TokenPayload = {
           sub: codeData.sub,
-          email: user?.email || "user@example.com",
-          name: user?.name || "María Fuentes",
-          aud: "mock-client-id",
-          iss: "http://localhost:9090",
+          // Sub fuera del corpus (camino JIT): claims mínimos, sin inventar
+          // nombres — S-002 provisiona full_name = claim name o cadena vacía.
+          email: user?.email || "",
+          name: user?.name || "",
+          email_verified: Boolean(user),
+          aud: clientId, // el verify del API exige aud = client_id
+          iss: issuer,
           iat: Math.floor(Date.now() / 1000),
           exp: Math.floor(Date.now() / 1000) + 3600,
         };
 
-        const idToken = jwt.sign(payload, MOCK_SECRET);
-        const accessToken = jwt.sign(payload, MOCK_SECRET);
+        // RS256 con kid — verificable SOLO vía el JWKS publicado.
+        const idToken = jwt.sign(payload, MOCK_PRIVATE_KEY, {
+          algorithm: "RS256",
+          keyid: MOCK_KID,
+        });
+        const accessToken = jwt.sign(payload, MOCK_PRIVATE_KEY, {
+          algorithm: "RS256",
+          keyid: MOCK_KID,
+        });
 
         const response = {
           access_token: accessToken,
@@ -203,12 +300,14 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
       const token = authHeader.replace("Bearer ", "");
 
       try {
-        const decoded = jwt.verify(token, MOCK_SECRET) as TokenPayload;
+        const decoded = jwt.verify(token, MOCK_PUBLIC_KEY, {
+          algorithms: ["RS256"],
+        }) as TokenPayload;
         const userinfo = {
           sub: decoded.sub,
           email: decoded.email,
           name: decoded.name,
-          email_verified: true,
+          email_verified: decoded.email_verified,
         };
         res.writeHead(200);
         res.end(JSON.stringify(userinfo));
@@ -223,8 +322,19 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
     res.end(JSON.stringify({ error: "not_found" }));
   });
 
+  // EADDRINUSE llega como evento asíncrono: sin este listener, tumba el
+  // proceso pese al try/catch del bootstrap. Ya hay un mock corriendo → se
+  // avisa y se sigue (dev), en vez de matar el API.
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      console.warn(`[mock-oidc] puerto ${port} ocupado; se omite el mock embebido.`);
+    } else {
+      console.warn("[mock-oidc] error:", err.message);
+    }
+  });
+
   server.listen(port, () => {
-    console.log(`✓ Mock OIDC server running on http://localhost:${port}`);
+    console.log(`✓ Mock OIDC server (RS256, kid=${MOCK_KID}) on http://localhost:${port}`);
   });
 
   return server;
@@ -236,11 +346,4 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
 export function clearMockOIDCState() {
   authorizationCodes.clear();
   pkceStore.clear();
-}
-
-/**
- * Obtiene la clave pública para verificación de tokens (en tests).
- */
-export function getMockSecret(): string {
-  return MOCK_SECRET;
 }

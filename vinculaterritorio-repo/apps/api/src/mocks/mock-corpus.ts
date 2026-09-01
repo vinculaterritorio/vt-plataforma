@@ -57,3 +57,8 @@ export const NEED_MIEL_AGRICOLA = "00000000-0000-4000-8000-000000000052";
 export const MARIA_SUB = "google-oauth2|123456";
 export const RODRIGO_SUB = "google-oauth2|rodrigo";
 export const CARLA_SUB = "google-oauth2|carla";
+
+/** uuid de vt_identity (seed 031..033). La sesión PG (0008) exige este id, no el sub. */
+export const MARIA_VT_IDENTITY = "00000000-0000-4000-8000-000000000031";
+export const RODRIGO_VT_IDENTITY = "00000000-0000-4000-8000-000000000032";
+export const CARLA_VT_IDENTITY = "00000000-0000-4000-8000-000000000033";

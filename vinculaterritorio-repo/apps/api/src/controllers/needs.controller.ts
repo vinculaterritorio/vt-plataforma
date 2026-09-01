@@ -3,8 +3,8 @@
  * T-03: persistencia PostgreSQL real. Toda operación de dominio corre en una
  * transacción (withTx) bajo withTenantContext (RLS, ADR-042); el
  * organization_id sale SIEMPRE del contexto de sesión (ADR-026), jamás del body.
- * Las sugerencias de IA siguen siendo mock (adapter real = T-08), pero el
- * apply que muta la need y TODOS los eventos de auditoría van a PG.
+ * Asistencia IA: Gemini 2.5 Flash sobre original_text (HITL; no persiste).
+ * apply muta la need y TODOS los eventos de auditoría van a PG.
  */
 import {
   Controller,
@@ -27,6 +27,7 @@ import * as needService from "../modules/needs/need.service";
 import { isUuid } from "../db/membership.repository";
 import { RequirePolicy } from "../guards/policy.guard";
 import { domainCtx, toNeedDto, toChallengeDto } from "./support";
+import { AiUnavailableError, structureNeedDocument } from "../modules/ai/structure.adapter";
 
 /** Un id malformado no puede existir: 404 indistinguible (B3 §33) sin tocar PG. */
 function assertUuid(id: string): void {
@@ -125,41 +126,28 @@ export class NeedsController {
       });
     }
 
-    // Adapter MOCK de proveedor (VT-ES-0021; el real es T-08/ADR-063).
-    // Cero datos en duro: las sugerencias se derivan del contenido REAL de la
-    // need (front→api→BD); las plantillas son estructura, no dominio. HITL:
-    // esta respuesta no persiste nada por sí sola.
-    const title = String((need as { title?: unknown }).title ?? "").trim();
-    const description = String((need as { description?: unknown }).description ?? "").trim();
-    const territory = String((need as { territory?: unknown }).territory ?? "").trim();
-    const base = description || title;
-    const firstSentence = base.split(/(?<=[.!?])\s+/)[0] ?? base;
-    return {
-      suggestions: [
-        {
-          suggestionId: "sug-1",
-          kind: "Síntesis del problema",
-          text: territory ? `${firstSentence} (${territory}).` : firstSentence,
-        },
-        {
-          suggestionId: "sug-2",
-          kind: "Objetivo esperado",
-          text: title
-            ? `Definir un resultado medible para «${title}» y el plazo en que se espera alcanzarlo.`
-            : "Definir el resultado medible que se espera alcanzar y en qué plazo.",
-        },
-        {
-          suggestionId: "sug-3",
-          kind: "Antecedente faltante",
-          text: "No se indica magnitud (volumen, frecuencia) ni cuántas personas u organizaciones se ven afectadas.",
-        },
-        {
-          suggestionId: "sug-4",
-          kind: "Capacidad potencialmente necesaria",
-          text: "Por precisar con el equipo técnico según la descripción. (No ejecuta matching todavía.)",
-        },
-      ],
-    };
+    // Documento = filas PG. Gemini (o derivador local en tests). HITL: no persiste.
+    try {
+      const suggestions = await structureNeedDocument(need as {
+        title?: string;
+        description?: string;
+        original_text?: string;
+        territory?: string;
+      });
+      return { suggestions };
+    } catch (err) {
+      if (err instanceof AiUnavailableError) {
+        throw new ServiceUnavailableException({
+          error: {
+            code: "VT_AI_PROVIDER_UNAVAILABLE",
+            message:
+              "La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.",
+            correlationId: (req as unknown as { correlationId?: string }).correlationId || "",
+          },
+        });
+      }
+      throw err;
+    }
   }
 
   @Post(":id/actions/apply-suggestion")

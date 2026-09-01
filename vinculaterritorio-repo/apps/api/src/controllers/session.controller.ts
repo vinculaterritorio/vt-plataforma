@@ -8,28 +8,12 @@
  */
 import { Controller, Get, Req } from "@nestjs/common";
 import type { Request } from "express";
-import { resolveIdentity } from "../db/identity.repository";
-import { findActiveMembership, toContextOption } from "../db/membership.repository";
-import { requireCtx } from "./support";
+import { requireCtx, sessionWire } from "./support";
 
 @Controller("session")
 export class SessionController {
   @Get()
   async getCurrentSession(@Req() req: Request) {
-    const ctx = requireCtx(req);
-
-    const identity = await resolveIdentity(ctx.identityId);
-    const membership =
-      identity && ctx.membershipId
-        ? await findActiveMembership(identity.vtIdentityId, ctx.membershipId)
-        : null;
-
-    return {
-      identityId: ctx.identityId,
-      // displayName del seed (person.full_name), no del id_token (CB2-4);
-      // fallback a la sesión solo si la identidad no está provisionada (T-10).
-      displayName: identity?.displayName ?? ctx.displayName ?? "",
-      activeContext: membership ? toContextOption(membership) : null,
-    };
+    return sessionWire(requireCtx(req));
   }
 }

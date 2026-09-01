@@ -1,0 +1,121 @@
+/**
+ * Indicadores del contexto — C-17. Snapshot operacional, no M10.
+ */
+
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
+import {
+  getIndicatorSnapshot,
+  indicatorTitle,
+  type IndicatorSnapshot,
+} from '@/services/indicators';
+import styles from '../needs/page.module.css';
+import listStyles from '@/components/NeedsList.module.css';
+import formStyles from '../needs/[id]/page.module.css';
+
+function formatValue(row: IndicatorSnapshot['indicators'][number]): string {
+  if (row.id === 'M-05' && row.denominador != null) {
+    return `${row.numerador} de ${row.denominador}`;
+  }
+  if (row.id === 'M-06') {
+    return row.nCelda === 0 ? 'Sin pares en el mes' : `${row.numerador} días`;
+  }
+  return String(row.numerador);
+}
+
+export default function IndicatorsPage() {
+  const { session, loading: sessionLoading } = useSession();
+  const org = workingOrganization(session);
+  const [data, setData] = useState<IndicatorSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!org) {
+      setLoading(false);
+      return;
+    }
+    (async () => {
+      try {
+        setLoading(true);
+        setData(await getIndicatorSnapshot());
+        setError(null);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'No se pudieron cargar los indicadores.',
+        );
+        setData(null);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [org?.organizationId]);
+
+  if (sessionLoading) {
+    return <div className={styles.loading}>Cargando…</div>;
+  }
+
+  if (!org) {
+    return (
+      <div className={styles.page}>
+        <h1 className={styles.title}>Indicadores</h1>
+        <p className={styles.subtitle}>
+          Elige un contexto. Los números son de esa organización, no del
+          ecosistema.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <p className={styles.breadcrumb}>{`${org.organizationName} · Indicadores`}</p>
+        <h1 className={styles.title}>Indicadores</h1>
+        <p className={formStyles.caption}>
+          {data?.aviso ??
+            'Lectura de operación. No es warehouse ni resultado atribuible.'}
+        </p>
+      </div>
+
+      {error && (
+        <div className={listStyles.error} role="alert">
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className={listStyles.loading}>Cargando indicadores…</div>
+      ) : (
+        <div className={listStyles.list}>
+          <table className={listStyles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Indicador</th>
+                <th scope="col">Valor</th>
+                <th scope="col">n de celda</th>
+                <th scope="col">Qué se contó</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data?.indicators ?? []).map((row) => (
+                <tr key={row.id}>
+                  <td data-label="Indicador">
+                    {row.id} · {indicatorTitle(row.id)}
+                    {row.propuesta ? ' · Propuesta' : ''}
+                  </td>
+                  <td data-label="Valor">{formatValue(row)}</td>
+                  <td data-label="n de celda">{row.nCelda}</td>
+                  <td data-label="Qué se contó">{row.predicado}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

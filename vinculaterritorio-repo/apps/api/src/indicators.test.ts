@@ -1,0 +1,95 @@
+/**
+ * C-17 — snapshot operacional. HTTP + PG. No compara instituciones.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { SessionService, closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+import {
+  ORG_UNACH,
+  ORG_AGRICOLA_LAS_VEGAS,
+  MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  MARIA_VT_IDENTITY,
+  RODRIGO_VT_IDENTITY,
+} from "./mocks/mock-corpus";
+
+describe("C-17: GET /indicators/snapshot", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+
+  const SID_MARIA = "cccc1111-2222-4333-8444-555555550001";
+  const SID_RODRIGO = "cccc1111-2222-4333-8444-555555550002";
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await app.listen(0);
+    const address = app.getHttpServer().address() as { port: number };
+    baseUrl = `http://127.0.0.1:${address.port}`;
+    const sessionService = app.get(SessionService);
+    await sessionService.registerFixture(SID_MARIA, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+      role: "gestor_institucional",
+    });
+    await sessionService.registerFixture(SID_RODRIGO, {
+      identityId: RODRIGO_VT_IDENTITY,
+      displayName: "Rodrigo Pérez",
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+      role: "representante_empresarial",
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await closePool();
+  });
+
+  const get = (sid: string) =>
+    fetch(`${baseUrl}/api/v1/indicators/snapshot`, { headers: { cookie: `vt_sid=${sid}` } });
+
+  it("exige contexto", async () => {
+    const res = await fetch(`${baseUrl}/api/v1/indicators/snapshot`);
+    expect(res.status).toBe(401);
+  });
+
+  it("María UnACh: contrato M-03..M-08 sin M-07 ni PII ni tasa inventada", async () => {
+    const res = await get(SID_MARIA);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      kind: string;
+      propuesta: boolean;
+      aviso: string;
+      indicators: { id: string; propuesta: boolean; denominador: number | null; exclusiones: string; ambito: { organizationId: string } }[];
+    };
+    expect(body.kind).toBe("operacional");
+    expect(body.propuesta).toBe(true);
+    expect(body.aviso).toMatch(/No es warehouse/);
+    const ids = body.indicators.map((i) => i.id);
+    expect(ids).toEqual(["M-03", "M-04", "M-05", "M-06", "M-08"]);
+    expect(ids).not.toContain("M-07");
+    expect(ids).not.toContain("M-14");
+    expect(body.indicators.every((i) => i.propuesta)).toBe(true);
+    expect(body.indicators.every((i) => i.ambito.organizationId === ORG_UNACH)).toBe(true);
+    const m08 = body.indicators.find((i) => i.id === "M-08");
+    expect(m08?.denominador).toBeNull();
+    expect(m08?.exclusiones).toMatch(/No es tasa/);
+    expect(JSON.stringify(body)).not.toMatch(/María|Fuentes|@/);
+  });
+
+  it("Rodrigo no ve el organizationId de UnACh en su snapshot", async () => {
+    const res = await get(SID_RODRIGO);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { indicators: { ambito: { organizationId: string } }[] };
+    expect(body.indicators.every((i) => i.ambito.organizationId === ORG_AGRICOLA_LAS_VEGAS)).toBe(true);
+    expect(JSON.stringify(body)).not.toContain(ORG_UNACH);
+  });
+});

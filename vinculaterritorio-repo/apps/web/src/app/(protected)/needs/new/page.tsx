@@ -11,6 +11,7 @@ import { Button, Input, Textarea } from '@vt/ui';
 import { createNeed } from '@/services/needs';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
 
 export default function NewNeedPage() {
@@ -26,7 +27,8 @@ export default function NewNeedPage() {
     return <div className={styles.loading}>Cargando…</div>;
   }
 
-  if (!session?.activeContext) {
+  const org = workingOrganization(session);
+  if (!org) {
     return (
       <div className={styles.page}>
         <div className={styles.header}>
@@ -40,8 +42,8 @@ export default function NewNeedPage() {
     );
   }
 
-  const ctx = session.activeContext;
-  const puedeRegistrar = canRegisterNeed(ctx.role);
+  const ctx = org;
+  const puedeRegistrar = canRegisterNeed(ctx.role, session?.platformAdmin);
 
   if (!puedeRegistrar) {
     return (

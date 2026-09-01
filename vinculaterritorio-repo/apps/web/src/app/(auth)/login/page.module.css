@@ -67,6 +67,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--vt-space-sm);
+  width: 100%;
   min-height: var(--vt-density-control);
   padding: var(--vt-space-sm) var(--vt-space-lg);
   background: var(--vt-sem-int-rest);

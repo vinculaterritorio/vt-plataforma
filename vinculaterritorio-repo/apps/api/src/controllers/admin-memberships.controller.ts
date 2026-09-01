@@ -28,6 +28,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   Query,
@@ -54,6 +55,7 @@ import {
   setMembershipStatus,
   searchPersons,
 } from "../db/admin-membership.repository";
+import { updateMembershipRole } from "../db/platform-admin.repository";
 
 /** Catálogo canónico (data/roles.md §1 = CHECK físico 0004). */
 const ROLE_CATALOG = [
@@ -194,6 +196,79 @@ export class AdminMembershipsController {
     });
   }
 
+  /**
+   * Cambiar el rol de una membresía (catálogo de 3). UNIQUE (identidad, org, rol)
+   * → 409 si ya existe esa combinación. No se inventan roles (P-26).
+   */
+  @Patch("memberships/:id/role")
+  @RequirePolicy("membership.manage")
+  async changeRole(
+    @Param("id") id: string,
+    @Body() body: { role?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = await domainCtx(req);
+    const role = String(body?.role ?? "");
+    if (!(ROLE_CATALOG as readonly string[]).includes(role)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "role debe ser gestor_institucional, gestor_regional o representante_empresarial.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    return withTx(async (tx) => {
+      const m = await this.mustFindInOrg(tx, ctx, id, req);
+      if (m.id === ctx.membershipId) {
+        throw new ConflictException({
+          error: {
+            code: "VT_CONFLICT",
+            message:
+              "No puedes cambiar el rol de tu propio contexto activo. Pide a otra persona administradora que lo haga.",
+            correlationId: cid(req),
+          },
+        });
+      }
+      if (m.role === role) {
+        throw new ConflictException({
+          error: {
+            code: "VT_CONFLICT",
+            message: "La membresía ya tiene ese rol.",
+            correlationId: cid(req),
+          },
+        });
+      }
+      try {
+        const ok = await updateMembershipRole(tx, ctx.organizationId, m.id, role);
+        if (!ok) {
+          throw new NotFoundException({
+            error: {
+              code: "VT_NOT_FOUND",
+              message: "La membresía no existe o no está disponible.",
+              correlationId: cid(req),
+            },
+          });
+        }
+      } catch (err) {
+        const code = err && typeof err === "object" && "code" in err ? String((err as { code: string }).code) : "";
+        if (code === "23505") {
+          throw new ConflictException({
+            error: {
+              code: "VT_CONFLICT",
+              message: "Esa persona ya tiene una membresía con ese rol en esta organización.",
+              correlationId: cid(req),
+            },
+          });
+        }
+        throw err;
+      }
+      await this.audit(tx, ctx, "MembershipRoleChanged", m.id, m.vtIdentityId, role);
+      return this.membershipDto(tx, ctx, m.id);
+    });
+  }
+
   /** Reactivar una revocada/suspendida (misma pertenencia; 409 si ya está activa). */
   @Post("memberships/:id/actions/reactivate")
   @HttpCode(200)
@@ -265,7 +340,11 @@ export class AdminMembershipsController {
   private audit(
     tx: Parameters<typeof registrarEvento>[0],
     ctx: RequestContext,
-    eventType: "MembershipCreated" | "MembershipRevoked" | "MembershipReactivated",
+    eventType:
+      | "MembershipCreated"
+      | "MembershipRevoked"
+      | "MembershipReactivated"
+      | "MembershipRoleChanged",
     membershipId: string,
     targetIdentityId: string,
     role?: string,

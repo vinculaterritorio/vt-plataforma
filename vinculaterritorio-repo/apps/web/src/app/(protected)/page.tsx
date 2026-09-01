@@ -6,20 +6,37 @@
 
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Button } from '@vt/ui';
 import { NeedsList } from '@/components/NeedsList';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed, canStructureNeed } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
+import { claimPlatform, getPlatformStatus } from '@/services/platform';
 import styles from './page.module.css';
 
 export default function HomePage() {
-  const { session } = useSession();
+  const { session, refreshSession } = useSession();
+  const [canClaim, setCanClaim] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session || session.platformAdmin) {
+      setCanClaim(false);
+      return;
+    }
+    getPlatformStatus()
+      .then((s) => setCanClaim(!s.claimed))
+      .catch(() => setCanClaim(false));
+  }, [session]);
 
   if (!session) {
     return null; // SessionGuard will redirect if not authenticated
   }
 
-  const ctx = session.activeContext;
+  const ctx = workingOrganization(session);
 
   // CU-2: sin contexto no se ofrecen acciones que van a fallar — se guía.
   if (!ctx) {
@@ -28,17 +45,53 @@ export default function HomePage() {
         <div className={styles.header}>
           <h1 className={styles.title}>Mi trabajo</h1>
           <p className={styles.subtitle}>
-            Para comenzar, elige un contexto con el botón «Elegir contexto» de la
-            barra superior. Ahí defines con qué organización trabajas.
+            {session.platformAdmin
+              ? 'Elige una organización con «Elegir contexto». Actuar no inventa un rol de membresía.'
+              : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, un gestor debe asignarte una membresía.'}
           </p>
         </div>
+        {canClaim && (
+          <div className={styles.actions}>
+            <p className={styles.subtitle}>
+              Nadie administra la plataforma todavía. Si eres quien la opera,
+              reclama el puesto: verás el menú completo, personas y roles.
+            </p>
+            {claimError && (
+              <p className={styles.subtitle} role="alert">
+                {claimError}
+              </p>
+            )}
+            <Button
+              type="button"
+              loading={claiming}
+              onClick={async () => {
+                setClaiming(true);
+                setClaimError(null);
+                try {
+                  await claimPlatform();
+                  await refreshSession();
+                } catch (err) {
+                  setClaimError(
+                    err instanceof Error
+                      ? err.message
+                      : 'No se pudo reclamar el puesto.',
+                  );
+                } finally {
+                  setClaiming(false);
+                }
+              }}
+            >
+              Reclamar administración de la plataforma
+            </Button>
+          </div>
+        )}
       </div>
     );
   }
 
   const role = ctx.role;
-  const registra = canRegisterNeed(role);
-  const estructura = canStructureNeed(role);
+  const registra = canRegisterNeed(role, session.platformAdmin);
+  const estructura = canStructureNeed(role, session.platformAdmin);
   const subtitle = registra
     ? `Registra la necesidad de ${ctx.organizationName}. Solo tu empresa ve el borrador. Guardar no publica.`
     : estructura

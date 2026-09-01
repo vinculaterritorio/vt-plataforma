@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft } from "./roles";
+import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships } from "./roles";
 
 describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   it("mapea los tres ids del catálogo", () => {
@@ -24,5 +24,12 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canStructureNeed("gestor_institucional")).toBe(true);
     expect(canStructureNeed("representante_empresarial")).toBe(false);
     expect(canEditNeedDraft("gestor_regional")).toBe(false);
+    expect(canManageMemberships("gestor_institucional")).toBe(true);
+    expect(canManageMemberships("gestor_regional")).toBe(true);
+    expect(canManageMemberships("representante_empresarial")).toBe(false);
+    expect(canManageMemberships(undefined, true)).toBe(true);
+    expect(canRegisterNeed(undefined, true)).toBe(true);
+    expect(canRegisterNeed("gestor_institucional", true)).toBe(false);
+    expect(canStructureNeed(undefined, true)).toBe(true);
   });
 });

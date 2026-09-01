@@ -18,16 +18,48 @@ export function getRoleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role;
 }
 
-/** C1 Brief L35: la industria registra la necesidad. */
-export function canRegisterNeed(role: string | undefined): boolean {
-  return role === 'representante_empresarial';
+/**
+ * Act-as de plataforma (sin membership.role). No eleva una membresía real:
+ * si hay rol de catálogo, manda ese rol (C1 Brief L35).
+ */
+export function isPlatformActing(
+  platformAdmin?: boolean,
+  role?: string,
+): boolean {
+  return Boolean(platformAdmin) && !role;
+}
+
+/** C1 Brief L35: la industria registra la necesidad. Plataforma: C-16 act-as. */
+export function canRegisterNeed(
+  role: string | undefined,
+  platformAdmin?: boolean,
+): boolean {
+  return isPlatformActing(platformAdmin, role) || role === 'representante_empresarial';
 }
 
 /** C1 Brief L36: la universidad estructura (WF-06/07). */
-export function canStructureNeed(role: string | undefined): boolean {
-  return role === 'gestor_institucional';
+export function canStructureNeed(
+  role: string | undefined,
+  platformAdmin?: boolean,
+): boolean {
+  return isPlatformActing(platformAdmin, role) || role === 'gestor_institucional';
 }
 
-export function canEditNeedDraft(role: string | undefined): boolean {
-  return canRegisterNeed(role) || canStructureNeed(role);
+export function canEditNeedDraft(
+  role: string | undefined,
+  platformAdmin?: boolean,
+): boolean {
+  return canRegisterNeed(role, platformAdmin) || canStructureNeed(role, platformAdmin);
+}
+
+/** Policy membership.manage (G-R-2) o capacidad de plataforma (C-16). */
+export function canManageMemberships(
+  role: string | undefined,
+  platformAdmin?: boolean,
+): boolean {
+  return (
+    Boolean(platformAdmin) ||
+    role === "gestor_institucional" ||
+    role === "gestor_regional"
+  );
 }

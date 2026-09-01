@@ -123,10 +123,11 @@
 }
 
 /* ── BASE ────────────────────────────────────────────────────────────── */
-html{color-scheme:light dark}
+html{color-scheme:light}
+html[data-vt-theme="dark"]{color-scheme:dark}
 body{margin:0;background:var(--vt-sem-bg-canvas);color:var(--vt-sem-text-primary);font-family:var(--vt-font-ui);font-size:14.5px;line-height:1.6;-webkit-font-smoothing:antialiased}
 a{color:var(--vt-sem-text-link)}
-a:hover{color:var(--vt-p-brand-800)}
+a:hover{color:var(--vt-sem-int-active)}
 *:focus{outline:none}
 *:focus-visible{outline:var(--vt-ring-width) solid var(--vt-sem-focus-ring);outline-offset:var(--vt-ring-offset)}
 /* En contenedores con overflow:hidden usar la sombra equivalente, nunca suprimir el anillo. */

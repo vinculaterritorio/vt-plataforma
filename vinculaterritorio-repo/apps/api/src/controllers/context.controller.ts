@@ -25,7 +25,7 @@ import {
   toContextOption,
 } from "../db/membership.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
-import { requireCtx } from "./support";
+import { requireCtx, sessionWire } from "./support";
 
 /** Extrae vt_sid de la cookie del request (mismo regex que el middleware). */
 function extractSid(req: Request): string | undefined {
@@ -107,7 +107,7 @@ export class ContextController {
     // …y persistido en la sesión server-side (vt_sid) para requests siguientes.
     const sid = extractSid(req);
     if (sid) {
-      this.sessionService.setContext(
+      await this.sessionService.setContext(
         sid,
         membership.organizationId,
         membership.membershipId,
@@ -115,11 +115,6 @@ export class ContextController {
       );
     }
 
-    // Contrato: schema Session. displayName desde person del seed (PG).
-    return {
-      identityId: ctx.identityId,
-      displayName: identity.displayName,
-      activeContext: toContextOption(membership),
-    };
+    return sessionWire(ctx);
   }
 }

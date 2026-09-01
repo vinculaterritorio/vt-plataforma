@@ -10,6 +10,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { getContexts } from '@/services/session';
 import type { ContextOption } from '@/services/session';
 import { getRoleLabel } from '@/services/roles';
+import { listOrganizations, type PlatformOrganization } from '@/services/platform';
 import styles from './ContextSwitcher.module.css';
 
 interface ContextSwitcherProps {
@@ -17,8 +18,9 @@ interface ContextSwitcherProps {
 }
 
 export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
-  const { session, activateContext, loading } = useSession();
+  const { session, activateContext, actAsOrganization, loading } = useSession();
   const [contexts, setContexts] = useState<ContextOption[]>([]);
+  const [orgs, setOrgs] = useState<PlatformOrganization[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,6 +28,9 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
       try {
         const data = await getContexts();
         setContexts(data);
+        if (session?.platformAdmin) {
+          setOrgs(await listOrganizations());
+        }
         setError(null);
       } catch (err) {
         setError(
@@ -33,7 +38,7 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
         );
       }
     })();
-  }, []);
+  }, [session?.platformAdmin]);
 
   const handleActivate = async (membershipId: string) => {
     try {
@@ -42,6 +47,17 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to activate context'
+      );
+    }
+  };
+
+  const handleActAs = async (organizationId: string) => {
+    try {
+      await actAsOrganization(organizationId);
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo actuar en esa organización.',
       );
     }
   };
@@ -75,6 +91,13 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
         )}
 
         <div className={styles.options}>
+          {contexts.length === 0 && !session?.platformAdmin && !error && (
+            <p className={styles.emptyHint}>
+              No tienes organizaciones asignadas. Un gestor institucional debe
+              darte una membresía en el mantenedor de su organización. Si
+              administras la plataforma, reclama el puesto en Inicio.
+            </p>
+          )}
           {contexts.map((ctx) => (
             <button
               key={ctx.membershipId}
@@ -103,6 +126,35 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
               </div>
             </button>
           ))}
+          {session?.platformAdmin && orgs.length > 0 && (
+            <>
+              <p className={styles.emptyHint}>
+                Administración de plataforma: actuar en una organización no
+                inventa un rol de membresía.
+              </p>
+              {orgs.map((org) => (
+                <button
+                  key={org.organizationId}
+                  className={`${styles.option} ${
+                    session.actingOrganization?.organizationId === org.organizationId
+                      ? styles.active
+                      : ''
+                  }`}
+                  onClick={() => handleActAs(org.organizationId)}
+                  disabled={loading}
+                  aria-label={`${org.organizationName}, administración de plataforma`}
+                  aria-pressed={
+                    session.actingOrganization?.organizationId === org.organizationId
+                  }
+                >
+                  <div className={styles.optionContent}>
+                    <div className={styles.optionName}>{org.organizationName}</div>
+                    <div className={styles.optionRole}>Actuar como administración</div>
+                  </div>
+                </button>
+              ))}
+            </>
+          )}
         </div>
       </div>
     </div>

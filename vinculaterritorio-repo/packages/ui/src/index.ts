@@ -1,3 +1,17 @@
+export {
+  APPEARANCE_BOOT_SCRIPT,
+  APPEARANCE_STORAGE_DENSITY,
+  APPEARANCE_STORAGE_THEME,
+  DEFAULT_DENSITY,
+  DEFAULT_THEME,
+  applyAppearance,
+} from "./foundation/appearance";
+export type { VtDensity, VtTheme } from "./foundation/appearance";
+export {
+  AppearanceProvider,
+  useAppearance,
+} from "./foundation/appearance-provider";
+
 export { Button } from "./components/button/button";
 export type { ButtonProps } from "./components/button/button";
 

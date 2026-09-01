@@ -10,7 +10,8 @@ import { Request, Response, NextFunction } from "express";
 import { randomUUID } from "crypto";
 import { createNamespace } from "cls-hooked";
 import type { RequestContext } from "@vt/contracts";
-import { SessionService } from "@vt/auth";
+import { SessionService, type VTSession } from "@vt/auth";
+import { isPlatformAdmin } from "../db/platform-admin.repository";
 
 export const requestContextNamespace = createNamespace<RequestContext>("request-context");
 
@@ -20,40 +21,47 @@ export class RequestContextMiddleware implements NestMiddleware {
 
   use(req: Request, res: Response, next: NextFunction) {
     const correlationId = randomUUID();
+    (req as any).correlationId = correlationId;
 
-    requestContextNamespace.run(() => {
-      try {
-        // Extraer cookie vt_sid
-        const cookie = req.headers.cookie ?? "";
-        const sidMatch = /vt_sid=([a-f0-9-]+)/.exec(cookie);
-        const sid = sidMatch?.[1];
+    const cookie = req.headers.cookie ?? "";
+    const sidMatch = /vt_sid=([a-f0-9-]+)/.exec(cookie);
+    const sid = sidMatch?.[1];
 
-        if (sid) {
-          const session = this.sessionService.getSession(sid);
-
-          if (session) {
-            const ctx: RequestContext = {
-              requestId: randomUUID(),
-              correlationId,
-              identityId: session.identityId,
-              membershipId: session.membershipId || "",
-              organizationId: session.organizationId || "",
-              displayName: session.displayName,
-              role: session.role || "",
-              scope: [],
-            };
-
-            requestContextNamespace.set("ctx", ctx);
-            (req as any).context = ctx;
-          }
-        }
-
-        (req as any).correlationId = correlationId;
-        next();
-      } catch (err) {
-        console.error("RequestContext middleware error:", err);
-        next();
+    const attach = (session?: VTSession, platformAdmin = false) => {
+      if (session) {
+        const ctx: RequestContext = {
+          requestId: randomUUID(),
+          correlationId,
+          identityId: session.identityId,
+          membershipId: session.membershipId ?? "",
+          organizationId: session.organizationId ?? "",
+          displayName: session.displayName,
+          role: session.role ?? "",
+          scope: [],
+          platformAdmin,
+        };
+        requestContextNamespace.run(() => {
+          requestContextNamespace.set("ctx", ctx);
+        });
+        (req as any).context = ctx;
       }
-    });
+      next();
+    };
+
+    if (!sid) {
+      attach();
+      return;
+    }
+
+    this.sessionService
+      .getSession(sid)
+      .then(async (session) => {
+        const platformAdmin = session ? await isPlatformAdmin(session.identityId) : false;
+        attach(session, platformAdmin);
+      })
+      .catch((err) => {
+        console.error("RequestContext middleware error:", err instanceof Error ? err.message : "unknown");
+        next();
+      });
   }
 }

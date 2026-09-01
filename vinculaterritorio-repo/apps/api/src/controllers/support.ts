@@ -9,6 +9,8 @@ import { UnauthorizedException } from "@nestjs/common";
 import type { Request } from "express";
 import type { RequestContext } from "@vt/contracts";
 import { resolveIdentity } from "../db/identity.repository";
+import { findActiveMembership, toContextOption } from "../db/membership.repository";
+import { findOrganization } from "../db/platform-admin.repository";
 
 type Row = Record<string, unknown>;
 
@@ -47,7 +49,33 @@ export async function domainCtx(req: Request): Promise<RequestContext> {
       },
     });
   }
-  return { ...ctx, identityId: resolved.vtIdentityId };
+  return { ...ctx, identityId: resolved.vtIdentityId, platformAdmin: ctx.platformAdmin };
+}
+
+/** Wire GET /session (y equivalentes): platformAdmin lo emite el servidor. */
+export async function sessionWire(ctx: RequestContext) {
+  const identity = await resolveIdentity(ctx.identityId);
+  const membership =
+    identity && ctx.membershipId
+      ? await findActiveMembership(identity.vtIdentityId, ctx.membershipId)
+      : null;
+  const acting =
+    ctx.platformAdmin && ctx.organizationId && !membership
+      ? await findOrganization(ctx.organizationId)
+      : null;
+  return {
+    identityId: ctx.identityId,
+    displayName: identity?.displayName ?? ctx.displayName ?? "",
+    activeContext: membership ? toContextOption(membership) : null,
+    platformAdmin: Boolean(ctx.platformAdmin),
+    actingOrganization: acting
+      ? {
+          organizationId: acting.organizationId,
+          organizationName: acting.legalName,
+          kind: acting.kind,
+        }
+      : null,
+  };
 }
 
 // T-07: requireTenant() se retiró — la exigencia de contexto activo vive en

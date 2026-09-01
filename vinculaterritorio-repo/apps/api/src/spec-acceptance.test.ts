@@ -12,9 +12,7 @@
  *  - Los audit_event generados QUEDAN: append-only (VT-SEC-AUD-001).
  *  - Ningún conteo global: aserciones por IDs del seed (51/52) o por RUN.
  *
- * it.fails ÚNICO restante: S-002/VT-IAM-RF-001 — provisioning pendiente T-10.
- * (El caso destil C-14/S-005 dejó de ser it.fails: R-1b implementa
- * need.create → SOLO representante_empresarial y aquí se exige como `it`.)
+ * Cero it.fails: S-002 JIT cubierto. (C-14/S-005: need.create solo industria.)
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -24,6 +22,7 @@ import { Pool } from "pg";
 import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
+import { resolveOrProvisionIdentity } from "./db/identity.repository";
 import {
   ORG_UNACH,
   ORG_ST_NUBLE,
@@ -39,6 +38,9 @@ import {
   MARIA_SUB,
   RODRIGO_SUB,
   CARLA_SUB,
+  MARIA_VT_IDENTITY,
+  RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 
 /** Marcador único de esta corrida: identifica las filas propias (minúsculas → filtro q=). */
@@ -68,7 +70,6 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
   const SID_CARLA = "beefbeef-0003-4000-8000-000000000003"; // gestor_institucional UBB
   const SID_MARIA_S003A = "beefbeef-0004-4000-8000-000000000004"; // S-003 revocada
   const SID_MARIA_S003B = "beefbeef-0005-4000-8000-000000000005"; // S-003 activate+audit
-  const SID_T10 = "beefbeef-0006-4000-8000-000000000006"; // S-002 sub desconocido
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -80,32 +81,30 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     baseUrl = `http://127.0.0.1:${address.port}`;
     sessionService = app.get(SessionService);
 
-    sessionService.registerFixture(SID_MARIA_UNACH, {
-      identityId: MARIA_SUB,
+    await sessionService.registerFixture(SID_MARIA_UNACH, {
+      identityId: MARIA_VT_IDENTITY,
       displayName: "María Fuentes",
       organizationId: ORG_UNACH,
       membershipId: MEMBERSHIP_MARIA_UNACH,
       role: "gestor_institucional",
     });
-    sessionService.registerFixture(SID_RODRIGO, {
-      identityId: RODRIGO_SUB,
+    await sessionService.registerFixture(SID_RODRIGO, {
+      identityId: RODRIGO_VT_IDENTITY,
       displayName: "Rodrigo Pérez",
       organizationId: ORG_AGRICOLA_LAS_VEGAS,
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
     });
-    sessionService.registerFixture(SID_CARLA, {
-      identityId: CARLA_SUB,
+    await sessionService.registerFixture(SID_CARLA, {
+      identityId: CARLA_VT_IDENTITY,
       displayName: "Carla Muñoz",
       organizationId: ORG_UBB,
       membershipId: MEMBERSHIP_CARLA_UBB,
       role: "gestor_institucional",
     });
     // S-003: sesiones SIN contexto (recién logueadas) — el activate es el sujeto.
-    sessionService.registerFixture(SID_MARIA_S003A, { identityId: MARIA_SUB, displayName: "María Fuentes" });
-    sessionService.registerFixture(SID_MARIA_S003B, { identityId: MARIA_SUB, displayName: "María Fuentes" });
-    // S-002 (it.fails): sesión como la dejaría el callback para un sub desconocido.
-    sessionService.registerFixture(SID_T10, { identityId: `google-oauth2|${RUN}-t10`, displayName: "" });
+    await sessionService.registerFixture(SID_MARIA_S003A, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
+    await sessionService.registerFixture(SID_MARIA_S003B, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
   });
 
   afterAll(async () => {
@@ -176,6 +175,15 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(body.error.code).toBe("VT_AUTH_REQUIRED");
     });
 
+    it("S-001: GET /auth/providers no exige sesión y no expone secretos", async () => {
+      const res = await get("/auth/providers");
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { mode?: string; jitProvisioning?: boolean };
+      expect(["google", "mock"]).toContain(body.mode);
+      const raw = JSON.stringify(body).toLowerCase();
+      expect(raw).not.toMatch(/gocspx|client_secret|gemini/);
+    });
+
     it("S-001/VT-US-0001: login fallido (state inválido en callback) NO crea filas person/vt_identity", async () => {
       // person y vt_identity no tienen RLS (identity.repository.ts:14-15):
       // el conteo como vt_app es legítimo y estable ante RLS.
@@ -199,30 +207,70 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
   // ────────────────────────────────────────────────────────── S-002
   describe("S-002 — Identidad canónica y vinculación", () => {
-    /**
-     * BRECHA DOCUMENTADA (no romper la suite): el provisioning del primer
-     * login (person + vt_identity + authentication_identity en UNA transacción,
-     * DDL 0001:19-37, ADR-045) NO existe todavía — es T-10. La sesión SID_T10
-     * simula lo que el callback deja hoy para un sub desconocido (sesión sin
-     * identidad canónica). La aserción expresa el comportamiento ESPERADO por
-     * la spec; hoy falla (0 filas) → it.fails deja la brecha visible.
-     * Al implementar T-10: reescribir con login OIDC real de sub nuevo + limpieza.
-     */
-    it.fails("S-002/VT-IAM-RF-001 — pendiente T-10: primer login de sub desconocido debería crear person+vt_identity (hoy NO las crea)", async () => {
-      // La sesión del sub desconocido existe (así la deja el callback hoy)…
-      const session = await get("/session", SID_T10);
-      expect(session.status).toBe(200);
+    it("S-002/VT-IAM-RF-001 — JIT crea person+vt_identity+authentication_identity; cero merge por email (ADR-045)", async () => {
+      const prev = process.env.AUTH_ALLOW_JIT_PROVISIONING;
+      process.env.AUTH_ALLOW_JIT_PROVISIONING = "true";
+      const subjectA = `${RUN}-t10-a`;
+      const subjectB = `${RUN}-t10-b`;
+      const email = `jit-${RUN}@invalid.test`;
 
-      // …y la spec exige identidad canónica provisionada. HOY: 0 filas.
-      const provisioned = await getPool().query(
-        `SELECT p.id
-           FROM authentication_identity ai
-           JOIN vt_identity vi ON vi.id = ai.vt_identity_id
-           JOIN person p ON p.id = vi.person_id
-          WHERE ai.provider = 'google-oauth2' AND ai.subject = $1`,
-        [`${RUN}-t10`],
-      );
-      expect(provisioned.rows).toHaveLength(1); // ← falla hasta T-10
+      try {
+        const first = await resolveOrProvisionIdentity(`google-oauth2|${subjectA}`, {
+          email,
+          name: "Persona JIT A",
+          emailVerified: true,
+        });
+        expect(first?.displayName).toBe("Persona JIT A");
+
+        const again = await resolveOrProvisionIdentity(`google-oauth2|${subjectA}`, {
+          email: "otro@invalid.test",
+          name: "No debe cambiar",
+        });
+        expect(again?.vtIdentityId).toBe(first?.vtIdentityId);
+        expect(again?.displayName).toBe("Persona JIT A");
+
+        const other = await resolveOrProvisionIdentity(`google-oauth2|${subjectB}`, {
+          email,
+          name: "Persona JIT B",
+        });
+        expect(other?.vtIdentityId).not.toBe(first?.vtIdentityId);
+
+        const rows = await getPool().query(
+          `SELECT provider, subject FROM authentication_identity
+            WHERE provider = 'google-oauth2' AND subject IN ($1, $2)
+            ORDER BY subject`,
+          [subjectA, subjectB],
+        );
+        expect(rows.rows).toHaveLength(2);
+      } finally {
+        const migrator = new Pool({
+          connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+          max: 1,
+        });
+        try {
+          await migrator.query(
+            `DELETE FROM authentication_identity
+              WHERE provider = 'google-oauth2' AND subject IN ($1, $2)`,
+            [subjectA, subjectB],
+          );
+          await migrator.query(
+            `DELETE FROM vt_identity WHERE id IN (
+               SELECT vi.id FROM vt_identity vi
+               JOIN person p ON p.id = vi.person_id
+               WHERE p.full_name IN ('Persona JIT A', 'Persona JIT B')
+                 AND NOT EXISTS (SELECT 1 FROM authentication_identity ai WHERE ai.vt_identity_id = vi.id)
+             )`,
+          );
+          await migrator.query(
+            `DELETE FROM person WHERE full_name IN ('Persona JIT A', 'Persona JIT B')
+               AND NOT EXISTS (SELECT 1 FROM vt_identity vi WHERE vi.person_id = person.id)`,
+          );
+        } finally {
+          await migrator.end();
+        }
+        if (prev === undefined) delete process.env.AUTH_ALLOW_JIT_PROVISIONING;
+        else process.env.AUTH_ALLOW_JIT_PROVISIONING = prev;
+      }
     });
   });
 

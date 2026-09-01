@@ -16,8 +16,24 @@ tags:
   - {name: needs, description: S-005/S-006/S-007}
   - {name: challenges, description: S-007}
   - {name: audit, description: S-008}
-  - {name: admin, description: "R-2 (OBJETIVO_SAAS) — mantenedor de membresías de la organización del contexto activo. Policy membership.manage: rol gestor_institucional | gestor_regional (PROPUESTA R-2 ratificable por el dueño; NO es P-05)"}
+  - {name: admin, description: "R-2 membresías de la org del contexto (membership.manage) y C-16 capacidad de plataforma (platform.admin). NO es un 4º membership.role."}
+  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-conteos). PROPUESTA. No es warehouse M10."}
 paths:
+  /auth/providers:
+    get:
+      tags: [session]
+      summary: Modo del IdP (google | mock) para la pantalla de ingreso — sin secretos
+      responses:
+        "200":
+          description: mode=google (OIDC accounts.google.com) o mock (loopback)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mode]
+                properties:
+                  mode: {type: string, enum: [google, mock]}
+                  jitProvisioning: {type: boolean}
   /auth/login:
     get:
       tags: [session]
@@ -143,6 +159,56 @@ paths:
       responses:
         "201": {description: Challenge draft creado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
         "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /needs/{id}/documents:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [needs]
+      summary: "Adjuntar documento a la necesidad (GD-1a, orden del dueño 01-09). Almacenamiento PostgreSQL bytea bajo RLS del tenant (0007); APPEND-ONLY en VS-01 (sin update/delete — retiro/versionado es decisión futura del dueño). Alimenta la estructuración IA (GD-1b)"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: "Máx 10 MiB. MIME admitidos: application/pdf, text/plain, text/markdown, image/png, image/jpeg"}
+          application/json:
+            schema:
+              type: object
+              required: [fileName, mimeType, contentBase64]
+              description: Fallback para clientes sin multipart
+              properties:
+                fileName: {type: string}
+                mimeType: {type: string, enum: [application/pdf, text/plain, text/markdown, image/png, image/jpeg]}
+                contentBase64: {type: string, format: byte}
+      responses:
+        "201": {description: "Adjuntado (audita DocumentAttached; detail sin file_name — puede llevar PII). Nunca devuelve content", content: {application/json: {schema: {$ref: "#/components/schemas/FileAssetMeta"}}}}
+        "400": {description: "MIME fuera de la whitelist, archivo vacío o >10 MiB — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    get:
+      tags: [needs]
+      summary: Documentos de la necesidad (metadatos; jamás content)
+      responses:
+        "200": {description: Lista cronológica, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/FileAssetMeta"}}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /needs/{id}/documents/{docId}/content:
+    get:
+      tags: [needs]
+      summary: "Descarga de los bytes del documento (Content-Disposition attachment; valida pertenencia doc→need). Doc ajeno/inexistente → 404 indistinguible (B3 §33)"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: docId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Bytes con el mime_type original
+          content:
+            application/pdf: {schema: {type: string, format: binary}}
+            text/plain: {schema: {type: string}}
+            text/markdown: {schema: {type: string}}
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+        "404": {$ref: "#/components/responses/NotFound"}
   /challenges:
     get:
       tags: [challenges]
@@ -210,6 +276,104 @@ paths:
       responses:
         "200": {description: Coincidencias, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/PersonOption"}}}}}
         "400": {description: q ausente o menor a 2 caracteres — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/memberships/{id}/role:
+    patch:
+      tags: [admin]
+      summary: Cambiar role (catálogo de 3). UNIQUE identidad-org-rol → 409. No se inventan roles (P-26)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [role], properties: {role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
+      responses:
+        "200": {description: Rol actualizado, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "409": {description: "Propio contexto, mismo rol o UNIQUE — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/platform:
+    get:
+      tags: [admin]
+      summary: Estado del puesto de plataforma (claimed / youAreAdmin). Sesión requerida; sin PII
+      responses:
+        "200": {description: Estado, content: {application/json: {schema: {type: object, required: [claimed, youAreAdmin, count], properties: {claimed: {type: boolean}, youAreAdmin: {type: boolean}, count: {type: integer}}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /admin/platform/actions/claim:
+    post:
+      tags: [admin]
+      summary: Si la tabla está vacía, esta identidad reclama el puesto (C-16). No merge por email
+      responses:
+        "200": {description: Sesión con platformAdmin true, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "409": {description: Ya hay administrador — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/organizations:
+    get:
+      tags: [admin]
+      summary: Organizaciones para act-as (solo platform.admin)
+      responses:
+        "200": {description: Lista id + nombre + kind, content: {application/json: {schema: {type: array, items: {type: object, required: [organizationId, organizationName, kind], properties: {organizationId: {type: string, format: uuid}, organizationName: {type: string}, kind: {type: string}}}}}}}
+        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/organizations/{id}/actions/act-as:
+    post:
+      tags: [admin]
+      summary: Actuar en una org sin inventar membership.role. Org resuelta en servidor (ADR-026)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Sesión con actingOrganization, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /admin/persons/directory:
+    get:
+      tags: [admin]
+      summary: Directorio de personas (incl. deshabilitadas) — platform.admin
+      responses:
+        "200": {description: "Lista personId fullName deactivated", content: {application/json: {schema: {type: array, items: {type: object, required: [personId, vtIdentityId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, vtIdentityId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}}
+  /admin/persons/{id}/actions/deactivate:
+    post:
+      tags: [admin]
+      summary: Deshabilitar una persona (no a sí mismo). Bloquea login
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Persona deshabilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
+        "409": {description: Ya deshabilitada o es el actor, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/persons/{id}/actions/reactivate:
+    post:
+      tags: [admin]
+      summary: Volver a habilitar una persona
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Persona habilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
+  /indicators/snapshot:
+    get:
+      tags: [indicators]
+      summary: Snapshot operacional del contexto activo — no warehouse (VT-INT-BI-001)
+      responses:
+        "200":
+          description: Indicadores M-xx con numerador denominador ventana frescura propuesta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, propuesta, aviso, ventana, indicators]
+                properties:
+                  kind: {type: string, enum: [operacional]}
+                  propuesta: {type: boolean}
+                  aviso: {type: string}
+                  ventana:
+                    type: object
+                    required: [tipo, desde, hasta]
+                    properties:
+                      tipo: {type: string, enum: [mes]}
+                      desde: {type: string, format: date-time}
+                      hasta: {type: string, format: date-time}
+                  indicators:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, numerador, propuesta, nCelda, estado]
+                      properties:
+                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08]}
+                        numerador: {type: number}
+                        denominador: {type: number, nullable: true}
+                        propuesta: {type: boolean}
+                        nCelda: {type: integer}
+                        estado: {type: string, enum: [CALCULABLE-VS01]}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: Sin contexto, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /audit/{subjectType}/{subjectId}:
     get:
       tags: [audit]
@@ -251,6 +415,15 @@ components:
         identityId: {type: string, description: "uuid canónico de vt_identity. TRANSICIÓN (CB2-3, G-T-03): hasta que T-10 implemente el provisioning S-002, en dev viaja el sub del IdP (no uuid); el formato uuid es exigible desde T-10"}
         displayName: {type: string}
         activeContext: {$ref: "#/components/schemas/ContextOption"}
+        platformAdmin: {type: boolean, description: "C-16. Capacidad de plataforma emitida por el servidor; no es membership.role"}
+        actingOrganization:
+          type: object
+          nullable: true
+          description: Act-as de plataforma (org en sesión, sin membresía inventada)
+          properties:
+            organizationId: {type: string, format: uuid}
+            organizationName: {type: string}
+            kind: {type: string}
     ContextOption:
       type: object
       required: [membershipId, organizationId, organizationName, role]
@@ -330,6 +503,16 @@ components:
       properties:
         vtIdentityId: {type: string, format: uuid, description: Valor que espera POST /admin/memberships}
         fullName: {type: string}
+    FileAssetMeta:
+      type: object
+      description: "Metadatos de un documento adjunto a la necesidad (GD-1a; DDL 0007 file_asset). El content solo viaja por /documents/{docId}/content"
+      required: [id, fileName, mimeType, sizeBytes, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        fileName: {type: string, description: "Puede llevar PII: nunca entra a audit_event.detail (privacidad.md §2.2)"}
+        mimeType: {type: string, enum: [application/pdf, text/plain, text/markdown, image/png, image/jpeg]}
+        sizeBytes: {type: integer, minimum: 1, maximum: 10485760}
+        createdAt: {type: string, format: date-time}
     AuditEvent:
       type: object
       description: "Vista de negocio del evento. CB2-7/G-T-03: NO transporta identidad del actor en el wire (actorDisplayName retirado; actor_identity queda en la fila PG para peritaje con permisos propios)"

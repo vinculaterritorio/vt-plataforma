@@ -39,6 +39,11 @@ export default defineConfig({
         ...process.env,
         PORT: "3001",
         NODE_ENV: "development",
+        AUTH0_DOMAIN: "http://127.0.0.1:9090",
+        AUTH0_CLIENT_ID: "vt-local-dev",
+        AUTH0_CLIENT_SECRET: "vt-local-dev-secret",
+        OIDC_REDIRECT_URI: "http://localhost:3001/api/v1/auth/callback",
+        VT_AI_PROVIDER: "mock",
       },
     },
     {

@@ -16,11 +16,37 @@ export interface ContextOption {
   lastUsed?: boolean;
 }
 
+export interface ActingOrganization {
+  organizationId: string;
+  organizationName: string;
+  kind: string;
+}
+
 export interface Session {
   identityId: string;
   displayName: string;
   /** El servidor emite null explícito hasta que se active una membresía (CU-3). */
   activeContext?: ContextOption | null;
+  /** Capacidad de plataforma (C-16). La emite el servidor; no es un rol. */
+  platformAdmin?: boolean;
+  /** Act-as: org en sesión sin membresía inventada. */
+  actingOrganization?: ActingOrganization | null;
+}
+
+/** Tenant de trabajo: membresía activa o act-as de plataforma. */
+export function workingOrganization(session: Session | null | undefined): {
+  organizationId: string;
+  organizationName: string;
+  role?: string;
+} | null {
+  if (session?.activeContext) return session.activeContext;
+  if (session?.actingOrganization) {
+    return {
+      organizationId: session.actingOrganization.organizationId,
+      organizationName: session.actingOrganization.organizationName,
+    };
+  }
+  return null;
 }
 
 /**

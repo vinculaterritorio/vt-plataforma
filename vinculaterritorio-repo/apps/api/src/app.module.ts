@@ -16,6 +16,9 @@ import { NeedsController } from "./controllers/needs.controller";
 import { ChallengesController } from "./controllers/challenges.controller";
 import { AuditController } from "./controllers/audit.controller";
 import { AdminMembershipsController } from "./controllers/admin-memberships.controller";
+import { PlatformAdminController } from "./controllers/platform-admin.controller";
+import { IndicatorsController } from "./controllers/indicators.controller";
+import { DocumentsController } from "./controllers/documents.controller";
 import { DomainError } from "@vt/contracts";
 
 /**
@@ -28,6 +31,9 @@ const STATUS_TO_CODE: Record<number, string> = {
   403: "VT_AUTH_FORBIDDEN",
   404: "VT_NOT_FOUND",
   409: "VT_CONFLICT",
+  // GD1a-H2: payload sobre el límite → código del CONTRATO (el enum del
+  // OpenAPI no tiene PAYLOAD_TOO_LARGE; no se inventan códigos).
+  413: "VT_VALIDATION_FAILED",
 };
 
 @Catch()
@@ -108,6 +114,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     AuditController,
     // R-2: mantenedor de membresías de la org del contexto (membership.manage).
     AdminMembershipsController,
+    PlatformAdminController,
+    IndicatorsController,
+    // GD-1a: documentos adjuntos a la necesidad (file_asset, 0007).
+    DocumentsController,
   ],
   providers: [
     // T-07: PolicyGuard registrado GLOBAL de verdad (antes era provider muerto).

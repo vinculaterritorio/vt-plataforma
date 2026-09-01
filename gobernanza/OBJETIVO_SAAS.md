@@ -13,11 +13,12 @@ Ejecución encadenada sin pausas: cada módulo abre al cerrar el anterior (o en 
 | R-1 | **Autorización real por rol** (T-07) | Migración 0004 + PolicyGuard fail-closed; sin diferenciar ingreso vs estructura | **Cerrado** G-T-07 / L-062 |
 | **R-1b** | **Ingreso = industria** (destil C1 L35) | `need.create` solo `representante_empresarial`; UI: Rodrigo registra, María estructura, Carla no origina | **Cerrado** G-R-1b / L-069 |
 | R-2 | **Mantenedor de membresías** | API CRUD membresías | **Cerrado** G-R-2 / L-067; UI pendiente |
-| R-3 | **Alta de organizaciones + provisioning** (T-10 parcial) | Callback crea person+vt_identity+authentication_identity (S-002, UNIQUE provider/subject, sin merge email); alta de organización = función de operador de plataforma (PROPUESTA: flag en seed hasta P-05) | tras R-2 |
+| R-3 | **Alta de organizaciones + provisioning** (T-10) | Callback JIT person+vt_identity+authentication_identity (S-002, UNIQUE provider/subject, sin merge email). Alta de org = operador (R-2 UI / P-05). | **JIT cerrado** G-R-4 / L-071; alta de org sigue pendiente |
 | T-05 | Tests honestos | Purga expect(true) restantes + e2e org-andes (CB2-2) + suites muertas + packages/ui deps | tras R-2 (paralelizable en apps/web) |
-| T-08/T-09 | Panel IA HITL + conversión/historial UI | Pantallas sobre endpoints ya probados | siguientes |
+| T-08/T-09 | Panel IA HITL + conversión/historial UI | Pantallas sobre endpoints ya probados. Proveedor: Gemini 2.5 Flash (cuota AI Studio) cuando hay `GEMINI_API_KEY`; vitest/e2e usan derivador local (`VT_AI_PROVIDER=mock`). | HITL UI cerrado L-060-T08; **provider real** G-R-4 / L-071 (falta clave del dueño) |
 | T-11/T-12 | Tanda 1 cierre + higiene/CI/vercel.json | Badge, axe, gitignore artefactos, check-boundaries win32, CI (gate cross-tenant BLOQUEADO P-11/P-12) | T-11 entregado (127/127, CONTRA en curso); T-12 parcial en curso |
-| R-4 | **Login institucional real (A6-prep)** | Lo construible SIN tenant Auth0: verificación de firma vía JWKS (jwks_uri del discovery; el mock ya lo expone), config fail-loud (CB-4: staging mal configurado NO acepta tokens sin firma), retiro de skipValidation fuera de dev estricto. El alta del tenant Auth0 DV y sus credenciales = HUMANO (A6). Sin esto el «login institucional real» de PROMPT_NUBLE no cierra | tras R-2 |
+| R-4 | **Login institucional real (A6-prep)** | Google OIDC (discovery + JWKS). Mock solo loopback. Auth0 tenant = HUMANO (A6). | **Cerrado** G-R-4 / L-071 (Google; A6 Auth0 sigue humano) |
+| GD-1 | **Gestión documental de la necesidad** | a) `file_asset` en PG bajo RLS (no S3): adjuntar/listar/descargar; b) esos bytes alimentan Gemini — GD-1b | **GD-1a EN CURSO** |
 
 ## Lo que NO se inventa (sigue siendo humano)
 P-05 (matriz de permisos ST/admin — R-1/R-2 usan la regla honesta documentada y dejan la diferenciación como PROPUESTA) · **P-26** (cómo entran GORE/CORFO/SERCOTEC) · A6 (Auth0 real) · P-25 (host PG prod; store sesión durable sin Redis) · H-2 (rotar secret Google).

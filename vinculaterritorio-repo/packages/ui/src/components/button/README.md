@@ -1,94 +1,64 @@
 # Button
 
-Componente de botón interactivo con estados completos y dos densidades.
+Átomo de acción. Cerrado contra Tanda 0: tokens de `packages/ui/src/styles/tokens.css`, tema vía `data-vt-theme`, densidad vía `--vt-density-*`.
 
-## Uso
+## Úsalo cuando…
 
-```tsx
-import { Button } from "@vt/ui/button";
+- Disparas una acción (guardar, enviar, pedir asistencia, descartar).
+- Necesitas jerarquía: primario (una por bloque), secundario, terciario.
+- El control debe respetar comfortable / compact y claro / oscuro del documento.
 
-export function Example() {
-  return (
-    <>
-      <Button>Primary</Button>
-      <Button variant="secondary">Secondary</Button>
-      <Button variant="tertiary">Tertiary</Button>
-      <Button size="compact">Compact</Button>
-      <Button loading>Loading...</Button>
-      <Button disabled>Disabled</Button>
-    </>
-  );
-}
-```
+## No lo uses para…
+
+- Navegación a otra vista: usa un `<a>` (o el enlace real de la celda de título en tablas).
+- Confirmar lo irreversible: el modal es el que confirma; el Button solo dispara.
+- Acción destructiva sin icono + texto: bloqueado por P-20 (Lucide). No hay variante `destructive` todavía.
+- Decidir tema por `prefers-color-scheme` o persistir densidad en el perfil (P-17 / P-18).
+- Pintar cifras o conteos en el `children` (no es KPI; un número visible necesita M-xx).
 
 ## Variantes
 
 | Variante | Uso |
 |----------|-----|
-| `primary` | Acción principal; atrae la atención. Usa `--vt-sem-int-*` (azul marca). |
-| `secondary` | Acción secundaria; borde de control. Usa `--vt-sem-int-subtle-*` + borde. |
-| `tertiary` | Acción terciaria o de texto; máxima ligereza. Color de enlace. |
+| `primary` | Una acción principal del bloque. `--vt-sem-int-*`. |
+| `secondary` | Acción alternativa. Superficie sutil + `--vt-sem-border-control`. |
+| `tertiary` | Acción de menor peso **sin borde** (texto). Color de enlace. |
 
-**No usar:** destructivo/peligroso sin iconografía (bloqueado por P-20). Pendiente Lucide.
+TBD: ¿variante destructiva cuando P-20 ratifique iconos? El handoff PLAN pide cuatro variantes; sin glifo el color sería el único portador.
 
 ## Densidades
 
-| Densidad | Altura | Caso de uso |
-|----------|--------|------------|
-| `comfortable` | 40px | Escritorio y tablets; espacios amplios. |
-| `compact` | 32px | Espacios reducidos. En móvil (<768px) fuerza 44px mínimo para accesibilidad táctil. |
+| `size` | Cómo se resuelve |
+|--------|------------------|
+| `comfortable` (default) | Hereda `--vt-density-control` del documento. Si `<html>` es compact, este size **no** fuerza 40px (Tanda 0 no define reset comfortable). |
+| `compact` | `data-vt-density="compact"` **en el botón** (32px). No escribe perfil. |
+
+Bajo 767px los tokens fuerzan control ≥44px también en compact (cubre 390). En 1440 y 1024 el átomo no cambia de layout. P-18 sigue abierta (default de usuario nuevo).
+
+`type` por defecto es `button`. Un submit de formulario se pide explícito (`type="submit"`).
+
+## Tipografía
+
+`--vt-font-ui` (Libre Franklin). Comfortable: 13 (label). Compact: 12.5 (caption).
+
+TBD: ¿la escala del README de handoff (label 13 vs 13.5 de la referencia `.dc.html`) debe ser token `--vt-type-*`? No se inventó capa 3.
 
 ## Estados
 
-Todos implementados y verificados:
+- **rest / hover / active** — `--vt-sem-int-*` / `subtle-*`.
+- **focus-visible** — `outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring); outline-offset: var(--vt-ring-offset)`. Nunca se suprime. En `overflow: hidden` el consumidor añade `.vt-focus-inset`.
+- **disabled** — `--vt-sem-int-disabled-*`. Sin opacidad extra (rompería el contraste medido).
+- **loading** — `aria-busy`, deshabilitado, glifo CSS + el texto del children (el color no va solo).
 
-- **rest:** estado base.
-- **hover:** cambio de fondo; indica interactividad.
-- **active:** presecionado; feedback visual inmediato.
-- **focus-visible:** anillo de 2px con offset 2px; obligatorio para teclado.
-- **disabled:** opacidad reducida; cursor no-permitido; no responde a clicks.
-- **loading:** spinner giratorio + disabled automático.
-
-## Accesibilidad
-
-- ✅ WCAG 2.2 AA: todos los estados cumplen 4.5:1 (texto), 3:1 (bordes).
-- ✅ Anillo de foco nunca suprimido; offset 2px fuera del botón.
-- ✅ Operable por teclado: Tab, Enter, Space.
-- ✅ Móvil: objetivos táctiles ≥44px bajo 768px (regla WCAG).
-- ✅ `prefers-reduced-motion: reduce` respetado.
-- ✅ Cero literales de color; solo variables de tokens (`--vt-sem-*`).
+TBD: el giro del glifo usa `--vt-motion-slow` (250ms). ¿Un spinner continuo puede superar 250ms? No se inventó 1s.
 
 ## Temas
 
-Automáticos según preferencia del sistema (`prefers-color-scheme`):
-- **Claro:** contrastes verificados sobre canvas `#ffffff` (L-022).
-- **Oscuro:** contrastes verificados sobre canvas `#111316` (L-022).
-
-Ambos temas pasan **39/39 pares AA** en `check:contrast`.
+Siguen `data-vt-theme` en `<html>` (`AppearanceProvider`). P-17 abierta: no se lee `prefers-color-scheme`.
 
 ## Verificación
 
 ```bash
-# Tests de accesibilidad + axe + interactividad
 pnpm --dir packages/ui test
-
-# Verificar contraste de tokens en ambos temas
 pnpm run check:contrast
 ```
-
-## Regla de uso
-
-### Úsalo cuando…
-- Necesitas disparar una acción (enviar, guardar, borrar, navegar).
-- El flujo requiere jerarquía visual (primario destaca; secundario/terciario son opcionales).
-- El espacio es reducido (compact, 32px).
-
-### No lo uses para…
-- Texto enlazado (usa `<a>`).
-- Acciones sin confirmación (usa Modal si es destructivo).
-- Paginación simple (usa números / prev-next directos).
-
-## Próximas fases
-
-- **Tanda 1:** Input, Textarea, Select, Checkbox, Radio, Status Badge (heredan lenguaje de estados de Button).
-- **P-20 (abierto):** Iconografía Lucide → desbloquea ícono+badge en todas las variantes.

@@ -1,18 +1,19 @@
 /**
- * Challenges page — placeholder for S-007
- * T-04: el Shell lo provee (protected)/layout.tsx — no se duplica aquí.
+ * Desafíos — S-007. Lista GET /challenges del tenant del contexto.
  */
 
 'use client';
 
+import { ChallengesList } from '@/components/ChallengesList';
 import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
 
 export default function ChallengesPage() {
   const { session, loading } = useSession();
 
   if (loading) {
-    return <div className={styles.loading}>Cargando desafíos...</div>;
+    return <div className={styles.loading}>Cargando desafíos…</div>;
   }
 
   if (!session) {
@@ -23,23 +24,33 @@ export default function ChallengesPage() {
     );
   }
 
+  const org = workingOrganization(session);
+  if (!org) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <h1 className={styles.title}>Desafíos</h1>
+          <p className={styles.subtitle}>
+            Elige un contexto con «Elegir contexto» para ver los desafíos de tu
+            organización.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <div className={styles.header}>
         <p className={styles.breadcrumb}>
-          {session.activeContext
-            ? `${session.activeContext.organizationName} · Desafíos`
-            : 'Desafíos'}
+          {`${org.organizationName} · Desafíos`}
         </p>
         <h1 className={styles.title}>Desafíos</h1>
         <p className={styles.subtitle}>
-          Desafíos creados a partir de necesidades estructuradas.
+          Nacen de una necesidad convertida. Guardar un borrador no publica.
         </p>
       </div>
-
-      <div className={styles.empty}>
-        <p>Funcionalidad disponible próximamente</p>
-      </div>
+      <ChallengesList />
     </div>
   );
 }
