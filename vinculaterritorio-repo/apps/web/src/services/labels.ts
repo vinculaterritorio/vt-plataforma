@@ -58,6 +58,8 @@ const AUDIT_LABEL: Record<string, string> = {
   MembershipRevoked: "Membresía revocada",
   MembershipReactivated: "Membresía reactivada",
   MembershipRoleChanged: "Rol de membresía cambiado",
+  DocumentAttached: "Documento adjunto",
+  OrganizationCreated: "Organización dada de alta",
 };
 
 export function auditEventLabel(eventType: string): string {

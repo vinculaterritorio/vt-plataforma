@@ -189,4 +189,45 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     const denied = await post("/admin/platform/actions/claim", SID_CARLA);
     expect(denied.status).toBe(409);
   });
+
+  it("(7) alta de organización: 201, aparece en lista, sin membresía inventada", async () => {
+    const denied = await post("/admin/organizations", SID_RODRIGO, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "empresa",
+    });
+    expect(denied.status).toBe(403);
+
+    const bad = await post("/admin/organizations", SID_MARIA, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "gore",
+    });
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(await bad.json())).not.toMatch(/gore|super_admin/i);
+
+    const res = await post("/admin/organizations", SID_MARIA, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "empresa",
+    });
+    expect(res.status).toBe(201);
+    const created = (await res.json()) as {
+      organizationId: string;
+      organizationName: string;
+      kind: string;
+    };
+    expect(created.organizationName).toBe("Cooperativa Ñuble Sur");
+    expect(created.kind).toBe("empresa");
+
+    const listed = (await (await get("/admin/organizations", SID_MARIA)).json()) as {
+      organizationId: string;
+    }[];
+    expect(listed.map((o) => o.organizationId)).toContain(created.organizationId);
+
+    await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [
+      created.organizationId,
+    ]);
+    await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [
+      created.organizationId,
+    ]);
+    await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.organizationId]);
+  });
 });

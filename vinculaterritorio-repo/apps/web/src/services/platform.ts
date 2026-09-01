@@ -36,6 +36,13 @@ export function listOrganizations(): Promise<PlatformOrganization[]> {
   return apiClient.get<PlatformOrganization[]>("/admin/organizations");
 }
 
+export function createOrganization(input: {
+  legalName: string;
+  kind: "universidad" | "empresa" | "estado" | "operador";
+}): Promise<PlatformOrganization> {
+  return apiClient.post<PlatformOrganization>("/admin/organizations", input);
+}
+
 export function actAsOrganization(organizationId: string): Promise<Session> {
   return apiClient.post<Session>(
     `/admin/organizations/${organizationId}/actions/act-as`,

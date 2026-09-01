@@ -8,5 +8,10 @@ export default defineConfig({
       "@vt/auth": resolve(__dirname, "../../packages/auth/src/index.ts"),
     },
   },
-  test: { include: ["src/**/*.test.ts"] },
+  test: {
+    include: ["src/**/*.test.ts"],
+    // PG compartido: deshabilitar/habilitar persona en C-16 no puede correr
+    // en paralelo con búsquedas R-2 de la misma fila.
+    fileParallelism: false,
+  },
 });

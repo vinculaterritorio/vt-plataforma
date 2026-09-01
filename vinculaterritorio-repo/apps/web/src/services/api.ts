@@ -57,6 +57,22 @@ class ApiClient {
     });
   }
 
+  async postForm<T>(path: string, form: FormData): Promise<T> {
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      method: 'POST',
+      body: form,
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      const errorData = (await response.json()) as ApiError;
+      const error = new Error(errorData.error.message);
+      (error as { code?: string; status?: number }).code = errorData.error.code;
+      (error as { code?: string; status?: number }).status = response.status;
+      throw error;
+    }
+    return response.json() as Promise<T>;
+  }
+
   async patch<T>(path: string, body?: unknown): Promise<T> {
     return this.request<T>(path, {
       method: 'PATCH',

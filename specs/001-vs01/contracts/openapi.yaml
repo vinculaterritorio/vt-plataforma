@@ -308,6 +308,33 @@ paths:
       responses:
         "200": {description: Lista id + nombre + kind, content: {application/json: {schema: {type: array, items: {type: object, required: [organizationId, organizationName, kind], properties: {organizationId: {type: string, format: uuid}, organizationName: {type: string}, kind: {type: string}}}}}}}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    post:
+      tags: [admin]
+      summary: Alta de organización (R-3 residual). Solo platform.admin. No siembra GORE/CORFO/SERCOTEC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [legalName, kind]
+              properties:
+                legalName: {type: string, minLength: 2, maxLength: 200}
+                kind: {type: string, enum: [universidad, empresa, estado, operador]}
+      responses:
+        "201":
+          description: Organización creada (sin membresía inventada)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizationId, organizationName, kind]
+                properties:
+                  organizationId: {type: string, format: uuid}
+                  organizationName: {type: string}
+                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
+        "400": {description: Nombre o tipo inválido — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /admin/organizations/{id}/actions/act-as:
     post:
       tags: [admin]

@@ -7,6 +7,7 @@
 
 import { NeedsList } from '@/components/NeedsList';
 import { useSession } from '@/contexts/SessionContext';
+import { canRegisterNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
 
@@ -49,7 +50,7 @@ export default function NeedsPage() {
         <h1 className={styles.title}>Necesidades</h1>
       </div>
 
-      <NeedsList />
+      <NeedsList canRegister={canRegisterNeed(org.role, session.platformAdmin)} />
     </div>
   );
 }

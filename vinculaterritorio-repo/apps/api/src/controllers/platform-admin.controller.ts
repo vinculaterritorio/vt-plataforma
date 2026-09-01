@@ -7,21 +7,26 @@ import {
   Get,
   Post,
   Param,
+  Body,
   Req,
   HttpCode,
   Inject,
   ForbiddenException,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from "@nestjs/common";
 import { Request } from "express";
 import { SessionService, withTx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { requireCtx, sessionWire, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
+import { registrarEvento } from "../modules/audit/audit.service";
 import {
   claimPlatformAdmin,
   countPlatformAdmins,
+  createOrganization,
+  isOrgKind,
   isPlatformAdmin,
   listOrganizations,
   listPersonsAll,
@@ -104,6 +109,56 @@ export class PlatformAdminController {
         organizationName: o.legalName,
         kind: o.kind,
       }));
+    });
+  }
+
+  /**
+   * Alta de tenant (R-3 residual). No siembra GORE/CORFO/SERCOTEC.
+   * organizationId nace en servidor. No inventa membresía.
+   */
+  @Post("organizations")
+  @HttpCode(201)
+  @RequirePolicy("platform.admin")
+  async createOrg(
+    @Body() body: { legalName?: string; kind?: string },
+    @Req() req: Request,
+  ) {
+    const legalName = String(body?.legalName ?? "").trim();
+    const kind = String(body?.kind ?? "").trim();
+    if (legalName.length < 2 || legalName.length > 200) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: "Indica el nombre legal de la organización (entre 2 y 200 caracteres).",
+          correlationId: cid(req),
+        },
+      });
+    }
+    if (!isOrgKind(kind)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    const ctx = await domainCtx(req);
+    return withTx(async (tx) => {
+      const org = await createOrganization(tx, { legalName, kind });
+      const auditCtx = { ...ctx, organizationId: org.organizationId };
+      await registrarEvento(tx, auditCtx, {
+        eventType: "OrganizationCreated",
+        subjectType: "organization",
+        subjectId: org.organizationId,
+        detail: { organizationId: org.organizationId, kind },
+      });
+      return {
+        organizationId: org.organizationId,
+        organizationName: org.legalName,
+        kind: org.kind,
+      };
     });
   }
 

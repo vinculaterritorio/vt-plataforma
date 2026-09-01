@@ -1,10 +1,10 @@
 {
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-01 (L-077: snapshot operacional C-17; no es M10)",
-  "modulo_en_curso": "Módulo A: Súper Admin USABLE (C-16) — Frontend UI para claim + /admin/persons + /admin/memberships + act-as (Backend ✅, L-076)",
-  "fase_actual": "FASE B (continuación) — Módulo A (C-16 frontend) en ejecución; A6 Auth0 humano",
-  "estado_fase": "en_ejecucion",
-  "bounded_loop_iteracion": 1,
+  "modulo_en_curso": "Módulo A: Súper Admin COMPLETO (C-16) — Backend ✅ + Frontend ✅ (claim, /admin/persons, /admin/memberships, act-as, SideNav) | L-080",
+  "fase_actual": "FASE B (continuación) — Módulo A operacional; próximo: GD-1a (file_asset UI) o S-010 (BI live)",
+  "estado_fase": "modulo_a_completo",
+  "bounded_loop_iteracion": 2,
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
     "id": "G-R-4",

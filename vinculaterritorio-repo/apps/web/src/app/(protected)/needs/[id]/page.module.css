@@ -179,6 +179,19 @@
   font-style: italic;
 }
 
+.fileLabel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.fileLabel input[type="file"] {
+  min-height: var(--vt-density-control);
+}
+
 .details {
   margin: 0;
   padding: 0;

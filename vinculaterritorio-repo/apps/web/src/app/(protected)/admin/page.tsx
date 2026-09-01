@@ -6,9 +6,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@vt/ui';
+import { Button, Input, Select } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
-import { listOrganizations, type PlatformOrganization } from '@/services/platform';
+import {
+  createOrganization,
+  listOrganizations,
+  type PlatformOrganization,
+} from '@/services/platform';
 import styles from '../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../needs/[id]/page.module.css';
@@ -17,7 +21,11 @@ export default function PlatformAdminPage() {
   const { session, loading, actAsOrganization } = useSession();
   const [orgs, setOrgs] = useState<PlatformOrganization[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [legalName, setLegalName] = useState('');
+  const [kind, setKind] = useState<'universidad' | 'empresa' | 'estado' | 'operador'>('empresa');
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     if (!session?.platformAdmin) return;
@@ -55,7 +63,8 @@ export default function PlatformAdminPage() {
         <h1 className={styles.title}>Plataforma</h1>
         <p className={formStyles.caption}>
           Capacidad de operación del SaaS, no un cuarto rol territorial. Actuar
-          en una organización no inventa membresía. Guardar no publica.
+          en una organización no inventa membresía. El alta de tenant no siembra
+          GORE, CORFO ni SERCOTEC. Guardar no publica.
         </p>
       </div>
 
@@ -70,6 +79,76 @@ export default function PlatformAdminPage() {
           {error}
         </div>
       )}
+      {notice && (
+        <p className={formStyles.notice} role="status">
+          {notice}
+        </p>
+      )}
+
+      <form
+        className={formStyles.form}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setCreating(true);
+          setError(null);
+          setNotice(null);
+          try {
+            const created = await createOrganization({ legalName, kind });
+            setOrgs((prev) =>
+              [...prev, created].sort((a, b) =>
+                a.organizationName.localeCompare(b.organizationName, 'es'),
+              ),
+            );
+            setLegalName('');
+            setNotice(
+              `${created.organizationName} quedó dada de alta. Actúa en ella y asigna membresías. No se publica nada.`,
+            );
+          } catch (err) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : 'No se pudo dar de alta la organización.',
+            );
+          } finally {
+            setCreating(false);
+          }
+        }}
+      >
+        <Input
+          id="org-legal-name"
+          label="Nombre legal"
+          value={legalName}
+          onChange={(e) => setLegalName(e.target.value)}
+          maxLength={200}
+          required
+        />
+        <Select
+          id="org-kind"
+          label="Tipo"
+          value={kind}
+          onChange={(e) =>
+            setKind(e.target.value as 'universidad' | 'empresa' | 'estado' | 'operador')
+          }
+          options={[
+            { value: 'universidad', label: 'Universidad' },
+            { value: 'empresa', label: 'Empresa' },
+            { value: 'estado', label: 'Estado' },
+            { value: 'operador', label: 'Operador' },
+          ]}
+        />
+        <div className={formStyles.actions}>
+          <Button type="submit" loading={creating}>
+            Dar de alta organización
+          </Button>
+        </div>
+      </form>
+
+      {orgs.length === 0 ? (
+        <p className={styles.subtitle}>
+          No hay organizaciones. Da de alta la primera para poder actuar en un
+          tenant.
+        </p>
+      ) : null}
 
       <div className={listStyles.list}>
         <table className={listStyles.table}>

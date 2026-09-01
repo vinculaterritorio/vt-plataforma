@@ -19,6 +19,12 @@ import {
 } from '@/services/needs';
 import { getAuditLog } from '@/services/audit';
 import type { AuditEvent } from '@/services/audit';
+import {
+  attachNeedDocument,
+  downloadNeedDocument,
+  listNeedDocuments,
+  type NeedDocument,
+} from '@/services/documents';
 import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/labels';
 import { Badge } from '@/components/Badge';
 import { useSession } from '@/contexts/SessionContext';
@@ -45,6 +51,8 @@ export default function NeedDetailPage() {
   const [aiDown, setAiDown] = useState(false);
   const [suggestions, setSuggestions] = useState<AiSuggestion[]>([]);
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [documents, setDocuments] = useState<NeedDocument[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
@@ -62,6 +70,11 @@ export default function NeedDetailPage() {
     setTerritory(needData.territory ?? '');
     const auditEvents = await getAuditLog('need', params.id);
     setEvents(auditEvents);
+    try {
+      setDocuments(await listNeedDocuments(params.id));
+    } catch {
+      setDocuments([]);
+    }
   }, [params.id]);
 
   useEffect(() => {
@@ -364,9 +377,93 @@ export default function NeedDetailPage() {
             </dl>
           </section>
 
-          {events.length > 0 && (
-            <section className={styles.section}>
-              <h2 className={styles.sectionTitle}>Historial</h2>
+          <section className={styles.section} aria-labelledby="docs-title">
+            <h2 id="docs-title" className={styles.sectionTitle}>
+              Documentos
+            </h2>
+            <p className={styles.aiHelp}>
+              El adjunto queda en esta necesidad, visible solo para tu
+              organización. Guardar no publica. PDF, texto, Markdown, PNG o JPEG
+              hasta 10 MB.
+            </p>
+            {documents.length === 0 ? (
+              <p className={styles.empty}>No hay documentos adjuntos todavía.</p>
+            ) : (
+              <ul className={styles.timeline}>
+                {documents.map((doc) => (
+                  <li key={doc.id} className={styles.timelineItem}>
+                    <span className={styles.timelineEvent}>{doc.fileName}</span>
+                    <span className={styles.timelineDate}>
+                      {(doc.sizeBytes / 1024).toFixed(1)} KB
+                    </span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="compact"
+                      onClick={async () => {
+                        try {
+                          await downloadNeedDocument(need.id, doc);
+                        } catch (err) {
+                          setError(
+                            err instanceof Error
+                              ? err.message
+                              : 'No se pudo descargar el documento.',
+                          );
+                        }
+                      }}
+                    >
+                      Descargar
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {canEdit && !locked && (
+              <div className={styles.actions}>
+                <label htmlFor="need-doc" className={styles.fileLabel}>
+                  Adjuntar archivo
+                  <input
+                    id="need-doc"
+                    type="file"
+                    accept="application/pdf,text/plain,text/markdown,image/png,image/jpeg,.pdf,.txt,.md,.png,.jpg,.jpeg"
+                    disabled={uploading}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setUploading(true);
+                      setError(null);
+                      try {
+                        await attachNeedDocument(need.id, file);
+                        await reload();
+                        setNotice(
+                          'Documento adjunto. Solo tu organización lo ve. Guardar no publica.',
+                        );
+                      } catch (err) {
+                        setError(
+                          err instanceof Error
+                            ? err.message
+                            : 'No se pudo adjuntar el documento.',
+                        );
+                      } finally {
+                        setUploading(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+          </section>
+
+          <section className={styles.section} aria-labelledby="hist-title">
+            <h2 id="hist-title" className={styles.sectionTitle}>
+              Historial
+            </h2>
+            {events.length === 0 ? (
+              <p className={styles.empty}>
+                Aún no hay eventos de negocio en esta necesidad.
+              </p>
+            ) : (
               <ul className={styles.timeline}>
                 {events.map((event, idx) => (
                   <li key={`${event.occurredAt}-${idx}`} className={styles.timelineItem}>
@@ -382,8 +479,8 @@ export default function NeedDetailPage() {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            )}
+          </section>
 
           {canEdit && !locked && (
             <section className={styles.section}>

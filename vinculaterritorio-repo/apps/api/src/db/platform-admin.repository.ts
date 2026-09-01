@@ -19,16 +19,36 @@ export async function countPlatformAdmins(): Promise<number> {
   return Number(res.rows[0]?.n ?? 0);
 }
 
+/** Candado de sesión para el claim (evita carrera entre dos identidades). */
+const CLAIM_LOCK_KEY = 160916;
+
 export async function claimPlatformAdmin(vtIdentityId: string): Promise<boolean> {
   if (!isUuid(vtIdentityId)) return false;
-  const res = await getPool().query(
-    `INSERT INTO platform_admin (vt_identity_id)
-     SELECT $1
-      WHERE NOT EXISTS (SELECT 1 FROM platform_admin)
-     RETURNING vt_identity_id`,
-    [vtIdentityId],
-  );
-  return (res.rowCount ?? 0) > 0;
+  const client = await getPool().connect();
+  try {
+    await client.query("SELECT pg_advisory_lock($1)", [CLAIM_LOCK_KEY]);
+    const res = await client.query(
+      `INSERT INTO platform_admin (vt_identity_id)
+       SELECT $1
+        WHERE NOT EXISTS (SELECT 1 FROM platform_admin)
+       RETURNING vt_identity_id`,
+      [vtIdentityId],
+    );
+    return (res.rowCount ?? 0) > 0;
+  } finally {
+    try {
+      await client.query("SELECT pg_advisory_unlock($1)", [CLAIM_LOCK_KEY]);
+    } finally {
+      client.release();
+    }
+  }
+}
+
+export const ORG_KINDS = ["universidad", "empresa", "estado", "operador"] as const;
+export type OrgKind = (typeof ORG_KINDS)[number];
+
+export function isOrgKind(value: string): value is OrgKind {
+  return (ORG_KINDS as readonly string[]).includes(value);
 }
 
 export interface PlatformPerson {
@@ -85,6 +105,27 @@ export async function listOrganizations(tx: Tx): Promise<OrgOption[]> {
     legalName: String(r.legal_name),
     kind: String(r.kind),
   }));
+}
+
+export async function createOrganization(
+  tx: Tx,
+  input: { legalName: string; kind: OrgKind },
+): Promise<OrgOption> {
+  const res = await tx.query(
+    `INSERT INTO organization (legal_name, kind)
+     VALUES ($1, $2)
+     RETURNING id, legal_name, kind`,
+    [input.legalName, input.kind],
+  );
+  const r = (Array.isArray(res) ? res : [])[0] as
+    | { id: string; legal_name: string; kind: string }
+    | undefined;
+  if (!r) throw new Error("organization INSERT vacío");
+  return {
+    organizationId: String(r.id),
+    legalName: String(r.legal_name),
+    kind: String(r.kind),
+  };
 }
 
 export async function organizationExists(tx: Tx, organizationId: string): Promise<boolean> {

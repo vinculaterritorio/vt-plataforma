@@ -21,22 +21,72 @@ export default function HomePage() {
   const [canClaim, setCanClaim] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!session || session.platformAdmin) {
       setCanClaim(false);
+      setStatusError(null);
       return;
     }
     getPlatformStatus()
-      .then((s) => setCanClaim(!s.claimed))
-      .catch(() => setCanClaim(false));
+      .then((s) => {
+        setCanClaim(!s.claimed);
+        setStatusError(null);
+      })
+      .catch(() => {
+        setCanClaim(false);
+        setStatusError(
+          'No se pudo comprobar si el puesto de administración está libre. Recarga la página.',
+        );
+      });
   }, [session]);
+
+  async function onClaim() {
+    setClaiming(true);
+    setClaimError(null);
+    try {
+      await claimPlatform();
+      await refreshSession();
+    } catch (err) {
+      setClaimError(
+        err instanceof Error ? err.message : 'No se pudo reclamar el puesto.',
+      );
+    } finally {
+      setClaiming(false);
+    }
+  }
 
   if (!session) {
     return null; // SessionGuard will redirect if not authenticated
   }
 
   const ctx = workingOrganization(session);
+  const claimBlock = (canClaim || statusError || claimError) && (
+    <div className={styles.actions}>
+      {canClaim && (
+        <p className={styles.subtitle}>
+          Nadie administra la plataforma todavía. Si eres quien la opera,
+          reclama el puesto: verás Personas, Plataforma e Indicadores.
+        </p>
+      )}
+      {statusError && (
+        <p className={styles.error} role="alert">
+          {statusError}
+        </p>
+      )}
+      {claimError && (
+        <p className={styles.error} role="alert">
+          {claimError}
+        </p>
+      )}
+      {canClaim && (
+        <Button type="button" loading={claiming} onClick={onClaim}>
+          Reclamar administración de la plataforma
+        </Button>
+      )}
+    </div>
+  );
 
   // CU-2: sin contexto no se ofrecen acciones que van a fallar — se guía.
   if (!ctx) {
@@ -50,41 +100,7 @@ export default function HomePage() {
               : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, un gestor debe asignarte una membresía.'}
           </p>
         </div>
-        {canClaim && (
-          <div className={styles.actions}>
-            <p className={styles.subtitle}>
-              Nadie administra la plataforma todavía. Si eres quien la opera,
-              reclama el puesto: verás el menú completo, personas y roles.
-            </p>
-            {claimError && (
-              <p className={styles.subtitle} role="alert">
-                {claimError}
-              </p>
-            )}
-            <Button
-              type="button"
-              loading={claiming}
-              onClick={async () => {
-                setClaiming(true);
-                setClaimError(null);
-                try {
-                  await claimPlatform();
-                  await refreshSession();
-                } catch (err) {
-                  setClaimError(
-                    err instanceof Error
-                      ? err.message
-                      : 'No se pudo reclamar el puesto.',
-                  );
-                } finally {
-                  setClaiming(false);
-                }
-              }}
-            >
-              Reclamar administración de la plataforma
-            </Button>
-          </div>
-        )}
+        {claimBlock}
       </div>
     );
   }
@@ -105,6 +121,8 @@ export default function HomePage() {
         <h1 className={styles.title}>Mi trabajo</h1>
         <p className={styles.subtitle}>{subtitle}</p>
       </div>
+
+      {claimBlock}
 
       {registra && (
         <div className={styles.actions}>
