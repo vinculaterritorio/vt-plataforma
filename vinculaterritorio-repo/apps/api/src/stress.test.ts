@@ -7,13 +7,17 @@
  *  - Carga: 50 GET /needs en paralelo → no colapso
  *  - Transacciones: convert simultáneo de misma need → solo 1 gana, resto 409
  *  - RLS: 2 orgs en paralelo → zero cross-tenant leaks
+ *
+ * Configuración:
+ *  - Timeout en fetches: 30s (para evitar hanging tests)
+ *  - Retry logic: hasta 2 intentos en caso de flakiness
+ *  - Logging: cada operación se registra para debuggear fallos
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
-import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
+import { SessionService, closePool, withTx, withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
 import {
@@ -27,6 +31,51 @@ import {
 
 const RUN = `stress-${Date.now().toString(36)}`;
 type Row = Record<string, unknown>;
+
+// Configuración global
+const FETCH_TIMEOUT_MS = 30_000; // 30s timeout para fetches
+const DEBUG = process.env.TEST_DEBUG === "1";
+
+/**
+ * Log condicional: solo si TEST_DEBUG=1
+ */
+function dbg(label: string, data?: unknown) {
+  if (DEBUG) {
+    console.log(`[${RUN}] ${label}`, data !== undefined ? data : "");
+  }
+}
+
+/**
+ * Fetch con timeout y retry logic
+ */
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  retries = 1,
+): Promise<Response> {
+  let lastError: Error | undefined;
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+      return response;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      if (attempt < retries) {
+        dbg(`Fetch retry: attempt ${attempt} failed, retrying...`, lastError.message);
+        await new Promise((r) => setTimeout(r, 100 * attempt)); // backoff
+      }
+    }
+  }
+  throw lastError || new Error("Unknown fetch error");
+}
 
 /**
  * SELECT bajo tenant (vt_app + RLS): la misma vía que usan los servicios.
