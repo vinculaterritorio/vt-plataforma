@@ -1,15 +1,15 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-01 (L-065: C-14 corregida — ingreso por industria ya en C1 Brief L35 / data/roles.md T-00, no destil nuevo. PROMPT_NUBLE cita esas fuentes. R-2 + T-11 en paralelo)",
+  "actualizado": "2026-09-01 (L-069: G-R-1b — need.create solo industria; Rodrigo registra en UI. T-QA2 suite ya exigía el 403)",
   "fase_actual": "FASE B — OBJETIVO_SAAS.md encadenado: R-2 + T-11 en paralelo; luego R-3/T-05/T-09/T-12",
   "estado_fase": "en_ejecucion",
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
-    "id": "G-T-08",
+    "id": "G-R-1b",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-T-08.md (L-060)"
+    "acta": "gobernanza/gates/G-R-1b.md (L-069)"
   },
-  "modulo_en_curso": "T-QA2 en ejecución (suite aceptación por spec, destil C-14, it.fails citados). CERRADOS esta franja: G-T-07/L-062, G-T-11/L-066 (128/128), G-R-2/L-067 (admin membresías; 5 PROPUESTAS al dueño; R2-F1: FORCE RLS cegó a los auditores — cero pérdida de datos, 184 audit_events reales). Siguiente: R-2-UI, R-1b enforcement destil, R-4 A6-prep",
+  "modulo_en_curso": "Siguiente: R-2-UI · R-4 A6-prep. T-QA2 suite presente (spec-acceptance). R-1b cerrado L-069",
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
     "G-F1: APPROVE_WITH_FINDINGS",
@@ -28,7 +28,8 @@
     "G-T-QA: APPROVE_WITH_FINDINGS (L-058-QA, matriz login OIDC por rol HTTP+UI)",
     "G-T-04: APPROVE_WITH_FINDINGS (formalización L-057, acta G-T-04.md)",
     "G-T-07: APPROVE_WITH_FINDINGS (L-062, PolicyGuard + CHECK membership.role)",
-    "G-T-08: APPROVE_WITH_FINDINGS (L-060, panel IA HITL + @vt/ui en formularios)"
+    "G-T-08: APPROVE_WITH_FINDINGS (L-060, panel IA HITL + @vt/ui en formularios)",
+    "G-R-1b: APPROVE_WITH_FINDINGS (L-069, need.create solo representante_empresarial)"
   ],
   "wip": 0,
   "iteracion": 2,
@@ -52,7 +53,7 @@
     "P-05: visibilidad Secretaría Técnica / X-01",
     "P-25 residual: host PG productivo + sesión Map muere en Vercel",
     "P-26: cómo entran GORE/CORFO/SERCOTEC (no seed)",
-    "roles.md §2: runtime aún permite need.create a cualquier membresía activa (deuda, destil C1 L35 ya dice industria registra)"
+    "R1b-F1: universidad no estructura needs de empresa (RLS tenant; no se inventa sharing)"
   ],
   "bloqueos": [
     "A6: Auth0 tenant real (mock OIDC local vale en dev)",

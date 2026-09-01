@@ -33,6 +33,8 @@ export interface SelectProps
   placeholder?: string;
   options: SelectOption[];
   helpText?: string;
+  /** <select> nativo no soporta readonly: el componente lo emula (CU11-1). */
+  readOnly?: boolean;
 }
 
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
@@ -75,7 +77,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       .filter(Boolean)
       .join(" ");
 
-    const hasError = error && error.length > 0;
+    const hasError = Boolean(error && error.length > 0);
 
     return (
       <div className={styles.container}>

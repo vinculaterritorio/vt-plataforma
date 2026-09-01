@@ -33,7 +33,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
     },
     ref
   ) => {
-    const hasError = error && error.length > 0;
+    const hasError = Boolean(error && error.length > 0);
 
     return (
       <div className={styles.container}>
@@ -114,7 +114,7 @@ export const RadioGroup = React.forwardRef<HTMLFieldSetElement, RadioGroupProps>
     },
     ref
   ) => {
-    const hasError = error && error.length > 0;
+    const hasError = Boolean(error && error.length > 0);
     const groupId = props.id || `radio-group-${Math.random().toString(36).slice(2, 9)}`;
 
     return (

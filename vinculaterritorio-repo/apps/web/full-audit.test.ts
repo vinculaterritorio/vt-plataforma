@@ -170,7 +170,7 @@ test('FULL SYSTEM AUDIT - COMPLETE VERIFICATION (1/1)', async ({ page, browser }
       return acc;
     }, {} as Record<number, string[]>);
 
-    Object.entries(byStatus).forEach(([status, urls]) => {
+    Object.entries(byStatus as Record<string, string[]>).forEach(([status, urls]) => {
       console.log(`\n  HTTP ${status}:`);
       urls.slice(0, 3).forEach(url => {
         console.log(`    - ${url}`);

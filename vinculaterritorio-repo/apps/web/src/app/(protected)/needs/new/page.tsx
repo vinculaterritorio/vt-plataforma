@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { Button, Input, Textarea } from '@vt/ui';
 import { createNeed } from '@/services/needs';
 import { useSession } from '@/contexts/SessionContext';
+import { canRegisterNeed } from '@/services/roles';
 import styles from './page.module.css';
 
 export default function NewNeedPage() {
@@ -40,6 +41,23 @@ export default function NewNeedPage() {
   }
 
   const ctx = session.activeContext;
+  const puedeRegistrar = canRegisterNeed(ctx.role);
+
+  if (!puedeRegistrar) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <p className={styles.breadcrumb}>{`${ctx.organizationName} · Registrar necesidad`}</p>
+          <h1 className={styles.title}>Registrar necesidad</h1>
+          <p className={styles.subtitle}>
+            Las necesidades territoriales las registra un representante empresarial
+            de su empresa. Desde este contexto puedes estructurar lo ya ingresado,
+            no originar el ingreso.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -68,7 +86,7 @@ export default function NewNeedPage() {
         <p className={styles.breadcrumb}>{`${ctx.organizationName} · Registrar necesidad`}</p>
         <h1 className={styles.title}>Registrar necesidad</h1>
         <p className={styles.subtitle}>
-          Se guarda como borrador privado: solo {ctx.organizationName} puede verlo.
+          Se guarda como borrador privado de {ctx.organizationName} en Ñuble.
           Guardar no publica.
         </p>
       </div>
@@ -104,7 +122,7 @@ export default function NewNeedPage() {
           onChange={(e) => setTerritory(e.target.value)}
         />
         <p className={styles.hint}>
-          Comuna o zona del ecosistema (p. ej. San Carlos, Quillón).
+          Comuna o zona de Ñuble (p. ej. San Carlos, Quillón, Bulnes).
         </p>
 
         <div className={styles.actions}>

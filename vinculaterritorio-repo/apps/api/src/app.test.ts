@@ -22,9 +22,12 @@ import { AppModule } from "./app.module";
 import {
   ORG_UNACH,
   ORG_ST_NUBLE,
+  ORG_AGRICOLA_LAS_VEGAS,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_MARIA_ST_NUBLE,
   MEMBERSHIP_MARIA_ANDES_REVOKED,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  RODRIGO_SUB,
 } from "./mocks/mock-corpus";
 
 // Corpus C1 (data/roles.md §3): María Fuentes, sub del mock OIDC local.
@@ -234,7 +237,7 @@ describe("T-01: sesión única real (HTTP)", () => {
       expect(body.error.message).toBe("Activa un contexto para continuar.");
     });
 
-    it("POST /needs CON contexto activo (rol del catálogo) → 201", async () => {
+    it("POST /needs CON contexto de gestor_institucional → 403 (C1 Brief L35: ingresa la industria)", async () => {
       const sid = "66666666-7777-4888-8999-aaaaaaaaaaaa";
       sessionService.registerFixture(sid, {
         identityId: MARIA_SUB,
@@ -242,7 +245,7 @@ describe("T-01: sesión única real (HTTP)", () => {
         displayName: "María Fuentes",
         organizationId: ORG_UNACH,
         membershipId: MEMBERSHIP_MARIA_UNACH,
-        role: "gestor_institucional", // catálogo roles.md §1 = CHECK 0004
+        role: "gestor_institucional",
       });
 
       const res = await fetch(`${baseUrl}/api/v1/needs`, {
@@ -250,13 +253,40 @@ describe("T-01: sesión única real (HTTP)", () => {
         headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
         body: JSON.stringify({
           title: "Riego tecnificado en Ñiquén (T-07)",
-          description: "Borrador creado por el test T-07 de PolicyGuard.",
+          description: "Borrador que la universidad no debe originar.",
+        }),
+      });
+      expect(res.status).toBe(403);
+      const body = (await res.json()) as any;
+      expect(body.error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(body.error.message).toContain("industria");
+    });
+
+    it("POST /needs CON contexto representante_empresarial → 201 draft+private", async () => {
+      const sid = "77777777-8888-4999-8aaa-bbbbbbbbbbbb";
+      sessionService.registerFixture(sid, {
+        identityId: RODRIGO_SUB,
+        email: "rodrigo.perez@example.com",
+        displayName: "Rodrigo Pérez",
+        organizationId: ORG_AGRICOLA_LAS_VEGAS,
+        membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+        role: "representante_empresarial",
+      });
+
+      const res = await fetch(`${baseUrl}/api/v1/needs`, {
+        method: "POST",
+        headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "Frío de campo en Bulnes (R-1b)",
+          description: "Falta cadena de frío para el arándano de Bulnes.",
+          territory: "Bulnes",
         }),
       });
       expect(res.status).toBe(201);
       const body = (await res.json()) as any;
       expect(body.status).toBe("draft");
-      expect(body.title).toBe("Riego tecnificado en Ñiquén (T-07)");
+      expect(body.visibility).toBe("private");
+      expect(body.title).toBe("Frío de campo en Bulnes (R-1b)");
     });
   });
 });

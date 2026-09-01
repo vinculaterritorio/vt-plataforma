@@ -36,12 +36,12 @@ export default function LoginPage() {
       <div className={styles.card}>
         <div className={styles.header}>
           <h1 className={styles.title}>VinculaTerritorio</h1>
-          <p className={styles.subtitle}>Gestión de necesidades y desafíos</p>
+          <p className={styles.subtitle}>Necesidades del territorio · Región de Ñuble</p>
         </div>
 
         <div className={styles.content}>
           <p className={styles.description}>
-            Entorno local: elige con qué persona del corpus Ñuble/Biobío ingresas.
+            Entorno local Ñuble: elige con qué persona del corpus ingresas.
             En producción esto será tu cuenta institucional.
           </p>
 

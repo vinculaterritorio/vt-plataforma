@@ -35,11 +35,11 @@ Los tres perfiles de C1 Brief L35–37 ya destilan el acto: industria **registra
 
 ---
 
-## 2. Autorización real hoy (no vender ADR-027)
+## 2. Autorización real (R-1b, C1 Brief L35–37)
 
-VS-01 exige políticas `need.create` / `need.view` por contexto (VT-ES-0015). PolicyGuard está registrado (G-T-07) y **no lee** `ctx.role` para diferenciar ingreso vs estructura (P-05 intacta). RLS aísla por `organization_id`, no por rol.
+PolicyGuard lee `ctx.role` para el **ingreso**: `need.create` solo `representante_empresarial`. `need.update` / `need.convert`: industria (edita su borrador) y `gestor_institucional` (estructura). `need.view`: cualquier membresía activa del catálogo, en SU org (RLS).
 
-Enunciado honesto hasta que la policy lea `ctx.role` (P-05 / matriz): *cualquier membresía `active` del contexto puede crear/ver Need de su org*. Eso es **deuda de runtime** (§2), no una contradicción del destil C1 Brief L35. No vender `need.create` solo-industria como si el guard ya lo hiciera.
+P-05 intacta: no hay visibilidad ST ni bandeja de admisibilidad. Estructurar una necesidad de Agrícola desde UnACh sigue bloqueado por tenant (no se inventa sharing).
 
 ---
 

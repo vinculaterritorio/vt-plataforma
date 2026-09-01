@@ -22,6 +22,7 @@ import type { AuditEvent } from '@/services/audit';
 import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/labels';
 import { Badge } from '@/components/Badge';
 import { useSession } from '@/contexts/SessionContext';
+import { canEditNeedDraft, canStructureNeed } from '@/services/roles';
 import { useParams } from 'next/navigation';
 import styles from './page.module.css';
 
@@ -45,7 +46,11 @@ export default function NeedDetailPage() {
   const [edits, setEdits] = useState<Record<string, string>>({});
 
   const orgName = session?.activeContext?.organizationName ?? 'tu organización';
-  const readOnly = need?.status === 'converted' || need?.status === 'archived';
+  const role = session?.activeContext?.role;
+  const canEdit = canEditNeedDraft(role);
+  const canStructure = canStructureNeed(role);
+  const locked = need?.status === 'converted' || need?.status === 'archived';
+  const fieldsReadOnly = locked || !canEdit;
 
   const reload = useCallback(async () => {
     const needData = await getNeed(params.id);
@@ -76,7 +81,7 @@ export default function NeedDetailPage() {
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
-    if (!need || readOnly) return;
+    if (!need || locked || !canEdit) return;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -100,7 +105,7 @@ export default function NeedDetailPage() {
   }
 
   async function onAskAi() {
-    if (!need || readOnly) return;
+    if (!need || locked || !canStructure) return;
     setAsking(true);
     setAiDown(false);
     setError(null);
@@ -128,7 +133,7 @@ export default function NeedDetailPage() {
   }
 
   async function onApply(s: AiSuggestion) {
-    if (!need) return;
+    if (!need || !canStructure) return;
     const finalText = edits[s.suggestionId] ?? s.text;
     const disposition = finalText === s.text ? 'applied' : 'applied_edited';
     setError(null);
@@ -148,7 +153,7 @@ export default function NeedDetailPage() {
   }
 
   async function onDiscard(s: AiSuggestion) {
-    if (!need) return;
+    if (!need || !canStructure) return;
     try {
       await applySuggestion(need.id, s.suggestionId, s.text, 'discarded');
       setSuggestions((prev) => prev.filter((x) => x.suggestionId !== s.suggestionId));
@@ -161,7 +166,7 @@ export default function NeedDetailPage() {
   }
 
   async function onConvert() {
-    if (!need || readOnly) return;
+    if (!need || locked || !canEdit) return;
     if (!confirmConvert) {
       setConfirmConvert(true);
       return;
@@ -256,7 +261,7 @@ export default function NeedDetailPage() {
             label="Título"
             value={title}
             maxLength={300}
-            readOnly={readOnly}
+            readOnly={fieldsReadOnly}
             onChange={(e) => setTitle(e.target.value)}
           />
           <Textarea
@@ -273,31 +278,34 @@ export default function NeedDetailPage() {
             label="Descripción (estructura)"
             value={description}
             rows={6}
-            readOnly={readOnly}
+            readOnly={fieldsReadOnly}
             onChange={(e) => setDescription(e.target.value)}
           />
           <Input
             id="need-territory"
             label="Territorio"
             value={territory}
-            readOnly={readOnly}
+            readOnly={fieldsReadOnly}
             onChange={(e) => setTerritory(e.target.value)}
           />
 
-          {!readOnly && (
+          {canEdit && !locked && (
             <div className={styles.actions}>
               <Button type="submit" variant="secondary" loading={saving}>
                 Guardar borrador
               </Button>
-              <Button type="button" onClick={onAskAi} loading={asking}>
-                Ayúdame a estructurar
-              </Button>
+              {canStructure && (
+                <Button type="button" onClick={onAskAi} loading={asking}>
+                  Ayúdame a estructurar
+                </Button>
+              )}
             </div>
           )}
         </form>
 
         <aside className={styles.sidebar}>
-          <section className={styles.section} aria-labelledby="ai-title">
+          {canStructure && !locked && (
+            <section className={styles.section} aria-labelledby="ai-title">
             <h2 id="ai-title" className={styles.sectionTitle}>
               Asistencia de estructuración
             </h2>
@@ -342,6 +350,7 @@ export default function NeedDetailPage() {
               </article>
             ))}
           </section>
+          )}
 
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Información</h2>
@@ -374,7 +383,7 @@ export default function NeedDetailPage() {
             </section>
           )}
 
-          {!readOnly && (
+          {canEdit && !locked && (
             <section className={styles.section}>
               <h2 className={styles.sectionTitle}>Convertir</h2>
               <p className={styles.aiHelp}>

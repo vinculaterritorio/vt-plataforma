@@ -145,3 +145,5 @@ Formato: `L-### | fecha | actor | hecho | evidencia`. Nunca se edita una entrada
 
 **L-068** | 2026-09-01 | Orquestador (prompt de seriedad) | `PROMPT_NUBLE.md` reescrito como orden de trabajo: el listón es un actor de Ñuble usando el producto; mediocre queda nombrado (login mock, María como origen, acta sin CONTRA, destil inventado). No abre módulo. | `gobernanza/PROMPT_NUBLE.md`
 
+**L-069** | 2026-09-01 | Concilio (G-R-1b) | **Gate G-R-1b cerrado APPROVE_WITH_FINDINGS.** `need.create` solo `representante_empresarial` (C1 Brief L35). UI: Rodrigo registra en Agrícola/Ñuble (guardar ≠ publicar); María UnACh estructura, no origina; Carla sin formulario. **Verificado:** vitest api 62 passed · Playwright vs01-aceptacion **3/3**. CONTRA: R1b-F1 universidad no ve needs de empresa (RLS; no se inventa sharing). P-05 intacta. | `gobernanza/gates/G-R-1b.md`; `apps/api/src/guards/policy.guard.ts`; `apps/web` home/new/detail + e2e.
+

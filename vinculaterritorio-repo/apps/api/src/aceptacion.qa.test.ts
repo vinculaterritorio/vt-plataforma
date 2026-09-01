@@ -222,7 +222,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(needs.some((n) => n.title === TITLE_FRAMBUESA || n.title === TITLE_MIEL)).toBe(false);
     });
 
-    it("POST /needs 201 draft+private; GET; PATCH no toca originalText ni visibility", async () => {
+    it("UnACh: POST /needs 403 — el ingreso es de la industria (C1 Brief L35)", async () => {
       const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
         method: "POST",
         headers: { ...cookieHeader(sid), "content-type": "application/json" },
@@ -239,53 +239,10 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
           territory: "Chillán",
         }),
       });
-      expect(created.status).toBe(201);
-      const need = (await created.json()) as {
-        id: string;
-        status: string;
-        visibility: string;
-        originalText: string | null;
-        title: string;
-      };
-      expect(need.status).toBe("draft");
-      expect(need.visibility).toBe("private");
-      expect(need.originalText).toBe("Texto original del borrador T-QA.");
-
-      const got = await fetch(`${baseUrl}/api/v1/needs/${need.id}`, {
-        headers: cookieHeader(sid),
-      });
-      expect(got.status).toBe(200);
-
-      const patched = await fetch(`${baseUrl}/api/v1/needs/${need.id}`, {
-        method: "PATCH",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({
-          title: "Acopio en Chillán (editado)",
-          description: "Descripción editada.",
-          visibility: "public",
-        }),
-      });
-      expect(patched.status).toBe(200);
-      const after = (await patched.json()) as {
-        title: string;
-        originalText: string | null;
-        visibility: string;
-      };
-      expect(after.title).toBe("Acopio en Chillán (editado)");
-      expect(after.originalText).toBe("Texto original del borrador T-QA.");
-      expect(after.visibility).toBe("private");
-
-      const conv = await fetch(`${baseUrl}/api/v1/needs/${need.id}/actions/convert`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ title: "Desafío acopio Chillán" }),
-      });
-      expect(conv.status).toBe(201);
-      const challenge = (await conv.json()) as { id: string };
-      const chGet = await fetch(`${baseUrl}/api/v1/challenges/${challenge.id}`, {
-        headers: cookieHeader(sid),
-      });
-      expect(chGet.status).toBe(200);
+      expect(created.status).toBe(403);
+      const body = (await created.json()) as { error: { code: string; message: string } };
+      expect(body.error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(body.error.message).toContain("industria");
     });
 
     it("logout → cookie muerta", async () => {
@@ -341,6 +298,54 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
         headers: cookieHeader(sid),
       });
       expect(res.status).toBe(404);
+    });
+
+    it("POST /needs 201 draft+private Ñuble; PATCH no toca originalText ni visibility", async () => {
+      const created = await fetch(`${baseUrl}/api/v1/needs`, {
+        method: "POST",
+        headers: { ...cookieHeader(sid), "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "Frío de campo para arándano en Bulnes",
+          description: "Texto original: falta cadena de frío en origen para el arándano de Bulnes.",
+          territory: "Bulnes",
+        }),
+      });
+      expect(created.status).toBe(201);
+      const need = (await created.json()) as {
+        id: string;
+        status: string;
+        visibility: string;
+        originalText: string | null;
+        title: string;
+        territory: string;
+      };
+      expect(need.status).toBe("draft");
+      expect(need.visibility).toBe("private");
+      expect(need.territory).toBe("Bulnes");
+      expect(need.originalText).toBe(
+        "Texto original: falta cadena de frío en origen para el arándano de Bulnes.",
+      );
+
+      const patched = await fetch(`${baseUrl}/api/v1/needs/${need.id}`, {
+        method: "PATCH",
+        headers: { ...cookieHeader(sid), "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "Frío de campo para arándano en Bulnes (editado)",
+          description: "Descripción editada.",
+          visibility: "public",
+        }),
+      });
+      expect(patched.status).toBe(200);
+      const after = (await patched.json()) as {
+        title: string;
+        originalText: string | null;
+        visibility: string;
+      };
+      expect(after.title).toBe("Frío de campo para arándano en Bulnes (editado)");
+      expect(after.originalText).toBe(
+        "Texto original: falta cadena de frío en origen para el arándano de Bulnes.",
+      );
+      expect(after.visibility).toBe("private");
     });
   });
 

@@ -95,7 +95,7 @@ export class NeedsController {
   }
 
   @Patch(":id")
-  @RequirePolicy("need.create")
+  @RequirePolicy("need.update")
   async updateNeedDraft(@Param("id") id: string, @Body() input: NeedDraftInput, @Req() req: Request) {
     const ctx = await domainCtx(req); // contexto garantizado por PolicyGuard
     assertUuid(id);
@@ -164,7 +164,7 @@ export class NeedsController {
 
   @Post(":id/actions/apply-suggestion")
   @HttpCode(200)
-  @RequirePolicy("need.create")
+  @RequirePolicy("need.update")
   async applySuggestion(
     @Param("id") id: string,
     @Body()

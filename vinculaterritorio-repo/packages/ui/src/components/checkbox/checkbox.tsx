@@ -35,7 +35,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
     },
     ref
   ) => {
-    const hasError = error && error.length > 0;
+    const hasError = Boolean(error && error.length > 0);
 
     return (
       <div className={styles.container}>

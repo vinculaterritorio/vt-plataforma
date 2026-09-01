@@ -7,14 +7,13 @@
  *   1. Sin identidad → 401 VT_AUTH_REQUIRED.
  *   2. Policy de dominio sin contexto activo válido → 403 VT_CONTEXT_INVALID.
  *
- * REGLA HONESTA (data/roles.md §2): en VS-01 cualquier membresía ACTIVA del
- * contexto puede crear/ver/convertir en SU organización. Este guard NO
- * diferencia permisos por rol (`gestor_institucional` vs `gestor_regional` vs
- * `representante_empresarial`): la visibilidad ST / admisibilidad / permisos
- * finos por rol son P-05 (pregunta abierta del dueño) y NO se inventan aquí.
- * Lo que sí se exige: que el rol del contexto pertenezca al catálogo canónico
- * (roles.md §1, CHECK físico en 0004) — un contexto con rol fuera de catálogo
- * es un contexto inválido, no un permiso distinto.
+ * Destil C1 Brief L35–37 / data/roles.md §1 (R-1b):
+ *   need.create  → solo `representante_empresarial` (la industria registra).
+ *   need.update  → industria (edita su borrador) y `gestor_institucional` (estructura).
+ *   need.convert → mismos que update (en SU org; RLS).
+ *   need.view    → cualquier membresía activa del catálogo.
+ * P-05 intacta: no hay visibilidad ST ni bandeja de admisibilidad.
+ * Un contexto con rol fuera de catálogo es inválido (CHECK 0004).
  *
  * El aislamiento por organización lo garantiza RLS (0003, ADR-042); este guard
  * garantiza que ninguna operación de dominio llegue al servicio sin contexto.
@@ -40,6 +39,7 @@ export const RequirePolicy = (policy: DomainPolicy) => SetMetadata(REQUIRE_POLIC
 const DOMAIN_POLICIES = [
   "need.create",
   "need.view",
+  "need.update",
   "need.convert",
   "challenge.view",
   "audit.view",
@@ -56,6 +56,17 @@ export type DomainPolicy = (typeof DOMAIN_POLICIES)[number];
  * no. Si el dueño decide otra matriz, este set es el único punto a tocar.
  */
 const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+
+/**
+ * R-1b — DESTIL, no propuesta (C1 Brief WF01-WF10 L35-37; data/roles.md §1;
+ * data/preguntas-negocio.md Q-E1: «la necesidad es de la empresa»):
+ * el INGRESO corresponde a la industria; la universidad ESTRUCTURA (WF-06/07)
+ * pero no origina; la ST (gestor_regional) es contexto/home — admisibilidad
+ * es el siguiente incremento, no una policy inventada aquí.
+ */
+const NEED_CREATE_ROLES = ["representante_empresarial"] as const;
+/** Industria edita su borrador; universidad estructura (C1 Brief L36). */
+const NEED_UPDATE_ROLES = ["representante_empresarial", "gestor_institucional"] as const;
 
 /** Catálogo canónico de membership.role (roles.md §1 = CHECK 0004). */
 const ROLE_CATALOG = [
@@ -106,7 +117,6 @@ export class PolicyGuard implements CanActivate {
 
     // 2. Contexto activo con membresía real: organizationId + membershipId +
     //    rol del catálogo. Falta cualquiera → el contexto no habilita dominio.
-    //    (Regla honesta roles.md §2: NO se mira CUÁL rol es — eso es P-05.)
     const hasActiveContext =
       Boolean(ctx.organizationId) &&
       Boolean(ctx.membershipId) &&
@@ -122,8 +132,7 @@ export class PolicyGuard implements CanActivate {
       });
     }
 
-    // 3. membership.manage: única policy que hoy mira CUÁL rol es (PROPUESTA
-    //    R-2, ver MEMBERSHIP_ADMIN_ROLES). Mensaje sin PII ni detalles internos.
+    // 3. Políticas que miran CUÁL rol es. Mensaje sin PII ni detalles internos.
     if (
       requiredPolicy === "membership.manage" &&
       !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
@@ -132,6 +141,33 @@ export class PolicyGuard implements CanActivate {
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message: "Tu rol no permite administrar membresías.",
+          correlationId,
+        },
+      });
+    }
+
+    if (
+      requiredPolicy === "need.create" &&
+      !(NEED_CREATE_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "El ingreso de necesidades corresponde a la industria (representante empresarial de la empresa). Tu rol estructura las necesidades ya ingresadas.",
+          correlationId,
+        },
+      });
+    }
+
+    if (
+      (requiredPolicy === "need.update" || requiredPolicy === "need.convert") &&
+      !(NEED_UPDATE_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol no permite modificar esta necesidad.",
           correlationId,
         },
       });

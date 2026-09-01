@@ -10,8 +10,9 @@ Ejecución encadenada sin pausas: cada módulo abre al cerrar el anterior (o en 
 | # | Módulo | Alcance | Estado |
 |---|---|---|---|
 | G-T-04 | CONTRA formal rutas/pantallas (deuda L-057) | frontend+ui-ux sobre el diff; fixes; acta; L-060-T04 | **Cerrado** APPROVE_WITH_FINDINGS |
-| R-1 | **Autorización real por rol** (T-07) | Migración 0004: CHECK `membership.role` (catálogo roles.md §1) + GRANT `active_membership` formalizado + `security_invoker=true` (T03-F1/CB3-3). PolicyGuard DEJA de ser decorativo: `@UseGuards` real; `need.create/view` exigen contexto con membresía activa (regla honesta roles.md §2 — diferenciación ST/admin sigue P-05, NO se inventa matriz) | **Cerrado** G-T-07 / L-062 |
-| R-2 | **Mantenedor de membresías** (nuevo alcance por orden del dueño) | API CRUD membresías de la org del contexto (asignar rol del catálogo, revocar, reactivar) + pantalla admin; auditoría de cada cambio; política de quién administra = PROPUESTA en acta (ratifica dueño, no bloquea dev) | **EN CURSO** (backend; no chocar) |
+| R-1 | **Autorización real por rol** (T-07) | Migración 0004 + PolicyGuard fail-closed; sin diferenciar ingreso vs estructura | **Cerrado** G-T-07 / L-062 |
+| **R-1b** | **Ingreso = industria** (destil C1 L35) | `need.create` solo `representante_empresarial`; UI: Rodrigo registra, María estructura, Carla no origina | **Cerrado** G-R-1b / L-069 |
+| R-2 | **Mantenedor de membresías** | API CRUD membresías | **Cerrado** G-R-2 / L-067; UI pendiente |
 | R-3 | **Alta de organizaciones + provisioning** (T-10 parcial) | Callback crea person+vt_identity+authentication_identity (S-002, UNIQUE provider/subject, sin merge email); alta de organización = función de operador de plataforma (PROPUESTA: flag en seed hasta P-05) | tras R-2 |
 | T-05 | Tests honestos | Purga expect(true) restantes + e2e org-andes (CB2-2) + suites muertas + packages/ui deps | tras R-2 (paralelizable en apps/web) |
 | T-08/T-09 | Panel IA HITL + conversión/historial UI | Pantallas sobre endpoints ya probados | siguientes |

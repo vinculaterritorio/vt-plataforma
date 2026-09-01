@@ -32,6 +32,12 @@
   font-size: 16px;
 }
 
+.emptyHint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--vt-sem-text-secondary);
+}
+
 .cta {
   display: inline-block;
   padding: var(--vt-space-sm) var(--vt-space-lg);

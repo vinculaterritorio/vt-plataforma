@@ -17,3 +17,17 @@ export const ROLE_LABELS: Record<string, string> = {
 export function getRoleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role;
 }
+
+/** C1 Brief L35: la industria registra la necesidad. */
+export function canRegisterNeed(role: string | undefined): boolean {
+  return role === 'representante_empresarial';
+}
+
+/** C1 Brief L36: la universidad estructura (WF-06/07). */
+export function canStructureNeed(role: string | undefined): boolean {
+  return role === 'gestor_institucional';
+}
+
+export function canEditNeedDraft(role: string | undefined): boolean {
+  return canRegisterNeed(role) || canStructureNeed(role);
+}

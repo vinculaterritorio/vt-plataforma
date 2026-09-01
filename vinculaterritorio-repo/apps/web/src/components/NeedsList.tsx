@@ -15,9 +15,10 @@ import styles from './NeedsList.module.css';
 
 interface NeedsListProps {
   status?: 'draft' | 'structured' | 'converted' | 'archived';
+  canRegister?: boolean;
 }
 
-export function NeedsList({ status }: NeedsListProps) {
+export function NeedsList({ status, canRegister = false }: NeedsListProps) {
   const [needs, setNeeds] = useState<Need[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,9 +57,15 @@ export function NeedsList({ status }: NeedsListProps) {
     return (
       <div className={styles.empty}>
         <p>No hay necesidades aún</p>
-        <Link href="/needs/new" className={styles.cta}>
-          Registrar primera necesidad
-        </Link>
+        {canRegister ? (
+          <Link href="/needs/new" className={styles.cta}>
+            Registrar primera necesidad
+          </Link>
+        ) : (
+          <p className={styles.emptyHint}>
+            El ingreso lo hace un representante empresarial de una empresa del territorio.
+          </p>
+        )}
       </div>
     );
   }
