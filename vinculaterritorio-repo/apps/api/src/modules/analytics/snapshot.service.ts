@@ -85,7 +85,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
            count(*) FILTER (WHERE n.created_at >= $1 AND n.created_at <= $2) AS creadas,
            count(*) FILTER (
              WHERE n.created_at >= $1 AND n.created_at <= $2
-               AND EXISTS (SELECT 1 FROM challenge c WHERE c.need_id = n.id)
+               AND EXISTS (SELECT 1 FROM challenge c WHERE c.need_id = n.id AND c.created_at >= $1 AND c.created_at <= $2)
            ) AS convertidas
          FROM need n`,
         [desde, hasta],

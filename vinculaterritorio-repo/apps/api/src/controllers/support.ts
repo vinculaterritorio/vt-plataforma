@@ -49,7 +49,7 @@ export async function domainCtx(req: Request): Promise<RequestContext> {
       },
     });
   }
-  return { ...ctx, identityId: resolved.vtIdentityId, platformAdmin: ctx.platformAdmin };
+  return { ...ctx, identityId: resolved.vtIdentityId };
 }
 
 /** Wire GET /session (y equivalentes): platformAdmin lo emite el servidor. */
