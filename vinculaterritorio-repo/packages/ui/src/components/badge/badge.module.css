@@ -1,0 +1,82 @@
+/* Status Badge — estados del DDL y visibilidad.
+   No interactivo: sin hover/active/focus. Nunca se anima (CLAUDE.md §Movimiento).
+   Un solo tono por estado: surface + border + text de la misma familia semántica.
+   El color nunca es el único portador: texto visible + glifo (forma) por tono. */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: var(--vt-radius-xs);
+  border: var(--vt-border-hair) solid transparent;
+  white-space: nowrap;
+}
+
+.glyph {
+  font-size: 0.85em;
+  line-height: 1;
+}
+
+/* ─────────────────────────────────────── */
+/* Densidades */
+
+.size-comfortable {
+  font-size: 11px;
+  line-height: 1.4;
+  padding: var(--vt-space-hair) var(--vt-space-sm);
+}
+
+.size-compact {
+  font-size: 10.5px;
+  line-height: 1.3;
+  padding: var(--vt-space-hair) var(--vt-space-xs);
+}
+
+/* ─────────────────────────────────────── */
+/* Tonos — un solo tono por estado */
+
+.tone-neutral {
+  background: var(--vt-sem-bg-canvas);
+  color: var(--vt-sem-text-secondary);
+  border-color: var(--vt-sem-border-default);
+}
+
+.tone-info {
+  background: var(--vt-sem-fb-info-surface);
+  color: var(--vt-sem-fb-info-text);
+  border-color: var(--vt-sem-fb-info-border);
+}
+
+.tone-success {
+  background: var(--vt-sem-fb-success-surface);
+  color: var(--vt-sem-fb-success-text);
+  border-color: var(--vt-sem-fb-success-border);
+}
+
+.tone-warning {
+  background: var(--vt-sem-fb-warning-surface);
+  color: var(--vt-sem-fb-warning-text);
+  border-color: var(--vt-sem-fb-warning-border);
+}
+
+.tone-danger {
+  background: var(--vt-sem-fb-danger-surface);
+  color: var(--vt-sem-fb-danger-text);
+  border-color: var(--vt-sem-fb-danger-border);
+}
+
+/* ─────────────────────────────────────── */
+/* Responsive: 1440/1024 sin cambios; bajo 768px el badge no es objetivo táctil
+   (no interactivo) — solo sube levemente la legibilidad y compact no existe. */
+
+@media (max-width: 768px) {
+  .size-comfortable,
+  .size-compact {
+    font-size: 11.5px;
+    padding: var(--vt-space-hair) var(--vt-space-sm);
+  }
+}

@@ -1,60 +1,202 @@
 /**
- * Guard de política de acceso — ADR-068.
- * Evaluador simple: ctx.tenantId + ctx.userId + acción → true/false.
- * Expandible a tabla de políticas después.
+ * Guard de política de acceso — ADR-068, T-07.
+ * Especificación: VT-SEC-API-001, VT-IAM-RF-011, VT-ES-0015.
  *
- * Especificación: VT-SEC-API-001, VT-IAM-RF-011.
- * Acciones: need.create, need.view, challenge.create, challenge.view.
+ * Evalúa sobre `req.context` (inyectado por RequestContextMiddleware desde la
+ * cookie de sesión — jamás del cliente, ADR-026):
+ *   1. Sin identidad → 401 VT_AUTH_REQUIRED.
+ *   2. Policy de dominio sin contexto activo válido → 403 VT_CONTEXT_INVALID.
+ *
+ * Destil C1 Brief L35–37 / data/roles.md §1 (R-1b):
+ *   need.create  → solo `representante_empresarial` (la industria registra).
+ *   need.update  → industria (edita su borrador) y `gestor_institucional` (estructura).
+ *   need.convert → mismos que update (en SU org; RLS).
+ *   need.view    → cualquier membresía activa del catálogo.
+ * P-05 intacta: no hay visibilidad ST ni bandeja de admisibilidad.
+ * Un contexto con rol fuera de catálogo es inválido (CHECK 0004).
+ *
+ * El aislamiento por organización lo garantiza RLS (0003, ADR-042); este guard
+ * garantiza que ninguna operación de dominio llegue al servicio sin contexto.
  */
-import { CanActivate, ExecutionContext, Injectable, ForbiddenException } from "@nestjs/common";
+import {
+  CanActivate,
+  ExecutionContext,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+  ForbiddenException,
+  SetMetadata,
+} from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { RequestContext } from "@vt/contracts";
 
-export const REQUIRE_POLICY = "policy";
+export const REQUIRE_POLICY = "vt:policy";
+
+/** Declara la política exigida por un handler: `@RequirePolicy("need.create")`. */
+export const RequirePolicy = (policy: DomainPolicy) => SetMetadata(REQUIRE_POLICY, policy);
+
+/** Políticas de dominio VS-01: exigen contexto de organización activo. */
+const DOMAIN_POLICIES = [
+  "need.create",
+  "need.view",
+  "need.update",
+  "need.convert",
+  "challenge.view",
+  "audit.view",
+  "membership.manage",
+  "platform.admin",
+] as const;
+export type DomainPolicy = (typeof DOMAIN_POLICIES)[number];
+
+/** Operaciones de plataforma: no exigen membresía ni tenant (C-16). */
+const PLATFORM_POLICIES = ["platform.admin"] as const;
+
+/**
+ * PROPUESTA operativa R-2 (gobernanza/OBJETIVO_SAAS.md R-2) — ratificable por
+ * el dueño, primera diferenciación por rol del catálogo. NO es P-05 (no toca
+ * visibilidad ST / admisibilidad / bandejas): decide únicamente QUIÉN
+ * administra membresías de SU propia organización. Regla propuesta: los
+ * gestores (institucional y regional) administran; `representante_empresarial`
+ * no. Si el dueño decide otra matriz, este set es el único punto a tocar.
+ */
+const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+
+/**
+ * R-1b — DESTIL, no propuesta (C1 Brief WF01-WF10 L35-37; data/roles.md §1;
+ * data/preguntas-negocio.md Q-E1: «la necesidad es de la empresa»):
+ * el INGRESO corresponde a la industria; la universidad ESTRUCTURA (WF-06/07)
+ * pero no origina; la ST (gestor_regional) es contexto/home — admisibilidad
+ * es el siguiente incremento, no una policy inventada aquí.
+ */
+const NEED_CREATE_ROLES = ["representante_empresarial"] as const;
+/** Industria edita su borrador; universidad estructura (C1 Brief L36). */
+const NEED_UPDATE_ROLES = ["representante_empresarial", "gestor_institucional"] as const;
+
+/** Catálogo canónico de membership.role (roles.md §1 = CHECK 0004). */
+const ROLE_CATALOG = [
+  "gestor_institucional",
+  "gestor_regional",
+  "representante_empresarial",
+] as const;
 
 @Injectable()
 export class PolicyGuard implements CanActivate {
-  constructor(private reflector: Reflector) {}
+  // @Inject explícito: tsx/esbuild no emite design:paramtypes (igual que
+  // RequestContextMiddleware con SessionService) — sin esto, reflector llega undefined.
+  constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
     const requiredPolicy = this.reflector.get<string>(REQUIRE_POLICY, context.getHandler());
-    if (!requiredPolicy) return true; // Sin requerimiento, permitir
+    if (!requiredPolicy) return true; // Handler sin policy (auth/session/contexts operan pre-contexto)
 
-    const req = context.switchToHttp().getRequest<any>();
-    const ctx: RequestContext | undefined = req.context;
+    const req = context.switchToHttp().getRequest<{
+      context?: RequestContext;
+      correlationId?: string;
+    }>();
+    const ctx = req.context;
+    const correlationId = req.correlationId || "";
 
-    if (!ctx) {
-      throw new ForbiddenException({
+    // 1. Identidad: sin sesión no hay evaluación posible.
+    if (!ctx?.identityId) {
+      throw new UnauthorizedException({
         error: {
           code: "VT_AUTH_REQUIRED",
           message: "Sesión requerida.",
-          correlationId: req.correlationId || "",
+          correlationId,
         },
       });
     }
 
-    // Evaluación simple: por rol
-    // En VS-01, cualquier miembro puede crear necesidades y verlas dentro de su organización
-    // Las acciones se mapean a roles (expansible a tabla de políticas)
-    const canAccess = this.evaluatePolicy(ctx, requiredPolicy);
-
-    if (!canAccess) {
+    // Fail-closed: una policy que no está en el catálogo es un error de
+    // configuración, no un permiso implícito.
+    if (!(DOMAIN_POLICIES as readonly string[]).includes(requiredPolicy)) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: `No tienes permiso para la acción: ${requiredPolicy}`,
-          correlationId: req.correlationId || "",
+          message: "No tienes permiso para esta acción.",
+          correlationId,
+        },
+      });
+    }
+
+    // C-16: capacidad de plataforma. No se finge un rol del catálogo.
+    if ((PLATFORM_POLICIES as readonly string[]).includes(requiredPolicy)) {
+      if (!ctx.platformAdmin) {
+        throw new ForbiddenException({
+          error: {
+            code: "VT_AUTH_FORBIDDEN",
+            message: "Esta acción es de quien administra la plataforma.",
+            correlationId,
+          },
+        });
+      }
+      return true;
+    }
+
+    // 2. Contexto activo con membresía real: organizationId + membershipId +
+    //    rol del catálogo. Falta cualquiera → el contexto no habilita dominio.
+    const hasActiveContext =
+      Boolean(ctx.organizationId) &&
+      Boolean(ctx.membershipId) &&
+      (ROLE_CATALOG as readonly string[]).includes(ctx.role);
+
+    // Act-as: org en sesión, sin membresía inventada. Con membresía real
+    // el rol del catálogo sigue mandando (C1 Brief L35: la universidad no origina).
+    if (ctx.platformAdmin && ctx.organizationId && !hasActiveContext) {
+      return true;
+    }
+
+    if (!hasActiveContext) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_CONTEXT_INVALID",
+          message: "Activa un contexto para continuar.",
+          correlationId,
+        },
+      });
+    }
+
+    // 3. Políticas que miran CUÁL rol es. Mensaje sin PII ni detalles internos.
+    if (
+      requiredPolicy === "membership.manage" &&
+      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol no permite administrar membresías.",
+          correlationId,
+        },
+      });
+    }
+
+    if (
+      requiredPolicy === "need.create" &&
+      !(NEED_CREATE_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "El ingreso de necesidades corresponde a la industria (representante empresarial de la empresa). Tu rol estructura las necesidades ya ingresadas.",
+          correlationId,
+        },
+      });
+    }
+
+    if (
+      (requiredPolicy === "need.update" || requiredPolicy === "need.convert") &&
+      !(NEED_UPDATE_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol no permite modificar esta necesidad.",
+          correlationId,
         },
       });
     }
 
     return true;
-  }
-
-  private evaluatePolicy(ctx: RequestContext, policy: string): boolean {
-    // VS-01: regla simple — todos los miembros activos pueden crear/ver
-    // En fases futuras, consultar tabla de políticas o Identity & Access Management
-    const allowedActions = ["need.create", "need.view", "challenge.create", "challenge.view"];
-    return allowedActions.includes(policy);
   }
 }

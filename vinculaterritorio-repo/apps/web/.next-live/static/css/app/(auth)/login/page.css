@@ -1,0 +1,187 @@
+/*!****************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ../../node_modules/.pnpm/next@15.5.24_@playwright+test@1.62.1_@types+node@22.20.1_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[5].use[2]!../../node_modules/.pnpm/next@15.5.24_@playwright+test@1.62.1_@types+node@22.20.1_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[5].use[3]!./src/app/(auth)/login/page.module.css ***!
+  \****************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************************/
+/**
+ * LoginPage styles — uses VinculaTerritorio tokens (WCAG 2.2 AA)
+ * Zero color literals, zero --vt-p-* primitives
+ */
+
+.page_container__jRLBU {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: var(--vt-sem-bg-canvas);
+  padding: var(--vt-space-lg);
+}
+
+.page_card__4l_ZN {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-2xl);
+  width: 100%;
+  max-width: var(--vt-measure-form);
+  padding: var(--vt-space-3xl);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-lg);
+  box-shadow: var(--vt-sem-elev-raised);
+}
+
+.page_header__Jxv3M {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  text-align: center;
+}
+
+.page_title__rq_Rs {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vt-sem-text-primary);
+}
+
+.page_subtitle__uVPFN {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+}
+
+.page_content__aC5KI {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xl);
+}
+
+.page_description__IKH3j {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-tertiary);
+  text-align: center;
+}
+
+.page_button__5cK1v {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vt-space-sm);
+  width: 100%;
+  min-height: var(--vt-density-control);
+  padding: var(--vt-space-sm) var(--vt-space-lg);
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-int-on-fill);
+  border: var(--vt-border-hair) solid transparent;
+  border-radius: var(--vt-radius-md);
+  font-family: var(--vt-font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.page_button__5cK1v:hover {
+  background: var(--vt-sem-int-hover);
+}
+
+.page_button__5cK1v:active {
+  background: var(--vt-sem-int-active);
+}
+
+.page_button__5cK1v:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.page_button__5cK1v:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  cursor: not-allowed;
+}
+
+.page_buttonText__U5oia {
+  font-weight: 600;
+}
+
+.page_personas__p28tm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.page_personas__p28tm .page_button__5cK1v {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.page_personaDetail__kPWkr {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+.page_footer__bKmE6 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  text-align: center;
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  padding-top: var(--vt-space-lg);
+}
+
+.page_legal__cVZ8p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.page_link__hIncO {
+  color: var(--vt-sem-text-link);
+  text-decoration: underline;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.page_link__hIncO:hover {
+  color: var(--vt-sem-int-hover);
+}
+
+.page_link__hIncO:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+  border-radius: var(--vt-radius-xs);
+}
+
+/* Responsive: mobile */
+@media (max-width: 767px) {
+  .page_card__4l_ZN {
+    padding: var(--vt-space-xl);
+    gap: var(--vt-space-xl);
+  }
+
+  .page_title__rq_Rs {
+    font-size: 24px;
+  }
+
+  .page_subtitle__uVPFN {
+    font-size: 14px;
+  }
+
+  .page_container__jRLBU {
+    padding: var(--vt-space-sm);
+  }
+}
+
+/* Dark mode adjustments (if needed) */
+[data-vt-theme='dark'] .page_card__4l_ZN {
+  background: var(--vt-sem-bg-raised);
+}
+

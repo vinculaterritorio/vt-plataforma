@@ -1,6 +1,6 @@
 # Stack tecnológico — fuentes del Word
 
-El documento rector con formato es `F:\Code\VT\STACK_TECNOLOGICO_SAAS.docx` (**v1.3**, 31-08-2026). Deploy ahora: Vercel, no GCP.
+El documento rector con formato es `F:\Code\VT\STACK_TECNOLOGICO_SAAS.docx` (**v1.3**, 31-08-2026). Deploy ahora: Vercel, no GCP. v1.2 archivada en `_archive/`. Roles de membresía: `data/roles.md` (no este Word).
 
 Espejo Markdown (agentes): `F:\Code\VT\STACK_TECNOLOGICO_SAAS.md`.
 

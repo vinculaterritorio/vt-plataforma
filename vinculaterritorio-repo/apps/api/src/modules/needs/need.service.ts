@@ -15,11 +15,11 @@ import { withTenantContext, type Tx } from "@vt/auth";
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 
-async function audit(tx: Tx, ctx: RequestContext, eventType: string, subjectType: string, subjectId: unknown, performedByAi = false): Promise<void> {
+async function audit(tx: Tx, ctx: RequestContext, eventType: string, subjectType: string, subjectId: unknown, performedByAi = false, extraDetail?: Record<string, unknown>): Promise<void> {
   await tx.query(
     `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
-    [ctx.organizationId, ctx.identityId, eventType, subjectType, subjectId, performedByAi, JSON.stringify({ subjectId }), ctx.correlationId],
+    [ctx.organizationId, ctx.identityId, eventType, subjectType, subjectId, performedByAi, JSON.stringify({ subjectId, ...(extraDetail ?? {}) }), ctx.correlationId],
   );
 }
 
@@ -71,6 +71,43 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
     await audit(t, ctx, "NeedUpdated", "need", id);
     return updated;
+  });
+
+export type SuggestionDisposition = "applied" | "applied_edited" | "discarded";
+
+const DISPOSITION_EVENT: Record<SuggestionDisposition, string> = {
+  applied: "SuggestionApplied",
+  applied_edited: "SuggestionAppliedWithEdits",
+  discarded: "SuggestionDiscarded",
+};
+
+/**
+ * Aplicar/descartar una sugerencia de IA — S-006 (UI-06, HITL).
+ * El texto final lo decide la persona; jamás toca original_text ni visibility
+ * (VT-AI-01-001). Audita con performed_by_ai=true y detail de solo IDs/códigos.
+ */
+export const aplicarSugerencia = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: { suggestionId: string; finalText: string; disposition: SuggestionDisposition },
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const need = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
+    if (!need) throw new DomainError(ErrorCodes.NOT_FOUND, "La necesidad no existe o no está disponible.");
+    let result = need;
+    if (input.disposition !== "discarded") {
+      const res = await t.query(
+        `UPDATE need SET description = $2, updated_at = now() WHERE id = $1 RETURNING *`,
+        [id, input.finalText],
+      );
+      result = rows(res)[0] ?? need;
+    }
+    await audit(t, ctx, DISPOSITION_EVENT[input.disposition], "need", id, true, {
+      suggestionId: input.suggestionId,
+      disposition: input.disposition,
+    });
+    return result;
   });
 
 /** Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002). */

@@ -6,12 +6,54 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 ## Arranque (Claude Code / Cursor)
 
 ```
-Lee MAPA.md, spec.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
-WIP=1. No contestes P-01..P-20. No edites definicion/.
+Lee MAPA.md, spec.md, gobernanza/PROMPT_NUBLE.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
+WIP=1. No contestes P-01..P-26. No edites definicion/.
 ```
+
+**Para qué (Ñuble):** `gobernanza/PROMPT_NUBLE.md` — un solo prompt; cópialo entero. Exige tomarse el desarrollo en serio: el listón es un actor de Ñuble usando el producto, no un login mock.
 
 Qué: `spec.md` · Carpetas: `MAPA.md` · Plan: `gobernanza/PLAN_EJECUCION.md` · Concilio: `AGENTS.md`.
 GUI de producto: `specs/001-vs01-ui/design/30-shell.html` … `34-conversion-historial.html` (C1 no es look final).
+
+## Desarrollo Local — Docker (Recomendado)
+
+Todo debe correr en contenedores. Requerimiento: Docker Desktop.
+
+```bash
+# Setup único
+pwsh docker-setup.ps1              # Windows PowerShell
+# o
+bash docker-setup.sh               # Linux/Mac/Git Bash
+
+# Resultado:
+# - PostgreSQL 18 corriendo en 55432
+# - API NestJS en 3001
+# - Frontend Next.js en 3000
+# - Migraciones aplicadas automáticamente
+```
+
+Acceso: http://localhost:3000 · API: http://localhost:3001/api/v1  
+Comandos: `docker-compose logs -f` · `docker-compose down`  
+Guía completa: `DOCKER_SETUP.md`
+
+**Por qué Docker:** Portabilidad, escalabilidad, evita "funciona en mi máquina". A futuro (producción): Vercel (web) + Railway (API) + Cloud SQL (BD).
+
+## Estado actual (rama `dev`, commit 9e60c4d)
+
+| Spec | Estado | Detalle |
+|------|--------|---------|
+| **S-001** | ✅ Completado | OAuth2 PKCE + mock OIDC (1.865ms), HttpOnly SameSite cookies |
+| **S-003** | ✅ Completado | Context Switching modal, ADR-026 server-side validation, RLS |
+| **S-004** | ✅ Completado | Needs List con filtros (status, search), mock data (4 needs) |
+| **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
+| **E2E Tests** | ✅ Completado | OAuth, contexto, necesidades, componentes (Playwright) |
+| **Tokens** | ✅ Verificado | 39/39 contraste AA, tokens.css centralizado |
+| **S-005** | ⏳ Pendiente | Pantalla necesidad con IA (usa Tanda 1) |
+| **Tanda 2** | ⏳ Pendiente | Combobox, Alert, Toast, Card, Skeleton, Empty State |
+| **CODE-03** | ⏳ Pendiente | 14 endpoints HTTP, policy guards, vitest |
+
+**Rama:** `dev` (GitHub) — protege `main` del trabajo en progreso.
+**Próximo:** S-005 (necesidad + IA) o CODE-03 (endpoints REST).
 
 ## Gobernanza (resumen — texto rector en `gobernanza/PROMPT_ARRANQUE.md`)
 

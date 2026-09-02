@@ -8,14 +8,18 @@ SaaS B2B multi-tenant. Estas carpetas separan documento congelado, spec vigente 
 ```
 F:\Code\VT\
 ├── definicion/                 ← A1  CONGELADO (solo lectura)
-├── data/                       ← A2  destilado F1
+├── data/                       ← A2  destilado F1 (incluye data/roles.md)
 ├── specs/                      ← A3  spec vigente (S-###)
-├── gobernanza/                 ← A4  proceso
+├── gobernanza/                 ← A4  proceso + evidencia/ (actas supersedidas)
 ├── vinculaterritorio-repo/     ← B   código + ADR + DDL
 ├── CLAUDE.md · spec.md · MAPA.md · AGENTS.md
-├── STACK_TECNOLOGICO_SAAS.docx  ← arquitectura v1.1 (MER/MR)
+├── AUDITORIA_MULTIROL_2026-08-27.md  ← excepción L-013
+├── STACK_TECNOLOGICO_SAAS.docx  ← arquitectura v1.3 (MER/MR)
 ├── STACK_TECNOLOGICO_SAAS.md    ← espejo legible por agentes
 ├── docs/stack-tecnologico/      ← script + figuras PNG
+├── docs/iam/                    ← índice → data/roles.md
+├── docs/api/                    ← Postman + pentest
+├── docs/operaciones/            ← guía local
 ├── .claude/agents/             ← backend · bi · frontend · ui-ux
 └── .cursor/                    ← MCP Claude Design, skill, /design
 ```
@@ -29,4 +33,4 @@ F:\Code\VT\
 
 Ante conflicto A3 vs A1: manda `specs/` con fila en `gobernanza/CONCILIACIONES.md`.
 
-Detalle operativo: `gobernanza/PLAN_EJECUCION.md`. Arranque de agente: `gobernanza/PROMPT_CONCILIO.md`.
+Detalle operativo: `gobernanza/PLAN_EJECUCION.md`. Arranque de agente: `gobernanza/PROMPT_NUBLE.md` (para qué) + `gobernanza/PROMPT_CONCILIO.md` (cómo).

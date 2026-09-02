@@ -67,6 +67,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--vt-space-sm);
+  width: 100%;
   min-height: var(--vt-density-control);
   padding: var(--vt-space-sm) var(--vt-space-lg);
   background: var(--vt-sem-int-rest);
@@ -103,6 +104,25 @@
 
 .buttonText {
   font-weight: 600;
+}
+
+.personas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.personas .button {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.personaDetail {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  opacity: 0.9;
 }
 
 .footer {

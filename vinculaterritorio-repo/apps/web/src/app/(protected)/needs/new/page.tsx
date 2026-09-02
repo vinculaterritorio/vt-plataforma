@@ -1,0 +1,138 @@
+/**
+ * Registrar necesidad — WF-04/05 (S-005). Consume @vt/ui Tanda 1.
+ * Guardar ≠ publicar: visibilidad private por defecto (el texto lo enuncia).
+ */
+
+'use client';
+
+import { FormEvent, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button, Input, Textarea } from '@vt/ui';
+import { createNeed } from '@/services/needs';
+import { useSession } from '@/contexts/SessionContext';
+import { canRegisterNeed } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
+import styles from './page.module.css';
+
+export default function NewNeedPage() {
+  const router = useRouter();
+  const { session, loading } = useSession();
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [territory, setTerritory] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (loading) {
+    return <div className={styles.loading}>Cargando…</div>;
+  }
+
+  const org = workingOrganization(session);
+  if (!org) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <h1 className={styles.title}>Registrar necesidad</h1>
+          <p className={styles.subtitle}>
+            Elige un contexto con el botón «Elegir contexto» de la barra superior:
+            la necesidad se registra a nombre de esa organización.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const ctx = org;
+  const puedeRegistrar = canRegisterNeed(ctx.role, session?.platformAdmin);
+
+  if (!puedeRegistrar) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <p className={styles.breadcrumb}>{`${ctx.organizationName} · Registrar necesidad`}</p>
+          <h1 className={styles.title}>Registrar necesidad</h1>
+          <p className={styles.subtitle}>
+            Las necesidades territoriales las registra un representante empresarial
+            de su empresa. Desde este contexto puedes estructurar lo ya ingresado,
+            no originar el ingreso.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const need = await createNeed({
+        title: title || undefined,
+        description: description || undefined,
+        territory: territory || undefined,
+      });
+      router.push(`/needs/${need.id}`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar el borrador. Revisa tu conexión e intenta nuevamente.',
+      );
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <p className={styles.breadcrumb}>{`${ctx.organizationName} · Registrar necesidad`}</p>
+        <h1 className={styles.title}>Registrar necesidad</h1>
+        <p className={styles.subtitle}>
+          Se guarda como borrador privado de {ctx.organizationName} en Ñuble.
+          Guardar no publica.
+        </p>
+      </div>
+
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+
+      <form className={styles.form} onSubmit={onSubmit} noValidate>
+        <Input
+          id="need-title"
+          label="Título"
+          value={title}
+          maxLength={300}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <p className={styles.hint}>Puedes guardarlo incompleto y seguir después.</p>
+
+        <Textarea
+          id="need-description"
+          label="Descripción"
+          value={description}
+          rows={6}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+
+        <Input
+          id="need-territory"
+          label="Territorio (opcional)"
+          value={territory}
+          onChange={(e) => setTerritory(e.target.value)}
+        />
+        <p className={styles.hint}>
+          Comuna o zona de Ñuble (p. ej. San Carlos, Quillón, Bulnes).
+        </p>
+
+        <div className={styles.actions}>
+          <Button type="submit" loading={saving}>
+            Guardar borrador
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -13,5 +13,11 @@ export default defineConfig({
     include: ["src/**/*.test.tsx"],
     environment: "jsdom",
     globals: true,
+    setupFiles: ["./vitest.setup.ts"],
+    css: {
+      modules: {
+        classNameStrategy: "non-scoped",
+      },
+    },
   },
 });

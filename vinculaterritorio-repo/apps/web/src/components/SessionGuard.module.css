@@ -1,0 +1,15 @@
+/**
+ * SessionGuard — estados de espera/error. Solo tokens semánticos.
+ */
+
+.frame {
+  padding: var(--vt-space-xl);
+  text-align: center;
+  color: var(--vt-sem-text-secondary);
+}
+
+.danger {
+  padding: var(--vt-space-xl);
+  text-align: center;
+  color: var(--vt-sem-fb-danger-text);
+}

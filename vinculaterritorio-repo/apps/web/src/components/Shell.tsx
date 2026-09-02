@@ -24,6 +24,7 @@ export function Shell({ children }: ShellProps) {
         <SideNav />
         <main className={styles.main}>{children}</main>
       </div>
+      <SideNav placement="bottom" />
       {showContextSwitcher && (
         <ContextSwitcher onClose={() => setShowContextSwitcher(false)} />
       )}

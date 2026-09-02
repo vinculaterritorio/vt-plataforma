@@ -1,37 +1,19 @@
 /**
- * SessionController — S-001, S-002.
- * GET /session: sesión actual e identidad canónica.
- * sin policy guard (sesión pública).
+ * SessionController — S-001, S-002. Contrato: openapi.yaml schema Session.
+ * GET /session: {identityId, displayName, activeContext: ContextOption | null}.
+ * T-03: activeContext y displayName salen de PG (vista active_membership +
+ * person del seed) — si la membresía de la sesión dejó de estar activa, el
+ * contexto se reporta null (recalcular permisos, no asumir continuidad).
+ * NOTA T-10: identityId en el wire es hoy el sub del IdP (no uuid) — CB2-3.
  */
-import { Controller, Get, Req, BadRequestException } from "@nestjs/common";
+import { Controller, Get, Req } from "@nestjs/common";
 import type { Request } from "express";
-import type { RequestContext } from "@vt/contracts";
+import { requireCtx, sessionWire } from "./support";
 
 @Controller("session")
 export class SessionController {
   @Get()
-  getCurrentSession(@Req() req: Request) {
-    const ctx: RequestContext | undefined = (req as any).context;
-
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Inicia sesión activando un contexto.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    return {
-      identityId: ctx.identityId,
-      displayName: "Usuario", // FIXME: obtener displayName real desde identidad
-      activeContext: {
-        membershipId: ctx.membershipId,
-        organizationId: ctx.organizationId,
-        organizationName: "Organización", // FIXME: obtener nombre real
-        role: ctx.role,
-      },
-    };
+  async getCurrentSession(@Req() req: Request) {
+    return sessionWire(requireCtx(req));
   }
 }

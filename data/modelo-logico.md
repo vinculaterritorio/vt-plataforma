@@ -62,13 +62,14 @@ Fuente: `0001:47-58` · VT-IAM-RF-002/003
 | `id` | uuid | **PK** |
 | `vt_identity_id` | uuid | NOT NULL FK→`vt_identity.id` |
 | `organization_id` | uuid | NOT NULL FK→`organization.id` |
-| `role` | text | NOT NULL — `'gestor_institucional' | 'gestor_regional' | ...` |
+| `role` | text | NOT NULL — catálogo VS-01 en [`data/roles.md`](roles.md): `'gestor_institucional' \| 'gestor_regional' \| 'representante_empresarial'` (DDL `0001:51` aún sin CHECK; T-07) |
 | `status` | text | NOT NULL default `'active'`, CHECK IN (`active`,`suspended`,`revoked`) |
 | `valid_from` / `valid_until` | timestamptz | NOT NULL default now() / nullable |
 | — | — | **UNIQUE (vt_identity_id, organization_id, role)** |
 
 Índice: `(vt_identity_id, status)` — `0001:66`.
 **Vista `active_membership`** (`0001:60-64`): `status='active' AND valid_from<=now() AND (valid_until IS NULL OR valid_until>now())` — solo membresías vigentes habilitan contexto (VT-IAM-RF-010; regla WF-02 "membresía revocada no utilizable").
+**Roles:** tres ids de producto, etiquetas UI, corpus Ñuble/Biobío y contrato de no-regresión (T-01 no emite `admin`/`member`) en [`data/roles.md`](roles.md). Secretaría Técnica es función (DMR §16), no un cuarto valor de `role`. C-11/C-12 en `gobernanza/CONCILIACIONES.md`.
 
 ### 1.6 `need` — Necesidad
 Fuente: `db/migrations/0002_need_challenge_audit.sql:9-26`

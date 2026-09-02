@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react";
 import styles from "./textarea.module.css";
 
@@ -62,7 +64,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       .filter(Boolean)
       .join(" ");
 
-    const hasError = error && error.length > 0;
+    const hasError = Boolean(error && error.length > 0);
     const charCount = value ? String(value).length : 0;
     const showCharCount = maxLength && value;
 

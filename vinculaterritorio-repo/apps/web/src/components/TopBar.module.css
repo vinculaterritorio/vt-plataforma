@@ -79,3 +79,33 @@
     padding: var(--vt-space-xs) var(--vt-space-sm);
   }
 }
+
+.logout {
+  margin-left: var(--vt-space-md);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  text-decoration: none;
+  padding: var(--vt-space-xs) var(--vt-space-sm);
+  border-radius: var(--vt-radius-sm);
+}
+
+.logout:hover {
+  color: var(--vt-sem-text-primary);
+  text-decoration: underline;
+}
+
+.logout:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/* CU4-2: objetivos tactiles >=44px bajo 768px — regla no negociable. */
+@media (max-width: 768px) {
+  .chip,
+  .logout {
+    min-height: var(--vt-density-row);
+    display: inline-flex;
+    align-items: center;
+  }
+}

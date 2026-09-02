@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { describe, it, expect } from 'vitest';
 import { Textarea } from './textarea';
+
+expect.extend(toHaveNoViolations);
 
 describe('Textarea', () => {
   it('renders with label', () => {
@@ -105,16 +108,71 @@ describe('Textarea', () => {
     expect(secondary.querySelector('textarea')).toBeInTheDocument();
   });
 
-  it('keyboard navigation works', async () => {
-    const { container } = render(
-      <Textarea id="test" />
-    );
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+  describe('Keyboard navigation', () => {
+    it('is reachable with Tab in document order and accepts typing', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <button>Before</button>
+          <Textarea id="test" label="Descripción" />
+          <button>After</button>
+        </>
+      );
+      const textarea = screen.getByLabelText('Descripción') as HTMLTextAreaElement;
 
-    textarea.focus();
-    expect(textarea).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+      await user.tab();
+      expect(textarea).toHaveFocus();
 
-    await userEvent.keyboard('Hello World');
-    expect(textarea.value).toBe('Hello World');
+      await user.keyboard('Hello World');
+      expect(textarea.value).toBe('Hello World');
+    });
+
+    it('is not reachable with Tab when disabled', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Textarea id="test" label="Descripción" disabled />
+          <button>After</button>
+        </>
+      );
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+  });
+
+  describe('Accessibility', () => {
+    it('has no accessibility violations (rest, with label)', async () => {
+      const { container } = render(
+        <Textarea id="test" label="Descripción" />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (with error)', async () => {
+      const { container } = render(
+        <Textarea id="test" label="Descripción" error="Este campo es obligatorio" />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (disabled)', async () => {
+      const { container } = render(
+        <Textarea id="test" label="Descripción" disabled />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (readonly with value)', async () => {
+      const { container } = render(
+        <Textarea id="test" label="Descripción" readOnly value="Texto guardado" />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
   });
 });

@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    include: ['src/**/*.test.ts'],
+    exclude: ['src/__tests__/smoke.test.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

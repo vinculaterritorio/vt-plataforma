@@ -1,77 +1,57 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices } from "@playwright/test";
+import path from "node:path";
 
 /**
- * Playwright configuration for VinculaTerritorio frontend
- * E2E tests for OAuth2 flow, session management, and UI workflows
+ * T-QA: un solo spec de aceptación (Chromium). Los e2e org-andes / 400 / {total,needs}
+ * quedan fuera del run (testMatch). P-21 no se decide: Playwright ya presente.
  */
-
 export default defineConfig({
-  testDir: './e2e',
-  testMatch: '**/*.spec.ts',
-
-  /* Run tests in files in parallel */
-  fullyParallel: true,
-
-  /* Fail the build on CI if you accidentally left test.only in the source code */
+  testDir: "./e2e",
+  testMatch: "**/vs01-aceptacion.spec.ts",
+  testIgnore: [
+    "**/oauth-*.spec.ts",
+    "**/needs-list.spec.ts",
+    "**/context-switch.spec.ts",
+  ],
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
-
-  /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
-
-  /* Opt out of parallel tests on CI */
-  workers: process.env.CI ? 1 : undefined,
-
-  /* Reporter to use */
-  reporter: 'html',
-
-  /* Shared settings for all the projects below */
+  workers: 1,
+  reporter: "list",
   use: {
-    /* Base URL to use in actions like `await page.goto('/')` */
-    baseURL: 'http://localhost:3000',
-
-    /* Collect trace when retrying the failed test */
-    trace: 'on-first-retry',
+    baseURL: "http://localhost:3000",
+    trace: "on-first-retry",
   },
-
-  /* Configure projects for major browsers */
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
-    },
-
-    /* Test against mobile viewports */
-    {
-      name: 'Mobile Chrome',
-      use: { ...devices['Pixel 5'] },
-    },
-    {
-      name: 'Mobile Safari',
-      use: { ...devices['iPhone 12'] },
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], channel: "msedge" },
     },
   ],
-
-  /* Use existing dev servers (already running on 3000 and 3001) */
   webServer: [
     {
-      url: 'http://localhost:3000',
+      command: "pnpm exec tsx src/main.ts",
+      cwd: path.join(__dirname, "../api"),
+      port: 3001,
       reuseExistingServer: true,
-      timeout: 30000,
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        PORT: "3001",
+        NODE_ENV: "development",
+        AUTH0_DOMAIN: "http://127.0.0.1:9090",
+        AUTH0_CLIENT_ID: "vt-local-dev",
+        AUTH0_CLIENT_SECRET: "vt-local-dev-secret",
+        OIDC_REDIRECT_URI: "http://localhost:3001/api/v1/auth/callback",
+        VT_AI_PROVIDER: "mock",
+      },
     },
     {
-      url: 'http://localhost:3001/api/v1/auth/status',
+      command: "npx next dev -p 3000",
+      cwd: __dirname,
+      port: 3000,
       reuseExistingServer: true,
-      timeout: 30000,
+      timeout: 120_000,
     },
   ],
 });

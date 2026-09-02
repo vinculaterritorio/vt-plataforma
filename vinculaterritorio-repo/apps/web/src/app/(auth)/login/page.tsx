@@ -1,7 +1,7 @@
 /**
- * LoginPage — S-001 (Autenticación y sesión)
- * Public route (no authentication required)
- * Displays "Acceder con Google" button that initiates OAuth2 PKCE flow
+ * LoginPage — S-001. Un solo ingreso: Google OIDC (BFF, cookie HttpOnly).
+ * Las personas del corpus C1 no viven aquí: están en Postgres (seed) y no
+ * se enumeran en el cliente.
  */
 
 'use client';
@@ -9,9 +9,7 @@
 import styles from './page.module.css';
 
 export default function LoginPage() {
-  const handleLogin = () => {
-    // Redirect to backend OAuth2 login endpoint
-    // Backend will handle PKCE generation and redirect to OIDC provider
+  const startGoogle = () => {
     window.location.href = '/api/v1/auth/login';
   };
 
@@ -20,20 +18,22 @@ export default function LoginPage() {
       <div className={styles.card}>
         <div className={styles.header}>
           <h1 className={styles.title}>VinculaTerritorio</h1>
-          <p className={styles.subtitle}>Gestión de necesidades y desafíos</p>
+          <p className={styles.subtitle}>Necesidades del territorio · Región de Ñuble</p>
         </div>
 
         <div className={styles.content}>
           <p className={styles.description}>
-            Accede con tu cuenta para comenzar
+            Ingresa con tu cuenta Google. La sesión queda en el servidor. Si es
+            tu primer acceso, un gestor de tu organización debe asignarte una
+            membresía antes de registrar o estructurar necesidades.
           </p>
-
           <button
-            onClick={handleLogin}
+            type="button"
+            onClick={startGoogle}
             className={styles.button}
-            aria-label="Acceder con Google"
+            aria-label="Ingresar con Google"
           >
-            <span className={styles.buttonText}>Acceder con Google</span>
+            <span className={styles.buttonText}>Ingresar con Google</span>
           </button>
         </div>
 

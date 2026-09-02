@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react";
 import styles from "./input.module.css";
 
@@ -80,7 +82,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       value &&
       String(value).length > 0;
 
-    const hasError = error && error.length > 0;
+    const hasError = Boolean(error && error.length > 0);
 
     return (
       <div className={styles.container}>

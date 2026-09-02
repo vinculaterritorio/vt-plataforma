@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect } from 'vitest';
+import { axe, toHaveNoViolations } from 'jest-axe';
+import { describe, it, expect, vi } from 'vitest';
 import { Select } from './select';
+
+expect.extend(toHaveNoViolations);
 
 describe('Select', () => {
   const defaultOptions = [
@@ -29,10 +32,14 @@ describe('Select', () => {
   });
 
   it('renders all options', () => {
-    render(
+    const { container } = render(
       <Select id="test" options={defaultOptions} />
     );
-    expect(screen.getByDisplayValue('Option 1')).toBeInTheDocument();
+    // CU11-7: el nombre promete TODAS — se verifican todas.
+    const rendered = Array.from(container.querySelectorAll('option')).map((o) => o.textContent);
+    for (const opt of defaultOptions) {
+      expect(rendered).toContain(opt.label);
+    }
   });
 
   it('handles value change', async () => {
@@ -75,12 +82,40 @@ describe('Select', () => {
     expect(select).toBeDisabled();
   });
 
-  it('can be readonly', () => {
+  it('can be readonly (aria-readonly + clase readonly)', () => {
+    // <select> nativo no soporta el atributo readonly: el componente lo
+    // comunica con aria-readonly y estilo .readonly.
     const { container } = render(
       <Select id="test" readOnly options={defaultOptions} />
     );
     const select = container.querySelector('select');
-    expect(select).toHaveAttribute('readonly');
+    expect(select).toHaveAttribute('aria-readonly', 'true');
+    expect(select).toHaveClass('readonly');
+  });
+
+  it('CU11-1: readOnly impide la mutación de verdad (el valor no cambia, onChange no dispara)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { container } = render(
+      <Select
+        id="test-ro"
+        readOnly
+        defaultValue="opt1"
+        onChange={onChange}
+        options={defaultOptions}
+      />
+    );
+    const select = container.querySelector('select') as HTMLSelectElement;
+    expect(select.value).toBe('opt1');
+
+    // Intento por ratón/AT: seleccionar otra opción.
+    await user.selectOptions(select, 'opt2').catch(() => {});
+    // Intento por teclado: flechas cambian selección en un select nativo.
+    select.focus();
+    await user.keyboard('{ArrowDown}');
+
+    expect(select.value).toBe('opt1'); // el valor se preserva
+    expect(onChange).not.toHaveBeenCalled(); // el consumidor nunca se entera
   });
 
   it('marks disabled options as disabled', () => {
@@ -92,7 +127,9 @@ describe('Select', () => {
       <Select id="test" options={optionsWithDisabled} />
     );
     const options = container.querySelectorAll('option');
-    expect(options[2]).toBeDisabled(); // Index 2 because of placeholder
+    expect(options).toHaveLength(2); // sin placeholder no hay option extra
+    expect(options[0]).not.toBeDisabled();
+    expect(options[1]).toBeDisabled();
   });
 
   it('sets aria-invalid when error is present', () => {
@@ -131,16 +168,80 @@ describe('Select', () => {
     expect(secondary.querySelector('select')).toBeInTheDocument();
   });
 
-  it('keyboard navigation works', async () => {
-    const { container } = render(
-      <Select id="test" options={defaultOptions} />
-    );
-    const select = container.querySelector('select') as HTMLSelectElement;
+  describe('Keyboard navigation', () => {
+    it('is reachable with Tab in document order and selects with keyboard', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <button>Before</button>
+          <Select id="test" label="Territorio" options={defaultOptions} />
+        </>
+      );
+      const select = screen.getByLabelText('Territorio') as HTMLSelectElement;
 
-    select.focus();
-    expect(select).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+      await user.tab();
+      expect(select).toHaveFocus();
 
-    await userEvent.keyboard('{ArrowDown}');
-    expect(select.value).not.toBe('');
+      await user.selectOptions(select, 'opt2');
+      expect(select.value).toBe('opt2');
+    });
+
+    it('is not reachable with Tab when disabled', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Select id="test" label="Territorio" disabled options={defaultOptions} />
+          <button>After</button>
+        </>
+      );
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+  });
+
+  describe('Accessibility', () => {
+    it('has no accessibility violations (rest, with label)', async () => {
+      const { container } = render(
+        <Select id="test" label="Territorio" options={defaultOptions} />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (with placeholder)', async () => {
+      const { container } = render(
+        <Select
+          id="test"
+          label="Territorio"
+          placeholder="Selecciona una opción"
+          options={defaultOptions}
+        />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (with error)', async () => {
+      const { container } = render(
+        <Select
+          id="test"
+          label="Territorio"
+          error="Selecciona una opción para continuar"
+          options={defaultOptions}
+        />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
+
+    it('has no accessibility violations (disabled)', async () => {
+      const { container } = render(
+        <Select id="test" label="Territorio" disabled options={defaultOptions} />
+      );
+      const results = await axe(container);
+      expect(results).toHaveNoViolations();
+    });
   });
 });

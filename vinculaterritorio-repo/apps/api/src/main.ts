@@ -6,6 +6,7 @@
  */
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { getPool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
 
@@ -19,7 +20,9 @@ if (existsSync(envPath)) {
     envContent.split('\n').forEach(line => {
       if (line.startsWith('#') || !line.trim()) return;
       const [key, ...valueParts] = line.split('=');
-      if (key && key.trim()) {
+      // T02-F1: el entorno del proceso GANA — el .env solo rellena lo ausente.
+      // (El .env de la raíz pertenece a otro contexto y no debe pisar la config dev.)
+      if (key && key.trim() && !(key.trim() in process.env)) {
         process.env[key.trim()] = valueParts.join('=').trim();
       }
     });
@@ -29,13 +32,26 @@ if (existsSync(envPath)) {
 }
 
 async function bootstrap() {
-  // Inicia mock OIDC server en desarrollo (bloqueo A6)
-  if (process.env.NODE_ENV === "development" || !process.env.NODE_ENV) {
+  // El mock OIDC NO se levanta en el producto. Solo tests (aceptacion.qa) o
+  // VT_OIDC_MOCK=1 lo arrancan. El dueño pidió Google real, no un picker.
+  if (process.env.VT_OIDC_MOCK === "1") {
     try {
       startOIDCMockServer(9090);
     } catch (err) {
-      console.warn("Mock OIDC server no pudo iniciarse (puerto 9090 en uso?):", (err as Error).message);
+      console.warn("Mock OIDC no pudo iniciarse:", (err as Error).message);
     }
+  }
+
+  // Precondición obligatoria: sin PostgreSQL no hay login (S-001/S-002).
+  // Fallar aquí evita diagnósticos engañosos durante el callback OAuth.
+  try {
+    await getPool().query("SELECT 1");
+  } catch (err) {
+    console.error(
+      "PostgreSQL no disponible. Revisa DATABASE_URL y que el puerto de la base esté activo.",
+      err instanceof Error ? err.message : "unknown",
+    );
+    process.exit(1);
   }
 
   const app = await NestFactory.create(AppModule);

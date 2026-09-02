@@ -57,6 +57,7 @@ const PAIRS = [
   ['--vt-sem-text-primary',   '--vt-sem-bg-canvas',  4.5, 'texto primario sobre lienzo'],
   ['--vt-sem-text-primary',   '--vt-sem-bg-raised',  4.5, 'texto primario sobre elevado'],
   ['--vt-sem-text-secondary', '--vt-sem-bg-surface', 4.5, 'texto secundario'],
+  ['--vt-sem-text-secondary', '--vt-sem-bg-canvas',  4.5, 'texto secundario sobre lienzo (Badge neutral, CU11-3)'],
   ['--vt-sem-text-tertiary',  '--vt-sem-bg-surface', 4.5, 'texto terciario (mínimo permitido)'],
   ['--vt-sem-text-link',      '--vt-sem-bg-surface', 4.5, 'enlace'],
   ['--vt-sem-int-on-fill',    '--vt-sem-int-rest',   4.5, 'etiqueta sobre relleno interactivo'],

@@ -61,9 +61,31 @@
   stroke-linejoin: round;
 }
 
-/* Hide on mobile */
+.bottom {
+  display: none;
+}
+
 @media (max-width: 1023px) {
   .nav {
     display: none;
+  }
+
+  .bottom {
+    display: flex;
+    position: sticky;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    gap: var(--vt-space-xs);
+    padding: var(--vt-space-sm);
+    background: var(--vt-sem-bg-surface);
+    border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  }
+
+  .bottom .link {
+    flex: 1;
+    justify-content: center;
+    min-height: var(--vt-density-control);
   }
 }

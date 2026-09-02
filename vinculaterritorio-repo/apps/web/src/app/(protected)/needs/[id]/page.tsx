@@ -1,0 +1,512 @@
+/**
+ * Detalle de necesidad — S-005 (edición) + S-006 (IA HITL) + S-008 (historial).
+ * Original y sugerencia se distinguen por superficie, borde y subrayado punteado.
+ * Aplicar usa el texto editado. Guardar no publica. P-05: no se ofrece ST.
+ */
+
+'use client';
+
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { Button, Input, Textarea } from '@vt/ui';
+import {
+  applySuggestion,
+  convertNeedToChallenge,
+  getNeed,
+  requestAiSuggestions,
+  updateNeed,
+  type AiSuggestion,
+  type Need,
+} from '@/services/needs';
+import { getAuditLog } from '@/services/audit';
+import type { AuditEvent } from '@/services/audit';
+import {
+  attachNeedDocument,
+  downloadNeedDocument,
+  listNeedDocuments,
+  type NeedDocument,
+} from '@/services/documents';
+import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/labels';
+import { Badge } from '@/components/Badge';
+import { useSession } from '@/contexts/SessionContext';
+import { canEditNeedDraft, canStructureNeed } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
+import { useParams } from 'next/navigation';
+import styles from './page.module.css';
+
+export default function NeedDetailPage() {
+  const params = useParams() as { id: string };
+  const { session } = useSession();
+  const [need, setNeed] = useState<Need | null>(null);
+  const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [territory, setTerritory] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [converting, setConverting] = useState(false);
+  const [confirmConvert, setConfirmConvert] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [aiDown, setAiDown] = useState(false);
+  const [suggestions, setSuggestions] = useState<AiSuggestion[]>([]);
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [documents, setDocuments] = useState<NeedDocument[]>([]);
+  const [uploading, setUploading] = useState(false);
+
+  const org = workingOrganization(session);
+  const orgName = org?.organizationName ?? 'tu organización';
+  const role = org?.role;
+  const canEdit = canEditNeedDraft(role, session?.platformAdmin);
+  const canStructure = canStructureNeed(role, session?.platformAdmin);
+  const locked = need?.status === 'converted' || need?.status === 'archived';
+  const fieldsReadOnly = locked || !canEdit;
+
+  const reload = useCallback(async () => {
+    const needData = await getNeed(params.id);
+    setNeed(needData);
+    setTitle(needData.title ?? '');
+    setDescription(needData.description ?? '');
+    setTerritory(needData.territory ?? '');
+    const auditEvents = await getAuditLog('need', params.id);
+    setEvents(auditEvents);
+    try {
+      setDocuments(await listNeedDocuments(params.id));
+    } catch {
+      setDocuments([]);
+    }
+  }, [params.id]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        await reload();
+        setError(null);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'No se pudo cargar la necesidad.',
+        );
+        setNeed(null);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [reload]);
+
+  async function onSave(e: FormEvent) {
+    e.preventDefault();
+    if (!need || locked || !canEdit) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await updateNeed(need.id, {
+        title,
+        description,
+        territory: territory || null,
+      });
+      await reload();
+      setNotice(`Borrador guardado. Sigue siendo privado. Nadie fuera de ${orgName} lo ve.`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onAskAi() {
+    if (!need || locked || !canStructure) return;
+    setAsking(true);
+    setAiDown(false);
+    setError(null);
+    try {
+      const res = await requestAiSuggestions(need.id);
+      setSuggestions(res.suggestions);
+      const next: Record<string, string> = {};
+      for (const s of res.suggestions) next[s.suggestionId] = s.text;
+      setEdits(next);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code === 'VT_AI_PROVIDER_UNAVAILABLE' || (err as { status?: number }).status === 503) {
+        setAiDown(true);
+        setSuggestions([]);
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo pedir asistencia. Puedes seguir guardando el borrador.',
+        );
+      }
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  async function onApply(s: AiSuggestion) {
+    if (!need || !canStructure) return;
+    const finalText = edits[s.suggestionId] ?? s.text;
+    const disposition = finalText === s.text ? 'applied' : 'applied_edited';
+    setError(null);
+    try {
+      await applySuggestion(need.id, s.suggestionId, finalText, disposition);
+      await reload();
+      setNotice(
+        disposition === 'applied_edited'
+          ? 'Sugerencia aplicada con tu edición. El texto original no se modificó.'
+          : 'Sugerencia aplicada. El texto original no se modificó.',
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo aplicar la sugerencia.',
+      );
+    }
+  }
+
+  async function onDiscard(s: AiSuggestion) {
+    if (!need || !canStructure) return;
+    try {
+      await applySuggestion(need.id, s.suggestionId, s.text, 'discarded');
+      setSuggestions((prev) => prev.filter((x) => x.suggestionId !== s.suggestionId));
+      await reload();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo descartar la sugerencia.',
+      );
+    }
+  }
+
+  async function onConvert() {
+    if (!need || locked || !canEdit) return;
+    if (!confirmConvert) {
+      setConfirmConvert(true);
+      return;
+    }
+    setConverting(true);
+    setError(null);
+    try {
+      await convertNeedToChallenge(need.id, { title: title || need.title });
+      await reload();
+      setConfirmConvert(false);
+      setNotice(
+        'Desafío creado en borrador. No está publicado. La necesidad quedó convertida.',
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo convertir. Si ya estaba convertida, recarga la página.',
+      );
+    } finally {
+      setConverting(false);
+    }
+  }
+
+  if (loading) {
+    return <div className={styles.loading}>Cargando detalle…</div>;
+  }
+
+  if (error && !need) {
+    return (
+      <div className={styles.error} role="alert">
+        {error}
+      </div>
+    );
+  }
+
+  if (!need) {
+    return (
+      <div className={styles.error} role="alert">
+        La necesidad no existe o no está disponible.
+      </div>
+    );
+  }
+
+  const original = need.originalText ?? '';
+
+  return (
+    <div className={styles.page}>
+      {aiDown && (
+        <div className={styles.banner} role="status">
+          La asistencia de IA no está disponible ahora. Puedes seguir trabajando y
+          guardar con normalidad; el texto original no se pierde.
+        </div>
+      )}
+
+      <p className={styles.breadcrumb}>
+        {orgName} · Necesidad {needStatusLabel(need.status).toLowerCase()}
+      </p>
+      <h1 className={styles.title}>{need.title || 'Sin título'}</h1>
+      <p className={styles.caption}>
+        Visibilidad: <strong>{visibilityLabel(need.visibility)}</strong>. Guardar no
+        publica.
+      </p>
+
+      <div className={styles.meta}>
+        <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
+          {needStatusLabel(need.status)}
+        </Badge>
+      </div>
+
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <p className={styles.notice} role="status">
+          {notice}
+        </p>
+      )}
+
+      <div className={styles.grid}>
+        <form className={styles.form} onSubmit={onSave} noValidate>
+          <Input
+            id="need-org"
+            label="Organización"
+            value={`${orgName} — deriva del contexto, no es editable`}
+            readOnly
+          />
+          <Input
+            id="need-title"
+            label="Título"
+            value={title}
+            maxLength={300}
+            readOnly={fieldsReadOnly}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <Textarea
+            id="need-original"
+            label="Texto original"
+            value={original}
+            readOnly
+            rows={4}
+            helpText="Inmutable. La IA no lo sobrescribe."
+            className={styles.original}
+          />
+          <Textarea
+            id="need-description"
+            label="Descripción (estructura)"
+            value={description}
+            rows={6}
+            readOnly={fieldsReadOnly}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <Input
+            id="need-territory"
+            label="Territorio"
+            value={territory}
+            readOnly={fieldsReadOnly}
+            onChange={(e) => setTerritory(e.target.value)}
+          />
+
+          {canEdit && !locked && (
+            <div className={styles.actions}>
+              <Button type="submit" variant="secondary" loading={saving}>
+                Guardar borrador
+              </Button>
+              {canStructure && (
+                <Button type="button" onClick={onAskAi} loading={asking}>
+                  Ayúdame a estructurar
+                </Button>
+              )}
+            </div>
+          )}
+        </form>
+
+        <aside className={styles.sidebar}>
+          {canStructure && !locked && (
+            <section className={styles.section} aria-labelledby="ai-title">
+            <h2 id="ai-title" className={styles.sectionTitle}>
+              Asistencia de estructuración
+            </h2>
+            <p className={styles.aiHelp}>
+              Original y sugerencia se distinguen por superficie, borde y subrayado
+              punteado — no solo por color. Nada se incorpora sin tu acción. Aplicar
+              usa el texto que hayas editado.
+            </p>
+            {suggestions.length === 0 && !asking && (
+              <p className={styles.empty}>
+                Pide asistencia cuando el borrador tenga al menos un título o una
+                descripción.
+              </p>
+            )}
+            {suggestions.map((s) => (
+              <article key={s.suggestionId} className={styles.suggestion}>
+                <p className={styles.sugKind}>{s.kind}</p>
+                {original && (
+                  <p className={styles.sugOrig}>
+                    Original (extracto): «{original.slice(0, 140)}
+                    {original.length > 140 ? '…' : ''}»
+                  </p>
+                )}
+                <Textarea
+                  id={`edit-${s.suggestionId}`}
+                  label="Sugerencia (editable)"
+                  value={edits[s.suggestionId] ?? s.text}
+                  rows={4}
+                  className={styles.sugEdit}
+                  onChange={(e) =>
+                    setEdits((prev) => ({ ...prev, [s.suggestionId]: e.target.value }))
+                  }
+                />
+                <div className={styles.sugActions}>
+                  <Button type="button" onClick={() => onApply(s)}>
+                    Aplicar
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => onDiscard(s)}>
+                    Descartar
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </section>
+          )}
+
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Información</h2>
+            <dl className={styles.details}>
+              <dt>Creado</dt>
+              <dd>{new Date(need.createdAt).toLocaleString('es-CL')}</dd>
+              <dt>Actualizado</dt>
+              <dd>{new Date(need.updatedAt).toLocaleString('es-CL')}</dd>
+            </dl>
+          </section>
+
+          <section className={styles.section} aria-labelledby="docs-title">
+            <h2 id="docs-title" className={styles.sectionTitle}>
+              Documentos
+            </h2>
+            <p className={styles.aiHelp}>
+              El adjunto queda en esta necesidad, visible solo para tu
+              organización. Guardar no publica. PDF, texto, Markdown, PNG o JPEG
+              hasta 10 MB.
+            </p>
+            {documents.length === 0 ? (
+              <p className={styles.empty}>No hay documentos adjuntos todavía.</p>
+            ) : (
+              <ul className={styles.timeline}>
+                {documents.map((doc) => (
+                  <li key={doc.id} className={styles.timelineItem}>
+                    <span className={styles.timelineEvent}>{doc.fileName}</span>
+                    <span className={styles.timelineDate}>
+                      {(doc.sizeBytes / 1024).toFixed(1)} KB
+                    </span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="compact"
+                      onClick={async () => {
+                        try {
+                          await downloadNeedDocument(need.id, doc);
+                        } catch (err) {
+                          setError(
+                            err instanceof Error
+                              ? err.message
+                              : 'No se pudo descargar el documento.',
+                          );
+                        }
+                      }}
+                    >
+                      Descargar
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {canEdit && !locked && (
+              <div className={styles.actions}>
+                <label htmlFor="need-doc" className={styles.fileLabel}>
+                  Adjuntar archivo
+                  <input
+                    id="need-doc"
+                    type="file"
+                    accept="application/pdf,text/plain,text/markdown,image/png,image/jpeg,.pdf,.txt,.md,.png,.jpg,.jpeg"
+                    disabled={uploading}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      setUploading(true);
+                      setError(null);
+                      try {
+                        await attachNeedDocument(need.id, file);
+                        await reload();
+                        setNotice(
+                          'Documento adjunto. Solo tu organización lo ve. Guardar no publica.',
+                        );
+                      } catch (err) {
+                        setError(
+                          err instanceof Error
+                            ? err.message
+                            : 'No se pudo adjuntar el documento.',
+                        );
+                      } finally {
+                        setUploading(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+          </section>
+
+          <section className={styles.section} aria-labelledby="hist-title">
+            <h2 id="hist-title" className={styles.sectionTitle}>
+              Historial
+            </h2>
+            {events.length === 0 ? (
+              <p className={styles.empty}>
+                Aún no hay eventos de negocio en esta necesidad.
+              </p>
+            ) : (
+              <ul className={styles.timeline}>
+                {events.map((event, idx) => (
+                  <li key={`${event.occurredAt}-${idx}`} className={styles.timelineItem}>
+                    <span className={styles.timelineEvent}>
+                      {auditEventLabel(event.eventType)}
+                    </span>
+                    <span className={styles.timelineDate}>
+                      {new Date(event.occurredAt).toLocaleString('es-CL')}
+                    </span>
+                    {event.performedByAi && (
+                      <span className={styles.aiMarker}>Aplicada con IA</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {canEdit && !locked && (
+            <section className={styles.section}>
+              <h2 className={styles.sectionTitle}>Convertir</h2>
+              <p className={styles.aiHelp}>
+                Convierte esta necesidad en un desafío en borrador. No se publica.
+                La necesidad quedará marcada como convertida.
+              </p>
+              {confirmConvert && (
+                <p className={styles.notice} role="status">
+                  Confirma: se crea un desafío vinculado y esta necesidad deja de
+                  ser editable como borrador. Nada se publica.
+                </p>
+              )}
+              <Button
+                type="button"
+                variant={confirmConvert ? 'primary' : 'secondary'}
+                loading={converting}
+                onClick={onConvert}
+              >
+                {confirmConvert ? 'Confirmar conversión' : 'Convertir en desafío'}
+              </Button>
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

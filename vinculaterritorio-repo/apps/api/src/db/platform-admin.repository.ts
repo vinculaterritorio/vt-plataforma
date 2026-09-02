@@ -1,0 +1,163 @@
+/**
+ * Capacidad de plataforma — no es membership.role (roles.md §1).
+ */
+import { getPool } from "@vt/auth";
+import type { Tx } from "@vt/auth";
+import { isUuid } from "./membership.repository";
+
+export async function isPlatformAdmin(vtIdentityId: string): Promise<boolean> {
+  if (!isUuid(vtIdentityId)) return false;
+  const res = await getPool().query(
+    `SELECT 1 FROM platform_admin WHERE vt_identity_id = $1`,
+    [vtIdentityId],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+export async function countPlatformAdmins(): Promise<number> {
+  const res = await getPool().query(`SELECT count(*)::int AS n FROM platform_admin`);
+  return Number(res.rows[0]?.n ?? 0);
+}
+
+/** Candado de sesión para el claim (evita carrera entre dos identidades). */
+const CLAIM_LOCK_KEY = 160916;
+
+export async function claimPlatformAdmin(vtIdentityId: string): Promise<boolean> {
+  if (!isUuid(vtIdentityId)) return false;
+  const client = await getPool().connect();
+  try {
+    await client.query("SELECT pg_advisory_lock($1)", [CLAIM_LOCK_KEY]);
+    const res = await client.query(
+      `INSERT INTO platform_admin (vt_identity_id)
+       SELECT $1
+        WHERE NOT EXISTS (SELECT 1 FROM platform_admin)
+       RETURNING vt_identity_id`,
+      [vtIdentityId],
+    );
+    return (res.rowCount ?? 0) > 0;
+  } finally {
+    try {
+      await client.query("SELECT pg_advisory_unlock($1)", [CLAIM_LOCK_KEY]);
+    } finally {
+      client.release();
+    }
+  }
+}
+
+export const ORG_KINDS = ["universidad", "empresa", "estado", "operador"] as const;
+export type OrgKind = (typeof ORG_KINDS)[number];
+
+export function isOrgKind(value: string): value is OrgKind {
+  return (ORG_KINDS as readonly string[]).includes(value);
+}
+
+export interface PlatformPerson {
+  personId: string;
+  vtIdentityId: string;
+  fullName: string;
+  deactivated: boolean;
+}
+
+export async function listPersonsAll(tx: Tx): Promise<PlatformPerson[]> {
+  const res = await tx.query(
+    `SELECT p.id AS person_id, vi.id AS vt_identity_id, p.full_name, p.deactivated_at
+       FROM person p
+       JOIN vt_identity vi ON vi.person_id = p.id
+      ORDER BY p.full_name, p.id`,
+    [],
+  );
+  return (Array.isArray(res) ? res : []).map((r) => ({
+    personId: String(r.person_id),
+    vtIdentityId: String(r.vt_identity_id),
+    fullName: String(r.full_name),
+    deactivated: r.deactivated_at != null,
+  }));
+}
+
+export async function setPersonDeactivated(
+  tx: Tx,
+  personId: string,
+  deactivated: boolean,
+): Promise<boolean> {
+  if (!isUuid(personId)) return false;
+  const res = await tx.query(
+    deactivated
+      ? `UPDATE person SET deactivated_at = now() WHERE id = $1 AND deactivated_at IS NULL RETURNING id`
+      : `UPDATE person SET deactivated_at = NULL WHERE id = $1 AND deactivated_at IS NOT NULL RETURNING id`,
+    [personId],
+  );
+  return (Array.isArray(res) ? res : []).length > 0;
+}
+
+export interface OrgOption {
+  organizationId: string;
+  legalName: string;
+  kind: string;
+}
+
+export async function listOrganizations(tx: Tx): Promise<OrgOption[]> {
+  const res = await tx.query(
+    `SELECT id, legal_name, kind FROM organization ORDER BY legal_name`,
+    [],
+  );
+  return (Array.isArray(res) ? res : []).map((r) => ({
+    organizationId: String(r.id),
+    legalName: String(r.legal_name),
+    kind: String(r.kind),
+  }));
+}
+
+export async function createOrganization(
+  tx: Tx,
+  input: { legalName: string; kind: OrgKind },
+): Promise<OrgOption> {
+  const res = await tx.query(
+    `INSERT INTO organization (legal_name, kind)
+     VALUES ($1, $2)
+     RETURNING id, legal_name, kind`,
+    [input.legalName, input.kind],
+  );
+  const r = (Array.isArray(res) ? res : [])[0] as
+    | { id: string; legal_name: string; kind: string }
+    | undefined;
+  if (!r) throw new Error("organization INSERT vacío");
+  return {
+    organizationId: String(r.id),
+    legalName: String(r.legal_name),
+    kind: String(r.kind),
+  };
+}
+
+export async function organizationExists(tx: Tx, organizationId: string): Promise<boolean> {
+  if (!isUuid(organizationId)) return false;
+  const res = await tx.query(`SELECT 1 FROM organization WHERE id = $1`, [organizationId]);
+  return (Array.isArray(res) ? res : []).length > 0;
+}
+
+export async function findOrganization(organizationId: string): Promise<OrgOption | null> {
+  if (!isUuid(organizationId)) return null;
+  const res = await getPool().query(
+    `SELECT id, legal_name, kind FROM organization WHERE id = $1`,
+    [organizationId],
+  );
+  const r = res.rows[0];
+  return r
+    ? { organizationId: String(r.id), legalName: String(r.legal_name), kind: String(r.kind) }
+    : null;
+}
+
+export async function updateMembershipRole(
+  tx: Tx,
+  organizationId: string,
+  membershipId: string,
+  role: string,
+): Promise<boolean> {
+  if (!isUuid(membershipId)) return false;
+  const res = await tx.query(
+    `UPDATE membership SET role = $3
+      WHERE id = $1 AND organization_id = $2
+      RETURNING id`,
+    [membershipId, organizationId, role],
+  );
+  return (Array.isArray(res) ? res : []).length > 0;
+}

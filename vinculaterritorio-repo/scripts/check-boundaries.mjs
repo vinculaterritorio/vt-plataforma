@@ -9,9 +9,12 @@
  * Se ejecuta en el job `lint` de cada Pull Request.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const RAIZ = new URL("..", import.meta.url).pathname;
+// T03-F2: URL.pathname en win32 produce "/F:/..." y el check pasaba en vacío
+// (0 módulos revisados). fileURLToPath resuelve la ruta real en ambos SO.
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MODULOS = join(RAIZ, "apps/api/src/modules");
 const IMPORT_RE = /(?:import|from|require\()\s*['"]([^'"]+)['"]/g;
 

@@ -1,14 +1,11 @@
 /**
- * OAuthService — gestiona flujo OAuth2 + PKCE
- * RFC 6234: PKCE (Proof Key for Code Exchange)
- * Responsabilidades:
- * - Generar code_challenge / code_verifier
- * - Validar PKCE
- * - Intercambiar authorization_code por token
- * - Decodificar id_token JWT
+ * OAuthService — OAuth2 + PKCE + OIDC discovery (R-4/CB-4).
+ * RFC 7636 PKCE. El id_token SIEMPRE se verifica — también contra el mock
+ * local, que firma RS256 y publica su JWKS: el flujo dev ejercita EXACTAMENTE
+ * el camino de producción (discovery → jwks → verify iss/aud/exp/firma).
+ * El camino decode-sin-verificar (skipValidation) MURIÓ: no existe en runtime.
  */
-
-import { createHash, randomBytes } from "crypto";
+import { createHash, createPublicKey, randomBytes, type JsonWebKey } from "crypto";
 import * as jwt from "jsonwebtoken";
 import fetch from "node-fetch";
 
@@ -28,98 +25,204 @@ export interface DecodedIdToken {
   sub: string;
   email: string;
   name?: string;
+  emailVerified?: boolean;
   aud: string;
   iss: string;
   iat: number;
   exp: number;
 }
 
+export interface OidcDiscovery {
+  issuer: string;
+  authorization_endpoint: string;
+  token_endpoint: string;
+  jwks_uri: string;
+}
+
+interface Jwk {
+  kty: string;
+  kid?: string;
+  alg?: string;
+  use?: string;
+  n?: string;
+  e?: string;
+}
+
+export function isLocalMockIssuer(domain: string): boolean {
+  try {
+    const host = new URL(domain.includes("://") ? domain : `http://${domain}`).hostname;
+    return host === "localhost" || host === "127.0.0.1";
+  } catch {
+    return domain.includes("localhost") || domain.includes("127.0.0.1");
+  }
+}
+
 export class OAuthService {
+  private discovery: OidcDiscovery | null = null;
+  /** Cache JWKS: kid → PEM. Se refresca UNA vez ante kid desconocido (rotación de claves). */
+  private jwksPemByKid: Map<string, string> | null = null;
+
   constructor(
     private oidcDomain: string,
     private clientId: string,
     private clientSecret: string,
-    private redirectUri: string
+    private redirectUri: string,
   ) {}
 
   /**
-   * Genera par PKCE: code_verifier (128 chars) y code_challenge (SHA256 base64url).
-   * RFC 7636 §4.1
+   * redirect_uri EN VIVO: OIDC_REDIRECT_URI del entorno gana sobre el valor
+   * horneado en la factory (los tests HTTP escuchan en puerto efímero y fijan
+   * el env DESPUÉS de compilar el módulo; en prod ambos valores coinciden).
    */
-  generatePKCE(): PKCEPair {
-    const codeVerifier = this.base64urlEncode(randomBytes(96)); // 128 chars
-
-    const hash = createHash("sha256").update(codeVerifier).digest();
-    const codeChallenge = this.base64urlEncode(hash);
-
-    return { codeVerifier, codeChallenge };
+  private currentRedirectUri(): string {
+    return process.env.OIDC_REDIRECT_URI || this.redirectUri;
   }
 
-  /**
-   * Valida que code_verifier corresponde a code_challenge.
-   * RFC 7636 §4.6
-   */
+  generatePKCE(): PKCEPair {
+    const codeVerifier = this.base64urlEncode(randomBytes(96));
+    const hash = createHash("sha256").update(codeVerifier).digest();
+    return { codeVerifier, codeChallenge: this.base64urlEncode(hash) };
+  }
+
   validatePKCE(codeVerifier: string, codeChallenge: string): boolean {
     const hash = createHash("sha256").update(codeVerifier).digest();
-    const derivedChallenge = this.base64urlEncode(hash);
-
-    return derivedChallenge === codeChallenge;
+    return this.base64urlEncode(hash) === codeChallenge;
   }
 
-  /**
-   * Intercambia authorization_code por token.
-   * POST a OIDC_DOMAIN/token con client_id, client_secret, code, code_verifier.
-   */
-  async exchangeCodeForToken(
-    code: string,
-    codeVerifier: string
-  ): Promise<TokenResponse> {
+  async getDiscovery(): Promise<OidcDiscovery> {
+    if (this.discovery) return this.discovery;
+    const base = this.oidcDomain.replace(/\/$/, "");
+    const response = await fetch(`${base}/.well-known/openid-configuration`);
+    if (!response.ok) {
+      throw new Error(`OIDC discovery failed: ${response.status}`);
+    }
+    const doc = (await response.json()) as OidcDiscovery;
+    if (!doc.authorization_endpoint || !doc.token_endpoint || !doc.jwks_uri || !doc.issuer) {
+      throw new Error("OIDC discovery incompleto");
+    }
+    this.discovery = doc;
+    return doc;
+  }
+
+  async buildAuthorizeUrl(params: {
+    state: string;
+    codeChallenge: string;
+    loginHint?: string;
+  }): Promise<string> {
+    const d = await this.getDiscovery();
+    const authUrl = new URL(d.authorization_endpoint);
+    authUrl.searchParams.set("client_id", this.clientId);
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set("scope", "openid email profile");
+    authUrl.searchParams.set("redirect_uri", this.currentRedirectUri());
+    authUrl.searchParams.set("code_challenge", params.codeChallenge);
+    authUrl.searchParams.set("code_challenge_method", "S256");
+    authUrl.searchParams.set("state", params.state);
+    if (params.loginHint) {
+      authUrl.searchParams.set("login_hint", params.loginHint);
+    }
+    if (!isLocalMockIssuer(this.oidcDomain)) {
+      authUrl.searchParams.set("prompt", "select_account");
+    }
+    return authUrl.toString();
+  }
+
+  async exchangeCodeForToken(code: string, codeVerifier: string): Promise<TokenResponse> {
+    const d = await this.getDiscovery();
     const body = new URLSearchParams({
       grant_type: "authorization_code",
       client_id: this.clientId,
       client_secret: this.clientSecret,
       code,
       code_verifier: codeVerifier,
-      redirect_uri: this.redirectUri,
+      redirect_uri: this.currentRedirectUri(),
     });
-
-    const response = await fetch(`${this.oidcDomain}/token`, {
+    const response = await fetch(d.token_endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
     });
-
     if (!response.ok) {
-      throw new Error(`Token endpoint error: ${response.status} ${response.statusText}`);
+      throw new Error(`Token endpoint error: ${response.status}`);
     }
-
     return (await response.json()) as TokenResponse;
   }
 
   /**
-   * Decodifica y valida id_token JWT.
-   * En desarrollo (mock), no valida firma.
-   * En producción: usar publicKeys del OIDC provider.
+   * Verificación REAL del id_token — mismo camino en dev (mock RS256) y prod:
+   * 1. Discovery del provider (issuer, jwks_uri).
+   * 2. JWKS → clave pública del `kid` del header (jwk → PEM con crypto nativo,
+   *    Node 17+; sin dependencia extra).
+   * 3. jwt.verify RS256: firma + exp; iss = issuer del discovery; aud = client_id.
+   * Cualquier fallo lanza — el caller responde 401 sin filtrar el detalle.
    */
-  decodeIdToken(idToken: string, skipValidation: boolean = false): DecodedIdToken {
-    if (skipValidation) {
-      // Desarrollo: decodificación sin validación de firma
-      const decoded = jwt.decode(idToken) as DecodedIdToken | null;
-      if (!decoded) {
-        throw new Error("Invalid id_token structure");
-      }
-      return decoded;
+  async verifyIdToken(idToken: string): Promise<DecodedIdToken> {
+    const d = await this.getDiscovery();
+
+    const complete = jwt.decode(idToken, { complete: true });
+    if (!complete || typeof complete === "string") {
+      throw new Error("id_token malformado");
+    }
+    const { alg, kid } = complete.header;
+    if (alg !== "RS256") {
+      throw new Error(`id_token alg no admitido: ${alg}`);
     }
 
-    // Producción: validaría contra JWKS del provider
-    throw new Error("Signature validation not implemented; use skipValidation=true for mock OIDC");
+    const pem = await this.getJwksPem(d.jwks_uri, kid);
+    const payload = jwt.verify(idToken, pem, {
+      algorithms: ["RS256"],
+      issuer: d.issuer,
+      audience: this.clientId,
+    }) as jwt.JwtPayload;
+
+    const sub = String(payload.sub ?? "");
+    if (!sub) throw new Error("id_token sin sub");
+    const decoded: DecodedIdToken = {
+      sub,
+      email: String(payload.email ?? ""),
+      aud: Array.isArray(payload.aud) ? String(payload.aud[0]) : String(payload.aud ?? ""),
+      iss: String(payload.iss ?? d.issuer),
+      iat: Number(payload.iat ?? 0),
+      exp: Number(payload.exp ?? 0),
+      emailVerified: payload.email_verified === true,
+    };
+    if (payload.name) decoded.name = String(payload.name);
+    return decoded;
+  }
+
+  /** PEM de la clave `kid` del JWKS; ante kid desconocido refresca una vez. */
+  private async getJwksPem(jwksUri: string, kid: string | undefined): Promise<string> {
+    if (!this.jwksPemByKid || (kid && !this.jwksPemByKid.has(kid))) {
+      this.jwksPemByKid = await this.fetchJwks(jwksUri);
+    }
+    const pem = kid ? this.jwksPemByKid.get(kid) : [...this.jwksPemByKid.values()][0];
+    if (!pem) {
+      throw new Error("JWKS sin clave para el kid del id_token");
+    }
+    return pem;
+  }
+
+  private async fetchJwks(jwksUri: string): Promise<Map<string, string>> {
+    const response = await fetch(jwksUri);
+    if (!response.ok) {
+      throw new Error(`JWKS fetch failed: ${response.status}`);
+    }
+    const { keys } = (await response.json()) as { keys?: Jwk[] };
+    const byKid = new Map<string, string>();
+    for (const jwk of keys ?? []) {
+      if (jwk.kty !== "RSA") continue;
+      const pem = createPublicKey({ key: jwk as unknown as JsonWebKey, format: "jwk" })
+        .export({ type: "spki", format: "pem" })
+        .toString();
+      byKid.set(jwk.kid ?? "", pem);
+    }
+    if (byKid.size === 0) {
+      throw new Error("JWKS sin claves RSA utilizables");
+    }
+    return byKid;
   }
 
   private base64urlEncode(buffer: Buffer): string {
-    return buffer
-      .toString("base64")
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=/g, "");
+    return buffer.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
   }
 }

@@ -1,90 +1,43 @@
 /**
- * AuditController — S-008.
- * GET /audit/{subjectType}/{subjectId}: historial de negocio (WF-10).
- * Append-only; sin logs técnicos.
+ * AuditController — S-008. Contrato: openapi.yaml /audit/{subjectType}/{subjectId}.
+ * T-03: lee audit_event de PostgreSQL (append-only; vt_app_runtime no tiene
+ * UPDATE/DELETE — 0003:22). No existe "clearEvents": la evidencia no se limpia.
+ * Wire sin actorDisplayName (CB2-7) y detail de solo IDs/códigos
+ * (data/privacidad.md §2.2). RLS filtra por el tenant activo.
  */
-import { Controller, Get, Param, Req, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Controller, Get, Param, Req, BadRequestException } from "@nestjs/common";
 import { Request } from "express";
-import type { RequestContext } from "@vt/contracts";
-
-interface MockAuditEvent {
-  eventType: string;
-  actorDisplayName: string | null;
-  performedByAi: boolean;
-  occurredAt: string;
-  detail: Record<string, unknown>;
-  organizationId: string;
-  subjectType: string;
-  subjectId: string;
-}
-
-const mockAuditEvents: MockAuditEvent[] = [];
+import { withTx } from "@vt/auth";
+import { listarEventos } from "../modules/audit/audit.service";
+import { isUuid } from "../db/membership.repository";
+import { RequirePolicy } from "../guards/policy.guard";
+import { domainCtx, toAuditEventDto } from "./support";
 
 @Controller("audit")
 export class AuditController {
   @Get(":subjectType/:subjectId")
+  @RequirePolicy("audit.view")
   async getAuditHistory(
-    @Param("subjectType") subjectType: "need" | "challenge",
+    @Param("subjectType") subjectType: string,
     @Param("subjectId") subjectId: string,
     @Req() req: Request,
   ) {
-    const ctx: RequestContext | undefined = (req as any).context;
+    const ctx = await domainCtx(req);
 
-    if (!ctx) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    // FIXME: verificar que el recurso (need/challenge) exista y pertenezca a la organización
-    // Por ahora, retornar eventos mock filtrados
-
-    if (!["need", "challenge"].includes(subjectType)) {
+    if (subjectType !== "need" && subjectType !== "challenge") {
       throw new BadRequestException({
         error: {
           code: "VT_VALIDATION_FAILED",
-          message: "subjectType debe ser 'need' o 'challenge'",
-          correlationId: (req as any).correlationId || "",
+          message: "subjectType debe ser 'need' o 'challenge'.",
+          correlationId: (req as unknown as { correlationId?: string }).correlationId || "",
         },
       });
     }
 
-    const events = mockAuditEvents.filter(
-      (e) =>
-        e.organizationId === ctx.organizationId &&
-        e.subjectType === subjectType &&
-        e.subjectId === subjectId,
-    );
+    // Un uuid malformado no puede existir: historial vacío, sin tocar PG.
+    if (!isUuid(subjectId)) return [];
 
-    if (events.length === 0) {
-      // TODO: decidir si retornar array vacío o 404
-      // Por ahora retornar array vacío (más compatible con cliente)
-    }
-
-    return events.map((e) => ({
-      eventType: e.eventType,
-      actorDisplayName: e.actorDisplayName,
-      performedByAi: e.performedByAi,
-      occurredAt: e.occurredAt,
-      detail: e.detail,
-    }));
-  }
-
-  /**
-   * Registra un evento de auditoría (para uso interno).
-   */
-  static recordEvent(event: MockAuditEvent) {
-    mockAuditEvents.push(event);
-  }
-
-  /**
-   * Limpia eventos (para tests).
-   */
-  static clearEvents() {
-    mockAuditEvents.length = 0;
+    const rows = await withTx((tx) => listarEventos(tx, ctx, subjectType, subjectId));
+    return rows.map(toAuditEventDto);
   }
 }

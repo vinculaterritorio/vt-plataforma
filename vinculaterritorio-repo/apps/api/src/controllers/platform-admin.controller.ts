@@ -1,0 +1,251 @@
+/**
+ * Capacidad de plataforma (C-16) — no es membership.role (roles.md §1).
+ * Reclamar el puesto (tabla vacía), listar orgs, act-as, personas on/off.
+ */
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  Body,
+  Req,
+  HttpCode,
+  Inject,
+  ForbiddenException,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+} from "@nestjs/common";
+import { Request } from "express";
+import { SessionService, withTx } from "@vt/auth";
+import { RequirePolicy } from "../guards/policy.guard";
+import { requireCtx, sessionWire, domainCtx } from "./support";
+import { resolveIdentity } from "../db/identity.repository";
+import { registrarEvento } from "../modules/audit/audit.service";
+import {
+  claimPlatformAdmin,
+  countPlatformAdmins,
+  createOrganization,
+  isOrgKind,
+  isPlatformAdmin,
+  listOrganizations,
+  listPersonsAll,
+  organizationExists,
+  setPersonDeactivated,
+} from "../db/platform-admin.repository";
+
+const cid = (req: Request): string =>
+  ((req as unknown as { correlationId?: string }).correlationId as string) || "";
+
+function extractSid(req: Request): string | undefined {
+  const cookie = req.headers.cookie ?? "";
+  return /vt_sid=([a-f0-9-]+)/.exec(cookie)?.[1];
+}
+
+@Controller("admin")
+export class PlatformAdminController {
+  constructor(@Inject(SessionService) private readonly sessionService: SessionService) {}
+
+  /** Estado del puesto: cualquiera con sesión; no filtra PII. */
+  @Get("platform")
+  async platformStatus(@Req() req: Request) {
+    const ctx = requireCtx(req);
+    const identity = await resolveIdentity(ctx.identityId);
+    const count = await countPlatformAdmins();
+    const youAreAdmin = identity ? await isPlatformAdmin(identity.vtIdentityId) : false;
+    return { claimed: count > 0, youAreAdmin, count };
+  }
+
+  /**
+   * Primer ingreso: si la tabla está vacía, esta identidad reclama el puesto.
+   * No merge por email (ADR-045). No se finge un rol de membresía.
+   */
+  @Post("platform/actions/claim")
+  @HttpCode(200)
+  async claim(@Req() req: Request) {
+    const ctx = requireCtx(req);
+    const identity = await resolveIdentity(ctx.identityId);
+    if (!identity) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Inicia sesión para reclamar la administración de la plataforma.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    if (identity.deactivated) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu cuenta está deshabilitada.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    const ok = await claimPlatformAdmin(identity.vtIdentityId);
+    if (!ok) {
+      throw new ConflictException({
+        error: {
+          code: "VT_CONFLICT",
+          message:
+            "Ya hay quien administra la plataforma. Pídele que te habilite o te asigne una membresía.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    const mutable = ctx as { platformAdmin?: boolean };
+    mutable.platformAdmin = true;
+    return sessionWire(ctx);
+  }
+
+  @Get("organizations")
+  @RequirePolicy("platform.admin")
+  async organizations() {
+    return withTx(async (tx) => {
+      const rows = await listOrganizations(tx);
+      return rows.map((o) => ({
+        organizationId: o.organizationId,
+        organizationName: o.legalName,
+        kind: o.kind,
+      }));
+    });
+  }
+
+  /**
+   * Alta de tenant (R-3 residual). No siembra GORE/CORFO/SERCOTEC.
+   * organizationId nace en servidor. No inventa membresía.
+   */
+  @Post("organizations")
+  @HttpCode(201)
+  @RequirePolicy("platform.admin")
+  async createOrg(
+    @Body() body: { legalName?: string; kind?: string },
+    @Req() req: Request,
+  ) {
+    const legalName = String(body?.legalName ?? "").trim();
+    const kind = String(body?.kind ?? "").trim();
+    if (legalName.length < 2 || legalName.length > 200) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: "Indica el nombre legal de la organización (entre 2 y 200 caracteres).",
+          correlationId: cid(req),
+        },
+      });
+    }
+    if (!isOrgKind(kind)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    const ctx = await domainCtx(req);
+    return withTx(async (tx) => {
+      const org = await createOrganization(tx, { legalName, kind });
+      const auditCtx = { ...ctx, organizationId: org.organizationId };
+      await registrarEvento(tx, auditCtx, {
+        eventType: "OrganizationCreated",
+        subjectType: "organization",
+        subjectId: org.organizationId,
+        detail: { organizationId: org.organizationId, kind },
+      });
+      return {
+        organizationId: org.organizationId,
+        organizationName: org.legalName,
+        kind: org.kind,
+      };
+    });
+  }
+
+  /**
+   * Actuar en una organización sin inventar membresía. Org resuelta en servidor.
+   */
+  @Post("organizations/:id/actions/act-as")
+  @HttpCode(200)
+  @RequirePolicy("platform.admin")
+  async actAs(@Param("id") id: string, @Req() req: Request) {
+    const ctx = requireCtx(req);
+    const exists = await withTx((tx) => organizationExists(tx, id));
+    if (!exists) {
+      throw new NotFoundException({
+        error: {
+          code: "VT_NOT_FOUND",
+          message: "La organización no existe o no está disponible.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    const sid = extractSid(req);
+    if (!sid || !(await this.sessionService.setActingOrganization(sid, id))) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_CONTEXT_INVALID",
+          message: "No se pudo activar esa organización. Vuelve a iniciar sesión.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    const mutable = ctx as { organizationId: string; membershipId: string; role: string };
+    mutable.organizationId = id;
+    mutable.membershipId = "";
+    mutable.role = "";
+    return sessionWire(ctx);
+  }
+
+  @Get("persons/directory")
+  @RequirePolicy("platform.admin")
+  async directory() {
+    return withTx((tx) => listPersonsAll(tx));
+  }
+
+  @Post("persons/:id/actions/deactivate")
+  @HttpCode(200)
+  @RequirePolicy("platform.admin")
+  async deactivate(@Param("id") id: string, @Req() req: Request) {
+    return this.togglePerson(id, req, true);
+  }
+
+  @Post("persons/:id/actions/reactivate")
+  @HttpCode(200)
+  @RequirePolicy("platform.admin")
+  async reactivate(@Param("id") id: string, @Req() req: Request) {
+    return this.togglePerson(id, req, false);
+  }
+
+  private async togglePerson(personId: string, req: Request, deactivated: boolean) {
+    const ctx = await domainCtx(req);
+    const actor = await resolveIdentity(ctx.identityId);
+    if (actor && actor.personId === personId) {
+      throw new ConflictException({
+        error: {
+          code: "VT_CONFLICT",
+          message: deactivated
+            ? "No puedes deshabilitarte a ti mismo."
+            : "Tu cuenta ya está activa.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    return withTx(async (tx) => {
+      const ok = await setPersonDeactivated(tx, personId, deactivated);
+      if (!ok) {
+        throw new ConflictException({
+          error: {
+            code: "VT_CONFLICT",
+            message: deactivated
+              ? "Esa persona ya está deshabilitada o no existe."
+              : "Esa persona ya está habilitada o no existe.",
+            correlationId: cid(req),
+          },
+        });
+      }
+      const all = await listPersonsAll(tx);
+      return all.find((p) => p.personId === personId);
+    });
+  }
+}

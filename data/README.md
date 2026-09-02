@@ -3,6 +3,7 @@
 | Archivo | Módulo | Estado |
 |---|---|---|
 | [modelo-logico.md](modelo-logico.md) | D1 | 8 entidades del DDL; brechas B-01..B-09 |
+| [roles.md](roles.md) | T-00 / IAM | Tres `membership.role` VS-01 + corpus Ñuble; no es runtime |
 | [metricas.md](metricas.md) | D2 | 15 métricas PROPUESTA hasta P-03 |
 | [preguntas-negocio.md](preguntas-negocio.md) | D3 | 15 preguntas, 4 perfiles, PROPUESTA |
 | [dimensiones.md](dimensiones.md) | D4 | ADR-061 |

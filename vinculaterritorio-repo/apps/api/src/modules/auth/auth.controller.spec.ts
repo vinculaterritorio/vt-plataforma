@@ -32,13 +32,14 @@ describe("AuthController", () => {
               codeChallenge: "mock-challenge-" + Math.random(),
             })),
             exchangeCodeForToken: jest.fn(),
-            decodeIdToken: jest.fn(),
+            verifyIdToken: jest.fn(),
+            buildAuthorizeUrl: jest.fn(async () => "http://localhost:9090/authorize?code_challenge=x"),
           },
         },
         {
           provide: SessionService,
           useValue: {
-            createSession: jest.fn(),
+            createSession: jest.fn().mockResolvedValue("vt-sid-uuid"),
             getSession: jest.fn(),
             destroySession: jest.fn(),
             setContext: jest.fn(),
@@ -53,12 +54,12 @@ describe("AuthController", () => {
   });
 
   describe("login", () => {
-    it("should redirect to OIDC with PKCE parameters", () => {
+    it("should redirect to OIDC with PKCE parameters", async () => {
       const res = {
         redirect: jest.fn(),
       } as any as Response;
 
-      controller.login(res, undefined);
+      await controller.login(res, undefined);
 
       expect(oauthService.generatePKCE).toHaveBeenCalled();
       expect(res.redirect).toHaveBeenCalledWith(expect.stringContaining("code_challenge"));
@@ -89,7 +90,7 @@ describe("AuthController", () => {
         expires_in: 3600,
       });
 
-      (oauthService.decodeIdToken as jest.Mock).mockReturnValue({
+      (oauthService.verifyIdToken as jest.Mock).mockResolvedValue({
         sub: "google-oauth2|123456",
         email: "user@example.com",
         name: "Mock User",
@@ -99,7 +100,7 @@ describe("AuthController", () => {
         exp: Math.floor(Date.now() / 1000) + 3600,
       });
 
-      (sessionService.createSession as jest.Mock).mockReturnValue("vt-sid-uuid");
+      (sessionService.createSession as jest.Mock).mockResolvedValue("vt-sid-uuid");
 
       const res = {
         cookie: jest.fn(),
@@ -110,7 +111,7 @@ describe("AuthController", () => {
         headers: {},
       } as any as Request;
 
-      await controller.callback(req, res, mockCode, mockState, undefined, undefined);
+      await controller.callback(req, res, mockCode, mockState, undefined);
 
       expect(sessionService.createSession).toHaveBeenCalledWith(
         "google-oauth2|123456",
@@ -139,7 +140,7 @@ describe("AuthController", () => {
       const req = {} as any as Request;
 
       await expect(controller.callback(req, res, undefined, undefined)).rejects.toThrow(
-        /Missing code or state/
+        /Falta información del proveedor de identidad/
       );
     });
   });

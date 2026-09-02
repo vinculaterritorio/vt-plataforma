@@ -20,12 +20,14 @@ describe("Input", () => {
   });
 
   it("renders all input types", () => {
+    // password/number/search no exponen role "textbox": se consulta el DOM directo.
     const types = ["text", "email", "password", "tel", "number", "search", "url"];
     types.forEach((type) => {
-      const { unmount } = render(
-        <Input id={`test-${type}`} type={type as any} />
+      const { container, unmount } = render(
+        <Input id={`test-${type}`} type={type as any} label={`Field ${type}`} />
       );
-      const input = screen.getByRole("textbox") as HTMLInputElement;
+      const input = container.querySelector("input") as HTMLInputElement;
+      expect(input).not.toBeNull();
       expect(input.type).toBe(type);
       unmount();
     });

@@ -1,53 +1,82 @@
 /**
- * Side navigation — responsive to density and viewport
- * Shows on desktop, hidden on mobile (bottom nav instead)
+ * Navegación — cada ítem abre una pantalla que habla con el API.
  */
 
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useSession } from '@/contexts/SessionContext';
+import { canManageMemberships } from '@/services/roles';
 import styles from './SideNav.module.css';
 
-export function SideNav() {
+export function SideNav({
+  placement = 'side',
+}: {
+  placement?: 'side' | 'bottom';
+}) {
   const pathname = usePathname();
+  const { session } = useSession();
+  const role = session?.activeContext?.role;
+  const platformAdmin = Boolean(session?.platformAdmin);
+  const showMemberships = canManageMemberships(role, platformAdmin);
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const items = [
+    { href: '/', label: 'Mi trabajo', match: (p: string) => p === '/' },
+    {
+      href: '/needs',
+      label: 'Necesidades',
+      match: (p: string) => p.startsWith('/needs'),
+    },
+    {
+      href: '/challenges',
+      label: 'Desafíos',
+      match: (p: string) => p.startsWith('/challenges'),
+    },
+    {
+      href: '/indicators',
+      label: 'Indicadores',
+      match: (p: string) => p.startsWith('/indicators'),
+    },
+    ...(showMemberships
+      ? [
+          {
+            href: '/memberships',
+            label: 'Membresías',
+            match: (p: string) => p.startsWith('/memberships'),
+          },
+        ]
+      : []),
+    ...(platformAdmin
+      ? [
+          {
+            href: '/admin/users',
+            label: 'Personas',
+            match: (p: string) => p.startsWith('/admin/users'),
+          },
+          {
+            href: '/admin',
+            label: 'Plataforma',
+            match: (p: string) => p === '/admin',
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <nav className={styles.nav} aria-label="Principal">
-      <Link
-        href="/"
-        className={`${styles.link} ${isActive('/') && !isActive('/needs') ? styles.active : ''}`}
-      >
-        <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          <polyline points="9 22 9 12 15 12 15 22" />
-        </svg>
-        <span>Mi trabajo</span>
-      </Link>
-
-      <Link
-        href="/needs"
-        className={`${styles.link} ${isActive('/needs') ? styles.active : ''}`}
-      >
-        <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <polyline points="14 2 14 8 20 8" />
-        </svg>
-        <span>Necesidades</span>
-      </Link>
-
-      <Link
-        href="/challenges"
-        className={`${styles.link} ${isActive('/challenges') ? styles.active : ''}`}
-      >
-        <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 8v8M8 12h8" />
-        </svg>
-        <span>Desafíos</span>
-      </Link>
+    <nav
+      className={placement === 'bottom' ? styles.bottom : styles.nav}
+      aria-label={placement === 'bottom' ? 'Principal móvil' : 'Principal'}
+    >
+      {items.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          className={`${styles.link} ${item.match(pathname) ? styles.active : ''}`}
+        >
+          <span>{item.label}</span>
+        </Link>
+      ))}
     </nav>
   );
 }

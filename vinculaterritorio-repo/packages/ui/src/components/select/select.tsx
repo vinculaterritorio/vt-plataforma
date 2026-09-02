@@ -33,6 +33,8 @@ export interface SelectProps
   placeholder?: string;
   options: SelectOption[];
   helpText?: string;
+  /** <select> nativo no soporta readonly: el componente lo emula (CU11-1). */
+  readOnly?: boolean;
 }
 
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
@@ -48,12 +50,19 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       readOnly = false,
       helpText,
       value,
+      defaultValue,
       onChange,
       className,
       ...props
     },
     ref
   ) => {
+    // Con placeholder y sin valor controlado ni defaultValue, el select debe
+    // mostrar el placeholder (option value="") como selección inicial.
+    const resolvedDefaultValue =
+      placeholder !== undefined && value === undefined && defaultValue === undefined
+        ? ""
+        : defaultValue;
     const baseClass = styles.select;
     const variantClass = styles[`variant-${variant}`];
     const sizeClass = styles[`size-${size}`];
@@ -68,7 +77,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       .filter(Boolean)
       .join(" ");
 
-    const hasError = error && error.length > 0;
+    const hasError = Boolean(error && error.length > 0);
 
     return (
       <div className={styles.container}>
@@ -85,15 +94,43 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               .join(" ")}
             disabled={disabled}
             value={value}
-            onChange={onChange}
+            defaultValue={resolvedDefaultValue}
+            // CU11-1: readOnly REAL — un <select> nativo no lo soporta, así que
+            // se impide la mutación de verdad: cualquier cambio se REVIERTE al
+            // valor fijado (no basta preventDefault: los AT/tests mutan el DOM),
+            // el dropdown no se abre y las teclas de selección se bloquean
+            // (Tab/Escape siguen libres). aria-readonly deja de mentir al AT.
+            onChange={
+              readOnly
+                ? (e) => {
+                    const fixed =
+                      value !== undefined
+                        ? String(value)
+                        : resolvedDefaultValue !== undefined
+                          ? String(resolvedDefaultValue)
+                          : "";
+                    e.currentTarget.value = fixed;
+                  }
+                : onChange
+            }
+            onMouseDown={readOnly ? (e) => e.preventDefault() : props.onMouseDown}
+            onKeyDown={
+              readOnly
+                ? (e) => {
+                    // Shift+Tab conserva key === "Tab": la navegación sale libre.
+                    if (e.key !== "Tab" && e.key !== "Escape") e.preventDefault();
+                  }
+                : props.onKeyDown
+            }
             aria-invalid={hasError}
+            aria-readonly={readOnly || undefined}
             aria-describedby={
               hasError ? `${props.id}-error` : undefined
             }
             {...props}
           >
             {placeholder && (
-              <option value="" disabled defaultValue="">
+              <option value="" disabled>
                 {placeholder}
               </option>
             )}

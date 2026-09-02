@@ -196,7 +196,7 @@ test.describe('OAuth2 PKCE Flow — Complete End-to-End', () => {
     const button = page.locator('button', { hasText: /Acceder con Google/i });
 
     const authUrlPromise = page.waitForURL((url) => {
-      return url.includes('localhost:9090/authorize');
+      return url.toString().includes('localhost:9090/authorize');
     });
 
     await button.click();
@@ -253,7 +253,7 @@ test.describe('OAuth2 PKCE Flow — Complete End-to-End', () => {
     const button = page.locator('button', { hasText: /Acceder con Google/i });
 
     const authUrlPromise = page.waitForURL((url) => {
-      return url.includes('localhost:9090/authorize');
+      return url.toString().includes('localhost:9090/authorize');
     });
 
     await button.click();

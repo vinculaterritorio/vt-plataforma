@@ -81,6 +81,13 @@
   gap: var(--vt-space-md);
 }
 
+.emptyHint {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+}
+
 .option {
   display: flex;
   align-items: center;
