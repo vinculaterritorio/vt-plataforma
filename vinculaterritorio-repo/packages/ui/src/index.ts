@@ -32,3 +32,13 @@ export type { RadioProps, RadioGroupProps } from "./components/radio/radio";
 
 export { Badge } from "./components/badge/badge";
 export type { BadgeProps, BadgeTone, NeedStatus } from "./components/badge/badge";
+
+export {
+  Dialog,
+  DialogClose,
+  DialogHeader,
+  DialogTitle,
+  DialogContent,
+  DialogFooter,
+} from "./components/dialog";
+export type { DialogProps } from "./components/dialog";
