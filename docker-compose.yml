@@ -1,0 +1,95 @@
+version: "3.8"
+
+services:
+  # PostgreSQL 18 — Base de datos local
+  postgres:
+    image: postgres:18-alpine
+    container_name: vt_postgres
+    environment:
+      POSTGRES_DB: vt_dev
+      POSTGRES_USER: vt_migrator
+      POSTGRES_PASSWORD: vt_password_dev
+      POSTGRES_INITDB_ARGS: "--auth=trust"
+    ports:
+      - "55432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./vinculaterritorio-repo/db/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vt_migrator -d vt_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - vt_network
+
+  # API — NestJS Backend
+  api:
+    build:
+      context: ./vinculaterritorio-repo
+      dockerfile: Dockerfile.api
+    container_name: vt_api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://vt_app@postgres:5432/vt_dev
+      DATABASE_MIGRATION_URL: postgresql://vt_migrator@postgres:5432/vt_dev
+      DATABASE_RUNTIME_ROLE: vt_app_runtime
+      PGSSLMODE: disable
+      DATABASE_POOL_MAX: 10
+      APP_BASE_URL: http://localhost:3000
+      OIDC_REDIRECT_URI: http://localhost:3000/api/v1/auth/callback
+      AUTH0_DOMAIN: https://accounts.google.com
+      AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID}
+      AUTH0_CLIENT_SECRET: ${AUTH0_CLIENT_SECRET}
+      AUTH0_GOOGLE_CONNECTION: google-oauth2
+      AUTH0_SCOPE: openid profile email
+      AUTH0_POST_LOGIN_PATH: /
+      AUTH_ALLOW_JIT_PROVISIONING: "true"
+      AUTH_DEV_LOGIN: "true"
+      VT_OIDC_MOCK: "0"
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: gemini-2.5-flash
+      VT_AI_PROVIDER: ${VT_AI_PROVIDER:-gemini}
+      SESSION_IDLE_TTL_SECONDS: 3600
+      SESSION_ABSOLUTE_TTL_SECONDS: 43200
+      LOGIN_TRANSACTION_TTL_SECONDS: 600
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./vinculaterritorio-repo/apps/api/src:/app/apps/api/src
+    networks:
+      - vt_network
+    command: pnpm --dir apps/api dev
+
+  # Frontend — Next.js
+  web:
+    build:
+      context: ./vinculaterritorio-repo
+      dockerfile: Dockerfile.web
+    container_name: vt_web
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3001/api/v1
+      API_ORIGIN: http://api:3001
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./vinculaterritorio-repo/apps/web/src:/app/apps/web/src
+      - ./vinculaterritorio-repo/apps/web/public:/app/apps/web/public
+    networks:
+      - vt_network
+    command: pnpm --dir apps/web dev
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  vt_network:
+    driver: bridge

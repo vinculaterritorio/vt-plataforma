@@ -1,0 +1,35 @@
+# Frontend — Next.js
+# Basada en Node 22 Alpine
+
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+# Instalar pnpm
+RUN npm install -g pnpm@11
+
+# Copiar files de lock y config
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json ./apps/web/
+COPY packages/ ./packages/
+
+# Instalar dependencias
+RUN pnpm install --frozen-lockfile
+
+# Copiar código
+COPY apps/web ./apps/web
+COPY tsconfig.base.json ./
+
+# Runtime
+FROM node:22-alpine
+
+WORKDIR /app
+
+RUN npm install -g pnpm@11
+
+# Copiar node_modules y código del builder
+COPY --from=builder /app ./
+
+EXPOSE 3000
+
+CMD ["pnpm", "--dir", "apps/web", "dev"]

@@ -15,6 +15,29 @@ WIP=1. No contestes P-01..P-26. No edites definicion/.
 Qué: `spec.md` · Carpetas: `MAPA.md` · Plan: `gobernanza/PLAN_EJECUCION.md` · Concilio: `AGENTS.md`.
 GUI de producto: `specs/001-vs01-ui/design/30-shell.html` … `34-conversion-historial.html` (C1 no es look final).
 
+## Desarrollo Local — Docker (Recomendado)
+
+Todo debe correr en contenedores. Requerimiento: Docker Desktop.
+
+```bash
+# Setup único
+pwsh docker-setup.ps1              # Windows PowerShell
+# o
+bash docker-setup.sh               # Linux/Mac/Git Bash
+
+# Resultado:
+# - PostgreSQL 18 corriendo en 55432
+# - API NestJS en 3001
+# - Frontend Next.js en 3000
+# - Migraciones aplicadas automáticamente
+```
+
+Acceso: http://localhost:3000 · API: http://localhost:3001/api/v1  
+Comandos: `docker-compose logs -f` · `docker-compose down`  
+Guía completa: `DOCKER_SETUP.md`
+
+**Por qué Docker:** Portabilidad, escalabilidad, evita "funciona en mi máquina". A futuro (producción): Vercel (web) + Railway (API) + Cloud SQL (BD).
+
 ## Estado actual (rama `dev`, commit 9e60c4d)
 
 | Spec | Estado | Detalle |
