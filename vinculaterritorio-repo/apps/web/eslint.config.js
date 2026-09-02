@@ -38,6 +38,7 @@ export default [
       'security/detect-no-csrf-before-method-override': 'warn',
       'security/detect-non-literal-fs-filename': 'warn',
       'security/detect-object-injection': 'off', // Too noisy
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
 ];

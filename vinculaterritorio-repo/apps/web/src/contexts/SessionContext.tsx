@@ -22,8 +22,8 @@ interface SessionContextType {
   loading: boolean;
   error: Error | null;
   refreshSession: () => Promise<void>;
-  activateContext: (membershipId: string) => Promise<void>;
-  actAsOrganization: (organizationId: string) => Promise<void>;
+  activateContext: (_membershipId: string) => Promise<void>;
+  actAsOrganization: (_organizationId: string) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextType | null>(null);
