@@ -1,9 +1,9 @@
 {
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-01 (L-082: API viva ya no es mock IdP; flujo Google no clicada)",
-  "modulo_en_curso": "Stack vivo PARCIAL. Dueño: http://localhost:3000/login → Google. platform_admin vacía → claim. need=0 en vt_dev.",
-  "fase_actual": "FASE B — IdP Google en :3001; acto de negocio aún no recorrido en navegador",
-  "estado_fase": "en_ejecucion",
+  "modulo_en_curso": "CODE-03 VALIDADO (36 endpoints REST + seguridad). Próximo: CODE-04 (vt-web).",
+  "fase_actual": "FASE B → C — Endpoints operacionales; backend completo; frontend siguiente",
+  "estado_fase": "completado_modulo",
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
     "id": "G-VS01-HISTORIAS",
@@ -35,7 +35,7 @@
     "G-REV-DEV: APPROVE_WITH_FINDINGS (L-078)",
     "G-VS01-HISTORIAS: APPROVE_WITH_FINDINGS (L-081; no es cierre de VS-01)"
   ],
-  "wip": 0,
+  "wip": 1,
   "iteracion": 1,
   "bounded_loop_max": 3,
   "rama": "dev",
