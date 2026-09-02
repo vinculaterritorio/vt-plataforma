@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   # PostgreSQL 18 — Base de datos local
   postgres:
@@ -10,11 +8,13 @@ services:
       POSTGRES_USER: vt_migrator
       POSTGRES_PASSWORD: vt_password_dev
       POSTGRES_INITDB_ARGS: "--auth=trust"
+      PGDATA: /var/lib/postgresql/18/docker
     ports:
       - "55432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
       - ./vinculaterritorio-repo/db/migrations:/docker-entrypoint-initdb.d
+      - ./postgres-init/zz-local-roles.sql:/docker-entrypoint-initdb.d/zz-local-roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vt_migrator -d vt_dev"]
       interval: 10s
@@ -35,8 +35,8 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3001
-      DATABASE_URL: postgresql://vt_app@postgres:5432/vt_dev
-      DATABASE_MIGRATION_URL: postgresql://vt_migrator@postgres:5432/vt_dev
+      DATABASE_URL: postgresql://vt_app:vt_password_dev@postgres:5432/vt_dev
+      DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_dev@postgres:5432/vt_dev
       DATABASE_RUNTIME_ROLE: vt_app_runtime
       PGSSLMODE: disable
       DATABASE_POOL_MAX: 10
