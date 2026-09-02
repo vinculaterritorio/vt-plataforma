@@ -68,7 +68,7 @@ Tests:      14 passed | 16 failed | 86 skipped (116)
 ### 4. Helmet (Código → Runtime)
 **Implementación:**
 - `apps/api/src/main.ts`: Helmet implementado con headers de seguridad
-- `docker-compose`: Reconstruida completamente
+- Docker images: Reconstruidas (`docker-compose build`) — archivo docker-compose.yml NO fue modificado (ya tenía credenciales correctas)
 
 **Verificación:**
 ```bash
