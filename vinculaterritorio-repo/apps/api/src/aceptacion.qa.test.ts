@@ -146,7 +146,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(body.activeContext).toBeNull();
     });
 
-    it("GET /contexts = 2 activas; revocada excluida", async () => {
+    it("GET /contexts = 3 activas; revocada excluida", async () => {
       const res = await fetch(`${baseUrl}/api/v1/contexts`, { headers: cookieHeader(sid) });
       expect(res.status).toBe(200);
       const body = (await res.json()) as { membershipId: string; role: string }[];
@@ -154,7 +154,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       const ids = body.map((c) => c.membershipId);
       expect(ids).toEqual(expect.arrayContaining([MEMBERSHIP_MARIA_UNACH, MEMBERSHIP_MARIA_ST_NUBLE]));
       expect(ids).not.toContain(MEMBERSHIP_MARIA_ANDES_REVOKED);
-      expect(ids).toHaveLength(2);
+      expect(ids).toHaveLength(3);
     });
 
     it("activate Andes revocada → 403 VT_CONTEXT_INVALID", async () => {

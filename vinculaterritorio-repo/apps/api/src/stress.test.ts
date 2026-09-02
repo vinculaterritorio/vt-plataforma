@@ -24,7 +24,7 @@ import {
   ORG_AGRICOLA_LAS_VEGAS,
   ORG_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
-  MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
   RODRIGO_VT_IDENTITY,
   MARIA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
@@ -115,29 +115,13 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
       role: "representante_empresarial",
     });
 
-    // Crear una membresía temporal para María como representante_empresarial en UnACh
-    // (para poder crear needs en el test de RLS). Se elimina en afterAll.
-    const tempMembershipId = "00000000-0000-4000-8000-000000009999";
-    const pool = getPool();
-    const client = await pool.connect();
-    try {
-      await client.query(
-        `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
-         VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (id) DO NOTHING`,
-        [tempMembershipId, MARIA_VT_IDENTITY, ORG_UNACH, "representante_empresarial", "active"],
-      );
-      dbg("Created temp membership for María as representante_empresarial in UnACh");
-    } finally {
-      client.release();
-    }
-
-    // Sesión para María (UnACh) — puede crear needs con membresía representante_empresarial
+    // Sesión para María (UnACh) — usa membresía representante_empresarial existente del seed
+    // (membresía 000...0016 existe en seed-dev.sql)
     await sessionService.registerFixture("22222222-2222-4222-8222-222222222222", {
       identityId: MARIA_VT_IDENTITY,
       displayName: "María Stress",
       organizationId: ORG_UNACH,
-      membershipId: tempMembershipId,
+      membershipId: MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
       role: "representante_empresarial",
     });
   });
@@ -176,9 +160,6 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
         }
       }
     }
-
-    // Nota: No eliminamos la membresía temporal de María (vt_app no tiene permisos DELETE).
-    // Es solo una fixture de test en desarrollo local y no causa problemas.
 
     await app.close();
     await closePool();

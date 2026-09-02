@@ -61,11 +61,14 @@ export function toContextOption(m: ActiveMembership): ContextOptionDto {
 /** Todas las membresías ACTIVAS y vigentes de la identidad (vista active_membership). */
 export async function listActiveMemberships(vtIdentityId: string): Promise<ActiveMembership[]> {
   const res = await getPool().query(
-    `SELECT am.id, am.organization_id, am.role, o.legal_name, o.ecosystem_id
-       FROM active_membership am
-       JOIN organization o ON o.id = am.organization_id
-      WHERE am.vt_identity_id = $1
-      ORDER BY am.valid_from, am.id`,
+    `SELECT m.id, m.organization_id, m.role, o.legal_name, o.ecosystem_id
+       FROM membership m
+       JOIN organization o ON o.id = m.organization_id
+      WHERE m.vt_identity_id = $1
+        AND m.status = 'active'
+        AND m.valid_from <= now()
+        AND (m.valid_until IS NULL OR m.valid_until > now())
+      ORDER BY m.valid_from, m.id`,
     [vtIdentityId],
   );
   return (res.rows as MembershipRow[]).map(toMembership);
@@ -73,7 +76,7 @@ export async function listActiveMemberships(vtIdentityId: string): Promise<Activ
 
 /**
  * Membresía activa concreta de la identidad. `null` cubre por igual:
- * inexistente · ajena · revocada/suspendida/vencida (excluidas por la vista).
+ * inexistente · ajena · revocada/suspendida/vencida (excluidas por el filtro).
  */
 export async function findActiveMembership(
   vtIdentityId: string,
@@ -81,10 +84,14 @@ export async function findActiveMembership(
 ): Promise<ActiveMembership | null> {
   if (!isUuid(membershipId)) return null; // evita error de cast en PG
   const res = await getPool().query(
-    `SELECT am.id, am.organization_id, am.role, o.legal_name, o.ecosystem_id
-       FROM active_membership am
-       JOIN organization o ON o.id = am.organization_id
-      WHERE am.vt_identity_id = $1 AND am.id = $2`,
+    `SELECT m.id, m.organization_id, m.role, o.legal_name, o.ecosystem_id
+       FROM membership m
+       JOIN organization o ON o.id = m.organization_id
+      WHERE m.vt_identity_id = $1
+        AND m.id = $2
+        AND m.status = 'active'
+        AND m.valid_from <= now()
+        AND (m.valid_until IS NULL OR m.valid_until > now())`,
     [vtIdentityId, membershipId],
   );
   const row = (res.rows as MembershipRow[])[0];
