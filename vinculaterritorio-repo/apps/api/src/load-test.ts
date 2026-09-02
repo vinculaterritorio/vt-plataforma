@@ -107,7 +107,6 @@ async function testConcurrentReads(
     const sid = `sid-read-${i}-${Date.now()}`;
     await sessionService.registerFixture(sid, {
       identityId: MARIA_VT_IDENTITY,
-      email: "maria.fuentes@example.com",
       displayName: "María Fuentes",
       organizationId: ORG_UNACH,
       membershipId: MEMBERSHIP_MARIA_UNACH,
@@ -173,7 +172,6 @@ async function testConcurrentCreation(
     const sid = `sid-create-${i}-${Date.now()}`;
     await sessionService.registerFixture(sid, {
       identityId: RODRIGO_VT_IDENTITY,
-      email: "rodrigo@agricola.cl",
       displayName: "Rodrigo Silva",
       organizationId: ORG_AGRICOLA_LAS_VEGAS,
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
@@ -232,7 +230,6 @@ async function testRlsIsolation(
   const sid1 = `sid-rls-maria-${Date.now()}`;
   await sessionService.registerFixture(sid1, {
     identityId: MARIA_VT_IDENTITY,
-    email: "maria@unach.cl",
     displayName: "María UnACh",
     organizationId: ORG_UNACH,
     membershipId: MEMBERSHIP_MARIA_UNACH,
@@ -242,7 +239,6 @@ async function testRlsIsolation(
   const sid2 = `sid-rls-rodrigo-${Date.now()}`;
   await sessionService.registerFixture(sid2, {
     identityId: RODRIGO_VT_IDENTITY,
-    email: "rodrigo@agricola.cl",
     displayName: "Rodrigo Agrícola",
     organizationId: ORG_AGRICOLA_LAS_VEGAS,
     membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
@@ -287,7 +283,6 @@ async function testConvertRace(
   const sidCreator = `sid-convert-creator-${Date.now()}`;
   await sessionService.registerFixture(sidCreator, {
     identityId: RODRIGO_VT_IDENTITY,
-    email: "rodrigo@agricola.cl",
     displayName: "Rodrigo",
     organizationId: ORG_AGRICOLA_LAS_VEGAS,
     membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,

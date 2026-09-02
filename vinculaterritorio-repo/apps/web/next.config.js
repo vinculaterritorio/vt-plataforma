@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Evita que otro `next dev` borre este build a mitad de request (ENOENT chunks).
+  distDir: process.env.VT_NEXT_DIST || ".next",
   typescript: {
     tsconfigPath: './tsconfig.json',
   },

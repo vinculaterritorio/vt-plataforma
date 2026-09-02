@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-01 (L-081: G-VS01-HISTORIAS APPROVE_WITH_FINDINGS; L-079 10/10 CUMPLE es falso)",
-  "modulo_en_curso": "Siguiente usable: stepper WF-08 o e2e vivo (reiniciar Next :3000). C-16 alta de org y GD-1a UI ya en código.",
-  "fase_actual": "FASE B — matriz historias objetada; C-16 alta org + claim-con-contexto OBSERVADOS; A6 Auth0 humano",
+  "actualizado": "2026-09-01 (L-082: API viva ya no es mock IdP; flujo Google no clicada)",
+  "modulo_en_curso": "Stack vivo PARCIAL. Dueño: http://localhost:3000/login → Google. platform_admin vacía → claim. need=0 en vt_dev.",
+  "fase_actual": "FASE B — IdP Google en :3001; acto de negocio aún no recorrido en navegador",
   "estado_fase": "en_ejecucion",
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
     "id": "G-VS01-HISTORIAS",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-VS01-HISTORIAS.md (L-081)"
+    "acta": "gobernanza/gates/G-VS01-HISTORIAS.md (L-081; no es cierre de VS-01)"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -40,33 +40,27 @@
   "bounded_loop_max": 3,
   "rama": "dev",
   "hogar_repo": "F:\\Code\\VT",
-  "commit_base_auditoria": "157485f",
-  "commit_importacion_evidencia": "2016919",
-  "catalogo_roles": "data/roles.md",
   "postgres_local": "F:\\tools\\pgsql :55432 vt_dev (DEPLOY_LOCAL.md)",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "L-079 declaró 10/10 CUMPLE: contradicho por L-081 / CONTRA BE-BI-FE-UX",
-    "CB-H1: act-as bypassea need.create (no inventa membership; CONTRA-BE ALTA)",
-    "WF08-F1: stepper 7 pasos ausente (confirmación de efectos sí)",
-    "E2E-F1: flujo Google no corrido en navegador; :3000 500 por .next stale — reiniciar Next",
-    "R4-F1: AUTH0_DOMAIN en .env local debe apuntar a accounts.google.com (dueño)",
-    "R4-F2: GEMINI_API_KEY en .env local (no versionado); reiniciar API",
-    "NAV-F1: Indicadores siempre en menú (WF-03: no mostrar áreas sin permiso)",
+    "E2E-F1: no hay MCP de navegador; Google no se clicó esta sesión (L-082)",
+    "L-079 10/10 CUMPLE es falso; hay DOS L-081 (no reutilizar 081)",
+    "CB-H1: act-as bypassea need.create",
+    "WF08-F1: stepper 7 pasos ausente",
+    "NAV-F1: Indicadores siempre en menú",
     "T08-F1/CU4-4: marcador IA contraste + tamaño",
     "P-05: visibilidad Secretaría Técnica / X-01",
-    "P-25 residual: host PG productivo; sesión PG local ok, Vercel TBD",
-    "P-26: cómo entran GORE/CORFO/SERCOTEC (alta manual existe; no seed)",
-    "R1b-F1: universidad no estructura needs de empresa (RLS tenant; no se inventa sharing)",
-    "C-17: snapshot operacional PROPUESTA; no es M10; P-03/P-16 intactas"
+    "P-26: GORE/CORFO/SERCOTEC (alta manual; no seed)",
+    "R1b-F1: universidad no ve needs de empresa (RLS; no se inventa sharing)",
+    "C-17: snapshot operacional PROPUESTA; no es M10"
   ],
   "bloqueos": [
-    "A6: Auth0 tenant real (Google OIDC cubre el ingreso ahora; Auth0 sigue humano)",
-    "P-11/P-12: plan GitHub + CI (S-009 BLOQUEADO_POR_DECISION)",
+    "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",
+    "P-11/P-12: plan GitHub + CI",
     "P-20: ratificación Lucide",
     "P-25 residual: host PostgreSQL productivo y vt-api en Vercel",
     "P-05: visibilidad Secretaría Técnica / X-01",
-    "P-26: GORE/CORFO/SERCOTEC como org vs M13 vs incremento",
+    "P-26: GORE/CORFO/SERCOTEC como org",
     "H-2: rotar secret Google en Cloud Console"
   ],
   "decisiones_humanas_pendientes": [
