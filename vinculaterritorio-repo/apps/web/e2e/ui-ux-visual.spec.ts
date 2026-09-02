@@ -311,7 +311,7 @@ test.describe("UI/UX Visual Testing", () => {
 
       // Verificar que hay espacio para 2 columnas
       const mainElement = await page.locator("main, [role='main']").first();
-      const mainWidth = await mainElement.evaluate((e) => e.offsetWidth);
+      const mainWidth = await mainElement.evaluate((e) => (e as HTMLElement).offsetWidth);
 
       expect(mainWidth).toBeGreaterThan(800); // Suficiente para 2 columnas
 
@@ -485,7 +485,7 @@ test.describe("UI/UX Visual Testing", () => {
           const observer = new PerformanceObserver((list) => {
             const entries = list.getEntries();
             const lastEntry = entries[entries.length - 1];
-            resolve({ lcp: lastEntry.renderTime || lastEntry.loadTime });
+            resolve({ lcp: (lastEntry as any).renderTime || (lastEntry as any).loadTime });
           });
           observer.observe({ entryTypes: ["largest-contentful-paint"] });
 
@@ -637,7 +637,7 @@ test.describe("UI/UX Visual Testing", () => {
       const buttons = await page.locator("button").all();
 
       for (const btn of buttons.slice(0, 3)) {
-        const height = await btn.evaluate((e) => e.offsetHeight);
+        const height = await btn.evaluate((e) => (e as HTMLElement).offsetHeight);
         console.log(`  Button height (comfortable): ${height}px`);
         // Comfortable debería ser >= 44px (mobile target)
       }
@@ -656,7 +656,7 @@ test.describe("UI/UX Visual Testing", () => {
       const buttons = await page.locator("button").all();
 
       for (const btn of buttons.slice(0, 3)) {
-        const height = await btn.evaluate((e) => e.offsetHeight);
+        const height = await btn.evaluate((e) => (e as HTMLElement).offsetHeight);
         expect(height).toBeGreaterThanOrEqual(44); // Accesible tap target
       }
 

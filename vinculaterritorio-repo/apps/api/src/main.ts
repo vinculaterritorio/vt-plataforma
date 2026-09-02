@@ -6,6 +6,7 @@
  */
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { getPool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
 
@@ -39,6 +40,18 @@ async function bootstrap() {
     } catch (err) {
       console.warn("Mock OIDC no pudo iniciarse:", (err as Error).message);
     }
+  }
+
+  // Precondición obligatoria: sin PostgreSQL no hay login (S-001/S-002).
+  // Fallar aquí evita diagnósticos engañosos durante el callback OAuth.
+  try {
+    await getPool().query("SELECT 1");
+  } catch (err) {
+    console.error(
+      "PostgreSQL no disponible. Revisa DATABASE_URL y que el puerto de la base esté activo.",
+      err instanceof Error ? err.message : "unknown",
+    );
+    process.exit(1);
   }
 
   const app = await NestFactory.create(AppModule);

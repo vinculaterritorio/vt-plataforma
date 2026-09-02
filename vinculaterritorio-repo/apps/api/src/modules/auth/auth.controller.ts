@@ -20,6 +20,18 @@ import { isJitProvisioningEnabled, resolveIdentity, resolveOrProvisionIdentity }
 import { findActiveMembership, toContextOption } from "../../db/membership.repository";
 import { findOrganization, isPlatformAdmin } from "../../db/platform-admin.repository";
 
+function isInfraDbError(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  if (!code) return false;
+  // PG network/auth/bootstrap failures más comunes en desarrollo local.
+  return (
+    code === "ECONNREFUSED" ||
+    code === "ENOTFOUND" ||
+    code === "28P01" ||
+    code.startsWith("08")
+  );
+}
+
 /**
  * Almacenamiento de PKCE en flight (state → verifier).
  * In-process: válido en dev local; en serverless requiere store durable (P-25).
@@ -159,7 +171,19 @@ export class AuthController {
       if (idToken.email) claims.email = idToken.email;
       if (idToken.name) claims.name = idToken.name;
       if (idToken.emailVerified) claims.emailVerified = true;
-      const identity = await resolveOrProvisionIdentity(idToken.sub, claims);
+
+      let identity;
+      try {
+        identity = await resolveOrProvisionIdentity(idToken.sub, claims);
+      } catch (err) {
+        if (isInfraDbError(err)) {
+          throw new HttpException(
+            "No se pudo completar el ingreso porque la base de datos no está disponible.",
+            HttpStatus.SERVICE_UNAVAILABLE,
+          );
+        }
+        throw err;
+      }
 
       if (!identity) {
         throw new HttpException(
@@ -175,10 +199,21 @@ export class AuthController {
         );
       }
 
-      const vt_sid = await this.sessionService.createSession(
-        identity.vtIdentityId,
-        sessionTtl,
-      );
+      let vt_sid: string;
+      try {
+        vt_sid = await this.sessionService.createSession(
+          identity.vtIdentityId,
+          sessionTtl,
+        );
+      } catch (err) {
+        if (isInfraDbError(err)) {
+          throw new HttpException(
+            "No se pudo iniciar sesión porque la base de datos no está disponible.",
+            HttpStatus.SERVICE_UNAVAILABLE,
+          );
+        }
+        throw err;
+      }
 
       pkceInFlight.delete(state);
 
