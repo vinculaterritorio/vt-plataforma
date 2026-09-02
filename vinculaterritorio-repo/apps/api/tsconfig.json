@@ -1,23 +1,45 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // Runtime = tsx/esbuild (CJS interno) y vitest; tsc es SOLO typecheck.
-    // TS6-ready: sin baseUrl (deprecado), resolución bundler heredada de la
-    // base, noEmit (el layout de salida deja de existir → sin rootDir).
+    "module": "commonjs",
     "target": "ES2020",
-    "lib": ["ES2020"],
-    "noEmit": true,
+    "lib": [
+      "ES2020"
+    ],
+    "outDir": "./dist",
     "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "paths": {
-      "@vt/contracts": ["../../packages/contracts/src"],
-      "@vt/auth": ["../../packages/auth/src"]
-    }
+      "@vt/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@vt/auth": [
+        "../../packages/auth/src/index.ts"
+      ]
+    },
+    "moduleResolution": "node"
   },
-  "include": ["src/**/*.ts"],
-  // Los .test.ts corren por esbuild/vitest (contrato histórico); endurecerlos
-  // bajo noUncheckedIndexedAccess es deuda T-05, no de este tsconfig.
-  "exclude": ["node_modules", "dist", "**/*.test.ts"]
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "**/*.test.ts",
+    "src/demo"
+  ],
+  "_nota": "src/demo es el arnés de demo (no producción) y usa import.meta; queda fuera del build."
 }

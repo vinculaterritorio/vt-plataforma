@@ -11,9 +11,15 @@
     "test": "turbo run test",
     "build": "turbo run build",
     "boundaries": "node scripts/check-boundaries.mjs",
-    "check:contrast": "node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css"
+    "check:contrast": "node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css",
+    "dev": "./scripts/dev.sh",
+    "db": "./scripts/db-local.sh",
+    "verify": "./scripts/verify.sh",
+    "probe:rutas": "node scripts/probe-rutas.mjs",
+    "probe:acceso": "node scripts/probe-acceso.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.62.1",
     "turbo": "^2.1.0",
     "typescript": "^5.6.0",
     "vitest": "^3.2.6"

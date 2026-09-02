@@ -1,0 +1,157 @@
+/**
+ * Registrar necesidad — S-005, WF-04.
+ * Cero literales de color y cero primitivos --vt-p-*.
+ */
+
+.pagina {
+  max-width: 640px;
+}
+
+.estado {
+  padding: var(--vt-space-3xl) var(--vt-space-lg);
+  text-align: center;
+  color: var(--vt-sem-text-secondary);
+}
+
+.migas {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+}
+
+.lead {
+  margin: 0 0 var(--vt-space-2xl);
+  color: var(--vt-sem-text-secondary);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xl);
+}
+
+.error {
+  margin: 0;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-fb-danger-text);
+  font-size: 13px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+/* Etiqueta siempre visible: el placeholder no es una etiqueta. */
+.etiqueta {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.opcional {
+  font-weight: 400;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.entrada,
+.area {
+  width: 100%;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  font-family: var(--vt-font-ui);
+  font-size: 14px;
+  color: var(--vt-sem-text-primary);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+}
+
+.entrada {
+  min-height: var(--vt-density-control);
+}
+
+.area {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.entrada:focus-visible,
+.area:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.ayuda {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.acciones {
+  display: flex;
+  gap: var(--vt-space-md);
+  align-items: center;
+}
+
+.principal,
+.secundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--vt-density-control);
+  padding: 0 var(--vt-space-xl);
+  font-family: var(--vt-font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: var(--vt-radius-sm);
+  border: var(--vt-border-hair) solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.principal {
+  color: var(--vt-sem-int-on-fill);
+  background: var(--vt-sem-int-rest);
+}
+
+.principal:hover:not(:disabled) {
+  background: var(--vt-sem-int-hover);
+}
+
+.principal:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  border-color: var(--vt-sem-int-disabled-border);
+  cursor: not-allowed;
+}
+
+.secundario {
+  color: var(--vt-sem-text-primary);
+  background: var(--vt-sem-bg-surface);
+  border-color: var(--vt-sem-border-control);
+}
+
+.secundario:hover {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.principal:focus-visible,
+.secundario:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}

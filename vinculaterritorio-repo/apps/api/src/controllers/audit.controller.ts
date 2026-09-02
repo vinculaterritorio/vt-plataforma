@@ -1,43 +1,64 @@
 /**
- * AuditController — S-008. Contrato: openapi.yaml /audit/{subjectType}/{subjectId}.
- * T-03: lee audit_event de PostgreSQL (append-only; vt_app_runtime no tiene
- * UPDATE/DELETE — 0003:22). No existe "clearEvents": la evidencia no se limpia.
- * Wire sin actorDisplayName (CB2-7) y detail de solo IDs/códigos
- * (data/privacidad.md §2.2). RLS filtra por el tenant activo.
+ * AuditController — S-008. Historial de negocio de un objeto (WF-10).
+ *
+ * Lee `audit_event` bajo RLS: la política de tenant decide qué eventos existen para
+ * esta sesión, de modo que el historial de otra organización no es «vacío», es
+ * inexistente. Antes se filtraba un array en memoria y se devolvía 200 con lista
+ * vacía, lo que confirmaba que el objeto existía en alguna parte (contra B3 §33).
+ *
+ * Append-only: aquí no hay más que lectura.
  */
-import { Controller, Get, Param, Req, BadRequestException } from "@nestjs/common";
+import { Controller, Get, Param, Req, BadRequestException, NotFoundException } from "@nestjs/common";
 import { Request } from "express";
-import { withTx } from "@vt/auth";
-import { listarEventos } from "../modules/audit/audit.service";
-import { isUuid } from "../db/membership.repository";
-import { RequirePolicy } from "../guards/policy.guard";
-import { domainCtx, toAuditEventDto } from "./support";
+import * as needService from "../modules/needs/need.service";
+import { enTransaccion } from "../db/pool";
+import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+
+const TIPOS = ["need", "challenge"] as const;
 
 @Controller("audit")
 export class AuditController {
   @Get(":subjectType/:subjectId")
-  @RequirePolicy("audit.view")
   async getAuditHistory(
     @Param("subjectType") subjectType: string,
     @Param("subjectId") subjectId: string,
     @Req() req: Request,
   ) {
-    const ctx = await domainCtx(req);
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
 
-    if (subjectType !== "need" && subjectType !== "challenge") {
+    if (!TIPOS.includes(subjectType as (typeof TIPOS)[number])) {
       throw new BadRequestException({
         error: {
           code: "VT_VALIDATION_FAILED",
-          message: "subjectType debe ser 'need' o 'challenge'.",
-          correlationId: (req as unknown as { correlationId?: string }).correlationId || "",
+          message: "El tipo de elemento debe ser 'need' o 'challenge'.",
+          correlationId: (req as any).correlationId || "",
         },
       });
     }
 
-    // Un uuid malformado no puede existir: historial vacío, sin tocar PG.
-    if (!isUuid(subjectId)) return [];
+    const eventos = await enTransaccion((tx) =>
+      needService.listarAuditoria(tx, ctx, subjectType, subjectId),
+    );
 
-    const rows = await withTx((tx) => listarEventos(tx, ctx, subjectType, subjectId));
-    return rows.map(toAuditEventDto);
+    // Toda necesidad nace con su evento de creación: sin ningún evento visible, o el
+    // objeto no es de esta organización o no existe, y ambas cosas se responden igual.
+    if (eventos.length === 0) {
+      throw new NotFoundException({
+        error: {
+          code: "VT_NOT_FOUND",
+          message: "No encontramos ese elemento en tu organización activa.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
+    return eventos.map((evento) => ({
+      eventType: evento.event_type,
+      actorDisplayName: evento.actor_name ?? null,
+      performedByAi: evento.performed_by_ai,
+      occurredAt: evento.occurred_at,
+      detail: evento.detail,
+    }));
   }
 }

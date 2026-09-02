@@ -5,10 +5,10 @@
 
 'use client';
 
+import { useState } from 'react';
 import styles from './TopBar.module.css';
 import { useSession } from '@/contexts/SessionContext';
-import { getRoleLabel } from '@/services/roles';
-import { workingOrganization } from '@/services/session';
+import { logout } from '@/services/session';
 
 interface TopBarProps {
   onContextClick?: () => void;
@@ -16,6 +16,25 @@ interface TopBarProps {
 
 export function TopBar({ onContextClick }: TopBarProps) {
   const { session, loading } = useSession();
+  const [saliendo, setSaliendo] = useState(false);
+
+  /**
+   * Cerrar sesión son dos cierres, no uno: el del portal (la cookie, que el servidor
+   * revoca) y el del proveedor. Si sólo se hiciera el primero, volver a «Entrar»
+   * reingresaría sin pedir nada, porque la sesión del proveedor sigue viva — y la
+   * persona creería que cerró y no cerró.
+   */
+  const cerrarSesion = async () => {
+    setSaliendo(true);
+    try {
+      const { logoutUrl } = await logout();
+      window.location.assign(logoutUrl);
+    } catch {
+      // Si el proveedor no responde, al menos la sesión del portal ya no sirve.
+      setSaliendo(false);
+      window.location.assign('/login');
+    }
+  };
 
   if (loading) {
     return (
@@ -35,35 +54,12 @@ export function TopBar({ onContextClick }: TopBarProps) {
     );
   }
 
-  const ctx = workingOrganization(session);
+  const ctx = session.activeContext;
 
-  if (!ctx) {
-    // CU-1: sin contexto activo, el chip sigue siendo la única puerta al
-    // ContextSwitcher — un botón real evita el callejón sin salida post-login.
-    return (
-      <header className={styles.topBar} role="banner">
-        <span className={styles.brand}>VinculaTerritorio</span>
-        <button
-          className={styles.chip}
-          onClick={onContextClick}
-          aria-haspopup="dialog"
-          aria-label="Sin contexto activo. Elegir contexto para trabajar con tu organización."
-        >
-          <span className={styles.org}>Elegir contexto</span>
-        </button>
-        <div className={styles.spacer} />
-        <a className={styles.logout} href="/api/v1/auth/logout">
-          Cerrar sesión
-        </a>
-      </header>
-    );
-  }
-
-  const roleLabel = ctx.role
-    ? getRoleLabel(ctx.role)
-    : session.platformAdmin
-      ? 'Administración de plataforma'
-      : '';
+  // Sesión autenticada sin contexto elegido todavía: el chip invita a elegirlo
+  // en vez de mostrar una organización que nadie activó.
+  const etiquetaOrg = ctx ? ctx.organizationName : 'Elegir contexto';
+  const etiquetaRol = ctx ? ctx.role : '';
 
   return (
     <header className={styles.topBar} role="banner">
@@ -72,15 +68,25 @@ export function TopBar({ onContextClick }: TopBarProps) {
         className={styles.chip}
         onClick={onContextClick}
         aria-haspopup="dialog"
-        aria-label={`Contexto activo: ${ctx.organizationName}${roleLabel ? `, ${roleLabel}` : ''}. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos.`}
+        aria-label={
+          ctx
+            ? `Contexto activo: ${ctx.organizationName}, ${ctx.role}. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos.`
+            : 'Todavía no has elegido un contexto de trabajo. Elige uno para continuar.'
+        }
       >
-        <span className={styles.org}>{ctx.organizationName}</span>
-        <span className={styles.role}>{roleLabel}</span>
+        <span className={styles.org}>{etiquetaOrg}</span>
+        {etiquetaRol && <span className={styles.role}>{etiquetaRol}</span>}
       </button>
       <div className={styles.spacer} />
-      <a className={styles.logout} href="/api/v1/auth/logout">
-        Cerrar sesión
-      </a>
+      <span className={styles.persona}>{session.displayName}</span>
+      <button
+        type="button"
+        className={styles.salir}
+        onClick={cerrarSesion}
+        disabled={saliendo}
+      >
+        {saliendo ? 'Cerrando…' : 'Cerrar sesión'}
+      </button>
     </header>
   );
 }

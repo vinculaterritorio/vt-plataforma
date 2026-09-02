@@ -1,0 +1,47 @@
+/**
+ * Aviso de sesión o contexto ausente — S-001.
+ * Sin literales de color: todo sale de la capa semántica de tokens.css.
+ */
+
+.aviso {
+  max-width: 480px;
+  margin: var(--vt-space-3xl) auto;
+  padding: var(--vt-space-xl);
+  text-align: center;
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-text-primary);
+}
+
+.texto {
+  margin: 0 0 var(--vt-space-lg);
+  color: var(--vt-sem-text-secondary);
+}
+
+.accion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--vt-density-control);
+  padding: 0 var(--vt-space-lg);
+  font-family: var(--vt-font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--vt-sem-int-on-fill);
+  background: var(--vt-sem-int-rest);
+  border: var(--vt-border-hair) solid transparent;
+  border-radius: var(--vt-radius-sm);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.accion:hover {
+  background: var(--vt-sem-int-hover);
+}
+
+.accion:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}

@@ -58,3 +58,14 @@ pg_ctl -D "$PGDATA" stop && rm -rf "$PGDATA" "$SOCK"
 4. **Ninguna consulta de dominio sin `RequestContext`** (ADR-026), y ninguna acción sin aserción de política (ADR-027).
 5. **La suite cross-tenant en verde es condición de merge.** Una fuga entre tenants es bloqueador absoluto de liberación.
 6. **Los ADR no contradicen el baseline.** Apartarse de una decisión congelada exige CR-VT-XXXX.
+
+## Entorno local
+
+```bash
+pnpm install
+cp apps/api/.env.example apps/api/.env
+pnpm dev      # base de datos + API (3001) + frontend (3000)
+```
+
+Entra por <http://localhost:3000>. Detalle, roles de base de datos y diferencias con el
+stack rector: [`docs/entorno-local.md`](docs/entorno-local.md).

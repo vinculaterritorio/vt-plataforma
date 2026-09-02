@@ -23,4 +23,6 @@ coverage/
 *.tfstate
 *.tfstate.*
 .terraform/
+
+# Artefactos de automatización de navegador
 .playwright-mcp/

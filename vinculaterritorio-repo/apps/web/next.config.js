@@ -1,22 +1,20 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Evita que otro `next dev` borre este build a mitad de request (ENOENT chunks).
-  distDir: process.env.VT_NEXT_DIST || ".next",
   typescript: {
     tsconfigPath: './tsconfig.json',
   },
   reactStrictMode: true,
-  transpilePackages: ["@vt/ui"],
-  // BFF pattern: proxear /api/v1/* hacia backend en puerto 3001
+  swcMinify: true,
+
+  /**
+   * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en
+   * el mismo origen que la aplicación. Con la API en otro host, se reescribe aquí.
+   * Sin API_ORIGIN no hay reescritura y /api/v1 lo sirve quien esté delante.
+   */
   async rewrites() {
-    return {
-      beforeFiles: [
-        {
-          source: '/api/v1/:path*',
-          destination: `${process.env.API_ORIGIN || 'http://localhost:3001'}/api/v1/:path*`,
-        },
-      ],
-    };
+    const origenApi = process.env.API_ORIGIN;
+    if (!origenApi) return [];
+    return [{ source: '/api/v1/:path*', destination: `${origenApi}/api/v1/:path*` }];
   },
 };
 

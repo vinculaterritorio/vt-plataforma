@@ -1,0 +1,78 @@
+/**
+ * Retorno del acceso — S-001, WF-01.
+ * Cero literales de color y cero primitivos --vt-p-*.
+ */
+
+.pagina {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-canvas);
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 400px;
+  padding: var(--vt-space-2xl);
+  text-align: center;
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-lg);
+  box-shadow: var(--vt-sem-elev-raised);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vt-sem-text-primary);
+}
+
+.estado {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--vt-sem-text-secondary);
+}
+
+/* El error no se distingue sólo por color: tiene borde propio y texto explícito. */
+.error {
+  margin: 0 0 var(--vt-space-lg);
+  padding: var(--vt-space-md);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--vt-density-control);
+  padding: 0 var(--vt-space-lg);
+  font-family: var(--vt-font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--vt-sem-int-on-fill);
+  background: var(--vt-sem-int-rest);
+  border: var(--vt-border-hair) solid transparent;
+  border-radius: var(--vt-radius-sm);
+  text-decoration: none;
+  transition: background var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.boton:hover {
+  background: var(--vt-sem-int-hover);
+}
+
+.boton:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
