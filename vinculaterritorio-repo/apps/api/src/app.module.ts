@@ -34,6 +34,8 @@ const STATUS_TO_CODE: Record<number, string> = {
   // GD1a-H2: payload sobre el límite → código del CONTRATO (el enum del
   // OpenAPI no tiene PAYLOAD_TOO_LARGE; no se inventan códigos).
   413: "VT_VALIDATION_FAILED",
+  500: "VT_INTERNAL_ERROR",
+  503: "VT_SERVICE_UNAVAILABLE",
 };
 
 @Catch()
