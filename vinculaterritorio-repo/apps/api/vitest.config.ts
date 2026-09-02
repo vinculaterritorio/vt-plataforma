@@ -13,5 +13,7 @@ export default defineConfig({
     // PG compartido: deshabilitar/habilitar persona en C-16 no puede correr
     // en paralelo con búsquedas R-2 de la misma fila.
     fileParallelism: false,
+    // Carga .env antes de cualquier test
+    setupFiles: ["src/test-setup.ts"],
   },
 });

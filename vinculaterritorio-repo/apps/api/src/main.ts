@@ -6,6 +6,7 @@
  */
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import helmet from "helmet";
 import { getPool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
@@ -56,7 +57,24 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
 
-  // CORS PRIMERO (antes de cualquier otro middleware)
+  // Security headers (helmet) PRIMERO
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+      },
+    },
+    hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    noSniff: true,
+    xssFilter: true,
+  }));
+
+  // CORS (después de helmet)
   app.enableCors({
     origin: true,
     credentials: true,

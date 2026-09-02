@@ -1,6 +1,10 @@
 {
-  "extends": ["next/core-web-vitals"],
+  "extends": ["next/core-web-vitals", "plugin:security/recommended-latest"],
+  "plugins": ["security"],
   "rules": {
     "react/react-in-jsx-scope": "off"
+  },
+  "parserOptions": {
+    "ecmaVersion": "latest"
   }
 }
