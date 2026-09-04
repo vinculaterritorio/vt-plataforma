@@ -275,7 +275,7 @@ Deployments → Latest Build
    # IA
    GEMINI_API_KEY=YOUR_GEMINI_KEY
    GEMINI_MODEL=gemini-2.5-flash
-   VT_AI_PROVIDER=gemini
+   AI_PROVIDER=gemini
    
    # Sesión
    SESSION_IDLE_TTL_SECONDS=3600

@@ -60,7 +60,7 @@ LOGIN_TRANSACTION_TTL_SECONDS=600
 # IA (Opcional)
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 GEMINI_MODEL=gemini-2.5-flash
-VT_AI_PROVIDER=gemini
+AI_PROVIDER=gemini
 EOF
 
 echo -e "${GREEN}✓${NC} Creado: .env.production.local"

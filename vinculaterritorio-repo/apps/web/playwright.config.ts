@@ -43,7 +43,7 @@ export default defineConfig({
         AUTH0_CLIENT_ID: "vt-local-dev",
         AUTH0_CLIENT_SECRET: "vt-local-dev-secret",
         OIDC_REDIRECT_URI: "http://localhost:3001/api/v1/auth/callback",
-        VT_AI_PROVIDER: "mock",
+        AI_PROVIDER: "mock",
       },
     },
     {

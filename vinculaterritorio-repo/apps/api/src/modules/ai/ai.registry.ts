@@ -18,13 +18,29 @@ import { AsistenteGemini } from "./gemini.adapter";
 
 let asistente: AsistenteDeEstructuracion | null = null;
 let errorDeConfiguracion: string | null = null;
+let avisadaVariableVieja = false;
 
 export function killSwitchActivo(): boolean {
   return process.env.AI_KILL_SWITCH === "true";
 }
 
 function construir(): AsistenteDeEstructuracion {
-  const proveedor = (process.env.AI_PROVIDER ?? "mock").trim().toLowerCase();
+  // Una sola variable decide el proveedor. Hubo dos —este registro leia
+  // AI_PROVIDER y structure.adapter leia VT_AI_PROVIDER— y el entorno real
+  // ponia la segunda: la asistencia corria en mock mientras la configuracion
+  // decia "gemini". Una variable que nadie lee es peor que una ausente, asi
+  // que si sigue puesta se avisa en vez de ignorarla en silencio.
+  if (process.env.VT_AI_PROVIDER !== undefined && !avisadaVariableVieja) {
+    avisadaVariableVieja = true;
+    console.warn(
+      "[ia] VT_AI_PROVIDER esta definida y NO se lee. La variable que decide " +
+        "el proveedor es AI_PROVIDER. Renombrala en el entorno y en el despliegue.",
+    );
+  }
+
+  // Vacia cuenta como ausente: una variable declarada sin valor es un olvido
+  // de configuracion, no la peticion de un proveedor llamado "".
+  const proveedor = (process.env.AI_PROVIDER || "mock").trim().toLowerCase();
 
   if (proveedor === "gemini") {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -72,6 +88,7 @@ export function obtenerAsistente(): AsistenteDeEstructuracion {
 export function reiniciarAsistente(): void {
   asistente = null;
   errorDeConfiguracion = null;
+  avisadaVariableVieja = false;
 }
 
 export { AiNoDisponible };

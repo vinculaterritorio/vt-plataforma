@@ -69,7 +69,7 @@ Este documento describe cómo conectar Railway (backend) SIN afectar el frontend
    SESSION_ABSOLUTE_TTL_SECONDS=43200
    LOGIN_TRANSACTION_TTL_SECONDS=600
    
-   VT_AI_PROVIDER=gemini
+   AI_PROVIDER=gemini
    GEMINI_API_KEY=your_gemini_key
    GEMINI_MODEL=gemini-2.5-flash
    ```

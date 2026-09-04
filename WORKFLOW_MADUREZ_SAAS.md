@@ -87,7 +87,7 @@ DELETE /attachments/{id}             // Eliminar si propietario
 ```typescript
 // S-005: Necesidad en borrador (need draft)
 POST   /needs/{id}/actions/structure-with-ai
-       Llama a Gemini si VT_AI_PROVIDER=gemini, retorna sugerencia
+       Llama a Gemini si AI_PROVIDER=gemini, retorna sugerencia
 
 // S-007: Conversión need → challenge
 POST   /needs/{id}/convert-to-challenge

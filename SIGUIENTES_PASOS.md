@@ -146,7 +146,7 @@ curl -I https://vinculaterritorio.vercel.app
    OIDC_REDIRECT_URI=https://api.vinculaterritorio.cl/api/v1/auth/callback
    GEMINI_API_KEY=TU_GEMINI_KEY
    GEMINI_MODEL=gemini-2.5-flash
-   VT_AI_PROVIDER=gemini
+   AI_PROVIDER=gemini
    SESSION_IDLE_TTL_SECONDS=3600
    SESSION_ABSOLUTE_TTL_SECONDS=43200
    LOGIN_TRANSACTION_TTL_SECONDS=600

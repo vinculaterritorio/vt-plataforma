@@ -196,3 +196,63 @@ describe("S-006 · registro de asistentes (ADR-006 §1 y §5)", () => {
     expect(() => obtenerAsistente()).toThrow(AiNoDisponible);
   });
 });
+
+/**
+ * Una sola variable decide el proveedor (04-09-2026).
+ *
+ * Había dos. `ai.registry` leía `AI_PROVIDER`; `structure.adapter` leía
+ * `VT_AI_PROVIDER` y llamaba a Gemini por su cuenta, sin pasar por la guarda de
+ * nivel gratuito. Los seis documentos de despliegue, el docker-compose y el
+ * entorno real ponían `VT_AI_PROVIDER=gemini` — la variable que el registro no
+ * mira—, así que la asistencia llevaba semanas corriendo en mock mientras la
+ * configuración decía «gemini» y nadie lo notaba.
+ *
+ * Estas pruebas fijan las dos mitades del contrato: la variable buena manda, y
+ * la vieja no enciende nada por su cuenta pero tampoco se ignora en silencio.
+ */
+describe("S-006 · un solo nombre para el proveedor", () => {
+  beforeEach(() => reiniciarAsistente());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    reiniciarAsistente();
+  });
+
+  it("VT_AI_PROVIDER por sí sola NO enciende gemini", () => {
+    vi.stubEnv("AI_PROVIDER", "");
+    vi.stubEnv("VT_AI_PROVIDER", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "clave-que-no-debe-usarse");
+    expect(obtenerAsistente()).toBeInstanceOf(AsistenteMock);
+  });
+
+  it("VT_AI_PROVIDER no se ignora en silencio: el aviso la nombra", () => {
+    const avisos: string[] = [];
+    vi.spyOn(console, "warn").mockImplementation((...a: unknown[]) => {
+      avisos.push(a.join(" "));
+    });
+    vi.stubEnv("VT_AI_PROVIDER", "gemini");
+    obtenerAsistente();
+    expect(avisos.join("\n")).toContain("VT_AI_PROVIDER");
+    expect(avisos.join("\n")).toContain("AI_PROVIDER");
+  });
+
+  it("sin VT_AI_PROVIDER no hay aviso que ensucie el log", () => {
+    const avisos: string[] = [];
+    vi.spyOn(console, "warn").mockImplementation((...a: unknown[]) => {
+      avisos.push(a.join(" "));
+    });
+    // Explicito: el .env del desarrollador puede traerla, y entonces la prueba
+    // mediria su maquina en vez de la regla.
+    vi.stubEnv("VT_AI_PROVIDER", undefined as unknown as string);
+    vi.stubEnv("AI_PROVIDER", "mock");
+    obtenerAsistente();
+    expect(avisos.join("\n")).not.toContain("VT_AI_PROVIDER");
+  });
+
+  it("AI_PROVIDER manda aunque VT_AI_PROVIDER diga otra cosa", () => {
+    vi.stubEnv("AI_PROVIDER", "mock");
+    vi.stubEnv("VT_AI_PROVIDER", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "clave-que-no-debe-usarse");
+    expect(obtenerAsistente()).toBeInstanceOf(AsistenteMock);
+  });
+});

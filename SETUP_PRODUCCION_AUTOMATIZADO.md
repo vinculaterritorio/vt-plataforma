@@ -96,7 +96,7 @@ OIDC_REDIRECT_URI=https://api.vinculaterritorio.cl/api/v1/auth/callback
 # IA (opcional pero recomendado)
 GEMINI_API_KEY=YOUR_GEMINI_KEY
 GEMINI_MODEL=gemini-2.5-flash
-VT_AI_PROVIDER=gemini
+AI_PROVIDER=gemini
 
 # Sesión
 SESSION_IDLE_TTL_SECONDS=3600
