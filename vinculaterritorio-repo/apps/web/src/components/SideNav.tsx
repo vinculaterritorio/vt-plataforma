@@ -20,6 +20,9 @@ export function SideNav({
   const role = session?.activeContext?.role;
   const platformAdmin = Boolean(session?.platformAdmin);
   const showMemberships = canManageMemberships(role, platformAdmin);
+  const hasTenant = Boolean(
+    session?.activeContext?.organizationId || session?.actingOrganization?.organizationId,
+  );
 
   const items = [
     { href: '/', label: 'Mi trabajo', match: (p: string) => p === '/' },
@@ -33,11 +36,15 @@ export function SideNav({
       label: 'Desafíos',
       match: (p: string) => p.startsWith('/challenges'),
     },
-    {
-      href: '/indicators',
-      label: 'Indicadores',
-      match: (p: string) => p.startsWith('/indicators'),
-    },
+    ...(hasTenant
+      ? [
+          {
+            href: '/indicators',
+            label: 'Cifras de operación',
+            match: (p: string) => p.startsWith('/indicators'),
+          },
+        ]
+      : []),
     ...(showMemberships
       ? [
           {

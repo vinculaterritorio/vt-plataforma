@@ -246,12 +246,17 @@
 }
 
 .aiMarker {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--vt-sem-ai-marker);
-  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  margin-top: var(--vt-space-xs);
+  padding: var(--vt-space-xs) var(--vt-space-sm);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vt-sem-ai-text);
+  background: var(--vt-sem-ai-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-ai-border);
+  border-left: var(--vt-border-thick) dashed var(--vt-sem-ai-border);
+  border-radius: var(--vt-radius-xs);
 }
 
 .original {

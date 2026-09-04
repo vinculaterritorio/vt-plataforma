@@ -61,7 +61,7 @@ export default function IndicatorsPage() {
   if (!org) {
     return (
       <div className={styles.page}>
-        <h1 className={styles.title}>Indicadores</h1>
+        <h1 className={styles.title}>Cifras de operación</h1>
         <p className={styles.subtitle}>
           Elige un contexto. Los números son de esa organización, no del
           ecosistema.
@@ -73,8 +73,8 @@ export default function IndicatorsPage() {
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Indicadores`}</p>
-        <h1 className={styles.title}>Indicadores</h1>
+        <p className={styles.breadcrumb}>{`${org.organizationName} · Cifras de operación`}</p>
+        <h1 className={styles.title}>Cifras de operación</h1>
         <p className={formStyles.caption}>
           {data?.aviso ??
             'Lectura de operación. No es warehouse ni resultado atribuible.'}

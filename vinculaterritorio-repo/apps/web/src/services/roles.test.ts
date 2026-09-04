@@ -28,8 +28,8 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canManageMemberships("gestor_regional")).toBe(true);
     expect(canManageMemberships("representante_empresarial")).toBe(false);
     expect(canManageMemberships(undefined, true)).toBe(true);
-    expect(canRegisterNeed(undefined, true)).toBe(true);
+    expect(canRegisterNeed(undefined, true)).toBe(false);
     expect(canRegisterNeed("gestor_institucional", true)).toBe(false);
-    expect(canStructureNeed(undefined, true)).toBe(true);
+    expect(canStructureNeed(undefined, true)).toBe(false);
   });
 });

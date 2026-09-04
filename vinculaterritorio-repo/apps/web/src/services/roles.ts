@@ -29,20 +29,20 @@ export function isPlatformActing(
   return Boolean(platformAdmin) && !role;
 }
 
-/** C1 Brief L35: la industria registra la necesidad. Plataforma: C-16 act-as. */
+/** C1 Brief L35: la industria registra. Act-as no finge representante (CB-H1). */
 export function canRegisterNeed(
   role: string | undefined,
-  platformAdmin?: boolean,
+  _platformAdmin?: boolean,
 ): boolean {
-  return isPlatformActing(platformAdmin, role) || role === 'representante_empresarial';
+  return role === 'representante_empresarial';
 }
 
-/** C1 Brief L36: la universidad estructura (WF-06/07). */
+/** C1 Brief L36: la universidad estructura (WF-06/07). Act-as no finge gestor. */
 export function canStructureNeed(
   role: string | undefined,
-  platformAdmin?: boolean,
+  _platformAdmin?: boolean,
 ): boolean {
-  return isPlatformActing(platformAdmin, role) || role === 'gestor_institucional';
+  return role === 'gestor_institucional';
 }
 
 export function canEditNeedDraft(

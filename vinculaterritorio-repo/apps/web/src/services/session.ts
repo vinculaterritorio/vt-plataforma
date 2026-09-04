@@ -77,12 +77,3 @@ export async function activateContext(
     membershipId,
   });
 }
-
-/**
- * Helper — extract working organization from session
- * Returns the active context if set, otherwise null (WF-02 state)
- */
-export function workingOrganization(session: Session | null): ContextOption | null {
-  if (!session) return null;
-  return session.activeContext;
-}

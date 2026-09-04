@@ -27,6 +27,7 @@ import {
 } from '@/services/documents';
 import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/labels';
 import { Badge } from '@/components/Badge';
+import { ConvertStepper } from '@/components/ConvertStepper';
 import { useSession } from '@/contexts/SessionContext';
 import { canEditNeedDraft, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
@@ -45,7 +46,6 @@ export default function NeedDetailPage() {
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [converting, setConverting] = useState(false);
-  const [confirmConvert, setConfirmConvert] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [aiDown, setAiDown] = useState(false);
@@ -177,32 +177,6 @@ export default function NeedDetailPage() {
       setError(
         err instanceof Error ? err.message : 'No se pudo descartar la sugerencia.',
       );
-    }
-  }
-
-  async function onConvert() {
-    if (!need || locked || !canEdit) return;
-    if (!confirmConvert) {
-      setConfirmConvert(true);
-      return;
-    }
-    setConverting(true);
-    setError(null);
-    try {
-      await convertNeedToChallenge(need.id, { title: title || need.title });
-      await reload();
-      setConfirmConvert(false);
-      setNotice(
-        'Desafío creado en borrador. No está publicado. La necesidad quedó convertida.',
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo convertir. Si ya estaba convertida, recarga la página.',
-      );
-    } finally {
-      setConverting(false);
     }
   }
 
@@ -483,27 +457,30 @@ export default function NeedDetailPage() {
           </section>
 
           {canEdit && !locked && (
-            <section className={styles.section}>
-              <h2 className={styles.sectionTitle}>Convertir</h2>
-              <p className={styles.aiHelp}>
-                Convierte esta necesidad en un desafío en borrador. No se publica.
-                La necesidad quedará marcada como convertida.
-              </p>
-              {confirmConvert && (
-                <p className={styles.notice} role="status">
-                  Confirma: se crea un desafío vinculado y esta necesidad deja de
-                  ser editable como borrador. Nada se publica.
-                </p>
-              )}
-              <Button
-                type="button"
-                variant={confirmConvert ? 'primary' : 'secondary'}
-                loading={converting}
-                onClick={onConvert}
-              >
-                {confirmConvert ? 'Confirmar conversión' : 'Convertir en desafío'}
-              </Button>
-            </section>
+            <ConvertStepper
+              need={need}
+              orgName={orgName}
+              converting={converting}
+              onConvert={async (input) => {
+                setConverting(true);
+                setError(null);
+                try {
+                  await convertNeedToChallenge(need.id, input);
+                  await reload();
+                  setNotice(
+                    'Desafío creado en borrador. No está publicado. La necesidad quedó convertida.',
+                  );
+                } catch (err) {
+                  setError(
+                    err instanceof Error
+                      ? err.message
+                      : 'No se pudo convertir. Si ya estaba convertida, recarga la página.',
+                  );
+                } finally {
+                  setConverting(false);
+                }
+              }}
+            />
           )}
         </aside>
       </div>
