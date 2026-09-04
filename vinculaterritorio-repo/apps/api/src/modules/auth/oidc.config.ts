@@ -60,6 +60,35 @@ export function resolveOidcConfig(): OidcConfig {
           "Define credenciales reales del IdP (no loopback, no vt-local-dev) antes de arrancar.",
       );
     }
+
+    // El callback tiene que responder en el MISMO ORIGEN público que la app.
+    // La cookie de sesión es HttpOnly, SameSite=Lax y se emite sin atributo
+    // `domain`: queda ligada al host que respondió el callback. Con el callback
+    // en el host de la API, Google acepta, el usuario vuelve — y vuelve
+    // deslogueado, sin error y sin log. Por eso apps/web/next.config.js
+    // reescribe /api/v1/:path* hacia API_ORIGIN.
+    // Solo se comprueba si APP_BASE_URL está definida: sin ella no hay con qué
+    // comparar y bloquear tumbaría un despliegue que hoy funciona.
+    const appBaseUrl = process.env.APP_BASE_URL?.trim();
+    if (appBaseUrl) {
+      const origenDe = (u: string) => {
+        try {
+          return new URL(u).origin;
+        } catch {
+          return null;
+        }
+      };
+      const origenApp = origenDe(appBaseUrl);
+      const origenCallback = origenDe(config.redirectUri);
+      if (origenApp && origenCallback && origenApp !== origenCallback) {
+        throw new Error(
+          `OIDC_REDIRECT_URI apunta a ${origenCallback} pero la aplicación vive en ${origenApp}. ` +
+            "La cookie de sesión se emite en el host que responde el callback, así que la app " +
+            "no la vería: el login terminaría bien y el usuario volvería deslogueado. " +
+            "Haz que el callback salga por el origen público de la app (API_ORIGIN reescribe /api/v1).",
+        );
+      }
+    }
   }
 
   return config;
