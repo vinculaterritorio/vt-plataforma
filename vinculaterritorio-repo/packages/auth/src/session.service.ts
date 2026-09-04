@@ -14,7 +14,12 @@
  * La sesión sobrevive reinicios del proceso; el Map in-memory murió.
  */
 
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
+
+/** Mismo hash que apps/api/src/auth/pkce.ts: vt_session guarda el sid hasheado. */
+function hashSid(sid: string): string {
+  return createHash("sha256").update(sid, "utf8").digest("hex");
+}
 import { getPool } from "./db";
 
 export interface VTSession {
@@ -145,9 +150,27 @@ export class SessionService {
 
   /**
    * SOLO tests/dev (CB2-5/CB3-4): registra una sesión pre-hecha con sid fijo.
-   * identityId DEBE ser un uuid de vt_identity existente (FK física) — los
-   * fixtures usan los del seed (…031/032/033). UPSERT: re-ejecutar una suite
-   * con el mismo sid resetea la fila (incluido contexto → NULL si no viene).
+   *
+   * Escribe en `vt_session`, que es la tabla que lee `RequestContextMiddleware`
+   * a través de `sessionStore`. Antes escribía en `session`, y como el camino
+   * que autentica nunca mira esa tabla, toda petición de las suites end-to-end
+   * respondía 401: ocho suites en rojo por una sola causa, con síntomas que
+   * apuntaban a límites de campo y a RLS en vez de al fixture.
+   *
+   * `vt_session` guarda el sid HASHEADO, así que aquí se hashea igual que en
+   * apps/api/src/auth/pkce.ts: sha256 sobre utf8, en hexadecimal. Las dos
+   * mitades no comparten módulo —packages/auth no puede importar de apps/api—,
+   * y por eso hay un round-trip en apps/api/src/auth/fixture-session.test.ts
+   * que falla si el hash deja de coincidir.
+   *
+   * `role` no se guarda: en `vt_session` sale del JOIN con membership. Un
+   * fixture que pase `role` sin `membershipId` no tendrá rol, que es la misma
+   * regla que aplica en producción.
+   *
+   * identityId DEBE ser un uuid de vt_identity existente (FK físico) — los
+   * fixtures usan los del seed (…031/032/033). El UPSERT es por `sid_hash`:
+   * re-ejecutar una suite con el mismo sid resetea la fila, incluido el
+   * contexto a NULL si no viene, y revive una sesión revocada.
    */
   async registerFixture(
     vt_sid: string,
@@ -158,21 +181,26 @@ export class SessionService {
       throw new Error("registerFixture no está disponible en producción.");
     }
     await getPool().query(
-      `INSERT INTO session (sid, vt_identity_id, organization_id, membership_id, role, expires_at)
-       VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6))
-       ON CONFLICT (sid) DO UPDATE SET
-         vt_identity_id  = EXCLUDED.vt_identity_id,
-         organization_id = EXCLUDED.organization_id,
-         membership_id   = EXCLUDED.membership_id,
-         role            = EXCLUDED.role,
-         expires_at      = EXCLUDED.expires_at,
-         last_seen_at    = NULL`,
+      `INSERT INTO vt_session
+         (sid_hash, vt_identity_id, active_membership_id, organization_id,
+          idle_expires_at, absolute_expires_at)
+       VALUES ($1, $2, $3, $4,
+               now() + make_interval(secs => $5),
+               now() + make_interval(secs => $5))
+       ON CONFLICT (sid_hash) DO UPDATE SET
+         vt_identity_id       = EXCLUDED.vt_identity_id,
+         active_membership_id = EXCLUDED.active_membership_id,
+         organization_id      = EXCLUDED.organization_id,
+         idle_expires_at      = EXCLUDED.idle_expires_at,
+         absolute_expires_at  = EXCLUDED.absolute_expires_at,
+         last_seen_at         = now(),
+         revoked_at           = NULL,
+         revoked_reason       = NULL`,
       [
-        vt_sid,
+        hashSid(vt_sid),
         session.identityId,
-        session.organizationId ?? null,
         session.membershipId ?? null,
-        session.role ?? null,
+        session.organizationId ?? null,
         ttlSeconds,
       ],
     );
