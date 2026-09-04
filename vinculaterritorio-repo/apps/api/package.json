@@ -19,6 +19,8 @@
     "@vt/auth": "workspace:*",
     "@vt/contracts": "workspace:*",
     "cls-hooked": "^4.2.2",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8",
     "reflect-metadata": "^0.2.1",
     "rxjs": "^7.8.1"
@@ -27,6 +29,7 @@
     "@nestjs/cli": "^10.3.0",
     "@types/cls-hooked": "^4.3.9",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.7",
     "@types/node": "^20.10.0",
     "@types/pg": "^8.23.1",
     "playwright-core": "^1.62.1",

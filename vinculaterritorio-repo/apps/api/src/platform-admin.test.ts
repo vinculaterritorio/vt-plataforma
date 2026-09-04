@@ -137,6 +137,15 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     const needs = await get("/needs", SID_MARIA);
     expect(needs.status).toBe(200);
 
+    const create = await post("/needs", SID_MARIA, {
+      title: "No debe originarse por act-as (CB-H1)",
+    });
+    expect(create.status).toBe(403);
+    const denied = (await create.json()) as { error: { code: string; message: string } };
+    expect(denied.error.code).toBe("VT_AUTH_FORBIDDEN");
+    expect(denied.error.message).toMatch(/consultar/i);
+    expect(JSON.stringify(denied)).not.toMatch(/María|@|google-oauth2/i);
+
     const change = await patch(`/admin/memberships/${MEMBERSHIP_RODRIGO_AGRICOLA}/role`, SID_MARIA, {
       role: "gestor_institucional",
     });

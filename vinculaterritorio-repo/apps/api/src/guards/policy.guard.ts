@@ -140,10 +140,22 @@ export class PolicyGuard implements CanActivate {
       Boolean(ctx.membershipId) &&
       (ROLE_CATALOG as readonly string[]).includes(ctx.role);
 
-    // Act-as: org en sesión, sin membresía inventada. Con membresía real
-    // el rol del catálogo sigue mandando (C1 Brief L35: la universidad no origina).
+    // Act-as (C-16): org en sesión, sin membresía inventada. Solo lectura de
+    // dominio del tenant observado. No origina ni muta (C-14 / CB-H1):
+    // need.create exigiría representante_empresarial; no se finge ese rol.
     if (ctx.platformAdmin && ctx.organizationId && !hasActiveContext) {
-      return true;
+      const actAsRead: readonly string[] = ["need.view", "challenge.view", "audit.view"];
+      if (actAsRead.includes(requiredPolicy)) {
+        return true;
+      }
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "Actuar como una organización permite consultar lo suyo, no registrar ni modificar. El ingreso lo hace un representante empresarial con membresía real.",
+          correlationId,
+        },
+      });
     }
 
     if (!hasActiveContext) {

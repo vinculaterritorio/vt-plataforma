@@ -67,7 +67,8 @@ export default function HomePage() {
       {canClaim && (
         <p className={styles.subtitle}>
           Nadie administra la plataforma todavía. Si eres quien la opera,
-          reclama el puesto: verás Personas, Plataforma e Indicadores.
+          reclama el puesto: verás Personas y Plataforma. Las cifras de
+          operación aparecen cuando hay una organización de trabajo.
         </p>
       )}
       {statusError && (
