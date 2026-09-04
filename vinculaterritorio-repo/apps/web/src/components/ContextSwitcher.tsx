@@ -3,6 +3,7 @@
  * Native <dialog>: Escape cierra, focus trap del user agent, click en backdrop.
  */
 
+/* eslint-disable no-undef */
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
