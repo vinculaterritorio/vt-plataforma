@@ -1,10 +1,9 @@
 {
   "version": 2,
-  "buildCommand": "pnpm install && pnpm run build",
-  "installCommand": "pnpm install",
+  "buildCommand": "cd ../../../ && pnpm run build",
+  "installCommand": "cd ../../../ && pnpm install",
   "public": false,
   "framework": "nextjs",
-  "root": "vinculaterritorio-repo/apps/web",
   "env": {
     "NODE_ENV": "production",
     "API_ORIGIN": "https://api.vinculaterritorio.cl",
