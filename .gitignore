@@ -26,3 +26,4 @@ coverage/
 
 # Artefactos de automatización de navegador
 .playwright-mcp/
+.vercel
