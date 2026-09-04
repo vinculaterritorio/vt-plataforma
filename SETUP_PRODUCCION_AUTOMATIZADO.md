@@ -1,12 +1,12 @@
-# 🚀 Setup Automatizado Producción - VinculaTerritorio
+# Setup Automatizado Producción - VinculaTerritorio
 
-**Estado: Frontend en Vercel ✅ | Backend: POR CONFIGURAR ❌**
+**Estado: Frontend en Vercel [ONLINE] | Backend: [PENDIENTE]**
 
 Este documento te guía para completar la infraestructura en ~2 horas.
 
 ---
 
-## PASO 1: Crear Base de Datos (Neon) - 10 minutos
+## PASO 1: Base de Datos (Neon) - 10 minutos
 
 ### 1.1 Crear proyecto en Neon
 ```bash
@@ -50,7 +50,7 @@ EOF
 
 ---
 
-## PASO 2: Crear Backend (Railway) - 20 minutos
+## PASO 2: Backend (Railway) - 20 minutos
 
 ### 2.1 Crear proyecto en Railway
 ```bash
@@ -131,7 +131,7 @@ echo "Próximo: copiar variables a Railway Dashboard"
 
 ---
 
-## PASO 3: Configurar Google OAuth2 - 10 minutos
+## PASO 3: Google OAuth2 - 10 minutos
 
 ### 3.1 Google Cloud Console
 ```bash
@@ -182,7 +182,7 @@ echo "Próximo: copiar a Vercel y Railway"
 
 ---
 
-## PASO 4: Configurar Vercel - 15 minutos
+## PASO 4: Vercel - 15 minutos
 
 ### 4.1 Agregar variables de entorno
 ```bash
@@ -206,7 +206,7 @@ vercel deploy --prod
 
 ---
 
-## PASO 5: Configurar DNS - 5 minutos
+## PASO 5: DNS - 5 minutos
 
 ### 5.1 Registrador de dominio (nic.cl o Namecheap)
 ```
@@ -246,7 +246,7 @@ curl -X POST https://api.vinculaterritorio.cl/api/v1/auth/login
 # Esperado: HTTP 302 redirect a Google
 ```
 
-### 6.2 Tests Playwright
+### 6.2 Validación con tests
 ```bash
 cd F:/Code/VT/vinculaterritorio-repo/apps/web
 
