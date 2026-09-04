@@ -10,7 +10,7 @@
 import { describe, it, expect } from "vitest";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError } from "@vt/contracts";
-import { crearNecesidad, guardarBorrador, convertirEnDesafio } from "./need.service";
+import { crearNecesidad, guardarBorrador, convertirEnDesafio, listarNecesidades } from "./need.service";
 
 const ctx: RequestContext = {
   requestId: "req-1",
@@ -107,5 +107,93 @@ describe("guardarBorrador", () => {
     const tx = fakeTx(() => []);
     await expect(guardarBorrador(tx, ctx, "ajena", {})).rejects.toBeInstanceOf(DomainError);
     await expect(guardarBorrador(tx, ctx, "ajena", {})).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+  });
+});
+
+/**
+ * T6 — Filtros del listado (VT-M03-RF-008, S-004, S-009/CF3-3).
+ *
+ * El endpoint aceptaba `?status=` y `?q=` en el contrato y en el frontend, y
+ * la API los ignoraba: devolvía el tenant entero y respondía 200 a un status
+ * inexistente. Un filtro que no filtra es peor que uno ausente — quien lo usa
+ * cree estar viendo un subconjunto.
+ *
+ * Las dos reglas que importan y que no son obvias:
+ *   - Un status fuera del CHECK de la tabla es 400, no una lista vacía. Una
+ *     lista vacía es indistinguible de "no hay ninguna" y esconde la errata.
+ *   - `q` viaja SIEMPRE como parámetro. Interpolarlo daría a cualquiera con
+ *     sesión un SELECT arbitrario dentro de su propio tenant, y las políticas
+ *     RLS no protegen de un OR en el WHERE.
+ */
+describe("listarNecesidades — filtros", () => {
+  const filas = () => [needRow()];
+
+  it("T6a: sin filtros no añade condiciones al WHERE", async () => {
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? filas() : []));
+    await listarNecesidades(tx, ctx);
+    const sel = tx.calls.find((c) => c.sql.includes("FROM need"))!;
+    expect(sel.sql).not.toContain("status =");
+    expect(sel.sql).not.toContain("ILIKE");
+    expect(sel.params).toEqual([]);
+  });
+
+  it("T6b: status válido filtra y viaja como parámetro", async () => {
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? filas() : []));
+    await listarNecesidades(tx, ctx, { status: "converted" });
+    const sel = tx.calls.find((c) => c.sql.includes("FROM need"))!;
+    expect(sel.sql).toContain("status =");
+    expect(sel.params).toContain("converted");
+    expect(sel.sql).not.toContain("converted");
+  });
+
+  it("T6c: status inválido es 400, no una lista vacía silenciosa", async () => {
+    const tx = fakeTx(() => []);
+    await expect(listarNecesidades(tx, ctx, { status: "colombiana" })).rejects.toBeInstanceOf(
+      DomainError,
+    );
+    await expect(
+      listarNecesidades(tx, ctx, { status: "colombiana" }),
+    ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
+  });
+
+  it("T6d: los cuatro estados del CHECK de la tabla se aceptan", async () => {
+    for (const estado of ["draft", "structured", "converted", "archived"]) {
+      const tx = fakeTx((sql) => (sql.includes("FROM need") ? filas() : []));
+      await expect(listarNecesidades(tx, ctx, { status: estado })).resolves.toBeDefined();
+    }
+  });
+
+  it("T6e: q busca en título y descripción, como parámetro", async () => {
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? filas() : []));
+    await listarNecesidades(tx, ctx, { q: "frambuesa" });
+    const sel = tx.calls.find((c) => c.sql.includes("FROM need"))!;
+    expect(sel.sql).toContain("title");
+    expect(sel.sql).toContain("description");
+    expect(sel.params).toContain("%frambuesa%");
+  });
+
+  it("T6f: un q con comillas no sale del parámetro (inyección)", async () => {
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? filas() : []));
+    const ataque = "' OR 1=1 --";
+    await listarNecesidades(tx, ctx, { q: ataque });
+    const sel = tx.calls.find((c) => c.sql.includes("FROM need"))!;
+    expect(sel.sql).not.toContain("OR 1=1");
+    expect(sel.params).toContain(`%${ataque}%`);
+  });
+
+  it("T6g: q y status juntos se combinan con AND", async () => {
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? filas() : []));
+    await listarNecesidades(tx, ctx, { status: "draft", q: "miel" });
+    const sel = tx.calls.find((c) => c.sql.includes("FROM need"))!;
+    expect(sel.sql).toContain("AND");
+    expect(sel.params).toEqual(expect.arrayContaining(["draft", "%miel%"]));
+  });
+
+  it("T6h: el contexto de tenant se fija antes de listar, con filtros o sin ellos", async () => {
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? filas() : []));
+    await listarNecesidades(tx, ctx, { status: "draft" });
+    expect(tx.calls[0]!.sql).toContain("set_config('vt.organization_id'");
+    const idx = tx.calls.findIndex((c) => c.sql.includes("FROM need"));
+    expect(idx).toBeGreaterThan(0);
   });
 });

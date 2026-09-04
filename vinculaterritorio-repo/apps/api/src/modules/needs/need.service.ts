@@ -135,10 +135,57 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
     return need;
   });
 
-export const listarNecesidades = async (tx: Tx, ctx: RequestContext): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) =>
-    rows(await t.query(`SELECT * FROM need ORDER BY updated_at DESC`, [])),
+/** Los cuatro del CHECK de `need.status`. Si la tabla gana uno, esta lista también. */
+const ESTADOS_DE_NECESIDAD = ["draft", "structured", "converted", "archived"] as const;
+
+export interface FiltrosDeListado {
+  status?: string | undefined;
+  q?: string | undefined;
+}
+
+/**
+ * Listado del tenant, con filtros opcionales.
+ *
+ * Un status que no existe es **400**, no una lista vacía: la lista vacía es
+ * indistinguible de "no hay ninguna" y esconde la errata de quien llama
+ * (S-009/CF3-3). La validación ocurre antes de abrir la transacción, porque no
+ * necesita base para saber que `colombiana` no es un estado.
+ *
+ * `q` viaja SIEMPRE como parámetro. Interpolarlo le daría a cualquiera con
+ * sesión un SELECT arbitrario dentro de su propio tenant, y RLS no protege de
+ * un OR añadido al WHERE: filtra filas, no repara consultas. El `%` y el `_`
+ * del usuario actúan como comodines de ILIKE; es la semántica de búsqueda
+ * habitual y no se escapa a propósito.
+ */
+export const listarNecesidades = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeListado = {},
+): Promise<Row[]> => {
+  const condiciones: string[] = [];
+  const params: unknown[] = [];
+
+  if (filtros.status !== undefined && filtros.status !== "") {
+    if (!(ESTADOS_DE_NECESIDAD as readonly string[]).includes(filtros.status)) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        `El estado "${filtros.status}" no existe. Estados válidos: ${ESTADOS_DE_NECESIDAD.join(", ")}.`,
+      );
+    }
+    params.push(filtros.status);
+    condiciones.push(`status = $${params.length}`);
+  }
+
+  if (filtros.q !== undefined && filtros.q !== "") {
+    params.push(`%${filtros.q}%`);
+    condiciones.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length})`);
+  }
+
+  const donde = condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "";
+  return withTenantContext(tx, ctx, async (t) =>
+    rows(await t.query(`SELECT * FROM need${donde} ORDER BY updated_at DESC`, params)),
   );
+};
 
 export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {

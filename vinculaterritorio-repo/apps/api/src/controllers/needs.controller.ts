@@ -18,6 +18,7 @@ import {
   Patch,
   Body,
   Param,
+  Query,
   Req,
   HttpCode,
   UnauthorizedException,
@@ -121,12 +122,23 @@ function comoAdjuntos(docs: FileAssetWithContent[]): AdjuntoDeEstructuracion[] {
 
 @Controller("needs")
 export class NeedsController {
+  /**
+   * `?status=` y `?q=` los valida y aplica el servicio. Aquí sólo se recogen:
+   * el controlador no decide qué es un estado válido, porque esa lista vive
+   * junto al CHECK de la tabla y no en la capa HTTP.
+   */
   @Get()
   @RequirePolicy("need.view")
-  async listNeeds(@Req() req: Request) {
+  async listNeeds(
+    @Req() req: Request,
+    @Query("status") status?: string,
+    @Query("q") q?: string,
+  ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) => needService.listarNecesidades(tx, ctx));
+    const filas = await enTransaccion((tx) =>
+      needService.listarNecesidades(tx, ctx, { status, q }),
+    );
     return filas.map(comoNecesidad);
   }
 
