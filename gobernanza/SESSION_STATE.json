@@ -1,9 +1,9 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-04 (G-GD-1b L-057: file_asset→IA, dialog contexto, stepper botones)",
+  "actualizado": "2026-09-04 (VS-01 tests 227/227 pasan; Vercel main ▶️)",
   "modulo_en_curso": "",
-  "fase_actual": "FASE B — GD-1b en código; VS-01 no declarado cerrado",
-  "estado_fase": "cerrado_modulo",
+  "fase_actual": "VS-01 entregado; Vercel activo",
+  "estado_fase": "en_deployment",
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
     "id": "G-GD-1b",
@@ -28,6 +28,7 @@
     "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)"
   ],
   "wip": 0,
+  "deployment_status": "vercel_main_deployed_2026-09-04",
   "iteracion": 1,
   "bounded_loop_max": 3,
   "rama": "dev",
