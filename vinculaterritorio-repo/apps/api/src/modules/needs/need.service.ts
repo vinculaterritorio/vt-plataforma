@@ -75,7 +75,15 @@ export async function auditar(
   detalle: Record<string, string | boolean | null> = {},
 ): Promise<void> {
   validarDetalle(detalle);
-  await tx.query(
+  // audit_event está bajo RLS con FORCE: su política exige
+  // organization_id = vt_current_org(). Cuando auditar se llama desde una
+  // transacción propia -el controlador lo hace al registrar la asistencia de
+  // IA- nadie ha fijado vt.organization_id y el INSERT lo rechaza la política,
+  // no un error de datos: el endpoint devolvía 500. Fijarlo aquí es inocuo
+  // dentro de las funciones que ya abrieron contexto: es el mismo set_config
+  // LOCAL con el mismo valor.
+  await withTenantContext(tx, ctx, async (t) =>
+    t.query(
     `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
     [
@@ -88,7 +96,7 @@ export async function auditar(
       JSON.stringify({ subjectId, ...detalle }),
       ctx.correlationId,
     ],
-  );
+  ));
 }
 
 const audit = auditar;

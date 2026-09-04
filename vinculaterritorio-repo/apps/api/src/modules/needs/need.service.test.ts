@@ -10,7 +10,7 @@
 import { describe, it, expect } from "vitest";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError } from "@vt/contracts";
-import { crearNecesidad, guardarBorrador, convertirEnDesafio, listarNecesidades } from "./need.service";
+import { crearNecesidad, guardarBorrador, convertirEnDesafio, listarNecesidades, auditar } from "./need.service";
 
 const ctx: RequestContext = {
   requestId: "req-1",
@@ -195,5 +195,44 @@ describe("listarNecesidades — filtros", () => {
     expect(tx.calls[0]!.sql).toContain("set_config('vt.organization_id'");
     const idx = tx.calls.findIndex((c) => c.sql.includes("FROM need"));
     expect(idx).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * T7 — `auditar` fija el contexto de tenant antes de escribir (ADR-042).
+ *
+ * `audit_event` está bajo RLS con FORCE y su política exige
+ * `organization_id = vt_current_org()`. Cuando `auditar` se llama desde una
+ * transacción propia —como hace el controlador al registrar
+ * AiAssistanceRequested y AiAssistanceUnavailable— nadie había fijado
+ * `vt.organization_id`, la política rechazaba el INSERT y el endpoint devolvía
+ * 500 en vez de 200 o de 503.
+ *
+ * Comprobado contra Postgres el 04-09-2026:
+ *   sin set_config → ERROR: new row violates row-level security policy
+ *   con set_config → INSERT 0 1
+ *
+ * Dentro de las funciones que ya abren contexto, volver a fijarlo es inocuo:
+ * `withTenantContext` sólo ejecuta un `set_config` LOCAL con el mismo valor.
+ */
+describe("auditar", () => {
+  it("T7: fija vt.organization_id antes del INSERT en audit_event", async () => {
+    const tx = fakeTx(() => []);
+    await auditar(tx, ctx, "AiAssistanceRequested", "need", "need-1", true, { provider: "mock" });
+
+    expect(tx.calls[0]!.sql).toContain("set_config('vt.organization_id'");
+    expect(tx.calls[0]!.params[0]).toBe("org-A");
+
+    const ins = tx.calls.findIndex((c) => c.sql.includes("INSERT INTO audit_event"));
+    expect(ins, "no hubo INSERT en audit_event").toBeGreaterThan(0);
+  });
+
+  it("T7b: la organización auditada sale de ctx, no del argumento", async () => {
+    const tx = fakeTx(() => []);
+    await auditar(tx, ctx, "AiAssistanceUnavailable", "need", "need-1", true, {
+      outcomeCode: "VT_AI_PROVIDER_UNAVAILABLE",
+    });
+    const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    expect(ins.params[0]).toBe("org-A");
   });
 });
