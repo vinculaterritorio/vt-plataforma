@@ -3,39 +3,12 @@
   "buildCommand": "pnpm install && pnpm run build",
   "installCommand": "pnpm install",
   "public": false,
-  "projects": [
-    {
-      "name": "vt-web",
-      "src": "vinculaterritorio-repo/apps/web",
-      "buildCommand": "pnpm --dir ../../ run build",
-      "devCommand": "pnpm --dir ../../ run dev",
-      "rootDirectory": "vinculaterritorio-repo"
-    }
-  ],
-  "github": {
-    "enabled": true,
-    "autoAlias": true,
-    "silent": false
-  },
-  "env": [
-    {
-      "key": "NODE_ENV",
-      "value": "production"
-    },
-    {
-      "key": "API_ORIGIN",
-      "value": "@api-origin",
-      "description": "Backend API origin for rewriting /api/v1 requests"
-    },
-    {
-      "key": "NEXT_PUBLIC_API_BASE_URL",
-      "value": "@next-public-api-base-url",
-      "description": "Frontend-visible API base URL"
-    },
-    {
-      "key": "APP_BASE_URL",
-      "value": "@app-base-url",
-      "description": "Frontend application base URL"
-    }
-  ]
+  "framework": "nextjs",
+  "root": "vinculaterritorio-repo/apps/web",
+  "env": {
+    "NODE_ENV": "production",
+    "API_ORIGIN": "https://api.vinculaterritorio.cl",
+    "NEXT_PUBLIC_API_BASE_URL": "https://api.vinculaterritorio.cl/api/v1",
+    "APP_BASE_URL": "https://vinculaterritorio.cl"
+  }
 }
