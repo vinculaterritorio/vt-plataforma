@@ -15,6 +15,12 @@ export interface ContextOption {
   lastUsed?: boolean;
 }
 
+export interface ActingOrganization {
+  organizationId: string;
+  organizationName: string;
+  kind: string;
+}
+
 export interface Session {
   identityId: string;
   displayName: string;
@@ -23,6 +29,10 @@ export interface Session {
    * Acceder no otorga contexto: elegirlo es S-003 y se revalida en el servidor.
    */
   activeContext: ContextOption | null;
+  /** Capacidad de plataforma (C-16). La emite el servidor; no es un rol. */
+  platformAdmin?: boolean;
+  /** Act-as: org en sesión sin membresía inventada. */
+  actingOrganization?: ActingOrganization | null;
   /** Caducidad por inactividad; se empuja con cada petición. ISO-8601. */
   expiresAt?: string;
   /** Caducidad absoluta; ésta no se empuja. ISO-8601. */
@@ -77,4 +87,10 @@ export async function activateContext(
   return apiClient.post<Session>('/contexts/actions/activate', {
     membershipId,
   });
+}
+
+/** Tenant de trabajo: retorna el contexto activo si existe. */
+export function workingOrganization(session: Session | null | undefined): ContextOption | null {
+  if (!session) return null;
+  return session.activeContext;
 }

@@ -42,6 +42,7 @@ const DOMAIN_POLICIES = [
   "need.update",
   "need.convert",
   "challenge.view",
+  "challenge.create",
   "audit.view",
   "membership.manage",
   "platform.admin",
@@ -197,13 +198,18 @@ export class PolicyGuard implements CanActivate {
     }
 
     if (
-      (requiredPolicy === "need.update" || requiredPolicy === "need.convert") &&
+      (requiredPolicy === "need.update" ||
+        requiredPolicy === "need.convert" ||
+        requiredPolicy === "challenge.create") &&
       !(NEED_UPDATE_ROLES as readonly string[]).includes(ctx.role)
     ) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: "Tu rol no permite modificar esta necesidad.",
+          message:
+            requiredPolicy === "challenge.create"
+              ? "Tu rol no permite modificar este desafío."
+              : "Tu rol no permite modificar esta necesidad.",
           correlationId,
         },
       });

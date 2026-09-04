@@ -13,8 +13,9 @@ import {
   useState,
   useEffect,
 } from 'react';
-import type { Session, ContextOption } from '@/services/session';
+import type { Session } from '@/services/session';
 import { getSession, activateContext as activateContextApi } from '@/services/session';
+import { actAsOrganization as actAsOrganizationApi } from '@/services/platform';
 
 interface SessionContextType {
   session: Session | null;
@@ -22,7 +23,8 @@ interface SessionContextType {
   error: Error | null;
   /** Devuelve la sesión recargada para poder decidir sin esperar al re-render. */
   refreshSession: () => Promise<Session | null>;
-  activateContext: (membershipId: string) => Promise<void>;
+  activateContext: (_membershipId: string) => Promise<void>;
+  actAsOrganization: (_organizationId: string) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextType | null>(null);
@@ -65,6 +67,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const actAsOrganization = useCallback(
+    async (organizationId: string) => {
+      try {
+        setLoading(true);
+        const data = await actAsOrganizationApi(organizationId);
+        setSession(data);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err : new Error('Failed to act as organization'));
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
   // Load session on mount
   useEffect(() => {
     refreshSession();
@@ -91,6 +110,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         error,
         refreshSession,
         activateContext,
+        actAsOrganization,
       }}
     >
       {children}

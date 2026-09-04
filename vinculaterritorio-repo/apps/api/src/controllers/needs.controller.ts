@@ -27,7 +27,12 @@ import { Request } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion, hayBaseDeDatos } from "../db/pool";
-import { AiNoDisponible, obtenerAsistente } from "../modules/ai";
+import { AiNoDisponible, obtenerAsistente, type AdjuntoDeEstructuracion } from "../modules/ai";
+import { RequirePolicy } from "../guards/policy.guard";
+import {
+  listNeedDocumentsWithContent,
+  type FileAssetWithContent,
+} from "../db/file-asset.repository";
 
 type Fila = Record<string, unknown>;
 
@@ -89,9 +94,35 @@ const EVENTO_POR_DISPOSICION: Record<string, string> = {
   discarded: "SuggestionDiscarded",
 };
 
+const AI_ATTACHMENTS_MAX_BYTES = 2_000_000;
+const TEXT_MIMES = new Set(["text/plain", "text/markdown"]);
+const INLINE_MIMES = new Set(["application/pdf", "image/png", "image/jpeg"]);
+
+/** GD-1b: puerto de IA sin fileName (puede ser PII — no va a Gemini ni a audit). */
+function comoAdjuntos(docs: FileAssetWithContent[]): AdjuntoDeEstructuracion[] {
+  return docs.map((d) => {
+    if (TEXT_MIMES.has(d.mimeType)) {
+      return {
+        mimeType: d.mimeType,
+        sizeBytes: d.sizeBytes,
+        texto: d.content.toString("utf8").slice(0, 20_000),
+      };
+    }
+    if (INLINE_MIMES.has(d.mimeType)) {
+      return {
+        mimeType: d.mimeType,
+        sizeBytes: d.sizeBytes,
+        inlineBase64: d.content.toString("base64"),
+      };
+    }
+    return { mimeType: d.mimeType, sizeBytes: d.sizeBytes };
+  });
+}
+
 @Controller("needs")
 export class NeedsController {
   @Get()
+  @RequirePolicy("need.view")
   async listNeeds(@Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -101,6 +132,7 @@ export class NeedsController {
 
   @Post()
   @HttpCode(201)
+  @RequirePolicy("need.create")
   async createNeed(@Body() input: NeedDraftInput, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -110,6 +142,7 @@ export class NeedsController {
   }
 
   @Get(":id")
+  @RequirePolicy("need.view")
   async getNeed(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -118,6 +151,7 @@ export class NeedsController {
   }
 
   @Patch(":id")
+  @RequirePolicy("need.update")
   async updateNeedDraft(
     @Param("id") id: string,
     @Body() input: NeedDraftInput,
@@ -131,13 +165,19 @@ export class NeedsController {
 
   @Post(":id/actions/structure-with-ai")
   @HttpCode(200)
+  @RequirePolicy("need.view")
   async structureWithAi(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
 
-    // La necesidad se lee primero: si no es de esta organización, RLS la hace
-    // inexistente y no se llega a pedir asistencia sobre algo ajeno.
-    const necesidad = await enTransaccion((tx) => needService.obtenerNecesidad(tx, ctx, id));
+    // Need + adjuntos bajo el mismo RLS (GD-1b). Need ajena → 404 antes de Gemini.
+    const { necesidad, adjuntos } = await enTransaccion(async (tx) => {
+      const necesidad = await needService.obtenerNecesidad(tx, ctx, id);
+      const docs = await listNeedDocumentsWithContent(tx, ctx, id, {
+        maxTotalBytes: AI_ATTACHMENTS_MAX_BYTES,
+      });
+      return { necesidad, adjuntos: comoAdjuntos(docs) };
+    });
 
     const iaCaidaSimulada = req.headers["x-demo-ia-caida"] === "1";
 
@@ -145,11 +185,12 @@ export class NeedsController {
       if (iaCaidaSimulada) throw new AiNoDisponible("caída simulada para pruebas");
 
       const asistente = obtenerAsistente();
-      // Contexto mínimo: sólo el texto de esta necesidad (VT-AI-PRIV-001).
+      // Contexto mínimo: texto + adjuntos de ESTA necesidad (VT-AI-PRIV-001).
       const resultado = await asistente.estructurar({
         title: String(necesidad.title ?? ""),
         description: String(necesidad.description ?? ""),
         territory: (necesidad.territory as string | null) ?? null,
+        adjuntos,
       });
 
       // Linaje: qué produjo la sugerencia. Códigos estables, nunca texto libre.
@@ -187,6 +228,7 @@ export class NeedsController {
 
   @Post(":id/actions/apply-suggestion")
   @HttpCode(200)
+  @RequirePolicy("need.update")
   async applySuggestion(
     @Param("id") id: string,
     @Body()
@@ -223,6 +265,7 @@ export class NeedsController {
 
   @Post(":id/actions/convert")
   @HttpCode(201)
+  @RequirePolicy("need.convert")
   async convertToChallenge(
     @Param("id") id: string,
     @Body() input: { title?: string; objective?: string; scope?: string },

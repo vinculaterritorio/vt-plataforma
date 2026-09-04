@@ -30,7 +30,7 @@ export function ConvertStepper({
   need: Need;
   orgName: string;
   converting: boolean;
-  onConvert: (input: { title: string; objective: string; scope: string }) => Promise<void>;
+  onConvert: (_data: { title: string; objective: string; scope: string }) => Promise<void>;
 }) {
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState(need.title || '');
@@ -61,13 +61,20 @@ export function ConvertStepper({
 
       <ol className={styles.steps} role="list">
         {STEPS.map((label, i) => (
-          <li
-            key={label}
-            className={i === step ? styles.current : i < step ? styles.done : styles.todo}
-            aria-current={i === step ? 'step' : undefined}
-          >
-            <span className={styles.num}>{i + 1}</span>
-            {label}
+          <li key={label}>
+            <button
+              type="button"
+              className={i === step ? styles.current : i < step ? styles.done : styles.todo}
+              aria-current={i === step ? 'step' : undefined}
+              aria-label={`Paso ${i + 1} de 7: ${label}`}
+              onClick={() => {
+                setConfirming(false);
+                setStep(i);
+              }}
+            >
+              <span className={styles.num}>{i + 1}</span>
+              {label}
+            </button>
           </li>
         ))}
       </ol>
@@ -124,7 +131,7 @@ export function ConvertStepper({
       {step === 5 && (
         <p className={styles.help}>
           El desafío nace <strong>privado</strong>. Solo {orgName} lo ve.
-          Guardar no publica. No hay opción «Compartible con ST» (P-05 abierta).
+          Guardar no publica. En VS-01 no hay compartir con Secretaría Técnica.
         </p>
       )}
 

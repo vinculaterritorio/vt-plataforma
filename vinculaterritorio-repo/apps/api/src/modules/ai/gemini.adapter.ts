@@ -102,9 +102,26 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
       `Título: ${entrada.title || "(sin título)"}`,
       `Descripción: ${entrada.description || "(sin descripción)"}`,
       entrada.territory ? `Territorio: ${entrada.territory}` : null,
+      entrada.adjuntos?.length
+        ? `Adjuntos: ${entrada.adjuntos.length} archivo(s) del tenant (sin nombre de archivo).`
+        : null,
     ]
       .filter(Boolean)
       .join("\n");
+
+    const partes: Array<
+      { text: string } | { inline_data: { mime_type: string; data: string } }
+    > = [{ text: texto }];
+
+    for (const adj of entrada.adjuntos ?? []) {
+      if (adj.texto) {
+        partes.push({ text: `Adjunto (${adj.mimeType}):\n${adj.texto}` });
+      } else if (adj.inlineBase64) {
+        partes.push({
+          inline_data: { mime_type: adj.mimeType, data: adj.inlineBase64 },
+        });
+      }
+    }
 
     const control = AbortSignal.timeout(this.opciones.timeoutMs);
     let respuesta: Response;
@@ -120,7 +137,7 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
           },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: INSTRUCCION }] },
-            contents: [{ parts: [{ text: texto }] }],
+            contents: [{ parts: partes }],
             generationConfig: {
               responseMimeType: "application/json",
               responseSchema: ESQUEMA,

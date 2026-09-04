@@ -11,6 +11,7 @@ import type { ChallengeDraftInput } from "@vt/contracts";
 import * as challengeService from "../modules/challenges/challenge.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { RequirePolicy } from "../guards/policy.guard";
 
 type Fila = Record<string, unknown>;
 
@@ -32,6 +33,7 @@ function comoDesafio(fila: Fila) {
 @Controller("challenges")
 export class ChallengesController {
   @Get()
+  @RequirePolicy("challenge.view")
   async listChallenges(@Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -40,6 +42,7 @@ export class ChallengesController {
   }
 
   @Get(":id")
+  @RequirePolicy("challenge.view")
   async getChallenge(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -48,6 +51,7 @@ export class ChallengesController {
   }
 
   @Patch(":id")
+  @RequirePolicy("challenge.create")
   async updateChallengeDraft(
     @Param("id") id: string,
     @Body() input: ChallengeDraftInput,

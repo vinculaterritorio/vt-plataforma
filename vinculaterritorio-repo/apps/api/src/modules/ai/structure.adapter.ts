@@ -42,7 +42,10 @@ function useLocalDeriver(): boolean {
   return false;
 }
 
-export function deriveFromDocument(need: NeedDocument): StructureSuggestion[] {
+export function deriveFromDocument(
+  need: NeedDocument,
+  adjuntosCount = 0,
+): StructureSuggestion[] {
   const title = String(need.title ?? "").trim();
   const original = String(need.original_text ?? "").trim();
   const description = String(need.description ?? "").trim();
@@ -70,7 +73,10 @@ export function deriveFromDocument(need: NeedDocument): StructureSuggestion[] {
       return {
         suggestionId: k.suggestionId,
         kind: k.kind,
-        text: "No se indica magnitud (volumen, frecuencia) ni cuántas personas u organizaciones se ven afectadas.",
+        text:
+          adjuntosCount > 0
+            ? `Hay ${adjuntosCount} adjunto(s) en la necesidad. Contrastar magnitud (volumen, frecuencia) y población afectada con esos archivos.`
+            : "No se indica magnitud (volumen, frecuencia) ni cuántas personas u organizaciones se ven afectadas.",
       };
     }
     return {

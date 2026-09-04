@@ -1,26 +1,25 @@
 /**
  * ContextSwitcher modal — S-003
  * Recalculates permissions on activation; no literal colors
+ * <dialog> nativo: Escape, focus trap, ::backdrop
  */
-
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--vt-sem-bg-scrim);
-  display: grid;
-  place-items: center;
-  z-index: 100;
-  padding: var(--vt-space-lg);
-}
 
 .modal {
   background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
   border-radius: var(--vt-radius-lg);
   box-shadow: var(--vt-sem-elev-modal);
   width: min(480px, 100%);
   max-height: 80vh;
+  margin: auto;
   overflow-y: auto;
   padding: var(--vt-space-2xl);
+  color: var(--vt-sem-text-primary);
+  font-family: var(--vt-font-ui);
+}
+
+.modal::backdrop {
+  background: var(--vt-sem-bg-scrim);
 }
 
 .header {
@@ -63,6 +62,23 @@
 .closeBtn:focus-visible {
   outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
   outline-offset: var(--vt-ring-offset);
+}
+
+.closeBtn:active {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+@media (max-width: 767px) {
+  .closeBtn {
+    min-width: var(--vt-density-control);
+    min-height: var(--vt-density-control);
+    width: auto;
+    height: auto;
+  }
+
+  .option {
+    min-height: var(--vt-density-control);
+  }
 }
 
 .error {

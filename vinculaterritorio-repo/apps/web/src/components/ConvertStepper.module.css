@@ -33,16 +33,39 @@
 
 .steps li {
   display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.steps button {
+  display: inline-flex;
   align-items: center;
   gap: var(--vt-space-xs);
   padding: var(--vt-space-xs) var(--vt-space-sm);
   border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   border-radius: var(--vt-radius-md);
   font-size: 12px;
+  font-family: inherit;
   color: var(--vt-sem-text-secondary);
+  background: var(--vt-sem-bg-surface);
+  cursor: pointer;
 }
 
-.current {
+.steps button:hover {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.steps button:active {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+.steps button:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.steps button.current {
   border-color: var(--vt-sem-border-strong);
   color: var(--vt-sem-text-primary);
   font-weight: 600;

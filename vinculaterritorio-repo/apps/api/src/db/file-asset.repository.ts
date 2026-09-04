@@ -147,8 +147,8 @@ export interface FileAssetWithContent extends FileAssetMetaDto {
  *     Promise<FileAssetWithContent[]>
  *
  * Devuelve los documentos de la need MÁS RECIENTES PRIMERO (created_at DESC),
- * acumulando hasta que añadir el siguiente excedería `maxTotalBytes`
- * (presupuesto de payload del prompt): ese doc y los más antiguos se omiten.
+ * acumulando los que caben en `maxTotalBytes`. Si uno no cabe, se omite y se
+ * sigue con el siguiente (un PDF enorme no deja fuera a un .md pequeño).
  * Mismo RLS del tenant: need ajena → lista vacía (el caller ya valida
  * needVisible para el 404). Cero contenido se descarta por tamaño individual:
  * el tope por archivo (10 MiB) ya lo garantiza el CHECK del DDL 0007.
@@ -173,7 +173,7 @@ export const listNeedDocumentsWithContent = async (
     let total = 0;
     for (const row of all) {
       const size = Number(row.size_bytes);
-      if (total + size > opts.maxTotalBytes) break; // más antiguos quedan fuera
+      if (total + size > opts.maxTotalBytes) continue;
       total += size;
       out.push({ ...toMetaDto(row), content: row.content as Buffer });
     }

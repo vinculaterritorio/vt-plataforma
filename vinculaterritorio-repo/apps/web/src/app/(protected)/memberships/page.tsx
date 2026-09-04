@@ -31,7 +31,6 @@ import {
   type PersonOption,
 } from '@/services/memberships';
 import { membershipStatusLabel } from '@/services/labels';
-import pageStyles from '../needs/page.module.css';
 import styles from './page.module.css';
 
 const ROLE_OPTIONS = [
@@ -65,7 +64,8 @@ export default function MembershipsPage() {
 
   // Validación
   const [searchError, setSearchError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  // eslint-disable-next-line no-undef
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = 'grant-membership-title';
   const descriptionId = 'grant-membership-description';
 
