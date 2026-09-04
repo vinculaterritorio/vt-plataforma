@@ -11,6 +11,7 @@ import { Button, Input, Textarea } from '@vt/ui';
 import { getChallenge, updateChallenge, type Challenge } from '@/services/challenges';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
+import { canEditNeedDraft } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
 
@@ -26,8 +27,11 @@ export default function ChallengeDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const orgName = workingOrganization(session)?.organizationName ?? 'tu organización';
+  const org = workingOrganization(session);
+  const orgName = org?.organizationName ?? 'tu organización';
+  const canEdit = canEditNeedDraft(org?.role, session?.platformAdmin);
   const locked = row !== null && row.status !== 'draft';
+  const fieldsReadOnly = locked || !canEdit;
 
   const reload = useCallback(async () => {
     const data = await getChallenge(params.id);
@@ -56,7 +60,7 @@ export default function ChallengeDetailPage() {
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
-    if (!row || locked) return;
+    if (!row || locked || !canEdit) return;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -135,7 +139,7 @@ export default function ChallengeDetailPage() {
           label="Título"
           value={title}
           maxLength={300}
-          readOnly={locked}
+          readOnly={fieldsReadOnly}
           onChange={(e) => setTitle(e.target.value)}
         />
         <Textarea
@@ -143,7 +147,7 @@ export default function ChallengeDetailPage() {
           label="Objetivo"
           value={objective}
           rows={4}
-          readOnly={locked}
+          readOnly={fieldsReadOnly}
           onChange={(e) => setObjective(e.target.value)}
         />
         <Textarea
@@ -151,15 +155,21 @@ export default function ChallengeDetailPage() {
           label="Alcance"
           value={scope}
           rows={4}
-          readOnly={locked}
+          readOnly={fieldsReadOnly}
           onChange={(e) => setScope(e.target.value)}
         />
-        {!locked && (
+        {!locked && canEdit && (
           <div className={styles.actions}>
             <Button type="submit" variant="secondary" loading={saving}>
               Guardar borrador
             </Button>
           </div>
+        )}
+        {!locked && !canEdit && (
+          <p className={styles.caption}>
+            Puedes consultar este desafío. Editar el borrador corresponde a
+            quien registra o estructura en esta organización.
+          </p>
         )}
         {locked && (
           <p className={styles.caption}>

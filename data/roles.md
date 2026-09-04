@@ -37,7 +37,7 @@ Los tres perfiles de C1 Brief L35–37 ya destilan el acto: industria **registra
 
 ## 2. Autorización real (R-1b, C1 Brief L35–37)
 
-PolicyGuard lee `ctx.role` para el **ingreso**: `need.create` solo `representante_empresarial`. `need.update` / `need.convert`: industria (edita su borrador) y `gestor_institucional` (estructura). `need.view`: cualquier membresía activa del catálogo, en SU org (RLS).
+PolicyGuard lee `ctx.role` para el **ingreso**: `need.create` solo `representante_empresarial`. `need.update` / `need.convert` / `challenge.create` (PATCH del borrador del desafío): industria (edita su borrador) y `gestor_institucional` (estructura). `need.view` / `challenge.view`: cualquier membresía activa del catálogo, en SU org (RLS).
 
 P-05 intacta: no hay visibilidad ST ni bandeja de admisibilidad. Estructurar una necesidad de Agrícola desde UnACh sigue bloqueado por tenant (no se inventa sharing).
 

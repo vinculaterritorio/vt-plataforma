@@ -72,11 +72,11 @@
   box-shadow: inset 0 calc(-1 * var(--vt-space-hair)) 0 var(--vt-sem-int-rest);
 }
 
-.done {
+.steps button.done {
   color: var(--vt-sem-text-primary);
 }
 
-.todo {
+.steps button.todo {
   color: var(--vt-sem-text-tertiary);
 }
 
@@ -151,7 +151,7 @@
 }
 
 @media (max-width: 767px) {
-  .steps li {
+  .steps button {
     min-height: var(--vt-density-control);
   }
 }

@@ -69,6 +69,30 @@ describe("S-006 · adaptador de Gemini", () => {
     expect(cuerpoEnviado).not.toMatch(/identityId|organizationId|membershipId|vt_identity/);
   });
 
+  it("GD-1b: manda bytes/mime del adjunto y nunca fileName ni identidad", async () => {
+    let cuerpoEnviado = "";
+    vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
+      cuerpoEnviado = String(opciones.body);
+      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] });
+    });
+
+    await new AsistenteGemini(OPCIONES).estructurar({
+      ...ENTRADA,
+      adjuntos: [
+        {
+          mimeType: "text/plain",
+          sizeBytes: 12,
+          texto: "volumen estimado de miel",
+        },
+      ],
+    });
+
+    expect(cuerpoEnviado).toContain("volumen estimado de miel");
+    expect(cuerpoEnviado).toContain("text/plain");
+    expect(cuerpoEnviado).not.toMatch(/fileName|informe|\.md|\.pdf/i);
+    expect(cuerpoEnviado).not.toMatch(/identityId|organizationId|@/);
+  });
+
   it("manda la clave en la cabecera, nunca en la URL", async () => {
     let urlLlamada = "";
     let cabeceras: Record<string, string> = {};

@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-01 (L-082: API viva ya no es mock IdP; flujo Google no clicada)",
-  "modulo_en_curso": "CODE-03 VALIDADO (36 endpoints REST + seguridad). Próximo: CODE-04 (vt-web).",
-  "fase_actual": "FASE B → C — Endpoints operacionales; backend completo; frontend siguiente",
-  "estado_fase": "completado_modulo",
+  "actualizado": "2026-09-04 (G-GD-1b L-057: file_asset→IA, dialog contexto, stepper botones)",
+  "modulo_en_curso": "",
+  "fase_actual": "FASE B — GD-1b en código; VS-01 no declarado cerrado",
+  "estado_fase": "cerrado_modulo",
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
-    "id": "G-VS01-HISTORIAS",
+    "id": "G-GD-1b",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-VS01-HISTORIAS.md (L-081; no es cierre de VS-01)"
+    "acta": "gobernanza/gates/G-GD-1B.md (L-057)"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -25,17 +25,9 @@
     "G-T-01: APPROVE_WITH_FINDINGS (L-053, sesión única real)",
     "G-T-02: APPROVE_WITH_FINDINGS (L-054, contratos + roles catálogo)",
     "G-T-03: APPROVE_WITH_FINDINGS (L-056, Postgres 18.1 :55432 + RLS runtime)",
-    "G-T-QA: APPROVE_WITH_FINDINGS (L-058-QA, matriz login OIDC por rol HTTP+UI)",
-    "G-T-04: APPROVE_WITH_FINDINGS (formalización L-057, acta G-T-04.md)",
-    "G-T-07: APPROVE_WITH_FINDINGS (L-062, PolicyGuard + CHECK membership.role)",
-    "G-T-08: APPROVE_WITH_FINDINGS (L-060, panel IA HITL + @vt/ui en formularios)",
-    "G-R-1b: APPROVE_WITH_FINDINGS (L-069, need.create solo representante_empresarial)",
-    "G-T-QA2: APPROVE_WITH_FINDINGS (L-070)",
-    "G-R-4: APPROVE_WITH_FINDINGS (L-071, Google OIDC + JIT + Gemini 2.5)",
-    "G-REV-DEV: APPROVE_WITH_FINDINGS (L-078)",
-    "G-VS01-HISTORIAS: APPROVE_WITH_FINDINGS (L-081; no es cierre de VS-01)"
+    "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)"
   ],
-  "wip": 1,
+  "wip": 0,
   "iteracion": 1,
   "bounded_loop_max": 3,
   "rama": "dev",
@@ -43,14 +35,13 @@
   "postgres_local": "F:\\tools\\pgsql :55432 vt_dev (DEPLOY_LOCAL.md)",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "E2E-F1: no hay MCP de navegador; Google no se clicó esta sesión (L-082)",
-    "L-079 10/10 CUMPLE es falso; hay DOS L-081 (no reutilizar 081)",
-    "CB-H1: act-as bypassea need.create",
-    "WF08-F1: stepper 7 pasos ausente",
-    "NAV-F1: Indicadores siempre en menú",
-    "T08-F1/CU4-4: marcador IA contraste + tamaño",
+    "HTTP vitest 401 VT_AUTH_REQUIRED: registerFixture no inyecta sesión en esta corrida",
+    "E2E-F1: no hay MCP de navegador; Google no se clicó",
+    "axe del modal contexto y del stepper no ejecutado",
+    "PATCH desafío sin audit_event",
     "P-05: visibilidad Secretaría Técnica / X-01",
     "P-26: GORE/CORFO/SERCOTEC (alta manual; no seed)",
+    "P-27: proveedor/tier Gemini para datos reales",
     "R1b-F1: universidad no ve needs de empresa (RLS; no se inventa sharing)",
     "C-17: snapshot operacional PROPUESTA; no es M10"
   ],
@@ -61,10 +52,11 @@
     "P-25 residual: host PostgreSQL productivo y vt-api en Vercel",
     "P-05: visibilidad Secretaría Técnica / X-01",
     "P-26: GORE/CORFO/SERCOTEC como org",
+    "P-27: Gemini pago / Vertex para datos reales",
     "H-2: rotar secret Google en Cloud Console"
   ],
   "decisiones_humanas_pendientes": [
-    "P-01..P-12, P-14 residual, P-16..P-26 (P-13 y P-15 sustantivo cerrados); H-2 rotación secret Google"
+    "P-01..P-12, P-14 residual, P-16..P-27 (P-13 y P-15 sustantivo cerrados); H-2 rotación secret Google"
   ],
   "invariantes": {
     "definicion_solo_lectura": true,

@@ -276,10 +276,6 @@
     grid-template-columns: 1fr;
   }
 
-  .sidebar {
-    order: -1;
-  }
-
   .title {
     font-size: 22px;
   }

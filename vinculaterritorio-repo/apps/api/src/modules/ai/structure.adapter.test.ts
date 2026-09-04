@@ -13,5 +13,19 @@ describe("structure.adapter — derivador local (documento real)", () => {
     expect(out[0].text).toContain("Quillón");
     expect(out[0].text).toContain("colmenas");
     expect(out[1].text).toContain("Trazabilidad apícola");
+    expect(out[2].text).not.toMatch(/adjunto/i);
+  });
+
+  it("GD-1b: con adjuntos, sug-3 pide contrastarlos (sin inventar un nombre de archivo)", () => {
+    const withFiles = deriveFromDocument(
+      {
+        title: "Trazabilidad apícola",
+        original_text: "Las colmenas de Quillón pierden trazabilidad del origen floral.",
+        territory: "Quillón",
+      },
+      2,
+    );
+    expect(withFiles[2].text).toMatch(/2 adjunto/);
+    expect(withFiles[2].text).not.toMatch(/\.md|\.pdf/i);
   });
 });

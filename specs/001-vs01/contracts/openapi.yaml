@@ -179,7 +179,7 @@ paths:
   /needs/{id}/actions/structure-with-ai:
     post:
       tags: [needs]
-      summary: Solicitar sugerencias de estructuración (AI-01; HITL — no persiste nada por sí sola)
+      summary: Solicitar sugerencias de estructuración (AI-01; HITL — no persiste). Documento = original_text + file_asset del tenant (GD-1b). Sin fileName hacia el modelo.
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Sugerencias diferenciadas del original, content: {application/json: {schema: {$ref: "#/components/schemas/AiSuggestions"}}}}
@@ -219,7 +219,7 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
     patch:
       tags: [challenges]
-      summary: Editar borrador (no publica)
+      summary: Editar borrador (no publica). Autorización = challenge.create (industria o gestor institucional en SU org); no basta challenge.view.
       requestBody:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:

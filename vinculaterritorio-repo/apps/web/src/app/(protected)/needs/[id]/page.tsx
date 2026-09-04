@@ -301,12 +301,13 @@ export default function NeedDetailPage() {
             <p className={styles.aiHelp}>
               Original y sugerencia se distinguen por superficie, borde y subrayado
               punteado — no solo por color. Nada se incorpora sin tu acción. Aplicar
-              usa el texto que hayas editado.
+              usa el texto que hayas editado. Los documentos adjuntos de esta
+              necesidad se envían a la asistencia (no se publican).
             </p>
             {suggestions.length === 0 && !asking && (
               <p className={styles.empty}>
-                Pide asistencia cuando el borrador tenga al menos un título o una
-                descripción.
+                Pide asistencia cuando el borrador tenga título, descripción o un
+                documento adjunto.
               </p>
             )}
             {suggestions.map((s) => (

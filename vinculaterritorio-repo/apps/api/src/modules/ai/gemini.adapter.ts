@@ -96,8 +96,8 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
   }
 
   async estructurar(entrada: EntradaDeEstructuracion): Promise<ResultadoDeEstructuracion> {
-    // Contexto mínimo (VT-AI-PRIV-001): sólo el texto de la necesidad. Ni identidad,
-    // ni organización, ni correo — nada que identifique a nadie.
+    // Contexto mínimo (VT-AI-PRIV-001): texto de la necesidad y adjuntos
+    // de file_asset. Ni identidad, ni organización, ni correo, ni fileName.
     const texto = [
       `Título: ${entrada.title || "(sin título)"}`,
       `Descripción: ${entrada.description || "(sin descripción)"}`,

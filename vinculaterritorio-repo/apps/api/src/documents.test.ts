@@ -261,4 +261,18 @@ describe("GD-1a: /needs/:id/documents (HTTP real, PG real)", () => {
     const body = (await res.json()) as any;
     expect(body.error.code).toBe("VT_CONTEXT_INVALID");
   });
+
+  it("(7) GD-1b: estructurar con IA menciona adjuntos y no filtra el nombre de archivo", async () => {
+    const res = await fetch(
+      `${baseUrl}/api/v1/needs/${NEED_MIEL_AGRICOLA}/actions/structure-with-ai`,
+      { method: "POST", headers: { cookie: `vt_sid=${SID_RODRIGO}` } },
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      suggestions: { suggestionId: string; text: string }[];
+    };
+    const sug3 = body.suggestions.find((s) => s.suggestionId === "sug-3");
+    expect(sug3?.text).toMatch(/adjunto/i);
+    expect(JSON.stringify(body)).not.toContain(MD_NAME);
+  });
 });

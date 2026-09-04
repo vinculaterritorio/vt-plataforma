@@ -18,7 +18,7 @@ Ejecución encadenada sin pausas: cada módulo abre al cerrar el anterior (o en 
 | T-08/T-09 | Panel IA HITL + conversión/historial UI | Pantallas sobre endpoints ya probados. Proveedor: Gemini 2.5 Flash (cuota AI Studio) cuando hay `GEMINI_API_KEY`; vitest/e2e usan derivador local (`VT_AI_PROVIDER=mock`). | HITL UI cerrado L-060-T08; **provider real** G-R-4 / L-071 (falta clave del dueño) |
 | T-11/T-12 | Tanda 1 cierre + higiene/CI/vercel.json | Badge, axe, gitignore artefactos, check-boundaries win32, CI (gate cross-tenant BLOQUEADO P-11/P-12) | T-11 entregado (127/127, CONTRA en curso); T-12 parcial en curso |
 | R-4 | **Login institucional real (A6-prep)** | Google OIDC (discovery + JWKS). Mock solo loopback. Auth0 tenant = HUMANO (A6). | **Cerrado** G-R-4 / L-071 (Google; A6 Auth0 sigue humano) |
-| GD-1 | **Gestión documental de la necesidad** | a) `file_asset` en PG bajo RLS (no S3): adjuntar/listar/descargar; b) esos bytes alimentan Gemini — GD-1b | **GD-1a EN CURSO** |
+| GD-1 | **Gestión documental de la necesidad** | a) `file_asset` en PG bajo RLS (no S3): adjuntar/listar/descargar; b) esos bytes alimentan Gemini — GD-1b | **GD-1a cerrado**; **GD-1b en este gate** |
 
 ## Lo que NO se inventa (sigue siendo humano)
 P-05 (matriz de permisos ST/admin — R-1/R-2 usan la regla honesta documentada y dejan la diferenciación como PROPUESTA) · **P-26** (cómo entran GORE/CORFO/SERCOTEC) · A6 (Auth0 real) · P-25 (host PG prod; store sesión durable sin Redis) · H-2 (rotar secret Google).
