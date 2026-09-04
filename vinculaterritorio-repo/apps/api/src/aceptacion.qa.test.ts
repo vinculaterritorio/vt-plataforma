@@ -47,6 +47,29 @@ function extractSid(res: Response): string {
   return m![1];
 }
 
+/**
+ * Activa un contexto y devuelve el sid NUEVO.
+ *
+ * Cambiar de contexto ROTA el identificador de sesion: un sid capturado antes
+ * del cambio no sirve despues, que es justo lo que cierra la fijacion de
+ * sesion. El endpoint responde con la cookie nueva; quien no la recoja se
+ * queda con una sesion revocada y lee su propio 401 como fallo del producto.
+ * Eso pasaba hasta el 04-09-2026 y costaba siete tests de esta matriz.
+ */
+async function activarContexto(
+  baseUrl: string,
+  sid: string,
+  cuerpo: Record<string, unknown>,
+): Promise<{ res: Response; sidNuevo: string }> {
+  const res = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
+    method: "POST",
+    headers: { ...cookieHeader(sid), "content-type": "application/json" },
+    body: JSON.stringify(cuerpo),
+  });
+  if (res.status !== 200) return { res, sidNuevo: sid };
+  return { res, sidNuevo: extractSid(res) };
+}
+
 async function loginViaOidc(baseUrl: string, loginHint: string): Promise<string> {
   process.env.OIDC_REDIRECT_URI = `${baseUrl}/api/v1/auth/callback`;
 
@@ -169,15 +192,16 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     });
 
     it("activate UnACh 200; organizationId atacante ignorado; needs = frambuesa", async () => {
-      const res = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({
-          membershipId: MEMBERSHIP_MARIA_UNACH,
-          organizationId: "org-atacante",
-        }),
+      const activacion = await activarContexto(baseUrl, sid, {
+        membershipId: MEMBERSHIP_MARIA_UNACH,
+        organizationId: "org-atacante",
       });
+      const res = activacion.res;
       expect(res.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
       const session = (await res.json()) as {
         displayName: string;
         activeContext: { organizationId: string; role: string };
@@ -203,12 +227,13 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     // El intento de CB2-6 es NO-FUGA cross-tenant, no "cero filas": se afirma
     // que las needs del seed de UnACh y Agrícola jamás aparecen bajo ST.
     it("ST Ñuble → GET /needs sin fuga cross-tenant (CB2-6)", async () => {
-      const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_ST_NUBLE }),
-      });
+      const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_MARIA_ST_NUBLE });
+      const act = activacion.res;
       expect(act.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
       const st = (await act.json()) as { activeContext: { organizationId: string; role: string } };
       expect(st.activeContext.organizationId).toBe(ORG_ST_NUBLE);
       expect(st.activeContext.role).toBe("gestor_regional");
@@ -223,12 +248,13 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     });
 
     it("UnACh: POST /needs 403 — el ingreso es de la industria (C1 Brief L35)", async () => {
-      const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_UNACH }),
-      });
+      const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_MARIA_UNACH });
+      const act = activacion.res;
       expect(act.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
 
       const created = await fetch(`${baseUrl}/api/v1/needs`, {
         method: "POST",
@@ -277,12 +303,13 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(ctxs[0].membershipId).toBe(MEMBERSHIP_RODRIGO_AGRICOLA);
       expect(ctxs[0].organizationId).toBe(ORG_AGRICOLA_LAS_VEGAS);
 
-      const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA, organizationId: ORG_UNACH }),
-      });
+      const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_RODRIGO_AGRICOLA, organizationId: ORG_UNACH });
+      const act = activacion.res;
       expect(act.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
 
       const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
@@ -351,7 +378,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
 
   describe("Carla Muñoz", () => {
     it("login → UBB; GET /needs []; no ve UnACh ni Agrícola", async () => {
-      const sid = await loginViaOidc(baseUrl, CARLA_SUB);
+      let sid = await loginViaOidc(baseUrl, CARLA_SUB);
       const sessionRes = await fetch(`${baseUrl}/api/v1/session`, { headers: cookieHeader(sid) });
       expect(sessionRes.status).toBe(200);
       const session = (await sessionRes.json()) as { displayName: string };
@@ -363,12 +390,13 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(ctxs[0].membershipId).toBe(MEMBERSHIP_CARLA_UBB);
       expect(ctxs[0].organizationId).toBe(ORG_UBB);
 
-      const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_CARLA_UBB }),
-      });
+      const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_CARLA_UBB });
+      const act = activacion.res;
       expect(act.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
 
       const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);

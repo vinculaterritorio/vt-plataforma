@@ -101,3 +101,109 @@ describe("fixture de sesión ↔ camino de autenticación", () => {
     expect(sesion!.organizationId).toBeNull();
   });
 });
+
+/**
+ * El camino del login y el que autentica tienen que ver la misma sesión.
+ *
+ * No la veían. `SessionService.createSession` —lo que ejecuta el callback de
+ * OAuth— escribía en la tabla `session`; `RequestContextMiddleware` autentica
+ * cada petición leyendo `vt_session`. El efecto en producción no es sutil: el
+ * usuario completa el login de Google, recibe la cookie, y la primera petición
+ * que hace responde 401. Los nueve tests de la matriz de aceptación por rol
+ * eran lo único que ejercía ese camino, y estaban excluidos del marcador.
+ *
+ * Por eso el aserto central no comprueba que la fila se escriba, sino que
+ * `sessionStore.obtener` —el método que corre en cada petición real— encuentre
+ * lo que creó el login.
+ */
+describe("login ↔ autenticación: una sola sesión", () => {
+  const svc = new SessionService();
+  const creados: string[] = [];
+
+  afterAll(async () => {
+    if (creados.length > 0) {
+      await getPool().query(
+        `UPDATE vt_session SET revoked_at = now(), revoked_reason = 'fin de prueba'
+          WHERE sid_hash = ANY($1::text[])`,
+        [creados.map(hashHex)],
+      );
+    }
+  });
+
+  it("la sesión que crea el login la encuentra el middleware", async () => {
+    const sid = await svc.createSession(CARLA_VT_IDENTITY);
+    creados.push(sid);
+
+    const vista = await sessionStore.obtener(sid);
+
+    expect(vista, "el middleware no ve la sesión creada por el login").not.toBeNull();
+    expect(vista!.identityId).toBe(CARLA_VT_IDENTITY);
+  });
+
+  it("createSession escribe en vt_session, no en la tabla session", async () => {
+    const sid = await svc.createSession(CARLA_VT_IDENTITY);
+    creados.push(sid);
+
+    const enVt = await getPool().query("SELECT 1 FROM vt_session WHERE sid_hash = $1", [
+      hashHex(sid),
+    ]);
+    const enVieja = await getPool().query("SELECT 1 FROM session WHERE sid = $1", [sid]);
+
+    expect(enVt.rowCount).toBe(1);
+    expect(enVieja.rowCount).toBe(0);
+  });
+
+  it("getSession devuelve lo que se creó, con el nombre de la persona", async () => {
+    const sid = await svc.createSession(CARLA_VT_IDENTITY);
+    creados.push(sid);
+
+    const s = await svc.getSession(sid);
+
+    expect(s).toBeDefined();
+    expect(s!.identityId).toBe(CARLA_VT_IDENTITY);
+    expect(s!.displayName).toBe("Carla Muñoz");
+  });
+
+  it("setContext deja el contexto visible en los dos caminos", async () => {
+    const sid = await svc.createSession(CARLA_VT_IDENTITY);
+    creados.push(sid);
+
+    const ok = await svc.setContext(sid, ORG_UBB, MEMBERSHIP_CARLA_UBB, "gestor_institucional");
+
+    expect(ok).toBe(true);
+    expect((await svc.getSession(sid))!.organizationId).toBe(ORG_UBB);
+    expect((await sessionStore.obtener(sid))!.organizationId).toBe(ORG_UBB);
+  });
+
+  it("el rol sale de la membresía, no de una copia en la sesión", async () => {
+    const sid = await svc.createSession(CARLA_VT_IDENTITY);
+    creados.push(sid);
+    await svc.setContext(sid, ORG_UBB, MEMBERSHIP_CARLA_UBB, "rol-que-el-cliente-invento");
+
+    // La membresía manda: copiar el rol dentro de la sesión obligaría a
+    // mantenerlos sincronizados y dejaría un permiso viejo vivo tras revocarlo.
+    expect((await svc.getSession(sid))!.role).not.toBe("rol-que-el-cliente-invento");
+  });
+
+  it("el logout revoca en vez de borrar, y la sesión deja de valer", async () => {
+    const sid = await svc.createSession(CARLA_VT_IDENTITY);
+    creados.push(sid);
+
+    expect(await svc.destroySession(sid)).toBe(true);
+
+    expect(await svc.getSession(sid)).toBeUndefined();
+    expect(await sessionStore.obtener(sid)).toBeNull();
+    // La fila sobrevive: una sesión es evidencia, y vt_app_runtime no tiene DELETE.
+    const fila = await getPool().query(
+      "SELECT revoked_at FROM vt_session WHERE sid_hash = $1",
+      [hashHex(sid)],
+    );
+    expect(fila.rowCount).toBe(1);
+    expect(fila.rows[0].revoked_at).not.toBeNull();
+  });
+
+  it("una cookie con forma inválida no revienta: es una petición sin sesión", async () => {
+    expect(await svc.getSession("no-es-un-uuid")).toBeUndefined();
+    expect(await svc.destroySession("no-es-un-uuid")).toBe(false);
+  });
+});
