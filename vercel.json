@@ -1,12 +1,5 @@
 {
-  "buildCommand": "pnpm install && pnpm run build",
+  "buildCommand": "pnpm --dir vinculaterritorio-repo run build",
   "installCommand": "pnpm install",
-  "framework": "nextjs",
-  "outputDirectory": "vinculaterritorio-repo/apps/web/.next",
-  "env": {
-    "NODE_ENV": "production",
-    "API_ORIGIN": "https://api.vinculaterritorio.cl",
-    "NEXT_PUBLIC_API_BASE_URL": "https://api.vinculaterritorio.cl/api/v1",
-    "APP_BASE_URL": "https://vinculaterritorio.cl"
-  }
+  "outputDirectory": "vinculaterritorio-repo/apps/web/.next"
 }
