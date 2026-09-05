@@ -48,6 +48,7 @@ import {
 import { getAuditLog, type AuditEvent } from '@/services/audit';
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
 import { getChallenge, type Challenge } from '@/services/challenges';
+import { ProjectMeetings } from '@/components/ProjectMeetings';
 import {
   PROJECT_STATUSES,
   projectStatusLabel,
@@ -636,6 +637,14 @@ export default function ProjectDetailPage() {
               </Button>
             </form>
           )}
+        </section>
+
+        {/* M09. Va antes del historial porque una reunion con su acta y sus
+            acuerdos es lo que permite a un proyecto DEMOSTRAR lo que dice que
+            hizo; el historial de eventos es la traza de quien toco que. */}
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Reuniones y acuerdos</h2>
+          <ProjectMeetings projectId={id} />
         </section>
 
         <section className={styles.section}>
