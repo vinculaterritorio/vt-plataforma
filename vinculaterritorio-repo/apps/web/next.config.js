@@ -4,7 +4,12 @@ const nextConfig = {
     tsconfigPath: './tsconfig.json',
   },
   reactStrictMode: true,
-  swcMinify: true,
+
+  // Next 16 escribe AGENTS.md y CLAUDE.md en apps/web en cada arranque. Que el
+  // repositorio lleve o no instrucciones para agentes es decision del dueno, no
+  // efecto colateral del framework: se desactiva y esos dos archivos se
+  // eliminaron del control de versiones, donde entraron por accidente.
+  agentRules: false,
 
   /**
    * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en
