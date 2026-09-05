@@ -12,20 +12,40 @@ import path from "node:path";
  */
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: ["**/vs01-aceptacion.spec.ts", "**/pantallas.spec.ts"],
+  testMatch: [
+    "**/vs01-aceptacion.spec.ts",
+    "**/pantallas.spec.ts",
+    "**/m06-convenios.spec.ts",
+    "**/m08-formacion.spec.ts",
+    "**/m12-ia.spec.ts",
+    "**/m13-financiamiento.spec.ts",
+  ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  /**
+   * Cero reintentos, también en CI. Estaba en 2, y reintentar es exactamente
+   * cómo una prueba inestable se ve verde: el propio juez de las suites SQL de
+   * este repositorio se creyó tres resultados distintos de la misma suite antes
+   * de que alguien contara. Si una prueba de navegador es inestable, eso es lo
+   * que hay que arreglar, no repetirla hasta que salga.
+   */
+  retries: 0,
   workers: 1,
   reporter: "list",
   use: {
     baseURL: "http://localhost:3000",
-    trace: "on-first-retry",
+    trace: "retain-on-failure",
   },
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], channel: "msedge" },
+      use: {
+        ...devices["Desktop Chrome"],
+        // Edge existe en la máquina del dueño y no en un runner de Ubuntu. Sin
+        // esta condición, todo el trabajo de CI se cae al arrancar el navegador
+        // con un error que no habla de la aplicación.
+        ...(process.env.CI ? {} : { channel: "msedge" }),
+      },
     },
   ],
   webServer: [
@@ -33,7 +53,9 @@ export default defineConfig({
       command: "pnpm exec tsx src/main.ts",
       cwd: path.join(__dirname, "../api"),
       port: 3001,
-      reuseExistingServer: true,
+      // En CI no hay nada que reutilizar, y reutilizar seria peor: un servidor ya
+      // levantado apunta a OTRA base, y la verificacion mediria la equivocada.
+      reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: {
         ...process.env,
@@ -50,7 +72,7 @@ export default defineConfig({
       command: "npx next dev -p 3000",
       cwd: __dirname,
       port: 3000,
-      reuseExistingServer: true,
+      reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       /**
        * Sin `API_ORIGIN` no hay reescritura de `/api/v1` y el front pide a su

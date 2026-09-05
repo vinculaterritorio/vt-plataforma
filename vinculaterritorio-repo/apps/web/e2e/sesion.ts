@@ -41,6 +41,16 @@ export const SEMILLA = {
     identityId: "00000000-0000-4000-8000-000000000031",
     organizationId: "00000000-0000-4000-8000-000000000001",
   },
+  /**
+   * La misma María en su segundo contexto: gestor_regional en la Secretaría
+   * Técnica de Ñuble. La matriz de aceptación de VS-01 exige que ahí no vea
+   * ninguna necesidad, y sin este par no se puede comprobar que lo que cambia
+   * la lista es el CONTEXTO y no la persona.
+   */
+  mariaRegional: {
+    identityId: "00000000-0000-4000-8000-000000000031",
+    organizationId: "00000000-0000-4000-8000-000000000002",
+  },
   /** Rodrigo Pérez, representante_empresarial en Agrícola Las Vegas. */
   rodrigo: {
     identityId: "00000000-0000-4000-8000-000000000032",

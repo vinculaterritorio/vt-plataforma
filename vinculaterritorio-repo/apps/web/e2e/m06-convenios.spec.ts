@@ -1,0 +1,313 @@
+/**
+ * M06 — Convenios y alianzas. «Vencido se calcula, no se guarda».
+ *
+ * La regla del módulo no es una preferencia de diseño: es la diferencia entre
+ * una pantalla que dice la verdad sola y una que la dice sólo si alguien
+ * ejecutó algo anoche. `agreement.status` admite TRES valores —`borrador`,
+ * `vigente`, `terminado`— y un CHECK impide el cuarto. «Vencido» se deriva al
+ * responder, comparando `valid_until` con hoy.
+ *
+ * Una regla así se puede afirmar en tres capas y estar rota en cualquiera de
+ * ellas, así que aquí se mide en las tres, y cada control por los dos lados:
+ *
+ *  1. **La base.** El CHECK rechaza `vencido` (`docker exec … psql`) y acepta
+ *     los tres que sí existen. Sin el lado que pasa, un CHECK que rechazara
+ *     TODO se vería igual de verde.
+ *  2. **El API.** No hay puerta que acepte un `status` del cliente: ni al
+ *     crear, ni al activar, ni con PATCH/PUT —que no existen—.
+ *  3. **La pantalla.** Dos convenios con el MISMO valor guardado (`vigente`)
+ *     se pintan distinto —«Vencido» y «Vigente»— porque lo único que los
+ *     separa es la fecha. Ése es el experimento que demuestra que se deriva:
+ *     si la pantalla pintase el estado almacenado, los dos dirían lo mismo.
+ *
+ * Las fechas se calculan relativas a hoy en UTC, que es el mismo reloj con el
+ * que el servidor deriva el estado (`new Date().toISOString()`). Fijarlas a
+ * mano haría que el spec caducara solo, que es justo el error que el módulo
+ * evita.
+ *
+ * La sesión se acuña por fuera (`sesion.ts`). No se enciende AUTH_DEV_LOGIN.
+ */
+import { test, expect, type APIRequestContext, type Locator } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { entrarComo, SEMILLA } from "./sesion";
+
+/** Mismo origen que usa el navegador: Next reescribe /api/v1 hacia el 3001. */
+const API = "/api/v1";
+const ORG_CARLA = SEMILLA.carla.organizationId;
+
+/** Prefijo reconocible y distinto en cada corrida: los datos quedan en la base. */
+const MARCA = `VTQA-M06-${Date.now().toString(36)}`;
+
+interface Convenio {
+  id: string;
+  title: string;
+  status: string;
+  effectiveStatus: string;
+  validFrom: string | null;
+  validUntil: string | null;
+}
+
+/** Día ISO desplazado, en UTC: el reloj con el que el servidor compara. */
+const dia = (desplazamiento: number): string =>
+  new Date(Date.now() + desplazamiento * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * La base como oráculo externo. El API también devuelve `status`, pero
+ * creerle al API para comprobar lo que el API guarda es un oráculo circular:
+ * si mintiera, mentiría en las dos respuestas.
+ */
+function sql(consulta: string): { ok: boolean; salida: string } {
+  const args = [
+    "exec", "vt_postgres", "psql",
+    "-U", "vt_migrator", "-d", "vt_dev",
+    "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", consulta,
+  ];
+  try {
+    return {
+      ok: true,
+      salida: execFileSync("docker", args, {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }).trim(),
+    };
+  } catch (error) {
+    const e = error as { stdout?: string; stderr?: string };
+    return { ok: false, salida: `${e.stdout ?? ""}${e.stderr ?? ""}`.trim() };
+  }
+}
+
+const estadoGuardado = (id: string): string =>
+  sql(`SELECT status FROM agreement WHERE id = '${id}'`).salida;
+
+async function crear(api: APIRequestContext, titulo: string, extra: object = {}) {
+  const r = await api.post(`${API}/agreements`, { data: { title: titulo, ...extra } });
+  expect(r.status(), `crear «${titulo}»`).toBe(201);
+  return (await r.json()) as Convenio;
+}
+
+async function activar(api: APIRequestContext, id: string, desde: string, hasta: string) {
+  const r = await api.post(`${API}/agreements/${id}/actions/activate`, {
+    data: { validFrom: desde, validUntil: hasta },
+  });
+  expect(r.status(), `activar ${id}`).toBe(200);
+  return (await r.json()) as Convenio;
+}
+
+/** El convenio, tal y como lo pinta la lista. */
+const fila = (page: import("@playwright/test").Page, id: string): Locator =>
+  page.getByTestId(`ag-${id}`);
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+});
+
+// ---------------------------------------------------------------- (1) la base
+
+test("el CHECK de la base admite tres estados y «vencido» no es uno", () => {
+  const inserta = (columnas: string, valores: string) =>
+    sql(
+      `BEGIN; INSERT INTO agreement (organization_id, title, ${columnas}) ` +
+        `VALUES ('${ORG_CARLA}', '${MARCA} check', ${valores}) RETURNING status; ROLLBACK;`,
+    );
+
+  // El lado que DEBE fallar.
+  const vencido = inserta("status", "'vencido'");
+  expect(vencido.ok, `guardar «vencido» tendría que ser imposible: ${vencido.salida}`)
+    .toBe(false);
+  expect(vencido.salida).toContain("agreement_status_check");
+
+  // El lado que DEBE pasar, los tres. Sin él, un CHECK que rechazara todo se
+  // vería exactamente igual de verde que uno correcto.
+  expect(inserta("status", "'borrador'").ok).toBe(true);
+  expect(
+    inserta("status, valid_from, valid_until", `'vigente', '${dia(-1)}', '${dia(30)}'`).ok,
+  ).toBe(true);
+  expect(
+    inserta(
+      "status, terminated_on, termination_note",
+      `'terminado', CURRENT_DATE, 'Termino por acuerdo de las partes.'`,
+    ).ok,
+  ).toBe(true);
+});
+
+// ----------------------------------------------------------------- (2) el API
+
+test("ninguna puerta del API deja que el cliente escriba el estado", async ({ context }) => {
+  // `context.request` y no la fixture `request`: la segunda es un contexto de
+  // red aparte, sin las cookies del navegador, y respondía 401 a todo.
+  const request = context.request;
+  // Al crear: el campo colado se ignora, no se copia.
+  const colado = await crear(request, `${MARCA} colado`, {
+    status: "vencido",
+    effectiveStatus: "vencido",
+  });
+  expect(colado.status).toBe("borrador");
+  expect(estadoGuardado(colado.id)).toBe("borrador");
+
+  // Al activar: el estado lo pone el servidor, y el cliente sólo trae fechas.
+  const activado = await activar(request, colado.id, dia(-90), dia(-1));
+  expect(activado.status).toBe("vigente");
+  expect(activado.effectiveStatus).toBe("vencido");
+  expect(estadoGuardado(colado.id)).toBe("vigente");
+
+  // Y no hay una tercera puerta: el recurso no admite edición directa.
+  for (const metodo of ["patch", "put"] as const) {
+    const r = await request[metodo](`${API}/agreements/${colado.id}`, {
+      data: { status: "vencido" },
+    });
+    expect(r.status(), `${metodo.toUpperCase()} /agreements/:id`).toBe(404);
+  }
+});
+
+// ------------------------------------------------------------ (3) la pantalla
+
+test("dos convenios con el mismo estado guardado se pintan distinto", async ({
+  page,
+  context,
+}) => {
+  const request = context.request;
+  // Idénticos salvo en la fecha de término. Los dos quedan «vigente» en la base.
+  const caducado = await crear(request, `${MARCA} caducado`);
+  await activar(request, caducado.id, dia(-90), dia(-1));
+  const corriente = await crear(request, `${MARCA} corriente`);
+  await activar(request, corriente.id, dia(-90), dia(90));
+
+  expect(estadoGuardado(caducado.id)).toBe("vigente");
+  expect(estadoGuardado(corriente.id)).toBe("vigente");
+
+  await page.goto("/agreements");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/convenios/i);
+
+  await expect(fila(page, caducado.id)).toContainText("Vencido");
+  await expect(fila(page, caducado.id)).not.toContainText("Vigente");
+  await expect(fila(page, corriente.id)).toContainText("Vigente");
+  await expect(fila(page, corriente.id)).not.toContainText("Vencido");
+});
+
+test("el corte es el día de término, no el anterior", async ({ page, context }) => {
+  const request = context.request;
+  // Cuatro convenios que sólo se diferencian en un día de fecha.
+  const casos = [
+    { nombre: "vence-hoy", desde: dia(-30), hasta: dia(0), etiqueta: "Vigente" },
+    { nombre: "vencio-ayer", desde: dia(-30), hasta: dia(-1), etiqueta: "Vencido" },
+    { nombre: "empieza-hoy", desde: dia(0), hasta: dia(30), etiqueta: "Vigente" },
+    { nombre: "empieza-manana", desde: dia(1), hasta: dia(30), etiqueta: "Aún no empieza" },
+  ];
+  const creados: Array<{ id: string; etiqueta: string; nombre: string }> = [];
+  for (const caso of casos) {
+    const c = await crear(request, `${MARCA} ${caso.nombre}`);
+    await activar(request, c.id, caso.desde, caso.hasta);
+    creados.push({ id: c.id, etiqueta: caso.etiqueta, nombre: caso.nombre });
+    // Los cuatro guardan lo mismo: la diferencia no está en la base.
+    expect(estadoGuardado(c.id), caso.nombre).toBe("vigente");
+  }
+
+  await page.goto("/agreements");
+  for (const c of creados) {
+    await expect(fila(page, c.id), c.nombre).toContainText(c.etiqueta);
+  }
+});
+
+test("el aviso separa el que ya venció del que vence pronto", async ({ page, context }) => {
+  const request = context.request;
+  const caducado = await crear(request, `${MARCA} aviso-caducado`);
+  await activar(request, caducado.id, dia(-90), dia(-2));
+  const proximo = await crear(request, `${MARCA} aviso-proximo`);
+  await activar(request, proximo.id, dia(-90), dia(10));
+  // El lado que NO debe salir: fuera de la ventana de 60 días.
+  const lejano = await crear(request, `${MARCA} aviso-lejano`);
+  await activar(request, lejano.id, dia(-90), dia(400));
+
+  await page.goto("/agreements");
+  const avisos = page.getByTestId("avisos");
+  await expect(avisos).toContainText(`${MARCA} aviso-caducado — venció el`);
+  await expect(avisos).toContainText(`${MARCA} aviso-proximo — vence el`);
+  await expect(avisos).not.toContainText(`${MARCA} aviso-lejano`);
+});
+
+test("el ciclo de la pantalla: registrar, poner en vigencia y terminar", async ({
+  page,
+  context,
+}) => {
+  const request = context.request;
+  const titulo = `${MARCA} ciclo`;
+  await page.goto("/agreements");
+
+  // --- registrar -----------------------------------------------------------
+  await page.locator("#conv-titulo").fill(titulo);
+  await page.getByRole("button", { name: "Registrar convenio" }).click();
+
+  const li = page.locator('li[data-testid^="ag-"]').filter({ hasText: titulo });
+  await expect(li).toHaveCount(1);
+  await expect(li).toContainText("Borrador");
+  await expect(li).toContainText("Sin vigencia definida");
+
+  const id = (await li.getAttribute("data-testid"))!.replace("ag-", "");
+  expect(estadoGuardado(id)).toBe("borrador");
+
+  // --- poner en vigencia ---------------------------------------------------
+  await li.getByRole("button", { name: "Poner en vigencia" }).click();
+  await li.getByLabel("Vigente desde").fill(dia(-1));
+  await li.getByLabel("Hasta").fill(dia(60));
+  await li.getByRole("button", { name: "Confirmar vigencia" }).click();
+
+  await expect(li).toContainText("Vigente");
+  expect(estadoGuardado(id)).toBe("vigente");
+
+  // --- terminar: el lado que DEBE fallar -----------------------------------
+  // Un motivo de cinco letras no explica nada, y el API lo rechaza con la
+  // razón dentro. La pantalla tiene que enseñarla, no tragársela.
+  page.once("dialog", (d) => void d.accept("corto"));
+  await li.getByRole("button", { name: "Terminar" }).click();
+  // `getByRole("alert")` a secas casa DOS elementos: el error de la pantalla y
+  // el anunciador de rutas de Next, que está vacío. Se filtra por el texto.
+  await expect(
+    page.locator('div[role="alert"]', { hasText: "necesita un motivo" }),
+  ).toBeVisible();
+  await expect(li).toContainText("Vigente");
+  expect(estadoGuardado(id)).toBe("vigente");
+
+  // --- terminar: el lado que DEBE pasar ------------------------------------
+  page.once("dialog", (d) => void d.accept("Termino anticipado por acuerdo de las partes."));
+  await li.getByRole("button", { name: "Terminar" }).click();
+  await expect(li).toContainText("Terminado");
+  expect(estadoGuardado(id)).toBe("terminado");
+
+  // Terminado manda sobre el calendario: la ventana llegaba hasta dentro de 60
+  // días y aun así no vuelve a decir «Vigente». Lo decidió una persona.
+  await expect(li).not.toContainText("Vencido");
+  const json = (await (await request.get(`${API}/agreements`)).json()) as Convenio[];
+  const cerrado = json.find((c) => c.id === id)!;
+  expect(cerrado.effectiveStatus).toBe("terminado");
+});
+
+// ------------------------------------------------------------ defecto abierto
+
+test("reactivar un convenio terminado responde con una regla, no con un 500", async ({
+  context,
+}) => {
+  const request = context.request;
+  test.fail(
+    true,
+    "DEFECTO ABIERTO (05-09-2026): POST /agreements/:id/actions/activate sobre un " +
+      "convenio terminado devuelve 500 VT_INTERNAL_ERROR. `activarConvenio` no mira " +
+      "el estado actual y deja que reviente el CHECK agreement_terminacion_coherente, " +
+      "que es exactamente lo que la propia función dice evitar. Cuando se arregle, " +
+      "este test pasará y habrá que quitarle el test.fail().",
+  );
+
+  const c = await crear(request, `${MARCA} resurreccion`);
+  await activar(request, c.id, dia(-30), dia(30));
+  const fin = await request.post(`${API}/agreements/${c.id}/actions/terminate`, {
+    data: { reason: "Termino anticipado por acuerdo de las partes." },
+  });
+  expect(fin.status()).toBe(200);
+
+  const revivir = await request.post(`${API}/agreements/${c.id}/actions/activate`, {
+    data: { validFrom: dia(-30), validUntil: dia(30) },
+  });
+  // 409 sería lo coherente con `terminarConvenio`, que ya responde así al
+  // terminar dos veces. Lo que no puede ser es un 500 sin explicación.
+  expect(revivir.status(), await revivir.text()).toBeLessThan(500);
+  expect(estadoGuardado(c.id)).toBe("terminado");
+});
