@@ -49,6 +49,11 @@ export function SideNav({
             match: (p: string) => p.startsWith('/projects'),
           },
           {
+            href: '/agreements',
+            label: 'Convenios',
+            match: (p: string) => p.startsWith('/agreements'),
+          },
+          {
             href: '/indicators',
             label: 'Cifras de operación',
             match: (p: string) => p.startsWith('/indicators'),

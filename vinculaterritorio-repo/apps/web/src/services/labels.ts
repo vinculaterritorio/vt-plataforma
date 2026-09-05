@@ -271,3 +271,31 @@ const INVITATION_STATUS_LABEL: Record<string, string> = {
 export function invitationStatusLabel(estado: string): string {
   return INVITATION_STATUS_LABEL[estado] ?? estado;
 }
+
+/**
+ * Convenios — M06. Incluye `vencido` y `por_comenzar`, que la base NO guarda:
+ * se calculan al responder. Etiquetarlos aqui es lo que permite que la pantalla
+ * muestre el estado efectivo en vez del almacenado.
+ */
+const AGREEMENT_STATUS_LABEL: Record<string, string> = {
+  borrador: "Borrador",
+  por_comenzar: "Aún no empieza",
+  vigente: "Vigente",
+  vencido: "Vencido",
+  terminado: "Terminado",
+};
+
+export function agreementStatusLabel(estado: string): string {
+  return AGREEMENT_STATUS_LABEL[estado] ?? estado;
+}
+
+const AGREEMENT_KIND_LABEL: Record<string, string> = {
+  marco: "Convenio marco",
+  especifico: "Convenio específico",
+  carta_intencion: "Carta de intención",
+  memorandum: "Memorándum",
+};
+
+export function agreementKindLabel(tipo: string): string {
+  return AGREEMENT_KIND_LABEL[tipo] ?? tipo;
+}
