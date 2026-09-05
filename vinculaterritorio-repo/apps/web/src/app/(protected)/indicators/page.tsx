@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
+import { IndicatorCatalog } from '@/components/IndicatorCatalog';
 import {
   getIndicatorSnapshot,
   indicatorTitle,
@@ -116,6 +117,20 @@ export default function IndicatorsPage() {
           </table>
         </div>
       )}
+
+      {/* Catalogo de M10. Va debajo y no en lugar de la tabla de arriba: son
+          cosas distintas. Arriba, la foto de operacion calculada al vuelo;
+          aqui, el catalogo con su estado de firma y las mediciones registradas,
+          que es lo que RF-001 a RF-008 piden. */}
+      <div className={styles.header} style={{ marginTop: '2rem' }}>
+        <h2 className={styles.title}>Catálogo de indicadores</h2>
+        <p className={formStyles.caption}>
+          Las definiciones y lo que se ha medido de cada una. Ninguna fórmula
+          está firmada todavía: hasta que lo estén, estas cifras sirven para
+          discutir el cálculo, no para citarlas.
+        </p>
+      </div>
+      <IndicatorCatalog />
     </div>
   );
 }

@@ -1,0 +1,87 @@
+/**
+ * Tarjetas de indicador.
+ *
+ * La cifra grande y la fórmula pequeña debajo, pero la fórmula SIEMPRE visible:
+ * esconderla tras un despliegue haría que nadie la leyera, y una cifra sin
+ * fórmula a la vista es una cifra que no se puede discutir.
+ */
+
+.rejilla {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--vt-space-lg);
+}
+
+.tarjeta {
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  padding: var(--vt-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vt-space-sm);
+  flex-wrap: wrap;
+}
+
+.codigo {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.nombre {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  text-wrap: balance;
+}
+
+.valor {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.apoyo {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--vt-sem-text-tertiary);
+}
+
+/* El motivo de no poder agregar. Mismo tono que el resto del texto de apoyo, a
+   propósito: pintarlo de rojo enseñaría a ignorarlo como si fuera un fallo. */
+.motivo {
+  margin: 0;
+  font-size: 13px;
+  color: var(--vt-sem-text-secondary);
+}
+
+.formula {
+  margin: 0;
+  font-size: 12px;
+  color: var(--vt-sem-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.pie {
+  margin: 0;
+  font-size: 11px;
+  color: var(--vt-sem-text-tertiary);
+  overflow-wrap: anywhere;
+}
