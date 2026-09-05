@@ -59,7 +59,12 @@ const dia = (desplazamiento: number): string =>
 function sql(consulta: string): { ok: boolean; salida: string } {
   const args = [
     "exec", "vt_postgres", "psql",
-    "-U", "vt_migrator", "-d", "vt_dev",
+    // Como `postgres`, el superusuario, y a proposito: un oraculo externo mira la
+    // verdad desde FUERA de la aplicacion, RLS incluido. Antes ponia vt_migrator
+    // y funcionaba por accidente, porque el compose lo hacia superusuario contra
+    // lo que dice ADR-043. Al arreglar aquello, este oraculo se quedo ciego: veia
+    // cero filas y el spec lo leia como «el producto no guardo nada».
+    "-U", "postgres", "-d", "vt_dev",
     "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", consulta,
   ];
   try {

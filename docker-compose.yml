@@ -5,7 +5,14 @@ services:
     container_name: vt_postgres
     environment:
       POSTGRES_DB: vt_dev
-      POSTGRES_USER: vt_migrator
+      # SIN `POSTGRES_USER: vt_migrator`, y es el punto entero de este bloque.
+      # La imagen oficial hace SUPERUSUARIO a POSTGRES_USER, y PostgreSQL 18 no
+      # deja degradar después al superusuario de arranque: «The bootstrap
+      # superuser must have the SUPERUSER attribute». Con vt_migrator ahí, el
+      # dueño de las tablas evadía RLS para siempre, contra lo que dice ADR-043,
+      # y la suite del API estaba verde por eso. El superusuario vuelve a ser
+      # `postgres` y sólo existe como salida de emergencia; `vt_migrator` lo crea
+      # `00-vt-roles.sql` como rol normal. Ver ese archivo.
       POSTGRES_PASSWORD: vt_password_dev
       POSTGRES_INITDB_ARGS: "--auth=trust"
       PGDATA: /var/lib/postgresql/18/docker
@@ -13,8 +20,14 @@ services:
       - "55432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
-      - ./vinculaterritorio-repo/db/migrations:/docker-entrypoint-initdb.d
-      - ./postgres-init/zz-local-roles.sql:/docker-entrypoint-initdb.d/zz-local-roles.sql:ro
+      # El arranque es postgres-init/ entero, y las migraciones van APARTE, en
+      # /migraciones, que las aplica 10-migraciones.sh. Antes las migraciones
+      # eran el propio initdb.d y los guiones de arranque se montaban sueltos
+      # dentro: eso hace que Docker cree esos archivos, VACÍOS, en el
+      # repositorio —así apareció db/migrations/zz-local-roles.sql con 0 bytes,
+      # versionado y recogido por el bucle de migraciones—.
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./vinculaterritorio-repo/db/migrations:/migraciones:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vt_migrator -d vt_dev"]
       interval: 10s
@@ -49,7 +62,13 @@ services:
       AUTH0_SCOPE: openid profile email
       AUTH0_POST_LOGIN_PATH: /
       AUTH_ALLOW_JIT_PROVISIONING: "true"
-      AUTH_DEV_LOGIN: "true"
+      # En "false", igual que apps/api/.env. Estaba en "true" aquí, y con esa
+      # variable cualquiera entra sin credencial: con la capacidad de plataforma
+      # cableada, esa puerta encadena hasta reclamar la administración y crear
+      # organizaciones sin autenticarse. Reproducido. Para mirar las pantallas no
+      # hace falta encenderla: la sesión se acuña por fuera con
+      # apps/api/src/tools/acunar-sesion.cli.ts, que no tiene ruta HTTP.
+      AUTH_DEV_LOGIN: "false"
       VT_OIDC_MOCK: "0"
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_MODEL: gemini-2.5-flash

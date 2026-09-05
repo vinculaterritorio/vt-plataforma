@@ -11,7 +11,6 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import {
@@ -22,6 +21,7 @@ import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000c001";
@@ -42,7 +42,11 @@ interface Capacidad {
 describe("M02: capacidades por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
-  let migrador: Pool;
+  // Con el tenant puesto: `capability` declara FORCE ROW LEVEL SECURITY
+  // (ADR-043), asi que ni siquiera vt_migrator, su dueno, ve una fila sin
+  // `vt.organization_id`. El tenant por defecto es UNACH, que es de quien
+  // son las capacidades que este archivo lee de vuelta desde la base.
+  let migrador: MigradorConTenant;
   const creadas: string[] = [];
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
@@ -85,12 +89,19 @@ describe("M02: capacidades por HTTP", () => {
     });
     await svc.registerFixture(SID_SIN_CONTEXTO, { identityId: MARIA_VT_IDENTITY });
 
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
   });
 
   afterAll(async () => {
     if (creadas.length > 0) {
-      await migrador.query(`DELETE FROM capability WHERE id = ANY($1::uuid[])`, [creadas]);
+      // Se crean capacidades de las DOS organizaciones y el DELETE solo alcanza
+      // las de la activa: sin este bucle la limpieza dejaria a medias las de
+      // Agricola y el archivo quedaria en rojo con todos sus tests en verde.
+      for (const org of [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS]) {
+        await migrador.comoOrg(org, `DELETE FROM capability WHERE id = ANY($1::uuid[])`, [
+          creadas,
+        ]);
+      }
     }
     await migrador.end();
     await app.close();
@@ -137,7 +148,7 @@ describe("M02: capacidades por HTTP", () => {
     // el nombre y quien tiene que recortarlo es el servicio. Un uuid inventado
     // no serviría —daría 400 por clave foránea—: la persona es real.
     const persona = (
-      await migrador.query(
+      await migrador.sinTenant(
         `SELECT p.id FROM person p
            JOIN vt_identity vi ON vi.person_id = p.id
           WHERE vi.id = $1`,
@@ -265,7 +276,7 @@ describe("M02: capacidades por HTTP", () => {
     expect(res.status).toBe(200);
     expect((await res.json()) as unknown[]).toEqual([]);
 
-    const viva = await migrador.query(`SELECT to_regclass('public.capability') AS t`);
+    const viva = await migrador.sinTenant(`SELECT to_regclass('public.capability') AS t`);
     expect(viva.rows[0].t, "la tabla sigue ahí").toBe("capability");
   });
 

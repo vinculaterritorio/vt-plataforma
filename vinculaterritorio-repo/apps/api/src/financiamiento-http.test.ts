@@ -10,8 +10,8 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
 import {
   MARIA_VT_IDENTITY,
@@ -43,7 +43,13 @@ interface Postulacion {
 describe("M13: financiamiento por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
-  let migrador: Pool;
+  // Los datos de tenant de este archivo son TODOS de UnACh: el proyecto, sus
+  // pre-evaluaciones y sus postulaciones. Agrícola sólo entra por HTTP, para
+  // comprobar que no ve nada, y nunca escribe. Por eso el tenant por defecto es
+  // ORG_UNACH y no hace falta ningún `comoOrg`. El catálogo (funding_source,
+  // funding_instrument, funding_call) no lleva organization_id ni RLS: va por
+  // `sinTenant`.
+  let migrador: MigradorConTenant;
   let convocatoria = "";
   let proyecto = "";
 
@@ -77,17 +83,18 @@ describe("M13: financiamiento por HTTP", () => {
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
 
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
 
-    // El catálogo lo mantiene plataforma: se siembra como migrador.
+    // El catálogo lo mantiene plataforma: se siembra como migrador. Estas tres
+    // tablas no tienen organization_id ni RLS, así que van sin tenant.
     const s = (
-      await migrador.query(
+      await migrador.sinTenant(
         `INSERT INTO funding_source (name, kind, official_url, verified_on)
          VALUES ('CORFO test', 'estado', 'https://www.corfo.cl', CURRENT_DATE) RETURNING id`,
       )
     ).rows[0] as { id: string };
     const i = (
-      await migrador.query(
+      await migrador.sinTenant(
         `INSERT INTO funding_instrument (source_id, name, official_url, verified_on)
          VALUES ($1, 'Voucher de Innovacion', 'https://www.corfo.cl/voucher', CURRENT_DATE)
          RETURNING id`,
@@ -95,7 +102,7 @@ describe("M13: financiamiento por HTTP", () => {
       )
     ).rows[0] as { id: string };
     const c = (
-      await migrador.query(
+      await migrador.sinTenant(
         `INSERT INTO funding_call (instrument_id, name, opens_on, closes_on, official_url, verified_on)
          VALUES ($1, 'Voucher 2026 segunda apertura', CURRENT_DATE - 10, CURRENT_DATE + 30,
                  'https://www.corfo.cl/voucher/2026-2', CURRENT_DATE)
@@ -118,9 +125,9 @@ describe("M13: financiamiento por HTTP", () => {
   afterAll(async () => {
     await migrador.query(`DELETE FROM funding_application WHERE organization_id = $1`, [ORG_UNACH]);
     await migrador.query(`DELETE FROM funding_prescreen WHERE organization_id = $1`, [ORG_UNACH]);
-    await migrador.query(`DELETE FROM funding_call WHERE id = $1`, [convocatoria]);
-    await migrador.query(`DELETE FROM funding_instrument WHERE name = 'Voucher de Innovacion'`);
-    await migrador.query(`DELETE FROM funding_source WHERE name = 'CORFO test'`);
+    await migrador.sinTenant(`DELETE FROM funding_call WHERE id = $1`, [convocatoria]);
+    await migrador.sinTenant(`DELETE FROM funding_instrument WHERE name = 'Voucher de Innovacion'`);
+    await migrador.sinTenant(`DELETE FROM funding_source WHERE name = 'CORFO test'`);
     await migrador.query(`DELETE FROM project WHERE id = $1`, [proyecto]);
     await migrador.end();
     await app.close();

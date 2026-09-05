@@ -9,8 +9,8 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
 import {
   MARIA_VT_IDENTITY,
@@ -47,7 +47,12 @@ const enDias = (n: number) => {
 describe("M07: prácticas por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
-  let migrador: Pool;
+  // Con el tenant puesto en la organización que PUBLICA. ADR-043: vt_migrator
+  // es dueño de estas tablas pero no es superusuario y FORCE ROW LEVEL SECURITY
+  // le aplica igual, así que sin `vt.organization_id` el SELECT del sello
+  // devuelve cero filas, el UPDATE del plazo no alcanza ninguna y el DELETE de
+  // limpieza deja el archivo en rojo con los tests en verde.
+  let migrador: MigradorConTenant;
   let oportunidad = "";
   let persona = "";
   let tercera = "";
@@ -70,11 +75,14 @@ describe("M07: prácticas por HTTP", () => {
     await app.listen(0);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
 
     // La tercera organización: cualquiera que no sea ninguna de las dos partes.
     const t = (
-      await migrador.query(
+      await migrador.sinTenant(
+        // `membership` no lleva RLS (es identidad, no dato de tenant) y aquí se
+        // busca justo la organización que NO es el tenant por defecto: con el
+        // tenant puesto esto no encontraría nada.
         `SELECT m.id AS membership_id, m.organization_id, m.vt_identity_id
            FROM membership m
           WHERE m.organization_id NOT IN ($1, $2) LIMIT 1`,
@@ -100,7 +108,10 @@ describe("M07: prácticas por HTTP", () => {
       membershipId: t.membership_id,
     });
 
-    const p = (await migrador.query(`SELECT id FROM person LIMIT 1`)).rows[0] as { id: string };
+    // `person` tampoco lleva RLS.
+    const p = (await migrador.sinTenant(`SELECT id FROM person LIMIT 1`)).rows[0] as {
+      id: string;
+    };
     persona = p.id;
   });
 

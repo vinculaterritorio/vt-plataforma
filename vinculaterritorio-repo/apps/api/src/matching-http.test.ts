@@ -11,9 +11,9 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -41,11 +41,17 @@ interface Candidato {
 describe("M04: matching por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
-  let migrador: Pool;
+  // Con el tenant puesto: vt_migrator es dueño de las tablas, pero FORCE ROW
+  // LEVEL SECURITY se lo aplica igual (ADR-043). El grueso de los datos es de
+  // UnACh —el desafío y todo lo que cuelga de él—, así que ése es el tenant por
+  // defecto; las dos capacidades son de Agrícola y van por `comoOrg`.
+  let migrador: MigradorConTenant;
   let desafio = "";
   let capacidadCompartida = "";
   let capacidadReservada = "";
-  const limpiar: { tabla: string; ids: string[] }[] = [];
+  // `org` es de quién son las filas: sin él, el DELETE de limpieza de las
+  // capacidades no alcanzaría ninguna fila y dejaría basura de otra corrida.
+  const limpiar: { tabla: string; org: string; ids: string[] }[] = [];
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -83,7 +89,7 @@ describe("M04: matching por HTTP", () => {
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
 
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
 
     // Un desafío de UnACh, del que colgarán los candidatos.
     const need = (
@@ -101,18 +107,23 @@ describe("M04: matching por HTTP", () => {
       )
     ).rows[0] as { id: string };
     desafio = ch.id;
-    limpiar.push({ tabla: "challenge", ids: [ch.id] }, { tabla: "need", ids: [need.id] });
+    limpiar.push(
+      { tabla: "challenge", org: ORG_UNACH, ids: [ch.id] },
+      { tabla: "need", org: ORG_UNACH, ids: [need.id] },
+    );
 
     // Dos capacidades de Agrícola: una compartida, otra reservada a su casa.
     const compartida = (
-      await migrador.query(
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
         `INSERT INTO capability (organization_id, subject_type, title, visibility)
          VALUES ($1, 'organizacion', 'Packing con cadena de frio', 'ecosistema') RETURNING id`,
         [ORG_AGRICOLA_LAS_VEGAS],
       )
     ).rows[0] as { id: string };
     const reservada = (
-      await migrador.query(
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
         `INSERT INTO capability (organization_id, subject_type, title, visibility)
          VALUES ($1, 'organizacion', 'Costos internos', 'institucional') RETURNING id`,
         [ORG_AGRICOLA_LAS_VEGAS],
@@ -120,7 +131,11 @@ describe("M04: matching por HTTP", () => {
     ).rows[0] as { id: string };
     capacidadCompartida = compartida.id;
     capacidadReservada = reservada.id;
-    limpiar.push({ tabla: "capability", ids: [compartida.id, reservada.id] });
+    limpiar.push({
+      tabla: "capability",
+      org: ORG_AGRICOLA_LAS_VEGAS,
+      ids: [compartida.id, reservada.id],
+    });
   });
 
   afterAll(async () => {
@@ -130,8 +145,8 @@ describe("M04: matching por HTTP", () => {
       ORG_UNACH,
     ]);
     await migrador.query(`DELETE FROM match_candidate WHERE organization_id = $1`, [ORG_UNACH]);
-    for (const { tabla, ids } of limpiar) {
-      await migrador.query(`DELETE FROM ${tabla} WHERE id = ANY($1::uuid[])`, [ids]);
+    for (const { tabla, org, ids } of limpiar) {
+      await migrador.comoOrg(org, `DELETE FROM ${tabla} WHERE id = ANY($1::uuid[])`, [ids]);
     }
     await migrador.end();
     await app.close();

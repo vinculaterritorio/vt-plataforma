@@ -22,9 +22,14 @@ import {
 const URL_APP = process.env.DATABASE_URL!;
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+
 describe("M05: garantías del esquema de proyectos", () => {
   let app: Pool;
-  let migrador: Pool;
+  // Con el tenant puesto: vt_migrator es dueno de las tablas pero FORCE ROW
+  // LEVEL SECURITY le aplica igual (ADR-043). Sin esto el INSERT del proyecto
+  // ajeno es rechazado y el DELETE de limpieza no alcanza ninguna fila.
+  let migrador: MigradorConTenant;
   const creados: string[] = [];
 
   /** Ejecuta como la aplicación, con el tenant fijado, y deshace siempre. */
@@ -56,7 +61,7 @@ describe("M05: garantías del esquema de proyectos", () => {
 
   beforeAll(() => {
     app = new Pool({ connectionString: URL_APP, max: 2 });
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
   });
 
   afterAll(async () => {

@@ -49,9 +49,15 @@ interface Psql {
 }
 
 /**
- * Una consulta contra la base real. `rol` sirve para preguntar como pregunta la
- * aplicación —`vt_app_runtime`, sometido a RLS y a los GRANT— en vez de como
- * pregunta el dueño de la migración, que se salta ambos.
+ * Una consulta contra la base real. Por defecto pregunta como `postgres`, el
+ * superusuario, que es lo que debe hacer un oraculo externo: mirar la verdad
+ * desde fuera de la aplicacion, RLS incluido. `rol` sirve para preguntar como
+ * pregunta la aplicacion —`vt_app_runtime`, sometido a RLS y a los GRANT—.
+ *
+ * Antes ponia vt_migrator, y funcionaba por accidente: el compose lo hacia
+ * superusuario contra lo que dice ADR-043. Arreglado aquello, este oraculo se
+ * quedo ciego —cero filas— y el spec lo leia como «el producto no guardo nada».
+ * Y ademas `set role vt_app_runtime` ya no le esta permitido.
  */
 function psql(sql: string, opciones: { rol?: string; org?: string } = {}): Psql {
   const partes: string[] = [];
@@ -64,7 +70,7 @@ function psql(sql: string, opciones: { rol?: string; org?: string } = {}): Psql 
     "vt_postgres",
     "psql",
     "-U",
-    "vt_migrator",
+    "postgres",
     "-d",
     "vt_dev",
     "-v",

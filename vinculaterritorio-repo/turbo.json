@@ -1,5 +1,37 @@
 {
   "$schema": "https://turbo.build/schema.json",
+
+  "//": "Turborepo 2 filtra el entorno por defecto (modo estricto): una tarea sólo recibe las variables declaradas aquí. Sin esta lista, `turbo run test` con DATABASE_URL exportada apuntando a la base de CI corría igualmente contra la del desarrollador —el .env de apps/api rellenaba el hueco— y la puerta de verificación medía la base equivocada sin decirlo. En CI, donde no hay .env, el arranque habría fallado con «variables faltantes». Van en globalEnv y no en passThroughEnv a propósito: contra qué base corrió una suite es parte de lo que identifica su resultado, así que tiene que entrar en el hash del caché.",
+  "globalEnv": [
+    "NODE_ENV",
+    "CI",
+    "DATABASE_URL",
+    "DATABASE_MIGRATION_URL",
+    "DATABASE_RUNTIME_ROLE",
+    "DATABASE_POOL_MAX",
+    "PGSSLMODE",
+    "API_ORIGIN",
+    "APP_BASE_URL",
+    "AUTH_DEV_LOGIN",
+    "AUTH_ALLOW_JIT_PROVISIONING",
+    "AI_PROVIDER",
+    "VT_AI_PROVIDER",
+    "GEMINI_MODEL",
+    "GEMINI_API_KEY",
+    "GEMINI_ACEPTO_USO_DE_DATOS",
+    "AUTH0_DOMAIN",
+    "AUTH0_CLIENT_ID",
+    "AUTH0_CLIENT_SECRET",
+    "AUTH0_SCOPE",
+    "AUTH0_GOOGLE_CONNECTION",
+    "AUTH0_POST_LOGIN_PATH",
+    "OIDC_REDIRECT_URI",
+    "VT_OIDC_MOCK",
+    "SESSION_IDLE_TTL_SECONDS",
+    "SESSION_ABSOLUTE_TTL_SECONDS",
+    "LOGIN_TRANSACTION_TTL_SECONDS"
+  ],
+
   "tasks": {
     "build":     { "dependsOn": ["^build"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
     "typecheck": { "dependsOn": ["^build"] },

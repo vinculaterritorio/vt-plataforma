@@ -10,9 +10,9 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -41,7 +41,7 @@ interface Participante {
 describe("M09: reuniones por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
-  let migrador: Pool;
+  let migrador: MigradorConTenant;
   let proyecto = "";
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
@@ -77,7 +77,11 @@ describe("M09: reuniones por HTTP", () => {
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
 
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    // Todo lo que preparan y limpian estos fixtures es de UnACh: el proyecto, sus
+    // reuniones y su co-ejecución. `project_organization` no lleva tenant propio
+    // y su política mira al proyecto, así que la fila de Agrícola también entra
+    // con el tenant de UnACh puesto.
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
 
     // Un proyecto de UnACh con Agrícola como co-ejecutora: es lo que hace
     // alcanzable a Rodrigo desde una reunión de UnACh.
@@ -166,7 +170,8 @@ describe("M09: reuniones por HTTP", () => {
     // Sin proyecto que las relacione, Carla de la UBB no es alcanzable desde una
     // reunión de UnACh.
     const suelta = (
-      await migrador.query(
+      // `membership` no está bajo RLS: sin tenant, para poder ver una de fuera.
+      await migrador.sinTenant<{ id: string }>(
         `SELECT id FROM membership WHERE organization_id NOT IN ($1, $2) LIMIT 1`,
         [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
       )
@@ -264,10 +269,31 @@ describe("M09: reuniones por HTTP", () => {
     expect(todas.map((m) => m.version)).toEqual([2, 1]);
 
     // Y la base tampoco deja reescribirla, aunque el servicio quisiera.
-    await expect(
-      migrador.query(`SET ROLE vt_app_runtime; UPDATE meeting_minutes SET content = 'x'`),
-      "meeting_minutes no tiene UPDATE concedido",
-    ).rejects.toThrow(/permission denied|permiso/i);
+    //
+    // Esto se comprobaba con `SET ROLE vt_app_runtime; UPDATE ...` desde el
+    // migrador, y sobre una base como manda ADR-043 eso ya no mide nada: a
+    // vt_migrator se le concede vt_app_runtime con INHERIT FALSE y SET FALSE,
+    // así que el SET ROLE se rechaza ANTES del UPDATE y el error que sale es
+    // «permission denied to set role», que también casaba con el regex. Verde
+    // sin haber tocado meeting_minutes. Se mira el permiso directamente, y por
+    // los dos lados: lo que el append-only concede y lo que niega.
+    const permisos = (
+      await migrador.sinTenant<{
+        selecciona: boolean;
+        inserta: boolean;
+        actualiza: boolean;
+        borra: boolean;
+      }>(
+        `SELECT has_table_privilege('vt_app_runtime', 'meeting_minutes', 'SELECT') AS selecciona,
+                has_table_privilege('vt_app_runtime', 'meeting_minutes', 'INSERT') AS inserta,
+                has_table_privilege('vt_app_runtime', 'meeting_minutes', 'UPDATE') AS actualiza,
+                has_table_privilege('vt_app_runtime', 'meeting_minutes', 'DELETE') AS borra`,
+      )
+    ).rows[0]!;
+    expect(permisos.selecciona, "un acta se lee").toBe(true);
+    expect(permisos.inserta, "y se emite otra versión").toBe(true);
+    expect(permisos.actualiza, "meeting_minutes no tiene UPDATE concedido").toBe(false);
+    expect(permisos.borra, "ni DELETE: un acta no se retira").toBe(false);
   });
 
   it("la reunión de otra organización no se ve (RLS)", async () => {

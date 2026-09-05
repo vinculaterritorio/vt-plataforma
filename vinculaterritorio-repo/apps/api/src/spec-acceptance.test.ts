@@ -18,8 +18,8 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
 import { resolveOrProvisionIdentity } from "./db/identity.repository";
@@ -53,6 +53,13 @@ import {
  *
  * Sale del entorno: test-setup.ts ya exige DATABASE_MIGRATION_URL y aborta sin
  * ella, y asi la cadena vive en un solo sitio.
+ *
+ * Y ya no se conecta a pelo: ser dueno de las tablas NO basta. ADR-043 exige
+ * FORCE ROW LEVEL SECURITY, asi que la politica alcanza tambien a vt_migrator.
+ * Sobre la base de desarrollo eso no se notaba —docker-compose arranca Postgres
+ * con POSTGRES_USER: vt_migrator y la imagen oficial lo hace SUPERUSUARIO, que
+ * evade RLS—, pero sobre una base construida como manda el ADR un SELECT sin
+ * tenant devuelve CERO FILAS y no un error. Ver `pruebas/migrador-con-tenant.ts`.
  */
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -68,6 +75,16 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
   let app: INestApplication;
   let baseUrl: string;
   let sessionService: SessionService;
+  /**
+   * Conexion de fixtures (vt_migrator) CON el tenant puesto en cada consulta.
+   *
+   * Tenant por defecto: Agricola Las Vegas. Es la organizacion de Rodrigo, que
+   * es quien crea todas las filas de esta corrida —las needs de S-005/S-006/
+   * S-007, el challenge de S-007 y las interacciones de IA de S-006—. La unica
+   * excepcion es el intento fallido de S-005 bajo UnACh, que se limpia con
+   * `.comoOrg(ORG_UNACH, ...)` si el 403 no se cumpliera.
+   */
+  let migrador: MigradorConTenant;
 
   // Filas creadas por ESTA corrida → limpieza exacta en afterAll.
   const createdNeeds: { id: string; orgId: string }[] = [];
@@ -84,6 +101,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
   const SID_MARIA_S003B = "beefbeef-0005-4000-8000-000000000005"; // S-003 activate+audit
 
   beforeAll(async () => {
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
+
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
@@ -124,30 +143,20 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     // aplica también al owner → set_config del tenant DENTRO de la transacción.
     // audit_event NO se toca (append-only). Nada ajeno se borra: id = ANY(mis ids).
     const orgs = new Set([...createdNeeds, ...createdChallenges].map((r) => r.orgId));
-    if (orgs.size > 0) {
-      const migrator = new Pool({
-        connectionString: URL_MIGRADOR,
-        max: 1,
-      });
-      const client = await migrator.connect();
-      try {
-        for (const orgId of orgs) {
-          const chIds = createdChallenges.filter((c) => c.orgId === orgId).map((c) => c.id);
-          const needIds = createdNeeds.filter((n) => n.orgId === orgId).map((n) => n.id);
-          await client.query("BEGIN");
-          await client.query("SELECT set_config('vt.organization_id', $1, true)", [orgId]);
-          if (chIds.length > 0) {
-            await client.query("DELETE FROM challenge WHERE id = ANY($1::uuid[])", [chIds]);
-          }
-          if (needIds.length > 0) {
-            await client.query("DELETE FROM need WHERE id = ANY($1::uuid[])", [needIds]);
-          }
-          await client.query("COMMIT");
+    try {
+      for (const orgId of orgs) {
+        const chIds = createdChallenges.filter((c) => c.orgId === orgId).map((c) => c.id);
+        const needIds = createdNeeds.filter((n) => n.orgId === orgId).map((n) => n.id);
+        // El challenge primero: `challenge.need_id` referencia a la need.
+        if (chIds.length > 0) {
+          await migrador.comoOrg(orgId, "DELETE FROM challenge WHERE id = ANY($1::uuid[])", [chIds]);
         }
-      } finally {
-        client.release();
-        await migrator.end();
+        if (needIds.length > 0) {
+          await migrador.comoOrg(orgId, "DELETE FROM need WHERE id = ANY($1::uuid[])", [needIds]);
+        }
       }
+    } finally {
+      await migrador.end();
     }
     await app.close();
     await closePool();
@@ -255,31 +264,27 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
         );
         expect(rows.rows).toHaveLength(2);
       } finally {
-        const migrator = new Pool({
-          connectionString: URL_MIGRADOR,
-          max: 1,
-        });
-        try {
-          await migrator.query(
-            `DELETE FROM authentication_identity
-              WHERE provider = 'google-oauth2' AND subject IN ($1, $2)`,
-            [subjectA, subjectB],
-          );
-          await migrator.query(
-            `DELETE FROM vt_identity WHERE id IN (
-               SELECT vi.id FROM vt_identity vi
-               JOIN person p ON p.id = vi.person_id
-               WHERE p.full_name IN ('Persona JIT A', 'Persona JIT B')
-                 AND NOT EXISTS (SELECT 1 FROM authentication_identity ai WHERE ai.vt_identity_id = vi.id)
-             )`,
-          );
-          await migrator.query(
-            `DELETE FROM person WHERE full_name IN ('Persona JIT A', 'Persona JIT B')
-               AND NOT EXISTS (SELECT 1 FROM vt_identity vi WHERE vi.person_id = person.id)`,
-          );
-        } finally {
-          await migrator.end();
-        }
+        // `.sinTenant()`: person, vt_identity y authentication_identity NO
+        // llevan datos de tenant y no tienen RLS (identity.repository.ts:14-15,
+        // verificado en pg_class: relrowsecurity = f). Fijarles un tenant no
+        // cambiaria nada, pero decir cual es una mentira: no tienen.
+        await migrador.sinTenant(
+          `DELETE FROM authentication_identity
+            WHERE provider = 'google-oauth2' AND subject IN ($1, $2)`,
+          [subjectA, subjectB],
+        );
+        await migrador.sinTenant(
+          `DELETE FROM vt_identity WHERE id IN (
+             SELECT vi.id FROM vt_identity vi
+             JOIN person p ON p.id = vi.person_id
+             WHERE p.full_name IN ('Persona JIT A', 'Persona JIT B')
+               AND NOT EXISTS (SELECT 1 FROM authentication_identity ai WHERE ai.vt_identity_id = vi.id)
+           )`,
+        );
+        await migrador.sinTenant(
+          `DELETE FROM person WHERE full_name IN ('Persona JIT A', 'Persona JIT B')
+             AND NOT EXISTS (SELECT 1 FROM vt_identity vi WHERE vi.person_id = person.id)`,
+        );
         if (prev === undefined) delete process.env.AUTH_ALLOW_JIT_PROVISIONING;
         else process.env.AUTH_ALLOW_JIT_PROVISIONING = prev;
       }
@@ -527,28 +532,30 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       // Los dos tests anteriores hicieron una llamada buena y una caída. Aquí se
       // comprueba que las dos dejaron fila, y que la de la caída tiene los
       // tokens en NULL —«no lo sabemos»— y no en cero.
-      const migradorIa = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
-      try {
-        const { rows } = await migradorIa.query(
-          `SELECT outcome, provider, total_tokens, latency_ms
-             FROM ai_interaction
-            WHERE subject_id = $1
-            ORDER BY created_at ASC`,
-          [iaNeedId],
-        );
-        const ok = rows.find((r: any) => r.outcome === "ok");
-        const caida = rows.find((r: any) => r.outcome === "no_disponible");
+      //
+      // La consulta va CON tenant. `ai_interaction` declara ENABLE + FORCE ROW
+      // LEVEL SECURITY (0022_registro_de_ia.sql), asi que la politica
+      // `organization_id = vt_current_org()` alcanza tambien a vt_migrator, su
+      // dueno. Sin `vt.organization_id` fijado el SELECT no da error: devuelve
+      // CERO FILAS, y el sintoma es `ok` indefinido tres lineas mas abajo.
+      // El tenant es Agricola Las Vegas porque la need de S-006 la creo Rodrigo.
+      const { rows } = await migrador.query(
+        `SELECT outcome, provider, total_tokens, latency_ms
+           FROM ai_interaction
+          WHERE subject_id = $1
+          ORDER BY created_at ASC`,
+        [iaNeedId],
+      );
+      const ok = rows.find((r) => r.outcome === "ok");
+      const caida = rows.find((r) => r.outcome === "no_disponible");
 
-        expect(ok, "la llamada buena tiene que dejar fila").toBeDefined();
-        expect(ok.provider).toBe("mock");
-        expect(Number(ok.latency_ms)).toBeGreaterThanOrEqual(0);
+      expect(ok, "la llamada buena tiene que dejar fila").toBeDefined();
+      expect(ok!.provider).toBe("mock");
+      expect(Number(ok!.latency_ms)).toBeGreaterThanOrEqual(0);
 
-        expect(caida, "la caida tambien es una interaccion").toBeDefined();
-        // NULL, no 0: el mock no consume y el proveedor caído no lo dijo.
-        expect(caida.total_tokens).toBeNull();
-      } finally {
-        await migradorIa.end();
-      }
+      expect(caida, "la caida tambien es una interaccion").toBeDefined();
+      // NULL, no 0: el mock no consume y el proveedor caído no lo dijo.
+      expect(caida!.total_tokens).toBeNull();
     });
 
     it("S-006/UI-06 (VT-TST-VS01-007): apply applied_edited persiste el finalText; original_text byte a byte intacto; auditoría performed_by_ai=true con detail sin texto libre", async () => {

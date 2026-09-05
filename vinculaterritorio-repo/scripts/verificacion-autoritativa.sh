@@ -67,7 +67,10 @@ paso() {
     echo "ok${salida:+  · }${salida##*$'\n'}"
   else
     echo "FALLÓ"
-    echo "$salida" | tail -20 | sed 's/^/    │ /'
+    # 60 y no 20: con 20, turbo llenaba el hueco con el rastro de pila y el
+    # nombre del test que fallo quedaba fuera. Una puerta que no dice que se
+    # rompio obliga a reproducirlo a mano, que es la mitad del coste.
+    echo "$salida" | tail -60 | sed 's/^/    │ /'
     fallos=$((fallos + 1))
   fi
 }
@@ -101,8 +104,8 @@ aplicar_migraciones() {
   # Orden por nombre, que es el contrato: hay pares que comparten número (0004_,
   # 0005_) y cuál va primero lo decide la ordenación, no el azar del glob.
   for archivo in $(ls -1 db/migrations/*.sql | sort); do
-    # zz-local-roles.sql está vacío en db/migrations: el bootstrap de roles vive
-    # en postgres-init/ y aquí lo hace `crear_rol_aplicacion`.
+    # El bootstrap de roles vive en postgres-init/ y aquí lo hace
+    # `crear_rol_aplicacion`; en db/migrations sólo hay migraciones numeradas.
     [ -s "$archivo" ] || continue
     if ! en "$BASE" -q -f - < "$archivo"; then
       echo "falló $(basename "$archivo")"
@@ -226,10 +229,36 @@ paso "esquema completo"               contar_tablas
 paso "bases de las suites"            preparar_bases_de_suites
 paso "suites SQL de ataque"           suites_sql
 
+# Que la suite haya corrido contra ESTA base y no contra otra.
+#
+# No es paranoia: pasó. Turborepo 2 filtra el entorno por defecto, así que
+# `turbo run test` no recibía DATABASE_URL, el `.env` de apps/api rellenaba el
+# hueco, y los 547 tests corrían contra la base del desarrollador mientras este
+# guion decía haber medido la de la etapa 7. Todo verde, midiendo otra cosa. En
+# CI, donde no hay `.env`, habría fallado al arrancar y el motivo habría sido
+# «variables faltantes», que no señala a la causa.
+#
+# `audit_event` es append-only por diseño y la suite escribe en ella sin remedio,
+# así que su crecimiento es la huella más barata de que la suite pasó por aquí.
+# Se lee como superusuario porque la tabla lleva RLS.
+huella() { como_super "$BASE" -tAc "SELECT count(*) FROM audit_event" | tr -d '[:space:]'; }
+
+dejo_rastro() {
+  local antes="$1" ahora
+  ahora=$(huella)
+  if [ "${ahora:-0}" -le "${antes:-0}" ]; then
+    echo "audit_event sigue en ${ahora:-?}: la suite no tocó esta base, corrió contra otra"
+    return 1
+  fi
+  echo "$((ahora - antes)) eventos nuevos"
+}
+
 if [ "${SALTAR_APP:-0}" != "1" ]; then
+  ANTES_DE_LA_SUITE=$(huella)
   paso "fronteras (ADR-001)"          node scripts/check-boundaries.mjs
   paso "contraste AA"                 node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
   paso "tests, tipos y lint"          npx turbo run test typecheck lint --force
+  paso "la suite corrió contra ESTA base" dejo_rastro "$ANTES_DE_LA_SUITE"
   paso "build del front"              npx turbo run build --filter=@vt/web --force
 fi
 

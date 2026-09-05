@@ -10,9 +10,9 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -45,7 +45,11 @@ const enDias = (n: number) => {
 describe("M06: convenios por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
-  let migrador: Pool;
+  // Con el tenant puesto: vt_migrator es dueño de las tablas, pero `agreement`,
+  // `agreement_project` y `project` declaran FORCE ROW LEVEL SECURITY (ADR-043),
+  // así que la política le aplica igual. Sin esto el INSERT del proyecto es
+  // rechazado y los DELETE de limpieza no alcanzan ninguna fila.
+  let migrador: MigradorConTenant;
   let proyectoUnach = "";
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
@@ -81,7 +85,9 @@ describe("M06: convenios por HTTP", () => {
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
 
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    // Casi todos los datos de este archivo son de UnACh; el único convenio de
+    // Agrícola se limpia con `.comoOrg()` en su propio test.
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
     const p = (
       await migrador.query(
         `INSERT INTO project (organization_id, created_by, title)
@@ -94,7 +100,12 @@ describe("M06: convenios por HTTP", () => {
 
   afterAll(async () => {
     await migrador.query(`DELETE FROM agreement WHERE organization_id = $1`, [ORG_UNACH]);
-    await migrador.query(`DELETE FROM project WHERE id = $1`, [proyectoUnach]);
+    const proyectoBorrado = await migrador.query(`DELETE FROM project WHERE id = $1`, [
+      proyectoUnach,
+    ]);
+    // Un DELETE que no alcanza ninguna fila no da error: sin esto, un tenant
+    // equivocado dejaría la limpieza en silencio y la basura en la base.
+    expect(proyectoBorrado.rowCount, "la limpieza tiene que alcanzar el proyecto").toBe(1);
     await migrador.end();
     await app.close();
     await closePool();
@@ -219,7 +230,14 @@ describe("M06: convenios por HTTP", () => {
       body: JSON.stringify({ projectId: proyectoUnach }),
     });
     expect(res.status, "la clave foránea lo aceptaría").toBe(404);
-    await migrador.query(`DELETE FROM agreement WHERE id = $1`, [c.id]);
+    // Este convenio es de Agrícola, no de UnACh: con el tenant por defecto el
+    // DELETE no alcanzaría ninguna fila y la limpieza sería un no-op silencioso.
+    const borrado = await migrador.comoOrg(
+      ORG_AGRICOLA_LAS_VEGAS,
+      `DELETE FROM agreement WHERE id = $1`,
+      [c.id],
+    );
+    expect(borrado.rowCount, "la limpieza tiene que alcanzar su fila").toBe(1);
   });
 
   it("con los dos visibles se relaciona, y se puede desligar", async () => {
