@@ -116,7 +116,30 @@ texto igual; lo que no se puede es filtrar por categoría.
 
 ---
 
-## 5. Fuera del producto, pero pendiente y con riesgo
+## 5. No existe el rol «estudiante» · **bloquea que una estudiante postule sola**
+
+**Qué falta.** El catálogo de roles de membresía tiene **tres** —
+`gestor_institucional`, `gestor_regional`, `representante_empresarial`— y lo
+impone un `CHECK` (migración 0004). `data/roles.md` no menciona «estudiante» en
+ninguna parte.
+
+**Qué está parado por esto.** VT-M07-RF-005 pide «permitir postulación o
+manifestación de interés». Hoy **una estudiante no puede entrar a la plataforma
+y postular por sí misma**, porque no puede tener membresía.
+
+**Qué se hizo.** Lo que sí se puede hacer sin inventar nada: su institución
+registra la postulación a su nombre. La postulante es una `person` —el plano de
+identidad global, que existe para cualquiera— y se guarda además **quién la
+registró**. El día que se añada el rol, la misma tabla sirve sin cambios.
+
+**Lo que hay que decidir:** añadir `estudiante` al catálogo vía CR —toca un
+catálogo congelado— o aceptar que las postulaciones las registra la institución.
+La segunda opción es coherente y funciona; la primera cambia quién es usuario de
+la plataforma, que es una decisión de producto de otro tamaño.
+
+---
+
+## 6. Fuera del producto, pero pendiente y con riesgo
 
 Esto no es del backlog, es de operación, y lleva abierto desde el inicio de la
 sesión:
@@ -137,7 +160,7 @@ sesión:
 
 ## Cómo leer esto
 
-Cada una de las cuatro primeras está escrita también en el código que la
+Cada una de las cinco primeras está escrita también en el código que la
 necesita, junto a la restricción que la espera, y con un test que fija el
 comportamiento actual. Cuando decidas cualquiera de ellas, el sitio donde tocar
 está señalado y es uno solo.
