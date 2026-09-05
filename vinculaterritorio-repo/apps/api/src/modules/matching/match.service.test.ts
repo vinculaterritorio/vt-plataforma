@@ -1,0 +1,309 @@
+/**
+ * Matching — M04. RF-001 a RF-008, RF-010.
+ *
+ * Dos controles mandan aquí, y ninguno lo puede imponer la base sola:
+ *
+ *  1. Una capacidad que NO se ve no se puede proponer como candidata. La clave
+ *     foránea la aceptaría —las comprobaciones de integridad referencial de
+ *     PostgreSQL no atraviesan RLS, medido el 05-09-2026 con la evidencia de
+ *     entregables— así que una organización podría enganchar una capacidad
+ *     `institucional` de otra y ver su título al listar candidatos.
+ *  2. RF-004 (P0) sí lo impone el motor (migración 0014), pero el servicio tiene
+ *     que responder 400/409 con un mensaje entendible en vez de dejar que
+ *     reviente la clave foránea con el nombre de la restricción dentro.
+ */
+import { describe, it, expect } from "vitest";
+import type { RequestContext } from "@vt/contracts";
+import {
+  proponerCandidato,
+  ponerEnShortlist,
+  descartarCandidato,
+  invitar,
+  responderInvitacion,
+  caducarVencidas,
+  ORIGENES,
+  ESTADOS_DE_CANDIDATO,
+  ESTADOS_DE_INVITACION,
+  DIAS_DE_VIGENCIA_POR_DEFECTO,
+} from "./match.service";
+
+const ctx: RequestContext = {
+  requestId: "req-1",
+  correlationId: "corr-1",
+  identityId: "id-maria",
+  membershipId: "m-1",
+  organizationId: "org-A",
+  role: "gestor_institucional",
+  scope: [],
+};
+
+interface Call {
+  sql: string;
+  params: unknown[];
+}
+function fakeTx(responder: (sql: string) => unknown[]) {
+  const calls: Call[] = [];
+  return {
+    calls,
+    query(sql: string, params: unknown[] = []) {
+      calls.push({ sql, params });
+      return Promise.resolve(responder(sql));
+    },
+  };
+}
+
+const desafio = { id: "ch-1", organization_id: "org-A", title: "Cadena de frío" };
+const capacidad = { id: "cap-1", organization_id: "org-B", title: "Packing" };
+
+/** Desafío visible, capacidad visible, y el resto responde una fila genérica. */
+const base = (over: (sql: string) => unknown[] | null = () => null) => (sql: string) => {
+  const propio = over(sql);
+  if (propio !== null) return propio;
+  if (/FROM challenge/.test(sql)) return [desafio];
+  if (/FROM capability/.test(sql)) return [capacidad];
+  // Sin candidato previo: el fallback genérico devolvía fila y hacía que la
+  // comprobación de duplicado saltara en tests que no iban de eso.
+  if (/FROM match_candidate/.test(sql)) return [];
+  return [{ id: "x" }];
+};
+
+const FUNDAMENTO = "Tiene planta de frío a 40 km del predio y experiencia en berries.";
+
+describe("proponer candidato (RF-002, RF-003)", () => {
+  it("el fundamento es obligatorio y no puede ser un relleno", async () => {
+    // NOT NULL en la base no basta: «  ok  » no es nulo. Un match sin fundamento
+    // explicable no se puede discutir, y lo que no se puede discutir no se puede
+    // rechazar con argumentos.
+    for (const rationale of ["", "   ", "ok", "sirve"]) {
+      const tx = fakeTx(base());
+      await expect(
+        proponerCandidato(tx, ctx, "ch-1", "cap-1", { origin: "manual", rationale }),
+        rationale,
+      ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
+    }
+  });
+
+  it("un origen inventado es 400", async () => {
+    const tx = fakeTx(base());
+    await expect(
+      proponerCandidato(tx, ctx, "ch-1", "cap-1", {
+        origin: "corazonada",
+        rationale: FUNDAMENTO,
+      }),
+    ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
+    expect(ORIGENES).toEqual(["manual", "ia"]);
+  });
+
+  it("nace propuesto, nunca en shortlist (RF-004)", async () => {
+    const tx = fakeTx(base());
+    await proponerCandidato(tx, ctx, "ch-1", "cap-1", {
+      origin: "ia",
+      rationale: FUNDAMENTO,
+    });
+    const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO match_candidate"))!;
+    expect(ins.sql).not.toContain("status");
+    expect(ins.sql).not.toContain("shortlisted_by");
+    expect(ESTADOS_DE_CANDIDATO[0]).toBe("propuesto");
+  });
+
+  it("la organización sale del contexto, no del desafío ni del input", async () => {
+    const tx = fakeTx(base());
+    await proponerCandidato(tx, ctx, "ch-1", "cap-1", {
+      origin: "manual",
+      rationale: FUNDAMENTO,
+    });
+    const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO match_candidate"))!;
+    expect(ins.params[0]).toBe("org-A");
+  });
+
+  it("un desafío que no se ve es 404", async () => {
+    const tx = fakeTx(base((sql) => (/FROM challenge/.test(sql) ? [] : null)));
+    await expect(
+      proponerCandidato(tx, ctx, "ajeno", "cap-1", {
+        origin: "manual",
+        rationale: FUNDAMENTO,
+      }),
+    ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+  });
+
+  it("una capacidad que NO se ve tampoco se puede proponer", async () => {
+    // Esto la base NO lo impide: la clave foránea acepta cualquier capacidad
+    // existente porque las comprobaciones de integridad no atraviesan RLS. Sin
+    // esta consulta, una organización engancharía una capacidad `institucional`
+    // de otra y vería su título al listar sus propios candidatos.
+    const tx = fakeTx(base((sql) => (/FROM capability/.test(sql) ? [] : null)));
+    await expect(
+      proponerCandidato(tx, ctx, "ch-1", "cap-oculta", {
+        origin: "manual",
+        rationale: FUNDAMENTO,
+      }),
+    ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+  });
+
+  it("proponer dos veces la misma capacidad es 409, no el error del índice", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql) ? [{ id: "cand-1" }] : null,
+    ));
+    await expect(
+      proponerCandidato(tx, ctx, "ch-1", "cap-1", {
+        origin: "manual",
+        rationale: FUNDAMENTO,
+      }),
+    ).rejects.toMatchObject({ code: "VT_CONFLICT" });
+  });
+});
+
+describe("shortlist: el sello humano (RF-004, P0)", () => {
+  it("pone SIEMPRE quién y cuándo, tomados del contexto", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql)
+        ? [{ id: "cand-1", organization_id: "org-A", status: "propuesto" }]
+        : null,
+    ));
+    await ponerEnShortlist(tx, ctx, "cand-1");
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE match_candidate"))!;
+    expect(upd.sql).toContain("shortlisted_by");
+    expect(upd.sql).toContain("shortlisted_at");
+    expect(upd.params).toContain("id-maria");
+  });
+
+  it("un candidato ya descartado no vuelve a shortlist sin más", async () => {
+    // Rehabilitar un descarte es una decisión, no un clic: obliga a proponerlo
+    // otra vez con su fundamento, que es lo que RF-010 —volver a matching—
+    // necesita que quede escrito.
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql)
+        ? [{ id: "cand-1", organization_id: "org-A", status: "descartado" }]
+        : null,
+    ));
+    await expect(ponerEnShortlist(tx, ctx, "cand-1")).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+    });
+  });
+
+  it("el candidato de otra organización no se toca", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql)
+        ? [{ id: "cand-2", organization_id: "org-B", status: "propuesto" }]
+        : null,
+    ));
+    await expect(ponerEnShortlist(tx, ctx, "cand-2")).rejects.toMatchObject({
+      code: "VT_NOT_FOUND",
+    });
+  });
+
+  it("descartar exige motivo", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql)
+        ? [{ id: "cand-1", organization_id: "org-A", status: "propuesto" }]
+        : null,
+    ));
+    await expect(descartarCandidato(tx, ctx, "cand-1", "  ")).rejects.toMatchObject({
+      code: "VT_VALIDATION_FAILED",
+    });
+  });
+});
+
+describe("invitaciones (RF-006, RF-007)", () => {
+  const enShortlist = {
+    id: "cand-1",
+    organization_id: "org-A",
+    status: "en_shortlist",
+  };
+
+  it("sólo se invita a quien está en shortlist, y se dice por qué (RF-004)", async () => {
+    // La clave foránea compuesta ya lo impide, pero reventaría con el nombre de
+    // la restricción dentro (B3 §32) y un 500. Aquí es 409 con explicación.
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql)
+        ? [{ id: "cand-1", organization_id: "org-A", status: "propuesto" }]
+        : null,
+    ));
+    await expect(invitar(tx, ctx, "cand-1", {})).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+    });
+    await expect(invitar(tx, ctx, "cand-1", {})).rejects.toThrow(/lista corta/i);
+  });
+
+  it("nace enviada y con fecha de vencimiento futura", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql) ? [enShortlist] : null,
+    ));
+    await invitar(tx, ctx, "cand-1", {});
+    const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO collaboration_invitation"))!;
+    // La vigencia se calcula en la base con un intervalo, no en el proceso: dos
+    // relojes distintos harían que `expires_at > sent_at` fallara por segundos.
+    expect(ins.sql).toContain("interval");
+    expect(ins.params).toContain(DIAS_DE_VIGENCIA_POR_DEFECTO);
+  });
+
+  it("una vigencia de cero o negativa es 400", async () => {
+    for (const dias of [0, -1]) {
+      const tx = fakeTx(base((sql) =>
+        /FROM match_candidate/.test(sql) ? [enShortlist] : null,
+      ));
+      await expect(invitar(tx, ctx, "cand-1", { expiresInDays: dias })).rejects.toMatchObject(
+        { code: "VT_VALIDATION_FAILED" },
+      );
+    }
+  });
+
+  it("responder sella la fecha, que el CHECK exige", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM collaboration_invitation/.test(sql)
+        ? [{ id: "inv-1", organization_id: "org-A", status: "enviada" }]
+        : null,
+    ));
+    await responderInvitacion(tx, ctx, "inv-1", "aceptada");
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    expect(upd.sql).toContain("responded_at");
+    expect(upd.params).toContain("aceptada");
+  });
+
+  it("una invitación ya respondida no se responde otra vez", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM collaboration_invitation/.test(sql)
+        ? [{ id: "inv-1", organization_id: "org-A", status: "aceptada" }]
+        : null,
+    ));
+    await expect(responderInvitacion(tx, ctx, "inv-1", "rechazada")).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+    });
+  });
+
+  it("una invitación vencida no se puede aceptar tarde", async () => {
+    // Aceptar una invitación caducada es lo mismo que no tener plazo. El estado
+    // se decide comparando con `now()` en la base y no con el reloj del proceso.
+    const tx = fakeTx(base((sql) =>
+      /FROM collaboration_invitation/.test(sql)
+        ? [{ id: "inv-1", organization_id: "org-A", status: "enviada", vencida: true }]
+        : null,
+    ));
+    await expect(responderInvitacion(tx, ctx, "inv-1", "aceptada")).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+    });
+  });
+
+  it("«expirada» no es una respuesta y no lleva fecha de respuesta", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM collaboration_invitation/.test(sql)
+        ? [{ id: "inv-1", organization_id: "org-A", status: "enviada" }]
+        : null,
+    ));
+    await expect(responderInvitacion(tx, ctx, "inv-1", "expirada")).rejects.toMatchObject({
+      code: "VT_VALIDATION_FAILED",
+    });
+    expect(ESTADOS_DE_INVITACION).toContain("expirada");
+  });
+
+  it("caducar materializa el paso del tiempo, sin tocar las respondidas", async () => {
+    const tx = fakeTx(base(() => []));
+    await caducarVencidas(tx, ctx);
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    expect(upd.sql).toContain("expires_at <");
+    expect(upd.sql).toContain("status = 'enviada'");
+    expect(upd.sql, "no debe sellar responded_at: no la respondió nadie").not.toContain(
+      "responded_at =",
+    );
+  });
+});
