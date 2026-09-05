@@ -14,6 +14,7 @@ import type { RequestContext } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { RequirePolicy } from "../guards/policy.guard";
 import { withTenantContext } from "@vt/auth";
 import { isUuid } from "../db/membership.repository";
 
@@ -45,7 +46,21 @@ async function sujetoVisible(
 
 @Controller("audit")
 export class AuditController {
+  /**
+   * `audit.view` estaba en el catálogo de políticas y en la lista de lectura del
+   * act-as, pero NINGÚN handler la declaraba: era metadato muerto, y esta era la
+   * única ruta de dominio de las 33 que esquivaba el guard —`canActivate`
+   * devuelve true sin evaluar cuando no hay policy—. Su única puerta era
+   * `exigirContexto`. Contra ADR-027 regla 1, «denegar por defecto».
+   *
+   * Hoy no cambia nada observable: el CHECK de `membership.role` limita el rol a
+   * los tres del catálogo, así que la comprobación extra del guard nunca puede
+   * fallar con datos legítimos. Lo que cambia es que la decisión pasa a estar
+   * donde se toman todas las demás, en vez de depender de que nadie relaje
+   * `exigirContexto` en el futuro.
+   */
   @Get(":subjectType/:subjectId")
+  @RequirePolicy("audit.view")
   async getAuditHistory(
     @Param("subjectType") subjectType: string,
     @Param("subjectId") subjectId: string,
