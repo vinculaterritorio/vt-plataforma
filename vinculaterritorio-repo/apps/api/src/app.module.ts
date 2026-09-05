@@ -17,6 +17,7 @@ import { ChallengesController } from "./controllers/challenges.controller";
 import { ProjectsController, ProjectItemsController } from "./controllers/projects.controller";
 import { OrganizationsController } from "./controllers/organizations.controller";
 import { CapabilitiesController } from "./controllers/capabilities.controller";
+import { CapabilityTaxonomyController } from "./controllers/capability-taxonomy.controller";
 import { AuditController } from "./controllers/audit.controller";
 import { AdminMembershipsController } from "./controllers/admin-memberships.controller";
 import { PlatformAdminController } from "./controllers/platform-admin.controller";
@@ -137,6 +138,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     ProjectItemsController,
     OrganizationsController,
     CapabilitiesController,
+    CapabilityTaxonomyController,
     AuditController,
     // R-2: mantenedor de membresías de la org del contexto (membership.manage).
     AdminMembershipsController,
