@@ -355,3 +355,42 @@ const APPLICATION_STATUS_LABEL: Record<string, string> = {
 export function applicationStatusLabel(s: string): string {
   return APPLICATION_STATUS_LABEL[s] ?? s;
 }
+
+/** Practicas y tesis — M07. */
+const INTERNSHIP_KIND_LABEL: Record<string, string> = {
+  practica: "Práctica",
+  tesis: "Tesis",
+  memoria: "Memoria",
+  pasantia: "Pasantía",
+};
+
+export function internshipKindLabel(k: string): string {
+  return INTERNSHIP_KIND_LABEL[k] ?? k;
+}
+
+const INTERNSHIP_STATUS_LABEL: Record<string, string> = {
+  borrador: "Borrador",
+  publicada: "Publicada",
+  cerrada: "Cerrada",
+};
+
+export function internshipStatusLabel(s: string): string {
+  return INTERNSHIP_STATUS_LABEL[s] ?? s;
+}
+
+/**
+ * Se llama `applicationStatusM07Label` y no `applicationStatusLabel` porque ese
+ * nombre ya lo ocupa M13: una POSTULACION a financiamiento y una a una practica
+ * son cosas distintas con estados distintos, y colapsarlas en un mapa comun
+ * haria que anadir un estado a una cambiara el texto de la otra.
+ */
+const INTERNSHIP_APPLICATION_STATUS_LABEL: Record<string, string> = {
+  postulada: "Postulada",
+  seleccionada: "Seleccionada",
+  descartada: "Descartada",
+  retirada: "Retirada",
+};
+
+export function applicationStatusM07Label(s: string): string {
+  return INTERNSHIP_APPLICATION_STATUS_LABEL[s] ?? s;
+}

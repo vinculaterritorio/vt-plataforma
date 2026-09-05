@@ -54,6 +54,11 @@ export function SideNav({
             match: (p: string) => p.startsWith('/agreements'),
           },
           {
+            href: '/internships',
+            label: 'Prácticas y tesis',
+            match: (p: string) => p.startsWith('/internships'),
+          },
+          {
             href: '/indicators',
             label: 'Cifras de operación',
             match: (p: string) => p.startsWith('/indicators'),
