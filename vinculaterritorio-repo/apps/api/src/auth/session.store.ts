@@ -264,6 +264,20 @@ export class PostgresSessionStore implements SessionStore {
             AND revoked_at IS NULL
             AND idle_expires_at > now()
             AND absolute_expires_at > now()
+            -- Persona deshabilitada: la sesion viva deja de valer AQUI mismo.
+            -- SessionService.getSession si lo comprobaba y este almacen no, y el
+            -- que manda en cada peticion es este: deshabilitar desde el panel no
+            -- expulsaba a nadie hasta que la sesion caducara sola, hasta 12 h
+            -- despues. Deshabilitar es la unica palanca de revocacion que hay.
+            --
+            -- No se revoca la fila, se deja de proyectar: una deshabilitacion
+            -- temporal no puede expulsar a alguien de forma permanente.
+            AND NOT EXISTS (
+              SELECT 1 FROM vt_identity vi
+                JOIN person pe ON pe.id = vi.person_id
+               WHERE vi.id = vt_session.vt_identity_id
+                 AND pe.deactivated_at IS NOT NULL
+            )
           RETURNING *
        )
        SELECT ${PROYECCION}`,

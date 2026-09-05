@@ -156,7 +156,11 @@ describe("C-16: la capacidad de plataforma se resuelve por petición", () => {
          (SELECT person_id FROM vt_identity WHERE id = $1)`,
       [MARIA_VT_IDENTITY],
     );
-    expect((await pedir("/admin/organizations", SID_ADMIN)).status).toBe(403);
+    // 401, no 403: desde que PostgresSessionStore.obtener respeta deactivated_at,
+    // deshabilitar no le quita la capacidad a la sesión — le quita la sesión. Es
+    // la respuesta más fuerte de las dos y la que se quiere: una persona
+    // deshabilitada no debería seguir autenticada mientras le retiran permisos.
+    expect((await pedir("/admin/organizations", SID_ADMIN)).status).toBe(401);
 
     await migrador.query(
       `UPDATE person SET deactivated_at = NULL WHERE id =

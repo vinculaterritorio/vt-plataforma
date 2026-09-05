@@ -238,3 +238,56 @@ describe("revocación perezosa de una sesión caducada", () => {
     expect(fila.rows[0].revoked_reason).toBe("expiracion");
   });
 });
+
+/**
+ * Deshabilitar a una persona tiene que matar su sesión viva.
+ *
+ * `SessionService.getSession` sí lo comprobaba; `PostgresSessionStore.obtener`
+ * —el que usa RequestContextMiddleware en CADA petición— no. Dos lectores de la
+ * misma tabla con reglas distintas, y el que manda era el permisivo: una persona
+ * deshabilitada desde el panel seguía operando con su cookie hasta que la sesión
+ * caducara sola, hasta 12 h después.
+ *
+ * Deshabilitar es la única palanca de revocación que el panel ofrece. Si no
+ * revoca, no es una palanca.
+ */
+describe("una persona deshabilitada pierde la sesión viva", () => {
+  const svcDes = new SessionService();
+  const desactivar = (valor: boolean) =>
+    getPool().query(
+      `UPDATE person SET deactivated_at = ${valor ? "now()" : "NULL"}
+        WHERE id = (SELECT person_id FROM vt_identity WHERE id = $1)`,
+      [CARLA_VT_IDENTITY],
+    );
+
+  const mios: string[] = [];
+
+  afterAll(async () => {
+    await desactivar(false);
+    if (mios.length > 0) {
+      await getPool().query(
+        `UPDATE vt_session SET revoked_at = now(), revoked_reason = 'admin'
+          WHERE sid_hash = ANY($1::text[])`,
+        [mios.map(hashHex)],
+      );
+    }
+  });
+
+  it("el middleware deja de ver la sesión, y al rehabilitar vuelve", async () => {
+    const sid = await svcDes.createSession(CARLA_VT_IDENTITY);
+    mios.push(sid);
+
+    expect(await sessionStore.obtener(sid), "no la veía ni estando habilitada").not.toBeNull();
+
+    await desactivar(true);
+    expect(
+      await sessionStore.obtener(sid),
+      "la sesión de una persona deshabilitada sigue valiendo",
+    ).toBeNull();
+
+    // Rehabilitar la devuelve: no se revoca la fila, se deja de proyectar. Una
+    // deshabilitación temporal no puede expulsar a nadie de forma permanente.
+    await desactivar(false);
+    expect(await sessionStore.obtener(sid)).not.toBeNull();
+  });
+});
