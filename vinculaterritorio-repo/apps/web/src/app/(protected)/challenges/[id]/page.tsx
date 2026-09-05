@@ -6,9 +6,10 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Button, Input, Textarea } from '@vt/ui';
 import { getChallenge, updateChallenge, type Challenge } from '@/services/challenges';
+import { createProject, listProjects, type Project } from '@/services/projects';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
 import { canEditNeedDraft } from '@/services/roles';
@@ -17,6 +18,7 @@ import styles from '../../needs/[id]/page.module.css';
 
 export default function ChallengeDetailPage() {
   const params = useParams() as { id: string };
+  const router = useRouter();
   const { session } = useSession();
   const [row, setRow] = useState<Challenge | null>(null);
   const [title, setTitle] = useState('');
@@ -26,6 +28,11 @@ export default function ChallengeDetailPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Proyectos que ya nacieron de este desafío. Se consultan para no ofrecer
+  // «crear» a ciegas: un desafío puede dar más de un proyecto, pero quien mira
+  // tiene que ver los que ya existen antes de decidir.
+  const [derivados, setDerivados] = useState<Project[]>([]);
+  const [creando, setCreando] = useState(false);
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
@@ -39,6 +46,13 @@ export default function ChallengeDetailPage() {
     setTitle(data.title ?? '');
     setObjective(data.objective ?? '');
     setScope(data.scope ?? '');
+  }, [params.id]);
+
+  useEffect(() => {
+    // Que falle no debe impedir ver el desafío: es información de apoyo.
+    void listProjects()
+      .then((todos) => setDerivados(todos.filter((p) => p.challengeId === params.id)))
+      .catch(() => setDerivados([]));
   }, [params.id]);
 
   useEffect(() => {
@@ -121,6 +135,56 @@ export default function ChallengeDetailPage() {
           <Link href={`/needs/${row.needId}`}>necesidad de origen</Link>
         </p>
       )}
+
+      {/* RF-001 de M05: la ruta principal por la que nace un proyecto. El
+          servicio aceptaba `challengeId` desde el primer dia y ninguna pantalla
+          lo ofrecia, asi que la cadena necesidad -> desafio -> proyecto estaba
+          rota para una persona. */}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Proyectos</h2>
+        {derivados.length === 0 ? (
+          <p className={styles.caption}>
+            Todavía no hay ningún proyecto formulado a partir de este desafío.
+          </p>
+        ) : (
+          <ul>
+            {derivados.map((p) => (
+              <li key={p.id} className={styles.caption}>
+                <Link href={`/projects/${p.id}`}>{p.title}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={styles.actions}>
+          <Button
+            variant="secondary"
+            loading={creando}
+            onClick={async () => {
+              setCreando(true);
+              setError(null);
+              try {
+                // El titulo del desafio arranca el del proyecto: es lo que la
+                // persona acaba de leer, y renombrarlo despues cuesta un campo.
+                const nuevo = await createProject({
+                  title: row.title || 'Proyecto sin título',
+                  summary: row.objective ?? undefined,
+                  challengeId: row.id,
+                });
+                router.push(`/projects/${nuevo.id}`);
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : 'No se pudo formular el proyecto. Intenta nuevamente.',
+                );
+                setCreando(false);
+              }
+            }}
+          >
+            Formular proyecto desde este desafío
+          </Button>
+        </div>
+      </section>
 
       {error && (
         <div className={styles.error} role="alert">

@@ -47,6 +47,7 @@ import {
 } from '@/services/projects';
 import { getAuditLog, type AuditEvent } from '@/services/audit';
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
+import { getChallenge, type Challenge } from '@/services/challenges';
 import {
   PROJECT_STATUSES,
   projectStatusLabel,
@@ -87,6 +88,9 @@ export default function ProjectDetailPage() {
   // sección se limita a decirlo en vez de reventar.
   const [candidatos, setCandidatos] = useState<MemberCandidate[]>([]);
   const [directorio, setDirectorio] = useState<OrganizationOption[]>([]);
+  // El desafío de origen se pide aparte y por su nombre: la fila del proyecto
+  // sólo trae el identificador, y «nace del desafío 8f3a-...» no lo lee nadie.
+  const [desafio, setDesafio] = useState<Challenge | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -130,6 +134,14 @@ export default function ProjectDetailPage() {
       setHistorial(await getAuditLog('project', id));
     } catch {
       setHistorial([]);
+    }
+    if (p.challengeId) {
+      // Puede haber dejado de ser visible; el proyecto sigue existiendo igual.
+      try {
+        setDesafio(await getChallenge(p.challengeId));
+      } catch {
+        setDesafio(null);
+      }
     }
   }, [id]);
 
@@ -194,6 +206,14 @@ export default function ProjectDetailPage() {
         </p>
         <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
         {row.summary && <p className={styles.text}>{row.summary}</p>}
+        {row.challengeId && (
+          <p className={styles.caption}>
+            Nace del desafío{' '}
+            <Link href={`/challenges/${row.challengeId}`}>
+              {desafio?.title ?? 'de origen'}
+            </Link>
+          </p>
+        )}
       </div>
 
       {error && (

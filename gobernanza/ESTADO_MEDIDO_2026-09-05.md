@@ -39,47 +39,38 @@ visto estaban fuera del marcador.
 
 ## 2. La suite, medida
 
-**225 pruebas · 223 pasan · 2 fallan · 20 archivos, 19 en verde.**
-`tsc --noEmit` limpio en `apps/api`, `apps/web` y `packages/auth`.
+Actualizado al cierre del 05-09-2026, tras el trabajo de M05.
 
-| Archivo | Pruebas | Estado |
-|---|---:|---|
-| `auth/auth.test.ts` | 46 | verde |
-| `spec-acceptance.test.ts` | 30 | verde |
-| `boundary.test.ts` | 19 | verde |
-| `modules/ai/ai.test.ts` | 19 | verde |
-| `modules/needs/need.service.test.ts` | 17 | verde |
-| `aceptacion.qa.test.ts` | 12 | verde |
-| `app.test.ts` | 12 | verde |
-| `auth/fixture-session.test.ts` | 12 | verde |
-| `admin-memberships.test.ts` | 8 | verde |
-| `platform-admin-wiring.test.ts` | 8 | verde |
-| `documents.test.ts` | 7 | verde |
-| `modules/auth/oidc.config.test.ts` | 6 | verde |
-| `audit-visibility.test.ts` | 4 | verde |
-| `stress.test.ts` | 4 | verde |
-| `tenant-integrity.test.ts` | 4 | verde |
-| `indicators.test.ts` | 3 | verde |
-| `platform-admin-degrada.test.ts` | 3 | verde |
-| `context-audit.test.ts` | 2 | verde |
-| `modules/ai/structure.adapter.test.ts` | 2 | verde |
-| **`platform-admin.test.ts`** | 7 | **2 en rojo** |
+| Paquete | Pruebas | Archivos | Estado |
+|---|---:|---:|---|
+| `@vt/api` | **320** | 26 | verde |
+| `@vt/ui` | 138 (+7 saltadas) | 9 | verde |
+| `@vt/web` | **29** | 5 | verde |
 
-Recorrido desde que se quitó la exclusión, con la base recreada en cada paso:
-**67 → 23 → 17 → 13 → 5 → 3 → 2**. El primer número medía menos cosas que el
-último.
+`npx turbo run test typecheck lint` — **6 de 6 tareas en verde**. `next build`
+compila **16 rutas**.
 
-### Los 2 en rojo, con su causa localizada
+Recorrido de la mañana, con la base recreada y sembrada en cada paso:
+**67 → 23 → 17 → 13 → 5 → 3 → 2 → 1 → 0**, mientras el número de pruebas
+medidas subía **225 → 320**. El primer número medía menos cosas que el último.
 
-Comparten raíz y no se han tocado a propósito, porque el arreglo está en la ruta
-que autentica a todo el mundo y merece su propio cambio con prueba del lado
-contrario:
+Los **2 en rojo** que este documento describía —`session.store.obtener` sin
+mirar `person.deactivated_at`— están cerrados: la consulta lleva ahora un
+`NOT EXISTS` sobre `person`, probado por los dos lados.
 
-- **(4)** `PostgresSessionStore.obtener` (`session.store.ts:255-274`) no mira
-  `person.deactivated_at`, mientras `SessionService.getSession` sí. **Deshabilitar
-  a una persona no mata su sesión viva.** Dos lectores de la misma tabla con
-  reglas distintas.
-- **(6)** Arrastre del (4): pasa en aislamiento.
+### El frontend, aparte, porque su marcador era falso
+
+`@vt/web` declaraba 13 pruebas. De esas, **6 estaban excluidas** en
+`vitest.config.ts` y **las otras 7 no podían fallar**: comprobaban el literal
+escrito en la línea anterior (`const statuses = [...4]` seguido de
+`expect(statuses).toHaveLength(4)`). Una ya era falsa —afirmaba que los tipos de
+sujeto de auditoría son dos—.
+
+Además el frontend **no podía tener pruebas de componente**: `environment: 'node'`
+e `include` sólo con `.test.ts`, así que `@testing-library/react` estaba
+declarado como dependencia y era inejecutable. Hoy hay 29 pruebas reales, la
+configuración usa jsdom, y las de contrato leen el código del API y las
+migraciones en vez de repetirlo de memoria.
 
 ---
 
@@ -91,24 +82,61 @@ Alcance congelado: **367 requisitos** (152 P0 · 207 P1 · 4 P2 · 4 P0/P1),
 | Módulo | RF | Criticidad | Estado medido |
 |---|---:|---|---|
 | **M01** Organizaciones, usuarios y permisos | 10 | Core crítico | **Parcial** — identidad, roles, RLS, ámbitos, membresías, capacidad de plataforma |
-| **M03** Necesidades y desafíos | 10 | Core crítico | **Parcial** — es todo VS-01: borrador → conversión, con filtros y auditoría |
+| **M03** Necesidades y desafíos | 10 | Core crítico | **Parcial** — VS-01 completo, y desde hoy la cadena sigue hasta proyecto |
 | **M12** Inteligencia artificial | 10 | Core transversal | **Mock** — HITL y kill switch reales; proveedor real sin usar |
 | **M09** Comunicación, reuniones, evidencias | 9 | Core de evidencia | **Mínimo** — `file_asset` y auditoría; sin reuniones ni acuerdos |
 | **M10** Indicadores y tableros | 9 | Core de impacto | **Esbozo** — `snapshot`; tablero fuera de VS-01 por P-03 |
 | **M02** Mapa de capacidades | 8 | P1 | **Cero código** |
 | **M04** Matching y equipos | 10 | Core crítico | **Cero código** |
-| **M05** Proyectos y portafolios | 13 | Core crítico | **Cero código** |
+| **M05** Proyectos y portafolios | 13 | Core crítico | **10 de 13 RF ejecutándose** — ver §3.1 |
 | **M06** Convenios y alianzas | 8 | P1 | **Cero código** |
 | **M07** Prácticas, tesis y empleabilidad | 9 | P1 | **Cero código** |
 | **M08** Formación continua | 8 | P1 | **Cero código** |
 | **M11** Repositorio y conocimiento | 8 | P1 | **Cero código** |
 | **M13** Financiamiento y fomento | 13 | P1 estratégico | **Cero código** |
 
-**Ocho de trece módulos no existen**, y dos de ellos —**M04** matching y **M05**
-proyectos— son Core crítico y el corazón del documento institucional.
+**Siete de trece módulos no existen.** El que faltaba y más pesaba, **M05**, ya
+no: se recorre entero desde el navegador. El otro Core crítico ausente sigue
+siendo **M04** (matching y equipos).
 
-**Cobertura de backlog: 162 de 367 requisitos** tienen historia ejecutable
-(26 de VS-01 + 136 de P0). Los **205 restantes no están escritos**.
+**Cobertura de backlog: 172 de 367 requisitos** tienen historia ejecutable
+(26 de VS-01 + 136 de P0 + 10 de M05). Los **195 restantes no están escritos**.
+
+### 3.1 M05, requisito a requisito
+
+Los identificadores salen de **ANX-08, hoja 4** del catálogo congelado, no de
+memoria. Se comprobó ahí después de haber etiquetado mal un commit: RF-003 no es
+«ver el proyecto», es «relacionar múltiples organizaciones».
+
+| RF | Qué pide ANX-08 | Estado |
+|---|---|---|
+| RF-001 | Crear Project desde Challenge | ✅ servicio, ruta y **botón en la ficha del desafío** |
+| RF-002 | Crear Project por otras rutas | ✅ `/projects/new` |
+| RF-003 | Relacionar múltiples organizaciones | ✅ ver abajo |
+| RF-004 | Asignar responsables y participantes | ✅ con candidatos por proyecto |
+| RF-005 | Gestionar hitos | ✅ `planned_on` ≠ `met_on` |
+| RF-006 | Gestionar entregables | ✅ evidencia validada en el servicio |
+| RF-007 | Registrar riesgos | ✅ |
+| RF-008 | Cambiar estados según flujo | ✅ los 8 estados; cerrado sólo pasa a evaluación |
+| RF-009 | Pausar y reactivar | ✅ |
+| RF-010 | Cierre formal | ✅ exige nota de cierre |
+| RF-011 | Relacionar con financiamiento | ⛔ depende de **M13**, que no existe |
+| RF-012 | Relacionar con indicadores y evidencias | ⛔ depende de **M10**, que es un esbozo |
+| RF-013 | Agrupar en portafolios | ⛔ P2, no empezado |
+
+**RF-003 merece su propio párrafo.** La tabla `project_organization` existía con
+su política RLS, y `agregarMiembro` consultaba las co-ejecutoras desde el primer
+commit de M05. Lo que no existía era **nadie que escribiera en ella**: ninguna
+ruta, ningún servicio. El conjunto de organizaciones permitidas nunca crecía más
+allá de la dueña, así que esa rama estaba **muerta en producción** y sólo se
+ejercitaba con un `tx` falso en una prueba unitaria. Hoy se recorre por HTTP:
+antes de sumar Agrícola su gente da 400; se suma como co-ejecutora; la misma
+llamada da 201.
+
+Y el mismo hueco tenía una segunda mitad en la pantalla: el selector de personas
+usaba `/admin/memberships`, que devuelve sólo la organización **activa**, así que
+esa rama tampoco era alcanzable por una persona —sólo por `curl`—. **Un permiso
+que ninguna pantalla puede ejercer es un permiso que no existe.**
 
 ---
 
