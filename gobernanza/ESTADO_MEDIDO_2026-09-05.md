@@ -323,3 +323,171 @@ veces no se dio cuenta, y esas cinco son lo que de verdad se aprendió:
    la lee nadie; el registro avisa por consola si sigue puesta.
 6. **Firmar o rechazar `CR-VT-0001`.**
 7. Las cinco decisiones de `DECISIONES_PENDIENTES_2026-09-05.md`.
+
+---
+
+# Segunda parte del 05-09-2026 — la etapa 7 existe, y lo que encontró
+
+Lo anterior sigue vigente salvo una cifra, corregida abajo. Esto se añade porque
+cambió lo que se puede *comprobar*, que no es lo mismo que lo que se ha escrito.
+
+## 1. Se levantó el bloqueo que impedía mirar
+
+Las pantallas de M06, M07, M08, M11 y M13 se escribieron sin abrirlas nunca:
+entrar exige sesión y la única puerta era `AUTH_DEV_LOGIN`, que es una escalada
+anónima reproducible. La salida no fue relajar la puerta.
+
+`apps/api/src/tools/acunar-sesion.ts` acuña la sesión **por fuera** de la
+aplicación, desde una herramienta de línea de comandos que no tiene ruta HTTP.
+Escribe por `SessionService.registerFixture` —no por un `INSERT` a mano, que
+duplicaría el hash del sid y ese duplicado ya dejó ocho suites en rojo una vez—,
+resuelve la membresía **activa** de esa persona en esa organización, y se niega
+a dar un contexto que la aplicación negaría.
+
+Tiene tres pruebas escritas antes que el código, y el sabotaje encontró que una
+era vacua: con la guarda de producción borrada seguía verde, porque
+`registerFixture` también se niega en producción y su mensaje también dice
+«producción». Medía la guarda de otro. Ahora mide lo que la guarda existe para
+conseguir: en producción, **cero consultas a la base**.
+
+## 2. La etapa 7, que llevaba desde el diseño sin existir
+
+`scripts/verificacion-autoritativa.sh` construye la base desde cero, corre las
+diez suites SQL, la suite de la aplicación, los tipos, el lint y el build. El
+YAML de GitHub Actions **lo invoca** en vez de repetir sus pasos, que es lo que
+permite probarlo antes de subirlo:
+
+    docker run -d --name vt_ci_pg -e POSTGRES_PASSWORD=vt_password_dev -p 55433:5432 postgres:18-alpine
+    PSQL_BIN="docker exec -i vt_ci_pg psql" PGPORT_APP=55433 bash scripts/verificacion-autoritativa.sh
+
+**Corrección a la sección anterior de este documento.** Donde decía «58 tablas»
+hay **57 tablas y 2 vistas**. 57 sale de `pg_tables`; 59 de
+`information_schema.tables`, que suma las vistas. 58 no es ninguno de los dos.
+
+Lo que encontró la primera corrida contra un PostgreSQL recién nacido:
+
+| Qué | Consecuencia |
+|---|---|
+| Los tenants de prueba chocan por clave única con los datos de desarrollo | No pueden compartir base; el README daba por hecho que sí |
+| Sembrarlos como `vt_migrator` es rechazado por `FORCE ROW LEVEL SECURITY` | **El modo documentado para la suite cross-tenant no funciona**, y la regla 5 del README la declara condición de merge |
+| Las nueve suites de módulo usan los datos de desarrollo, no los tenants | Son dos bases distintas, no una |
+| Con base compartida el resultado depende del orden | m12 daba 6/6 recién clonada y 5/6 como quinta de la fila |
+
+Y la de método, que es la que más importa: **sólo `cross-tenant.sql` imprime
+veredicto.** Las otras nueve rotulan bloques y llevan `ON_ERROR_STOP off` porque
+atacan la base esperando rechazos, así que `psql` termina en 0 pase lo que pase.
+En CI habrían estado siempre en verde sin comprobar nada.
+`scripts/juzgar-suite-sql.mjs` lee la convención que ya existía y devuelve un
+código de salida de verdad.
+
+Su primera versión ubicaba los errores por el orden del texto sobre `2>&1`, que
+es una carrera entre stdout —en bloques cuando es tubería— y stderr —sin
+buffer—. Cinco corridas de la misma suite contra bases idénticas dieron 7/7,
+5/7, 6/7, 7/7, 7/7, y reportó dos defectos en M06 que no existen. Ahora ubica por
+el número de línea que psql pone delante: seis corridas, 7/7 las seis.
+
+## 3. Lo que la puerta mide hoy, con el clúster vacío
+
+    23 migraciones · 57 tablas y 2 vistas · 10 suites SQL en verde
+    fronteras ADR-001 ok · contraste AA ok · build del front ok
+    51 pruebas de navegador en verde
+    tests del API: 5 en rojo y 35 saltados
+
+**Los cinco en rojo son el hallazgo que justifica la etapa entera.** La suite del
+API pasa completa —544 tests— sobre la base acumulada de esta máquina, y sobre
+una construida desde las migraciones y el seed falla cinco y salta treinta y
+cinco. Reproducido en dos corridas con la base reconstruida entre medias:
+
+- `spec-acceptance` S-006 · VT-M12-RF-004/005 — «la llamada buena tiene que dejar
+  fila: expected undefined to be defined»
+- `practicas-http` · M07 RF-006 «VER y DECIDIR son cosas distintas»
+- `practicas-http` · M07 RF-005 «no se postula fuera de plazo»
+- `capacidades-http` · M02 RF-005 «validar sella quién y cuándo»
+- `proyectos-esquema` · M05 «un proyecto de otra organización no se ve»
+
+## 4. La matriz de aceptación de VS-01 era teatro, y ya no
+
+`vs01-aceptacion.spec.ts` era el **único** archivo que `testMatch` dejaba correr:
+la puerta T-QA de interfaz entera. Su `loginAs` esperaba un botón «Ingresar con
+Google» —el de la pantalla dice «Entrar», y además es un enlace—, así que los
+tres tests fallaban en la primera aserción; y de haber pasado, la línea siguiente
+era `test.skip(true, …)`.
+
+Reescrita sobre sesiones reales, recorre lo que promete
+`MATRIZ_ACEPTACION_VS01.md`. Incluye a **la misma María en sus dos contextos**,
+porque sin el segundo un fallo de aislamiento y un «esta organización no tiene
+datos» se ven igual. Saboteada por la entrada: se pone en rojo.
+
+## 5. El barrido de los cuatro módulos: 17 defectos confirmados
+
+Cuatro agentes, cada uno en una organización distinta para que RLS los aislara,
+recorrieron M06, M08, M12 y M13 en navegador contra PostgreSQL real. Cada defecto
+lo intentó refutar después alguien que no lo había encontrado: **17 confirmados,
+1 dudoso, 1 refutado**. Dejaron cuatro specs, ya dentro de `testMatch`.
+
+**Bloqueante**
+
+- **M13 no puede arrancar.** El catálogo de convocatorias no se puede crear por
+  ninguna vía del producto: `vt_app_runtime` sólo tiene `GRANT SELECT` sobre
+  `funding_source`, y los únicos `INSERT` del repositorio están dentro de un
+  archivo de test. Sin catálogo, nada del módulo es alcanzable.
+
+**Mayores**
+
+- M06 · reactivar un convenio terminado responde **500**: `activarConvenio` es la
+  única de las tres transiciones que no mira el estado actual y deja reventar el
+  CHECK. Su gemela `terminarConvenio` ya responde 409 en el caso espejo.
+- M06 · el estado efectivo se calcula con el día **UTC** mientras el servidor y
+  el usuario están en Chile: entre las 20:00 y la medianoche, todos los días, un
+  convenio que vale hasta hoy se muestra «Vencido».
+- M08 · un resultado ya registrado **se sobrescribe en silencio**, la nota se
+  pierde y no queda evento de auditoría.
+- M08 · una organización publica al ecosistema una brecha que **señala a otra**,
+  y la señalada no tiene ninguna ruta para retirarla.
+- M08 · la pantalla ordena «marcarla como del ecosistema» y **no existe** ninguna
+  forma de hacerlo: ni endpoint ni botón.
+- M08 · el grupo de brechas es de sólo escritura: no se puede ver qué contiene ni
+  sacar nada de él.
+- M12 · la IA se dispara con `need.view`, que satisface **cualquier membresía
+  activa**, aunque la pantalla sólo se la ofrezca al gestor institucional.
+- M12 · el kill switch sólo entiende la palabra exacta `true`: con `1`, `TRUE` o
+  `yes` la IA sigue encendida y nadie avisa.
+- M13 · la pantalla de financiamiento es de **sólo lectura**: ninguna acción del
+  módulo tiene interfaz.
+- M13 · marcar un ítem de checklist inexistente responde **500** en vez de 404.
+- M13 · RF-013 es de sólo escritura: se pueden sumar partes a una postulación y
+  nada las puede leer.
+
+**Menores** — cabecera de demo alcanzable en la ruta de producción de IA; un
+fallo del proveedor que no queda registrado; `completedOn` inválido con 500 en
+vez de 400; la brecha nunca deja fijar a cuántas personas afecta y muestra «1
+personas»; el historial pinta los eventos en crudo («FundingPrescreenRecorded»);
+fechas desplazadas un día al oeste de la zona del API.
+
+## 6. El patrón, que vale más que la lista
+
+Requisito tras requisito, en los cuatro módulos, la forma es la misma: **el API y
+la base están hechos y la pantalla no llega.** M06 RF-002 y RF-005 existen sólo
+en el API —desde `/agreements` no se puede añadir una parte ni enlazar un
+proyecto—; M06 RF-004 sólo en el DDL; M08 RF-004 tiene búsqueda con
+`to_tsvector` en español y la pantalla nunca manda el parámetro; M08 RF-005 no
+existe en el front; M12 RF-005 guarda el gasto y `listarInteracciones` no lo
+llama nadie —hoy el consumo sólo se ve con `psql`—; en M13, once de trece RF
+tienen API y ninguno tiene interfaz.
+
+Eso cambia lo que significa «terminar»: **lo que falta no es back-end, es
+producto.** Un requisito que sólo se puede ejercer con `curl` no está entregado.
+
+De los tres RF ausentes de M12, **RF-003 (configurar agentes por función) es el
+único sin dependencia externa**, y hay un plan de seis pasos medido para
+cerrarlo. RF-008 necesita un conjunto dorado que sólo puede venir del cliente
+—un fixture generado por nosotros no es oráculo—, y RF-009 necesita un segundo
+proveedor real.
+
+## 7. Lo que sigue bloqueado en el dueño
+
+Sin cambios respecto a la lista anterior: rotar las credenciales que viajaron por
+WhatsApp, comprobar `AUTH_DEV_LOGIN` en Railway y Vercel, registrar el callback
+en Google Cloud Console, romper el bucle del dominio, renombrar
+`VT_AI_PROVIDER`, firmar o rechazar `CR-VT-0001` y las cinco decisiones de
+producto. Y una nueva: **empujar la rama**, que sigue sin subir.
