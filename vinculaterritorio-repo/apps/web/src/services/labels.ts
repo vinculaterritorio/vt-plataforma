@@ -394,3 +394,34 @@ const INTERNSHIP_APPLICATION_STATUS_LABEL: Record<string, string> = {
 export function applicationStatusM07Label(s: string): string {
   return INTERNSHIP_APPLICATION_STATUS_LABEL[s] ?? s;
 }
+
+// ----------------------------------------------------------------- M11
+// El repositorio de conocimiento. `provenanceLabel` traduce la procedencia a lo
+// que una persona reconoce: la columna dice «project», la pantalla dice
+// «proyecto», y quien lee no tiene que saber cómo está hecho por dentro.
+const KNOWLEDGE_KIND: Record<string, string> = {
+  informe: 'Informe',
+  metodologia: 'Metodología',
+  dato: 'Conjunto de datos',
+  leccion: 'Lección aprendida',
+  publicacion: 'Publicación',
+  otro: 'Otro',
+};
+
+const KNOWLEDGE_STATUS: Record<string, string> = {
+  borrador: 'Borrador',
+  publicado: 'Publicado',
+  retirado: 'Retirado',
+};
+
+const PROVENANCE: Record<string, string> = {
+  project: 'Del proyecto',
+  challenge: 'Del desafío',
+  need: 'De la necesidad',
+  meeting: 'De la reunión',
+  externo: 'De fuera',
+};
+
+export const knowledgeKindLabel = (k: string): string => KNOWLEDGE_KIND[k] ?? k;
+export const knowledgeStatusLabel = (s: string): string => KNOWLEDGE_STATUS[s] ?? s;
+export const provenanceLabel = (s: string): string => PROVENANCE[s] ?? s;
