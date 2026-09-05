@@ -299,3 +299,302 @@ export const agregarMiembro = async (
       detail: { membershipId },
     });
   });
+
+// ═══════════════════════════════════════════ hitos, entregables y riesgos ═══
+//
+// Los tres cuelgan de un proyecto y comparten la misma comprobación: el padre
+// tiene que ser visible en el tenant. RLS lo escondería al leer, pero un INSERT
+// con un `project_id` ajeno fallaría por la política con un error del driver, y
+// el contrato pide 404 indistinguible, no un 500 con SQL dentro.
+//
+// NO se impide añadir hijos a un proyecto cerrado. Podría parecer razonable,
+// pero el spec congelado no lo dice, y ya se decidió no inventar reglas de
+// producto desde el servicio. Queda escrito para que su ausencia no se lea como
+// un descuido.
+
+export const PROBABILIDADES = ["baja", "media", "alta"] as const;
+export const IMPACTOS = ["bajo", "medio", "alto"] as const;
+export const ESTADOS_DE_RIESGO = ["abierto", "mitigado", "materializado", "cerrado"] as const;
+
+export interface HitoInput {
+  title?: string;
+  plannedOn?: string;
+}
+export interface EntregableInput {
+  title?: string;
+  description?: string;
+}
+export interface RiesgoInput {
+  description?: string;
+  likelihood?: string;
+  impact?: string;
+  mitigation?: string;
+}
+
+/** Proyecto visible o 404. Se usa antes de crear cualquier hijo. */
+const exigirProyecto = async (t: Tx, projectId: string): Promise<Row> =>
+  (await leerProyecto(t, projectId)) ?? noEncontrado();
+
+/** RF-005. `planned_on` es lo comprometido; `met_on`, lo ocurrido. */
+export const crearHito = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+  input: HitoInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const title = String(input.title ?? "").trim();
+    if (!title) validacion("El hito necesita un título.");
+    if (!input.plannedOn) {
+      validacion("El hito necesita la fecha en la que se compromete.");
+    }
+    await exigirProyecto(t, projectId);
+
+    const fila = rows(
+      await t.query(
+        `INSERT INTO milestone (project_id, organization_id, title, planned_on)
+         VALUES ($1, $2, $3, $4) RETURNING *`,
+        [projectId, ctx.organizationId, title, input.plannedOn],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "MilestoneCreated",
+      subjectType: "project",
+      subjectId: projectId,
+    });
+    return fila!;
+  });
+
+/**
+ * Cumplir NO pisa `planned_on`. Si lo hiciera, el indicador «proyectos con hitos
+ * al día» (§34 del documento) diría que todo se cumplió a tiempo, siempre.
+ */
+export const cumplirHito = async (
+  tx: Tx,
+  ctx: RequestContext,
+  hitoId: string,
+  metOn?: string,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const actual = rows(await t.query(`SELECT * FROM milestone WHERE id = $1`, [hitoId]))[0];
+    if (!actual) {
+      throw new DomainError(ErrorCodes.NOT_FOUND, "Ese hito no existe o no está disponible.");
+    }
+    if (actual.met_on != null) {
+      throw new DomainError(ErrorCodes.CONFLICT, "Ese hito ya está cumplido.");
+    }
+
+    const fila = rows(
+      await t.query(
+        `UPDATE milestone SET met_on = COALESCE($2::date, CURRENT_DATE) WHERE id = $1 RETURNING *`,
+        [hitoId, metOn ?? null],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "MilestoneMet",
+      subjectType: "project",
+      subjectId: String(actual.project_id ?? ""),
+    });
+    return fila!;
+  });
+
+export const listarHitos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await exigirProyecto(t, projectId);
+    return rows(
+      await t.query(`SELECT * FROM milestone WHERE project_id = $1 ORDER BY planned_on`, [
+        projectId,
+      ]),
+    );
+  });
+
+/** RF-006. Nacen pendientes: la fecha de entrega la pone entregar, no crear. */
+export const crearEntregable = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+  input: EntregableInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const title = String(input.title ?? "").trim();
+    if (!title) validacion("El entregable necesita un título.");
+    await exigirProyecto(t, projectId);
+
+    const fila = rows(
+      await t.query(
+        `INSERT INTO deliverable (project_id, organization_id, title, description)
+         VALUES ($1, $2, $3, $4) RETURNING *`,
+        [projectId, ctx.organizationId, title, input.description ?? null],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "DeliverableCreated",
+      subjectType: "project",
+      subjectId: projectId,
+    });
+    return fila!;
+  });
+
+/**
+ * La evidencia se comprueba VISIBLE en el tenant, y esto no es redundante con la
+ * clave foránea: medido el 05-09-2026, un `file_asset` de otra organización es
+ * invisible al leer -0 filas bajo RLS- y aun así el INSERT que lo enlaza pasa,
+ * porque las comprobaciones de integridad referencial de PostgreSQL no atraviesan
+ * RLS. Sin esta consulta quedaría una referencia cruzada entre tenants.
+ */
+export const entregarEntregable = async (
+  tx: Tx,
+  ctx: RequestContext,
+  entregableId: string,
+  evidenceFileId?: string,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const actual = rows(await t.query(`SELECT * FROM deliverable WHERE id = $1`, [entregableId]))[0];
+    if (!actual) {
+      throw new DomainError(
+        ErrorCodes.NOT_FOUND,
+        "Ese entregable no existe o no está disponible.",
+      );
+    }
+    if (actual.status === "entregado") {
+      throw new DomainError(ErrorCodes.CONFLICT, "Ese entregable ya fue entregado.");
+    }
+
+    if (evidenceFileId) {
+      const visible = rows(
+        await t.query(`SELECT 1 FROM file_asset WHERE id = $1`, [evidenceFileId]),
+      );
+      if (visible.length === 0) {
+        throw new DomainError(
+          ErrorCodes.NOT_FOUND,
+          "Esa evidencia no existe o no está disponible.",
+        );
+      }
+    }
+
+    const fila = rows(
+      await t.query(
+        `UPDATE deliverable
+            SET status = $2, delivered_at = now(),
+                evidence_file_id = COALESCE($3, evidence_file_id)
+          WHERE id = $1
+        RETURNING *`,
+        [entregableId, "entregado", evidenceFileId ?? null],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "DeliverableDelivered",
+      subjectType: "project",
+      subjectId: String(actual.project_id ?? ""),
+    });
+    return fila!;
+  });
+
+export const listarEntregables = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await exigirProyecto(t, projectId);
+    return rows(
+      await t.query(`SELECT * FROM deliverable WHERE project_id = $1 ORDER BY created_at`, [
+        projectId,
+      ]),
+    );
+  });
+
+/** RF-007. Sin enunciado no hay riesgo: uno que no se escribe no se mitiga. */
+export const registrarRiesgo = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+  input: RiesgoInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const description = String(input.description ?? "").trim();
+    if (!description) validacion("El riesgo necesita una descripción.");
+    if (!(PROBABILIDADES as readonly string[]).includes(String(input.likelihood))) {
+      validacion(`Probabilidad inválida. Válidas: ${PROBABILIDADES.join(", ")}.`);
+    }
+    if (!(IMPACTOS as readonly string[]).includes(String(input.impact))) {
+      validacion(`Impacto inválido. Válidos: ${IMPACTOS.join(", ")}.`);
+    }
+    await exigirProyecto(t, projectId);
+
+    const fila = rows(
+      await t.query(
+        `INSERT INTO project_risk
+           (project_id, organization_id, description, likelihood, impact, mitigation)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        [
+          projectId,
+          ctx.organizationId,
+          description,
+          input.likelihood,
+          input.impact,
+          input.mitigation ?? null,
+        ],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "RiskRegistered",
+      subjectType: "project",
+      subjectId: projectId,
+    });
+    return fila!;
+  });
+
+export const cambiarEstadoRiesgo = async (
+  tx: Tx,
+  ctx: RequestContext,
+  riesgoId: string,
+  estado: string,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    if (!(ESTADOS_DE_RIESGO as readonly string[]).includes(estado)) {
+      validacion(`Estado de riesgo inválido. Válidos: ${ESTADOS_DE_RIESGO.join(", ")}.`);
+    }
+    const actual = rows(await t.query(`SELECT * FROM project_risk WHERE id = $1`, [riesgoId]))[0];
+    if (!actual) {
+      throw new DomainError(ErrorCodes.NOT_FOUND, "Ese riesgo no existe o no está disponible.");
+    }
+
+    const fila = rows(
+      await t.query(`UPDATE project_risk SET status = $2 WHERE id = $1 RETURNING *`, [
+        riesgoId,
+        estado,
+      ]),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "RiskStatusChanged",
+      subjectType: "project",
+      subjectId: String(actual.project_id ?? ""),
+      detail: { disposition: estado },
+    });
+    return fila!;
+  });
+
+export const listarRiesgos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await exigirProyecto(t, projectId);
+    return rows(
+      await t.query(`SELECT * FROM project_risk WHERE project_id = $1 ORDER BY created_at`, [
+        projectId,
+      ]),
+    );
+  });

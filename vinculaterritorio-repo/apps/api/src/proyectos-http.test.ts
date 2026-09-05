@@ -20,6 +20,7 @@ import {
   MEMBERSHIP_RODRIGO_AGRICOLA,
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
+  NEED_MIEL_AGRICOLA,
 } from "./mocks/mock-corpus";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
@@ -33,6 +34,7 @@ describe("M05: proyectos por HTTP", () => {
   let baseUrl: string;
   let migrador: Pool;
   const creados: string[] = [];
+  const evidencias: string[] = [];
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -48,6 +50,26 @@ describe("M05: proyectos por HTTP", () => {
     const res = await pedir("/projects", sid, { method: "POST", body: JSON.stringify(cuerpo) });
     if (res.status === 201) creados.push(((await res.clone().json()) as { id: string }).id);
     return res;
+  };
+
+  /** Sube un archivo como Agricola y devuelve su id. Sirve de evidencia ajena. */
+  const subirEvidenciaAgricola = async (): Promise<string> => {
+    const form = new FormData();
+    form.append(
+      "file",
+      new Blob([new Uint8Array(Buffer.from("evidencia de otra organizacion", "utf8"))], {
+        type: "text/plain",
+      }),
+      "evidencia-ajena.txt",
+    );
+    const res = await fetch(`${baseUrl}/api/v1/needs/${NEED_MIEL_AGRICOLA}/documents`, {
+      method: "POST",
+      headers: { cookie: `vt_sid=${SID_AGRICOLA}` },
+      body: form,
+    });
+    const id = ((await res.json()) as { id: string }).id;
+    evidencias.push(id);
+    return id;
   };
 
   beforeAll(async () => {
@@ -76,7 +98,12 @@ describe("M05: proyectos por HTTP", () => {
 
   afterAll(async () => {
     if (creados.length > 0) {
+      // CASCADE se lleva hitos, entregables y riesgos.
       await migrador.query(`DELETE FROM project WHERE id = ANY($1::uuid[])`, [creados]);
+    }
+    // Despues de los proyectos: un entregable referencia su evidencia.
+    if (evidencias.length > 0) {
+      await migrador.query(`DELETE FROM file_asset WHERE id = ANY($1::uuid[])`, [evidencias]);
     }
     await migrador.end();
     await app.close();
@@ -188,5 +215,179 @@ describe("M05: proyectos por HTTP", () => {
     // El endpoint sólo admite 'need' y 'challenge' como tipo: el historial de un
     // proyecto todavía no es consultable. Queda dicho aquí y no se finge.
     expect(hist.status).toBe(400);
+  });
+
+  it("un hito se cumple una vez: la segunda es 409 (RF-005)", async () => {
+    const p = (await (await crear(SID_UNACH, { title: "Con hitos" })).json()) as { id: string };
+
+    const creado = await pedir(`/projects/${p.id}/milestones`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ title: "Diagnostico entregado", plannedOn: "2026-10-15" }),
+    });
+    expect(creado.status).toBe(201);
+    const hito = (await creado.json()) as { id: string; plannedOn: string; metOn: string | null };
+    expect(hito.metOn, "un hito nace sin cumplir").toBeNull();
+
+    const cumplido = await pedir(`/milestones/${hito.id}/actions/meet`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ metOn: "2026-10-20" }),
+    });
+    expect(cumplido.status).toBe(200);
+    const tras = (await cumplido.json()) as { plannedOn: string; metOn: string };
+    expect(tras.metOn).toContain("2026-10-20");
+    expect(
+      tras.plannedOn,
+      "cumplir tarde no reescribe lo comprometido, o el indicador mentiria",
+    ).toContain("2026-10-15");
+
+    const otra = await pedir(`/milestones/${hito.id}/actions/meet`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(otra.status).toBe(409);
+  });
+
+  it("el hito de otra organizacion no se cumple desde aqui (RLS)", async () => {
+    const p = (await (await crear(SID_AGRICOLA, { title: "Hitos ajenos" })).json()) as {
+      id: string;
+    };
+    const hito = (await (
+      await pedir(`/projects/${p.id}/milestones`, SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ title: "Suyo", plannedOn: "2026-11-01" }),
+      })
+    ).json()) as { id: string };
+
+    const intruso = await pedir(`/milestones/${hito.id}/actions/meet`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(intruso.status).toBe(404);
+    // Y desde su propia organizacion si: si no, lo anterior pasaria por accidente.
+    const propio = await pedir(`/milestones/${hito.id}/actions/meet`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(propio.status).toBe(200);
+  });
+
+  it("un entregable no se entrega con evidencia de otro tenant (RF-006)", async () => {
+    // La comprobacion NO la hace la base: medido el 05-09-2026, el INSERT con un
+    // file_asset ajeno pasa porque las claves foraneas de PostgreSQL no atraviesan
+    // RLS. Por eso el archivo es real y de Agricola, no un uuid inventado: un uuid
+    // inventado daria 404 por no existir y el test pasaria sin probar nada.
+    const ajena = await subirEvidenciaAgricola();
+
+    const p = (await (await crear(SID_UNACH, { title: "Con entregables" })).json()) as {
+      id: string;
+    };
+    const ent = (await (
+      await pedir(`/projects/${p.id}/deliverables`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({ title: "Informe final" }),
+      })
+    ).json()) as { id: string; status: string; deliveredAt: string | null };
+    expect(ent.status).toBe("pendiente");
+    expect(ent.deliveredAt).toBeNull();
+
+    const conAjena = await pedir(`/deliverables/${ent.id}/actions/deliver`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ evidenceFileId: ajena }),
+    });
+    expect(conAjena.status, "la FK lo aceptaria; la regla vive en el servicio").toBe(404);
+
+    // Sin evidencia si se entrega: la evidencia es opcional, lo prohibido es la ajena.
+    const sinEvidencia = await pedir(`/deliverables/${ent.id}/actions/deliver`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(sinEvidencia.status).toBe(200);
+    const entregado = (await sinEvidencia.json()) as { status: string; deliveredAt: string };
+    expect(entregado.status).toBe("entregado");
+    expect(entregado.deliveredAt).toBeTruthy();
+
+    expect(
+      (
+        await pedir(`/deliverables/${ent.id}/actions/deliver`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({}),
+        })
+      ).status,
+    ).toBe(409);
+  });
+
+  it("y con evidencia propia si queda enlazada (RF-006)", async () => {
+    const p = (await (await crear(SID_AGRICOLA, { title: "Con evidencia propia" })).json()) as {
+      id: string;
+    };
+    const propia = await subirEvidenciaAgricola();
+    const ent = (await (
+      await pedir(`/projects/${p.id}/deliverables`, SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ title: "Con respaldo" }),
+      })
+    ).json()) as { id: string };
+
+    const res = await pedir(`/deliverables/${ent.id}/actions/deliver`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({ evidenceFileId: propia }),
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { evidenceFileId: string }).evidenceFileId).toBe(propia);
+  });
+
+  it("un riesgo se registra, se materializa y se lista (RF-007)", async () => {
+    const p = (await (await crear(SID_UNACH, { title: "Con riesgos" })).json()) as { id: string };
+
+    const malo = await pedir(`/projects/${p.id}/risks`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ description: "d", likelihood: "altisima", impact: "alto" }),
+    });
+    expect(malo.status, "una probabilidad inventada es 400, no una fila con basura").toBe(400);
+
+    const bueno = await pedir(`/projects/${p.id}/risks`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        description: "La contraparte municipal cambia tras la eleccion.",
+        likelihood: "media",
+        impact: "alto",
+        mitigation: "Convenio firmado a nivel de institucion, no de persona.",
+      }),
+    });
+    expect(bueno.status).toBe(201);
+    const riesgo = (await bueno.json()) as { id: string; status: string };
+    expect(riesgo.status).toBe("abierto");
+
+    const cambio = await pedir(`/risks/${riesgo.id}/status`, SID_UNACH, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "materializado" }),
+    });
+    expect(cambio.status).toBe(200);
+    expect(((await cambio.json()) as { status: string }).status).toBe("materializado");
+
+    const lista = (await (await pedir(`/projects/${p.id}/risks`, SID_UNACH)).json()) as {
+      id: string;
+    }[];
+    expect(lista.map((r) => r.id)).toContain(riesgo.id);
+  });
+
+  it("los hijos de un proyecto ajeno no se listan (RLS)", async () => {
+    const ajeno = (await (await crear(SID_AGRICOLA, { title: "Ajeno con hijos" })).json()) as {
+      id: string;
+    };
+    for (const coleccion of ["milestones", "deliverables", "risks"]) {
+      expect(
+        (await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_UNACH)).status,
+        `${coleccion} de otra organizacion`,
+      ).toBe(404);
+      expect((await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_AGRICOLA)).status).toBe(200);
+    }
+  });
+
+  it("las rutas de hijos tambien exigen contexto activo", async () => {
+    for (const ruta of ["/milestones/x/actions/meet", "/deliverables/x/actions/deliver"]) {
+      const res = await pedir(ruta, SID_SIN_CONTEXTO, { method: "POST", body: "{}" });
+      expect(res.status, ruta).toBe(403);
+    }
   });
 });

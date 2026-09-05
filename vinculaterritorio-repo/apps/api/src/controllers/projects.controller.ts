@@ -40,6 +40,37 @@ const comoProyecto = (fila: Row) => ({
   updatedAt: fila.updated_at,
 });
 
+const comoHito = (fila: Row) => ({
+  id: fila.id,
+  projectId: fila.project_id,
+  title: fila.title,
+  plannedOn: fila.planned_on,
+  metOn: fila.met_on ?? null,
+  createdAt: fila.created_at,
+});
+
+const comoEntregable = (fila: Row) => ({
+  id: fila.id,
+  projectId: fila.project_id,
+  title: fila.title,
+  description: fila.description ?? null,
+  status: fila.status,
+  deliveredAt: fila.delivered_at ?? null,
+  evidenceFileId: fila.evidence_file_id ?? null,
+  createdAt: fila.created_at,
+});
+
+const comoRiesgo = (fila: Row) => ({
+  id: fila.id,
+  projectId: fila.project_id,
+  description: fila.description,
+  likelihood: fila.likelihood,
+  impact: fila.impact,
+  mitigation: fila.mitigation ?? null,
+  status: fila.status,
+  createdAt: fila.created_at,
+});
+
 @Controller("projects")
 export class ProjectsController {
   /** RF-001 y RF-002: desde un desafío o por otra ruta autorizada. */
@@ -137,4 +168,145 @@ export class ProjectsController {
     );
     return { ok: true };
   }
+
+  // ── hitos, entregables y riesgos ──────────────────────────────────────────
+  // Sólo las colecciones cuelgan del proyecto. Las acciones sobre un hijo viven
+  // en `ProjectItemsController`, junto al recurso que modifican.
+
+  /** RF-005. */
+  @Post(":id/milestones")
+  @HttpCode(201)
+  @RequirePolicy("project.update")
+  async crearHito(
+    @Param("id") id: string,
+    @Body() body: projectService.HitoInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoHito(
+      await enTransaccion((tx) => projectService.crearHito(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Get(":id/milestones")
+  @RequirePolicy("project.view")
+  async listarHitos(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return (await enTransaccion((tx) => projectService.listarHitos(tx, ctx, id))).map(comoHito);
+  }
+
+  /** RF-006. */
+  @Post(":id/deliverables")
+  @HttpCode(201)
+  @RequirePolicy("project.update")
+  async crearEntregable(
+    @Param("id") id: string,
+    @Body() body: projectService.EntregableInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoEntregable(
+      await enTransaccion((tx) => projectService.crearEntregable(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Get(":id/deliverables")
+  @RequirePolicy("project.view")
+  async listarEntregables(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return (await enTransaccion((tx) => projectService.listarEntregables(tx, ctx, id))).map(
+      comoEntregable,
+    );
+  }
+
+  /** RF-007. */
+  @Post(":id/risks")
+  @HttpCode(201)
+  @RequirePolicy("project.update")
+  async registrarRiesgo(
+    @Param("id") id: string,
+    @Body() body: projectService.RiesgoInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoRiesgo(
+      await enTransaccion((tx) => projectService.registrarRiesgo(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Get(":id/risks")
+  @RequirePolicy("project.view")
+  async listarRiesgos(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return (await enTransaccion((tx) => projectService.listarRiesgos(tx, ctx, id))).map(comoRiesgo);
+  }
 }
+
+/**
+ * Acciones sobre un hito, un entregable o un riesgo concretos.
+ *
+ * Van fuera de `/projects/:id/` a propósito: el servicio los localiza por su
+ * propio identificador y RLS ya los acota al tenant, así que un prefijo con el
+ * proyecto sería decorativo — y una URL decorativa es una URL que puede mentir.
+ * Nadie compararía que el hito del cuerpo pertenece al proyecto de la ruta.
+ */
+@Controller()
+export class ProjectItemsController {
+  /** RF-005. Cumplir sella `met_on`; `planned_on` no se toca. */
+  @Post("milestones/:id/actions/meet")
+  @HttpCode(200)
+  @RequirePolicy("project.update")
+  async cumplirHito(
+    @Param("id") id: string,
+    @Body() body: { metOn?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoHito(
+      await enTransaccion((tx) => projectService.cumplirHito(tx, ctx, id, body?.metOn)),
+    );
+  }
+
+  /** RF-006. La evidencia se comprueba visible: la clave foránea no la filtra. */
+  @Post("deliverables/:id/actions/deliver")
+  @HttpCode(200)
+  @RequirePolicy("project.update")
+  async entregar(
+    @Param("id") id: string,
+    @Body() body: { evidenceFileId?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoEntregable(
+      await enTransaccion((tx) =>
+        projectService.entregarEntregable(tx, ctx, id, body?.evidenceFileId),
+      ),
+    );
+  }
+
+  /** RF-007. Mitigar, materializar y cerrar son este mismo cambio. */
+  @Patch("risks/:id/status")
+  @RequirePolicy("project.update")
+  async cambiarEstadoRiesgo(
+    @Param("id") id: string,
+    @Body() body: { status?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoRiesgo(
+      await enTransaccion((tx) =>
+        projectService.cambiarEstadoRiesgo(tx, ctx, id, String(body?.status ?? "")),
+      ),
+    );
+  }
+}
+
