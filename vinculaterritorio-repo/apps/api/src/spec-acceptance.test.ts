@@ -519,6 +519,38 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(saved.status).toBe(200);
     });
 
+    it("VT-M12-RF-004/005: las dos llamadas quedan registradas, y la caída SIN consumo", async () => {
+      // Proveedor y modelo ya se anotaban en el historial. El consumo no, y sin
+      // él el registro no responde a lo único que un registro de consumo debe
+      // responder: si conviene seguir usando este proveedor.
+      //
+      // Los dos tests anteriores hicieron una llamada buena y una caída. Aquí se
+      // comprueba que las dos dejaron fila, y que la de la caída tiene los
+      // tokens en NULL —«no lo sabemos»— y no en cero.
+      const migradorIa = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+      try {
+        const { rows } = await migradorIa.query(
+          `SELECT outcome, provider, total_tokens, latency_ms
+             FROM ai_interaction
+            WHERE subject_id = $1
+            ORDER BY created_at ASC`,
+          [iaNeedId],
+        );
+        const ok = rows.find((r: any) => r.outcome === "ok");
+        const caida = rows.find((r: any) => r.outcome === "no_disponible");
+
+        expect(ok, "la llamada buena tiene que dejar fila").toBeDefined();
+        expect(ok.provider).toBe("mock");
+        expect(Number(ok.latency_ms)).toBeGreaterThanOrEqual(0);
+
+        expect(caida, "la caida tambien es una interaccion").toBeDefined();
+        // NULL, no 0: el mock no consume y el proveedor caído no lo dijo.
+        expect(caida.total_tokens).toBeNull();
+      } finally {
+        await migradorIa.end();
+      }
+    });
+
     it("S-006/UI-06 (VT-TST-VS01-007): apply applied_edited persiste el finalText; original_text byte a byte intacto; auditoría performed_by_ai=true con detail sin texto libre", async () => {
       const FINAL = `Síntesis editada por la persona antes de aplicar (${RUN}-editado).`;
       const res = await post(`/needs/${iaNeedId}/actions/apply-suggestion`, SID_RODRIGO, {

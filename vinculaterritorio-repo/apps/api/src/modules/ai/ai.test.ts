@@ -25,12 +25,13 @@ const ENTRADA = {
   territory: "Ñuble",
 };
 
-function respuestaDeGemini(objeto: unknown) {
+function respuestaDeGemini(objeto: unknown, uso?: Record<string, number>) {
   return {
     ok: true,
     status: 200,
     json: async () => ({
       candidates: [{ content: { parts: [{ text: JSON.stringify(objeto) }] } }],
+      ...(uso ? { usageMetadata: uso } : {}),
     }),
   } as unknown as Response;
 }
@@ -107,6 +108,32 @@ describe("S-006 · adaptador de Gemini", () => {
     expect(cabeceras["x-goog-api-key"]).toBe("clave-de-prueba");
     expect(urlLlamada).not.toContain("clave-de-prueba");
     expect(urlLlamada).toContain("gemini-2.5-flash-lite:generateContent");
+  });
+
+  it("recoge cuánto consumió, que es la mitad de RF-005 que faltaba", async () => {
+    // Proveedor y modelo ya se registraban; el consumo no, y sin él no hay
+    // forma de saber qué cuesta la asistencia. Los nombres son los de Gemini
+    // —`promptTokenCount`, `candidatesTokenCount`— y se traducen aquí, que es
+    // el único sitio que debe conocerlos.
+    vi.stubGlobal("fetch", async () =>
+      respuestaDeGemini(
+        { suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] },
+        { promptTokenCount: 812, candidatesTokenCount: 143, totalTokenCount: 955 },
+      ),
+    );
+
+    const { usage } = await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
+    expect(usage).toEqual({ promptTokens: 812, outputTokens: 143, totalTokens: 955 });
+  });
+
+  it("y si el proveedor no lo dice, no se inventa un número", async () => {
+    // Un cero pasaría por «no consumió», que es distinto de «no lo sabemos».
+    vi.stubGlobal("fetch", async () =>
+      respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] }),
+    );
+
+    const { usage } = await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
+    expect(usage).toBeUndefined();
   });
 
   it("numera las sugerencias por su cuenta: el identificador no lo pone el modelo", async () => {

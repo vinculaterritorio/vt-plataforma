@@ -36,11 +36,28 @@ export interface Sugerencia {
   text: string;
 }
 
+/**
+ * Cuánto costó la llamada, en las unidades del proveedor. VT-M12-RF-005 pide
+ * «proveedor, modelo y consumo», y las tres se registran juntas o el registro no
+ * sirve para decidir nada.
+ *
+ * Es opcional a propósito: hay proveedores —el mock, sin ir más lejos— que no
+ * consumen nada, y otros que no lo declaran. Ausente significa «no lo sabemos»,
+ * que es distinto de cero.
+ */
+export interface ConsumoDelModelo {
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
 export interface ResultadoDeEstructuracion {
   suggestions: Sugerencia[];
   /** Para linaje: qué produjo esto. Códigos estables, nunca texto libre. */
   provider: string;
   model: string;
+  /** RF-005. Ausente = el proveedor no lo dijo; nunca un cero inventado. */
+  usage?: ConsumoDelModelo;
 }
 
 export class AiNoDisponible extends Error {

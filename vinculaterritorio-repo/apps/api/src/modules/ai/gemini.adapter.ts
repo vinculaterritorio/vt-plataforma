@@ -158,6 +158,11 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
 
     const cuerpo = (await respuesta.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        totalTokenCount?: number;
+      };
     };
     const crudo = cuerpo.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!crudo) throw new AiNoDisponible("el proveedor respondió sin contenido");
@@ -181,6 +186,25 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
 
     if (suggestions.length === 0) throw new AiNoDisponible("el proveedor no devolvió sugerencias");
 
-    return { suggestions, provider: this.provider, model: this.model };
+    // RF-005. Los nombres son los de Gemini y se traducen AQUI: es el unico
+    // sitio del sistema que debe conocerlos. Si el proveedor no los manda, no
+    // se inventa un cero —«no consumio» y «no lo sabemos» no son lo mismo—.
+    const um = cuerpo.usageMetadata;
+    const usage =
+      um && typeof um.promptTokenCount === "number"
+        ? {
+            promptTokens: um.promptTokenCount,
+            outputTokens: um.candidatesTokenCount ?? 0,
+            totalTokens:
+              um.totalTokenCount ?? um.promptTokenCount + (um.candidatesTokenCount ?? 0),
+          }
+        : undefined;
+
+    return {
+      suggestions,
+      provider: this.provider,
+      model: this.model,
+      ...(usage ? { usage } : {}),
+    };
   }
 }

@@ -28,7 +28,12 @@ import { Request } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion, hayBaseDeDatos } from "../db/pool";
-import { AiNoDisponible, obtenerAsistente, type AdjuntoDeEstructuracion } from "../modules/ai";
+import {
+  AiNoDisponible,
+  obtenerAsistente,
+  registrarInteraccion,
+  type AdjuntoDeEstructuracion,
+} from "../modules/ai";
 import { RequirePolicy } from "../guards/policy.guard";
 import {
   listNeedDocumentsWithContent,
@@ -193,10 +198,17 @@ export class NeedsController {
 
     const iaCaidaSimulada = req.headers["x-demo-ia-caida"] === "1";
 
+    // RF-005 pide proveedor, modelo y CONSUMO. El reloj arranca aqui porque la
+    // latencia forma parte de lo que cuesta una llamada: veinte segundos de
+    // espera son un coste aunque no gasten un token.
+    const empezo = Date.now();
+    let asistenteUsado: { provider: string; model: string } | null = null;
+
     try {
       if (iaCaidaSimulada) throw new AiNoDisponible("caída simulada para pruebas");
 
       const asistente = obtenerAsistente();
+      asistenteUsado = { provider: asistente.provider, model: asistente.model };
       // Contexto mínimo: texto + adjuntos de ESTA necesidad (VT-AI-PRIV-001).
       const resultado = await asistente.estructurar({
         title: String(necesidad.title ?? ""),
@@ -213,6 +225,21 @@ export class NeedsController {
         }),
       );
 
+      // RF-004 y RF-005. Que no se pueda anotar el gasto no es razon para
+      // negarle la ayuda a quien la pidio: se avisa y se sigue.
+      await enTransaccion((tx) =>
+        registrarInteraccion(tx, ctx, {
+          purpose: "estructurar_necesidad",
+          subjectType: "need",
+          subjectId: id,
+          provider: resultado.provider,
+          model: resultado.model,
+          outcome: "ok",
+          usage: resultado.usage,
+          latencyMs: Date.now() - empezo,
+        }),
+      ).catch((e) => console.warn("[ia] no se pudo registrar el consumo:", (e as Error).message));
+
       return { suggestions: resultado.suggestions };
     } catch (error) {
       if (!(error instanceof AiNoDisponible)) throw error;
@@ -224,6 +251,22 @@ export class NeedsController {
           outcomeCode: "VT_AI_PROVIDER_UNAVAILABLE",
         }),
       );
+
+      // Una caida tambien es una interaccion, y sin consumo CONOCIDO: los
+      // tokens van a NULL, que no es lo mismo que cero. Si el proveedor ni
+      // siquiera se pudo construir, se anota como «desconocido» en vez de
+      // callarse la llamada.
+      await enTransaccion((tx) =>
+        registrarInteraccion(tx, ctx, {
+          purpose: "estructurar_necesidad",
+          subjectType: "need",
+          subjectId: id,
+          provider: asistenteUsado?.provider ?? "desconocido",
+          model: asistenteUsado?.model ?? "desconocido",
+          outcome: "no_disponible",
+          latencyMs: Date.now() - empezo,
+        }),
+      ).catch((e) => console.warn("[ia] no se pudo registrar la caida:", (e as Error).message));
 
       // Qué pasó y qué hacer. La indisponibilidad de la IA no impide guardar
       // (ADR-006, VT-AI-ARCH-003), y el texto lo dice.
