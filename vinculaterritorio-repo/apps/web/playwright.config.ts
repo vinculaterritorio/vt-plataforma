@@ -2,17 +2,17 @@ import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
 
 /**
- * T-QA: un solo spec de aceptación (Chromium). Los e2e org-andes / 400 / {total,needs}
- * quedan fuera del run (testMatch). P-21 no se decide: Playwright ya presente.
+ * T-QA: aceptación de VS-01 más el recorrido de todas las pantallas (Chromium).
+ *
+ * Los specs que no aparecen en `testMatch` no corren, y no es un descuido que
+ * haya que arreglar deprisa: mandan `Cookie: vt_sid=mock-session-user-1`, un
+ * valor que el almacén de sesiones rechaza por forma antes de mirar la tabla.
+ * Respondían 401 y creían estar midiendo la pantalla. Se quedan fuera hasta que
+ * se reescriban sobre `e2e/sesion.ts` —que acuña una sesión real— o se borren.
  */
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: "**/vs01-aceptacion.spec.ts",
-  testIgnore: [
-    "**/oauth-*.spec.ts",
-    "**/needs-list.spec.ts",
-    "**/context-switch.spec.ts",
-  ],
+  testMatch: ["**/vs01-aceptacion.spec.ts", "**/pantallas.spec.ts"],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -52,6 +52,13 @@ export default defineConfig({
       port: 3000,
       reuseExistingServer: true,
       timeout: 120_000,
+      /**
+       * Sin `API_ORIGIN` no hay reescritura de `/api/v1` y el front pide a su
+       * propio origen, donde no hay nadie: cada pantalla sale vacía y parece un
+       * problema de datos. La cookie es `SameSite=Lax`, así que llamar al 3001
+       * desde el 3000 tampoco vale —no viajaría—.
+       */
+      env: { ...process.env, API_ORIGIN: "http://localhost:3001" },
     },
   ],
 });

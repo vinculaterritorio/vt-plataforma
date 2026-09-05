@@ -1,0 +1,93 @@
+/**
+ * Entrar en la aplicación desde un test, sin abrir ninguna puerta.
+ *
+ * Hasta hoy las pruebas de navegador de este repositorio no entraban: los specs
+ * viejos mandan `Cookie: vt_sid=mock-session-user-1`, un valor que el almacén de
+ * sesiones rechaza por forma antes de mirar la tabla, así que respondían 401 y
+ * no comprobaban nada. La otra salida era `AUTH_DEV_LOGIN=true`, que es una
+ * escalada anónima reproducible y por eso está en `false`.
+ *
+ * Lo que se hace aquí es la tercera vía: acuñar la sesión FUERA de la
+ * aplicación, con la herramienta de `apps/api/src/tools`, que sólo puede
+ * ejecutar quien ya tiene la máquina y la base. El navegador recibe una cookie
+ * de sesión que es real —la escribe `SessionService`, la lee el middleware— y
+ * la aplicación no necesita saber que viene de un test.
+ *
+ * Se invoca por `node --import tsx` y no por `pnpm exec`: `pnpm` en Windows es
+ * un `.cmd`, y lanzarlo sin `shell: true` falla con ENOENT. Poner `shell: true`
+ * era la otra opción y no se toma: mete la línea completa por el intérprete de
+ * comandos, y estos argumentos incluyen rutas.
+ */
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import type { BrowserContext } from "@playwright/test";
+
+const APPS_API = path.join(__dirname, "..", "..", "api");
+const CLI = "src/tools/acunar-sesion.cli.ts";
+
+/**
+ * Personas del seed (`db/seed-dev.sql`). No se importan de `apps/api` para no
+ * cruzar aplicaciones desde un test; si alguna dejara de existir, la herramienta
+ * falla con el nombre puesto y este helper relanza ese mensaje.
+ */
+export const SEMILLA = {
+  /** Carla Muñoz, gestor_institucional en la Universidad del Biobío. */
+  carla: {
+    identityId: "00000000-0000-4000-8000-000000000033",
+    organizationId: "00000000-0000-4000-8000-000000000005",
+  },
+  /** María Fuentes, gestor_institucional en la UnACh. */
+  maria: {
+    identityId: "00000000-0000-4000-8000-000000000031",
+    organizationId: "00000000-0000-4000-8000-000000000001",
+  },
+  /** Rodrigo Pérez, representante_empresarial en Agrícola Las Vegas. */
+  rodrigo: {
+    identityId: "00000000-0000-4000-8000-000000000032",
+    organizationId: "00000000-0000-4000-8000-000000000004",
+  },
+} as const;
+
+export type Persona = keyof typeof SEMILLA;
+
+/** Acuña una sesión y devuelve el sid. Lanza con el motivo si no se pudo. */
+export function acunarSid(persona: Persona, conContexto = true): string {
+  const { identityId, organizationId } = SEMILLA[persona];
+  const args = ["--import", "tsx", CLI, identityId];
+  if (conContexto) args.push(organizationId);
+
+  let salida: string;
+  try {
+    salida = execFileSync(process.execPath, args, {
+      cwd: APPS_API,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (error) {
+    const causa = (error as { stderr?: string })?.stderr?.trim() || String(error);
+    throw new Error(`no se pudo acuñar la sesión de ${persona}: ${causa}`);
+  }
+
+  const sid = salida.trim().split("\n").pop()?.trim() ?? "";
+  if (!/^[0-9a-f]{64}$/.test(sid)) {
+    throw new Error(`la herramienta no devolvió un sid utilizable: ${JSON.stringify(salida)}`);
+  }
+  return sid;
+}
+
+/** Deja el contexto del navegador con la sesión puesta. */
+export async function entrarComo(
+  context: BrowserContext,
+  persona: Persona,
+  opciones: { conContexto?: boolean; baseURL?: string } = {},
+): Promise<string> {
+  const sid = acunarSid(persona, opciones.conContexto ?? true);
+  await context.addCookies([
+    {
+      name: "vt_sid",
+      value: sid,
+      url: opciones.baseURL ?? "http://localhost:3000",
+    },
+  ]);
+  return sid;
+}
