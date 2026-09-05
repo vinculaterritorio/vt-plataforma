@@ -1,0 +1,244 @@
+/**
+ * Búsqueda de capacidades — M02 RF-003.
+ *
+ * Es la única pantalla del sistema que mezcla filas propias y de otras
+ * organizaciones a propósito, y eso obliga a dos cosas que no son estéticas:
+ *
+ *  - La organización se nombra SIEMPRE, también la propia. En una lista
+ *    mezclada, la ausencia de un dato no es una señal: si sólo se etiquetaran
+ *    las ajenas, una fila sin etiqueta se leería como «se me olvidó ponerla».
+ *  - Cuando `personName` llega en `null` en una fila ajena, NO se pinta un
+ *    hueco. No es un dato que falte: es el recorte de RF-006 —el nombre de una
+ *    persona es CL-2— y un «—» invitaría a alguien a «arreglarlo».
+ */
+
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Checkbox, Input, Select } from '@vt/ui';
+import {
+  searchCapabilities,
+  listTaxonomy,
+  type Capability,
+  type TaxonomyNode,
+} from '@/services/capabilities';
+import {
+  CAPABILITY_VALIDATION_STATUSES,
+  CAPABILITY_SUBJECT_TYPES,
+  capabilityValidationLabel,
+  capabilitySubjectLabel,
+  capabilityVisibilityLabel,
+} from '@/services/labels';
+import { Badge } from './Badge';
+import styles from './NeedsList.module.css';
+
+/** Cómo se nombra el sujeto de una capacidad, con el recorte de RF-006 dentro. */
+function sujeto(c: Capability): string {
+  if (c.subjectType === 'persona') {
+    // Fuera de la organización propia el nombre no viaja. Se dice de quién es
+    // la capacidad por su institución, que es lo que la búsqueda necesita.
+    return c.personName
+      ? `Persona · ${c.personName}`
+      : `Persona de ${c.organizationName ?? 'otra institución'}`;
+  }
+  if (c.subjectType === 'unidad') {
+    return `Unidad · ${c.subjectUnit ?? 'sin nombre'}`;
+  }
+  return capabilitySubjectLabel(c.subjectType);
+}
+
+export function CapabilitiesSearch() {
+  const [rows, setRows] = useState<Capability[]>([]);
+  const [taxonomia, setTaxonomia] = useState<TaxonomyNode[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [q, setQ] = useState('');
+  const [taxonomyId, setTaxonomyId] = useState('');
+  const [validationStatus, setValidationStatus] = useState('');
+  const [subjectType, setSubjectType] = useState('');
+  const [onlyMine, setOnlyMine] = useState(false);
+
+  useEffect(() => {
+    // Puede estar vacía —nace así— y puede fallar sin que la búsqueda deje de
+    // servir: es un filtro, no el contenido.
+    void listTaxonomy()
+      .then(setTaxonomia)
+      .catch(() => setTaxonomia([]));
+  }, []);
+
+  useEffect(() => {
+    let vigente = true;
+    (async () => {
+      try {
+        setLoading(true);
+        const filas = await searchCapabilities({
+          q,
+          taxonomyId,
+          validationStatus,
+          subjectType,
+          onlyMine,
+        });
+        // Una respuesta que llega tarde no pisa a una más nueva: entre dos
+        // teclas se disparan dos consultas y no siempre vuelven en orden.
+        if (!vigente) return;
+        setRows(filas);
+        setError(null);
+      } catch (err) {
+        if (!vigente) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron buscar capacidades. Revisa tu conexión e intenta de nuevo.',
+        );
+        setRows([]);
+      } finally {
+        if (vigente) setLoading(false);
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [q, taxonomyId, validationStatus, subjectType, onlyMine]);
+
+  const filtrando =
+    q !== '' || taxonomyId !== '' || validationStatus !== '' || subjectType !== '' || onlyMine;
+
+  let cuerpo: React.ReactNode;
+
+  if (loading) {
+    cuerpo = <div className={styles.loading}>Buscando capacidades…</div>;
+  } else if (error) {
+    cuerpo = (
+      <div className={styles.error} role="alert">
+        {error}
+      </div>
+    );
+  } else if (rows.length === 0) {
+    cuerpo = filtrando ? (
+      <div className={styles.empty}>
+        <p>Ninguna capacidad coincide con esa búsqueda</p>
+        <p className={styles.emptyHint}>
+          Sólo se ven las de tu organización y las que otras han compartido con el
+          ecosistema.
+        </p>
+      </div>
+    ) : (
+      <div className={styles.empty}>
+        <p>Todavía no hay capacidades registradas</p>
+        <p className={styles.emptyHint}>
+          Registra lo que tu institución sabe hacer. Nace visible sólo para ti;
+          compartirla con el ecosistema es un paso aparte.
+        </p>
+      </div>
+    );
+  } else {
+    cuerpo = (
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th scope="col">Capacidad</th>
+            <th scope="col">De quién</th>
+            <th scope="col">Institución</th>
+            <th scope="col">Validación</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => (
+            <tr key={c.id} data-testid={`cap-${c.id}`}>
+              <td data-label="Capacidad">
+                <span className={styles.titleLink}>{c.title}</span>
+                {c.taxonomyLabel && (
+                  <span className={styles.visibility}> · {c.taxonomyLabel}</span>
+                )}
+              </td>
+              <td data-label="De quién">{sujeto(c)}</td>
+              <td data-label="Institución">
+                {c.organizationName}
+                {/* Se marca la ajena, y la propia lleva su nombre igual: en una
+                    lista mezclada la ausencia de etiqueta no comunica nada. */}
+                {!c.ownedByMe && (
+                  <span className={styles.visibility}> · De otra institución</span>
+                )}
+              </td>
+              <td data-label="Validación">
+                <Badge status={c.validationStatus === 'validada' ? 'converted' : 'draft'}>
+                  {capabilityValidationLabel(c.validationStatus)}
+                </Badge>
+                {c.ownedByMe && (
+                  <span className={styles.visibility}>
+                    {' '}
+                    · {capabilityVisibilityLabel(c.visibility)}
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+
+  return (
+    <div className={styles.list}>
+      <div className={styles.filters}>
+        <Input
+          id="cap-q"
+          label="Buscar"
+          type="search"
+          size="compact"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <Select
+          id="cap-sujeto"
+          label="De quién"
+          size="compact"
+          value={subjectType}
+          onChange={(e) => setSubjectType(e.target.value)}
+          options={[
+            { value: '', label: 'Cualquiera' },
+            ...CAPABILITY_SUBJECT_TYPES.map((t) => ({
+              value: t,
+              label: capabilitySubjectLabel(t),
+            })),
+          ]}
+        />
+        <Select
+          id="cap-validacion"
+          label="Validación"
+          size="compact"
+          value={validationStatus}
+          onChange={(e) => setValidationStatus(e.target.value)}
+          options={[
+            { value: '', label: 'Cualquiera' },
+            ...CAPABILITY_VALIDATION_STATUSES.map((s) => ({
+              value: s,
+              label: capabilityValidationLabel(s),
+            })),
+          ]}
+        />
+        {taxonomia.length > 0 && (
+          <Select
+            id="cap-taxonomia"
+            label="Categoría"
+            size="compact"
+            value={taxonomyId}
+            onChange={(e) => setTaxonomyId(e.target.value)}
+            options={[
+              { value: '', label: 'Cualquiera' },
+              ...taxonomia.map((t) => ({ value: t.id, label: t.label })),
+            ]}
+          />
+        )}
+        <Checkbox
+          id="cap-solo-mias"
+          label="Sólo las de mi organización"
+          checked={onlyMine}
+          onChange={(e) => setOnlyMine(e.target.checked)}
+        />
+      </div>
+      {cuerpo}
+    </div>
+  );
+}

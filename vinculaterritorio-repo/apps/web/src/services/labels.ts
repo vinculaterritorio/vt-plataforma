@@ -187,3 +187,51 @@ const PROJECT_ORG_ROLE_LABEL: Record<string, string> = {
 export function projectOrgRoleLabel(papel: string): string {
   return PROJECT_ORG_ROLE_LABEL[papel] ?? papel;
 }
+
+/** Capacidades — M02. */
+export const CAPABILITY_VALIDATION_STATUSES = [
+  "declarada",
+  "en_revision",
+  "validada",
+  "rechazada",
+] as const;
+
+const CAPABILITY_VALIDATION_LABEL: Record<string, string> = {
+  // «Declarada» y no «Pendiente»: dice quién lo afirmó, no que falte un trámite.
+  declarada: "Declarada",
+  en_revision: "En revisión",
+  validada: "Validada",
+  rechazada: "Rechazada",
+};
+
+export function capabilityValidationLabel(estado: string): string {
+  return CAPABILITY_VALIDATION_LABEL[estado] ?? estado;
+}
+
+export const CAPABILITY_SUBJECT_TYPES = ["organizacion", "unidad", "persona"] as const;
+
+const CAPABILITY_SUBJECT_LABEL: Record<string, string> = {
+  organizacion: "Organización",
+  unidad: "Unidad",
+  persona: "Persona",
+};
+
+export function capabilitySubjectLabel(tipo: string): string {
+  return CAPABILITY_SUBJECT_LABEL[tipo] ?? tipo;
+}
+
+/**
+ * Sólo dos, y la ausencia de «regional» es deliberada: hace falta saber qué
+ * organizaciones comparten región y `organization.ecosystem_id` es una columna
+ * sin tabla detrás. Ver la cabecera de la migración 0013.
+ */
+export const CAPABILITY_VISIBILITIES = ["institucional", "ecosistema"] as const;
+
+const CAPABILITY_VISIBILITY_LABEL: Record<string, string> = {
+  institucional: "Sólo mi institución",
+  ecosistema: "Compartida con el ecosistema",
+};
+
+export function capabilityVisibilityLabel(v: string): string {
+  return CAPABILITY_VISIBILITY_LABEL[v] ?? v;
+}
