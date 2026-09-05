@@ -169,7 +169,7 @@ export class PlatformAdminController {
   @HttpCode(200)
   @RequirePolicy("platform.admin")
   async actAs(@Param("id") id: string, @Req() req: Request) {
-    const ctx = requireCtx(req);
+    requireCtx(req);
     const exists = await withTx((tx) => organizationExists(tx, id));
     if (!exists) {
       throw new NotFoundException({
@@ -180,21 +180,38 @@ export class PlatformAdminController {
         },
       });
     }
-    const sid = extractSid(req);
-    if (!sid || !(await this.sessionService.setActingOrganization(sid, id))) {
-      throw new ForbiddenException({
-        error: {
-          code: "VT_CONTEXT_INVALID",
-          message: "No se pudo activar esa organización. Vuelve a iniciar sesión.",
-          correlationId: cid(req),
-        },
-      });
-    }
-    const mutable = ctx as { organizationId: string; membershipId: string; role: string };
-    mutable.organizationId = id;
-    mutable.membershipId = "";
-    mutable.role = "";
-    return sessionWire(ctx);
+    // El modo soporte NO esta disponible, y responde diciendolo.
+    //
+    // Hasta el 05-09-2026 esta rama llamaba a setActingOrganization, que escribe
+    // organization_id con active_membership_id en NULL: exactamente lo que
+    // prohibe el CHECK vt_session_contexto_coherente (migracion 0004). El
+    // resultado era un 500 con el SQL de PostgreSQL dentro del mensaje, contra
+    // B3 s32, y etiquetado VT_CONFLICT, que es codigo de 409.
+    //
+    // Antes de eso "funcionaba" escribiendo en la tabla `session` -la que el
+    // middleware NO lee- y calculando la respuesta sobre el contexto mutado en
+    // memoria. Devolvia 200 sin que la sesion real cambiara nunca. Sobre eso se
+    // firmo "act-as verificado": la rama de act-as del guard jamas se ejercio.
+    //
+    // POR QUE NO SE ABRE AHORA. VT-US-0017 enumera CINCO condiciones para el
+    // acceso de soporte y dos no se pueden entregar hoy: la aprobacion de un
+    // segundo responsable es imposible -claimPlatformAdmin solo permite que
+    // exista UN administrador de plataforma- y la notificacion a la organizacion
+    // afectada no existe. Entregar tres de cinco es recortar un P0 de seguridad
+    // congelado, y eso exige CR-VT. Decision del dueno, 05-09-2026: cerrar a
+    // proposito en vez de abrir a medias.
+    //
+    // Se deniega DESPUES de comprobar que la organizacion existe, para no
+    // convertir esta ruta en un oraculo de que organizaciones hay.
+    throw new ForbiddenException({
+      error: {
+        code: "VT_AUTH_FORBIDDEN",
+        message:
+          "El modo soporte no esta disponible todavia. Para operar en otra " +
+          "organizacion hace falta una membresia en ella.",
+        correlationId: cid(req),
+      },
+    });
   }
 
   @Get("persons/directory")

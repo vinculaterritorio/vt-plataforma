@@ -136,41 +136,47 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     expect(orgs.map((o) => o.organizationId)).toContain(ORG_AGRICOLA_LAS_VEGAS);
   });
 
-  it("(3) act-as Agrícola + menú de dominio + cambio de rol + restore", async () => {
+  it("(3) el modo soporte está cerrado a propósito: 403 estable, no un 500", async () => {
+    // Este test pedía 200 y una organización visitada. Nunca fue verdad: hasta el
+    // 04-09-2026 el act-as "funcionaba" escribiendo en la tabla `session` —la que
+    // el middleware NO lee— y calculando la respuesta sobre el contexto mutado en
+    // memoria, así que la sesión real no cambiaba nunca. Sobre eso se firmó
+    // «act-as ✅ verificado» y la rama de act-as del guard jamás se ejerció.
+    //
+    // Al portar las sesiones a vt_session el engaño se volvió visible: 500 con el
+    // SQL de la restricción dentro del mensaje.
+    //
+    // No se abre porque VT-US-0017 exige CINCO condiciones para el acceso de
+    // soporte y dos son imposibles hoy: la aprobación de un segundo responsable
+    // —sólo puede existir UN administrador de plataforma— y la notificación a la
+    // organización afectada. Entregar tres de cinco es recortar un P0 congelado y
+    // exige CR-VT. Decisión del dueño el 05-09-2026: cerrarlo a propósito.
+    //
+    // Cuando se abra, este test se sustituye por la matriz completa del guard.
     const act = await post(`/admin/organizations/${ORG_AGRICOLA_LAS_VEGAS}/actions/act-as`, SID_MARIA);
-    expect(act.status).toBe(200);
-    const wired = (await act.json()) as {
-      platformAdmin: boolean;
-      actingOrganization: { organizationId: string; organizationName: string } | null;
-      activeContext: unknown;
-    };
-    expect(wired.platformAdmin).toBe(true);
-    expect(wired.activeContext).toBeNull();
-    expect(wired.actingOrganization?.organizationId).toBe(ORG_AGRICOLA_LAS_VEGAS);
 
-    const needs = await get("/needs", SID_MARIA);
-    expect(needs.status).toBe(200);
+    expect(act.status, "el modo soporte debe denegar, no reventar").toBe(403);
+    const cuerpo = (await act.json()) as { error: { code: string; message: string } };
+    expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+    // Ni SQL, ni nombres de tabla o restricción en el MENSAJE: B3 §32.
+    // Se mira el mensaje, no el cuerpo entero: "correlationId" contiene la
+    // subcadena "relation" y ponía roja esta aserción sin que hubiera fuga.
+    expect(cuerpo.error.message).not.toMatch(
+      /(violates|constraint|vt_session|relation|select|insert|update)/i,
+    );
 
-    const create = await post("/needs", SID_MARIA, {
-      title: "No debe originarse por act-as (CB-H1)",
-    });
-    expect(create.status).toBe(403);
-    const denied = (await create.json()) as { error: { code: string; message: string } };
-    expect(denied.error.code).toBe("VT_AUTH_FORBIDDEN");
-    expect(denied.error.message).toMatch(/consultar/i);
-    expect(JSON.stringify(denied)).not.toMatch(/María|@|google-oauth2/i);
+    // Y la sesión sobrevive intacta: un intento denegado no puede dejarte fuera.
+    const sesion = await get("/session", SID_MARIA);
+    expect(sesion.status).toBe(200);
+    expect(((await sesion.json()) as { platformAdmin: boolean }).platformAdmin).toBe(true);
 
-    const change = await patch(`/admin/memberships/${MEMBERSHIP_RODRIGO_AGRICOLA}/role`, SID_MARIA, {
-      role: "gestor_institucional",
-    });
-    expect(change.status).toBe(200);
-    expect(((await change.json()) as { role: string }).role).toBe("gestor_institucional");
-
-    const restore = await patch(`/admin/memberships/${MEMBERSHIP_RODRIGO_AGRICOLA}/role`, SID_MARIA, {
-      role: "representante_empresarial",
-    });
-    expect(restore.status).toBe(200);
-    expect(((await restore.json()) as { role: string }).role).toBe("representante_empresarial");
+    // La organización inexistente sigue dando 404 ANTES de la denegación: si diera
+    // 403 también, esta ruta sería un oráculo de qué organizaciones existen.
+    const fantasma = await post(
+      `/admin/organizations/00000000-0000-4000-8000-0000000000ff/actions/act-as`,
+      SID_MARIA,
+    );
+    expect(fantasma.status).toBe(404);
   });
 
   it("(4) directorio + deshabilitar/habilitar a UNA persona (Carla)", async () => {

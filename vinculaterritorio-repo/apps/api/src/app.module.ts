@@ -90,7 +90,18 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message = exceptionResponse;
       }
     } else if (exception.message) {
-      message = exception.message;
+      // Excepcion no controlada. NO se propaga su mensaje: el de PostgreSQL trae
+      // nombres de tabla y de restriccion, y el contrato exige "Sin stack traces,
+      // SQL ni rutas internas (B3 s32)". Se registra entero del lado del servidor
+      // y al cliente le llega el generico con su correlationId para poder cruzarlo.
+      //
+      // Y el codigo sale del status: un 500 etiquetado VT_CONFLICT le decia al
+      // cliente "conflicto", que es un 409 y sugiere reintentar con otros datos.
+      code = STATUS_TO_CODE[status] ?? code;
+      console.error(
+        `[error-no-controlado] status=${status} correlationId=${request.correlationId ?? "-"} ` +
+          `mensaje=${exception.message}`,
+      );
     }
 
     const correlationId = request.correlationId || randomUUID();
