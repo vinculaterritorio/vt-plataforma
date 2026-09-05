@@ -1,0 +1,99 @@
+/**
+ * Matching — filas con fundamento visible y acciones a la derecha.
+ *
+ * El fundamento ocupa una línea propia y no se recorta con puntos suspensivos:
+ * es lo que permite discutir el match, y un texto cortado obliga a abrir otra
+ * cosa para decidir, que es cuando la gente deja de leerlo.
+ */
+
+.lista {
+  list-style: none;
+  margin: 0 0 var(--vt-space-lg);
+  padding: 0;
+}
+
+.fila {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-md) 0;
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.fila:last-child {
+  border-bottom: none;
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.titulo {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.fundamento {
+  font-size: 13px;
+  color: var(--vt-sem-text-secondary);
+  /* Sin recorte: ver la cabecera. */
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: 12px;
+  color: var(--vt-sem-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  min-width: 260px;
+}
+
+.buscador {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--vt-space-md);
+  margin-top: var(--vt-space-lg);
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.buscador > *:first-child {
+  flex: 1 1 320px;
+  max-width: 420px;
+}
+
+.aviso {
+  margin: 0 0 var(--vt-space-md);
+  font-size: 13px;
+  color: var(--vt-sem-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .fila {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .buscador {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

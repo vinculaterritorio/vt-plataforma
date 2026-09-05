@@ -235,3 +235,39 @@ const CAPABILITY_VISIBILITY_LABEL: Record<string, string> = {
 export function capabilityVisibilityLabel(v: string): string {
   return CAPABILITY_VISIBILITY_LABEL[v] ?? v;
 }
+
+/** Matching — M04. */
+const MATCH_CANDIDATE_STATUS_LABEL: Record<string, string> = {
+  propuesto: "Propuesto",
+  en_shortlist: "En lista corta",
+  descartado: "Descartado",
+};
+
+export function matchCandidateStatusLabel(estado: string): string {
+  return MATCH_CANDIDATE_STATUS_LABEL[estado] ?? estado;
+}
+
+/**
+ * «Sugerido por IA» y no «Automático»: la maquina propone y una persona decide.
+ * Llamarlo automatico contradiria el requisito P0 en la propia etiqueta.
+ */
+const MATCH_ORIGIN_LABEL: Record<string, string> = {
+  manual: "Propuesto por una persona",
+  ia: "Sugerido por IA",
+};
+
+export function matchOriginLabel(origen: string): string {
+  return MATCH_ORIGIN_LABEL[origen] ?? origen;
+}
+
+const INVITATION_STATUS_LABEL: Record<string, string> = {
+  enviada: "enviada",
+  aceptada: "aceptada",
+  rechazada: "rechazada",
+  // En minuscula porque va dentro de una frase: «invitacion vencida».
+  expirada: "vencida",
+};
+
+export function invitationStatusLabel(estado: string): string {
+  return INVITATION_STATUS_LABEL[estado] ?? estado;
+}

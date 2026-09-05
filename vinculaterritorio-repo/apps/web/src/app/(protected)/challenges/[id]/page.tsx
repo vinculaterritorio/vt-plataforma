@@ -10,6 +10,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Button, Input, Textarea } from '@vt/ui';
 import { getChallenge, updateChallenge, type Challenge } from '@/services/challenges';
 import { createProject, listProjects, type Project } from '@/services/projects';
+import { ChallengeMatching } from '@/components/ChallengeMatching';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
 import { canEditNeedDraft } from '@/services/roles';
@@ -135,6 +136,18 @@ export default function ChallengeDetailPage() {
           <Link href={`/needs/${row.needId}`}>necesidad de origen</Link>
         </p>
       )}
+
+      {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
+          sentido: «quien puede ayudarme con esto». */}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Quién puede ayudar</h2>
+        <p className={styles.caption}>
+          Capacidades de tu institución y de las que otras han compartido con el
+          ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
+          y ahí queda registrado quién lo decidió.
+        </p>
+        <ChallengeMatching challengeId={params.id} />
+      </section>
 
       {/* RF-001 de M05: la ruta principal por la que nace un proyecto. El
           servicio aceptaba `challengeId` desde el primer dia y ninguna pantalla
