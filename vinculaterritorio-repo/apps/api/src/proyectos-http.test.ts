@@ -206,15 +206,44 @@ describe("M05: proyectos por HTTP", () => {
     expect(propio.status).toBe(201);
   });
 
-  it("crear deja rastro en el historial del proyecto", async () => {
-    const creado = (await (await crear(SID_UNACH, { title: "Con auditoría" })).json()) as {
+  it("el historial del proyecto se puede leer y trae lo que paso (RF-003)", async () => {
+    // Los eventos se escribian desde el primer commit de M05, pero /audit solo
+    // admitia 'need' y 'challenge': quedaban en la tabla sin puerta por donde
+    // salir. Un rastro que nadie puede leer no es trazabilidad, es almacenamiento.
+    const p = (await (await crear(SID_UNACH, { title: "Con auditoria" })).json()) as {
       id: string;
     };
+    await pedir(`/projects/${p.id}/status`, SID_UNACH, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "ejecucion" }),
+    });
+    await pedir(`/projects/${p.id}/milestones`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ title: "Primer hito", plannedOn: "2026-12-01" }),
+    });
 
-    const hist = await pedir(`/audit/project/${creado.id}`, SID_UNACH);
-    // El endpoint sólo admite 'need' y 'challenge' como tipo: el historial de un
-    // proyecto todavía no es consultable. Queda dicho aquí y no se finge.
-    expect(hist.status).toBe(400);
+    const hist = await pedir(`/audit/project/${p.id}`, SID_UNACH);
+    expect(hist.status).toBe(200);
+    const eventos = (await hist.json()) as { eventType: string; occurredAt: string }[];
+    expect(eventos.map((e) => e.eventType)).toEqual(
+      expect.arrayContaining(["ProjectCreated", "ProjectStatusChanged", "MilestoneCreated"]),
+    );
+  });
+
+  it("el historial de un proyecto ajeno es 404, no una lista vacia", async () => {
+    // Una lista vacia diria «no paso nada aqui»; el 404 dice «esto no es tuyo».
+    // Sin el segundo lado, un fallo del mapa de tablas se veria identico.
+    const ajeno = (await (await crear(SID_AGRICOLA, { title: "Historial ajeno" })).json()) as {
+      id: string;
+    };
+    expect((await pedir(`/audit/project/${ajeno.id}`, SID_UNACH)).status).toBe(404);
+    expect((await pedir(`/audit/project/${ajeno.id}`, SID_AGRICOLA)).status).toBe(200);
+  });
+
+  it("un tipo de sujeto inventado sigue siendo 400", async () => {
+    // Abrir 'project' no puede abrir la puerta a un nombre de tabla arbitrario.
+    const res = await pedir(`/audit/pg_shadow/${MEMBERSHIP_MARIA_UNACH}`, SID_UNACH);
+    expect(res.status).toBe(400);
   });
 
   it("un hito se cumple una vez: la segunda es 409 (RF-005)", async () => {

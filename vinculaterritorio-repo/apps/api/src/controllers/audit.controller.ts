@@ -18,7 +18,7 @@ import { RequirePolicy } from "../guards/policy.guard";
 import { withTenantContext } from "@vt/auth";
 import { isUuid } from "../db/membership.repository";
 
-const TIPOS = ["need", "challenge"] as const;
+const TIPOS = ["need", "challenge", "project"] as const;
 
 /**
  * ¿El sujeto existe Y es visible en el tenant activo? RLS filtra, así que un
@@ -26,7 +26,11 @@ const TIPOS = ["need", "challenge"] as const;
  * indistinguible (B3 §33). El nombre de tabla NO se interpola desde la ruta:
  * sale de este mapa, y `subjectType` ya viene validado contra TIPOS.
  */
-const TABLA: Record<string, string> = { need: "need", challenge: "challenge" };
+const TABLA: Record<string, string> = {
+  need: "need",
+  challenge: "challenge",
+  project: "project",
+};
 
 async function sujetoVisible(
   ctx: RequestContext,
@@ -73,7 +77,7 @@ export class AuditController {
       throw new BadRequestException({
         error: {
           code: "VT_VALIDATION_FAILED",
-          message: "El tipo de elemento debe ser 'need' o 'challenge'.",
+          message: `El tipo de elemento debe ser uno de: ${TIPOS.join(", ")}.`,
           correlationId: (req as any).correlationId || "",
         },
       });
