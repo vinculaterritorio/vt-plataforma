@@ -47,6 +47,7 @@ import {
   auditEventLabel,
 } from '@/services/labels';
 import styles from '../../needs/[id]/page.module.css';
+import propio from './page.module.css';
 
 const fecha = (iso: string | null) =>
   iso
@@ -170,7 +171,7 @@ export default function ProjectDetailPage() {
           </p>
           {row.closureNote && <p className={styles.text}>{row.closureNote}</p>}
 
-          <div className={styles.actions}>
+          <div className={propio.estados}>
             {destinos.map((destino) => (
               <Button
                 key={destino}
@@ -189,7 +190,7 @@ export default function ProjectDetailPage() {
 
           {!cerrado && (
             <form
-              className={styles.form}
+              className={propio.cierre}
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
                 void accion(() => closeProject(id, nota), 'Proyecto cerrado.');
@@ -219,23 +220,27 @@ export default function ProjectDetailPage() {
           {hitos.length === 0 ? (
             <p className={styles.empty}>Todavía no hay hitos comprometidos.</p>
           ) : (
-            <ul className={styles.timeline}>
+            <ul>
               {hitos.map((h) => (
-                <li key={h.id} className={styles.timelineItem}>
-                  <span className={styles.timelineDate}>{fecha(h.plannedOn)}</span>
-                  <span className={styles.timelineEvent}>
-                    {h.title}
-                    {h.metOn ? ` · cumplido el ${fecha(h.metOn)}` : ''}
+                <li key={h.id} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{h.title}</span>
+                    <span className={propio.filaMeta}>
+                      {`Comprometido para el ${fecha(h.plannedOn)}`}
+                      {h.metOn ? ` · cumplido el ${fecha(h.metOn)}` : ' · pendiente'}
+                    </span>
                   </span>
                   {!h.metOn && (
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        accion(() => meetMilestone(h.id), 'Hito marcado como cumplido.')
-                      }
-                    >
-                      Marcar cumplido
-                    </Button>
+                    <span className={propio.filaAcciones}>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          accion(() => meetMilestone(h.id), 'Hito marcado como cumplido.')
+                        }
+                      >
+                        Marcar cumplido
+                      </Button>
+                    </span>
                   )}
                 </li>
               ))}
@@ -243,7 +248,7 @@ export default function ProjectDetailPage() {
           )}
 
           <form
-            className={styles.form}
+            className={propio.alta}
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               void accion(async () => {
@@ -254,19 +259,23 @@ export default function ProjectDetailPage() {
             }}
             noValidate
           >
-            <Input
-              id="hito-titulo"
-              label="Nuevo hito"
-              value={hitoTitulo}
-              onChange={(e) => setHitoTitulo(e.target.value)}
-            />
-            <Input
-              id="hito-fecha"
-              label="Fecha comprometida"
-              type="date"
-              value={hitoFecha}
-              onChange={(e) => setHitoFecha(e.target.value)}
-            />
+            <span className={propio.altaCampo}>
+              <Input
+                id="hito-titulo"
+                label="Nuevo hito"
+                value={hitoTitulo}
+                onChange={(e) => setHitoTitulo(e.target.value)}
+              />
+            </span>
+            <span className={propio.altaCampo}>
+              <Input
+                id="hito-fecha"
+                label="Fecha comprometida"
+                type="date"
+                value={hitoFecha}
+                onChange={(e) => setHitoFecha(e.target.value)}
+              />
+            </span>
             <Button type="submit" variant="secondary">
               Añadir hito
             </Button>
@@ -278,23 +287,30 @@ export default function ProjectDetailPage() {
           {entregables.length === 0 ? (
             <p className={styles.empty}>Todavía no hay entregables definidos.</p>
           ) : (
-            <ul className={styles.timeline}>
+            <ul>
               {entregables.map((d) => (
-                <li key={d.id} className={styles.timelineItem}>
-                  <span className={styles.timelineEvent}>{d.title}</span>
-                  <span className={styles.timelineDate}>
-                    {deliverableStatusLabel(d.status)}
-                    {d.deliveredAt ? ` · ${fecha(d.deliveredAt)}` : ''}
+                <li key={d.id} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{d.title}</span>
+                    <span className={propio.filaMeta}>
+                      {deliverableStatusLabel(d.status)}
+                      {d.deliveredAt ? ` · entregado el ${fecha(d.deliveredAt)}` : ''}
+                    </span>
                   </span>
                   {d.status !== 'entregado' && (
-                    <Button
-                      variant="secondary"
-                      onClick={() =>
-                        accion(() => deliverDeliverable(d.id), 'Entregable marcado como entregado.')
-                      }
-                    >
-                      Marcar entregado
-                    </Button>
+                    <span className={propio.filaAcciones}>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          accion(
+                            () => deliverDeliverable(d.id),
+                            'Entregable marcado como entregado.',
+                          )
+                        }
+                      >
+                        Marcar entregado
+                      </Button>
+                    </span>
                   )}
                 </li>
               ))}
@@ -302,7 +318,7 @@ export default function ProjectDetailPage() {
           )}
 
           <form
-            className={styles.form}
+            className={propio.alta}
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               void accion(async () => {
@@ -312,12 +328,14 @@ export default function ProjectDetailPage() {
             }}
             noValidate
           >
-            <Input
-              id="ent-titulo"
-              label="Nuevo entregable"
-              value={entTitulo}
-              onChange={(e) => setEntTitulo(e.target.value)}
-            />
+            <span className={propio.altaCampo}>
+              <Input
+                id="ent-titulo"
+                label="Nuevo entregable"
+                value={entTitulo}
+                onChange={(e) => setEntTitulo(e.target.value)}
+              />
+            </span>
             <Button type="submit" variant="secondary">
               Añadir entregable
             </Button>
@@ -329,17 +347,19 @@ export default function ProjectDetailPage() {
           {riesgos.length === 0 ? (
             <p className={styles.empty}>No hay riesgos registrados.</p>
           ) : (
-            <ul className={styles.timeline}>
+            <ul>
               {riesgos.map((r) => (
-                <li key={r.id} className={styles.timelineItem}>
-                  <span className={styles.timelineEvent}>{r.description}</span>
-                  <span className={styles.timelineDate}>
+                <li key={r.id} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{r.description}</span>
+                    <span className={propio.filaMeta}>
                     {`Probabilidad ${riskLevelLabel(r.likelihood)} · impacto ${riskLevelLabel(
                       r.impact,
                     )} · ${riskStatusLabel(r.status)}`}
+                    </span>
                   </span>
                   {r.status === 'abierto' && (
-                    <span className={styles.actions}>
+                    <span className={propio.filaAcciones}>
                       <Button
                         variant="secondary"
                         onClick={() =>
@@ -367,7 +387,7 @@ export default function ProjectDetailPage() {
           )}
 
           <form
-            className={styles.form}
+            className={propio.alta}
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               void accion(async () => {
@@ -381,33 +401,39 @@ export default function ProjectDetailPage() {
             }}
             noValidate
           >
-            <Textarea
-              id="riesgo-texto"
-              label="Nuevo riesgo"
-              value={riesgoTexto}
-              rows={2}
-              onChange={(e) => setRiesgoTexto(e.target.value)}
-            />
-            <Select
-              id="riesgo-prob"
-              label="Probabilidad"
-              value={riesgoProb}
-              onChange={(e) => setRiesgoProb(e.target.value)}
-              options={['baja', 'media', 'alta'].map((v) => ({
-                value: v,
-                label: riskLevelLabel(v),
-              }))}
-            />
-            <Select
-              id="riesgo-impacto"
-              label="Impacto"
-              value={riesgoImpacto}
-              onChange={(e) => setRiesgoImpacto(e.target.value)}
-              options={['bajo', 'medio', 'alto'].map((v) => ({
-                value: v,
-                label: riskLevelLabel(v),
-              }))}
-            />
+            <span className={propio.altaAncho}>
+              <Textarea
+                id="riesgo-texto"
+                label="Nuevo riesgo"
+                value={riesgoTexto}
+                rows={2}
+                onChange={(e) => setRiesgoTexto(e.target.value)}
+              />
+            </span>
+            <span className={propio.altaCampo}>
+              <Select
+                id="riesgo-prob"
+                label="Probabilidad"
+                value={riesgoProb}
+                onChange={(e) => setRiesgoProb(e.target.value)}
+                options={['baja', 'media', 'alta'].map((v) => ({
+                  value: v,
+                  label: riskLevelLabel(v),
+                }))}
+              />
+            </span>
+            <span className={propio.altaCampo}>
+              <Select
+                id="riesgo-impacto"
+                label="Impacto"
+                value={riesgoImpacto}
+                onChange={(e) => setRiesgoImpacto(e.target.value)}
+                options={['bajo', 'medio', 'alto'].map((v) => ({
+                  value: v,
+                  label: riskLevelLabel(v),
+                }))}
+              />
+            </span>
             <Button type="submit" variant="secondary">
               Registrar riesgo
             </Button>

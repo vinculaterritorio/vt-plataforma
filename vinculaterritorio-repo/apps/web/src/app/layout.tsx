@@ -4,6 +4,14 @@
 
 import type { Metadata, Viewport } from 'next';
 import { SessionProvider } from '@/contexts/SessionContext';
+// Los tokens ANTES de globals.css, que es lo que su propio comentario de
+// cabecera decia que pasaba: «tokens.css se importa en layout.tsx, una sola vez,
+// antes de este archivo». No se importaba en ninguna parte. Como cada regla de
+// cada modulo CSS es `var(--vt-...)`, sin este archivo TODAS resolvian a nada y
+// la aplicacion entera se renderizaba sin estilos: fondo transparente, tipografia
+// serif por defecto, la navegacion en una columna suelta. Medido el 05-09-2026 en
+// navegador real, en /needs y en /projects por igual.
+import '@vt/ui/styles/tokens.css';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
