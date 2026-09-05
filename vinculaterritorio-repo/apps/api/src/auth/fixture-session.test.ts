@@ -49,7 +49,7 @@ const sessionService = new SessionService();
 
 afterAll(async () => {
   await getPool().query(
-    `UPDATE vt_session SET revoked_at = now(), revoked_reason = 'fin de prueba'
+    `UPDATE vt_session SET revoked_at = now(), revoked_reason = 'admin'
       WHERE sid_hash = ANY($1::text[])`,
     [TODOS.map(hashHex)],
   );
@@ -123,7 +123,7 @@ describe("login ↔ autenticación: una sola sesión", () => {
   afterAll(async () => {
     if (creados.length > 0) {
       await getPool().query(
-        `UPDATE vt_session SET revoked_at = now(), revoked_reason = 'fin de prueba'
+        `UPDATE vt_session SET revoked_at = now(), revoked_reason = 'admin'
           WHERE sid_hash = ANY($1::text[])`,
         [creados.map(hashHex)],
       );
@@ -210,5 +210,31 @@ describe("login ↔ autenticación: una sola sesión", () => {
   it("una cookie con forma inválida no revienta: es una petición sin sesión", async () => {
     expect(await svc.getSession("no-es-un-uuid")).toBeUndefined();
     expect(await svc.destroySession("no-es-un-uuid")).toBe(false);
+  });
+});
+
+/**
+ * `vt_session.revoked_reason` tiene un CHECK y solo admite cinco valores:
+ * logout, rotacion, membresia_revocada, expiracion, admin. Al portar el servicio
+ * a vt_session se escribieron "vencida" y "persona desactivada", que no están en
+ * la lista: la revocación perezosa de una sesión caducada lanzaba una excepción
+ * del driver en vez de devolver undefined, y esa excepción sale por el filtro
+ * global como 500 VT_CONFLICT con el texto crudo de PostgreSQL.
+ *
+ * No lo cazaba nada porque ningún test dejaba caducar una sesión.
+ */
+describe("revocación perezosa de una sesión caducada", () => {
+  it("una sesión vencida devuelve undefined y no revienta", async () => {
+    const svcTtl = new SessionService();
+    // ttl negativo: nace ya caducada, que es el camino que dispara la revocación.
+    const sid = await svcTtl.createSession(CARLA_VT_IDENTITY, -1);
+
+    await expect(svcTtl.getSession(sid)).resolves.toBeUndefined();
+
+    const fila = await getPool().query(
+      "SELECT revoked_reason FROM vt_session WHERE sid_hash = $1",
+      [hashHex(sid)],
+    );
+    expect(fila.rows[0].revoked_reason).toBe("expiracion");
   });
 });

@@ -83,6 +83,17 @@ const PROYECCION = `
    WHERE s.sid_hash = $1`;
 
 /** Una sesión no se borra: se revoca. Es evidencia, y vt_app_runtime no tiene DELETE. */
+/**
+ * Motivos admitidos por el CHECK de vt_session (migracion 0004). Escribir uno
+ * fuera de la lista no da un error de datos: lanza una excepcion del driver que
+ * el filtro global convierte en 500 VT_CONFLICT con el SQL crudo dentro.
+ */
+const MOTIVO = {
+  LOGOUT: "logout",
+  EXPIRACION: "expiracion",
+  ADMIN: "admin",
+} as const;
+
 const REVOCAR = `UPDATE vt_session SET revoked_at = now(), revoked_reason = $2
                   WHERE sid_hash = $1 AND revoked_at IS NULL
                   RETURNING id`;
@@ -119,7 +130,7 @@ export class SessionService {
     if (!row) return undefined;
     if (row.revoked_at != null) return undefined;
     if (row.deactivated_at != null) {
-      await getPool().query(REVOCAR, [hash, "persona desactivada"]);
+      await getPool().query(REVOCAR, [hash, MOTIVO.ADMIN]);
       return undefined;
     }
     const ahora = Date.now();
@@ -127,7 +138,7 @@ export class SessionService {
       new Date(row.absolute_expires_at).getTime() < ahora ||
       new Date(row.idle_expires_at).getTime() < ahora
     ) {
-      await getPool().query(REVOCAR, [hash, "vencida"]);
+      await getPool().query(REVOCAR, [hash, MOTIVO.EXPIRACION]);
       return undefined;
     }
     // Traza de uso; sin efecto funcional (no renueva expiración).
@@ -179,7 +190,7 @@ export class SessionService {
   /** Invalida sesión (logout). Revoca; la fila se conserva como evidencia. */
   async destroySession(vt_sid: string): Promise<boolean> {
     if (!SID_RE.test(vt_sid)) return false;
-    const res = await getPool().query(REVOCAR, [hashSid(vt_sid), "logout"]);
+    const res = await getPool().query(REVOCAR, [hashSid(vt_sid), MOTIVO.LOGOUT]);
     return (res.rowCount ?? 0) > 0;
   }
 
