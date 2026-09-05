@@ -20,6 +20,20 @@ import {
 
 const PERSON_CARLA = "00000000-0000-4000-8000-000000000023";
 
+/**
+ * La limpieza conecta con privilegios. Estaba codificada a mano y SIN
+ * contrasena, asi que moria en "SASL: client password must be a string" en
+ * cuanto el servidor pedia SCRAM -que es lo que hace el Postgres del
+ * docker-compose para conexiones de host-. El fallo salia en el teardown, no en
+ * las aserciones: la suite reportaba el archivo en ROJO con todos sus tests en
+ * verde, y dejaba filas sin limpiar en una base compartida, que es de donde
+ * viene parte de la inestabilidad entre corridas.
+ *
+ * Sale del entorno: test-setup.ts ya exige DATABASE_MIGRATION_URL y aborta sin
+ * ella, asi que la cadena vive en un solo sitio y con la clave que toque.
+ */
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+
 describe("C-16: platform_admin (HTTP real, PG real)", () => {
   let app: INestApplication;
   let baseUrl: string;
@@ -60,7 +74,7 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     });
 
     migrator = new Pool({
-      connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+      connectionString: URL_MIGRADOR,
       max: 1,
     });
     await migrator.query(

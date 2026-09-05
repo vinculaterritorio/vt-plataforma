@@ -44,6 +44,18 @@ import {
 } from "./mocks/mock-corpus";
 
 /** Marcador único de esta corrida: identifica las filas propias (minúsculas → filtro q=). */
+/**
+ * La limpieza conecta como vt_migrator. Estaba codificada a mano y SIN
+ * contrasena, asi que moria en "SASL: client password must be a string" en
+ * cuanto el servidor pedia SCRAM -que es lo que hace el Postgres del
+ * docker-compose para conexiones de host-. El fallo salia en el `finally`, no
+ * en las aserciones, asi que tumbaba un test que por lo demas pasaba.
+ *
+ * Sale del entorno: test-setup.ts ya exige DATABASE_MIGRATION_URL y aborta sin
+ * ella, y asi la cadena vive en un solo sitio.
+ */
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+
 const RUN = `qa-spec-${Date.now().toString(36)}`;
 
 type Row = Record<string, unknown>;
@@ -114,7 +126,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     const orgs = new Set([...createdNeeds, ...createdChallenges].map((r) => r.orgId));
     if (orgs.size > 0) {
       const migrator = new Pool({
-        connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+        connectionString: URL_MIGRADOR,
         max: 1,
       });
       const client = await migrator.connect();
@@ -244,7 +256,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
         expect(rows.rows).toHaveLength(2);
       } finally {
         const migrator = new Pool({
-          connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+          connectionString: URL_MIGRADOR,
           max: 1,
         });
         try {
