@@ -39,123 +39,132 @@ visto estaban fuera del marcador.
 
 ## 2. La suite, medida
 
-Actualizado al cierre del 05-09-2026, tras el trabajo de M05.
+Cierre del 05-09-2026.
 
 | Paquete | Pruebas | Archivos | Estado |
 |---|---:|---:|---|
-| `@vt/api` | **320** | 26 | verde |
+| `@vt/api` | **413** | 32 | verde |
 | `@vt/ui` | 138 (+7 saltadas) | 9 | verde |
-| `@vt/web` | **29** | 5 | verde |
+| `@vt/web` | **53** | 8 | verde |
 
 `npx turbo run test typecheck lint` — **6 de 6 tareas en verde**. `next build`
-compila **16 rutas**.
+compila **19 rutas**. **75 rutas** de API declaradas. **15 migraciones** que
+aplican sobre base creada desde cero, más **4 archivos de prueba en SQL directo**
+(`db/tests/`) que atacan invariantes sin pasar por la aplicación.
 
-Recorrido de la mañana, con la base recreada y sembrada en cada paso:
-**67 → 23 → 17 → 13 → 5 → 3 → 2 → 1 → 0**, mientras el número de pruebas
-medidas subía **225 → 320**. El primer número medía menos cosas que el último.
+Recorrido de la jornada, con la base recreada y sembrada en cada paso:
+**67 → 23 → 17 → 13 → 5 → 3 → 2 → 1 → 0** de fallos, mientras el número de
+pruebas medidas subía **225 → 413** en el API y **13 → 53** en el frontend.
+El primer número medía menos cosas que el último.
 
-Los **2 en rojo** que este documento describía —`session.store.obtener` sin
-mirar `person.deactivated_at`— están cerrados: la consulta lleva ahora un
-`NOT EXISTS` sobre `person`, probado por los dos lados.
+### Guardianes que ahora existen y antes no
+
+Tres pruebas que no comprueban una funcionalidad sino que **impiden que vuelva a
+pasar algo que ya pasó**:
+
+- **`politicas-cableadas.test.ts`** — toda ruta de dominio declara `@RequirePolicy`,
+  leído del router real. Existe porque se midió: al quitar la política de
+  `/organizations`, sus **seis** pruebas por HTTP siguieron en verde. Es
+  indetectable desde fuera porque `exigirContexto` también responde 403. Es
+  exactamente como `GET /audit` estuvo abierto siendo la única de 33 rutas sin
+  guard. Al escribirlo encontró **4 rutas más sin política**; se revisaron una a
+  una y las cuatro son legítimas, con su motivo escrito.
+- **`migraciones-ordenadas.test.ts`** — ninguna migración nueva reusa un número.
+  Hoy hay dos pares que lo comparten (`0004_` y `0005_`) y se revisó que no
+  chocan entre sí, pero el número **es** el contrato de orden y el aplicador usa
+  un glob de shell: cuál va primero lo decide la intercalación del sistema.
+- **`__tests__/smoke.test.ts`**, reescrito — contrasta las etiquetas del frontend
+  contra el `CHECK` de la migración, el catálogo de roles contra `policy.guard.ts`
+  y los tipos de sujeto contra `audit.controller.ts`. Antes estaba **excluido** de
+  la configuración y sus seis pruebas comprobaban el literal de la línea anterior.
 
 ### El frontend, aparte, porque su marcador era falso
 
-`@vt/web` declaraba 13 pruebas. De esas, **6 estaban excluidas** en
-`vitest.config.ts` y **las otras 7 no podían fallar**: comprobaban el literal
-escrito en la línea anterior (`const statuses = [...4]` seguido de
-`expect(statuses).toHaveLength(4)`). Una ya era falsa —afirmaba que los tipos de
-sujeto de auditoría son dos—.
+`@vt/web` declaraba 13 pruebas: **6 estaban excluidas** en `vitest.config.ts` y
+las otras 7 **no podían fallar**. Además el frontend **no podía tener pruebas de
+componente**: `environment: 'node'` e `include` sólo con `.test.ts`, así que
+`@testing-library/react` estaba declarado como dependencia y era inejecutable.
 
-Además el frontend **no podía tener pruebas de componente**: `environment: 'node'`
-e `include` sólo con `.test.ts`, así que `@testing-library/react` estaba
-declarado como dependencia y era inejecutable. Hoy hay 29 pruebas reales, la
-configuración usa jsdom, y las de contrato leen el código del API y las
-migraciones en vez de repetirlo de memoria.
+Y una lección que costó un 500: la página de capacidades estaba completamente
+rota —le faltaba su hoja de estilos— con `tsc --noEmit` en verde y sus 7 pruebas
+de componente en verde. Sólo abrirla lo dijo. `next build` sí lo caza, y desde
+entonces entra en la verificación.
 
 ---
 
 ## 3. Los 13 módulos, contra ANX-08
 
-Alcance congelado: **367 requisitos** (152 P0 · 207 P1 · 4 P2 · 4 P0/P1),
-**13 módulos**, Scope Freeze desde el 15-08-2026.
+Alcance congelado: **367 requisitos**, **13 módulos**, Scope Freeze desde el
+15-08-2026.
 
 | Módulo | RF | Criticidad | Estado medido |
 |---|---:|---|---|
 | **M01** Organizaciones, usuarios y permisos | 10 | Core crítico | **Parcial** — identidad, roles, RLS, ámbitos, membresías, capacidad de plataforma |
-| **M03** Necesidades y desafíos | 10 | Core crítico | **Parcial** — VS-01 completo, y desde hoy la cadena sigue hasta proyecto |
-| **M12** Inteligencia artificial | 10 | Core transversal | **Mock** — HITL y kill switch reales; proveedor real sin usar |
+| **M02** Mapa de capacidades | 8 | P1 | **6 de 8** — esquema, servicio, rutas y pantalla. RF-004 (semántica IA) es M12; RF-007 parcial (ver decisión 1) |
+| **M03** Necesidades y desafíos | 10 | Core crítico | **Parcial** — VS-01 completo, y la cadena sigue hasta proyecto |
+| **M04** Matching y equipos | 10 | Core crítico | **8 de 10** — con el P0 impuesto por el motor. RF-009 parado (decisión 1); RF-002 en su mitad de IA es M12 |
+| **M05** Proyectos y portafolios | 13 | Core crítico | **10 de 13** — RF-011 depende de M13, RF-012 de M10, RF-013 es P2 |
 | **M09** Comunicación, reuniones, evidencias | 9 | Core de evidencia | **Mínimo** — `file_asset` y auditoría; sin reuniones ni acuerdos |
-| **M10** Indicadores y tableros | 9 | Core de impacto | **Esbozo** — `snapshot`; tablero fuera de VS-01 por P-03 |
-| **M02** Mapa de capacidades | 8 | P1 | **Cero código** |
-| **M04** Matching y equipos | 10 | Core crítico | **Cero código** |
-| **M05** Proyectos y portafolios | 13 | Core crítico | **10 de 13 RF ejecutándose** — ver §3.1 |
+| **M10** Indicadores, tableros y analítica | 9 | Core de impacto | **7 de 9** — catálogo, mediciones, agregación y tablero. RF-004 parcial (decisión 1); RF-009 es P2 |
+| **M12** Inteligencia artificial | 10 | Core transversal | **Mock** — HITL y kill switch reales; proveedor real sin usar |
 | **M06** Convenios y alianzas | 8 | P1 | **Cero código** |
 | **M07** Prácticas, tesis y empleabilidad | 9 | P1 | **Cero código** |
 | **M08** Formación continua | 8 | P1 | **Cero código** |
 | **M11** Repositorio y conocimiento | 8 | P1 | **Cero código** |
 | **M13** Financiamiento y fomento | 13 | P1 estratégico | **Cero código** |
 
-**Siete de trece módulos no existen.** El que faltaba y más pesaba, **M05**, ya
-no: se recorre entero desde el navegador. El otro Core crítico ausente sigue
-siendo **M04** (matching y equipos).
+**Los cuatro módulos Core crítico tienen ya recorrido de punta a punta.** Quedan
+cinco sin empezar, todos P1, ninguno en la cadena principal.
 
-**Cobertura de backlog: 172 de 367 requisitos** tienen historia ejecutable
-(26 de VS-01 + 136 de P0 + 10 de M05). Los **195 restantes no están escritos**.
+### La cadena del producto, recorrida en navegador contra PostgreSQL real
 
-### 3.1 M05, requisito a requisito
+    necesidad → desafío → capacidades → candidato → lista corta → invitación
+              → proyecto (organizaciones, equipo, hitos, entregables, riesgos,
+                          historial) → indicadores
 
-Los identificadores salen de **ANX-08, hoja 4** del catálogo congelado, no de
-memoria. Se comprobó ahí después de haber etiquetado mal un commit: RF-003 no es
-«ver el proyecto», es «relacionar múltiples organizaciones».
-
-| RF | Qué pide ANX-08 | Estado |
-|---|---|---|
-| RF-001 | Crear Project desde Challenge | ✅ servicio, ruta y **botón en la ficha del desafío** |
-| RF-002 | Crear Project por otras rutas | ✅ `/projects/new` |
-| RF-003 | Relacionar múltiples organizaciones | ✅ ver abajo |
-| RF-004 | Asignar responsables y participantes | ✅ con candidatos por proyecto |
-| RF-005 | Gestionar hitos | ✅ `planned_on` ≠ `met_on` |
-| RF-006 | Gestionar entregables | ✅ evidencia validada en el servicio |
-| RF-007 | Registrar riesgos | ✅ |
-| RF-008 | Cambiar estados según flujo | ✅ los 8 estados; cerrado sólo pasa a evaluación |
-| RF-009 | Pausar y reactivar | ✅ |
-| RF-010 | Cierre formal | ✅ exige nota de cierre |
-| RF-011 | Relacionar con financiamiento | ⛔ depende de **M13**, que no existe |
-| RF-012 | Relacionar con indicadores y evidencias | ⛔ depende de **M10**, que es un esbozo |
-| RF-013 | Agrupar en portafolios | ⛔ P2, no empezado |
-
-**RF-003 merece su propio párrafo.** La tabla `project_organization` existía con
-su política RLS, y `agregarMiembro` consultaba las co-ejecutoras desde el primer
-commit de M05. Lo que no existía era **nadie que escribiera en ella**: ninguna
-ruta, ningún servicio. El conjunto de organizaciones permitidas nunca crecía más
-allá de la dueña, así que esa rama estaba **muerta en producción** y sólo se
-ejercitaba con un `tx` falso en una prueba unitaria. Hoy se recorre por HTTP:
-antes de sumar Agrícola su gente da 400; se suma como co-ejecutora; la misma
-llamada da 201.
-
-Y el mismo hueco tenía una segunda mitad en la pantalla: el selector de personas
-usaba `/admin/memberships`, que devuelve sólo la organización **activa**, así que
-esa rama tampoco era alcanzable por una persona —sólo por `curl`—. **Un permiso
-que ninguna pantalla puede ejercer es un permiso que no existe.**
+Cada tramo se ejecutó, no se leyó. Las tres cosas que más costaron encontrar
+aparecieron abriendo el navegador o atacando la base con SQL, nunca revisando
+código.
 
 ---
 
 ## 4. Lo que está abierto y con nombre
 
-Ninguno de estos se dedujo: todos aparecieron ejecutando.
+Ninguno se dedujo: todos aparecieron ejecutando.
+
+### Cerrado desde la última versión de este documento
+
+| # | Qué era | Cómo se cerró |
+|---|---|---|
+| 1 | Deshabilitar a una persona no mataba su sesión | `session.store.obtener` lleva un `NOT EXISTS` sobre `person.deactivated_at`, probado por los dos lados |
+| 2 | Dos lectores de `vt_session` con reglas distintas | Unificado; era la causa de (1) |
+| 3 | `GET /audit` sin `@RequirePolicy` | Declarada, **y** con un guardián que exige política a toda ruta de dominio leyendo el router real |
+
+### Sigue abierto
 
 | # | Qué | Dónde | Por qué importa |
 |---|---|---|---|
-| 1 | Deshabilitar a una persona no mata su sesión | `session.store.ts:255-274` | Único control de revocación del panel; hoy no revoca |
-| 2 | Dos lectores de `vt_session` con reglas distintas | `session.store.ts` vs `session.service.ts` | Causa de (1); arreglo de fondo |
-| 3 | `GET /audit/:tipo/:id` sin `@RequirePolicy` | `audit.controller.ts` | Único handler de dominio sin política, contra ADR-027 «denegar por defecto» |
 | 4 | Siete tipos de evento se pierden en memoria | `auth/auth.events.ts:28` | `auth_event` tiene **0 filas**; deuda T-06/B-09 |
 | 5 | El act-as está cerrado a propósito | `platform-admin.controller.ts` | Abrirlo exige **CR-VT-0001**: `VT-US-0017` pide 5 condiciones y 2 son imposibles hoy |
-| 6 | Solo puede existir **un** administrador de plataforma | `platform-admin.repository.ts` | Bloquea la «segunda aprobación» de `VT-US-0017` |
-| 7 | `openapi.yaml` no declara ninguna ruta `/admin` | contrato | Todo ese módulo vive fuera del contrato congelado |
-| 8 | El pool de `@vt/auth` no hace `SET ROLE` | `packages/auth/src/db.ts` | 5 controladores escriben por ahí sin la red de `vt_app_runtime` |
+| 6 | Sólo puede existir **un** administrador de plataforma | `platform-admin.repository.ts` | Bloquea la «segunda aprobación» de `VT-US-0017` |
+| 7 | `openapi.yaml` no declara ninguna ruta `/admin`, ni las de M02/M04/M05/M10 | contrato | El contrato congelado se quedó atrás respecto al código: **75 rutas** declaradas hoy |
+| 8 | El pool de `@vt/auth` no hace `SET ROLE` | `packages/auth/src/db.ts` | Ver la nota de abajo: es defensa en profundidad, no un agujero |
 | 9 | `claim()` es TOFU | `platform-admin.controller.ts` | La primera sesión autenticada se queda el puesto |
-| 10 | Cada corrida de la suite deja filas permanentes | `audit_event` | Append-only: la evidencia de un tenant crece con cada `vitest run` |
+| 10 | Cada corrida de la suite deja filas permanentes | `audit_event` | Append-only por diseño: **119 filas** tras una corrida sobre base recién creada |
+
+**Sobre el (8), medido el 05-09-2026 y corregido respecto a la versión anterior
+de este documento.** El pool de `apps/api` sí hace `SET ROLE vt_app_runtime`; el
+de `packages/auth` no, y **siete** controladores lo usan. La versión anterior
+decía «sin la red de `vt_app_runtime`», que se puede leer como «RLS no se
+aplica». **No es el caso:** `pg_roles` dice que `vt_app` tiene
+`rolsuper = f` y `rolbypassrls = f`, y las tablas son de `vt_migrator` con
+`FORCE ROW LEVEL SECURITY`, así que las políticas se evalúan igual. Sin tenant
+fijado, una consulta como `vt_app` devuelve **0 filas**.
+
+Lo que se pierde sin el `SET ROLE` es la segunda barrera: el día que alguien
+conceda a `vt_app` un privilegio de más, esas siete rutas quedarían sin la
+protección que las nueve del otro pool sí tienen. Merece arreglarse; no merece
+llamarse agujero.
 
 ---
 
@@ -180,17 +189,26 @@ Nada de esto lo puede resolver un agente:
 
 ## 6. Qué significa esto para el calendario
 
-La evaluación independiente `VT-EVAL-V1.0` (21-08-2026), que ya estaba en este
-repo, concluye que **85 días no son alcanzables «y no por margen»**: solo la
-cadena de pentest, remediación, UAT y dos puestas en producción ocupa 103 días
-calendario. Con la IA escribiendo el **100%** del código, cifra una región
-productiva en **388 días con dos personas** y **238 con tres**.
+La evaluación independiente `VT-EVAL-V1.0` (21-08-2026), ya en este repositorio,
+concluye que **85 días no son alcanzables «y no por margen»**: sólo la cadena de
+pentest, remediación, UAT y dos puestas en producción ocupa 103 días calendario.
+Con la IA escribiendo el **100 %** del código, cifra una región productiva en
+**388 días con dos personas** y **238 con tres**.
 
-Con ocho módulos en cero y 205 requisitos sin historia, esta medición no la
-contradice: la confirma.
+Esta medición **no la contradice, pero sí mueve la línea**. La versión anterior
+de este documento decía «ocho módulos en cero y 205 requisitos sin historia».
+Hoy son **cinco módulos en cero**, ninguno de ellos en la cadena principal, y los
+**cuatro Core crítico** —M01, M03, M04, M05— tienen recorrido de punta a punta,
+más M02 y M10.
 
-**Lo alcanzable a corto plazo es VS-01 funcionando de punta a punta** —entrar con
-Google, elegir contexto, redactar una necesidad, estructurarla con IA con humano
-en el circuito, convertirla en desafío y ver el historial—, que es un producto
-coherente y demostrable. No es el sistema del documento institucional: ahí no hay
-matching, ni proyectos, ni tablero.
+**Lo demostrable hoy** ya no es sólo VS-01: es la cadena completa de necesidad a
+indicadores, con el equipo del proyecto, sus hitos, sus entregables, sus riesgos
+y su historial, recorrida en navegador contra PostgreSQL real. Eso es un producto
+coherente y enseñable a fin de mes.
+
+**Lo que sigue sin existir** son cinco módulos P1 —convenios, prácticas,
+formación, repositorio y financiamiento—, la etapa de verificación autoritativa
+en CI, y el proveedor de IA real. Y **cuatro decisiones de producto** que ningún
+agente puede tomar: están en
+[`DECISIONES_PENDIENTES_2026-09-05.md`](DECISIONES_PENDIENTES_2026-09-05.md),
+y tres de ellas tienen requisitos concretos parados detrás.

@@ -1,0 +1,143 @@
+# Decisiones que te esperan — 05-09-2026
+
+Cinco módulos seguidos toparon con las mismas ausencias. Ninguna es un problema
+técnico: son decisiones de producto o de negocio que el backlog congelado deja
+abiertas, y cada una tiene **requisitos concretos parados detrás**.
+
+Están aquí en una sola página porque llevaba toda la noche acumulándolas dentro
+de comentarios de código, y ahí no las va a leer nadie.
+
+**Ninguna bloquea seguir construyendo.** En todos los casos se implementó lo que
+sí se puede imponer y se dejó escrito, en el código y en su test, qué falta y por
+qué. Lo que no se hizo en ningún caso fue inventar el valor y seguir.
+
+---
+
+## 1. No existe modelo de región · **bloquea 3 requisitos**
+
+**Qué falta.** `organization.ecosystem_id` es una columna `uuid` **sin tabla
+detrás, sin clave foránea y nula en las cinco organizaciones del seed**. No hay
+forma de saber qué organizaciones comparten región.
+
+**Qué está parado por esto:**
+
+| Requisito | Qué pide | Qué se hizo |
+|---|---|---|
+| VT-M02-RF-007 | visibilidad institucional, regional o autorizada | Dos niveles: `institucional` y `ecosistema`. `regional` se rechaza con un mensaje que explica por qué, no con un 400 mudo |
+| VT-M04-RF-009 | ampliar búsqueda interregional sólo cuando esté autorizada | No implementado. Una autorización para cruzar un límite que no existe es teatro |
+| VT-M10-RF-004 | ámbito temporal, institucional o regional | Dos ámbitos: `organizacion` y `plataforma`. El temporal sí está completo |
+
+**Lo que dice la documentación ya destilada.** `data/dimensiones.md` §3.1 y §3.2
+lo dejan abierto —¿se incorpora el nivel provincia?, ¿se adopta el código único
+territorial (CUT)?, ¿ecosistema ≡ región?— y su propio mini-gate acogió esta
+objeción, que es exactamente el patrón que me encontré tres veces:
+
+> «declarar "territorio" dimensión canónica cuando la columna real es texto libre
+> es prometer lo que el modelo no soporta (patrón X-01)»
+
+**Un precedente que conviene mirar.** `need.visibility` y `challenge.visibility`
+aceptan `private`, `ecosystem` y `public` desde la migración 0002, y **la política
+RLS de ambas tablas ignora el campo por completo**: `organization_id =
+vt_current_org()` y nada más. Hoy son decoración. Ese es el resultado de declarar
+un nivel que no se puede imponer.
+
+**Lo que hay que decidir:** modelar `ecosystem` como tabla con pertenencia
+explícita (y decidir si es 1:1 con región), o retirar «regional» de los tres
+requisitos vía CR. Cualquiera de las dos cierra el asunto; dejarlo abierto es lo
+único que no funciona.
+
+---
+
+## 2. Las trece fórmulas de indicadores no están firmadas · **P-03**
+
+**Qué falta.** `data/metricas.md` es taxativo: «toda definición de abajo es
+**PROPUESTA del agente pendiente de firma del dueño de analítica (P-03)** — no es
+baseline hasta esa firma». Trece fórmulas escritas, cero firmadas.
+
+**Qué se hizo.** Las definiciones viven como **dato** con estado de firma, no
+cableadas en código. Nacen `propuesta`; firmar exige quién y cuándo, y no se
+puede firmar una fórmula sin numerador ni ventana. El tablero rotula cada tarjeta
+con «Fórmula propuesta, sin firmar» mientras lo esté.
+
+**Se cargaron nueve de trece, y las cuatro que faltan tampoco son un olvido:**
+
+- **M-14** («empresas atendidas») y **M-15** («resultado atribuible») están
+  `[VACÍO]` en el documento: falta una definición de negocio previa. Una fila con
+  el numerador vacío daría a entender que sólo falta calcularla.
+- **M-09** y **M-10** son telemetría de Cloud Monitoring, no salen de esta base
+  de datos. Cargarlas prometería una serie que nadie escribe.
+
+**Lo que hay que decidir:** firmar las nueve —o las que procedan, corrigiendo lo
+que haga falta— y responder qué constituye «empresa atendida» (M-14) y con qué
+metodología se distingue atribución de contribución (M-15).
+
+**Cuánto cuesta no decidirlo:** las cifras se pueden ver y discutir, pero ninguna
+se puede citar como oficial. Que es exactamente lo correcto mientras no estén
+firmadas.
+
+---
+
+## 3. El umbral *small-N* no está fijado · **P-16**
+
+**Qué falta.** El número mínimo de casos por celda para poder publicar una
+comparación entre organizaciones sin identificar a personas. `data/privacidad.md`
+§3 lo deja `[VACÍO]`: «B4 §90 exige umbral según indicador y contexto — fijarlos
+es decisión, no destilación».
+
+**Qué se hizo.** **No se inventó un número.** Sin umbral configurado, la
+comparación entre organizaciones se **deniega** nombrando la decisión pendiente
+(ADR-027, denegar por defecto). Se lee así:
+
+> «Las comparaciones entre organizaciones necesitan un umbral mínimo de casos
+> para no identificar a personas, y todavía no está fijado (decisión P-16,
+> data/privacidad.md §3). Configura VT_SMALL_N_THRESHOLD cuando esté acordado.»
+
+Un valor de `0` o negativo se trata como **no configurado**, no como cero: un
+umbral de 0 desactivaría la protección pareciendo configurada, que es peor que no
+tenerla.
+
+**Lo que hay que decidir:** el número, y si es uno solo o depende de la métrica.
+Se configura en `VT_SMALL_N_THRESHOLD`.
+
+---
+
+## 4. La taxonomía de capacidades está vacía
+
+**Qué falta.** Qué categorías tiene el ecosistema de Ñuble. VT-M02-RF-002 pide
+«clasificar mediante taxonomía común» y el backlog congelado no trae el árbol.
+
+**Qué se hizo.** La tabla existe, es jerárquica y compartida entre organizaciones
+—una taxonomía por institución haría imposible comparar, que es lo único para lo
+que sirve—, se administra desde plataforma, y **nace vacía**. Inventar las
+categorías desde el código sería decidir producto.
+
+**Cuánto cuesta no decidirlo:** las capacidades se registran y se buscan por
+texto igual; lo que no se puede es filtrar por categoría.
+
+---
+
+## 5. Fuera del producto, pero pendiente y con riesgo
+
+Esto no es del backlog, es de operación, y lleva abierto desde el inicio de la
+sesión:
+
+- **Rotar las credenciales que llegaron por WhatsApp.** El `.env` compartido por
+  ese canal trae `AUTH0_CLIENT_SECRET`, `GEMINI_API_KEY` y la contraseña de base
+  de datos. Trátalas como comprometidas.
+- **`AUTH_DEV_LOGIN` no puede valer `true`** en Railway ni en Vercel: es un
+  camino de escalada anónima reproducido en local.
+- Registrar `https://vinculaterritorio.vercel.app/api/v1/auth/callback` en Google
+  Cloud Console.
+- Romper el bucle de redirección entre el ápice y el `www` de
+  `vinculaterritorio.cl`.
+- Renombrar `VT_AI_PROVIDER` → `AI_PROVIDER` en Railway y Vercel.
+- Firmar o rechazar **CR-VT-0001** (act-as).
+
+---
+
+## Cómo leer esto
+
+Cada una de las cuatro primeras está escrita también en el código que la
+necesita, junto a la restricción que la espera, y con un test que fija el
+comportamiento actual. Cuando decidas cualquiera de ellas, el sitio donde tocar
+está señalado y es uno solo.
