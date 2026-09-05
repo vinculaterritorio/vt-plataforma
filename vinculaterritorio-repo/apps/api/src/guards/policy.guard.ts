@@ -55,6 +55,9 @@ const DOMAIN_POLICIES = [
   // M11. `publish` va aparte de `manage` a proposito: hoy las tiene la misma
   // membresia, pero el dia que el dueno decida «publica solo direccion» se toca
   // un set de roles y no diez rutas.
+  // M08.
+  "training.view",
+  "training.manage",
   "knowledge.view",
   "knowledge.manage",
   "knowledge.publish",
