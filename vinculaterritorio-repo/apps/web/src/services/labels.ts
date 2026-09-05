@@ -425,3 +425,34 @@ const PROVENANCE: Record<string, string> = {
 export const knowledgeKindLabel = (k: string): string => KNOWLEDGE_KIND[k] ?? k;
 export const knowledgeStatusLabel = (s: string): string => KNOWLEDGE_STATUS[s] ?? s;
 export const provenanceLabel = (s: string): string => PROVENANCE[s] ?? s;
+
+// ----------------------------------------------------------------- M08
+const GAP_SCOPE: Record<string, string> = {
+  empresa: 'Empresa',
+  sector: 'Sector',
+  territorio: 'Territorio',
+};
+
+const TRAINING_MODALITY: Record<string, string> = {
+  presencial: 'Presencial',
+  online: 'En línea',
+  mixta: 'Mixta',
+};
+
+const ENROLLMENT_STATUS: Record<string, string> = {
+  inscrita: 'Inscrita',
+  cursando: 'Cursando',
+  abandonada: 'Abandonada',
+  finalizada: 'Finalizada',
+};
+
+const TRAINING_RESULT: Record<string, string> = {
+  aprobada: 'Aprobada',
+  reprobada: 'Reprobada',
+  sin_evaluacion: 'Sin evaluación',
+};
+
+export const gapScopeLabel = (s: string): string => GAP_SCOPE[s] ?? s;
+export const trainingModalityLabel = (s: string): string => TRAINING_MODALITY[s] ?? s;
+export const enrollmentStatusLabel = (s: string): string => ENROLLMENT_STATUS[s] ?? s;
+export const trainingResultLabel = (s: string): string => TRAINING_RESULT[s] ?? s;

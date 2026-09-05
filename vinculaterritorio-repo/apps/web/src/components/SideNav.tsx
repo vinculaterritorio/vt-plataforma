@@ -59,6 +59,11 @@ export function SideNav({
             match: (p: string) => p.startsWith('/internships'),
           },
           {
+            href: '/training',
+            label: 'Formación',
+            match: (p: string) => p.startsWith('/training'),
+          },
+          {
             href: '/knowledge',
             label: 'Conocimiento',
             match: (p: string) => p.startsWith('/knowledge'),
