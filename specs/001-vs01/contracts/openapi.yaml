@@ -263,10 +263,11 @@ components:
             details: {type: array, items: {type: object}}
     Session:
       type: object
-      required: [identityId, displayName]
+      required: [identityId, displayName, platformAdmin]
       properties:
         identityId: {type: string, format: uuid}
         displayName: {type: string}
+        platformAdmin: {type: boolean, description: "C-16. Capacidad de plataforma emitida por el servidor; no es membership.role"}
         activeContext:
           nullable: true
           description: null cuando la sesión está autenticada pero aún no eligió contexto (WF-02)

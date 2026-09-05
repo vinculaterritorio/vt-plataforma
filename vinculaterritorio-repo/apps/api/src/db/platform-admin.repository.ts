@@ -7,8 +7,17 @@ import { isUuid } from "./membership.repository";
 
 export async function isPlatformAdmin(vtIdentityId: string): Promise<boolean> {
   if (!isUuid(vtIdentityId)) return false;
+  // La persona deshabilitada NO conserva la capacidad. Deshabilitar es la unica
+  // palanca de revocacion que ofrece el panel, y sin este JOIN no hacia nada:
+  // medido, un administrador de plataforma deshabilitado seguia listando
+  // organizaciones y el directorio completo de personas. claim() ya comprobaba
+  // identity.deactivated (platform-admin.controller.ts:77-85); los dos caminos
+  // por fin dicen lo mismo.
   const res = await getPool().query(
-    `SELECT 1 FROM platform_admin WHERE vt_identity_id = $1`,
+    `SELECT 1 FROM platform_admin pa
+       JOIN vt_identity vi ON vi.id = pa.vt_identity_id
+       JOIN person p ON p.id = vi.person_id
+      WHERE pa.vt_identity_id = $1 AND p.deactivated_at IS NULL`,
     [vtIdentityId],
   );
   return (res.rowCount ?? 0) > 0;

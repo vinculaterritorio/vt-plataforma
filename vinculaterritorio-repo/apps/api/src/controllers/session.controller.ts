@@ -31,6 +31,10 @@ export class SessionController {
     return {
       identityId: sesion.identityId,
       displayName: sesion.displayName,
+      // C-16. Boolean() a propósito: un undefined desaparece al serializar y el
+      // frontend no puede distinguirlo de «el backend todavía no lo emite», que es
+      // el estado del que venimos. Ocho pantallas leen session.platformAdmin.
+      platformAdmin: Boolean(ctx.platformAdmin),
       // El cliente avisa antes de que caduque en vez de romper con un 401 seco
       // (S-001: «expiración dirige a WF-01 con mensaje de sesión expirada»).
       expiresAt: sesion.idleExpiresAt.toISOString(),

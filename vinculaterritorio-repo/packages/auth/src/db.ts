@@ -26,7 +26,24 @@ let pool: Pool | undefined;
 /** Pool compartido del proceso (lazy). */
 export function getPool(): Pool {
   if (!pool) {
-    pool = new Pool({ connectionString: DATABASE_URL, max: 10 });
+    // connectionTimeoutMillis NO es opcional desde que el middleware consulta
+    // este pool en cada peticion con sesion. Sin el, `pg` encola la espera SIN
+    // limite: con las 10 conexiones ocupadas, una revision adversarial midio que
+    // /session, /admin/* y hasta /needs -que usa OTRO pool y esta sano- dejaban
+    // de responder durante 8 s y mas. No es "fallar cerrado": es no contestar
+    // nunca, y por eso el try/catch del middleware ni siquiera se ejecutaba.
+    //
+    // Con el timeout la espera se vuelve excepcion, el catch la recoge y degrada
+    // al 403 que el diseno promete. Los dos nombres de variable son los mismos
+    // que ya lee apps/api/src/db/pool.ts:38-40 del .env.
+    pool = new Pool({
+      connectionString: DATABASE_URL,
+      max: Number(process.env.DATABASE_POOL_MAX) || 10,
+      connectionTimeoutMillis: Number(process.env.DATABASE_CONNECTION_TIMEOUT_MS) || 5_000,
+    });
+    // Un error de conexion inactiva sin oyente sube como uncaughtException y mata
+    // el proceso: la ventana pasaria de intermitente a permanente.
+    pool.on("error", () => {});
   }
   return pool;
 }
