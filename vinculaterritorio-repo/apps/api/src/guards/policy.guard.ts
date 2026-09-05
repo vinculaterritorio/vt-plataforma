@@ -43,6 +43,13 @@ const DOMAIN_POLICIES = [
   "need.convert",
   "challenge.view",
   "challenge.create",
+  // M05. El spec congelado NO define una matriz de roles para proyectos, asi
+  // que aqui no se inventa: caen en el caso general -contexto activo con
+  // membresia real-, igual que need.view y challenge.view. Cuando el dueno
+  // decida quien formula y quien solo consulta, este es el unico punto a tocar.
+  "project.view",
+  "project.create",
+  "project.update",
   "audit.view",
   "membership.manage",
   "platform.admin",

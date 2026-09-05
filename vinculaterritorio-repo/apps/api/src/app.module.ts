@@ -14,6 +14,7 @@ import { SessionController } from "./controllers/session.controller";
 import { ContextController } from "./controllers/context.controller";
 import { NeedsController } from "./controllers/needs.controller";
 import { ChallengesController } from "./controllers/challenges.controller";
+import { ProjectsController } from "./controllers/projects.controller";
 import { AuditController } from "./controllers/audit.controller";
 import { AdminMembershipsController } from "./controllers/admin-memberships.controller";
 import { PlatformAdminController } from "./controllers/platform-admin.controller";
@@ -50,14 +51,20 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let message = "Error interno del servidor.";
 
     if (exception instanceof DomainError) {
-      status =
-        exception.code === "VT_NOT_FOUND"
-          ? 404
-          : exception.code === "VT_NEED_ALREADY_CONVERTED"
-            ? 409
-            : exception.code === "VT_VALIDATION_FAILED"
-              ? 400
-              : 403;
+      // Tabla y no ternarios anidados: el anidamiento escondia que VT_CONFLICT
+      // caia en el 403 por defecto, asi que un conflicto de dominio -"ese
+      // proyecto ya esta cerrado"- le decia al cliente "no tienes permiso". Son
+      // dos cosas distintas: una se resuelve reintentando con otros datos y la
+      // otra no se resuelve. Nadie mas lanzaba VT_CONFLICT como DomainError -los
+      // otros 409 van por ConflictException, que conserva su estado-, asi que
+      // esto no cambia ninguna respuesta existente.
+      const POR_CODIGO: Record<string, number> = {
+        VT_NOT_FOUND: 404,
+        VT_VALIDATION_FAILED: 400,
+        VT_CONFLICT: 409,
+        VT_NEED_ALREADY_CONVERTED: 409,
+      };
+      status = POR_CODIGO[exception.code] ?? 403;
       code = exception.code;
       message = exception.message;
     } else if (exception.response) {
@@ -124,6 +131,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     ContextController,
     NeedsController,
     ChallengesController,
+    ProjectsController,
     AuditController,
     // R-2: mantenedor de membresías de la org del contexto (membership.manage).
     AdminMembershipsController,
