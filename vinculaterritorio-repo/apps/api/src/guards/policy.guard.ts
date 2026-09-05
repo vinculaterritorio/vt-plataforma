@@ -50,6 +50,9 @@ const DOMAIN_POLICIES = [
   "project.view",
   "project.create",
   "project.update",
+  // Directorio de organizaciones: caso general -contexto activo con membresia
+  // real-. No lleva matriz de roles porque el spec congelado no la define.
+  "organization.view",
   "audit.view",
   "membership.manage",
   "platform.admin",

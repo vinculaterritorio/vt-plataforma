@@ -23,6 +23,10 @@ import {
   cambiarEstadoRiesgo,
   PROBABILIDADES,
   IMPACTOS,
+  sumarOrganizacion,
+  listarOrganizaciones,
+  listarMiembros,
+  agregarMiembro,
 } from "./project.service";
 
 const ctx: RequestContext = {
@@ -201,5 +205,114 @@ describe("riesgos (RF-007)", () => {
     await expect(cambiarEstadoRiesgo(tx, ctx, "r1", "olvidado")).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
+  });
+});
+
+describe("organizaciones del proyecto (RF-003)", () => {
+  it("suma una organización con un papel del catálogo", async () => {
+    const tx = fakeTx(base());
+    await sumarOrganizacion(tx, ctx, "proj-1", "org-B", "coejecutora");
+
+    const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO project_organization"))!;
+    expect(ins.params).toEqual(["proj-1", "org-B", "coejecutora"]);
+  });
+
+  it("un papel inventado es 400", async () => {
+    const tx = fakeTx(base());
+    await expect(
+      sumarOrganizacion(tx, ctx, "proj-1", "org-B", "patrocinadora"),
+    ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
+  });
+
+  it("la organización dueña no se suma a sí misma: ya está", async () => {
+    // Si se dejara, `agregarMiembro` la contaría dos veces y —peor— el listado
+    // mostraría a la dueña como si fuera una parte externa del convenio.
+    const tx = fakeTx(base());
+    await expect(
+      sumarOrganizacion(tx, ctx, "proj-1", "org-A", "coejecutora"),
+    ).rejects.toMatchObject({ code: "VT_CONFLICT" });
+  });
+
+  it("una organización que no existe es 404, no un error de clave foránea", async () => {
+    const tx = fakeTx(base((sql) => (/FROM organization/.test(sql) ? [] : null)));
+    await expect(
+      sumarOrganizacion(tx, ctx, "proj-1", "org-fantasma", "coejecutora"),
+    ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+  });
+
+  it("sobre un proyecto que no se ve es 404", async () => {
+    const tx = fakeTx(base((sql) => (/FROM project\b/.test(sql) ? [] : null)));
+    await expect(
+      sumarOrganizacion(tx, ctx, "ajeno", "org-B", "coejecutora"),
+    ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+  });
+
+  it("listar trae el nombre, no sólo el identificador", async () => {
+    // Un listado de uuid no es un listado: nadie reconoce a su contraparte por
+    // el identificador. organization no está bajo RLS —es el plano de identidad
+    // global—, así que el nombre de una co-ejecutora de otro tenant sí se puede
+    // mostrar, que es justo lo que un proyecto multi-institucional necesita.
+    const tx = fakeTx(base((sql) =>
+      /FROM project_organization/.test(sql)
+        ? [{ organization_id: "org-B", legal_name: "Agrícola Las Vegas", role: "coejecutora" }]
+        : null,
+    ));
+    const filas = await listarOrganizaciones(tx, ctx, "proj-1");
+    expect(filas[0]!.legal_name).toBe("Agrícola Las Vegas");
+  });
+});
+
+describe("equipo del proyecto (RF-004)", () => {
+  it("listar miembros trae el nombre de la persona y su organización", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM project_member/.test(sql)
+        ? [
+            {
+              membership_id: "m-1",
+              role: "responsable",
+              full_name: "María Fuentes",
+              legal_name: "Universidad Adventista de Chile",
+            },
+          ]
+        : null,
+    ));
+    const filas = await listarMiembros(tx, ctx, "proj-1");
+    expect(filas[0]!.full_name).toBe("María Fuentes");
+    expect(filas[0]!.legal_name).toBe("Universidad Adventista de Chile");
+  });
+
+  it("el equipo de un proyecto que no se ve es 404", async () => {
+    const tx = fakeTx(base((sql) => (/FROM project\b/.test(sql) ? [] : null)));
+    await expect(listarMiembros(tx, ctx, "ajeno")).rejects.toMatchObject({
+      code: "VT_NOT_FOUND",
+    });
+  });
+
+  it("una persona de una co-ejecutora YA sumada sí entra al equipo", async () => {
+    // Esta rama existía desde el primer commit de M05 y era inalcanzable: nadie
+    // podía escribir en project_organization, así que el conjunto permitido
+    // nunca crecía más allá de la organización dueña. La regla estaba escrita,
+    // probada con un tx falso, y muerta en producción.
+    const tx = fakeTx((sql) => {
+      if (/FROM project\b/.test(sql)) return [proyecto];
+      if (/FROM membership/.test(sql)) return [{ organization_id: "org-B" }];
+      if (/FROM project_organization/.test(sql)) return [{ organization_id: "org-B" }];
+      return [{ id: "x" }];
+    });
+    await expect(
+      agregarMiembro(tx, ctx, "proj-1", "m-de-org-B", "participante"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("y una de una organización que NO es co-ejecutora sigue sin entrar", async () => {
+    const tx = fakeTx((sql) => {
+      if (/FROM project\b/.test(sql)) return [proyecto];
+      if (/FROM membership/.test(sql)) return [{ organization_id: "org-Z" }];
+      if (/FROM project_organization/.test(sql)) return [{ organization_id: "org-B" }];
+      return [{ id: "x" }];
+    });
+    await expect(
+      agregarMiembro(tx, ctx, "proj-1", "m-de-org-Z", "participante"),
+    ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
   });
 });

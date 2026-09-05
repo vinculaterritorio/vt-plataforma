@@ -169,6 +169,67 @@ export class ProjectsController {
     return { ok: true };
   }
 
+  /**
+   * RF-003. Las organizaciones que no son la duena: co-ejecutoras, beneficiarias,
+   * financiadoras, colaboradoras. Esto es lo que hace alcanzable la regla de
+   * `agregarMiembro`: hasta ahora nadie podia escribir en project_organization,
+   * asi que el conjunto de organizaciones permitidas nunca crecia.
+   */
+  @Post(":id/organizations")
+  @HttpCode(201)
+  @RequirePolicy("project.update")
+  async sumarOrganizacion(
+    @Param("id") id: string,
+    @Body() body: { organizationId?: string; role?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    await enTransaccion((tx) =>
+      projectService.sumarOrganizacion(
+        tx,
+        ctx,
+        id,
+        String(body?.organizationId ?? ""),
+        String(body?.role ?? ""),
+      ),
+    );
+    return { ok: true };
+  }
+
+  @Get(":id/organizations")
+  @RequirePolicy("project.view")
+  async listarOrganizaciones(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) =>
+      projectService.listarOrganizaciones(tx, ctx, id),
+    );
+    return filas.map((f) => ({
+      organizationId: f.organization_id,
+      organizationName: f.legal_name,
+      role: f.role,
+      addedAt: f.added_at,
+    }));
+  }
+
+  /** RF-004, lado lectura. */
+  @Get(":id/members")
+  @RequirePolicy("project.view")
+  async listarMiembros(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => projectService.listarMiembros(tx, ctx, id));
+    return filas.map((f) => ({
+      membershipId: f.membership_id,
+      fullName: f.full_name,
+      organizationName: f.legal_name,
+      membershipRole: f.membership_role,
+      role: f.role,
+      addedAt: f.added_at,
+    }));
+  }
+
   // ── hitos, entregables y riesgos ──────────────────────────────────────────
   // Sólo las colecciones cuelgan del proyecto. Las acciones sobre un hijo viven
   // en `ProjectItemsController`, junto al recurso que modifican.

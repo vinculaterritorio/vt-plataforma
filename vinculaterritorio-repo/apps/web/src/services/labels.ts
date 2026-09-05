@@ -66,6 +66,7 @@ const AUDIT_LABEL: Record<string, string> = {
   ProjectStatusChanged: "Estado del proyecto cambiado",
   ProjectClosed: "Proyecto cerrado",
   ProjectMemberAdded: "Persona sumada al equipo",
+  ProjectOrganizationAdded: "Organización sumada al proyecto",
   MilestoneCreated: "Hito comprometido",
   MilestoneMet: "Hito cumplido",
   DeliverableCreated: "Entregable definido",
@@ -148,4 +149,41 @@ const RISK_STATUS_LABEL: Record<string, string> = {
 
 export function riskStatusLabel(status: string): string {
   return RISK_STATUS_LABEL[status] ?? status;
+}
+
+/** Papeles dentro del equipo (RF-004) y de las organizaciones (RF-003). */
+export const PROJECT_MEMBER_ROLES = [
+  "responsable",
+  "participante",
+  "tutor",
+  "contraparte",
+] as const;
+
+const PROJECT_MEMBER_ROLE_LABEL: Record<string, string> = {
+  responsable: "Responsable",
+  participante: "Participante",
+  tutor: "Tutor",
+  contraparte: "Contraparte",
+};
+
+export function projectMemberRoleLabel(papel: string): string {
+  return PROJECT_MEMBER_ROLE_LABEL[papel] ?? papel;
+}
+
+export const PROJECT_ORG_ROLES = [
+  "coejecutora",
+  "beneficiaria",
+  "financiadora",
+  "colaboradora",
+] as const;
+
+const PROJECT_ORG_ROLE_LABEL: Record<string, string> = {
+  coejecutora: "Co-ejecutora",
+  beneficiaria: "Beneficiaria",
+  financiadora: "Financiadora",
+  colaboradora: "Colaboradora",
+};
+
+export function projectOrgRoleLabel(papel: string): string {
+  return PROJECT_ORG_ROLE_LABEL[papel] ?? papel;
 }

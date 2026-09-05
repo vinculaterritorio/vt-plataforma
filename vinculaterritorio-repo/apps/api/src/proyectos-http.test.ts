@@ -419,4 +419,96 @@ describe("M05: proyectos por HTTP", () => {
       expect(res.status, ruta).toBe(403);
     }
   });
+
+  it("la co-ejecutora abre la puerta a su gente, y sin ella sigue cerrada (RF-003 + RF-004)", async () => {
+    // Este es el test que faltaba desde el primer commit de M05. La regla de
+    // `agregarMiembro` —«de la organizacion duena o de una co-ejecutora»— existia,
+    // tenia prueba unitaria con un tx falso, y era INALCANZABLE: ninguna ruta
+    // escribia en project_organization, asi que el conjunto permitido nunca crecia.
+    // Aqui se recorre por HTTP contra PG real, y por los dos lados.
+    const p = (await (await crear(SID_UNACH, { title: "Con dos instituciones" })).json()) as {
+      id: string;
+    };
+
+    // 1. Antes de sumar a Agricola, su gente NO entra.
+    const antes = await pedir(`/projects/${p.id}/members`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA, role: "participante" }),
+    });
+    expect(antes.status, "sin convenio no hay equipo compartido").toBe(400);
+
+    // 2. Se suma Agricola como co-ejecutora.
+    const suma = await pedir(`/projects/${p.id}/organizations`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        organizationId: ORG_AGRICOLA_LAS_VEGAS,
+        role: "coejecutora",
+      }),
+    });
+    expect(suma.status).toBe(201);
+
+    // 3. Ahora si entra: la MISMA llamada que fallaba.
+    const despues = await pedir(`/projects/${p.id}/members`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA, role: "participante" }),
+    });
+    expect(despues.status, "con la co-ejecutora sumada, su gente entra").toBe(201);
+
+    // 4. El equipo se lee con nombres, no con identificadores.
+    const equipo = (await (await pedir(`/projects/${p.id}/members`, SID_UNACH)).json()) as {
+      fullName: string;
+      organizationName: string;
+      role: string;
+    }[];
+    expect(equipo.length).toBe(1);
+    expect(equipo[0]!.fullName, "un uuid no lo reconoce nadie").toBeTruthy();
+    expect(equipo[0]!.organizationName).toBeTruthy();
+    expect(equipo[0]!.role).toBe("participante");
+
+    // 5. Y las organizaciones del proyecto tambien.
+    const orgs = (await (await pedir(`/projects/${p.id}/organizations`, SID_UNACH)).json()) as {
+      organizationId: string;
+      organizationName: string;
+      role: string;
+    }[];
+    expect(orgs.map((o) => o.organizationId)).toContain(ORG_AGRICOLA_LAS_VEGAS);
+    expect(orgs[0]!.organizationName).toBeTruthy();
+  });
+
+  it("la duena no se suma a si misma, y una organizacion inexistente es 404", async () => {
+    const p = (await (await crear(SID_UNACH, { title: "Duena y fantasmas" })).json()) as {
+      id: string;
+    };
+
+    const duena = await pedir(`/projects/${p.id}/organizations`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ organizationId: ORG_UNACH, role: "coejecutora" }),
+    });
+    expect(duena.status).toBe(409);
+
+    const fantasma = await pedir(`/projects/${p.id}/organizations`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        organizationId: "00000000-0000-4000-8000-0000000000ff",
+        role: "coejecutora",
+      }),
+    });
+    expect(fantasma.status, "la clave foranea daria 500 con el nombre de la tabla").toBe(404);
+
+    const papel = await pedir(`/projects/${p.id}/organizations`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ organizationId: ORG_AGRICOLA_LAS_VEGAS, role: "patrocinadora" }),
+    });
+    expect(papel.status).toBe(400);
+  });
+
+  it("el equipo y las organizaciones de un proyecto ajeno no se ven (RLS)", async () => {
+    const ajeno = (await (await crear(SID_AGRICOLA, { title: "Ajeno con equipo" })).json()) as {
+      id: string;
+    };
+    for (const coleccion of ["members", "organizations"]) {
+      expect((await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_UNACH)).status).toBe(404);
+      expect((await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_AGRICOLA)).status).toBe(200);
+    }
+  });
 });

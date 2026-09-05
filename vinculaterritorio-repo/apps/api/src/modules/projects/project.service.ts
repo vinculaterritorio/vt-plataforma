@@ -598,3 +598,119 @@ export const listarRiesgos = async (
       ]),
     );
   });
+
+// ═════════════════════════════════════ organizaciones del proyecto (RF-003) ═══
+//
+// Existía la tabla, existía su política RLS, y existía —desde el primer commit
+// de M05— la regla de `agregarMiembro` que consulta las co-ejecutoras. Lo que NO
+// existía era forma alguna de escribir en `project_organization`: ninguna ruta,
+// ningún servicio. El conjunto permitido nunca crecía más allá de la
+// organización dueña, así que esa rama estaba muerta en producción y sólo se
+// ejercitaba con un `tx` falso en una prueba unitaria. Esto la despierta.
+
+/** Papeles del CHECK de 0012. La dueña no lleva fila: se deduce de `project`. */
+export const PAPELES_DE_ORGANIZACION = [
+  "coejecutora",
+  "beneficiaria",
+  "financiadora",
+  "colaboradora",
+] as const;
+
+export const sumarOrganizacion = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+  organizationId: string,
+  papel: string,
+): Promise<void> =>
+  withTenantContext(tx, ctx, async (t) => {
+    if (!(PAPELES_DE_ORGANIZACION as readonly string[]).includes(papel)) {
+      validacion(
+        `El papel "${papel}" no existe. Válidos: ${PAPELES_DE_ORGANIZACION.join(", ")}.`,
+      );
+    }
+
+    const proyecto = (await leerProyecto(t, projectId)) ?? noEncontrado();
+
+    if (String(proyecto.organization_id) === organizationId) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Esa organización es la dueña del proyecto: ya forma parte de él.",
+      );
+    }
+
+    // `organization` NO está bajo RLS —es el plano de identidad global, ADR-045—,
+    // así que se puede comprobar una organización de otro tenant. Se comprueba
+    // ANTES de insertar para responder 404 en vez de dejar que la clave foránea
+    // reviente con un 500 y el nombre de la tabla dentro.
+    const existe = rows(
+      await t.query(`SELECT 1 FROM organization WHERE id = $1`, [organizationId]),
+    );
+    if (existe.length === 0) {
+      throw new DomainError(ErrorCodes.NOT_FOUND, "Esa organización no existe.");
+    }
+
+    await t.query(
+      `INSERT INTO project_organization (project_id, organization_id, role)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (project_id, organization_id) DO UPDATE SET role = EXCLUDED.role`,
+      [projectId, organizationId, papel],
+    );
+
+    await registrarEvento(t, ctx, {
+      eventType: "ProjectOrganizationAdded",
+      subjectType: "project",
+      subjectId: projectId,
+      detail: { organizationId, disposition: papel },
+    });
+  });
+
+/** Con el nombre: un listado de uuid no lo lee nadie. */
+export const listarOrganizaciones = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await exigirProyecto(t, projectId);
+    return rows(
+      await t.query(
+        `SELECT po.organization_id, po.role, po.added_at, o.legal_name
+           FROM project_organization po
+           JOIN organization o ON o.id = po.organization_id
+          WHERE po.project_id = $1
+          ORDER BY po.added_at`,
+        [projectId],
+      ),
+    );
+  });
+
+/**
+ * RF-004, lado lectura. `membership`, `person` y `organization` no están bajo
+ * RLS: la puerta es `project_member`, que sí lo está. Es decir, sólo se ve el
+ * equipo de un proyecto que ya se puede ver, y entonces sí se muestran los
+ * nombres de las personas de co-ejecutoras de otro tenant —que es exactamente
+ * lo que un proyecto multi-institucional necesita.
+ */
+export const listarMiembros = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await exigirProyecto(t, projectId);
+    return rows(
+      await t.query(
+        `SELECT pm.membership_id, pm.role, pm.added_at,
+                p.full_name, o.legal_name, m.role AS membership_role
+           FROM project_member pm
+           JOIN membership m   ON m.id = pm.membership_id
+           JOIN organization o ON o.id = m.organization_id
+           JOIN vt_identity vi ON vi.id = m.vt_identity_id
+           JOIN person p       ON p.id = vi.person_id
+          WHERE pm.project_id = $1
+          ORDER BY pm.added_at`,
+        [projectId],
+      ),
+    );
+  });

@@ -136,3 +136,55 @@ export function registerRisk(
 export function changeRiskStatus(riskId: string, status: string): Promise<Risk> {
   return apiClient.patch<Risk>(`/risks/${riskId}/status`, { status });
 }
+
+export interface ProjectMember {
+  membershipId: string;
+  fullName: string;
+  organizationName: string;
+  membershipRole: string;
+  role: string;
+  addedAt: string;
+}
+
+export interface ProjectOrganization {
+  organizationId: string;
+  organizationName: string;
+  role: string;
+  addedAt: string;
+}
+
+export function listMembers(projectId: string): Promise<ProjectMember[]> {
+  return apiClient.get<ProjectMember[]>(`/projects/${projectId}/members`);
+}
+
+/**
+ * El API acepta una membresía de la organización dueña o de una co-ejecutora ya
+ * sumada. No es una comprobación que la pantalla pueda anticipar: el conjunto
+ * permitido depende de qué organizaciones tenga el proyecto, así que el error
+ * del servidor se muestra tal cual y explica qué falta.
+ */
+export function addMember(
+  projectId: string,
+  membershipId: string,
+  role: string,
+): Promise<{ ok: boolean }> {
+  return apiClient.post<{ ok: boolean }>(`/projects/${projectId}/members`, {
+    membershipId,
+    role,
+  });
+}
+
+export function listOrganizations(projectId: string): Promise<ProjectOrganization[]> {
+  return apiClient.get<ProjectOrganization[]>(`/projects/${projectId}/organizations`);
+}
+
+export function addOrganization(
+  projectId: string,
+  organizationId: string,
+  role: string,
+): Promise<{ ok: boolean }> {
+  return apiClient.post<{ ok: boolean }>(`/projects/${projectId}/organizations`, {
+    organizationId,
+    role,
+  });
+}

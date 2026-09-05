@@ -7,6 +7,10 @@ import {
   PROJECT_STATUSES,
   RISK_LEVELS,
   auditEventLabel,
+  PROJECT_MEMBER_ROLES,
+  PROJECT_ORG_ROLES,
+  projectMemberRoleLabel,
+  projectOrgRoleLabel,
 } from "./labels";
 
 describe("etiquetas de proyecto (M05)", () => {
@@ -75,5 +79,35 @@ describe("etiquetas de eventos de proyecto", () => {
     for (const evento of new Set(emitidos)) {
       expect(auditEventLabel(evento), evento).not.toBe(evento);
     }
+  });
+});
+
+describe("papeles de equipo y de organizacion", () => {
+  it("los papeles de miembro del frontend son los del CHECK de la migracion", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const ddl = readFileSync(
+      resolve(process.cwd(), "../../db/migrations/0012_proyectos.sql"),
+      "utf8",
+    );
+    const bloque = /project_member_role_check[\s\S]*?ARRAY\[([\s\S]*?)\]/.exec(ddl);
+    expect(bloque, "no se encontro project_member_role_check").not.toBeNull();
+    const deLaBase = [...bloque![1]!.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!).sort();
+    expect(deLaBase).toEqual([...PROJECT_MEMBER_ROLES].sort());
+    for (const r of PROJECT_MEMBER_ROLES) expect(projectMemberRoleLabel(r), r).not.toBe(r);
+  });
+
+  it("y los de organizacion tambien", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const ddl = readFileSync(
+      resolve(process.cwd(), "../../db/migrations/0012_proyectos.sql"),
+      "utf8",
+    );
+    const bloque = /project_organization_role_check[\s\S]*?ARRAY\[([\s\S]*?)\]/.exec(ddl);
+    expect(bloque, "no se encontro project_organization_role_check").not.toBeNull();
+    const deLaBase = [...bloque![1]!.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!).sort();
+    expect(deLaBase).toEqual([...PROJECT_ORG_ROLES].sort());
+    for (const r of PROJECT_ORG_ROLES) expect(projectOrgRoleLabel(r), r).not.toBe(r);
   });
 });
