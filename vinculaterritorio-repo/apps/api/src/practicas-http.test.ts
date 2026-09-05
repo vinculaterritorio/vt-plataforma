@@ -1,0 +1,306 @@
+/**
+ * M07 de punta a punta con PostgreSQL real y TRES organizaciones.
+ *
+ * Hacen falta tres, y no dos, porque RF-009 no dice «aisla por tenant»: dice que
+ * una postulación la ven exactamente DOS partes. Con dos organizaciones no se
+ * puede distinguir «la ve quien debe» de «la ve todo el mundo».
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
+import { SessionService, closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+import {
+  MARIA_VT_IDENTITY,
+  RODRIGO_VT_IDENTITY,
+  MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  ORG_UNACH,
+  ORG_AGRICOLA_LAS_VEGAS,
+} from "./mocks/mock-corpus";
+
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+const SID_AGRICOLA = "5f000000-0000-4000-8000-00000000f101"; // publica
+const SID_UNACH = "5f000000-0000-4000-8000-00000000f102"; // registra a la postulante
+const SID_TERCERA = "5f000000-0000-4000-8000-00000000f103"; // ni una cosa ni la otra
+
+interface Oportunidad {
+  id: string;
+  status: string;
+  applicationsCloseOn: string | null;
+}
+interface Postulacion {
+  id: string;
+  status: string;
+  applicantName: string | null;
+  rejectedReason: string | null;
+}
+
+const enDias = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+describe("M07: prácticas por HTTP", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let migrador: Pool;
+  let oportunidad = "";
+  let persona = "";
+  let tercera = "";
+
+  const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
+    fetch(`${baseUrl}/api/v1${ruta}`, {
+      ...init,
+      headers: {
+        cookie: `vt_sid=${sid}`,
+        "content-type": "application/json",
+        ...(init.headers ?? {}),
+      },
+    });
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await app.listen(0);
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+
+    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+
+    // La tercera organización: cualquiera que no sea ninguna de las dos partes.
+    const t = (
+      await migrador.query(
+        `SELECT m.id AS membership_id, m.organization_id, m.vt_identity_id
+           FROM membership m
+          WHERE m.organization_id NOT IN ($1, $2) LIMIT 1`,
+        [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
+      )
+    ).rows[0] as { membership_id: string; organization_id: string; vt_identity_id: string };
+    tercera = t.organization_id;
+
+    const svc = app.get(SessionService);
+    await svc.registerFixture(SID_AGRICOLA, {
+      identityId: RODRIGO_VT_IDENTITY,
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+    });
+    await svc.registerFixture(SID_UNACH, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+    });
+    await svc.registerFixture(SID_TERCERA, {
+      identityId: t.vt_identity_id,
+      organizationId: t.organization_id,
+      membershipId: t.membership_id,
+    });
+
+    const p = (await migrador.query(`SELECT id FROM person LIMIT 1`)).rows[0] as { id: string };
+    persona = p.id;
+  });
+
+  afterAll(async () => {
+    await migrador.query(`DELETE FROM internship_opportunity WHERE organization_id = $1`, [
+      ORG_AGRICOLA_LAS_VEGAS,
+    ]);
+    await migrador.end();
+    await app.close();
+    await closePool();
+  });
+
+  it("una oportunidad nace en borrador y no se publica sin plazo (RF-001)", async () => {
+    const res = await pedir("/internships/opportunities", SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({ kind: "practica", title: "Práctica en packing" }),
+    });
+    expect(res.status).toBe(201);
+    const o = (await res.json()) as Oportunidad;
+    oportunidad = o.id;
+    expect(o.status).toBe("borrador");
+
+    const sinPlazo = await pedir(
+      `/internships/opportunities/${oportunidad}/actions/publish`,
+      SID_AGRICOLA,
+      { method: "POST", body: "{}" },
+    );
+    expect(sinPlazo.status).toBe(400);
+    expect(((await sinPlazo.json()) as any).error.message).toMatch(/hasta cuándo|plazo/i);
+
+    const conPlazo = await pedir(
+      `/internships/opportunities/${oportunidad}/actions/publish`,
+      SID_AGRICOLA,
+      { method: "POST", body: JSON.stringify({ applicationsCloseOn: enDias(30) }) },
+    );
+    expect(conPlazo.status).toBe(200);
+  });
+
+  it("la publicada la ve otra organización, pero no la edita", async () => {
+    const lista = (await (
+      await pedir("/internships/opportunities", SID_UNACH)
+    ).json()) as Oportunidad[];
+    expect(lista.some((o) => o.id === oportunidad), "una práctica que no se ve no se postula").toBe(
+      true,
+    );
+
+    const intruso = await pedir(
+      `/internships/opportunities/${oportunidad}/actions/publish`,
+      SID_UNACH,
+      { method: "POST", body: JSON.stringify({ applicationsCloseOn: enDias(90) }) },
+    );
+    expect(intruso.status).toBe(404);
+  });
+
+  it("RF-009: la postulación la ven las DOS partes y NADIE más", async () => {
+    const res = await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        applicantPersonId: persona,
+        motivation: "Quiere trabajar en cadena de frío.",
+      }),
+    });
+    expect(res.status).toBe(201);
+
+    // Quien registró.
+    const veUnach = (await (
+      await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_UNACH)
+    ).json()) as Postulacion[];
+    expect(veUnach.length).toBe(1);
+    expect(veUnach[0]!.applicantName, "la acompaña: necesita saber quién es").toBeTruthy();
+
+    // Quien publicó.
+    const veAgricola = (await (
+      await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_AGRICOLA)
+    ).json()) as Postulacion[];
+    expect(veAgricola.length).toBe(1);
+    expect(veAgricola[0]!.applicantName, "tiene que poder seleccionar").toBeTruthy();
+
+    // Cualquier otra: nada. Ni el nombre, ni la fila.
+    const veTercera = (await (
+      await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_TERCERA)
+    ).json()) as Postulacion[];
+    expect(veTercera.length, `desde ${tercera} no se ve ninguna`).toBe(0);
+  });
+
+  it("VER y DECIDIR son cosas distintas (RF-006)", async () => {
+    const [postulacion] = (await (
+      await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_AGRICOLA)
+    ).json()) as Postulacion[];
+
+    // UnACh la ve —acaba de listarla— pero no elige por la empresa.
+    const noElige = await pedir(
+      `/internships/applications/${postulacion!.id}/actions/select`,
+      SID_UNACH,
+      { method: "POST", body: "{}" },
+    );
+    expect(noElige.status).toBe(404);
+
+    const elige = await pedir(
+      `/internships/applications/${postulacion!.id}/actions/select`,
+      SID_AGRICOLA,
+      { method: "POST", body: "{}" },
+    );
+    expect(elige.status).toBe(200);
+    expect(((await elige.json()) as Postulacion).status).toBe("seleccionada");
+
+    const sello = (
+      await migrador.query(
+        `SELECT selected_by, selected_at, assignable FROM internship_application WHERE id = $1`,
+        [postulacion!.id],
+      )
+    ).rows[0] as { selected_by: string; selected_at: Date; assignable: boolean };
+    expect(sello.selected_by, "sale del contexto, no del cuerpo").toBe(RODRIGO_VT_IDENTITY);
+    expect(sello.assignable).toBe(true);
+  });
+
+  it("asignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)", async () => {
+    const [postulacion] = (await (
+      await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_AGRICOLA)
+    ).json()) as Postulacion[];
+
+    const asignacion = await pedir(
+      `/internships/applications/${postulacion!.id}/assignment`,
+      SID_AGRICOLA,
+      { method: "POST", body: JSON.stringify({ startsOn: enDias(1) }) },
+    );
+    expect(asignacion.status).toBe(201);
+    const a = (await asignacion.json()) as { id: string; status: string };
+    expect(a.status).toBe("en_curso");
+
+    // La institución que acompaña TAMBIÉN evalúa: ve la asignación por RLS.
+    const seguimiento = await pedir(`/internships/assignments/${a.id}/checkpoints`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        occurredOn: enDias(10),
+        kind: "evaluacion_intermedia",
+        summary: "Buen desempeño en terreno, falta el informe de avance.",
+        score: 6,
+      }),
+    });
+    expect(seguimiento.status).toBe(201);
+
+    // Y una nota fuera de rango no entra.
+    expect(
+      (
+        await pedir(`/internships/assignments/${a.id}/checkpoints`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({
+            occurredOn: enDias(11),
+            summary: "Otra observación del periodo de práctica.",
+            score: 9,
+          }),
+        })
+      ).status,
+    ).toBe(400);
+
+    // Cerrar sin decir cómo terminó, no.
+    expect(
+      (
+        await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
+          method: "POST",
+          body: JSON.stringify({ status: "completada", note: "ok" }),
+        })
+      ).status,
+    ).toBe(400);
+
+    const cierre = await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        status: "completada",
+        note: "Completó las 360 horas y entregó el informe final.",
+      }),
+    });
+    expect(cierre.status).toBe(200);
+
+    // Y la evaluación no se reescribe: la base no concede UPDATE.
+    await expect(
+      migrador.query(`SET ROLE vt_app_runtime; UPDATE internship_checkpoint SET summary = 'x'`),
+      "se corrige emitiendo otra, no encima",
+    ).rejects.toThrow(/permission denied|permiso/i);
+  });
+
+  it("no se postula fuera de plazo (RF-005)", async () => {
+    const o = (await (
+      await pedir("/internships/opportunities", SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ kind: "tesis", title: "Tesis cerrada" }),
+      })
+    ).json()) as Oportunidad;
+    await migrador.query(
+      `UPDATE internship_opportunity SET status = 'publicada', applications_close_on = $2
+        WHERE id = $1`,
+      [o.id, enDias(-1)],
+    );
+
+    const res = await pedir(`/internships/opportunities/${o.id}/applications`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ applicantPersonId: persona }),
+    });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as any).error.message).toMatch(/plazo/i);
+  });
+});
