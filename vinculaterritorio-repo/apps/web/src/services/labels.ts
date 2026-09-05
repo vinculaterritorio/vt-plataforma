@@ -299,3 +299,59 @@ const AGREEMENT_KIND_LABEL: Record<string, string> = {
 export function agreementKindLabel(tipo: string): string {
   return AGREEMENT_KIND_LABEL[tipo] ?? tipo;
 }
+
+/**
+ * Financiamiento — M13. Las etiquetas de una pre-evaluacion y las de un
+ * resultado oficial son DISJUNTAS a proposito, igual que en la base: traducir
+ * «probable» a «Aprobado» porque suena mejor romperia el P0 sin tocar el
+ * servidor.
+ */
+const PRESCREEN_OUTCOME_LABEL: Record<string, string> = {
+  probable: "Probable",
+  improbable: "Improbable",
+  requiere_revision: "Requiere revisión",
+};
+
+export function prescreenOutcomeLabel(o: string): string {
+  return PRESCREEN_OUTCOME_LABEL[o] ?? o;
+}
+
+const PRESCREEN_ORIGIN_LABEL: Record<string, string> = {
+  manual: "Estimado por una persona",
+  ia: "Sugerido por IA",
+};
+
+export function prescreenOriginLabel(o: string): string {
+  return PRESCREEN_ORIGIN_LABEL[o] ?? o;
+}
+
+const CRITERION_STATUS_LABEL: Record<string, string> = {
+  cumplido: "cumplido",
+  faltante: "faltante",
+  // En minuscula porque va dentro de una enumeracion.
+  dudoso: "dudoso",
+};
+
+export function criterionStatusLabel(s: string): string {
+  return CRITERION_STATUS_LABEL[s] ?? s;
+}
+
+const OFFICIAL_RESULT_LABEL: Record<string, string> = {
+  adjudicado: "Adjudicado",
+  no_adjudicado: "No adjudicado",
+  desistido: "Desistido",
+};
+
+export function officialResultLabel(r: string): string {
+  return OFFICIAL_RESULT_LABEL[r] ?? r;
+}
+
+const APPLICATION_STATUS_LABEL: Record<string, string> = {
+  preparacion: "En preparación",
+  presentada: "Presentada",
+  cerrada: "Cerrada",
+};
+
+export function applicationStatusLabel(s: string): string {
+  return APPLICATION_STATUS_LABEL[s] ?? s;
+}

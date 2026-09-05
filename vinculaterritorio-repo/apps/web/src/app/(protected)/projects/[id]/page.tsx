@@ -49,6 +49,7 @@ import { getAuditLog, type AuditEvent } from '@/services/audit';
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
 import { getChallenge, type Challenge } from '@/services/challenges';
 import { ProjectMeetings } from '@/components/ProjectMeetings';
+import { ProjectFunding } from '@/components/ProjectFunding';
 import {
   PROJECT_STATUSES,
   projectStatusLabel,
@@ -637,6 +638,12 @@ export default function ProjectDetailPage() {
               </Button>
             </form>
           )}
+        </section>
+
+        {/* M13 dentro de M05 (RF-011). */}
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Financiamiento</h2>
+          <ProjectFunding projectId={id} />
         </section>
 
         {/* M09. Va antes del historial porque una reunion con su acta y sus
