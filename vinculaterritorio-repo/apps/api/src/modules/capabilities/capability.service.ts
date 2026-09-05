@@ -1,0 +1,365 @@
+/**
+ * Servicio de dominio Capability — M02 (VT-M02-RF-001 a RF-008).
+ * DDL: db/migrations/0013_capacidades.sql.
+ *
+ * Este módulo es distinto a los demás en una cosa que cambia todas las reglas:
+ * **la lectura cruza el tenant**. Buscar capacidades entre organizaciones es su
+ * motivo de existir, así que RLS ya no acota a la propia y deja de ser la red de
+ * seguridad de siempre. Dos consecuencias que no son negociables:
+ *
+ *  1. El texto de búsqueda viaja SIEMPRE como parámetro. En el resto del sistema
+ *     una interpolación quedaría contenida por RLS dentro del tenant; aquí no la
+ *     contiene nadie.
+ *  2. La escritura sí sigue acotada, y se comprueba en el servicio ANTES de
+ *     lanzarla. La política de lectura del ecosistema deja VER la fila ajena, y
+ *     un UPDATE sobre ella afectaría cero filas: la aplicación reportaría éxito
+ *     sobre nada. Medido el 05-09-2026: `UPDATE 0`, sin error.
+ */
+import type { RequestContext } from "@vt/contracts";
+import { DomainError, ErrorCodes } from "@vt/contracts";
+import { withTenantContext, type Tx } from "@vt/auth";
+import { registrarEvento } from "../audit/audit.service";
+
+type Row = Record<string, unknown>;
+const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
+
+export const TIPOS_DE_SUJETO = ["organizacion", "unidad", "persona"] as const;
+export const ESTADOS_DE_VALIDACION = [
+  "declarada",
+  "en_revision",
+  "validada",
+  "rechazada",
+] as const;
+
+/**
+ * RF-007 pide institucional, regional o autorizada. Sólo hay dos, y la ausencia
+ * de «regional» está razonada en la cabecera de la migración 0013: necesita
+ * saber qué organizaciones comparten región y lo único que hay es
+ * `organization.ecosystem_id`, una columna sin tabla detrás y nula en todas las
+ * filas. Un tercer valor que se comportara como otro sería una etiqueta que
+ * promete un límite que no impone.
+ */
+export const VISIBILIDADES = ["institucional", "ecosistema"] as const;
+
+export interface CapacidadInput {
+  subjectType?: string;
+  subjectPersonId?: string;
+  subjectUnit?: string;
+  title?: string;
+  description?: string;
+  taxonomyId?: string;
+  availability?: string;
+}
+
+export interface FiltrosDeCapacidad {
+  q?: string | undefined;
+  taxonomyId?: string | undefined;
+  validationStatus?: string | undefined;
+  subjectType?: string | undefined;
+  onlyMine?: boolean | undefined;
+}
+
+/** Lo que sale al cliente. `personId` NO está: ver `proyectar`. */
+export interface CapacidadVisible {
+  id: string;
+  organizationId: string;
+  organizationName: string | null;
+  subjectType: string;
+  subjectUnit: string | null;
+  personName: string | null;
+  personId?: string;
+  title: string;
+  description: string | null;
+  taxonomyId: string | null;
+  taxonomyLabel: string | null;
+  validationStatus: string;
+  visibility: string;
+  availability: string | null;
+  ownedByMe: boolean;
+  createdAt: unknown;
+}
+
+const validacion = (mensaje: string): never => {
+  throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
+};
+
+const noEncontrada = (): never => {
+  throw new DomainError(
+    ErrorCodes.NOT_FOUND,
+    "Esa capacidad no existe o no está disponible.",
+  );
+};
+
+/**
+ * RF-006, el control del módulo. `person.full_name` es CL-2 y `membership.*`
+ * revela afiliación laboral (`data/privacidad.md`), así que una capacidad de
+ * persona vista desde otra organización diría «esta persona identificada trabaja
+ * ahí y sabe de esto». Eso convierte una búsqueda de capacidades en un
+ * directorio de personas de otras instituciones, que es justo lo que el
+ * requisito manda separar.
+ *
+ * Fuera de la propia organización se devuelve la capacidad y NO la persona. Ni
+ * el nombre ni el identificador: un uuid estable es reidentificable en cuanto
+ * aparece en dos búsquedas, y quien lo tenga puede correlacionar.
+ *
+ * `person` NO está bajo RLS —es el plano de identidad global, ADR-045—, así que
+ * esto no lo impide la base: lo impide esta función, y por eso tiene prueba por
+ * los dos lados.
+ */
+const proyectar = (fila: Row, organizacionActiva: string): CapacidadVisible => {
+  const propia = String(fila.organization_id) === organizacionActiva;
+  return {
+    id: String(fila.id),
+    organizationId: String(fila.organization_id),
+    organizationName: (fila.legal_name as string) ?? null,
+    subjectType: String(fila.subject_type),
+    subjectUnit: (fila.subject_unit as string) ?? null,
+    personName: propia ? ((fila.full_name as string) ?? null) : null,
+    ...(propia && fila.subject_person_id
+      ? { personId: String(fila.subject_person_id) }
+      : {}),
+    title: String(fila.title),
+    description: (fila.description as string) ?? null,
+    taxonomyId: (fila.taxonomy_id as string) ?? null,
+    taxonomyLabel: (fila.taxonomy_label as string) ?? null,
+    validationStatus: String(fila.validation_status),
+    visibility: String(fila.visibility),
+    availability: (fila.availability as string) ?? null,
+    ownedByMe: propia,
+    createdAt: fila.created_at,
+  };
+};
+
+/**
+ * Lee una capacidad y exige que sea de la organización activa. NO basta con que
+ * la consulta devuelva fila: la política de lectura del ecosistema deja ver las
+ * ajenas, y un UPDATE sobre una de ellas afecta cero filas sin dar error.
+ */
+const exigirPropia = async (t: Tx, ctx: RequestContext, id: string): Promise<Row> => {
+  const fila = rows(await t.query(`SELECT * FROM capability WHERE id = $1`, [id]))[0];
+  if (!fila || String(fila.organization_id) !== ctx.organizationId) {
+    // Ajena e inexistente responden igual: quien no puede tocarla tampoco tiene
+    // por qué saber que existe (B3 §33).
+    noEncontrada();
+  }
+  return fila!;
+};
+
+/** RF-001. Nace `declarada` e `institucional`: los dos DEFAULT del DDL. */
+export const crearCapacidad = async (
+  tx: Tx,
+  ctx: RequestContext,
+  input: CapacidadInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const title = String(input.title ?? "").trim();
+    if (!title) validacion("La capacidad necesita un título.");
+
+    const tipo = String(input.subjectType ?? "");
+    if (!(TIPOS_DE_SUJETO as readonly string[]).includes(tipo)) {
+      validacion(`Tipo de sujeto inválido. Válidos: ${TIPOS_DE_SUJETO.join(", ")}.`);
+    }
+    // Se comprueba aquí, y no se deja al CHECK, para responder 400 con un
+    // mensaje útil en vez de un 500 con el nombre de la restricción dentro.
+    if (tipo === "persona" && !input.subjectPersonId) {
+      validacion("Una capacidad de persona necesita indicar de quién es.");
+    }
+    if (tipo === "unidad" && !String(input.subjectUnit ?? "").trim()) {
+      validacion("Una capacidad de unidad necesita el nombre de la unidad.");
+    }
+
+    const fila = rows(
+      await t.query(
+        `INSERT INTO capability
+           (organization_id, created_by, subject_type, subject_person_id, subject_unit,
+            title, description, taxonomy_id, availability)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING *`,
+        [
+          ctx.organizationId, // de ctx, nunca del input
+          ctx.identityId,
+          tipo,
+          tipo === "persona" ? input.subjectPersonId : null,
+          tipo === "unidad" ? String(input.subjectUnit).trim() : null,
+          title,
+          input.description ?? null,
+          input.taxonomyId ?? null,
+          input.availability ?? null,
+        ],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "CapabilityCreated",
+      subjectType: "capability",
+      subjectId: String(fila?.id ?? ""),
+    });
+    return fila!;
+  });
+
+/**
+ * RF-003. Busca en la organización propia y en lo que el ecosistema comparte:
+ * las dos políticas de RLS hacen el filtro, no un `WHERE` que alguien pueda
+ * olvidar. `onlyMine` acota a lo propio cuando quien busca administra su casa.
+ */
+export const buscarCapacidades = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeCapacidad = {},
+): Promise<CapacidadVisible[]> => {
+  const condiciones: string[] = [];
+  const params: unknown[] = [];
+
+  const empujar = (sql: (n: number) => string, valor: unknown) => {
+    params.push(valor);
+    condiciones.push(sql(params.length));
+  };
+
+  if (filtros.onlyMine) empujar((n) => `c.organization_id = $${n}`, ctx.organizationId);
+
+  if (filtros.validationStatus) {
+    if (!(ESTADOS_DE_VALIDACION as readonly string[]).includes(filtros.validationStatus)) {
+      // 400 y no lista vacía: una lista vacía esconde la errata de quien llama.
+      validacion(
+        `Estado de validación inválido. Válidos: ${ESTADOS_DE_VALIDACION.join(", ")}.`,
+      );
+    }
+    empujar((n) => `c.validation_status = $${n}`, filtros.validationStatus);
+  }
+
+  if (filtros.subjectType) {
+    if (!(TIPOS_DE_SUJETO as readonly string[]).includes(filtros.subjectType)) {
+      validacion(`Tipo de sujeto inválido. Válidos: ${TIPOS_DE_SUJETO.join(", ")}.`);
+    }
+    empujar((n) => `c.subject_type = $${n}`, filtros.subjectType);
+  }
+
+  if (filtros.taxonomyId) empujar((n) => `c.taxonomy_id = $${n}`, filtros.taxonomyId);
+
+  // Parámetro, siempre. Aquí RLS no acota al tenant: no hay red debajo.
+  if (filtros.q) {
+    empujar(
+      (n) => `(c.title ILIKE $${n} OR c.description ILIKE $${n})`,
+      `%${filtros.q}%`,
+    );
+  }
+
+  const donde = condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "";
+
+  return withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `SELECT c.*, o.legal_name, p.full_name, tx.label AS taxonomy_label
+           FROM capability c
+           JOIN organization o        ON o.id = c.organization_id
+           LEFT JOIN person p         ON p.id = c.subject_person_id
+           LEFT JOIN capability_taxonomy tx ON tx.id = c.taxonomy_id
+         ${donde}
+          ORDER BY o.legal_name, c.title`,
+        params,
+      ),
+    );
+    // El nombre se recorta AQUÍ, después de traerlo: la consulta lo necesita
+    // para la organización propia y no puede saber por fila si toca.
+    return filas.map((f) => proyectar(f, ctx.organizationId!));
+  });
+};
+
+export const obtenerCapacidad = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<CapacidadVisible> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(
+      await t.query(
+        `SELECT c.*, o.legal_name, p.full_name, tx.label AS taxonomy_label
+           FROM capability c
+           JOIN organization o        ON o.id = c.organization_id
+           LEFT JOIN person p         ON p.id = c.subject_person_id
+           LEFT JOIN capability_taxonomy tx ON tx.id = c.taxonomy_id
+          WHERE c.id = $1`,
+        [id],
+      ),
+    )[0];
+    if (!fila) noEncontrada();
+    return proyectar(fila!, ctx.organizationId!);
+  });
+
+/** RF-005. Validar deja constancia de quién y cuándo; el CHECK lo exige. */
+export const validarCapacidad = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  estado: string,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    if (!(ESTADOS_DE_VALIDACION as readonly string[]).includes(estado)) {
+      validacion(
+        `Estado de validación inválido. Válidos: ${ESTADOS_DE_VALIDACION.join(", ")}.`,
+      );
+    }
+    await exigirPropia(t, ctx, id);
+
+    const sella = estado === "validada" || estado === "rechazada";
+    const fila = rows(
+      await t.query(
+        `UPDATE capability
+            SET validation_status = $2,
+                validated_at = CASE WHEN $3 THEN now() ELSE NULL END,
+                validated_by = CASE WHEN $3 THEN $4::uuid ELSE NULL END,
+                updated_at = now()
+          WHERE id = $1
+        RETURNING *`,
+        [id, estado, sella, ctx.identityId],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "CapabilityValidationChanged",
+      subjectType: "capability",
+      subjectId: id,
+      detail: { disposition: estado },
+    });
+    return fila!;
+  });
+
+/** RF-007. Compartir con el ecosistema es un acto explícito, no un default. */
+export const cambiarVisibilidad = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  visibilidad: string,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    if (!(VISIBILIDADES as readonly string[]).includes(visibilidad)) {
+      // «regional» merece su propio mensaje: no es una errata de quien llama,
+      // es un nivel que el requisito pide y que hoy no se puede imponer. Un 400
+      // mudo haría pensar que se escribió mal.
+      if (visibilidad === "regional") {
+        validacion(
+          "La visibilidad regional todavía no existe: hace falta definir qué " +
+            "organizaciones comparten región antes de poder limitarla a eso. " +
+            "Usa «institucional» o «ecosistema».",
+        );
+      }
+      validacion(`Visibilidad inválida. Válidas: ${VISIBILIDADES.join(", ")}.`);
+    }
+    await exigirPropia(t, ctx, id);
+
+    const fila = rows(
+      await t.query(
+        `UPDATE capability SET visibility = $2, updated_at = now()
+          WHERE id = $1 RETURNING *`,
+        [id, visibilidad],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "CapabilityVisibilityChanged",
+      subjectType: "capability",
+      subjectId: id,
+      detail: { disposition: visibilidad },
+    });
+    return fila!;
+  });
