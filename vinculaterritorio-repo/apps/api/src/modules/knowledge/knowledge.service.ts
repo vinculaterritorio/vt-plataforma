@@ -1,0 +1,419 @@
+/**
+ * Servicio de dominio Repositorio de conocimiento — M11 (RF-001 a RF-008).
+ * DDL: db/migrations/0020_repositorio_de_conocimiento.sql.
+ *
+ * --------------------------------------------------- PUBLICAR ES UN ACTO (RF-003)
+ *
+ * El P0 dice «no publicar automáticamente al cerrar proyecto». Lo que protege es
+ * concreto: el informe de un proyecto suele llevar dentro datos de la empresa
+ * que lo encargó, y que el proyecto terminara no es la autorización de nadie.
+ *
+ * Aquí no hay ninguna función que publique como efecto de otra cosa, y eso no es
+ * una promesa: `publicarActivo` es el único camino a `publicado`, exige una
+ * razón escrita, y la base rechaza la fila si falta —ver el CHECK
+ * `knowledge_asset_publicar_es_un_acto`—. Un servicio futuro que quisiera
+ * publicar al cerrar tendría que inventar una razón y firmarla con una persona.
+ *
+ * ------------------------------------------- LA PROCEDENCIA NO SE EDITA (RF-008)
+ *
+ * `actualizarActivo` no acepta `sourceType` ni `sourceId` **y además** el rol de
+ * la aplicación no tiene permiso de UPDATE sobre esas columnas. Las dos cosas: si
+ * un día alguien las añade a la sentencia, PostgreSQL responde «permission
+ * denied» en vez de obedecer. Un control que vive sólo en el servicio es un
+ * control que se puede olvidar al escribir el siguiente servicio.
+ *
+ * ----------------------------------------------------------------- LO QUE NO ESTÁ
+ *
+ * RF-006, «búsqueda semántica autorizada», NO está implementado. `buscarActivos`
+ * hace búsqueda temática y léxica (RF-005). Llamar semántica a una búsqueda por
+ * palabras sería declarar cumplido lo que no lo está.
+ */
+import type { RequestContext } from "@vt/contracts";
+import { DomainError, ErrorCodes } from "@vt/contracts";
+import { withTenantContext, type Tx } from "@vt/auth";
+import { registrarEvento } from "../audit/audit.service";
+
+type Row = Record<string, unknown>;
+const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
+
+export const TIPOS_DE_ACTIVO = [
+  "informe",
+  "metodologia",
+  "dato",
+  "leccion",
+  "publicacion",
+  "otro",
+] as const;
+
+/** Los mismos dos de M02. No hay «público sin sesión»: no existe esa superficie. */
+export const VISIBILIDADES = ["institucional", "ecosistema"] as const;
+
+/** De dónde puede venir un activo. `externo` cubre lo que no nació aquí. */
+export const PROCEDENCIAS = ["project", "challenge", "need", "meeting", "externo"] as const;
+
+/**
+ * El mínimo de la razón de publicación y del motivo de retiro. Veinte, y no
+ * cinco: con cinco cabe «ok», y una razón que no dice nada deja el requisito
+ * cumplido sobre el papel y roto en la práctica. Es la misma lección que la nota
+ * de término de M06, donde con cinco cabía «corto».
+ */
+export const MIN_RAZON = 20;
+
+/** Un aprendizaje de menos de diez caracteres no es un aprendizaje. */
+const MIN_APRENDIZAJE = 10;
+
+export interface ActivoInput {
+  kind?: string;
+  title?: string;
+  summary?: string;
+  visibility?: string;
+  topics?: string[];
+  sourceType?: string;
+  sourceId?: string;
+  sourceNote?: string;
+}
+
+const validacion = (mensaje: string): never => {
+  throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
+};
+
+const noEncontrado = (): never => {
+  throw new DomainError(
+    ErrorCodes.NOT_FOUND,
+    "Ese activo de conocimiento no existe o no está disponible.",
+  );
+};
+
+const temas = (v: unknown): string[] => {
+  if (!Array.isArray(v)) return [];
+  return v
+    .map((t) => String(t).trim().toLowerCase())
+    .filter((t) => t.length > 0)
+    .slice(0, 20);
+};
+
+/**
+ * Lee el activo **y comprueba de quién es**. Que RLS deje verlo no significa que
+ * se pueda gobernar: un activo publicado en el ecosistema lo lee cualquiera y lo
+ * retira sólo su organización. Sin esta comprobación el UPDATE afectaría cero
+ * filas y el API respondería 200 sobre algo que no cambió.
+ */
+const leerPropio = async (t: Tx, ctx: RequestContext, id: string): Promise<Row> => {
+  const fila = rows(await t.query(`SELECT * FROM knowledge_asset WHERE id = $1`, [id]))[0];
+  if (!fila || String(fila.organization_id) !== ctx.organizationId) noEncontrado();
+  return fila!;
+};
+
+/** RF-001 + RF-002. Nace en borrador: crear y publicar son actos distintos. */
+export const crearActivo = async (
+  tx: Tx,
+  ctx: RequestContext,
+  input: ActivoInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const title = String(input.title ?? "").trim();
+    if (title.length < 3) validacion("El activo necesita un título.");
+
+    const kind = input.kind ?? "otro";
+    if (!(TIPOS_DE_ACTIVO as readonly string[]).includes(kind)) {
+      validacion(`Tipo inválido. Válidos: ${TIPOS_DE_ACTIVO.join(", ")}.`);
+    }
+
+    const visibility = input.visibility ?? "institucional";
+    if (!(VISIBILIDADES as readonly string[]).includes(visibility)) {
+      validacion(`Visibilidad inválida. Válidas: ${VISIBILIDADES.join(", ")}.`);
+    }
+
+    // La procedencia es opcional, pero si viene tiene que venir entera: un tipo
+    // sin identificador no permite volver al origen, que es todo lo que RF-008
+    // pide conservar.
+    const sourceType = input.sourceType ?? null;
+    const sourceId = input.sourceId ?? null;
+    if ((sourceType === null) !== (sourceId === null)) {
+      validacion("La procedencia necesita el tipo y el identificador, o ninguno de los dos.");
+    }
+    if (sourceType !== null && !(PROCEDENCIAS as readonly string[]).includes(sourceType)) {
+      validacion(`Procedencia inválida. Válidas: ${PROCEDENCIAS.join(", ")}.`);
+    }
+
+    const fila = rows(
+      await t.query(
+        `INSERT INTO knowledge_asset
+           (organization_id, created_by, kind, title, summary, visibility, topics,
+            source_type, source_id, source_note)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING *`,
+        [
+          ctx.organizationId, // de ctx, nunca del input (ADR-026)
+          ctx.identityId,
+          kind,
+          title,
+          input.summary ?? null,
+          visibility,
+          temas(input.topics),
+          sourceType,
+          sourceId,
+          input.sourceNote ?? null,
+        ],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "KnowledgeAssetCreated",
+      subjectType: "knowledge_asset",
+      subjectId: String(fila?.id ?? ""),
+    });
+    return fila!;
+  });
+
+/**
+ * RF-003. **El único camino a `publicado`.** Exige una razón escrita porque es
+ * lo que distingue una decisión de un efecto: un proceso automático puede
+ * cambiar un estado, pero no puede explicar por qué.
+ */
+export const publicarActivo = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: { rationale?: string; visibility?: string },
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const actual = await leerPropio(t, ctx, id);
+
+    const razon = String(input.rationale ?? "").trim();
+    if (razon.length < MIN_RAZON) {
+      validacion(
+        `Publicar necesita una razón de al menos ${MIN_RAZON} caracteres: quién autorizó ` +
+          `y qué se revisó antes de que esto salga de la organización.`,
+      );
+    }
+
+    if (actual.status === "publicado") {
+      throw new DomainError(ErrorCodes.CONFLICT, "Ese activo ya está publicado.");
+    }
+    if (actual.status === "retirado") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Ese activo fue retirado. Publicarlo de nuevo se registra como un activo nuevo, " +
+          "para que no se pierda que estuvo retirado y por qué.",
+      );
+    }
+
+    const visibility = input.visibility ?? String(actual.visibility);
+    if (!(VISIBILIDADES as readonly string[]).includes(visibility)) {
+      validacion(`Visibilidad inválida. Válidas: ${VISIBILIDADES.join(", ")}.`);
+    }
+
+    const fila = rows(
+      await t.query(
+        `UPDATE knowledge_asset
+            SET status = 'publicado',
+                visibility = $2,
+                published_at = now(),
+                published_by = $3,
+                publication_rationale = $4,
+                updated_at = now()
+          WHERE id = $1
+        RETURNING *`,
+        [id, visibility, ctx.identityId, razon],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "KnowledgeAssetPublished",
+      subjectType: "knowledge_asset",
+      subjectId: id,
+    });
+    return fila!;
+  });
+
+/** Lo publicado no vuelve a borrador: se retira, con hora y motivo. */
+export const retirarActivo = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  motivo: string,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const actual = await leerPropio(t, ctx, id);
+
+    const limpio = String(motivo ?? "").trim();
+    if (limpio.length < MIN_RAZON) {
+      validacion(
+        `Retirar necesita un motivo de al menos ${MIN_RAZON} caracteres: quien lo estuviera ` +
+          `usando merece saber por qué dejó de estar.`,
+      );
+    }
+    if (actual.status !== "publicado") {
+      throw new DomainError(ErrorCodes.CONFLICT, "Sólo se retira lo que está publicado.");
+    }
+
+    const fila = rows(
+      await t.query(
+        `UPDATE knowledge_asset
+            SET status = 'retirado', retired_at = now(), retired_reason = $2, updated_at = now()
+          WHERE id = $1
+        RETURNING *`,
+        [id, limpio],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "KnowledgeAssetRetired",
+      subjectType: "knowledge_asset",
+      subjectId: id,
+    });
+    return fila!;
+  });
+
+/**
+ * Corregir lo corregible. **No toca la procedencia**: no está en la sentencia y
+ * tampoco en el GRANT. Cambiar de dónde salió algo no es una corrección, es otra
+ * historia sobre el mismo archivo.
+ */
+export const actualizarActivo = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: ActivoInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const actual = await leerPropio(t, ctx, id);
+
+    const title = input.title === undefined ? String(actual.title) : String(input.title).trim();
+    if (title.length < 3) validacion("El activo necesita un título.");
+
+    const visibility =
+      input.visibility === undefined ? String(actual.visibility) : input.visibility;
+    if (!(VISIBILIDADES as readonly string[]).includes(visibility)) {
+      validacion(`Visibilidad inválida. Válidas: ${VISIBILIDADES.join(", ")}.`);
+    }
+
+    const fila = rows(
+      await t.query(
+        `UPDATE knowledge_asset
+            SET title = $2, summary = $3, visibility = $4, topics = $5, updated_at = now()
+          WHERE id = $1
+        RETURNING *`,
+        [
+          id,
+          title,
+          input.summary === undefined ? (actual.summary ?? null) : input.summary,
+          visibility,
+          input.topics === undefined ? (actual.topics as string[]) : temas(input.topics),
+        ],
+      ),
+    )[0];
+    return fila!;
+  });
+
+/**
+ * RF-005. Por tema y por texto. El filtro no decide quién ve qué —eso ya lo
+ * decidió RLS antes de que esta consulta se ejecute—, así que una búsqueda no
+ * puede devolver de más aunque el término acierte.
+ */
+export const buscarActivos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  // `| undefined` explicito: con `exactOptionalPropertyTypes` no es lo mismo
+  // «la propiedad no esta» que «esta y vale undefined», y del `@Query` llega lo
+  // segundo.
+  filtros: { topic?: string | undefined; q?: string | undefined; status?: string | undefined },
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const condiciones: string[] = [];
+    const valores: unknown[] = [];
+
+    if (filtros.topic) {
+      valores.push(String(filtros.topic).trim().toLowerCase());
+      condiciones.push(`a.topics @> ARRAY[$${valores.length}]::text[]`);
+    }
+    if (filtros.q) {
+      valores.push(String(filtros.q).trim());
+      condiciones.push(
+        `to_tsvector('spanish', a.title || ' ' || coalesce(a.summary, ''))
+           @@ plainto_tsquery('spanish', $${valores.length})`,
+      );
+    }
+    if (filtros.status) {
+      valores.push(String(filtros.status));
+      condiciones.push(`a.status = $${valores.length}`);
+    }
+
+    const donde = condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : "";
+    return rows(
+      await t.query(
+        `SELECT a.*, o.legal_name
+           FROM knowledge_asset a
+           JOIN organization o ON o.id = a.organization_id
+           ${donde}
+          ORDER BY a.updated_at DESC
+          LIMIT 200`,
+        valores,
+      ),
+    );
+  });
+
+export const obtenerActivo = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    // A propósito NO usa `leerPropio`: aquí ver lo ajeno publicado es correcto.
+    // Lo que RLS no deja ver sale como no-encontrado, que es lo mismo que
+    // prohibido hacia afuera (B3 §33).
+    const fila = rows(
+      await t.query(
+        `SELECT a.*, o.legal_name
+           FROM knowledge_asset a
+           JOIN organization o ON o.id = a.organization_id
+          WHERE a.id = $1`,
+        [id],
+      ),
+    )[0];
+    if (!fila) noEncontrado();
+    return fila!;
+  });
+
+/** RF-007. Se añade uno; no se corrige el anterior (la base no da UPDATE). */
+export const registrarAprendizaje = async (
+  tx: Tx,
+  ctx: RequestContext,
+  activoId: string,
+  input: { statement?: string; context?: string },
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await leerPropio(t, ctx, activoId);
+
+    const texto = String(input.statement ?? "").trim();
+    if (texto.length < MIN_APRENDIZAJE) {
+      validacion(
+        `Un aprendizaje necesita al menos ${MIN_APRENDIZAJE} caracteres: en menos no cabe ` +
+          `nada que le sirva a quien lo lea el año que viene.`,
+      );
+    }
+
+    return rows(
+      await t.query(
+        `INSERT INTO knowledge_lesson (asset_id, statement, context, recorded_by)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [activoId, texto, input.context ?? null, ctx.identityId],
+      ),
+    )[0]!;
+  });
+
+export const listarAprendizajes = async (
+  tx: Tx,
+  ctx: RequestContext,
+  activoId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) =>
+    rows(
+      await t.query(
+        `SELECT * FROM knowledge_lesson WHERE asset_id = $1 ORDER BY recorded_at DESC`,
+        [activoId],
+      ),
+    ),
+  );

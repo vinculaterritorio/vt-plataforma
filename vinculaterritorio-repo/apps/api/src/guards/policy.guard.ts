@@ -52,6 +52,12 @@ const DOMAIN_POLICIES = [
   "project.update",
   // Directorio de organizaciones: caso general -contexto activo con membresia
   // real-. No lleva matriz de roles porque el spec congelado no la define.
+  // M11. `publish` va aparte de `manage` a proposito: hoy las tiene la misma
+  // membresia, pero el dia que el dueno decida «publica solo direccion» se toca
+  // un set de roles y no diez rutas.
+  "knowledge.view",
+  "knowledge.manage",
+  "knowledge.publish",
   "internship.view",
   "internship.manage",
   "internship.apply",

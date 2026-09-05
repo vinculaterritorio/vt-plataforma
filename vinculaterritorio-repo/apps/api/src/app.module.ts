@@ -24,6 +24,7 @@ import { MeetingsController, MeetingAgreementsController } from "./controllers/m
 import { AgreementsController } from "./controllers/agreements.controller";
 import { FundingController } from "./controllers/funding.controller";
 import { InternshipsController } from "./controllers/internships.controller";
+import { KnowledgeController } from "./controllers/knowledge.controller";
 import { AuditController } from "./controllers/audit.controller";
 import { AdminMembershipsController } from "./controllers/admin-memberships.controller";
 import { PlatformAdminController } from "./controllers/platform-admin.controller";
@@ -153,6 +154,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     AgreementsController,
     FundingController,
     InternshipsController,
+    KnowledgeController,
     AuditController,
     // R-2: mantenedor de membresías de la org del contexto (membership.manage).
     AdminMembershipsController,
