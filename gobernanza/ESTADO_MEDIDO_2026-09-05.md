@@ -212,3 +212,114 @@ en CI, y el proveedor de IA real. Y **cuatro decisiones de producto** que ningú
 agente puede tomar: están en
 [`DECISIONES_PENDIENTES_2026-09-05.md`](DECISIONES_PENDIENTES_2026-09-05.md),
 y tres de ellas tienen requisitos concretos parados detrás.
+
+---
+
+# Cierre de la sesión del 05-09-2026 — los 13 módulos
+
+Lo anterior de este documento sigue vigente. Esto se añade al final porque
+cambió el alcance: al empezar la sesión había módulos con cero código, y al
+terminarla no queda ninguno.
+
+Rama `fix/oauth-origen-callback`, **57 commits por delante de `origin/main`** y
+ninguno empujado.
+
+## Lo que se ejecuta y pasa
+
+    npx turbo run test typecheck lint
+    → Tasks: 6 successful, 6 total
+
+| Paquete | Archivos | Tests |
+|---|---|---|
+| `@vt/api` | 43 | 541 |
+| `@vt/web` | 15 | 111 |
+| `@vt/ui` | 9 (1 saltado) | 138 (7 saltados) |
+| **Total** | **67** | **790** |
+
+Fuera de esa suite:
+
+- **24 migraciones**, y aplican **desde cero** en una base nueva: 58 tablas,
+  cero `ERROR`. (No son idempotentes: una segunda pasada falla desde `0001`
+  porque `CREATE POLICY` no admite `IF NOT EXISTS`. Es así desde el principio,
+  no es algo que introdujera esta sesión.)
+- **11 suites SQL de ataque** en `db/tests/`, cada control probado por los dos
+  lados —el que debe pasar y el que debe fallar—.
+- `npx next build` construye **23 páginas**.
+
+## Los 13 módulos y la regla que define a cada uno
+
+| Módulo | Regla que lo define | Dónde se impone |
+|---|---|---|
+| M01 Identidad | `organizationId` nunca viene del cliente | ADR-026 + sesión |
+| M02 Capacidades | El nombre de una persona no cruza a otra organización | Proyección en el servicio |
+| M03 Necesidades | La necesidad es de quien la registra | RLS |
+| M04 Matching | No hay invitación sin persona que ponga en lista corta | Columna generada + FK compuesta |
+| M05 Proyectos | Un entregable no se apoya en un archivo ajeno | Comprobación de visibilidad |
+| M06 Convenios | «Vencido» se calcula, no se guarda | CHECK que sólo admite 3 estados |
+| M07 Prácticas | Una postulación la ven exactamente DOS partes | Política RLS de dos partes |
+| M08 Formación | Agrupar una brecha es decisión de quien la registró | `clusterable` generada + FK compuesta |
+| M09 Reuniones | Un acta no se corrige encima | Sin permiso de UPDATE |
+| M10 Indicadores | Firmar un indicador es un acto con persona y hora | CHECK de equivalencia |
+| M11 Conocimiento | **Publicar es un acto, no un efecto** | CHECK + cero disparadores + test de conducta |
+| M12 IA | El gasto se registra y no se edita | Sin UPDATE ni DELETE |
+| M13 Financiamiento | Una preevaluación no es una adjudicación | Vocabularios disjuntos |
+
+## Lo que NO está, dicho en voz alta
+
+Ninguna está a medias en el código fingiendo estar entera.
+
+- **M11 RF-006, búsqueda semántica autorizada.** Hay búsqueda temática y léxica
+  (RF-005). Resolverlo con un `ILIKE` y llamarlo semántico sería declarar
+  cumplido lo que no lo está. La mitad difícil —«autorizada»— sí está resuelta
+  de antemano: toda búsqueda corre bajo RLS.
+- **M12 RF-003, configurar agentes por función.** Hay una sola función
+  (`estructurar_necesidad`); la columna `purpose` ya separa el consumo por uso,
+  pero no hay configuración por agente.
+- **M12 RF-008, evaluación de agentes.** No existe.
+- **M12 RF-009, fallback entre proveedores.** Una caída devuelve 503 y el
+  trabajo manual sigue. Un fallback real necesita un segundo proveedor real;
+  caer al mock en silencio sería peor que fallar.
+- **Etapa 7, verificación autoritativa en CI.** No hay GitHub Actions sobre un
+  checkout limpio. Todo lo de arriba se midió en esta máquina.
+- **Verificación en navegador de las pantallas nuevas.** `AUTH_DEV_LOGIN` está
+  en `false` por seguridad, así que no se pudo entrar por el navegador. Lo que
+  sí se comprobó de otra forma: `next build` construye todas las páginas, y las
+  clases de CSS module que usan los componentes existen —una que falte no rompe
+  el build, sólo deja el estilo en `undefined`—.
+
+## Los cinco defectos que encontró el sabotaje, no la lectura
+
+Cada control se rompió a propósito para ver si algún test se daba cuenta. Cinco
+veces no se dio cuenta, y esas cinco son lo que de verdad se aprendió:
+
+1. **El test de RF-008 de M07 era vacuo**: el fixture ajeno estaba `publicada`,
+   así que `status === 'borrador'` ya bloqueaba el botón y el gate `esMia` nunca
+   llegaba a evaluarse.
+2. **El CHECK de M11 no cierra el P0 por sí solo**: añadiendo el auto-publicado
+   dentro de `cerrarProyecto`, el proceso automático inventa una razón de 48
+   caracteres y el CHECK la acepta. Lo que cierra la puerta es el test de
+   conducta más la ausencia de disparadores sobre `project`.
+3. **El botón «Buscar» de M11 disparaba dos peticiones**, la primera sin filtro,
+   y por eso su test no podía fallar: el segundo camino tapaba el sabotaje.
+4. **La comprobación de `clusterable` en M08 era código muerto** para el caso
+   probado, y en el caso que sí la alcanza —una brecha propia sin compartir—
+   devolvía 404 sobre una fila que el usuario ve en su propia lista.
+5. **`«521 passed»` no es verificación.** Un `afterAll` que borraba de golpe
+   dejaba el archivo en rojo con todos sus tests en verde. Lo que hay que mirar
+   es `Tasks: N successful, N total`.
+
+## Lo que sólo puede hacer el dueño, y bloquea el despliegue
+
+1. **Rotar las credenciales que viajaron por WhatsApp**: `AUTH0_CLIENT_SECRET`,
+   `GEMINI_API_KEY` y la contraseña de base de datos. Hay que tratarlas como
+   comprometidas.
+2. **Comprobar que `AUTH_DEV_LOGIN` no está en `true`** en Railway ni en Vercel:
+   es una escalada anónima reproducible. En local está en `false`.
+3. **Registrar** `https://vinculaterritorio.vercel.app/api/v1/auth/callback` en
+   Google Cloud Console.
+4. **Romper el bucle de redirección** entre el ápice y el `www` de
+   `vinculaterritorio.cl`.
+5. **Renombrar `VT_AI_PROVIDER` a `AI_PROVIDER`** en el despliegue. La vieja no
+   la lee nadie; el registro avisa por consola si sigue puesta.
+6. **Firmar o rechazar `CR-VT-0001`.**
+7. Las cinco decisiones de `DECISIONES_PENDIENTES_2026-09-05.md`.
