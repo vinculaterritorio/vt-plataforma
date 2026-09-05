@@ -15,6 +15,9 @@ import { sessionStore } from "../auth/session.store";
 import { consultar, hayBaseDeDatos } from "../db/pool";
 import { cookieDeSesion } from "../auth/cookies";
 import { registrarAuthEvent } from "../auth/auth.events";
+import { withTx } from "@vt/auth";
+import type { RequestContext } from "@vt/contracts";
+import { registrarEvento } from "../modules/audit/audit.service";
 
 /**
  * Mock de datos — membresías activas por identidad.
@@ -147,6 +150,7 @@ export class ContextController {
 
     const ctx = (req as any).context;
     const sidActual = (req as any).sid as string | null;
+    const correlacion: string = (req as any).correlationId || "";
     const hayCredencial = Boolean(ctx && sidActual);
 
     if (!hayCredencial && !loginDeDesarrolloHabilitado()) {
@@ -205,6 +209,60 @@ export class ContextController {
           correlationId: (req as any).correlationId || "",
         },
       });
+    }
+
+    // Evidencia de la conmutacion (VT-SEC-AUD-001), DESPUES de que la rotacion
+    // haya tenido exito y ANTES de entregar la cookie nueva.
+    //
+    // Aqui habia una llamada a registrarAuthEvent y solo eso: esa funcion NO toca
+    // PostgreSQL, empuja a un array en memoria (auth/auth.events.ts:28). El
+    // registro en `audit_event` lo perdio el merge a1c9263, y el gate S-003
+    // llevaba desde el 02-09-2026 declarando una auditoria que no ocurria.
+    //
+    // POR QUE AQUI Y NO ANTES DE ROTAR. El comentario original decia "la
+    // evidencia va ANTES que el efecto: si el evento no puede registrarse, la
+    // sesion NO se conmuta". Escribiendo antes se cumple esa direccion y se
+    // rompe la contraria, que es la que una auditoria necesita: SI HAY FILA,
+    // HUBO CAMBIO. Medido el 04-09-2026: con dos peticiones simultaneas del
+    // mismo sid -un doble clic- la mitad de las veces una responde 401 y deja
+    // igualmente su fila; con ocho, seis filas de una sola conmutacion real. Y
+    // no se pueden borrar: audit_event es append-only y el DELETE responde
+    // permission denied incluso al rol de la aplicacion. Una tabla de evidencia
+    // que miente es peor que una vacia, porque la compuerta la cita como prueba.
+    //
+    // La direccion que queda abierta -conmutar sin dejar rastro si PostgreSQL
+    // cae justo entre la rotacion y este INSERT- es recuperable: la persona
+    // reintenta y la siguiente activacion si deja la fila.
+    //
+    // CB3-1 EN SUS DOS SENTIDOS NO SE PUEDE CUMPLIR HOY: la auditoria va por el
+    // pool de packages/auth/src/db.ts y la sesion por el de apps/api/src/db/
+    // pool.ts, y no comparten transaccion. Cumplirlo exige unificarlos; queda
+    // como deuda declarada, no como promesa de un comentario.
+    //
+    // Solo con credencial real y con base: sin sesion (AUTH_DEV_LOGIN, que es un
+    // agujero de autenticacion reconocido en el propio .env) cualquiera podria
+    // escribir evidencia permanente a nombre de otra persona, sin cookie.
+    if (hayCredencial && hayBaseDeDatos()) {
+      // Se construye a mano y NO se reutiliza `req.context`: en una sesion recien
+      // abierta su organizationId viene vacio y la columna es uuid, asi que el
+      // activate respondería 500 a todo login normal. La organizacion buena es la
+      // de la membresia ya resuelta y validada contra la identidad de la sesion.
+      const ctxAuditoria: RequestContext = {
+        requestId: ctx?.requestId ?? correlacion,
+        correlationId: correlacion,
+        identityId: identityId!,
+        membershipId,
+        organizationId: membership.organizationId,
+        role: membership.role,
+        scope: [],
+      };
+      await withTx((tx) =>
+        registrarEvento(tx, ctxAuditoria, {
+          eventType: "ContextSwitched",
+          subjectType: "membership",
+          subjectId: membershipId,
+        }),
+      );
     }
 
     registrarAuthEvent({

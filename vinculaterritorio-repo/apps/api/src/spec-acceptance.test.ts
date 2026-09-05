@@ -336,9 +336,21 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
       // Persistencia entre requests + recálculo de permisos: bajo ST no se ve
       // ninguna need del seed de UnACh/Agrícola (51/52).
-      const session2 = (await (await get("/session", SID_MARIA_S003B)).json()) as any;
+      // Activar ROTA el sid —cierra la fijación de sesión— y el endpoint devuelve la
+      // cookie nueva. Seguir con la vieja mide una sesión ya revocada, no la
+      // persistencia del contexto, que es lo que este bloque dice comprobar.
+      const cookies = (
+        typeof res.headers.getSetCookie === "function"
+          ? res.headers.getSetCookie()
+          : [res.headers.get("set-cookie") ?? ""]
+      ).join("; ");
+      const rotado = /vt_sid=([a-f0-9-]+)/i.exec(cookies)?.[1];
+      expect(rotado, "el activate no devolvió cookie nueva").toBeTruthy();
+      expect(rotado).not.toBe(SID_MARIA_S003B);
+
+      const session2 = (await (await get("/session", rotado!)).json()) as any;
       expect(session2.activeContext.organizationId).toBe(ORG_ST_NUBLE);
-      const needs = (await (await get("/needs", SID_MARIA_S003B)).json()) as { id: string }[];
+      const needs = (await (await get("/needs", rotado!)).json()) as { id: string }[];
       expect(needs.some((n) => n.id === NEED_FRAMBUESA_UNACH)).toBe(false);
       expect(needs.some((n) => n.id === NEED_MIEL_AGRICOLA)).toBe(false);
     });

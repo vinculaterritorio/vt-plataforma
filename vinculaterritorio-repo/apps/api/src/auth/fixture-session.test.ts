@@ -141,16 +141,21 @@ describe("login ↔ autenticación: una sola sesión", () => {
   });
 
   it("createSession escribe en vt_session, no en la tabla session", async () => {
+    // Se mide el DELTA de la tabla vieja durante esta prueba, no su total: un
+    // conteo global sobre una base compartida se pone rojo por una fila ajena
+    // -otra suite, una inspeccion a mano, un backfill- sin que exista regresion.
+    const antes = await getPool().query("SELECT count(*)::int AS n FROM session");
+
     const sid = await svc.createSession(CARLA_VT_IDENTITY);
     creados.push(sid);
 
     const enVt = await getPool().query("SELECT 1 FROM vt_session WHERE sid_hash = $1", [
       hashHex(sid),
     ]);
-    const enVieja = await getPool().query("SELECT 1 FROM session WHERE sid = $1", [sid]);
+    const despues = await getPool().query("SELECT count(*)::int AS n FROM session");
 
-    expect(enVt.rowCount).toBe(1);
-    expect(enVieja.rowCount).toBe(0);
+    expect(enVt.rowCount, "no escribio en vt_session").toBe(1);
+    expect(despues.rows[0].n - antes.rows[0].n, "escribio en la tabla vieja").toBe(0);
   });
 
   it("getSession devuelve lo que se creó, con el nombre de la persona", async () => {
