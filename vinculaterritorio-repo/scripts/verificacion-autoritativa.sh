@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+#
+# Verificación autoritativa — la etapa 7.
+#
+# Lo que separa esto de `pnpm verify` no es la lista de comprobaciones: es DÓNDE
+# corre. Todo lo que este proyecto declara medido se midió en una máquina con la
+# base ya creada, las dependencias ya instaladas y el esquema arrastrando lo que
+# dejaron corridas anteriores. Eso no prueba que el producto se levante: prueba
+# que se levanta AHÍ.
+#
+# Aquí el esquema se construye desde cero cada vez. La primera vez que se ejecutó
+# encontró cuatro cosas que nadie sabía, y ninguna se veía leyendo:
+#
+#   · el esquema desde cero tiene 57 tablas y 2 vistas; el documento de estado
+#     decía «58 tablas», que no es ninguno de los dos números;
+#   · sembrar los tenants de prueba encima de los datos de desarrollo revienta
+#     por clave única, así que no pueden compartir base;
+#   · el modo que documenta el README para la suite cross-tenant —conectarse como
+#     vt_migrator— no funciona: `need` lleva FORCE ROW LEVEL SECURITY y RLS
+#     aplica también al dueño. Y esa suite es, por la regla 5 del propio README,
+#     condición de merge;
+#   · las nueve suites de módulo no usan los tenants de prueba sino los datos de
+#     desarrollo, así que tampoco corren donde corre cross-tenant.
+#
+#   scripts/verificacion-autoritativa.sh
+#
+# Se parametriza por entorno para que el mismo archivo sirva en GitHub Actions y
+# en una máquina con Docker, que es la única forma de que lo que corre en CI sea
+# lo que se pudo probar antes de subirlo:
+#
+#   PSQL_BIN     cómo invocar psql. En CI: "psql -h localhost -p 5432".
+#                Con Docker:        "docker exec -i vt_ci_pg psql"
+#   BASE         prefijo de las bases que se crean y se destruyen (por defecto vt_ci)
+#   PGPORT_APP   puerto por el que la aplicación alcanza la base (5432 en CI)
+#   SALTAR_APP   =1 comprueba sólo la base, para iterar deprisa
+#
+# Todo el SQL se pasa por `-f -`, es decir por la entrada estándar, y no por `-f
+# archivo`: con `docker exec` el archivo no existe dentro del contenedor, y esa
+# diferencia convertiría el guion en dos guiones que se desincronizarían.
+set -uo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO"
+
+PSQL_BIN="${PSQL_BIN:-psql -h localhost -p 5432}"
+BASE="${BASE:-vt_ci}"
+SUPERUSUARIO="${SUPERUSUARIO:-postgres}"
+CLAVE_APP="${CLAVE_APP:-vt_password_dev}"
+
+# Tres bases porque son tres trabajos con datos incompatibles entre sí. Se migra
+# UNA y las otras dos se clonan con TEMPLATE: migrar tres veces cuesta tres veces
+# y no comprueba nada nuevo.
+BASE_MODULOS="${BASE}_modulos"   # migraciones + datos de desarrollo → suites m*.sql
+BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
+
+# El número es exacto y no un mínimo, a propósito: un mínimo deja pasar una
+# migración que crea una tabla de más sin que nadie lo mire. Si añades una
+# migración que crea tablas, sube este número en el mismo commit.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-57}"
+VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
+
+fallos=0
+paso() {
+  local nombre="$1"; shift
+  printf '▸ %-40s ' "$nombre"
+  if salida=$("$@" 2>&1); then
+    echo "ok${salida:+  · }${salida##*$'\n'}"
+  else
+    echo "FALLÓ"
+    echo "$salida" | tail -20 | sed 's/^/    │ /'
+    fallos=$((fallos + 1))
+  fi
+}
+
+admin()   { $PSQL_BIN -U "$SUPERUSUARIO" -d postgres -v ON_ERROR_STOP=1 "$@"; }
+en()      { local db="$1"; shift; $PSQL_BIN -U vt_migrator -d "$db" -v ON_ERROR_STOP=1 "$@"; }
+# Las suites se conectan como superusuario y hacen `SET ROLE vt_app_runtime` en
+# su primera línea. No se pierde rigor: ese rol no es superusuario ni tiene
+# BYPASSRLS, así que lo que miden lo miden con RLS puesto. Conectarse como
+# vt_migrator —lo que dice el README— falla al sembrar por FORCE ROW LEVEL SECURITY.
+como_super() { local db="$1"; shift; $PSQL_BIN -U "$SUPERUSUARIO" -d "$db" "$@"; }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. La base, desde cero
+# ─────────────────────────────────────────────────────────────────────────────
+
+crear_base() {
+  # vt_migrator necesita CREATEROLE porque la migración 0003 crea vt_app_runtime.
+  # En producción ese rol lo crea quien administre la base; aquí se concede para
+  # que el entorno sea de un solo comando, igual que en scripts/db-local.sh.
+  admin -tAc "SELECT 1 FROM pg_roles WHERE rolname='vt_migrator'" | grep -q 1 ||
+    admin -qc "CREATE ROLE vt_migrator LOGIN CREATEROLE PASSWORD '$CLAVE_APP'" || return 1
+  for db in "$BASE" "$BASE_MODULOS" "$BASE_TENANTS"; do
+    admin -qc "DROP DATABASE IF EXISTS $db" || return 1
+  done
+  admin -qc "CREATE DATABASE $BASE OWNER vt_migrator"
+}
+
+aplicar_migraciones() {
+  local aplicadas=0
+  # Orden por nombre, que es el contrato: hay pares que comparten número (0004_,
+  # 0005_) y cuál va primero lo decide la ordenación, no el azar del glob.
+  for archivo in $(ls -1 db/migrations/*.sql | sort); do
+    # zz-local-roles.sql está vacío en db/migrations: el bootstrap de roles vive
+    # en postgres-init/ y aquí lo hace `crear_rol_aplicacion`.
+    [ -s "$archivo" ] || continue
+    if ! en "$BASE" -q -f - < "$archivo"; then
+      echo "falló $(basename "$archivo")"
+      return 1
+    fi
+    aplicadas=$((aplicadas + 1))
+  done
+  [ "$aplicadas" -ge 20 ] || { echo "sólo $aplicadas migraciones: ¿falta el directorio?"; return 1; }
+  echo "$aplicadas migraciones"
+}
+
+crear_rol_aplicacion() {
+  # vt_app_runtime es NOLOGIN por diseño (ADR-043): nadie se conecta como él. El
+  # rol de login es miembro suyo y el pool hace SET ROLE al abrir la conexión.
+  admin -tAc "SELECT 1 FROM pg_roles WHERE rolname='vt_app'" | grep -q 1 ||
+    admin -qc "CREATE ROLE vt_app LOGIN NOBYPASSRLS PASSWORD '$CLAVE_APP'" || return 1
+  admin -qc "ALTER ROLE vt_app WITH PASSWORD '$CLAVE_APP'" || return 1
+  admin -qc "GRANT vt_app_runtime TO vt_app" || return 1
+  admin -qc "GRANT CONNECT ON DATABASE $BASE TO vt_app"
+}
+
+contar_tablas() {
+  local t v
+  t=$(en "$BASE" -tAc "SELECT count(*) FROM pg_tables WHERE schemaname='public'" | tr -d '[:space:]')
+  v=$(en "$BASE" -tAc "SELECT count(*) FROM pg_views  WHERE schemaname='public'" | tr -d '[:space:]')
+  [ "${t:-0}" = "$TABLAS_ESPERADAS" ] || { echo "$t tablas, esperaba $TABLAS_ESPERADAS"; return 1; }
+  [ "${v:-0}" = "$VISTAS_ESPERADAS" ] || { echo "$v vistas, esperaba $VISTAS_ESPERADAS"; return 1; }
+  echo "$t tablas y $v vistas"
+}
+
+preparar_bases_de_suites() {
+  # Clon ANTES de sembrar: cross-tenant necesita una base sin datos de desarrollo,
+  # porque sus Org A / Org B chocan por clave única con las personas del seed.
+  admin -qc "CREATE DATABASE $BASE_TENANTS TEMPLATE $BASE OWNER vt_migrator" || return 1
+  como_super "$BASE_TENANTS" -v ON_ERROR_STOP=1 -q -f - < db/tests/seed-test-tenants.sql || return 1
+
+  # db/seed-dev.sql, NO db/seeds/dev.sql: el segundo no tiene las identidades
+  # …031/032/033 que usan las pruebas, y sembrar con él deja la suite en rojo por
+  # una razón que no tiene nada que ver con el código.
+  en "$BASE" -q -f - < db/seed-dev.sql || return 1
+
+  # Clon DESPUÉS de sembrar: las nueve suites de módulo usan los identificadores
+  # del seed de desarrollo. Va en base aparte para que sus inserciones —que son
+  # ataques deliberados— no queden en la base contra la que corre la suite de la
+  # aplicación.
+  admin -qc "CREATE DATABASE $BASE_MODULOS TEMPLATE $BASE OWNER vt_migrator"
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Las suites SQL, que no se juzgan por el código de salida
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Cada archivo de db/tests imprime líneas PASA y FALLA y lleva `ON_ERROR_STOP
+# off` a propósito: ataca la base esperando que algunas sentencias sean
+# rechazadas. Por eso psql termina en 0 casi siempre y mirar el código de salida
+# no distingue una suite en verde de una que no comprobó nada. Se mira la salida:
+# una sola FALLA es un fallo, y CERO PASA también —un archivo que no imprime nada
+# se leería como aprobado—.
+suites_sql() {
+  local archivos=0 rotas=0
+  for archivo in $(ls -1 db/tests/*.sql | sort); do
+    local nombre db veredicto
+    nombre=$(basename "$archivo")
+    case "$nombre" in seed-test-tenants.sql) continue ;; esac
+    case "$nombre" in
+      cross-tenant.sql) db="$BASE_TENANTS" ;;
+      *)                db="$BASE_MODULOS" ;;
+    esac
+
+    archivos=$((archivos + 1))
+
+    # Base propia, clonada de la plantilla, para CADA suite. No es lujo: corridas
+    # sobre una base compartida se contaminan entre sí y el resultado depende del
+    # orden. Medido: m12 daba «6 de 6» sobre una base recién clonada y «5 de 6»
+    # como quinta de la fila, con el bloque que prueba la regla que define el
+    # módulo entre los que se caían. Un resultado que cambia con el orden no dice
+    # nada del producto.
+    local suya="${BASE}_$(echo "$nombre" | tr -cd 'a-z0-9')"
+    admin -qc "DROP DATABASE IF EXISTS $suya" >/dev/null 2>&1
+    if ! admin -qc "CREATE DATABASE $suya TEMPLATE $db OWNER vt_migrator" >/dev/null 2>&1; then
+      rotas=$((rotas + 1)); echo "   ✗ $nombre: no se pudo clonar $db"; continue
+    fi
+
+    if veredicto=$(como_super "$suya" -f - < "$archivo" 2>&1 |
+                   node scripts/juzgar-suite-sql.mjs "$archivo"); then
+      echo "   ✓ $veredicto"
+    else
+      rotas=$((rotas + 1))
+      echo "   ✗ $veredicto" | head -10
+    fi
+    admin -qc "DROP DATABASE IF EXISTS $suya" >/dev/null 2>&1
+  done
+  [ "$rotas" -eq 0 ] || { echo "$rotas de $archivos suites en rojo"; return 1; }
+  echo "$archivos suites, todas en verde"
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. La aplicación, contra esa base recién hecha
+# ─────────────────────────────────────────────────────────────────────────────
+
+HOST_APP="${PGHOST_APP:-127.0.0.1}"
+PUERTO_APP="${PGPORT_APP:-5432}"
+export DATABASE_URL="postgresql://vt_app:${CLAVE_APP}@${HOST_APP}:${PUERTO_APP}/${BASE}"
+export DATABASE_MIGRATION_URL="postgresql://vt_migrator:${CLAVE_APP}@${HOST_APP}:${PUERTO_APP}/${BASE}"
+export DATABASE_RUNTIME_ROLE="vt_app_runtime"
+export PGSSLMODE="disable"
+export NODE_ENV="test"
+export AI_PROVIDER="mock"
+export AUTH_DEV_LOGIN="false"
+
+echo "════ Verificación autoritativa ════"
+echo "  bases  : $BASE · $BASE_MODULOS · $BASE_TENANTS"
+echo "  psql   : $PSQL_BIN"
+echo "  app→db : ${HOST_APP}:${PUERTO_APP}"
+echo
+
+paso "base creada desde cero"         crear_base
+paso "migraciones sobre base vacía"   aplicar_migraciones
+paso "rol de aplicación"              crear_rol_aplicacion
+paso "esquema completo"               contar_tablas
+paso "bases de las suites"            preparar_bases_de_suites
+paso "suites SQL de ataque"           suites_sql
+
+if [ "${SALTAR_APP:-0}" != "1" ]; then
+  paso "fronteras (ADR-001)"          node scripts/check-boundaries.mjs
+  paso "contraste AA"                 node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
+  paso "tests, tipos y lint"          npx turbo run test typecheck lint --force
+  paso "build del front"              npx turbo run build --filter=@vt/web --force
+fi
+
+echo
+if [ "$fallos" -eq 0 ]; then
+  echo "════ Todo pasa ════"
+else
+  echo "════ $fallos comprobación(es) fallida(s) ════"
+fi
+exit "$fallos"

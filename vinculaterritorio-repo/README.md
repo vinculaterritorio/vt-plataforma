@@ -34,21 +34,37 @@ gh api -X PUT repos/dv-cl/vinculaterritorio/branches/main/protection \
 python3 ~/Desktop/VinculaTerritorio/03_Ejecucion/D1_Backlog/D1_carga_github_issues.py --repo dv-cl/vinculaterritorio
 ```
 
-## Verificar el aislamiento en local
+## Verificar de verdad: la etapa 7
 
-Requiere PostgreSQL. Levanta una instancia efímera propia, sin tocar tu base de datos:
+Un solo comando construye la base **desde cero**, corre las diez suites SQL de
+ataque, la suite de la aplicación, los tipos, el lint y el build del front. Es el
+mismo guion que ejecuta GitHub Actions, y por eso se puede probar antes de
+subirlo:
 
 ```bash
-export PGDATA=/tmp/vtpg PGPORT=54329 SOCK=/tmp/vtsock
-mkdir -p "$PGDATA" "$SOCK" && initdb -D "$PGDATA" -U vt_migrator --auth=trust
-pg_ctl -D "$PGDATA" -o "-p $PGPORT -k $SOCK -c listen_addresses=''" start
-export PGHOST=$SOCK PGUSER=vt_migrator
-createdb vt_test
-for f in db/migrations/*.sql; do psql -d vt_test -v ON_ERROR_STOP=1 -f "$f"; done
-psql -d vt_test -f db/tests/seed-test-tenants.sql
-psql -d vt_test -f db/tests/cross-tenant.sql   # debe imprimir 8 PASA y ningún FALLA
-pg_ctl -D "$PGDATA" stop && rm -rf "$PGDATA" "$SOCK"
+docker run -d --name vt_ci_pg -e POSTGRES_PASSWORD=vt_password_dev -p 55433:5432 postgres:18-alpine
+PSQL_BIN="docker exec -i vt_ci_pg psql" PGPORT_APP=55433 bash scripts/verificacion-autoritativa.sh
 ```
+
+Con `SALTAR_APP=1` comprueba sólo la base, que tarda un minuto.
+
+**Las instrucciones que había aquí antes no funcionaban**, y conviene saber por
+qué antes de reescribirlas de memoria:
+
+- sembraban los tenants de prueba conectándose como `vt_migrator`, y `need` lleva
+  `FORCE ROW LEVEL SECURITY`, que aplica RLS **también al dueño de la tabla**. El
+  `INSERT` es rechazado. El guion se conecta como superusuario y deja que cada
+  suite haga su propio `SET ROLE vt_app_runtime`, que es el rol con el que
+  quieren medir;
+- daban por hecho que las suites comparten base. No pueden: los tenants de prueba
+  chocan por clave única con los datos de desarrollo, y las nueve suites de
+  módulo usan justamente esos datos de desarrollo. Cada suite corre sobre un clon
+  recién hecho, y no es lujo: con base compartida el resultado depende del orden;
+- `cross-tenant.sql` imprime `PASA`/`FALLA`, pero las otras nueve **no imprimen
+  veredicto**: rotulan bloques y llevan `ON_ERROR_STOP off`, así que `psql`
+  termina en 0 pase lo que pase. `scripts/juzgar-suite-sql.mjs` lee la convención
+  —lo rotulado «DEBE FALLAR» tiene que ser rechazado por el motor, lo rotulado
+  «DEBE PASAR» no— y devuelve un código de salida de verdad.
 
 ## Reglas que no se negocian
 
