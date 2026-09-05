@@ -650,17 +650,23 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       }
     });
 
-    it("S-008/VT-SEC-IAM-006: el historial de un objeto de OTRA organización es inaccesible → []", async () => {
-      // María (UnACh) pide el historial de la need 52 de Agrícola: RLS → vacío.
+    it("S-008: el historial de un objeto de OTRA organización es inaccesible → 404 indistinguible", async () => {
+      // Ya no cita VT-SEC-IAM-006 como fuente del código de respuesta: ese
+      // requisito obliga a REGISTRAR auditoría suficiente y a que sea
+      // «consultable por actores autorizados», y no fija ningún código HTTP.
+      // La fuente del 404 es el contrato (openapi.yaml:227-246) más B3 §33.
+      // `spec.md:59` dice «inaccesible», palabra que el 404 satisface igual que
+      // una lista vacía, y con menos ambigüedad frente al objeto mismo.
+      // María (UnACh) pide el historial de la need 52 de Agrícola: RLS no la ve.
       const res = await get(`/audit/need/${NEED_MIEL_AGRICOLA}`, SID_MARIA_UNACH);
-      expect(res.status).toBe(200);
-      expect((await res.json()) as unknown[]).toEqual([]);
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as any).error.code).toBe("VT_NOT_FOUND");
 
-      // Y el de una need creada por esta corrida en Agrícola: también vacío.
+      // Y el de una need creada por esta corrida en Agrícola: mismo 404.
       const propia = createdNeeds.find((n) => n.orgId === ORG_AGRICOLA_LAS_VEGAS)!;
       const res2 = await get(`/audit/need/${propia.id}`, SID_MARIA_UNACH);
-      expect(res2.status).toBe(200);
-      expect((await res2.json()) as unknown[]).toEqual([]);
+      expect(res2.status).toBe(404);
+      expect(((await res2.json()) as any).error.code).toBe("VT_NOT_FOUND");
     });
   });
 

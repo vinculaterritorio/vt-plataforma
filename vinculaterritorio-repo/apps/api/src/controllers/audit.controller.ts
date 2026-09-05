@@ -10,11 +10,38 @@
  */
 import { Controller, Get, Param, Req, BadRequestException, NotFoundException } from "@nestjs/common";
 import { Request } from "express";
+import type { RequestContext } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { withTenantContext } from "@vt/auth";
+import { isUuid } from "../db/membership.repository";
 
 const TIPOS = ["need", "challenge"] as const;
+
+/**
+ * ¿El sujeto existe Y es visible en el tenant activo? RLS filtra, así que un
+ * objeto ajeno responde igual que uno inexistente: esa es la base del 404
+ * indistinguible (B3 §33). El nombre de tabla NO se interpola desde la ruta:
+ * sale de este mapa, y `subjectType` ya viene validado contra TIPOS.
+ */
+const TABLA: Record<string, string> = { need: "need", challenge: "challenge" };
+
+async function sujetoVisible(
+  ctx: RequestContext,
+  subjectType: string,
+  subjectId: string,
+): Promise<boolean> {
+  const tabla = TABLA[subjectType];
+  if (!tabla) return false;
+  return enTransaccion((tx) =>
+    withTenantContext(tx, ctx, async (t) => {
+      const filas = (await t.query(`SELECT 1 FROM ${tabla} WHERE id = $1`, [subjectId])) as unknown[];
+      return Array.isArray(filas) && filas.length > 0;
+    }),
+  );
+}
+
 
 @Controller("audit")
 export class AuditController {
@@ -37,13 +64,23 @@ export class AuditController {
       });
     }
 
-    const eventos = await enTransaccion((tx) =>
-      needService.listarAuditoria(tx, ctx, subjectType, subjectId),
-    );
-
-    // Toda necesidad nace con su evento de creación: sin ningún evento visible, o el
-    // objeto no es de esta organización o no existe, y ambas cosas se responden igual.
-    if (eventos.length === 0) {
+    // El 404 mira la VISIBILIDAD del sujeto, no cuántos eventos tiene.
+    //
+    // Antes la condición era `eventos.length === 0`, apoyada en una premisa que
+    // este mismo archivo daba por buena —«toda necesidad nace con su evento de
+    // creación»— y que es falsa: la need del seed …051 es de UnACh, es visible
+    // bajo RLS y tiene CERO filas en audit_event. Su propia gestora recibía 404
+    // al abrir el historial, contra el criterio congelado que sí aplica aquí
+    // (RTM VT-SEC-IAM-006: «consultable por actores autorizados»). Y al revés:
+    // un evento huérfano de un objeto ya borrado devolvía 200 con el historial
+    // de algo que no existe. El predicado estaba mal en las dos direcciones.
+    //
+    // La indistinguibilidad no se toca: ajeno, inexistente y malformado siguen
+    // respondiendo lo MISMO. El id malformado además salía como 500 VT_CONFLICT
+    // con el texto crudo de PostgreSQL —«invalid input syntax for type uuid:
+    // "no-es-uuid"»— que es a la vez una fuga del driver y un código que el
+    // cliente no puede distinguir de un conflicto real.
+    if (!isUuid(subjectId) || !(await sujetoVisible(ctx, subjectType, subjectId))) {
       throw new NotFoundException({
         error: {
           code: "VT_NOT_FOUND",
@@ -52,6 +89,11 @@ export class AuditController {
         },
       });
     }
+
+    // Visible: el historial puede estar legítimamente vacío y eso es un 200.
+    const eventos = await enTransaccion((tx) =>
+      needService.listarAuditoria(tx, ctx, subjectType, subjectId),
+    );
 
     return eventos.map((evento) => ({
       eventType: evento.event_type,

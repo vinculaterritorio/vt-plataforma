@@ -490,7 +490,19 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
       expect(body.error.code).toBe("VT_NOT_FOUND"); // indistinguible
     });
 
-    it("B-RLS-2: GET /audit/need/{id} de otra org → array vacío (RLS silencio)", async () => {
+    it("B-RLS-2: GET /audit/need/{id} de otra org → 404 indistinguible, igual que el objeto", async () => {
+      // Pedía 200 con [] mientras B-RLS-1, justo encima, exige 404 indistinguible
+      // para LA MISMA need y el MISMO par de actores. Dos tests adyacentes con
+      // políticas opuestas. Manda el contrato: openapi.yaml:227-246 declara 404
+      // para /audit/{subjectType}/{subjectId} desde el 27-08-2026, cinco días
+      // antes de que existiera este test, y describe ese 404 como «no existe o no
+      // autorizado (indistinguibles por política — B3 §33)».
+      //
+      // La baseline congelada no fija códigos HTTP: un barrido de ANX-01 y ANX-02
+      // (368 filas cada uno) no devuelve ni una mención a 404 ni a lista vacía.
+      // Por eso esto no exige CR-VT: no cambia alcance, autorización ni regla de
+      // negocio —el ajeno no ve nada en ninguna de las dos formas—, solo alinea
+      // el envoltorio HTTP con el resto de la API.
       // Crear una need en Agrícola
       const createRes = await fetch(`${baseUrl}/api/v1/needs`, {
         method: "POST",
@@ -510,9 +522,9 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
       const res = await fetch(`${baseUrl}/api/v1/audit/need/${needId}`, {
         headers: { cookie: "vt_sid=44444444-4444-4444-8444-444444444444" },
       });
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(404);
       const body = (await res.json()) as any;
-      expect(body).toEqual([]); // RLS: silencio, no error
+      expect(body.error.code).toBe("VT_NOT_FOUND"); // indistinguible, igual que B-RLS-1
     });
   });
 });
