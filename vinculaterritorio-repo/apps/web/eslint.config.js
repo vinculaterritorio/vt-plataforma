@@ -41,4 +41,18 @@ export default [
       'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // Los tests corren en Node, no en el navegador: leen archivos del propio
+    // repositorio para contrastar lo que el frontend asume contra lo que el API
+    // y las migraciones dicen de verdad. `process` ahi no es una fuga al
+    // cliente; el bundle de Next nunca incluye estos archivos.
+    files: ['**/*.test.ts', '**/*.test.tsx', 'vitest.config.ts', 'vitest.setup.ts'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        Buffer: 'readonly',
+        __dirname: 'readonly',
+      },
+    },
+  },
 ];

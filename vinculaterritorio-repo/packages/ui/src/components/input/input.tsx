@@ -12,7 +12,12 @@ type InputType =
   | "tel"
   | "number"
   | "search"
-  | "url";
+  | "url"
+  // Las fechas comprometidas de un hito (M05 RF-005) se escriben aqui. El
+  // selector nativo del navegador ya respeta el idioma y el teclado del
+  // dispositivo; un campo de texto obligaria a inventar un formato y a
+  // validarlo dos veces.
+  | "date";
 
 export interface InputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {

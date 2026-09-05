@@ -5,7 +5,7 @@
 
 import { apiClient } from './api';
 
-export type AuditSubjectType = 'need' | 'challenge';
+export type AuditSubjectType = 'need' | 'challenge' | 'project';
 
 export interface AuditEvent {
   eventType: string;
@@ -16,7 +16,7 @@ export interface AuditEvent {
 }
 
 /**
- * Get audit trail for a need or challenge — S-008
+ * Historial de un need, un challenge o un proyecto — S-008.
  * RLS: only accessible from same tenant
  */
 export async function getAuditLog(

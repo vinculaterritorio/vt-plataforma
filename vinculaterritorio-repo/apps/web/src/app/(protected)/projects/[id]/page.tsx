@@ -1,0 +1,438 @@
+/**
+ * Ficha de proyecto — M05 RF-003 a RF-010.
+ *
+ * Reúne en una pantalla lo que el flujo pide para un proyecto: en qué estado
+ * está, qué se comprometió (hitos), qué se debe (entregables), qué puede salir
+ * mal (riesgos) y qué ha pasado (historial). Cada bloque habla con su propia
+ * ruta del API y recarga sólo lo suyo.
+ *
+ * Dos cosas que la pantalla no inventa, porque no le tocan:
+ *  - El cierre exige nota; el mínimo lo impone el API y su mensaje se muestra
+ *    tal cual. Duplicar aquí el número «10» crearía dos versiones de la regla.
+ *  - Un proyecto cerrado sólo admite «En evaluación». Se refleja recortando la
+ *    lista de destinos, pero quien decide sigue siendo el servidor.
+ */
+
+'use client';
+
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { Button, Input, Select, Textarea } from '@vt/ui';
+import {
+  getProject,
+  changeProjectStatus,
+  closeProject,
+  listMilestones,
+  createMilestone,
+  meetMilestone,
+  listDeliverables,
+  createDeliverable,
+  deliverDeliverable,
+  listRisks,
+  registerRisk,
+  changeRiskStatus,
+  type Project,
+  type Milestone,
+  type Deliverable,
+  type Risk,
+} from '@/services/projects';
+import { getAuditLog, type AuditEvent } from '@/services/audit';
+import {
+  PROJECT_STATUSES,
+  projectStatusLabel,
+  deliverableStatusLabel,
+  riskLevelLabel,
+  riskStatusLabel,
+  auditEventLabel,
+} from '@/services/labels';
+import styles from '../../needs/[id]/page.module.css';
+
+const fecha = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleDateString('es-CL', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    : '—';
+
+export default function ProjectDetailPage() {
+  const params = useParams() as { id: string };
+  const id = params.id;
+
+  const [row, setRow] = useState<Project | null>(null);
+  const [hitos, setHitos] = useState<Milestone[]>([]);
+  const [entregables, setEntregables] = useState<Deliverable[]>([]);
+  const [riesgos, setRiesgos] = useState<Risk[]>([]);
+  const [historial, setHistorial] = useState<AuditEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const [nota, setNota] = useState('');
+  const [hitoTitulo, setHitoTitulo] = useState('');
+  const [hitoFecha, setHitoFecha] = useState('');
+  const [entTitulo, setEntTitulo] = useState('');
+  const [riesgoTexto, setRiesgoTexto] = useState('');
+  const [riesgoProb, setRiesgoProb] = useState('media');
+  const [riesgoImpacto, setRiesgoImpacto] = useState('medio');
+
+  const recargar = useCallback(async () => {
+    // En paralelo: son cuatro rutas independientes y encadenarlas sólo suma
+    // latencia. El historial va aparte porque puede fallar sin que la ficha
+    // deje de servir.
+    const [p, h, e, r] = await Promise.all([
+      getProject(id),
+      listMilestones(id),
+      listDeliverables(id),
+      listRisks(id),
+    ]);
+    setRow(p);
+    setHitos(h);
+    setEntregables(e);
+    setRiesgos(r);
+    try {
+      setHistorial(await getAuditLog('project', id));
+    } catch {
+      setHistorial([]);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        await recargar();
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo cargar el proyecto.');
+        setRow(null);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [recargar]);
+
+  /** Ejecuta una acción, refresca y deja el error del API a la vista. */
+  const accion = async (fn: () => Promise<unknown>, exito: string) => {
+    setError(null);
+    setAviso(null);
+    try {
+      await fn();
+      await recargar();
+      setAviso(exito);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
+    }
+  };
+
+  if (loading) return <div className={styles.loading}>Cargando proyecto…</div>;
+
+  if (!row) {
+    return (
+      <div className={styles.error} role="alert">
+        {error ?? 'No encontramos ese proyecto en tu organización activa.'}
+      </div>
+    );
+  }
+
+  const cerrado = row.closedAt !== null;
+  // Cerrado sólo admite evaluación (RF-008). Se recorta la lista, no se oculta
+  // el control: quien mira tiene que ver que el proyecto ya no se reabre.
+  const destinos = cerrado
+    ? ['evaluacion']
+    : PROJECT_STATUSES.filter((s) => s !== row.status && s !== 'cierre');
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <p className={styles.breadcrumb}>
+          <Link href="/projects">Proyectos</Link> · {projectStatusLabel(row.status)}
+        </p>
+        <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
+        {row.summary && <p className={styles.text}>{row.summary}</p>}
+      </div>
+
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      {aviso && <div className={styles.notice}>{aviso}</div>}
+
+      <div className={styles.content}>
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Estado</h2>
+          <p className={styles.meta}>
+            {projectStatusLabel(row.status)}
+            {cerrado ? ` · cerrado el ${fecha(row.closedAt)}` : ''}
+          </p>
+          {row.closureNote && <p className={styles.text}>{row.closureNote}</p>}
+
+          <div className={styles.actions}>
+            {destinos.map((destino) => (
+              <Button
+                key={destino}
+                variant="secondary"
+                onClick={() =>
+                  accion(
+                    () => changeProjectStatus(id, destino),
+                    `Ahora está en «${projectStatusLabel(destino)}».`,
+                  )
+                }
+              >
+                {projectStatusLabel(destino)}
+              </Button>
+            ))}
+          </div>
+
+          {!cerrado && (
+            <form
+              className={styles.form}
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void accion(() => closeProject(id, nota), 'Proyecto cerrado.');
+              }}
+              noValidate
+            >
+              <Textarea
+                id="project-closure"
+                label="Nota de cierre"
+                value={nota}
+                rows={3}
+                onChange={(e) => setNota(e.target.value)}
+              />
+              <p className={styles.caption}>
+                Cómo terminó el proyecto. Queda en el registro y no se puede
+                deshacer: un proyecto cerrado sólo pasa a evaluación.
+              </p>
+              <Button type="submit" variant="secondary">
+                Cerrar proyecto
+              </Button>
+            </form>
+          )}
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Hitos</h2>
+          {hitos.length === 0 ? (
+            <p className={styles.empty}>Todavía no hay hitos comprometidos.</p>
+          ) : (
+            <ul className={styles.timeline}>
+              {hitos.map((h) => (
+                <li key={h.id} className={styles.timelineItem}>
+                  <span className={styles.timelineDate}>{fecha(h.plannedOn)}</span>
+                  <span className={styles.timelineEvent}>
+                    {h.title}
+                    {h.metOn ? ` · cumplido el ${fecha(h.metOn)}` : ''}
+                  </span>
+                  {!h.metOn && (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        accion(() => meetMilestone(h.id), 'Hito marcado como cumplido.')
+                      }
+                    >
+                      Marcar cumplido
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form
+            className={styles.form}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void accion(async () => {
+                await createMilestone(id, { title: hitoTitulo, plannedOn: hitoFecha });
+                setHitoTitulo('');
+                setHitoFecha('');
+              }, 'Hito añadido.');
+            }}
+            noValidate
+          >
+            <Input
+              id="hito-titulo"
+              label="Nuevo hito"
+              value={hitoTitulo}
+              onChange={(e) => setHitoTitulo(e.target.value)}
+            />
+            <Input
+              id="hito-fecha"
+              label="Fecha comprometida"
+              type="date"
+              value={hitoFecha}
+              onChange={(e) => setHitoFecha(e.target.value)}
+            />
+            <Button type="submit" variant="secondary">
+              Añadir hito
+            </Button>
+          </form>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Entregables</h2>
+          {entregables.length === 0 ? (
+            <p className={styles.empty}>Todavía no hay entregables definidos.</p>
+          ) : (
+            <ul className={styles.timeline}>
+              {entregables.map((d) => (
+                <li key={d.id} className={styles.timelineItem}>
+                  <span className={styles.timelineEvent}>{d.title}</span>
+                  <span className={styles.timelineDate}>
+                    {deliverableStatusLabel(d.status)}
+                    {d.deliveredAt ? ` · ${fecha(d.deliveredAt)}` : ''}
+                  </span>
+                  {d.status !== 'entregado' && (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        accion(() => deliverDeliverable(d.id), 'Entregable marcado como entregado.')
+                      }
+                    >
+                      Marcar entregado
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form
+            className={styles.form}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void accion(async () => {
+                await createDeliverable(id, { title: entTitulo });
+                setEntTitulo('');
+              }, 'Entregable añadido.');
+            }}
+            noValidate
+          >
+            <Input
+              id="ent-titulo"
+              label="Nuevo entregable"
+              value={entTitulo}
+              onChange={(e) => setEntTitulo(e.target.value)}
+            />
+            <Button type="submit" variant="secondary">
+              Añadir entregable
+            </Button>
+          </form>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Riesgos</h2>
+          {riesgos.length === 0 ? (
+            <p className={styles.empty}>No hay riesgos registrados.</p>
+          ) : (
+            <ul className={styles.timeline}>
+              {riesgos.map((r) => (
+                <li key={r.id} className={styles.timelineItem}>
+                  <span className={styles.timelineEvent}>{r.description}</span>
+                  <span className={styles.timelineDate}>
+                    {`Probabilidad ${riskLevelLabel(r.likelihood)} · impacto ${riskLevelLabel(
+                      r.impact,
+                    )} · ${riskStatusLabel(r.status)}`}
+                  </span>
+                  {r.status === 'abierto' && (
+                    <span className={styles.actions}>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          accion(() => changeRiskStatus(r.id, 'mitigado'), 'Riesgo mitigado.')
+                        }
+                      >
+                        Mitigado
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          accion(
+                            () => changeRiskStatus(r.id, 'materializado'),
+                            'Riesgo marcado como materializado.',
+                          )
+                        }
+                      >
+                        Se materializó
+                      </Button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form
+            className={styles.form}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void accion(async () => {
+                await registerRisk(id, {
+                  description: riesgoTexto,
+                  likelihood: riesgoProb,
+                  impact: riesgoImpacto,
+                });
+                setRiesgoTexto('');
+              }, 'Riesgo registrado.');
+            }}
+            noValidate
+          >
+            <Textarea
+              id="riesgo-texto"
+              label="Nuevo riesgo"
+              value={riesgoTexto}
+              rows={2}
+              onChange={(e) => setRiesgoTexto(e.target.value)}
+            />
+            <Select
+              id="riesgo-prob"
+              label="Probabilidad"
+              value={riesgoProb}
+              onChange={(e) => setRiesgoProb(e.target.value)}
+              options={['baja', 'media', 'alta'].map((v) => ({
+                value: v,
+                label: riskLevelLabel(v),
+              }))}
+            />
+            <Select
+              id="riesgo-impacto"
+              label="Impacto"
+              value={riesgoImpacto}
+              onChange={(e) => setRiesgoImpacto(e.target.value)}
+              options={['bajo', 'medio', 'alto'].map((v) => ({
+                value: v,
+                label: riskLevelLabel(v),
+              }))}
+            />
+            <Button type="submit" variant="secondary">
+              Registrar riesgo
+            </Button>
+          </form>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Historial</h2>
+          {historial.length === 0 ? (
+            <p className={styles.empty}>Sin eventos registrados todavía.</p>
+          ) : (
+            <ul className={styles.timeline}>
+              {historial.map((ev, i) => (
+                <li key={`${ev.occurredAt}-${i}`} className={styles.timelineItem}>
+                  <span className={styles.timelineDate}>{fecha(ev.occurredAt)}</span>
+                  <span className={styles.timelineEvent}>
+                    {auditEventLabel(ev.eventType)}
+                    {ev.actorDisplayName ? ` · ${ev.actorDisplayName}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

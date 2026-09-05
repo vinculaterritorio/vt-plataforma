@@ -39,6 +39,11 @@ export function SideNav({
     ...(hasTenant
       ? [
           {
+            href: '/projects',
+            label: 'Proyectos',
+            match: (p: string) => p.startsWith('/projects'),
+          },
+          {
             href: '/indicators',
             label: 'Cifras de operación',
             match: (p: string) => p.startsWith('/indicators'),
