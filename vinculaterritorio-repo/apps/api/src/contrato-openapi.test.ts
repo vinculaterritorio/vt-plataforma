@@ -1,0 +1,150 @@
+/**
+ * El contrato congelado, medido contra el router real.
+ *
+ * `specs/001-vs01/contracts/openapi.yaml` declara 16 rutas. La aplicación sirve
+ * muchas más: ninguna de `/admin`, ni las de M02, M04, M05, M10, ni los ocho
+ * módulos que llegaron después. El documento de estado lo lleva abierto como
+ * punto 7 y dice, con razón, que «el contrato congelado se quedó atrás respecto
+ * al código».
+ *
+ * Este archivo no cierra ese hueco: **lo mide y lo cierra por arriba**. Ponerlo
+ * al día no es trabajo de un test, porque no es mecánico —cada ruta que el
+ * contrato no declara es una de dos cosas, y sólo el dueño puede decir cuál:
+ * una ampliación legítima que necesita su CR-VT, o una ruta que no debería
+ * existir—. Lo que sí puede hacer un test es impedir que la distancia crezca
+ * mientras nadie decide, que es exactamente lo que pasó hasta ahora.
+ *
+ * Es un trinquete: el número de abajo sólo puede bajar. Si añades una ruta que
+ * el contrato no declara, este test se pone rojo y tienes dos salidas honestas
+ * —declararla en el contrato, o subir el número en el mismo commit y decir por
+ * qué—. Lo que ya no se puede es que la distancia crezca sin que nadie lo vea.
+ *
+ * La lista de rutas sale del router de Express, no de una lista escrita a mano:
+ * la misma técnica que `politicas-cableadas.test.ts`, por la misma razón —una
+ * lista a mano mide la lista—.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+
+/**
+ * Cuántas rutas servidas NO están en el contrato. Medido el 05-09-2026: 94, con
+ * 16 declaradas. Sólo puede bajar. Si sube, o declaras la ruta en el contrato o
+ * cambias este número en el mismo commit explicando por qué.
+ */
+const DISTANCIA_MAXIMA = 94;
+
+/**
+ * Rutas que el contrato promete y la aplicación ya no sirve.
+ *
+ * `/auth/login/google` es la única, y NO se borra del contrato desde aquí: el
+ * contrato está congelado desde el 15-08-2026 y apartarse de una decisión
+ * congelada exige un CR-VT —regla 6 del README—. Quitarla es una decisión de
+ * producto; lo que sí es trabajo de este test es que no se olvide y que no
+ * aparezca una segunda.
+ */
+const ROTURAS_CONOCIDAS = ["/auth/login/google"];
+
+const CONTRATO = resolve(__dirname, "../../../../specs/001-vs01/contracts/openapi.yaml");
+const PREFIJO = "/api/v1";
+
+/** Las rutas del contrato: líneas `  /algo:` bajo `paths:`. */
+function rutasDelContrato(): Set<string> {
+  const texto = readFileSync(CONTRATO, "utf8");
+  const rutas = new Set<string>();
+  let dentroDePaths = false;
+  for (const linea of texto.split(/\r?\n/)) {
+    if (/^paths:\s*$/.test(linea)) {
+      dentroDePaths = true;
+      continue;
+    }
+    if (dentroDePaths && /^\S/.test(linea)) break; // otra sección de primer nivel
+    const m = /^ {2}(\/\S*):\s*$/.exec(linea);
+    if (dentroDePaths && m) rutas.add(normalizar(m[1]!));
+  }
+  return rutas;
+}
+
+/** `/needs/{id}` y `/needs/:id` son la misma ruta con dos vestidos. */
+function normalizar(ruta: string): string {
+  return ruta
+    .replace(new RegExp(`^${PREFIJO}`), "")
+    .replace(/\{[^}]+\}/g, ":p")
+    .replace(/:[A-Za-z0-9_]+/g, ":p")
+    .replace(/\/+$/, "");
+}
+
+describe("contrato OpenAPI · la distancia con el código no crece", () => {
+  let app: INestApplication;
+  let servidas: Set<string>;
+  let declaradas: Set<string>;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+
+    // `_router` PRIMERO: en Express 4 el getter `app.router` lanza
+    // «'app.router' is deprecated!» en vez de devolver nada.
+    const servidor = app.getHttpAdapter().getInstance();
+    const pila = (servidor._router?.stack ?? servidor.router?.stack ?? []) as Array<{
+      route?: { path: string };
+    }>;
+
+    servidas = new Set(
+      pila
+        .filter((c) => c.route?.path?.startsWith(PREFIJO))
+        .map((c) => normalizar(c.route!.path)),
+    );
+    declaradas = rutasDelContrato();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await closePool();
+  });
+
+  it("se leyeron rutas de los dos lados: si no, lo de abajo no mide nada", () => {
+    // Sin esto, un cambio en Express o un `paths:` que no case dejaría los dos
+    // conjuntos vacíos y la distancia saldría cero, que se lee como «al día».
+    expect(servidas.size, "el router no devolvió rutas").toBeGreaterThan(25);
+    expect(declaradas.size, "no se leyó ninguna ruta del contrato").toBeGreaterThan(5);
+  });
+
+  it("no aparece una segunda ruta prometida y no servida", () => {
+    // Este lado no es un trinquete abierto: que el contrato prometa algo que ya
+    // no se sirve es una rotura, no una deuda, y la única que hay está escrita
+    // arriba con su motivo.
+    const desaparecidas = [...declaradas]
+      .filter((r) => !servidas.has(r) && !ROTURAS_CONOCIDAS.includes(r))
+      .sort();
+
+    expect(desaparecidas, "el contrato declara rutas que la aplicación ya no sirve").toEqual([]);
+  });
+
+  it("la rotura conocida sigue siendo exactamente la que se anotó", () => {
+    // Si alguien restaura `/auth/login/google`, este test se pone rojo y la
+    // excepción se retira. Una lista de excepciones que sobrevive a su motivo se
+    // convierte en permiso permanente.
+    const rotas = ROTURAS_CONOCIDAS.filter((r) => !servidas.has(r));
+    expect(
+      rotas,
+      "una rotura anotada ya no lo es: quita la entrada de ROTURAS_CONOCIDAS",
+    ).toEqual(ROTURAS_CONOCIDAS);
+  });
+
+  it("la distancia no crece: rutas servidas que el contrato no declara", () => {
+    const sinDeclarar = [...servidas].filter((r) => !declaradas.has(r)).sort();
+
+    expect(
+      sinDeclarar.length,
+      `la distancia con el contrato creció. Sin declarar:\n${sinDeclarar.map((r) => `  ${r}`).join("\n")}`,
+    ).toBeLessThanOrEqual(DISTANCIA_MAXIMA);
+  });
+});

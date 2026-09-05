@@ -44,6 +44,30 @@ export function getPool(): Pool {
     // Un error de conexion inactiva sin oyente sube como uncaughtException y mata
     // el proceso: la ventana pasaria de intermitente a permanente.
     pool.on("error", () => {});
+
+    // `SET ROLE` al abrir cada conexion, igual que apps/api/src/db/pool.ts.
+    //
+    // Este pool no lo hacia, y SIETE controladores lo usan: contexto, auditoria,
+    // documentos, indicadores, organizaciones, membresias de administracion y
+    // administracion de plataforma. Lo que faltaba no era RLS —las tablas son de
+    // vt_migrator con FORCE ROW LEVEL SECURITY, y vt_app no es superusuario ni
+    // tiene BYPASSRLS, asi que las politicas se evaluaban igual— sino la SEGUNDA
+    // barrera: el dia que alguien conceda a vt_app un privilegio de mas, esas
+    // siete rutas se quedaban sin la red que las otras nueve si tenian. El
+    // documento de estado lo llevaba abierto como punto 8 desde el 31-08.
+    //
+    // Sin await: pg encola esta consulta antes que cualquier otra de la conexion.
+    const rolRuntime = process.env.DATABASE_RUNTIME_ROLE?.trim() || "vt_app_runtime";
+    pool.on("connect", (cliente) => {
+      cliente.query(`SET ROLE ${rolRuntime}`).catch(() => {
+        // Si el rol no existe, la conexion sirve igual pero sin la red. Se avisa
+        // sin volcar la cadena de conexion, que lleva credenciales.
+        console.error(
+          `[auth/db] No se pudo asumir el rol ${rolRuntime}. ` +
+            `Revisa que exista y que el rol de login sea miembro.`,
+        );
+      });
+    });
   }
   return pool;
 }
