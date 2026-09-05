@@ -4,14 +4,19 @@
  * Reutiliza `NeedsList.module.css` a propósito: la tabla de necesidades, la de
  * desafíos y ésta son la misma tabla con otras columnas, y duplicar la hoja
  * garantizaría que se separen en cuanto alguien toque una.
+ *
+ * El filtrado lo hace el API, no el navegador. Filtrar aquí mentiría en cuanto
+ * la lista pasara de una página: diría «no hay proyectos en ejecución» habiendo
+ * mirado sólo los primeros que llegaron.
  */
 
 'use client';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { Input, Select } from '@vt/ui';
 import { listProjects, type Project } from '@/services/projects';
-import { projectStatusLabel } from '@/services/labels';
+import { PROJECT_STATUSES, projectStatusLabel } from '@/services/labels';
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
 
@@ -22,14 +27,22 @@ export function ProjectsList() {
   const [rows, setRows] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState('');
+  const [q, setQ] = useState('');
 
   useEffect(() => {
+    let vigente = true;
     (async () => {
       try {
         setLoading(true);
-        setRows(await listProjects());
+        const filas = await listProjects({ status, q });
+        // Una respuesta que llega tarde no debe pisar a una más nueva: entre
+        // dos teclas se disparan dos consultas y no siempre vuelven en orden.
+        if (!vigente) return;
+        setRows(filas);
         setError(null);
       } catch (err) {
+        if (!vigente) return;
         // «No pudimos preguntarlo» no es «no tienes ninguno». Confundirlas hace
         // que alguien cree un proyecto que ya existía.
         setError(
@@ -39,25 +52,63 @@ export function ProjectsList() {
         );
         setRows([]);
       } finally {
-        setLoading(false);
+        if (vigente) setLoading(false);
       }
     })();
-  }, []);
+    return () => {
+      vigente = false;
+    };
+  }, [status, q]);
+
+  const filtrando = status !== '' || q !== '';
+
+  const filtros = (
+    <div className={styles.filters}>
+      <Select
+        id="filtro-estado"
+        label="Estado"
+        size="compact"
+        value={status}
+        onChange={(e) => setStatus(e.target.value)}
+        options={[
+          // «Todos» vale cadena vacía y el servicio no la manda: el API responde
+          // 400 a un estado que no existe, y "" no existe.
+          { value: '', label: 'Todos' },
+          ...PROJECT_STATUSES.map((s) => ({ value: s, label: projectStatusLabel(s) })),
+        ]}
+      />
+      <Input
+        id="filtro-texto"
+        label="Buscar"
+        type="search"
+        size="compact"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+    </div>
+  );
+
+  let cuerpo: React.ReactNode;
 
   if (loading) {
-    return <div className={styles.loading}>Cargando proyectos…</div>;
-  }
-
-  if (error) {
-    return (
+    cuerpo = <div className={styles.loading}>Cargando proyectos…</div>;
+  } else if (error) {
+    cuerpo = (
       <div className={styles.error} role="alert">
         {error}
       </div>
     );
-  }
-
-  if (rows.length === 0) {
-    return (
+  } else if (rows.length === 0) {
+    // Con filtro puesto se dice otra cosa: «no hay proyectos» a secas hace que
+    // alguien cree uno que ya existe en otro estado.
+    cuerpo = filtrando ? (
+      <div className={styles.empty}>
+        <p>Ningún proyecto coincide con ese filtro</p>
+        <p className={styles.emptyHint}>
+          Prueba con «Todos» en Estado, o borra el texto de búsqueda.
+        </p>
+      </div>
+    ) : (
       <div className={styles.empty}>
         <p>No hay proyectos en esta organización</p>
         <p className={styles.emptyHint}>
@@ -66,10 +117,8 @@ export function ProjectsList() {
         </p>
       </div>
     );
-  }
-
-  return (
-    <div className={styles.list}>
+  } else {
+    cuerpo = (
       <table className={styles.table}>
         <thead>
           <tr>
@@ -102,6 +151,13 @@ export function ProjectsList() {
           ))}
         </tbody>
       </table>
+    );
+  }
+
+  return (
+    <div className={styles.list}>
+      {filtros}
+      {cuerpo}
     </div>
   );
 }

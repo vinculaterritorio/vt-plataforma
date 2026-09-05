@@ -230,6 +230,21 @@ export class ProjectsController {
     }));
   }
 
+  /** Quien PUEDE entrar: duena mas las organizaciones ya sumadas (RF-004). */
+  @Get(":id/candidate-members")
+  @RequirePolicy("project.update")
+  async listarCandidatos(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => projectService.listarCandidatos(tx, ctx, id));
+    return filas.map((f) => ({
+      membershipId: f.id,
+      fullName: f.full_name,
+      organizationName: f.legal_name,
+      membershipRole: f.membership_role,
+    }));
+  }
+
   // ── hitos, entregables y riesgos ──────────────────────────────────────────
   // Sólo las colecciones cuelgan del proyecto. Las acciones sobre un hijo viven
   // en `ProjectItemsController`, junto al recurso que modifican.

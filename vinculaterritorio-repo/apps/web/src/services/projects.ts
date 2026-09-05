@@ -188,3 +188,21 @@ export function addOrganization(
     role,
   });
 }
+
+export interface MemberCandidate {
+  membershipId: string;
+  fullName: string;
+  organizationName: string;
+  membershipRole: string;
+}
+
+/**
+ * Quién puede entrar al equipo: la organización dueña más las ya sumadas al
+ * proyecto. Sustituye a `listMemberships()`, que sólo devuelve la organización
+ * ACTIVA —y con eso la rama de co-ejecutoras no era alcanzable desde ninguna
+ * pantalla— y además exige `membership.manage`, que un representante
+ * empresarial no tiene.
+ */
+export function listCandidateMembers(projectId: string): Promise<MemberCandidate[]> {
+  return apiClient.get<MemberCandidate[]>(`/projects/${projectId}/candidate-members`);
+}

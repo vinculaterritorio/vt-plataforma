@@ -5,7 +5,7 @@
  * ejecutar nada.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { ProjectsList } from "./ProjectsList";
 import { listProjects } from "@/services/projects";
 
@@ -47,8 +47,12 @@ describe("ProjectsList", () => {
     render(<ProjectsList />);
 
     expect(await screen.findByText("Cadena de frio en Nuble")).toBeDefined();
-    expect(screen.getByText("En ejecución")).toBeDefined();
-    expect(screen.queryByText("ejecucion")).toBeNull();
+    // Acotado a la tabla: el selector de filtro contiene una opcion por estado,
+    // asi que buscar «En ejecucion» en toda la pagina encuentra dos y no
+    // distingue la fila del desplegable.
+    const tabla = within(screen.getByRole("table"));
+    expect(tabla.getByText("En ejecución")).toBeDefined();
+    expect(tabla.queryByText("ejecucion")).toBeNull();
   });
 
   it("el titulo es un enlace real a la ficha, no una fila que escucha clics", async () => {
@@ -90,7 +94,48 @@ describe("ProjectsList", () => {
     ]);
     render(<ProjectsList />);
 
-    expect(await screen.findByText("Cerrado")).toBeDefined();
-    expect(screen.getByText("Suspendido")).toBeDefined();
+    await screen.findByText("Terminado");
+    const tabla = within(screen.getByRole("table"));
+    expect(tabla.getByText("Cerrado")).toBeDefined();
+    expect(tabla.getByText("Suspendido")).toBeDefined();
+  });
+});
+
+describe("ProjectsList: filtros", () => {
+  it("al elegir un estado lo pide al API, no filtra en el navegador", async () => {
+    // Filtrar en el cliente mentiría en cuanto la lista pasara de una página:
+    // diría «no hay proyectos en ejecución» mostrando sólo los primeros N.
+    mock.mockResolvedValue([proyecto() as never]);
+    render(<ProjectsList />);
+    await screen.findByText("Cadena de frio en Nuble");
+
+    fireEvent.change(screen.getByLabelText(/Estado/i), { target: { value: "suspendido" } });
+
+    await waitFor(() => expect(mock).toHaveBeenLastCalledWith({ status: "suspendido", q: "" }));
+  });
+
+  it("«Todos» quita el filtro en vez de mandar una cadena vacia como estado", async () => {
+    // El API responde 400 a un estado que no existe, y "" no existe.
+    mock.mockResolvedValue([proyecto() as never]);
+    render(<ProjectsList />);
+    await screen.findByText("Cadena de frio en Nuble");
+
+    const selector = screen.getByLabelText(/Estado/i);
+    fireEvent.change(selector, { target: { value: "suspendido" } });
+    await waitFor(() => expect(mock).toHaveBeenLastCalledWith({ status: "suspendido", q: "" }));
+
+    fireEvent.change(selector, { target: { value: "" } });
+    await waitFor(() => expect(mock).toHaveBeenLastCalledWith({ status: "", q: "" }));
+  });
+
+  it("sin resultados con filtro puesto lo dice distinto que sin ninguno", async () => {
+    // «No hay proyectos» con un filtro activo hace que alguien cree uno que ya
+    // existe en otro estado.
+    mock.mockResolvedValue([]);
+    render(<ProjectsList />);
+    await waitFor(() => expect(screen.getByText(/No hay proyectos/)).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText(/Estado/i), { target: { value: "cierre" } });
+    await waitFor(() => expect(screen.getByText(/con ese filtro/i)).toBeDefined());
   });
 });

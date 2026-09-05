@@ -32,12 +32,21 @@ import {
   listRisks,
   registerRisk,
   changeRiskStatus,
+  listMembers,
+  addMember,
+  listOrganizations,
+  addOrganization,
+  listCandidateMembers,
   type Project,
   type Milestone,
   type Deliverable,
   type Risk,
+  type ProjectMember,
+  type ProjectOrganization,
+  type MemberCandidate,
 } from '@/services/projects';
 import { getAuditLog, type AuditEvent } from '@/services/audit';
+import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
 import {
   PROJECT_STATUSES,
   projectStatusLabel,
@@ -45,6 +54,10 @@ import {
   riskLevelLabel,
   riskStatusLabel,
   auditEventLabel,
+  projectMemberRoleLabel,
+  projectOrgRoleLabel,
+  PROJECT_MEMBER_ROLES,
+  PROJECT_ORG_ROLES,
 } from '@/services/labels';
 import styles from '../../needs/[id]/page.module.css';
 import propio from './page.module.css';
@@ -66,7 +79,14 @@ export default function ProjectDetailPage() {
   const [hitos, setHitos] = useState<Milestone[]>([]);
   const [entregables, setEntregables] = useState<Deliverable[]>([]);
   const [riesgos, setRiesgos] = useState<Risk[]>([]);
+  const [equipo, setEquipo] = useState<ProjectMember[]>([]);
+  const [organizaciones, setOrganizaciones] = useState<ProjectOrganization[]>([]);
   const [historial, setHistorial] = useState<AuditEvent[]>([]);
+  // Candidatos para los dos selectores. Se cargan una vez y pueden fallar sin
+  // tumbar la ficha: quien no administre membresías no puede listarlas, y esa
+  // sección se limita a decirlo en vez de reventar.
+  const [candidatos, setCandidatos] = useState<MemberCandidate[]>([]);
+  const [directorio, setDirectorio] = useState<OrganizationOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -78,27 +98,48 @@ export default function ProjectDetailPage() {
   const [riesgoTexto, setRiesgoTexto] = useState('');
   const [riesgoProb, setRiesgoProb] = useState('media');
   const [riesgoImpacto, setRiesgoImpacto] = useState('medio');
+  const [miembroId, setMiembroId] = useState('');
+  const [miembroPapel, setMiembroPapel] = useState('participante');
+  const [orgId, setOrgId] = useState('');
+  const [orgPapel, setOrgPapel] = useState('coejecutora');
 
   const recargar = useCallback(async () => {
     // En paralelo: son cuatro rutas independientes y encadenarlas sólo suma
     // latencia. El historial va aparte porque puede fallar sin que la ficha
     // deje de servir.
-    const [p, h, e, r] = await Promise.all([
+    const [p, h, e, r, eq, orgs, cand] = await Promise.all([
       getProject(id),
       listMilestones(id),
       listDeliverables(id),
       listRisks(id),
+      listMembers(id),
+      listOrganizations(id),
+      // Se recarga con lo demás a propósito: sumar una co-ejecutora AMPLÍA esta
+      // lista, y un selector que no lo refleja hace que el permiso parezca no
+      // existir.
+      listCandidateMembers(id),
     ]);
     setRow(p);
     setHitos(h);
     setEntregables(e);
     setRiesgos(r);
+    setEquipo(eq);
+    setOrganizaciones(orgs);
+    setCandidatos(cand);
     try {
       setHistorial(await getAuditLog('project', id));
     } catch {
       setHistorial([]);
     }
   }, [id]);
+
+  // El directorio no depende del proyecto y se carga una vez, aparte: que falle
+  // no debe impedir ver la ficha.
+  useEffect(() => {
+    void listOrganizationDirectory()
+      .then(setDirectorio)
+      .catch(() => setDirectorio([]));
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -438,6 +479,143 @@ export default function ProjectDetailPage() {
               Registrar riesgo
             </Button>
           </form>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Organizaciones</h2>
+          <p className={styles.caption}>
+            Además de la organización dueña. Sumar una co-ejecutora es lo que
+            permite incorporar a su gente al equipo.
+          </p>
+          {organizaciones.length === 0 ? (
+            <p className={styles.empty}>Sólo participa la organización dueña.</p>
+          ) : (
+            <ul>
+              {organizaciones.map((o) => (
+                <li key={o.organizationId} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{o.organizationName}</span>
+                    <span className={propio.filaMeta}>{projectOrgRoleLabel(o.role)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {directorio.length === 0 ? (
+            <p className={styles.caption}>
+              No se pudo cargar el directorio de organizaciones desde este contexto.
+            </p>
+          ) : (
+            <form
+              className={propio.alta}
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void accion(
+                  () => addOrganization(id, orgId, orgPapel),
+                  'Organización sumada al proyecto.',
+                );
+              }}
+              noValidate
+            >
+              <span className={propio.altaCampo}>
+                <Select
+                  id="org-id"
+                  label="Sumar organización"
+                  value={orgId}
+                  onChange={(e) => setOrgId(e.target.value)}
+                  placeholder="Elige una"
+                  options={directorio.map((o) => ({ value: o.id, label: o.legalName }))}
+                />
+              </span>
+              <span className={propio.altaCampo}>
+                <Select
+                  id="org-papel"
+                  label="En calidad de"
+                  value={orgPapel}
+                  onChange={(e) => setOrgPapel(e.target.value)}
+                  options={PROJECT_ORG_ROLES.map((v) => ({
+                    value: v,
+                    label: projectOrgRoleLabel(v),
+                  }))}
+                />
+              </span>
+              <Button type="submit" variant="secondary" disabled={!orgId}>
+                Sumar organización
+              </Button>
+            </form>
+          )}
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Equipo</h2>
+          {equipo.length === 0 ? (
+            <p className={styles.empty}>Todavía no hay nadie asignado.</p>
+          ) : (
+            <ul>
+              {equipo.map((m) => (
+                <li key={m.membershipId} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{m.fullName}</span>
+                    <span className={propio.filaMeta}>
+                      {`${projectMemberRoleLabel(m.role)} · ${m.organizationName}`}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {candidatos.length === 0 ? (
+            <p className={styles.caption}>
+              No hay nadie disponible para asignar. Sólo puede entrar al equipo
+              gente de la organización dueña o de una que ya participe: súmala
+              primero arriba.
+            </p>
+          ) : (
+            <form
+              className={propio.alta}
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void accion(
+                  () => addMember(id, miembroId, miembroPapel),
+                  'Persona sumada al equipo.',
+                );
+              }}
+              noValidate
+            >
+              <span className={propio.altaCampo}>
+                <Select
+                  id="miembro-id"
+                  label="Asignar persona"
+                  value={miembroId}
+                  onChange={(e) => setMiembroId(e.target.value)}
+                  placeholder="Elige una"
+                  options={candidatos
+                    .filter((c) => !equipo.some((m) => m.membershipId === c.membershipId))
+                    .map((c) => ({
+                      value: c.membershipId,
+                      label: `${c.fullName} · ${c.organizationName}`,
+                    }))}
+                />
+              </span>
+              <span className={propio.altaCampo}>
+                <Select
+                  id="miembro-papel"
+                  label="Como"
+                  value={miembroPapel}
+                  onChange={(e) => setMiembroPapel(e.target.value)}
+                  options={PROJECT_MEMBER_ROLES.map((v) => ({
+                    value: v,
+                    label: projectMemberRoleLabel(v),
+                  }))}
+                />
+              </span>
+              <Button type="submit" variant="secondary" disabled={!miembroId}>
+                Asignar
+              </Button>
+            </form>
+          )}
         </section>
 
         <section className={styles.section}>

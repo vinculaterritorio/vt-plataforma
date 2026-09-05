@@ -714,3 +714,53 @@ export const listarMiembros = async (
       ),
     );
   });
+
+/**
+ * Quién PUEDE entrar al equipo de este proyecto: la organización dueña y las que
+ * ya participan. Es exactamente el conjunto que `agregarMiembro` valida, leído
+ * desde el otro lado.
+ *
+ * Existe porque la pantalla usaba `/admin/memberships`, que sólo devuelve la
+ * organización ACTIVA. Con eso, la rama de co-ejecutoras que el API acepta no
+ * era alcanzable por ninguna persona: sólo por curl. Un permiso que ninguna
+ * pantalla puede ejercer es un permiso que no existe. Y de paso arregla la
+ * policy: `/admin/memberships` pide `membership.manage`, así que un
+ * representante empresarial no podía ni abrir el selector.
+ */
+export const listarCandidatos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  projectId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const proyecto = await exigirProyecto(t, projectId);
+
+    const participantes = rows(
+      await t.query(`SELECT organization_id FROM project_organization WHERE project_id = $1`, [
+        projectId,
+      ]),
+    ).map((f) => String(f.organization_id));
+
+    const permitidas = [
+      String(proyecto.organization_id),
+      ...participantes.filter((o) => o !== String(proyecto.organization_id)),
+    ];
+
+    // `status = 'active'` no es cosmético: ofrecer una membresía revocada sería
+    // ofrecer a alguien que ya no pertenece, y el INSERT sí la aceptaría —la
+    // clave foránea sólo exige que exista—.
+    return rows(
+      await t.query(
+        `SELECT m.id, m.role AS membership_role, p.full_name, o.legal_name
+           FROM membership m
+           JOIN organization o ON o.id = m.organization_id
+           JOIN vt_identity vi ON vi.id = m.vt_identity_id
+           JOIN person p       ON p.id = vi.person_id
+          WHERE m.organization_id = ANY($1::uuid[])
+            AND m.status = 'active'
+            AND p.deactivated_at IS NULL
+          ORDER BY o.legal_name, p.full_name`,
+        [permitidas],
+      ),
+    );
+  });

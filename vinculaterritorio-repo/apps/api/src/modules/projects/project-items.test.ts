@@ -27,6 +27,7 @@ import {
   listarOrganizaciones,
   listarMiembros,
   agregarMiembro,
+  listarCandidatos,
 } from "./project.service";
 
 const ctx: RequestContext = {
@@ -314,5 +315,42 @@ describe("equipo del proyecto (RF-004)", () => {
     await expect(
       agregarMiembro(tx, ctx, "proj-1", "m-de-org-Z", "participante"),
     ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
+  });
+});
+
+describe("candidatos al equipo (RF-004)", () => {
+  it("ofrece la organización dueña Y las que ya participan, y nadie más", async () => {
+    // El selector de la pantalla usaba /admin/memberships, que sólo devuelve la
+    // organización ACTIVA. Con eso, la rama de co-ejecutoras que el API acepta
+    // no era alcanzable por ninguna persona: sólo por curl. Un permiso que
+    // ninguna pantalla puede ejercer es un permiso que no existe.
+    const tx = fakeTx((sql) => {
+      if (/FROM project\b/.test(sql)) return [proyecto];
+      if (/FROM project_organization/.test(sql)) return [{ organization_id: "org-B" }];
+      if (/FROM membership/.test(sql)) return [{ id: "m-1", organization_id: "org-A" }];
+      return [];
+    });
+    await listarCandidatos(tx, ctx, "proj-1");
+
+    const q = tx.calls.find((c) => c.sql.includes("FROM membership"))!;
+    expect(q.params[0], "duena y participantes, en un solo ANY").toEqual(["org-A", "org-B"]);
+  });
+
+  it("sólo membresías vigentes: una revocada no es candidata", async () => {
+    const tx = fakeTx((sql) => {
+      if (/FROM project\b/.test(sql)) return [proyecto];
+      if (/FROM project_organization/.test(sql)) return [];
+      return [];
+    });
+    await listarCandidatos(tx, ctx, "proj-1");
+    const q = tx.calls.find((c) => c.sql.includes("FROM membership"))!;
+    expect(q.sql).toContain("status = 'active'");
+  });
+
+  it("sobre un proyecto que no se ve es 404", async () => {
+    const tx = fakeTx(base((sql) => (/FROM project\b/.test(sql) ? [] : null)));
+    await expect(listarCandidatos(tx, ctx, "ajeno")).rejects.toMatchObject({
+      code: "VT_NOT_FOUND",
+    });
   });
 });

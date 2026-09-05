@@ -511,4 +511,38 @@ describe("M05: proyectos por HTTP", () => {
       expect((await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_AGRICOLA)).status).toBe(200);
     }
   });
+
+  it("los candidatos al equipo crecen al sumar una co-ejecutora (RF-004)", async () => {
+    // Cierra el hueco entre lo que el API acepta y lo que una persona puede
+    // hacer: el selector usaba /admin/memberships, que solo trae la organizacion
+    // ACTIVA, asi que la rama de co-ejecutoras solo era alcanzable por curl.
+    const p = (await (await crear(SID_UNACH, { title: "Candidatos" })).json()) as { id: string };
+
+    const antes = (await (
+      await pedir(`/projects/${p.id}/candidate-members`, SID_UNACH)
+    ).json()) as { organizationName: string; membershipId: string }[];
+    const orgsAntes = new Set(antes.map((c) => c.organizationName));
+    expect(orgsAntes.size, "solo la duena").toBe(1);
+    expect(antes.map((c) => c.membershipId)).not.toContain(MEMBERSHIP_RODRIGO_AGRICOLA);
+
+    await pedir(`/projects/${p.id}/organizations`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ organizationId: ORG_AGRICOLA_LAS_VEGAS, role: "coejecutora" }),
+    });
+
+    const despues = (await (
+      await pedir(`/projects/${p.id}/candidate-members`, SID_UNACH)
+    ).json()) as { organizationName: string; membershipId: string; fullName: string }[];
+    expect(new Set(despues.map((c) => c.organizationName)).size).toBe(2);
+    expect(despues.map((c) => c.membershipId)).toContain(MEMBERSHIP_RODRIGO_AGRICOLA);
+    expect(despues.every((c) => c.fullName), "con nombre, no uuid").toBe(true);
+  });
+
+  it("los candidatos de un proyecto ajeno no se ven", async () => {
+    const ajeno = (await (await crear(SID_AGRICOLA, { title: "Candidatos ajenos" })).json()) as {
+      id: string;
+    };
+    expect((await pedir(`/projects/${ajeno.id}/candidate-members`, SID_UNACH)).status).toBe(404);
+    expect((await pedir(`/projects/${ajeno.id}/candidate-members`, SID_AGRICOLA)).status).toBe(200);
+  });
 });
