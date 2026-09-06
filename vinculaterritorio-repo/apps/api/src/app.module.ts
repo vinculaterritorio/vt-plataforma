@@ -8,6 +8,7 @@ import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { Response } from "express";
 import { randomUUID } from "crypto";
 import { RequestContextMiddleware } from "./request-context";
+import { LoggerMiddleware } from "./common/logging";
 import { PolicyGuard } from "./guards/policy.guard";
 import { AuthModule } from "./modules/auth/auth.module";
 import { SessionController } from "./controllers/session.controller";
@@ -19,6 +20,7 @@ import { AdminMembershipsController } from "./controllers/admin-memberships.cont
 import { PlatformAdminController } from "./controllers/platform-admin.controller";
 import { IndicatorsController } from "./controllers/indicators.controller";
 import { DocumentsController } from "./controllers/documents.controller";
+import { TestSessionController } from "./controllers/test-session.controller";
 import { DomainError } from "@vt/contracts";
 
 /**
@@ -106,9 +108,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   }
 }
 
-@Module({
-  imports: [AuthModule],
-  controllers: [
+const getControllers = () => {
+  const controllers = [
     SessionController,
     ContextController,
     NeedsController,
@@ -120,7 +121,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     IndicatorsController,
     // GD-1a: documentos adjuntos a la necesidad (file_asset, 0007).
     DocumentsController,
-  ],
+  ];
+  // E2E test sessions (development only)
+  if (process.env.NODE_ENV === "development") {
+    controllers.push(TestSessionController);
+  }
+  return controllers;
+};
+
+@Module({
+  imports: [AuthModule],
+  controllers: getControllers(),
   providers: [
     // T-07: PolicyGuard registrado GLOBAL de verdad (antes era provider muerto).
     // Handlers sin @RequirePolicy (auth/session/contexts) pasan sin evaluación;
@@ -133,6 +144,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestContextMiddleware).forRoutes("*");
+    // T-01: RequestContext PRIMERO (inyecta organizationId/userId)
+    consumer
+      .apply(RequestContextMiddleware)
+      .forRoutes("*")
+      // T-01: Logger DESPUÉS (accede a RequestContext para registrar organizationId/userId)
+      .apply(LoggerMiddleware)
+      .forRoutes("*");
   }
 }

@@ -5,6 +5,7 @@ const nextConfig = {
   },
   reactStrictMode: true,
   transpilePackages: ['@vt/ui'],
+  turbopack: process.env.NODE_ENV === 'production' ? {} : { disabled: true },
 
   /**
    * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en

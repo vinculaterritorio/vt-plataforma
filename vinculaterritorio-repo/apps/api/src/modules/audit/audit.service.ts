@@ -15,9 +15,9 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 
 export interface AuditEventInput {
   eventType: string;
-  /** 'need' | 'challenge' | 'membership' (ContextSwitched). */
-  subjectType: string;
-  subjectId: string;
+  /** 'need' | 'challenge' | 'membership' (ContextSwitched). Para SessionStarted: undefined. */
+  subjectType?: string;
+  subjectId?: string;
   performedByAi?: boolean;
   /** Solo IDs/códigos adicionales (p. ej. suggestionId, disposition). */
   detail?: Record<string, unknown>;
@@ -45,6 +45,28 @@ export const registrarEvento = async (
       ],
     );
   });
+
+/**
+ * Registra evento de sesión (SessionStarted, etc.) sin subject.
+ * organizationId es NULL en login (no hay contexto aún).
+ * T-02: emitido por auth.controller después de createSession().
+ */
+export const registrarEventoSesion = async (
+  tx: Tx,
+  identityId: string,
+  eventType: string,
+  detail?: Record<string, unknown>,
+): Promise<void> => {
+  await tx.query(
+    `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
+     VALUES (NULL, $1, $2, NULL, NULL, $3::jsonb, NULL)`,
+    [
+      identityId,
+      eventType,
+      JSON.stringify(detail ?? {}),
+    ],
+  );
+};
 
 /** Historial de un objeto del tenant activo (RLS USING filtra por organización). */
 export const listarEventos = async (

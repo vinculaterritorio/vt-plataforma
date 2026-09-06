@@ -1,35 +1,57 @@
 /**
- * T-QA UI — mismo login OIDC que el harness HTTP. Cero cookie inventada.
+ * T-QA UI — matriz de aceptación por rol (E2E sin Google).
  * Contrato: gobernanza/MATRIZ_ACEPTACION_VS01.md + destil C1 Brief L35–37.
+ *
+ * Mockea sesión completa: cookie vt_sid + endpoints /api/v1/session y /api/v1/contexts.
+ * Simula tres personas del corpus de aceptación (OIDC sub: google-oauth2|*).
  */
 import { test, expect, type Page } from "@playwright/test";
+import { createMockSession, switchMockSession } from "./fixtures/mock-session";
 
 const TITLE_FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
 const TITLE_MIEL = "Trazabilidad de origen en miel";
 
-async function loginAs(page: Page, persona: "María Fuentes" | "Rodrigo Pérez" | "Carla Muñoz") {
-  await page.goto("/login");
-  await expect(page.getByRole("button", { name: "Ingresar con Google" })).toBeVisible({
-    timeout: 15_000,
-  });
-  test.skip(
-    true,
-    `La matriz e2e del corpus (${persona}) no aplica: el login de producto es Google, no un picker de personas.`,
-  );
+// IDs del corpus de aceptación (mock-corpus.ts)
+const MARIA_CONFIG = {
+  userId: "google-oauth2|123456",
+  displayName: "María Fuentes",
+  organizationId: "00000000-0000-4000-8000-000000000001", // ORG_UNACH
+  organizationName: "Universidad Adventista de Chile",
+  role: "gestor_institucional",
+  membershipId: "00000000-0000-4000-8000-000000000011", // MEMBERSHIP_MARIA_UNACH
+};
+
+const RODRIGO_CONFIG = {
+  userId: "google-oauth2|rodrigo",
+  displayName: "Rodrigo Pérez",
+  organizationId: "00000000-0000-4000-8000-000000000004", // ORG_AGRICOLA_LAS_VEGAS
+  organizationName: "Agrícola Las Vegas Ltda.",
+  role: "representante_empresarial",
+  membershipId: "00000000-0000-4000-8000-000000000014", // MEMBERSHIP_RODRIGO_AGRICOLA
+};
+
+const CARLA_CONFIG = {
+  userId: "google-oauth2|carla",
+  displayName: "Carla Muñoz",
+  organizationId: "00000000-0000-4000-8000-000000000005", // ORG_UBB
+  organizationName: "Universidad del Biobío",
+  role: "gestor_institucional",
+  membershipId: "00000000-0000-4000-8000-000000000015", // MEMBERSHIP_CARLA_UBB
+};
+
+async function loginAs(page: Page, config: typeof MARIA_CONFIG) {
+  // Inyectar sesión mockeada sin Google OAuth
+  await createMockSession(page, config);
+  // Navegar a la app; sesión ya existe
+  await page.goto("/");
 }
 
 test.describe("T-QA UI matriz por rol", () => {
   test("María UnACh: ve frambuesa, no registra; estructura el borrador existente", async ({
     page,
   }) => {
-    await loginAs(page, "María Fuentes");
-    await expect(page.getByRole("button", { name: /Elegir contexto/ })).toBeVisible();
-
-    await page.getByRole("button", { name: /Elegir contexto/ }).click();
-    await page
-      .getByRole("button", { name: "Universidad Adventista de Chile, Gestor institucional" })
-      .click();
-
+    await loginAs(page, MARIA_CONFIG);
+    // Contexto ya activo (mockeado con membershipId)
     await expect(page.getByText("Gestor institucional")).toBeVisible();
     await expect(page.getByRole("link", { name: TITLE_FRAMBUESA }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: TITLE_MIEL })).toHaveCount(0);
@@ -44,13 +66,9 @@ test.describe("T-QA UI matriz por rol", () => {
     await expect(page.getByRole("status").filter({ hasText: "Sugerencia aplicada" })).toBeVisible();
   });
 
-  test("Rodrigo: Agrícola Ñuble — registra necesidad; guardar no publica", async ({ page }) => {
-    await loginAs(page, "Rodrigo Pérez");
-    await page.getByRole("button", { name: /Elegir contexto/ }).click();
-    await page
-      .getByRole("button", { name: "Agrícola Las Vegas Ltda., Representante empresarial" })
-      .click();
-
+  test("Rodrigo: Agrícola Las Vegas — registra necesidad; guardar no publica", async ({ page }) => {
+    await loginAs(page, RODRIGO_CONFIG);
+    // Contexto ya activo
     await expect(page.getByText("Representante empresarial")).toBeVisible();
     await expect(page.getByRole("link", { name: TITLE_MIEL }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: TITLE_FRAMBUESA })).toHaveCount(0);
@@ -73,12 +91,8 @@ test.describe("T-QA UI matriz por rol", () => {
   });
 
   test("Carla UBB: lista vacía; no origina el ingreso", async ({ page }) => {
-    await loginAs(page, "Carla Muñoz");
-    await page.getByRole("button", { name: /Elegir contexto/ }).click();
-    await page
-      .getByRole("button", { name: "Universidad del Biobío, Gestor institucional" })
-      .click();
-
+    await loginAs(page, CARLA_CONFIG);
+    // Contexto ya activo
     await expect(page.getByText("No hay necesidades aún")).toBeVisible();
     await expect(page.getByRole("link", { name: "Registrar primera necesidad" })).toHaveCount(0);
 

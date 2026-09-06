@@ -10,6 +10,7 @@
  */
 import { Controller, Get, Param, Req, BadRequestException } from "@nestjs/common";
 import { Request } from "express";
+import { RequirePolicy } from "../guards/policy.guard";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
@@ -18,6 +19,7 @@ const TIPOS = ["need", "challenge"] as const;
 
 @Controller("audit")
 export class AuditController {
+  @RequirePolicy("audit.view")
   @Get(":subjectType/:subjectId")
   async getAuditHistory(
     @Param("subjectType") subjectType: string,

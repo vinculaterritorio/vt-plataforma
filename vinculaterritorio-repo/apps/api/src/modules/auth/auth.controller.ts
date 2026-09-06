@@ -14,11 +14,12 @@
 import { Controller, Get, Post, Req, Res, Query, HttpException, HttpStatus, Inject } from "@nestjs/common";
 import { Request, Response } from "express";
 import { randomUUID } from "crypto";
-import { OAuthService, SessionService, DecodedIdToken, readSessionCookie } from "@vt/auth";
+import { OAuthService, SessionService, DecodedIdToken, readSessionCookie, withTx } from "@vt/auth";
 import { oidcIsLocalMock } from "./oidc.config";
 import { isJitProvisioningEnabled, resolveIdentity, resolveOrProvisionIdentity } from "../../db/identity.repository";
 import { findActiveMembership, toContextOption } from "../../db/membership.repository";
 import { findOrganization, isPlatformAdmin } from "../../db/platform-admin.repository";
+import { registrarEventoSesion } from "../audit/audit.service";
 
 function isInfraDbError(err: unknown): boolean {
   const code = (err as { code?: string } | null)?.code;
@@ -263,6 +264,27 @@ export class AuthController {
           identity.vtIdentityId,
           sessionTtl,
         );
+
+        // T-02: Registra evento SessionStarted para MAU (M-02: distinct PersonIds con SessionStarted)
+        try {
+          await withTx(async (tx) => {
+            await registrarEventoSesion(
+              tx,
+              identity.vtIdentityId,
+              "SessionStarted",
+              {
+                provider: oidcIsLocalMock() ? "mock" : "google",
+                timestamp: new Date().toISOString(),
+              },
+            );
+          });
+        } catch (auditErr) {
+          // Logging de error de auditoría NO bloquea el login exitoso
+          console.error(
+            "Auditoría SessionStarted falló:",
+            auditErr instanceof Error ? auditErr.message : "unknown",
+          );
+        }
       } catch (err) {
         if (isInfraDbError(err)) {
           throw new HttpException(
