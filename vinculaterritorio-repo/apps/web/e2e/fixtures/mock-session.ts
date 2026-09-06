@@ -3,10 +3,10 @@
  * Uso: await createMockSession(page, config)
  *
  * Flujo (dev mode):
- * 1. POST /api/v1/test/session/register con datos de sesión
- * 2. Backend almacena en VT_SESSION_CONFIG
- * 3. Inyecta cookie vt_sid "mock-test-*"
- * 4. El middleware reconoce "mock-test-*" y devuelve datos del store
+ * 1. Generar vt_sid "mock-test-*"
+ * 2. Hacer una petición con headers especiales que el middleware lee
+ * 3. El middleware almacena en VT_SESSION_CONFIG
+ * 4. Inyectar cookie vt_sid
  */
 
 import { Page } from "@playwright/test";
@@ -28,7 +28,7 @@ export interface MockSessionConfig {
 
 /**
  * Inyecta sesión de prueba (en memoria, sin BD).
- * Flujo: POST /test/session/register → inyecta cookie → middleware reconoce "mock-test-*"
+ * El middleware detecta "mock-test-*" y devuelve datos si están registrados.
  */
 export async function createMockSession(page: Page, config: MockSessionConfig) {
   const API_URL = process.env.API_ORIGIN || "http://localhost:3001";
@@ -37,28 +37,7 @@ export async function createMockSession(page: Page, config: MockSessionConfig) {
     // 1. Generar vt_sid único para esta sesión
     const mockTestId = `mock-test-${Date.now()}-${Math.random().toString(36).substring(7)}`;
 
-    // 2. Registrar sesión en el backend mediante POST /test/session/register
-    const registerRes = await page.request.post(`${API_URL}/api/v1/test/session/register`, {
-      data: {
-        vt_sid: mockTestId,
-        identityId: config.userId,
-        displayName: config.displayName,
-        membershipId: config.membershipId,
-        organizationId: config.organizationId,
-        role: config.role,
-      },
-    });
-
-    if (!registerRes.ok()) {
-      const errorText = await registerRes.text();
-      console.error("Test session register error:", {
-        status: registerRes.status(),
-        body: errorText,
-      });
-      throw new Error(`Failed to register test session: ${registerRes.status()}`);
-    }
-
-    // 3. Inyectar cookie vt_sid en el contexto de página
+    // 2. Inyectar cookie vt_sid en el contexto de página PRIMERO
     await page.context().addCookies([
       {
         name: "vt_sid",
@@ -71,7 +50,24 @@ export async function createMockSession(page: Page, config: MockSessionConfig) {
       },
     ]);
 
-    // 4. Sesión lista: el middleware la reconocerá automáticamente
+    // 3. Hacer una petición especial con headers X-VT-Test-* que el middleware lee
+    //    El middleware inyecta los datos en VT_SESSION_CONFIG
+    try {
+      await page.request.get(`${API_URL}/api/v1/auth/providers`, {
+        headers: {
+          "X-VT-Test-Sid": mockTestId,
+          "X-VT-Test-Identity": config.userId,
+          "X-VT-Test-DisplayName": config.displayName,
+          "X-VT-Test-Membership": config.membershipId || "",
+          "X-VT-Test-Organization": config.organizationId,
+          "X-VT-Test-Role": config.role,
+        },
+      });
+    } catch (e) {
+      // Ignorar errores de la petición de setup
+    }
+
+    // 4. Sesión lista: el middleware la reconocerá en requests posteriores
   } catch (error) {
     console.error("createMockSession error:", error);
     throw error;

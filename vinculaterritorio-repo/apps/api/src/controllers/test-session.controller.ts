@@ -51,9 +51,9 @@ export class TestSessionController {
     },
   ) {
     try {
-      // Lookup: identityId (OIDC sub) → vt_identity UUID
+      // Lookup: identityId (OIDC sub) → vt_identity UUID via authentication_identity
       const identityRes = await getPool().query(
-        "SELECT vt_identity_id FROM vt_identity WHERE subject = $1",
+        "SELECT vt_identity_id FROM authentication_identity WHERE subject = $1",
         [body.identityId],
       );
 

@@ -31,6 +31,34 @@ export class RequestContextMiddleware implements NestMiddleware {
     const correlationId = randomUUID();
     (req as any).correlationId = correlationId;
 
+    // E2E test session registration via headers (development mode)
+    if (process.env.NODE_ENV === "development") {
+      const testSid = req.headers["x-vt-test-sid"] as string | undefined;
+      if (testSid?.startsWith("mock-test-")) {
+        const testIdentity = req.headers["x-vt-test-identity"] as string | undefined;
+        if (testIdentity) {
+          const testConfig: {
+            identityId: string;
+            displayName: string;
+            membershipId?: string;
+            organizationId?: string;
+            role?: string;
+          } = {
+            identityId: testIdentity,
+            displayName: (req.headers["x-vt-test-displayname"] as string) || "",
+          };
+          const membership = req.headers["x-vt-test-membership"] as string | undefined;
+          if (membership) testConfig.membershipId = membership;
+          const org = req.headers["x-vt-test-organization"] as string | undefined;
+          if (org) testConfig.organizationId = org;
+          const role = req.headers["x-vt-test-role"] as string | undefined;
+          if (role) testConfig.role = role;
+
+          VT_SESSION_CONFIG.set(testSid, testConfig);
+        }
+      }
+    }
+
     const sid = readSessionCookie(req.headers.cookie);
 
     const attach = (session?: VTSession, platformAdmin = false) => {
