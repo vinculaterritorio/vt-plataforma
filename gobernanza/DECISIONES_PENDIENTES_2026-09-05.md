@@ -13,7 +13,11 @@ qué. Lo que no se hizo en ningún caso fue inventar el valor y seguir.
 
 ---
 
-## 1. No existe modelo de región · **bloquea 3 requisitos**
+## 1. No existe modelo de región · **bloquea 5 requisitos, uno P0 de arquitectura**
+
+*Actualizado el 06-09-2026: eran tres. Al medir la trazabilidad contra el
+registro maestro ANX-01 —367 requisitos, no los 125 del catálogo de módulos—
+aparecieron dos más, y uno de ellos cambia el precio de esperar.*
 
 **Qué falta.** `organization.ecosystem_id` es una columna `uuid` **sin tabla
 detrás, sin clave foránea y nula en las cinco organizaciones del seed**. No hay
@@ -26,6 +30,15 @@ forma de saber qué organizaciones comparten región.
 | VT-M02-RF-007 | visibilidad institucional, regional o autorizada | Dos niveles: `institucional` y `ecosistema`. `regional` se rechaza con un mensaje que explica por qué, no con un 400 mudo |
 | VT-M04-RF-009 | ampliar búsqueda interregional sólo cuando esté autorizada | No implementado. Una autorización para cruzar un límite que no existe es teatro |
 | VT-M10-RF-004 | ámbito temporal, institucional o regional | Dos ámbitos: `organizacion` y `plataforma`. El temporal sí está completo |
+| VT-BPM-010 | la colaboración interregional requiere autorización de ámbito | No implementado, por lo mismo |
+| **VT-REQ-ARCH-002** | **P0** — «la multirregionalidad debe ser **estructural** desde V1.0» | **No lo es.** Los otros cuatro son funcionales; éste es de arquitectura |
+
+**Y esto último es lo que cambia el coste.** «Estructural» significa que
+atraviesa el esquema: hoy son 61 tablas, y las que llevarían región no son una ni
+dos. Decidirlo ahora es añadir una tabla y una clave foránea; decidirlo cuando
+haya datos de varias regiones en producción es una migración con datos vivos,
+sobre tablas bajo RLS, y con un aislamiento que hoy es `organization_id` a secas.
+El coste de esperar no es lineal.
 
 **Lo que dice la documentación ya destilada.** `data/dimensiones.md` §3.1 y §3.2
 lo dejan abierto —¿se incorpora el nivel provincia?, ¿se adopta el código único
