@@ -11,10 +11,10 @@
  * - GET /api/v1/auth/status
  */
 
-import { Controller, Get, Req, Res, Query, HttpException, HttpStatus, Inject } from "@nestjs/common";
+import { Controller, Get, Post, Req, Res, Query, HttpException, HttpStatus, Inject } from "@nestjs/common";
 import { Request, Response } from "express";
 import { randomUUID } from "crypto";
-import { OAuthService, SessionService, DecodedIdToken } from "@vt/auth";
+import { OAuthService, SessionService, DecodedIdToken, readSessionCookie } from "@vt/auth";
 import { oidcIsLocalMock } from "./oidc.config";
 import { isJitProvisioningEnabled, resolveIdentity, resolveOrProvisionIdentity } from "../../db/identity.repository";
 import { findActiveMembership, toContextOption } from "../../db/membership.repository";
@@ -50,12 +50,19 @@ export class AuthController {
 
   /**
    * GET /api/v1/auth/providers — modo del IdP para la UI (sin secretos).
+   * No exige sesión: la pantalla de acceso pregunta aquí si puede entrar.
    */
   @Get("providers")
   providers() {
+    const mock = oidcIsLocalMock();
+    const disponible = !mock;
     return {
-      mode: oidcIsLocalMock() ? "mock" : "google",
+      mode: mock ? "mock" : "google",
       jitProvisioning: isJitProvisioningEnabled(),
+      disponible,
+      mecanismos: disponible
+        ? [{ id: "google", etiqueta: "Continuar con Google", ruta: "/api/v1/auth/login" }]
+        : [],
     };
   }
 
@@ -82,7 +89,9 @@ export class AuthController {
         state,
         expiresAt: Date.now() + 10 * 60 * 1000,
       };
-      if (redirectTo) inFlight.redirectTo = redirectTo;
+      if (redirectTo?.startsWith("/") && !redirectTo.startsWith("//") && !/[\\\x00-\x20]/.test(redirectTo)) {
+        inFlight.redirectTo = redirectTo;
+      }
       pkceInFlight.set(state, inFlight);
 
       const authParams: { state: string; codeChallenge: string; loginHint?: string } = {
@@ -132,6 +141,8 @@ export class AuthController {
       }
 
       const pkceData = pkceInFlight.get(state);
+      // Consume before any await: retries and concurrent callbacks cannot reuse it.
+      pkceInFlight.delete(state);
       if (!pkceData) {
         throw new HttpException(
           "El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo.",
@@ -239,24 +250,26 @@ export class AuthController {
     }
   }
 
+  @Post("logout")
+  async logoutPost(@Req() req: Request, @Res() res: Response) {
+    const logoutUrl = await this.revokeSession(req, res);
+    return res.status(200).json({ logoutUrl });
+  }
+
+  private async revokeSession(req: Request, res: Response): Promise<string> {
+    const sid = readSessionCookie(req.headers.cookie);
+    if (sid) await this.sessionService.destroySession(sid);
+    res.setHeader("cache-control", "no-store");
+    res.clearCookie("vt_sid", {
+      path: "/", httpOnly: true, sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+    return `${process.env.APP_BASE_URL || "http://localhost:3000"}/login?message=logged_out`;
+  }
+
   @Get("logout")
   async logout(@Req() req: Request, @Res() res: Response) {
-    try {
-      const cookie = req.headers.cookie || "";
-      const sidMatch = /vt_sid=([a-f0-9-]+)/.exec(cookie);
-      const vt_sid = sidMatch?.[1];
-
-      if (vt_sid) {
-        await this.sessionService.destroySession(vt_sid);
-      }
-
-      res.clearCookie("vt_sid");
-      const appBase = process.env.APP_BASE_URL || "http://localhost:3000";
-      return res.redirect(`${appBase}/?message=logged_out`);
-    } catch (error) {
-      console.error("Logout error:", error instanceof Error ? error.message : "unknown");
-      return res.redirect(process.env.APP_BASE_URL || "http://localhost:3000");
-    }
+    return res.redirect(await this.revokeSession(req, res));
   }
 
   @Get("status")

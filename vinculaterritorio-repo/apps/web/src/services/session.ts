@@ -53,11 +53,11 @@ export async function getAuthStatus(): Promise<{
   disponible: boolean;
   mecanismos: MecanismoDeAcceso[];
 }> {
-  return apiClient.get('/auth/status');
+  return apiClient.get('/auth/providers');
 }
 
 /**
- * Cierra la sesión del BFF y devuelve la URL de cierre del proveedor (S-001).
+ * Cierra la sesión del BFF y devuelve la URL de regreso al acceso (S-001).
  */
 export async function logout(): Promise<{ logoutUrl: string }> {
   return apiClient.post<{ logoutUrl: string }>('/auth/logout');

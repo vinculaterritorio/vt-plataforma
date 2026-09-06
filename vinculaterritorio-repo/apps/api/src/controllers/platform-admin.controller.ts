@@ -17,7 +17,7 @@ import {
   BadRequestException,
 } from "@nestjs/common";
 import { Request } from "express";
-import { SessionService, withTx } from "@vt/auth";
+import { SessionService, withTx, readSessionCookie } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { requireCtx, sessionWire, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
@@ -38,8 +38,7 @@ const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
 
 function extractSid(req: Request): string | undefined {
-  const cookie = req.headers.cookie ?? "";
-  return /vt_sid=([a-f0-9-]+)/.exec(cookie)?.[1];
+  return readSessionCookie(req.headers.cookie);
 }
 
 @Controller("admin")

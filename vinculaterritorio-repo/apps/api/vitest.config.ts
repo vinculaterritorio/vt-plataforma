@@ -1,6 +1,12 @@
 import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
 
+/**
+ * Suite COMPLETA de la API: unidad + HTTP real (NestJS efímera + fetch) + PostgreSQL
+ * real (vt_dev :55432 con RLS y el corpus Ñuble/Biobío de db/seed-dev.sql).
+ * Es la puerta que exige PROMPT_CONCILIO («pnpm --dir apps/api test»).
+ * Sin PostgreSQL usa `pnpm test:unit` (vitest.unit.config.ts).
+ */
 export default defineConfig({
   resolve: {
     alias: {
@@ -10,20 +16,11 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
-    exclude: [
-      "src/spec-acceptance.test.ts",
-      "src/stress.test.ts",
-      "src/boundary.test.ts",
-      "src/platform-admin.test.ts",
-      "src/admin-memberships.test.ts",
-      "src/indicators.test.ts",
-      "src/aceptacion.qa.test.ts",
-      "src/documents.test.ts",
-    ],
     // PG compartido: deshabilitar/habilitar persona en C-16 no puede correr
     // en paralelo con búsquedas R-2 de la misma fila.
     fileParallelism: false,
-    // Carga .env antes de cualquier test
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     setupFiles: ["src/test-setup.ts"],
   },
 });

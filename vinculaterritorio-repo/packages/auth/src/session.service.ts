@@ -31,6 +31,14 @@ export interface VTSession {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Exact cookie name and complete opaque UUID; reject ambiguous duplicates. */
+export function readSessionCookie(cookie: string | undefined): string | undefined {
+  const values = (cookie ?? "").split(";").map((part) => part.trim())
+    .filter((part) => part.startsWith("vt_sid="))
+    .map((part) => part.slice("vt_sid=".length));
+  return values.length === 1 && UUID_RE.test(values[0]!) ? values[0] : undefined;
+}
+
 interface SessionRow {
   vt_identity_id: string;
   full_name: string;
@@ -74,11 +82,16 @@ export class SessionService {
   async getSession(vt_sid: string): Promise<VTSession | undefined> {
     if (!UUID_RE.test(vt_sid)) return undefined; // cookie malformada ≠ error 500
     const res = await getPool().query(
-      `SELECT s.vt_identity_id, s.organization_id, s.membership_id, s.role,
+      `SELECT s.vt_identity_id,
+              CASE WHEN s.membership_id IS NULL THEN s.organization_id
+                   ELSE m.organization_id END AS organization_id,
+              m.id AS membership_id, m.role,
               s.created_at, s.expires_at, p.full_name, p.deactivated_at
          FROM session s
          JOIN vt_identity vi ON vi.id = s.vt_identity_id
          JOIN person p ON p.id = vi.person_id
+         LEFT JOIN active_membership m ON m.id = s.membership_id
+                                      AND m.vt_identity_id = s.vt_identity_id
         WHERE s.sid = $1`,
       [vt_sid],
     );
@@ -88,7 +101,7 @@ export class SessionService {
       await getPool().query("DELETE FROM session WHERE sid = $1", [vt_sid]);
       return undefined;
     }
-    if (new Date(row.expires_at).getTime() < Date.now()) {
+    if (new Date(row.expires_at).getTime() <= Date.now()) {
       await getPool().query("DELETE FROM session WHERE sid = $1", [vt_sid]);
       return undefined;
     }
@@ -107,15 +120,24 @@ export class SessionService {
     organizationId: string,
     membershipId: string,
     role: string,
+    tx?: import("./db-context").Tx,
   ): Promise<boolean> {
     if (!UUID_RE.test(vt_sid)) return false;
-    const res = await getPool().query(
-      `UPDATE session
-          SET organization_id = $2, membership_id = $3, role = $4
-        WHERE sid = $1 AND expires_at > now()
-        RETURNING sid`,
-      [vt_sid, organizationId, membershipId, role],
-    );
+    const sql = `UPDATE session s
+          SET organization_id = m.organization_id, membership_id = m.id, role = m.role
+         FROM membership m
+        WHERE s.sid = $1 AND s.expires_at > now()
+          AND m.id = $3 AND m.organization_id = $2 AND m.role = $4
+          AND m.vt_identity_id = s.vt_identity_id
+          AND m.status = 'active' AND m.valid_from <= now()
+          AND (m.valid_until IS NULL OR m.valid_until > now())
+        RETURNING s.sid`;
+    const params = [vt_sid, organizationId, membershipId, role];
+    if (tx) {
+      const rows = await tx.query(sql, params);
+      return Array.isArray(rows) && rows.length === 1;
+    }
+    const res = await getPool().query(sql, params);
     return res.rowCount === 1;
   }
 
