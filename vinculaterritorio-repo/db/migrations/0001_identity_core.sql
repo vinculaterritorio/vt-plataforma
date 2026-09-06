@@ -36,7 +36,8 @@ CREATE TABLE authentication_identity (
   -- entidades relevantes», por el lado de impedirlos; gestionarlos cuando ya
   -- existen es `identity_link_request` (migración 0004).
   --
-  -- Y VT-DAT-014, «mantener referencias externas sin sustituir identificadores
+  -- Y VT-DAT-014 junto con VT-INT-DAT-001, que dicen lo mismo desde el modelo y
+  -- desde las integraciones: «mantener referencias externas sin sustituir identificadores
   -- internos»: el `subject` del proveedor vive aquí y NUNCA es la clave de la
   -- persona. La identidad interna es `vt_identity.id`, y cambiar de proveedor no
   -- obliga a reescribir una sola clave foránea del producto.

@@ -2135,3 +2135,59 @@ seis parciales no, es que la salida de un tramo sirva de entrada al siguiente.
     188 → 169 → 157 → 146 → 133 → 120 → 106 → 85
 
 P0 citados: 59 → 92 en la sesión. Puerta entera en verde, salida real 0.
+
+---
+
+# 06-09-2026, vigésima parte — la familia INT, y una prueba que sólo fallaba de noche
+
+Octava tanda del trinquete. Veinticuatro requisitos de integraciones: **ocho
+citados y dieciséis declarados**, y casi todos declarados por la misma razón —la
+integración de la que hablan **no existe todavía**—. El producto tiene hoy una
+sola externa, el proveedor de IA, más la autenticación delegada.
+
+Lo citado es lo que esa única integración sí demuestra, y es sólido: se consume
+**sólo por la capa autorizada** —ahí hubo un segundo camino que llamaba al
+proveedor por su cuenta y se borró el 04-09; ése es el requisito y ése fue el
+defecto—, cruza el **contexto mínimo**, el dominio no conoce el nombre de ningún
+proveedor, el **mock es el adaptador por defecto** (la suite entera corre sin
+depender de nadie de fuera) y el catálogo de fomento exige fuente y fecha de
+verificación en sus tres tablas.
+
+## Dos declaraciones que son avisos
+
+- **No hay rate limiting**, ni siquiera en el login.
+- **No se analiza el contenido de los archivos**: hay lista blanca de mime y tope
+  de 10 MiB, pero un PDF con carga maliciosa pasa.
+
+Con la aplicación sin desplegar el riesgo es teórico. Con ella desplegada, no, y
+los dos son de los que hay que resolver **antes** de que el primer usuario real
+suba un archivo.
+
+## Y lo que la puerta encontró de paso
+
+`practicas-http.test.ts` falló con **201 donde debe dar 409**: una postulación
+aceptada con el plazo vencido. **Reproducía 2 de 2**, así que no era carga —y
+llevaba tres inestabilidades ese día que sí lo eran, lo que hacía fácil
+equivocarse—.
+
+No era el producto: el servicio compara bien. Era el fixture, que hacía la
+aritmética de fechas en hora **local** y el formato en **UTC**:
+
+    hoy() UTC        : 2026-09-06
+    ayer, mezclando  : 2026-09-06  -> NO CIERRA   ← el fallo
+    ayer, todo en UTC: 2026-09-05  -> cierra OK
+
+A las 20:04 en UTC-3, «ayer» **es** hoy. Por eso pasaba toda la mañana y se
+rompía de noche, que es la peor forma de fallar: enseña a culpar a la carga.
+
+Arreglado en los **dos** archivos que usaban el patrón —`practicas` y
+`convenios`, que también maneja vencimientos— con `setUTCDate` y el porqué
+escrito dentro. 33 pruebas en verde.
+
+La diferencia entre «anótalo» y «arréglalo» fue una sola cosa: que **reproducía**.
+
+## Cómo va el trinquete
+
+    188 → 169 → 157 → 146 → 133 → 120 → 106 → 85 → 61
+
+P0 citados: 59 → 97 en la sesión. Puerta entera en verde, salida real 0.

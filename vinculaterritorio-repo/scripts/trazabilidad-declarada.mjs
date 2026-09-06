@@ -18,6 +18,113 @@
  * `estado` sólo para leer de un vistazo. Lo que manda es el motivo.
  */
 export const SIN_CITAR = [
+  /*
+   * ─── Integraciones (familia INT) ─────────────────────────────────────────
+   *
+   * El producto tiene HOY una sola integración externa —el proveedor de IA— y
+   * la autenticación delegada. Casi toda esta familia habla de integraciones que
+   * todavía no existen: importaciones, conectores académicos, APIs para
+   * terceros. Declararlas «hechas» sería absurdo y declararlas «rotas» también:
+   * lo que hay que decir es que no tienen sujeto todavía, y qué exigirá cada una
+   * el día que lo tengan.
+   */
+  {
+    id: "VT-INT-ARCH-002",
+    estado: "no aplica todavía",
+    motivo:
+      "«Enfoque API-first cuando resulte razonable». Hay una API y la consume el propio front, pero API-first se refiere a diseñar el contrato antes que el consumidor, y el contrato congelado de VS-01 declara 16 rutas mientras se sirven 137: la práctica fue la contraria.",
+  },
+  {
+    id: "VT-INT-ARCH-003",
+    estado: "a medias (P0)",
+    motivo:
+      "«Clasificar integraciones por prioridad y evitar que todas sean obligatorias en V1.0». La parte que el código sí demuestra: la integración de IA NO es obligatoria —el adaptador por defecto es el mock y hay kill switch—. La clasificación por prioridad vive en ANX-10, no aquí.",
+  },
+  {
+    id: "VT-INT-ARCH-004",
+    estado: "a medias (P0)",
+    motivo:
+      "«Garantizar idempotencia cuando una operación repetida represente el mismo hecho». Hay idempotencia donde se decidió: crear una membresía que ya existe revocada REACTIVA en vez de duplicar, y clasificar dos veces el mismo desafío da 409. Lo que no hay es un mecanismo general —claves de idempotencia en las peticiones— porque no hay quien llame dos veces: no existe cliente externo.",
+  },
+  {
+    id: "VT-INT-ARCH-005",
+    estado: "no aplica todavía",
+    motivo:
+      "«Resolver diferencias de endpoints, mappings o frecuencia mediante configuración». Con una sola integración no hay diferencias que resolver. Lo que sí está: el proveedor de IA se elige por configuración y no por código.",
+  },
+  {
+    id: "VT-INT-MSG-001",
+    estado: "no aplica todavía",
+    motivo:
+      "«El correo electrónico no constituye el único registro de una acción crítica». El producto no manda correos, así que ninguna acción vive sólo ahí. Toda acción crítica deja evento en la bitácora, que es lo que el requisito quiere garantizar.",
+  },
+  {
+    id: "VT-INT-ACA-001",
+    estado: "no está",
+    motivo:
+      "«Modelo académico canónico desacoplado de proveedores». No hay integración académica ni modelo académico: las prácticas y la formación se registran a mano.",
+  },
+  {
+    id: "VT-INT-IMP-001",
+    estado: "no está",
+    motivo:
+      "«Las importaciones deben validar, previsualizar, reportar errores y requerir confirmación». No hay importaciones de ningún tipo. Cuando las haya, las cuatro condiciones van con ellas.",
+  },
+  {
+    id: "VT-INT-EXP-001",
+    estado: "no está (P0)",
+    motivo:
+      "«Distinguir permiso de visualización de permiso de exportación masiva». No hay exportación masiva —ver VT-SEC-EXP-001—, así que tampoco su permiso separado. Es la misma carencia contada tres veces en el registro.",
+  },
+  {
+    id: "VT-INT-FUND-002",
+    estado: "no está",
+    motivo:
+      "«Marcar oportunidades como pendientes de verificación cuando su frescura sea insuficiente». La fecha de verificación se guarda y es obligatoria, pero nada calcula si es vieja ni lo marca. Falta además decidir el umbral, que es producto.",
+  },
+  {
+    id: "VT-INT-STO-001",
+    estado: "a medias (P0)",
+    motivo:
+      "«Abstraer almacenamiento de archivos con controles de permisos, cifrado y versiones». Medido: los archivos viven en la base como `bytea` en `file_asset`, con `organization_id` y RLS. Los PERMISOS son la parte fuerte y están; abstracción no hay —es PostgreSQL directo, sin adaptador—, cifrado tampoco, y versiones tampoco (es el mismo hueco que el historial de documentos de checklist).",
+  },
+  {
+    id: "VT-INT-SEC-001",
+    estado: "no está",
+    motivo:
+      "«Analizar archivos antes de considerarlos seguros». Hay lista blanca de mime y tope de tamaño (VT-SEC-FILE-001) pero NINGÚN análisis de contenido: un PDF con carga maliciosa pasa. Es lo primero que hay que añadir el día que los archivos salgan de la organización que los subió.",
+  },
+  {
+    id: "VT-INT-API-001",
+    estado: "no aplica todavía",
+    motivo:
+      "«Versionar contratos de APIs externas». No hay API expuesta a terceros. La interna lleva prefijo `/api/v1`, que es el gesto correcto para cuando la haya.",
+  },
+  {
+    id: "VT-INT-API-002",
+    estado: "no está",
+    motivo:
+      "«Rate limiting apropiado». No hay ninguno, ni siquiera para el login. Con la aplicación sin desplegar el riesgo es teórico; con ella desplegada, no.",
+  },
+  {
+    id: "VT-INT-RES-001",
+    estado: "no está",
+    motivo:
+      "«Retries controlados, limitados e idempotentes». No hay reintentos en ninguna llamada externa: si el proveedor de IA falla, se degrada y se sigue (VT-BPM-003). Es una decisión defendible y no está escrita como tal en ninguna parte.",
+  },
+  {
+    id: "VT-INT-OBS-001",
+    estado: "no está",
+    motivo:
+      "«Health operacional de integraciones». No hay endpoint de salud ni panel: lo más cerca es que el consumo de IA se registra y se puede leer. Sin despliegue no hay a quién avisar.",
+  },
+  {
+    id: "VT-INT-SEC-002",
+    estado: "no aplica todavía (P0)",
+    motivo:
+      "«Las APIs externas aplican el mismo modelo de autorización que la UI». No hay APIs externas. Lo que sí es cierto y conviene dejar dicho: el guard y RLS no distinguen quién llama —la UI no tiene ningún atajo—, así que el día que se abra una API a terceros el modelo ya es el mismo.",
+  },
+
   /* ─── Estrategia de pruebas (familia TST) ──────────────────────────────── */
   {
     id: "VT-TST-PR-001",

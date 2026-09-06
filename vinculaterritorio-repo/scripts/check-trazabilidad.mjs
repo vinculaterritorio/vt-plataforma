@@ -158,8 +158,22 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         criterios de aceptación desde la definición del requisito» es
  *         exactamente lo que NO ocurrió en esta línea base, y lo dice su propio
  *         paquete.
+ *
+ *    61 · 06-09-2026, la familia INT. Ocho citadas y dieciséis declaradas, casi
+ *         todas porque la integración de la que hablan NO EXISTE todavía: el
+ *         producto tiene una sola externa —el proveedor de IA— y la
+ *         autenticación delegada. Lo citado es lo que esa única integración sí
+ *         demuestra: se consume sólo por la capa autorizada, cruza el contexto
+ *         mínimo, el dominio no conoce el nombre de ningún proveedor, el mock es
+ *         el adaptador POR DEFECTO, y el catálogo de fomento exige fuente y
+ *         fecha de verificación en las tres tablas.
+ *
+ *         Dos declaraciones son avisos y no burocracia: no hay rate limiting
+ *         —ni en el login— y no se analiza el contenido de los archivos subidos.
+ *         Con la aplicación sin desplegar el riesgo es teórico; con ella
+ *         desplegada, no.
  */
-const SIN_TRAZAR_MAXIMO = 85;
+const SIN_TRAZAR_MAXIMO = 61;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(

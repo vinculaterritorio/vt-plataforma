@@ -1,5 +1,16 @@
 /**
  * Puerto de asistencia de IA — ADR-006 §4, S-006.
+ * Y cuatro de la familia de integraciones, que dicen lo mismo desde su lado:
+ *   · VT-INT-AI-001 (P0) — consumir proveedores de IA SÓLO por la capa
+ *     autorizada. Aquí hubo un segundo camino que llamaba al proveedor por su
+ *     cuenta, y se borró el 04-09; ese es el requisito, y ese fue el defecto.
+ *   · VT-INT-PRIV-001 (P0) — intercambiar sólo los datos necesarios para la
+ *     finalidad: el contexto mínimo que se describe abajo.
+ *   · VT-INT-SEC-003 (P0) — aislar tenant y ámbito en cada conector: lo que
+ *     cruza esta frontera es el texto de la necesidad DEL TENANT y nada más.
+ *   · VT-INT-ARCH-001 (P0) — modelo canónico independiente de sistemas
+ *     externos: el dominio no conoce el nombre de ningún proveedor.
+ *
  * VT-M12-RF-001 (P0) y VT-M12-RF-006 (P0), los dos aquí:
  *  · RF-001, «capa de orquestación desacoplada del proveedor», es esta
  *    interfaz: el dominio no conoce a ningún proveedor.

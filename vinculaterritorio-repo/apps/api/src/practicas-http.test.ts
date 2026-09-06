@@ -40,7 +40,20 @@ interface Postulacion {
 
 const enDias = (n: number) => {
   const d = new Date();
-  d.setDate(d.getDate() + n);
+  /*
+   * setUTCDate y no setDate, y no es un detalle de estilo.
+   *
+   * La línea de abajo formatea en UTC (`toISOString`). Haciendo la aritmética en
+   * hora LOCAL y el formato en UTC, los dos marcos se cruzan: medido el
+   * 06-09-2026 a las 20:04 en UTC-3, `enDias(-1)` devolvía "2026-09-06" —el
+   * MISMO día que `hoy()` en el servicio— así que un plazo «de ayer» no cerraba
+   * y la prueba del plazo vencido recibía 201 en vez de 409.
+   *
+   * No era un defecto del producto: el servicio compara bien. Era esta función,
+   * y sólo falla dentro de una ventana horaria, que es la peor forma de fallar
+   * —pasa toda la mañana y se rompe de noche—.
+   */
+  d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
 

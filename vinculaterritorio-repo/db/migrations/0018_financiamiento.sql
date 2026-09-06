@@ -44,7 +44,11 @@
 --
 -- ------------------------------------------------------- LA FUENTE ES OBLIGATORIA
 --
--- RF-003. Una convocatoria sin `official_url` y sin `verified_on` es un rumor.
+-- RF-003, y VT-INT-FUND-001 (P0) —«conservar organismo, fuente, referencia,
+-- fecha y vigencia de convocatorias»— más VT-INT-DAT-002 —«registrar frescura y
+-- fecha de fuente»—: son estas dos columnas, y `verified_on` es NOT NULL en las
+-- tres tablas del catálogo. Una convocatoria sin `official_url` y sin
+-- `verified_on` es un rumor.
 -- El corpus de este proyecto ya tiene una lección al respecto: un fixture
 -- generado no es un oráculo, sólo lo es uno recibido. Aquí se traduce en que
 -- toda fuente, instrumento y convocatoria llevan de dónde salieron y cuándo se
