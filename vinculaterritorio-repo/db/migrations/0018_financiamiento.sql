@@ -8,6 +8,9 @@
 --   VT-M13-RF-004 buscar convocatorias             -> índices + servicio
 --   VT-M13-RF-005 matching con empresas/proyectos  -> funding_prescreen
 --   VT-M13-RF-006 P0 toda pre-evaluación NO VINCULANTE  -> ver «LOS DOS P0»
+--   VT-BPM-FUND-001 P0 lo mismo dicho desde el proceso: la pre-evaluación se
+--                    presenta como preliminar y no vinculante. Es el mismo
+--                    control -> la columna outcome, sin «aprobado» ni «rechazado»
 --   VT-M13-RF-007 criterios cumplidos/faltantes/dudosos -> funding_prescreen_criterion
 --   VT-M13-RF-008 workspace de preparación         -> funding_application
 --   VT-M05-RF-011 proyecto <-> financiamiento      -> funding_application.project_id

@@ -24,6 +24,13 @@ type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 
 export const ORIGENES = ["manual", "ia"] as const;
+/**
+ * VT-BPM-MATCH-001 (P0): «un match o recomendación IA no constituye selección
+ * automática». Por eso son TRES estados y no dos: un candidato nace
+ * `propuesto` —lo proponga una persona o la IA— y sólo una persona lo mueve a
+ * `en_shortlist`. Invitar exige haber pasado por ahí, así que entre la
+ * recomendación y el contacto hay siempre un acto humano.
+ */
 export const ESTADOS_DE_CANDIDATO = ["propuesto", "en_shortlist", "descartado"] as const;
 export const ESTADOS_DE_INVITACION = [
   "enviada",

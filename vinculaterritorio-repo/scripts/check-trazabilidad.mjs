@@ -93,8 +93,22 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         distintas, la taxonomía común gobernada, y la vigencia con fechas—.
  *         Las tres declaradas son «a medias» o de alcance: internacionalización,
  *         y el versionado de documentos que sigue abierto desde el 05-09.
+ *
+ *   133 · 06-09-2026, la familia BPM. Ocho de trece estaban hechas, y cinco de
+ *         ellas P0: los estados atados a su evidencia —«closed» exige fecha,
+ *         actor y un motivo de diez caracteres—, la degradación controlada
+ *         cuando cae la IA, el historial reconstruible, la colaboración
+ *         interinstitucional declarada con su papel, un match que nunca es
+ *         selección (tres estados y no dos), la pre-evaluación no vinculante y
+ *         el cierre que no publica solo. Las cinco declaradas dicen qué mitad
+ *         falta; la más honesta es la del responsable identificable: todo objeto
+ *         tiene AUTOR, y autor no es responsable.
+ *
+ *         (Y aquí no se nombran identificadores declarados. Este archivo también
+ *         lo barre el control, así que citar uno en su propio historial lo marca
+ *         como «declaración caducada». Pasó al escribir esta entrada.)
  */
-const SIN_TRAZAR_MAXIMO = 146;
+const SIN_TRAZAR_MAXIMO = 133;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(

@@ -1,5 +1,15 @@
 -- 0012_proyectos.sql — M05 Proyectos y portafolios, cimientos.
 --
+-- Y VT-BPM-009 (P0), «los procesos deben soportar colaboración interinstitucional
+-- explícita», que es lo mismo visto desde el proceso: la colaboración no se
+-- deduce de quién creó el proyecto, se declara con su papel.
+--
+-- Y VT-BPM-006, «pausa, cancelación, cierre o archivo según su ciclo»: el
+-- catálogo de estados de abajo trae `suspendido` (la pausa) y `cierre`; cancelar
+-- es `rechazada` en invitaciones y entregables; y archivar es `retirado` en el
+-- repositorio de conocimiento. Las cuatro existen, cada una donde su objeto la
+-- necesita.
+--
 -- Y VT-DAT-008 (P0), «soportar relaciones multiinstitucionales de forma nativa»:
 -- `project_organization` es esa relación, con su papel, y no una columna
 -- `organization_id` que obligaría a elegir una sola institución dueña. El mismo

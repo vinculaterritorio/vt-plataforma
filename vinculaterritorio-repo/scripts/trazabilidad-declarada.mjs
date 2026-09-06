@@ -18,6 +18,58 @@
  * `estado` sólo para leer de un vistazo. Lo que manda es el motivo.
  */
 export const SIN_CITAR = [
+  /* ─── Procesos de negocio (familia BPM) ────────────────────────────────── */
+  {
+    id: "VT-BPM-002",
+    estado: "a medias (P0)",
+    motivo:
+      "«Las transiciones críticas deben registrar actor, fecha, estado anterior, estado " +
+      "nuevo y motivo». Cuatro de cinco: el ACTOR es `audit_event.actor_identity`, la " +
+      "FECHA es `occurred_at`, el ESTADO NUEVO va en el propio tipo de evento " +
+      "—ChallengeAdmitted, ChallengeClosed— y el MOTIVO vive en la columna del dominio " +
+      "(`closure_reason`) desde la migración 0040. El ESTADO ANTERIOR no se registra: " +
+      "se deduce del evento previo. Es reconstruible —eso es VT-BPM-004— pero no está " +
+      "escrito, y el requisito dice registrar.",
+  },
+  {
+    id: "VT-BPM-005",
+    estado: "a medias",
+    motivo:
+      "«Los procesos deben ser configurables sin fragmentarse por cliente». Es la misma " +
+      "carencia que VT-CORE-RF-004 y se cierra con ella: no hay una sola bifurcación de " +
+      "código por cliente —lo que varía es DATO bajo RLS—, pero tampoco hay " +
+      "configuración por organización: el umbral small-N, el proveedor de IA y el kill " +
+      "switch son variables de entorno globales.",
+  },
+  {
+    id: "VT-BPM-007",
+    estado: "a medias",
+    motivo:
+      "«Cada objeto operacional crítico debe tener responsable identificable». Todo " +
+      "objeto tiene AUTOR —`created_by`, en las 49 claves foráneas que apuntan a " +
+      "identidad— pero autor no es responsable: medido al implementar VT-M01-RF-009, en " +
+      "el esquema NO existe ninguna columna de asignación. Hoy la responsabilidad se " +
+      "deduce del ámbito (quién tiene membresía y rol), y eso responde «quién puede», " +
+      "no «quién debe».",
+  },
+  {
+    id: "VT-BPM-008",
+    estado: "a medias",
+    motivo:
+      "«Debe poder medirse el tiempo de ciclo y el tiempo en estado». El dato ESTÁ: cada " +
+      "transición deja su evento con fecha, así que las dos medidas se calculan de la " +
+      "bitácora. Lo que no hay es quien las calcule ni dónde verlas; el tablero de " +
+      "indicadores no las trae. Es agregación de lo que ya existe, no modelo nuevo.",
+  },
+  {
+    id: "VT-BPM-010",
+    estado: "parado en una decisión",
+    motivo:
+      "«La colaboración interregional debe requerir autorización de ámbito». Es la " +
+      "cuarta que bloquea la decisión 1: no existe modelo de región. Autorizar cruzar " +
+      "un límite que no existe sería teatro, igual que en VT-M04-RF-009.",
+  },
+
   /* ─── Modelo de datos (familia DAT) ────────────────────────────────────── */
   {
     id: "VT-DAT-002",

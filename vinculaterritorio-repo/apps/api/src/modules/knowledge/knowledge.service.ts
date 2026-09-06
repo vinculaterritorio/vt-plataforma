@@ -4,7 +4,8 @@
  *
  * --------------------------------------------------- PUBLICAR ES UN ACTO (RF-003)
  *
- * El P0 dice «no publicar automáticamente al cerrar proyecto». Lo que protege es
+ * El P0 —VT-M11-RF-003, y VT-BPM-KNOW-001 dicho desde el proceso— dice «no
+ * publicar automáticamente al cerrar proyecto». Lo que protege es
  * concreto: el informe de un proyecto suele llevar dentro datos de la empresa
  * que lo encargó, y que el proyecto terminara no es la autorización de nadie.
  *

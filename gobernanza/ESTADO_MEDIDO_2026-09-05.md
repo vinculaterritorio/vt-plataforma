@@ -1933,3 +1933,64 @@ Queda anotado porque es la tercera vez en el día que un verde tardaba en llegar
 por carga y no por código, y porque el camino honesto fue el mismo las tres:
 medir la corrida aislada, medir el tiempo real contra el tope, y no tocar nada
 hasta saber cuál de los dos fallaba.
+
+---
+
+# 06-09-2026, decimosexta parte — la familia BPM, y el control cazando a quien lo escribió
+
+Cuarta tanda del trinquete. Trece requisitos de proceso, y **ocho estaban hechos,
+cinco de ellos P0**.
+
+| | |
+|---|---|
+| `VT-BPM-001` (P0) | los estados no son etiquetas: el CHECK los enumera, y otros los atan a su EVIDENCIA —`closed` exige `closed_at`, `closed_by` y un motivo de diez caracteres—. Un estado que se pone sin su evidencia es una etiqueta |
+| `VT-BPM-MATCH-001` (P0) | un match nunca es selección, y por eso hay TRES estados y no dos: nace `propuesto` —lo proponga una persona o la IA— y sólo una persona lo mueve a `en_shortlist`. Invitar exige haber pasado por ahí |
+| `VT-BPM-FUND-001` (P0) | la pre-evaluación no vinculante: la columna `outcome` no admite «aprobado» ni «rechazado» |
+| `VT-BPM-KNOW-001` (P0) | cerrar un proyecto no publica nada solo |
+| `VT-BPM-009` (P0) | la colaboración no se deduce de quién creó: se declara con su papel |
+| `VT-BPM-004` (P0) | el historial reconstruible de extremo a extremo |
+| `VT-BPM-003` | degradación controlada: si cae la IA, se sigue pudiendo guardar; lo único que se pierde son las sugerencias |
+| `VT-BPM-006` | pausa (`suspendido`), cancelación, cierre y archivo, cada una donde su objeto la necesita |
+
+Las cinco declaradas dicen qué mitad falta. La más honesta es la del responsable
+identificable: **todo objeto tiene AUTOR, y autor no es responsable** —medido al
+implementar la sustitución de puesto, en las 49 claves foráneas no hay una sola
+columna de asignación—.
+
+## El control cazó a quien lo escribió
+
+La puerta se puso roja con: «`VT-BPM-007` — declarado como no citado, pero está
+citado en `scripts/check-trazabilidad.mjs`. La declaración caducó: bórrala.»
+
+Y tenía razón: había nombrado ese identificador en el historial del propio
+comprobador, que también entra en el barrido. La regla «el archivo de
+declaraciones no cuenta como cita» excluye ese archivo, no éste. Corregido, y
+anotado dentro para que la próxima entrada del historial no lo repita.
+
+## Una anomalía que no se explica, y se anota igual
+
+En esa misma corrida cayó también una prueba de `VT-M03-RF-010`: «la
+clasificación queda en el historial con su nombre, no con su uuid», con
+`undefined` donde iba la etiqueta.
+
+**No es un timeout**, y eso importa: mi cambio de la decimoquinta parte resuelve
+la etiqueta AL LEER en vez de guardarla al escribir, así que una dependencia de
+orden sería mía.
+
+Medido, y no se reproduce:
+
+    aislada contra vt_dev            42 de 42
+    aislada contra vt_ci             42 de 42   (la base de la puerta)
+    suite completa del API           59 archivos · 865 pruebas · salida 0
+    puerta entera, corrida siguiente verde, salida 0
+
+Cinco mediciones limpias contra un fallo. Queda anotado con su mecanismo posible
+—resolver al leer es sensible a que algo borre el nodo entre la escritura y la
+lectura— y sin arreglar, porque arreglar lo que no se reproduce es cambiar código
+a ciegas. Si vuelve, hay dos puntos y se tira del hilo.
+
+## Cómo va el trinquete
+
+    188 → 169 → 157 → 146 → 133
+
+P0 citados: 59 → 72 en la sesión.

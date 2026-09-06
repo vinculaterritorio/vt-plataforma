@@ -375,6 +375,10 @@ export class NeedsController {
       } else if (!(error instanceof AiNoDisponible)) {
         throw error;
       }
+      // VT-BPM-003, «los procesos deben degradarse de manera controlada cuando
+      // fallen funciones no críticas»: la IA es exactamente eso. Si el proveedor
+      // cae o el agente no está configurado, quien está escribiendo su necesidad
+      // SIGUE pudiendo guardarla; lo único que pierde son las sugerencias.
 
       // Se registra que se intentó y no se pudo: el historial no puede mentir por
       // omisión. El motivo va como código, no como el mensaje del proveedor.

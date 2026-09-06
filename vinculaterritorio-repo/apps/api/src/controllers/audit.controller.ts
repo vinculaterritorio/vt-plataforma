@@ -8,6 +8,10 @@
  *
  * Append-only: aquí no hay más que lectura.
  *
+ * Y VT-BPM-004 (P0), «la historia de un proceso crítico debe poder reconstruirse
+ * de extremo a extremo»: esto es esa reconstrucción. Cada acto deja su evento
+ * con actor y fecha, y aquí salen en orden.
+ *
  * ─── LA BITÁCORA GUARDA IDENTIFICADORES; ESTE LECTOR LOS RESUELVE ────────────
  *
  * `audit_event.detail` sólo admite ids, códigos y contadores —contrato de
