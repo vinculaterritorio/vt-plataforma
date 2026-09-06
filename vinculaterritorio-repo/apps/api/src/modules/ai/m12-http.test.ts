@@ -404,6 +404,46 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
       expect(usage, "una organización vio el gasto de otra").toHaveLength(0);
     });
 
+    it("cada fila trae el NOMBRE del agente, no sólo su código", async () => {
+      // «AI-01» no le dice nada a quien paga. El nombre está en el catálogo de
+      // ANX-09 (`ai_agent`, migración 0024) y el endpoint no lo unía, así que la
+      // pantalla habría tenido que llevar una TERCERA copia de los once nombres
+      // —después de la unión de TypeScript y del CHECK del motor— y separarse de
+      // ellas en el primer cambio. El catálogo no tiene RLS y `vt_app_runtime`
+      // sólo tiene SELECT sobre él: unirlo no abre nada.
+      const res = await get("/needs/ai/usage", SID_RODRIGO);
+      expect(res.status).toBe(200);
+      const { usage } = (await res.json()) as {
+        usage: { agentCode: string | null; agentName: string | null }[];
+      };
+
+      const ai01 = usage.find((u) => u.agentCode === "AI-01");
+      expect(ai01, "no hay consumo de AI-01 que mirar").toBeDefined();
+      expect(ai01!.agentName).toBe("Estructuración de necesidades/desafíos");
+    });
+
+    it("una fila sin agente NO se inventa un nombre", async () => {
+      // Las filas anteriores a 0024 tienen `agent_code` NULL y salen agrupadas
+      // ahí a propósito, en vez de atribuirse a un agente que en su momento no
+      // existía. El nombre tiene que llegar en NULL igual que el código: un
+      // «Desconocido» inventado en el servidor sería un dato que nadie escribió.
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `INSERT INTO ai_interaction
+           (organization_id, requested_by, purpose, agent_code, subject_type, subject_id,
+            provider, model, outcome)
+         VALUES ($1, $2, 'AI-01', NULL, 'need', $3, 'mock', 'mock-1', 'ok')`,
+        [ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY, needAgricola],
+      );
+
+      const { usage } = (await (await get("/needs/ai/usage", SID_RODRIGO)).json()) as {
+        usage: { agentCode: string | null; agentName: string | null }[];
+      };
+      const huerfana = usage.find((u) => u.agentCode === null);
+      expect(huerfana, "la fila sin agente desapareció del agregado").toBeDefined();
+      expect(huerfana!.agentName).toBeNull();
+    });
+
     it("sin sesión no hay registro de consumo que valga", async () => {
       const res = await fetch(`${baseUrl}/api/v1/needs/ai/usage`);
       expect(res.status).toBe(401);

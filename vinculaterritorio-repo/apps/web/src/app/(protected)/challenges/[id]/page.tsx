@@ -11,6 +11,7 @@ import { Button, Input, Textarea } from '@vt/ui';
 import { getChallenge, updateChallenge, type Challenge } from '@/services/challenges';
 import { createProject, listProjects, type Project } from '@/services/projects';
 import { ChallengeMatching } from '@/components/ChallengeMatching';
+import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
 import { canEditNeedDraft } from '@/services/roles';
@@ -147,6 +148,28 @@ export default function ChallengeDetailPage() {
           y ahí queda registrado quién lo decidió.
         </p>
         <ChallengeMatching challengeId={params.id} />
+      </section>
+
+      {/* VT-M13-RF-005 «matching con empresas, proyectos o desafios». El API
+          acepta subjectType=challenge desde 0018 y no habia pantalla: un
+          desafio solo se podia pre-evaluar con curl. Va aqui por lo mismo que
+          M04 —«quien puede ayudarme con esto» y «con que se paga esto» son la
+          misma conversacion— y va FUERA del formulario de edicion a proposito:
+          la ficha bloquea sus campos cuando el desafio deja de ser borrador, y
+          un desafio publicado es justamente el que mas se va a pre-evaluar.
+          Colgarla de `locked` habria cumplido el requisito solo mientras nadie
+          publicara nada. */}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Con qué se podría financiar</h2>
+        {/* Encuadre, no el P0: la sección lo dice dos veces por su cuenta —en
+            su cabecera y en cada fila— y decirlo una tercera aquí lo convierte
+            en ruido que se salta al leer. El verbo sí es el del requisito: se
+            REGISTRA. */}
+        <p className={styles.caption}>
+          Convocatorias del catálogo contra las que se ha estimado si esto
+          encaja. Registrar una estimación no pide nada a nadie.
+        </p>
+        <SubjectFundingPrescreens subjectType="challenge" subjectId={params.id} />
       </section>
 
       {/* RF-001 de M05: la ruta principal por la que nace un proyecto. El

@@ -44,6 +44,19 @@ export function SideNav({
             match: (p: string) => p.startsWith('/capabilities'),
           },
           {
+            // El directorio del ecosistema: quien hay y con quien se puede
+            // trabajar. Va aqui, pegado a Capacidades, porque las dos responden
+            // la misma pregunta -quien esta fuera y que sabe hacer-.
+            //
+            // Es ademas la unica puerta al sujeto «organizacion» de la
+            // pre-evaluacion de M13 (RF-005). Sin entrada en el menu solo se
+            // llegaba tecleando la direccion, que para una persona equivale a
+            // que no exista.
+            href: '/organizations',
+            label: 'Organizaciones',
+            match: (p: string) => p.startsWith('/organizations'),
+          },
+          {
             href: '/projects',
             label: 'Proyectos',
             match: (p: string) => p.startsWith('/projects'),

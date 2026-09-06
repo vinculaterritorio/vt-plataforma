@@ -138,6 +138,24 @@ describe("M13: financiamiento por HTTP", () => {
 
   afterAll(async () => {
     await migrador.query(`DELETE FROM funding_application WHERE organization_id = $1`, [ORG_UNACH]);
+    // Los ítems caen por CASCADE con la postulación; los archivos NO: `file_asset`
+    // es append-only y nadie los borra en producción. Aquí sí, o cada corrida deja
+    // bytes que la siguiente encuentra. Va DESPUÉS del DELETE de arriba porque
+    // `funding_application_item.file_id` los referencia.
+    // Se limpia por LAS DOS organizaciones, no sólo por la de los datos. La
+    // prueba de la postulación ajena intenta escribir como Agrícola y espera un
+    // 404; el día que ese control se rompa, la fila quedaría aquí con
+    // organization_id de Agrícola y envenenaría la corrida siguiente. Medido el
+    // 06-09-2026: al sabotear ese control quedaron dos `colado.pdf` de Agrícola
+    // que impidieron reponer el CHECK de 0033 en la base.
+    for (const org of [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS]) {
+      await migrador.comoOrg(
+        org,
+        `DELETE FROM file_asset WHERE subject_type = 'funding_application_item'
+           AND organization_id = $1`,
+        [org],
+      );
+    }
     await migrador.query(`DELETE FROM funding_prescreen WHERE organization_id = $1`, [ORG_UNACH]);
     await migrador.sinTenant(`DELETE FROM funding_call WHERE id = $1`, [convocatoria]);
     await migrador.sinTenant(`DELETE FROM funding_instrument WHERE name = 'Voucher de Innovacion'`);
@@ -636,5 +654,404 @@ describe("M13: financiamiento por HTTP", () => {
       }[]
     ).find((c) => c.id === convocatoria)!;
     expect(conv.verifiedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  // ========================================================================
+  // RF-009, la mitad de DOCUMENTOS. `funding_application_item.file_id` existe
+  // desde 0018 y no lo escribía ni lo leía nadie: la checklist decía qué
+  // faltaba y el papel que la satisface no se podía adjuntar.
+  //
+  // Lo que aquí se mide y no se puede medir con un doble:
+  //   - que el CHECK de `file_asset` admite el sujeto nuevo Y SIGUE rechazando
+  //     uno inventado (0033), atacando la tabla directamente;
+  //   - que dos postulaciones de la MISMA universidad no se ven los documentos.
+  //     RLS no las separa —su política sólo compara organization_id—; lo hace el
+  //     AND sobre el identificador, y eso sólo se prueba con dos filas reales.
+  // ========================================================================
+  describe("RF-009: los documentos de la checklist", () => {
+    /** Una postulación nueva con un ítem, que es el par que piden todas. */
+    const conItem = async (titulo: string, etiqueta = "Carta de compromiso") => {
+      const postulacion = (await (
+        await pedir(`/funding/calls/${convocatoria}/applications`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ title: titulo }),
+        })
+      ).json()) as Postulacion;
+      const item = (await (
+        await pedir(`/funding/applications/${postulacion.id}/items`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ label: etiqueta }),
+        })
+      ).json()) as { id: string };
+      return { postulacion, item };
+    };
+
+    const subir = (
+      appId: string,
+      itemId: string,
+      sid: string,
+      cuerpo: { fileName: string; mimeType: string; texto: string },
+    ) =>
+      pedir(`/funding/applications/${appId}/items/${itemId}/document`, sid, {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: cuerpo.fileName,
+          mimeType: cuerpo.mimeType,
+          contentBase64: Buffer.from(cuerpo.texto).toString("base64"),
+        }),
+      });
+
+    it("se adjunta el documento que el ítem pide y se descarga de vuelta", async () => {
+      const { postulacion, item } = await conItem("Postulación con papeles");
+
+      const antes = await pedir(
+        `/funding/applications/${postulacion.id}/items/${item.id}/document`,
+        SID_UNACH,
+      );
+      expect(antes.status, "sin adjuntar no hay nada que descargar").toBe(404);
+
+      const res = await subir(postulacion.id, item.id, SID_UNACH, {
+        fileName: "carta-de-compromiso.pdf",
+        mimeType: "application/pdf",
+        texto: "Compromiso de la empresa.",
+      });
+      expect(res.status, await res.clone().text()).toBe(201);
+      const meta = (await res.json()) as {
+        id: string;
+        fileName: string;
+        mimeType: string;
+        sizeBytes: number;
+      };
+      expect(meta.fileName).toBe("carta-de-compromiso.pdf");
+      expect(meta.sizeBytes).toBe(25);
+
+      const bytes = await pedir(
+        `/funding/applications/${postulacion.id}/items/${item.id}/document`,
+        SID_UNACH,
+      );
+      expect(bytes.status).toBe(200);
+      expect(await bytes.text()).toBe("Compromiso de la empresa.");
+      expect(bytes.headers.get("content-disposition")).toContain("carta-de-compromiso.pdf");
+      expect(
+        bytes.headers.get("x-content-type-options"),
+        "el mime lo declaró quien subió: sin nosniff el navegador puede adivinar otro",
+      ).toBe("nosniff");
+    });
+
+    it("el listado dice cuál ítem tiene documento y cuál no", async () => {
+      const { postulacion, item } = await conItem("Postulación mixta", "Inicio de actividades");
+      const sinPapel = (await (
+        await pedir(`/funding/applications/${postulacion.id}/items`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ label: "Cotización del proveedor" }),
+        })
+      ).json()) as { id: string };
+
+      await subir(postulacion.id, item.id, SID_UNACH, {
+        fileName: "e-rut.pdf",
+        mimeType: "application/pdf",
+        texto: "Inicio de actividades.",
+      });
+
+      const items = (await (
+        await pedir(`/funding/applications/${postulacion.id}/items`, SID_UNACH)
+      ).json()) as {
+        id: string;
+        document: { id: string; fileName: string; sizeBytes: number } | null;
+      }[];
+
+      const con = items.find((i) => i.id === item.id)!;
+      const sin = items.find((i) => i.id === sinPapel.id)!;
+      expect(con.document, "el ítem con documento sale sin él").not.toBeNull();
+      expect(con.document!.fileName).toBe("e-rut.pdf");
+      expect(con.document!.sizeBytes).toBe(22);
+      expect(sin.document, "un ítem sin documento no puede parecer que lo tiene").toBeNull();
+    });
+
+    it("adjuntar NO marca el ítem: sigue contando como pendiente", async () => {
+      // El ítem lo marca una persona que miró el archivo. Que el archivo esté
+      // subido no dice que sirva —puede ser el borrador, o el año equivocado—, y
+      // dar por reunido un requisito que nadie revisó es lo que hace que una
+      // postulación se presente incompleta.
+      const { postulacion, item } = await conItem("Postulación con papel sin revisar");
+      await subir(postulacion.id, item.id, SID_UNACH, {
+        fileName: "borrador.pdf",
+        mimeType: "application/pdf",
+        texto: "Borrador sin firmar.",
+      });
+
+      const items = (await (
+        await pedir(`/funding/applications/${postulacion.id}/items`, SID_UNACH)
+      ).json()) as { id: string; done: boolean; required: boolean; document: unknown }[];
+      const fila = items.find((i) => i.id === item.id)!;
+      expect(fila.document).not.toBeNull();
+      expect(fila.done, "adjuntar no es cumplir").toBe(false);
+
+      // El otro lado: marcarlo a mano SÍ lo cumple, y el documento sigue ahí.
+      await pedir(`/funding/applications/${postulacion.id}/items/${item.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({ done: true }),
+      });
+      const despues = (await (
+        await pedir(`/funding/applications/${postulacion.id}/items`, SID_UNACH)
+      ).json()) as { id: string; done: boolean; document: unknown }[];
+      const marcada = despues.find((i) => i.id === item.id)!;
+      expect(marcada.done).toBe(true);
+      expect(marcada.document, "marcar no puede perder el documento").not.toBeNull();
+    });
+
+    it("y el camino que usa el navegador: multipart, no JSON", async () => {
+      // La pantalla sube con FormData (`apiClient.postForm`). Probar sólo el
+      // fallback JSON dejaría sin ejercitar el camino de producción: el
+      // interceptor de multer, el nombre del campo `file` y el mime del
+      // navegador.
+      const { postulacion, item } = await conItem("Postulación desde el navegador");
+      const form = new FormData();
+      form.append(
+        "file",
+        new Blob(["Subido por multipart."], { type: "text/plain" }),
+        "desde-el-navegador.txt",
+      );
+      // Sin `content-type`: lo pone `fetch` con el boundary. Fijarlo a
+      // application/json —lo que hace `pedir`— rompe el parseo.
+      const res = await fetch(
+        `${baseUrl}/api/v1/funding/applications/${postulacion.id}/items/${item.id}/document`,
+        { method: "POST", headers: { cookie: `vt_sid=${SID_UNACH}` }, body: form },
+      );
+      expect(res.status, await res.clone().text()).toBe(201);
+      const meta = (await res.json()) as { fileName: string; mimeType: string };
+      expect(meta.fileName).toBe("desde-el-navegador.txt");
+      expect(meta.mimeType).toBe("text/plain");
+
+      const bytes = await pedir(
+        `/funding/applications/${postulacion.id}/items/${item.id}/document`,
+        SID_UNACH,
+      );
+      expect(await bytes.text()).toBe("Subido por multipart.");
+    });
+
+    it("un tipo no admitido y un archivo vacío son 400, por los dos lados", async () => {
+      const { postulacion, item } = await conItem("Postulación con basura");
+
+      const ejecutable = await subir(postulacion.id, item.id, SID_UNACH, {
+        fileName: "carta.exe",
+        mimeType: "application/x-msdownload",
+        texto: "MZ",
+      });
+      expect(ejecutable.status, "un .exe no es un documento de postulación").toBe(400);
+
+      const vacio = await subir(postulacion.id, item.id, SID_UNACH, {
+        fileName: "carta.pdf",
+        mimeType: "application/pdf",
+        texto: "",
+      });
+      expect(vacio.status, "un archivo de cero bytes se daría por custodiado").toBe(400);
+      expect(((await vacio.json()) as { error: { code: string } }).error.code).toBe(
+        "VT_VALIDATION_FAILED",
+      );
+
+      // El lado que SÍ tiene que pasar: mismo ítem, archivo legítimo.
+      const bueno = await subir(postulacion.id, item.id, SID_UNACH, {
+        fileName: "carta.pdf",
+        mimeType: "application/pdf",
+        texto: "Carta de verdad.",
+      });
+      expect(bueno.status, "la validación se pasó de estricta y no entra nada").toBe(201);
+
+      // Y que ninguno de los dos rechazos dejó rastro: el ítem tiene UN
+      // documento, el bueno. Un 400 que igual escribe la fila es peor que el 500.
+      const items = (await (
+        await pedir(`/funding/applications/${postulacion.id}/items`, SID_UNACH)
+      ).json()) as { id: string; document: { fileName: string } | null }[];
+      expect(items.find((i) => i.id === item.id)!.document!.fileName).toBe("carta.pdf");
+    });
+
+    it("una postulación AJENA responde 404 en subir, listar y descargar", async () => {
+      // 404 y no 403: un 403 confirma que la postulación existe, que es
+      // justamente lo que no tiene por qué saber otra organización.
+      const { postulacion, item } = await conItem("Postulación privada");
+      await subir(postulacion.id, item.id, SID_UNACH, {
+        fileName: "privado.pdf",
+        mimeType: "application/pdf",
+        texto: "Sólo de UnACh.",
+      });
+
+      expect(
+        (await pedir(`/funding/applications/${postulacion.id}/items`, SID_AGRICOLA)).status,
+      ).toBe(404);
+      expect(
+        (
+          await pedir(
+            `/funding/applications/${postulacion.id}/items/${item.id}/document`,
+            SID_AGRICOLA,
+          )
+        ).status,
+      ).toBe(404);
+      const colado = await subir(postulacion.id, item.id, SID_AGRICOLA, {
+        fileName: "colado.pdf",
+        mimeType: "application/pdf",
+        texto: "No debería entrar.",
+      });
+      expect(colado.status).toBe(404);
+
+      // Y con un archivo INVÁLIDO también 404, nunca 400. El orden importa: si
+      // el servicio validara antes de comprobar de quién es la postulación, un
+      // .exe contra una postulación ajena respondería «tipo no admitido», que
+      // traducido es «esa postulación existe, prueba con un PDF». Saboteado el
+      // 06-09-2026 invirtiendo esas dos líneas: sin esta comprobación la suite
+      // entera se quedaba verde.
+      const coladoInvalido = await subir(postulacion.id, item.id, SID_AGRICOLA, {
+        fileName: "colado.exe",
+        mimeType: "application/x-msdownload",
+        texto: "MZ",
+      });
+      expect(
+        coladoInvalido.status,
+        "un 400 aquí confirma que la postulación ajena existe",
+      ).toBe(404);
+
+      // Y no entró: el documento sigue siendo el de UnACh.
+      const bytes = await pedir(
+        `/funding/applications/${postulacion.id}/items/${item.id}/document`,
+        SID_UNACH,
+      );
+      expect(await bytes.text()).toBe("Sólo de UnACh.");
+    });
+
+    it("un ítem de OTRA postulación de la MISMA organización también es 404", async () => {
+      // Las dos son de UnACh: RLS no separa nada aquí, su política sólo compara
+      // organization_id. Lo que las separa es el AND sobre application_id, y sin
+      // él el id de un ítem valdría en cualquier postulación de la universidad.
+      const a = await conItem("Postulación A", "Carta de A");
+      const b = await conItem("Postulación B", "Carta de B");
+      await subir(a.postulacion.id, a.item.id, SID_UNACH, {
+        fileName: "de-a.pdf",
+        mimeType: "application/pdf",
+        texto: "Pertenece a la A.",
+      });
+
+      expect(
+        (
+          await pedir(
+            `/funding/applications/${a.postulacion.id}/items/${a.item.id}/document`,
+            SID_UNACH,
+          )
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await pedir(
+            `/funding/applications/${b.postulacion.id}/items/${a.item.id}/document`,
+            SID_UNACH,
+          )
+        ).status,
+        "el documento de la A se descargó por la ruta de la B",
+      ).toBe(404);
+
+      const colado = await subir(b.postulacion.id, a.item.id, SID_UNACH, {
+        fileName: "cruzado.pdf",
+        mimeType: "application/pdf",
+        texto: "Ítem de la A por la ruta de la B.",
+      });
+      expect(colado.status, "se adjuntó a un ítem que no es de esa postulación").toBe(404);
+
+      // Y el ítem de la A conserva SU documento, no el cruzado.
+      const bytes = await pedir(
+        `/funding/applications/${a.postulacion.id}/items/${a.item.id}/document`,
+        SID_UNACH,
+      );
+      expect(await bytes.text()).toBe("Pertenece a la A.");
+    });
+
+    it("el nombre del archivo NO entra en la auditoría (privacidad.md §2.2)", async () => {
+      // `detail` es {ids, códigos, contadores}: prohibido el texto libre. Un
+      // nombre de archivo lo pone quien sube y puede llevar PII —«RUT-12345678-9
+      // de Juan Pérez.pdf»—, y audit_event es append-only: lo que entra no sale.
+      const { postulacion, item } = await conItem("Postulación auditada");
+      const res = await subir(postulacion.id, item.id, SID_UNACH, {
+        fileName: "RUT-12345678-9-de-Juan-Perez.pdf",
+        mimeType: "application/pdf",
+        texto: "Cédula de identidad.",
+      });
+      const meta = (await res.json()) as { id: string };
+
+      const eventos = await migrador.query(
+        `SELECT detail::text AS d FROM audit_event
+          WHERE subject_type = 'funding_application_item' AND subject_id = $1`,
+        [item.id],
+      );
+      expect(eventos.rows.length, "adjuntar tiene que dejar evidencia").toBe(1);
+      const detalle = String((eventos.rows[0] as { d: string }).d);
+      expect(detalle, "el nombre del archivo se filtró a la auditoría").not.toContain("Juan");
+      expect(detalle).not.toContain("12345678");
+      expect(detalle).not.toContain(".pdf");
+      // Y lo que SÍ tiene que estar, o la evidencia no sirve de nada.
+      expect(detalle).toContain(meta.id);
+      expect(detalle).toContain("application/pdf");
+    });
+
+    it("si `file_id` apunta al archivo de OTRA postulación, la descarga es 404", async () => {
+      // El segundo cerrojo de la descarga: `AND subject_type/subject_id` sobre
+      // `file_asset`. Con `file_id` bien puesto no se nota —el ítem ya se
+      // comprobó—, y por eso quitarlo dejaba las 26 pruebas en verde. Se nota
+      // cuando `file_id` miente, que es justo para lo que está.
+      //
+      // La corrupción se escribe a mano con el migrador: por el API no hay forma
+      // de llegar aquí, y un cerrojo que no se puede poner rojo no es un
+      // cerrojo. RLS no ayuda —las dos postulaciones son de UnACh—.
+      const a = await conItem("Postulación con el original", "Carta de A");
+      const b = await conItem("Postulación que apunta mal", "Carta de B");
+      const doc = (await (
+        await subir(a.postulacion.id, a.item.id, SID_UNACH, {
+          fileName: "original-de-a.pdf",
+          mimeType: "application/pdf",
+          texto: "Documento privado de la postulación A.",
+        })
+      ).json()) as { id: string };
+
+      await migrador.query(
+        `UPDATE funding_application_item SET file_id = $2 WHERE id = $1`,
+        [b.item.id, doc.id],
+      );
+      const apuntado = await migrador.query(
+        `SELECT file_id FROM funding_application_item WHERE id = $1`,
+        [b.item.id],
+      );
+      expect(
+        String((apuntado.rows[0] as { file_id: string }).file_id),
+        "la corrupción no se escribió: la prueba no probaría nada",
+      ).toBe(doc.id);
+
+      const res = await pedir(
+        `/funding/applications/${b.postulacion.id}/items/${b.item.id}/document`,
+        SID_UNACH,
+      );
+      expect(res.status, "el documento de la A salió por el ítem de la B").toBe(404);
+      expect(await res.text()).not.toContain("privado de la postulación A");
+    });
+
+    it("el CHECK del motor admite el sujeto nuevo y sigue rechazando uno inventado", async () => {
+      // Atacando la tabla directamente: si alguien borrara la validación del
+      // servicio, esto seguiría siendo verdad. 0033 amplió el CHECK de 0016/0017;
+      // lo que no puede haber hecho es dejarlo pasar todo.
+      const { item } = await conItem("Postulación contra el motor");
+      const insertar = (sujeto: string) =>
+        migrador.query(
+          `INSERT INTO file_asset
+             (organization_id, need_id, subject_type, subject_id, uploaded_by,
+              file_name, mime_type, size_bytes, content)
+           VALUES ($1, NULL, $2, $3, $4, 'directo.txt', 'text/plain', 3, '\\x616263'::bytea)
+           RETURNING id`,
+          [ORG_UNACH, sujeto, item.id, MARIA_VT_IDENTITY],
+        );
+
+      const admitido = await insertar("funding_application_item");
+      expect(admitido.rows.length, "0033 no amplió el CHECK").toBe(1);
+
+      await expect(
+        insertar("funding_item"),
+        "el CHECK se amplió de más y ya admite cualquier cosa",
+      ).rejects.toThrow(/file_asset_subject_type_check|violates check constraint/i);
+    });
   });
 });

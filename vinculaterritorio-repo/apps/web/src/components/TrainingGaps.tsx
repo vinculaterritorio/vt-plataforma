@@ -17,6 +17,15 @@
  * ecosistema y el botón no aparece, porque publicar «esa empresa no sabe hacer
  * X» lo decide ella y no quien lo escribió. La base lo impone y aquí no se
  * ofrece lo que va a rechazar.
+ *
+ * ------------------------------------------------------------ RETIRAR
+ *
+ * Y compartir tiene ahora su vuelta: una decisión que sólo se puede tomar en un
+ * sentido no es una decisión. Retirar arrastra las agrupaciones que OTRAS
+ * organizaciones hicieron con esa brecha —agruparon porque estaba publicada—, y
+ * eso hay que DECIRLO: sin el aviso, el botón borraría en silencio lo que otras
+ * construyeron. Lo que se dice es cuántas, nunca de quién: esos grupos son
+ * suyos y la pantalla no los ve.
  */
 
 'use client';
@@ -32,6 +41,7 @@ import {
   listClusterMembers,
   removeFromCluster,
   shareGap,
+  withdrawGap,
   type TrainingGap,
   type TrainingCluster,
 } from '@/services/training';
@@ -66,6 +76,12 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
   const [tituloGrupo, setTituloGrupo] = useState('');
   /** Sube con cada acción; es lo que hace releer los miembros del grupo. */
   const [version, setVersion] = useState(0);
+  /**
+   * Lo que hay que contarle a quien acaba de retirar una brecha. No es un error
+   * —va en `role="status"` y no en el `role="alert"` de arriba— pero tampoco es
+   * decoración: es la consecuencia de su acción sobre datos de terceros.
+   */
+  const [nota, setNota] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     const [b, g] = await Promise.all([listGaps(), listClusters().catch(() => [])]);
@@ -112,6 +128,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
 
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
+    setNota(null);
     try {
       await fn();
       await recargar();
@@ -129,6 +146,12 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         <div className={styles.error} role="alert">
           {error}
         </div>
+      )}
+
+      {nota && (
+        <p className={propio.fundamento} role="status">
+          {nota}
+        </p>
       )}
 
       {grupos.length > 0 && (
@@ -224,6 +247,27 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
                       onClick={() => accion(() => shareGap(b.id))}
                     >
                       Marcar como del ecosistema
+                    </Button>
+                  )}
+                  {mia && b.clusterable && (
+                    <Button
+                      variant="tertiary"
+                      onClick={() =>
+                        accion(async () => {
+                          const r = await withdrawGap(b.id);
+                          setNota(
+                            r.groupingsUndone === 0
+                              ? 'Retirada del ecosistema. No estaba en ningún grupo.'
+                              : `Retirada del ecosistema. Se deshicieron ${
+                                  r.groupingsUndone === 1
+                                    ? '1 agrupación que otra organización había hecho'
+                                    : `${r.groupingsUndone} agrupaciones que otras organizaciones habían hecho`
+                                } con ella: agruparon porque estaba compartida.`,
+                          );
+                        })
+                      }
+                    >
+                      Retirar del ecosistema
                     </Button>
                   )}
                   {b.clusterable && grupos.length > 0 && grupoElegido && (

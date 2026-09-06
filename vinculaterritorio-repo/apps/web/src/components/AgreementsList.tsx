@@ -32,6 +32,7 @@ import {
   terminateAgreement,
   listParties,
   addParty,
+  removeParty,
   listProjects as listAgreementProjects,
   linkProject,
   unlinkProject,
@@ -338,6 +339,23 @@ export function AgreementsList() {
                             <span className={detalleStyles.apunte}>
                               {PAPEL_LABEL[p.role] ?? p.role}
                             </span>
+                            {/* Sumar una parte por error no tenía vuelta atrás.
+                                Se desliga igual que un proyecto, y por lo mismo:
+                                el convenio no se borra, la relación sí. Quedarse
+                                sin ninguna está permitido —el convenio ya nace y
+                                se activa sin ninguna— y quien lo registró consta
+                                aparte, no en esta lista. */}
+                            <Button
+                              variant="tertiary"
+                              size="compact"
+                              onClick={() =>
+                                accionDetalle(c.id, () =>
+                                  removeParty(c.id, p.organizationId),
+                                )
+                              }
+                            >
+                              Desligar
+                            </Button>
                           </li>
                         ))}
                       </ul>

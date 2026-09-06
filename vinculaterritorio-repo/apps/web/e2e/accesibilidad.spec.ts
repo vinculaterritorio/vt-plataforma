@@ -52,6 +52,8 @@ const PANTALLAS: Pantalla[] = [
   { ruta: "/knowledge", persona: "carla", tope: 0 },
   { ruta: "/funding", persona: "rodrigo", tope: 0 },
   { ruta: "/indicators", persona: "maria", tope: 0 },
+  { ruta: "/organizations", persona: "maria", tope: 0 },
+  { ruta: "/admin/ai-usage", persona: "maria", tope: 0 },
   { ruta: "/memberships", persona: "maria", tope: 0 },
 ];
 
@@ -175,4 +177,78 @@ test.describe("accesibilidad · lo que axe no puede ver solo", () => {
       `el elemento enfocado (${visible!.etiqueta}) no se distingue: sin contorno ni sombra`,
     ).toBe(true);
   });
+});
+
+/**
+ * En un teléfono, que es como va a entrar buena parte de un territorio.
+ *
+ * Lo que aquí se mide no lo ve el barrido de escritorio y no lo ve axe:
+ *
+ *  · **Desbordamiento horizontal.** Medido el 06-09-2026 a 390 px: las DOCE
+ *    pantallas se salían entre 680 y 785 px. La barra inferior ponía once
+ *    destinos en una fila que no encoge, así que empujaba el documento entero y
+ *    en un móvil había que arrastrar de lado para leer cualquier cosa. axe no
+ *    dice nada de esto porque técnicamente no incumple ninguna regla suya.
+ *
+ *  · **Tamaño de destino (WCAG 2.5.8, AA, nuevo en la 2.2).** 24×24 px mínimo
+ *    salvo para enlaces embebidos en una frase. Los títulos de las listas
+ *    medían 18 px de alto: con el pulgar se falla, y fallar abre la fila
+ *    equivocada. axe-core no trae esta regla activada.
+ *
+ * Los dos topes están en CERO y no admiten deuda: una pantalla que no se puede
+ * leer en un móvil no está entregada.
+ */
+test.describe("accesibilidad · en un teléfono", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const pantalla of PANTALLAS) {
+    test(`${pantalla.ruta} cabe y se puede tocar`, async ({ page, context }) => {
+      await entrarComo(context, pantalla.persona);
+      await page.goto(pantalla.ruta, { waitUntil: "networkidle" });
+      await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+
+      const medida = await page.evaluate(() => {
+        const raiz = document.documentElement;
+        const ancho = raiz.clientWidth;
+        const pequenos: string[] = [];
+        const sel = 'a[href], button, input:not([type=hidden]), select, [role="button"]';
+        for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
+          if (el.closest("nextjs-portal")) continue;
+          const caja = el.getBoundingClientRect();
+          if (caja.width === 0 && caja.height === 0) continue;
+          // WCAG 2.5.8 exceptúa el enlace embebido en una frase: ahí el tamaño
+          // lo manda la línea de texto y agrandarlo rompería el párrafo.
+          const padre = el.parentElement;
+          if (el.tagName === "A" && padre && /^(P|LI|SPAN)$/.test(padre.tagName)) {
+            const soloEl = (padre.textContent ?? "").trim() === (el.textContent ?? "").trim();
+            if (!soloEl) continue;
+          }
+          if (caja.width < 24 || caja.height < 24) {
+            pequenos.push(
+              `${el.tagName} ${Math.round(caja.width)}x${Math.round(caja.height)} ` +
+                `«${(el.textContent ?? "").trim().slice(0, 30)}»`,
+            );
+          }
+        }
+        return { desborde: raiz.scrollWidth - ancho, pequenos: [...new Set(pequenos)] };
+      });
+
+      expect(
+        medida.desborde,
+        `${pantalla.ruta} se sale ${medida.desborde}px de la pantalla: hay que arrastrar de lado para leerla`,
+      ).toBeLessThanOrEqual(0);
+
+      expect(
+        medida.pequenos,
+        `${pantalla.ruta}: destinos por debajo de 24x24 (WCAG 2.5.8)`,
+      ).toEqual([]);
+
+      const infracciones = await analizar(page);
+      expect(
+        infracciones.length,
+        `${pantalla.ruta} en móvil:
+${comoTexto(pantalla.ruta, infracciones)}`,
+      ).toBe(0);
+    });
+  }
 });

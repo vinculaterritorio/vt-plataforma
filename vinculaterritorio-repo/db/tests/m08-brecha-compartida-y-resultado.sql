@@ -24,6 +24,7 @@
 \set G2    'f0000000-0000-4000-8000-000000000002'
 \set CL    'f0000000-0000-4000-8000-000000000010'
 \set OF    'f0000000-0000-4000-8000-000000000020'
+\set G3    'f0000000-0000-4000-8000-000000000003'
 
 BEGIN;
 SET LOCAL ROLE vt_app_runtime;
@@ -108,5 +109,49 @@ SELECT set_config('vt.organization_id', :'UNACH', true);
 SELECT count(*) AS ve_la_compartida FROM training_gap WHERE id = :'G1';
 SELECT count(*) AS ve_la_interna    FROM training_gap WHERE id = :'G2';
 \echo '     ^ 1 y 0'
+
+\echo ''
+\echo '=== (11) EL LADO QUE DEBE PASAR: la duena retira, y el motor deshace la agrupacion ==='
+-- 0035. Compartir existia y retirar no, porque la foranea compuesta contra
+-- `clusterable` no deja bajar la visibilidad de una brecha agrupada y RLS no le
+-- ensena esas agrupaciones a la duena. Se resolvio arrastrandolas: quien agrupa
+-- no puede vetar la decision de quien registro.
+SELECT set_config('vt.organization_id', :'AGRI', true);
+UPDATE training_gap SET visibility = 'institucional' WHERE id = :'G1';
+SELECT visibility, clusterable FROM training_gap WHERE id = :'G1';
+-- Y se comprueba de verdad, con el tenant de quien agrupo —la unica que ve esas
+-- filas—. Va en un DO que revienta si sobrevivio alguna: un `SELECT count(*)`
+-- imprime un numero y un numero impreso no es una asercion. El uuid va escrito
+-- porque psql no interpola sus :variables dentro de $$…$$; es el mismo de \set CL.
+SELECT set_config('vt.organization_id', :'UNACH', true);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM training_gap_cluster_member
+              WHERE cluster_id = 'f0000000-0000-4000-8000-000000000010') THEN
+    RAISE EXCEPTION 'la agrupacion sobrevivio a la retirada';
+  END IF;
+END $$;
+
+\echo ''
+\echo '=== (12) DEBE FALLAR: la duena de la brecha no la mete en el grupo de otra ==='
+SELECT set_config('vt.organization_id', :'AGRI', true);
+UPDATE training_gap SET visibility = 'ecosistema' WHERE id = :'G1';
+SAVEPOINT s12;
+INSERT INTO training_gap_cluster_member (cluster_id, gap_id) VALUES (:'CL', :'G1');
+\echo '     ^ 0035 le abre SELECT y DELETE sobre las filas de SU brecha, y nada mas:'
+\echo '       poner una brecha dentro de un grupo sigue siendo cosa de quien lo armo'
+ROLLBACK TO s12;
+
+\echo ''
+\echo '=== (13) DEBE FALLAR EN SILENCIO: esa apertura solo alcanza a SU brecha ==='
+SELECT set_config('vt.organization_id', :'UNACH', true);
+INSERT INTO training_gap (id, organization_id, title, scope_type, scope_label,
+                          headcount, visibility, created_by)
+VALUES (:'G3', :'UNACH', 'Analitica de datos', 'territorio', 'Nuble', 6, 'ecosistema', :'IDENT');
+INSERT INTO training_gap_cluster_member (cluster_id, gap_id) VALUES (:'CL', :'G3');
+SELECT set_config('vt.organization_id', :'AGRI', true);
+DELETE FROM training_gap_cluster_member WHERE gap_id = :'G3';
+\echo '     ^ DELETE 0, y no un error: la brecha es de UnACh. RLS no rechaza, deja'
+\echo '       la fila fuera de alcance, que es como se comporta el resto del sistema'
 
 ROLLBACK;

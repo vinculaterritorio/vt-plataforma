@@ -193,10 +193,10 @@ export const listarBrechas = async (tx: Tx, ctx: RequestContext): Promise<Row[]>
  * acertar con la visibilidad al registrarla y, si no, la brecha se quedaba
  * encerrada para siempre.
  *
- * Sólo se sube: aquí no se retira. Retirar una brecha ya compartida tropieza con
- * que sus agrupaciones son de OTRAS organizaciones y RLS no se las muestra a su
- * dueña, así que ni puede verlas ni puede decidir qué pasa con ellas. Eso es una
- * decisión de producto, no un olvido, y está anotada como tal.
+ * La otra mitad —retirar— es `retirarBrecha`, aquí abajo. Estuvo un ciclo
+ * entero sin hacer porque RLS no le enseña a la dueña las agrupaciones que
+ * OTRAS organizaciones hicieron con su brecha: ni podía verlas ni podía
+ * decidir qué pasaba con ellas. 0035 lo resuelve en el motor.
  */
 export const compartirBrecha = async (
   tx: Tx,
@@ -238,6 +238,80 @@ export const compartirBrecha = async (
       subjectId: id,
     });
     return fila;
+  });
+
+/**
+ * RF-002 y RF-003: retirar del ecosistema lo que se compartió.
+ *
+ * ------------------------------------------------ POR QUÉ ARRASTRA EN VEZ DE NEGARSE
+ *
+ * El ciclo anterior lo dejó sin hacer con un motivo real: al bajar la
+ * visibilidad, las agrupaciones que otras organizaciones hicieron con esa
+ * brecha dejan de ser legítimas —agruparon porque estaba publicada—, y RLS no
+ * se las enseña a la dueña, así que no podía ni saber cuántas hay.
+ *
+ * Se resuelve arrastrándolas, no negándose. Negarse mientras hubiera
+ * agrupaciones le daría a QUIEN AGRUPA un veto sobre la decisión de la dueña, y
+ * 0021 dice lo contrario con todas las letras: «no la decide quien agrupa».
+ * Cualquier tercero podría dejar publicada a perpetuidad una brecha que su
+ * dueña quiere retirar, con sólo meterla en un grupo.
+ *
+ * ------------------------------------------------------- QUÉ HACE EL SERVICIO Y QUÉ EL MOTOR
+ *
+ * El DELETE de aquí es para poder decir CUÁNTAS se deshicieron: el disparador de
+ * 0035 no tiene por dónde devolver ese número. El control es el disparador —el
+ * `UPDATE` directo desde cualquier otro camino también las barre— y esto es
+ * cortesía, el mismo reparto que en `finalizarParticipacion`.
+ *
+ * Lo que sale hacia afuera es un número y nada más. De quién eran esas
+ * agrupaciones es de otras organizaciones y no se cuenta.
+ */
+export const retirarBrecha = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<{ fila: Row; agrupacionesDeshechas: number }> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const actual = rows(await t.query(`SELECT * FROM training_gap WHERE id = $1`, [id]))[0];
+    // Ajena: no-encontrado y no «prohibido», igual que compartir. La brecha del
+    // ecosistema SÍ se ve desde fuera, así que un 403 confirmaría de quién es.
+    if (!actual || String(actual.organization_id) !== ctx.organizationId) {
+      noEncontrado("Esa brecha");
+    }
+    // Ya estaba dentro de casa: 200 para que la pantalla no tenga que adivinar
+    // el estado, cero deshechas y ningún evento. Auditar «la retiró» sin que
+    // hubiera estado fuera diría que pasó algo que no pasó.
+    if (actual!.visibility !== "ecosistema") {
+      return { fila: actual!, agrupacionesDeshechas: 0 };
+    }
+
+    // `RETURNING` y no un DELETE a secas: el adaptador `Tx` devuelve las filas y
+    // no el `rowCount`, así que sin él no hay forma de contar. Alcanza sólo a
+    // las agrupaciones de ESTA brecha; las políticas de 0035 no dan más.
+    const deshechas = rows(
+      await t.query(
+        `DELETE FROM training_gap_cluster_member WHERE gap_id = $1 RETURNING gap_id`,
+        [id],
+      ),
+    ).length;
+
+    const fila = rows(
+      await t.query(
+        `UPDATE training_gap SET visibility = 'institucional', updated_at = now()
+          WHERE id = $1 RETURNING *`,
+        [id],
+      ),
+    )[0]!;
+
+    // El detalle lleva el número y no los grupos: los ids son de otras
+    // organizaciones (data/privacidad.md §2.2).
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingGapWithdrawn",
+      subjectType: "training_gap",
+      subjectId: id,
+      detail: { groupingsUndone: deshechas },
+    });
+    return { fila, agrupacionesDeshechas: deshechas };
   });
 
 export const crearGrupo = async (

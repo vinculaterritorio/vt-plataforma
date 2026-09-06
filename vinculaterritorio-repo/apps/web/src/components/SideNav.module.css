@@ -70,6 +70,25 @@
     display: none;
   }
 
+  /*
+   * Una TIRA que se desplaza, no una fila que se desborda.
+   *
+   * Estaba `display: flex` con `flex: 1` en cada enlace, y once destinos no
+   * caben en un telefono: los elementos flexibles no encogen por debajo de su
+   * contenido minimo, asi que la fila medía 1175 px sobre una ventana de 390 y
+   * empujaba el DOCUMENTO entero. Medido en las doce pantallas: todas se salian
+   * entre 680 y 785 px, es decir, en un movil la aplicacion se veia torcida
+   * entera y habia que arrastrar de lado para leer cualquier cosa.
+   *
+   * Con `overflow-x: auto` lo que se desplaza es la barra y no la pagina, y con
+   * `flex: 0 0 auto` cada destino conserva su rotulo legible en vez de
+   * recortarse a tres letras. `scroll-snap` para que pare en un destino y no a
+   * medio camino, y `overscroll-behavior` para que el arrastre no se contagie a
+   * la pagina de detras.
+   *
+   * Once destinos en una barra de telefono siguen siendo muchos: eso es una
+   * decision de producto —agrupar o priorizar— y no la toma una hoja de estilos.
+   */
   .bottom {
     display: flex;
     position: sticky;
@@ -81,11 +100,15 @@
     padding: var(--vt-space-sm);
     background: var(--vt-sem-bg-surface);
     border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
   }
 
   .bottom .link {
-    flex: 1;
+    flex: 0 0 auto;
     justify-content: center;
     min-height: var(--vt-density-control);
+    scroll-snap-align: center;
   }
 }

@@ -15,16 +15,95 @@ import {
   Param,
   Query,
   Req,
+  Res,
   HttpCode,
   Delete,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
-import { Request } from "express";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { Request, Response } from "express";
+import { DomainError, ErrorCodes } from "@vt/contracts";
 import * as financiamiento from "../modules/funding/funding.service";
+import * as papeles from "../modules/funding/funding-document.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
 
 type Row = Record<string, unknown>;
+
+/**
+ * Corte duro de multer, POR ENCIMA del tope de negocio de 10 MiB. Un archivo de
+ * entre 10 y 11 MiB llega entero y lo rechaza el servicio con una frase que se
+ * entiende; sólo por encima de 11 MiB corta multer con su 413 técnico. Mismo
+ * criterio que los documentos de una necesidad y los de un convenio.
+ */
+const LIMITE_DURO_MULTER = 11 * 1024 * 1024;
+
+/** Lo mínimo del archivo de multer, sin depender de @types/multer. */
+interface ArchivoSubido {
+  originalname?: string;
+  mimetype?: string;
+  buffer?: Buffer;
+}
+
+interface CuerpoJson {
+  fileName?: string;
+  mimeType?: string;
+  contentBase64?: string;
+}
+
+/**
+ * multipart si viene, y si no el JSON con base64. Los dos caminos porque el
+ * navegador manda multipart y un cliente de línea de comandos, JSON; sin el
+ * segundo no se puede probar la ruta sin construir un formulario a mano.
+ */
+function extraerArchivo(
+  archivo: ArchivoSubido | undefined,
+  cuerpo: CuerpoJson | undefined,
+): { fileName: string; mimeType: string; content: Buffer } {
+  if (archivo?.buffer) {
+    return {
+      fileName: String(archivo.originalname ?? ""),
+      mimeType: String(archivo.mimetype ?? ""),
+      content: archivo.buffer,
+    };
+  }
+  // `contentBase64` puede venir como cadena vacía —un archivo de cero bytes— y
+  // eso NO es «no mandó nada»: es un adjunto vacío, que el servicio rechaza con
+  // un mensaje propio. Por eso se mira si la clave está, no si tiene contenido.
+  if (cuerpo && cuerpo.contentBase64 !== undefined) {
+    return {
+      fileName: String(cuerpo.fileName ?? ""),
+      mimeType: String(cuerpo.mimeType ?? ""),
+      content: Buffer.from(String(cuerpo.contentBase64), "base64"),
+    };
+  }
+  throw new DomainError(
+    ErrorCodes.VALIDATION_FAILED,
+    "Adjunta el archivo en el campo `file` o envía JSON {fileName, mimeType, contentBase64}.",
+  );
+}
+
+/**
+ * El documento del ítem, o `null`. RF-009: la pantalla tiene que poder
+ * distinguir el ítem que ya tiene su papel del que no, y `null` explícito dice
+ * eso mejor que la ausencia de la clave —que en JSON se lee igual que «no me
+ * acordé de incluirla»—.
+ */
+const comoDocumentoDeItem = (f: Row) =>
+  f.doc_id
+    ? {
+        id: f.doc_id,
+        fileName: f.doc_file_name,
+        mimeType: f.doc_mime_type,
+        sizeBytes: Number(f.doc_size_bytes),
+        createdAt:
+          f.doc_created_at instanceof Date
+            ? f.doc_created_at.toISOString()
+            : String(f.doc_created_at),
+      }
+    : null;
 
 /**
  * Un `date` de PostgreSQL es un DÍA DE CALENDARIO, no un instante.
@@ -369,7 +448,10 @@ export class FundingController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const f = await enTransaccion((tx) => financiamiento.agregarItem(tx, ctx, id, body ?? {}));
-    return { id: f.id, label: f.label, required: f.required, done: f.done };
+    // `document: null` explícito y no omitido: un ítem recién creado no tiene
+    // documento, y la clave ausente se lee en JSON igual que «se me olvidó
+    // incluirla». La pantalla usa el mismo tipo aquí que en el listado.
+    return { id: f.id, label: f.label, required: f.required, done: f.done, document: null };
   }
 
   @Get("applications/:id/items")
@@ -383,6 +465,9 @@ export class FundingController {
       label: f.label,
       required: f.required,
       done: f.done,
+      // RF-009, la mitad de documentos. `done` y `document` son independientes a
+      // propósito: un ítem con documento y sin marcar sigue pendiente.
+      document: comoDocumentoDeItem(f),
     }));
   }
 
@@ -400,6 +485,63 @@ export class FundingController {
       financiamiento.marcarItem(tx, ctx, id, itemId, Boolean(body?.done)),
     );
     return { id: f.id, label: f.label, done: f.done };
+  }
+
+  // ==========================================================================
+  // RF-009, la mitad de DOCUMENTOS. `funding_application_item.file_id` existe
+  // desde 0018 y hasta ahora no lo escribía ni lo leía nadie.
+  //
+  // Las políticas son las mismas que las del resto de la checklist —`manage`
+  // para escribir, `view` para leer— y no unas nuevas: adjuntar el papel que
+  // pide un ítem es preparar la postulación, no una operación de otro rango.
+  // ==========================================================================
+
+  /**
+   * Adjuntar el documento de un ítem. No hay borrado: `file_asset` es
+   * append-only (0007). Volver a adjuntar reapunta `file_id` al nuevo y deja el
+   * anterior donde estaba.
+   */
+  @Post("applications/:id/items/:itemId/document")
+  @HttpCode(201)
+  @RequirePolicy("funding.manage")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: { fileSize: LIMITE_DURO_MULTER, files: 1 } }),
+  )
+  async adjuntarDocumentoDeItem(
+    @Param("id") id: string,
+    @Param("itemId") itemId: string,
+    @UploadedFile() file: ArchivoSubido | undefined,
+    @Body() body: CuerpoJson | undefined,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const archivo = extraerArchivo(file, body);
+    return enTransaccion((tx) => papeles.adjuntarDocumento(tx, ctx, id, itemId, archivo));
+  }
+
+  /**
+   * Los bytes del documento vigente. `nosniff` porque el mime lo declaró quien
+   * subió: sin él, el navegador puede adivinar otro y ejecutar lo que adivine.
+   */
+  @Get("applications/:id/items/:itemId/document")
+  @RequirePolicy("funding.view")
+  async descargarDocumentoDeItem(
+    @Param("id") id: string,
+    @Param("itemId") itemId: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const doc = await enTransaccion((tx) => papeles.leerDocumento(tx, ctx, id, itemId));
+    res
+      .status(200)
+      .setHeader("Content-Type", doc.mimeType)
+      .setHeader("Content-Length", String(doc.content.length))
+      .setHeader("Content-Disposition", papeles.cabeceraDeDescarga(doc.fileName))
+      .setHeader("X-Content-Type-Options", "nosniff");
+    res.end(doc.content);
   }
 
   /** RF-013. */

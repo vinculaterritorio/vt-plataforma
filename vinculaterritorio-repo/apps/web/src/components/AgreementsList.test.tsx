@@ -16,6 +16,7 @@ import {
   createAgreement,
   listParties,
   addParty,
+  removeParty,
   listProjects,
   linkProject,
   unlinkProject,
@@ -33,6 +34,7 @@ vi.mock("@/services/agreements", () => ({
   terminateAgreement: vi.fn(),
   listParties: vi.fn(),
   addParty: vi.fn(),
+  removeParty: vi.fn(),
   listProjects: vi.fn(),
   linkProject: vi.fn(),
   unlinkProject: vi.fn(),
@@ -72,6 +74,7 @@ const sumarParte = vi.mocked(addParty);
 const proyectos = vi.mocked(listProjects);
 const relacionar = vi.mocked(linkProject);
 const desligar = vi.mocked(unlinkProject);
+const desligarParte = vi.mocked(removeParty);
 const documentos = vi.mocked(listDocuments);
 const adjuntar = vi.mocked(attachDocument);
 const crear = vi.mocked(createAgreement);
@@ -98,6 +101,7 @@ beforeEach(() => {
   sumarParte.mockResolvedValue([] as never);
   relacionar.mockResolvedValue({ ok: true });
   desligar.mockResolvedValue({ ok: true });
+  desligarParte.mockResolvedValue([] as never);
   adjuntar.mockResolvedValue({
     id: "doc-nuevo",
     fileName: "adenda.pdf",
@@ -264,6 +268,21 @@ describe("partes del convenio (RF-002)", () => {
     render(<AgreementsList />);
     const detalle = await abrirDetalle();
     expect(within(detalle).getByText(/Sin otras partes/i)).toBeDefined();
+  });
+
+  it("y se desliga la que se sumo por error, que antes no tenia vuelta atras", async () => {
+    // 0017 concedio el DELETE sobre `agreement_organization` por escrito y no
+    // habia ni ruta ni boton: sumar la contraparte equivocada dejaba una
+    // relacion falsa para siempre. El convenio se sigue sin poder borrar.
+    todos.mockResolvedValue([conv() as never]);
+    partes.mockResolvedValue([
+      { organizationId: "org-agricola", organizationName: "Agricola Las Vegas", role: "firmante" },
+    ]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    const lista = within(detalle).getByTestId("partes-ag-1");
+    fireEvent.click(within(lista).getByRole("button", { name: /Desligar/i }));
+    await waitFor(() => expect(desligarParte).toHaveBeenCalledWith("ag-1", "org-agricola"));
   });
 
   it("se suma una parte eligiendo organizacion y papel", async () => {

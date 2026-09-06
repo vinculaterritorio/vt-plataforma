@@ -577,6 +577,17 @@ export const marcarItem = async (
     return fila!;
   });
 
+/**
+ * Los ítems, cada uno con SU documento si lo tiene.
+ *
+ * El LEFT JOIN es la mitad de DOCUMENTOS de RF-009 vista desde el listado: sin
+ * él la pantalla no puede distinguir el ítem que ya tiene el papel del que no,
+ * y tendría que pedir uno por uno o —peor— pintar el botón de descarga en
+ * todos y descubrir el hueco al pulsarlo.
+ *
+ * LEFT y no INNER: un ítem sin documento tiene que seguir saliendo. Con INNER
+ * desaparecerían justo los que faltan, que son los que importan.
+ */
 export const listarItems = async (
   tx: Tx,
   ctx: RequestContext,
@@ -586,8 +597,16 @@ export const listarItems = async (
     await leerPostulacion(t, ctx, id);
     return rows(
       await t.query(
-        `SELECT * FROM funding_application_item WHERE application_id = $1
-          ORDER BY required DESC, label`,
+        `SELECT i.*,
+                f.id         AS doc_id,
+                f.file_name  AS doc_file_name,
+                f.mime_type  AS doc_mime_type,
+                f.size_bytes AS doc_size_bytes,
+                f.created_at AS doc_created_at
+           FROM funding_application_item i
+           LEFT JOIN file_asset f ON f.id = i.file_id
+          WHERE i.application_id = $1
+          ORDER BY i.required DESC, i.label`,
         [id],
       ),
     );

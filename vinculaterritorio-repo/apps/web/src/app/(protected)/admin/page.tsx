@@ -72,6 +72,18 @@ export default function PlatformAdminPage() {
         <Link href="/admin/users">Ir al mantenedor de personas</Link>
         {' · '}
         <Link href="/memberships">Membresías del contexto activo</Link>
+        {' · '}
+        {/* VT-M12-RF-005. El endpoint del consumo existía y no lo llamaba
+            ninguna pantalla: el gasto en IA sólo se veía con psql. La protege
+            `audit.view`, no `platform.admin`, así que el enlace está aquí
+            porque es donde cabía —SideNav.tsx es compartido y no se toca en
+            este frente—, no porque sea sólo de plataforma. */}
+        <Link href="/admin/ai-usage">Consumo de IA</Link>
+        {' · '}
+        {/* VT-M13-RF-005. «Matching con empresas» necesita una ruta hasta la
+            ficha de una empresa; hasta ahora el único listado de organizaciones
+            exigía `platform.admin`. */}
+        <Link href="/organizations">Directorio de organizaciones</Link>
       </p>
 
       {error && (

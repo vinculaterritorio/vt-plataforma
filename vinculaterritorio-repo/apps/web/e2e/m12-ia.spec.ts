@@ -387,12 +387,25 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     );
 
     const totalAntes = Number(valor("select count(*) from ai_interaction;"));
+    // El DELTA de esa necesidad, no su total.
+    //
+    // Estaba escrito como «filasDeConsumo(ajena) === 0», y eso da por hecho que
+    // la necesidad ajena que elige la consulta no ha sido tocada nunca. Dejó de
+    // ser cierto en cuanto alguien pidió una sugerencia real desde el navegador
+    // sobre esa misma fila: el test se puso rojo diciendo «se gastó IA sobre una
+    // necesidad ajena» y lo que había gastado la IA era otra persona, con
+    // permiso, tres horas antes. Lo que este test afirma es que ESTA llamada no
+    // gastó nada, y eso es una resta.
+    const consumoAntes = filasDeConsumo(ajena);
 
     const respuesta = await context.request.post(
       `/api/v1/needs/${ajena}/actions/structure-with-ai`,
     );
     expect(respuesta.status(), "Carla estructuró una necesidad de otra organización").toBe(404);
-    expect(filasDeConsumo(ajena), "se gastó IA sobre una necesidad ajena").toBe(0);
+    expect(
+      filasDeConsumo(ajena) - consumoAntes,
+      "se gastó IA sobre una necesidad ajena",
+    ).toBe(0);
 
     // Un id que no existe se comporta igual: 404 y sin llamada.
     const inventada = "00000000-0000-4000-8000-0000000abcde";

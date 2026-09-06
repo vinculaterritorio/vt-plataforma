@@ -65,6 +65,8 @@ describe("M08: formación continua por HTTP", () => {
   let participacion = "";
   let delatora = "";
   let porCompartir = "";
+  let retirable = "";
+  let retirable2 = "";
   /** Para acotar la auditoría a esta corrida: `audit_event` es append-only. */
   let arrancoEn = "";
 
@@ -528,19 +530,205 @@ describe("M08: formación continua por HTTP", () => {
     expect(metiendoMano.status).toBe(404);
   });
 
+  // ------------------------------------------------- retirar del ecosistema
+  /**
+   * Compartir existía y retirar no, y el motivo escrito era real: al bajar la
+   * visibilidad, las agrupaciones que otras organizaciones hicieron con esa
+   * brecha dejan de ser legítimas, y RLS no le enseña esas filas a la dueña, así
+   * que no podía ni saber cuántas hay.
+   *
+   * Se resuelve por el primer camino: **retirar arrastra las agrupaciones**, y lo
+   * arrastra el motor. El otro camino —negarse mientras haya agrupaciones— le
+   * daría a quien agrupa un veto sobre la decisión de la dueña, que es
+   * exactamente lo contrario de lo que dice 0021: «la decisión es de quien la
+   * registró, no de quien agrupa».
+   */
+  it("retirar una brecha del ecosistema deshace las agrupaciones y dice cuántas", async () => {
+    const nueva = await pedir("/training/gaps", SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Poscosecha de arándanos",
+        scopeType: "sector",
+        scopeLabel: "Agroindustria",
+        headcount: 9,
+        visibility: "ecosistema",
+      }),
+    });
+    expect(nueva.status).toBe(201);
+    retirable = ((await nueva.json()) as Brecha).id;
+
+    expect(
+      (
+        await pedir(`/training/clusters/${grupo}/members`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ gapId: retirable }),
+        })
+      ).status,
+    ).toBe(201);
+
+    const res = await pedir(`/training/gaps/${retirable}/actions/withdraw`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const cuerpo = (await res.json()) as Brecha & { groupingsUndone: number };
+    expect(cuerpo.visibility).toBe("institucional");
+    expect(cuerpo.clusterable).toBe(false);
+    // Cuántas, que es lo que la dueña necesita saber para entender qué rompió.
+    expect(cuerpo.groupingsUndone).toBe(1);
+    // Y NO de quién: el id del grupo es de otra organización y no sale.
+    expect(JSON.stringify(cuerpo)).not.toContain(grupo);
+
+    // Sigue sin poder mirar el grupo ajeno. Retirar le dio un número, no una
+    // puerta.
+    expect((await pedir(`/training/clusters/${grupo}/members`, SID_AGRICOLA)).status).toBe(404);
+
+    // Del lado de quien agrupó, la brecha se fue del grupo de verdad.
+    const dentro = await pedir(`/training/clusters/${grupo}/members`, SID_UNACH);
+    expect(((await dentro.json()) as { id: string }[]).some((m) => m.id === retirable)).toBe(
+      false,
+    );
+
+    // Y la brecha no se borró: se quedó dentro de casa, que es lo que se pidió.
+    const suyas = (await (await pedir("/training/gaps", SID_AGRICOLA)).json()) as Brecha[];
+    expect(suyas.some((g) => g.id === retirable)).toBe(true);
+    const desdeFuera = (await (await pedir("/training/gaps", SID_UNACH)).json()) as Brecha[];
+    expect(desdeFuera.some((g) => g.id === retirable), "el ecosistema ya no la ve").toBe(false);
+  });
+
+  it("y lo impone el motor: el UPDATE directo también deshace las agrupaciones", async () => {
+    // El servicio borra los miembros para poder decir CUÁNTOS. Eso es cortesía.
+    // El control es el disparador: sin él este UPDATE revienta contra la clave
+    // foránea compuesta —medido: «violates foreign key constraint
+    // training_gap_cluster_member_brecha_compartida»— y cualquier otro camino a
+    // la tabla se queda sin poder retirar nada.
+    const nueva = await pedir("/training/gaps", SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Riego tecnificado",
+        scopeType: "territorio",
+        scopeLabel: "Ñuble",
+        headcount: 4,
+        visibility: "ecosistema",
+      }),
+    });
+    retirable2 = ((await nueva.json()) as Brecha).id;
+    expect(
+      (
+        await pedir(`/training/clusters/${grupo}/members`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ gapId: retirable2 }),
+        })
+      ).status,
+    ).toBe(201);
+
+    const cliente = await runtime.connect();
+    try {
+      await cliente.query("BEGIN");
+      await cliente.query("SELECT set_config('vt.organization_id', $1, true)", [
+        ORG_AGRICOLA_LAS_VEGAS,
+      ]);
+      await cliente.query(`UPDATE training_gap SET visibility = 'institucional' WHERE id = $1`, [
+        retirable2,
+      ]);
+      // Con el tenant de quien agrupó, que es la única que ve esas filas.
+      await cliente.query("SELECT set_config('vt.organization_id', $1, true)", [ORG_UNACH]);
+      const r = await cliente.query(
+        `SELECT count(*)::int AS n FROM training_gap_cluster_member WHERE gap_id = $1`,
+        [retirable2],
+      );
+      expect((r.rows[0] as { n: number }).n, "el disparador tenía que barrerlas").toBe(0);
+    } finally {
+      // Se deshace: la brecha vuelve a estar compartida para el test siguiente.
+      await cliente.query("ROLLBACK").catch(() => undefined);
+      cliente.release();
+    }
+  });
+
+  it("retirar la brecha de OTRA organización es 404, y no la retira", async () => {
+    // La ve —está en el ecosistema— y aun así no es suya. 404 y no 403 por lo
+    // mismo que compartir: decir «prohibido» ya es hablar de una fila ajena.
+    const desdeFuera = (await (await pedir("/training/gaps", SID_UNACH)).json()) as Brecha[];
+    expect(desdeFuera.some((g) => g.id === retirable2), "la ve, por eso el test vale").toBe(
+      true,
+    );
+
+    const res = await pedir(`/training/gaps/${retirable2}/actions/withdraw`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(res.status).toBe(404);
+
+    const fila = await migrador.comoOrg(
+      ORG_AGRICOLA_LAS_VEGAS,
+      `SELECT visibility FROM training_gap WHERE id = $1`,
+      [retirable2],
+    );
+    expect((fila.rows[0] as { visibility: string }).visibility).toBe("ecosistema");
+  });
+
+  it("retirar una que nunca se compartió no deshace nada ni inventa un evento", async () => {
+    // `reservada` es de Agrícola y nació institucional. Retirarla es un no-op:
+    // 200 para que la pantalla no tenga que adivinar el estado, cero
+    // agrupaciones deshechas y ningún evento —auditar «la retiró» haría creer
+    // que antes la había compartido—.
+    const res = await pedir(`/training/gaps/${reservada}/actions/withdraw`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(res.status).toBe(200);
+    const cuerpo = (await res.json()) as Brecha & { groupingsUndone: number };
+    expect(cuerpo.visibility).toBe("institucional");
+    expect(cuerpo.groupingsUndone).toBe(0);
+
+    // Con el tenant de Agrícola, que es de quien es la brecha. `audit_event`
+    // está aislado por organización: preguntando como UnACh el conteo sería
+    // cero pasara lo que pasara, y este control no controlaría nada.
+    const eventos = await migrador.comoOrg(
+      ORG_AGRICOLA_LAS_VEGAS,
+      `SELECT count(*)::int AS n FROM audit_event
+        WHERE event_type = 'TrainingGapWithdrawn' AND subject_id = $1`,
+      [reservada],
+    );
+    expect((eventos.rows[0] as { n: number }).n).toBe(0);
+
+    // Y el lado que debe pasar: la que sí estaba compartida sí dejó su evento,
+    // con el número de agrupaciones deshechas dentro. Sin esto, lo de arriba se
+    // cumpliría no auditando nunca.
+    const laQueSi = await migrador.comoOrg(
+      ORG_AGRICOLA_LAS_VEGAS,
+      `SELECT detail FROM audit_event
+        WHERE event_type = 'TrainingGapWithdrawn' AND subject_id = $1`,
+      [retirable],
+    );
+    expect(laQueSi.rowCount).toBe(1);
+    expect((laQueSi.rows[0] as { detail: { groupingsUndone: number } }).detail.groupingsUndone)
+      .toBe(1);
+  });
+
   // ------------------------------------------------------------------ defecto 9
   it("cada operación del módulo deja rastro, no sólo registrar la brecha", async () => {
     // De las ocho operaciones sólo `crearBrecha` auditaba. Por eso el defecto 1
     // era además invisible: la nota se perdía y no había dónde mirarlo.
-    const r = await migrador.query(
-      `SELECT DISTINCT event_type FROM audit_event
-        WHERE occurred_at >= $1::timestamptz AND event_type LIKE 'Training%'`,
-      [arrancoEn],
-    );
-    const vistos = new Set(r.rows.map((f) => (f as { event_type: string }).event_type));
+    //
+    // Se pregunta por las DOS organizaciones. `audit_event` está aislado por
+    // tenant, así que la mitad de las operaciones de este archivo —las que hace
+    // Agrícola— no se ven desde UnACh: mirando sólo una, faltaría
+    // `TrainingGapWithdrawn` y parecería que la ruta no audita.
+    const vistos = new Set<string>();
+    for (const org of [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS]) {
+      const r = await migrador.comoOrg(
+        org,
+        `SELECT DISTINCT event_type FROM audit_event
+          WHERE occurred_at >= $1::timestamptz AND event_type LIKE 'Training%'`,
+        [arrancoEn],
+      );
+      for (const f of r.rows) vistos.add((f as { event_type: string }).event_type);
+    }
     for (const esperado of [
       "TrainingGapRegistered",
       "TrainingGapShared",
+      "TrainingGapWithdrawn",
       "TrainingGapClusterCreated",
       "TrainingGapClustered",
       "TrainingGapUnclustered",

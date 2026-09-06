@@ -14,6 +14,7 @@ import {
   listClusterMembers,
   removeFromCluster,
   shareGap,
+  withdrawGap,
 } from "@/services/training";
 
 vi.mock("@/services/training", () => ({
@@ -25,6 +26,7 @@ vi.mock("@/services/training", () => ({
   listClusterMembers: vi.fn(),
   removeFromCluster: vi.fn(),
   shareGap: vi.fn(),
+  withdrawGap: vi.fn(),
 }));
 
 const brechas = vi.mocked(listGaps);
@@ -34,6 +36,7 @@ const agrupar = vi.mocked(addToCluster);
 const miembros = vi.mocked(listClusterMembers);
 const sacar = vi.mocked(removeFromCluster);
 const compartir = vi.mocked(shareGap);
+const retirar = vi.mocked(withdrawGap);
 
 const MI_ORG = "org-A";
 
@@ -73,12 +76,17 @@ beforeEach(() => {
   miembros.mockReset();
   sacar.mockReset();
   compartir.mockReset();
+  retirar.mockReset();
   grupos.mockResolvedValue([cluster() as never]);
   agrupar.mockResolvedValue({} as never);
   miembros.mockResolvedValue([]);
   sacar.mockResolvedValue({} as never);
   crear.mockResolvedValue(gap() as never);
   compartir.mockResolvedValue(gap() as never);
+  retirar.mockResolvedValue({
+    ...gap({ visibility: "institucional", clusterable: false }),
+    groupingsUndone: 0,
+  } as never);
 });
 
 describe("TrainingGaps", () => {
@@ -259,6 +267,73 @@ describe("TrainingGaps", () => {
 
     fireEvent.click(within(miembro).getByRole("button", { name: /sacar/i }));
     await waitFor(() => expect(sacar).toHaveBeenCalledWith("c-1", "m-1"));
+  });
+
+  // -------------------------------------------------------------- retirar
+  it("una brecha propia y compartida ofrece retirarla del ecosistema", async () => {
+    // Compartir existía y retirar no: una decisión que sólo se puede tomar en un
+    // sentido no es una decisión.
+    brechas.mockResolvedValue([gap() as never]);
+    render(<TrainingGaps organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("gap-g-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /retirar del ecosistema/i }));
+    await waitFor(() => expect(retirar).toHaveBeenCalledWith("g-1"));
+  });
+
+  it("y dice CUÁNTAS agrupaciones ajenas deshizo, sin decir de quién eran", async () => {
+    // Es la mitad que hace legítimo el botón: sin el aviso, retirar borraría en
+    // silencio los grupos que otras organizaciones armaron con esa brecha. De
+    // quién eran no se cuenta —esos grupos son suyos— y la pantalla ni los ve.
+    brechas.mockResolvedValue([gap() as never]);
+    retirar.mockResolvedValue({
+      ...gap({ visibility: "institucional", clusterable: false }),
+      groupingsUndone: 2,
+    } as never);
+    render(<TrainingGaps organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("gap-g-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /retirar del ecosistema/i }));
+
+    const aviso = await screen.findByRole("status");
+    expect(aviso.textContent).toMatch(/2 agrupaciones/i);
+    // El lado que no debe pasar: ni un nombre ni un id de las que agruparon.
+    expect(aviso.textContent).not.toMatch(/Agrícola|org-|c-1/);
+  });
+
+  it("y cuando no había ninguna, también lo dice", async () => {
+    // El lado que debe pasar en el otro sentido: sin él, «2 agrupaciones» se
+    // cumpliría inventando siempre un número.
+    brechas.mockResolvedValue([gap() as never]);
+    render(<TrainingGaps organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("gap-g-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /retirar del ecosistema/i }));
+
+    const aviso = await screen.findByRole("status");
+    expect(aviso.textContent).toMatch(/no estaba en ningún grupo/i);
+  });
+
+  it("la brecha compartida por OTRA no ofrece retirarla", async () => {
+    // Se ve —está en el ecosistema— y el API responde 404: ofrecer el botón
+    // sería enseñar un camino que no existe.
+    brechas.mockResolvedValue([
+      gap({ id: "ajena", organizationId: "org-Z", organizationName: "Agrícola" }) as never,
+    ]);
+    render(<TrainingGaps organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("gap-ajena");
+    expect(within(fila).queryByRole("button", { name: /retirar/i })).toBeNull();
+  });
+
+  it("y la propia que nunca se compartió tampoco: no hay nada que retirar", async () => {
+    brechas.mockResolvedValue([
+      gap({ visibility: "institucional", clusterable: false }) as never,
+    ]);
+    render(<TrainingGaps organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("gap-g-1");
+    expect(within(fila).queryByRole("button", { name: /retirar/i })).toBeNull();
   });
 
   it("un grupo vacío lo dice, en vez de no enseñar nada", async () => {

@@ -113,6 +113,26 @@ export class TrainingController {
     return comoBrecha(await enTransaccion((tx) => formacion.compartirBrecha(tx, ctx, id)));
   }
 
+  /**
+   * RF-002 y RF-003, la otra mitad. Compartir existía y retirar no, y una
+   * decisión que sólo se puede tomar en un sentido no es una decisión.
+   *
+   * `groupingsUndone` es cuántas agrupaciones de otras organizaciones se
+   * deshicieron al retirarla. Un número y nada más: de quién eran no sale de
+   * aquí, y la dueña sigue sin poder mirar esos grupos.
+   */
+  @Post("gaps/:id/actions/withdraw")
+  @HttpCode(200)
+  @RequirePolicy("training.manage")
+  async retirarBrecha(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const { fila, agrupacionesDeshechas } = await enTransaccion((tx) =>
+      formacion.retirarBrecha(tx, ctx, id),
+    );
+    return { ...comoBrecha(fila), groupingsUndone: agrupacionesDeshechas };
+  }
+
   /** RF-003. */
   @Post("clusters")
   @HttpCode(201)

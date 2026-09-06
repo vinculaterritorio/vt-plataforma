@@ -94,6 +94,22 @@ export function addParty(
   });
 }
 
+/**
+ * Desligar una parte SI existe, y borrar el convenio no: es el mismo argumento
+ * que el de los proyectos. Relacionar una parte por error y no poder deshacerlo
+ * dejaria una relacion falsa para siempre, y ahi no hay nada firmado que
+ * proteger.
+ *
+ * Quedarse sin ninguna parte esta permitido a proposito: el convenio ya se
+ * registra y se pone vigente sin ninguna, y la organizacion que lo gobierna
+ * consta siempre aparte. El motivo largo esta en `desligarParte`, en el API.
+ */
+export function removeParty(id: string, organizationId: string): Promise<AgreementParty[]> {
+  return apiClient.delete<AgreementParty[]>(
+    `/agreements/${id}/organizations/${organizationId}`,
+  );
+}
+
 export interface AgreementProject {
   projectId: string;
   title: string;

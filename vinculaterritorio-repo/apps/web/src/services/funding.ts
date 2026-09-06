@@ -317,19 +317,35 @@ export function updateCall(
 // defecto que dejó `submitApplication` meses aquí con el módulo pareciendo
 // completo desde el índice del archivo.
 //
-// LA MITAD QUE NO ESTÁ: el requisito se llama «checklist y DOCUMENTOS».
-// `funding_application_item` tiene `file_id uuid REFERENCES file_asset(id)`
-// desde la migración 0018 y NADIE lo escribe ni lo lee —ni el servicio, ni el
-// controlador, ni este archivo—. Por eso aquí no hay `attachFile`: un
-// envoltorio que apuntara a una ruta inexistente haría creer que adjuntar es
-// cuestión de conectar la pantalla, y no lo es.
+// RF-009 «Gestionar checklist y DOCUMENTOS». La mitad de documentos existía en
+// el esquema desde 0018 —`funding_application_item.file_id`— y no la escribía ni
+// la leía nadie. Desde 0033 el CHECK de `file_asset` admite el sujeto y estas
+// dos funciones son el camino: `POST` y `GET` sobre
+// `/funding/applications/:id/items/:itemId/document`.
 // ============================================================================
+
+/** El documento vigente de un ítem. Uno por ítem: `file_id` es una columna. */
+export interface FundingChecklistDocument {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
 
 export interface FundingChecklistItem {
   id: string;
   label: string;
   required: boolean;
   done: boolean;
+  /**
+   * `null` cuando el ítem no tiene documento, y el API lo manda explícito. Que
+   * el ítem tenga documento NO quiere decir que esté cumplido: `done` y
+   * `document` son independientes porque adjuntar no es cumplir —el archivo
+   * puede ser el borrador, o el del año pasado, y quien marca es la persona que
+   * lo miró—.
+   */
+  document: FundingChecklistDocument | null;
 }
 
 export function listApplicationItems(
@@ -364,6 +380,55 @@ export function setApplicationItemDone(
     `/funding/applications/${applicationId}/items/${itemId}`,
     { done },
   );
+}
+
+/**
+ * Adjunta el documento que pide un ítem. `postForm` y no `post`: el API acepta
+ * multipart en el campo `file`, que es lo que manda un navegador con un
+ * `<input type="file">`; el JSON con base64 existe para la línea de comandos.
+ *
+ * Volver a adjuntar SUSTITUYE el documento vigente del ítem y no borra el
+ * anterior: `file_asset` es append-only (0007). Lo que se pierde es el camino
+ * de vuelta desde la pantalla, no los bytes.
+ */
+export function attachItemDocument(
+  applicationId: string,
+  itemId: string,
+  file: File,
+): Promise<FundingChecklistDocument> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiClient.postForm<FundingChecklistDocument>(
+    `/funding/applications/${applicationId}/items/${itemId}/document`,
+    form,
+  );
+}
+
+/**
+ * La descarga pasa por `fetch` y no por un `<a href>` a pelo: la ruta exige la
+ * cookie de sesión y responde con `Content-Disposition`, y un enlace directo la
+ * abriría sin credenciales en algunos navegadores —que es un 401 disfrazado de
+ * «el documento no está»—.
+ */
+export async function downloadItemDocument(
+  applicationId: string,
+  itemId: string,
+  doc: FundingChecklistDocument,
+): Promise<void> {
+  const res = await fetch(
+    `/api/v1/funding/applications/${applicationId}/items/${itemId}/document`,
+    { credentials: "include" },
+  );
+  if (!res.ok) {
+    throw new Error("No se pudo descargar el documento. Revisa tu conexión e inténtalo de nuevo.");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = doc.fileName;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 // ============================================================================

@@ -30,3 +30,22 @@ p a {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/*
+ * Un enlace que es lo ÚNICO que hay en su párrafo, ítem de lista o celda no es
+ * un enlace «dentro de una frase»: es un destino autónomo, y WCAG 2.5.8 (AA,
+ * nuevo en la 2.2) le exige 24x24 px. Medido a 390 px: los títulos de las listas
+ * y los enlaces del directorio de organizaciones medían 17-18 px de alto. Con el
+ * pulgar eso se falla, y fallar abre la fila equivocada.
+ *
+ * La regla se limita al hijo ÚNICO a propósito. Un enlace en mitad de un texto
+ * corrido está exceptuado por la propia norma —su tamaño lo manda la línea— y
+ * agrandarlo rompería el párrafo.
+ */
+li > a:only-child,
+p > a:only-child,
+td > a:only-child {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}

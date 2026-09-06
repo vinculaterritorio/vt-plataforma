@@ -371,6 +371,76 @@ export const sumarParte = async (
        ON CONFLICT (agreement_id, organization_id) DO UPDATE SET role = EXCLUDED.role`,
       [id, organizationId, papel],
     );
+
+    // Auditar sumar y no desligar dejaría un rastro que sólo cuenta la mitad:
+    // se vería una parte que desaparece sin que conste que alguna vez estuvo.
+    // Es el reparto que M08 ya tiene en sus dos puente (`TrainingGapClustered`
+    // y `TrainingGapUnclustered`).
+    await registrarEvento(t, ctx, {
+      eventType: "AgreementPartyAdded",
+      subjectType: "agreement",
+      subjectId: id,
+      detail: { organizationId, role: papel },
+    });
+  });
+
+/**
+ * RF-002, la vuelta atrás. El mismo argumento que desligar un proyecto:
+ * relacionar una parte por error y no poder deshacerlo dejaría una relación
+ * falsa para siempre, y ahí no hay nada firmado que proteger. Borrar el
+ * convenio sigue sin poderse, y por eso 0017 concede DELETE sobre
+ * `agreement_organization` y no sobre `agreement`.
+ *
+ * ------------------------------------------ NO SE IMPIDE QUEDARSE SIN NINGUNA PARTE
+ *
+ * Se pensó y se decidió que no, con la base delante.
+ *
+ * El congelado (ANX-08 hoja 4, VT-M06-RF-002) pide «relacionar múltiples
+ * organizaciones en un convenio»: es una capacidad, no una cardinalidad mínima.
+ * Y el módulo ya fabrica convenios con cero partes por dos puertas —registrar y
+ * activar, medido: se pone `vigente` sin ninguna—, así que cerrar la tercera
+ * impediría llegar a un estado que él mismo produce, y dejaría clavada para
+ * siempre la primera parte que alguien sumó por error: justo lo que este
+ * borrado viene a arreglar.
+ *
+ * «Cero partes» tampoco es «convenio sin nadie»: `agreement.organization_id` —la
+ * organización que lo registra y lo gobierna— consta siempre y no está aquí.
+ *
+ * Si el negocio quisiera un mínimo, el sitio no es este servicio. Un CHECK no
+ * puede mirar otra tabla, así que serían dos disparadores —uno al pasar a
+ * `vigente` y otro al borrar la última—, y esa decisión no la ha tomado nadie.
+ * Imponerla sólo aquí sería rodeable con un DELETE directo: teatro.
+ */
+export const desligarParte = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  organizationId: string,
+): Promise<void> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await leerConvenio(t, ctx, id);
+    // Un id que no es uuid revienta con «invalid input syntax» y sale como 500;
+    // la respuesta tiene que ser la misma que la de una parte que no está.
+    if (!isUuid(organizationId)) noEncontrado("Esa parte");
+
+    // `RETURNING` y no un DELETE a ciegas: sacar lo que ya no está devolvería
+    // 200 y quien llama creería que deshizo algo.
+    const borrada = rows(
+      await t.query(
+        `DELETE FROM agreement_organization
+          WHERE agreement_id = $1 AND organization_id = $2
+        RETURNING organization_id`,
+        [id, organizationId],
+      ),
+    )[0];
+    if (!borrada) noEncontrado("Esa parte en este convenio");
+
+    await registrarEvento(t, ctx, {
+      eventType: "AgreementPartyRemoved",
+      subjectType: "agreement",
+      subjectId: id,
+      detail: { organizationId },
+    });
   });
 
 /**
@@ -396,6 +466,16 @@ export const relacionarProyecto = async (
     );
   });
 
+/**
+ * El gemelo de `desligarParte`, y hasta hoy con el defecto que aquella evita:
+ * era un DELETE a ciegas que respondia 200 aunque no alcanzara ninguna fila, y
+ * quien llamaba creia que habia deshecho algo. Un id que no es uuid, ademas,
+ * salia como 500 en vez de 404.
+ *
+ * Se corrige aqui porque dejar los dos borrados del modulo con respuestas
+ * distintas para el mismo caso es peor que tener los dos mal: quien lea uno
+ * dara por buena la otra.
+ */
 export const desligarProyecto = async (
   tx: Tx,
   ctx: RequestContext,
@@ -404,10 +484,16 @@ export const desligarProyecto = async (
 ): Promise<void> =>
   withTenantContext(tx, ctx, async (t) => {
     await leerConvenio(t, ctx, id);
-    await t.query(
-      `DELETE FROM agreement_project WHERE agreement_id = $1 AND project_id = $2`,
-      [id, projectId],
-    );
+    if (!isUuid(projectId)) noEncontrado("Ese proyecto");
+    const borrada = rows(
+      await t.query(
+        `DELETE FROM agreement_project
+          WHERE agreement_id = $1 AND project_id = $2
+        RETURNING project_id`,
+        [id, projectId],
+      ),
+    )[0];
+    if (!borrada) noEncontrado("Ese proyecto en este convenio");
   });
 
 /**

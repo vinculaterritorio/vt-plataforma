@@ -212,6 +212,31 @@ export class AgreementsController {
     }));
   }
 
+  /**
+   * RF-002, la vuelta atrás. El mismo argumento que desligar un proyecto:
+   * relacionar una parte por error tiene que poder deshacerse; borrar el
+   * convenio, no. Y quedarse sin ninguna parte se permite —el motivo está en
+   * `desligarParte`, con la medición delante—.
+   */
+  @Delete(":id/organizations/:organizationId")
+  @HttpCode(200)
+  @RequirePolicy("agreement.manage")
+  async desligarParte(
+    @Param("id") id: string,
+    @Param("organizationId") organizationId: string,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    await enTransaccion((tx) => convenios.desligarParte(tx, ctx, id, organizationId));
+    const filas = await enTransaccion((tx) => convenios.listarPartes(tx, ctx, id));
+    return filas.map((f) => ({
+      organizationId: f.organization_id,
+      organizationName: f.legal_name,
+      role: f.role,
+    }));
+  }
+
   /** RF-005. El proyecto se comprueba visible: la clave foránea no lo hace. */
   @Post(":id/projects")
   @HttpCode(201)

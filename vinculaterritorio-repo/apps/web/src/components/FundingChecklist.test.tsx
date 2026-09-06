@@ -15,6 +15,9 @@
  *  2. Una checklist VACÍA no puede decir «todo listo». Cero pendientes de cero
  *     obligatorios es aritméticamente cierto y operativamente una mentira:
  *     nadie ha escrito todavía qué hace falta.
+ *  3. Un ítem CON documento y SIN marcar sigue contando como pendiente.
+ *     Adjuntar no es cumplir: el archivo puede ser el borrador o el del año
+ *     pasado, y quien da el ítem por reunido es la persona que lo miró.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
@@ -23,6 +26,8 @@ import {
   listApplicationItems,
   addApplicationItem,
   setApplicationItemDone,
+  attachItemDocument,
+  downloadItemDocument,
 } from "@/services/funding";
 
 vi.mock("@/services/funding", async (original) => {
@@ -32,29 +37,51 @@ vi.mock("@/services/funding", async (original) => {
     listApplicationItems: vi.fn(),
     addApplicationItem: vi.fn(),
     setApplicationItemDone: vi.fn(),
+    attachItemDocument: vi.fn(),
+    downloadItemDocument: vi.fn(),
   };
 });
 
 const listar = vi.mocked(listApplicationItems);
 const anadir = vi.mocked(addApplicationItem);
 const marcar = vi.mocked(setApplicationItemDone);
+const adjuntar = vi.mocked(attachItemDocument);
+const descargar = vi.mocked(downloadItemDocument);
+
+const documento = (over: Record<string, unknown> = {}) => ({
+  id: "doc-1",
+  fileName: "carta-firmada.pdf",
+  mimeType: "application/pdf",
+  sizeBytes: 2048,
+  createdAt: "2026-09-06T10:00:00.000Z",
+  ...over,
+});
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: "it-1",
   label: "Carta de compromiso",
   required: true,
   done: false,
+  document: null,
   ...over,
 });
+
+/** Lo que produce un `<input type="file">` cuando alguien elige un archivo. */
+const elegirArchivo = (campo: HTMLElement, archivo: File) => {
+  Object.defineProperty(campo, "files", { value: [archivo], configurable: true });
+  fireEvent.change(campo);
+};
 
 const escribir = (campo: HTMLElement, valor: string) =>
   fireEvent.change(campo, { target: { value: valor } });
 
 beforeEach(() => {
-  for (const m of [listar, anadir, marcar]) m.mockReset();
+  for (const m of [listar, anadir, marcar, adjuntar, descargar]) m.mockReset();
   listar.mockResolvedValue([]);
   anadir.mockResolvedValue(item() as never);
   marcar.mockResolvedValue({ id: "it-1", label: "Carta de compromiso", done: true } as never);
+  adjuntar.mockResolvedValue(documento() as never);
+  descargar.mockResolvedValue(undefined as never);
 });
 
 describe("FundingChecklist — se ve qué falta", () => {
@@ -237,20 +264,142 @@ describe("FundingChecklist — se escribe qué falta", () => {
   });
 });
 
-describe("FundingChecklist — la mitad de DOCUMENTOS que no existe", () => {
-  it("no ofrece adjuntar un archivo que no se guardaría en ninguna parte", async () => {
-    // `funding_application_item.file_id` existe en 0018 y no lo escribe ni lo
-    // lee nadie. Un botón «Adjuntar» aquí haría creer que el documento queda
-    // custodiado; se perdería y nadie se enteraría hasta pedirlo.
+describe("FundingChecklist — los DOCUMENTOS, la mitad que faltaba", () => {
+  // Hasta 0033 esta pantalla decía en voz alta que el archivo no se guardaba en
+  // ninguna parte, porque `funding_application_item.file_id` no lo escribía
+  // nadie. Ahora sí, y lo que hay que probar es lo contrario: que se ve cuál
+  // tiene documento, que se puede adjuntar y descargar, y que tener documento
+  // NO cuenta como cumplir.
+
+  it("se ve cuál ítem tiene documento y cuál no", async () => {
+    listar.mockResolvedValue([
+      item({ id: "it-1", label: "Carta de compromiso", document: documento() }),
+      item({ id: "it-2", label: "Cotización del proveedor", document: null }),
+    ] as never);
+    render(<FundingChecklist applicationId="app-1" />);
+
+    const con = await screen.findByTestId("item-it-1");
+    expect(within(con).getByText(/carta-firmada\.pdf/i)).toBeDefined();
+    expect(within(con).getByRole("button", { name: /descargar/i })).toBeDefined();
+
+    const sin = screen.getByTestId("item-it-2");
+    expect(
+      within(sin).queryByRole("button", { name: /descargar/i }),
+      "ofrecer descargar lo que no está lleva a un 404 al pulsarlo",
+    ).toBeNull();
+    expect(within(sin).getByText(/sin documento/i)).toBeDefined();
+  });
+
+  it("adjuntar manda el archivo al ítem que lo pide, no a otro", async () => {
+    listar.mockResolvedValue([
+      item({ id: "it-1", label: "Carta de compromiso" }),
+      item({ id: "it-2", label: "Cotización del proveedor" }),
+    ] as never);
+    render(<FundingChecklist applicationId="app-1" />);
+
+    const segundo = await screen.findByTestId("item-it-2");
+    const archivo = new File(["cotizacion"], "cotizacion.pdf", { type: "application/pdf" });
+    elegirArchivo(within(segundo).getByTestId("adjuntar-it-2"), archivo);
+
+    await waitFor(() => expect(adjuntar).toHaveBeenCalledTimes(1));
+    // El identificador del ítem importa: con el de la fila equivocada el
+    // documento se guardaría bajo otro requisito y nadie lo notaría.
+    expect(adjuntar).toHaveBeenCalledWith("app-1", "it-2", archivo);
+  });
+
+  it("tras adjuntar vuelve a LISTAR, no se fía de lo que devolvió el POST", async () => {
+    // El POST devuelve el documento, no el ítem: fusionarlo dejaría `done` y
+    // `required` a lo que hubiera en memoria. Volver a listar es lo mismo que ya
+    // se hace al marcar, y por el mismo motivo.
+    listar.mockResolvedValue([item()] as never);
+    render(<FundingChecklist applicationId="app-1" />);
+    const fila = await screen.findByTestId("item-it-1");
+
+    listar.mockResolvedValue([item({ document: documento() })] as never);
+    elegirArchivo(
+      within(fila).getByTestId("adjuntar-it-1"),
+      new File(["x"], "carta-firmada.pdf", { type: "application/pdf" }),
+    );
+
+    await waitFor(() => expect(listar).toHaveBeenCalledTimes(2));
+    expect(
+      within(screen.getByTestId("item-it-1")).getByText(/carta-firmada\.pdf/i),
+    ).toBeDefined();
+  });
+
+  it("descargar pide el documento de SU ítem", async () => {
+    const doc = documento();
+    listar.mockResolvedValue([item({ document: doc })] as never);
+    render(<FundingChecklist applicationId="app-1" />);
+
+    const fila = await screen.findByTestId("item-it-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /descargar/i }));
+
+    await waitFor(() => expect(descargar).toHaveBeenCalledWith("app-1", "it-1", doc));
+  });
+
+  it("un ítem CON documento y SIN marcar sigue contando como pendiente", async () => {
+    // Adjuntar no es cumplir. Si el recuento diera por reunido un obligatorio
+    // sólo porque hay un archivo, la checklist diría «listo» con el borrador
+    // subido y la postulación se presentaría incompleta.
+    listar.mockResolvedValue([
+      item({ id: "it-1", required: true, done: false, document: documento() }),
+    ] as never);
+    render(<FundingChecklist applicationId="app-1" />);
+
+    const resumen = await screen.findByTestId("checklist-resumen");
+    expect(resumen.textContent).toMatch(/falta 1 de 1 obligatorio/i);
+    expect(
+      resumen.textContent,
+      "el recuento dio por cumplido un ítem que sólo tiene el archivo subido",
+    ).not.toMatch(/listo/i);
+    expect(
+      (within(screen.getByTestId("item-it-1")).getByRole("checkbox") as HTMLInputElement).checked,
+      "adjuntar marcó la casilla",
+    ).toBe(false);
+  });
+
+  it("si el API rechaza el adjunto, lo dice y no finge que se guardó", async () => {
+    listar.mockResolvedValue([item()] as never);
+    adjuntar.mockRejectedValue(
+      new Error("Tipo de archivo no admitido. Usa PDF, texto plano, Markdown, PNG o JPEG."),
+    );
+    render(<FundingChecklist applicationId="app-1" />);
+
+    const fila = await screen.findByTestId("item-it-1");
+    elegirArchivo(
+      within(fila).getByTestId("adjuntar-it-1"),
+      new File(["MZ"], "virus.exe", { type: "application/x-msdownload" }),
+    );
+
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain("Tipo de archivo no admitido");
+    expect(
+      within(screen.getByTestId("item-it-1")).queryByRole("button", { name: /descargar/i }),
+      "apareció un botón de descarga para un archivo que el API rechazó",
+    ).toBeNull();
+  });
+
+  it("y si falla la descarga también lo dice, en vez de no hacer nada", async () => {
+    listar.mockResolvedValue([item({ document: documento() })] as never);
+    descargar.mockRejectedValue(new Error("No se pudo descargar el documento."));
+    render(<FundingChecklist applicationId="app-1" />);
+
+    const fila = await screen.findByTestId("item-it-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /descargar/i }));
+
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain("No se pudo descargar el documento.");
+  });
+
+  it("ya no dice que el archivo no se guarda: eso dejó de ser verdad", async () => {
     listar.mockResolvedValue([item()] as never);
     render(<FundingChecklist applicationId="app-1" />);
     await screen.findByTestId("item-it-1");
 
-    expect(screen.queryByRole("button", { name: /adjuntar|subir/i })).toBeNull();
-    expect(screen.queryByRole("textbox", { name: /archivo/i })).toBeNull();
     expect(
-      screen.getByText(/el archivo en sí no se guarda aquí/i),
-      "la pantalla no avisa de que sólo registra qué falta",
-    ).toBeDefined();
+      screen.queryByText(/el archivo en sí no se guarda aquí/i),
+      "el aviso de la mitad que faltaba sobrevivió a la mitad que ya está",
+    ).toBeNull();
   });
 });

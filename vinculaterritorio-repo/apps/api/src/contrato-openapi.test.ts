@@ -40,6 +40,11 @@ import { AppModule } from "./app.module";
  * el trinquete se usa y no se ignora:
  *
  *   94  · 05-09-2026, primera medición.
+ *   110 · 06-09-2026: +3 al cerrar los últimos huecos con el API detrás. Dos de
+ *         M13 —subir y descargar el documento de un ítem de checklist, la mitad
+ *         de RF-009 que sólo existía como columna `file_id` sin escribir— y una
+ *         de M06, desligar una parte de un convenio, que la migración 0017 ya
+ *         concedía y no tenía puerta.
  *   107 · 05-09-2026, mismo día: +13 al cerrar cuatro módulos. Seis de M13 para
  *         mantener el catálogo de financiamiento (VT-M13-RF-001/002), sin las
  *         cuales once de sus trece requisitos eran inalcanzables; cuatro de M08
@@ -51,7 +56,7 @@ import { AppModule } from "./app.module";
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 107;
+const DISTANCIA_MAXIMA = 110;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

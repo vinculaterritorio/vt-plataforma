@@ -94,14 +94,25 @@ export const listarInteracciones = async (
 ): Promise<Record<string, unknown>[]> =>
   withTenantContext(tx, ctx, async (t) => {
     const r = await t.query(
-      `SELECT agent_code, provider, model, outcome,
-              count(*)::int                  AS llamadas,
-              sum(total_tokens)::bigint      AS tokens,
-              sum(latency_ms)::bigint        AS latencia_total_ms,
-              max(created_at)                AS ultima
-         FROM ai_interaction
-        GROUP BY agent_code, provider, model, outcome
-        ORDER BY max(created_at) DESC`,
+      // LEFT JOIN, no JOIN: las filas anteriores a 0024 tienen `agent_code`
+      // NULL y tienen que seguir saliendo. Con un JOIN a secas desaparecerían
+      // del agregado y el gasto total mostrado sería MENOR que el real, que es
+      // la peor forma de equivocarse en un registro de consumo.
+      //
+      // El nombre se une aquí y no se copia al front: los once nombres ya
+      // tienen dos copias —la unión de TypeScript y el CHECK del motor— y una
+      // tercera en el navegador se separaría de las otras sin que nada avise.
+      // `ai_agent` no tiene RLS y el rol de la aplicación sólo tiene SELECT
+      // sobre él (comprobado en la base), así que unirlo no abre nada.
+      `SELECT i.agent_code, a.name AS agent_name, i.provider, i.model, i.outcome,
+              count(*)::int                    AS llamadas,
+              sum(i.total_tokens)::bigint      AS tokens,
+              sum(i.latency_ms)::bigint        AS latencia_total_ms,
+              max(i.created_at)                AS ultima
+         FROM ai_interaction i
+         LEFT JOIN ai_agent a ON a.code = i.agent_code
+        GROUP BY i.agent_code, a.name, i.provider, i.model, i.outcome
+        ORDER BY max(i.created_at) DESC`,
     );
     return Array.isArray(r) ? (r as Record<string, unknown>[]) : [];
   });

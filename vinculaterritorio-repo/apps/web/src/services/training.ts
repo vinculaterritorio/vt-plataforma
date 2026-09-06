@@ -87,10 +87,26 @@ export function createGap(input: {
 /**
  * RF-002. La pantalla llevaba desde el principio diciendo «hay que marcarla como
  * del ecosistema» y no había forma de hacerlo: ni esta función ni el endpoint.
- * Sólo sube; retirar una brecha ya compartida no existe todavía.
  */
 export function shareGap(id: string): Promise<TrainingGap> {
   return apiClient.post<TrainingGap>(`/training/gaps/${id}/actions/share`, {});
+}
+
+/**
+ * RF-002 y RF-003, la vuelta atrás. Una decisión que sólo se puede tomar en un
+ * sentido no es una decisión: compartir existía y retirar no.
+ *
+ * `groupingsUndone` es cuántas agrupaciones se deshicieron. Otras
+ * organizaciones habían metido esa brecha en sus grupos, y esos grupos se
+ * armaron porque estaba publicada. Hay que enseñar ese número a quien retira, o
+ * el botón borra en silencio lo que otras construyeron; de QUIÉN eran no se
+ * dice, porque eso sí es suyo.
+ */
+export function withdrawGap(id: string): Promise<TrainingGap & { groupingsUndone: number }> {
+  return apiClient.post<TrainingGap & { groupingsUndone: number }>(
+    `/training/gaps/${id}/actions/withdraw`,
+    {},
+  );
 }
 
 export function listClusters(): Promise<TrainingCluster[]> {

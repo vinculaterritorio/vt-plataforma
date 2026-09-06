@@ -17,7 +17,17 @@
 
 .wrapper {
   display: flex;
-  align-items: center;
+  /*
+   * `stretch` y no `center`: con `center`, el <select> se quedaba en su alto
+   * natural —23 px— dentro de un envoltorio de 40, así que el control que SE VE
+   * era más grande que el que SE PUEDE TOCAR. Un dedo en el borde superior o
+   * inferior daba en el envoltorio y no abría nada.
+   *
+   * Medido con Playwright a 390 px en /capabilities/new: SELECT 358x23, por
+   * debajo de los 24x24 que exige WCAG 2.5.8 (AA, nuevo en la 2.2) y por debajo
+   * de los 44 que el propio sistema fija en `--vt-density-control` para móvil.
+   */
+  align-items: stretch;
   position: relative;
   background: var(--vt-sem-bg-surface);
   border-radius: var(--vt-radius-sm);

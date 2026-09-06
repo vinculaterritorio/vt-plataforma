@@ -216,6 +216,9 @@ export class NeedsController {
     return {
       usage: filas.map((f) => ({
         agentCode: f.agent_code ?? null,
+        // El nombre de ANX-09, unido en la consulta. NULL cuando la fila no
+        // tiene agente: no se inventa un «Desconocido» que nadie escribió.
+        agentName: f.agent_name ?? null,
         provider: f.provider,
         model: f.model,
         outcome: f.outcome,

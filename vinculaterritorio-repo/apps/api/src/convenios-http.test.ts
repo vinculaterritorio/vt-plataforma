@@ -269,6 +269,22 @@ describe("M06: convenios por HTTP", () => {
       (await pedir(`/agreements/${c.id}/projects/${proyectoUnach}`, SID_UNACH, { method: "DELETE" }))
         .status,
     ).toBe(200);
+
+    // Y desligar lo que ya no esta tampoco es un exito silencioso. Era un
+    // DELETE a ciegas que respondia 200 aunque no alcanzara ninguna fila: el
+    // mismo defecto que su gemelo de las partes evita desde que existe, y
+    // dejarlos con respuestas distintas para el mismo caso engana a quien lea
+    // uno de los dos.
+    expect(
+      (await pedir(`/agreements/${c.id}/projects/${proyectoUnach}`, SID_UNACH, { method: "DELETE" }))
+        .status,
+    ).toBe(404);
+
+    // Y un id torcido es 404 y no 500, igual que en las partes.
+    expect(
+      (await pedir(`/agreements/${c.id}/projects/no-soy-un-uuid`, SID_UNACH, { method: "DELETE" }))
+        .status,
+    ).toBe(404);
   });
 
   it("las partes se listan con su nombre (RF-002)", async () => {
@@ -280,6 +296,134 @@ describe("M06: convenios por HTTP", () => {
     expect(res.status).toBe(201);
     const partes = (await res.json()) as { organizationName: string }[];
     expect(partes[0]!.organizationName, "un uuid no lo lee nadie").toBeTruthy();
+  });
+
+  // ---------------------------------------------------------------- RF-002
+  it("una parte relacionada por error se desliga, y sacarla dos veces no es un éxito", async () => {
+    // El mismo argumento que desligar un proyecto: relacionar una parte por
+    // error y no poder deshacerlo dejaría una relación falsa para siempre, y
+    // ahí no hay nada firmado que proteger. 0017 concedió el DELETE sobre
+    // `agreement_organization` por escrito; no había ruta que lo usara.
+    const c = (await (await crear(SID_UNACH, { title: "Parte equivocada" })).json()) as Convenio;
+    expect(
+      (
+        await pedir(`/agreements/${c.id}/organizations`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ organizationId: ORG_AGRICOLA_LAS_VEGAS, role: "adherente" }),
+        })
+      ).status,
+    ).toBe(201);
+
+    const fuera = await pedir(
+      `/agreements/${c.id}/organizations/${ORG_AGRICOLA_LAS_VEGAS}`,
+      SID_UNACH,
+      { method: "DELETE" },
+    );
+    expect(fuera.status, await fuera.clone().text()).toBe(200);
+
+    // Y se fue de verdad de la base, no sólo de la respuesta.
+    const quedan = await migrador.query(
+      `SELECT count(*)::int AS n FROM agreement_organization WHERE agreement_id = $1`,
+      [c.id],
+    );
+    expect((quedan.rows[0] as { n: number }).n).toBe(0);
+    expect(((await (await pedir(`/agreements/${c.id}/organizations`, SID_UNACH)).json()) as
+      unknown[]).length).toBe(0);
+
+    // Sacar lo que ya no está devolvería 200 con un DELETE a ciegas, y quien
+    // llama creería que deshizo algo.
+    const otraVez = await pedir(
+      `/agreements/${c.id}/organizations/${ORG_AGRICOLA_LAS_VEGAS}`,
+      SID_UNACH,
+      { method: "DELETE" },
+    );
+    expect(otraVez.status).toBe(404);
+  });
+
+  it("la parte de un convenio ajeno responde 404, no 403, y no la borra", async () => {
+    // 404 y no 403 por lo mismo que el resto del módulo (B3 §33): un
+    // «prohibido» confirmaría que ese convenio existe. Y el segundo `expect`
+    // es el que importa: un 404 que además borró la fila sería mucho peor que
+    // un 403 honesto.
+    const c = (await (await crear(SID_UNACH, { title: "Con contraparte" })).json()) as Convenio;
+    await pedir(`/agreements/${c.id}/organizations`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ organizationId: ORG_AGRICOLA_LAS_VEGAS, role: "firmante" }),
+    });
+
+    const ajeno = await pedir(
+      `/agreements/${c.id}/organizations/${ORG_AGRICOLA_LAS_VEGAS}`,
+      SID_AGRICOLA,
+      { method: "DELETE" },
+    );
+    expect(ajeno.status).toBe(404);
+
+    const siguen = await migrador.query(
+      `SELECT count(*)::int AS n FROM agreement_organization WHERE agreement_id = $1`,
+      [c.id],
+    );
+    expect((siguen.rows[0] as { n: number }).n, "el 404 no puede haber borrado").toBe(1);
+  });
+
+  it("ni el convenio ni la organización aguantan un id torcido: 404 y no 500", async () => {
+    // Los dos son uuid: «no-soy-un-uuid» revienta en PostgreSQL con «invalid
+    // input syntax» y sale como 500, y que el error cambie según la forma del
+    // id ya dice si existe (B3 §33).
+    //
+    // Los DOS ids, y no sólo el de la organización. Con uno solo, quitar la
+    // llamada a `leerConvenio` de `desligarParte` dejaba los 27 tests en verde:
+    // el 404 lo producía RLS de rebote, porque `agreement_organization` se
+    // filtra por su convenio y el DELETE no alcanzaba ninguna fila. Lo delató
+    // el sabotaje.
+    const c = (await (await crear(SID_UNACH, { title: "Con id torcido" })).json()) as Convenio;
+
+    const orgTorcida = await pedir(
+      `/agreements/${c.id}/organizations/no-soy-un-uuid`,
+      SID_UNACH,
+      { method: "DELETE" },
+    );
+    expect(orgTorcida.status, await orgTorcida.clone().text()).toBe(404);
+
+    const convenioTorcido = await pedir(
+      `/agreements/no-soy-un-uuid/organizations/${ORG_AGRICOLA_LAS_VEGAS}`,
+      SID_UNACH,
+      { method: "DELETE" },
+    );
+    expect(convenioTorcido.status, await convenioTorcido.clone().text()).toBe(404);
+  });
+
+  /**
+   * La decisión: **no se impide quedarse sin ninguna parte**, y este test es su
+   * fundamento medido, no una opinión.
+   *
+   * El congelado (ANX-08 hoja 4) dice «relacionar múltiples organizaciones en un
+   * convenio»: es una capacidad, no una cardinalidad mínima. Y el módulo ya
+   * fabrica convenios con cero partes por dos puertas —registrar y activar—, así
+   * que prohibir la tercera sería impedir llegar a un estado que él mismo
+   * produce, y dejaría clavada para siempre la primera parte que alguien sumó
+   * por error: justo lo que este DELETE viene a arreglar.
+   *
+   * Que «cero partes» no es «convenio sin nadie» lo sostiene `agreement.
+   * organization_id`, que siempre consta y es quien lo gobierna.
+   *
+   * Si el negocio quisiera un mínimo, el sitio no es el servicio: sería un
+   * disparador al pasar a `vigente` y otro al borrar la última —un CHECK no
+   * puede mirar otra tabla—. Nadie ha tomado esa decisión, e inventarla desde el
+   * servicio la dejaría rodeable por SQL directo.
+   */
+  it("un convenio sin ninguna parte se registra y se pone vigente igual (RF-002, RF-003)", async () => {
+    const c = (await (
+      await crear(SID_UNACH, { title: "Convenio sin contrapartes" })
+    ).json()) as Convenio;
+    expect(((await (await pedir(`/agreements/${c.id}/organizations`, SID_UNACH)).json()) as
+      unknown[]).length).toBe(0);
+
+    const act = await pedir(`/agreements/${c.id}/actions/activate`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ validFrom: enDias(-1), validUntil: enDias(90) }),
+    });
+    expect(act.status, await act.clone().text()).toBe(200);
+    expect((await act.json()).effectiveStatus).toBe("vigente");
   });
 
   // ------------------------------------------------------------- defecto 1
