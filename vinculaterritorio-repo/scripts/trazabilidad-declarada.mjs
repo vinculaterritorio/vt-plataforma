@@ -128,15 +128,6 @@ export const SIN_CITAR = [
       "sería teatro; el día que haya índice, el filtro va DELANTE.",
   },
   {
-    id: "VT-SEC-VULN-001",
-    estado: "no está",
-    motivo:
-      "No liberar con vulnerabilidades críticas conocidas. Medido: la puerta no tiene " +
-      "ningún paso de auditoría de dependencias. Es implementable —un paso más con " +
-      "`pnpm audit`— y está en la lista de lo siguiente; se declara y no se improvisa " +
-      "al final de una tanda.",
-  },
-  {
     id: "VT-SEC-IR-001",
     estado: "no está",
     motivo:

@@ -325,6 +325,22 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   paso "fronteras (ADR-001)"          node scripts/check-boundaries.mjs
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
   paso "trazabilidad de la linea base" node scripts/check-trazabilidad.mjs
+  # VT-SEC-VULN-001 (P0): «no liberar V1.0 con vulnerabilidades críticas
+  # conocidas que afecten seguridad o datos». El día que se añadió, la respuesta
+  # era DOS críticas: vitest < 3.2.6, cuyo servidor de UI lee y ejecuta archivos
+  # arbitrarios. `apps/web` ya iba en 3.2.7 y `apps/api` y `packages/ui` se
+  # habían quedado en 2.1.9; unificadas, las 865 pruebas del API y las 138 de
+  # @vt/ui siguen en verde.
+  #
+  # El listón es CRÍTICA porque es lo que dice el requisito. Quedan 20 avisos
+  # —4 bajos, 9 moderados, 7 altos— y ese número se dice aquí para que nadie lea
+  # este paso en verde como «el árbol está limpio».
+  #
+  # Este paso necesita RED, y es el único de la puerta que la necesita. Si no hay
+  # registro, `pnpm audit` sale distinto de cero y la puerta se pone ROJA: no se
+  # salta en silencio. Un control que se desactiva solo cuando no puede
+  # comprobar es peor que no tenerlo.
+  paso "sin vulnerabilidades criticas" pnpm audit --audit-level=critical
   paso "contraste AA"                 node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
   paso "tests, tipos y lint"          npx turbo run test typecheck lint --force
   paso "la suite corrió contra ESTA base" dejo_rastro "$ANTES_DE_LA_SUITE"

@@ -1693,3 +1693,45 @@ se mutilan, y la memoria del proyecto ya lo tiene escrito con la forma correcta
 costó nada porque el archivo dejó de compilar y se vio en el acto; el caso caro
 es el que compila y calla, que es como llegó `\b` a un test de seguridad y lo
 dejó sin poder fallar.
+
+---
+
+# 06-09-2026, undécima parte — el requisito que la puerta no comprobaba estaba incumplido
+
+La décima parte dejó `VT-SEC-VULN-001` declarado como implementable y anotado
+como lo siguiente. Al implementarlo apareció que **el requisito estaba
+incumplido**, y era P0.
+
+## Lo medido
+
+La puerta no tenía ningún paso de auditoría de dependencias. La primera
+ejecución:
+
+    29 vulnerabilidades · 4 bajas | 14 moderadas | 9 altas | 2 CRÍTICAS
+
+Las críticas eran una sola causa: **`vitest` anterior a 3.2.6**, cuyo servidor de
+UI lee y ejecuta archivos arbitrarios. `apps/web` ya iba en 3.2.7 y `apps/api` y
+`packages/ui` se habían quedado en **2.1.9** —el monorepo llevaba media
+migración hecha sin que nadie lo dijera—.
+
+## El arreglo, y lo que costó comprobarlo
+
+Unificadas las tres en 3.2.x: **865 pruebas del API en verde (59 archivos) y 138
+de `@vt/ui` (8 archivos)**, sin tocar una sola prueba. Críticas: cero.
+
+El paso nuevo de la puerta lleva escritas tres decisiones:
+
+- **El listón es «crítica»** porque es lo que dice el requisito, no porque sea
+  cómodo. Quedan **20 avisos** —4 bajos, 9 moderados, 7 altos— y ese número está
+  en el comentario para que nadie lea el verde como «el árbol está limpio».
+- **Es el único paso que necesita red.** Si no la hay, `pnpm audit` sale distinto
+  de cero y la puerta se pone ROJA. Un control que se desactiva solo cuando no
+  puede comprobar es peor que no tenerlo.
+- Probado por los dos lados, que aquí cuesta un ciclo de instalación: con
+  `vitest ^2.1.0` el paso sale **1**; con `^3.2.6`, **0**.
+
+## Cómo queda
+
+    367 requisitos · 173 citados · 25 declarados · 169 sin trazar
+    P0: 64 de 156 citados
+    puerta: 14 pasos, todos en verde, salida real 0
