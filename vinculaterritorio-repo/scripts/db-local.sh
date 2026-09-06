@@ -90,8 +90,13 @@ cmd_migrate() {
 }
 
 cmd_seed() {
+  # db/seed-dev.sql, NO db/seeds/dev.sql. Eran dos seeds distintos y este guion
+  # usaba el equivocado: el de db/seeds/ no tiene las identidades …031/032/033
+  # que usan las pruebas, asi que quien montaba su entorno con el comando
+  # documentado se encontraba la suite del API entera en rojo por una razon que
+  # no tiene nada que ver con el codigo. El fork esta borrado.
   info "Sembrando datos de desarrollo (sintéticos)"
-  psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seeds/dev.sql"
+  psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seed-dev.sql"
 }
 
 cmd_status() {
