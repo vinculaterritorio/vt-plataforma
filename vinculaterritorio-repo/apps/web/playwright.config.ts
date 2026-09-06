@@ -13,6 +13,7 @@ import path from "node:path";
 export default defineConfig({
   testDir: "./e2e",
   testMatch: [
+    "**/accesibilidad.spec.ts",
     "**/vs01-aceptacion.spec.ts",
     "**/pantallas.spec.ts",
     "**/m02-capacidades.spec.ts",

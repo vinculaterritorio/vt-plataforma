@@ -15,3 +15,18 @@ a {
   text-decoration: none;
   transition: color var(--vt-motion-fast) var(--vt-ease-standard);
 }
+
+/*
+ * Un enlace DENTRO de un párrafo lleva subrayado. WCAG 1.4.1: no se puede
+ * distinguir algo sólo por el color, y en un bloque de texto lo único que
+ * separaba al enlace del resto era su color. Fuera de un párrafo —la
+ * navegación, las tarjetas, los enlaces con aspecto de botón— no hace falta:
+ * ahí la posición y la forma ya lo dicen, y por eso la regla no es global.
+ *
+ * axe lo señalaba como `link-in-text-block` en /capabilities y /projects, que
+ * son las dos pantallas cuyo subtítulo lleva un enlace dentro.
+ */
+p a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

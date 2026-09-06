@@ -35,3 +35,28 @@
     padding: var(--vt-space-lg);
   }
 }
+
+/*
+ * Salto al contenido (WCAG 2.4.1). Oculto hasta que se enfoca: quien usa el
+ * ratón no lo necesita, quien usa el teclado lo encuentra en la primera
+ * tabulación. No se usa `display:none` ni `visibility:hidden` a propósito —eso
+ * lo sacaría también del orden de tabulación y dejaría el enlace inalcanzable,
+ * que es la forma habitual de que este control exista y no sirva—.
+ */
+.saltarAlContenido {
+  position: absolute;
+  left: var(--vt-space-md);
+  top: -100%;
+  z-index: 100;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-sem-bg-surface);
+  color: var(--vt-sem-text-link);
+  font-weight: 600;
+  text-decoration: underline;
+  transition: top 120ms ease-out;
+}
+
+.saltarAlContenido:focus-visible {
+  top: var(--vt-space-md);
+}
