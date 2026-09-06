@@ -1858,3 +1858,78 @@ del documento de un ítem de checklist, identificado desde el 05-09.
     188 → 169 → 157 → 146
 
 P0 citados: 59 → 66 en la sesión. Puerta entera en verde, salida real 0.
+
+---
+
+# 06-09-2026, decimoquinta parte — la bitácora llevaba texto libre, y el documento decía que no
+
+Buscando los requisitos de proceso (familia BPM) apareció esto, y es un defecto
+de privacidad con documento que lo desmiente.
+
+## Lo que decía y lo que hacía
+
+`data/privacidad.md` §2, punto 2:
+
+    `audit_event.detail`: contrato de contenido = {ids, códigos, contadores};
+    prohibido texto libre. ✔️ Implementado en CODE-05.
+
+Medido: `challenge.service.ts` escribía en `detail` el **título del desafío**
+(tres veces), la **nota de solicitud de antecedentes**, el **motivo del rechazo**
+y el **del cierre**. Seis sitios, todo texto escrito por una persona, dentro del
+campo que el documento declara seguro «porque sólo contiene IDs».
+
+Y lo que sostenía el ✔️ era una prueba que busca **JWT, correos y secretos por
+patrón**. Eso caza un correo. No caza «rechazado porque Juan Pérez ya presentó lo
+mismo el año pasado», que es exactamente el dato personal que el contrato existe
+para dejar fuera. Un control que mide una forma no mide la propiedad.
+
+## El arreglo, en el motor
+
+Los seis textos **ya vivían en columnas del dominio** —`challenge.info_request` y
+`challenge.closure_reason`—, así que lo de la bitácora era duplicación en el sitio
+prohibido. Quitados, no se pierde nada.
+
+Y la regla la impone ahora la migración **0040**, con un CHECK: **un
+identificador, un código y un contador no llevan espacios; una frase sí**. Es
+tosca a propósito —cualquier cosa más fina se discute caso por caso y acaba
+cediendo— y va en la base porque hay doce sitios que llaman a la bitácora y
+mañana habrá trece.
+
+Suite nueva: **6 de 6 bloques**, y quitando el CHECK caen exactamente los tres
+que protege.
+
+## La tensión que destapó la puerta, y cómo se resuelve
+
+Al correr la puerta cayeron dos pruebas de **`VT-M03-RF-010`**: «el motivo se lee
+entero» y «la clasificación queda con su nombre, no con su uuid». El historial
+servía esos textos **desde `detail`**.
+
+Los dos requisitos son ciertos a la vez, y la salida no es duplicar: **la bitácora
+guarda identificadores y quien lee los resuelve**. El lector junta el motivo desde
+`closure_reason`, la solicitud desde `info_request` y la etiqueta desde
+`capability_taxonomy`. Una consulta por objeto y otra por el vocabulario, no una
+por evento: un historial largo no puede costar decenas de viajes.
+
+Así el texto de una persona está en **un solo sitio** —su columna—, el historial se
+lee igual de entero, y las 42 pruebas HTTP de M03 siguen en verde.
+
+## Cómo queda
+
+    34 migraciones · 61 tablas · 13 suites SQL de ataque
+    puerta entera en verde, salida real 0
+
+## Lo que costó verificarlo, que también es dato
+
+La primera corrida del navegador dio **36 fallos**. No eran del producto: la firma
+era `404` de Next en catorce sitios y 22 minutos de corrida frente a los nueve
+habituales —la caché de `.next` había quedado rota tras la reinstalación de la
+subida de vitest—. Borrada, quedó **1 fallo de 156**.
+
+Y ese uno tampoco: la prueba pasa 3 de 3 aislada y tarda **12,3 s** contra un tope
+de aserción de 5 s, con la máquina encadenando puertas y suites desde hace horas.
+La corrida siguiente dio **156 de 156 con salida 0**, sin tocar una línea.
+
+Queda anotado porque es la tercera vez en el día que un verde tardaba en llegar
+por carga y no por código, y porque el camino honesto fue el mismo las tres:
+medir la corrida aislada, medir el tiempo real contra el tope, y no tocar nada
+hasta saber cuál de los dos fallaba.

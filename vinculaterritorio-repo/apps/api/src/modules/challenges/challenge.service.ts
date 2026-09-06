@@ -232,7 +232,10 @@ export const enviarARevision = async (tx: Tx, ctx: RequestContext, id: string): 
         [id],
       );
       const fila = rows(res)[0]!;
-      await anotar(t, ctx, "ChallengeSubmitted", id, { title: fila.title });
+      // El título es texto de una persona y NO va a la bitácora: el contrato de
+      // `detail` son ids, códigos y contadores (data/privacidad.md §2), y el
+      // `subjectId` ya dice de qué desafío se habla. La migración 0040 lo impone.
+      await anotar(t, ctx, "ChallengeSubmitted", id, {});
       return fila;
     }),
   );
@@ -282,7 +285,7 @@ export const registrarRevision = async (
           [id, ctx.identityId],
         );
         const fila = rows(res)[0]!;
-        await anotar(t, ctx, "ChallengeAdmitted", id, { title: fila.title });
+        await anotar(t, ctx, "ChallengeAdmitted", id, {});
         return fila;
       }
 
@@ -295,7 +298,9 @@ export const registrarRevision = async (
           [id, nota, ctx.identityId],
         );
         const fila = rows(res)[0]!;
-        await anotar(t, ctx, "ChallengeInfoRequested", id, { request: nota });
+        // La nota ya quedó arriba, en `info_request`, que es su sitio. Repetirla
+        // aquí la metía en la bitácora, donde el contrato prohíbe texto libre.
+        await anotar(t, ctx, "ChallengeInfoRequested", id, {});
         return fila;
       }
 
@@ -308,7 +313,8 @@ export const registrarRevision = async (
         [id, ctx.identityId, nota],
       );
       const fila = rows(res)[0]!;
-      await anotar(t, ctx, "ChallengeRejected", id, { reason: nota });
+      // Igual que arriba: el motivo vive en `closure_reason`, no en la bitácora.
+      await anotar(t, ctx, "ChallengeRejected", id, {});
       return fila;
     }),
   );
@@ -331,7 +337,7 @@ export const enviarAMatching = async (tx: Tx, ctx: RequestContext, id: string): 
         [id],
       );
       const fila = rows(res)[0]!;
-      await anotar(t, ctx, "ChallengeSentToMatching", id, { title: fila.title });
+      await anotar(t, ctx, "ChallengeSentToMatching", id, {});
       return fila;
     }),
   );
@@ -362,7 +368,7 @@ export const cerrarDesafio = async (
         [id, ctx.identityId, razon],
       );
       const fila = rows(res)[0]!;
-      await anotar(t, ctx, "ChallengeClosed", id, { reason: razon });
+      await anotar(t, ctx, "ChallengeClosed", id, {});
       return fila;
     }),
   );
@@ -446,7 +452,8 @@ export const clasificar = async (
          VALUES ($1, $2, $3, $4)`,
         [id, taxonomyId, ctx.organizationId, ctx.identityId],
       );
-      await anotar(t, ctx, "ChallengeClassified", id, { code: nodo.code, label: nodo.label });
+      // El código sí es un código; la etiqueta es prosa del catálogo y sobra aquí.
+      await anotar(t, ctx, "ChallengeClassified", id, { code: nodo.code });
       return rows(await t.query(CONSULTA_CLASIFICACION, [id]));
     }),
   );
@@ -481,7 +488,7 @@ export const desclasificar = async (
         id,
         taxonomyId,
       ]);
-      await anotar(t, ctx, "ChallengeUnclassified", id, { code: nodo.code, label: nodo.label });
+      await anotar(t, ctx, "ChallengeUnclassified", id, { code: nodo.code });
       return rows(await t.query(CONSULTA_CLASIFICACION, [id]));
     }),
   );

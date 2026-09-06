@@ -7,6 +7,25 @@
  * vacía, lo que confirmaba que el objeto existía en alguna parte (contra B3 §33).
  *
  * Append-only: aquí no hay más que lectura.
+ *
+ * ─── LA BITÁCORA GUARDA IDENTIFICADORES; ESTE LECTOR LOS RESUELVE ────────────
+ *
+ * `audit_event.detail` sólo admite ids, códigos y contadores —contrato de
+ * `data/privacidad.md` §2, y desde la migración 0040 lo impone un CHECK del
+ * motor—. Pero VT-M03-RF-010 pide que el historial se lea entero, con el motivo
+ * en claro y la clasificación por su nombre y no por su uuid.
+ *
+ * Las dos cosas son ciertas a la vez, y la salida no es duplicar el texto en la
+ * bitácora: es que quien LEE resuelva. El motivo vive en
+ * `challenge.closure_reason`, la solicitud de antecedentes en
+ * `challenge.info_request` y la etiqueta en `capability_taxonomy`, y aquí se
+ * juntan para la respuesta. Así el texto de una persona está en UN solo sitio
+ * —su columna—, y el historial sigue leyéndose sin ir a buscar nada.
+ *
+ * Hasta el 06-09-2026 se hacía al revés: el servicio copiaba el título del
+ * desafío, la nota de antecedentes y los dos motivos dentro de `detail`, en el
+ * campo que el documento de privacidad declara seguro «porque sólo contiene
+ * IDs».
  */
 import { Controller, Get, Param, Req, BadRequestException, NotFoundException } from "@nestjs/common";
 import { Request } from "express";
@@ -114,12 +133,78 @@ export class AuditController {
       needService.listarAuditoria(tx, ctx, subjectType, subjectId),
     );
 
-    return eventos.map((evento) => ({
+    const resuelto = await this.resolverTextos(ctx, subjectType, subjectId, eventos);
+
+    return eventos.map((evento, i) => ({
       eventType: evento.event_type,
       actorDisplayName: evento.actor_name ?? null,
       performedByAi: evento.performed_by_ai,
       occurredAt: evento.occurred_at,
-      detail: evento.detail,
+      detail: { ...(evento.detail as Record<string, unknown>), ...resuelto[i] },
     }));
+  }
+
+  /**
+   * Lo que el texto de cada evento necesita, traído de su columna de dominio.
+   *
+   * Una sola consulta por objeto y otra por el vocabulario, no una por evento:
+   * el historial de un desafío largo tiene decenas de filas y no puede costar
+   * decenas de viajes.
+   */
+  private async resolverTextos(
+    ctx: RequestContext,
+    subjectType: string,
+    subjectId: string,
+    eventos: Array<Record<string, unknown>>,
+  ): Promise<Array<Record<string, unknown>>> {
+    if (subjectType !== "challenge") return eventos.map(() => ({}));
+
+    const codigos = [
+      ...new Set(
+        eventos
+          .map((e) => (e.detail as Record<string, unknown> | null)?.code)
+          .filter((c): c is string => typeof c === "string"),
+      ),
+    ];
+
+    const { desafio, etiquetas } = await enTransaccion((tx) =>
+      withTenantContext(tx, ctx, async (t) => {
+        const filas = (await t.query(
+          `SELECT closure_reason, info_request FROM challenge WHERE id = $1`,
+          [subjectId],
+        )) as Array<Record<string, unknown>>;
+        const nodos =
+          codigos.length === 0
+            ? []
+            : ((await t.query(
+                `SELECT code, label FROM capability_taxonomy WHERE code = ANY($1::text[])`,
+                [codigos],
+              )) as Array<Record<string, unknown>>);
+        return {
+          desafio: (Array.isArray(filas) ? filas[0] : undefined) ?? {},
+          etiquetas: new Map(
+            (Array.isArray(nodos) ? nodos : []).map((n) => [String(n.code), n.label]),
+          ),
+        };
+      }),
+    );
+
+    return eventos.map((e) => {
+      const detail = (e.detail as Record<string, unknown> | null) ?? {};
+      switch (e.event_type) {
+        case "ChallengeClosed":
+        case "ChallengeRejected":
+          return desafio.closure_reason ? { reason: desafio.closure_reason } : {};
+        case "ChallengeInfoRequested":
+          return desafio.info_request ? { request: desafio.info_request } : {};
+        case "ChallengeClassified":
+        case "ChallengeUnclassified": {
+          const label = etiquetas.get(String(detail.code));
+          return label ? { label } : {};
+        }
+        default:
+          return {};
+      }
+    });
   }
 }
