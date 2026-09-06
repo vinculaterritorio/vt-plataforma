@@ -44,6 +44,25 @@
  * Las señales que viven en stdout —los rótulos y los «UPDATE 0»— sí se leen por
  * orden, y eso es seguro: mezclar stderr puede intercalar líneas entre ellas,
  * pero no reordenar stdout consigo mismo.
+ *
+ * ─── Y POR QUÉ ESO NO BASTÓ ────────────────────────────────────────────────
+ *
+ * Localizar por número de línea arregla la ATRIBUCIÓN, pero no salva el número
+ * cuando las dos salidas se entrelazan DENTRO de una línea. `ERROR_MOTOR` está
+ * anclado al principio: si un trozo de stdout aterriza delante de
+ * `psql:<stdin>:64: ERROR:`, la expresión no casa y ese error deja de existir
+ * para el juez —el bloque se reporta como «no fue rechazado por el motor»
+ * cuando el motor sí lo rechazó—.
+ *
+ * Medido dos veces el 06-09-2026, con la misma firma: `m13-preevaluacion` (1
+ * fallo en 10 observaciones) y `m01-sustitucion-del-puesto` (1 en 8), las dos
+ * en verde 5 y 6 veces seguidas al correrlas aisladas, y las dos con el número
+ * de línea del bloque acusado AUSENTE de la lista de errores vistos.
+ *
+ * Por eso este juez acepta ahora la salida de errores POR SEPARADO, en un
+ * archivo: `juzgar-suite-sql.mjs <suite.sql> <archivo-de-stderr>`. Sin
+ * entrelazado no hay línea que corromper. Se conserva el modo de una sola
+ * entrada para usarlo a mano.
  * ────────────────────────────────────────────────────────────────────────────
  *
  * Uso:  psql … -f - < db/tests/m12-….sql 2>&1 | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql
@@ -58,6 +77,8 @@ if (!ruta) {
   process.exit(2);
 }
 const nombre = basename(ruta);
+/** Cuando se pasa, los ERROR se leen de aquí y no de la entrada estándar. */
+const rutaErrores = process.argv[3];
 
 const ROTULO_SQL = /^\s*\\echo\s+'===\s*(?:\(\d+\)\s*)?(.*?)\s*==='/;
 const ROTULO_SALIDA = /^===\s*(?:\(\d+\)\s*)?(.*?)\s*===\s*$/;
@@ -162,8 +183,18 @@ process.stdin.on("end", () => {
     }
     if (enCurso && CERO_FILAS.test(linea.trim())) enCurso.ceroFilas = true;
 
+    if (!rutaErrores) anota(linea);
+  }
+
+  // Con el archivo aparte, los errores se leen de él: sin entrelazado no hay
+  // prefijo `psql:…` que se pueda partir por la mitad.
+  if (rutaErrores) {
+    for (const linea of readFileSync(rutaErrores, "utf8").split(/\r?\n/)) anota(linea);
+  }
+
+  function anota(linea) {
     const error = ERROR_MOTOR.exec(linea);
-    if (!error) continue;
+    if (!error) return;
     vistos.push(Number(error[1]));
     const bloque = paraLinea(Number(error[1]));
     if (!bloque) {

@@ -11,5 +11,9 @@ apps/web/*.log
 **/tsconfig.tsbuildinfo
 .vercel
 
+# La salida de errores de cada suite SQL, que la puerta separa de stdout para
+# que el juez no pierda un número de línea por entrelazado.
+.suite-stderr/
+
 # Salidas de Next con distDir propio (NEXT_DIST_DIR): dos procesos a la vez.
 apps/web/.next-*/

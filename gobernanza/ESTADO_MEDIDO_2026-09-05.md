@@ -1618,3 +1618,78 @@ Lo dicho hasta la octava parte sobre los módulos sigue siendo cierto: los 13
 módulos están completos y sus 16 P0 de catálogo, citados. Lo que cambia es el
 denominador. **La respuesta honesta a «cuánto falta» ya no es «11
 declaraciones»: son 188 requisitos sin trazar, de los que 97 son P0.**
+
+---
+
+# 06-09-2026, décima parte — la familia SEC, y la inestabilidad que ya tenía causa
+
+## Diecinueve requisitos de seguridad, mirados uno por uno
+
+Primera tanda para bajar el trinquete de trazabilidad. **Cuatro estaban hechos y
+sin citar:**
+
+| | |
+|---|---|
+| `VT-SEC-AI-005` (P0) | deshabilitar agente o integración ante incidente: son los dos interruptores de `ai.registry.ts`, `AI_KILL_SWITCH` y `ai_agent.enabled` |
+| `VT-SEC-IAM-002` (P0) | mínimo privilegio: los roles de `0003_roles_rls.sql`, sin superusuario y sin `BYPASSRLS`, más los GRANT por tabla de `0004` |
+| `VT-SEC-SEARCH-001` (P0) | autorización sobre resultados y metadatos de búsqueda: RLS ya lo impone, y estaba escrito en `0020` sin el identificador |
+| `VT-SEC-FILE-001` (P0) | controles sobre archivos cargados: lista blanca de mime con 400, y tope de 10 MiB en el controlador **y** en el CHECK del DDL |
+
+**Las quince restantes, declaradas con su motivo medido.** Casi todas piden algo
+que no es código de esta aplicación: MFA es política del proveedor de identidad
+—medido: no hay una sola línea de MFA en el repositorio—, el cifrado en tránsito
+lo termina el alojamiento, los backups y su restauración necesitan un despliegue
+que no existe, y el acceso de soporte y el break-glass esperan `CR-VT-0001`.
+
+Dos merecen nombre propio:
+
+- **`VT-SEC-AI-002`** —filtros de autorización antes o durante el retrieval— no
+  puede estar todavía: **no hay retrieval**. El adaptador manda el texto de la
+  necesidad del propio tenant y nada más. Un filtro sobre una recuperación que no
+  existe sería teatro.
+- **`VT-SEC-VULN-001`** —no liberar con vulnerabilidades críticas conocidas— **sí
+  es implementable**: la puerta no tiene ningún paso de auditoría de
+  dependencias. Queda declarado y anotado como lo siguiente, en vez de
+  improvisarlo al final de una tanda.
+
+Trinquete: **188 → 169**, con su historial. P0 citados: 59 → 63.
+
+## Y la inestabilidad de las suites SQL, con causa y arreglo
+
+La sexta parte dejó anotada una inestabilidad sin arreglar: `m13-preevaluacion`
+falló 1 de 10 observaciones con un bloque «debe fallar» reportado como no
+rechazado, y no se reprodujo. Se dijo que la sospecha razonable era el `2>&1` de
+la puerta, sin comprobar.
+
+Hoy pasó **lo mismo con `m01-sustitucion-del-puesto`** —1 de 8, verde 5 veces
+seguidas al correrla aislada— y con la **misma firma exacta**: el número de línea
+del bloque acusado, ausente de la lista de errores vistos. Dos casos con la misma
+huella ya no son una anécdota.
+
+**La causa.** El juez localiza los errores por el número que psql pone delante,
+y esa parte estaba bien resuelta desde el 05-09. Lo que no estaba resuelto es que
+la expresión está anclada al principio de línea: cuando las dos salidas se
+entrelazan **dentro** de una línea y un trozo de stdout aterriza delante de
+`psql:<stdin>:64: ERROR:`, la expresión no casa y ese error **deja de existir
+para el juez**. El bloque se reporta como no rechazado cuando el motor sí lo
+rechazó.
+
+**El arreglo:** no juntar las salidas. La puerta escribe stderr en un archivo
+propio por suite y se lo pasa al juez como segundo argumento; sin entrelazado no
+hay línea que corromper. Se conserva el modo de una sola entrada para usarlo a
+mano.
+
+Comprobado por los dos lados: las 12 suites en verde por el camino nuevo, y
+quitando la clave foránea compuesta de la sustitución el juez sigue poniendo en
+rojo los dos bloques que protege, con salida 1.
+
+## Y una lección que volvió a morder en el mismo día
+
+Escribiendo ese arreglo, la expresión `/\r?\n/` llegó al archivo con un salto de
+línea de verdad dentro, y el juez dejó de compilar: `SyntaxError: Invalid regular
+expression`. Es la **tercera vez hoy** que las barras escritas a través del shell
+se mutilan, y la memoria del proyecto ya lo tiene escrito con la forma correcta
+—construir la barra con `String.fromCharCode(92)` y no escribirla nunca—. Aquí no
+costó nada porque el archivo dejó de compilar y se vio en el acto; el caso caro
+es el que compila y calla, que es como llegó `\b` a un test de seguridad y lo
+dejó sin poder fallar.

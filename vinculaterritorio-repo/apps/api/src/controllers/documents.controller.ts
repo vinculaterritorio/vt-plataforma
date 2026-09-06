@@ -55,7 +55,14 @@ import {
   getNeedDocumentContent,
 } from "../db/file-asset.repository";
 
-/** Tope de negocio por archivo (= CHECK size_bytes del DDL 0007). */
+/**
+ * Tope de negocio por archivo (= CHECK size_bytes del DDL 0007).
+ *
+ * Esto y la lista blanca de mime de arriba son **VT-SEC-FILE-001** (P0),
+ * «aplicar controles de seguridad a archivos cargados». El tope está en los DOS
+ * sitios a propósito: aquí para dar un 400 con mensaje, y en el DDL para que no
+ * dependa de que la petición pase por este controlador.
+ */
 const MAX_FILE_BYTES = 10_485_760; // 10 MiB
 /** Corte duro de multer: por encima de esto ni siquiera se bufferiza. */
 const MULTER_HARD_LIMIT = 11 * 1024 * 1024;

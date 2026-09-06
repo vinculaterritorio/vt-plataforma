@@ -48,7 +48,8 @@
 -- búsqueda temática y léxica (RF-005). Resolver RF-006 con un ILIKE y llamarlo
 -- semántico sería declarar cumplido un requisito que no lo está; queda anotado
 -- como pendiente. La mitad difícil de RF-006 —«autorizada»— sí está resuelta de
--- antemano: cualquier búsqueda corre bajo RLS, así que ningún ranking podrá
+-- antemano —y eso es VT-SEC-SEARCH-001 (P0), «aplicar autorización también a
+-- resultados y metadatos de búsqueda»—: cualquier búsqueda corre bajo RLS, así que ningún ranking podrá
 -- devolver un activo que quien pregunta no puede ver.
 --
 -- Visibilidad (RF-004): dos niveles, `institucional` y `ecosistema`, los mismos

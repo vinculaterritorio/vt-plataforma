@@ -1,6 +1,9 @@
 -- 0003_roles_rls.sql
 -- Roles de base de datos y Row Level Security (ADR-042, ADR-043)
 -- Requisitos: VT-SEC-TEN-001, VT-SEC-TEN-004, VT-SEC-ADM-003 (todos P0)
+-- Y VT-SEC-IAM-002 (P0), «mínimo privilegio a usuarios, roles y servicios»: es
+-- la línea de abajo —sin superusuario y sin BYPASSRLS— más los GRANT por tabla
+-- que formaliza 0004. La aplicación no puede evadir sus propias políticas.
 -- Ejecutar como vt_migrator. Las tablas quedan bajo su propiedad, por eso se usa FORCE.
 
 BEGIN;

@@ -63,8 +63,17 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         Se puso en 188 y no en el 180 que yo había estimado, porque 188 es lo
  *         que salió al ejecutarlo. Un tope estimado es un tope que ya empieza
  *         mintiendo.
+ *
+ *   169 · 06-09-2026, la familia SEC entera, mirada una por una. Cuatro estaban
+ *         hechas y sin citar —el kill switch de IA (VT-SEC-AI-005), el mínimo
+ *         privilegio de los roles de base (VT-SEC-IAM-002), la autorización que
+ *         RLS ya impone sobre cualquier búsqueda (VT-SEC-SEARCH-001) y los
+ *         controles sobre archivos subidos, con lista blanca de mime y tope de
+ *         10 MiB en el controlador Y en el DDL (VT-SEC-FILE-001)—. Las otras
+ *         quince, declaradas: MFA, cifrado, backups, break-glass y acceso de
+ *         soporte no son código de esta aplicación, o esperan CR-VT-0001.
  */
-const SIN_TRAZAR_MAXIMO = 188;
+const SIN_TRAZAR_MAXIMO = 169;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(

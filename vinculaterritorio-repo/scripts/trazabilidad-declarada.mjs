@@ -18,6 +18,133 @@
  * `estado` sólo para leer de un vistazo. Lo que manda es el motivo.
  */
 export const SIN_CITAR = [
+  /*
+   * ─── Seguridad de operación (familia SEC) ────────────────────────────────
+   *
+   * Casi todas piden algo que NO es código de esta aplicación: una política del
+   * proveedor de identidad, una opción del alojamiento, o un proceso. Y el
+   * proyecto no tiene despliegue: la rama va 86 commits por delante de
+   * `origin/main` y GitHub Actions no ha corrido nunca. Declararlas «hechas»
+   * porque el proveedor lo haría por nosotros sería exactamente el patrón que
+   * este control existe para impedir.
+   */
+  {
+    id: "VT-SEC-IAM-003",
+    estado: "no es código de esta aplicación",
+    motivo:
+      "Exigir MFA en funciones privilegiadas. La autenticación se delega en OIDC " +
+      "—Auth0 en el despliegue previsto— y el MFA es una política del proveedor de " +
+      "identidad, no del producto: medido, no hay una sola línea de MFA en el código, " +
+      "`auth.service.ts` consume el callback y nada más. Además hace falta decidir QUÉ " +
+      "funciones cuentan como privilegiadas, que es producto.",
+  },
+  {
+    id: "VT-SEC-AUTH-001",
+    estado: "no es código de esta aplicación",
+    motivo: "La misma que VT-SEC-IAM-003, escrita dos veces en el registro.",
+  },
+  {
+    id: "VT-SEC-IAM-004",
+    estado: "parado en una decisión",
+    motivo:
+      "El acceso de soporte de Digital Ventures, excepcional y auditado, es el act-as, " +
+      "y el act-as está parado en `CR-VT-0001` sin firmar. Su historia está en la " +
+      "primera sección de ESTADO_MEDIDO: figuró como verificado meses sin haber " +
+      "funcionado nunca.",
+  },
+  {
+    id: "VT-SEC-ADM-001",
+    estado: "parado en una decisión",
+    motivo: "La misma que VT-SEC-IAM-004, escrita dos veces en el registro.",
+  },
+  {
+    id: "VT-SEC-IAM-007",
+    estado: "no está",
+    motivo:
+      "Recuperación y acceso de emergencia sin romper trazabilidad. No existe ningún " +
+      "camino de acceso de emergencia en el código, y añadirlo antes de decidir el de " +
+      "soporte (CR-VT-0001) sería abrir la puerta ancha antes que la estrecha.",
+  },
+  {
+    id: "VT-SEC-ADM-002",
+    estado: "no está",
+    motivo: "Break-glass. La misma que VT-SEC-IAM-007.",
+  },
+  {
+    id: "VT-SEC-CRYPT-001",
+    estado: "no es código de esta aplicación",
+    motivo:
+      "Cifrar en tránsito. Lo termina la plataforma de alojamiento, y no hay despliegue. " +
+      "Medido en el repositorio: el entorno local corre con `PGSSLMODE=disable` y no hay " +
+      "terminación TLS en ninguna parte del código.",
+  },
+  {
+    id: "VT-SEC-CRYPT-002",
+    estado: "no está",
+    motivo:
+      "Cifrar datos y archivos en reposo según riesgo. El cifrado de disco es del " +
+      "alojamiento; el cifrado por columna NO está: medido, `pgcrypto` no se usa en " +
+      "ninguna de las 33 migraciones. Y «según riesgo» exige decidir qué campos, que " +
+      "es producto con asesoría legal.",
+  },
+  {
+    id: "VT-SEC-BACK-001",
+    estado: "no es código de esta aplicación",
+    motivo:
+      "Backups automáticos. Es configuración del alojamiento de la base, y no hay " +
+      "despliegue. En el repositorio no hay nada de backups, ni debería.",
+  },
+  {
+    id: "VT-SEC-BACK-002",
+    estado: "no es código de esta aplicación",
+    motivo:
+      "Probar la restauración. Ésta es la que de verdad importa de las dos —un backup " +
+      "sin restauración probada es una carpeta—, y por eso mismo no se puede simular: " +
+      "necesita el despliegue real y su base real.",
+  },
+  {
+    id: "VT-SEC-EXP-001",
+    estado: "no está",
+    motivo:
+      "Controlar y auditar exportaciones masivas. Medido: hay descarga de DOCUMENTOS " +
+      "en M13 y M06, que es otra cosa; no existe ninguna exportación masiva, ni por " +
+      "tanto su control. Cuando exista, el control va con ella.",
+  },
+  {
+    id: "VT-SEC-INT-001",
+    estado: "no está",
+    motivo:
+      "Vincular credenciales de integración a ámbitos definidos. Hoy hay UNA integración " +
+      "externa —el proveedor de IA— con una sola clave global. Atarla a ámbitos exige " +
+      "primero que haya ámbitos que distinguir, y eso llega con la segunda integración.",
+  },
+  {
+    id: "VT-SEC-AI-002",
+    estado: "no está, y no puede estar todavía",
+    motivo:
+      "Filtros de autorización antes o durante el retrieval para IA. **No hay retrieval**: " +
+      "el adaptador manda el texto de la necesidad del propio tenant y nada más " +
+      "(contexto mínimo, VT-AI-PRIV-001). Un filtro sobre una recuperación que no existe " +
+      "sería teatro; el día que haya índice, el filtro va DELANTE.",
+  },
+  {
+    id: "VT-SEC-VULN-001",
+    estado: "no está",
+    motivo:
+      "No liberar con vulnerabilidades críticas conocidas. Medido: la puerta no tiene " +
+      "ningún paso de auditoría de dependencias. Es implementable —un paso más con " +
+      "`pnpm audit`— y está en la lista de lo siguiente; se declara y no se improvisa " +
+      "al final de una tanda.",
+  },
+  {
+    id: "VT-SEC-IR-001",
+    estado: "no está",
+    motivo:
+      "Registrar incidentes de seguridad con alcance, impacto, acciones y cierre. No " +
+      "existe registro de incidentes: `audit_event` y `auth_event` registran hechos del " +
+      "producto, no incidentes. Es un proceso con su tabla, y hoy no hay ni una ni otro.",
+  },
+
   {
     id: "VT-M01-RF-007",
     estado: "a medias",

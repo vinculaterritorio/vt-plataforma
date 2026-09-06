@@ -243,8 +243,21 @@ suites_sql() {
       rotas=$((rotas + 1)); echo "   ✗ $nombre: no se pudo clonar $db"; continue
     fi
 
-    if veredicto=$(como_super "$suya" -f - < "$archivo" 2>&1 |
-                   node scripts/juzgar-suite-sql.mjs "$archivo"); then
+    # Las dos salidas de psql van a sitios DISTINTOS, y no juntas por `2>&1`.
+    #
+    # Juntarlas en una tubería las entrelaza, y cuando un trozo de stdout cae
+    # dentro de la línea `psql:<stdin>:64: ERROR: …` el juez deja de reconocer
+    # ese error: reporta que el motor no rechazó lo que sí rechazó. Medido dos
+    # veces el 06-09-2026 —m13 una de cada diez corridas, m01-sustitucion una de
+    # cada ocho—, las dos en verde al correrlas aisladas y las dos con el número
+    # de línea acusado ausente de la lista de errores vistos.
+    #
+    # El archivo va bajo `.suite-stderr/`, ignorado por git, y con el nombre de
+    # la suite: dos suites nunca comparten archivo aunque algo quede colgado.
+    mkdir -p .suite-stderr
+    local errores=".suite-stderr/${nombre%.sql}.err"
+    if veredicto=$(como_super "$suya" -f - < "$archivo" 2> "$errores" |
+                   node scripts/juzgar-suite-sql.mjs "$archivo" "$errores"); then
       echo "   ✓ $veredicto"
     else
       rotas=$((rotas + 1))

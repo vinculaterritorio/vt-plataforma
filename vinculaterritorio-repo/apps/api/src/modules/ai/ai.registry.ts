@@ -1,6 +1,10 @@
 /**
  * Registro de asistentes y kill switch — ADR-006 §1 y §5.
  *
+ * Y **VT-SEC-AI-005** (P0), «permitir deshabilitar agente, modelo, integración
+ * IA o tool ante incidente»: son los dos interruptores de abajo. El requisito de
+ * seguridad y el del ADR piden lo mismo, y por eso el corte no exige desplegar.
+ *
  * ADR-006 exige dos cosas que aquí se cumplen literalmente:
  *  · «ningún agente se invoca si no está registrado y habilitado»;
  *  · «cualquier agente, modelo, integración o tool puede deshabilitarse en caliente».
