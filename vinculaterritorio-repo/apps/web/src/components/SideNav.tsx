@@ -7,7 +7,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
-import { canManageMemberships } from '@/services/roles';
 import styles from './SideNav.module.css';
 
 export function SideNav({
@@ -17,9 +16,7 @@ export function SideNav({
 }) {
   const pathname = usePathname();
   const { session } = useSession();
-  const role = session?.activeContext?.role;
   const platformAdmin = Boolean(session?.platformAdmin);
-  const showMemberships = canManageMemberships(role, platformAdmin);
   const hasTenant = Boolean(
     session?.activeContext?.organizationId || session?.actingOrganization?.organizationId,
   );
@@ -56,15 +53,6 @@ export function SideNav({
             href: '/indicators',
             label: 'Cifras de operación',
             match: (p: string) => p.startsWith('/indicators'),
-          },
-        ]
-      : []),
-    ...(showMemberships
-      ? [
-          {
-            href: '/memberships',
-            label: 'Membresías',
-            match: (p: string) => p.startsWith('/memberships'),
           },
         ]
       : []),

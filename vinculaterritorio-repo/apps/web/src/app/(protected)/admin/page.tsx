@@ -70,8 +70,6 @@ export default function PlatformAdminPage() {
 
       <p className={styles.subtitle}>
         <Link href="/admin/users">Ir al mantenedor de personas</Link>
-        {' · '}
-        <Link href="/memberships">Membresías del contexto activo</Link>
       </p>
 
       {error && (
