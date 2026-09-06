@@ -1,13 +1,12 @@
 /**
- * E2E session fixture — inyecta sesión de prueba real en la BD.
+ * E2E session fixture — inyecta sesión de prueba sin OAuth.
  * Uso: await createMockSession(page, config)
  *
- * Flujo:
- * 1. POST /api/v1/test/session → crea sesión real en la BD, retorna vt_sid
- * 2. Inyecta vt_sid en cookies de la página
- * 3. Los endpoints reales (/session, /contexts, etc.) funcionan normalmente
- *
- * No mockea HTTP; usa sesiones reales (dev mode).
+ * Flujo (dev mode):
+ * 1. POST /api/v1/test/session/register con datos de sesión
+ * 2. Backend almacena en VT_SESSION_CONFIG
+ * 3. Inyecta cookie vt_sid "mock-test-*"
+ * 4. El middleware reconoce "mock-test-*" y devuelve datos del store
  */
 
 import { Page } from "@playwright/test";
@@ -28,16 +27,20 @@ export interface MockSessionConfig {
 }
 
 /**
- * Inyecta sesión de prueba real (mediante endpoint POST /api/v1/test/session).
- * La sesión es válida en la BD: el middleware la reconoce normalmente.
+ * Inyecta sesión de prueba (en memoria, sin BD).
+ * Flujo: POST /test/session/register → inyecta cookie → middleware reconoce "mock-test-*"
  */
 export async function createMockSession(page: Page, config: MockSessionConfig) {
   const API_URL = process.env.API_ORIGIN || "http://localhost:3001";
 
   try {
-    // 1. Crear sesión real en la BD mediante endpoint de testing
-    const createSessionRes = await page.request.post(`${API_URL}/api/v1/test/session`, {
+    // 1. Generar vt_sid único para esta sesión
+    const mockTestId = `mock-test-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+
+    // 2. Registrar sesión en el backend mediante POST /test/session/register
+    const registerRes = await page.request.post(`${API_URL}/api/v1/test/session/register`, {
       data: {
+        vt_sid: mockTestId,
         identityId: config.userId,
         displayName: config.displayName,
         membershipId: config.membershipId,
@@ -46,22 +49,20 @@ export async function createMockSession(page: Page, config: MockSessionConfig) {
       },
     });
 
-    if (!createSessionRes.ok()) {
-      throw new Error(`Failed to create test session: ${createSessionRes.status()}`);
+    if (!registerRes.ok()) {
+      const errorText = await registerRes.text();
+      console.error("Test session register error:", {
+        status: registerRes.status(),
+        body: errorText,
+      });
+      throw new Error(`Failed to register test session: ${registerRes.status()}`);
     }
 
-    const sessionData = await createSessionRes.json();
-    const vt_sid = sessionData.vt_sid;
-
-    if (!vt_sid) {
-      throw new Error("No vt_sid returned from test session endpoint");
-    }
-
-    // 2. Inyectar cookie vt_sid en el contexto de página
+    // 3. Inyectar cookie vt_sid en el contexto de página
     await page.context().addCookies([
       {
         name: "vt_sid",
-        value: vt_sid,
+        value: mockTestId,
         domain: "localhost",
         path: "/",
         httpOnly: true,
@@ -70,8 +71,7 @@ export async function createMockSession(page: Page, config: MockSessionConfig) {
       },
     ]);
 
-    // 3. Los endpoints reales (/api/v1/session, /api/v1/contexts, etc.)
-    //    funcionan normalmente: el middleware reconoce la sesión en la BD.
+    // 4. Sesión lista: el middleware la reconocerá automáticamente
   } catch (error) {
     console.error("createMockSession error:", error);
     throw error;

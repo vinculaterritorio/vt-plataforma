@@ -11,7 +11,7 @@
  */
 
 import { Controller, Post, Body, HttpException, HttpStatus, Inject } from "@nestjs/common";
-import { SessionService } from "@vt/auth";
+import { SessionService, getPool } from "@vt/auth";
 
 @Controller("test")
 export class TestSessionController {
@@ -51,15 +51,32 @@ export class TestSessionController {
     },
   ) {
     try {
+      // Lookup: identityId (OIDC sub) → vt_identity UUID
+      const identityRes = await getPool().query(
+        "SELECT vt_identity_id FROM vt_identity WHERE subject = $1",
+        [body.identityId],
+      );
+
+      if (identityRes.rowCount === 0) {
+        throw new HttpException(
+          `Identity no encontrada: ${body.identityId}. Verifica el corpus de aceptación.`,
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      const vtIdentityId = identityRes.rows[0].vt_identity_id;
+
       // Crear sesión real en la BD (TTL: 8 horas para tests)
-      // identityId debe ser un sub válido de la tabla vt_identity
-      const vt_sid = await this.sessionService.createSession(body.identityId, 8 * 3600);
+      const vt_sid = await this.sessionService.createSession(vtIdentityId, 8 * 3600);
 
       return { vt_sid };
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       console.error("Test session creation failed:", error instanceof Error ? error.message : "unknown");
       throw new HttpException(
-        "No se pudo crear la sesión de prueba. Verifica que identityId sea válido.",
+        "No se pudo crear la sesión de prueba.",
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }

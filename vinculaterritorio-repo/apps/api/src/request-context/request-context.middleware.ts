@@ -4,6 +4,8 @@
  * Usa cls-hooked para aislar contexto por request (compatible con async).
  * T-01: SessionService ÚNICO (@vt/auth), provisto por DI desde AuthModule.
  * La sesión que escribe el login OAuth es la misma que se lee aquí.
+ *
+ * E2E Testing (dev mode): sesiones "mock-test-*" sin lookup en BD.
  */
 import { Injectable, NestMiddleware, Inject } from "@nestjs/common";
 import { Request, Response, NextFunction } from "express";
@@ -14,6 +16,12 @@ import { SessionService, readSessionCookie, type VTSession } from "@vt/auth";
 import { isPlatformAdmin } from "../db/platform-admin.repository";
 
 export const requestContextNamespace = createNamespace<RequestContext>("request-context");
+
+/** E2E test session store (development mode only). */
+export const VT_SESSION_CONFIG = new Map<
+  string,
+  { identityId: string; displayName: string; membershipId?: string; organizationId?: string; role?: string }
+>();
 
 @Injectable()
 export class RequestContextMiddleware implements NestMiddleware {
@@ -51,6 +59,25 @@ export class RequestContextMiddleware implements NestMiddleware {
     if (!sid) {
       attach();
       return;
+    }
+
+    // E2E test session (development mode): "mock-test-*" → skip BD lookup
+    if (process.env.NODE_ENV === "development" && sid.startsWith("mock-test-")) {
+      const testData = VT_SESSION_CONFIG.get(sid);
+      if (testData) {
+        const now = Date.now();
+        const mockSession: VTSession = {
+          identityId: testData.identityId,
+          displayName: testData.displayName,
+          membershipId: testData.membershipId,
+          organizationId: testData.organizationId,
+          role: testData.role,
+          createdAt: now,
+          expiresAt: now + 8 * 3600 * 1000, // 8 horas
+        };
+        attach(mockSession, false);
+        return;
+      }
     }
 
     this.sessionService

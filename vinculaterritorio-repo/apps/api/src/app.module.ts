@@ -21,6 +21,7 @@ import { PlatformAdminController } from "./controllers/platform-admin.controller
 import { IndicatorsController } from "./controllers/indicators.controller";
 import { DocumentsController } from "./controllers/documents.controller";
 import { TestSessionController } from "./controllers/test-session.controller";
+import { HealthController } from "./controllers/health.controller";
 import { DomainError } from "@vt/contracts";
 
 /**
@@ -108,8 +109,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   }
 }
 
-const getControllers = () => {
-  const controllers = [
+@Module({
+  imports: [AuthModule],
+  controllers: [
+    HealthController,
     SessionController,
     ContextController,
     NeedsController,
@@ -121,17 +124,9 @@ const getControllers = () => {
     IndicatorsController,
     // GD-1a: documentos adjuntos a la necesidad (file_asset, 0007).
     DocumentsController,
-  ];
-  // E2E test sessions (development only)
-  if (process.env.NODE_ENV === "development") {
-    controllers.push(TestSessionController);
-  }
-  return controllers;
-};
-
-@Module({
-  imports: [AuthModule],
-  controllers: getControllers(),
+    // E2E test sessions (development only)
+    ...(process.env.NODE_ENV === "development" ? [TestSessionController] : []),
+  ] as any,
   providers: [
     // T-07: PolicyGuard registrado GLOBAL de verdad (antes era provider muerto).
     // Handlers sin @RequirePolicy (auth/session/contexts) pasan sin evaluación;

@@ -11,6 +11,7 @@ info:
 servers:
   - url: /api/v1
 tags:
+  - {name: health, description: "Monitoreo de infraestructura — sin autenticación"}
   - {name: session, description: S-001/S-002}
   - {name: context, description: S-003}
   - {name: needs, description: S-005/S-006/S-007}
@@ -19,6 +20,21 @@ tags:
   - {name: admin, description: "R-2 membresías de la org del contexto (membership.manage) y C-16 capacidad de plataforma (platform.admin). NO es un 4º membership.role."}
   - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-conteos). PROPUESTA. No es warehouse M10."}
 paths:
+  /health:
+    get:
+      tags: [health]
+      summary: Estado de la API (sin autenticación) — usado por alertas Vercel
+      responses:
+        "200":
+          description: API healthy
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HealthResponse"}
+        "503":
+          description: API unhealthy (BD no disponible)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HealthResponse"}
   /auth/providers:
     get:
       tags: [session]
@@ -431,10 +447,21 @@ components:
             code:
               type: string
               description: Estable, no depende del texto (B3 §31)
-              enum: [VT_AUTH_REQUIRED, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND]
+              enum: [VT_AUTH_REQUIRED, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND, VT_SERVICE_UNAVAILABLE]
             message: {type: string, description: "Sin stack traces, SQL ni rutas internas (B3 §32)"}
             correlationId: {type: string}
             details: {type: array, items: {type: object}}
+    HealthResponse:
+      type: object
+      required: [status, database, uptime, version, timestamp]
+      description: Estado de la API para monitoreo (sin autenticación)
+      properties:
+        status: {type: string, enum: [healthy, degraded, unhealthy]}
+        database: {type: string, enum: [connected, error]}
+        uptime: {type: integer, minimum: 0, description: "Segundos desde el inicio del proceso"}
+        version: {type: string, description: "Versión de la API"}
+        timestamp: {type: string, format: date-time}
+        details: {type: string, description: "Información adicional de diagnóstico (opcional)"}
     Session:
       type: object
       required: [identityId, displayName]

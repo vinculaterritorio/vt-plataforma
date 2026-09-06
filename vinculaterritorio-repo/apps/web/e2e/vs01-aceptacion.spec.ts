@@ -6,7 +6,7 @@
  * Simula tres personas del corpus de aceptación (OIDC sub: google-oauth2|*).
  */
 import { test, expect, type Page } from "@playwright/test";
-import { createMockSession, switchMockSession } from "./fixtures/mock-session";
+import { createMockSession } from "./fixtures/mock-session";
 
 const TITLE_FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
 const TITLE_MIEL = "Trazabilidad de origen en miel";
@@ -47,7 +47,7 @@ async function loginAs(page: Page, config: typeof MARIA_CONFIG) {
 }
 
 test.describe("T-QA UI matriz por rol", () => {
-  test("María UnACh: ve frambuesa, no registra; estructura el borrador existente", async ({
+  test("María UnACh: ve frambuesa, estructura y convierte a desafío (S-003/S-005/S-006/S-007)", async ({
     page,
   }) => {
     await loginAs(page, MARIA_CONFIG);
@@ -58,12 +58,36 @@ test.describe("T-QA UI matriz por rol", () => {
     await expect(page.getByText("Compartible con ST")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Registrar necesidad" })).toHaveCount(0);
 
+    // S-003 (contexto) + S-005 (need visible)
     await page.getByRole("link", { name: TITLE_FRAMBUESA }).first().click();
+    await expect(page.getByRole("heading", { name: TITLE_FRAMBUESA })).toBeVisible();
+
+    // S-006 (IA estructuración)
     await expect(page.getByRole("button", { name: "Ayúdame a estructurar" })).toBeVisible();
     await page.getByRole("button", { name: "Ayúdame a estructurar" }).click();
     await expect(page.getByText("Síntesis del problema")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Aplicar" }).first().click();
     await expect(page.getByRole("status").filter({ hasText: "Sugerencia aplicada" })).toBeVisible();
+
+    // S-007 (conversión a desafío)
+    // El botón "Convertir a desafío" debe estar visible tras aplicar IA
+    await expect(page.getByRole("button", { name: /convertir|crear desafío/i })).toBeVisible(
+      { timeout: 5_000 }
+    );
+    await page.getByRole("button", { name: /convertir|crear desafío/i }).click();
+
+    // Modal de confirmación
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("button", { name: /confirmar|aceptar|sí/i }).click();
+
+    // Verifica conversión: la need pasa a status=converted
+    await expect(
+      page.getByText(/convertido a desafío|desafío creado|challenge created/i)
+    ).toBeVisible({ timeout: 10_000 });
+
+    // Navega a /challenges para verificar el desafío fue creado
+    await page.goto("/challenges");
+    await expect(page.getByRole("link", { name: TITLE_FRAMBUESA }).first()).toBeVisible();
   });
 
   test("Rodrigo: Agrícola Las Vegas — registra necesidad; guardar no publica", async ({ page }) => {

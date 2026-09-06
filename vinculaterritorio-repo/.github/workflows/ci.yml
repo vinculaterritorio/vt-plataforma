@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  # Verify and test
+  test:
+    name: Test & Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: vt_test
+          POSTGRES_USER: vt_migrator
+          POSTGRES_PASSWORD: vt_password_test
+          POSTGRES_INITDB_ARGS: "--auth=trust"
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: '9.12.0'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run linter
+        run: pnpm lint
+
+      - name: Run TypeScript type check
+        run: pnpm typecheck
+
+      - name: Run tests
+        run: pnpm test
+        env:
+          DATABASE_URL: postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
+          DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
+          NODE_ENV: test
+          VT_AI_PROVIDER: mock
+          AUTH0_DOMAIN: https://test.auth0.com
+          AUTH0_CLIENT_ID: test_client_id
+          AUTH0_CLIENT_SECRET: test_client_secret
+          APP_BASE_URL: http://localhost:3000
+          AUTH_DEV_LOGIN: true
+          NEXT_PUBLIC_API_BASE: http://localhost:3001/api/v1
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+      - name: Run boundary checks
+        run: pnpm run boundaries
+
+      - name: Run contrast checks
+        run: pnpm run check:contrast
+
+      - name: Validate OpenAPI specification
+        run: |
+          if [ -f "../specs/001-vs01/contracts/openapi.yaml" ]; then
+            npm install -g @apidevtools/swagger-cli
+            swagger-cli validate ../specs/001-vs01/contracts/openapi.yaml
+          else
+            echo "OpenAPI spec not found at ../specs/001-vs01/contracts/openapi.yaml"
+            echo "Skipping OpenAPI validation (specs directory is optional in CI)"
+          fi
+
+  # Build verification
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: '9.12.0'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build all packages
+        run: pnpm build
+        env:
+          NODE_ENV: production
+          NEXT_PUBLIC_API_BASE: http://localhost:3001/api/v1
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          AUTH0_DOMAIN: https://test.auth0.com
+          AUTH0_CLIENT_ID: test_client_id
+          AUTH0_CLIENT_SECRET: test_client_secret
+          APP_BASE_URL: http://localhost:3000
+
+  # Deploy to Vercel (main branch only)
+  deploy:
+    name: Deploy to Vercel
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Vercel
+        uses: vercel/action@v6
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          production: true

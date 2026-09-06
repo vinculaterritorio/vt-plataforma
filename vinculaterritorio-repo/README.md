@@ -69,3 +69,54 @@ pnpm dev      # base de datos + API (3001) + frontend (3000)
 
 Entra por <http://localhost:3000>. Detalle, roles de base de datos y diferencias con el
 stack rector: [`docs/entorno-local.md`](docs/entorno-local.md).
+
+## CI/CD — GitHub Actions
+
+Cada push a `main` o `dev` ejecuta automáticamente:
+
+1. **Test & Verify** — linter, type checks, tests unitarios e integración, boundary checks, contrast validation
+2. **Build** — construcción de todos los paquetes
+3. **Deploy to Vercel** — solo en `main` cuando los tests pasan
+
+### Configuración de secrets
+
+Para que el deployment a Vercel funcione, configura en GitHub:
+
+```bash
+gh secret set VERCEL_TOKEN --body "<token>"
+gh secret set VERCEL_ORG_ID --body "<org-id>"
+gh secret set VERCEL_PROJECT_ID --body "<project-id>"
+```
+
+Obtén los valores:
+- `VERCEL_TOKEN`: crea en https://vercel.com/account/tokens
+- `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID`: ejecuta `vercel link` localmente, están en `.vercel/project.json`
+
+### Verificaciones que deben pasar
+
+Antes de mergear a `main`:
+
+- ✅ `pnpm test` (todos los tests pasan)
+- ✅ `pnpm run boundaries` (no hay violaciones de módulos)
+- ✅ `pnpm run check:contrast` (39/39 contraste AA)
+- ✅ `swagger-cli validate` (OpenAPI spec es válida)
+
+Estas verificaciones se ejecutan automáticamente en el CI. Para correr localmente:
+
+```bash
+pnpm test
+pnpm run boundaries
+pnpm run check:contrast
+npm install -g @apidevtools/swagger-cli
+swagger-cli validate ../specs/001-vs01/contracts/openapi.yaml
+```
+
+### Branch protection
+
+Proteger `main` requiere que CI pase antes de mergear:
+
+```bash
+gh api -X PUT repos/<owner>/<repo>/branches/main/protection \
+  -F required_status_checks.strict=true \
+  -F required_status_checks.contexts='["test / Test & Verify","build / Build"]'
+```
