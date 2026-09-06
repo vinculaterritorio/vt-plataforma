@@ -72,6 +72,23 @@ export function NeedsList({ status, canRegister = false }: NeedsListProps) {
 
   return (
     <div className={styles.list}>
+      {/*
+        La misma acción que ofrece el estado vacío, también con la lista llena.
+        `canRegister` se calculaba en la página y sólo se consumía en la rama
+        vacía: en cuanto había UNA necesidad, la pantalla «Necesidades» se
+        quedaba sin ningún sitio por donde registrar la siguiente, y el
+        representante empresarial —el único rol que puede— tenía que saberse el
+        atajo por «Mi trabajo». El primer eslabón de la cadena no puede depender
+        de eso. Medido el 05-09-2026 con la sesión de Rodrigo en /needs: siete
+        filas y ni un enlace a /needs/new.
+      */}
+      {canRegister && (
+        <p className={styles.toolbar}>
+          <Link href="/needs/new" className={styles.cta}>
+            Registrar necesidad
+          </Link>
+        </p>
+      )}
       <table className={styles.table}>
         <thead>
           <tr>

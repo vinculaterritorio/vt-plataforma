@@ -92,6 +92,43 @@ lineasSql.forEach((linea, i) => {
   bloques.push(bloque);
 });
 
+/**
+ * La expectativa NO siempre está en el rótulo.
+ *
+ * Medido el 06-09-2026 sobre las diez suites: 114 bloques, y este juez sólo
+ * evaluaba 70. Los otros 44 imprimían números que nadie comparaba, y un número
+ * impreso no es una aserción. El caso que lo destapó: sustituyendo la política
+ * de aislamiento de `meeting` por `USING(true)`, el bloque «(16) RLS: desde
+ * Agrícola no se ve nada de esto» sacaba 1 reunión, 2 participantes y 2 actas
+ * ajenas —el texto íntegro de las actas de otra organización— y el juez decía
+ * «8 de 8 bloques», exit 0.
+ *
+ * La causa es que hay dos convenciones y sólo se leía una. Unas suites ponen la
+ * expectativa en el título —«=== (3) DEBE FALLAR: … ==='»— y otras la ponen en
+ * la línea siguiente, como anotación: «^ debe fallar: M-01 es de plataforma».
+ * Las dos son legibles; leer sólo la primera fue el error.
+ *
+ * Lo que sigue sin poder juzgarse es el bloque que anota un valor esperado en
+ * prosa —«^ 0: un borrador es de su organización y de nadie más»—: eso exige
+ * comparar la salida de la consulta, y ahí el juez se calla y lo CUENTA, en vez
+ * de dar por bueno lo que no miró.
+ */
+const ANOTACION = /^\s*\\echo\s+'\s*\^?\s*(.*)'/;
+for (const bloque of bloques) {
+  if (/DEBE\s+(FALLAR|PASAR)/i.test(bloque.titulo)) {
+    bloque.expectativa = bloque.titulo;
+    continue;
+  }
+  const cuerpo = lineasSql.slice(bloque.desde, bloque.hasta === Infinity ? undefined : bloque.hasta - 1);
+  for (const linea of cuerpo) {
+    const m = ANOTACION.exec(linea);
+    if (m && /debe\s+(fallar|pasar)/i.test(m[1])) {
+      bloque.expectativa = m[1];
+      break;
+    }
+  }
+}
+
 const paraLinea = (n) => bloques.find((b) => n >= b.desde && n < b.hasta);
 
 // ── Las señales salen de la SALIDA ───────────────────────────────────────────
@@ -148,7 +185,8 @@ process.stdin.on("end", () => {
   }
 
   // Camino 2: la suite rotula bloques (las otras nueve).
-  const rotulados = bloques.filter((b) => /DEBE\s+(FALLAR|PASAR)/i.test(b.titulo));
+  const rotulados = bloques.filter((b) => b.expectativa);
+  const ciegos = bloques.filter((b) => !b.expectativa);
   if (rotulados.length === 0) {
     return informar(
       [...problemas, "no imprimió ni un veredicto ni un bloque rotulado: no se puede juzgar"],
@@ -158,8 +196,8 @@ process.stdin.on("end", () => {
 
   let bien = 0;
   for (const bloque of rotulados) {
-    const enSilencio = /EN\s+SILENCIO/i.test(bloque.titulo);
-    const debeFallar = /DEBE\s+FALLAR/i.test(bloque.titulo) && !enSilencio;
+    const enSilencio = /EN\s+SILENCIO/i.test(bloque.expectativa);
+    const debeFallar = /DEBE\s+FALLAR/i.test(bloque.expectativa) && !enSilencio;
 
     if (enSilencio) {
       if (bloque.errores.length > 0) {
@@ -186,7 +224,13 @@ process.stdin.on("end", () => {
     } else bien += 1;
   }
 
-  informar(problemas, `${bien} de ${rotulados.length} bloques`);
+  // Los bloques que este juez no sabe juzgar se CUENTAN. Callarlos es como
+  // pasaron desapercibidos 44 de 114 durante todo un dia: la cifra «8 de 8» se
+  // lee como «la suite entera» y era la mitad.
+  const resumen =
+    `${bien} de ${rotulados.length} bloques` +
+    (ciegos.length ? ` · ${ciegos.length} sin expectativa legible` : "");
+  informar(problemas, resumen);
 });
 
 function informar(problemas, resumen) {

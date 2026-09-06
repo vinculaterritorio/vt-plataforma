@@ -35,6 +35,13 @@ export interface MatchCandidate {
   status: string;
   shortlistedAt: string | null;
   discardedReason: string | null;
+  /**
+   * La ÚLTIMA invitación de este candidato, si hubo alguna. Puede haber varias
+   * —la que venció y la que se envió después, RF-010— y el API se queda con la
+   * última: es la única que sigue significando algo. Sin el id, la pantalla ve
+   * el estado pero no puede actuar: la ruta de respuesta va por identificador.
+   */
+  invitationId: string | null;
   invitationStatus: string | null;
   invitationExpiresAt: string | null;
   createdAt: string;

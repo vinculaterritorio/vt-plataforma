@@ -77,7 +77,7 @@ function patronesDelConfig(): string[] {
   return [...bloque[1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
 }
 
-/** `**​/x.spec.ts` → `x.spec.ts`. */
+/** Quita el prefijo de glob del patron: deja solo el nombre del archivo. */
 const nombreDelPatron = (p: string) => p.replace(/^\*\*\//, "");
 
 describe("los specs de navegador están todos declarados", () => {

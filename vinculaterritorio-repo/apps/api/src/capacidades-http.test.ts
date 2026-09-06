@@ -185,6 +185,23 @@ describe("M02: capacidades por HTTP", () => {
     ).json()) as Capacidad;
     expect(desdeDentro.ownedByMe).toBe(true);
     expect(desdeDentro.personName).toBeTruthy();
+
+    // Y por el LISTADO, que es la única puerta que usa la pantalla: el detalle
+    // por id no lo llama nadie desde el navegador, así que comprobar sólo ahí
+    // dejaría sin cubrir el camino real.
+    const listaFuera = (await (
+      await pedir("/capabilities", SID_UNACH)
+    ).json()) as Capacidad[];
+    const enLaLista = listaFuera.find((c) => c.id === suya.id)!;
+    expect(enLaLista, "la compartida tiene que estar en la lista").toBeTruthy();
+    expect(enLaLista.personName).toBeNull();
+    expect(enLaLista.personId).toBeUndefined();
+    expect(JSON.stringify(listaFuera)).not.toMatch(/Rodrigo/i);
+
+    const listaDentro = (await (
+      await pedir("/capabilities", SID_AGRICOLA)
+    ).json()) as Capacidad[];
+    expect(listaDentro.find((c) => c.id === suya.id)!.personName).toBeTruthy();
   });
 
   it("no se valida ni se comparte una capacidad ajena, aunque se vea (RF-005)", async () => {
@@ -280,8 +297,145 @@ describe("M02: capacidades por HTTP", () => {
     expect(viva.rows[0].t, "la tabla sigue ahí").toBe("capability");
   });
 
+  it("el texto de la caja es texto, no un patrón (RF-003)", async () => {
+    // Medido el 05-09-2026: `?q=%` devolvía la tabla entera, porque `%` es el
+    // comodín de ILIKE y llegaba sin escapar. Quien busque «100%» no está
+    // pidiendo «todo».
+    await crear(SID_UNACH, { subjectType: "organizacion", title: "Rendimiento del 100% en secado" });
+
+    const comodin = await pedir("/capabilities?q=%25", SID_UNACH);
+    expect(comodin.status).toBe(200);
+    const conPorcentaje = (await comodin.json()) as Capacidad[];
+    // Un `%` busca un `%`: sólo salen las que lo llevan escrito.
+    expect(conPorcentaje.length, "algo tiene que salir, o no probaría nada").toBeGreaterThan(0);
+    expect(
+      conPorcentaje.every((c) => `${c.title} ${c.description ?? ""}`.includes("%")),
+      `el comodín listó filas sin «%»: ${conPorcentaje.map((c) => c.title).join(" | ")}`,
+    ).toBe(true);
+
+    // El lado que debe pasar, o esto se cumpliría no encontrando nunca nada.
+    const literal = await pedir(`/capabilities?q=${encodeURIComponent("100% en secado")}`, SID_UNACH);
+    const halladas = (await literal.json()) as Capacidad[];
+    expect(halladas.map((c) => c.title)).toContain("Rendimiento del 100% en secado");
+  });
+
+  it("«sólo las mías» deja fuera lo compartido por otros (RF-003)", async () => {
+    const ajena = (await (
+      await crear(SID_AGRICOLA, { subjectType: "organizacion", title: "Compartida para el filtro" })
+    ).json()) as Capacidad;
+    await pedir(`/capabilities/${ajena.id}/visibility`, SID_AGRICOLA, {
+      method: "PATCH",
+      body: JSON.stringify({ visibility: "ecosistema" }),
+    });
+
+    // Sin el filtro está —es el motivo de existir del módulo—…
+    const todas = (await (await pedir("/capabilities", SID_UNACH)).json()) as Capacidad[];
+    expect(todas.map((c) => c.id)).toContain(ajena.id);
+    // …y con el filtro no está ninguna que no sea de la casa.
+    const mias = (await (await pedir("/capabilities?onlyMine=true", SID_UNACH)).json()) as Capacidad[];
+    expect(mias.map((c) => c.id)).not.toContain(ajena.id);
+    expect(mias.every((c) => c.ownedByMe), "ninguna ajena se cuela").toBe(true);
+    expect(mias.length, "y no es que devuelva la lista vacía").toBeGreaterThan(0);
+  });
+
   it("sin contexto activo el guard deniega antes de tocar dominio", async () => {
     const res = await pedir("/capabilities", SID_SIN_CONTEXTO);
     expect(res.status).toBe(403);
+  });
+
+  it("un id malformado responde como uno ajeno: 404 y sin texto del driver", async () => {
+    // Medido el 05-09-2026: los tres daban 500 VT_INTERNAL_ERROR con «invalid
+    // input syntax for type uuid» en el log. Dos problemas en uno: la forma del
+    // id cambiaba la respuesta —así se distingue lo que existe de lo que no,
+    // contra B3 §33— y el 500 le dice al cliente «vuelve luego» sobre algo que
+    // no va a mejorar nunca.
+    const rutas: [string, RequestInit][] = [
+      ["/capabilities/no-es-uuid", {}],
+      [
+        "/capabilities/no-es-uuid/validation",
+        { method: "PATCH", body: JSON.stringify({ status: "validada" }) },
+      ],
+      [
+        "/capabilities/no-es-uuid/visibility",
+        { method: "PATCH", body: JSON.stringify({ visibility: "ecosistema" }) },
+      ],
+    ];
+    for (const [ruta, init] of rutas) {
+      const res = await pedir(ruta, SID_UNACH, init);
+      const cuerpo = await res.text();
+      expect(res.status, ruta).toBe(404);
+      expect(cuerpo, ruta).not.toMatch(/invalid input syntax|22P02/i);
+    }
+  });
+
+  it("un taxonomyId que no es uuid es 400, no 500 (RF-003)", async () => {
+    const res = await pedir("/capabilities?taxonomyId=no-es-uuid", SID_UNACH);
+    expect(res.status).toBe(400);
+    expect(await res.text()).not.toMatch(/invalid input syntax|22P02/i);
+  });
+
+  it("clasificar con una categoría inexistente es 400, no 500 (RF-002)", async () => {
+    // El FK reventaba con «violates foreign key constraint
+    // capability_taxonomy_id_fkey»: un 500 y, en el log, el nombre de la
+    // restricción.
+    const res = await crear(SID_UNACH, {
+      subjectType: "organizacion",
+      title: "Con categoría fantasma",
+      taxonomyId: "11111111-1111-4111-8111-111111111111",
+    });
+    expect(res.status).toBe(400);
+    expect(await res.text()).not.toMatch(/foreign key|fkey/i);
+  });
+
+  it("RF-006, lado de escritura: la persona tiene que ser de la organización activa", async () => {
+    // El recorte de lectura mira `capability.organization_id`. Sin esta
+    // comprobación, la escritura lo esquiva entero: basta apuntar a la persona
+    // de OTRA organización para que la fila sea propia —`ownedByMe: true`— y el
+    // nombre, que es CL-2, salga en la respuesta. Medido el 05-09-2026: 201 con
+    // "personName":"Rodrigo Pérez" y su uuid.
+    const ajena = (
+      await migrador.sinTenant(
+        `SELECT p.id FROM person p
+           JOIN vt_identity vi ON vi.person_id = p.id
+          WHERE vi.id = $1`,
+        [RODRIGO_VT_IDENTITY],
+      )
+    ).rows[0] as { id: string };
+    const propia = (
+      await migrador.sinTenant(
+        `SELECT p.id FROM person p
+           JOIN vt_identity vi ON vi.person_id = p.id
+          WHERE vi.id = $1`,
+        [MARIA_VT_IDENTITY],
+      )
+    ).rows[0] as { id: string };
+    expect(ajena?.id && propia?.id, "el test necesita las dos personas").toBeTruthy();
+
+    // El lado que debe fallar.
+    const res = await crear(SID_UNACH, {
+      subjectType: "persona",
+      subjectPersonId: ajena.id,
+      title: "Persona que no es de aquí",
+    });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(await res.json()), "ni de rebote").not.toMatch(/Rodrigo/i);
+
+    // Una persona que no existe responde IGUAL: la forma del error no puede
+    // decir si el uuid corresponde a alguien.
+    const fantasma = await crear(SID_UNACH, {
+      subjectType: "persona",
+      subjectPersonId: "22222222-2222-4222-8222-222222222222",
+      title: "Persona inexistente",
+    });
+    expect(fantasma.status).toBe(400);
+
+    // Y el lado que debe pasar, o la regla se cumpliría prohibiéndolo todo.
+    const buena = await crear(SID_UNACH, {
+      subjectType: "persona",
+      subjectPersonId: propia.id,
+      title: "Persona de la casa",
+    });
+    expect(buena.status).toBe(201);
+    expect(((await buena.json()) as Capacidad).personName).toBeTruthy();
   });
 });

@@ -7,6 +7,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Button, Input, Textarea } from '@vt/ui';
 import {
   applySuggestion,
@@ -53,6 +54,17 @@ export default function NeedDetailPage() {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [documents, setDocuments] = useState<NeedDocument[]>([]);
   const [uploading, setUploading] = useState(false);
+  /**
+   * El desafío que acaba de nacer de esta necesidad.
+   *
+   * `convertNeedToChallenge` devuelve el desafío entero —con su id— y la
+   * pantalla lo tiraba: decía «Desafío creado en borrador» y, como la necesidad
+   * pasaba a `converted`, el stepper desaparecía y no quedaba ni un enlace.
+   * Para seguir la cadena había que irse a «Desafíos» y adivinar cuál de ellos
+   * era. El desafío sí enlaza de vuelta a su necesidad de origen; faltaba el
+   * camino de ida, que es justo el que recorre la demo.
+   */
+  const [desafioCreado, setDesafioCreado] = useState<{ id: string; title: string } | null>(null);
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
@@ -234,6 +246,14 @@ export default function NeedDetailPage() {
       {notice && (
         <p className={styles.notice} role="status">
           {notice}
+        </p>
+      )}
+      {desafioCreado && (
+        <p className={styles.notice}>
+          Sigue aquí:{' '}
+          <Link href={`/challenges/${desafioCreado.id}`}>
+            {desafioCreado.title || 'el desafío recién creado'}
+          </Link>
         </p>
       )}
 
@@ -466,7 +486,8 @@ export default function NeedDetailPage() {
                 setConverting(true);
                 setError(null);
                 try {
-                  await convertNeedToChallenge(need.id, input);
+                  const creado = await convertNeedToChallenge(need.id, input);
+                  setDesafioCreado({ id: creado.id, title: creado.title });
                   await reload();
                   setNotice(
                     'Desafío creado en borrador. No está publicado. La necesidad quedó convertida.',

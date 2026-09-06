@@ -22,9 +22,9 @@ import {
 const ctx: RequestContext = {
   requestId: "req-1",
   correlationId: "corr-1",
-  identityId: "id-maria",
+  identityId: "31313131-0000-4000-8000-000000000031",
   membershipId: "m-1",
-  organizationId: "org-A",
+  organizationId: "aaaaaaaa-0000-4000-8000-00000000000a",
   role: "gestor_institucional",
   scope: [],
 };
@@ -47,7 +47,7 @@ function fakeTx(responder: (sql: string) => unknown[]) {
 const base = (over: (sql: string) => unknown[] | null = () => null) => (sql: string) => {
   const propio = over(sql);
   if (propio !== null) return propio;
-  return [{ id: "cap-1", organization_id: "org-A" }];
+  return [{ id: "11111111-1111-4111-8111-111111111111", organization_id: "aaaaaaaa-0000-4000-8000-00000000000a" }];
 };
 
 describe("crear capacidad (RF-001)", () => {
@@ -60,7 +60,7 @@ describe("crear capacidad (RF-001)", () => {
     } as never);
 
     const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO capability"))!;
-    expect(ins.params[0]).toBe("org-A");
+    expect(ins.params[0]).toBe("aaaaaaaa-0000-4000-8000-00000000000a");
     expect(ins.params).not.toContain("org-INTRUSA");
   });
 
@@ -114,18 +114,18 @@ describe("crear capacidad (RF-001)", () => {
 
 describe("RF-006: el nombre de la persona no cruza la organización", () => {
   const ajena = {
-    id: "cap-2",
-    organization_id: "org-B",
+    id: "22222222-2222-4222-8222-222222222222",
+    organization_id: "bbbbbbbb-0000-4000-8000-00000000000b",
     subject_type: "persona",
-    subject_person_id: "p-9",
+    subject_person_id: "49494949-0000-4000-8000-000000000049",
     full_name: "Rodrigo Pérez",
     title: "Manejo de cadena de frío",
   };
   const propia = {
-    id: "cap-1",
-    organization_id: "org-A",
+    id: "11111111-1111-4111-8111-111111111111",
+    organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
     subject_type: "persona",
-    subject_person_id: "p-1",
+    subject_person_id: "41414141-0000-4000-8000-000000000041",
     full_name: "María Fuentes",
     title: "Diseño de procesos",
   };
@@ -136,7 +136,7 @@ describe("RF-006: el nombre de la persona no cruza la organización", () => {
     // directorio de personas identificadas de otras instituciones.
     const tx = fakeTx(() => [ajena]);
     const filas = await buscarCapacidades(tx, ctx, {});
-    const cruzada = filas.find((f) => f.id === "cap-2")!;
+    const cruzada = filas.find((f) => f.id === "22222222-2222-4222-8222-222222222222")!;
 
     expect(cruzada.title).toBe("Manejo de cadena de frío");
     expect(cruzada.personName, "el nombre no cruza").toBeNull();
@@ -154,7 +154,7 @@ describe("RF-006: el nombre de la persona no cruza la organización", () => {
 
   it("una capacidad de organización ajena no inventa persona", async () => {
     const tx = fakeTx(() => [
-      { id: "c", organization_id: "org-B", subject_type: "organizacion", title: "T" },
+      { id: "c", organization_id: "bbbbbbbb-0000-4000-8000-00000000000b", subject_type: "organizacion", title: "T" },
     ]);
     const filas = await buscarCapacidades(tx, ctx, {});
     expect(filas[0]!.personName).toBeNull();
@@ -163,8 +163,8 @@ describe("RF-006: el nombre de la persona no cruza la organización", () => {
   it("marca qué filas son de fuera, para que la pantalla no las confunda", async () => {
     const tx = fakeTx(() => [propia, ajena]);
     const filas = await buscarCapacidades(tx, ctx, {});
-    expect(filas.find((f) => f.id === "cap-1")!.ownedByMe).toBe(true);
-    expect(filas.find((f) => f.id === "cap-2")!.ownedByMe).toBe(false);
+    expect(filas.find((f) => f.id === "11111111-1111-4111-8111-111111111111")!.ownedByMe).toBe(true);
+    expect(filas.find((f) => f.id === "22222222-2222-4222-8222-222222222222")!.ownedByMe).toBe(false);
   });
 });
 
@@ -192,7 +192,7 @@ describe("búsqueda estructurada (RF-003)", () => {
     await buscarCapacidades(tx, ctx, { onlyMine: true });
     const sel = tx.calls.find((c) => c.sql.includes("FROM capability"))!;
     expect(sel.sql).toContain("organization_id = ");
-    expect(sel.params).toContain("org-A");
+    expect(sel.params).toContain("aaaaaaaa-0000-4000-8000-00000000000a");
   });
 });
 
@@ -200,13 +200,13 @@ describe("validación (RF-005)", () => {
   it("validar deja constancia de quién y cuándo", async () => {
     const tx = fakeTx(base((sql) =>
       /FROM capability\b/.test(sql)
-        ? [{ id: "cap-1", organization_id: "org-A", validation_status: "declarada" }]
+        ? [{ id: "11111111-1111-4111-8111-111111111111", organization_id: "aaaaaaaa-0000-4000-8000-00000000000a", validation_status: "declarada" }]
         : null,
     ));
-    await validarCapacidad(tx, ctx, "cap-1", "validada");
+    await validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "validada");
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
     expect(upd.sql).toContain("validated_at");
-    expect(upd.params).toContain("id-maria");
+    expect(upd.params).toContain("31313131-0000-4000-8000-000000000031");
   });
 
   it("no se valida la capacidad de otra organización, aunque se vea", async () => {
@@ -214,19 +214,19 @@ describe("validación (RF-005)", () => {
     // ninguna fila y el servicio devolvería «éxito» sobre nada.
     const tx = fakeTx(base((sql) =>
       /FROM capability\b/.test(sql)
-        ? [{ id: "cap-2", organization_id: "org-B", validation_status: "declarada" }]
+        ? [{ id: "22222222-2222-4222-8222-222222222222", organization_id: "bbbbbbbb-0000-4000-8000-00000000000b", validation_status: "declarada" }]
         : null,
     ));
-    await expect(validarCapacidad(tx, ctx, "cap-2", "validada")).rejects.toMatchObject({
+    await expect(validarCapacidad(tx, ctx, "22222222-2222-4222-8222-222222222222", "validada")).rejects.toMatchObject({
       code: "VT_NOT_FOUND",
     });
   });
 
   it("un estado inventado es 400", async () => {
     const tx = fakeTx(base((sql) =>
-      /FROM capability\b/.test(sql) ? [{ id: "cap-1", organization_id: "org-A" }] : null,
+      /FROM capability\b/.test(sql) ? [{ id: "11111111-1111-4111-8111-111111111111", organization_id: "aaaaaaaa-0000-4000-8000-00000000000a" }] : null,
     ));
-    await expect(validarCapacidad(tx, ctx, "cap-1", "casi")).rejects.toMatchObject({
+    await expect(validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "casi")).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
     expect(ESTADOS_DE_VALIDACION).toContain("rechazada");
@@ -236,9 +236,9 @@ describe("validación (RF-005)", () => {
 describe("visibilidad (RF-007)", () => {
   it("compartir con el ecosistema es un cambio explícito", async () => {
     const tx = fakeTx(base((sql) =>
-      /FROM capability\b/.test(sql) ? [{ id: "cap-1", organization_id: "org-A" }] : null,
+      /FROM capability\b/.test(sql) ? [{ id: "11111111-1111-4111-8111-111111111111", organization_id: "aaaaaaaa-0000-4000-8000-00000000000a" }] : null,
     ));
-    await cambiarVisibilidad(tx, ctx, "cap-1", "ecosistema");
+    await cambiarVisibilidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "ecosistema");
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
     expect(upd.params).toContain("ecosistema");
   });
@@ -248,20 +248,20 @@ describe("visibilidad (RF-007)", () => {
     // `organization.ecosystem_id` es una columna sin tabla y nula en todas las
     // filas. Un 400 mudo haría pensar en una errata.
     const tx = fakeTx(base((sql) =>
-      /FROM capability\b/.test(sql) ? [{ id: "cap-1", organization_id: "org-A" }] : null,
+      /FROM capability\b/.test(sql) ? [{ id: "11111111-1111-4111-8111-111111111111", organization_id: "aaaaaaaa-0000-4000-8000-00000000000a" }] : null,
     ));
-    await expect(cambiarVisibilidad(tx, ctx, "cap-1", "regional")).rejects.toMatchObject({
+    await expect(cambiarVisibilidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "regional")).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
-    await expect(cambiarVisibilidad(tx, ctx, "cap-1", "regional")).rejects.toThrow(/región/i);
+    await expect(cambiarVisibilidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "regional")).rejects.toThrow(/región/i);
     expect(VISIBILIDADES).toEqual(["institucional", "ecosistema"]);
   });
 
   it("no se cambia la visibilidad de una capacidad ajena", async () => {
     const tx = fakeTx(base((sql) =>
-      /FROM capability\b/.test(sql) ? [{ id: "cap-2", organization_id: "org-B" }] : null,
+      /FROM capability\b/.test(sql) ? [{ id: "22222222-2222-4222-8222-222222222222", organization_id: "bbbbbbbb-0000-4000-8000-00000000000b" }] : null,
     ));
-    await expect(cambiarVisibilidad(tx, ctx, "cap-2", "institucional")).rejects.toMatchObject({
+    await expect(cambiarVisibilidad(tx, ctx, "22222222-2222-4222-8222-222222222222", "institucional")).rejects.toMatchObject({
       code: "VT_NOT_FOUND",
     });
   });

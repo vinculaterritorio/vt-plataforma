@@ -10,15 +10,22 @@
  *  - Cuando `personName` llega en `null` en una fila ajena, NO se pinta un
  *    hueco. No es un dato que falte: es el recorte de RF-006 —el nombre de una
  *    persona es CL-2— y un «—» invitaría a alguien a «arreglarlo».
+ *
+ * Y las acciones (RF-005, RF-007) SÓLO aparecen en las filas propias. No es
+ * cosmética: el API responde 404 sobre una capacidad ajena —se ve y no se
+ * toca—, así que un botón puesto en todas las filas sería un botón que sobre la
+ * mitad de ellas siempre falla, sin decir por qué.
  */
 
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Checkbox, Input, Select } from '@vt/ui';
+import { Button, Checkbox, Input, Select } from '@vt/ui';
 import {
   searchCapabilities,
   listTaxonomy,
+  setValidationStatus,
+  setVisibility,
   type Capability,
   type TaxonomyNode,
 } from '@/services/capabilities';
@@ -55,9 +62,33 @@ export function CapabilitiesSearch() {
 
   const [q, setQ] = useState('');
   const [taxonomyId, setTaxonomyId] = useState('');
-  const [validationStatus, setValidationStatus] = useState('');
+  const [validationStatus, setValidationStatusFiltro] = useState('');
   const [subjectType, setSubjectType] = useState('');
   const [onlyMine, setOnlyMine] = useState(false);
+
+  /** Qué fila está esperando respuesta, para no dejar pulsar dos veces. */
+  const [ocupada, setOcupada] = useState<string | null>(null);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
+
+  /**
+   * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
+   * respuesta trae el estado real —el sello de validación entre otras cosas— y
+   * pintar lo pedido haría que un cambio a medias se viera completo.
+   */
+  const aplicar = async (id: string, accion: () => Promise<Capability>) => {
+    setOcupada(id);
+    setErrorAccion(null);
+    try {
+      const actualizada = await accion();
+      setRows((previas) => previas.map((c) => (c.id === id ? actualizada : c)));
+    } catch (err) {
+      setErrorAccion(
+        err instanceof Error ? err.message : 'No se pudo aplicar el cambio. Intenta de nuevo.',
+      );
+    } finally {
+      setOcupada(null);
+    }
+  };
 
   useEffect(() => {
     // Puede estar vacía —nace así— y puede fallar sin que la búsqueda deje de
@@ -141,6 +172,7 @@ export function CapabilitiesSearch() {
             <th scope="col">De quién</th>
             <th scope="col">Institución</th>
             <th scope="col">Validación</th>
+            <th scope="col">Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -170,6 +202,46 @@ export function CapabilitiesSearch() {
                     {' '}
                     · {capabilityVisibilityLabel(c.visibility)}
                   </span>
+                )}
+              </td>
+              <td data-label="Acciones">
+                {/* Nada sobre lo ajeno, ni siquiera deshabilitado: no es que
+                    falte permiso hoy, es que esa fila no es de esta casa. */}
+                {c.ownedByMe && (
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      disabled={ocupada === c.id}
+                      onClick={() =>
+                        aplicar(c.id, () =>
+                          setValidationStatus(
+                            c.id,
+                            c.validationStatus === 'validada' ? 'declarada' : 'validada',
+                          ),
+                        )
+                      }
+                    >
+                      {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
+                    </Button>{' '}
+                    <Button
+                      variant="tertiary"
+                      size="compact"
+                      disabled={ocupada === c.id}
+                      onClick={() =>
+                        aplicar(c.id, () =>
+                          setVisibility(
+                            c.id,
+                            c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
+                          ),
+                        )
+                      }
+                    >
+                      {c.visibility === 'ecosistema'
+                        ? 'Reservar a mi institución'
+                        : 'Compartir con el ecosistema'}
+                    </Button>
+                  </>
                 )}
               </td>
             </tr>
@@ -209,7 +281,7 @@ export function CapabilitiesSearch() {
           label="Validación"
           size="compact"
           value={validationStatus}
-          onChange={(e) => setValidationStatus(e.target.value)}
+          onChange={(e) => setValidationStatusFiltro(e.target.value)}
           options={[
             { value: '', label: 'Cualquiera' },
             ...CAPABILITY_VALIDATION_STATUSES.map((s) => ({
@@ -238,6 +310,11 @@ export function CapabilitiesSearch() {
           onChange={(e) => setOnlyMine(e.target.checked)}
         />
       </div>
+      {errorAccion && (
+        <div className={styles.error} role="alert">
+          {errorAccion}
+        </div>
+      )}
       {cuerpo}
     </div>
   );

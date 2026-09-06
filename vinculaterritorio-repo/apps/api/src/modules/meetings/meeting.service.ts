@@ -27,6 +27,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { isUuid } from "../../db/membership.repository";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -93,12 +94,68 @@ const noEncontrada = (que: string): never => {
   throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.`);
 };
 
-/** Reunión de la organización activa, o 404. */
+/**
+ * ------------------------------------------------------------------- RF-007
+ *
+ * **`visibility` impone un límite o no debería existir.**
+ *
+ * RLS separa organizaciones y nada más: `organization_id = vt_current_org()`.
+ * Con eso, una reunión marcada 'participantes' la leía —acta incluida—
+ * cualquier colega de la organización que no hubiera estado en ella. Medido el
+ * 05-09-2026 con dos cuentas de UnACh.
+ *
+ * La migración 0013 ya había nombrado este error y jurado no repetirlo: «Ese
+ * error ya está en el repositorio y conviene nombrarlo: `need.visibility` y
+ * `challenge.visibility` […] la política RLS de ambas tablas ignora el campo
+ * por completo. Hoy son decoración. **Aquí no.**» Y 0016 lo repitió.
+ *
+ * Quién alcanza una reunión reservada: quien la registró y quien figura como
+ * participante con su membresía. Nadie más de la organización.
+ *
+ * Los `external_label` no entran porque no son cuentas: no hay a quién dejar
+ * pasar. Y el registrador entra siempre porque, si no, se puede crear una
+ * reunión y perderla en el mismo gesto.
+ *
+ * No va en RLS —donde estaría mejor— porque la política tendría que leer
+ * `vt.identity_id`, que hoy no se fija en la sesión de base de datos: sólo se
+ * fija la organización. Cambiarlo es tocar `withTenantContext`, que es de
+ * todos. Queda anotado.
+ */
+const alcanzable = (alias: string, ident: number) => `(
+    ${alias}.visibility <> 'participantes'
+    OR ${alias}.created_by = $${ident}
+    OR EXISTS (SELECT 1
+                 FROM meeting_participant mp
+                 JOIN membership mb ON mb.id = mp.membership_id
+                WHERE mp.meeting_id = ${alias}.id
+                  AND mb.vt_identity_id = $${ident})
+  )`;
+
+/**
+ * Reunión de la organización activa y alcanzable por quien pregunta, o 404.
+ *
+ * El `isUuid` no es cosmético. `WHERE id = $1` con algo que no es uuid revienta
+ * en PostgreSQL —«invalid input syntax for type uuid»— y sale como 500, de modo
+ * que la respuesta cambia según la FORMA del identificador y deja de ser
+ * indistinguible de la de una reunión ajena. Mismo corte que `leerConvenio` de
+ * M06.
+ */
 const exigirReunion = async (t: Tx, ctx: RequestContext, id: string): Promise<Row> => {
-  const fila = rows(await t.query(`SELECT * FROM meeting WHERE id = $1`, [id]))[0];
+  if (!isUuid(id)) noEncontrada("Esa reunión");
+  const fila = rows(
+    await t.query(`SELECT m.* FROM meeting m WHERE m.id = $1 AND ${alcanzable("m", 2)}`, [
+      id,
+      ctx.identityId,
+    ]),
+  )[0];
   if (!fila || String(fila.organization_id) !== ctx.organizationId) noEncontrada("Esa reunión");
   return fila!;
 };
+
+/** El código que PostgreSQL usa para una violación de restricción UNIQUE. */
+const UNICIDAD_VIOLADA = "23505";
+const codigoDeError = (e: unknown): string =>
+  typeof e === "object" && e !== null && "code" in e ? String((e as { code: unknown }).code) : "";
 
 /** RF-001 y RF-002. */
 export const crearReunion = async (
@@ -114,6 +171,11 @@ export const crearReunion = async (
       // después, y ordenar el historial por `created_at` pondría el acta tardía
       // después de cosas que ocurrieron más tarde que la reunión.
       validacion("La reunión necesita la fecha en que se celebró.");
+    }
+    // Y que sea una fecha. Sin esto llegaba cruda al INSERT y el rechazo de
+    // PostgreSQL salía como 500: la única validación que faltaba de las cinco.
+    if (Number.isNaN(new Date(String(input.heldAt)).getTime())) {
+      validacion("La fecha en que se celebró la reunión no se entiende.");
     }
 
     const modality = input.modality ?? "presencial";
@@ -134,6 +196,9 @@ export const crearReunion = async (
       if (!tabla) {
         validacion(`Tipo de objeto inválido. Válidos: ${TIPOS_DE_SUJETO.join(", ")}.`);
       }
+      // Un id con forma de basura no llega al SELECT: allí sería un 500 y no un
+      // 404, y la diferencia delata qué identificadores tienen forma válida.
+      if (!isUuid(String(input.subjectId))) noEncontrada("Ese objeto");
       // Aquí NO hay clave foránea que ayude: la relación es polimórfica. Y
       // aunque la hubiera, las comprobaciones de integridad de PostgreSQL no
       // atraviesan RLS. La comprobación está aquí o no está.
@@ -228,6 +293,7 @@ export const agregarParticipante = async (
     if (tieneMembresia) {
       // Se lee SIN filtro de tenant —`membership` no tiene RLS— y por eso hay
       // que comprobar a mano que ya era alcanzable. Ver EL CONTROL.
+      if (!isUuid(String(input.membershipId))) noEncontrada("Esa membresía");
       const membresia = rows(
         await t.query(`SELECT organization_id FROM membership WHERE id = $1`, [
           input.membershipId,
@@ -244,20 +310,34 @@ export const agregarParticipante = async (
       }
     }
 
-    const fila = rows(
-      await t.query(
-        `INSERT INTO meeting_participant (meeting_id, membership_id, external_label, role, attended)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING *`,
-        [
-          meetingId,
-          input.membershipId ?? null,
-          tieneMembresia ? null : etiqueta,
-          role,
-          input.attended ?? true,
-        ],
-      ),
-    )[0];
+    // `meeting_participant_unico` impide anotar dos veces a la misma persona, y
+    // quien minuta hace justo eso porque no ve si ya la había anotado. Sin este
+    // catch la violación subía cruda y salía como 500.
+    let fila: Row | undefined;
+    try {
+      fila = rows(
+        await t.query(
+          `INSERT INTO meeting_participant (meeting_id, membership_id, external_label, role, attended)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING *`,
+          [
+            meetingId,
+            input.membershipId ?? null,
+            tieneMembresia ? null : etiqueta,
+            role,
+            input.attended ?? true,
+          ],
+        ),
+      )[0];
+    } catch (error) {
+      if (codigoDeError(error) === UNICIDAD_VIOLADA) {
+        throw new DomainError(
+          ErrorCodes.CONFLICT,
+          "Esa persona ya está anotada en esta reunión.",
+        );
+      }
+      throw error;
+    }
     return fila!;
   });
 
@@ -350,12 +430,19 @@ export const cerrarAcuerdo = async (
         `Estado inválido para cerrar. Válidos: ${ESTADOS_DE_ACUERDO.filter((e) => e !== "abierto").join(", ")}.`,
       );
     }
+    if (!isUuid(agreementId)) noEncontrada("Ese acuerdo");
     const actual = rows(
       await t.query(`SELECT * FROM meeting_agreement WHERE id = $1`, [agreementId]),
     )[0];
     if (!actual || String(actual.organization_id) !== ctx.organizationId) {
       noEncontrada("Ese acuerdo");
     }
+    // El acuerdo se localiza por SU id, así que sin esto la reunión reservada
+    // tenía una puerta de atrás: quien conociera el uuid del acuerdo lo cerraba
+    // sin poder ver la reunión de la que salió. «Aunque conozca su
+    // identificador» es el caso rector de ADR-003.
+    await exigirReunion(t, ctx, String(actual!.meeting_id ?? ""));
+
     if (actual!.status !== "abierto") {
       throw new DomainError(ErrorCodes.CONFLICT, "Ese acuerdo ya está cerrado.");
     }
@@ -430,17 +517,26 @@ export const listarReuniones = async (
   filtros: { subjectType?: string | undefined; subjectId?: string | undefined } = {},
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
-    const params: unknown[] = [];
+    // $1 es siempre la identidad: el filtro de RF-007 va en TODA la lista, con
+    // sujeto o sin él.
+    const params: unknown[] = [ctx.identityId];
     let donde = "";
     if (filtros.subjectType && filtros.subjectId) {
       if (!TABLA_DE_SUJETO[filtros.subjectType]) {
         validacion(`Tipo de objeto inválido. Válidos: ${TIPOS_DE_SUJETO.join(", ")}.`);
       }
+      // Un filtro con un id mal formado no es un error del sistema: es una
+      // consulta que no puede casar con nada. Devolver la lista vacía es lo
+      // correcto; dejarlo llegar al `=` de PostgreSQL era un 500.
+      if (!isUuid(filtros.subjectId)) return [];
       params.push(filtros.subjectType, filtros.subjectId);
-      donde = ` WHERE subject_type = $1 AND subject_id = $2`;
+      donde = ` AND m.subject_type = $2 AND m.subject_id = $3`;
     }
     return rows(
-      await t.query(`SELECT * FROM meeting${donde} ORDER BY held_at DESC`, params),
+      await t.query(
+        `SELECT m.* FROM meeting m WHERE ${alcanzable("m", 1)}${donde} ORDER BY m.held_at DESC`,
+        params,
+      ),
     );
   });
 

@@ -97,7 +97,12 @@ crear_base() {
   # que el entorno sea de un solo comando, igual que en scripts/db-local.sh.
   admin -tAc "SELECT 1 FROM pg_roles WHERE rolname='vt_migrator'" | grep -q 1 ||
     admin -qc "CREATE ROLE vt_migrator LOGIN CREATEROLE PASSWORD '$CLAVE_APP'" || return 1
+  # Echar a quien quede colgado antes de borrar: `DROP DATABASE` falla con
+  # «is being accessed by other users», igual que CREATE ... TEMPLATE. Son bases
+  # de usar y tirar que crea este mismo guion.
   for db in "$BASE" "$BASE_MODULOS" "$BASE_TENANTS"; do
+    admin -qc "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+                WHERE datname = '$db' AND pid <> pg_backend_pid()" >/dev/null 2>&1
     admin -qc "DROP DATABASE IF EXISTS $db" || return 1
   done
   admin -qc "CREATE DATABASE $BASE OWNER vt_migrator"
@@ -151,6 +156,20 @@ preparar_bases_de_suites() {
   # una razón que no tiene nada que ver con el código.
   en "$BASE" -q -f - < db/seed-dev.sql || return 1
 
+  # Y el catálogo de indicadores, que vive aparte y NADIE aplicaba.
+  #
+  # Sin él, `db/tests/m10-ambito-y-firma.sql` era vacua de cabo a rabo: sus
+  # INSERT son `INSERT ... SELECT ... FROM indicator_definition WHERE code =
+  # 'M-01'`, y sin definiciones eso es `INSERT 0 0`. Ni un bloque «DEBE FALLAR»
+  # era rechazado —no había fila que rechazar— y el lado que debe pasar tampoco
+  # insertaba nada. La suite que guarda la regla del módulo, «firmar un
+  # indicador es un acto con persona y hora», no medía nada. Se vio al enseñar
+  # al juez a leer la segunda convención de rótulos.
+  #
+  # Las trece entran como PROPUESTAS y ninguna firmada, que es lo que dice el
+  # propio archivo: firmar es un acto de una persona con nombre y fecha.
+  como_super "$BASE" -v ON_ERROR_STOP=1 -q -f - < db/seeds/indicadores-propuestos.sql || return 1
+
   # Clon DESPUÉS de sembrar: las nueve suites de módulo usan los identificadores
   # del seed de desarrollo. Va en base aparte para que sus inserciones —que son
   # ataques deliberados— no queden en la base contra la que corre la suite de la
@@ -189,6 +208,16 @@ suites_sql() {
     # nada del producto.
     local suya="${BASE}_$(echo "$nombre" | tr -cd 'a-z0-9')"
     admin -qc "DROP DATABASE IF EXISTS $suya" >/dev/null 2>&1
+    # `CREATE DATABASE ... TEMPLATE` falla si alguien sigue conectado al molde,
+    # y el error es «source database is being accessed by other users». Medido:
+    # con procesos de otros agentes colgando de la base, la puerta se ponia roja
+    # una de cada cuatro veces por un motivo que no tiene nada que ver con el
+    # producto. Un CI que falla uno de cada cuatro ensena a ignorarlo.
+    #
+    # Estas bases son de usar y tirar y las crea este mismo guion, asi que echar
+    # a quien quede colgado no le quita el trabajo a nadie.
+    admin -qc "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+                WHERE datname = '$db' AND pid <> pg_backend_pid()" >/dev/null 2>&1
     if ! admin -qc "CREATE DATABASE $suya TEMPLATE $db OWNER vt_migrator" >/dev/null 2>&1; then
       rotas=$((rotas + 1)); echo "   ✗ $nombre: no se pudo clonar $db"; continue
     fi

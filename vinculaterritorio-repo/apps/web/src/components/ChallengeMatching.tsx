@@ -25,6 +25,7 @@ import {
   shortlistCandidate,
   discardCandidate,
   inviteCandidate,
+  respondInvitation,
   expireOverdueInvitations,
   type MatchCandidate,
   type CompatibleCapability,
@@ -41,6 +42,14 @@ import propio from './ChallengeMatching.module.css';
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
 
+/**
+ * Una invitación cerrada sin acuerdo. Volver a invitar entonces es RF-010
+ * —«volver a matching sin aceptación suficiente»— y es lo que el propio API
+ * pide al rechazar una respuesta tardía: «si sigue interesando, envía una
+ * nueva». `aceptada` no está: a quien ya aceptó no se le vuelve a invitar.
+ */
+const SE_PUEDE_REINVITAR = ['expirada', 'rechazada'];
+
 export function ChallengeMatching({ challengeId }: { challengeId: string }) {
   const [candidatos, setCandidatos] = useState<MatchCandidate[]>([]);
   const [compatibles, setCompatibles] = useState<CompatibleCapability[]>([]);
@@ -50,6 +59,13 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
   const [busqueda, setBusqueda] = useState('');
   const [proponiendo, setProponiendo] = useState<string | null>(null);
   const [fundamento, setFundamento] = useState('');
+  // Hay una acción en vuelo. Sin esto, un DOBLE CLIC en «Invitar a colaborar»
+  // mandaba dos invitaciones —medido en el navegador el 05-09-2026, dos filas
+  // con 16 ms de diferencia— y el candidato salía duplicado en la lista. El API
+  // ahora responde 409 a la segunda, pero un botón que se puede pulsar dos
+  // veces para una acción que sólo tiene sentido una es un defecto de la
+  // pantalla y se arregla en la pantalla.
+  const [enVuelo, setEnVuelo] = useState(false);
 
   const recargar = useCallback(async () => {
     setCandidatos(await listCandidates(challengeId));
@@ -77,6 +93,10 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
   }, [recargar]);
 
   const accion = async (fn: () => Promise<unknown>, exito: string) => {
+    // El `disabled` de los botones ya lo impide; esta guarda cubre el clic que
+    // llega en el mismo tick, antes de que React repinte.
+    if (enVuelo) return;
+    setEnVuelo(true);
     setError(null);
     setAviso(null);
     try {
@@ -87,6 +107,8 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
       // El mensaje del API explica la regla —«ponlo primero en la lista
       // corta»— mejor de lo que puede hacerlo esta pantalla.
       setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
+    } finally {
+      setEnVuelo(false);
     }
   };
 
@@ -150,6 +172,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   <>
                     <Button
                       variant="secondary"
+                      disabled={enVuelo}
                       onClick={() =>
                         accion(
                           () => shortlistCandidate(c.id),
@@ -161,6 +184,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                     </Button>
                     <Button
                       variant="tertiary"
+                      disabled={enVuelo}
                       onClick={() => {
                         const motivo = window.prompt(
                           'Por qué se descarta. Queda en el registro y permite revisarlo después.',
@@ -178,6 +202,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                 {c.status === 'en_shortlist' && !c.invitationStatus && (
                   <Button
                     variant="secondary"
+                    disabled={enVuelo}
                     onClick={() =>
                       accion(() => inviteCandidate(c.id), 'Invitación enviada.')
                     }
@@ -185,6 +210,65 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                     Invitar a colaborar
                   </Button>
                 )}
+
+                {/* La respuesta la REGISTRA quien invitó, y no la organización
+                    invitada: RLS aísla por la organización que busca (0014), así
+                    que la invitada no ve esta invitación por ninguna pantalla
+                    todavía. La respuesta llega por fuera —correo, teléfono— y
+                    aquí queda con fecha. Sin esto la invitación se quedaba en
+                    «enviada» hasta vencer, y la cadena hasta el proyecto no se
+                    podía recorrer entera. */}
+                {c.invitationId && c.invitationStatus === 'enviada' && (
+                  <>
+                    <Button
+                      variant="secondary"
+                      disabled={enVuelo}
+                      onClick={() =>
+                        accion(
+                          () => respondInvitation(c.invitationId!, 'aceptada'),
+                          'Registrada la aceptación.',
+                        )
+                      }
+                    >
+                      Registrar que aceptó
+                    </Button>
+                    <Button
+                      variant="tertiary"
+                      disabled={enVuelo}
+                      onClick={() => {
+                        const nota = window.prompt(
+                          'Qué dijeron al rechazar. Es opcional, y es lo que permite ' +
+                            'entender después por qué no salió.',
+                        );
+                        // Cancelar es cancelar; dejarla vacía es rechazar sin nota.
+                        if (nota === null) return;
+                        void accion(
+                          () => respondInvitation(c.invitationId!, 'rechazada', nota || undefined),
+                          'Registrado el rechazo.',
+                        );
+                      }}
+                    >
+                      Registrar que rechazó
+                    </Button>
+                  </>
+                )}
+
+                {/* RF-010: si venció o la rechazaron, se puede volver a intentar.
+                    Antes esto era un callejón sin salida —el API decía «envía una
+                    nueva» y la pantalla no daba por dónde—. */}
+                {c.status === 'en_shortlist' &&
+                  c.invitationStatus !== null &&
+                  SE_PUEDE_REINVITAR.includes(c.invitationStatus) && (
+                    <Button
+                      variant="secondary"
+                      disabled={enVuelo}
+                      onClick={() =>
+                        accion(() => inviteCandidate(c.id), 'Nueva invitación enviada.')
+                      }
+                    >
+                      Invitar de nuevo
+                    </Button>
+                  )}
               </span>
             </li>
           ))}
@@ -229,6 +313,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                     />
                     <Button
                       variant="secondary"
+                      disabled={enVuelo}
                       onClick={() =>
                         accion(async () => {
                           await proposeCandidate(challengeId, {

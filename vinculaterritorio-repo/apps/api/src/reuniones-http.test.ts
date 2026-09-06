@@ -26,6 +26,17 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000a001";
 const SID_AGRICOLA = "5f000000-0000-4000-8000-00000000a002";
 
+/**
+ * Una SEGUNDA persona de UnACh, colega de María y ajena a la reunión. Sin ella
+ * RF-007 no se puede probar: con una sola cuenta por organización, «lo ve todo
+ * el instituto» y «lo ven sus participantes» dan el mismo resultado y el
+ * requisito parece cumplido esté implementado o no.
+ */
+const SID_COLEGA = "5f000000-0000-4000-8000-00000000a003";
+const PERSONA_COLEGA = "a9990000-0000-4000-8000-0000000009c1";
+const IDENT_COLEGA = "a9990000-0000-4000-8000-0000000009c2";
+const MEMB_COLEGA = "a9990000-0000-4000-8000-0000000009c3";
+
 interface Reunion {
   id: string;
   title: string;
@@ -77,11 +88,33 @@ describe("M09: reuniones por HTTP", () => {
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
 
+    // El colega de María. `person`, `vt_identity` y `membership` son el plano de
+    // identidad global (ADR-045) y no llevan RLS: se siembran sin tenant.
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+    await migrador.sinTenant(
+      `INSERT INTO person (id, full_name) VALUES ($1, 'Colega de Vinculación')
+         ON CONFLICT (id) DO NOTHING`,
+      [PERSONA_COLEGA],
+    );
+    await migrador.sinTenant(
+      `INSERT INTO vt_identity (id, person_id) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING`,
+      [IDENT_COLEGA, PERSONA_COLEGA],
+    );
+    await migrador.sinTenant(
+      `INSERT INTO membership (id, vt_identity_id, organization_id, role)
+       VALUES ($1, $2, $3, 'gestor_institucional') ON CONFLICT (id) DO NOTHING`,
+      [MEMB_COLEGA, IDENT_COLEGA, ORG_UNACH],
+    );
+    await svc.registerFixture(SID_COLEGA, {
+      identityId: IDENT_COLEGA,
+      organizationId: ORG_UNACH,
+      membershipId: MEMB_COLEGA,
+    });
+
     // Todo lo que preparan y limpian estos fixtures es de UnACh: el proyecto, sus
     // reuniones y su co-ejecución. `project_organization` no lleva tenant propio
     // y su política mira al proyecto, así que la fila de Agrícola también entra
     // con el tenant de UnACh puesto.
-    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
 
     // Un proyecto de UnACh con Agrícola como co-ejecutora: es lo que hace
     // alcanzable a Rodrigo desde una reunión de UnACh.
@@ -103,6 +136,20 @@ describe("M09: reuniones por HTTP", () => {
   afterAll(async () => {
     await migrador.query(`DELETE FROM meeting WHERE organization_id = $1`, [ORG_UNACH]);
     await migrador.query(`DELETE FROM project WHERE id = $1`, [proyecto]);
+    // El colega se retira en orden inverso al que se sembró, y eso incluye lo
+    // que APUNTA a él. Las dos veces que este afterAll se rompió, el archivo
+    // salió ROJO con todos sus tests en verde —«Tests 18 passed / Test Files 1
+    // failed»—, que es la forma más silenciosa de romper una suite:
+    //   · `vt_session.active_membership_id` → su sesión;
+    //   · `audit_event.actor_identity` → lo que registró mientras el control
+    //     todavía no existía, y lo que registrará el día que se rompa.
+    await migrador.sinTenant(`DELETE FROM vt_session WHERE active_membership_id = $1`, [
+      MEMB_COLEGA,
+    ]);
+    await migrador.query(`DELETE FROM audit_event WHERE actor_identity = $1`, [IDENT_COLEGA]);
+    await migrador.sinTenant(`DELETE FROM membership WHERE id = $1`, [MEMB_COLEGA]);
+    await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [IDENT_COLEGA]);
+    await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [PERSONA_COLEGA]);
     await migrador.end();
     await app.close();
     await closePool();
@@ -245,6 +292,45 @@ describe("M09: reuniones por HTTP", () => {
     expect(otra.status).toBe(409);
   });
 
+  it("el plazo de un acuerdo sale como DÍA y no como instante", async () => {
+    // `due_on` es un `date`: un día de calendario, no un momento. `pg` lo
+    // entrega como Date a medianoche LOCAL del proceso y al serializar sale
+    // «2026-09-15T03:00:00.000Z» con el API en Chile, o «…T00:00:00.000Z» con el
+    // API en UTC. Las dos cosas se corren un día en algún navegador, y la
+    // segunda se corre un día en el navegador de Chillán, que es el que importa.
+    // Es el mismo corte que M13 ya hizo en `comoDia` de funding.controller.ts.
+    const reunion = (await (
+      await crearReunion(SID_UNACH, { title: "Con plazo", heldAt: "2026-09-07T15:00:00.000Z" })
+    ).json()) as Reunion;
+
+    const acuerdo = (await (
+      await pedir(`/meetings/${reunion.id}/agreements`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({
+          description: "La cooperativa entrega el listado de socios antes del 15.",
+          dueOn: "2026-09-15",
+        }),
+      })
+    ).json()) as { id: string; dueOn: string | null };
+    expect(acuerdo.dueOn, "al crearlo").toBe("2026-09-15");
+
+    // Y al releerlo: dos caminos distintos hacia el mismo campo, y uno solo
+    // arreglado dejaría la pantalla contando dos fechas para el mismo plazo.
+    const lista = (await (
+      await pedir(`/meetings/${reunion.id}/agreements`, SID_UNACH)
+    ).json()) as { id: string; dueOn: string | null }[];
+    expect(lista.find((a) => a.id === acuerdo.id)?.dueOn, "al listarlos").toBe("2026-09-15");
+
+    // Y al cerrarlo, que es el tercero.
+    const cerrado = (await (
+      await pedir(`/meeting-agreements/${acuerdo.id}/actions/close`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({ status: "cumplido" }),
+      })
+    ).json()) as { dueOn: string | null };
+    expect(cerrado.dueOn, "al cerrarlo").toBe("2026-09-15");
+  });
+
   it("actas: se emiten versiones, no se reescriben (RF-008)", async () => {
     const reunion = (await (
       await crearReunion(SID_UNACH, { title: "Con actas", heldAt: "2026-09-06T15:00:00.000Z" })
@@ -294,6 +380,180 @@ describe("M09: reuniones por HTTP", () => {
     expect(permisos.inserta, "y se emite otra versión").toBe(true);
     expect(permisos.actualiza, "meeting_minutes no tiene UPDATE concedido").toBe(false);
     expect(permisos.borra, "ni DELETE: un acta no se retira").toBe(false);
+  });
+
+  it("un identificador con forma de basura contesta 404, no 500", async () => {
+    // `SELECT … WHERE id = $1` con algo que no es uuid revienta en PostgreSQL
+    // con «invalid input syntax for type uuid» y sale como 500. Dos motivos
+    // para no dejarlo: un 500 en la pantalla no dice nada al que lo ve, y —lo
+    // que importa— el error cambia según la FORMA del identificador, así que un
+    // 404 pasa a distinguirse de un 500 y eso ya filtra qué identificadores
+    // tienen forma válida. Es el mismo corte que M06 hace en `leerConvenio`.
+    const rutas: [string, RequestInit][] = [
+      ["/meetings?subjectType=project&subjectId=no-es-uuid", {}],
+      ["/meetings/no-es-uuid/participants", {}],
+      ["/meetings/no-es-uuid/agreements", {}],
+      ["/meetings/no-es-uuid/minutes", {}],
+      [
+        "/meeting-agreements/no-es-uuid/actions/close",
+        { method: "POST", body: JSON.stringify({ status: "cumplido" }) },
+      ],
+    ];
+    for (const [ruta, init] of rutas) {
+      const res = await pedir(ruta, SID_UNACH, init);
+      expect(res.status, ruta).not.toBe(500);
+    }
+
+    // Y el filtro por objeto con un id mal formado no revienta: devuelve nada,
+    // que es lo que hay que enseñar cuando no hay nada.
+    const filtrada = await pedir(
+      "/meetings?subjectType=project&subjectId=no-es-uuid",
+      SID_UNACH,
+    );
+    expect(filtrada.status).toBe(200);
+    expect((await filtrada.json()) as Reunion[]).toEqual([]);
+  });
+
+  it("una reunión sin fecha válida se rechaza antes de llegar a la base", async () => {
+    // `heldAt` era el único campo que `crearReunion` exigía sin validar: llegaba
+    // crudo al INSERT y PostgreSQL lo rechazaba con un 500.
+    const res = await crearReunion(SID_UNACH, {
+      title: "Cuando fue",
+      heldAt: "ayer por la tarde",
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as any).error.message).toMatch(/fecha/i);
+  });
+
+  it("anotar dos veces a la misma persona es un conflicto, no una caída", async () => {
+    // El DDL lo impide —`meeting_participant_unico`— y hasta ahora la violación
+    // de la restricción subía tal cual: 500. Quien minuta hace justo esto,
+    // porque no ve si ya la había anotado.
+    const reunion = (await (
+      await crearReunion(SID_UNACH, {
+        title: "Con repetido",
+        heldAt: "2026-09-08T15:00:00.000Z",
+      })
+    ).json()) as Reunion;
+
+    const primera = await pedir(`/meetings/${reunion.id}/participants`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_UNACH }),
+    });
+    expect(primera.status, "el lado que debe pasar").toBe(201);
+
+    const segunda = await pedir(`/meetings/${reunion.id}/participants`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_UNACH }),
+    });
+    expect(segunda.status).toBe(409);
+    expect(((await segunda.json()) as any).error.message).toMatch(/ya (está|esta)/i);
+  });
+
+  // ───────────────────────────────────────── RF-007: controlar visibilidad
+  //
+  // `visibility` acepta 'participantes' y hasta ahora no lo imponía nadie: RLS
+  // sólo separa organizaciones y ninguna consulta miraba el campo. Era
+  // exactamente lo que la migración 0013 se había prohibido a sí misma —«una
+  // etiqueta que promete un límite que no impone»— por tercera vez en el
+  // repositorio.
+  //
+  // El límite: una reunión reservada la alcanzan quien la registró y quienes
+  // figuran como participantes. Lo demás de la organización, no.
+  describe("RF-007: una reunión reservada es de sus participantes", () => {
+    let reservada = "";
+    let abierta = "";
+
+    beforeAll(async () => {
+      reservada = ((await (
+        await crearReunion(SID_UNACH, {
+          title: "Reservada a sus participantes",
+          heldAt: "2026-09-09T15:00:00.000Z",
+          visibility: "participantes",
+        })
+      ).json()) as Reunion).id;
+      await pedir(`/meetings/${reservada}/participants`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_UNACH, role: "convoca" }),
+      });
+      await pedir(`/meetings/${reservada}/minutes`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({ content: "Acta reservada: lo que se dijo no sale de aquí." }),
+      });
+
+      abierta = ((await (
+        await crearReunion(SID_UNACH, {
+          title: "Abierta al instituto",
+          heldAt: "2026-09-10T15:00:00.000Z",
+        })
+      ).json()) as Reunion).id;
+    });
+
+    it("EL LADO QUE DEBE PASAR: lo institucional lo sigue viendo todo el instituto", async () => {
+      // Sin esto el control estaría «probado» por una implementación que
+      // esconde todas las reuniones, que es la forma más fácil de pasar.
+      const lista = (await (await pedir("/meetings", SID_COLEGA)).json()) as Reunion[];
+      expect(lista.some((m) => m.id === abierta), "la abierta").toBe(true);
+      expect((await pedir(`/meetings/${abierta}/minutes`, SID_COLEGA)).status).toBe(200);
+    });
+
+    it("y quien participa alcanza la suya", async () => {
+      const lista = (await (await pedir("/meetings", SID_UNACH)).json()) as Reunion[];
+      expect(lista.some((m) => m.id === reservada)).toBe(true);
+      expect((await pedir(`/meetings/${reservada}/minutes`, SID_UNACH)).status).toBe(200);
+    });
+
+    it("EL LADO QUE DEBE FALLAR: el colega que no participa no la ve ni en la lista", async () => {
+      const lista = (await (await pedir("/meetings", SID_COLEGA)).json()) as Reunion[];
+      expect(lista.some((m) => m.id === reservada)).toBe(false);
+    });
+
+    it("ni alcanza su acta, sus acuerdos o sus participantes conociendo el id", async () => {
+      // «Aunque conozca su identificador» es el caso rector de ADR-003: que no
+      // salga en la lista no es un control, es una omisión.
+      for (const cola of ["minutes", "agreements", "participants"]) {
+        const res = await pedir(`/meetings/${reservada}/${cola}`, SID_COLEGA);
+        expect(res.status, cola).toBe(404);
+      }
+    });
+
+    it("ni le cuelga un acuerdo o una versión del acta", async () => {
+      const acuerdo = await pedir(`/meetings/${reservada}/agreements`, SID_COLEGA, {
+        method: "POST",
+        body: JSON.stringify({ description: "Un acuerdo que no le corresponde poner." }),
+      });
+      expect(acuerdo.status).toBe(404);
+
+      const acta = await pedir(`/meetings/${reservada}/minutes`, SID_COLEGA, {
+        method: "POST",
+        body: JSON.stringify({ content: "Una versión del acta escrita desde fuera." }),
+      });
+      expect(acta.status).toBe(404);
+    });
+
+    it("ni cierra un acuerdo suyo conociendo el id del acuerdo", async () => {
+      // `cerrarAcuerdo` localiza por el id del ACUERDO, no por el de la reunión:
+      // sin comprobar la reunión, la puerta de atrás quedaba abierta.
+      const acuerdo = (await (
+        await pedir(`/meetings/${reservada}/agreements`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ description: "La contraparte entrega el listado firmado." }),
+        })
+      ).json()) as { id: string };
+
+      const res = await pedir(`/meeting-agreements/${acuerdo.id}/actions/close`, SID_COLEGA, {
+        method: "POST",
+        body: JSON.stringify({ status: "cumplido" }),
+      });
+      expect(res.status).toBe(404);
+
+      // Y quien sí participa lo cierra: el otro lado.
+      const suyo = await pedir(`/meeting-agreements/${acuerdo.id}/actions/close`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({ status: "cumplido" }),
+      });
+      expect(suyo.status).toBe(200);
+    });
   });
 
   it("la reunión de otra organización no se ve (RLS)", async () => {

@@ -27,6 +27,23 @@ import {
   TIPOS_DE_SUJETO,
 } from "./meeting.service";
 
+/**
+ * Los identificadores tienen forma de uuid a propósito.
+ *
+ * Con «mt-1» el doble aceptaba lo que PostgreSQL rechaza: `WHERE id = $1` con
+ * algo que no es uuid da «invalid input syntax for type uuid», o sea un 500. Un
+ * doble que acepta lo que la base no aceptaría no prueba el servicio: prueba el
+ * doble. Y ahora el servicio corta esos identificadores antes de consultar, así
+ * que la forma dejó de ser un detalle del fixture.
+ */
+const MT_1 = "b9990000-0000-4000-8000-000000000001";
+const MT_2 = "b9990000-0000-4000-8000-000000000002";
+const PROJ_1 = "e9990000-0000-4000-8000-000000000001";
+const PROJ_AJENO = "e9990000-0000-4000-8000-0000000000ff";
+const MEMB_PROPIA = "f9990000-0000-4000-8000-000000000002";
+const MEMB_AJENA = "f9990000-0000-4000-8000-000000000009";
+const AG_1 = "c9990000-0000-4000-8000-000000000001";
+
 const ctx: RequestContext = {
   requestId: "req-1",
   correlationId: "corr-1",
@@ -48,13 +65,13 @@ function fakeTx(responder: (sql: string) => unknown[]) {
   };
 }
 
-const reunion = { id: "mt-1", organization_id: "org-A", subject_type: null, subject_id: null };
+const reunion = { id: MT_1, organization_id: "org-A", subject_type: null, subject_id: null };
 
 const base = (over: (sql: string) => unknown[] | null = () => null) => (sql: string) => {
   const propio = over(sql);
   if (propio !== null) return propio;
   if (/FROM meeting\b/.test(sql)) return [reunion];
-  if (/FROM project\b/.test(sql)) return [{ id: "proj-1", organization_id: "org-A" }];
+  if (/FROM project\b/.test(sql)) return [{ id: PROJ_1, organization_id: "org-A" }];
   if (/FROM project_organization/.test(sql)) return [];
   return [{ id: "x" }];
 };
@@ -95,7 +112,7 @@ describe("crear reunión (RF-001, RF-002)", () => {
         title: "K",
         heldAt: "2026-09-01T15:00:00Z",
         subjectType: "project",
-        subjectId: "ajeno",
+        subjectId: PROJ_AJENO,
       }),
     ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
   });
@@ -118,18 +135,18 @@ describe("crear reunión (RF-001, RF-002)", () => {
 describe("participantes (RF-003): el sistema no revela nombres nuevos", () => {
   it("una membresía de la propia organización entra", async () => {
     const tx = fakeTx(base((sql) =>
-      /FROM membership/.test(sql) ? [{ id: "m-2", organization_id: "org-A" }] : null,
+      /FROM membership/.test(sql) ? [{ id: MEMB_PROPIA, organization_id: "org-A" }] : null,
     ));
-    await agregarParticipante(tx, ctx, "mt-1", { membershipId: "m-2", role: "asistente" });
+    await agregarParticipante(tx, ctx, MT_1, { membershipId: MEMB_PROPIA, role: "asistente" });
     expect(tx.calls.some((c) => c.sql.includes("INSERT INTO meeting_participant"))).toBe(true);
   });
 
   it("una membresía AJENA y no relacionada se rechaza: sería un traductor de uuid a nombre", async () => {
     const tx = fakeTx(base((sql) =>
-      /FROM membership/.test(sql) ? [{ id: "m-9", organization_id: "org-Z" }] : null,
+      /FROM membership/.test(sql) ? [{ id: MEMB_AJENA, organization_id: "org-Z" }] : null,
     ));
     await expect(
-      agregarParticipante(tx, ctx, "mt-1", { membershipId: "m-9" }),
+      agregarParticipante(tx, ctx, MT_1, { membershipId: MEMB_AJENA }),
     ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
   });
 
@@ -138,14 +155,14 @@ describe("participantes (RF-003): el sistema no revela nombres nuevos", () => {
     // imposible y el control estaría de más.
     const tx = fakeTx((sql) => {
       if (/FROM meeting\b/.test(sql))
-        return [{ id: "mt-1", organization_id: "org-A", subject_type: "project", subject_id: "proj-1" }];
-      if (/FROM project\b/.test(sql)) return [{ id: "proj-1", organization_id: "org-A" }];
+        return [{ id: MT_1, organization_id: "org-A", subject_type: "project", subject_id: PROJ_1 }];
+      if (/FROM project\b/.test(sql)) return [{ id: PROJ_1, organization_id: "org-A" }];
       if (/FROM project_organization/.test(sql)) return [{ organization_id: "org-Z" }];
-      if (/FROM membership/.test(sql)) return [{ id: "m-9", organization_id: "org-Z" }];
+      if (/FROM membership/.test(sql)) return [{ id: MEMB_AJENA, organization_id: "org-Z" }];
       return [{ id: "x" }];
     });
     await expect(
-      agregarParticipante(tx, ctx, "mt-1", { membershipId: "m-9" }),
+      agregarParticipante(tx, ctx, MT_1, { membershipId: MEMB_AJENA }),
     ).resolves.toBeDefined();
   });
 
@@ -153,7 +170,7 @@ describe("participantes (RF-003): el sistema no revela nombres nuevos", () => {
     // Ese nombre lo ESCRIBE quien minuta porque ya lo sabía. El sistema no se lo
     // ha revelado, que es toda la diferencia.
     const tx = fakeTx(base());
-    await agregarParticipante(tx, ctx, "mt-1", {
+    await agregarParticipante(tx, ctx, MT_1, {
       externalLabel: "Presidenta de la cooperativa",
       role: "contraparte",
     });
@@ -162,20 +179,20 @@ describe("participantes (RF-003): el sistema no revela nombres nuevos", () => {
 
   it("ni las dos cosas ni ninguna", async () => {
     const tx = fakeTx(base());
-    await expect(agregarParticipante(tx, ctx, "mt-1", {})).rejects.toMatchObject({
+    await expect(agregarParticipante(tx, ctx, MT_1, {})).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
     await expect(
-      agregarParticipante(tx, ctx, "mt-1", { membershipId: "m-2", externalLabel: "Otro" }),
+      agregarParticipante(tx, ctx, MT_1, { membershipId: MEMB_PROPIA, externalLabel: "Otro" }),
     ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
   });
 
   it("no se añade a la reunión de otra organización", async () => {
     const tx = fakeTx(base((sql) =>
-      /FROM meeting\b/.test(sql) ? [{ id: "mt-2", organization_id: "org-B" }] : null,
+      /FROM meeting\b/.test(sql) ? [{ id: MT_2, organization_id: "org-B" }] : null,
     ));
     await expect(
-      agregarParticipante(tx, ctx, "mt-2", { externalLabel: "Alguien" }),
+      agregarParticipante(tx, ctx, MT_2, { externalLabel: "Alguien" }),
     ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
   });
 });
@@ -183,7 +200,7 @@ describe("participantes (RF-003): el sistema no revela nombres nuevos", () => {
 describe("acuerdos (RF-004, RF-009)", () => {
   it("nacen abiertos y sin fecha de cierre", async () => {
     const tx = fakeTx(base());
-    await crearAcuerdo(tx, ctx, "mt-1", {
+    await crearAcuerdo(tx, ctx, MT_1, {
       description: "La cooperativa entrega el listado de socios antes del 15.",
     });
     const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO meeting_agreement"))!;
@@ -193,7 +210,7 @@ describe("acuerdos (RF-004, RF-009)", () => {
 
   it("un acuerdo de dos palabras no se registra", async () => {
     const tx = fakeTx(base());
-    await expect(crearAcuerdo(tx, ctx, "mt-1", { description: "hablar" })).rejects.toMatchObject({
+    await expect(crearAcuerdo(tx, ctx, MT_1, { description: "hablar" })).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
   });
@@ -207,10 +224,10 @@ describe("acuerdos (RF-004, RF-009)", () => {
     ] as const) {
       const tx = fakeTx(base((sql) =>
         /FROM meeting_agreement/.test(sql)
-          ? [{ id: "ag-1", organization_id: "org-A", status: "abierto" }]
+          ? [{ id: AG_1, organization_id: "org-A", status: "abierto", meeting_id: MT_1 }]
           : null,
       ));
-      await cerrarAcuerdo(tx, ctx, "ag-1", estado);
+      await cerrarAcuerdo(tx, ctx, AG_1, estado);
       const upd = tx.calls.find((c) => c.sql.includes("UPDATE meeting_agreement"))!;
       expect(upd.params.includes(sella), estado).toBe(true);
     }
@@ -219,10 +236,10 @@ describe("acuerdos (RF-004, RF-009)", () => {
   it("un acuerdo ya cerrado no se cierra otra vez", async () => {
     const tx = fakeTx(base((sql) =>
       /FROM meeting_agreement/.test(sql)
-        ? [{ id: "ag-1", organization_id: "org-A", status: "cumplido" }]
+        ? [{ id: AG_1, organization_id: "org-A", status: "cumplido", meeting_id: MT_1 }]
         : null,
     ));
-    await expect(cerrarAcuerdo(tx, ctx, "ag-1", "incumplido")).rejects.toMatchObject({
+    await expect(cerrarAcuerdo(tx, ctx, AG_1, "incumplido")).rejects.toMatchObject({
       code: "VT_CONFLICT",
     });
   });
@@ -231,14 +248,14 @@ describe("acuerdos (RF-004, RF-009)", () => {
 describe("actas (RF-008)", () => {
   it("la primera versión es la 1", async () => {
     const tx = fakeTx(base((sql) => (/max\(version\)/i.test(sql) ? [{ maxima: null }] : null)));
-    await emitirActa(tx, ctx, "mt-1", "Acta de la primera sesión, con los acuerdos.");
+    await emitirActa(tx, ctx, MT_1, "Acta de la primera sesión, con los acuerdos.");
     const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO meeting_minutes"))!;
     expect(ins.params).toContain(1);
   });
 
   it("la siguiente es la anterior más uno: corregir es emitir, no reescribir", async () => {
     const tx = fakeTx(base((sql) => (/max\(version\)/i.test(sql) ? [{ maxima: 2 }] : null)));
-    await emitirActa(tx, ctx, "mt-1", "Acta corregida tras revisión de la contraparte.");
+    await emitirActa(tx, ctx, MT_1, "Acta corregida tras revisión de la contraparte.");
     const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO meeting_minutes"))!;
     expect(ins.params).toContain(3);
     // Y jamás un UPDATE: la base tampoco lo concede.
@@ -247,7 +264,7 @@ describe("actas (RF-008)", () => {
 
   it("un acta vacía no es un acta", async () => {
     const tx = fakeTx(base());
-    await expect(emitirActa(tx, ctx, "mt-1", "  ")).rejects.toMatchObject({
+    await expect(emitirActa(tx, ctx, MT_1, "  ")).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
   });

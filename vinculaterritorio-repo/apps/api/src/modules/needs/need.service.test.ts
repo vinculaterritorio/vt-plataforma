@@ -10,7 +10,14 @@
 import { describe, it, expect } from "vitest";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError } from "@vt/contracts";
-import { crearNecesidad, guardarBorrador, convertirEnDesafio, listarNecesidades, auditar } from "./need.service";
+import {
+  crearNecesidad,
+  guardarBorrador,
+  convertirEnDesafio,
+  listarNecesidades,
+  obtenerNecesidad,
+  auditar,
+} from "./need.service";
 
 const ctx: RequestContext = {
   requestId: "req-1",
@@ -21,6 +28,15 @@ const ctx: RequestContext = {
   role: "gestor_institucional",
   scope: [],
 };
+
+/**
+ * Los ids son UUID de verdad, y no «need-1», desde que el servicio comprueba la
+ * forma antes de tocar PostgreSQL. No es cosmética: `need.id` es de tipo `uuid`
+ * y un id inventado no llega nunca a la base real, así que un test que usaba
+ * «need-1» estaba midiendo un caso que en producción no existe.
+ */
+const NEED_ID = "11111111-1111-4111-8111-111111111111";
+const NEED_AJENA = "22222222-2222-4222-8222-222222222222";
 
 interface Call { sql: string; params: unknown[] }
 
@@ -36,7 +52,7 @@ function fakeTx(responder: (sql: string, n: number) => unknown[]) {
 }
 
 const needRow = (over: Record<string, unknown> = {}) => ({
-  id: "need-1", organization_id: "org-A", created_by: "id-maria", title: "t",
+  id: NEED_ID, organization_id: "org-A", created_by: "id-maria", title: "t",
   description: "d", original_text: "d", territory: null, status: "draft",
   visibility: "private", ...over,
 });
@@ -74,7 +90,7 @@ describe("crearNecesidad", () => {
 describe("convertirEnDesafio", () => {
   it("T4: una need ya convertida lanza VT_NEED_ALREADY_CONVERTED", async () => {
     const tx = fakeTx((sql) => (sql.includes("FOR UPDATE") ? [needRow({ status: "converted" })] : []));
-    await expect(convertirEnDesafio(tx, ctx, "need-1", {})).rejects.toMatchObject({
+    await expect(convertirEnDesafio(tx, ctx, NEED_ID, {})).rejects.toMatchObject({
       code: "VT_NEED_ALREADY_CONVERTED",
     });
   });
@@ -82,11 +98,11 @@ describe("convertirEnDesafio", () => {
   it("T4b: la conversión crea challenge vinculado, marca converted y audita dos eventos", async () => {
     const tx = fakeTx((sql) => {
       if (sql.includes("FOR UPDATE")) return [needRow()];
-      if (sql.includes("INSERT INTO challenge")) return [{ id: "ch-1", need_id: "need-1", status: "draft" }];
+      if (sql.includes("INSERT INTO challenge")) return [{ id: "ch-1", need_id: NEED_ID, status: "draft" }];
       return [];
     });
-    const ch = await convertirEnDesafio(tx, ctx, "need-1", { objective: "o" });
-    expect(ch.need_id).toBe("need-1");
+    const ch = await convertirEnDesafio(tx, ctx, NEED_ID, { objective: "o" });
+    expect(ch.need_id).toBe(NEED_ID);
     expect(tx.calls.some((c) => c.sql.includes("SET status = 'converted'"))).toBe(true);
     const auds = tx.calls.filter((c) => c.sql.includes("INSERT INTO audit_event"));
     expect(auds).toHaveLength(2);
@@ -96,7 +112,7 @@ describe("convertirEnDesafio", () => {
 describe("guardarBorrador", () => {
   it("T5: el UPDATE no menciona original_text ni visibility ni organization_id", async () => {
     const tx = fakeTx((sql) => (sql.includes("SELECT * FROM need") || sql.includes("UPDATE need") ? [needRow()] : []));
-    await guardarBorrador(tx, ctx, "need-1", { title: "nuevo" });
+    await guardarBorrador(tx, ctx, NEED_ID, { title: "nuevo" });
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE need"))!;
     expect(upd.sql).not.toContain("original_text");
     expect(upd.sql).not.toContain("visibility");
@@ -105,9 +121,146 @@ describe("guardarBorrador", () => {
 
   it("inexistente/no autorizado → VT_NOT_FOUND indistinguible (B3 §33)", async () => {
     const tx = fakeTx(() => []);
-    await expect(guardarBorrador(tx, ctx, "ajena", {})).rejects.toBeInstanceOf(DomainError);
-    await expect(guardarBorrador(tx, ctx, "ajena", {})).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+    await expect(guardarBorrador(tx, ctx, NEED_AJENA, {})).rejects.toBeInstanceOf(DomainError);
+    await expect(guardarBorrador(tx, ctx, NEED_AJENA, {})).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
   });
+});
+
+/**
+ * T8 — Un id que no es UUID no llega a PostgreSQL.
+ *
+ * `need.id` es de tipo `uuid`: `WHERE id = 'no-es-un-uuid'` no devuelve cero
+ * filas, revienta con 22P02 y el filtro global lo sirve como **500
+ * VT_INTERNAL_ERROR**. Medido por HTTP el 05-09-2026 en las siete rutas del
+ * módulo (m03-necesidades-http.test.ts). Dos daños: un error de servidor por un
+ * dato del cliente, y —peor— que malformado y ajeno dejaban de ser
+ * indistinguibles, que es lo que B3 §33 exige.
+ *
+ * Se comprueban los DOS lados: el malformado se corta ANTES de consultar, y el
+ * bien formado sigue pasando (si no, la comprobación estaría rechazando todo y
+ * el test saldría verde igual).
+ */
+describe("T8: forma del id", () => {
+  const malos = ["no-es-un-uuid", "", "1", "'; DROP TABLE need; --", `${NEED_ID}x`];
+
+  it("T8a: un id malformado es VT_NOT_FOUND y no llega ninguna consulta a need", async () => {
+    for (const malo of malos) {
+      const tx = fakeTx(() => []);
+      await expect(obtenerNecesidad(tx, ctx, malo), malo).rejects.toMatchObject({
+        code: "VT_NOT_FOUND",
+      });
+      expect(
+        tx.calls.some((c) => c.sql.includes("FROM need")),
+        `«${malo}» llegó hasta la consulta`,
+      ).toBe(false);
+    }
+  });
+
+  it("T8b: el mensaje es el MISMO que el de una necesidad ajena (B3 §33)", async () => {
+    const txMalo = fakeTx(() => []);
+    const txAjena = fakeTx(() => []);
+    const malo = await obtenerNecesidad(txMalo, ctx, "no-es-un-uuid").catch((e) => e as DomainError);
+    const ajena = await obtenerNecesidad(txAjena, ctx, NEED_AJENA).catch((e) => e as DomainError);
+    expect(malo.code).toBe(ajena.code);
+    expect(malo.message).toBe(ajena.message);
+  });
+
+  it("T8c: el otro lado — un UUID bien formado sí consulta", async () => {
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? [needRow()] : []));
+    await expect(obtenerNecesidad(tx, ctx, NEED_ID)).resolves.toMatchObject({ id: NEED_ID });
+    expect(tx.calls.some((c) => c.sql.includes("FROM need"))).toBe(true);
+  });
+
+  it("T8d: convertir y guardar también cortan antes de consultar", async () => {
+    const txConv = fakeTx(() => []);
+    await expect(convertirEnDesafio(txConv, ctx, "no-es-un-uuid", {})).rejects.toMatchObject({
+      code: "VT_NOT_FOUND",
+    });
+    expect(txConv.calls.some((c) => c.sql.includes("FOR UPDATE"))).toBe(false);
+
+    const txSave = fakeTx(() => []);
+    await expect(guardarBorrador(txSave, ctx, "no-es-un-uuid", { title: "x" })).rejects.toMatchObject(
+      { code: "VT_NOT_FOUND" },
+    );
+    expect(txSave.calls.some((c) => c.sql.includes("UPDATE need"))).toBe(false);
+  });
+});
+
+/**
+ * T9 — Vaciar un campo lo vacía; no mandarlo lo deja quieto.
+ *
+ * El UPDATE usaba `COALESCE($n, columna)`. `NeedDetailPage` manda
+ * `territory: territory || null` justo cuando la persona BORRA el campo, así
+ * que borrar y guardar no borraba: la recarga repintaba el valor viejo bajo un
+ * «Borrador guardado». Los dos lados en el mismo bloque, porque la corrección
+ * fácil —quitar el COALESCE— rompe el guardado progresivo, que depende de que
+ * lo ausente no se toque.
+ */
+describe("T9: null borra, ausente no toca", () => {
+  it("T9a: territory: null se escribe como NULL", async () => {
+    const tx = fakeTx((sql) =>
+      sql.includes("FROM need") || sql.includes("UPDATE need") ? [needRow()] : [],
+    );
+    await guardarBorrador(tx, ctx, NEED_ID, { territory: null });
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE need"))!;
+    expect(upd.sql).not.toContain("COALESCE");
+    expect(upd.sql).toContain("territory =");
+    expect(upd.params).toContain(null);
+  });
+
+  it("T9b: lo que no se manda no aparece en el UPDATE (guardado progresivo)", async () => {
+    const tx = fakeTx((sql) =>
+      sql.includes("FROM need") || sql.includes("UPDATE need") ? [needRow()] : [],
+    );
+    await guardarBorrador(tx, ctx, NEED_ID, { title: "solo el título" });
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE need"))!;
+    expect(upd.sql).toContain("title =");
+    expect(upd.sql).not.toContain("territory =");
+    expect(upd.sql).not.toContain("description =");
+  });
+
+  it("T9c: un PATCH vacío no borra nada y sigue tocando updated_at", async () => {
+    const tx = fakeTx((sql) =>
+      sql.includes("FROM need") || sql.includes("UPDATE need") ? [needRow()] : [],
+    );
+    await guardarBorrador(tx, ctx, NEED_ID, {});
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE need"))!;
+    expect(upd.sql).toContain("updated_at = now()");
+    expect(upd.sql).not.toContain("title =");
+    expect(upd.params).toEqual([NEED_ID]);
+  });
+});
+
+/**
+ * T10 — Una necesidad convertida ya no es un borrador.
+ *
+ * La pantalla lo sabía (`locked`) y el API no: el PATCH devolvía 200 y el texto
+ * que el desafío cita se podía reescribir por detrás. El servicio de desafíos
+ * ya imponía la misma regla; ésta faltaba.
+ */
+describe("T10: el borrador convertido no se edita", () => {
+  for (const estado of ["converted", "archived"]) {
+    it(`T10a: status=${estado} → VT_CONFLICT y ningún UPDATE`, async () => {
+      const tx = fakeTx((sql) =>
+        sql.includes("FROM need") ? [needRow({ status: estado })] : [],
+      );
+      await expect(guardarBorrador(tx, ctx, NEED_ID, { title: "x" })).rejects.toMatchObject({
+        code: "VT_CONFLICT",
+      });
+      expect(tx.calls.some((c) => c.sql.includes("UPDATE need"))).toBe(false);
+    });
+  }
+
+  for (const estado of ["draft", "structured"]) {
+    it(`T10b: el otro lado — status=${estado} sí se guarda`, async () => {
+      const tx = fakeTx((sql) =>
+        sql.includes("FROM need") || sql.includes("UPDATE need")
+          ? [needRow({ status: estado })]
+          : [],
+      );
+      await expect(guardarBorrador(tx, ctx, NEED_ID, { title: "x" })).resolves.toBeDefined();
+    });
+  }
 });
 
 /**

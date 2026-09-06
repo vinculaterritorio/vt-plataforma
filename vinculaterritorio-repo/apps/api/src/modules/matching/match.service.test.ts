@@ -64,6 +64,10 @@ const base = (over: (sql: string) => unknown[] | null = () => null) => (sql: str
   // Sin candidato previo: el fallback genérico devolvía fila y hacía que la
   // comprobación de duplicado saltara en tests que no iban de eso.
   if (/FROM match_candidate/.test(sql)) return [];
+  // Y sin invitación previa, por lo mismo: desde que `invitar` y `descartar`
+  // preguntan si ya hay una, el fallback genérico las hacía saltar en tests que
+  // tampoco van de eso.
+  if (/FROM collaboration_invitation/.test(sql)) return [];
   return [{ id: "x" }];
 };
 
@@ -202,6 +206,40 @@ describe("shortlist: el sello humano (RF-004, P0)", () => {
       code: "VT_VALIDATION_FAILED",
     });
   });
+
+  it("descartar a quien ya se invitó es 409 con explicación, no un 500", async () => {
+    // `invitable` es GENERADA a partir de `status`, y la clave foránea compuesta
+    // de 0014 apunta a ella: descartar deja la invitación sin padre y PostgreSQL
+    // aborta con el nombre de la restricción dentro. Medido: 500 y
+    // «Error interno del servidor» en la pantalla.
+    const tx = fakeTx(base((sql) => {
+      if (/FROM match_candidate/.test(sql))
+        return [{ id: "cand-1", organization_id: "org-A", status: "en_shortlist" }];
+      if (/FROM collaboration_invitation/.test(sql)) return [{ id: "inv-1" }];
+      return null;
+    }));
+    await expect(descartarCandidato(tx, ctx, "cand-1", "ya no hace falta")).rejects.toMatchObject(
+      { code: "VT_CONFLICT" },
+    );
+    expect(
+      tx.calls.some((c) => c.sql.includes("UPDATE match_candidate")),
+      "y no llega a intentar el UPDATE que reventaría",
+    ).toBe(false);
+  });
+
+  it("sin invitación de por medio, descartar sigue funcionando", async () => {
+    // El lado que debe pasar: sin él, lo anterior se cumpliría no dejando
+    // descartar nunca.
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql)
+        ? [{ id: "cand-1", organization_id: "org-A", status: "propuesto" }]
+        : null,
+    ));
+    await descartarCandidato(tx, ctx, "cand-1", "Sin capacidad en temporada alta.");
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE match_candidate"))!;
+    expect(upd.sql).toContain("descartado");
+    expect(upd.params).toContain("Sin capacidad en temporada alta.");
+  });
 });
 
 describe("invitaciones (RF-006, RF-007)", () => {
@@ -235,6 +273,40 @@ describe("invitaciones (RF-006, RF-007)", () => {
     // relojes distintos harían que `expires_at > sent_at` fallara por segundos.
     expect(ins.sql).toContain("interval");
     expect(ins.params).toContain(DIAS_DE_VIGENCIA_POR_DEFECTO);
+  });
+
+  it("no se invita dos veces a quien ya tiene una invitación en curso", async () => {
+    // Un doble clic en la pantalla mandaba dos, con 16 ms de diferencia, y desde
+    // entonces el candidato salía duplicado en la lista. La base no lo puede
+    // impedir: un UNIQUE sobre `candidate_id` prohibiría también la reinvitación
+    // legítima de RF-010.
+    const tx = fakeTx(base((sql) => {
+      if (/FROM match_candidate/.test(sql)) return [enShortlist];
+      if (/FROM collaboration_invitation/.test(sql)) return [{ status: "enviada" }];
+      return null;
+    }));
+    await expect(invitar(tx, ctx, "cand-1", {})).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+    });
+    await expect(invitar(tx, ctx, "cand-1", {})).rejects.toThrow(/en curso/i);
+    expect(
+      tx.calls.some((c) => c.sql.includes("INSERT INTO collaboration_invitation")),
+      "y no llega a insertar",
+    ).toBe(false);
+  });
+
+  it("el filtro de «en curso» lo resuelve la BASE, no el reloj de este proceso", async () => {
+    // El lado que debe pasar está en la prueba HTTP —una vencida no bloquea la
+    // siguiente—; aquí se fija que la condición de plazo viaja en el SQL. Con
+    // `new Date()` en el proceso, dos relojes distintos decidirían distinto.
+    const tx = fakeTx(base((sql) =>
+      /FROM match_candidate/.test(sql) ? [enShortlist] : null,
+    ));
+    await invitar(tx, ctx, "cand-1", {});
+    const consulta = tx.calls.find(
+      (c) => /SELECT status FROM collaboration_invitation/.test(c.sql),
+    )!;
+    expect(consulta.sql).toContain("expires_at > now()");
   });
 
   it("una vigencia de cero o negativa es 400", async () => {

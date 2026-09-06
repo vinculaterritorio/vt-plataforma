@@ -10,9 +10,9 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -32,7 +32,7 @@ const NOTA = "Cerrado tras la evaluación final con la contraparte.";
 describe("M05: proyectos por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
-  let migrador: Pool;
+  let migrador: MigradorConTenant;
   const creados: string[] = [];
   const evidencias: string[] = [];
 
@@ -93,21 +93,55 @@ describe("M05: proyectos por HTTP", () => {
     });
     await svc.registerFixture(SID_SIN_CONTEXTO, { identityId: MARIA_VT_IDENTITY });
 
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
   });
 
   afterAll(async () => {
-    if (creados.length > 0) {
-      // CASCADE se lleva hitos, entregables y riesgos.
-      await migrador.query(`DELETE FROM project WHERE id = ANY($1::uuid[])`, [creados]);
+    try {
+      if (creados.length > 0) {
+        // CASCADE se lleva hitos, entregables y riesgos. Se borra UNA VEZ POR
+        // TENANT: `project` lleva FORCE ROW LEVEL SECURITY y `vt_migrator` no es
+        // superusuario (ADR-043), asi que un DELETE sin `vt.organization_id`
+        // puesto no da error — borra CERO filas y deja los 18 proyectos dentro.
+        // Medido el 05-09-2026 sobre vt_c4: la suite decia «22 passed» y el
+        // oraculo externo (`postgres`) contaba 18 proyectos y 2 file_asset.
+        let borrados = 0;
+        for (const org of [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS]) {
+          const res = await migrador.comoOrg(
+            org,
+            `DELETE FROM project WHERE id = ANY($1::uuid[])`,
+            [creados],
+          );
+          borrados += res.rowCount ?? 0;
+        }
+        // El recuento es el control: sin esto, volver a un DELETE sin tenant
+        // deja el archivo en verde mintiendo. Con esto, se pone rojo.
+        if (borrados !== creados.length) {
+          throw new Error(
+            `la limpieza borro ${borrados} de ${creados.length} proyectos: ` +
+              "quedaron filas en la base (¿DELETE sin tenant bajo FORCE RLS?).",
+          );
+        }
+      }
+      // Despues de los proyectos: un entregable referencia su evidencia. Todas
+      // las evidencias las sube Agricola (`subirEvidenciaAgricola`).
+      if (evidencias.length > 0) {
+        const res = await migrador.comoOrg(
+          ORG_AGRICOLA_LAS_VEGAS,
+          `DELETE FROM file_asset WHERE id = ANY($1::uuid[])`,
+          [evidencias],
+        );
+        if ((res.rowCount ?? 0) !== evidencias.length) {
+          throw new Error(
+            `la limpieza borro ${res.rowCount} de ${evidencias.length} evidencias.`,
+          );
+        }
+      }
+    } finally {
+      await migrador.end();
+      await app.close();
+      await closePool();
     }
-    // Despues de los proyectos: un entregable referencia su evidencia.
-    if (evidencias.length > 0) {
-      await migrador.query(`DELETE FROM file_asset WHERE id = ANY($1::uuid[])`, [evidencias]);
-    }
-    await migrador.end();
-    await app.close();
-    await closePool();
   });
 
   it("crea un proyecto sin desafío y lo devuelve en la lista (RF-002)", async () => {
@@ -188,6 +222,39 @@ describe("M05: proyectos por HTTP", () => {
     expect(evaluar.status).toBe(200);
   });
 
+  it("no se llega a «cierre» por el cambio de estado: se cierra cerrando (RF-010)", async () => {
+    // Medido el 05-09-2026, esto respondia 200 y dejaba status "cierre" con
+    // closedAt null y closureNote null: un proyecto que la lista pinta
+    // «Cerrado» sin fecha ni nota, y que ademas sigue moviendose a cualquier
+    // estado porque el guard de reapertura mira closed_at, no status.
+    const p = (await (await crear(SID_UNACH, { title: "Cierre por la puerta de atras" })).json()) as {
+      id: string;
+    };
+
+    const atajo = await pedir(`/projects/${p.id}/status`, SID_UNACH, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "cierre" }),
+    });
+    expect(atajo.status, "el cierre no es un cambio de estado").toBe(400);
+
+    const sigue = (await (await pedir(`/projects/${p.id}`, SID_UNACH)).json()) as {
+      status: string;
+      closedAt: string | null;
+    };
+    expect(sigue.status).toBe("revision");
+    expect(sigue.closedAt).toBeNull();
+
+    // Y el otro lado: por la puerta buena si se llega, y con nota.
+    const bien = await pedir(`/projects/${p.id}/actions/close`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ closureNote: NOTA }),
+    });
+    expect(bien.status).toBe(200);
+    const cerrado = (await bien.json()) as { status: string; closedAt: string | null };
+    expect(cerrado.status).toBe("cierre");
+    expect(cerrado.closedAt).not.toBeNull();
+  });
+
   it("un miembro de otra organización se rechaza; uno propio entra (RF-004)", async () => {
     const creado = (await (await crear(SID_UNACH, { title: "Con equipo" })).json()) as {
       id: string;
@@ -256,6 +323,7 @@ describe("M05: proyectos por HTTP", () => {
     expect(creado.status).toBe(201);
     const hito = (await creado.json()) as { id: string; plannedOn: string; metOn: string | null };
     expect(hito.metOn, "un hito nace sin cumplir").toBeNull();
+    expect(hito.plannedOn, "sale tal cual se comprometio, sin hora").toBe("2026-10-15");
 
     const cumplido = await pedir(`/milestones/${hito.id}/actions/meet`, SID_UNACH, {
       method: "POST",
@@ -263,17 +331,62 @@ describe("M05: proyectos por HTTP", () => {
     });
     expect(cumplido.status).toBe(200);
     const tras = (await cumplido.json()) as { plannedOn: string; metOn: string };
-    expect(tras.metOn).toContain("2026-10-20");
+    // IGUALDAD, no `toContain`: una fecha de calendario viaja como
+    // `YYYY-MM-DD`. Cuando viajaba como instante («2026-10-20T03:00:00.000Z»)
+    // `toContain` seguia pasando y el navegador de quien mirase desde otro huso
+    // pintaba el dia anterior. Medido el 05-09-2026: la base decia 2026-12-01 y
+    // la ficha abierta en America/Lima decia «Comprometido para el 30-11-2026».
+    expect(tras.metOn, "una fecha de calendario no lleva hora ni huso").toBe("2026-10-20");
     expect(
       tras.plannedOn,
       "cumplir tarde no reescribe lo comprometido, o el indicador mentiria",
-    ).toContain("2026-10-15");
+    ).toBe("2026-10-15");
 
     const otra = await pedir(`/milestones/${hito.id}/actions/meet`, SID_UNACH, {
       method: "POST",
       body: JSON.stringify({}),
     });
     expect(otra.status).toBe(409);
+  });
+
+  it("«Última actividad» se mueve cuando se trabaja en el proyecto (RF-005..007)", async () => {
+    // La lista de /projects ordena por `updated_at` y titula esa columna
+    // «Última actividad». Antes sólo la movían cambiar de estado y cerrar:
+    // medido el 05-09-2026, crear un hito, un entregable y un riesgo dejaba
+    // `updatedAt` idéntico, así que el proyecto más trabajado caía al fondo.
+    const p = (await (await crear(SID_UNACH, { title: "Con actividad" })).json()) as {
+      id: string;
+      updatedAt: string;
+    };
+
+    const leer = async () =>
+      ((await (await pedir(`/projects/${p.id}`, SID_UNACH)).json()) as { updatedAt: string })
+        .updatedAt;
+
+    const antes = await leer();
+    expect(antes).toBe(p.updatedAt);
+
+    await pedir(`/projects/${p.id}/milestones`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ title: "Hito que cuenta", plannedOn: "2026-11-30" }),
+    });
+    const trasHito = await leer();
+    expect(new Date(trasHito).getTime(), "un hito nuevo ES actividad").toBeGreaterThan(
+      new Date(antes).getTime(),
+    );
+
+    await pedir(`/projects/${p.id}/deliverables`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ title: "Entregable que cuenta" }),
+    });
+    const trasEntregable = await leer();
+    expect(new Date(trasEntregable).getTime()).toBeGreaterThan(new Date(trasHito).getTime());
+
+    await pedir(`/projects/${p.id}/risks`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ description: "Riesgo que cuenta", likelihood: "baja", impact: "bajo" }),
+    });
+    expect(new Date(await leer()).getTime()).toBeGreaterThan(new Date(trasEntregable).getTime());
   });
 
   it("el hito de otra organizacion no se cumple desde aqui (RLS)", async () => {

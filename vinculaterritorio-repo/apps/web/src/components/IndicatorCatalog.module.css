@@ -6,6 +6,16 @@
  * fórmula a la vista es una cifra que no se puede discutir.
  */
 
+/* Cuántas fórmulas están acordadas y cuántas no. Va ANTES de la rejilla y no
+   dentro de cada tarjeta: es la frase que alguien lee antes de citar cualquiera
+   de estas cifras, y estaba escrita a mano en la página con un «ninguna» fijo
+   que habría seguido diciéndose el día que se firmara la primera. */
+.resumenFirmas {
+  margin: 0 0 var(--vt-space-md);
+  font-size: 13px;
+  color: var(--vt-sem-text-secondary);
+}
+
 .rejilla {
   list-style: none;
   margin: 0;

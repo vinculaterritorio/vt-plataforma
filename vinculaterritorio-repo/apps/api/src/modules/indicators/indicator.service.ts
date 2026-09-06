@@ -53,10 +53,46 @@ const validacion = (mensaje: string): never => {
 
 const num = (v: unknown): number => Number(v ?? 0);
 
+/**
+ * Una fecha de ventana, como día civil `AAAA-MM-DD`, que es la única forma en
+ * que dos de ellas se pueden comparar con `<=`.
+ *
+ * **Por qué existe.** `period_start` y `period_end` son columnas `date`, y `pg`
+ * las entrega como `Date`, no como texto: la primera versión hacía
+ * `String(fecha)` y comparaba el resultado. `String(new Date(...))` da
+ * «Sat Aug 01 2026 00:00:00 GMT-0400 (…)», cuyo orden lexicográfico lo manda el
+ * NOMBRE DEL DÍA DE LA SEMANA —«Fri» < «Mon» < «Sat» < «Sun» < «Thu» < «Tue» <
+ * «Wed»— y no la fecha. Los dos errores salían a la vez y en direcciones
+ * opuestas:
+ *
+ *   - marzo y junio de la misma organización, disjuntos, se declaraban
+ *     solapados («Mon Jun 01» ≤ «Tue Mar 31») y el tablero se negaba a sumar dos
+ *     meses perfectamente sumables;
+ *   - agosto y «15-ago → 15-sep», que sí se pisan, se declaraban disjuntos
+ *     («Sat Aug 15» > «Mon Aug 31») y quince días se contaban dos veces.
+ *
+ * Con dobles de `Tx` que devuelven `"2026-08-01"` el control parecía correcto:
+ * el defecto sólo aparece contra PostgreSQL.
+ *
+ * `toISOString()` no sirve: `pg` construye la fecha a medianoche LOCAL, así que
+ * al oeste de Greenwich devolvería el día anterior. Se leen los componentes
+ * locales, que son los que `pg` puso.
+ */
+const comoDia = (v: unknown): string => {
+  if (v instanceof Date) {
+    const mes = String(v.getMonth() + 1).padStart(2, "0");
+    const dia = String(v.getDate()).padStart(2, "0");
+    return `${v.getFullYear()}-${mes}-${dia}`;
+  }
+  // Ya es texto `AAAA-MM-DD` (lo que escriben las pruebas de unidad y lo que
+  // llega por la API antes de tocar la base).
+  return String(v ?? "");
+};
+
 /** ¿Se solapan dos ventanas cerradas? */
 const ventanasSeSolapan = (a: Row, b: Row): boolean =>
-  String(a.period_start) <= String(b.period_end) &&
-  String(b.period_start) <= String(a.period_end);
+  comoDia(a.period_start) <= comoDia(b.period_end) &&
+  comoDia(b.period_start) <= comoDia(a.period_end);
 
 /**
  * El solape sólo cuenta DENTRO DEL MISMO SUJETO. Agosto de una organización y
@@ -245,6 +281,22 @@ export const registrarMedicion = async (
     // El nivel se COPIA de la definición. Aceptarlo del input sólo abriría la
     // puerta a un 500 con el nombre de la clave foránea compuesta dentro.
     const nivel = String(def.scope_level);
+
+    // Una cifra de plataforma no se escribe desde una sesión de usuario: la
+    // política `indicator_measurement_plataforma_escritura` exige que NO haya
+    // tenant fijado, y aquí siempre lo hay. Sin este corte, PostgreSQL rechaza
+    // el INSERT con «new row violates row-level security policy» y el filtro lo
+    // devuelve como 500 genérico: el control funcionaba, pero al usuario le
+    // llegaba un fallo del servidor en vez de una explicación.
+    if (nivel === "plataforma") {
+      throw new DomainError(
+        ErrorCodes.AUTH_FORBIDDEN,
+        `"${def.code}" es un indicador de toda la plataforma: su cifra la calcula un ` +
+          "proceso por lotes que no actúa a nombre de ninguna organización. Desde una " +
+          "sesión con contexto no se publica, o cualquier institución podría publicar " +
+          "una cifra a nombre de todas.",
+      );
+    }
 
     return rows(
       await t.query(

@@ -39,6 +39,9 @@ const comoCandidato = (f: Row) => ({
   status: f.status,
   shortlistedAt: f.shortlisted_at ?? null,
   discardedReason: f.discarded_reason ?? null,
+  // El id de la invitación viaja porque sin él la pantalla ve el estado pero no
+  // puede actuar sobre él: la ruta de respuesta se dirige por identificador.
+  invitationId: f.invitation_id ?? null,
   invitationStatus: f.invitation_status ?? null,
   invitationExpiresAt: f.invitation_expires_at ?? null,
   createdAt: f.created_at,

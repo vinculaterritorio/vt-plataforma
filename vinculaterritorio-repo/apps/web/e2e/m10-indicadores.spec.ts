@@ -1,0 +1,116 @@
+/**
+ * M10 en el navegador — /indicators.
+ *
+ * Es el último eslabón de la demo: la pantalla donde la cadena
+ * necesidad → desafío → … → proyecto se convierte en cifras. Lo que se comprueba
+ * aquí y no en las pruebas de API:
+ *
+ *  1. Que la pantalla ABRE y pinta números, no un esqueleto vacío.
+ *  2. Que lo que se ve coincide con lo que el API devuelve para ESA sesión. Un
+ *     tablero que muestra otra cosa que su propia fuente es peor que uno vacío.
+ *  3. Que el contexto manda: la misma persona en la Secretaría Técnica y en la
+ *     UnACh no ve las mismas cifras.
+ *  4. Que el catálogo de M10 distingue a simple vista una fórmula PROPUESTA de
+ *     una acordada.
+ *
+ * Sesión acuñada por fuera (`e2e/sesion.ts`). AUTH_DEV_LOGIN sigue apagado.
+ */
+import { test, expect } from "@playwright/test";
+import { entrarComo } from "./sesion";
+
+interface IndicadorApi {
+  id: string;
+  numerador: number;
+  denominador: number | null;
+  nCelda: number;
+}
+
+test.describe("M10 · /indicators", () => {
+  test("María (UnACh) ve las cifras de operación y cuadran con su propio API", async ({
+    context,
+    page,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/indicators");
+
+    await expect(page.getByRole("heading", { name: "Cifras de operación" })).toBeVisible();
+    // El aviso no es decoración: sin él, alguien cita una cifra propuesta.
+    await expect(page.getByText(/No es warehouse|resultado atribuible/i).first()).toBeVisible();
+
+    const respuesta = await page.request.get("/api/v1/indicators/snapshot");
+    expect(respuesta.status(), await respuesta.text()).toBe(200);
+    const { indicators } = (await respuesta.json()) as { indicators: IndicadorApi[] };
+    const m03 = indicators.find((i) => i.id === "M-03")!;
+    const m04 = indicators.find((i) => i.id === "M-04")!;
+
+    // Cada indicador es una fila con su valor y su n de celda. Se busca la fila
+    // por el código y se lee lo que hay dentro, no la página entera: un
+    // `getByText("1")` casaría con cualquier cosa.
+    for (const [codigo, ind] of [
+      ["M-03", m03],
+      ["M-04", m04],
+    ] as const) {
+      const fila = page.locator("tr", { hasText: codigo });
+      await expect(fila).toHaveCount(1);
+      await expect(
+        fila.locator('td[data-label="Valor"]'),
+        `${codigo}: la pantalla y el API tienen que decir lo mismo`,
+      ).toHaveText(String(ind.numerador));
+      await expect(fila.locator('td[data-label="n de celda"]')).toHaveText(String(ind.nCelda));
+    }
+  });
+
+  test("la misma persona en la Secretaría Técnica no ve las cifras de la UnACh", async ({
+    context,
+    page,
+  }) => {
+    await entrarComo(context, "mariaRegional");
+    await page.goto("/indicators");
+    await expect(page.getByRole("heading", { name: "Cifras de operación" })).toBeVisible();
+
+    const respuesta = await page.request.get("/api/v1/indicators/snapshot");
+    const cuerpo = (await respuesta.json()) as {
+      indicators: { ambito: { organizationId: string } }[];
+    };
+    // Ñuble, no UnACh. Si el ámbito viajara mal, aquí saldría el otro id.
+    expect(
+      cuerpo.indicators.every(
+        (i) => i.ambito.organizationId === "00000000-0000-4000-8000-000000000002",
+      ),
+      JSON.stringify(cuerpo.indicators.map((i) => i.ambito)),
+    ).toBe(true);
+  });
+
+  test("el catálogo de M10 no queda mudo: o hay definiciones o dice por qué no", async ({
+    context,
+    page,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/indicators");
+
+    await expect(page.getByRole("heading", { name: "Catálogo de indicadores" })).toBeVisible();
+
+    const definiciones = await page.request.get("/api/v1/indicators/definitions");
+    expect(definiciones.status(), await definiciones.text()).toBe(200);
+    const lista = (await definiciones.json()) as { code: string; status: string }[];
+
+    if (lista.length === 0) {
+      // Estado de hoy en la base de desarrollo: el seed
+      // `db/seeds/indicadores-propuestos.sql` nunca se aplicó. La pantalla lo
+      // dice en vez de dejar un hueco, pero el catálogo está vacío y eso es lo
+      // que se vería en la demo.
+      await expect(page.getByText(/No hay indicadores en el catálogo/i)).toBeVisible();
+      return;
+    }
+
+    // Con catálogo, cada tarjeta tiene que decir si su fórmula está acordada.
+    for (const d of lista.slice(0, 3)) {
+      const tarjeta = page.getByTestId(`ind-${d.code}`);
+      await expect(tarjeta).toBeVisible();
+      await expect(
+        tarjeta.getByText(d.status === "firmada" ? /acordada|firmada/i : /sin firmar|propuesta/i),
+        `${d.code} está «${d.status}» y la tarjeta tiene que decirlo`,
+      ).toBeVisible();
+    }
+  });
+});

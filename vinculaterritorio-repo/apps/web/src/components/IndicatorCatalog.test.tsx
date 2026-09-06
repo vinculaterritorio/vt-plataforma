@@ -66,6 +66,46 @@ describe("IndicatorCatalog", () => {
     expect(within(fila).queryByText(/sin firmar|no acordada/i)).toBeNull();
   });
 
+  it("una acordada lo dice EN POSITIVO, no por la ausencia del aviso", async () => {
+    // Distinguirlas por lo que NO pone obliga a tener las dos tarjetas delante:
+    // con una sola a la vista, «sin distintivo» tanto puede ser «acordada» como
+    // «el aviso no llegó a pintarse».
+    definiciones.mockResolvedValue([
+      def({ status: "firmada", signedAt: "2026-09-05T00:00:00.000Z" }) as never,
+    ]);
+    render(<IndicatorCatalog />);
+
+    const fila = await screen.findByTestId("ind-M-03");
+    expect(within(fila).getByText(/acordada/i)).toBeDefined();
+  });
+
+  it("el resumen de firmas se CUENTA, no se afirma", async () => {
+    // La frase vivía escrita a mano en la página: «Ninguna fórmula está firmada
+    // todavía». El día que se firme la primera, un texto fijo contradice a las
+    // tarjetas de debajo, y ésta es la pantalla que no se lo puede permitir.
+    definiciones.mockResolvedValue([
+      def({ code: "M-03" }) as never,
+      def({ code: "M-04", status: "firmada", signedAt: "2026-09-05T00:00:00.000Z" }) as never,
+    ]);
+    render(<IndicatorCatalog />);
+
+    await screen.findByTestId("ind-M-03");
+    expect(screen.getByText(/1 de 2 fórmulas están acordadas/i)).toBeDefined();
+    expect(screen.queryByText(/ninguna de las/i)).toBeNull();
+  });
+
+  it("y dice «ninguna» sólo cuando de verdad no hay ninguna", async () => {
+    definiciones.mockResolvedValue([
+      def({ code: "M-03" }) as never,
+      def({ code: "M-04" }) as never,
+    ]);
+    render(<IndicatorCatalog />);
+
+    await screen.findByTestId("ind-M-03");
+    expect(screen.getByText(/ninguna de las 2 fórmulas está firmada/i)).toBeDefined();
+    expect(screen.queryByText(/están acordadas/i)).toBeNull();
+  });
+
   it("muestra la fórmula: sin ella la cifra no se puede discutir", async () => {
     definiciones.mockResolvedValue([def() as never]);
     render(<IndicatorCatalog />);

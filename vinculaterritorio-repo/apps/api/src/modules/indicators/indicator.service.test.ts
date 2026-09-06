@@ -77,6 +77,43 @@ describe("agregar (RF-006): lo que NO se puede sumar", () => {
     expect(r.reason).toMatch(/solap/i);
   });
 
+  /**
+   * Los dos casos de abajo pasan las fechas como `Date`, que es lo que devuelve
+   * `pg` para una columna `date`. El resto de este archivo las pasa como texto,
+   * y por eso el control de solape parecía correcto durante meses: comparaba
+   * `String(fecha)` —«Sat Aug 01 2026 …»— cuyo orden lo manda el nombre del día
+   * de la semana. Contra PostgreSQL fallaba en las dos direcciones a la vez.
+   *
+   * `new Date(a, m, d)` con componentes locales es exactamente cómo `pg`
+   * construye una fecha sin hora.
+   */
+  const dia = (iso: string) => {
+    const [a, m, d] = iso.split("-").map(Number);
+    return new Date(a!, m! - 1, d!);
+  };
+
+  it("con fechas de pg (Date), un solape sigue siendo un solape", async () => {
+    // «Sat Aug 15» > «Mon Aug 31» como texto: este par se declaraba disjunto y
+    // quince días se contaban dos veces.
+    const r = agregar([
+      m({ period_start: dia("2026-08-01"), period_end: dia("2026-08-31"), value: 10 }),
+      m({ period_start: dia("2026-08-15"), period_end: dia("2026-09-15"), value: 4 }),
+    ]);
+    expect(r.ok, `agregó ${r.value} sumando ventanas que se pisan`).toBe(false);
+    expect(r.reason).toMatch(/solap/i);
+  });
+
+  it("con fechas de pg (Date), dos meses disjuntos se siguen sumando", async () => {
+    // El otro lado: «Mon Jun 01» <= «Tue Mar 31» como texto los declaraba
+    // solapados, y el tablero se negaba a sumar marzo con junio.
+    const r = agregar([
+      m({ period_start: dia("2026-03-01"), period_end: dia("2026-03-31"), value: 7 }),
+      m({ period_start: dia("2026-06-01"), period_end: dia("2026-06-30"), value: 3 }),
+    ]);
+    expect(r.ok, r.reason).toBe(true);
+    expect(r.value).toBe(10);
+  });
+
   it("pero el mismo mes en DOS organizaciones si se suma: es para lo que sirve", async () => {
     // El lado que debe pasar, y el que la primera version rechazaba por error:
     // agosto de UnACh y agosto de Agricola no se pisan, y sumarlos es

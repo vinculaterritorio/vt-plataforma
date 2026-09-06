@@ -15,9 +15,12 @@ export default defineConfig({
   testMatch: [
     "**/vs01-aceptacion.spec.ts",
     "**/pantallas.spec.ts",
+    "**/m02-capacidades.spec.ts",
+    "**/m03-necesidades.spec.ts",
     "**/m06-convenios.spec.ts",
     "**/m07-practicas.spec.ts",
     "**/m08-formacion.spec.ts",
+    "**/m10-indicadores.spec.ts",
     "**/m11-conocimiento.spec.ts",
     "**/m12-ia.spec.ts",
     "**/m13-financiamiento.spec.ts",

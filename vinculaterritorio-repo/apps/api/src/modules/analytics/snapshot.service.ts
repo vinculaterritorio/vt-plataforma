@@ -92,11 +92,20 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
       ),
     )[0];
 
+    // `pares` sale de la MISMA consulta que la mediana a propósito. Antes M-06
+    // declaraba como nCelda la cohorte de M-05 —necesidades creadas en la
+    // ventana y convertidas dentro de ella—, que no es la población de esta
+    // mediana: aquí entran los desafíos del mes con `need_id`, venga la
+    // necesidad de cuando venga. Una necesidad de agosto convertida en
+    // septiembre daba mediana 21 días y nCelda 0, y la pantalla escribe «Sin
+    // pares en el mes» cuando nCelda es 0: tapaba una cifra real. Y nCelda es lo
+    // que gobierna el umbral small-N, así que equivocarlo no es cosmético.
     const median = rows(
       await t.query(
         `SELECT percentile_cont(0.5) WITHIN GROUP (
             ORDER BY EXTRACT(EPOCH FROM (c.created_at - n.created_at)) / 86400.0
-          ) AS dias
+          ) AS dias,
+          count(*)::int AS pares
            FROM challenge c
            JOIN need n ON n.id = c.need_id
           WHERE c.need_id IS NOT NULL
@@ -127,6 +136,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
     const creadas = n(cohort?.creadas);
     const convertidas = n(cohort?.convertidas);
     const dias = median?.dias == null ? null : n(median.dias);
+    const paresMediana = n(median?.pares);
 
     const indicators: IndicatorWire[] = [
       {
@@ -169,7 +179,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         denominadorExplicito: "conteo",
         exclusiones: "Pares sin need_id. Umbral >90 días no firmado: mediana cruda, sin recorte.",
         fuente: "need+challenge",
-        nCelda: convertidas,
+        nCelda: paresMediana,
         predicado: "mediana en días de challenge.created_at − need.created_at (pares del mes)",
       },
       {

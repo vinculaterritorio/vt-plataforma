@@ -8,13 +8,14 @@
  * rechazaría, pero el diseño ya habría comunicado que eso es un solo paso.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { ChallengeMatching } from "./ChallengeMatching";
 import {
   listCandidates,
   listCompatibleCapabilities,
   shortlistCandidate,
   inviteCandidate,
+  respondInvitation,
   expireOverdueInvitations,
 } from "@/services/matching";
 
@@ -33,6 +34,7 @@ const candidatos = vi.mocked(listCandidates);
 const compatibles = vi.mocked(listCompatibleCapabilities);
 const shortlist = vi.mocked(shortlistCandidate);
 const invitar = vi.mocked(inviteCandidate);
+const responder = vi.mocked(respondInvitation);
 const caducar = vi.mocked(expireOverdueInvitations);
 
 const cand = (over: Record<string, unknown> = {}) => ({
@@ -48,14 +50,26 @@ const cand = (over: Record<string, unknown> = {}) => ({
   status: "propuesto",
   shortlistedAt: null,
   discardedReason: null,
+  invitationId: null,
   invitationStatus: null,
   invitationExpiresAt: null,
   createdAt: "2026-09-05T00:00:00.000Z",
   ...over,
 });
 
+/** En lista corta y ya invitado, que es donde vive el ciclo de la invitación. */
+const invitado = (estado: string) =>
+  cand({
+    status: "en_shortlist",
+    shortlistedAt: "2026-09-05T01:00:00.000Z",
+    invitationId: "inv-1",
+    invitationStatus: estado,
+  });
+
 beforeEach(() => {
-  for (const m of [candidatos, compatibles, shortlist, invitar, caducar]) m.mockReset();
+  for (const m of [candidatos, compatibles, shortlist, invitar, responder, caducar]) {
+    m.mockReset();
+  }
   compatibles.mockResolvedValue([]);
   caducar.mockResolvedValue({ expired: 0 });
 });
@@ -144,5 +158,97 @@ describe("ChallengeMatching — RF-004", () => {
     render(<ChallengeMatching challengeId="ch-1" />);
     await waitFor(() => expect(screen.getByText(/Todavía no hay candidatos/)).toBeDefined());
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+/**
+ * El ciclo de vida de la invitación, que hasta el 05-09-2026 se miraba sólo por
+ * HTTP. En el navegador la pantalla se quedaba clavada en «invitación enviada»:
+ * no había forma de responderla, ni de volver a invitar cuando vencía, y un
+ * doble clic mandaba dos.
+ */
+describe("ChallengeMatching — el ciclo de la invitación", () => {
+  it("un doble clic en «Invitar» manda UNA invitación, no dos", async () => {
+    // Medido en el navegador: dos invitaciones con 16 ms de diferencia, y desde
+    // entonces el candidato salía duplicado en la lista para siempre.
+    candidatos.mockResolvedValue([
+      cand({ status: "en_shortlist", shortlistedAt: "2026-09-05T01:00:00.000Z" }) as never,
+    ]);
+    // Nunca resuelve: así el segundo clic cae mientras el primero sigue en vuelo,
+    // que es exactamente lo que pasa con un doble clic real.
+    invitar.mockImplementation(() => new Promise(() => {}));
+
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    const boton = within(fila).getByRole("button", { name: /invitar/i });
+    fireEvent.click(boton);
+    fireEvent.click(boton);
+
+    expect(invitar).toHaveBeenCalledTimes(1);
+    expect((boton as HTMLButtonElement).disabled, "y mientras tanto no admite otro").toBe(true);
+  });
+
+  it("con la invitación enviada se puede registrar la respuesta recibida", async () => {
+    candidatos.mockResolvedValue([invitado("enviada") as never]);
+    responder.mockResolvedValue({ id: "inv-1", status: "aceptada" } as never);
+
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /aceptó/i }));
+
+    await waitFor(() => expect(responder).toHaveBeenCalledWith("inv-1", "aceptada"));
+  });
+
+  it("una invitación ya respondida no se vuelve a responder", async () => {
+    // El otro lado: sin él, lo anterior se cumpliría ofreciendo los botones
+    // siempre, y se pediría al API una respuesta que contesta 409.
+    candidatos.mockResolvedValue([invitado("aceptada") as never]);
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    expect(within(fila).queryByRole("button", { name: /aceptó/i })).toBeNull();
+    expect(within(fila).queryByRole("button", { name: /rechazó/i })).toBeNull();
+    expect(
+      within(fila).queryByRole("button", { name: /invitar/i }),
+      "a quien ya aceptó no se le vuelve a invitar",
+    ).toBeNull();
+  });
+
+  it("si la invitación venció, se puede volver a invitar (RF-010)", async () => {
+    // El propio API lo dice al rechazar una respuesta tardía: «si sigue
+    // interesando, envía una nueva». La pantalla no daba por dónde.
+    candidatos.mockResolvedValue([invitado("expirada") as never]);
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /invitar de nuevo/i }));
+    await waitFor(() => expect(invitar).toHaveBeenCalledWith("cand-1"));
+  });
+
+  it("y si la rechazaron, también", async () => {
+    candidatos.mockResolvedValue([invitado("rechazada") as never]);
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    expect(within(fila).getByRole("button", { name: /invitar de nuevo/i })).toBeDefined();
+  });
+
+  it("con una invitación viva NO se ofrece volver a invitar", async () => {
+    candidatos.mockResolvedValue([invitado("enviada") as never]);
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    expect(within(fila).queryByRole("button", { name: /invitar de nuevo/i })).toBeNull();
+  });
+
+  it("sin id de invitación no se ofrece responder: la ruta va por identificador", async () => {
+    // Si el API dejara de mandarlo, un botón que no puede funcionar es peor que
+    // ningún botón.
+    candidatos.mockResolvedValue([
+      cand({
+        status: "en_shortlist",
+        shortlistedAt: "2026-09-05T01:00:00.000Z",
+        invitationStatus: "enviada",
+      }) as never,
+    ]);
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    expect(within(fila).queryByRole("button", { name: /aceptó/i })).toBeNull();
   });
 });

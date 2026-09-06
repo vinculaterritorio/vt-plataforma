@@ -16,6 +16,42 @@ type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 
 /**
+ * Un id que no es un UUID no llega a PostgreSQL.
+ *
+ * `need.id` y `challenge.id` son de tipo `uuid`, así que `WHERE id = $1` con
+ * «no-es-un-uuid» no devuelve cero filas: revienta con 22P02 «invalid input
+ * syntax for type uuid», el filtro global no reconoce esa excepción y sale un
+ * **500 VT_INTERNAL_ERROR** donde el contrato promete 404. Además de ser un
+ * error de servidor por un dato del cliente, distingue: un id malformado se
+ * respondía distinto que uno válido-pero-ajeno, y B3 §33 exige que
+ * inexistente y no-visible sean indistinguibles.
+ *
+ * Se comprueba en el servicio y no en cada controlador porque las siete rutas
+ * del módulo pasan por estas cinco funciones; puesto arriba, una ruta nueva
+ * nace protegida.
+ */
+export const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** El mismo 404 que da RLS, palabra por palabra: no se puede distinguir. */
+const noExiste = (): never => {
+  throw new DomainError(ErrorCodes.NOT_FOUND, "La necesidad no existe o no está disponible.");
+};
+
+/**
+ * ¿El cliente mandó esta clave, aunque valga `null`?
+ *
+ * El UPDATE usaba `COALESCE($n, columna)`, que trata `null` como «no lo
+ * toques». La pantalla manda `territory: null` justo cuando la persona BORRA el
+ * campo, así que borrar y guardar no borraba nada: la recarga repintaba el
+ * valor viejo bajo un «Borrador guardado». Con presencia explícita, ausente
+ * sigue significando «no lo toques» —el guardado progresivo depende de eso— y
+ * `null` significa «déjalo vacío», que es lo que la persona pidió.
+ */
+const mandado = (input: object, clave: string): boolean =>
+  Object.prototype.hasOwnProperty.call(input, clave) &&
+  (input as Record<string, unknown>)[clave] !== undefined;
+
+/**
  * Claves que `audit_event.detail` puede llevar. Es una lista blanca y no una
  * convención: la regla «sólo identificadores y códigos» estaba escrita en tres sitios
  * y no la imponía nadie, así que bastaba un descuido para dejar un correo o un token
@@ -203,21 +239,53 @@ export const listarNecesidades = async (
 
 export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
     // RLS ya filtró: inexistente y no-autorizado son indistinguibles (B3 §33).
-    if (!need) throw new DomainError(ErrorCodes.NOT_FOUND, "La necesidad no existe o no está disponible.");
-    return need;
+    if (!need) noExiste();
+    return need!;
   });
+
+/**
+ * Estados en los que la necesidad ya no es un borrador.
+ *
+ * La pantalla lo sabe desde siempre (`locked` en `needs/[id]/page.tsx`) y el
+ * stepper de conversión se lo dice a la persona: «la necesidad se conserva y
+ * deja de ser editable como borrador». Pero era un control de navegador: el
+ * PATCH seguía abierto por HTTP y devolvía 200, así que el texto que el desafío
+ * cita se podía reescribir por detrás. El servicio hermano de desafíos ya
+ * impone exactamente esta regla (`editarBorrador` → 409 fuera de `draft`).
+ */
+const NO_EDITABLES = new Set(["converted", "archived"]);
 
 /** Guardado progresivo: no publica, no toca original_text ni visibility (S-005). */
 export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
-    if (!need) throw new DomainError(ErrorCodes.NOT_FOUND, "La necesidad no existe o no está disponible.");
+    if (!need) noExiste();
+    if (NO_EDITABLES.has(String(need!.status))) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Esta necesidad ya no está en borrador y no puede editarse.",
+      );
+    }
+
+    // Solo las columnas que el cliente mandó. `null` significa «déjalo vacío»;
+    // ausente significa «no lo toques» (guardado progresivo, S-005).
+    const asignaciones: string[] = [];
+    const params: unknown[] = [id];
+    const poner = (columna: string, valor: unknown) => {
+      params.push(valor);
+      asignaciones.push(`${columna} = $${params.length}`);
+    };
+    if (mandado(input, "title")) poner("title", input.title ?? "");
+    if (mandado(input, "description")) poner("description", input.description ?? "");
+    if (mandado(input, "territory")) poner("territory", input.territory ?? null);
+
     const res = await t.query(
-      `UPDATE need SET title = COALESCE($2, title), description = COALESCE($3, description),
-        territory = COALESCE($4, territory), updated_at = now() WHERE id = $1 RETURNING *`,
-      [id, input.title ?? null, input.description ?? null, input.territory ?? null],
+      `UPDATE need SET ${[...asignaciones, "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
+      params,
     );
     const updated = rows(res)[0];
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
@@ -228,14 +296,15 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
 /** Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002). */
 export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(needId)) noExiste();
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1 FOR UPDATE`, [needId]))[0];
-    if (!need) throw new DomainError(ErrorCodes.NOT_FOUND, "La necesidad no existe o no está disponible.");
-    if (need.status === "converted")
+    if (!need) noExiste();
+    if (need!.status === "converted")
       throw new DomainError(ErrorCodes.NEED_ALREADY_CONVERTED, "Esta necesidad ya fue convertida en desafío.");
     const res = await t.query(
       `INSERT INTO challenge (organization_id, need_id, created_by, title, objective, scope)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [ctx.organizationId, needId, ctx.identityId, input.title ?? need.title, input.objective ?? null, input.scope ?? null],
+      [ctx.organizationId, needId, ctx.identityId, input.title ?? need!.title, input.objective ?? null, input.scope ?? null],
     );
     const challenge = rows(res)[0];
     if (!challenge) throw new DomainError(ErrorCodes.CONFLICT, "El desafío no pudo crearse.");

@@ -38,6 +38,11 @@
   color: var(--vt-sem-text-secondary);
 }
 
+/* Acción de la lista llena: el mismo botón del estado vacío, sobre la tabla. */
+.toolbar {
+  margin: 0 0 var(--vt-space-lg);
+}
+
 .cta {
   display: inline-block;
   padding: var(--vt-space-sm) var(--vt-space-lg);

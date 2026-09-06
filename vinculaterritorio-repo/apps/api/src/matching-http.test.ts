@@ -35,6 +35,7 @@ interface Candidato {
   origin: string;
   capabilityTitle: string;
   organizationName: string;
+  invitationId: string | null;
   invitationStatus: string | null;
 }
 
@@ -49,6 +50,11 @@ describe("M04: matching por HTTP", () => {
   let desafio = "";
   let capacidadCompartida = "";
   let capacidadReservada = "";
+  // Dos capacidades más, sólo para el ciclo de vida de la invitación: el
+  // UNIQUE (challenge_id, capability_id) impide reutilizar la primera, y estas
+  // pruebas necesitan candidatos que no arrastren el estado de las anteriores.
+  let capacidadSegunda = "";
+  let capacidadTercera = "";
   // `org` es de quién son las filas: sin él, el DELETE de limpieza de las
   // capacidades no alcanzaría ninguna fila y dejaría basura de otra corrida.
   const limpiar: { tabla: string; org: string; ids: string[] }[] = [];
@@ -129,12 +135,30 @@ describe("M04: matching por HTTP", () => {
         [ORG_AGRICOLA_LAS_VEGAS],
       )
     ).rows[0] as { id: string };
+    const segunda = (
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', 'Logistica refrigerada con frio', 'ecosistema') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      )
+    ).rows[0] as { id: string };
+    const tercera = (
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', 'Camara de frio movil', 'ecosistema') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      )
+    ).rows[0] as { id: string };
     capacidadCompartida = compartida.id;
     capacidadReservada = reservada.id;
+    capacidadSegunda = segunda.id;
+    capacidadTercera = tercera.id;
     limpiar.push({
       tabla: "capability",
       org: ORG_AGRICOLA_LAS_VEGAS,
-      ids: [compartida.id, reservada.id],
+      ids: [compartida.id, reservada.id, segunda.id, tercera.id],
     });
   });
 
@@ -320,6 +344,127 @@ describe("M04: matching por HTTP", () => {
     );
     expect(res.status).toBe(409);
     expect(((await res.json()) as any).error.message).toMatch(/venci/i);
+  });
+
+  /**
+   * Encontrado en el navegador el 05-09-2026: un DOBLE CLIC en «Invitar a
+   * colaborar» mandaba dos invitaciones con 16 ms de diferencia, y desde
+   * entonces el candidato salía DUPLICADO en la lista —React: «Encountered two
+   * children with the same key»— para siempre, porque el LEFT JOIN devolvía una
+   * fila por invitación. Los dos lados del control:
+   */
+  describe("una invitación en curso no se duplica", () => {
+    const enShortlist = async (capabilityId: string) => {
+      const c = (await (await proponer(capabilityId)).json()) as Candidato;
+      const corta = await pedir(`/match-candidates/${c.id}/actions/shortlist`, SID_UNACH, {
+        method: "POST",
+        body: "{}",
+      });
+      expect(corta.status, "la lista corta es el paso previo").toBe(200);
+      return c.id;
+    };
+
+    const filasDe = async (candidateId: string) => {
+      const lista = (await (
+        await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+      ).json()) as Candidato[];
+      return lista.filter((x) => x.id === candidateId);
+    };
+
+    it("la segunda invitación seguida es 409 y el candidato sigue saliendo UNA vez", async () => {
+      const id = await enShortlist(capacidadSegunda);
+
+      const primera = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+        method: "POST",
+        body: "{}",
+      });
+      expect(primera.status).toBe(201);
+
+      const segunda = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+        method: "POST",
+        body: "{}",
+      });
+      expect(segunda.status, "invitar dos veces no es invitar más fuerte").toBe(409);
+      expect(((await segunda.json()) as any).error.message).toMatch(/en curso|ya .*invit/i);
+
+      const cuantas = (
+        await migrador.query(
+          `SELECT count(*)::int AS n FROM collaboration_invitation WHERE candidate_id = $1`,
+          [id],
+        )
+      ).rows[0] as { n: number };
+      expect(cuantas.n, "una sola fila en la base").toBe(1);
+
+      const filas = await filasDe(id);
+      expect(filas.length, "una sola fila en la lista: la key de React es el id").toBe(1);
+      expect(filas[0]!.invitationStatus).toBe("enviada");
+    });
+
+    it("y con la anterior ya vencida SÍ se puede volver a invitar (RF-010)", async () => {
+      // El lado que debe pasar. Sin él, lo anterior se cumpliría prohibiendo
+      // invitar dos veces jamás, y un candidato cuya invitación caducó quedaría
+      // en un callejón sin salida: el propio API dice «envía una nueva».
+      const id = await enShortlist(capacidadTercera);
+      expect(
+        (await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+          method: "POST",
+          body: "{}",
+        })).status,
+      ).toBe(201);
+
+      await migrador.query(
+        `UPDATE collaboration_invitation
+            SET status = 'expirada', sent_at = now() - interval '30 days',
+                expires_at = now() - interval '1 day'
+          WHERE candidate_id = $1`,
+        [id],
+      );
+
+      const otra = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+        method: "POST",
+        body: "{}",
+      });
+      expect(otra.status, "una invitación vencida no bloquea la siguiente").toBe(201);
+
+      const filas = await filasDe(id);
+      expect(filas.length, "dos invitaciones, un solo candidato en la lista").toBe(1);
+      expect(filas[0]!.invitationStatus, "manda la última, no la vencida").toBe("enviada");
+      expect(filas[0]!.invitationId, "sin el id la pantalla no puede responderla").toBeTruthy();
+    });
+
+    it("descartar a quien ya se invitó es 409, no un 500 con la restricción dentro", async () => {
+      // La clave foránea compuesta de 0014 apunta a `invitable`, que es una
+      // columna GENERADA a partir de `status`. Descartar la pone en false y la
+      // invitación existente se queda sin padre: PostgreSQL aborta y el usuario
+      // veía «Error interno del servidor».
+      const conInvitacion = (
+        await migrador.query(
+          `SELECT candidate_id FROM collaboration_invitation
+            WHERE organization_id = $1 ORDER BY sent_at DESC LIMIT 1`,
+          [ORG_UNACH],
+        )
+      ).rows[0] as { candidate_id: string };
+
+      const res = await pedir(
+        `/match-candidates/${conInvitacion.candidate_id}/actions/discard`,
+        SID_UNACH,
+        { method: "POST", body: JSON.stringify({ reason: "ya no hace falta" }) },
+      );
+      expect(res.status).toBe(409);
+      const cuerpo = (await res.json()) as any;
+      expect(cuerpo.error.code, "500 sería VT_INTERNAL_ERROR").toBe("VT_CONFLICT");
+      expect(
+        JSON.stringify(cuerpo),
+        "el nombre de la restricción no sale a la pantalla",
+      ).not.toMatch(/collaboration_invitation_candidato_en_shortlist/);
+
+      const sigue = (
+        await migrador.query(`SELECT status FROM match_candidate WHERE id = $1`, [
+          conInvitacion.candidate_id,
+        ])
+      ).rows[0] as { status: string };
+      expect(sigue.status, "la transacción no dejó el candidato a medias").toBe("en_shortlist");
+    });
   });
 
   it("un fundamento de relleno es 400 (RF-003)", async () => {

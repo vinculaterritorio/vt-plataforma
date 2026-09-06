@@ -28,6 +28,12 @@ export interface Milestone {
   id: string;
   projectId: string;
   title: string;
+  /**
+   * Fechas de CALENDARIO en `YYYY-MM-DD`, no instantes. El API las manda asi a
+   * proposito: un `date` convertido a instante se mueve un dia segun el huso de
+   * quien mira (medido: la base decia 2026-12-01 y un navegador en
+   * America/Lima leia 30-11-2026). No las pases por `new Date`.
+   */
   plannedOn: string;
   metOn: string | null;
   createdAt: string;

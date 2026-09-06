@@ -110,8 +110,20 @@ export function IndicatorCatalog() {
     );
   }
 
+  const firmadas = defs.filter((d) => d.status === 'firmada').length;
+
   return (
-    <ul className={propio.rejilla}>
+    <>
+      {/* Se CUENTA, no se afirma. La página traía esta frase escrita a mano con
+          un «ninguna fórmula está firmada» fijo: el día que se firme la primera,
+          el texto seguiría diciendo lo contrario de lo que muestran las
+          tarjetas, y ésta es justo la pantalla que no se lo puede permitir. */}
+      <p className={propio.resumenFirmas}>
+        {firmadas === 0
+          ? `Ninguna de las ${defs.length} fórmulas está firmada: hasta que lo estén, estas cifras sirven para discutir el cálculo, no para citarlas.`
+          : `${firmadas} de ${defs.length} fórmulas están acordadas. Las demás siguen siendo propuestas: sus cifras sirven para discutir el cálculo, no para citarlas.`}
+      </p>
+      <ul className={propio.rejilla}>
       {defs.map((d) => {
         const a = agregados[d.code];
         const { texto, apoyo } = cifra(a);
@@ -121,10 +133,19 @@ export function IndicatorCatalog() {
           <li key={d.code} className={propio.tarjeta} data-testid={`ind-${d.code}`}>
             <div className={propio.cabecera}>
               <span className={propio.codigo}>{d.code}</span>
-              {sinFirmar && (
+              {sinFirmar ? (
                 // No es decoración: es lo que impide que la cifra se cite como
                 // acordada. Ver la cabecera del archivo.
                 <Badge status="draft">Fórmula propuesta, sin firmar</Badge>
+              ) : (
+                // Y la acordada lo dice EN POSITIVO. Distinguir por la AUSENCIA
+                // de un aviso obliga a tener las dos tarjetas delante: con una
+                // sola a la vista no se sabe si está acordada o si el aviso no
+                // llegó a pintarse.
+                <Badge status="success">
+                  Fórmula acordada
+                  {d.signedAt ? `, ${new Date(d.signedAt).toLocaleDateString('es-CL')}` : ''}
+                </Badge>
               )}
             </div>
 
@@ -153,6 +174,7 @@ export function IndicatorCatalog() {
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </>
   );
 }

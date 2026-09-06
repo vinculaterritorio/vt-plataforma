@@ -121,6 +121,87 @@ describe("ProjectMeetings", () => {
     expect(within(fila).getAllByText(/vencido/i).length).toBe(1);
   });
 
+  // ─────────────────────────────────────────── EL DÍA ES EL DE CHILE
+  //
+  // `dueOn` es un DÍA DE CALENDARIO, no un instante. Los tres casos de abajo son
+  // los que `new Date(dueOn) < new Date()` contestaba mal, y ninguno es
+  // rebuscado: el primero pasa TODOS los días, y el segundo TODAS las noches.
+  //
+  // El reloj se fija a mano porque un test que dependiera de la fecha real
+  // caducaría solo, y porque el defecto sólo se ve en franjas concretas del día.
+  const conReloj = (instante: string, fn: () => Promise<void>) => async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(instante));
+    try {
+      await fn();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  const acuerdoAbierto = (dueOn: string) => ({
+    id: "ag-hoy",
+    meetingId: "mt-1",
+    description: "Entregar el listado de socios.",
+    assigneeMembershipId: null,
+    dueOn,
+    status: "abierto",
+    completedAt: null,
+    completionNote: null,
+  });
+
+  it(
+    "el que vence HOY todavía no está vencido: se cumple hasta el final del día",
+    conReloj("2026-09-05T13:00:00.000Z", async () => {
+      // 09:00 en Chillán del 5 de septiembre. El acuerdo vence el 5: queda todo
+      // el día para cumplirlo. Marcarlo «Vencido» al abrir la pantalla es la
+      // misma regla que M06 dejó escrita —«un convenio que vence el 15 vale el
+      // 15»— y aquí se rompía desde la medianoche.
+      acuerdos.mockResolvedValue([acuerdoAbierto("2026-09-05") as never]);
+      render(<ProjectMeetings projectId="proj-1" />);
+      const fila = await screen.findByTestId("mt-mt-1");
+      expect(within(fila).queryByText(/vencido/i)).toBeNull();
+    }),
+  );
+
+  it(
+    "y de noche tampoco se adelanta al día siguiente",
+    conReloj("2026-09-05T02:00:00.000Z", async () => {
+      // 22:00 en Chillán del 4 de septiembre: en UTC ya es el 5. `dueOn` es el
+      // 5, así que faltan más de 24 horas. Comparar el instante de la medianoche
+      // UTC contra `now` lo daba por vencido cada noche a partir de las 21:00.
+      acuerdos.mockResolvedValue([acuerdoAbierto("2026-09-05") as never]);
+      render(<ProjectMeetings projectId="proj-1" />);
+      const fila = await screen.findByTestId("mt-mt-1");
+      expect(within(fila).queryByText(/vencido/i)).toBeNull();
+    }),
+  );
+
+  it(
+    "el que venció ayer sí lo está: el otro lado del control",
+    conReloj("2026-09-05T13:00:00.000Z", async () => {
+      acuerdos.mockResolvedValue([acuerdoAbierto("2026-09-04") as never]);
+      render(<ProjectMeetings projectId="proj-1" />);
+      const fila = await screen.findByTestId("mt-mt-1");
+      expect(within(fila).getByText(/vencido/i)).toBeDefined();
+    }),
+  );
+
+  it(
+    "el día que se mira es el de Chile, no el del reloj UTC",
+    conReloj("2026-09-05T02:00:00.000Z", async () => {
+      // El caso que separa las dos zonas: son las 22:00 del 4 en Chillán y ya el
+      // 5 en Greenwich. El plazo era el 4, así que en Chile se acaba de cumplir
+      // el último día y todavía no está vencido. Contarlo con el día UTC —o con
+      // el del navegador, que puede estar en cualquier parte— lo daría por
+      // vencido con el plazo aún corriendo.
+      acuerdos.mockResolvedValue([acuerdoAbierto("2026-09-04") as never]);
+      render(<ProjectMeetings projectId="proj-1" />);
+      const fila = await screen.findByTestId("mt-mt-1");
+      expect(within(fila).queryByText(/vencido/i)).toBeNull();
+    }),
+  );
+
   it("un acuerdo cumplido no se marca como vencido aunque su fecha pasara", async () => {
     // El lado que debe pasar: lo que importa es si sigue abierto, no la fecha.
     acuerdos.mockResolvedValue([

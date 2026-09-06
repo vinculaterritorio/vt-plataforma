@@ -51,9 +51,52 @@ function participante(p: MeetingParticipant): string {
   return p.externalLabel ?? 'Participante sin identificar';
 }
 
-/** Abierto y con la fecha pasada. Lo que hay que mirar. */
-const vencido = (a: MeetingAgreement): boolean =>
-  a.status === 'abierto' && a.dueOn !== null && new Date(a.dueOn) < new Date();
+/**
+ * ------------------------------------------------------ EL DÍA ES EL DE CHILE
+ *
+ * `dueOn` es un DÍA («2026-09-15»), no un instante, y comparar días con
+ * instantes se equivoca dos veces:
+ *
+ *  · `new Date('2026-09-15')` es medianoche UTC, o sea las 21:00 del 14 en
+ *    Chile. Contra `new Date()` eso daba «Vencido» desde la noche anterior.
+ *  · y aun con la zona bien, `<` cuenta el día del plazo como pasado. Un
+ *    acuerdo que vence «el 15» se puede cumplir el 15: es la misma regla que
+ *    M06 dejó escrita en `estadoEfectivo` y por el mismo motivo.
+ *
+ * La zona es del dominio y no del navegador: la institución es chilena y sus
+ * plazos vencen a la medianoche de Chile aunque alguien mire desde Madrid. Por
+ * eso `Intl` con la zona fija y no la del equipo, y por eso `formatToParts` y
+ * no `format()`: el formato de `en-CA` es ISO hoy, pero depende de los datos de
+ * la ICU y un «05/09/2026» silencioso rompería la comparación sin dar error.
+ */
+const ZONA_HORARIA = 'America/Santiago';
+
+const PARTES_DEL_DIA = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ZONA_HORARIA,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** El día de calendario que es en Chile en ese instante, como «AAAA-MM-DD». */
+export const diaEnChile = (instante: Date): string => {
+  const p = Object.fromEntries(
+    PARTES_DEL_DIA.formatToParts(instante).map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}`;
+};
+
+/**
+ * Abierto y con el plazo ya pasado. Lo que hay que mirar.
+ *
+ * `>` y no `>=`: el día del plazo todavía cuenta. El reloj entra por argumento
+ * para que una prueba pueda pinchar la franja de la noche, que es donde el
+ * defecto vivía.
+ */
+export const vencido = (a: MeetingAgreement, ahora: Date = new Date()): boolean => {
+  if (a.status !== 'abierto' || !a.dueOn) return false;
+  return diaEnChile(ahora) > a.dueOn.slice(0, 10);
+};
 
 interface Detalle {
   participantes: MeetingParticipant[];

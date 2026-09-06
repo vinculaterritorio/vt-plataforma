@@ -18,6 +18,7 @@
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
+import { isUuid } from "../../db/membership.repository";
 import { registrarEvento } from "../audit/audit.service";
 
 type Row = Record<string, unknown>;
@@ -136,6 +137,10 @@ const proyectar = (fila: Row, organizacionActiva: string): CapacidadVisible => {
  * ajenas, y un UPDATE sobre una de ellas afecta cero filas sin dar error.
  */
 const exigirPropia = async (t: Tx, ctx: RequestContext, id: string): Promise<Row> => {
+  // Un id malformado no puede existir, y tiene que responder lo MISMO que uno
+  // ajeno: si el 500 de PostgreSQL —«invalid input syntax for type uuid»—
+  // llegara al cliente, la forma del error ya diría si el uuid es real (B3 §33).
+  if (!isUuid(id)) noEncontrada();
   const fila = rows(await t.query(`SELECT * FROM capability WHERE id = $1`, [id]))[0];
   if (!fila || String(fila.organization_id) !== ctx.organizationId) {
     // Ajena e inexistente responden igual: quien no puede tocarla tampoco tiene
@@ -166,6 +171,51 @@ export const crearCapacidad = async (
     }
     if (tipo === "unidad" && !String(input.subjectUnit ?? "").trim()) {
       validacion("Una capacidad de unidad necesita el nombre de la unidad.");
+    }
+
+    /**
+     * RF-006 por el lado de la ESCRITURA, que es el que faltaba.
+     *
+     * El recorte de `proyectar` decide por `capability.organization_id`: si la
+     * fila es tuya, el nombre sale. Sin esta comprobación bastaba con apuntar
+     * `subjectPersonId` a alguien de OTRA organización para que la fila fuera
+     * tuya y el nombre —CL-2— saliera en la respuesta. `person` no está bajo
+     * RLS (ADR-045), así que la base no lo impide: lo impide esto.
+     *
+     * Persona inexistente y persona ajena responden IGUAL. Si el error
+     * distinguiera, esta ruta sería un oráculo que confirma uuids de personas.
+     */
+    if (tipo === "persona") {
+      const personId = String(input.subjectPersonId);
+      const suya =
+        isUuid(personId) &&
+        rows(
+          await t.query(
+            `SELECT 1
+               FROM vt_identity vi
+               JOIN membership m ON m.vt_identity_id = vi.id
+              WHERE vi.person_id = $1
+                AND m.organization_id = $2
+                AND m.status = 'active'
+              LIMIT 1`,
+            [personId, ctx.organizationId],
+          ),
+        ).length > 0;
+      if (!suya) {
+        validacion(
+          "Sólo puedes registrar capacidades de personas de tu organización activa.",
+        );
+      }
+    }
+
+    // El FK reventaba con el nombre de la restricción dentro y salía como 500.
+    if (input.taxonomyId) {
+      const existe =
+        isUuid(input.taxonomyId) &&
+        rows(
+          await t.query(`SELECT 1 FROM capability_taxonomy WHERE id = $1`, [input.taxonomyId]),
+        ).length > 0;
+      if (!existe) validacion("Esa categoría de la taxonomía no existe.");
     }
 
     const fila = rows(
@@ -234,13 +284,26 @@ export const buscarCapacidades = async (
     empujar((n) => `c.subject_type = $${n}`, filtros.subjectType);
   }
 
-  if (filtros.taxonomyId) empujar((n) => `c.taxonomy_id = $${n}`, filtros.taxonomyId);
+  if (filtros.taxonomyId) {
+    // Mismo motivo que los otros filtros: un valor que la columna no puede
+    // contener es un 400 con su mensaje, no un 500 con el texto del driver.
+    if (!isUuid(filtros.taxonomyId)) {
+      validacion("La categoría se filtra por su identificador, y ése no lo es.");
+    }
+    empujar((n) => `c.taxonomy_id = $${n}`, filtros.taxonomyId);
+  }
 
   // Parámetro, siempre. Aquí RLS no acota al tenant: no hay red debajo.
+  //
+  // Y escapado: `%` y `_` son comodines de ILIKE, no texto. Sin esto, `?q=%`
+  // devolvía la tabla entera —medido el 05-09-2026, siete filas— y buscar
+  // «100% en secado» traía cualquier cosa con «100» delante. Lo que se escribe
+  // en una caja de búsqueda es texto; el patrón lo pone la aplicación.
   if (filtros.q) {
+    const literal = filtros.q.replace(/[\\%_]/g, (c) => `\\${c}`);
     empujar(
-      (n) => `(c.title ILIKE $${n} OR c.description ILIKE $${n})`,
-      `%${filtros.q}%`,
+      (n) => `(c.title ILIKE $${n} ESCAPE '\\' OR c.description ILIKE $${n} ESCAPE '\\')`,
+      `%${literal}%`,
     );
   }
 
@@ -271,6 +334,7 @@ export const obtenerCapacidad = async (
   id: string,
 ): Promise<CapacidadVisible> =>
   withTenantContext(tx, ctx, async (t) => {
+    if (!isUuid(id)) noEncontrada();
     const fila = rows(
       await t.query(
         `SELECT c.*, o.legal_name, p.full_name, tx.label AS taxonomy_label

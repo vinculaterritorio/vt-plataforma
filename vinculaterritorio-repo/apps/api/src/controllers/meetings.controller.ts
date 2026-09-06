@@ -23,6 +23,29 @@ import { RequirePolicy } from "../guards/policy.guard";
 
 type Row = Record<string, unknown>;
 
+/**
+ * `due_on` es un `date`: un DÍA DE CALENDARIO, no un instante.
+ *
+ * `pg` lo entrega como Date de JS a medianoche LOCAL del proceso, y al
+ * serializar a JSON eso se vuelve un instante UTC. Medido el 05-09-2026 contra
+ * este mismo API: con el proceso en America/Santiago, «2026-09-15» salía por el
+ * cable como «2026-09-15T03:00:00.000Z»; con el proceso en UTC, como
+ * «2026-09-15T00:00:00.000Z». El navegador de Chillán lee el segundo como las
+ * 21:00 del 14 y marca el acuerdo «Vencido» un día antes de que lo esté.
+ *
+ * Se corta aquí, en el borde, igual que `comoDia` de funding.controller.ts
+ * (M13): «AAAA-MM-DD» no tiene zona y por tanto no se puede correr un día.
+ */
+const comoDia = (v: unknown): string | null => {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) {
+    const mes = String(v.getMonth() + 1).padStart(2, "0");
+    const dia = String(v.getDate()).padStart(2, "0");
+    return `${v.getFullYear()}-${mes}-${dia}`;
+  }
+  return String(v).slice(0, 10);
+};
+
 const comoReunion = (f: Row) => ({
   id: f.id,
   title: f.title,
@@ -51,7 +74,7 @@ const comoAcuerdo = (f: Row) => ({
   meetingId: f.meeting_id,
   description: f.description,
   assigneeMembershipId: f.assignee_membership_id ?? null,
-  dueOn: f.due_on ?? null,
+  dueOn: comoDia(f.due_on),
   status: f.status,
   completedAt: f.completed_at ?? null,
   completionNote: f.completion_note ?? null,

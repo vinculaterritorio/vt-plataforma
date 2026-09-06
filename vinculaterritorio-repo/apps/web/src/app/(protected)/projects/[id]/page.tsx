@@ -46,6 +46,7 @@ import {
   type MemberCandidate,
 } from '@/services/projects';
 import { getAuditLog, type AuditEvent } from '@/services/audit';
+import { getRoleLabel } from '@/services/roles';
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
 import { getChallenge, type Challenge } from '@/services/challenges';
 import { ProjectMeetings } from '@/components/ProjectMeetings';
@@ -65,6 +66,55 @@ import {
 import styles from '../../needs/[id]/page.module.css';
 import propio from './page.module.css';
 
+/**
+ * A dónde puede ir un riesgo desde donde está.
+ *
+ * Antes sólo un riesgo `abierto` tenía botones, y con eso DOS de los cuatro
+ * estados que el API acepta no se alcanzaban desde ninguna pantalla:
+ * «cerrado», nunca; «materializado», sólo si el riesgo seguía abierto. Medido
+ * el 05-09-2026: registrar un riesgo, pulsar «Mitigado» y la fila se quedaba
+ * sin ningún control — un riesgo mitigado no se podía cerrar jamás, así que el
+ * registro de riesgos crecía y no se vaciaba nunca.
+ *
+ * El spec congelado no trae grafo de transiciones y el servicio tampoco lo
+ * impone; aquí se recorta a lo que no retrocede —un riesgo que ya ocurrió no
+ * vuelve a ser una posibilidad— para que los cuatro estados sean alcanzables
+ * sin inventar una regla que el servidor no tiene.
+ */
+const DESTINOS_DE_RIESGO: Record<string, string[]> = {
+  abierto: ['mitigado', 'materializado', 'cerrado'],
+  mitigado: ['materializado', 'cerrado'],
+  materializado: ['cerrado'],
+  cerrado: [],
+};
+
+/** El botón dice lo que se hace; la fila, en qué estado queda. */
+const ACCION_DE_RIESGO: Record<string, string> = {
+  mitigado: 'Mitigado',
+  materializado: 'Se materializó',
+  cerrado: 'Cerrar riesgo',
+};
+
+/**
+ * El día de HOY según el reloj de quien pulsa, en `YYYY-MM-DD`.
+ *
+ * Sin esto, «Marcar cumplido» no mandaba fecha y el API caía en el
+ * `CURRENT_DATE` de PostgreSQL, que es la fecha del servidor. Medido el
+ * 05-09-2026 a las 22:57 de Chile contra una base en UTC: el hito quedó
+ * «cumplido el 06-09-2026» —mañana— mientras el historial de ese mismo clic
+ * decía 05-09-2026. Cada noche, entre las 20:00/21:00 y medianoche, la ficha
+ * fechaba en el futuro lo que se acababa de hacer.
+ *
+ * No se usa `toISOString()`: eso vuelve a dar la fecha UTC, que es justo el
+ * error. Se compone a partir de los componentes locales.
+ */
+const hoyDeQuienMira = (): string => {
+  const ahora = new Date();
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}`;
+};
+
+/** Un INSTANTE (timestamptz) leído en el reloj de quien mira. */
 const fecha = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleDateString('es-CL', {
@@ -73,6 +123,20 @@ const fecha = (iso: string | null) =>
         year: 'numeric',
       })
     : '—';
+
+/**
+ * Una FECHA DE CALENDARIO (`YYYY-MM-DD`), que no tiene hora ni huso.
+ *
+ * Deliberadamente NO pasa por `new Date`: `new Date('2026-10-15')` se
+ * interpreta como medianoche UTC, y en Chile eso se pinta como 14-10-2026. Un
+ * hito comprometido para el 15 no puede leerse «14» por estar al oeste de
+ * Greenwich. Se parte la cadena y se reordena, que es todo lo que hace falta.
+ */
+const fechaSola = (ymd: string | null) => {
+  if (!ymd) return '—';
+  const [anio, mes, dia] = ymd.slice(0, 10).split('-');
+  return anio && mes && dia ? `${dia}-${mes}-${anio}` : ymd;
+};
 
 export default function ProjectDetailPage() {
   const params = useParams() as { id: string };
@@ -289,8 +353,8 @@ export default function ProjectDetailPage() {
                   <span className={propio.filaTexto}>
                     <span className={propio.filaTitulo}>{h.title}</span>
                     <span className={propio.filaMeta}>
-                      {`Comprometido para el ${fecha(h.plannedOn)}`}
-                      {h.metOn ? ` · cumplido el ${fecha(h.metOn)}` : ' · pendiente'}
+                      {`Comprometido para el ${fechaSola(h.plannedOn)}`}
+                      {h.metOn ? ` · cumplido el ${fechaSola(h.metOn)}` : ' · pendiente'}
                     </span>
                   </span>
                   {!h.metOn && (
@@ -298,7 +362,10 @@ export default function ProjectDetailPage() {
                       <Button
                         variant="secondary"
                         onClick={() =>
-                          accion(() => meetMilestone(h.id), 'Hito marcado como cumplido.')
+                          accion(
+                            () => meetMilestone(h.id, hoyDeQuienMira()),
+                            'Hito marcado como cumplido.',
+                          )
                         }
                       >
                         Marcar cumplido
@@ -421,29 +488,24 @@ export default function ProjectDetailPage() {
                     )} · ${riskStatusLabel(r.status)}`}
                     </span>
                   </span>
-                  {r.status === 'abierto' && (
+                  {DESTINOS_DE_RIESGO[r.status]?.length ? (
                     <span className={propio.filaAcciones}>
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          accion(() => changeRiskStatus(r.id, 'mitigado'), 'Riesgo mitigado.')
-                        }
-                      >
-                        Mitigado
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          accion(
-                            () => changeRiskStatus(r.id, 'materializado'),
-                            'Riesgo marcado como materializado.',
-                          )
-                        }
-                      >
-                        Se materializó
-                      </Button>
+                      {DESTINOS_DE_RIESGO[r.status]!.map((destino) => (
+                        <Button
+                          key={destino}
+                          variant="secondary"
+                          onClick={() =>
+                            accion(
+                              () => changeRiskStatus(r.id, destino),
+                              `Riesgo ${riskStatusLabel(destino).toLowerCase()}.`,
+                            )
+                          }
+                        >
+                          {ACCION_DE_RIESGO[destino]}
+                        </Button>
+                      ))}
                     </span>
-                  )}
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -579,8 +641,13 @@ export default function ProjectDetailPage() {
                 <li key={m.membershipId} className={propio.fila}>
                   <span className={propio.filaTexto}>
                     <span className={propio.filaTitulo}>{m.fullName}</span>
+                    {/* Igual que en el selector: con dos membresías de la misma
+                        persona en la misma organización, sin el rol de
+                        membresía las dos filas del equipo se leen idénticas. */}
                     <span className={propio.filaMeta}>
-                      {`${projectMemberRoleLabel(m.role)} · ${m.organizationName}`}
+                      {`${projectMemberRoleLabel(m.role)} · ${getRoleLabel(
+                        m.membershipRole,
+                      )} · ${m.organizationName}`}
                     </span>
                   </span>
                 </li>
@@ -613,11 +680,22 @@ export default function ProjectDetailPage() {
                   value={miembroId}
                   onChange={(e) => setMiembroId(e.target.value)}
                   placeholder="Elige una"
+                  /*
+                   * El rol de la membresía va en la etiqueta porque una persona
+                   * puede tener VARIAS en la misma organización, y entonces dos
+                   * opciones quedaban con el mismo texto: medido el 05-09-2026,
+                   * María Fuentes salía dos veces como «María Fuentes ·
+                   * Universidad Adventista de Chile» —una por
+                   * `gestor_institucional` y otra por
+                   * `representante_empresarial`—. El API ya distingue las dos
+                   * (`membershipRole`); era la etiqueta la que las juntaba, y
+                   * elegir a ciegas entre dos opciones idénticas no es elegir.
+                   */
                   options={candidatos
                     .filter((c) => !equipo.some((m) => m.membershipId === c.membershipId))
                     .map((c) => ({
                       value: c.membershipId,
-                      label: `${c.fullName} · ${c.organizationName}`,
+                      label: `${c.fullName} · ${getRoleLabel(c.membershipRole)} · ${c.organizationName}`,
                     }))}
                 />
               </span>

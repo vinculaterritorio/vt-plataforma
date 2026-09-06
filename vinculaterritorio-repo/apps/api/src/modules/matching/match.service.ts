@@ -267,6 +267,27 @@ export const descartarCandidato = async (
     }
     const actual = await exigirPropia(t, ctx, "match_candidate", candidateId, "Ese candidato");
 
+    // Descartar apaga `invitable`, que es una columna GENERADA a partir de
+    // `status`, y la clave foránea compuesta de 0014 apunta justo a ella: si el
+    // candidato ya tiene una invitación, PostgreSQL aborta la transacción con
+    // el nombre de la restricción dentro y esto era un 500 «Error interno del
+    // servidor». La restricción es correcta —una invitación cuelga de alguien
+    // que está en lista corta— y lo que faltaba era decirlo antes de chocar.
+    const invitado = rows(
+      await t.query(
+        `SELECT 1 FROM collaboration_invitation WHERE candidate_id = $1 LIMIT 1`,
+        [candidateId],
+      ),
+    );
+    if (invitado.length > 0) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "A ese candidato ya se le envió una invitación, y una invitación no puede " +
+          "quedar colgando de alguien que se descartó. Deja que la invitación se " +
+          "responda o venza; el historial se conserva igual.",
+      );
+    }
+
     const fila = rows(
       await t.query(
         `UPDATE match_candidate
@@ -307,6 +328,37 @@ export const invitar = async (
         ErrorCodes.CONFLICT,
         "Sólo se invita a quien está en la lista corta. Ponlo primero en la lista: " +
           "así queda registrado quién decidió invitarlo y cuándo.",
+      );
+    }
+
+    /**
+     * Una invitación EN CURSO bloquea la siguiente. Sin esto, un doble clic en
+     * la pantalla mandaba dos —medido en el navegador el 05-09-2026: dos filas
+     * con 16 ms de diferencia— y el candidato salía duplicado en la lista para
+     * siempre. No lo puede impedir la base: un UNIQUE sobre `candidate_id`
+     * prohibiría también la reinvitación legítima de RF-010.
+     *
+     * Bloquean la viva y la aceptada. La vencida y la rechazada NO: volver a
+     * invitar después es precisamente lo que el propio mensaje de expiración
+     * pide —«si sigue interesando, envía una nueva»—. La comparación de plazo
+     * la hace la base, no el reloj de este proceso.
+     */
+    const enCurso = rows(
+      await t.query(
+        `SELECT status FROM collaboration_invitation
+          WHERE candidate_id = $1
+            AND (status = 'aceptada' OR (status = 'enviada' AND expires_at > now()))
+          LIMIT 1`,
+        [candidateId],
+      ),
+    )[0];
+    if (enCurso) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        enCurso.status === "aceptada"
+          ? "Ese candidato ya aceptó la invitación. No hace falta invitarlo otra vez."
+          : "Ya hay una invitación en curso para ese candidato. Espera la respuesta o " +
+            "a que venza el plazo antes de enviar otra.",
       );
     }
 
@@ -416,14 +468,28 @@ export const listarCandidatos = async (
     // El nombre de la persona NO se trae aunque la capacidad sea de persona: el
     // recorte de RF-006 vale igual aquí, y traerlo «por si acaso» es cómo se
     // filtran los datos personales.
+    //
+    // LATERAL … LIMIT 1 y no un LEFT JOIN llano: un candidato puede acumular
+    // varias invitaciones —la que venció y la que se envió después, RF-010— y
+    // con el JOIN llano devolvía UNA FILA POR INVITACIÓN. La pantalla usa el id
+    // del candidato como key de React, así que el mismo candidato aparecía dos
+    // veces y la consola avisaba «two children with the same key». Manda la
+    // última enviada, que es la única que sigue significando algo.
     return rows(
       await t.query(
         `SELECT mc.*, c.title AS capability_title, c.subject_type, o.legal_name,
-                i.status AS invitation_status, i.expires_at AS invitation_expires_at
+                i.id AS invitation_id, i.status AS invitation_status,
+                i.expires_at AS invitation_expires_at
            FROM match_candidate mc
            JOIN capability c   ON c.id = mc.capability_id
            JOIN organization o ON o.id = c.organization_id
-           LEFT JOIN collaboration_invitation i ON i.candidate_id = mc.id
+           LEFT JOIN LATERAL (
+                  SELECT ci.id, ci.status, ci.expires_at
+                    FROM collaboration_invitation ci
+                   WHERE ci.candidate_id = mc.id
+                   ORDER BY ci.sent_at DESC, ci.id DESC
+                   LIMIT 1
+                ) i ON true
           WHERE mc.challenge_id = $1
           ORDER BY mc.status, mc.created_at`,
         [challengeId],

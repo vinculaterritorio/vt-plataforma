@@ -177,6 +177,23 @@ export const cambiarEstado = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     exigirEstado(estado);
+
+    /*
+     * 'cierre' NO se alcanza por aquí: es el resultado de `cerrarProyecto`, que
+     * exige nota. Medido el 05-09-2026, sin esta línea un
+     * `PATCH /projects/:id/status {"status":"cierre"}` dejaba
+     * `status: "cierre"` con `closedAt: null` y `closureNote: null`, y la ficha
+     * mostraba «Cerrado» al lado del formulario «Cerrar proyecto». Un proyecto
+     * que dice estar cerrado sin fecha ni nota de cierre es justo lo que RF-010
+     * prohíbe («el cierre es formal o no es»), y el CHECK de 0012 no lo ve
+     * porque sólo empareja `closed_at` con `closure_note`, no con `status`.
+     */
+    if (estado === "cierre") {
+      validacion(
+        "El cierre no es un cambio de estado: se hace con la acción de cerrar, que pide la nota de cómo terminó.",
+      );
+    }
+
     const actual = (await leerProyecto(t, id)) ?? noEncontrado();
 
     if (actual.closed_at != null && estado !== "evaluacion") {
@@ -292,6 +309,7 @@ export const agregarMiembro = async (
       [projectId, membershipId, papel],
     );
 
+    await marcarActividad(t, projectId);
     await registrarEvento(t, ctx, {
       eventType: "ProjectMemberAdded",
       subjectType: "project",
@@ -331,6 +349,23 @@ export interface RiesgoInput {
   mitigation?: string;
 }
 
+/**
+ * Deja constancia de que el proyecto se tocó.
+ *
+ * La lista de `/projects` ordena por `updated_at` y titula esa columna «Última
+ * actividad». Sin esto la columna mentía: medido el 05-09-2026, crear un hito,
+ * un entregable y un riesgo dejaba `updatedAt` exactamente donde estaba
+ * («2026-09-06T03:03:50.643Z» antes y después de los tres), así que el proyecto
+ * en el que más se había trabajado caía al fondo de la lista.
+ *
+ * Sólo cubre lo que escribe M05. Las secciones de M09 (reuniones) y M13
+ * (financiamiento) viven en la misma ficha y NO pasan por aquí: mover eso es de
+ * sus módulos, no de éste.
+ */
+const marcarActividad = async (t: Tx, projectId: string): Promise<void> => {
+  await t.query(`UPDATE project SET updated_at = now() WHERE id = $1`, [projectId]);
+};
+
 /** Proyecto visible o 404. Se usa antes de crear cualquier hijo. */
 const exigirProyecto = async (t: Tx, projectId: string): Promise<Row> =>
   (await leerProyecto(t, projectId)) ?? noEncontrado();
@@ -358,6 +393,7 @@ export const crearHito = async (
       ),
     )[0];
 
+    await marcarActividad(t, projectId);
     await registrarEvento(t, ctx, {
       eventType: "MilestoneCreated",
       subjectType: "project",
@@ -392,6 +428,7 @@ export const cumplirHito = async (
       ),
     )[0];
 
+    await marcarActividad(t, String(actual.project_id ?? ""));
     await registrarEvento(t, ctx, {
       eventType: "MilestoneMet",
       subjectType: "project",
@@ -434,6 +471,7 @@ export const crearEntregable = async (
       ),
     )[0];
 
+    await marcarActividad(t, projectId);
     await registrarEvento(t, ctx, {
       eventType: "DeliverableCreated",
       subjectType: "project",
@@ -490,6 +528,7 @@ export const entregarEntregable = async (
       ),
     )[0];
 
+    await marcarActividad(t, String(actual.project_id ?? ""));
     await registrarEvento(t, ctx, {
       eventType: "DeliverableDelivered",
       subjectType: "project",
@@ -546,6 +585,7 @@ export const registrarRiesgo = async (
       ),
     )[0];
 
+    await marcarActividad(t, projectId);
     await registrarEvento(t, ctx, {
       eventType: "RiskRegistered",
       subjectType: "project",
@@ -576,6 +616,7 @@ export const cambiarEstadoRiesgo = async (
       ]),
     )[0];
 
+    await marcarActividad(t, String(actual.project_id ?? ""));
     await registrarEvento(t, ctx, {
       eventType: "RiskStatusChanged",
       subjectType: "project",
@@ -657,6 +698,7 @@ export const sumarOrganizacion = async (
       [projectId, organizationId, papel],
     );
 
+    await marcarActividad(t, projectId);
     await registrarEvento(t, ctx, {
       eventType: "ProjectOrganizationAdded",
       subjectType: "project",

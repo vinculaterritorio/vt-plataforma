@@ -25,6 +25,30 @@ import { RequirePolicy } from "../guards/policy.guard";
 
 type Row = Record<string, unknown>;
 
+/**
+ * Una columna `date` sale al cliente como `YYYY-MM-DD`, no como instante.
+ *
+ * `planned_on` y `met_on` son fechas de calendario: no tienen hora ni huso.
+ * node-postgres las convierte a un `Date` a MEDIANOCHE LOCAL DEL SERVIDOR, y
+ * `JSON.stringify` lo publica en UTC. El resultado, medido el 05-09-2026: la
+ * base guarda `2026-12-01`, el API respondía `"2026-12-01T03:00:00.000Z"` y la
+ * ficha abierta con el navegador en America/Lima leía «Comprometido para el
+ * 30-11-2026». El día se movía según DÓNDE estuviera mirando la persona — y,
+ * con el API desplegado en UTC y quien lee en Chile, se movería SIEMPRE.
+ *
+ * No se usa `toISOString()` porque eso vuelve a pasar por UTC, que es
+ * exactamente el error: se toman los componentes locales, que son los que
+ * node-postgres puso a partir de la fecha de calendario.
+ */
+const soloFecha = (valor: unknown): string | null => {
+  if (valor == null) return null;
+  if (valor instanceof Date) {
+    const dos = (n: number) => String(n).padStart(2, "0");
+    return `${valor.getFullYear()}-${dos(valor.getMonth() + 1)}-${dos(valor.getDate())}`;
+  }
+  return String(valor).slice(0, 10);
+};
+
 /** Forma de cara al cliente. Nunca se devuelve la fila cruda de la base. */
 const comoProyecto = (fila: Row) => ({
   id: fila.id,
@@ -32,8 +56,9 @@ const comoProyecto = (fila: Row) => ({
   summary: fila.summary ?? null,
   status: fila.status,
   challengeId: fila.challenge_id ?? null,
-  startedOn: fila.started_on ?? null,
-  deadline: fila.deadline ?? null,
+  // `date`, no instante: mismo motivo que en `comoHito`.
+  startedOn: soloFecha(fila.started_on),
+  deadline: soloFecha(fila.deadline),
   closedAt: fila.closed_at ?? null,
   closureNote: fila.closure_note ?? null,
   createdAt: fila.created_at,
@@ -44,8 +69,8 @@ const comoHito = (fila: Row) => ({
   id: fila.id,
   projectId: fila.project_id,
   title: fila.title,
-  plannedOn: fila.planned_on,
-  metOn: fila.met_on ?? null,
+  plannedOn: soloFecha(fila.planned_on),
+  metOn: soloFecha(fila.met_on),
   createdAt: fila.created_at,
 });
 
