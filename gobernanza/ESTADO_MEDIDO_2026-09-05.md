@@ -621,3 +621,68 @@ alguien los escribió, que es para lo que sirven: 57 → 58 tablas (`ai_agent`) 
 viajaron por WhatsApp, comprobar `AUTH_DEV_LOGIN` en Railway y Vercel, registrar
 el callback en Google Cloud Console, romper el bucle del dominio, renombrar
 `VT_AI_PROVIDER` y **empujar la rama**, que va 68 commits por delante.
+
+---
+
+# 06-09-2026 — la cadena de la demo, barrida
+
+Los cuatro módulos nuevos se barrieron el 05-09. Estos seis llevan más tiempo
+escritos y por eso mismo nadie los había abierto en un navegador con intención de
+romperlos: **M02, M03, M04, M05, M09 y M10**, que juntos son la cadena que
+sostiene la demo. **28 defectos**, 26 confirmados por un escéptico que no los
+encontró y 2 «reales, pero el arreglo aguanta». 45 arreglos.
+
+## El que más importa era del propio juez
+
+`scripts/juzgar-suite-sql.mjs` sólo evaluaba los bloques cuyo **rótulo** contiene
+«DEBE FALLAR» o «DEBE PASAR». Medido: de 114 bloques en las diez suites, juzgaba
+70 y **44 eran ciegos**. Los ciegos imprimían números que nadie comparaba, y un
+número impreso no es una aserción.
+
+Lo destapó M09 saboteando la política de aislamiento de `meeting` con
+`USING(true)`: el bloque «(16) RLS: desde Agrícola no se ve nada de esto» sacaba
+una reunión, dos participantes y **dos actas ajenas con su texto íntegro**, y el
+juez decía «8 de 8 bloques», exit 0.
+
+Había dos convenciones y se leía una. Ahora lee las dos, y lo que sigue sin poder
+juzgar lo **cuenta** en vez de callarlo. `rf004` pasa de 1 bloque juzgado a 9;
+`m10`, de 2 a 10.
+
+Y con m10 juzgada de verdad salió que **su suite era vacua de cabo a rabo**: sus
+`INSERT ... SELECT ... FROM indicator_definition WHERE code = 'M-01'` daban
+`INSERT 0 0` porque la puerta nunca aplicaba `db/seeds/indicadores-propuestos.sql`.
+La suite que guarda «firmar un indicador es un acto con persona y hora» no medía
+nada. Ya se aplica.
+
+## Lo que salió por tramo
+
+| Tramo | Defectos | El peor |
+|---|---:|---|
+| **M10** indicadores | 8 | El control de solape de ventanas comparaba fechas **como texto**: el tablero sumaba lo que se pisa y se negaba a sumar lo disjunto. Y una definición firmada se podía editar por detrás |
+| **M05** proyectos | 8 | La limpieza de `proyectos-http` borraba **cero filas** bajo FORCE RLS: «22 passed» dejando 18 proyectos dentro. Y se cerraba un proyecto por la puerta de atrás, con `closedAt` en null |
+| **M09** reuniones | 6 | RF-007 «controlar visibilidad» **no lo imponía nadie**: el acta de una reunión reservada la leía cualquiera de la organización |
+| **M03** necesidades | 5 | Un id que no es UUID respondía **500 en las siete rutas**, donde el contrato promete 404 y B3 §33 exige que malformado y ajeno sean indistinguibles |
+| **M02** capacidades | 1 | Menor: la taxonomía no tiene camino en el producto |
+| **M04** matching | 0 | Sano. Seis mejoras de cobertura y nada roto |
+
+Un patrón que se repite en tres tramos: **las fechas de calendario viajaban como
+instante** y se corrían un día según el huso de quien mira. Es el mismo error que
+M06 tenía en tres sitios el día anterior.
+
+## La puerta, endurecida de paso
+
+`DROP DATABASE` y `CREATE DATABASE ... TEMPLATE` fallan si alguien sigue
+conectado, y con procesos colgados la puerta se ponía roja una de cada cuatro
+veces por un motivo ajeno al producto. Ahora echa a quien quede colgado antes.
+Probado sujetando dos conexiones a propósito.
+
+## Estado
+
+    27 migraciones · 58 tablas y 2 vistas · 10 suites SQL en verde
+    tests, tipos y lint · 247 eventos de rastro · build del front
+    78 pruebas de navegador
+    ════ Todo pasa ════
+
+Rama `fix/oauth-origen-callback`, **72 commits por delante de `origin/main` y sin
+empujar**. Mientras no se empuje, GitHub Actions no ha corrido ni una vez: la
+etapa 7 está probada en local y sin estrenar.
