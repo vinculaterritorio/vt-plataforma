@@ -14,6 +14,17 @@ import { DomainError, ErrorCodes, type ChallengeDraftInput } from "@vt/contracts
 import { withTenantContext, type Tx } from "@vt/auth";
 import { ES_UUID } from "../needs/need.service";
 
+/*
+ * VT-AI-02-001 (P0): «el agente de admisibilidad no adopta por sí solo rechazos
+ * institucionales definitivos».
+ *
+ * Aquí no hay agente de admisibilidad, y eso no es lo que lo cumple. Lo que lo
+ * cumple es que la revisión exige una IDENTIDAD humana distinta de quien creó el
+ * desafío —el CHECK `challenge_revision_no_es_autorrevision` de la migración
+ * 0036— y que el rechazo escribe `closed_by` con esa identidad. El día que se
+ * añada el agente, seguirá sin poder rechazar solo: no hay puerta por la que
+ * hacerlo.
+ */
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 

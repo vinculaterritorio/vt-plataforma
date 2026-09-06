@@ -4,6 +4,11 @@
 -- Requisitos, según ANX-08 hoja 4:
 --   VT-M12-RF-004 registrar interacciones relevantes         -> ai_interaction
 --   VT-M12-RF-005 registrar proveedor, modelo y CONSUMO      -> las tres columnas
+--   VT-AI-COST-001 atribuir consumo por cliente, agente, módulo y proveedor o
+--                  modelo -> las cuatro dimensiones están: `organization_id` es
+--                  el cliente, `agent_code` el agente, `purpose` el módulo, y
+--                  `provider`/`model` el proveedor. Sin las cuatro, «cuánto nos
+--                  cuesta la IA» no se puede responder por ninguna de ellas
 --   VT-M12-RF-003 configurar agentes por función             -> `purpose` (parcial)
 --
 -- ------------------------------------------------------ LO QUE FALTABA (RF-005)

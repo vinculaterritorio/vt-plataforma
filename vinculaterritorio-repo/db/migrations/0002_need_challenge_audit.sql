@@ -1,6 +1,11 @@
 -- 0002_need_challenge_audit.sql
 -- Need, Challenge y auditoría (VS-01)
 -- Requisitos: VT-M03-RF-001, VT-M03-RF-002, VT-SEC-DAT-001, VT-SEC-AUD-001, VT-SEC-VIS-001
+-- Y VT-AI-06-001 (P0), «el agente de seguimiento no declara automáticamente
+-- cierre, sanción o incumplimiento»: cerrar exige `closed_by` —una identidad
+-- humana— y un motivo de diez caracteres. Ninguna máquina cierra nada aquí, y no
+-- por convención: por CHECK.
+--
 -- Y VT-BPM-001 (P0), «los objetos de proceso deben utilizar estados explícitos
 -- y auditables»: el CHECK enumera los estados —no hay estado inventable— y otros
 -- CHECK los atan a su EVIDENCIA: `closed` exige `closed_at`, `closed_by` y un

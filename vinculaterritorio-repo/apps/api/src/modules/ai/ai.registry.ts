@@ -1,6 +1,17 @@
 /**
  * Registro de asistentes y kill switch — ADR-006 §1 y §5.
  *
+ * Y **VT-AI-PRIV-002** (P0), «no asumir uso de datos confidenciales de clientes
+ * para entrenamiento externo general»: éste es el único sitio donde se comprueba
+ * el nivel del proveedor y el consentimiento de uso de datos, y por eso el
+ * camino que lo esquivaba —borrado el 04-09— era el defecto exacto que este
+ * requisito nombra: mandaba texto de necesidades reales al nivel gratuito, donde
+ * la documentación de Google dice que el contenido se usa para mejorar sus
+ * productos.
+ *
+ * Y **VT-AI-SEC-004** (P0), «disponer de kill switch para agente, modelo o tool»,
+ * que es el mismo control que el de abajo dicho desde la familia de IA.
+ *
  * Y **VT-SEC-AI-005** (P0), «permitir deshabilitar agente, modelo, integración
  * IA o tool ante incidente»: son los dos interruptores de abajo. El requisito de
  * seguridad y el del ADR piden lo mismo, y por eso el corte no exige desplegar.

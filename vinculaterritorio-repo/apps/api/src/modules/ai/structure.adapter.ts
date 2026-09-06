@@ -1,6 +1,12 @@
 /**
  * Adapter de estructuración de necesidad (S-006 / VT-ES-0021).
  *
+ * Y con ella VT-AI-DAT-001 (P0) —«la IA no debe sobrescribir silenciosamente
+ * datos declarados o validados»— y VT-AI-BPM-001 (P0) —«la IA no ejecutará
+ * transiciones críticas sin la autorización humana definida»—: las dos se
+ * cumplen por la misma línea, «este módulo no persiste». Lo que no escribe no
+ * puede sobrescribir, y lo que no escribe no transiciona nada.
+ *
  * VT-M12-RF-007 (P0) «exigir confirmación humana en decisiones críticas»: la
  * última línea de esta cabecera —«este módulo no persiste»— ES el requisito.
  * Lo que sale de aquí son sugerencias con identificador; escribirlas en la

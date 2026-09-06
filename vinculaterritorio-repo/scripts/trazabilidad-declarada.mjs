@@ -19,6 +19,107 @@
  */
 export const SIN_CITAR = [
   /*
+   * ─── Inteligencia artificial (familia AI) ────────────────────────────────
+   *
+   * Media familia habla de RETRIEVAL —índices semánticos, autorización antes de
+   * recuperar, inyección de prompt en contenido recuperado— y aquí NO HAY
+   * retrieval: el adaptador manda el texto de la necesidad del propio tenant y
+   * nada más. Poner controles sobre una recuperación que no existe sería teatro;
+   * lo que hay que dejar escrito es qué exigirá cada uno el día que exista, y
+   * está escrito.
+   */
+  {
+    id: "VT-AI-DAT-002",
+    estado: "no aplica todavía (P0)",
+    motivo:
+      "«La recuperación de información para IA debe respetar ámbitos y permisos». No hay recuperación: lo único que cruza es el texto de la necesidad del tenant que pregunta. Misma causa que VT-SEC-AI-002, y se cierran juntas.",
+  },
+  {
+    id: "VT-AI-SEC-002",
+    estado: "no aplica todavía (P0)",
+    motivo:
+      "«Aplicar autorización antes o durante retrieval». Lo mismo: sin índice no hay recuperación que autorizar. Cuando lo haya, el filtro va DELANTE, no después.",
+  },
+  {
+    id: "VT-AI-RAG-001",
+    estado: "no está (P0)",
+    motivo:
+      "«Los índices semánticos deben respetar scopes, visibilidad y permisos». No hay índices semánticos: cero extensiones de vectores en las 34 migraciones. Es la misma ausencia que VT-M02-RF-004, y su decisión previa es de infraestructura.",
+  },
+  {
+    id: "VT-AI-SEC-003",
+    estado: "no está (P0), y conviene leerlo",
+    motivo:
+      "«Tratar contenido recuperado como datos y proteger frente a prompt injection». No hay contenido recuperado, pero SÍ hay contenido de usuario que viaja al modelo: el texto de la necesidad, escrito por una persona de la empresa. Hoy no se sanea ni se delimita de ninguna forma. El riesgo es menor porque la salida no se persiste ni ejecuta nada -sólo se muestra como sugerencia-, pero la protección no existe.",
+  },
+  {
+    id: "VT-AI-ARCH-002",
+    estado: "necesita algo de fuera",
+    motivo:
+      "«Fallback controlado entre modelos o hacia modo degradado». El modo degradado SÍ está -si la IA cae, se sigue guardando: VT-BPM-003-. El fallback entre modelos no, y necesita un segundo proveedor real: caer al mock en silencio devolvería texto plausible presentado como salida de un modelo. Misma causa que VT-M12-RF-009.",
+  },
+  {
+    id: "VT-AI-01-002",
+    estado: "a medias",
+    motivo:
+      "«Diferenciar información declarada de sugerencias IA». Existe donde más duele -funding_prescreen.origin separa ia de manual- pero no en need ni challenge, donde ninguna columna dice qué vino de la máquina. Es la misma carencia que VT-M12-RF-010 y VT-DAT-002, y las tres se cierran con una columna.",
+  },
+  {
+    id: "VT-AI-01-004",
+    estado: "a medias",
+    motivo:
+      "«Permitir aceptar, corregir o rechazar sugerencias». Aceptar y rechazar existen de facto: la salida NO se persiste, así que la persona copia lo que quiera y descarta el resto. Lo que no hay es registro de qué se aceptó: nada distingue después un texto escrito de uno adoptado de una sugerencia, que es justo lo que VT-M12-RF-010 pide.",
+  },
+  {
+    id: "VT-AI-11-001",
+    estado: "no existe ese agente (P0)",
+    motivo:
+      "«El Copiloto de Secretaría Técnica sólo usa información autorizada para esa función». No hay copiloto de Secretaría Técnica: el catálogo de agentes de ANX-09 lo contempla y la tabla no lo trae habilitado. Y tropieza además con la decisión 4-bis: hoy la Secretaría Técnica no ve lo de otra organización ni para leerlo.",
+  },
+  {
+    id: "VT-AI-TOOL-001",
+    estado: "no aplica todavía (P0)",
+    motivo:
+      "«Cada agente dispone sólo de las herramientas necesarias para su función». Los agentes NO tienen herramientas: no hay tool calling en ninguna parte, la interacción es una llamada de texto a texto. El mínimo privilegio de herramientas no tiene sujeto todavía; el de datos sí, y está en el contexto mínimo.",
+  },
+  {
+    id: "VT-AI-GOV-001",
+    estado: "a medias",
+    motivo:
+      "«Mantener vínculo suficiente entre afirmaciones y fuentes cuando el caso requiera grounding». Donde el caso lo requiere -fomento- sí está: la recomendación conserva la convocatoria y su fecha de verificación. En la estructuración de necesidades no, porque la sugerencia deriva del propio texto de la necesidad y no de fuentes externas.",
+  },
+  {
+    id: "VT-AI-GOV-003",
+    estado: "no está",
+    motivo:
+      "«Señalar cuando información temporal pueda estar desactualizada». La fecha de verificación se guarda y es obligatoria, pero nada calcula ni marca si es vieja. Misma carencia que VT-INT-FUND-002, y falta antes decidir el umbral.",
+  },
+  {
+    id: "VT-AI-GOV-004",
+    estado: "a medias",
+    motivo:
+      "«Feature flags por agente, módulo o institución». Por AGENTE sí: ai_agent.enabled apaga uno solo en caliente. Por institución no: la configuración de IA -proveedor, kill switch global- son variables de entorno iguales para todos los tenants. Misma raíz que VT-CORE-RF-004.",
+  },
+  {
+    id: "VT-AI-GOV-005",
+    estado: "es proceso, y hoy no hay producción (P0)",
+    motivo:
+      "«Impedir cambios críticos de agentes directamente a producción sin pruebas y aprobación». La puerta impide liberar con algo roto, y el catálogo de agentes está bajo migración, así que cambiarlo deja rastro. Lo que no existe es la producción: la rama va 98 commits por delante y GitHub Actions no ha corrido nunca.",
+  },
+  {
+    id: "VT-AI-EVAL-001",
+    estado: "necesita algo de fuera (P0)",
+    motivo:
+      "«Evaluar agentes de impacto relevante antes de producción». Evaluar exige un conjunto dorado del cliente -un fixture propio no es oráculo- y eso es VT-M12-RF-008. Sin él, cualquier evaluación mediría lo que nosotros creemos que debería salir.",
+  },
+  {
+    id: "VT-AI-EVAL-002",
+    estado: "necesita algo de fuera",
+    motivo:
+      "«Reevaluar cambios relevantes de modelo antes de configuración general». Depende de lo mismo que VT-AI-EVAL-001: sin conjunto dorado no hay contra qué reevaluar. Lo que sí está listo es el registro: `ai_interaction` guarda proveedor, modelo y versión de prompt, así que el antes y el después se pueden comparar el día que haya con qué.",
+  },
+
+  /*
    * ─── Integraciones (familia INT) ─────────────────────────────────────────
    *
    * El producto tiene HOY una sola integración externa —el proveedor de IA— y

@@ -4,6 +4,16 @@
 -- Requisito, según ANX-08 hoja 4:
 --   VT-M12-RF-003 (P1) «Configurar agentes por función»
 --
+-- Tres requisitos de la familia de IA son estas columnas:
+--   VT-AI-ARCH-004  agentes especializados y limitados por función -> `purpose`,
+--                   y `code` restringido al catálogo de ANX-09 por CHECK: no se
+--                   inventa un agente, se elige de una lista congelada
+--   VT-AI-GOV-002   versionar prompts e instrucciones -> `prompt_version`, que
+--                   viaja también a cada `ai_interaction`: se puede reconstruir
+--                   con qué versión se produjo una salida pasada
+--   VT-AI-BPM-001   la autorización humana definida -> `hitl_level`, que es POR
+--                   AGENTE y no una regla global
+--
 -- Y ADR-006 §5: «cualquier agente, modelo, integración o tool puede
 -- deshabilitarse en caliente ante un incidente». Hasta ahora el kill switch era
 -- UNO GLOBAL (`AI_KILL_SWITCH`): apagar la estructuración de necesidades

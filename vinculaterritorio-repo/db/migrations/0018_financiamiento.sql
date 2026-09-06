@@ -8,6 +8,10 @@
 --   VT-M13-RF-004 buscar convocatorias             -> índices + servicio
 --   VT-M13-RF-005 matching con empresas/proyectos  -> funding_prescreen
 --   VT-M13-RF-006 P0 toda pre-evaluación NO VINCULANTE  -> ver «LOS DOS P0»
+--   VT-AI-10-002 P0 la IA no presenta inferencias como decisiones oficiales de
+--                    elegibilidad o adjudicación -> el mismo `outcome`: la base
+--                    no admite «aprobado» ni «rechazado», así que no hay forma
+--                    de escribir una decisión aunque se quisiera
 --   VT-BPM-FUND-001 P0 lo mismo dicho desde el proceso: la pre-evaluación se
 --                    presenta como preliminar y no vinculante. Es el mismo
 --                    control -> la columna outcome, sin «aprobado» ni «rechazado»
@@ -44,7 +48,9 @@
 --
 -- ------------------------------------------------------- LA FUENTE ES OBLIGATORIA
 --
--- RF-003, y VT-INT-FUND-001 (P0) —«conservar organismo, fuente, referencia,
+-- RF-003, y VT-AI-10-001 (P0) —«toda recomendación de financiamiento mantiene
+-- fuente oficial, convocatoria y fecha de verificación»—, y VT-INT-FUND-001 (P0)
+-- —«conservar organismo, fuente, referencia,
 -- fecha y vigencia de convocatorias»— más VT-INT-DAT-002 —«registrar frescura y
 -- fecha de fuente»—: son estas dos columnas, y `verified_on` es NOT NULL en las
 -- tres tablas del catálogo. Una convocatoria sin `official_url` y sin

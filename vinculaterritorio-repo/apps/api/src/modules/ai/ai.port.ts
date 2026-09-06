@@ -8,6 +8,9 @@
  *     finalidad: el contexto mínimo que se describe abajo.
  *   · VT-INT-SEC-003 (P0) — aislar tenant y ámbito en cada conector: lo que
  *     cruza esta frontera es el texto de la necesidad DEL TENANT y nada más.
+ *   · VT-AI-ARCH-001 (P0) — independencia de proveedor para lógica, agentes,
+ *     prompts, tools y políticas: es esta interfaz, y es lo que permite que el
+ *     adaptador por defecto sea un mock.
  *   · VT-INT-ARCH-001 (P0) — modelo canónico independiente de sistemas
  *     externos: el dominio no conoce el nombre de ningún proveedor.
  *

@@ -432,6 +432,11 @@ export const compararEntreOrganizaciones = async (
     // Denegar por defecto (ADR-027). El umbral está [VACÍO] y registrado como
     // P-16; inventarlo aquí escondería la decisión en vez de dejarla a la vista.
     //
+    // Y VT-AI-07-001 (P0), «la narrativa analítica se basa sólo en datos
+    // autorizados y disponibles»: autorizados lo garantiza RLS, y disponibles es
+    // esto mismo —sin umbral acordado no hay comparación, en vez de una cifra
+    // que parezca un dato—.
+    //
     // Esto es VT-PRIV-AGG-001, «diseñar agregación o anonimización para reducir
     // razonablemente el riesgo de identificación». El diseño está: la
     // comparación entre organizaciones no sale sin un mínimo de casos por celda.

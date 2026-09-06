@@ -25,7 +25,9 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 
 export const ORIGENES = ["manual", "ia"] as const;
 /**
- * VT-BPM-MATCH-001 (P0): «un match o recomendación IA no constituye selección
+ * VT-AI-03-001 (P0) y VT-BPM-MATCH-001 (P0), que dicen lo mismo desde la IA y
+ * desde el proceso: «una recomendación de matching no crea automáticamente
+ * participación o invitación» y «un match o recomendación IA no constituye selección
  * automática». Por eso son TRES estados y no dos: un candidato nace
  * `propuesto` —lo proponga una persona o la IA— y sólo una persona lo mueve a
  * `en_shortlist`. Invitar exige haber pasado por ahí, así que entre la

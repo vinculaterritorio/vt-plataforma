@@ -172,8 +172,22 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         —ni en el login— y no se analiza el contenido de los archivos subidos.
  *         Con la aplicación sin desplegar el riesgo es teórico; con ella
  *         desplegada, no.
+ *
+ *    32 · 06-09-2026, la familia AI. Catorce citadas y quince declaradas. Media
+ *         familia habla de RETRIEVAL —índices semánticos, autorizar antes de
+ *         recuperar, inyección en contenido recuperado— y aquí no hay
+ *         recuperación: lo que cruza es el texto de la necesidad del propio
+ *         tenant. Lo citado es fuerte: la IA no persiste nada, el catálogo de
+ *         agentes lleva propósito, versión de prompt y nivel de intervención
+ *         humana POR AGENTE, el consumo se atribuye por las cuatro dimensiones
+ *         que hacen falta, y el único sitio que comprueba el nivel del proveedor
+ *         y el consentimiento de uso de datos es el que un camino borrado
+ *         esquivaba.
+ *
+ *         Una declaración es un aviso: no hay retrieval, pero sí hay texto de
+ *         usuario viajando al modelo, y hoy no se sanea ni se delimita.
  */
-const SIN_TRAZAR_MAXIMO = 61;
+const SIN_TRAZAR_MAXIMO = 32;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(
