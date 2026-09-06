@@ -1775,3 +1775,49 @@ globales.
     188 → 169 → 157
 
 Cada bajada con su motivo dentro del guion. Puerta entera en verde, salida real 0.
+
+---
+
+# 06-09-2026, decimotercera parte — la etapa 7 no era «nunca ejecutada», era inejecutable
+
+El estado del proyecto lleva semanas diciendo que la verificación autoritativa
+está «diseñada y nunca ejecutada», y que lo que falta es que el dueño empuje la
+rama. Medido hoy: **aunque la empujara, ese trabajo no habría corrido.**
+
+## Lo que pasaba
+
+`verificacion-autoritativa.yml` vivía en
+`vinculaterritorio-repo/.github/workflows/`. **GitHub Actions sólo lee
+`.github/workflows/` de la raíz del repositorio.** La raíz de este repositorio no
+es el monorepo —el monorepo cuelga de un subdirectorio— y sí tiene su propio
+`.github/workflows/`, con `sast.yml` y `dast.yml` dentro.
+
+Así que el workflow de la etapa 7 no habría fallado: **no habría existido**. Y un
+trabajo que no existe no se echa de menos en la pestaña de Actions.
+
+## Y otras dos cosas que lo habrían tumbado en la primera corrida
+
+Al moverlo aparecieron dos más, las dos por el mismo motivo —el monorepo no está
+en la raíz—:
+
+- **`working-directory`.** `bash scripts/verificacion-autoritativa.sh` y
+  `pnpm install --frozen-lockfile` se ejecutaban desde la raíz, donde no existe
+  ninguno de los dos. Resuelto con `defaults.run.working-directory` en los dos
+  trabajos, que es el mismo patrón que ya usaba `sast.yml`.
+- **`cache-dependency-path`.** `defaults.run` **no aplica a las acciones**, sólo
+  a los pasos `run:`. Sin esa ruta, `actions/setup-node` con `cache: pnpm` busca
+  el candado en la raíz —donde no hay ni `package.json` ni `pnpm-lock.yaml`— y el
+  trabajo muere antes de instalar nada: «Dependencies lock file is not found».
+  Es exactamente por eso que `sast.yml`, que no usa caché, sí funcionaba.
+
+## Lo que está verificado y lo que no
+
+**Verificado:** que el archivo estaba donde no se lee; que la raíz no tiene
+candado ni manifiesto; que el YAML resultante lo analiza un parser sin
+protestar; que los dos trabajos llaman al guion y no repiten sus pasos; y que la
+auditoría de dependencias y la trazabilidad quedan dentro del bloque que el
+trabajo del navegador salta con `SALTAR_APP=1`.
+
+**No verificado, y hay que decirlo:** que el trabajo pase en un runner. Eso sigue
+necesitando empujar la rama, y no lo puedo hacer yo. Lo que cambia es que antes
+era imposible que corriera y ahora es posible que corra.

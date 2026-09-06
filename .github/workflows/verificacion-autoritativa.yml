@@ -5,6 +5,19 @@
 # corridas anteriores. Esto lo repite sobre un checkout limpio y un PostgreSQL
 # recién nacido, que es la diferencia entre «funciona» y «funciona aquí».
 #
+# ─── POR QUÉ ESTE ARCHIVO VIVE EN LA RAÍZ DEL REPOSITORIO ────────────────────
+#
+# Hasta el 06-09-2026 estaba en `vinculaterritorio-repo/.github/workflows/`, y
+# GitHub Actions **sólo lee `.github/workflows/` de la raíz del repositorio**.
+# Es decir: el día que alguien empujara la rama, este trabajo no habría corrido
+# —ni habría fallado, que es peor: no habría existido—. El estado del proyecto
+# decía «diseñado y nunca ejecutado»; la verdad medida era «diseñado y, tal como
+# estaba puesto, inejecutable».
+#
+# El monorepo cuelga de `vinculaterritorio-repo/`, así que los dos trabajos
+# declaran `working-directory` una sola vez con `defaults`. Es el mismo patrón
+# que ya usaban `sast.yml` y `dast.yml`, que sí estaban donde debían.
+#
 # Este archivo NO repite los pasos: llama a `scripts/verificacion-autoritativa.sh`,
 # que es el mismo guion que se puede ejecutar en local contra un contenedor. Si
 # la lista de comprobaciones viviera aquí dentro, nadie podría probarla antes de
@@ -36,6 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    defaults:
+      run:
+        working-directory: vinculaterritorio-repo
+
     services:
       postgres:
         image: postgres:18-alpine
@@ -60,6 +77,13 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          # «defaults.run.working-directory» NO aplica a las acciones, sólo a
+          # los pasos «run:». Sin esta ruta, setup-node busca el candado en la
+          # raíz del repositorio —donde no hay ni package.json ni
+          # pnpm-lock.yaml, porque el monorepo cuelga de un subdirectorio— y
+          # el trabajo muere antes de instalar nada:
+          # «Dependencies lock file is not found».
+          cache-dependency-path: vinculaterritorio-repo/pnpm-lock.yaml
 
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
@@ -77,6 +101,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    defaults:
+      run:
+        working-directory: vinculaterritorio-repo
+
     services:
       postgres:
         image: postgres:18-alpine
@@ -101,6 +129,13 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          # «defaults.run.working-directory» NO aplica a las acciones, sólo a
+          # los pasos «run:». Sin esta ruta, setup-node busca el candado en la
+          # raíz del repositorio —donde no hay ni package.json ni
+          # pnpm-lock.yaml, porque el monorepo cuelga de un subdirectorio— y
+          # el trabajo muere antes de instalar nada:
+          # «Dependencies lock file is not found».
+          cache-dependency-path: vinculaterritorio-repo/pnpm-lock.yaml
 
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
