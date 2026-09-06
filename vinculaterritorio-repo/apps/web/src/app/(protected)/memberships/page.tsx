@@ -294,6 +294,17 @@ export default function MembershipsPage() {
 
         <DialogContent>
           <div className={styles.dialogContent}>
+            {/*
+              El diálogo declara `aria-describedby={descriptionId}`. Hasta el
+              06-09-2026 ningún elemento llevaba ese id: el atributo estaba
+              puesto, se veía correcto en el código y un lector de pantalla
+              anunciaba el diálogo sin descripción. axe no lo detecta; lo caza
+              `e2e/dialogo.spec.ts` resolviendo el id contra el documento.
+            */}
+            <p id={descriptionId} className={styles.dialogDescription}>
+              Busca a la persona, elige su rol y confirma. Con la membresía podrá
+              elegir {orgName} como contexto de trabajo y verá lo que ese rol permita.
+            </p>
             {/* Búsqueda */}
             <div className={styles.formGroup}>
               <label htmlFor="person-q" className={styles.label}>

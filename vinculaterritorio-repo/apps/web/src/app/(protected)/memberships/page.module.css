@@ -140,6 +140,13 @@
   gap: var(--vt-space-lg);
 }
 
+/* La descripción que resuelve el `aria-describedby` del diálogo. */
+.dialogDescription {
+  margin: 0;
+  font-size: 14px;
+  color: var(--vt-sem-text-secondary);
+}
+
 .formGroup {
   display: flex;
   flex-direction: column;

@@ -25,6 +25,7 @@ export default defineConfig({
     "**/m11-conocimiento.spec.ts",
     "**/m12-ia.spec.ts",
     "**/m13-financiamiento.spec.ts",
+    "**/dialogo.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
