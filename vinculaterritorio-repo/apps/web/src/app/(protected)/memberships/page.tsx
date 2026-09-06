@@ -31,6 +31,7 @@ import {
   type PersonOption,
 } from '@/services/memberships';
 import { membershipStatusLabel } from '@/services/labels';
+import { SubstituteMembership } from '@/components/SubstituteMembership';
 import styles from './page.module.css';
 
 const ROLE_OPTIONS = [
@@ -61,6 +62,8 @@ export default function MembershipsPage() {
   const [newRole, setNewRole] = useState('representante_empresarial');
   const [saving, setSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  /** La membresía que se está sustituyendo, si hay alguna. VT-M01-RF-009. */
+  const [sustituyendo, setSustituyendo] = useState<AdminMembership | null>(null);
 
   // Validación
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -190,6 +193,13 @@ export default function MembershipsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo revocar.');
     }
+  }
+
+  async function alSustituir(mensaje: string) {
+    setSustituyendo(null);
+    setError(null);
+    await reload();
+    setNotice(mensaje);
   }
 
   async function onChangeRole(id: string, nextRole: string) {
@@ -476,15 +486,31 @@ export default function MembershipsPage() {
                         Reactivar
                       </Button>
                     ) : (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="compact"
-                        onClick={() => onRevoke(m.membershipId)}
-                        aria-label={`Revocar membresía de ${m.fullName}`}
-                      >
-                        Revocar
-                      </Button>
+                      <>
+                        {/*
+                          Sustituir va ANTES que revocar, y no es cosmético: si
+                          hay a quien pasarle el puesto, dejarlo vacío casi nunca
+                          es lo que se quiere. VT-M01-RF-009.
+                        */}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="compact"
+                          onClick={() => setSustituyendo(m)}
+                          aria-label={`Sustituir a ${m.fullName}`}
+                        >
+                          Sustituir
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="compact"
+                          onClick={() => onRevoke(m.membershipId)}
+                          aria-label={`Revocar membresía de ${m.fullName}`}
+                        >
+                          Revocar
+                        </Button>
+                      </>
                     )}
                   </td>
                 </tr>
@@ -493,6 +519,14 @@ export default function MembershipsPage() {
           </table>
         )}
       </div>
+
+      {sustituyendo && (
+        <SubstituteMembership
+          membership={sustituyendo}
+          onDone={alSustituir}
+          onCancel={() => setSustituyendo(null)}
+        />
+      )}
     </div>
   );
 }

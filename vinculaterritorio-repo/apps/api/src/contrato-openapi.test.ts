@@ -76,10 +76,17 @@ import { AppModule } from "./app.module";
  *         fuera del contrato es una ampliación con su CR-VT o una ruta que
  *         sobra—. Éstas son lo primero, y su CR va con las otras 117.
  *
+ *   121 · 06-09-2026: +2 al implementar VT-M01-RF-009 (P0), el último de los
+ *         dieciséis. `/memberships/:id/actions/replace` —la sustitución, que va
+ *         aparte de `revoke` porque revocar deja el puesto vacío y sustituir no
+ *         lo deja nunca— y `/memberships/substitutions`, el historial de
+ *         traspasos con su motivo. Mismo criterio que arriba: no se declaran en
+ *         el contrato congelado desde el código.
+ *
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 119;
+const DISTANCIA_MAXIMA = 121;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

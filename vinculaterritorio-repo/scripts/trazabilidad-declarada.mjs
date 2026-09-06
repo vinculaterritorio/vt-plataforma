@@ -76,18 +76,6 @@ export const SIN_CITAR = [
       "falta ya existe en M13: `funding_prescreen.origin` (VT-M13-RF-012).",
   },
   {
-    id: "VT-M01-RF-009",
-    estado: "no está (P0)",
-    motivo:
-      "Sustituir Operador Regional sin pérdida de continuidad. Las piezas existen: " +
-      "`role_grant` tiene `valid_from`/`valid_until`, `status`, `granted_by` y " +
-      "`reason`, y las membresías se revocan y reactivan. Lo que no existe es la " +
-      "OPERACIÓN de traspaso: nada entrega el ámbito de un gestor regional a otra " +
-      "identidad garantizando que no queda hueco entre una y otra. Y hoy tropieza " +
-      "además con la decisión 4-bis: la Secretaría Técnica no ve lo de otra " +
-      "organización, porque la política de RLS es sólo `organization_id = vt_current_org()`.",
-  },
-  {
     id: "VT-M04-RF-009",
     estado: "parado en una decisión",
     motivo:

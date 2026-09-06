@@ -1437,3 +1437,105 @@ Y hay tres cosas que un arreglo ingenuo habría roto, y por eso los `CASE`:
 La segunda prueba es la que impide el arreglo excesivo: tras revocar, la sesión
 **sigue existiendo y sigue siendo la misma identidad**; lo que pierde es el
 contexto, no el acceso a la aplicación.
+
+---
+
+# 06-09-2026, octava parte — el último P0
+
+`VT-M01-RF-009`, sustituir a quien ocupa un puesto sin pérdida de continuidad.
+Con éste, **los dieciséis P0 de ANX-08 están citados en el código**.
+
+## Lo que decidió el esquema, no yo
+
+`VT-US-0014` pide cinco cosas, y dos parecen contradecirse: «los objetos y
+procesos en curso quedan **reasignados** sin interrupción» y «la **atribución
+histórica** de sus acciones se conserva». Reasignar reescribiendo `created_by`
+cumpliría la primera y rompería la segunda.
+
+Se midió antes de escribir nada. De las **49 claves foráneas** que apuntan a
+`vt_identity` o a `person`, **ninguna es de asignación**: todas son de autoría
+—`created_by`, `published_by`, `reviewed_by`, `verified_by`, `actor_identity`—
+o de sujeto —`capability.subject_person_id`, `internship_application.applicant_person_id`—.
+No existe un `assigned_to` en ninguna parte.
+
+Eso no es un hueco: es el modelo. **La responsabilidad no vive en la fila, vive
+en el ámbito** —`membership` y `role_grant`—. Así que reasignar es traspasar el
+ámbito y no tocar ni una fila de trabajo, y los dos criterios se cumplen a la
+vez precisamente porque responsabilidad y autoría viven en sitios distintos.
+
+## Lo que impone el motor (migración 0039)
+
+`membership_substitution`, con **dos claves foráneas compuestas** contra
+`membership (id, organization_id, role)`. Obligan a que las dos membresías estén
+en la misma organización y con el mismo rol: es la definición de «el mismo
+puesto», y no depende de que un servicio se acuerde de comprobarlo. Sin ellas,
+«sustituir» podría poner a alguien de otro rol o de otra organización y el
+registro diría que hubo continuidad.
+
+El criterio 1 —sucesor antes de revocar— lo garantizan esa clave foránea y la
+transacción: la fila no se puede escribir si la membresía del sucesor no existe
+ya, y si algo falla no se revoca a nadie.
+
+Y **una tabla y no una línea de bitácora** porque el criterio 5 pide MOTIVO, que
+es texto libre. `audit_event.detail` admite «sólo IDs y códigos» a propósito
+(`data/privacidad.md` §2): meter ahí texto escrito por una persona es meter PII
+en la bitácora. En este repositorio el motivo siempre vive en una columna del
+dominio —`role_grant.reason`, `funding_prescreen.rationale`— y ésta es la suya.
+
+Sin `UPDATE` y sin `DELETE`: una sustitución ocurrió.
+
+## Por qué sustituir se permite a una misma y revocar no
+
+`revoke` prohíbe revocarse a sí misma —te quedarías sin acceso—. `replace` lo
+permite, y no es incoherencia: **revocarse deja el puesto vacío y sustituirse no
+lo deja nunca**. Quien se va suele ser quien organiza su relevo.
+
+## Lo que se midió
+
+    migración 0039 sobre base vacía        33 migraciones · 61 tablas
+    db/tests/m01-sustitucion-del-puesto     11 de 11 bloques
+    substitution.service.test.ts            7 de 7, contra PostgreSQL
+    e2e/m01-sustitucion.spec.ts             3 de 3, contrastando con el oráculo
+
+**Saboteado, y uno de los sabotajes encontró una prueba vacua.** Al atribuir el
+evento de auditoría al saliente en vez de a quien ejecuta —un error plausible—
+la suite **siguió verde**. El motivo: el aserto del criterio 4 contaba
+`audit_event` con el pool de la aplicación y **sin fijar el tenant**, y con RLS
+eso devuelve CERO filas sin error. Contaba 0 antes y 0 después. Es la trampa que
+este repositorio tiene escrita desde el 04-09 —«un SELECT sin tenant devuelve
+cero filas, no un error»— y volvió a morder. Corregido a contar con el migrador,
+el sabotaje cae con su mensaje.
+
+Los otros: quitar la clave foránea compuesta pone en rojo exactamente los dos
+bloques que protege; quitar la validación del motivo cae en el servicio; y
+quitar la condición del botón cae en el navegador.
+
+## Un defecto anterior que este requisito destapó
+
+Está en la séptima parte: el criterio 3 —«pierde acceso de forma inmediata»— no
+podía ser cierto porque revocar una membresía no cortaba la sesión viva. Se
+arregló primero, y por eso esta operación puede prometerlo.
+
+## Un tope que no había puesto nadie
+
+Con los dos archivos de prueba nuevos, la puerta empezó a fallar en
+`financiamiento-http.test.ts` con `Test timed out in 5000ms`. Dos corridas
+seguidas, **en pruebas distintas del mismo archivo**, que es la firma de la
+contención y no de una prueba rota. Medido: ese archivo pasa 3 de 3 aislado, y la
+suite completa pasa sola —59 archivos, 865 pruebas, en dos minutos y medio—.
+Falla sólo DENTRO de la puerta, donde `turbo run test typecheck lint` lanza a la
+vez las tareas de los cinco paquetes. Y no hay fuga de conexiones: al terminar
+queda una.
+
+Cinco segundos no era una decisión: es el valor que trae vitest de fábrica, y
+estas pruebas levantan la aplicación de Nest entera y hablan con PostgreSQL.
+Ahora son **20 s, escritos con su motivo**. Sigue habiendo tope y sigue
+poniéndose rojo si algo se cuelga de verdad; lo que ya no hace es fallar una de
+cada dos veces por algo que no tiene que ver con el producto, que es la única
+forma de perder una puerta —se aprende a ignorarla—.
+
+## Cómo queda
+
+    125 requisitos · 114 citados en el código · 11 declarados con motivo
+    P0: 16 de 16
+    trinquetes movidos con su motivo: tablas 60 → 61, contrato 119 → 121

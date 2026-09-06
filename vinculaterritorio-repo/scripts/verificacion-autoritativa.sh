@@ -74,7 +74,14 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # servicio: FK compuesta contra `unit (id, organization_id)` para que el padre
 # esté en la misma organización, profundidad calculada por trigger con CHECK
 # 1..5, jerarquía inmóvil, y desactivar que nombra las hijas que lo impiden.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-60}"
+#
+# 61 desde el 06-09-2026: `membership_substitution` (migración 0039,
+# VT-M01-RF-009, P0, el último de los dieciséis). El motivo del traspaso es
+# texto libre y no cabe en `audit_event.detail`, que admite sólo IDs y códigos
+# a propósito; y dos claves foráneas COMPUESTAS obligan a que las dos
+# membresías estén en la misma organización y con el mismo rol, que es la
+# definición de «el mismo puesto» impuesta por el motor y no por un servicio.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-61}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0
