@@ -75,20 +75,22 @@ export async function auditar(
   detalle: Record<string, string | boolean | null> = {},
 ): Promise<void> {
   validarDetalle(detalle);
-  await tx.query(
-    `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
-    [
-      ctx.organizationId,
-      ctx.identityId,
-      eventType,
-      subjectType,
-      subjectId,
-      performedByAi,
-      JSON.stringify({ subjectId, ...detalle }),
-      ctx.correlationId,
-    ],
-  );
+  return withTenantContext(tx, ctx, async (t) => {
+    await t.query(
+      `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+      [
+        ctx.organizationId,
+        ctx.identityId,
+        eventType,
+        subjectType,
+        subjectId,
+        performedByAi,
+        JSON.stringify({ subjectId, ...detalle }),
+        ctx.correlationId,
+      ],
+    );
+  });
 }
 
 const audit = auditar;

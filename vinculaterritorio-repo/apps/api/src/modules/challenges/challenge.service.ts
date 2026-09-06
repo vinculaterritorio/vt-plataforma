@@ -52,5 +52,10 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     );
     const updated = rows(res)[0];
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
+    await t.query(
+      `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+      [ctx.organizationId, ctx.identityId, "ChallengeUpdated", "challenge", id, false, JSON.stringify({ subjectId: id }), ctx.correlationId],
+    );
     return updated;
   });

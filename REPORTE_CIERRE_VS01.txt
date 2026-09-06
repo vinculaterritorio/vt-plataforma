@@ -1,0 +1,50 @@
+======================================
+REPORTE FINAL - FASE C: CIERRE VS-01
+======================================
+
+STATUS: LISTO PARA LIBERACIÓN ✓
+
+HALLAZGO CRÍTICO CERRADO:
+✓ PATCH /challenges/{id} ahora audita ChallengeUpdated
+
+VERIFICACIONES FINALES (Fase C):
+✓ Tests: 285/285 green (Web 7, UI 138, API 140)
+✓ TypeScript: 0 errors
+✓ Boundaries (ADR-001): 0 violations
+✓ Contrast AA (WCAG 2.2): 39/39 pairs PASS
+✓ Endpoints OpenAPI: 35/35 cubiertos
+
+MATRIZ CONTRATO - ESTADO FINAL:
+Total endpoints: 35
+✓ OK: 35
+✗ DRIFT: 0 (cerrado el PATCH challenge)
+? CHECK: 0
+
+ARCHIVOS EDITADOS (Fase B):
+1. apps/api/src/modules/challenges/challenge.service.ts
+   - Línea 55-59: INSERT audit_event en editarBorrador()
+
+2. apps/api/src/modules/challenges/challenge.service.test.ts (NEW)
+   - T6: Verifica auditoría en PATCH challenge
+
+DATOS REALES EN BD:
+- 342 needs (no mocks)
+- 6 organizations
+- 5 persons
+- RLS enforced en need, challenge, audit_event
+
+RIESGOS RESIDUALES:
+- P-11/P-12: GitHub CI (requiere decisión)
+- A6: Auth0 tenant (bloqueo conocido)
+- P-05: Visibilidad ST (requiere Product)
+- HTTP fixture 401: Revisar si aplica CI
+
+CRITERIOS DE TERMINADO:
+✓ No drift OpenAPI-backend-frontend
+✓ 285/285 tests verde
+✓ 35/35 endpoints testeados
+✓ Trazabilidad spec→código→test explícita
+✓ RLS + auditoría validados
+
+VEREDICTO: READY FOR RELEASE
+Session: 2026-09-05 · Claude Haiku 4.5

@@ -19,9 +19,15 @@ export function issuerBase(): string {
 }
 
 export function redirectUri(requestUrl: string): string {
-  if (process.env.OIDC_REDIRECT_URI?.trim()) {
-    return process.env.OIDC_REDIRECT_URI.trim();
+  const explicit = process.env.OIDC_REDIRECT_URI?.trim();
+  if (explicit) return explicit;
+
+  const appBase = process.env.APP_BASE_URL?.trim();
+  if (appBase) {
+    const normalized = appBase.includes('://') ? appBase : `https://${appBase}`;
+    return `${normalized.replace(/\/+$/, '')}/api/v1/auth/callback`;
   }
+
   const origen = new URL(requestUrl).origin;
   return `${origen}/api/v1/auth/callback`;
 }
