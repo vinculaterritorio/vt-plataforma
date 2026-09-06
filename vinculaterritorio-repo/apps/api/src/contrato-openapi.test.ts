@@ -61,10 +61,25 @@ import { AppModule } from "./app.module";
  *         y una de M12, la lectura del consumo de IA (RF-005), que hasta hoy
  *         sólo se veía con psql.
  *
+ *   119 · 06-09-2026: +2 al implementar VT-M01-RF-002 (P0), las unidades
+ *         organizacionales jerárquicas. Son `/units` —que sirve el listado y
+ *         la creación, y por eso cuenta como UNA— y
+ *         `/units/:id/actions/deactivate`. Desactivar va por ruta de acción y
+ *         no por un PATCH de campo suelto a propósito: tiene consecuencia sobre
+ *         lo que cuelga debajo y deja evento de auditoría; dentro de una
+ *         edición pasaría inadvertido.
+ *
+ *         Se sube el número en vez de declararlas en
+ *         `specs/001-vs01/contracts/openapi.yaml` porque ese contrato está
+ *         CONGELADO: meterle rutas desde aquí sería tomar por el código la
+ *         decisión que la cabecera de este archivo reserva al dueño —cada ruta
+ *         fuera del contrato es una ampliación con su CR-VT o una ruta que
+ *         sobra—. Éstas son lo primero, y su CR va con las otras 117.
+ *
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 117;
+const DISTANCIA_MAXIMA = 119;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

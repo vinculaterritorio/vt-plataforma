@@ -76,16 +76,6 @@ export const SIN_CITAR = [
       "falta ya existe en M13: `funding_prescreen.origin` (VT-M13-RF-012).",
   },
   {
-    id: "VT-M01-RF-002",
-    estado: "no está (P0)",
-    motivo:
-      "Unidades organizacionales jerárquicas. Medido en el esquema: `organization` " +
-      "tiene id, legal_name, kind, ecosystem_id y created_at, y NINGUNA columna de " +
-      "padre; no hay tabla de unidad. El modelo de autorización sí las anticipa " +
-      "—`role_grant.scope_type` admite 'unit' desde la migración 0005—, así que el " +
-      "ámbito está reservado y lo que falta es el árbol.",
-  },
-  {
     id: "VT-M01-RF-009",
     estado: "no está (P0)",
     motivo:

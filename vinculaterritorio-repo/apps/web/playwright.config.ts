@@ -28,6 +28,7 @@ export default defineConfig({
     "**/dialogo.spec.ts",
     "**/modulo-a-gd1a.spec.ts",
     "**/m03-ciclo.spec.ts",
+    "**/m01-unidades.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

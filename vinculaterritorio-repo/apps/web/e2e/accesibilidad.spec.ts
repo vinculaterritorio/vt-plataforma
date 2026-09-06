@@ -55,6 +55,7 @@ const PANTALLAS: Pantalla[] = [
   { ruta: "/organizations", persona: "maria", tope: 0 },
   { ruta: "/admin/ai-usage", persona: "maria", tope: 0 },
   { ruta: "/memberships", persona: "maria", tope: 0 },
+  { ruta: "/units", persona: "maria", tope: 0 },
 ];
 
 /** La puerta única, sin sesión: es la primera pantalla que ve cualquiera. */

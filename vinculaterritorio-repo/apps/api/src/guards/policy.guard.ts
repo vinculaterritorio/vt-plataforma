@@ -86,6 +86,10 @@ const DOMAIN_POLICIES = [
   "capability.create",
   "capability.update",
   "organization.view",
+  // M01. La estructura interna la LEE cualquiera con contexto —hace falta para
+  // saber a qué unidad pertenece algo—; administrarla es de quien gestiona.
+  "unit.view",
+  "unit.manage",
   "audit.view",
   "membership.manage",
   "platform.admin",
@@ -244,6 +248,24 @@ export class PolicyGuard implements CanActivate {
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message: "Tu rol no permite administrar membresías.",
+          correlationId,
+        },
+      });
+    }
+
+    // Mismo criterio que `membership.manage`, y por el mismo motivo: la
+    // estructura interna de una institución la ordena quien la gestiona, no
+    // quien registra necesidades desde una empresa. Sigue la PROPUESTA R-2, es
+    // ratificable, y este set es el único punto a tocar si el dueño decide otra
+    // matriz.
+    if (
+      requiredPolicy === "unit.manage" &&
+      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol no permite administrar la estructura de la organización.",
           correlationId,
         },
       });

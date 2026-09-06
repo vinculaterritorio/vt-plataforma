@@ -1229,3 +1229,144 @@ para que no se pierda.
     125 requisitos · 112 citados en el código · 13 declarados con motivo
     P0: 14 de 16 citados; los 2 restantes, declarados y medidos
     546 archivos revisados por el barrido
+
+---
+
+# 06-09-2026, sexta parte — el primero de los dos P0 que faltaban
+
+La quinta parte terminó nombrando dos P0 que no estaban y que ningún documento
+de estado daba por pendientes. Éste es el primero: **VT-M01-RF-002, unidades
+organizacionales jerárquicas**. Llevaba en el backlog congelado desde el
+principio, la auditoría F3 lo tenía anotado como F3-07 —«el primer cliente
+multi-unidad no entra en alcance»— y `role_grant.scope_type` admite `'unit'`
+desde la migración 0005, esperando una tabla que no existía.
+
+## La aceptación, entera y en el motor
+
+`VT-US-0013` pide cinco cosas. Las cinco las impone la migración **0038**, no un
+servicio: un servicio se esquiva llamando a otro.
+
+| | Criterio | Cómo se impone |
+|---|---|---|
+| 1 | pertenece siempre a una organización | `organization_id NOT NULL`, RLS, y **FK compuesta** contra `unit (id, organization_id)`: sin ella el padre podía estar en otro tenant —RLS oculta la fila, pero la clave foránea la aceptaba y el árbol quedaba cruzado por debajo— |
+| 2 | anidamiento con profundidad controlada | `depth` la calcula un trigger desde el padre; `CHECK (depth BETWEEN 1 AND 5)` |
+| 3 | no se permite un ciclo | **la jerarquía no se mueve**: cambiar `parent_id` lo prohíbe un trigger |
+| 4 | al desactivar se indica qué pasa con las dependientes | no se desactiva mientras cuelguen hijas activas, y el error **las nombra** |
+| 5 | visible para quien tiene ámbito organizacional | política de RLS `organization_id = vt_current_org()` y la pantalla `/units` |
+
+## Las dos decisiones que había que tomar, y lo que cuestan
+
+**La tercera, por prohibición y no por comprobación.** Permitir mover y buscar
+ciclos con un recorrido recursivo parece lo natural, y trae un segundo problema
+que no se ve al escribirlo: mover una rama cambia la profundidad de toda su
+descendencia, así que el CHECK de la regla 2 habría que reevaluarlo nodo a nodo
+en un trigger `AFTER`. Dos reglas enredadas donde equivocarse deja la jerarquía
+rota en silencio. Reorganizar es OTRO acto —con su rastro y su requisito— y
+cuando aparezca se abre con su migración. **Coste si estuvo equivocada:** el día
+que el cliente pida mover un departamento, hace falta una migración nueva; no se
+pierde ningún dato ni hay que rehacer nada.
+
+**La cuarta, sin cascada.** «Se indica qué ocurre con sus dependientes» admite
+desactivar en cascada o negarse. Se eligió negarse: la cascada apaga trabajo
+ajeno con un clic y sin que nadie lo lea —quien desactiva una facultad no está
+diciendo nada sobre sus veinte laboratorios—, y el requisito pide justamente que
+se diga. **Coste si estuvo equivocada:** desactivar una rama grande es tedioso,
+de abajo arriba. Se cambia el trigger, no el modelo.
+
+**Y la profundidad: cinco.** `ARQUITECTURA_ESCALABILIDAD` §B-03 describe el caso
+real como facultad → departamento → laboratorio, que son tres. Cinco deja dos de
+holgura. Es un número puesto a mano, y subirlo es una migración con su motivo
+dentro, como los otros trinquetes de este repositorio.
+
+## Lo que se midió, no lo que se supone
+
+    migración 0038 aplicada sobre base vacía   32 migraciones · 60 tablas
+    db/tests/m01-unidades-jerarquicas.sql      11 de 11 bloques
+    unit.service.test.ts                       Test Files 1 passed (1), 14 pruebas
+    e2e/m01-unidades.spec.ts                   5 de 5, contra la base con oraculo.ts
+    accesibilidad /units                       0 infracciones, escritorio y móvil 390px
+
+**Saboteado por los dos lados, cuatro veces.** (1) `organization_id` tomado del
+cuerpo en vez del contexto: cae una prueba, la de ADR-026. (2) La comprobación de
+hijas activas anulada: cae la de la regla 4. (3) El guard de `unit.manage`
+desactivado: el navegador recibe **201 donde debe recibir 403**, y la prueba lo
+dice. (4) La suite SQL ataca cada regla con su bloque «debe fallar» y su bloque
+que debe pasar, incluido el sexto nivel y el padre de otra organización.
+
+El trinquete de tablas sube **59 → 60** con su motivo escrito, que es la única
+forma en que un número que sube no es deriva.
+
+## Lo que apareció al escribir la prueba de navegador
+
+Diez botones «Desactivar» en la misma página con el mismo nombre accesible. Se
+vio porque la prueba no podía apuntar a uno concreto —y lo que no puede apuntar
+una prueba tampoco lo puede apuntar quien navega con lector de pantalla—. Cada
+botón dice ahora `Desactivar <nombre de la unidad>`. No es un arreglo de la
+prueba: es WCAG 2.2 AA 2.4.6 y 4.1.2, y lo encontró intentar pulsar.
+
+Las unidades **desactivadas se pintan**, tachadas y con la palabra al lado.
+Ocultarlas dejaría ramas activas colgando de un hueco. Y la palabra va escrita
+porque el color solo no es un mensaje (1.4.1).
+
+## El lint encontró el código de quien lo instaló
+
+La puerta se puso roja con `apps/web`, y el error era de la pantalla nueva:
+
+    units/page.tsx:43:18  error  'u' is defined but never used  no-unused-vars
+
+`u` es el nombre de un parámetro DENTRO DE UN TIPO de función
+—`onDesactivar: (u: UnitNode) => void`—. No es una variable sin usar: es
+documentación, y el tipo no admite quitarle el nombre. Es exactamente el falso
+positivo que `eslint.config.base.js` documenta y apaga desde la tercera parte,
+sólo que `apps/web` era el único paquete que no lo heredaba: seguía con la regla
+de ESLint, que no distingue una posición de tipo.
+
+Se arregló donde estaba el defecto y no donde salía: `apps/web` pasa a
+`@typescript-eslint/no-unused-vars` con las mismas opciones que la base. La
+alternativa —renombrar el parámetro a `_u`— habría dejado el código diciendo
+menos para callar una regla mal elegida.
+
+**Medido antes y después:** los mismos **5 avisos** de siempre —los cinco del
+trinquete documentado— y **0 errores**. Y comprobado por el otro lado: una
+variable de verdad sin usar en `services/units.ts` sigue poniendo el lint en
+rojo, ahora citando `@typescript-eslint/no-unused-vars`.
+
+## Los dos trinquetes que había que mover, y por qué no se tocó el contrato
+
+**Tablas: 59 → 60**, por `unit`, con el motivo dentro del guion.
+
+**Distancia al contrato OpenAPI: 117 → 119**, por `/units` —que sirve listado y
+creación, y por eso cuenta como una— y `/units/:id/actions/deactivate`. El test
+del contrato ofrece dos salidas honestas: declarar la ruta en
+`specs/001-vs01/contracts/openapi.yaml`, o subir el número diciendo por qué. Se
+eligió la segunda **porque ese contrato está congelado**: meterle rutas desde el
+código sería tomar la decisión que el propio test reserva al dueño —cada ruta
+fuera del contrato es una ampliación con su CR-VT o una ruta que sobra—. Éstas
+son lo primero, y su CR va con las otras 117.
+
+Comprobado por el otro lado: bajando el número a 118 el test se pone rojo y
+nombra la ruta.
+
+## Trazabilidad
+
+    125 requisitos · 113 citados en el código · 12 declarados con motivo
+    P0: 15 de 16 citados   (eran 14 de 16)
+
+Queda **VT-M01-RF-009**, sustituir Operador Regional sin pérdida de continuidad,
+declarado y medido: están las piezas —concesiones con fecha, estado, actor y
+motivo; revocar y reactivar— y falta la operación de traspaso, que además
+tropieza con la decisión 4-bis.
+
+## Una inestabilidad medida y sin arreglar
+
+En la primera corrida de la puerta con la suite nueva,
+`m13-preevaluacion-no-es-decision.sql` se puso roja en un bloque —«la aplicación
+BORRA del catálogo común»— que no tiene nada que ver con este trabajo. **No se
+reproduce:** 6 corridas de esa suite aislada y 4 corridas de la puerta entera,
+todas verdes. **1 fallo en 10 observaciones.** Queda anotado aquí con su
+evidencia y sin arreglar, porque arreglar lo que no se reproduce es cambiar
+código a ciegas. La sospecha razonable, sin comprobar, es el `2>&1` con el que la
+puerta junta las dos salidas de `psql` antes de dárselas al juez: el juez localiza
+los errores por el número de línea que imprime `psql`, y si las dos salidas se
+entrelazan a mitad de línea ese número se pierde. Si vuelve a pasar, ahí hay que
+mirar primero.

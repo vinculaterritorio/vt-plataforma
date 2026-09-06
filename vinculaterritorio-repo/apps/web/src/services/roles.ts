@@ -52,6 +52,18 @@ export function canEditNeedDraft(
   return canRegisterNeed(role, platformAdmin) || canStructureNeed(role, platformAdmin);
 }
 
+/**
+ * Policy unit.manage — VT-M01-RF-002. Misma regla que administrar membresías, y
+ * por el mismo motivo: la estructura interna de una institución la ordena quien
+ * la gestiona. Es cortesía de interfaz; el control está en el guard del API.
+ */
+export function canManageUnits(
+  role: string | undefined,
+  platformAdmin?: boolean,
+): boolean {
+  return canManageMemberships(role, platformAdmin);
+}
+
 /** Policy membership.manage (G-R-2) o capacidad de plataforma (C-16). */
 export function canManageMemberships(
   role: string | undefined,

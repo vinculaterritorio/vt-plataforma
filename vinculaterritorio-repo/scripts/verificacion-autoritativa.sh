@@ -66,7 +66,15 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # capacidad —reutiliza `capability_taxonomy` de 0013 en vez de plantar un árbol
 # paralelo—, y lleva clave foránea compuesta contra `challenge (id,
 # organization_id)` para que el tenant lo imponga el motor.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-59}"
+#
+# 60 desde el 06-09-2026: `unit` (migración 0038, VT-M01-RF-002, P0). Las
+# unidades organizacionales jerárquicas llevaban en el backlog congelado desde
+# el principio y no existían; la auditoría F3 lo tenía anotado como F3-07. La
+# tabla trae las cinco reglas de VT-US-0013 impuestas por el motor, no por un
+# servicio: FK compuesta contra `unit (id, organization_id)` para que el padre
+# esté en la misma organización, profundidad calculada por trigger con CHECK
+# 1..5, jerarquía inmóvil, y desactivar que nombra las hijas que lo impiden.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-60}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0

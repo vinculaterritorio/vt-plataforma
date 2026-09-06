@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import securityPlugin from 'eslint-plugin-security';
 import tsParser from '@typescript-eslint/parser';
+import tsPlugin from '@typescript-eslint/eslint-plugin';
 
 export default [
   js.configs.recommended,
@@ -92,7 +93,34 @@ export default [
      * maquina tiene 9.0.0.)
      */
     files: ['**/*.ts', '**/*.tsx'],
-    rules: { 'no-undef': 'off' },
+    plugins: { '@typescript-eslint': tsPlugin },
+    rules: {
+      'no-undef': 'off',
+      /*
+       * Y `no-unused-vars` cambia por la version que entiende TypeScript, como
+       * ya hacen los otros cuatro paquetes desde `eslint.config.base.js`.
+       *
+       * La de ESLint denuncia el NOMBRE DE UN PARAMETRO DENTRO DE UN TIPO de
+       * funcion —`onDesactivar: (u: UnitNode) => void`—, que no es una variable
+       * sin usar: es documentacion, y el tipo no admite quitarle el nombre. La
+       * unica salida era llamarlo `_u`, que dice menos. Medido el 06-09-2026
+       * con la pantalla de unidades, donde la regla se puso roja por eso.
+       *
+       * Las opciones son las mismas de arriba, incluido `ignoreRestSiblings`:
+       * `const { status, ...resto } = fila` es la forma de QUITAR un campo y el
+       * nombre del campo es lo que documenta cual se quita.
+       */
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+          ignoreRestSiblings: true,
+        },
+      ],
+    },
   },
   {
     // Los tests corren en Node, no en el navegador: leen archivos del propio

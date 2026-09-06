@@ -57,6 +57,17 @@ export function SideNav({
             match: (p: string) => p.startsWith('/organizations'),
           },
           {
+            // La estructura interna: facultad, departamento, laboratorio
+            // (VT-M01-RF-002). Va aqui y no bajo Membresias porque VERLA es de
+            // cualquiera con contexto -hace falta para saber a que unidad
+            // pertenece algo-, mientras que Membresias solo aparece a quien
+            // gestiona. Ordenarla sigue siendo de quien gestiona, y de eso se
+            // encarga la propia pantalla.
+            href: '/units',
+            label: 'Estructura',
+            match: (p: string) => p.startsWith('/units'),
+          },
+          {
             href: '/projects',
             label: 'Proyectos',
             match: (p: string) => p.startsWith('/projects'),
