@@ -17,6 +17,8 @@ import {
   submitApplication,
   recordResult,
   createApplication,
+  listApplicationItems,
+  listParties,
 } from "@/services/funding";
 
 // `formatDay` NO se dobla: es justamente lo que se está probando en «las fechas
@@ -33,8 +35,19 @@ vi.mock("@/services/funding", async (original) => {
     createApplication: vi.fn(),
     submitApplication: vi.fn(),
     recordResult: vi.fn(),
+    // Los cuelga la fila de cada postulación desde este ciclo (RF-009 y
+    // RF-013). Sin doblarlos aquí, montar la sección dispararía `fetch` de
+    // verdad contra el API en cada test.
+    listApplicationItems: vi.fn(),
+    addApplicationItem: vi.fn(),
+    setApplicationItemDone: vi.fn(),
+    listParties: vi.fn(),
+    addParty: vi.fn(),
+    removeParty: vi.fn(),
   };
 });
+
+vi.mock("@/services/organizations", () => ({ listOrganizationDirectory: vi.fn() }));
 
 const preeval = vi.mocked(listPrescreens);
 const postul = vi.mocked(listApplications);
@@ -43,6 +56,8 @@ const convocatorias = vi.mocked(listCalls);
 const presentar = vi.mocked(submitApplication);
 const registrar = vi.mocked(recordResult);
 const abrir = vi.mocked(createApplication);
+const items = vi.mocked(listApplicationItems);
+const partes = vi.mocked(listParties);
 
 const pre = (over: Record<string, unknown> = {}) => ({
   id: "pre-1",
@@ -107,13 +122,25 @@ const elegir = (campo: HTMLElement, valor: string) =>
   fireEvent.change(campo, { target: { value: valor } });
 
 beforeEach(() => {
-  for (const m of [preeval, postul, criterios, convocatorias, presentar, registrar, abrir]) {
+  for (const m of [
+    preeval,
+    postul,
+    criterios,
+    convocatorias,
+    presentar,
+    registrar,
+    abrir,
+    items,
+    partes,
+  ]) {
     m.mockReset();
   }
   preeval.mockResolvedValue([]);
   postul.mockResolvedValue([]);
   criterios.mockResolvedValue([]);
   convocatorias.mockResolvedValue([convocatoria() as never]);
+  items.mockResolvedValue([]);
+  partes.mockResolvedValue([]);
 });
 
 describe("ProjectFunding — los dos P0", () => {
@@ -331,5 +358,75 @@ describe("ProjectFunding — lo que la pantalla tiraba y ahora enseña", () => {
     const boton = screen.getByRole("button", { name: /Abrir postulación/i }) as HTMLButtonElement;
     expect(boton.disabled).toBe(true);
     expect(screen.getByText(/No hay convocatorias abiertas en el catálogo/i)).toBeDefined();
+  });
+});
+
+/**
+ * Que los tres componentes de este ciclo existan y estén probados no entrega
+ * nada si no los monta nadie. Es exactamente el defecto que el propio
+ * `services/funding.ts` documentaba: `submitApplication` y `recordResult`
+ * llevaban meses exportados sin pantalla, y el módulo parecía completo desde el
+ * índice del archivo. Estos tests son la costura.
+ */
+describe("ProjectFunding — los tres requisitos que se cerraron tienen dónde ejercerse", () => {
+  it("RF-009: cada postulación trae su checklist, con su propio identificador", async () => {
+    postul.mockResolvedValue([
+      app({ id: "app-1", title: "Primera" }) as never,
+      app({ id: "app-2", title: "Segunda" }) as never,
+    ]);
+    items.mockResolvedValue([
+      { id: "it-1", label: "Carta de compromiso", required: true, done: false } as never,
+    ]);
+    render(<ProjectFunding projectId="proj-1" />);
+
+    const primera = await screen.findByTestId("app-app-1");
+    await waitFor(() =>
+      expect(within(primera).getByTestId("checklist-resumen")).toBeDefined(),
+    );
+    // Cada fila pide LA SUYA: una sola llamada compartida pintaría la checklist
+    // de una postulación dentro de otra.
+    expect(items).toHaveBeenCalledWith("app-1");
+    expect(items).toHaveBeenCalledWith("app-2");
+  });
+
+  it("RF-013: cada postulación dice con quién se postula", async () => {
+    postul.mockResolvedValue([app({ id: "app-1" }) as never]);
+    partes.mockResolvedValue([
+      {
+        organizationId: "org-9",
+        organizationName: "Universidad del Ñuble",
+        role: "asesor",
+        addedAt: "2026-09-01T00:00:00.000Z",
+      } as never,
+    ]);
+    render(<ProjectFunding projectId="proj-1" />);
+
+    const fila = await screen.findByTestId("app-app-1");
+    await waitFor(() =>
+      expect(within(fila).getByTestId("parte-org-9-asesor")).toBeDefined(),
+    );
+    expect(partes).toHaveBeenCalledWith("app-1");
+  });
+
+  it("RF-005: se puede registrar una pre-evaluación desde un proyecto que no tiene ninguna", async () => {
+    // El proyecto que más necesita una estimación es el que todavía no tiene
+    // nada: si el formulario sólo apareciera con filas ya en pantalla, no se
+    // podría crear la primera.
+    render(<ProjectFunding projectId="proj-1" />);
+    await waitFor(() => expect(screen.getByText(/Todavía no hay financiamiento/i)).toBeDefined());
+
+    const boton = screen.getByRole("button", {
+      name: /Registrar pre-evaluación/i,
+    }) as HTMLButtonElement;
+    expect(boton.disabled, "hay catálogo y aun así no deja estimar").toBe(false);
+  });
+
+  it("RF-005: y también desde un proyecto que ya tiene filas", async () => {
+    preeval.mockResolvedValue([pre() as never]);
+    postul.mockResolvedValue([app() as never]);
+    render(<ProjectFunding projectId="proj-1" />);
+
+    await screen.findByTestId("pre-pre-1");
+    expect(screen.getByRole("button", { name: /Registrar pre-evaluación/i })).toBeDefined();
   });
 });

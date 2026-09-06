@@ -154,6 +154,38 @@ export function listCriteria(prescreenId: string): Promise<PrescreenCriterion[]>
   return apiClient.get<PrescreenCriterion[]>(`/funding/prescreens/${prescreenId}/criteria`);
 }
 
+/**
+ * RF-005 a RF-007. Lo que una pre-evaluación puede CONCLUIR.
+ *
+ * Las tres, y sólo las tres, son las del CHECK de 0018. No existe «aprobado» ni
+ * «rechazado»: no es que estén desaconsejados, es que la base no los deja
+ * escribir. Esta constante existe para que el formulario no tenga que repetir
+ * la lista a mano y para que quien la lea vea de una vez que el vocabulario de
+ * una estimación es DISJUNTO del de un resultado oficial (`RESULTADOS_OFICIALES`
+ * en ProjectFunding.tsx).
+ */
+export const PRESCREEN_OUTCOMES = ["probable", "improbable", "requiere_revision"] as const;
+
+/** RF-012. De dónde salió la estimación. La IA sugiere; no decide. */
+export const PRESCREEN_ORIGINS = ["manual", "ia"] as const;
+
+/** RF-007. «Dudoso» es el que hace honesta la lista. */
+export const CRITERION_STATUSES = ["cumplido", "faltante", "dudoso"] as const;
+
+/**
+ * RF-005. El fundamento mínimo que exige el API (`MIN_FUNDAMENTO` en
+ * funding.service.ts). Se repite aquí para poder decirlo ANTES de enviar, no
+ * para sustituir al control: el servidor sigue siendo quien lo impone y la
+ * pantalla sólo evita un viaje que iba a volver en 400.
+ */
+export const MIN_FUNDAMENTO = 20;
+
+export interface PrescreenCriterionInput {
+  label: string;
+  status: string;
+  note?: string;
+}
+
 /** El API sólo acepta `probable`, `improbable` o `requiere_revision`. */
 export function createPrescreen(
   callId: string,
@@ -163,6 +195,7 @@ export function createPrescreen(
     origin: string;
     outcome: string;
     rationale: string;
+    criteria?: PrescreenCriterionInput[];
   },
 ): Promise<FundingPrescreen> {
   return apiClient.post<FundingPrescreen>(`/funding/calls/${callId}/prescreens`, input);
@@ -275,12 +308,119 @@ export function updateCall(
   return apiClient.patch<FundingCall>(`/funding/calls/${id}`, input);
 }
 
-/*
- * RF-013 (partes) y RF-009 (checklist) NO tienen envoltorio aquí, y no es un
- * olvido. El API los expone y los tiene probados —`GET/POST
- * /funding/applications/:id/parties`, `GET/POST/PATCH .../items`—, pero ninguna
- * pantalla los usa todavía. Exportar una función de servicio que no llama nadie
- * es exactamente el defecto que este ciclo cerró: `submitApplication` y
- * `recordResult` llevaban meses aquí sin interfaz, y el módulo parecía completo
- * desde el índice del archivo. Entran el día que entre la pantalla.
+// ============================================================================
+// RF-009 — la checklist de una postulación.
+//
+// Hasta hoy este bloque era un comentario que decía que estas funciones
+// «entran el día que entre la pantalla», y esa condición ya se cumple: las
+// llama `FundingChecklist`. Exportar un envoltorio que no llama nadie es el
+// defecto que dejó `submitApplication` meses aquí con el módulo pareciendo
+// completo desde el índice del archivo.
+//
+// LA MITAD QUE NO ESTÁ: el requisito se llama «checklist y DOCUMENTOS».
+// `funding_application_item` tiene `file_id uuid REFERENCES file_asset(id)`
+// desde la migración 0018 y NADIE lo escribe ni lo lee —ni el servicio, ni el
+// controlador, ni este archivo—. Por eso aquí no hay `attachFile`: un
+// envoltorio que apuntara a una ruta inexistente haría creer que adjuntar es
+// cuestión de conectar la pantalla, y no lo es.
+// ============================================================================
+
+export interface FundingChecklistItem {
+  id: string;
+  label: string;
+  required: boolean;
+  done: boolean;
+}
+
+export function listApplicationItems(
+  applicationId: string,
+): Promise<FundingChecklistItem[]> {
+  return apiClient.get<FundingChecklistItem[]>(`/funding/applications/${applicationId}/items`);
+}
+
+export function addApplicationItem(
+  applicationId: string,
+  input: { label: string; required: boolean },
+): Promise<FundingChecklistItem> {
+  return apiClient.post<FundingChecklistItem>(
+    `/funding/applications/${applicationId}/items`,
+    input,
+  );
+}
+
+/**
+ * El PATCH devuelve `{ id, label, done }` y NO `required`: el controlador no lo
+ * incluye. Por eso el tipo de vuelta es más pobre que `FundingChecklistItem` y
+ * la pantalla vuelve a listar en vez de fusionar esta respuesta en su estado.
+ * Fusionarla dejaría `required` en `undefined` y el recuento de obligatorios
+ * —que es para lo que sirve la checklist— pasaría a contar de menos.
  */
+export function setApplicationItemDone(
+  applicationId: string,
+  itemId: string,
+  done: boolean,
+): Promise<{ id: string; label: string; done: boolean }> {
+  return apiClient.patch<{ id: string; label: string; done: boolean }>(
+    `/funding/applications/${applicationId}/items/${itemId}`,
+    { done },
+  );
+}
+
+// ============================================================================
+// RF-013 — quién es qué en una postulación.
+// ============================================================================
+
+/**
+ * Los cuatro papeles del CHECK de 0018, en el orden en que se leen: quién
+ * recibe el dinero, quién ayuda a prepararlo, quién lo ejecuta y quién lo pone.
+ *
+ * Están aquí y NO en `services/labels.ts` a propósito. M05 ya tiene
+ * `PROJECT_ORG_ROLES` con `beneficiaria`/`financiadora` —femenino, y con
+ * `coejecutora` y `colaboradora` que aquí no existen—, y M13 tiene
+ * `beneficiario`/`financiador` más `asesor` y `operador`. Son dos vocabularios
+ * parecidos de dos tablas distintas: juntarlos en un mapa común haría que
+ * añadir un papel a uno cambiara el texto del otro, que es exactamente lo que
+ * `applicationStatusM07Label` tuvo que evitar duplicando el nombre.
+ */
+export const PARTY_ROLES = ["beneficiario", "asesor", "operador", "financiador"] as const;
+
+const PARTY_ROLE_LABEL: Record<string, string> = {
+  beneficiario: "Beneficiario",
+  asesor: "Asesor",
+  operador: "Operador",
+  financiador: "Financiador",
+};
+
+export function partyRoleLabel(papel: string): string {
+  return PARTY_ROLE_LABEL[papel] ?? papel;
+}
+
+export function listParties(applicationId: string): Promise<FundingParty[]> {
+  return apiClient.get<FundingParty[]>(`/funding/applications/${applicationId}/parties`);
+}
+
+export function addParty(
+  applicationId: string,
+  organizationId: string,
+  role: string,
+): Promise<{ ok: boolean }> {
+  return apiClient.post<{ ok: boolean }>(
+    `/funding/applications/${applicationId}/parties`,
+    { organizationId, role },
+  );
+}
+
+/**
+ * La clave es (postulación, organización, PAPEL): la misma organización puede
+ * ser asesora y financiadora a la vez, así que borrar exige decir cuál de las
+ * dos se quita. Una ruta por organización sola borraría las dos de golpe.
+ */
+export function removeParty(
+  applicationId: string,
+  organizationId: string,
+  role: string,
+): Promise<void> {
+  return apiClient.delete<void>(
+    `/funding/applications/${applicationId}/parties/${organizationId}/${role}`,
+  );
+}

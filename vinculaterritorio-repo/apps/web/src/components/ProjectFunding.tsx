@@ -57,6 +57,9 @@ import {
   applicationStatusLabel,
 } from '@/services/labels';
 import { Badge } from './Badge';
+import { FundingChecklist } from './FundingChecklist';
+import { FundingParties } from './FundingParties';
+import { FundingPrescreenForm } from './FundingPrescreenForm';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import mio from './ProjectFunding.module.css';
@@ -219,6 +222,25 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
     </div>
   );
 
+  /**
+   * RF-005. El formulario de pre-evaluación va JUNTO al de abrir postulación y
+   * no dentro de la lista de estimaciones: estimar no es una acción sobre
+   * ninguna de las filas de arriba. Y va en los dos estados de la sección —con
+   * filas y sin ellas—, porque el proyecto que más necesita una estimación es
+   * justamente el que todavía no tiene ninguna.
+   */
+  const bloqueDeAcciones = (
+    <>
+      {nuevaPostulacion}
+      <FundingPrescreenForm
+        subjectType="project"
+        subjectId={projectId}
+        calls={convocatorias}
+        onRegistered={recargar}
+      />
+    </>
+  );
+
   const avisos = (
     <>
       {error && (
@@ -246,7 +268,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             la dirección donde se publicó.
           </p>
         </div>
-        {nuevaPostulacion}
+        {bloqueDeAcciones}
       </div>
     );
   }
@@ -418,6 +440,13 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                     </div>
                   </form>
                 )}
+                {/* RF-009 y RF-013. Van DENTRO de la fila de su postulación
+                    porque son trabajo de esa postulación y de ninguna otra: un
+                    bloque suelto abajo obligaría a recordar de cuál de las tres
+                    se está hablando. La checklist primero —es lo que se mira a
+                    diario— y quién participa después. */}
+                <FundingChecklist applicationId={a.id} />
+                <FundingParties applicationId={a.id} />
               </span>
 
               <span className={propio.acciones}>
@@ -478,7 +507,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
         </ul>
       )}
 
-      {nuevaPostulacion}
+      {bloqueDeAcciones}
     </div>
   );
 }

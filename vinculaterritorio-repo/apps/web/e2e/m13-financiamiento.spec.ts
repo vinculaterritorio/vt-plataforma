@@ -587,3 +587,212 @@ test.describe('M13 — lo que estaba abierto y se cerró el mismo día', () => {
     expect(texto).toMatch(/Pre-evaluación registrada \(no vinculante\)|Postulación abierta/);
   });
 });
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * LOS TRES REQUISITOS QUE ESTE CICLO SACÓ DE «SÓLO CURL»
+ *
+ * RF-009, RF-013 y RF-005 tenían el API entero y probado por los dos lados, y
+ * ninguna pantalla. Un requisito que sólo se puede ejercer con curl no está
+ * entregado, así que lo que se mide aquí es el camino completo: formulario →
+ * API real → lo que se ve después. Los tests de componente doblan el servicio;
+ * éstos son los únicos que comprueban que la ruta, el cuerpo y el 201 existen
+ * de verdad.
+ *
+ * Cada uno se crea SU postulación con marca de tiempo y no toca las del resto
+ * del archivo. Aprendido en este mismo spec: reutilizar TITULO_EN_PREPARACION
+ * la dejaba «presentada» y rompía al test siguiente. Consecuencia asumida: cada
+ * corrida deja filas `AGENTE-M13 …` en la base de pruebas. Se limpian con:
+ *   DELETE FROM funding_application WHERE title     LIKE 'AGENTE-M13 %';
+ *   DELETE FROM funding_prescreen   WHERE rationale LIKE 'AGENTE-M13 %';
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+/** Crea una postulación propia del test y devuelve su fila ya en pantalla. */
+async function postulacionPropia(
+  page: import('@playwright/test').Page,
+  context: import('@playwright/test').BrowserContext,
+  etiqueta: string,
+): Promise<Locator> {
+  const convocatorias = await json<{ id: string }[]>(context.request, '/api/v1/funding/calls');
+  const titulo = `${PREFIJO} ${etiqueta} ${Date.now()}`;
+  await post(context.request, `/api/v1/funding/calls/${convocatorias[0]!.id}/applications`, {
+    title: titulo,
+    projectId: proyectoId,
+  });
+  await page.goto(`/projects/${proyectoId}`, { waitUntil: 'networkidle' });
+  const fila = page.getByTestId(/^app-/).filter({ hasText: titulo }).first();
+  await expect(fila).toBeVisible({ timeout: 15_000 });
+  return fila;
+}
+
+test.describe('M13 — RF-009: la checklist de una postulación', () => {
+  test('se escribe qué falta, se ve que falta, y marcarlo lo dice', async ({ page, context }) => {
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+    const fila = await postulacionPropia(page, context, 'Checklist en el navegador');
+
+    // Nace sin checklist y lo DICE, en vez de dar por bueno lo que nadie escribió.
+    await expect(fila).toContainText(/todavía no tiene checklist/i);
+
+    await fila.getByRole('button', { name: /Añadir ítem/i }).click();
+    await fila.getByLabel(/Qué hace falta/i).fill('Carta de compromiso');
+    await fila.getByRole('button', { name: /^Añadir a la checklist$/ }).click();
+
+    const resumen = fila.getByTestId('checklist-resumen');
+    await expect(resumen).toContainText(/Falta 1 de 1 obligatorio/i, { timeout: 15_000 });
+
+    // `.check()` NO sirve aquí, y el motivo es una decisión del componente, no
+    // un defecto: la casilla NO se marca de forma optimista. Sólo cambia cuando
+    // el API ha aceptado y la lista se ha vuelto a pedir, así que Playwright
+    // —que comprueba el estado justo después del clic— dice «clicking the
+    // checkbox did not change its state». Se hace clic y se espera al efecto,
+    // que además es lo que importa: que el servidor lo haya guardado.
+    const casilla = fila.getByRole('checkbox', { name: 'Carta de compromiso' });
+    await casilla.click();
+    await expect(resumen).toContainText(/El obligatorio está listo/i, { timeout: 15_000 });
+
+    // Y el otro lado, contra el API de verdad: desmarcar vuelve a decir que
+    // falta. Sin esto, un PATCH que mandase siempre `done: true` se vería igual
+    // de bien.
+    await casilla.click();
+    await expect(resumen).toContainText(/Falta 1 de 1 obligatorio/i, { timeout: 15_000 });
+  });
+
+  test('un ítem opcional no cuenta como bloqueo para presentar', async ({ page, context }) => {
+    // El defecto que esto descarta: contar todos los ítems en vez de los
+    // obligatorios. Tres opcionales taparían el único que impide presentar.
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+    const fila = await postulacionPropia(page, context, 'Checklist opcional');
+
+    await fila.getByRole('button', { name: /Añadir ítem/i }).click();
+    await fila.getByLabel(/Qué hace falta/i).fill('Foto del predio');
+    await fila.getByLabel(/Obligatorio para presentar/i).uncheck();
+    await fila.getByRole('button', { name: /^Añadir a la checklist$/ }).click();
+
+    const resumen = fila.getByTestId('checklist-resumen');
+    await expect(resumen).toBeVisible({ timeout: 15_000 });
+    await expect(resumen).toContainText(/Ningún ítem está marcado como obligatorio/i);
+    await expect(
+      resumen,
+      'sin obligatorios que comprobar no hay visto bueno que dar',
+    ).not.toContainText(/listo/i);
+    // Y el ítem existe: lo que falta es el bloqueo, no la fila.
+    await expect(fila.getByRole('checkbox', { name: 'Foto del predio' })).toBeVisible();
+  });
+});
+
+test.describe('M13 — RF-013: con quién se postula', () => {
+  test('se suma una parte con su papel, y no se repite en el mismo papel', async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+    const fila = await postulacionPropia(page, context, 'Partes en el navegador');
+
+    await expect(fila).toContainText(/todavía no se ha declarado con quién/i);
+
+    await fila.getByRole('button', { name: /Sumar parte/i }).click();
+    const organizaciones = fila.getByLabel('Organización');
+    // La primera opción es el marcador de posición; la segunda, la primera
+    // organización real del directorio.
+    const org = await organizaciones.locator('option').nth(1).getAttribute('value');
+    await organizaciones.selectOption(org!);
+    await fila.getByLabel(/Papel en esta postulación/i).selectOption('asesor');
+    await fila.getByRole('button', { name: /^Sumar a la postulación$/ }).click();
+
+    const parte = fila.getByTestId(`parte-${org}-asesor`);
+    await expect(parte).toBeVisible({ timeout: 15_000 });
+    // El papel se ve: es LO que pide el requisito, no el nombre a secas.
+    await expect(parte).toContainText('Asesor');
+
+    // La pareja (organización, papel) ya existe. El API la aceptaría con un 201
+    // y `ON CONFLICT DO NOTHING` no escribiría nada: la pantalla no puede
+    // ofrecer un botón que anunciaría algo que no ocurre.
+    await fila.getByRole('button', { name: /Sumar parte/i }).click();
+    await fila.getByLabel('Organización').selectOption(org!);
+    await fila.getByLabel(/Papel en esta postulación/i).selectOption('asesor');
+    await expect(fila.getByRole('button', { name: /^Sumar a la postulación$/ })).toBeDisabled();
+    await expect(fila).toContainText(/ya consta como/i);
+
+    // El otro lado: la MISMA organización con otro papel sí se puede sumar.
+    await fila.getByLabel(/Papel en esta postulación/i).selectOption('financiador');
+    await expect(fila.getByRole('button', { name: /^Sumar a la postulación$/ })).toBeEnabled();
+    await fila.getByRole('button', { name: /^Sumar a la postulación$/ }).click();
+    await expect(fila.getByTestId(`parte-${org}-financiador`)).toBeVisible({ timeout: 15_000 });
+
+    // Y quitar una quita SÓLO ésa: la clave de 0018 son los tres campos.
+    await fila
+      .getByTestId(`parte-${org}-financiador`)
+      .getByRole('button', { name: /Quitar/i })
+      .click();
+    await expect(fila.getByTestId(`parte-${org}-financiador`)).toHaveCount(0, { timeout: 15_000 });
+    await expect(fila.getByTestId(`parte-${org}-asesor`)).toBeVisible();
+  });
+});
+
+test.describe('M13 — RF-005: registrar una pre-evaluación desde la pantalla', () => {
+  test('el formulario avisa antes de escribir, y lo que nace es una estimación', async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+    await page.goto(`/projects/${proyectoId}`, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: 'Financiamiento', exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.getByRole('button', { name: /^Registrar pre-evaluación$/ }).click();
+    const formulario = page.getByTestId('preevaluacion-formulario');
+    await expect(formulario).toBeVisible();
+
+    // RF-006 ANTES de rellenar nada: quien va a escribir tiene que saber ya que
+    // esto no decide. Si el aviso llegara con el acuse de recibo, habría
+    // rellenado el formulario creyendo otra cosa.
+    await expect(formulario).toContainText(/no vincula a nadie/i);
+    expect(
+      await formulario.innerText(),
+      'el formulario ofrece vocabulario de decisión oficial',
+    ).not.toMatch(/aprob|adjudic|rechaz/i);
+
+    await formulario.getByLabel('Convocatoria').selectOption({ index: 1 });
+
+    // El fundamento corto no pasa. El control real es el 400 del API
+    // (MIN_FUNDAMENTO = 20); esto sólo evita el viaje, y se prueba por los dos
+    // lados para que no sea un botón deshabilitado por casualidad.
+    const boton = formulario.getByRole('button', { name: /^Registrar pre-evaluación/ });
+    await formulario.getByLabel(/Por qué se estima eso/i).fill('Encaja.');
+    await expect(boton).toBeDisabled();
+
+    const fundamento = `${PREFIJO} estimacion escrita desde el navegador ${Date.now()}`;
+    await formulario.getByLabel(/Por qué se estima eso/i).fill(fundamento);
+    await expect(boton).toBeEnabled();
+
+    // Se escribe el criterio y NO se toca su estado: tiene que salir «dudoso».
+    // `exact` obligatorio: «Estado del criterio 1» y «Nota del criterio 1»
+    // contienen la subcadena «criterio 1», y sin él el localizador resuelve a
+    // tres elementos.
+    await formulario.getByLabel('Criterio 1', { exact: true }).fill('Tamano de empresa');
+    await boton.click();
+
+    const nueva = page.getByTestId(/^pre-/).filter({ hasText: fundamento }).first();
+    await expect(nueva).toBeVisible({ timeout: 15_000 });
+
+    const texto = await nueva.innerText();
+    expect(texto, 'la estimación recién creada no se declara no vinculante').toMatch(
+      /No vinculante/i,
+    );
+    // Por omisión: una persona, y la conclusión cauta. Las dos cosas viajaron
+    // hasta la base y volvieron.
+    expect(texto).toMatch(/Estimado por una persona/i);
+    expect(texto).toMatch(/Requiere revisión/i);
+    expect(texto, 'un criterio que nadie comprobó salió como cumplido').toMatch(
+      /Tamano de empresa: dudoso/,
+    );
+    expect(
+      texto,
+      `la estimación usa vocabulario de decisión oficial: ${JSON.stringify(texto)}`,
+    ).not.toMatch(VOCABULARIO_OFICIAL);
+    // Y sigue sin enlace: lo que se puede comprobar es un resultado oficial.
+    expect(await nueva.getByRole('link').count()).toBe(0);
+  });
+});
