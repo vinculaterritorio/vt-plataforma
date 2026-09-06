@@ -4,6 +4,11 @@
 -- Requisitos que materializa, según ANX-08 hoja 4 (los identificadores salen de
 -- ahí, no de memoria):
 --   VT-M02-RF-001 capacidades de organización, unidad o persona -> capability
+--   VT-DAT-012 taxonomías comunes gobernadas y extensibles -> capability_taxonomy:
+--     COMÚN (sin organization_id ni RLS: una por institución haría imposible
+--     comparar, que es su único fin), GOBERNADA (se administra desde plataforma,
+--     no desde cada organización) y EXTENSIBLE DE FORMA CONTROLADA (es un árbol
+--     con código estable, y nace vacía porque las categorías son producto)
 --   VT-M02-RF-002 taxonomía común                               -> capability_taxonomy
 --   VT-M02-RF-003 búsqueda estructurada                         -> índices + servicio
 --   VT-M02-RF-005 estado de validación                          -> validation_status

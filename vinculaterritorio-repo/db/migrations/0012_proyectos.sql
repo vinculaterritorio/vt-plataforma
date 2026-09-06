@@ -1,5 +1,11 @@
 -- 0012_proyectos.sql — M05 Proyectos y portafolios, cimientos.
 --
+-- Y VT-DAT-008 (P0), «soportar relaciones multiinstitucionales de forma nativa»:
+-- `project_organization` es esa relación, con su papel, y no una columna
+-- `organization_id` que obligaría a elegir una sola institución dueña. El mismo
+-- patrón está en `agreement_organization` (0017) y `funding_application_party`
+-- (0018). Nativa quiere decir eso: tabla de relación, no campo.
+--
 -- M05 es Core crítico y hasta hoy no tenía una línea de código. Es el módulo que
 -- el documento institucional describe con más detalle (§26: «una ficha única
 -- acompañará todo el ciclo del proyecto… los estados permitirán conocer si una

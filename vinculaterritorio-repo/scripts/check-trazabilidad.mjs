@@ -83,8 +83,18 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         Las otras ocho, declaradas, y cinco de ellas «a medias» con la mitad
  *         que falta escrita: contar cuatro sextos como seis es lo que este
  *         control existe para impedir.
+ *
+ *   146 · 06-09-2026, la familia DAT. SIETE de once estaban hechas y sin citar, y
+ *         no por descuido: son propiedades del modelo que nadie había atado a su
+ *         identificador —la procedencia de un dato, la eliminación lógica en vez
+ *         del DELETE, el subject del proveedor que nunca sustituye a la identidad
+ *         interna, las relaciones multiinstitucionales como TABLA y no como
+ *         columna, titularidad/responsabilidad/visibilidad en tres columnas
+ *         distintas, la taxonomía común gobernada, y la vigencia con fechas—.
+ *         Las tres declaradas son «a medias» o de alcance: internacionalización,
+ *         y el versionado de documentos que sigue abierto desde el 05-09.
  */
-const SIN_TRAZAR_MAXIMO = 157;
+const SIN_TRAZAR_MAXIMO = 146;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(

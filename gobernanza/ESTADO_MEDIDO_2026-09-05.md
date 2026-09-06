@@ -1821,3 +1821,40 @@ trabajo del navegador salta con `SALTAR_APP=1`.
 **No verificado, y hay que decirlo:** que el trabajo pase en un runner. Eso sigue
 necesitando empujar la rama, y no lo puedo hacer yo. Lo que cambia es que antes
 era imposible que corriera y ahora es posible que corra.
+
+---
+
+# 06-09-2026, decimocuarta parte — la familia DAT, o lo que el modelo ya hacía sin decirlo
+
+Tercera tanda del trinquete. Once requisitos de datos, y **siete estaban hechos y
+sin citar**. No por descuido: son propiedades del MODELO, y un modelo no lleva
+comentarios con identificadores a menos que alguien los escriba.
+
+| | |
+|---|---|
+| `VT-DAT-008` (P0) | relaciones multiinstitucionales **como tabla, no como columna**: `project_organization` con su papel, y lo mismo en convenios y en postulaciones. «Nativa» quiere decir eso; una columna `organization_id` obligaría a elegir una sola institución dueña |
+| `VT-DAT-011` (P0) | titularidad, responsabilidad y visibilidad en **tres columnas distintas** —`organization_id`, `created_by`, `visibility`—. Juntar dos de las tres es exactamente como se pierde una |
+| `VT-DAT-014` | el `subject` del proveedor de identidad vive en su tabla y **nunca** es la clave de la persona: cambiar de proveedor no reescribe una sola clave foránea del producto |
+| `VT-DAT-004` | eliminación lógica en vez de `DELETE`, y es el patrón de todo el repositorio: la bitácora es append-only, una sesión se revoca porque es evidencia, una membresía pasa a `revoked`, un activo se retira con fecha |
+| `VT-DAT-001` | procedencia del dato: cuatro sitios distintos la guardan, y `knowledge_asset` la nombra |
+| `VT-DAT-007` | duplicados: impedidos por el `UNIQUE (provider, subject)` y gestionados, cuando ya existen, por `identity_link_request` |
+| `VT-DAT-012` | taxonomía **común** (sin RLS, porque una por institución haría imposible comparar), **gobernada** desde plataforma y **extensible de forma controlada** |
+| `VT-DAT-009` | vigencia con fechas, en membresías, concesiones e invitaciones |
+
+## Las tres declaradas
+
+`VT-DAT-006` no está: no hay columna de idioma ni tabla de traducciones en las 61
+tablas, y los catálogos son literales en español dentro de los CHECK.
+Prepararlo es decisión de alcance —hoy el producto es de una región de Chile—.
+
+Las otras dos son «a medias» con la mitad que falta escrita: distinguir el dato
+sugerido por IA existe donde más duele (`funding_prescreen.origin`) pero no en
+`need` ni `challenge`, que es la misma carencia que `VT-M12-RF-010`; y el
+versionado existe donde se decidió que hacía falta, quedando abierto el historial
+del documento de un ítem de checklist, identificado desde el 05-09.
+
+## Cómo va el trinquete
+
+    188 → 169 → 157 → 146
+
+P0 citados: 59 → 66 en la sesión. Puerta entera en verde, salida real 0.

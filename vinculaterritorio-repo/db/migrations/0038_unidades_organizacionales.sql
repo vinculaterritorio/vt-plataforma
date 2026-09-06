@@ -222,6 +222,12 @@ CREATE TRIGGER unit_desactivar_mira_las_hijas
 
 -- Sin DELETE: una unidad que existió no se borra, se desactiva. Borrarla dejaría
 -- las concesiones de `role_grant` con scope_type='unit' apuntando al vacío.
+--
+-- Es el patrón de todo el repositorio, y es VT-DAT-004, «preservar historia y
+-- utilizar eliminación lógica cuando la trazabilidad lo exija»: `audit_event` es
+-- append-only sin DELETE, una sesión se revoca y no se borra —es evidencia—, una
+-- membresía pasa a `revoked`, un activo de conocimiento se retira con
+-- `retired_at`, y una sustitución de puesto no admite ni UPDATE ni DELETE.
 GRANT SELECT, INSERT, UPDATE ON unit TO vt_app_runtime;
 
 COMMIT;

@@ -37,7 +37,10 @@ CREATE TABLE IF NOT EXISTS role_grant (
   -- hacerse quitando el permiso general, que afectaría a todo lo demás.
   effect         text NOT NULL DEFAULT 'allow' CHECK (effect IN ('allow','deny')),
 
-  -- «La asignación indica desde cuándo rige» (VT-US-0011).
+  -- «La asignación indica desde cuándo rige» (VT-US-0011), y VT-DAT-009,
+  -- «representar relaciones temporales con vigencia cuando corresponda». No es
+  -- sólo aquí: `membership` lleva las mismas dos fechas, y
+  -- `collaboration_invitation` su `expires_at`, que además se impone al leer.
   valid_from     timestamptz NOT NULL DEFAULT now(),
   valid_until    timestamptz,
   status         text NOT NULL DEFAULT 'active'

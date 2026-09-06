@@ -18,6 +18,39 @@
  * `estado` sólo para leer de un vistazo. Lo que manda es el motivo.
  */
 export const SIN_CITAR = [
+  /* ─── Modelo de datos (familia DAT) ────────────────────────────────────── */
+  {
+    id: "VT-DAT-002",
+    estado: "a medias",
+    motivo:
+      "«Distinguir datos declarados, calculados y generados o sugeridos por IA». Existe " +
+      "donde más duele —`funding_prescreen.origin` separa `ia` de `manual` (VT-M13-RF-012, " +
+      "P0) y las fórmulas de indicadores nacen `propuesta` hasta que alguien las firma— " +
+      "pero NO como modelo general: en `need` y `challenge` no hay ninguna columna que " +
+      "diga qué vino de la máquina. Es la misma carencia que VT-M12-RF-010, y se cierra " +
+      "con ella.",
+  },
+  {
+    id: "VT-DAT-006",
+    estado: "no está",
+    motivo:
+      "«Modelo preparado para internacionalización técnica». Medido: no hay columna de " +
+      "idioma ni tabla de traducciones en ninguna de las 61 tablas, y los textos de " +
+      "catálogo —estados, roles, papeles— son literales en español dentro de los CHECK. " +
+      "Prepararlo es una decisión de alcance: hoy el producto es de una región de Chile.",
+  },
+  {
+    id: "VT-DAT-010",
+    estado: "a medias",
+    motivo:
+      "«Versionar información cuando la evidencia o la trazabilidad lo requiera». Hay " +
+      "versionado donde se decidió que hacía falta: `ai_interaction.prompt_version` deja " +
+      "reconstruir con qué configuración se produjo una salida, y la sustitución de puesto " +
+      "congela el rol traspasado. Lo que falta está identificado desde el 05-09 y sigue " +
+      "abierto: el historial de versiones del documento de un ítem de checklist, donde " +
+      "`file_id` es una columna y tendría que ser una lista.",
+  },
+
   /* ─── Identidad y acceso (familia IAM) ─────────────────────────────────── */
   {
     id: "VT-IAM-RF-005",

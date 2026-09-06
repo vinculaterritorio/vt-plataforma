@@ -31,7 +31,15 @@ CREATE TABLE authentication_identity (
   email          text,
   email_verified boolean NOT NULL DEFAULT false,
   linked_at      timestamptz NOT NULL DEFAULT now(),
-  -- Un mismo subject no puede pertenecer a dos identidades: impide duplicados silenciosos.
+  -- Un mismo subject no puede pertenecer a dos identidades: impide duplicados
+  -- silenciosos. Eso es VT-DAT-007, «detectar y gestionar duplicados de
+  -- entidades relevantes», por el lado de impedirlos; gestionarlos cuando ya
+  -- existen es `identity_link_request` (migración 0004).
+  --
+  -- Y VT-DAT-014, «mantener referencias externas sin sustituir identificadores
+  -- internos»: el `subject` del proveedor vive aquí y NUNCA es la clave de la
+  -- persona. La identidad interna es `vt_identity.id`, y cambiar de proveedor no
+  -- obliga a reescribir una sola clave foránea del producto.
   CONSTRAINT authentication_identity_provider_subject_key UNIQUE (provider, subject)
 );
 

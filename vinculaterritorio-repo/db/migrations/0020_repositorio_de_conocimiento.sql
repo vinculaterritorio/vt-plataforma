@@ -69,7 +69,11 @@ CREATE TABLE IF NOT EXISTS knowledge_asset (
   status          text NOT NULL DEFAULT 'borrador',
   topics          text[] NOT NULL DEFAULT '{}',
 
-  -- Procedencia. Se fija al crear y no se edita: ver el GRANT del final.
+  -- Procedencia — y VT-DAT-001, «registrar procedencia de datos relevantes».
+  -- Se fija al crear y no se edita: ver el GRANT del final. No es el único sitio
+  -- donde se guarda de dónde salió un dato —`indicator_measurement.source`,
+  -- `funding_source.official_url` con su `verified_on`, `funding_application.
+  -- result_source_url`— pero sí el que lo nombra.
   source_type     text,
   source_id       uuid,
   source_note     text,

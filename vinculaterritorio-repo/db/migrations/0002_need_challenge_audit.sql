@@ -1,6 +1,11 @@
 -- 0002_need_challenge_audit.sql
 -- Need, Challenge y auditoría (VS-01)
 -- Requisitos: VT-M03-RF-001, VT-M03-RF-002, VT-SEC-DAT-001, VT-SEC-AUD-001, VT-SEC-VIS-001
+-- Y VT-DAT-011 (P0), «mantener visibilidad separada de titularidad y
+-- responsabilidad»: son TRES columnas distintas y no una. `organization_id` dice
+-- de quién es (titularidad, y es lo que filtra RLS), `created_by` dice quién lo
+-- hizo (responsabilidad, y no se reescribe nunca) y `visibility` dice quién puede
+-- verlo. Juntar dos de las tres es como se pierde una de las dos.
 -- Ejecutar como vt_migrator.
 
 BEGIN;
