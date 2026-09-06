@@ -211,15 +211,47 @@ interface FilaSql {
  * de vt_session. Duplicarlos obligaría a mantenerlos sincronizados y dejaría el
  * nombre de una persona en una tabla que no es la suya.
  */
+/*
+ * El contexto sólo se proyecta si la membresía SIGUE viva.
+ *
+ * VT-US-0014, tercer criterio: «el saliente pierde acceso de forma inmediata».
+ * Hasta el 06-09-2026 el JOIN era contra `membership` a secas, sin mirar el
+ * estado, así que una membresía revocada seguía dando su rol y su organización a
+ * la sesión ya abierta: quien acababa de ser revocado operaba con su cookie
+ * hasta que la sesión caducara sola, hasta 12 h después. Es la misma forma de
+ * defecto que el de `person.deactivated_at`, y por el mismo motivo: dos lectores
+ * de la misma tabla con reglas distintas, mandando el permisivo.
+ *
+ * Se une contra la VISTA `active_membership` y no contra una condición escrita
+ * aquí: la vista ya define qué es una membresía vigente —estado, `valid_from` y
+ * `valid_until`— y tener esa regla en dos sitios es tener dos reglas.
+ *
+ * Los `CASE` son necesarios porque `active_membership_id` y `organization_id`
+ * viven en la fila de sesión, no en el JOIN: sin ellos el rol se caería y el
+ * tenant se quedaría puesto, que es peor que cualquiera de las dos cosas
+ * enteras. Y miran `s.active_membership_id IS NOT NULL` a propósito: el act-as
+ * de plataforma fija `organization_id` SIN membresía, y anularlo ahí lo
+ * rompería.
+ *
+ * La fila de sesión NO se revoca: se deja de proyectar. Perder una membresía no
+ * puede echar a nadie de sus otras organizaciones —María tiene dos—, ni cerrarle
+ * la sesión con la que elegiría otro contexto.
+ */
+const SIN_MEMBRESIA_VIVA = `s.active_membership_id IS NOT NULL AND m.id IS NULL`;
+
 const PROYECCION = `
-  s.vt_identity_id, s.active_membership_id, s.organization_id, s.connection,
+  s.vt_identity_id,
+  CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE s.active_membership_id END AS active_membership_id,
+  CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE s.organization_id END AS organization_id,
+  s.connection,
   s.created_at, s.last_seen_at, s.idle_expires_at, s.absolute_expires_at,
-  p.full_name, m.role, o.legal_name AS organization_name
+  p.full_name, m.role,
+  CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE o.legal_name END AS organization_name
   FROM fila s
   JOIN vt_identity i ON i.id = s.vt_identity_id
   JOIN person      p ON p.id = i.person_id
-  LEFT JOIN membership   m ON m.id = s.active_membership_id
-  LEFT JOIN organization o ON o.id = s.organization_id`;
+  LEFT JOIN active_membership m ON m.id = s.active_membership_id
+  LEFT JOIN organization      o ON o.id = s.organization_id`;
 
 export class PostgresSessionStore implements SessionStore {
   constructor(private readonly consultar: EjecutarSql) {}

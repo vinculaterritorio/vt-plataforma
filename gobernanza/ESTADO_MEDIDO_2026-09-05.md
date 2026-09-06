@@ -1370,3 +1370,70 @@ puerta junta las dos salidas de `psql` antes de dárselas al juez: el juez local
 los errores por el número de línea que imprime `psql`, y si las dos salidas se
 entrelazan a mitad de línea ese número se pierde. Si vuelve a pasar, ahí hay que
 mirar primero.
+
+---
+
+# 06-09-2026, séptima parte — revocar no cortaba el acceso
+
+Empezando el último P0 —`VT-M01-RF-009`, sustituir Operador Regional— apareció un
+defecto que no era del requisito sino de algo que el producto ya prometía todos
+los días: **el botón «revocar» del panel no revocaba nada hasta que la sesión
+caducara sola.**
+
+## Cómo se llegó
+
+La aceptación congelada de `VT-US-0014` pide cinco cosas, y la tercera es «el
+saliente pierde acceso de forma inmediata». Al ir a comprobar qué hacía hoy
+revocar una membresía, la proyección del almacén de sesiones decía esto:
+
+    LEFT JOIN membership m ON m.id = s.active_membership_id
+
+Sin mirar el estado. `PostgresSessionStore.obtener` —el método que corre en
+**cada petición**— comprobaba `person.deactivated_at` desde el 06-09 por la
+mañana y no comprobaba la membresía. Es la misma forma exacta del defecto que se
+arregló entonces: **dos lectores de la misma tabla con reglas distintas, y el que
+manda es el permisivo.**
+
+Había además una pista de que alguien lo intuyó y quedó a medias:
+`MotivoRevocacion` declara `"membresia_revocada"` desde que se portó el
+servicio, y **no lo usa nadie**. Un motivo sin quien lo escriba es una intención
+sin código.
+
+## Medido antes de tocar nada
+
+La prueba se escribió primero y falló, que es la única forma de saber que mide:
+
+    → la membresía está revocada y la sesión viva sigue dando su contexto:
+      expected '00000000-0000-4000-8000-000000000015' to be null
+
+Falló dos veces: la primera **por el motivo equivocado** —el objeto de sesión no
+tiene la forma que yo había supuesto—, y eso no vale como medición. Corregida la
+suposición, falló por el motivo correcto.
+
+## El arreglo, y las tres cosas que no se podían romper
+
+Se une contra la **vista `active_membership`** y no contra una condición escrita
+en el SQL del almacén: la vista ya define qué es una membresía vigente —estado,
+`valid_from` y `valid_until`— y tener esa regla en dos sitios es tener dos reglas.
+
+Y hay tres cosas que un arreglo ingenuo habría roto, y por eso los `CASE`:
+
+- **No se revoca la fila de sesión, se deja de proyectar.** Revocarla echaría a
+  la persona de TODAS sus organizaciones por perder una; María tiene dos. Y la
+  dejaría sin la sesión con la que elegiría otro contexto o cerraría sesión.
+- **`active_membership_id` y `organization_id` viven en la fila de sesión**, no
+  en el JOIN. Sin anularlos a la vez, el rol se caía y el tenant se quedaba
+  puesto —peor que perder las dos cosas enteras—.
+- **El act-as de plataforma fija `organization_id` SIN membresía.** Por eso la
+  condición mira `s.active_membership_id IS NOT NULL`: anular por el JOIN vacío
+  habría roto el act-as.
+
+## Probado por los dos lados
+
+    antes del arreglo   la prueba falla nombrando el id que no debía estar
+    después             2 de 2, y reactivar la membresía devuelve el contexto
+    suite del API       Test Files 58 passed (58) · 858 pruebas · salida real 0
+
+La segunda prueba es la que impide el arreglo excesivo: tras revocar, la sesión
+**sigue existiendo y sigue siendo la misma identidad**; lo que pierde es el
+contexto, no el acceso a la aplicación.
