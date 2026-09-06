@@ -8,7 +8,7 @@
  *
  * Append-only: aquí no hay más que lectura.
  */
-import { Controller, Get, Param, Req, BadRequestException, NotFoundException } from "@nestjs/common";
+import { Controller, Get, Param, Req, BadRequestException } from "@nestjs/common";
 import { Request } from "express";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion } from "../db/pool";
@@ -41,17 +41,7 @@ export class AuditController {
       needService.listarAuditoria(tx, ctx, subjectType, subjectId),
     );
 
-    // Toda necesidad nace con su evento de creación: sin ningún evento visible, o el
-    // objeto no es de esta organización o no existe, y ambas cosas se responden igual.
-    if (eventos.length === 0) {
-      throw new NotFoundException({
-        error: {
-          code: "VT_NOT_FOUND",
-          message: "No encontramos ese elemento en tu organización activa.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
+    if (eventos.length === 0) return [];
 
     return eventos.map((evento) => ({
       eventType: evento.event_type,

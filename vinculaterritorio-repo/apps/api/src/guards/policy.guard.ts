@@ -145,8 +145,13 @@ export class PolicyGuard implements CanActivate {
     // dominio del tenant observado. No origina ni muta (C-14 / CB-H1):
     // need.create exigiría representante_empresarial; no se finge ese rol.
     if (ctx.platformAdmin && ctx.organizationId && !hasActiveContext) {
-      const actAsRead: readonly string[] = ["need.view", "challenge.view", "audit.view"];
-      if (actAsRead.includes(requiredPolicy)) {
+      const actAsAllowed: readonly string[] = [
+        "need.view",
+        "challenge.view",
+        "audit.view",
+        "membership.manage",
+      ];
+      if (actAsAllowed.includes(requiredPolicy)) {
         return true;
       }
       throw new ForbiddenException({
