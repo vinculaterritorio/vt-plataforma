@@ -10,3 +10,6 @@ apps/web/test-results/
 apps/web/*.log
 **/tsconfig.tsbuildinfo
 .vercel
+
+# Salidas de Next con distDir propio (NEXT_DIST_DIR): dos procesos a la vez.
+apps/web/.next-*/

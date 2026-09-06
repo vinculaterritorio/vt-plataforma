@@ -156,7 +156,14 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
       throw new AiNoDisponible(`el proveedor respondió ${respuesta.status}`);
     }
 
-    const cuerpo = (await respuesta.json()) as {
+    // `json()` estaba SIN envolver, y ahí se colaba el único fallo del proveedor
+    // que no llegaba como indisponibilidad: un 200 cuyo cuerpo no es JSON —una
+    // página de error de un proxy, un HTML de mantenimiento, una respuesta
+    // truncada—. Salía como `SyntaxError`, el controlador sólo captura
+    // `AiNoDisponible`, así que subía como 500 y esa llamada NO quedaba
+    // registrada: ni fila de consumo, ni evento de auditoría. El proveedor podía
+    // estar caído de esa forma y el registro decía que nunca se le llamó.
+    let cuerpo: {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
       usageMetadata?: {
         promptTokenCount?: number;
@@ -164,6 +171,12 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
         totalTokenCount?: number;
       };
     };
+    try {
+      cuerpo = (await respuesta.json()) as typeof cuerpo;
+    } catch {
+      // Sin el detalle: el cuerpo puede traer cualquier cosa del proveedor.
+      throw new AiNoDisponible("el proveedor respondió un cuerpo que no es JSON");
+    }
     const crudo = cuerpo.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!crudo) throw new AiNoDisponible("el proveedor respondió sin contenido");
 

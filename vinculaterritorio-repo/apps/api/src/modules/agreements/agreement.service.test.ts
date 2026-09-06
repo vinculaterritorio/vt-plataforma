@@ -14,6 +14,8 @@ import {
   activarConvenio,
   terminarConvenio,
   relacionarProyecto,
+  porVencer,
+  dia,
   ESTADOS_GUARDABLES,
   ESTADOS_EFECTIVOS,
   DIAS_DE_AVISO_POR_DEFECTO,
@@ -40,8 +42,18 @@ function fakeTx(responder: (sql: string) => unknown[]) {
   };
 }
 
+/**
+ * Ids de verdad y no «ag-1»: `leerConvenio` rechaza lo que no es uuid antes de
+ * preguntar a la base, porque un id malformado revienta en PostgreSQL con
+ * «invalid input syntax» y sale como 500 —que es una respuesta distinta de la
+ * de un convenio ajeno, y por tanto dice si existe (B3 §33)—.
+ */
+const AG_1 = "4a3f0000-0000-4000-8000-000000000001";
+const PROJ_1 = "4a3f0000-0000-4000-8000-000000000002";
+const PROJ_AJENO = "4a3f0000-0000-4000-8000-000000000003";
+
 const convenio = {
-  id: "ag-1",
+  id: AG_1,
   organization_id: "org-A",
   status: "borrador",
   valid_from: "2026-01-01",
@@ -52,7 +64,7 @@ const base = (over: (sql: string) => unknown[] | null = () => null) => (sql: str
   const propio = over(sql);
   if (propio !== null) return propio;
   if (/FROM agreement\b/.test(sql)) return [convenio];
-  if (/FROM project\b/.test(sql)) return [{ id: "proj-1" }];
+  if (/FROM project\b/.test(sql)) return [{ id: PROJ_1 }];
   return [{ id: "x" }];
 };
 
@@ -137,7 +149,7 @@ describe("crear y activar (RF-001, RF-003)", () => {
         ? [{ ...convenio, valid_from: null, valid_until: null }]
         : null,
     ));
-    await expect(activarConvenio(tx, ctx, "ag-1", {})).rejects.toMatchObject({
+    await expect(activarConvenio(tx, ctx, AG_1, {})).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
   });
@@ -145,7 +157,7 @@ describe("crear y activar (RF-001, RF-003)", () => {
   it("activar con una vigencia al revés es 400", async () => {
     const tx = fakeTx(base());
     await expect(
-      activarConvenio(tx, ctx, "ag-1", { validFrom: "2027-01-01", validUntil: "2026-01-01" }),
+      activarConvenio(tx, ctx, AG_1, { validFrom: "2027-01-01", validUntil: "2026-01-01" }),
     ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
   });
 
@@ -153,7 +165,7 @@ describe("crear y activar (RF-001, RF-003)", () => {
     const tx = fakeTx(base((sql) =>
       /FROM agreement\b/.test(sql) ? [{ ...convenio, organization_id: "org-B" }] : null,
     ));
-    await expect(activarConvenio(tx, ctx, "ag-1", {})).rejects.toMatchObject({
+    await expect(activarConvenio(tx, ctx, AG_1, {})).rejects.toMatchObject({
       code: "VT_NOT_FOUND",
     });
   });
@@ -166,7 +178,7 @@ describe("terminar", () => {
     ));
     // «corto» tiene cinco caracteres y no explica nada: por eso el minimo son
     // diez, los mismos que la nota de cierre de un proyecto.
-    await expect(terminarConvenio(tx, ctx, "ag-1", "corto")).rejects.toMatchObject({
+    await expect(terminarConvenio(tx, ctx, AG_1, "corto")).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
   });
@@ -176,7 +188,7 @@ describe("terminar", () => {
       /FROM agreement\b/.test(sql) ? [{ ...convenio, status: "terminado" }] : null,
     ));
     await expect(
-      terminarConvenio(tx, ctx, "ag-1", "Termino anticipado por acuerdo de las partes."),
+      terminarConvenio(tx, ctx, AG_1, "Termino anticipado por acuerdo de las partes."),
     ).rejects.toMatchObject({ code: "VT_CONFLICT" });
   });
 });
@@ -186,7 +198,7 @@ describe("relacionar proyectos (RF-005)", () => {
     // Las comprobaciones de integridad de PostgreSQL no atraviesan RLS. Medido
     // con la evidencia de entregables el 05-09-2026.
     const tx = fakeTx(base((sql) => (/FROM project\b/.test(sql) ? [] : null)));
-    await expect(relacionarProyecto(tx, ctx, "ag-1", "proj-ajeno")).rejects.toMatchObject({
+    await expect(relacionarProyecto(tx, ctx, AG_1, PROJ_AJENO)).rejects.toMatchObject({
       code: "VT_NOT_FOUND",
     });
   });
@@ -195,14 +207,14 @@ describe("relacionar proyectos (RF-005)", () => {
     const tx = fakeTx(base((sql) =>
       /FROM agreement\b/.test(sql) ? [{ ...convenio, organization_id: "org-B" }] : null,
     ));
-    await expect(relacionarProyecto(tx, ctx, "ag-1", "proj-1")).rejects.toMatchObject({
+    await expect(relacionarProyecto(tx, ctx, AG_1, PROJ_1)).rejects.toMatchObject({
       code: "VT_NOT_FOUND",
     });
   });
 
   it("con los dos visibles, se relaciona", async () => {
     const tx = fakeTx(base());
-    await expect(relacionarProyecto(tx, ctx, "ag-1", "proj-1")).resolves.toBeUndefined();
+    await expect(relacionarProyecto(tx, ctx, AG_1, PROJ_1)).resolves.toBeUndefined();
   });
 });
 
@@ -212,5 +224,139 @@ describe("aviso de vencimiento (RF-007)", () => {
     // nadie: sólo cambia cuántas filas se listan. Por eso sí lleva valor por
     // defecto y es un parámetro de la consulta.
     expect(DIAS_DE_AVISO_POR_DEFECTO).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------- defecto 1
+describe("reactivar un convenio terminado (defecto 05-09-2026)", () => {
+  it("responde 409, igual que su gemela al terminar dos veces", async () => {
+    // `terminarConvenio` ya mira el estado y responde 409. `activarConvenio` no
+    // lo miraba: dejaba correr el UPDATE y el CHECK
+    // `agreement_terminacion_coherente` reventaba con un 500 sin explicación
+    // —justo lo que la propia función dice evitar en el caso de las fechas—.
+    const tx = fakeTx(base((sql) =>
+      /FROM agreement\b/.test(sql) ? [{ ...convenio, status: "terminado" }] : null,
+    ));
+    await expect(
+      activarConvenio(tx, ctx, AG_1, { validFrom: "2026-01-01", validUntil: "2026-12-31" }),
+    ).rejects.toMatchObject({ code: "VT_CONFLICT" });
+  });
+
+  it("y el lado que SÍ pasa: un borrador con fechas se activa", async () => {
+    // Sin este, la comprobación anterior se cumpliría igual rechazándolo todo.
+    const tx = fakeTx(base());
+    await expect(
+      activarConvenio(tx, ctx, AG_1, { validFrom: "2026-01-01", validUntil: "2026-12-31" }),
+    ).resolves.toBeDefined();
+    expect(tx.calls.some((c) => /UPDATE agreement/.test(c.sql))).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------- defecto 2
+describe("el día es el de Chile, no el de UTC (defecto 05-09-2026)", () => {
+  // El servidor y quien mira la pantalla están en Chile. Entre las 20:00 y la
+  // medianoche el día UTC ya es el siguiente, así que un convenio que vale
+  // «hasta hoy» se pintaba «Vencido» todas las noches. Los dos instantes de
+  // abajo son de esa franja, uno con el huso de invierno (UTC-4) y otro con el
+  // de verano (UTC-3): fijar el desfase a mano acertaría medio año.
+  const NOCHE_INVIERNO = new Date("2026-06-15T02:30:00Z"); // 22:30 del 14 en Chile
+  const NOCHE_VERANO = new Date("2026-01-15T02:30:00Z"); // 23:30 del 14 en Chile
+
+  it("a las 22:30 en Chile (invierno), el que vale hasta hoy sigue vigente", () => {
+    expect(
+      estadoEfectivo(
+        { status: "vigente", valid_from: "2026-01-01", valid_until: "2026-06-14" },
+        NOCHE_INVIERNO,
+      ),
+    ).toBe("vigente");
+  });
+
+  it("a las 23:30 en Chile (verano), lo mismo", () => {
+    expect(
+      estadoEfectivo(
+        { status: "vigente", valid_from: "2025-01-01", valid_until: "2026-01-14" },
+        NOCHE_VERANO,
+      ),
+    ).toBe("vigente");
+  });
+
+  it("y el lado que debe fallar: el que venció ayer sigue vencido esa misma noche", () => {
+    // Sin esto, «no vence nunca» pasaría los dos anteriores.
+    expect(
+      estadoEfectivo(
+        { status: "vigente", valid_from: "2026-01-01", valid_until: "2026-06-13" },
+        NOCHE_INVIERNO,
+      ),
+    ).toBe("vencido");
+  });
+
+  it("el que empieza mañana no está vigente esa noche", () => {
+    expect(
+      estadoEfectivo(
+        { status: "vigente", valid_from: "2026-06-15", valid_until: "2026-12-31" },
+        NOCHE_INVIERNO,
+      ),
+    ).toBe("por_comenzar");
+  });
+
+  it("terminar fecha el cierre en el día de Chile", async () => {
+    // Con `CURRENT_DATE` sobre una base en UTC, terminar un convenio a las 21:00
+    // lo fechaba MAÑANA: el registro decía que dejó de valer un día que todavía
+    // no había llegado.
+    const tx = fakeTx(base((sql) =>
+      /FROM agreement/.test(sql) ? [{ ...convenio, status: "vigente" }] : null,
+    ));
+    await terminarConvenio(tx, ctx, AG_1, "Termino anticipado por acuerdo de las partes.");
+    const update = tx.calls.find((c) => /UPDATE agreement/.test(c.sql))!.sql;
+    expect(update).toContain("America/Santiago");
+    expect(update).not.toContain("CURRENT_DATE");
+  });
+
+  it("porVencer compara contra el día de Chile, no contra CURRENT_DATE", async () => {
+    // El PostgreSQL de producción corre en UTC: `CURRENT_DATE` es el día UTC y
+    // en esa misma franja adelanta la ventana un día entero.
+    const tx = fakeTx(base());
+    await porVencer(tx, ctx, 30);
+    const consulta = tx.calls.find((c) => /FROM agreement/.test(c.sql))!.sql;
+    expect(consulta).toContain("America/Santiago");
+    expect(consulta).not.toContain("CURRENT_DATE");
+  });
+});
+
+describe("dia(): una columna `date` es un día, no un instante", () => {
+  // `node-pg` construye las columnas `date` como `Date` en medianoche LOCAL del
+  // proceso. La versión anterior las pasaba por `toISOString()`, que las mueve
+  // al día UTC: hacia atrás al este de Greenwich y hacia delante al oeste. Una
+  // columna `date` no tiene huso —es un día de calendario— y así se lee.
+  //
+  // Los dos casos de abajo miran los dos extremos del día local: cualquiera que
+  // sea el huso del proceso, al menos uno cae en otro día UTC, así que el
+  // control es falsable en cualquier máquina. No se usa TZ= para forzarlo:
+  // medido el 05-09-2026, Node en Windows IGNORA esa variable y las cuatro
+  // corridas de la matriz salían todas en el huso de Chile.
+  it("al principio del día local", () => {
+    expect(dia(new Date(2026, 5, 20, 0, 30, 0))).toBe("2026-06-20");
+  });
+
+  it("y al final, cuando en UTC ya es mañana", () => {
+    expect(dia(new Date(2026, 5, 20, 23, 30, 0))).toBe("2026-06-20");
+  });
+
+  it("una cadena ISO se recorta y ya está", () => {
+    expect(dia("2026-06-20T23:30:00.000Z")).toBe("2026-06-20");
+    expect(dia(null)).toBeNull();
+  });
+});
+
+describe("un id que no es uuid", () => {
+  it("responde 404 y ni siquiera pregunta a la base", async () => {
+    // Con `WHERE id = 'no-soy-un-uuid'` PostgreSQL corta con «invalid input
+    // syntax for type uuid» y la ruta responde 500. Un 500 donde lo ajeno da
+    // 404 distingue las dos cosas, que es lo que B3 §33 evita.
+    const tx = fakeTx(base());
+    await expect(activarConvenio(tx, ctx, "no-soy-un-uuid", {})).rejects.toMatchObject({
+      code: "VT_NOT_FOUND",
+    });
+    expect(tx.calls.filter((c) => /FROM agreement\b/.test(c.sql))).toHaveLength(0);
   });
 });

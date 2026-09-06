@@ -33,11 +33,25 @@ import { closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 
 /**
- * Cuántas rutas servidas NO están en el contrato. Medido el 05-09-2026: 94, con
- * 16 declaradas. Sólo puede bajar. Si sube, o declaras la ruta en el contrato o
- * cambias este número en el mismo commit explicando por qué.
+ * Cuántas rutas servidas NO están en el contrato. El contrato declara 16.
+ *
+ * Sólo puede bajar. Si sube, o declaras la ruta en el contrato o cambias este
+ * número en el mismo commit explicando por qué. Historial, para que se vea que
+ * el trinquete se usa y no se ignora:
+ *
+ *   94  · 05-09-2026, primera medición.
+ *   107 · 05-09-2026, mismo día: +13 al cerrar cuatro módulos. Seis de M13 para
+ *         mantener el catálogo de financiamiento (VT-M13-RF-001/002), sin las
+ *         cuales once de sus trece requisitos eran inalcanzables; cuatro de M08
+ *         (compartir una brecha, ver y deshacer un grupo, RF-004/RF-005); dos de
+ *         M06 (listar proyectos amparados y adjuntar documentos, RF-004/RF-005);
+ *         y una de M12, la lectura del consumo de IA (RF-005), que hasta hoy
+ *         sólo se veía con psql.
+ *
+ * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
+ * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 94;
+const DISTANCIA_MAXIMA = 107;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

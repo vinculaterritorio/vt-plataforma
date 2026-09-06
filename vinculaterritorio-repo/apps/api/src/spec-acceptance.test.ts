@@ -540,7 +540,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       // CERO FILAS, y el sintoma es `ok` indefinido tres lineas mas abajo.
       // El tenant es Agricola Las Vegas porque la need de S-006 la creo Rodrigo.
       const { rows } = await migrador.query(
-        `SELECT outcome, provider, total_tokens, latency_ms
+        `SELECT outcome, provider, total_tokens, latency_ms, purpose, agent_code, prompt_version
            FROM ai_interaction
           WHERE subject_id = $1
           ORDER BY created_at ASC`,
@@ -553,9 +553,19 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(ok!.provider).toBe("mock");
       expect(Number(ok!.latency_ms)).toBeGreaterThanOrEqual(0);
 
+      // VT-M12-RF-003: qué agente atendió. Era el literal 'estructurar_necesidad',
+      // que no cruzaba con el catálogo de ANX-09 ni con ninguna otra tabla; ahora
+      // es el código del agente y `agent_code` lleva clave foránea a `ai_agent`
+      // (migración 0024). Sin esto, «cuánto cuesta cada función de IA» no tiene
+      // respuesta en una tabla que además no admite UPDATE.
+      expect(ok!.purpose).toBe("AI-01");
+      expect(ok!.agent_code).toBe("AI-01");
+      expect(ok!.prompt_version).toBe("v1");
+
       expect(caida, "la caida tambien es una interaccion").toBeDefined();
       // NULL, no 0: el mock no consume y el proveedor caído no lo dijo.
       expect(caida!.total_tokens).toBeNull();
+      expect(caida!.purpose, "una caída también dice qué función se pidió").toBe("AI-01");
     });
 
     it("S-006/UI-06 (VT-TST-VS01-007): apply applied_edited persiste el finalText; original_text byte a byte intacto; auditoría performed_by_ai=true con detail sin texto libre", async () => {

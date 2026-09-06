@@ -64,7 +64,7 @@ export default function MembershipsPage() {
 
   // Validación
   const [searchError, setSearchError] = useState<string | null>(null);
-  // eslint-disable-next-line no-undef
+
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = 'grant-membership-title';
   const descriptionId = 'grant-membership-description';

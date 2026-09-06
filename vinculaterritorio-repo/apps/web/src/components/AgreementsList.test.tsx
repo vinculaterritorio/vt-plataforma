@@ -8,9 +8,22 @@
  * sería absurdo cometerlo en la última capa.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { AgreementsList } from "./AgreementsList";
-import { listAgreements, listExpiring } from "@/services/agreements";
+import {
+  listAgreements,
+  listExpiring,
+  createAgreement,
+  listParties,
+  addParty,
+  listProjects,
+  linkProject,
+  unlinkProject,
+  listDocuments,
+  attachDocument,
+} from "@/services/agreements";
+import { listOrganizationDirectory } from "@/services/organizations";
+import { listProjects as listAllProjects } from "@/services/projects";
 
 vi.mock("@/services/agreements", () => ({
   listAgreements: vi.fn(),
@@ -20,8 +33,15 @@ vi.mock("@/services/agreements", () => ({
   terminateAgreement: vi.fn(),
   listParties: vi.fn(),
   addParty: vi.fn(),
+  listProjects: vi.fn(),
   linkProject: vi.fn(),
+  unlinkProject: vi.fn(),
+  listDocuments: vi.fn(),
+  attachDocument: vi.fn(),
+  downloadDocument: vi.fn(),
 }));
+vi.mock("@/services/organizations", () => ({ listOrganizationDirectory: vi.fn() }));
+vi.mock("@/services/projects", () => ({ listProjects: vi.fn() }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -47,11 +67,52 @@ const conv = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const partes = vi.mocked(listParties);
+const sumarParte = vi.mocked(addParty);
+const proyectos = vi.mocked(listProjects);
+const relacionar = vi.mocked(linkProject);
+const desligar = vi.mocked(unlinkProject);
+const documentos = vi.mocked(listDocuments);
+const adjuntar = vi.mocked(attachDocument);
+const crear = vi.mocked(createAgreement);
+const directorio = vi.mocked(listOrganizationDirectory);
+const todosLosProyectos = vi.mocked(listAllProjects);
+
 beforeEach(() => {
+  vi.clearAllMocks();
   todos.mockReset();
   porVencer.mockReset();
   porVencer.mockResolvedValue([]);
+  partes.mockResolvedValue([]);
+  proyectos.mockResolvedValue([]);
+  documentos.mockResolvedValue([]);
+  directorio.mockResolvedValue([
+    { id: "org-agricola", legalName: "Agricola Las Vegas" },
+    { id: "org-muni", legalName: "Municipalidad de Chillan" },
+  ]);
+  todosLosProyectos.mockResolvedValue([
+    { id: "proj-1", title: "Riego tecnificado" },
+    { id: "proj-2", title: "Huerto escolar" },
+  ] as never);
+  crear.mockResolvedValue(conv() as never);
+  sumarParte.mockResolvedValue([] as never);
+  relacionar.mockResolvedValue({ ok: true });
+  desligar.mockResolvedValue({ ok: true });
+  adjuntar.mockResolvedValue({
+    id: "doc-nuevo",
+    fileName: "adenda.pdf",
+    mimeType: "application/pdf",
+    sizeBytes: 10,
+    createdAt: "2026-03-01T00:00:00.000Z",
+  });
 });
+
+/** Abre el panel de detalle del convenio y espera a que cargue. */
+async function abrirDetalle(id = "ag-1") {
+  const fila = await screen.findByTestId(`ag-${id}`);
+  fireEvent.click(within(fila).getByRole("button", { name: /ver detalle/i }));
+  return screen.findByTestId(`detalle-${id}`);
+}
 
 describe("AgreementsList", () => {
   it("muestra el estado EFECTIVO, no el guardado", async () => {
@@ -151,5 +212,239 @@ describe("AgreementsList", () => {
     todos.mockResolvedValue([]);
     render(<AgreementsList />);
     await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
+  });
+});
+
+// ---------------------------------------------------------- huecos de pantalla
+
+describe("el detalle del convenio", () => {
+  it("no pide nada hasta que alguien lo abre", async () => {
+    // Con veinte convenios en la lista, cargar las partes, los proyectos y los
+    // documentos de todos al entrar son sesenta peticiones para ver ninguna.
+    todos.mockResolvedValue([conv() as never]);
+    render(<AgreementsList />);
+    await screen.findByTestId("ag-ag-1");
+    expect(partes).not.toHaveBeenCalled();
+    expect(proyectos).not.toHaveBeenCalled();
+    expect(documentos).not.toHaveBeenCalled();
+  });
+
+  it("y al abrirlo pide lo de ESE convenio", async () => {
+    todos.mockResolvedValue([conv() as never]);
+    render(<AgreementsList />);
+    await abrirDetalle();
+    expect(partes).toHaveBeenCalledWith("ag-1");
+    expect(proyectos).toHaveBeenCalledWith("ag-1");
+    expect(documentos).toHaveBeenCalledWith("ag-1");
+  });
+});
+
+describe("partes del convenio (RF-002)", () => {
+  it("se VEN, y con su nombre y no con su uuid", async () => {
+    // Hasta hoy el API las devolvia y la pantalla no las pedia: un convenio
+    // «entre varias organizaciones» en el que no se podia ver cuales.
+    todos.mockResolvedValue([conv() as never]);
+    partes.mockResolvedValue([
+      { organizationId: "org-agricola", organizationName: "Agricola Las Vegas", role: "firmante" },
+    ]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    // Acotado a la lista: «Agricola Las Vegas» sale tambien como opcion del
+    // selector de contraparte, y comprobarlo sin acotar pasaria por el selector
+    // aunque la lista estuviese vacia.
+    const lista = within(detalle).getByTestId("partes-ag-1");
+    expect(within(lista).getByText(/Agricola Las Vegas/)).toBeDefined();
+    expect(within(lista).getByText(/Firmante/i)).toBeDefined();
+    expect(within(lista).queryByText("org-agricola")).toBeNull();
+  });
+
+  it("cuando no hay ninguna, lo dice en vez de dejar el hueco en blanco", async () => {
+    todos.mockResolvedValue([conv() as never]);
+    partes.mockResolvedValue([]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    expect(within(detalle).getByText(/Sin otras partes/i)).toBeDefined();
+  });
+
+  it("se suma una parte eligiendo organizacion y papel", async () => {
+    todos.mockResolvedValue([conv() as never]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    await waitFor(() => expect(directorio).toHaveBeenCalled());
+
+    fireEvent.change(within(detalle).getByLabelText(/Organizaci[oó]n/i), {
+      target: { value: "org-muni" },
+    });
+    fireEvent.change(within(detalle).getByLabelText(/Papel/i), {
+      target: { value: "patrocinador" },
+    });
+    fireEvent.click(within(detalle).getByRole("button", { name: /Sumar parte/i }));
+
+    await waitFor(() =>
+      expect(sumarParte).toHaveBeenCalledWith("ag-1", "org-muni", "patrocinador"),
+    );
+    // Y se vuelve a preguntar: la lista de partes que se ve tiene que ser la de
+    // despues de sumar, no la de antes.
+    await waitFor(() => expect(partes.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it("sin elegir organizacion el boton no hace nada", async () => {
+    todos.mockResolvedValue([conv() as never]);
+    directorio.mockResolvedValue([]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    const boton = within(detalle).getByRole("button", { name: /Sumar parte/i });
+    expect((boton as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("proyectos amparados (RF-005)", () => {
+  it("se ven con su titulo", async () => {
+    todos.mockResolvedValue([conv() as never]);
+    proyectos.mockResolvedValue([
+      {
+        projectId: "proj-1",
+        title: "Riego tecnificado",
+        status: "en_ejecucion",
+        linkedAt: "2026-02-10T00:00:00.000Z",
+      },
+    ]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    const lista = within(detalle).getByTestId("proyectos-ag-1");
+    expect(within(lista).getByText(/Riego tecnificado/)).toBeDefined();
+  });
+
+  it("se relaciona uno nuevo", async () => {
+    todos.mockResolvedValue([conv() as never]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    await waitFor(() => expect(todosLosProyectos).toHaveBeenCalled());
+
+    fireEvent.change(within(detalle).getByLabelText(/Proyecto/i), {
+      target: { value: "proj-2" },
+    });
+    fireEvent.click(within(detalle).getByRole("button", { name: /Relacionar proyecto/i }));
+    await waitFor(() => expect(relacionar).toHaveBeenCalledWith("ag-1", "proj-2"));
+  });
+
+  it("y se desliga el que se relaciono por error", async () => {
+    todos.mockResolvedValue([conv() as never]);
+    proyectos.mockResolvedValue([
+      {
+        projectId: "proj-1",
+        title: "Riego tecnificado",
+        status: "en_ejecucion",
+        linkedAt: "2026-02-10T00:00:00.000Z",
+      },
+    ]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    fireEvent.click(within(detalle).getByRole("button", { name: /Desligar/i }));
+    await waitFor(() => expect(desligar).toHaveBeenCalledWith("ag-1", "proj-1"));
+  });
+});
+
+describe("documentos y versiones (RF-004)", () => {
+  it("se listan de la mas antigua a la mas nueva y la ultima es la vigente", async () => {
+    // 0017 decidio que no hay columna de version: el orden de carga ES el
+    // historial. La pantalla tiene que decir cual es la vigente, o el orden es
+    // una lista de archivos sin significado.
+    todos.mockResolvedValue([conv() as never]);
+    documentos.mockResolvedValue([
+      {
+        id: "d1",
+        fileName: "convenio.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 1024,
+        createdAt: "2026-01-10T00:00:00.000Z",
+      },
+      {
+        id: "d2",
+        fileName: "convenio-con-adenda.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 2048,
+        createdAt: "2026-03-02T00:00:00.000Z",
+      },
+    ]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    const filas = within(detalle).getAllByTestId(/^doc-/);
+    expect(filas.map((f) => f.getAttribute("data-testid"))).toEqual(["doc-d1", "doc-d2"]);
+    expect(within(filas[1]!).getByText(/vigente/i)).toBeDefined();
+    expect(within(filas[0]!).queryByText(/vigente/i)).toBeNull();
+  });
+
+  it("adjuntar sube el archivo y vuelve a listar", async () => {
+    todos.mockResolvedValue([conv() as never]);
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+
+    const archivo = new File(["adenda"], "adenda.pdf", { type: "application/pdf" });
+    const campo = within(detalle).getByLabelText(/Adjuntar documento/i) as HTMLInputElement;
+    fireEvent.change(campo, { target: { files: [archivo] } });
+
+    await waitFor(() => expect(adjuntar).toHaveBeenCalledWith("ag-1", archivo));
+    await waitFor(() => expect(documentos.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it("si el API rechaza el archivo, la pantalla ensena su motivo", async () => {
+    // El mensaje del API dice QUE formatos valen. Tragarselo y poner «no se
+    // pudo» deja a la persona probando extensiones a ciegas.
+    todos.mockResolvedValue([conv() as never]);
+    adjuntar.mockRejectedValue(new Error("Tipo de archivo no admitido. Usa PDF, texto plano..."));
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    fireEvent.change(within(detalle).getByLabelText(/Adjuntar documento/i), {
+      target: { files: [new File(["x"], "virus.exe", { type: "application/x-msdownload" })] },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("Tipo de archivo no admitido"),
+    );
+  });
+});
+
+describe("registrar un convenio (RF-001)", () => {
+  it("manda tambien el resumen y la fecha de firma", async () => {
+    // El formulario mandaba solo titulo y tipo. Como no hay edicion, un convenio
+    // registrado desde la pantalla no podia decir NUNCA cuando se firmo.
+    todos.mockResolvedValue([]);
+    render(<AgreementsList />);
+    await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText(/Nuevo convenio/i), {
+      target: { value: "Convenio marco con la cooperativa" },
+    });
+    fireEvent.change(screen.getByLabelText(/Resumen/i), {
+      target: { value: "Cubre asesoria tecnica en riego." },
+    });
+    fireEvent.change(screen.getByLabelText(/Fecha de firma/i), {
+      target: { value: "2026-02-14" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Registrar convenio/i }));
+
+    await waitFor(() =>
+      expect(crear).toHaveBeenCalledWith({
+        title: "Convenio marco con la cooperativa",
+        kind: "marco",
+        summary: "Cubre asesoria tecnica en riego.",
+        signedOn: "2026-02-14",
+      }),
+    );
+  });
+
+  it("y omite lo que se dejo en blanco en vez de mandar cadenas vacias", async () => {
+    // `signedOn: ""` llega a una columna `date` y revienta. Lo que no se
+    // escribio no se manda.
+    todos.mockResolvedValue([]);
+    render(<AgreementsList />);
+    await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
+    fireEvent.change(screen.getByLabelText(/Nuevo convenio/i), {
+      target: { value: "Solo el titulo" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Registrar convenio/i }));
+    await waitFor(() =>
+      expect(crear).toHaveBeenCalledWith({ title: "Solo el titulo", kind: "marco" }),
+    );
   });
 });

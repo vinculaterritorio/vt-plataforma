@@ -20,10 +20,12 @@
  *     separa es la fecha. Ése es el experimento que demuestra que se deriva:
  *     si la pantalla pintase el estado almacenado, los dos dirían lo mismo.
  *
- * Las fechas se calculan relativas a hoy en UTC, que es el mismo reloj con el
- * que el servidor deriva el estado (`new Date().toISOString()`). Fijarlas a
- * mano haría que el spec caducara solo, que es justo el error que el módulo
- * evita.
+ * Las fechas se calculan relativas a hoy EN CHILE, que es el reloj con el que
+ * el servidor deriva el estado desde el 05-09-2026. Antes decía «en UTC» y era
+ * cierto; al arreglar el defecto del huso dejó de serlo, y con el helper viejo
+ * este spec se habría puesto rojo todas las noches entre las 20:00 y las 24:00
+ * —exactamente la franja del defecto, con el signo cambiado—. Fijar las fechas
+ * a mano tampoco vale: haría que el spec caducara solo.
  *
  * La sesión se acuña por fuera (`sesion.ts`). No se enciende AUTH_DEV_LOGIN.
  */
@@ -47,9 +49,25 @@ interface Convenio {
   validUntil: string | null;
 }
 
-/** Día ISO desplazado, en UTC: el reloj con el que el servidor compara. */
-const dia = (desplazamiento: number): string =>
-  new Date(Date.now() + desplazamiento * 86_400_000).toISOString().slice(0, 10);
+/**
+ * Día ISO desplazado, en el calendario de Chile: el reloj con el que el
+ * servidor compara (`ZONA_HORARIA` en agreement.service.ts). No se copia el
+ * desfase a mano porque Chile alterna UTC-3 y UTC-4.
+ */
+const PARTES_DEL_DIA = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Santiago",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const dia = (desplazamiento: number): string => {
+  const p = Object.fromEntries(
+    PARTES_DEL_DIA.formatToParts(new Date(Date.now() + desplazamiento * 86_400_000)).map(
+      (x) => [x.type, x.value],
+    ),
+  );
+  return `${p.year}-${p.month}-${p.day}`;
+};
 
 /**
  * La base como oráculo externo. El API también devuelve `status`, pero
@@ -286,20 +304,21 @@ test("el ciclo de la pantalla: registrar, poner en vigencia y terminar", async (
   expect(cerrado.effectiveStatus).toBe("terminado");
 });
 
-// ------------------------------------------------------------ defecto abierto
+// ------------------------------------------------------ el defecto, cerrado
 
 test("reactivar un convenio terminado responde con una regla, no con un 500", async ({
   context,
 }) => {
+  // Arreglado el 05-09-2026. `activarConvenio` era la unica de las tres
+  // transiciones que no miraba el estado actual: el UPDATE salia, el CHECK
+  // agreement_terminacion_coherente lo rechazaba y la ruta devolvia 500
+  // VT_INTERNAL_ERROR. Ahora responde 409, igual que `terminarConvenio` al
+  // terminar dos veces.
+  //
+  // El `test.fail(true, ...)` que documentaba el defecto se ha quitado: con el
+  // puesto, Playwright marcaria este test como «unexpectedly passed» y el
+  // arreglo se veria como una regresion.
   const request = context.request;
-  test.fail(
-    true,
-    "DEFECTO ABIERTO (05-09-2026): POST /agreements/:id/actions/activate sobre un " +
-      "convenio terminado devuelve 500 VT_INTERNAL_ERROR. `activarConvenio` no mira " +
-      "el estado actual y deja que reviente el CHECK agreement_terminacion_coherente, " +
-      "que es exactamente lo que la propia función dice evitar. Cuando se arregle, " +
-      "este test pasará y habrá que quitarle el test.fail().",
-  );
 
   const c = await crear(request, `${MARCA} resurreccion`);
   await activar(request, c.id, dia(-30), dia(30));
@@ -311,8 +330,9 @@ test("reactivar un convenio terminado responde con una regla, no con un 500", as
   const revivir = await request.post(`${API}/agreements/${c.id}/actions/activate`, {
     data: { validFrom: dia(-30), validUntil: dia(30) },
   });
-  // 409 sería lo coherente con `terminarConvenio`, que ya responde así al
-  // terminar dos veces. Lo que no puede ser es un 500 sin explicación.
-  expect(revivir.status(), await revivir.text()).toBeLessThan(500);
+  // 409 y no 400: no es que el cuerpo este mal, es que el convenio esta en otro
+  // estado. Y no un 500 sin explicacion, que era lo que habia.
+  expect(revivir.status(), await revivir.text()).toBe(409);
+  // La base como oraculo externo: no quedo a medias.
   expect(estadoGuardado(c.id)).toBe("terminado");
 });

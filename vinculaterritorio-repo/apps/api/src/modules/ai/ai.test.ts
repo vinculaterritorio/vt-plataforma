@@ -185,6 +185,30 @@ describe("S-006 · adaptador de Gemini", () => {
     );
   });
 
+  /**
+   * El único fallo del proveedor que NO llegaba envuelto: un 200 cuyo cuerpo no
+   * es JSON —una página de mantenimiento de un proxy, una respuesta truncada—.
+   * `respuesta.json()` estaba fuera del try, así que salía como `SyntaxError`;
+   * el controlador sólo captura `AiNoDisponible`, de modo que subía como 500 y
+   * esa llamada NO quedaba registrada: ni fila de consumo, ni evento. El
+   * proveedor podía estar caído justo así y el registro decía que nunca se le
+   * llamó.
+   */
+  it("un 200 con cuerpo que no es JSON también es indisponibilidad, y queda registrable", async () => {
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError("Unexpected token '<', \"<html>\"... is not valid JSON");
+      },
+    }) as unknown as Response);
+
+    const error = await new AsistenteGemini(OPCIONES).estructurar(ENTRADA).catch((e) => e);
+    expect(error, "el SyntaxError se escapó sin envolver").toBeInstanceOf(AiNoDisponible);
+    // Y sin arrastrar el cuerpo del proveedor al mensaje.
+    expect((error as Error).message).not.toMatch(/<html>|Unexpected token/);
+  });
+
   it("una caída de red es indisponibilidad y no propaga el detalle del proveedor", async () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("getaddrinfo ENOTFOUND generativelanguage.googleapis.com");

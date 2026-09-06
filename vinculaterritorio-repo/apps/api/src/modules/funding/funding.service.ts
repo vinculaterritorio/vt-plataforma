@@ -41,6 +41,44 @@ export const PAPELES_DE_PARTE = [
   "financiador",
 ] as const;
 
+export const TIPOS_DE_FUENTE = [
+  "estado",
+  "regional",
+  "internacional",
+  "privado",
+  "universidad",
+] as const;
+
+/**
+ * RF-001. Quién mantiene el catálogo.
+ *
+ * ANX-08 hoja 4 asigna «Mantener fuentes de financiamiento» a «Product / Fomento
+ * Lead»; en el modelo de roles de VT eso es la Secretaría Técnica de Ñuble, cuyo
+ * rol de membresía es `gestor_regional`. Es regional y no pertenece a ninguna de
+ * las organizaciones que consumen el catálogo, que es justo la propiedad que
+ * hace falta: funding_source / funding_instrument / funding_call NO llevan
+ * organization_id (0018) porque son comunes, y por eso mismo no puede escribir
+ * en ellas una organización cualquiera.
+ *
+ * Vive aquí y no en `policy.guard.ts` por una razón concreta: el guard es de
+ * todos los módulos y este ciclo no lo toca. La forma en que esto debería
+ * consolidarse —una policy `funding.catalog.manage` con su set de roles— está
+ * escrita en el informe del ciclo; mientras no exista, el control es éste y
+ * está probado por los dos lados en `financiamiento-http.test.ts`.
+ */
+export const ROL_QUE_MANTIENE_EL_CATALOGO = "gestor_regional";
+
+const exigirQuienMantieneElCatalogo = (ctx: RequestContext): void => {
+  if (ctx.role !== ROL_QUE_MANTIENE_EL_CATALOGO) {
+    throw new DomainError(
+      ErrorCodes.AUTH_FORBIDDEN,
+      "El catálogo de financiamiento —fuentes, instrumentos y convocatorias— es " +
+        "común a todas las organizaciones y lo mantiene la Secretaría Técnica " +
+        "regional. Tu organización lo consulta y postula, no lo edita.",
+    );
+  }
+};
+
 /** El nombre de tabla sale de aquí, jamás de la petición. */
 const TABLA_DE_SUJETO: Record<string, string> = {
   project: "project",
@@ -50,6 +88,67 @@ const TABLA_DE_SUJETO: Record<string, string> = {
 
 const MIN_FUNDAMENTO = 20;
 const URL_VALIDA = /^https?:\/\/\S+$/;
+const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** El 23505 de PostgreSQL es «ya existe», no «error del servidor». */
+const CODIGO_SQL = (e: unknown): string =>
+  typeof e === "object" && e !== null && "code" in e ? String((e as { code: unknown }).code) : "";
+
+const enConflicto = async <T>(fn: () => Promise<T>, mensaje: string): Promise<T> => {
+  try {
+    return await fn();
+  } catch (e) {
+    if (CODIGO_SQL(e) === "23505") throw new DomainError(ErrorCodes.CONFLICT, mensaje);
+    throw e;
+  }
+};
+
+const exigirUrl = (url: unknown, que: string): string => {
+  const v = String(url ?? "").trim();
+  if (!URL_VALIDA.test(v)) {
+    validacion(
+      `${que} necesita la dirección oficial donde se publicó, empezando por ` +
+        "http:// o https://. Sin fuente comprobable es un rumor, y un rumor no " +
+        "se puede citar en una postulación.",
+    );
+  }
+  return v;
+};
+
+/**
+ * RF-003. «Cuándo se comprobó» sólo puede ser un día pasado o hoy: nadie
+ * comprobó mañana. Se contrasta contra CURRENT_DATE de la base y no contra el
+ * reloj del proceso, que es el mismo criterio que usa el CHECK de 0023 —el
+ * control de verdad—; así los dos no pueden discrepar por zona horaria.
+ */
+const exigirFechaDeVerificacion = async (t: Tx, valor: unknown): Promise<string> => {
+  const v = String(valor ?? "").trim();
+  if (!DIA_ISO.test(v)) {
+    validacion("Falta la fecha en que se comprobó la fuente, en formato AAAA-MM-DD.");
+  }
+  const futuro = rows(await t.query(`SELECT ($1::date > CURRENT_DATE) AS futuro`, [v]))[0];
+  if (futuro?.futuro === true) {
+    validacion(
+      `«${v}» está en el futuro: nadie comprobó mañana. La fecha de verificación ` +
+        "dice cuándo alguien fue a mirar la página oficial, así que todavía no " +
+        "puede haber ocurrido.",
+    );
+  }
+  return v;
+};
+
+const exigirDiaOpcional = (valor: unknown, que: string): string | null => {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const v = String(valor).trim();
+  if (!DIA_ISO.test(v)) validacion(`${que} tiene que ir en formato AAAA-MM-DD.`);
+  return v;
+};
+
+const exigirNombre = (valor: unknown, que: string): string => {
+  const v = String(valor ?? "").trim();
+  if (v.length < 3) validacion(`${que} necesita un nombre de al menos 3 caracteres.`);
+  return v;
+};
 
 export interface PreEvaluacionInput {
   subjectType?: string;
@@ -108,6 +207,25 @@ export const buscarConvocatorias = async (
       ),
     );
   });
+
+/**
+ * Una convocatoria sola no se puede leer: sin el instrumento y la fuente, «Voucher
+ * 2026» no dice de quién es el dinero. `RETURNING *` de un INSERT no trae los
+ * JOIN, así que el alta y la edición releen por aquí y devuelven exactamente la
+ * misma forma que el listado; si no, la pantalla que acaba de crear una
+ * convocatoria la pintaría sin instrumento hasta recargar.
+ */
+const leerConvocatoriaConFuente = async (t: Tx, id: string): Promise<Row> =>
+  rows(
+    await t.query(
+      `SELECT c.*, i.name AS instrument_name, s.name AS source_name, s.kind AS source_kind
+         FROM funding_call c
+         JOIN funding_instrument i ON i.id = c.instrument_id
+         JOIN funding_source s     ON s.id = i.source_id
+        WHERE c.id = $1`,
+      [id],
+    ),
+  )[0]!;
 
 const exigirConvocatoria = async (t: Tx, callId: string): Promise<void> => {
   const existe = rows(await t.query(`SELECT 1 FROM funding_call WHERE id = $1`, [callId]));
@@ -401,7 +519,11 @@ export const listarPostulaciones = async (
     }
     return rows(
       await t.query(
-        `SELECT a.*, c.name AS call_name, c.closes_on, i.name AS instrument_name
+        `SELECT a.*, c.name AS call_name, c.closes_on, i.name AS instrument_name,
+                -- RF-002/RF-003: el instrumento y la fuente de la convocatoria.
+                -- Ya salían de aquí; lo que faltaba era que la pantalla los
+                -- pintara, y para eso hace falta también la fuente comprobable.
+                c.official_url AS call_official_url, c.verified_on AS call_verified_on
            FROM funding_application a
            JOIN funding_call c       ON c.id = a.call_id
            JOIN funding_instrument i ON i.id = c.instrument_id
@@ -441,13 +563,18 @@ export const marcarItem = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     await leerPostulacion(t, ctx, id);
-    return rows(
+    const fila = rows(
       await t.query(
         `UPDATE funding_application_item SET done = $3, updated_at = now()
           WHERE id = $2 AND application_id = $1 RETURNING *`,
         [id, itemId, done],
       ),
-    )[0]!;
+    )[0];
+    // El `!` que había aquí devolvía undefined y el controlador reventaba al
+    // leer `.id`: un ítem que no existe respondía 500 —«fallo del servidor»—
+    // cuando lo que pasa es que no está. Medido: 500 en vez de 404.
+    if (!fila) noEncontrado("Ese ítem de la checklist");
+    return fila!;
   });
 
 export const listarItems = async (
@@ -489,4 +616,452 @@ export const sumarParte = async (
        VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
       [id, organizationId, papel],
     );
+  });
+
+/**
+ * RF-013, la mitad que faltaba. `sumarParte` escribía y nada leía: la fila
+ * entraba en la base y el requisito —«roles beneficiario/asesor/operador/
+ * financiador»— no se podía satisfacer porque nadie podía ver quién era qué.
+ *
+ * Sale el nombre de la organización y no sólo su uuid: un identificador no le
+ * dice a nadie con quién está postulando. `organization` no tiene RLS de tenant
+ * propio para el JOIN, así que el LEFT JOIN es lo que evita que una parte
+ * desaparezca de la lista si su organización no fuera visible.
+ */
+export const listarPartes = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await leerPostulacion(t, ctx, id);
+    return rows(
+      await t.query(
+        `SELECT p.organization_id, p.role, p.added_at, o.legal_name
+           FROM funding_application_party p
+           LEFT JOIN organization o ON o.id = p.organization_id
+          WHERE p.application_id = $1
+          ORDER BY p.role, o.legal_name`,
+        [id],
+      ),
+    );
+  });
+
+export const quitarParte = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  organizationId: string,
+  papel: string,
+): Promise<void> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await leerPostulacion(t, ctx, id);
+    const borradas = rows(
+      await t.query(
+        `DELETE FROM funding_application_party
+          WHERE application_id = $1 AND organization_id = $2 AND role = $3
+        RETURNING organization_id`,
+        [id, organizationId, papel],
+      ),
+    );
+    if (borradas.length === 0) noEncontrado("Esa parte");
+  });
+
+// ============================================================================
+// RF-001 — MANTENER EL CATÁLOGO (fuentes, instrumentos, convocatorias).
+//
+// Antes de 0023 esto no existía por ninguna vía del producto: las tres tablas
+// tenían sólo GRANT SELECT y no había ruta de alta, así que una convocatoria
+// sólo podía nacer dentro de un archivo de test. Sin convocatoria no hay
+// pre-evaluación ni postulación, y once de las trece RF quedaban inalcanzables.
+//
+// Todas estas funciones empiezan por `exigirQuienMantieneElCatalogo`. No es
+// decoración: el catálogo lo ven TODAS las organizaciones, así que dejar que
+// escriba una cualquiera sería dejar que cambie lo que ven las demás.
+// ============================================================================
+
+export const listarFuentes = async (tx: Tx, ctx: RequestContext): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) =>
+    rows(
+      await t.query(
+        `SELECT s.*,
+                (SELECT count(*) FROM funding_instrument i WHERE i.source_id = s.id)
+                  AS instrument_count
+           FROM funding_source s
+          ORDER BY s.name`,
+      ),
+    ),
+  );
+
+export const listarInstrumentos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  sourceId?: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const params: unknown[] = [];
+    let donde = "";
+    if (sourceId) {
+      params.push(sourceId);
+      donde = ` WHERE i.source_id = $1`;
+    }
+    return rows(
+      await t.query(
+        `SELECT i.*, s.name AS source_name, s.kind AS source_kind
+           FROM funding_instrument i
+           JOIN funding_source s ON s.id = i.source_id
+         ${donde}
+          ORDER BY s.name, i.name`,
+        params,
+      ),
+    );
+  });
+
+export interface FuenteInput {
+  name?: string;
+  kind?: string;
+  officialUrl?: string;
+  verifiedOn?: string;
+}
+
+export const crearFuente = async (
+  tx: Tx,
+  ctx: RequestContext,
+  input: FuenteInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    exigirQuienMantieneElCatalogo(ctx);
+    const name = exigirNombre(input.name, "La fuente");
+    const kind = String(input.kind ?? "");
+    if (!(TIPOS_DE_FUENTE as readonly string[]).includes(kind)) {
+      validacion(`Tipo de fuente inválido. Válidos: ${TIPOS_DE_FUENTE.join(", ")}.`);
+    }
+    const officialUrl = exigirUrl(input.officialUrl, "La fuente");
+    const verifiedOn = await exigirFechaDeVerificacion(t, input.verifiedOn);
+
+    const fila = await enConflicto(
+      async () =>
+        rows(
+          await t.query(
+            `INSERT INTO funding_source (name, kind, official_url, verified_on, verified_by)
+             VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+            [name, kind, officialUrl, verifiedOn, ctx.identityId],
+          ),
+        )[0],
+      `Ya hay una fuente llamada «${name}». El catálogo es común: dos filas con ` +
+        "el mismo nombre harían imposible saber a cuál se postuló.",
+    );
+
+    await registrarEvento(t, ctx, {
+      eventType: "FundingSourceRegistered",
+      subjectType: "funding_source",
+      subjectId: String(fila!.id),
+    });
+    return fila!;
+  });
+
+export const editarFuente = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: FuenteInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    exigirQuienMantieneElCatalogo(ctx);
+    const actual = rows(await t.query(`SELECT * FROM funding_source WHERE id = $1`, [id]))[0];
+    if (!actual) noEncontrado("Esa fuente");
+
+    const name = input.name === undefined ? String(actual!.name) : exigirNombre(input.name, "La fuente");
+    const kind = input.kind === undefined ? String(actual!.kind) : String(input.kind);
+    if (!(TIPOS_DE_FUENTE as readonly string[]).includes(kind)) {
+      validacion(`Tipo de fuente inválido. Válidos: ${TIPOS_DE_FUENTE.join(", ")}.`);
+    }
+    const officialUrl =
+      input.officialUrl === undefined
+        ? String(actual!.official_url)
+        : exigirUrl(input.officialUrl, "La fuente");
+    // Cambiar la URL sin volver a decir cuándo se miró dejaría una fecha que ya
+    // no habla de lo que hay ahí.
+    const verifiedOn =
+      input.verifiedOn === undefined
+        ? null
+        : await exigirFechaDeVerificacion(t, input.verifiedOn);
+
+    const fila = await enConflicto(
+      async () =>
+        rows(
+          await t.query(
+            `UPDATE funding_source
+                SET name = $2, kind = $3, official_url = $4,
+                    verified_on = COALESCE($5::date, verified_on),
+                    verified_by = CASE WHEN $5::date IS NULL THEN verified_by ELSE $6 END
+              WHERE id = $1 RETURNING *`,
+            [id, name, kind, officialUrl, verifiedOn, ctx.identityId],
+          ),
+        )[0],
+      `Ya hay otra fuente llamada «${name}».`,
+    );
+
+    await registrarEvento(t, ctx, {
+      eventType: "FundingSourceUpdated",
+      subjectType: "funding_source",
+      subjectId: id,
+    });
+    return fila!;
+  });
+
+export interface InstrumentoInput {
+  name?: string;
+  description?: string;
+  officialUrl?: string;
+  verifiedOn?: string;
+}
+
+export const crearInstrumento = async (
+  tx: Tx,
+  ctx: RequestContext,
+  sourceId: string,
+  input: InstrumentoInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    exigirQuienMantieneElCatalogo(ctx);
+    const existe = rows(await t.query(`SELECT 1 FROM funding_source WHERE id = $1`, [sourceId]));
+    if (existe.length === 0) noEncontrado("Esa fuente");
+
+    const name = exigirNombre(input.name, "El instrumento");
+    const officialUrl = exigirUrl(input.officialUrl, "El instrumento");
+    const verifiedOn = await exigirFechaDeVerificacion(t, input.verifiedOn);
+
+    const fila = await enConflicto(
+      async () =>
+        rows(
+          await t.query(
+            `INSERT INTO funding_instrument
+               (source_id, name, description, official_url, verified_on, verified_by)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+            [
+              sourceId,
+              name,
+              String(input.description ?? "").trim() || null,
+              officialUrl,
+              verifiedOn,
+              ctx.identityId,
+            ],
+          ),
+        )[0],
+      `Esa fuente ya tiene un instrumento llamado «${name}».`,
+    );
+
+    await registrarEvento(t, ctx, {
+      eventType: "FundingInstrumentRegistered",
+      subjectType: "funding_instrument",
+      subjectId: String(fila!.id),
+    });
+    return fila!;
+  });
+
+export const editarInstrumento = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: InstrumentoInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    exigirQuienMantieneElCatalogo(ctx);
+    const actual = rows(await t.query(`SELECT * FROM funding_instrument WHERE id = $1`, [id]))[0];
+    if (!actual) noEncontrado("Ese instrumento");
+
+    const name =
+      input.name === undefined ? String(actual!.name) : exigirNombre(input.name, "El instrumento");
+    const officialUrl =
+      input.officialUrl === undefined
+        ? String(actual!.official_url)
+        : exigirUrl(input.officialUrl, "El instrumento");
+    const verifiedOn =
+      input.verifiedOn === undefined
+        ? null
+        : await exigirFechaDeVerificacion(t, input.verifiedOn);
+    const description =
+      input.description === undefined
+        ? (actual!.description as string | null)
+        : String(input.description).trim() || null;
+
+    const fila = await enConflicto(
+      async () =>
+        rows(
+          await t.query(
+            `UPDATE funding_instrument
+                SET name = $2, description = $3, official_url = $4,
+                    verified_on = COALESCE($5::date, verified_on),
+                    verified_by = CASE WHEN $5::date IS NULL THEN verified_by ELSE $6 END
+              WHERE id = $1 RETURNING *`,
+            [id, name, description, officialUrl, verifiedOn, ctx.identityId],
+          ),
+        )[0],
+      `Esa fuente ya tiene otro instrumento llamado «${name}».`,
+    );
+
+    await registrarEvento(t, ctx, {
+      eventType: "FundingInstrumentUpdated",
+      subjectType: "funding_instrument",
+      subjectId: id,
+    });
+    return fila!;
+  });
+
+export interface ConvocatoriaInput {
+  name?: string;
+  opensOn?: string | null;
+  closesOn?: string | null;
+  amountMax?: number | string | null;
+  currency?: string;
+  officialUrl?: string;
+  verifiedOn?: string;
+}
+
+/** El importe llega del formulario como texto; un NaN silencioso sería peor. */
+const importe = (valor: unknown): number | null => {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const n = Number(valor);
+  if (!Number.isFinite(n) || n <= 0) {
+    validacion("El monto máximo tiene que ser un número mayor que cero, o quedar vacío.");
+  }
+  return n;
+};
+
+export const crearConvocatoria = async (
+  tx: Tx,
+  ctx: RequestContext,
+  instrumentId: string,
+  input: ConvocatoriaInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    exigirQuienMantieneElCatalogo(ctx);
+    const existe = rows(
+      await t.query(`SELECT 1 FROM funding_instrument WHERE id = $1`, [instrumentId]),
+    );
+    if (existe.length === 0) noEncontrado("Ese instrumento");
+
+    const name = exigirNombre(input.name, "La convocatoria");
+    const officialUrl = exigirUrl(input.officialUrl, "La convocatoria");
+    const verifiedOn = await exigirFechaDeVerificacion(t, input.verifiedOn);
+    const opensOn = exigirDiaOpcional(input.opensOn, "La fecha de apertura");
+    const closesOn = exigirDiaOpcional(input.closesOn, "La fecha de cierre");
+    if (opensOn && closesOn && closesOn < opensOn) {
+      validacion("La convocatoria no puede cerrar antes de abrir.");
+    }
+
+    const fila = await enConflicto(
+      async () =>
+        rows(
+          await t.query(
+            `INSERT INTO funding_call
+               (instrument_id, name, opens_on, closes_on, amount_max, currency,
+                official_url, verified_on, verified_by)
+             VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'CLP'), $7, $8, $9) RETURNING *`,
+            [
+              instrumentId,
+              name,
+              opensOn,
+              closesOn,
+              importe(input.amountMax),
+              String(input.currency ?? "").trim() || null,
+              officialUrl,
+              verifiedOn,
+              ctx.identityId,
+            ],
+          ),
+        )[0],
+      `Ese instrumento ya tiene una apertura llamada «${name}». Dos aperturas con ` +
+        "el mismo nombre harían que «postulamos a ésta» no dijera a cuál.",
+    );
+
+    await registrarEvento(t, ctx, {
+      eventType: "FundingCallRegistered",
+      subjectType: "funding_call",
+      subjectId: String(fila!.id),
+    });
+    return leerConvocatoriaConFuente(t, String(fila!.id));
+  });
+
+export const editarConvocatoria = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: ConvocatoriaInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    exigirQuienMantieneElCatalogo(ctx);
+    const actual = rows(await t.query(`SELECT * FROM funding_call WHERE id = $1`, [id]))[0];
+    if (!actual) noEncontrado("Esa convocatoria");
+
+    const dia = (v: unknown): string | null =>
+      v instanceof Date
+        ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, "0")}-${String(
+            v.getDate(),
+          ).padStart(2, "0")}`
+        : v === null || v === undefined
+          ? null
+          : String(v).slice(0, 10);
+
+    const name =
+      input.name === undefined ? String(actual!.name) : exigirNombre(input.name, "La convocatoria");
+    const officialUrl =
+      input.officialUrl === undefined
+        ? String(actual!.official_url)
+        : exigirUrl(input.officialUrl, "La convocatoria");
+    const verifiedOn =
+      input.verifiedOn === undefined
+        ? null
+        : await exigirFechaDeVerificacion(t, input.verifiedOn);
+    const opensOn =
+      input.opensOn === undefined
+        ? dia(actual!.opens_on)
+        : exigirDiaOpcional(input.opensOn, "La fecha de apertura");
+    const closesOn =
+      input.closesOn === undefined
+        ? dia(actual!.closes_on)
+        : exigirDiaOpcional(input.closesOn, "La fecha de cierre");
+    if (opensOn && closesOn && closesOn < opensOn) {
+      validacion("La convocatoria no puede cerrar antes de abrir.");
+    }
+    const amountMax =
+      input.amountMax === undefined
+        ? actual!.amount_max === null || actual!.amount_max === undefined
+          ? null
+          : Number(actual!.amount_max)
+        : importe(input.amountMax);
+
+    await enConflicto(
+      async () =>
+        rows(
+          await t.query(
+            `UPDATE funding_call
+                SET name = $2, opens_on = $3, closes_on = $4, amount_max = $5,
+                    currency = COALESCE($6, currency), official_url = $7,
+                    verified_on = COALESCE($8::date, verified_on),
+                    verified_by = CASE WHEN $8::date IS NULL THEN verified_by ELSE $9 END
+              WHERE id = $1 RETURNING *`,
+            [
+              id,
+              name,
+              opensOn,
+              closesOn,
+              amountMax,
+              String(input.currency ?? "").trim() || null,
+              officialUrl,
+              verifiedOn,
+              ctx.identityId,
+            ],
+          ),
+        )[0],
+      `Ese instrumento ya tiene otra apertura llamada «${name}».`,
+    );
+
+    await registrarEvento(t, ctx, {
+      eventType: "FundingCallUpdated",
+      subjectType: "funding_call",
+      subjectId: id,
+    });
+    return leerConvocatoriaConFuente(t, id);
   });

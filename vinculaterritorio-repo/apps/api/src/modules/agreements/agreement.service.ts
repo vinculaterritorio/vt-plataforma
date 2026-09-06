@@ -19,6 +19,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { isUuid } from "../../db/membership.repository";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -83,12 +84,70 @@ const noEncontrado = (que: string): never => {
  * TODO convenio parecía «por comenzar». Sólo se vio contra PostgreSQL real: las
  * pruebas unitarias le pasaban cadenas ISO y no tocaban este camino.
  */
-const dia = (v: unknown): string | null => {
+export const dia = (v: unknown): string | null => {
   if (!v) return null;
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  // Los campos del calendario del `Date`, y NO `toISOString()`. `node-pg`
+  // construye la fecha en medianoche LOCAL, así que pasarla por UTC la corre al
+  // día anterior en cualquier huso positivo: la misma clase de error que el
+  // defecto de más abajo, en la otra dirección. Aquí no hay que convertir nada
+  // —una columna `date` ya es un día de calendario, sin huso— sólo leerla.
+  if (v instanceof Date) {
+    const mm = String(v.getMonth() + 1).padStart(2, "0");
+    const dd = String(v.getDate()).padStart(2, "0");
+    return `${v.getFullYear()}-${mm}-${dd}`;
+  }
   const s = String(v);
   return s.length >= 10 ? s.slice(0, 10) : s;
 };
+
+/**
+ * ------------------------------------------------------ EL DÍA ES EL DE CHILE
+ *
+ * El servidor corre en UTC y quien mira la pantalla está en Chile. Entre las
+ * 20:00 y la medianoche el día UTC ya es el siguiente, así que `vencido` se
+ * calculaba contra mañana: TODAS las noches, durante horas, un convenio que
+ * valía «hasta hoy» se mostraba «Vencido». Medido el 05-09-2026.
+ *
+ * La zona es del dominio y no del despliegue: la institución es chilena y sus
+ * convenios vencen a la medianoche de Chile aunque el proceso se mude de
+ * región. Por eso es una constante aquí y no `TZ` del entorno, que cambiaría el
+ * resultado del negocio al cambiar de servidor.
+ *
+ * Y no se resta un número fijo de horas: Chile alterna UTC-3 y UTC-4, así que
+ * cualquier desfase escrito a mano acierta medio año.
+ */
+export const ZONA_HORARIA = "America/Santiago";
+
+const PARTES_DEL_DIA = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ZONA_HORARIA,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** El día de calendario que es en Chile en ese instante, como `YYYY-MM-DD`. */
+export const diaEnChile = (instante: Date): string => {
+  // `formatToParts` y no `format()`: el formato de `en-CA` es ISO hoy, pero
+  // depende de los datos de la ICU, y un `05/09/2026` silencioso rompería toda
+  // comparación de cadenas de este archivo sin dar error.
+  const p = Object.fromEntries(
+    PARTES_DEL_DIA.formatToParts(instante).map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}`;
+};
+
+/**
+ * El mismo día, calculado por PostgreSQL. `porVencer` compara en la base —dos
+ * relojes distintos harían que la lista cambiara según qué servidor
+ * respondiera— pero la base corre en UTC, así que `CURRENT_DATE` traía el
+ * defecto de arriba a la consulta.
+ *
+ * El instante es un parámetro para que una prueba pueda pinchar uno de la
+ * franja mala; en producción entra `now()` y el reloj sigue siendo el de la
+ * base.
+ */
+export const diaEnChileSQL = (instante: string = "now()"): string =>
+  `((${instante}) AT TIME ZONE '${ZONA_HORARIA}')::date`;
 
 /**
  * RF-006. El reloj entra como argumento y no se lee dentro: un test que
@@ -106,7 +165,7 @@ export function estadoEfectivo(
 
   const desde = dia(convenio.valid_from);
   const hasta = dia(convenio.valid_until);
-  const referencia = hoy.toISOString().slice(0, 10);
+  const referencia = diaEnChile(hoy);
 
   if (desde && referencia < desde) return "por_comenzar";
   // `>` y no `>=`: un convenio que vence «el 15» vale el 15. Cortarlo un día
@@ -116,10 +175,25 @@ export function estadoEfectivo(
 }
 
 const leerConvenio = async (t: Tx, ctx: RequestContext, id: string): Promise<Row> => {
+  // Un id que no es uuid revienta en PostgreSQL con «invalid input syntax» y
+  // sale como 500. Es la MISMA respuesta que un convenio ajeno (B3 SS33): que
+  // el error cambie segun la forma del id ya dice si existe.
+  if (!isUuid(id)) noEncontrado("Ese convenio");
   const fila = rows(await t.query(`SELECT * FROM agreement WHERE id = $1`, [id]))[0];
   if (!fila || String(fila.organization_id) !== ctx.organizationId) noEncontrado("Ese convenio");
   return fila!;
 };
+
+/**
+ * El convenio existe y es de esta organizacion, o 404. Lo usan los documentos
+ * (RF-004), que viven en otro archivo y no pueden repetir esta comprobacion sin
+ * arriesgarse a que las dos se separen.
+ */
+export const exigirConvenioVisible = async (
+  t: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<Row> => leerConvenio(t, ctx, id);
 
 /** RF-001. Nace en borrador: firmar es otra cosa que registrar. */
 export const crearConvenio = async (
@@ -163,7 +237,17 @@ export const crearConvenio = async (
     return fila!;
   });
 
-/** RF-003. Poner en vigencia exige las dos fechas: sin ellas no se puede alertar. */
+/**
+ * RF-003. Poner en vigencia exige las dos fechas: sin ellas no se puede alertar.
+ *
+ * Y exige, además, que el convenio no esté terminado. Era la única de las tres
+ * transiciones que no miraba el estado actual: el UPDATE salía, el CHECK
+ * `agreement_terminacion_coherente` —que ata `terminated_on` y el motivo a
+ * `status='terminado'`— lo rechazaba, y la ruta respondía 500
+ * VT_INTERNAL_ERROR. Justo el error que esta función ya evitaba para las
+ * fechas, cometido con el estado. Ahora es simétrica con `terminarConvenio`,
+ * que responde 409 al terminar dos veces.
+ */
 export const activarConvenio = async (
   tx: Tx,
   ctx: RequestContext,
@@ -172,6 +256,18 @@ export const activarConvenio = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const actual = await leerConvenio(t, ctx, id);
+
+    // Reabrir un convenio terminado es una decisión de negocio que nadie ha
+    // tomado —ni el DDL la admite, porque el motivo y la fecha de término
+    // tendrían que borrarse—. 409 y no 400: no es que el cuerpo esté mal, es
+    // que el convenio está en otro estado.
+    if (actual.status === "terminado") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Ese convenio está terminado y no vuelve a ponerse en vigencia. " +
+          "Registra uno nuevo si las partes acordaron continuar.",
+      );
+    }
 
     const desde = input.validFrom ?? dia(actual.valid_from);
     const hasta = input.validUntil ?? dia(actual.valid_until);
@@ -228,8 +324,11 @@ export const terminarConvenio = async (
 
     const fila = rows(
       await t.query(
+        // El día de Chile y no `CURRENT_DATE`: la base corre en UTC, así que
+        // terminar un convenio a las 21:00 lo fechaba MAÑANA. Un registro que
+        // dice que algo dejó de valer un día que todavía no ha llegado.
         `UPDATE agreement
-            SET status = 'terminado', terminated_on = CURRENT_DATE,
+            SET status = 'terminado', terminated_on = ${diaEnChileSQL()},
                 termination_note = $2, updated_at = now()
           WHERE id = $1
         RETURNING *`,
@@ -311,6 +410,32 @@ export const desligarProyecto = async (
     );
   });
 
+/**
+ * RF-005. Sin este listado la pantalla puede relacionar proyectos y no puede
+ * ensenar cuales relaciono: relacionar a ciegas es peor que no poder hacerlo.
+ *
+ * El JOIN a `project` va bajo el mismo tenant, asi que si un proyecto dejara de
+ * ser visible desapareceria de aqui en vez de salir como un uuid suelto.
+ */
+export const listarProyectos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await leerConvenio(t, ctx, id);
+    return rows(
+      await t.query(
+        `SELECT ap.project_id, p.title, p.status, ap.linked_at
+           FROM agreement_project ap
+           JOIN project p ON p.id = ap.project_id
+          WHERE ap.agreement_id = $1
+          ORDER BY p.title`,
+        [id],
+      ),
+    );
+  });
+
 export const listarConvenios = async (tx: Tx, ctx: RequestContext): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) =>
     rows(
@@ -342,8 +467,10 @@ export const listarPartes = async (
 
 /**
  * RF-007. Los que vencen dentro de la ventana y siguen vigentes. La comparación
- * la hace la base con `CURRENT_DATE`, no el reloj del proceso: dos relojes
- * distintos harían que la lista cambiara según qué servidor respondiera.
+ * la hace la base, no el reloj del proceso: dos relojes distintos harían que la
+ * lista cambiara según qué servidor respondiera. Pero contra el día de CHILE,
+ * no contra `CURRENT_DATE`: la base corre en UTC y de 20:00 a medianoche eso
+ * adelantaba la ventana un día entero.
  */
 export const porVencer = async (
   tx: Tx,
@@ -359,7 +486,7 @@ export const porVencer = async (
         `SELECT * FROM agreement
           WHERE status = 'vigente'
             AND valid_until IS NOT NULL
-            AND valid_until <= CURRENT_DATE + ($1 || ' days')::interval
+            AND valid_until <= ${diaEnChileSQL()} + ($1 || ' days')::interval
           ORDER BY valid_until`,
         [dias],
       ),

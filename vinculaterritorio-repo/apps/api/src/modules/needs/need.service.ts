@@ -37,6 +37,12 @@ const CLAVES_DE_DETALLE = new Set([
   // pide esa trazabilidad para embeddings; vale igual para una sugerencia aplicada).
   "provider",
   "model",
+  // Y QUÉ agente. Desde VT-M12-RF-003 hay catálogo (`ai_agent`, migración 0024)
+  // y el proveedor ya no basta para saber qué produjo la sugerencia: dos agentes
+  // distintos pueden correr sobre el mismo modelo con prompts distintos. Es un
+  // código estable de ANX-09 —'AI-01'..'AI-11'—, nunca texto libre, así que pasa
+  // el filtro de VALOR_SEGURO igual que los demás.
+  "agentCode",
 ]);
 
 /** Identificador o código estable: sin espacios, sin arroba, corto. */

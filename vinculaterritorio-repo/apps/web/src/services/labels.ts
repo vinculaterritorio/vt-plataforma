@@ -73,6 +73,20 @@ const AUDIT_LABEL: Record<string, string> = {
   DeliverableDelivered: "Entregable entregado",
   RiskRegistered: "Riesgo registrado",
   RiskStatusChanged: "Estado del riesgo cambiado",
+  // M13. Sin estas entradas `auditEventLabel` devuelve el eventType crudo y el
+  // historial de un proyecto ensena «FundingPrescreenRecorded» al lado de
+  // «Proyecto creado». El vocabulario de los dos P0 se respeta tambien aqui:
+  // una pre-evaluacion se «registra», nunca se «aprueba».
+  FundingPrescreenRecorded: "Pre-evaluación registrada (no vinculante)",
+  FundingApplicationOpened: "Postulación abierta",
+  FundingApplicationSubmitted: "Postulación presentada",
+  FundingResultRecorded: "Resultado oficial registrado",
+  FundingSourceRegistered: "Fuente de financiamiento dada de alta",
+  FundingSourceUpdated: "Fuente de financiamiento corregida",
+  FundingInstrumentRegistered: "Instrumento dado de alta",
+  FundingInstrumentUpdated: "Instrumento corregido",
+  FundingCallRegistered: "Convocatoria dada de alta",
+  FundingCallUpdated: "Convocatoria corregida",
 };
 
 export function auditEventLabel(eventType: string): string {

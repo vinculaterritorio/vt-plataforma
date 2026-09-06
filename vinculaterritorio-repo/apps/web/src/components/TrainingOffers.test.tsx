@@ -7,7 +7,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { TrainingOffers } from "./TrainingOffers";
-import { listOffers, listEnrollments, completeEnrollment } from "@/services/training";
+import {
+  listOffers,
+  listEnrollments,
+  completeEnrollment,
+  listGaps,
+  linkOfferToGap,
+} from "@/services/training";
 
 vi.mock("@/services/training", () => ({
   listOffers: vi.fn(),
@@ -16,11 +22,15 @@ vi.mock("@/services/training", () => ({
   listEnrollments: vi.fn(),
   enroll: vi.fn(),
   completeEnrollment: vi.fn(),
+  listGaps: vi.fn(),
+  linkOfferToGap: vi.fn(),
 }));
 
 const ofertas = vi.mocked(listOffers);
 const inscritas = vi.mocked(listEnrollments);
 const finalizar = vi.mocked(completeEnrollment);
+const brechas = vi.mocked(listGaps);
+const relacionar = vi.mocked(linkOfferToGap);
 
 const MI_ORG = "org-A";
 
@@ -56,8 +66,12 @@ beforeEach(() => {
   ofertas.mockReset();
   inscritas.mockReset();
   finalizar.mockReset();
+  brechas.mockReset();
+  relacionar.mockReset();
   inscritas.mockResolvedValue([]);
   finalizar.mockResolvedValue({} as never);
+  brechas.mockResolvedValue([]);
+  relacionar.mockResolvedValue({} as never);
 });
 
 describe("TrainingOffers", () => {
@@ -133,5 +147,79 @@ describe("TrainingOffers", () => {
     render(<TrainingOffers organizationId={MI_ORG} />);
     const aviso = await screen.findByRole("alert");
     expect(aviso.textContent).toContain("No se pudo cargar.");
+  });
+  // ---------------------------------------------------------------- hueco 7
+  it("buscar manda q al API (RF-004)", async () => {
+    // El API buscaba en español con to_tsvector desde 0021 y la pantalla no
+    // tenía caja de búsqueda ni mandaba `q` nunca: media función construida y
+    // cero forma de usarla.
+    ofertas.mockResolvedValue([offer() as never]);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+    await screen.findByTestId("offer-o-1");
+
+    fireEvent.change(screen.getByLabelText(/buscar/i), { target: { value: "cadena de frío" } });
+    fireEvent.click(screen.getByRole("button", { name: /^buscar$/i }));
+
+    await waitFor(() => expect(ofertas).toHaveBeenCalledWith("cadena de frío"));
+  });
+
+  it("y vaciar la caja vuelve a pedir la lista entera", async () => {
+    // El lado que debe pasar: sin él, esto se cumpliría dejando el filtro
+    // pegado para siempre.
+    ofertas.mockResolvedValue([offer() as never]);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+    await screen.findByTestId("offer-o-1");
+
+    fireEvent.change(screen.getByLabelText(/buscar/i), { target: { value: "frío" } });
+    fireEvent.click(screen.getByRole("button", { name: /^buscar$/i }));
+    await waitFor(() => expect(ofertas).toHaveBeenCalledWith("frío"));
+
+    fireEvent.change(screen.getByLabelText(/buscar/i), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /^buscar$/i }));
+    await waitFor(() => expect(ofertas).toHaveBeenLastCalledWith(undefined));
+  });
+
+  // ---------------------------------------------------------------- hueco 8
+  it("relacionar la oferta con la brecha que atiende (RF-005)", async () => {
+    // Existía en la base y en el API, y no existía aquí: ni función de servicio
+    // ni control.
+    ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
+    brechas.mockResolvedValue([
+      {
+        id: "g-1",
+        organizationId: MI_ORG,
+        organizationName: "Universidad Adventista de Chile",
+        title: "Manejo de cadena de frío",
+        description: null,
+        scopeType: "sector",
+        scopeOrganizationId: null,
+        scopeLabel: "Agroindustria",
+        headcount: 12,
+        priority: "media",
+        visibility: "ecosistema",
+        status: "abierta",
+        clusterable: true,
+        createdAt: "2026-09-01T00:00:00.000Z",
+      } as never,
+    ]);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("offer-o-1");
+    fireEvent.change(within(fila).getByLabelText(/brecha que atiende/i), {
+      target: { value: "g-1" },
+    });
+    fireEvent.click(within(fila).getByRole("button", { name: /relacionar/i }));
+
+    await waitFor(() => expect(relacionar).toHaveBeenCalledWith("o-1", "g-1"));
+  });
+
+  it("sin brechas que ofrecer, relacionar no se ofrece", async () => {
+    // Un desplegable vacío con un botón al lado no lleva a ninguna parte.
+    ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
+    brechas.mockResolvedValue([]);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("offer-o-1");
+    expect(within(fila).queryByRole("button", { name: /relacionar/i })).toBeNull();
   });
 });

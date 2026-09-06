@@ -13,6 +13,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { diaEnChile, diaEnChileSQL } from "./modules/agreements/agreement.service";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -99,6 +100,13 @@ describe("M06: convenios por HTTP", () => {
   });
 
   afterAll(async () => {
+    // `file_asset` no cuelga de `agreement` con ON DELETE CASCADE: `subject_id`
+    // no es clave foranea, por la decision de 0016. Los documentos se borran
+    // antes y a mano, o cada corrida deja basura en la base.
+    await migrador.query(
+      `DELETE FROM file_asset WHERE subject_type = 'agreement' AND organization_id = $1`,
+      [ORG_UNACH],
+    );
     await migrador.query(`DELETE FROM agreement WHERE organization_id = $1`, [ORG_UNACH]);
     const proyectoBorrado = await migrador.query(`DELETE FROM project WHERE id = $1`, [
       proyectoUnach,
@@ -274,7 +282,303 @@ describe("M06: convenios por HTTP", () => {
     expect(partes[0]!.organizationName, "un uuid no lo lee nadie").toBeTruthy();
   });
 
-  it("el convenio de otra organización no se ve (RLS)", async () => {
+  // ------------------------------------------------------------- defecto 1
+  it("reactivar un convenio terminado responde 409, no un 500 (05-09-2026)", async () => {
+    // `activarConvenio` era la única de las tres transiciones que no miraba el
+    // estado actual: el UPDATE salía y el CHECK agreement_terminacion_coherente
+    // —que exige terminated_on y motivo si y sólo si status='terminado'—
+    // reventaba con VT_INTERNAL_ERROR. Su gemela `terminarConvenio` ya responde
+    // 409 en el caso espejo. Sólo se ve contra PostgreSQL real: un `tx` falso no
+    // tiene CHECKs.
+    const c = (await (await crear(SID_UNACH, { title: "Resurrección" })).json()) as Convenio;
+    await pedir(`/agreements/${c.id}/actions/activate`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ validFrom: enDias(-30), validUntil: enDias(30) }),
+    });
+    expect(
+      (
+        await pedir(`/agreements/${c.id}/actions/terminate`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ reason: MOTIVO }),
+        })
+      ).status,
+    ).toBe(200);
+
+    const revivir = await pedir(`/agreements/${c.id}/actions/activate`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ validFrom: enDias(-30), validUntil: enDias(30) }),
+    });
+    expect(revivir.status, await revivir.text()).toBe(409);
+
+    // Y no quedó a medias: la base sigue diciendo terminado.
+    const fila = await migrador.query(`SELECT status FROM agreement WHERE id = $1`, [c.id]);
+    expect(fila.rows[0]!.status).toBe("terminado");
+  });
+
+  // ------------------------------------------------------------- defecto 2
+  it("el día de la base es el de Chile y no el de UTC (05-09-2026)", async () => {
+    // El instante está pinchado a propósito en la franja que rompía: 22:30 del
+    // 14 en Santiago es ya el 15 en UTC. Se evalúa la MISMA expresión que usa
+    // `porVencer`, no una parecida.
+    const noche = await migrador.sinTenant(
+      `SELECT ${diaEnChileSQL("$1::timestamptz")}::text AS chile,
+              ($1::timestamptz AT TIME ZONE 'UTC')::date::text AS utc`,
+      ["2026-06-15T02:30:00Z"],
+    );
+    expect(noche.rows[0]!.chile, "en Chile todavía es el 14").toBe("2026-06-14");
+    expect(noche.rows[0]!.utc, "en UTC ya es el 15: ése era el error").toBe("2026-06-15");
+
+    // El lado que debe coincidir: a mediodía los dos husos dan el mismo día. Sin
+    // él, una expresión que restara siempre un día se vería igual de verde.
+    const mediodia = await migrador.sinTenant(
+      `SELECT ${diaEnChileSQL("$1::timestamptz")}::text AS chile,
+              ($1::timestamptz AT TIME ZONE 'UTC')::date::text AS utc`,
+      ["2026-06-15T12:00:00Z"],
+    );
+    expect(mediodia.rows[0]!.chile).toBe("2026-06-15");
+    expect(mediodia.rows[0]!.utc).toBe("2026-06-15");
+  });
+
+  it("el reloj del proceso y el de la base coinciden en qué día es en Chile", async () => {
+    // `estadoEfectivo` lo calcula en Node y `porVencer` en PostgreSQL. Si los
+    // dos no dieran el mismo día, la lista y el aviso se contradirían durante
+    // horas cada noche, que es el defecto de origen con otro disfraz.
+    const enLaBase = await migrador.sinTenant(`SELECT ${diaEnChileSQL()}::text AS hoy`);
+    expect(enLaBase.rows[0]!.hoy).toBe(diaEnChile(new Date()));
+  });
+
+  it("terminar fecha el cierre en el día de Chile, no en el de UTC", async () => {
+    const c = (await (await crear(SID_UNACH, { title: "Cerrado hoy" })).json()) as Convenio;
+    await pedir(`/agreements/${c.id}/actions/activate`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ validFrom: enDias(-10), validUntil: enDias(300) }),
+    });
+    expect(
+      (
+        await pedir(`/agreements/${c.id}/actions/terminate`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ reason: MOTIVO }),
+        })
+      ).status,
+    ).toBe(200);
+
+    const fila = await migrador.query(
+      `SELECT terminated_on::text AS dia FROM agreement WHERE id = $1`,
+      [c.id],
+    );
+    expect(fila.rows[0]!.dia, "nunca un día que en Chile todavía no ha llegado").toBe(
+      diaEnChile(new Date()),
+    );
+  });
+
+  it("el aviso de vencimiento corta por el día de Chile (RF-007)", async () => {
+    // Con ventana cero: lo que vence HOY en Chile entra; lo que vence mañana, no.
+    // Bajo CURRENT_DATE en UTC, entre las 20:00 y medianoche el «mañana» de
+    // Chile ES el CURRENT_DATE de la base y se colaba en el aviso.
+    const hoyCL = diaEnChile(new Date());
+    const mananaCL = diaEnChile(new Date(Date.now() + 86_400_000));
+
+    const hoyMismo = (await (await crear(SID_UNACH, { title: "Vence hoy CL" })).json()) as Convenio;
+    await pedir(`/agreements/${hoyMismo.id}/actions/activate`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ validFrom: enDias(-30), validUntil: hoyCL }),
+    });
+    const manana = (await (await crear(SID_UNACH, { title: "Vence mañana CL" })).json()) as Convenio;
+    await pedir(`/agreements/${manana.id}/actions/activate`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ validFrom: enDias(-30), validUntil: mananaCL }),
+    });
+
+    const ids = ((await (await pedir("/agreements/expiring?days=0", SID_UNACH)).json()) as Convenio[])
+      .map((a) => a.id);
+    expect(ids, "el que vence hoy en Chile tiene que avisar").toContain(hoyMismo.id);
+    expect(ids, "el de mañana no vence hoy, ni siquiera de noche").not.toContain(manana.id);
+  });
+
+  // ------------------------------------------------- RF-005: ver los proyectos
+  it("los proyectos amparados se pueden LISTAR, no solo relacionar (RF-005)", async () => {
+    // Sin este GET la pantalla no puede ensenar nada: relacionar a ciegas y no
+    // poder comprobarlo es peor que no tener la funcion.
+    const c = (await (await crear(SID_UNACH, { title: "Con proyecto visible" })).json()) as Convenio;
+    const vacio = await pedir(`/agreements/${c.id}/projects`, SID_UNACH);
+    expect(vacio.status).toBe(200);
+    expect(await vacio.json()).toEqual([]);
+
+    await pedir(`/agreements/${c.id}/projects`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ projectId: proyectoUnach }),
+    });
+    const uno = (await (await pedir(`/agreements/${c.id}/projects`, SID_UNACH)).json()) as {
+      projectId: string;
+      title: string;
+    }[];
+    expect(uno).toHaveLength(1);
+    expect(uno[0]!.projectId).toBe(proyectoUnach);
+    expect(uno[0]!.title, "un uuid no lo lee nadie").toBe("Proyecto amparado");
+
+    // Y al desligar vuelve a estar vacio: el lado que debe quedar sin nada.
+    await pedir(`/agreements/${c.id}/projects/${proyectoUnach}`, SID_UNACH, { method: "DELETE" });
+    expect(await (await pedir(`/agreements/${c.id}/projects`, SID_UNACH)).json()).toEqual([]);
+  });
+
+  it("los proyectos de un convenio ajeno no se listan", async () => {
+    const c = (await (await crear(SID_UNACH, { title: "Ajeno" })).json()) as Convenio;
+    expect((await pedir(`/agreements/${c.id}/projects`, SID_AGRICOLA)).status).toBe(404);
+  });
+
+  // --------------------------------------------------- RF-004: los documentos
+  it("se adjunta un documento al convenio y se lee de vuelta (RF-004)", async () => {
+    const c = (await (await crear(SID_UNACH, { title: "Con papeles" })).json()) as Convenio;
+    expect(await (await pedir(`/agreements/${c.id}/documents`, SID_UNACH)).json()).toEqual([]);
+
+    const subir = await pedir(`/agreements/${c.id}/documents`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        fileName: "convenio-firmado.txt",
+        mimeType: "text/plain",
+        contentBase64: Buffer.from("Texto del convenio firmado.").toString("base64"),
+      }),
+    });
+    expect(subir.status, await subir.clone().text()).toBe(201);
+    const meta = (await subir.json()) as { id: string; sizeBytes: number; fileName: string };
+    expect(meta.sizeBytes).toBe(27);
+
+    const lista = (await (await pedir(`/agreements/${c.id}/documents`, SID_UNACH)).json()) as {
+      id: string;
+    }[];
+    expect(lista.map((d) => d.id)).toEqual([meta.id]);
+
+    const bytes = await pedir(`/agreements/${c.id}/documents/${meta.id}/content`, SID_UNACH);
+    expect(bytes.status).toBe(200);
+    expect(await bytes.text()).toBe("Texto del convenio firmado.");
+    expect(bytes.headers.get("content-disposition")).toContain("convenio-firmado.txt");
+  });
+
+  it("las versiones son el orden de carga, y una carga NO reemplaza (RF-004)", async () => {
+    // 0017 decidio que no hay columna de version: `file_asset` es append-only y
+    // el orden por fecha ES el historial. Si una segunda carga pisara a la
+    // primera, esa decision seria mentira.
+    const c = (await (await crear(SID_UNACH, { title: "Con dos versiones" })).json()) as Convenio;
+    const subir = (texto: string) =>
+      pedir(`/agreements/${c.id}/documents`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: "convenio.txt",
+          mimeType: "text/plain",
+          contentBase64: Buffer.from(texto).toString("base64"),
+        }),
+      });
+    const v1 = (await (await subir("Primera version.")).json()) as { id: string };
+    const v2 = (await (await subir("Segunda version, con la adenda.")).json()) as { id: string };
+    expect(v2.id).not.toBe(v1.id);
+
+    const lista = (await (await pedir(`/agreements/${c.id}/documents`, SID_UNACH)).json()) as {
+      id: string;
+    }[];
+    expect(
+      lista.map((d) => d.id),
+      "de la mas antigua a la mas nueva",
+    ).toEqual([v1.id, v2.id]);
+  });
+
+  it("y el camino que usa el navegador: multipart, no JSON", async () => {
+    // La pantalla sube con FormData (`apiClient.postForm`). Probar solo el
+    // fallback JSON dejaria sin ejercitar justo el camino de produccion: el
+    // interceptor de multer, el nombre del campo `file` y el mime que pone el
+    // navegador.
+    const c = (await (await crear(SID_UNACH, { title: "Desde el navegador" })).json()) as Convenio;
+    const form = new FormData();
+    form.append(
+      "file",
+      new Blob(["Contenido subido por multipart."], { type: "text/plain" }),
+      "desde-el-navegador.txt",
+    );
+    // Sin `content-type`: lo pone `fetch` con el boundary. Fijarlo a
+    // application/json —lo que hace `pedir` por defecto— rompe el parseo.
+    const res = await fetch(`${baseUrl}/api/v1/agreements/${c.id}/documents`, {
+      method: "POST",
+      headers: { cookie: `vt_sid=${SID_UNACH}` },
+      body: form,
+    });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const meta = (await res.json()) as { id: string; fileName: string; mimeType: string };
+    expect(meta.fileName).toBe("desde-el-navegador.txt");
+    expect(meta.mimeType).toBe("text/plain");
+
+    const bytes = await pedir(`/agreements/${c.id}/documents/${meta.id}/content`, SID_UNACH);
+    expect(await bytes.text()).toBe("Contenido subido por multipart.");
+  });
+
+  it("un tipo de archivo no admitido es 400, no un 500 al leerlo", async () => {
+    const c = (await (await crear(SID_UNACH, { title: "Con ejecutable" })).json()) as Convenio;
+    const res = await pedir(`/agreements/${c.id}/documents`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        fileName: "convenio.exe",
+        mimeType: "application/x-msdownload",
+        contentBase64: Buffer.from("MZ").toString("base64"),
+      }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("los documentos de un convenio ajeno no se ven ni se tocan", async () => {
+    const c = (await (await crear(SID_UNACH, { title: "Papeles privados" })).json()) as Convenio;
+    const meta = (await (
+      await pedir(`/agreements/${c.id}/documents`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: "privado.txt",
+          mimeType: "text/plain",
+          contentBase64: Buffer.from("Solo de UnACh.").toString("base64"),
+        }),
+      })
+    ).json()) as { id: string };
+
+    expect((await pedir(`/agreements/${c.id}/documents`, SID_AGRICOLA)).status).toBe(404);
+    expect(
+      (await pedir(`/agreements/${c.id}/documents/${meta.id}/content`, SID_AGRICOLA)).status,
+    ).toBe(404);
+    expect(
+      (
+        await pedir(`/agreements/${c.id}/documents`, SID_AGRICOLA, {
+          method: "POST",
+          body: JSON.stringify({
+            fileName: "colado.txt",
+            mimeType: "text/plain",
+            contentBase64: Buffer.from("No deberia entrar.").toString("base64"),
+          }),
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it("un documento de OTRO convenio no se descarga por la ruta de este", async () => {
+    // Los dos son de UnACh: RLS no separa nada aqui. Lo que separa es el AND
+    // sobre subject_id, y sin el, el id de un documento serviria en cualquier
+    // convenio de la organizacion.
+    const a = (await (await crear(SID_UNACH, { title: "Convenio A" })).json()) as Convenio;
+    const b = (await (await crear(SID_UNACH, { title: "Convenio B" })).json()) as Convenio;
+    const doc = (await (
+      await pedir(`/agreements/${a.id}/documents`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: "de-a.txt",
+          mimeType: "text/plain",
+          contentBase64: Buffer.from("Pertenece al A.").toString("base64"),
+        }),
+      })
+    ).json()) as { id: string };
+
+    expect(
+      (await pedir(`/agreements/${a.id}/documents/${doc.id}/content`, SID_UNACH)).status,
+    ).toBe(200);
+    expect(
+      (await pedir(`/agreements/${b.id}/documents/${doc.id}/content`, SID_UNACH)).status,
+    ).toBe(404);
+  });
+
+  it("el convenio de otra organizacion no se ve (RLS)", async () => {
     const lista = (await (await pedir("/agreements", SID_AGRICOLA)).json()) as Convenio[];
     expect(lista.every((c) => c.title !== "Convenio marco con la cooperativa")).toBe(true);
   });

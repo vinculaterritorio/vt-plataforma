@@ -7,20 +7,47 @@
  * puede citar en una reunión.
  *
  * Van en dos bloques separados, con etiquetas distintas, y sólo el oficial lleva
- * enlace a su fuente. Ésa es la diferencia visible entre las dos cosas: una se
- * puede comprobar.
+ * enlace a SU publicación. Ésa es la diferencia visible entre las dos cosas: una
+ * se puede comprobar.
+ *
+ * ─── Lo que este ciclo añadió, y por qué ────────────────────────────────────
+ *
+ * 1. RF-008/RF-010/RF-011 tienen interfaz. Antes la sección era de SÓLO LECTURA:
+ *    `services/funding.ts` exportaba `createApplication`, `submitApplication` y
+ *    `recordResult`, y no las llamaba ningún componente. La única forma de
+ *    registrar una entrega o un resultado era hablarle al API a mano.
+ *
+ * 2. RF-002/RF-003 se muestran. El API ya mandaba el instrumento, y desde este
+ *    ciclo manda también la dirección oficial de la convocatoria: la pantalla
+ *    los tiraba. El requisito se cumplía guardando y se incumplía mostrando.
+ *
+ * 3. Las fechas ya no se corren un día. Ver `formatDay` en services/funding.ts.
+ *
+ * ─── Dónde NO se puso un enlace, a propósito ────────────────────────────────
+ *
+ * La fila de una estimación sigue SIN ningún enlace, ni siquiera a la
+ * convocatoria. Un enlace se lee como «esto se puede comprobar», y una
+ * estimación no lo es: es justo lo que el P0 separa. La dirección oficial de la
+ * convocatoria se enseña en la postulación —que sí es un hecho— y en /funding.
  */
 
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Button, Input, Select } from '@vt/ui';
 import {
   listPrescreens,
   listCriteria,
   listApplications,
+  listCalls,
+  createApplication,
+  submitApplication,
+  recordResult,
+  formatDay,
   type FundingPrescreen,
   type PrescreenCriterion,
   type FundingApplication,
+  type FundingCall,
 } from '@/services/funding';
 import {
   prescreenOutcomeLabel,
@@ -32,16 +59,46 @@ import {
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
+import mio from './ProjectFunding.module.css';
 
-const fecha = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('es-CL') : '';
+/**
+ * RF-011. El vocabulario oficial, y SÓLO el oficial. Que esta lista esté escrita
+ * a mano aquí y no se derive de nada es deliberado: si alguien quisiera añadir
+ * «aprobado» tendría que escribirlo, verlo, y toparse con el 400 del API que le
+ * explica que ésa es la palabra de una decisión y no la de una estimación.
+ */
+const RESULTADOS_OFICIALES = [
+  { value: 'adjudicado', label: 'Adjudicado' },
+  { value: 'no_adjudicado', label: 'No adjudicado' },
+  { value: 'desistido', label: 'Desistido' },
+];
+
+const hoy = () => {
+  const d = new Date();
+  const mes = String(d.getMonth() + 1).padStart(2, '0');
+  return `${d.getFullYear()}-${mes}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 export function ProjectFunding({ projectId }: { projectId: string }) {
   const [preevaluaciones, setPreevaluaciones] = useState<FundingPrescreen[]>([]);
   const [criterios, setCriterios] = useState<Record<string, PrescreenCriterion[]>>({});
   const [postulaciones, setPostulaciones] = useState<FundingApplication[]>([]);
+  const [convocatorias, setConvocatorias] = useState<FundingCall[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  /** Qué formulario está abierto: 'nueva' | `entrega:<id>` | `resultado:<id>`. */
+  const [abierto, setAbierto] = useState<string | null>(null);
+
+  const [callId, setCallId] = useState('');
+  const [titulo, setTitulo] = useState('');
+  const [fechaEntrega, setFechaEntrega] = useState(hoy());
+  const [folio, setFolio] = useState('');
+  const [resultado, setResultado] = useState('adjudicado');
+  const [fuenteResultado, setFuenteResultado] = useState('');
+  const [fechaVerificacion, setFechaVerificacion] = useState(hoy());
 
   const recargar = useCallback(async () => {
     const [pre, apps] = await Promise.all([
@@ -62,6 +119,10 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
       try {
         setLoading(true);
         await recargar();
+        // El catálogo es común y de lectura para todos. Si esta llamada falla,
+        // la sección sigue sirviendo para todo lo demás y sólo se pierde «abrir
+        // postulación»: no se tumba la pantalla por eso.
+        setConvocatorias(await listCalls(undefined, true).catch(() => []));
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'No se pudo cargar el financiamiento.');
@@ -71,31 +132,129 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
     })();
   }, [recargar]);
 
+  const accion = async (fn: () => Promise<unknown>, exito: string) => {
+    setError(null);
+    setAviso(null);
+    setGuardando(true);
+    try {
+      await fn();
+      await recargar();
+      setAbierto(null);
+      setAviso(exito);
+    } catch (err) {
+      // El mensaje del API explica la REGLA —«un resultado oficial necesita la
+      // dirección donde se publicó»— mejor de lo que puede hacerlo esta
+      // pantalla, así que se muestra tal cual y no se resume a «error».
+      setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   if (loading) return <div className={styles.loading}>Cargando financiamiento…</div>;
 
-  if (error) {
-    return (
-      <div className={styles.error} role="alert">
-        {error}
-      </div>
-    );
-  }
+  const nuevaPostulacion = (
+    <div className={mio.bloqueAccion}>
+      {abierto === 'nueva' ? (
+        <form
+          className={propio.formulario}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void accion(
+              () => createApplication(callId, { title: titulo.trim(), projectId }),
+              'Postulación abierta. Se prepara aquí y se presenta fuera.',
+            );
+          }}
+        >
+          <Select
+            id="nueva-postulacion-convocatoria"
+            label="Convocatoria"
+            value={callId}
+            onChange={(e) => setCallId(e.target.value)}
+            required
+            options={[
+              { value: '', label: 'Elige una convocatoria abierta' },
+              ...convocatorias.map((c) => ({
+                value: c.id,
+                label: `${c.name}${c.sourceName ? ` · ${c.sourceName}` : ''}`,
+              })),
+            ]}
+          />
+          <Input
+            id="nueva-postulacion-titulo"
+            label="Título de la postulación"
+            value={titulo}
+            onChange={(e) => setTitulo(e.target.value)}
+            required
+          />
+          <div className={propio.acciones}>
+            <Button type="submit" disabled={guardando || !callId || !titulo.trim()}>
+              Abrir postulación
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+              Cancelar
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => {
+            setAbierto('nueva');
+            setCallId('');
+            setTitulo('');
+          }}
+          disabled={convocatorias.length === 0}
+        >
+          Abrir postulación
+        </Button>
+      )}
+      {convocatorias.length === 0 && abierto !== 'nueva' && (
+        <p className={propio.meta}>
+          No hay convocatorias abiertas en el catálogo. Lo mantiene la Secretaría
+          Técnica regional.
+        </p>
+      )}
+    </div>
+  );
+
+  const avisos = (
+    <>
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      {aviso && (
+        <p className={propio.aviso} role="status">
+          {aviso}
+        </p>
+      )}
+    </>
+  );
 
   if (preevaluaciones.length === 0 && postulaciones.length === 0) {
     return (
-      <div className={styles.empty}>
-        <p>Todavía no hay financiamiento asociado a este proyecto</p>
-        <p className={styles.emptyHint}>
-          Una pre-evaluación estima si encaja con una convocatoria; no decide nada.
-          La postulación se presenta fuera de aquí y su resultado se registra con
-          la dirección donde se publicó.
-        </p>
+      <div>
+        {avisos}
+        <div className={styles.empty}>
+          <p>Todavía no hay financiamiento asociado a este proyecto</p>
+          <p className={styles.emptyHint}>
+            Una pre-evaluación estima si encaja con una convocatoria; no decide nada.
+            La postulación se presenta fuera de aquí y su resultado se registra con
+            la dirección donde se publicó.
+          </p>
+        </div>
+        {nuevaPostulacion}
       </div>
     );
   }
 
   return (
     <div>
+      {avisos}
+
       {preevaluaciones.length > 0 && (
         <>
           <p className={propio.aviso}>
@@ -111,7 +270,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                   <span className={propio.titulo}>{p.callName}</span>
                   <span className={propio.fundamento}>{p.rationale}</span>
                   <span className={propio.meta}>
-                    {prescreenOriginLabel(p.origin)} · {fecha(p.createdAt)}
+                    {prescreenOriginLabel(p.origin)} · {formatDay(p.createdAt.slice(0, 10))}
                     {(criterios[p.id] ?? []).length > 0 &&
                       ` · ${(criterios[p.id] ?? [])
                         .map((c) => `${c.label}: ${criterionStatusLabel(c.status)}`)
@@ -137,21 +296,138 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                 <span className={propio.titulo}>
                   {a.title} · {a.callName}
                 </span>
+                {/* RF-002. El instrumento es la figura permanente y la
+                    convocatoria una apertura suya: sin el primero, «postulamos
+                    al Voucher» no dice a cuál de las cinco aperturas. Salía del
+                    API y esta pantalla lo tiraba. */}
+                {a.instrumentName && (
+                  <span className={propio.meta}>Instrumento: {a.instrumentName}</span>
+                )}
                 {/* El estado va en la insignia de la derecha, no aquí: decirlo
                     dos veces en la misma fila hace que se lea ninguna. */}
                 <span className={propio.meta}>
-                  {a.submittedOn ? `Entregada el ${fecha(a.submittedOn)}` : 'Aún sin entregar'}
+                  {a.submittedOn ? `Entregada el ${formatDay(a.submittedOn)}` : 'Aún sin entregar'}
                   {a.submissionRef ? ` · folio ${a.submissionRef}` : ''}
+                  {a.callCloseOn ? ` · la convocatoria cierra el ${formatDay(a.callCloseOn)}` : ''}
                 </span>
+                {/* RF-003. De dónde salió la convocatoria y cuándo se comprobó.
+                    Sin esto es un rumor, y quien prepara la postulación no
+                    tiene a dónde ir a mirar las bases. */}
+                {a.callOfficialUrl && (
+                  <span className={propio.meta}>
+                    <a
+                      href={a.callOfficialUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={styles.titleLink}
+                    >
+                      Bases de la convocatoria
+                    </a>
+                    {a.callVerifiedOn ? ` · comprobadas el ${formatDay(a.callVerifiedOn)}` : ''}
+                  </span>
+                )}
+
+                {/* RF-010. La presentación ocurre FUERA; esto registra que
+                    ocurrió y con qué folio. */}
+                {a.status === 'preparacion' && abierto === `entrega:${a.id}` && (
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void accion(
+                        () => submitApplication(a.id, fechaEntrega, folio.trim() || undefined),
+                        'Entrega registrada. La postulación se presentó fuera de aquí.',
+                      );
+                    }}
+                  >
+                    <Input
+                      id={`entrega-fecha-${a.id}`}
+                      label="Fecha en que se presentó"
+                      type="date"
+                      value={fechaEntrega}
+                      onChange={(e) => setFechaEntrega(e.target.value)}
+                      required
+                    />
+                    <Input
+                      id={`entrega-folio-${a.id}`}
+                      label="Folio o número de ingreso (si lo hay)"
+                      value={folio}
+                      onChange={(e) => setFolio(e.target.value)}
+                    />
+                    <div className={propio.acciones}>
+                      <Button type="submit" disabled={guardando}>
+                        Registrar entrega
+                      </Button>
+                      <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                        Cancelar
+                      </Button>
+                    </div>
+                  </form>
+                )}
+
+                {/* RF-011 y la otra mitad del P0: fuente y fecha, o no hay
+                    resultado. Ni el formulario ni el API dejan guardar sin las
+                    dos. */}
+                {a.status === 'presentada' && abierto === `resultado:${a.id}` && (
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void accion(
+                        () =>
+                          recordResult(a.id, resultado, fuenteResultado.trim(), fechaVerificacion),
+                        'Resultado oficial registrado con su fuente.',
+                      );
+                    }}
+                  >
+                    <p className={propio.meta}>
+                      Un resultado oficial se copia de donde se publicó. Una estimación
+                      no puede rellenar esto.
+                    </p>
+                    <Select
+                      id={`resultado-tipo-${a.id}`}
+                      label="Resultado publicado"
+                      value={resultado}
+                      onChange={(e) => setResultado(e.target.value)}
+                      options={RESULTADOS_OFICIALES}
+                    />
+                    <Input
+                      id={`resultado-fuente-${a.id}`}
+                      label="Dirección donde se publicó"
+                      type="url"
+                      placeholder="https://…"
+                      value={fuenteResultado}
+                      onChange={(e) => setFuenteResultado(e.target.value)}
+                      required
+                    />
+                    <Input
+                      id={`resultado-fecha-${a.id}`}
+                      label="Fecha en que se comprobó"
+                      type="date"
+                      value={fechaVerificacion}
+                      onChange={(e) => setFechaVerificacion(e.target.value)}
+                      required
+                    />
+                    <div className={propio.acciones}>
+                      <Button type="submit" disabled={guardando || !fuenteResultado.trim()}>
+                        Registrar resultado oficial
+                      </Button>
+                      <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                        Cancelar
+                      </Button>
+                    </div>
+                  </form>
+                )}
               </span>
+
               <span className={propio.acciones}>
                 {a.officialResult ? (
                   <>
                     <Badge status={a.officialResult === 'adjudicado' ? 'converted' : 'draft'}>
                       {officialResultLabel(a.officialResult)}
                     </Badge>
-                    {/* Sólo el resultado oficial lleva enlace: es lo que se
-                        puede comprobar, y es lo que lo distingue de una
+                    {/* El resultado oficial lleva enlace a SU publicación: es lo
+                        que se puede comprobar, y es lo que lo distingue de una
                         estimación. */}
                     {a.resultSourceUrl && (
                       <a
@@ -160,18 +436,49 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                         rel="noreferrer"
                         className={styles.titleLink}
                       >
-                        Resultado oficial ({fecha(a.resultVerifiedOn)})
+                        Resultado oficial ({formatDay(a.resultVerifiedOn)})
                       </a>
                     )}
                   </>
                 ) : (
-                  <Badge status="draft">{applicationStatusLabel(a.status)}</Badge>
+                  <>
+                    <Badge status="draft">{applicationStatusLabel(a.status)}</Badge>
+                    {a.status === 'preparacion' && abierto !== `entrega:${a.id}` && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setAbierto(`entrega:${a.id}`);
+                          setFechaEntrega(hoy());
+                          setFolio('');
+                        }}
+                      >
+                        Registrar entrega
+                      </Button>
+                    )}
+                    {a.status === 'presentada' && abierto !== `resultado:${a.id}` && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setAbierto(`resultado:${a.id}`);
+                          setResultado('adjudicado');
+                          setFuenteResultado('');
+                          setFechaVerificacion(hoy());
+                        }}
+                      >
+                        Registrar resultado oficial
+                      </Button>
+                    )}
+                  </>
                 )}
               </span>
             </li>
           ))}
         </ul>
       )}
+
+      {nuevaPostulacion}
     </div>
   );
 }

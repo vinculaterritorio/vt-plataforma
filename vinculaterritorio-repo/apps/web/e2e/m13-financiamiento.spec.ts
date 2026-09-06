@@ -1,15 +1,19 @@
 /**
- * M13 — Financiamiento y fomento, abierto en el navegador. Persona: Rodrigo
- * Pérez, representante_empresarial en Agrícola Las Vegas Ltda.
+ * M13 — Financiamiento y fomento, abierto en el navegador. Personas: Rodrigo
+ * Pérez, representante_empresarial en Agrícola Las Vegas Ltda., y María Fuentes
+ * en su contexto de la Secretaría Técnica de Ñuble, que es `gestor_regional`.
  *
- * Lo primero que este spec establece es POR DÓNDE SE ENTRA, porque no era
- * evidente: **no hay ninguna ruta `/funding`** ni ningún ítem de navegación que
- * diga «Financiamiento». La única puerta es
+ * Lo primero que este spec establece es POR DÓNDE SE ENTRA. Hasta este ciclo
+ * había una sola puerta —Proyectos → ficha → sección «Financiamiento»— y ninguna
+ * ruta `/funding`. Ahora hay dos, y hacen cosas distintas:
  *
- *     Proyectos → ficha de un proyecto → sección «Financiamiento»
+ *     /funding                       → «qué hay abierto» (RF-004) y, para la
+ *                                      Secretaría Técnica, mantener el catálogo
+ *                                      (RF-001)
+ *     Proyectos → ficha → sección    → «qué pasa con ESTE proyecto»
  *
- * y por eso el primer test la recorre haciendo clic, en vez de saltar por URL:
- * un `page.goto('/projects/<id>')` habría dado verde aunque la pantalla fuera
+ * El recorrido por la ficha se sigue haciendo A CLIC y no por URL: un
+ * `page.goto('/projects/<id>')` daría verde aunque la pantalla fuera
  * inalcanzable para una persona.
  *
  * Lo segundo es el P0 del módulo —RF-006 y RF-012—: «una pre-evaluación no es
@@ -24,10 +28,10 @@
  * verde aunque la palabra estuviera en el sitio equivocado.
  *
  * El fixture se prepara contra el API real con la sesión de Rodrigo (nada de
- * `AUTH_DEV_LOGIN`), y es idempotente: reutiliza lo que ya exista. La única
- * pieza que no puede crear es la CONVOCATORIA —el catálogo de M13 no tiene
- * ninguna ruta de escritura, ni de plataforma ni de organización—, así que si
- * falta, el spec se detiene diciendo exactamente eso.
+ * `AUTH_DEV_LOGIN`), y es idempotente: reutiliza lo que ya exista. La
+ * convocatoria, que antes no se podía crear por ninguna vía del producto, ahora
+ * la siembra la sesión de la Secretaría Técnica —el único rol que puede— si el
+ * catálogo está vacío. Ese cambio ES el bloqueante que este ciclo cerró.
  */
 import { test, expect, type APIRequestContext, type Locator } from '@playwright/test';
 import { entrarComo } from './sesion';
@@ -51,6 +55,10 @@ const VOCABULARIO_ESTIMACION = /probable|improbable|requiere revisi/i;
 let proyectoId = '';
 let proyectoVacioId = '';
 
+const BASE = process.env.VT_E2E_BASE_URL ?? 'http://localhost:3000';
+/** La verificación de una fuente no puede ser futura: el CHECK de 0023 lo impide. */
+const HOY = new Date().toISOString().slice(0, 10);
+
 /** Lee el cuerpo o revienta con el estado y el texto, no con un `undefined`. */
 async function json<T>(api: APIRequestContext, url: string): Promise<T> {
   const r = await api.get(url);
@@ -65,22 +73,47 @@ async function post<T>(api: APIRequestContext, url: string, data: unknown): Prom
 }
 
 test.beforeAll(async ({ browser }) => {
-  const contexto = await browser.newContext({ baseURL: 'http://localhost:3000' });
-  await entrarComo(contexto, 'rodrigo');
+  const contexto = await browser.newContext({ baseURL: BASE });
+  await entrarComo(contexto, 'rodrigo', { baseURL: BASE });
   const api = contexto.request;
 
   try {
-    // La convocatoria no se puede crear por ninguna ruta del producto.
-    const convocatorias = await json<{ id: string; name: string }[]>(
+    // RF-001. Si el catálogo está vacío lo siembra QUIEN PUEDE, que es la
+    // Secretaría Técnica: Rodrigo recibiría 403, y ése es justamente el
+    // control. Antes de la migración 0023 esto no tenía forma de hacerse y el
+    // spec se detenía aquí.
+    let convocatorias = await json<{ id: string; name: string }[]>(
       api,
       '/api/v1/funding/calls',
     );
     if (convocatorias.length === 0) {
-      throw new Error(
-        'No hay ninguna convocatoria en el catálogo y M13 no expone forma de crearla: ' +
-          'funding_source/instrument/call sólo tienen GRANT SELECT para vt_app_runtime y ' +
-          'no hay endpoint de alta. Siembra una como vt_migrator antes de correr esto.',
-      );
+      const st = await browser.newContext({ baseURL: BASE });
+      await entrarComo(st, 'mariaRegional', { baseURL: BASE });
+      try {
+        const fuente = await post<{ id: string }>(st.request, '/api/v1/funding/sources', {
+          name: `${PREFIJO} SERCOTEC`,
+          kind: 'estado',
+          officialUrl: 'https://www.sercotec.cl/',
+          verifiedOn: HOY,
+        });
+        const instrumento = await post<{ id: string }>(
+          st.request,
+          `/api/v1/funding/sources/${fuente.id}/instruments`,
+          {
+            name: 'Capital Semilla',
+            officialUrl: 'https://www.sercotec.cl/programas/',
+            verifiedOn: HOY,
+          },
+        );
+        await post(st.request, `/api/v1/funding/instruments/${instrumento.id}/calls`, {
+          name: `${PREFIJO} Capital Semilla apertura`,
+          officialUrl: 'https://www.sercotec.cl/programas/',
+          verifiedOn: HOY,
+        });
+      } finally {
+        await st.close();
+      }
+      convocatorias = await json<{ id: string; name: string }[]>(api, '/api/v1/funding/calls');
     }
     const convocatoria = convocatorias[0]!.id;
 
@@ -160,21 +193,15 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.describe('M13 — cómo se llega y qué se ve', () => {
-  test('la única puerta es Proyectos → ficha → «Financiamiento»', async ({ page, context }) => {
-    await entrarComo(context, 'rodrigo');
-
-    // No hay pantalla propia: se comprueba, no se supone.
-    const suelta = await page.goto('/funding');
-    expect(suelta?.status(), '/funding existe: este spec habría que reescribirlo').toBe(404);
-
+  test('a la ficha se llega a clic: Proyectos → proyecto → «Financiamiento»', async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     await page.goto('/', { waitUntil: 'networkidle' });
-    const enlaceFinanciamiento = page.getByRole('link', { name: /financiamiento|fomento/i });
-    expect(
-      await enlaceFinanciamiento.count(),
-      'apareció un acceso directo a financiamiento en la navegación',
-    ).toBe(0);
 
-    // El recorrido que sí existe, a golpe de clic.
+    // A golpe de clic y no por URL: un `page.goto('/projects/<id>')` daría verde
+    // aunque la pantalla fuera inalcanzable para una persona.
     await page.getByRole('link', { name: 'Proyectos', exact: true }).click();
     await expect(page).toHaveURL(/\/projects$/);
     await page.getByRole('link', { name: TITULO_PROYECTO }).first().click();
@@ -186,8 +213,80 @@ test.describe('M13 — cómo se llega y qué se ve', () => {
     await expect(page.getByTestId(/^pre-/).first()).toBeVisible();
   });
 
+  test('RF-004: /funding lista convocatorias con su fuente y cuándo se comprobó', async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+
+    const respuesta = await page.goto('/funding', { waitUntil: 'networkidle' });
+    expect(respuesta?.status(), '/funding no responde').toBeLessThan(400);
+    await expect(page.getByRole('heading', { name: 'Convocatorias' })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const fila = page.getByTestId(/^call-/).first();
+    await expect(fila).toBeVisible();
+    // RF-003 en pantalla: la dirección oficial y la fecha en que se miró.
+    await expect(fila.getByRole('link', { name: /Bases oficiales/i })).toHaveCount(1);
+    expect(await fila.innerText()).toMatch(/comprobadas el \d{2}-\d{2}-\d{4}/);
+  });
+
+  test('RF-001: una organización cualquiera NO ve los formularios del catálogo', async ({
+    page,
+    context,
+  }) => {
+    // El otro lado se prueba en el API con un 403; aquí sólo se comprueba que
+    // la pantalla no OFRECE lo que va a fallar. Esconder un botón no es el
+    // control, y por eso este test no sustituye a aquél.
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+    await page.goto('/funding', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: 'Convocatorias' })).toBeVisible();
+
+    expect(await page.getByRole('button', { name: /Añadir fuente/i }).count()).toBe(0);
+    expect(await page.getByRole('button', { name: /Añadir convocatoria/i }).count()).toBe(0);
+    await expect(page.getByText(/lo mantiene la Secretaría Técnica regional/i).first()).toBeVisible();
+  });
+
+  test('RF-001: la Secretaría Técnica sí puede mantenerlo, y la fila nueva la ven las demás', async ({
+    page,
+    context,
+    browser,
+  }) => {
+    await entrarComo(context, 'mariaRegional', { baseURL: BASE });
+    await page.goto('/funding', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { name: 'Mantener el catálogo' })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole('button', { name: /Añadir fuente/i })).toBeVisible();
+
+    // El nombre lleva marca de tiempo porque `funding_source.name` es UNIQUE y
+    // el catálogo NO tiene borrado, a propósito (0023: una convocatoria de la
+    // que cuelga una postulación no puede desaparecer). Consecuencia asumida:
+    // cada corrida deja una fila `AGENTE-M13 Fuente …` en la base de pruebas.
+    // Se limpia con:
+    //   DELETE FROM funding_source WHERE name LIKE 'AGENTE-M13 %';
+    const nombre = `${PREFIJO} Fuente ${Date.now()}`;
+    await page.getByRole('button', { name: /Añadir fuente/i }).click();
+    await page.getByLabel(/Nombre de la fuente/i).fill(nombre);
+    await page.getByLabel(/Página oficial/i).fill('https://www.sercotec.cl/');
+    await page.getByRole('button', { name: /^Añadir fuente$/i }).click();
+
+    await expect(page.getByRole('status')).toContainText(/Fuente dada de alta/i, {
+      timeout: 15_000,
+    });
+
+    // Y desde otra organización se ve el MISMO catálogo: es común, no una copia.
+    const otra = await browser.newContext({ baseURL: BASE });
+    await entrarComo(otra, 'rodrigo', { baseURL: BASE });
+    const fuentes = await otra.request.get('/api/v1/funding/sources');
+    expect(fuentes.status()).toBe(200);
+    expect(JSON.stringify(await fuentes.json())).toContain(nombre);
+    await otra.close();
+  });
+
   test('la ficha no deja peticiones en rojo ni errores de consola', async ({ page, context }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
 
     const fallos: string[] = [];
     const consola: string[] = [];
@@ -237,7 +336,7 @@ test.describe('M13 P0 — una pre-evaluación no es una adjudicación (RF-006, R
     page,
     context,
   }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     const { estimacion } = await filas(page);
 
     const texto = await estimacion.innerText();
@@ -259,7 +358,7 @@ test.describe('M13 P0 — una pre-evaluación no es una adjudicación (RF-006, R
     page,
     context,
   }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     const { estimacion, manual } = await filas(page);
 
     const deLaIa = await estimacion.innerText();
@@ -280,7 +379,7 @@ test.describe('M13 P0 — una pre-evaluación no es una adjudicación (RF-006, R
     page,
     context,
   }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     const { estimacion, oficial } = await filas(page);
 
     expect(
@@ -294,7 +393,7 @@ test.describe('M13 P0 — una pre-evaluación no es una adjudicación (RF-006, R
   });
 
   test('el resultado oficial no usa palabras de estimación', async ({ page, context }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     const { oficial } = await filas(page);
 
     const texto = await oficial.innerText();
@@ -309,7 +408,7 @@ test.describe('M13 P0 — una pre-evaluación no es una adjudicación (RF-006, R
 
 test.describe('M13 — criterios y estados (RF-007, RF-010)', () => {
   test('los tres estados de criterio se muestran, incluido «dudoso»', async ({ page, context }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     await page.goto(`/projects/${proyectoId}`, { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: 'Financiamiento', exact: true })).toBeVisible({
       timeout: 15_000,
@@ -327,7 +426,7 @@ test.describe('M13 — criterios y estados (RF-007, RF-010)', () => {
   });
 
   test('una postulación sin entregar no se pinta como entregada', async ({ page, context }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     await page.goto(`/projects/${proyectoId}`, { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: 'Financiamiento', exact: true })).toBeVisible({
       timeout: 15_000,
@@ -344,11 +443,18 @@ test.describe('M13 — criterios y estados (RF-007, RF-010)', () => {
       texto,
       'una postulación sin presentar no puede mostrar resultado oficial',
     ).not.toMatch(VOCABULARIO_OFICIAL);
-    expect(await enPreparacion.getByRole('link').count()).toBe(0);
+    // Antes se exigía CERO enlaces en la fila. Ya no vale: la fila enseña las
+    // bases de la convocatoria (RF-003), que es un hecho comprobable. Lo que no
+    // puede tener es enlace a un RESULTADO que no existe, y eso es lo que se
+    // mide.
+    expect(
+      await enPreparacion.getByRole('link', { name: /Resultado oficial/i }).count(),
+      'una postulación sin presentar enlaza a un resultado oficial',
+    ).toBe(0);
   });
 
   test('un proyecto sin financiamiento lo dice, y no finge filas', async ({ page, context }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     await page.goto(`/projects/${proyectoVacioId}`, { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: 'Financiamiento', exact: true })).toBeVisible({
       timeout: 15_000,
@@ -372,49 +478,112 @@ test.describe('M13 — criterios y estados (RF-007, RF-010)', () => {
  * esperado», y el defecto quedaría documentado por una razón que no es la suya.
  * Escritas así, sólo hay una forma de que salgan verdes: que el defecto exista.
  */
-test.describe('M13 — defectos abiertos (esta sección debería quedarse vacía)', () => {
-  test('DEFECTO: la sección de financiamiento es de sólo lectura', async ({ page, context }) => {
-    await entrarComo(context, 'rodrigo');
+test.describe('M13 — la sección dejó de ser de sólo lectura (RF-008, RF-010, RF-011)', () => {
+  test('hay controles, y registrar una entrega cambia lo que se ve', async ({ page, context }) => {
+    // Este test sustituye a uno escrito al revés, que afirmaba que la sección
+    // NO tenía ningún control. Era cierto: `services/funding.ts` exportaba
+    // createApplication / submitApplication / recordResult y no las llamaba
+    // ningún componente.
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+
+    // Se crea una postulación PROPIA de este test y no se toca
+    // TITULO_EN_PREPARACION. Aprendido al ejecutarlo: reutilizarla la dejaba
+    // «presentada» en la base y, en la corrida siguiente, el test que comprueba
+    // que una postulación sin entregar no se pinta como entregada salía rojo
+    // por culpa de éste. Un test que rompe a otro es un test roto.
+    const convocatorias = await json<{ id: string }[]>(
+      context.request,
+      '/api/v1/funding/calls',
+    );
+    const titulo = `${PREFIJO} Entrega desde el navegador ${Date.now()}`;
+    await post(context.request, `/api/v1/funding/calls/${convocatorias[0]!.id}/applications`, {
+      title: titulo,
+      projectId: proyectoId,
+    });
+
     await page.goto(`/projects/${proyectoId}`, { waitUntil: 'networkidle' });
 
     const seccion = page
       .locator('section')
       .filter({ has: page.getByRole('heading', { name: 'Financiamiento', exact: true }) });
     await expect(seccion).toBeVisible({ timeout: 15_000 });
-    // Que la sección esté pintada de verdad, y no vacía por otro motivo.
     await expect(seccion.getByTestId(/^pre-/).first()).toBeVisible();
 
-    // RF-005/008/009/010/011/013: pre-evaluar, abrir la postulación, la
-    // checklist, registrar la presentación, el resultado y las partes.
-    // `services/funding.ts` exporta esas llamadas y NO las usa ningún componente.
-    const controles =
-      (await seccion.getByRole('button').count()) + (await seccion.locator('form').count());
-    expect(
-      controles,
-      'ya hay controles en la sección: si M13 ganó interfaz, borra este test',
-    ).toBe(0);
+    const enPreparacion = seccion.getByTestId(/^app-/).filter({ hasText: titulo }).first();
+    await expect(enPreparacion).toBeVisible();
+
+    await enPreparacion.getByRole('button', { name: /Registrar entrega/i }).click();
+    await enPreparacion.getByLabel(/Fecha en que se presentó/i).fill('2026-09-02');
+    await enPreparacion.getByLabel(/Folio/i).fill('FOLIO-AGENTE-M13-2');
+    await enPreparacion.getByRole('button', { name: /^Registrar entrega$/i }).click();
+
+    // La fecha que se ve es la que se escribió: sin desplazamiento de un día.
+    const yaEntregada = seccion.getByTestId(/^app-/).filter({ hasText: titulo }).first();
+    await expect(yaEntregada).toContainText(/Entregada el 02-09-2026/, { timeout: 15_000 });
+    await expect(yaEntregada).toContainText(/FOLIO-AGENTE-M13-2/);
+    // Y ahora ofrece la siguiente acción, no la anterior.
+    await expect(
+      yaEntregada.getByRole('button', { name: /Registrar resultado oficial/i }),
+    ).toBeVisible();
   });
 
-  test('DEFECTO: el historial muestra los eventos de M13 sin traducir', async ({
+  test('RF-002/RF-003: la postulación enseña el instrumento y las bases que sí se pueden mirar', async ({
     page,
     context,
   }) => {
-    await entrarComo(context, 'rodrigo');
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+    await page.goto(`/projects/${proyectoId}`, { waitUntil: 'networkidle' });
+    const oficial = page.getByTestId(/^app-/).filter({ hasText: TITULO_ADJUDICADA }).first();
+    await expect(oficial).toBeVisible({ timeout: 15_000 });
+    await expect(oficial).toContainText(/Instrumento: /);
+    await expect(oficial.getByRole('link', { name: /Bases de la convocatoria/i })).toHaveCount(1);
+  });
+});
+
+test.describe('M13 — lo que estaba abierto y se cerró el mismo día', () => {
+  /**
+   * Estos dos nacieron escritos AL REVÉS: afirmaban que el defecto seguía ahí,
+   * para que el día que alguien lo arreglara el spec se pusiera rojo y nadie
+   * pudiera darlo por cerrado sin tocarlos. Los dos vivían en archivos
+   * compartidos —SideNav.tsx y services/labels.ts— que el ciclo de módulos no
+   * podía tocar. Al aplicarlos se pusieron rojos, como estaba previsto, y aquí
+   * están dados la vuelta: la cobertura se queda, la afirmación cambia de signo.
+   */
+  test('se llega a Financiamiento desde la navegación, no tecleando la URL', async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    const enlace = page.getByRole('link', { name: /financiamiento/i }).first();
+    await expect(enlace, 'sin entrada en el menú, la pantalla no existe para una persona').toBeVisible();
+
+    await enlace.click();
+    await expect(page).toHaveURL(/\/funding/);
+  });
+
+  test('el historial traduce los eventos de M13 en vez de enseñar su identificador', async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, 'rodrigo', { baseURL: BASE });
     await page.goto(`/projects/${proyectoId}`, { waitUntil: 'networkidle' });
 
     const historial = page
       .locator('section')
       .filter({ has: page.getByRole('heading', { name: 'Historial' }) });
     await expect(historial).toBeVisible({ timeout: 15_000 });
-    // Los de M05 sí están traducidos: la comparación es lo que hace ver el hueco.
+    // Los de M05 ya estaban traducidos: la comparación es lo que hacía ver el hueco.
     await expect(historial.getByText('Proyecto creado')).toBeVisible();
 
-    // `auditEventLabel` devuelve el eventType crudo cuando no hay traducción, y
-    // AUDIT_LABEL no tiene ninguna entrada Funding*.
     const texto = await historial.innerText();
     expect(
       texto,
-      'ya no se cuelan identificadores Funding* en el historial: borra este test',
-    ).toMatch(/FundingPrescreenRecorded|FundingApplicationOpened/);
+      'se cuela un identificador crudo: falta su entrada en AUDIT_LABEL',
+    ).not.toMatch(/Funding[A-Z]/);
+    // Y el vocabulario de los dos P0 se respeta también aquí: una
+    // pre-evaluación se «registra», nunca se «aprueba».
+    expect(texto).toMatch(/Pre-evaluación registrada \(no vinculante\)|Postulación abierta/);
   });
 });

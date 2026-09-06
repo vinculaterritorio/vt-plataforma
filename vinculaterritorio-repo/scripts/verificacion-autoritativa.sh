@@ -56,7 +56,11 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # El número es exacto y no un mínimo, a propósito: un mínimo deja pasar una
 # migración que crea una tabla de más sin que nadie lo mire. Si añades una
 # migración que crea tablas, sube este número en el mismo commit.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-57}"
+#
+# Fue 57 hasta el 05-09-2026. Subió a 58 con `ai_agent` (migración 0024,
+# VT-M12-RF-003), y la puerta se puso roja hasta que alguien lo escribió aquí,
+# que es exactamente para lo que sirve.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-58}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0

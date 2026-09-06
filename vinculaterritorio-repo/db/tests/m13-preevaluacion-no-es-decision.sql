@@ -81,12 +81,41 @@ DELETE FROM funding_prescreen WHERE id='f4000000-0000-4000-8000-000000000001';
 ROLLBACK TO s9;
 
 \echo ''
-\echo '=== (10) DEBE FALLAR: una organizacion escribe en el catalogo comun ==='
+-- Este bloque decia «DEBE FALLAR: una organizacion escribe en el catalogo comun»
+-- y dejo de ser cierto el 05-09-2026, cuando la migracion 0023 concedio INSERT y
+-- UPDATE a vt_app_runtime para que VT-M13-RF-001 exista en el producto: hasta
+-- entonces el catalogo solo podia nacer dentro de un archivo de test y once de
+-- los trece requisitos del modulo eran inalcanzables.
+--
+-- Quien puede escribirlo es ahora una decision de ROL —`gestor_regional`, que es
+-- el «Product / Fomento Lead» al que ANX-08 asigna RF-001— y eso vive en el
+-- servicio, no en el motor: el rol no llega hasta aqui. Lo comprueban por los dos
+-- lados las pruebas HTTP de financiamiento con las tres personas del seed.
+--
+-- Lo que el motor SI sigue imponiendo, y es lo que se mide aqui, son las tres
+-- cosas que ningun rol puede saltarse.
+\echo '=== (10) DEBE FALLAR: la aplicacion BORRA del catalogo comun ==='
 SAVEPOINT s10;
-INSERT INTO funding_source (name, kind, official_url, verified_on)
-VALUES ('Mi CORFO','estado','https://ejemplo.cl', CURRENT_DATE);
-\echo '     ^ mantener el catalogo es de plataforma (RF-004)'
+DELETE FROM funding_source WHERE name = 'CORFO';
+\echo '     ^ 0023 concede INSERT y UPDATE, nunca DELETE: de una convocatoria'
+\echo '       cuelgan postulaciones, y borrarla se lleva por delante su historia'
 ROLLBACK TO s10;
+
+\echo ''
+\echo '=== (10b) DEBE FALLAR: verificado manana ==='
+SAVEPOINT s10b;
+INSERT INTO funding_source (name, kind, official_url, verified_on)
+VALUES ('Fuente del futuro','estado','https://ejemplo.cl', CURRENT_DATE + 1);
+\echo '     ^ nadie comprobo manana (RF-003)'
+ROLLBACK TO s10b;
+
+\echo ''
+\echo '=== (10c) EL LADO QUE DEBE PASAR: la aplicacion da de alta una fuente ==='
+SAVEPOINT s10c;
+INSERT INTO funding_source (name, kind, official_url, verified_on)
+VALUES ('Fuente recien comprobada','estado','https://ejemplo.cl', CURRENT_DATE);
+\echo '     ^ sin este lado, un permiso retirado de mas se veria igual de verde'
+ROLLBACK TO s10c;
 
 \echo ''
 \echo '=== (11) DEBE FALLAR: una convocatoria sin URL oficial ==='

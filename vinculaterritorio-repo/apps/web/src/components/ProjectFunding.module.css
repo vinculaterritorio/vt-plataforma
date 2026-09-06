@@ -1,0 +1,16 @@
+/**
+ * Financiamiento — lo poco que no reutiliza ChallengeMatching.module.css.
+ *
+ * El bloque de acción va SEPARADO de la lista por una línea: abrir una
+ * postulación no es una acción sobre ninguna de las filas de arriba, y ponerlo
+ * pegado a la última haría creer que sí.
+ */
+
+.bloqueAccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  margin-top: var(--vt-space-lg);
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}

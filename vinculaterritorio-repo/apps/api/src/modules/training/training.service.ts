@@ -59,6 +59,43 @@ const noEncontrado = (que: string): never => {
   throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.`);
 };
 
+/**
+ * Una fecha ISO que además EXISTE. Sin esto, `completed_on = $2::date` con
+ * "ayer" dentro devolvía 500 —«invalid input syntax for type date»— en vez del
+ * 400 que corresponde a un dato mal escrito por quien llama. Y el formato solo
+ * no basta: "2026-02-31" pasa el patrón y no es un día del calendario.
+ */
+const esFecha = (valor: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const [a, m, d] = valor.split("-").map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(a, m - 1, d));
+  return t.getUTCFullYear() === a && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
+
+/**
+ * El control que faltaba (defecto 2). `clusterable` protege a quien REGISTRA la
+ * brecha; esto protege a la organización de la que HABLA el dato.
+ *
+ * Una brecha `empresa` que apunta a otra organización y sale al ecosistema
+ * publica «esa empresa no sabe hacer X» a todo el mundo. La señalada la ve —la
+ * política de lectura del ecosistema se la muestra— y no tiene ninguna ruta para
+ * retirarla, porque la fila no es suya. Es exactamente la información comercial
+ * que 0021 dice proteger, y su dueña no es quien la escribió.
+ *
+ * La CHECK de 0025 lo impone; esto está aquí para que el mensaje diga qué pasa
+ * en vez de salir el nombre de una restricción (B3 §32).
+ */
+const señalaATercero = (
+  scopeType: string,
+  scopeOrganizationId: string | null,
+  propia: string,
+): boolean => scopeType === "empresa" && scopeOrganizationId !== propia;
+
+const NO_SE_DELATA =
+  "Esa brecha habla de otra organización, así que no se publica al ecosistema: " +
+  "quién no sabe hacer qué es información suya, y compartirla la decide ella. " +
+  "Puedes registrarla para uso interno.";
+
 /** RF-001 + RF-002. */
 export const crearBrecha = async (
   tx: Tx,
@@ -95,6 +132,10 @@ export const crearBrecha = async (
         `Una brecha de ${scopeType} se identifica con una etiqueta —el sector o el ` +
           `territorio—, y sólo con ella.`,
       );
+    }
+
+    if (visibility === "ecosistema" && señalaATercero(scopeType, org, ctx.organizationId)) {
+      validacion(NO_SE_DELATA);
     }
 
     const headcount = Number(input.headcount ?? 1);
@@ -146,6 +187,59 @@ export const listarBrechas = async (tx: Tx, ctx: RequestContext): Promise<Row[]>
     ),
   );
 
+/**
+ * RF-002, la mitad que faltaba. La pantalla ordenaba «márcala como del
+ * ecosistema» y no existía ni endpoint ni botón para hacerlo: la única forma era
+ * acertar con la visibilidad al registrarla y, si no, la brecha se quedaba
+ * encerrada para siempre.
+ *
+ * Sólo se sube: aquí no se retira. Retirar una brecha ya compartida tropieza con
+ * que sus agrupaciones son de OTRAS organizaciones y RLS no se las muestra a su
+ * dueña, así que ni puede verlas ni puede decidir qué pasa con ellas. Eso es una
+ * decisión de producto, no un olvido, y está anotada como tal.
+ */
+export const compartirBrecha = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const actual = rows(await t.query(`SELECT * FROM training_gap WHERE id = $1`, [id]))[0];
+    // Ajena: no-encontrado y no «prohibido». Una brecha del ecosistema se ve
+    // desde fuera, y decir «prohibido» confirmaría de quién es.
+    if (!actual || String(actual.organization_id) !== ctx.organizationId) {
+      noEncontrado("Esa brecha");
+    }
+    if (
+      señalaATercero(
+        String(actual!.scope_type),
+        actual!.scope_organization_id == null
+          ? null
+          : String(actual!.scope_organization_id),
+        ctx.organizationId,
+      )
+    ) {
+      validacion(NO_SE_DELATA);
+    }
+    // Ya compartida: no se repite el evento. Auditar dos veces «la compartió»
+    // haría creer que la retiró y la volvió a subir.
+    if (actual!.visibility === "ecosistema") return actual!;
+
+    const fila = rows(
+      await t.query(
+        `UPDATE training_gap SET visibility = 'ecosistema', updated_at = now()
+          WHERE id = $1 RETURNING *`,
+        [id],
+      ),
+    )[0]!;
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingGapShared",
+      subjectType: "training_gap",
+      subjectId: id,
+    });
+    return fila;
+  });
+
 export const crearGrupo = async (
   tx: Tx,
   ctx: RequestContext,
@@ -154,13 +248,19 @@ export const crearGrupo = async (
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
     if (title.length < 3) validacion("El grupo necesita un título.");
-    return rows(
+    const fila = rows(
       await t.query(
         `INSERT INTO training_gap_cluster (organization_id, created_by, title, rationale)
          VALUES ($1, $2, $3, $4) RETURNING *`,
         [ctx.organizationId, ctx.identityId, title, input.rationale ?? null],
       ),
     )[0]!;
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingGapClusterCreated",
+      subjectType: "training_gap_cluster",
+      subjectId: String(fila.id),
+    });
+    return fila;
   });
 
 /**
@@ -207,7 +307,7 @@ export const agruparBrecha = async (
       );
     }
 
-    return rows(
+    const fila = rows(
       await t.query(
         `INSERT INTO training_gap_cluster_member (cluster_id, gap_id)
          VALUES ($1, $2)
@@ -216,6 +316,81 @@ export const agruparBrecha = async (
         [clusterId, gapId],
       ),
     )[0] ?? { cluster_id: clusterId, gap_id: gapId };
+
+    // El detalle lleva IDs y nada más (data/privacidad.md §2.2): el título de la
+    // brecha es de otra organización y no tiene por qué quedar copiado aquí.
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingGapClustered",
+      subjectType: "training_gap_cluster",
+      subjectId: clusterId,
+      detail: { gapId },
+    });
+    return fila;
+  });
+
+/**
+ * Defecto 4: el grupo era de sólo escritura. Devolvía un número de miembros y no
+ * había forma de ver cuáles, así que agrupar mal no tenía vuelta atrás.
+ *
+ * Las brechas se leen a través de RLS, igual que la lista general: si una dejó
+ * de estar disponible, no aparece. El grupo sí es propio y por eso el 404 de
+ * arriba es correcto —el grupo de otra ni se mira—.
+ */
+export const listarMiembros = async (
+  tx: Tx,
+  ctx: RequestContext,
+  clusterId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const grupo = rows(
+      await t.query(`SELECT id FROM training_gap_cluster WHERE id = $1`, [clusterId]),
+    )[0];
+    if (!grupo) noEncontrado("Ese grupo");
+
+    return rows(
+      await t.query(
+        `SELECT g.*, o.legal_name, m.added_at
+           FROM training_gap_cluster_member m
+           JOIN training_gap g ON g.id = m.gap_id
+           JOIN organization o ON o.id = g.organization_id
+          WHERE m.cluster_id = $1
+          ORDER BY m.added_at ASC`,
+        [clusterId],
+      ),
+    );
+  });
+
+/** Defecto 4, la otra mitad: 0021 concedió el DELETE por escrito para esto. */
+export const desagruparBrecha = async (
+  tx: Tx,
+  ctx: RequestContext,
+  clusterId: string,
+  gapId: string,
+): Promise<void> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const grupo = rows(
+      await t.query(`SELECT id FROM training_gap_cluster WHERE id = $1`, [clusterId]),
+    )[0];
+    if (!grupo) noEncontrado("Ese grupo");
+
+    // `RETURNING` y no un DELETE a ciegas: sacar lo que ya no está devolvería
+    // 200 y quien llama creería que deshizo algo.
+    const borrada = rows(
+      await t.query(
+        `DELETE FROM training_gap_cluster_member
+          WHERE cluster_id = $1 AND gap_id = $2
+        RETURNING gap_id`,
+        [clusterId, gapId],
+      ),
+    )[0];
+    if (!borrada) noEncontrado("Esa brecha en este grupo");
+
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingGapUnclustered",
+      subjectType: "training_gap_cluster",
+      subjectId: clusterId,
+      detail: { gapId },
+    });
   });
 
 export const listarGrupos = async (tx: Tx, ctx: RequestContext): Promise<Row[]> =>
@@ -254,7 +429,16 @@ export const crearOferta = async (
       validacion("La fecha de término no puede ser anterior a la de inicio.");
     }
 
-    return rows(
+    for (const [nombre, valor] of [
+      ["de inicio", input.startsOn],
+      ["de término", input.endsOn],
+    ] as const) {
+      if (valor != null && valor !== "" && !esFecha(String(valor))) {
+        validacion(`La fecha ${nombre} no es una fecha (aaaa-mm-dd).`);
+      }
+    }
+
+    const fila = rows(
       await t.query(
         `INSERT INTO training_offer
            (organization_id, created_by, title, description, modality, hours, level,
@@ -275,6 +459,12 @@ export const crearOferta = async (
         ],
       ),
     )[0]!;
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingOfferCreated",
+      subjectType: "training_offer",
+      subjectId: String(fila.id),
+    });
+    return fila;
   });
 
 export const publicarOferta = async (
@@ -290,13 +480,19 @@ export const publicarOferta = async (
     if (actual!.status === "cerrada") {
       throw new DomainError(ErrorCodes.CONFLICT, "Esa oferta está cerrada.");
     }
-    return rows(
+    const fila = rows(
       await t.query(
         `UPDATE training_offer SET status = 'vigente', updated_at = now()
           WHERE id = $1 RETURNING *`,
         [id],
       ),
     )[0]!;
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingOfferPublished",
+      subjectType: "training_offer",
+      subjectId: id,
+    });
+    return fila;
   });
 
 /** RF-004. Lo que la política deja ver: las propias y las vigentes ajenas. */
@@ -343,13 +539,21 @@ export const vincularOfertaConBrecha = async (
     const brecha = rows(await t.query(`SELECT id FROM training_gap WHERE id = $1`, [gapId]))[0];
     if (!brecha) noEncontrado("Esa brecha");
 
-    return rows(
+    const fila = rows(
       await t.query(
         `INSERT INTO training_offer_gap (offer_id, gap_id) VALUES ($1, $2)
          ON CONFLICT (offer_id, gap_id) DO NOTHING RETURNING *`,
         [offerId, gapId],
       ),
     )[0] ?? { offer_id: offerId, gap_id: gapId };
+
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingOfferGapLinked",
+      subjectType: "training_offer",
+      subjectId: offerId,
+      detail: { gapId },
+    });
+    return fila;
   });
 
 /**
@@ -372,7 +576,7 @@ export const inscribir = async (
     const label = String(input.personLabel ?? "").trim();
     if (label.length < 2) validacion("Hace falta a nombre de quién va la inscripción.");
 
-    return rows(
+    const fila = rows(
       await t.query(
         `INSERT INTO training_enrollment
            (offer_id, organization_id, created_by, person_label, person_id)
@@ -381,9 +585,30 @@ export const inscribir = async (
         [offerId, ctx.organizationId, ctx.identityId, label, input.personId ?? null],
       ),
     )[0]!;
+    // Sin `person_label` en el detalle: es una persona identificable y el
+    // detalle sólo lleva IDs y códigos (data/privacidad.md §2.2).
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingEnrollmentCreated",
+      subjectType: "training_enrollment",
+      subjectId: String(fila.id),
+      detail: { offerId },
+    });
+    return fila;
   });
 
-/** RF-008. Finalizar EQUIVALE a decir cómo terminó: la base no admite lo otro. */
+/**
+ * RF-008. Finalizar EQUIVALE a decir cómo terminó: la base no admite lo otro.
+ *
+ * Y se finaliza UNA vez. Antes la segunda llamada respondía 200 igual que la
+ * primera, pisaba `result` y `result_note` y no dejaba evento: la nota original
+ * desaparecía sin que quedara constancia de que había existido. La evidencia no
+ * se corrige encima —lo mismo que `audit_event` append-only o un acta de
+ * reunión—; si de verdad estaba mal, se inscribe otra vez y quedan las dos filas
+ * con sus fechas, que es lo que permite ver que hubo una corrección.
+ *
+ * El 409 de aquí es para que el mensaje se entienda. El control es el disparador
+ * de 0025: sin él, cualquier otro camino a la tabla vuelve a perder la nota.
+ */
 export const finalizarParticipacion = async (
   tx: Tx,
   ctx: RequestContext,
@@ -397,6 +622,14 @@ export const finalizarParticipacion = async (
     if (!actual || String(actual.organization_id) !== ctx.organizationId) {
       noEncontrado("Esa participación");
     }
+    if (actual!.status === "finalizada") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Esa participación ya está finalizada y su resultado no se reescribe. " +
+          "Si el registro estaba mal, inscribe de nuevo a la persona: así quedan las " +
+          "dos anotaciones con sus fechas y se ve que hubo una corrección.",
+      );
+    }
 
     const result = String(input.result ?? "");
     if (!(RESULTADOS as readonly string[]).includes(result)) {
@@ -407,16 +640,30 @@ export const finalizarParticipacion = async (
       );
     }
 
-    return rows(
+    const completedOn = input.completedOn ?? null;
+    if (completedOn !== null && completedOn !== "" && !esFecha(String(completedOn))) {
+      validacion("La fecha de término no es una fecha (aaaa-mm-dd).");
+    }
+
+    const fila = rows(
       await t.query(
         `UPDATE training_enrollment
             SET status = 'finalizada', completed_on = COALESCE($2::date, current_date),
                 result = $3, result_note = $4, updated_at = now()
           WHERE id = $1
         RETURNING *`,
-        [id, input.completedOn ?? null, result, input.note ?? null],
+        [id, completedOn === "" ? null : completedOn, result, input.note ?? null],
       ),
     )[0]!;
+    // `result` es un código cerrado, no texto libre: cabe en el detalle. La nota
+    // no, que la escribe una persona sobre otra.
+    await registrarEvento(t, ctx, {
+      eventType: "TrainingEnrollmentCompleted",
+      subjectType: "training_enrollment",
+      subjectId: id,
+      detail: { result },
+    });
+    return fila;
   });
 
 export const listarParticipaciones = async (

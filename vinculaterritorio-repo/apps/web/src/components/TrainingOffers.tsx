@@ -8,6 +8,16 @@
  * Publicar es sólo de quien creó la oferta: hasta que se publica, nadie fuera de
  * la institución la ve, y eso es correcto —una oferta en borrador todavía puede
  * no tener cupos ni fechas—.
+ *
+ * Dos cosas que el API tenía y esta pantalla no usaba:
+ *
+ *  - RF-004 «buscar oferta formativa existente». El API busca en español con
+ *    `to_tsvector` desde 0021 y aquí no había caja de búsqueda ni se mandaba `q`
+ *    nunca: con dos ofertas da igual, con doscientas el requisito no está.
+ *  - RF-005 «relacionar oferta con brecha». Estaba en la base y en el API, y
+ *    aquí no existía ni la función de servicio. Una oferta que no dice qué
+ *    brecha atiende deja las dos listas sin manera de contrastarse, que es lo
+ *    único que hace útil tenerlas juntas.
  */
 
 'use client';
@@ -21,8 +31,11 @@ import {
   listEnrollments,
   enroll,
   completeEnrollment,
+  listGaps,
+  linkOfferToGap,
   type TrainingOffer,
   type TrainingEnrollment,
+  type TrainingGap,
 } from '@/services/training';
 import {
   trainingModalityLabel,
@@ -47,9 +60,15 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
   const [modalidad, setModalidad] = useState('presencial');
   const [inscribiendo, setInscribiendo] = useState<string | null>(null);
   const [persona, setPersona] = useState('');
+  const [brechas, setBrechas] = useState<TrainingGap[]>([]);
+  const [brechaElegida, setBrechaElegida] = useState<Record<string, string>>({});
+  /** Lo que se escribe, y lo que se ha pedido de verdad: no son lo mismo. */
+  const [busqueda, setBusqueda] = useState('');
+  const [consulta, setConsulta] = useState('');
 
   const recargar = useCallback(async () => {
-    const lista = await listOffers();
+    // RF-004: `q` vacío es «tráelas todas», no «busca la cadena vacía».
+    const lista = await listOffers(consulta === '' ? undefined : consulta);
     setOfertas(lista);
     const pares = await Promise.all(
       // Que no se puedan leer las de una no debe esconder el resto: la lista de
@@ -57,7 +76,10 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
       lista.map(async (o) => [o.id, await listEnrollments(o.id).catch(() => [])] as const),
     );
     setParticipaciones(Object.fromEntries(pares));
-  }, []);
+    // Para RF-005. Si no se pueden leer, la pantalla sigue sirviendo para lo
+    // demás y simplemente no ofrece relacionar.
+    setBrechas(await listGaps().catch(() => []));
+  }, [consulta]);
 
   useEffect(() => {
     (async () => {
@@ -93,6 +115,21 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           {error}
         </div>
       )}
+
+      {/* RF-004. Se busca al pulsar y no a cada tecla: cada búsqueda es una
+          consulta de texto completo sobre la tabla entera. */}
+      <div className={propio.buscador}>
+        <Input
+          id="offer-buscar"
+          label="Buscar en la oferta"
+          size="compact"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+        <Button variant="tertiary" onClick={() => setConsulta(busqueda.trim())}>
+          Buscar
+        </Button>
+      </div>
 
       {ofertas.length === 0 ? (
         <div className={styles.empty}>
@@ -175,6 +212,40 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                     </Button>
                   )}
                 </span>
+
+                {/* RF-005. Sólo en las propias: el API responde no-encontrado
+                    para la oferta de otra, así que ofrecerlo sería enseñar un
+                    camino que no existe. Y sólo si hay brechas: un desplegable
+                    vacío con un botón al lado no lleva a ninguna parte. */}
+                {mia && brechas.length > 0 && (
+                  <span className={propio.formulario}>
+                    <Select
+                      id={`brecha-${o.id}`}
+                      label="Brecha que atiende"
+                      size="compact"
+                      value={brechaElegida[o.id] ?? ''}
+                      onChange={(e) =>
+                        setBrechaElegida((b) => ({ ...b, [o.id]: e.target.value }))
+                      }
+                      options={[
+                        { value: '', label: 'Elige' },
+                        ...brechas.map((g) => ({ value: g.id, label: g.title })),
+                      ]}
+                    />
+                    <Button
+                      variant="tertiary"
+                      disabled={!brechaElegida[o.id]}
+                      onClick={() =>
+                        accion(async () => {
+                          await linkOfferToGap(o.id, brechaElegida[o.id]!);
+                          setBrechaElegida((b) => ({ ...b, [o.id]: '' }));
+                        })
+                      }
+                    >
+                      Relacionar
+                    </Button>
+                  </span>
+                )}
 
                 {inscribiendo === o.id && (
                   <span className={propio.formulario}>

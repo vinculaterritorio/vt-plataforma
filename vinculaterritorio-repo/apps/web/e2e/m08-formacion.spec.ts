@@ -208,4 +208,152 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
       yaFinalizada.getByRole("button", { name: "Finalizar" }),
     ).toHaveCount(0);
   });
+  test("marcar como del ecosistema, mirar el grupo y sacar de él", async ({
+    page,
+    context,
+  }) => {
+    // Los tres agujeros que hacían de esta pantalla un callejón: la instrucción
+    // «márcala como del ecosistema» sin botón, el grupo de sólo escritura, y
+    // «1 personas» en todas las brechas porque nunca se podía poner el número.
+    const m = marca();
+    await abrirFormacion(page, context);
+
+    const grupo = `${m} grupo`;
+    await page.locator("#grupo-titulo").fill(grupo);
+    await page.getByRole("button", { name: "Crear grupo" }).click();
+    const destino = page.locator("#grupo-destino");
+    await expect(destino.locator("option", { hasText: grupo })).toHaveCount(1);
+    await destino.selectOption({ label: `${grupo} (0)` });
+    await expect(page.getByText("Este grupo todavía no tiene brechas dentro.")).toBeVisible();
+
+    // Nace interna y con 9 personas: el número lo pone quien registra.
+    const titulo = `${m} interna que se comparte`;
+    await page.locator("#gap-titulo").fill(titulo);
+    await page.locator("#gap-ambito").selectOption("sector");
+    await page.locator("#gap-etiqueta").fill("M08X Agroindustria");
+    await page.locator("#gap-headcount").fill("9");
+    await page.locator("#gap-compartir").selectOption("institucional");
+    await page.getByRole("button", { name: "Registrar brecha" }).click();
+
+    const fila = page.locator('li[data-testid^="gap-"]').filter({ hasText: titulo });
+    await expect(fila).toHaveCount(1);
+    await expect(fila.getByText("9 personas")).toBeVisible();
+    await expect(fila.getByText("Interna", { exact: true })).toBeVisible();
+    await expect(fila.getByRole("button", { name: "Agrupar" })).toHaveCount(0);
+
+    // --- el botón que la instrucción llevaba pidiendo ----------------------
+    await fila.getByRole("button", { name: "Marcar como del ecosistema" }).click();
+    await expect(fila.getByText("Del ecosistema", { exact: true })).toBeVisible();
+    await expect(
+      fila.getByRole("button", { name: "Marcar como del ecosistema" }),
+    ).toHaveCount(0);
+
+    // --- y ahora el grupo se puede mirar y deshacer ------------------------
+    await fila.getByRole("button", { name: "Agrupar" }).click();
+    const miembro = page.locator('li[data-testid^="member-"]').filter({ hasText: titulo });
+    await expect(miembro).toHaveCount(1);
+
+    await miembro.getByRole("button", { name: "Sacar del grupo" }).click();
+    await expect(page.locator('li[data-testid^="member-"]')).toHaveCount(0);
+    await expect(page.getByText("Este grupo todavía no tiene brechas dentro.")).toBeVisible();
+  });
+
+  test("una brecha que señala a otra organización no sale al ecosistema", async ({
+    page,
+    context,
+  }) => {
+    // `clusterable` protege a quien registra. Esto protege a la organización de
+    // la que HABLA el dato, que es la que no tenía voz: la veía publicada y no
+    // podía retirarla.
+    const m = marca();
+    await abrirFormacion(page, context);
+    const api = context.request;
+    const AGRICOLA = "00000000-0000-4000-8000-000000000004";
+
+    const delatando = await api.post(`${API}/gaps`, {
+      data: {
+        title: `${m} delatando a un tercero`,
+        scopeType: "empresa",
+        scopeOrganizationId: AGRICOLA,
+        visibility: "ecosistema",
+      },
+    });
+    expect(delatando.status()).toBe(400);
+
+    // Puertas adentro se sigue registrando; lo que no se puede es publicarla.
+    const adentro = await api.post(`${API}/gaps`, {
+      data: {
+        title: `${m} sobre un tercero`,
+        scopeType: "empresa",
+        scopeOrganizationId: AGRICOLA,
+        visibility: "institucional",
+      },
+    });
+    expect(adentro.status()).toBe(201);
+    const id = (await adentro.json()).id as string;
+    expect((await api.post(`${API}/gaps/${id}/actions/share`, { data: {} })).status()).toBe(400);
+
+    await page.reload();
+    await expect(page.getByText("Cargando brechas")).toHaveCount(0);
+    const fila = page.locator('li[data-testid^="gap-"]').filter({
+      hasText: `${m} sobre un tercero`,
+    });
+    await expect(fila).toHaveCount(1);
+    await expect(fila.getByText(/habla de otra organización/)).toBeVisible();
+    await expect(
+      fila.getByRole("button", { name: "Marcar como del ecosistema" }),
+    ).toHaveCount(0);
+  });
+
+  test("buscar la oferta y relacionarla con la brecha que atiende", async ({
+    page,
+    context,
+  }) => {
+    // RF-004 y RF-005 estaban enteros en el API y sin una sola forma de usarlos
+    // desde la pantalla.
+    const m = marca();
+    await abrirFormacion(page, context);
+
+    const brecha = `${m} brecha que atiende`;
+    await page.locator("#gap-titulo").fill(brecha);
+    await page.locator("#gap-ambito").selectOption("sector");
+    await page.locator("#gap-etiqueta").fill("M08X Agroindustria");
+    await page.getByRole("button", { name: "Registrar brecha" }).click();
+    await expect(
+      page.locator('li[data-testid^="gap-"]').filter({ hasText: brecha }),
+    ).toHaveCount(1);
+    // Sin número puesto es UNA, y en singular: decía «1 personas» en todas.
+    await expect(
+      page.locator('li[data-testid^="gap-"]').filter({ hasText: brecha }),
+    ).toContainText(/· 1 persona(?!s)/);
+
+    const titulo = `${m} oferta buscable`;
+    await page.locator("#offer-titulo").fill(titulo);
+    await page.getByRole("button", { name: "Crear", exact: true }).click();
+    const fila = page.locator('li[data-testid^="offer-"]').filter({ hasText: titulo });
+    await expect(fila).toHaveCount(1);
+
+    // --- RF-005 ------------------------------------------------------------
+    const idOferta = (await fila.getAttribute("data-testid"))!.replace("offer-", "");
+    await fila.locator(`#brecha-${idOferta}`).selectOption({ label: brecha });
+    await fila.getByRole("button", { name: "Relacionar" }).click();
+    // El vínculo no tiene lista propia todavía, así que la señal de que el API
+    // lo aceptó es que el desplegable se vacía: sólo se limpia si no hubo error.
+    // (No vale mirar `getByRole("alert")`: el layout ya trae una región viva
+    // vacía con ese rol y la comprobación pasaría o fallaría por otra cosa.)
+    await expect(fila.locator(`#brecha-${idOferta}`)).toHaveValue("");
+
+    // --- RF-004: la caja de búsqueda manda q -------------------------------
+    await page.locator("#offer-buscar").fill(titulo);
+    await page.getByRole("button", { name: "Buscar", exact: true }).click();
+    await expect(page.locator('li[data-testid^="offer-"]')).toHaveCount(1);
+    await expect(
+      page.locator('li[data-testid^="offer-"]').filter({ hasText: titulo }),
+    ).toHaveCount(1);
+
+    // Y vaciarla devuelve la lista entera: sin esto, el filtro se queda pegado.
+    await page.locator("#offer-buscar").fill("");
+    await page.getByRole("button", { name: "Buscar", exact: true }).click();
+    await expect(page.locator('li[data-testid^="offer-"]').first()).toBeVisible();
+  });
 });

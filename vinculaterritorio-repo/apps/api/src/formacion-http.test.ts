@@ -15,6 +15,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -43,17 +44,29 @@ interface Participacion {
   id: string;
   status: string;
   result: string | null;
+  resultNote: string | null;
+  completedOn: string | null;
 }
 
 describe("M08: formación continua por HTTP", () => {
   let app: INestApplication;
   let baseUrl: string;
-  let migrador: Pool;
+  let migrador: MigradorConTenant;
+  /**
+   * Conexión con el rol de la aplicación, para preguntarle a la base cosas que
+   * el API no expone: si un control lo impone el motor o sólo el servicio, por
+   * HTTP se ve idéntico.
+   */
+  let runtime: Pool;
   let compartida = "";
   let reservada = "";
   let grupo = "";
   let oferta = "";
   let participacion = "";
+  let delatora = "";
+  let porCompartir = "";
+  /** Para acotar la auditoría a esta corrida: `audit_event` es append-only. */
+  let arrancoEn = "";
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -72,7 +85,9 @@ describe("M08: formación continua por HTTP", () => {
     await app.init();
     await app.listen(0);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
-    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+    runtime = new Pool({ connectionString: process.env.DATABASE_URL!, max: 1 });
+    arrancoEn = new Date().toISOString();
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_AGRICOLA, {
@@ -90,6 +105,12 @@ describe("M08: formación continua por HTTP", () => {
   afterAll(async () => {
     // En orden de dependencia: los vínculos primero. Borrar de golpe deja el
     // archivo en rojo con todos los tests en verde, que ya pasó aquí.
+    //
+    // Y con el tenant puesto. Antes esto era un `Pool` pelado como vt_migrator,
+    // que NO es superusuario y sí está sujeto a FORCE ROW LEVEL SECURITY: sin
+    // `vt.organization_id`, `organization_id = vt_current_org()` es NULL y no
+    // borraba ni una fila. Se vio contando antes y después de dos corridas
+    // seguidas: 3 brechas, 6 brechas. Los ocho tests en verde las dos veces.
     await migrador.query(`DELETE FROM training_gap_cluster_member WHERE cluster_id IN (
       SELECT id FROM training_gap_cluster WHERE organization_id = $1)`, [ORG_UNACH]);
     await migrador.query(`DELETE FROM training_gap_cluster WHERE organization_id = $1`, [
@@ -101,12 +122,38 @@ describe("M08: formación continua por HTTP", () => {
       ORG_UNACH,
     ]);
     await migrador.query(`DELETE FROM training_offer WHERE organization_id = $1`, [ORG_UNACH]);
-    await migrador.query(`DELETE FROM training_gap WHERE organization_id = ANY($1)`, [
-      [ORG_AGRICOLA_LAS_VEGAS, ORG_UNACH],
-    ]);
+    await migrador.query(`DELETE FROM training_gap WHERE organization_id = $1`, [ORG_UNACH]);
+    await migrador.comoOrg(
+      ORG_AGRICOLA_LAS_VEGAS,
+      `DELETE FROM training_gap WHERE organization_id = $1`,
+      [ORG_AGRICOLA_LAS_VEGAS],
+    );
+
+    // Y se comprueba que borró. Una limpieza que no limpia se ve igual que una
+    // que sí: en verde. Cada consulta va con SU tenant —sin tenant el conteo
+    // daría cero siempre y este control no controlaría nada—.
+    const quedan: string[] = [];
+    for (const tabla of [
+      "training_gap_cluster_member",
+      "training_gap_cluster",
+      "training_offer_gap",
+      "training_enrollment",
+      "training_offer",
+      "training_gap",
+    ]) {
+      for (const org of [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS]) {
+        const r = await migrador.comoOrg(org, `SELECT count(*)::int AS n FROM ${tabla}`);
+        const n = (r.rows[0] as { n: number }).n;
+        if (n > 0) quedan.push(`${tabla} (${org}): ${n}`);
+      }
+    }
     await migrador.end();
+    await runtime.end();
     await app.close();
     await closePool();
+    if (quedan.length > 0) {
+      throw new Error(`la limpieza no limpió: ${quedan.join(", ")}`);
+    }
   });
 
   it("una brecha tiene UN ámbito, no dos (RF-002)", async () => {
@@ -278,5 +325,242 @@ describe("M08: formación continua por HTTP", () => {
 
     const ajena = await pedir(`/training/offers/${oferta}/enrollments`, SID_AGRICOLA);
     expect(((await ajena.json()) as unknown[]).length).toBe(0);
+  });
+
+  // ------------------------------------------------------------------ defecto 1
+  it("un resultado ya registrado no se reescribe (RF-008)", async () => {
+    // Antes respondía 200 las dos veces, la nota de la primera desaparecía y no
+    // quedaba evento de que hubiera existido.
+    const otraVez = await pedir(
+      `/training/enrollments/${participacion}/actions/complete`,
+      SID_UNACH,
+      {
+        method: "POST",
+        body: JSON.stringify({ result: "reprobada", note: "me confundí de persona" }),
+      },
+    );
+    expect(otraVez.status).toBe(409);
+
+    const lista = await pedir(`/training/offers/${oferta}/enrollments`, SID_UNACH);
+    const p = ((await lista.json()) as Participacion[]).find((x) => x.id === participacion);
+    expect(p?.result).toBe("aprobada");
+    expect(p?.resultNote).toBe(null);
+  });
+
+  it("y lo impone el motor: el UPDATE directo sobre una finalizada revienta", async () => {
+    // El 409 de arriba lo da el servicio comprobando antes, y eso es cortesía.
+    // Sin este test, quitar el disparador dejaba el anterior en verde y
+    // cualquier otro camino a la tabla volvía a perder la nota en silencio.
+    const cliente = await runtime.connect();
+    try {
+      await cliente.query("BEGIN");
+      await cliente.query("SELECT set_config('vt.organization_id', $1, true)", [ORG_UNACH]);
+      await expect(
+        cliente.query(`UPDATE training_enrollment SET result = 'reprobada' WHERE id = $1`, [
+          participacion,
+        ]),
+      ).rejects.toThrow(/finalizada/i);
+    } finally {
+      await cliente.query("ROLLBACK").catch(() => undefined);
+      cliente.release();
+    }
+  });
+
+  // ------------------------------------------------------------------ defecto 5
+  it("una fecha de término ilegible es 400, no 500", async () => {
+    const i = await pedir(`/training/offers/${oferta}/enrollments`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ personLabel: "Beto Díaz" }),
+    });
+    const p = (await i.json()) as Participacion;
+
+    const ilegible = await pedir(`/training/enrollments/${p.id}/actions/complete`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ result: "aprobada", completedOn: "ayer" }),
+    });
+    expect(ilegible.status).toBe(400);
+
+    // 32 de enero parsea como texto y no como fecha: el formato solo no basta.
+    const imposible = await pedir(`/training/enrollments/${p.id}/actions/complete`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ result: "aprobada", completedOn: "2026-02-31" }),
+    });
+    expect(imposible.status).toBe(400);
+
+    // El lado que debe pasar: sin él, esto se cumpliría rechazando toda fecha.
+    const buena = await pedir(`/training/enrollments/${p.id}/actions/complete`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ result: "aprobada", completedOn: "2026-09-01" }),
+    });
+    expect(buena.status).toBe(200);
+    const guardada = await migrador.query(
+      `SELECT completed_on::text AS d FROM training_enrollment WHERE id = $1`,
+      [p.id],
+    );
+    expect((guardada.rows[0] as { d: string }).d).toBe("2026-09-01");
+  });
+
+  // ------------------------------------------------------------------ defecto 2
+  it("no se publica al ecosistema una brecha que señala a OTRA organización", async () => {
+    // `clusterable` protege a quien registra la brecha. Esto protege a la
+    // organización de la que HABLA el dato, que es la que no tenía voz.
+    const delatando = await pedir("/training/gaps", SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Agrícola Las Vegas no sabe hacer trazabilidad",
+        scopeType: "empresa",
+        scopeOrganizationId: ORG_AGRICOLA_LAS_VEGAS,
+        visibility: "ecosistema",
+      }),
+    });
+    expect(delatando.status).toBe(400);
+
+    // Registrarla puertas adentro se sigue pudiendo: el problema es publicarla.
+    const adentro = await pedir("/training/gaps", SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Agrícola Las Vegas no sabe hacer trazabilidad",
+        scopeType: "empresa",
+        scopeOrganizationId: ORG_AGRICOLA_LAS_VEGAS,
+        visibility: "institucional",
+      }),
+    });
+    expect(adentro.status).toBe(201);
+    delatora = ((await adentro.json()) as Brecha).id;
+
+    // Y tampoco se llega al ecosistema por la puerta de «compartir».
+    const compartir = await pedir(`/training/gaps/${delatora}/actions/share`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(compartir.status).toBe(400);
+
+    // La señalada no la ve, porque se quedó dentro.
+    const desdeLaSenalada = await pedir("/training/gaps", SID_AGRICOLA);
+    const suyas = (await desdeLaSenalada.json()) as { id: string }[];
+    expect(suyas.some((g) => g.id === delatora)).toBe(false);
+  });
+
+  it("y lo impone el motor: el UPDATE directo a ecosistema revienta", async () => {
+    const cliente = await runtime.connect();
+    try {
+      await cliente.query("BEGIN");
+      await cliente.query("SELECT set_config('vt.organization_id', $1, true)", [ORG_UNACH]);
+      await expect(
+        cliente.query(`UPDATE training_gap SET visibility = 'ecosistema' WHERE id = $1`, [
+          delatora,
+        ]),
+      ).rejects.toThrow(/training_gap_ecosistema_no_senala_a_terceros/);
+    } finally {
+      await cliente.query("ROLLBACK").catch(() => undefined);
+      cliente.release();
+    }
+  });
+
+  // ------------------------------------------------------------------ defecto 3
+  it("marcar una brecha como del ecosistema existe de verdad (RF-002)", async () => {
+    // La pantalla lo ordenaba —«hay que marcarla como del ecosistema»— y no
+    // había ni endpoint ni botón que lo hiciera.
+    const nueva = await pedir("/training/gaps", SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Analítica de datos para equipos de vinculación",
+        scopeType: "territorio",
+        scopeLabel: "Ñuble",
+        headcount: 7,
+        visibility: "institucional",
+      }),
+    });
+    expect(nueva.status).toBe(201);
+    const antes = (await nueva.json()) as Brecha;
+    expect(antes.clusterable).toBe(false);
+    porCompartir = antes.id;
+
+    const res = await pedir(`/training/gaps/${porCompartir}/actions/share`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Brecha).clusterable).toBe(true);
+
+    // El lado que debe fallar: compartir la de otra no se puede, y no se le
+    // dice que existe.
+    const ajena = await pedir(`/training/gaps/${porCompartir}/actions/share`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(ajena.status).toBe(404);
+  });
+
+  // ------------------------------------------------------------------ defecto 4
+  it("el grupo se puede mirar y se puede deshacer (RF-003)", async () => {
+    // Antes devolvía un número y nada más: agrupar mal no tenía vuelta atrás,
+    // aunque 0021 concedió el DELETE por escrito justo para eso.
+    const dentro = await pedir(`/training/clusters/${grupo}/members`, SID_UNACH);
+    expect(dentro.status).toBe(200);
+    const miembros = (await dentro.json()) as { id: string; title: string }[];
+    expect(miembros.map((m) => m.id)).toContain(compartida);
+
+    const fuera = await pedir(`/training/clusters/${grupo}/members/${compartida}`, SID_UNACH, {
+      method: "DELETE",
+    });
+    expect(fuera.status).toBe(200);
+
+    const despues = await pedir(`/training/clusters/${grupo}/members`, SID_UNACH);
+    expect(((await despues.json()) as unknown[]).length).toBe(0);
+
+    // Sacar lo que ya no está no es un éxito silencioso.
+    const otraVez = await pedir(
+      `/training/clusters/${grupo}/members/${compartida}`,
+      SID_UNACH,
+      { method: "DELETE" },
+    );
+    expect(otraVez.status).toBe(404);
+
+    // Y el grupo de otra ni se mira ni se toca.
+    const espiando = await pedir(`/training/clusters/${grupo}/members`, SID_AGRICOLA);
+    expect(espiando.status).toBe(404);
+    const metiendoMano = await pedir(
+      `/training/clusters/${grupo}/members/${reservada}`,
+      SID_AGRICOLA,
+      { method: "DELETE" },
+    );
+    expect(metiendoMano.status).toBe(404);
+  });
+
+  // ------------------------------------------------------------------ defecto 9
+  it("cada operación del módulo deja rastro, no sólo registrar la brecha", async () => {
+    // De las ocho operaciones sólo `crearBrecha` auditaba. Por eso el defecto 1
+    // era además invisible: la nota se perdía y no había dónde mirarlo.
+    const r = await migrador.query(
+      `SELECT DISTINCT event_type FROM audit_event
+        WHERE occurred_at >= $1::timestamptz AND event_type LIKE 'Training%'`,
+      [arrancoEn],
+    );
+    const vistos = new Set(r.rows.map((f) => (f as { event_type: string }).event_type));
+    for (const esperado of [
+      "TrainingGapRegistered",
+      "TrainingGapShared",
+      "TrainingGapClusterCreated",
+      "TrainingGapClustered",
+      "TrainingGapUnclustered",
+      "TrainingOfferCreated",
+      "TrainingOfferPublished",
+      "TrainingOfferGapLinked",
+      "TrainingEnrollmentCreated",
+      "TrainingEnrollmentCompleted",
+    ]) {
+      expect([...vistos], `falta el evento ${esperado}`).toContain(esperado);
+    }
+
+    // El lado que debe fallar: lo rechazado no deja evento. Compartir la brecha
+    // delatora se rechazó, y auditarla igual diría que ocurrió algo que no
+    // ocurrió.
+    const rechazado = await migrador.query(
+      `SELECT count(*)::int AS n FROM audit_event
+        WHERE event_type = 'TrainingGapShared' AND subject_id = $1`,
+      [delatora],
+    );
+    expect((rechazado.rows[0] as { n: number }).n).toBe(0);
   });
 });

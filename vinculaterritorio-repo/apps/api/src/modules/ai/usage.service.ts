@@ -1,6 +1,6 @@
 /**
  * Registro de uso de IA — M12, RF-004 y RF-005.
- * DDL: db/migrations/0022_registro_de_ia.sql.
+ * DDL: db/migrations/0022_registro_de_ia.sql y 0024_catalogo_de_agentes.sql.
  *
  * Proveedor y modelo ya se anotaban en el historial de auditoría. El consumo no,
  * y sin él el registro no sirve para lo único que sirve un registro de consumo:
@@ -15,14 +15,29 @@
  *  - **No falla la petición si el registro falla.** Que no se pueda anotar el
  *    gasto no es razón para negarle la ayuda a quien la pidió. Se avisa por
  *    consola y se sigue: el registro es importante, la persona lo es más.
+ *
+ * Eso segundo dejó de ser teórico con la migración 0024: `purpose` y
+ * `agent_code` están atados al catálogo de ANX-09, así que un código no
+ * catalogado hace fallar el INSERT y esa fila se pierde. Es el precio elegido —
+ * mejor perder la anotación que guardar para siempre un código que no existe en
+ * una tabla que no admite UPDATE.
  */
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import type { ConsumoDelModelo } from "./ai.port";
+import type { CodigoDeAgente } from "./agentes.catalogo";
 
 export interface InteraccionDeIa {
-  /** Qué función pidió la ayuda. Código estable, nunca texto libre (RF-003). */
-  purpose: string;
+  /**
+   * Qué función pidió la ayuda (RF-003). Ya no es texto libre: es el código de
+   * agente de ANX-09, y el tipo lo impone antes de compilar igual que el CHECK
+   * lo impone antes de escribir.
+   */
+  purpose: CodigoDeAgente;
+  /** El mismo código, con clave foránea al catálogo. Ver la migración 0024. */
+  agentCode?: CodigoDeAgente | null;
+  /** Con qué versión de prompt corrió el agente. NULL = el agente no la declara. */
+  promptVersion?: string | null;
   subjectType: string;
   subjectId?: string | null;
   provider: string;
@@ -40,13 +55,16 @@ export const registrarInteraccion = async (
   withTenantContext(tx, ctx, async (t) => {
     await t.query(
       `INSERT INTO ai_interaction
-         (organization_id, requested_by, purpose, subject_type, subject_id,
+         (organization_id, requested_by, purpose, agent_code, prompt_version,
+          subject_type, subject_id,
           provider, model, outcome, prompt_tokens, output_tokens, total_tokens, latency_ms)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         ctx.organizationId,
         ctx.identityId,
         i.purpose,
+        i.agentCode ?? null,
+        i.promptVersion ?? null,
         i.subjectType,
         i.subjectId ?? null,
         i.provider,
@@ -62,19 +80,27 @@ export const registrarInteraccion = async (
     );
   });
 
-/** Lo que gastó esta organización. RLS ya decidió que es sólo la suya. */
+/**
+ * Lo que gastó esta organización. RLS ya decidió que es sólo la suya.
+ *
+ * Se agrupa también por agente (RF-003 + RF-005): «cuánto cuesta la IA» no es
+ * una pregunta útil si no se puede partir por función. Las filas anteriores a
+ * la migración 0024 tienen `agent_code` NULL y salen agrupadas ahí, en vez de
+ * atribuirse a un agente que en su momento no existía.
+ */
 export const listarInteracciones = async (
   tx: Tx,
   ctx: RequestContext,
 ): Promise<Record<string, unknown>[]> =>
   withTenantContext(tx, ctx, async (t) => {
     const r = await t.query(
-      `SELECT provider, model, outcome,
+      `SELECT agent_code, provider, model, outcome,
               count(*)::int                  AS llamadas,
               sum(total_tokens)::bigint      AS tokens,
+              sum(latency_ms)::bigint        AS latencia_total_ms,
               max(created_at)                AS ultima
          FROM ai_interaction
-        GROUP BY provider, model, outcome
+        GROUP BY agent_code, provider, model, outcome
         ORDER BY max(created_at) DESC`,
     );
     return Array.isArray(r) ? (r as Record<string, unknown>[]) : [];

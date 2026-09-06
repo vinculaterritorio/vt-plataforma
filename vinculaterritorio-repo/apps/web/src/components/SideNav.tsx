@@ -54,6 +54,14 @@ export function SideNav({
             match: (p: string) => p.startsWith('/agreements'),
           },
           {
+            // El catalogo lo CONSULTAN todas las organizaciones; solo la
+            // Secretaria Tecnica ve los formularios de alta, y eso lo decide la
+            // propia pantalla. Aqui no va condicion de rol, solo contexto.
+            href: '/funding',
+            label: 'Financiamiento',
+            match: (p: string) => p.startsWith('/funding'),
+          },
+          {
             href: '/internships',
             label: 'Prácticas y tesis',
             match: (p: string) => p.startsWith('/internships'),

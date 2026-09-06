@@ -15,6 +15,7 @@
 
 import { apiClient } from "./api";
 
+
 export interface Agreement {
   id: string;
   title: string;
@@ -47,6 +48,12 @@ export function listExpiring(days?: number): Promise<Agreement[]> {
   );
 }
 
+/**
+ * RF-001. `summary` y `signedOn` viajan desde que existen: el API los aceptaba
+ * y el formulario mandaba solo titulo y tipo, asi que un convenio registrado
+ * desde la pantalla no podia decir NUNCA cuando se firmo —y volver a ponerlo
+ * despues no se podia, porque no hay edicion—.
+ */
 export function createAgreement(input: {
   title: string;
   kind?: string;
@@ -87,6 +94,71 @@ export function addParty(
   });
 }
 
+export interface AgreementProject {
+  projectId: string;
+  title: string;
+  status: string;
+  linkedAt: string;
+}
+
+/** RF-005. Ver lo que ampara el convenio, no solo relacionarlo a ciegas. */
+export function listProjects(id: string): Promise<AgreementProject[]> {
+  return apiClient.get<AgreementProject[]>(`/agreements/${id}/projects`);
+}
+
 export function linkProject(id: string, projectId: string): Promise<{ ok: boolean }> {
   return apiClient.post<{ ok: boolean }>(`/agreements/${id}/projects`, { projectId });
+}
+
+/**
+ * Desligar SI existe, y borrar el convenio no: relacionar un proyecto por error
+ * y no poder deshacerlo dejaria una relacion falsa para siempre, y ahi no hay
+ * nada firmado que proteger.
+ */
+export function unlinkProject(id: string, projectId: string): Promise<{ ok: boolean }> {
+  return apiClient.delete<{ ok: boolean }>(`/agreements/${id}/projects/${projectId}`);
+}
+
+/**
+ * RF-004. No hay reemplazo ni borrado: `file_asset` es append-only y el orden de
+ * carga ES el historial de versiones (0017). La lista llega de la mas antigua a
+ * la mas nueva, asi que la ultima de la lista es la vigente.
+ */
+export interface AgreementDocument {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export function listDocuments(id: string): Promise<AgreementDocument[]> {
+  return apiClient.get<AgreementDocument[]>(`/agreements/${id}/documents`);
+}
+
+export function attachDocument(id: string, file: File): Promise<AgreementDocument> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiClient.postForm<AgreementDocument>(`/agreements/${id}/documents`, form);
+}
+
+/**
+ * La descarga pasa por `fetch` y no por un enlace directo: el endpoint exige la
+ * cookie de sesion y responde con `Content-Disposition`, asi que un `<a href>` a
+ * pelo abriria la ruta sin credenciales en algunos navegadores.
+ */
+export async function downloadDocument(id: string, doc: AgreementDocument): Promise<void> {
+  const res = await fetch(`/api/v1/agreements/${id}/documents/${doc.id}/content`, {
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throw new Error("No se pudo descargar el documento. Revisa tu conexion e intentalo de nuevo.");
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = doc.fileName;
+  a.click();
+  URL.revokeObjectURL(url);
 }

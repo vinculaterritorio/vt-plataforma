@@ -3,9 +3,13 @@
  *
  * M12 no tiene pantalla propia: se usa desde el detalle de una necesidad, con el
  * botón «Ayúdame a estructurar». Por eso todo lo que se mide aquí se dispara
- * desde el navegador y se comprueba en PostgreSQL, que es el único sitio donde
- * el registro de consumo existe: no hay endpoint que lo lea (`listarInteracciones`
- * está exportado y nadie lo llama) ni pantalla que lo muestre.
+ * desde el navegador y se comprueba en PostgreSQL, que es donde el registro de
+ * consumo vive. Desde VT-M12-RF-005 ya hay endpoint que lo lee
+ * (`GET /needs/ai/usage`), pero no pantalla que lo muestre: la comprobación
+ * sigue haciéndose contra la base, que es el oráculo externo.
+ *
+ * OJO: desde la migración 0024 esta suite necesita la tabla `ai_agent` en la
+ * base contra la que corre (`vt_dev`). Sin ella, pedir ayuda responde 503.
  *
  * Qué se comprueba, y por los dos lados en cada caso:
  *
@@ -198,12 +202,18 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
               || '|' || coalesce(latency_ms::text,'SIN LATENCIA')
               || '|' || organization_id::text || '|' || coalesce(requested_by::text,'SIN QUIEN')
               || '|' || coalesce(total_tokens::text,'NULL')
+              || '|' || coalesce(agent_code,'SIN AGENTE')
+              || '|' || coalesce(prompt_version,'SIN VERSION')
          from ai_interaction where subject_id = ${lit(necesidad.id)};`,
     );
-    const [proposito, proveedor, modelo, desenlace, latencia, org, quien, tokens] =
+    const [proposito, proveedor, modelo, desenlace, latencia, org, quien, tokens, agente, prompt] =
       fila.split("|");
 
-    expect(proposito).toBe("estructurar_necesidad");
+    // RF-003 (migración 0024): el código del agente de ANX-09, no un literal
+    // inventado aquí. `agent_code` lleva clave foránea a `ai_agent`.
+    expect(proposito).toBe("AI-01");
+    expect(agente).toBe("AI-01");
+    expect(prompt).toBe("v1");
     expect(proveedor).toBe("mock");
     expect(modelo).toBe("fijo");
     expect(desenlace).toBe("ok");
@@ -343,6 +353,24 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     expect(registroConEntorno({ AI_KILL_SWITCH: undefined })).toBe("ENCENDIDA mock/fijo");
     // Y apagarlo explícitamente tampoco corta.
     expect(registroConEntorno({ AI_KILL_SWITCH: "false" })).toBe("ENCENDIDA mock/fijo");
+  });
+
+  test("el kill switch entiende lo que su dueño escribe, no sólo la palabra 'true'", () => {
+    // Éstas tres dejaban la IA ENCENDIDA y nadie avisaba: quien las escribió se
+    // fue creyendo que la había apagado. Un interruptor de seguridad que falla
+    // ABIERTO ante un valor que su dueño creía válido no es un interruptor.
+    for (const valor of ["1", "TRUE", "yes", "si", "on", " true "]) {
+      expect(
+        registroConEntorno({ AI_KILL_SWITCH: valor }),
+        `AI_KILL_SWITCH="${valor}" dejó la IA encendida`,
+      ).toBe("CORTADA AiNoDisponible");
+    }
+    // Y el otro lado: lo que significa «no» sigue significando «no».
+    for (const valor of ["0", "no", "off", ""]) {
+      expect(registroConEntorno({ AI_KILL_SWITCH: valor })).toBe("ENCENDIDA mock/fijo");
+    }
+    // Un valor que nadie sabe leer falla CERRADO: se corta y se dice por qué.
+    expect(registroConEntorno({ AI_KILL_SWITCH: "quizás" })).toBe("CORTADA AiNoDisponible");
   });
 
   test("los permisos llegan a la herramienta: necesidad ajena, 404 y sin consumo", async ({

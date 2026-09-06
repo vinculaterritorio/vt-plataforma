@@ -29,10 +29,16 @@ import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion, hayBaseDeDatos } from "../db/pool";
 import {
+  AGENTE_ESTRUCTURACION,
   AiNoDisponible,
-  obtenerAsistente,
+  AgenteNoConfigurado,
+  cacheDeAgentes,
+  listarInteracciones,
+  obtenerAgente,
+  obtenerAsistentePara,
   registrarInteraccion,
   type AdjuntoDeEstructuracion,
+  type AgenteConfigurado,
 } from "../modules/ai";
 import { RequirePolicy } from "../guards/policy.guard";
 import {
@@ -104,6 +110,31 @@ const AI_ATTACHMENTS_MAX_BYTES = 2_000_000;
 const TEXT_MIMES = new Set(["text/plain", "text/markdown"]);
 const INLINE_MIMES = new Set(["application/pdf", "image/png", "image/jpeg"]);
 
+/**
+ * ¿Se acepta la cabecera que finge una caída de la IA?
+ *
+ * `x-demo-ia-caida: 1` existe para enseñar el camino degradado en una demo. El
+ * problema es que la ruta de producción la escuchaba igual: cualquiera con
+ * sesión podía meter caídas inventadas —fila `outcome='no_disponible'`, evento
+ * `AiAssistanceUnavailable`— en dos registros que NO admiten UPDATE ni DELETE
+ * (0022, VT-SEC-AUD-001). Un registro de incidentes al que un usuario puede
+ * añadirle incidentes falsos deja de servir para lo que existe.
+ *
+ * Se lee `NODE_ENV` en cada petición y no al arrancar: así una prueba puede
+ * comprobar los dos lados sin levantar dos procesos.
+ */
+export function caidaSimuladaPedida(req: Request): boolean {
+  if (req.headers["x-demo-ia-caida"] !== "1") return false;
+  if (process.env.NODE_ENV === "production") {
+    console.warn(
+      "[ia] Alguien mandó x-demo-ia-caida en producción. Se ignora: el registro " +
+        "de consumo no admite caídas inventadas.",
+    );
+    return false;
+  }
+  return true;
+}
+
 /** GD-1b: puerto de IA sin fileName (puede ser PII — no va a Gemini ni a audit). */
 function comoAdjuntos(docs: FileAssetWithContent[]): AdjuntoDeEstructuracion[] {
   return docs.map((d) => {
@@ -158,6 +189,46 @@ export class NeedsController {
     return comoNecesidad(fila);
   }
 
+  /**
+   * VT-M12-RF-005, la mitad que faltaba: LEER el consumo.
+   *
+   * La escritura estaba entera y la lectura no existía. `listarInteracciones`
+   * llevaba desde el principio exportada y sin un solo llamador, así que lo que
+   * gasta una organización en IA sólo se podía ver entrando a psql — es decir,
+   * no se podía ver. Un registro de consumo que nadie puede consultar no informa
+   * ninguna decisión, que es lo único para lo que existe.
+   *
+   * Devuelve agregado, no la fila a fila: la pregunta es «cuánto y en qué», y
+   * las filas sueltas traen `subject_id` de necesidades concretas. RLS decide
+   * que sólo se ve lo propio; aquí no hay ningún filtro por organización escrito
+   * en JavaScript (S-004).
+   *
+   * Dos segmentos —`/needs/ai/usage`— y no uno, para que no compita con
+   * `GET /needs/:id`. Su sitio natural es `/ai/usage` en un controlador propio,
+   * y eso exige tocar `app.module.ts`, que es de todos: va en el informe.
+   */
+  @Get("ai/usage")
+  @RequirePolicy("audit.view")
+  async aiUsage(@Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => listarInteracciones(tx, ctx));
+    return {
+      usage: filas.map((f) => ({
+        agentCode: f.agent_code ?? null,
+        provider: f.provider,
+        model: f.model,
+        outcome: f.outcome,
+        calls: Number(f.llamadas),
+        // NULL se conserva: «no lo sabemos» no es cero, y convertirlo aquí
+        // sería inventarse una suma que la base se negó a hacer.
+        tokens: f.tokens === null ? null : Number(f.tokens),
+        latencyTotalMs: f.latencia_total_ms === null ? null : Number(f.latencia_total_ms),
+        lastAt: f.ultima,
+      })),
+    };
+  }
+
   @Get(":id")
   @RequirePolicy("need.view")
   async getNeed(@Param("id") id: string, @Req() req: Request) {
@@ -180,9 +251,33 @@ export class NeedsController {
     return comoNecesidad(fila);
   }
 
+  /**
+   * VT-M12-RF-002 «Aplicar permisos del usuario a retrieval y tools».
+   *
+   * Estaba con `need.view`, que satisface CUALQUIER membresía activa — y hasta
+   * un administrador de plataforma actuando como la organización, que según el
+   * propio guard sólo debería poder CONSULTAR. Así que un gestor regional, al
+   * que la pantalla ni siquiera le muestra el botón, podía disparar la IA por
+   * HTTP: gastar tokens del tenant, mandar el texto de la necesidad y sus
+   * adjuntos al proveedor, y dejar filas en dos registros que no se corrigen.
+   * El permiso existía en el navegador y no llegaba a la herramienta.
+   *
+   * `need.update` es el conjunto correcto y ya está definido: «industria (edita
+   * su borrador) y gestor_institucional (estructura)» (policy.guard.ts, C1 Brief
+   * L36). Estructurar con IA es exactamente eso, hecho con ayuda.
+   *
+   * Por qué NO se cierra a `gestor_institucional` a secas, que es lo que la
+   * pantalla ofrece (`canStructureNeed`): las necesidades las ingresa la
+   * industria en SU organización, y RLS no deja que una universidad vea la
+   * necesidad de una empresa. Medido en la base de este módulo: la única
+   * necesidad de Agrícola Las Vegas vive en una organización donde no hay
+   * ningún gestor institucional, así que con esa regla NADIE podría
+   * estructurarla y la función quedaría inalcanzable en el flujo normal. La
+   * diferencia entre pantalla y API queda dicha en el informe.
+   */
   @Post(":id/actions/structure-with-ai")
   @HttpCode(200)
-  @RequirePolicy("need.view")
+  @RequirePolicy("need.update")
   async structureWithAi(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -196,18 +291,29 @@ export class NeedsController {
       return { necesidad, adjuntos: comoAdjuntos(docs) };
     });
 
-    const iaCaidaSimulada = req.headers["x-demo-ia-caida"] === "1";
+    const iaCaidaSimulada = caidaSimuladaPedida(req);
 
     // RF-005 pide proveedor, modelo y CONSUMO. El reloj arranca aqui porque la
     // latencia forma parte de lo que cuesta una llamada: veinte segundos de
     // espera son un coste aunque no gasten un token.
     const empezo = Date.now();
     let asistenteUsado: { provider: string; model: string } | null = null;
+    // RF-003: qué agente atiende esto. La fila del catálogo decide si está
+    // habilitado y con qué proveedor corre; el caché vive lo que la petición.
+    let agente: AgenteConfigurado | null = null;
 
     try {
       if (iaCaidaSimulada) throw new AiNoDisponible("caída simulada para pruebas");
 
-      const asistente = obtenerAsistente();
+      const cache = cacheDeAgentes();
+      // Const además de la variable de fuera: dentro de los callbacks de abajo
+      // TypeScript no conserva el estrechamiento de un `let` reasignable.
+      const elAgente = await enTransaccion((tx) =>
+        obtenerAgente(tx, AGENTE_ESTRUCTURACION, cache),
+      );
+      agente = elAgente;
+
+      const asistente = obtenerAsistentePara(elAgente);
       asistenteUsado = { provider: asistente.provider, model: asistente.model };
       // Contexto mínimo: texto + adjuntos de ESTA necesidad (VT-AI-PRIV-001).
       const resultado = await asistente.estructurar({
@@ -218,8 +324,16 @@ export class NeedsController {
       });
 
       // Linaje: qué produjo la sugerencia. Códigos estables, nunca texto libre.
+      //
+      // El código del agente va aquí desde que `CLAVES_DE_DETALLE`
+      // (need.service.ts) lo admite. El proveedor y el modelo ya no bastan para
+      // saber QUÉ produjo una sugerencia: dos agentes de ANX-09 pueden correr
+      // sobre el mismo modelo con prompts distintos. La lista blanca existe para
+      // que un descuido no deje texto libre en una tabla que no admite UPDATE, y
+      // 'AI-01' es un código del catálogo, no texto libre.
       await enTransaccion((tx) =>
         needService.auditar(tx, ctx, "AiAssistanceRequested", "need", id, true, {
+          agentCode: elAgente.code,
           provider: resultado.provider,
           model: resultado.model,
         }),
@@ -229,7 +343,12 @@ export class NeedsController {
       // negarle la ayuda a quien la pidio: se avisa y se sigue.
       await enTransaccion((tx) =>
         registrarInteraccion(tx, ctx, {
-          purpose: "estructurar_necesidad",
+          // RF-003: el código del agente, no un literal. `purpose` estaba en
+          // 'estructurar_necesidad', una cadena que sólo existía aquí y que
+          // ninguna suma podía cruzar con el catálogo de ANX-09.
+          purpose: elAgente.code,
+          agentCode: elAgente.code,
+          promptVersion: elAgente.promptVersion,
           subjectType: "need",
           subjectId: id,
           provider: resultado.provider,
@@ -242,7 +361,17 @@ export class NeedsController {
 
       return { suggestions: resultado.suggestions };
     } catch (error) {
-      if (!(error instanceof AiNoDisponible)) throw error;
+      // Un código de agente que no está en el catálogo NO se resuelve eligiendo
+      // otro asistente: eso convertiría un despliegue mal montado en llamadas
+      // silenciosas al mock, y ADR-006 §1 dice lo contrario («ningún agente se
+      // invoca si no está registrado y habilitado»). Se grita en el log —es un
+      // problema de configuración, no del proveedor— y para quien pidió ayuda
+      // el desenlace es el mismo que una caída: puede seguir guardando.
+      if (error instanceof AgenteNoConfigurado) {
+        console.error(`[ia] CONFIGURACIÓN ROTA: ${error.message}`);
+      } else if (!(error instanceof AiNoDisponible)) {
+        throw error;
+      }
 
       // Se registra que se intentó y no se pudo: el historial no puede mentir por
       // omisión. El motivo va como código, no como el mensaje del proveedor.
@@ -256,9 +385,17 @@ export class NeedsController {
       // tokens van a NULL, que no es lo mismo que cero. Si el proveedor ni
       // siquiera se pudo construir, se anota como «desconocido» en vez de
       // callarse la llamada.
+      //
+      // `agentCode` va a NULL cuando el agente no se pudo leer: lleva clave
+      // foránea al catálogo, así que escribir ahí un código que no existe haría
+      // fallar el INSERT y perderíamos justo la fila que dice que esto falló.
+      // `purpose` sí conserva la función que se pidió — el CHECK la admite
+      // aunque la fila del catálogo no esté.
       await enTransaccion((tx) =>
         registrarInteraccion(tx, ctx, {
-          purpose: "estructurar_necesidad",
+          purpose: AGENTE_ESTRUCTURACION,
+          agentCode: agente?.code ?? null,
+          promptVersion: agente?.promptVersion ?? null,
           subjectType: "need",
           subjectId: id,
           provider: asistenteUsado?.provider ?? "desconocido",

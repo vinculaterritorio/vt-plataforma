@@ -100,6 +100,21 @@ class ApiClient {
       body: body ? JSON.stringify(body) : undefined,
     });
   }
+
+  /**
+   * Era el único verbo que faltaba, y su ausencia se pagó dos veces: tanto
+   * `services/training.ts` como `services/agreements.ts` acabaron con una copia
+   * local de doce líneas repitiendo el envelope de error, la cookie y el 204,
+   * cada una con su comentario diciendo que añadir esto se había pedido aparte.
+   * Dos apaños del mismo hueco es el momento de tapar el hueco.
+   *
+   * El 401 lo maneja `request`, igual que los demás verbos: una sesión caducada
+   * al borrar vuelve a la puerta única en vez de dejar un error suelto que cada
+   * pantalla interprete a su manera.
+   */
+  async delete<T>(path: string): Promise<T> {
+    return this.request<T>(path, { method: 'DELETE' });
+  }
 }
 
 export const apiClient = new ApiClient();

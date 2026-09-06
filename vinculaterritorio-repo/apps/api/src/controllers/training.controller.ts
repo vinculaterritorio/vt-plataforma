@@ -10,6 +10,7 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Body,
   Param,
   Query,
@@ -99,6 +100,19 @@ export class TrainingController {
     return filas.map(comoBrecha);
   }
 
+  /**
+   * RF-002. La pantalla ordenaba «márcala como del ecosistema» y esto no
+   * existía: la única forma era acertar con la visibilidad al registrarla.
+   */
+  @Post("gaps/:id/actions/share")
+  @HttpCode(200)
+  @RequirePolicy("training.manage")
+  async compartirBrecha(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoBrecha(await enTransaccion((tx) => formacion.compartirBrecha(tx, ctx, id)));
+  }
+
   /** RF-003. */
   @Post("clusters")
   @HttpCode(201)
@@ -135,6 +149,33 @@ export class TrainingController {
       formacion.agruparBrecha(tx, ctx, id, String(body?.gapId ?? "")),
     );
     return { clusterId: f.cluster_id, gapId: f.gap_id };
+  }
+
+  /**
+   * Un grupo de sólo escritura no se puede revisar ni corregir: devolvía el
+   * número de miembros y ninguna forma de saber cuáles ni de sacar uno.
+   */
+  @Get("clusters/:id/members")
+  @RequirePolicy("training.view")
+  async miembros(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => formacion.listarMiembros(tx, ctx, id));
+    return filas.map(comoBrecha);
+  }
+
+  @Delete("clusters/:id/members/:gapId")
+  @HttpCode(200)
+  @RequirePolicy("training.manage")
+  async desagrupar(
+    @Param("id") id: string,
+    @Param("gapId") gapId: string,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    await enTransaccion((tx) => formacion.desagruparBrecha(tx, ctx, id, gapId));
+    return { clusterId: id, gapId, removed: true };
   }
 
   /** RF-006. */

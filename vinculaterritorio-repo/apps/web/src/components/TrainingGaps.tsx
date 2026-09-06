@@ -7,6 +7,16 @@
  *
  * Tampoco se ofrece agrupar cuando todavía no hay ningún grupo: un botón que no
  * puede llevar a ninguna parte es peor que no tenerlo.
+ *
+ * Y la instrucción tiene ahora el botón que le faltaba. Durante todo M08 esta
+ * pantalla decía «para agruparla hay que marcarla como del ecosistema» y no
+ * existía forma alguna de hacerlo: ni endpoint ni control. Una orden sin manera
+ * de cumplirla es peor que no decir nada, porque manda a buscar lo que no está.
+ *
+ * La excepción es la brecha que habla de OTRA organización: esa no sale al
+ * ecosistema y el botón no aparece, porque publicar «esa empresa no sabe hacer
+ * X» lo decide ella y no quien lo escribió. La base lo impone y aquí no se
+ * ofrece lo que va a rechazar.
  */
 
 'use client';
@@ -19,6 +29,9 @@ import {
   listClusters,
   createCluster,
   addToCluster,
+  listClusterMembers,
+  removeFromCluster,
+  shareGap,
   type TrainingGap,
   type TrainingCluster,
 } from '@/services/training';
@@ -27,17 +40,32 @@ import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
+/** Decía «1 personas» en todas las brechas, y además nunca se podía poner otro número. */
+const personas = (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
+
+/**
+ * La brecha señala a un tercero: ámbito empresa y la empresa no es la que la
+ * registró. Compartirla publicaría información comercial de alguien que no
+ * decidió publicarla, así que ni el API ni la base la dejan salir.
+ */
+const señalaATercero = (b: TrainingGap) =>
+  b.scopeType === 'empresa' && b.scopeOrganizationId !== b.organizationId;
+
 export function TrainingGaps({ organizationId }: { organizationId: string }) {
   const [brechas, setBrechas] = useState<TrainingGap[]>([]);
   const [grupos, setGrupos] = useState<TrainingCluster[]>([]);
   const [grupoElegido, setGrupoElegido] = useState('');
+  const [miembros, setMiembros] = useState<TrainingGap[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [titulo, setTitulo] = useState('');
   const [ambito, setAmbito] = useState('sector');
   const [etiqueta, setEtiqueta] = useState('');
+  const [cuantas, setCuantas] = useState('1');
   const [compartir, setCompartir] = useState('institucional');
   const [tituloGrupo, setTituloGrupo] = useState('');
+  /** Sube con cada acción; es lo que hace releer los miembros del grupo. */
+  const [version, setVersion] = useState(0);
 
   const recargar = useCallback(async () => {
     const [b, g] = await Promise.all([listGaps(), listClusters().catch(() => [])]);
@@ -61,11 +89,33 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
     })();
   }, [recargar]);
 
+  // Los miembros van aparte porque dependen del grupo elegido, no de la carga
+  // general. `vivo` evita pintar la respuesta de un grupo que ya no está
+  // seleccionado, que es lo que pasa al cambiar de grupo dos veces seguidas.
+  useEffect(() => {
+    if (!grupoElegido) {
+      setMiembros([]);
+      return;
+    }
+    let vivo = true;
+    listClusterMembers(grupoElegido)
+      .then((m) => {
+        if (vivo) setMiembros(m);
+      })
+      .catch(() => {
+        if (vivo) setMiembros([]);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [grupoElegido, version]);
+
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
     try {
       await fn();
       await recargar();
+      setVersion((v) => v + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
     }
@@ -97,6 +147,36 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         </div>
       )}
 
+      {/* Qué contiene el grupo. Sin esto sólo se veía el número de miembros y
+          agrupar mal no tenía vuelta atrás, aunque la base concediera el
+          borrado justo para eso. */}
+      {grupoElegido &&
+        (miembros.length === 0 ? (
+          <p className={propio.fundamento}>Este grupo todavía no tiene brechas dentro.</p>
+        ) : (
+          <ul className={propio.lista}>
+            {miembros.map((m) => (
+              <li key={m.id} className={propio.fila} data-testid={`member-${m.id}`}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>{m.title}</span>
+                  <span className={propio.meta}>
+                    {m.organizationName} · {gapScopeLabel(m.scopeType)}
+                    {m.scopeLabel ? `: ${m.scopeLabel}` : ''} · {personas(m.headcount)}
+                  </span>
+                </span>
+                <span className={propio.acciones}>
+                  <Button
+                    variant="tertiary"
+                    onClick={() => accion(() => removeFromCluster(grupoElegido, m.id))}
+                  >
+                    Sacar del grupo
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ))}
+
       {brechas.length === 0 ? (
         <div className={styles.empty}>
           <p>No hay brechas formativas</p>
@@ -116,13 +196,20 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
                   <span className={propio.titulo}>{b.title}</span>
                   <span className={propio.meta}>
                     {b.organizationName} · {gapScopeLabel(b.scopeType)}
-                    {b.scopeLabel ? `: ${b.scopeLabel}` : ''} · {b.headcount} personas
+                    {b.scopeLabel ? `: ${b.scopeLabel}` : ''} · {personas(b.headcount)}
                   </span>
                   {/* Decir qué falta, en vez de dejar que lo descubra el 400. */}
-                  {mia && !b.clusterable && (
+                  {mia && !b.clusterable && !señalaATercero(b) && (
                     <span className={propio.fundamento}>
                       Sin compartir: para agruparla con las de otras instituciones
                       hay que marcarla como del ecosistema.
+                    </span>
+                  )}
+                  {mia && !b.clusterable && señalaATercero(b) && (
+                    <span className={propio.fundamento}>
+                      Esta brecha habla de otra organización, así que se queda dentro:
+                      publicar que a alguien le falta una capacidad lo decide esa
+                      organización, no quien lo anotó.
                     </span>
                   )}
                 </span>
@@ -131,6 +218,14 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
                   <Badge status={b.clusterable ? 'converted' : 'draft'}>
                     {b.clusterable ? 'Del ecosistema' : 'Interna'}
                   </Badge>
+                  {mia && !b.clusterable && !señalaATercero(b) && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => accion(() => shareGap(b.id))}
+                    >
+                      Marcar como del ecosistema
+                    </Button>
+                  )}
                   {b.clusterable && grupos.length > 0 && grupoElegido && (
                     <Button
                       variant="tertiary"
@@ -176,6 +271,18 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
             onChange={(e) => setEtiqueta(e.target.value)}
           />
         )}
+        {/* El formulario no lo preguntaba nunca, así que el API ponía su 1 por
+            defecto y TODAS las brechas afectaban a una persona. El dato que
+            dice si vale la pena montar un curso es justo éste. */}
+        <Input
+          id="gap-headcount"
+          label="A cuántas personas afecta"
+          size="compact"
+          type="number"
+          min={1}
+          value={cuantas}
+          onChange={(e) => setCuantas(e.target.value)}
+        />
         <Select
           id="gap-compartir"
           label="Visibilidad"
@@ -189,12 +296,18 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         />
         <Button
           variant="secondary"
-          disabled={!titulo || (ambito !== 'empresa' && !etiqueta)}
+          disabled={
+            !titulo ||
+            (ambito !== 'empresa' && !etiqueta) ||
+            !Number.isInteger(Number(cuantas)) ||
+            Number(cuantas) < 1
+          }
           onClick={() =>
             accion(async () => {
               await createGap({
                 title: titulo,
                 scopeType: ambito,
+                headcount: Number(cuantas),
                 visibility: compartir,
                 ...(ambito === 'empresa'
                   ? { scopeOrganizationId: organizationId }
@@ -202,6 +315,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
               });
               setTitulo('');
               setEtiqueta('');
+              setCuantas('1');
             })
           }
         >

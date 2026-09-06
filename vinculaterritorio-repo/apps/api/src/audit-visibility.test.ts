@@ -23,6 +23,7 @@ import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { migradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
@@ -36,6 +37,9 @@ const SID = "5f000000-0000-4000-8000-00000000a001";
 describe("historial: el 404 mira la visibilidad, no el número de eventos", () => {
   let app: INestApplication;
   let baseUrl: string;
+  /** Conexión de fixtures con el tenant puesto: sin él, RLS rechaza el INSERT. */
+  const migrador = migradorConTenant(ORG_UNACH);
+  const creadas: string[] = [];
 
   const historial = (subjectId: string, tipo = "need") =>
     fetch(`${baseUrl}/api/v1/audit/${tipo}/${subjectId}`, {
@@ -58,13 +62,42 @@ describe("historial: el 404 mira la visibilidad, no el número de eventos", () =
   });
 
   afterAll(async () => {
+    if (creadas.length > 0) {
+      await migrador.query(`DELETE FROM need WHERE id = ANY($1::uuid[])`, [creadas]);
+    }
+    await migrador.end();
     await app.close();
     await closePool();
   });
 
   it("una need PROPIA sin eventos devuelve 200 y lista vacía, no 404", async () => {
-    // …051 es del seed: es de UnACh y no tiene ni un audit_event.
-    const res = await historial(NEED_FRAMBUESA_UNACH);
+    // La need se CREA aquí, no se coge del seed.
+    //
+    // Antes usaba …051, la frambuesa de UnACh, «que no tiene ni un
+    // audit_event». Dejó de ser cierto en cuanto otro archivo de la misma
+    // corrida usó la IA sobre esa misma need y le dejó un AiAssistanceRequested:
+    // el test pasaba o fallaba según qué archivo corriera antes, y su rojo no
+    // hablaba de lo que el test mide. Una need recién creada no tiene historia
+    // porque acaba de nacer, no porque nadie la haya tocado todavía.
+    // No se crea por HTTP con esta sesión y no es un atajo: María es
+    // `gestor_institucional` y el producto le niega registrar necesidades —«el
+    // ingreso corresponde a la industria»—. La fila entra por la conexión de
+    // fixtures CON el tenant puesto, que es lo que exige FORCE ROW LEVEL
+    // SECURITY (ADR-043).
+    const { rows } = await migrador.query<{ id: string }>(
+      `INSERT INTO need (organization_id, created_by, title, description)
+       VALUES ($1, $2, $3, $4) RETURNING id`,
+      [
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `Sin historia ${Date.now().toString(36)}`,
+        "Recién creada para comprobar que un historial vacío no es un 404.",
+      ],
+    );
+    const id = rows[0]!.id;
+    creadas.push(id);
+
+    const res = await historial(id);
 
     expect(res.status, "su propia gestora no puede ver el historial de su need").toBe(200);
     expect(await res.json()).toEqual([]);

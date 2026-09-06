@@ -8,10 +8,14 @@
  *    esa brecha existe, y la decisión es de quien la registró, no de quien
  *    agrupa.
  *  - Finalizar una participación exige decir cómo terminó. No hay «finalizar»
- *    a secas: el resultado va en la misma llamada.
+ *    a secas: el resultado va en la misma llamada, y sólo UNA vez: una
+ *    participación ya finalizada no se reescribe y el API responde 409.
+ *  - Al ecosistema no sale una brecha que habla de OTRA organización: sólo las
+ *    de sector, las de territorio y las de la propia empresa.
  */
 
 import { apiClient } from "./api";
+
 
 export interface TrainingGap {
   id: string;
@@ -80,6 +84,15 @@ export function createGap(input: {
   return apiClient.post<TrainingGap>("/training/gaps", input);
 }
 
+/**
+ * RF-002. La pantalla llevaba desde el principio diciendo «hay que marcarla como
+ * del ecosistema» y no había forma de hacerlo: ni esta función ni el endpoint.
+ * Sólo sube; retirar una brecha ya compartida no existe todavía.
+ */
+export function shareGap(id: string): Promise<TrainingGap> {
+  return apiClient.post<TrainingGap>(`/training/gaps/${id}/actions/share`, {});
+}
+
 export function listClusters(): Promise<TrainingCluster[]> {
   return apiClient.get<TrainingCluster[]>("/training/clusters");
 }
@@ -90,6 +103,16 @@ export function createCluster(title: string): Promise<TrainingCluster> {
 
 export function addToCluster(clusterId: string, gapId: string): Promise<unknown> {
   return apiClient.post<unknown>(`/training/clusters/${clusterId}/members`, { gapId });
+}
+
+/** El grupo era de sólo escritura: un número de miembros y ninguna forma de ver cuáles. */
+export function listClusterMembers(clusterId: string): Promise<TrainingGap[]> {
+  return apiClient.get<TrainingGap[]>(`/training/clusters/${clusterId}/members`);
+}
+
+/** Agrupar mal es un error corriente; sin esto no tenía vuelta atrás. */
+export function removeFromCluster(clusterId: string, gapId: string): Promise<unknown> {
+  return apiClient.delete<unknown>(`/training/clusters/${clusterId}/members/${gapId}`);
 }
 
 export function listOffers(q?: string): Promise<TrainingOffer[]> {
@@ -108,6 +131,15 @@ export function createOffer(input: {
 
 export function publishOffer(id: string): Promise<TrainingOffer> {
   return apiClient.post<TrainingOffer>(`/training/offers/${id}/actions/publish`, {});
+}
+
+/**
+ * RF-005 «relacionar oferta con brecha». Existía en la base y en el API desde
+ * 0021 y no existía aquí: ni esta función ni ningún control que la llamara, así
+ * que el requisito estaba cumplido a medias y nadie podía usarlo.
+ */
+export function linkOfferToGap(offerId: string, gapId: string): Promise<unknown> {
+  return apiClient.post<unknown>(`/training/offers/${offerId}/gaps`, { gapId });
 }
 
 export function listEnrollments(offerId: string): Promise<TrainingEnrollment[]> {
