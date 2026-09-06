@@ -1539,3 +1539,82 @@ forma de perder una puerta —se aprende a ignorarla—.
     125 requisitos · 114 citados en el código · 11 declarados con motivo
     P0: 16 de 16
     trinquetes movidos con su motivo: tablas 60 → 61, contrato 119 → 121
+
+---
+
+# 06-09-2026, novena parte — el control medía una cuarta parte de la línea base
+
+Esto corrige lo que dice la octava parte. **«P0 16 de 16» era cierto y era
+engañoso**, y el engaño era mío: el oráculo del control de trazabilidad era
+ANX-08 hoja 4, que trae 125 requisitos. El registro autoritativo de la línea
+base —**ANX-01, el Master Requirements Register**— trae **367**.
+
+## Cómo apareció
+
+Yendo a buscar los criterios de aceptación del siguiente P1. En el backlog D1 no
+estaban: sólo cubre P0. En ANX-01 sí está la fila, y su columna «Acceptance /
+Gate» dice `CA-FUN-01..15 + CA de módulo / Gate 5`.
+
+**Esos CA-FUN no están definidos en ninguna parte del paquete entregado.**
+Barridos los siete documentos y anexos que los mencionan, siempre aparecen como
+referencia y nunca como definición. Y lo dice el propio informe de planificación
+del cliente, que ya lo había contado:
+
+    Columna «Acceptance / Gate» del MRR: 11 valores distintos en 367 filas
+      → 129 requisitos comparten el texto «CA-FUN-01..15 + CA de módulo / Gate 5»
+      → los criterios están referenciados como clase, no escritos por requisito
+    Backlog D1 de VS-01: referencia 26 de los 367 requisitos = 7,1% de cobertura
+      → quedaban 341 requisitos sin historia ni criterio ejecutable
+
+Eso —«367» y «156 P0»— fue lo que no cuadraba con los 125 que yo medía.
+
+## Lo que se midió al mirar el registro entero
+
+    367 requisitos · 152 P0 · 207 P1 · 4 P2 · 4 «P0/P1»
+    25 familias de identificador, de las que la de módulos (VT-Mxx-RF) son 126
+
+Las otras 24 familias —seguridad, NFR, integraciones, datos, privacidad, agentes
+de IA, procesos de negocio, UX y pruebas— son **dos tercios del total**, y ahí
+vive la mayoría de los P0. El control no las miraba.
+
+Contra el registro entero:
+
+    168 citados en el código · 11 declarados con motivo · 188 sin trazar
+    P0: 59 de 156 citados
+
+Y «sin citar» no es «sin hacer», igual que la primera vez: de los 21 primeros que
+aparecieron, ocho estaban implementados y sólo les faltaba el identificador. Es
+razonable que buena parte de los 31 NFR y los 20 SEC estén cubiertos por la
+puerta, por RLS y por los ADR, y no citados. Hay que ir a mirar uno por uno, que
+es exactamente el trabajo que el control convierte en obligatorio.
+
+## Y ANX-08 estaba incompleto
+
+`VT-M12-RF-011` —la capa de orquestación de IA, **P0**— no está en ANX-08 hoja 4
+y **sí está en ANX-01 y en el backlog D1**. En la quinta parte se declaró como
+«contradicción entre dos documentos de la línea base». La contradicción existía,
+pero al revés de como se escribió: los dos documentos que se comparaban
+coinciden, y el que se quedaba corto era el que se estaba usando de oráculo.
+La declaración se retira porque ya no describe nada.
+
+## El instrumento: tres estados y un trinquete
+
+Declarar 188 requisitos con motivo medido no se hace en una tarde, y fingir que
+sí produce declaraciones inventadas —peor que no tenerlas—. Así que el control
+tiene ahora tres estados: **citado**, **declarado** y **sin trazar**, y lo sin
+trazar se acota con un trinquete que **sólo puede bajar**. Es el mismo
+instrumento que la distancia al contrato OpenAPI y por el mismo motivo: lo que no
+se puede cerrar hoy, que al menos no crezca sin que nadie lo vea.
+
+El tope se puso en **188 porque es lo que salió al ejecutarlo**, no en el 180 que
+yo había estimado. Un tope estimado empieza mintiendo.
+
+Probado por los dos lados: bajarlo a 187 lo pone rojo nombrando ejemplos, y sin
+oráculo legible falla en vez de pasar en vacío.
+
+## Lo que esto cambia en «cuánto falta»
+
+Lo dicho hasta la octava parte sobre los módulos sigue siendo cierto: los 13
+módulos están completos y sus 16 P0 de catálogo, citados. Lo que cambia es el
+denominador. **La respuesta honesta a «cuánto falta» ya no es «11
+declaraciones»: son 188 requisitos sin trazar, de los que 97 son P0.**

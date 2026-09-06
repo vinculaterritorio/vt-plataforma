@@ -1,5 +1,5 @@
 /**
- * Los requisitos de ANX-08 que HOY no están citados en ninguna parte del código,
+ * Los requisitos de la línea base que HOY no están citados en el código,
  * cada uno con el motivo MEDIDO de por qué no lo está.
  *
  * **Para qué sirve un archivo así.** Sin él, «este requisito no aparece» y «este
@@ -110,21 +110,5 @@ export const SIN_CITAR = [
       "el mock: caer al mock en silencio sería peor que fallar, porque devolvería " +
       "texto plausible presentado como salida de un modelo. Necesita un SEGUNDO " +
       "proveedor real antes de que el fallback signifique algo.",
-  },
-];
-
-/**
- * Identificadores citados en el repositorio que NO existen en ANX-08 hoja 4.
- * Cada uno es una contradicción entre dos documentos de la línea base, y la
- * decisión de cuál manda es del dueño; lo que no puede es quedarse sin nombrar.
- */
-export const CITADOS_FUERA_DE_ANX08 = [
-  {
-    id: "VT-M12-RF-011",
-    motivo:
-      "No está en ANX-08 hoja 4, y en `definicion/03_Ejecucion/D1_Backlog/D1_Backlog_P0.csv` " +
-      "figura como P0 en tres filas (VT-ES-0071, VT-ES-0072, VT-TST-P0-064) con su " +
-      "verificación VT-VER-M12-RF-011: «AI Orchestration Layer». Dos documentos de la " +
-      "línea base no dicen lo mismo sobre un P0.",
   },
 ];

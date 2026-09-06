@@ -1,29 +1,42 @@
 #!/usr/bin/env node
 /**
- * Cada requisito de ANX-08 está citado en el código, o declarado con el motivo
- * medido de por qué no lo está. No hay tercera opción.
+ * Cada requisito de la línea base está citado en el código, declarado con el
+ * motivo medido de por qué no lo está, o cuenta para un trinquete que sólo puede
+ * bajar.
  *
  * **Por qué hace falta.** Hasta el 06-09-2026 la respuesta a «¿cuánto falta?»
  * salía de leer documentos de gobernanza, y los documentos decían más de lo que
- * el código sostenía. Al contrastarlos por primera vez contra la hoja congelada
- * aparecieron trece requisitos sin una sola cita en el código, ocho de ellos P0
- * —y de esos, cinco estaban implementados y sólo les faltaba el identificador
- * escrito entero: `VT-M05-RF-011` figuraba como ausente y la postulación ya
- * podía colgar de un proyecto desde hacía días—.
+ * el código sostenía. Al contrastarlos por primera vez aparecieron trece
+ * requisitos de módulo sin una sola cita, ocho de ellos P0 —y de esos, cinco
+ * estaban implementados y sólo les faltaba el identificador escrito entero—.
+ *
+ * **El oráculo es ANX-01, no ANX-08**, y la corrección importa. ANX-08 hoja 4
+ * trae 125 requisitos: sólo la familia `VT-Mxx-RF-xxx` del catálogo de módulos.
+ * El Master Requirements Register trae **367**, con las familias de seguridad,
+ * NFR, integraciones, datos, privacidad, agentes de IA, procesos, UX y pruebas
+ * —dos tercios del total, y donde vive la mayoría de los P0—. Medir sólo ANX-08
+ * daba «16 de 16 P0» cuando la línea base tiene **152**. Y ANX-08 está además
+ * incompleto: le falta `VT-M12-RF-011` (P0), que sí está en ANX-01 y en el
+ * backlog D1.
  *
  * **La cita tiene que estar en el código.** Una cita en `gobernanza/` o en un
  * CSV de planificación no ata nada: son los documentos que ya dijeron de más.
- * Sólo cuenta lo que está dentro del monorepo —migraciones, servicios, guardas,
- * pantallas y pruebas—, que es lo que se ejecuta.
+ * Sólo cuenta lo que está dentro del monorepo, que es lo que se ejecuta.
  *
- * **El archivo de declaraciones no cuenta como cita.** Se descubrió escribiéndolo:
- * declarar un requisito lo hacía desaparecer de la lista de no citados, y el
- * control se volvía una máquina de taparse a sí misma.
+ * **El archivo de declaraciones no cuenta como cita.** Se descubrió
+ * escribiéndolo: declarar un requisito lo hacía desaparecer de la lista de no
+ * citados, y el control se volvía una máquina de taparse a sí misma.
  *
- * **Se pone rojo por los dos lados.** Por lo que falta, y por lo que sobra: una
- * declaración de un requisito que ya está citado es una declaración caducada, y
- * caduca sola. Así la lista sólo puede encoger, y cero declaraciones es el final
- * del proyecto, medido y no opinado.
+ * **Tres estados y un trinquete.** Declarar de golpe todo lo no trazado, con
+ * motivo medido, no se hace en una tarde; fingir que sí produce declaraciones
+ * inventadas, que es peor que no tenerlas. Así que lo no trazado se cuenta y se
+ * acota: el número sólo puede bajar, y bajarlo es citar o declarar de verdad. Es
+ * el mismo instrumento que el trinquete del contrato OpenAPI y por el mismo
+ * motivo: lo que no se puede cerrar hoy, al menos que no crezca sin que nadie
+ * lo vea.
+ *
+ * **Se pone rojo por los dos lados**: por lo que falta y por lo que sobra —una
+ * declaración de un requisito que ya está citado es una declaración caducada—.
  *
  * Depende de `check-bytes-de-control.mjs`: un archivo con un byte de control es
  * binario para las herramientas de texto y su contenido no se ve. Es exactamente
@@ -32,14 +45,32 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { requisitosDeAnx08 } from "./lee-anx08.mjs";
-import { SIN_CITAR, CITADOS_FUERA_DE_ANX08 } from "./trazabilidad-declarada.mjs";
+import { requisitosDelMrr } from "./lee-baseline.mjs";
+import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
+
+/**
+ * Cuántos requisitos de la línea base pueden estar sin citar y sin declarar.
+ *
+ * Sólo puede bajar. Historial, para que se vea que el trinquete se usa y no se
+ * ignora:
+ *
+ *   188 · 06-09-2026, primera medición contra ANX-01 entero. Antes se medía sólo
+ *         ANX-08 —125 de 367— y este número no existía: los 242 requisitos de
+ *         las otras familias no los contaba nadie. El reparto por familia:
+ *         NFR 31, AI 30, INT 24, TST 22, SEC 20, UX 14, BPM 13, REQ 13, DAT 11,
+ *         IAM 9, CORE 4, PRIV 3.
+ *
+ *         Se puso en 188 y no en el 180 que yo había estimado, porque 188 es lo
+ *         que salió al ejecutarlo. Un tope estimado es un tope que ya empieza
+ *         mintiendo.
+ */
+const SIN_TRAZAR_MAXIMO = 188;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
-const ANX08 = join(
+const ANX01 = join(
   RAIZ, "..", "definicion", "02_Baseline_Controlado", "Anexos",
   "VinculaTerritorio_DMR_V1_0_Baseline_Annexes",
-  "ANX-08_VinculaTerritorio_Catalogo_Modulos_Funcionalidades_V1_0_Baseline.xlsx",
+  "ANX-01_VinculaTerritorio_Master_Requirements_Register_MRR_V1_0_Baseline.xlsx",
 );
 
 const NO_MIRAR = new Set([
@@ -49,8 +80,10 @@ const NO_MIRAR = new Set([
 const EXTENSIONES = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|sql|json|md|css|yml|yaml|sh|html|txt)$/i;
 const NO_ES_CITA = new Set([join(RAIZ, "scripts", "trazabilidad-declarada.mjs")]);
 
-// Acepta la forma abreviada "VT-M10-RF-007/008", que sí es una cita de las dos.
-const RE_CITA = /VT-M(\d{2})-RF-(\d{3})((?:\/\d{3})*)/g;
+/** Acepta la forma abreviada "VT-M10-RF-007/008", que sí es una cita de las dos. */
+const RE_MODULO = /VT-M(\d{2})-RF-(\d{3})((?:\/\d{3})*)/g;
+/** Las demás familias se citan enteras: VT-SEC-IAM-001, VT-AI-ARCH-005, VT-NFR-012… */
+const RE_OTRAS = /VT-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3}/g;
 
 function archivos(dir) {
   let out = [];
@@ -67,7 +100,7 @@ function archivos(dir) {
   return out;
 }
 
-const requisitos = requisitosDeAnx08(ANX08);
+const requisitos = requisitosDelMrr(ANX01);
 const revisados = archivos(RAIZ);
 if (revisados.length === 0) {
   console.error("cero archivos revisados: el barrido no midió nada");
@@ -76,57 +109,71 @@ if (revisados.length === 0) {
 
 /** id -> archivos donde aparece. */
 const citas = new Map();
+const apunta = (id, archivo) => {
+  if (!citas.has(id)) citas.set(id, new Set());
+  citas.get(id).add(relative(RAIZ, archivo).split("\\").join("/"));
+};
+
 for (const archivo of revisados) {
   const texto = readFileSync(archivo, "utf8");
-  for (const [, mod, num, extra] of texto.matchAll(RE_CITA)) {
-    const ids = [`VT-M${mod}-RF-${num}`];
-    for (const n of extra.split("/").filter(Boolean)) ids.push(`VT-M${mod}-RF-${n}`);
-    for (const id of ids) {
-      if (!citas.has(id)) citas.set(id, new Set());
-      citas.get(id).add(relative(RAIZ, archivo).split("\\").join("/"));
-    }
+  for (const [, mod, num, extra] of texto.matchAll(RE_MODULO)) {
+    apunta(`VT-M${mod}-RF-${num}`, archivo);
+    for (const n of extra.split("/").filter(Boolean)) apunta(`VT-M${mod}-RF-${n}`, archivo);
   }
+  for (const [id] of texto.matchAll(RE_OTRAS)) apunta(id, archivo);
 }
 
 const declarados = new Map(SIN_CITAR.map((d) => [d.id, d]));
-const discrepancias = new Map(CITADOS_FUERA_DE_ANX08.map((d) => [d.id, d]));
 const problemas = [];
+const sinTrazar = [];
 
 for (const [id, q] of requisitos) {
   const citado = citas.has(id);
   const declarado = declarados.has(id);
-  if (!citado && !declarado) {
-    problemas.push(`${id} (${q.prioridad}) «${q.titulo}» — sin una sola cita en el código y sin declarar. Cítalo donde esté implementado, o declara en scripts/trazabilidad-declarada.mjs por qué no lo está.`);
-  }
   if (citado && declarado) {
-    problemas.push(`${id} — declarado como no citado, pero está citado en ${[...citas.get(id)].join(", ")}. La declaración caducó: bórrala.`);
+    problemas.push(
+      `${id} — declarado como no citado, pero está citado en ${[...citas.get(id)].join(", ")}. La declaración caducó: bórrala.`,
+    );
   }
+  if (!citado && !declarado) sinTrazar.push(q);
 }
 for (const id of declarados.keys()) {
-  if (!requisitos.has(id)) problemas.push(`${id} — declarado y no existe en ANX-08 hoja 4.`);
+  if (!requisitos.has(id)) {
+    problemas.push(`${id} — declarado y no existe en el registro maestro ANX-01.`);
+  }
 }
+/*
+ * Sólo se comprueba la familia de módulos contra el registro. Las demás citas
+ * del código son historias de ingeniería (`VT-ES-…`), verificaciones
+ * (`VT-VER-…`) y pruebas del backlog, que no son filas del MRR.
+ */
 for (const id of citas.keys()) {
-  if (requisitos.has(id) || discrepancias.has(id)) continue;
-  problemas.push(`${id} — citado en ${[...citas.get(id)].join(", ")} y NO existe en ANX-08 hoja 4. Si es una contradicción de la línea base, decláralo en CITADOS_FUERA_DE_ANX08 con su motivo.`);
-}
-for (const id of discrepancias.keys()) {
-  if (requisitos.has(id)) problemas.push(`${id} — declarado como ausente de ANX-08 y sí está en la hoja 4. Bórralo de CITADOS_FUERA_DE_ANX08.`);
-  else if (!citas.has(id)) problemas.push(`${id} — declarado como discrepancia y ya no lo cita nadie. Bórralo de CITADOS_FUERA_DE_ANX08.`);
+  if (/^VT-M\d{2}-RF-\d{3}$/.test(id) && !requisitos.has(id)) {
+    problemas.push(`${id} — citado en ${[...citas.get(id)].join(", ")} y NO existe en ANX-01.`);
+  }
 }
 
-const citadosCongelados = [...requisitos.keys()].filter((id) => citas.has(id));
-const p0 = [...requisitos.values()].filter((q) => q.prioridad === "P0");
-const p0SinCitar = p0.filter((q) => !citas.has(q.id));
+if (sinTrazar.length > SIN_TRAZAR_MAXIMO) {
+  const ejemplos = sinTrazar.slice(0, 8).map((q) => `${q.id} (${q.prioridad})`).join(", ");
+  problemas.push(
+    `${sinTrazar.length} requisitos sin citar y sin declarar, y el tope son ${SIN_TRAZAR_MAXIMO}. ` +
+      `Cita los que estén hechos, declara los que no, o sube el tope en el mismo commit diciendo por qué. Ejemplos: ${ejemplos}…`,
+  );
+}
+
+const p0 = [...requisitos.values()].filter((q) => q.prioridad.startsWith("P0"));
+const p0Citados = p0.filter((q) => citas.has(q.id)).length;
+const citados = requisitos.size - sinTrazar.length - declarados.size;
 
 if (problemas.length) {
-  console.error("Trazabilidad contra ANX-08:\n");
+  console.error("Trazabilidad contra la línea base (ANX-01):\n");
   for (const p of problemas) console.error("  ✗ " + p);
   console.error(`\n${problemas.length} problema(s) de trazabilidad.`);
   process.exit(1);
 }
 
 console.log(
-  `${requisitos.size} requisitos en ANX-08 · ${citadosCongelados.length} citados en el código · ` +
-  `${declarados.size} declarados con motivo · P0: ${p0.length - p0SinCitar.length}/${p0.length} citados · ` +
-  `${revisados.length} archivos revisados`
+  `${requisitos.size} requisitos en ANX-01 · ${citados} citados en el código · ` +
+    `${declarados.size} declarados con motivo · ${sinTrazar.length} sin trazar (tope ${SIN_TRAZAR_MAXIMO}) · ` +
+    `P0: ${p0Citados}/${p0.length} citados · ${revisados.length} archivos revisados`,
 );

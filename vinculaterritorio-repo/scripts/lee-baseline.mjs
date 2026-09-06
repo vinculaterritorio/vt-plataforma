@@ -1,5 +1,17 @@
 /**
- * Lee los requisitos congelados de ANX-08 directamente del `.xlsx`.
+ * Lee los requisitos congelados de la línea base directamente de los `.xlsx`.
+ *
+ * **El oráculo es ANX-01, el Master Requirements Register, y no ANX-08.**
+ * Medido el 06-09-2026: ANX-01 trae **367 requisitos**; ANX-08 hoja 4 trae 125,
+ * que son sólo la familia `VT-Mxx-RF-xxx` del catálogo de módulos. Y ANX-08 está
+ * además INCOMPLETO: le falta `VT-M12-RF-011` (P0, la capa de orquestación de
+ * IA), que sí está en ANX-01 y en el backlog D1. Durante unas horas eso se
+ * declaró aquí como «contradicción entre dos documentos de la línea base»; la
+ * contradicción existía, pero al revés de como se escribió: los dos que se
+ * miraban coinciden y el que se quedaba corto era el que se usaba de oráculo.
+ *
+ * `requisitosDeAnx08` se conserva porque ANX-08 es lo único que trae la
+ * PRIORIDAD por módulo con el detalle del catálogo, y sirve de contraste.
  *
  * **Por qué no hay una lista copiada en el repositorio.** Una lista copiada es
  * un fixture generado por nosotros, y un fixture generado no es un oráculo: el
@@ -84,6 +96,56 @@ export function requisitosDeAnx08(rutaXlsx) {
 
   if (requisitos.size === 0) {
     throw new Error("ANX-08 hoja 4: cero requisitos leídos. Un cero aquí es un fallo de lectura, no una hoja vacía");
+  }
+  return requisitos;
+}
+
+/**
+ * Los 367 requisitos del Master Requirements Register (ANX-01, hoja `MRR_Baseline`).
+ *
+ * Es el registro autoritativo de la línea base: incluye las familias que ANX-08
+ * no cataloga —seguridad, NFR, integraciones, datos, privacidad, agentes de IA,
+ * procesos, UX y pruebas—, que son dos tercios del total y donde vive la mayoría
+ * de los P0.
+ *
+ * La columna «Acceptance / Gate» no sirve para escribir código: 129 de las 367
+ * filas dicen literalmente «CA-FUN-01..15 + CA de módulo / Gate 5», y esos
+ * CA-FUN **no están definidos en ninguna parte del paquete entregado** —barridos
+ * los 7 documentos y anexos que los mencionan, siempre como referencia—. Lo dice
+ * el propio informe de planificación del cliente: «los criterios están
+ * referenciados como clase, no escritos por requisito». Por eso lo único que se
+ * lee de aquí es el identificador, la obligación normalizada y la prioridad.
+ */
+export function requisitosDelMrr(rutaXlsx) {
+  const xml = entradaDelZip(rutaXlsx, "xl/worksheets/sheet3.xml").toString("utf8");
+  const filas = [...xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((m) =>
+    [...m[1].matchAll(/<c[^>]*>([\s\S]*?)<\/c>/g)].map((c) =>
+      [...c[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((x) => x[1]).join(" ").trim(),
+    ),
+  );
+  if (filas.length === 0) throw new Error("ANX-01 hoja MRR_Baseline: cero filas leídas");
+
+  const cabecera = filas[0];
+  const col = (nombre) => cabecera.findIndex((c) => c.startsWith(nombre));
+  const iId = col("Requirement ID");
+  const iPri = col("Prioridad");
+  // La cabecera trae entidades HTML: «Obligaci&#243;n normalizada».
+  const iObl = cabecera.findIndex((c) => /^Obligaci/.test(c));
+  if (iId < 0 || iPri < 0) throw new Error("ANX-01: no encuentro las columnas de ID y prioridad");
+
+  const requisitos = new Map();
+  for (const f of filas.slice(1)) {
+    const id = f[iId];
+    if (!id || !/^VT-[A-Z0-9-]+$/.test(id)) continue;
+    requisitos.set(id, {
+      id,
+      prioridad: f[iPri] || "sin-prioridad",
+      titulo: (f[iObl] ?? "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)),
+      familia: (id.match(/^VT-([A-Z0-9]+)/) || [])[1] ?? "?",
+    });
+  }
+  if (requisitos.size === 0) {
+    throw new Error("ANX-01: cero requisitos leídos. Un cero aquí es un fallo de lectura");
   }
   return requisitos;
 }
