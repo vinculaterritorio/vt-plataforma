@@ -10,11 +10,22 @@ VALUES ('aaaa0000-0000-4000-8000-000000000001',
         '00000000-0000-4000-8000-000000000004',
         '00000000-0000-4000-8000-000000000032', 'Necesidad de prueba', 'texto');
 
-INSERT INTO challenge (id, organization_id, created_by, need_id, title)
+-- El desafio nace ENVIADO a matching, y no en borrador como hasta el
+-- 06-09-2026. Desde la migracion 0037 un candidato solo puede colgar de un
+-- desafio cuyo `matchable` es cierto: montarlo en `draft` y colgarle
+-- candidatos ya no es un atajo del fixture, es el estado que el motor declara
+-- imposible. El revisor tiene que ser distinto del creador (0036,
+-- challenge_revision_no_es_autorrevision) y `published` obliga a subir la
+-- visibilidad (challenge_visibilidad_sigue_al_estado).
+INSERT INTO challenge (id, organization_id, created_by, need_id, title,
+                       status, visibility, reviewed_by, reviewed_at,
+                       sent_to_matching_at)
 VALUES ('bbbb0000-0000-4000-8000-000000000001',
         '00000000-0000-4000-8000-000000000004',
         '00000000-0000-4000-8000-000000000032',
-        'aaaa0000-0000-4000-8000-000000000001', 'Desafio de prueba');
+        'aaaa0000-0000-4000-8000-000000000001', 'Desafio de prueba',
+        'published', 'ecosystem',
+        '00000000-0000-4000-8000-000000000031', now(), now());
 
 INSERT INTO capability (id, organization_id, subject_type, title)
 VALUES ('cccc0000-0000-4000-8000-000000000001',

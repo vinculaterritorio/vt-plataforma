@@ -1,5 +1,10 @@
 /**
- * Desafíos — S-007. GET/PATCH /challenges* (openapi). Guardar no publica.
+ * Desafíos — S-007 y el ciclo de vida de M03 (migración 0036).
+ *
+ * Cada acto del ciclo tiene su función y su ruta. NO hay un `setStatus`
+ * genérico, y es deliberado: el motor rechaza una sentencia que mueva estado y
+ * prioridad a la vez, así que una función que aceptara los dos campos existiría
+ * sólo para fallar. Lo que la API no ofrece no se puede confundir (RF-007).
  */
 
 import { apiClient } from "./api";
@@ -12,13 +17,53 @@ export interface Challenge {
   scope: string | null;
   status: string;
   visibility: string;
+  /** RF-007. Independiente del estado: `null` es «sin priorizar». */
+  priority: string | null;
+  /** RF-005. Lo último que se pidió, o `null` si nunca se pidió nada. */
+  infoRequest: string | null;
+  infoRequestedAt: string | null;
+  reviewedAt: string | null;
+  sentToMatchingAt: string | null;
+  closedAt: string | null;
+  closureReason: string | null;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface ChallengeDraftInput {
   title?: string;
   objective?: string | null;
   scope?: string | null;
+}
+
+/** RF-006. La categoría con la que está clasificado un desafío. */
+export interface ChallengeTaxonomy {
+  taxonomyId: string;
+  code: string;
+  label: string;
+  addedAt: string;
+}
+
+/** Los tres resultados de una revisión de admisibilidad (RF-004 y RF-005). */
+export type RevisionOutcome = "admisible" | "antecedentes" | "inadmisible";
+
+/** RF-007. El mismo conjunto que el CHECK `challenge_priority_check`. */
+export const CHALLENGE_PRIORITIES = ["alta", "media", "baja"] as const;
+export type ChallengePriority = (typeof CHALLENGE_PRIORITIES)[number];
+
+const PRIORITY_LABEL: Record<string, string> = {
+  alta: "Alta",
+  media: "Media",
+  baja: "Baja",
+};
+
+/**
+ * «Sin priorizar» y no «Normal»: no haber decidido la prioridad es distinto de
+ * haber decidido que es media, y llamarlo igual borra esa diferencia.
+ */
+export function challengePriorityLabel(priority: string | null): string {
+  if (!priority) return "Sin priorizar";
+  return PRIORITY_LABEL[priority] ?? priority;
 }
 
 export function listChallenges(): Promise<Challenge[]> {
@@ -29,9 +74,64 @@ export function getChallenge(id: string): Promise<Challenge> {
   return apiClient.get<Challenge>(`/challenges/${id}`);
 }
 
+/** RF-003. Creación directa, sin necesidad de origen. */
+export function createChallenge(input: ChallengeDraftInput): Promise<Challenge> {
+  return apiClient.post<Challenge>("/challenges", input);
+}
+
 export function updateChallenge(
   id: string,
   input: ChallengeDraftInput,
 ): Promise<Challenge> {
   return apiClient.patch<Challenge>(`/challenges/${id}`, input);
+}
+
+export function submitChallenge(id: string): Promise<Challenge> {
+  return apiClient.post<Challenge>(`/challenges/${id}/actions/submit`, {});
+}
+
+/** RF-004 y RF-005: el resultado de la revisión, con su nota cuando toca. */
+export function reviewChallenge(
+  id: string,
+  outcome: RevisionOutcome,
+  note?: string,
+): Promise<Challenge> {
+  return apiClient.post<Challenge>(`/challenges/${id}/actions/review`, { outcome, note });
+}
+
+/** RF-009. Sube el estado y la visibilidad a la vez: el motor no deja una sin la otra. */
+export function sendChallengeToMatching(id: string): Promise<Challenge> {
+  return apiClient.post<Challenge>(`/challenges/${id}/actions/send-to-matching`, {});
+}
+
+/** RF-010. Sin motivo no hay cierre. */
+export function closeChallenge(id: string, reason: string): Promise<Challenge> {
+  return apiClient.post<Challenge>(`/challenges/${id}/actions/close`, { reason });
+}
+
+/** RF-007. Ruta propia: no acepta `status` ni por descuido. */
+export function setChallengePriority(
+  id: string,
+  priority: ChallengePriority | null,
+): Promise<Challenge> {
+  return apiClient.patch<Challenge>(`/challenges/${id}/priority`, { priority });
+}
+
+// -------------------------------------------------------------------- RF-006
+export function listChallengeTaxonomies(id: string): Promise<ChallengeTaxonomy[]> {
+  return apiClient.get<ChallengeTaxonomy[]>(`/challenges/${id}/taxonomies`);
+}
+
+export function addChallengeTaxonomy(
+  id: string,
+  taxonomyId: string,
+): Promise<ChallengeTaxonomy[]> {
+  return apiClient.post<ChallengeTaxonomy[]>(`/challenges/${id}/taxonomies`, { taxonomyId });
+}
+
+export function removeChallengeTaxonomy(
+  id: string,
+  taxonomyId: string,
+): Promise<ChallengeTaxonomy[]> {
+  return apiClient.delete<ChallengeTaxonomy[]>(`/challenges/${id}/taxonomies/${taxonomyId}`);
 }

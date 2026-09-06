@@ -40,6 +40,14 @@ import { AppModule } from "./app.module";
  * el trinquete se usa y no se ignora:
  *
  *   94  · 05-09-2026, primera medición.
+ *   117 · 06-09-2026: +7 al cerrar el ciclo de vida de M03 (migración 0036).
+ *         Seis requisitos P1 eran inalcanzables porque un desafío nacía en
+ *         'draft' y no salía nunca. Cuatro rutas de acción —enviar a revisión,
+ *         registrar el resultado de la revisión, enviar a matching y cerrar—,
+ *         una de prioridad (RF-007, ruta propia para que estado y prioridad no
+ *         compartan cuerpo: el motor rechaza la sentencia que mueve las dos) y
+ *         dos de clasificación (RF-006). POST /challenges (RF-003) no suma: el
+ *         camino /challenges ya se servía.
  *   110 · 06-09-2026: +3 al cerrar los últimos huecos con el API detrás. Dos de
  *         M13 —subir y descargar el documento de un ítem de checklist, la mitad
  *         de RF-009 que sólo existía como columna `file_id` sin escribir— y una
@@ -56,7 +64,7 @@ import { AppModule } from "./app.module";
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 110;
+const DISTANCIA_MAXIMA = 117;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

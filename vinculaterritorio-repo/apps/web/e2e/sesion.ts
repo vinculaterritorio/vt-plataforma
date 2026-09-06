@@ -61,8 +61,29 @@ export const SEMILLA = {
 export type Persona = keyof typeof SEMILLA;
 
 /** Acuña una sesión y devuelve el sid. Lanza con el motivo si no se pudo. */
-export function acunarSid(persona: Persona, conContexto = true): string {
-  const { identityId, organizationId } = SEMILLA[persona];
+/**
+ * Una persona que no está en el corpus sembrado, con sus identificadores
+ * puestos a mano. Hace falta para lo que el corpus no puede dar: la revisión de
+ * admisibilidad de M03 exige dos personas distintas en la MISMA organización, y
+ * en UnACh sólo existe María.
+ */
+export interface Forastera {
+  identityId: string;
+  organizationId: string;
+  /** Sólo para el mensaje de error si la acuñación falla. */
+  nombre?: string;
+}
+
+export type Quien = Persona | Forastera;
+
+const identificadores = (quien: Quien) =>
+  typeof quien === "string" ? SEMILLA[quien] : quien;
+
+const nombreDe = (quien: Quien) =>
+  typeof quien === "string" ? quien : (quien.nombre ?? quien.identityId);
+
+export function acunarSid(quien: Quien, conContexto = true): string {
+  const { identityId, organizationId } = identificadores(quien);
   const args = ["--import", "tsx", CLI, identityId];
   if (conContexto) args.push(organizationId);
 
@@ -75,7 +96,9 @@ export function acunarSid(persona: Persona, conContexto = true): string {
     });
   } catch (error) {
     const causa = (error as { stderr?: string })?.stderr?.trim() || String(error);
-    throw new Error(`no se pudo acuñar la sesión de ${persona}: ${causa}`);
+    throw new Error(`no se pudo acuñar la sesión de ${nombreDe(quien)}: ${causa}`, {
+      cause: error,
+    });
   }
 
   const sid = salida.trim().split("\n").pop()?.trim() ?? "";
@@ -88,10 +111,10 @@ export function acunarSid(persona: Persona, conContexto = true): string {
 /** Deja el contexto del navegador con la sesión puesta. */
 export async function entrarComo(
   context: BrowserContext,
-  persona: Persona,
+  quien: Quien,
   opciones: { conContexto?: boolean; baseURL?: string } = {},
 ): Promise<string> {
-  const sid = acunarSid(persona, opciones.conContexto ?? true);
+  const sid = acunarSid(quien, opciones.conContexto ?? true);
   await context.addCookies([
     {
       name: "vt_sid",

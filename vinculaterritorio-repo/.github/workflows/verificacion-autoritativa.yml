@@ -131,6 +131,13 @@ jobs:
           AUTH_DEV_LOGIN: "false"
           AI_PROVIDER: mock
           API_ORIGIN: http://localhost:3001
+          # `e2e/oraculo.ts` pregunta a PostgreSQL directamente, y como
+          # superusuario a proposito: un oraculo mira la verdad entera, RLS
+          # incluida. En la maquina del dueno el motor es un contenedor con
+          # nombre y se entra con `docker exec`; aqui es un `services:` del job
+          # y no hay a quien entrar, asi que se le pasa la orden completa. Misma
+          # convencion que PSQL_BIN en el guion de la puerta.
+          VT_PSQL: psql postgresql://postgres:vt_password_dev@127.0.0.1:5432/vt_ci
         run: pnpm --dir apps/web exec playwright test
 
       - uses: actions/upload-artifact@v4

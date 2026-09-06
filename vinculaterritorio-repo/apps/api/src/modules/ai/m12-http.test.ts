@@ -54,6 +54,9 @@ const SID_MARIA_ST = "beef1200-0002-4000-8000-000000000002"; // gestor_regional 
 const SID_MARIA_UNACH = "beef1200-0003-4000-8000-000000000003"; // gestor_institucional
 const SID_CARLA = "beef1200-0004-4000-8000-000000000004"; // gestor_institucional (UBB)
 
+/** El consumo que la UBB ya tenía antes de que este archivo llamara a nada. */
+let usoDeLaUbbAlEmpezar: unknown[] = [];
+
 describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
   let app: INestApplication;
   let baseUrl: string;
@@ -157,6 +160,17 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
       [ORG_ST_NUBLE, MARIA_VT_IDENTITY, `[${RUN}] Cartera regional`, `Marcador ${RUN}.`],
     );
     needSt = rows[0]!.id;
+
+    // Lo que la UBB ya tenía ANTES de que este archivo pidiera nada. La
+    // comparación de más abajo es contra esta foto y no contra cero: el
+    // 06-09-2026 esa lista traía una fila de 24 llamadas que dejó un script de
+    // auditoría en la base compartida, y el test se puso rojo diciendo «una
+    // organización vio el gasto de otra», que era mentira. Lo que hay que
+    // probar es que lo de ESTE archivo no se filtra, no que la base esté
+    // impoluta; medido contra cero, el test confundía basura con fuga.
+    usoDeLaUbbAlEmpezar = (
+      (await (await get("/needs/ai/usage", SID_CARLA)).json()) as { usage: unknown[] }
+    ).usage;
   });
 
   afterAll(async () => {
@@ -401,7 +415,7 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
       const res = await get("/needs/ai/usage", SID_CARLA);
       expect(res.status).toBe(200);
       const { usage } = (await res.json()) as { usage: unknown[] };
-      expect(usage, "una organización vio el gasto de otra").toHaveLength(0);
+      expect(usage, "una organización vio el gasto de otra").toEqual(usoDeLaUbbAlEmpezar);
     });
 
     it("cada fila trae el NOMBRE del agente, no sólo su código", async () => {

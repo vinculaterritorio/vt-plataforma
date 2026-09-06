@@ -400,8 +400,21 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
 
       const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
-      const needs = (await needsRes.json()) as { id: string }[];
-      expect(needs).toEqual([]);
+      const needs = (await needsRes.json()) as { id: string; organizationId?: string }[];
+      // El seed no pone ninguna necesidad en la UBB, así que aquí Carla no ve
+      // nada. Si esta línea falla con una lista llena, hay dos causas posibles
+      // y conviene distinguirlas antes de tocar nada: o RLS dejó pasar lo de
+      // otra organización —el defecto grave—, o alguien dejó filas en la base
+      // de desarrollo. El 06-09-2026 fueron 24 necesidades «M12-AUD …» que dejó
+      // un script de auditoría; la puerta de verificación, que arranca de una
+      // base vacía, no lo habría visto nunca.
+      const ajenas = needs.filter((n) => n.organizationId && n.organizationId !== ORG_UBB);
+      expect(ajenas, "RLS dejó pasar necesidades de otra organización").toEqual([]);
+      expect(
+        needs,
+        "la UBB no tiene necesidades sembradas: si aparecen, o son de otra organización " +
+          "(defecto) o son restos de una corrida en la base compartida (basura)",
+      ).toEqual([]);
 
       const unach = await fetch(`${baseUrl}/api/v1/needs/${NEED_FRAMBUESA_UNACH}`, {
         headers: cookieHeader(sid),

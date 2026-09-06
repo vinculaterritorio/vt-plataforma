@@ -44,6 +44,18 @@ export function visibilityLabel(visibility: string): string {
 }
 
 const AUDIT_LABEL: Record<string, string> = {
+  // M03 · el ciclo del desafío (migración 0036). Sin estas entradas el
+  // historial enseñaría «ChallengeClosed» al lado de «Necesidad creada», que es
+  // el defecto que M13 ya pagó una vez.
+  ChallengeSubmitted: "Enviado a revisión de admisibilidad",
+  ChallengeAdmitted: "Declarado admisible",
+  ChallengeInfoRequested: "Antecedentes solicitados",
+  ChallengeRejected: "Declarado inadmisible y cerrado",
+  ChallengeSentToMatching: "Enviado a matching",
+  ChallengeClosed: "Cerrado",
+  ChallengePrioritized: "Prioridad fijada",
+  ChallengeClassified: "Clasificación añadida",
+  ChallengeUnclassified: "Clasificación retirada",
   NeedCreated: "Necesidad creada",
   NeedUpdated: "Borrador guardado",
   Created: "Creada",

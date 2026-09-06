@@ -43,6 +43,9 @@ const DOMAIN_POLICIES = [
   "need.convert",
   "challenge.view",
   "challenge.create",
+  // M03 · P-05. Revisar la admisibilidad no es crear: la hace quien gestiona,
+  // no quien registra el desafío.
+  "challenge.review",
   // M05. El spec congelado NO define una matriz de roles para proyectos, asi
   // que aqui no se inventa: caen en el caso general -contexto activo con
   // membresia real-, igual que need.view y challenge.view. Cuando el dueno
@@ -107,6 +110,29 @@ const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as co
 const NEED_CREATE_ROLES = ["representante_empresarial"] as const;
 /** Industria edita su borrador; universidad estructura (C1 Brief L36). */
 const NEED_UPDATE_ROLES = ["representante_empresarial", "gestor_institucional"] as const;
+
+// M03 · P-05, decidido el 06-09-2026. `representante_empresarial` NO, porque
+// sería admitir su propio desafío; los otros dos sí.
+//
+// Sobre `gestor_regional` —la Secretaría Técnica, que en el documento es quien
+// revisa— hay que decir la verdad medida: hoy no puede llegar. `challenge`
+// tiene una sola política de RLS, `organization_id = vt_current_org()`, así que
+// la Secretaría Técnica no ve los desafíos de otra organización ni para
+// leerlos. Este rol está aquí porque es el correcto el día que exista una
+// política que se los enseñe; hoy la revisión real la hace otro
+// `gestor_institucional` de la misma organización.
+//
+// Y de ahí sale un límite que es decisión de producto, no de código: como la
+// regla de no autorrevisión va por IDENTIDAD, una organización con UN SOLO
+// gestor no puede sacar ningún desafío de «enviado a revisión». En el corpus
+// sembrado le pasa a UnACh, donde la única persona es María. Está anotado en
+// DECISIONES_PENDIENTES.
+//
+// Esto NO sustituye al control del motor, lo dobla. Una regla de rol se esquiva
+// cambiando de contexto —la identidad ...031 tiene dos membresías activas con
+// roles distintos en la misma organización, medido—; el CHECK
+// `challenge_revision_no_es_autorrevision` va por IDENTIDAD y no se esquiva.
+const CHALLENGE_REVIEW_ROLES = ["gestor_regional", "gestor_institucional"] as const;
 
 /** Catálogo canónico de membership.role (roles.md §1 = CHECK 0004). */
 const ROLE_CATALOG = [
@@ -245,6 +271,20 @@ export class PolicyGuard implements CanActivate {
             requiredPolicy === "challenge.create"
               ? "Tu rol no permite modificar este desafío."
               : "Tu rol no permite modificar esta necesidad.",
+          correlationId,
+        },
+      });
+    }
+
+    if (
+      requiredPolicy === "challenge.review" &&
+      !(CHALLENGE_REVIEW_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "La revisión de admisibilidad corresponde a quien gestiona, no a quien registra el desafío.",
           correlationId,
         },
       });

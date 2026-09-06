@@ -69,10 +69,6 @@ const NO_CORREN: Record<string, string> = {
     "reales. Eso lo mide ahora e2e/accesibilidad.spec.ts sobre las páginas montadas, " +
     "que es donde le pasa a una persona. Este archivo se puede borrar; no lo borro yo " +
     "porque no es mío y su ausencia no cuesta nada mientras esté declarado.",
-  "modulo-a-gd1a.spec.ts":
-    "Recorridos de administración: reclamar la plataforma, deshabilitar a una persona, " +
-    "crear organización, act-as y documentos. Vale la pena revivirlo, pero el act-as " +
-    "está cerrado a propósito hasta que se firme CR-VT-0001.",
   "build-validation.spec.ts":
     "Que la aplicación cargue, sin errores de red y con TTI bajo 5 s. Lo primero lo " +
     "cubre pantallas.spec.ts en las dieciséis pantallas; el tiempo de carga no lo mide " +

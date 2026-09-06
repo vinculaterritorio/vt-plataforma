@@ -116,6 +116,46 @@ texto igual; lo que no se puede es filtrar por categoría.
 
 ---
 
+## 4-bis. Con un solo gestor, un desafío no sale de «enviado a revisión» · **P-05**
+
+*Añadido el 06-09-2026, al cerrar el ciclo de vida de M03.*
+
+**Qué falta.** Quién revisa la admisibilidad cuando la organización tiene una
+sola persona con rol de gestión.
+
+**Qué se hizo, y por qué aparece esto.** La revisión exige cuatro ojos: el CHECK
+`challenge_revision_no_es_autorrevision` (migración 0036) impide que la haga
+quien creó el desafío, y va por **identidad**, no por rol —una regla de rol se
+esquivaría cambiando de contexto, porque una misma persona puede tener dos
+membresías con roles distintos en la misma organización, y en el corpus sembrado
+María las tiene—.
+
+El documento dice que revisa la Secretaría Técnica. **Medido: hoy no puede.**
+`challenge` tiene una sola política de RLS, `organization_id =
+vt_current_org()`, así que la Secretaría Técnica no ve los desafíos de otra
+organización ni para leerlos. El rol `gestor_regional` está en la lista de
+revisores para el día que exista una política que se los enseñe; hoy es
+inalcanzable.
+
+Consecuencia: la revisión real la hace **otro `gestor_institucional` de la misma
+organización**, y una organización que sólo tenga uno se queda atascada. En el
+corpus sembrado le pasa a la UnACh, cuya única persona es María.
+
+**Las tres salidas, y lo que cuesta cada una.** (1) Que la Secretaría Técnica vea
+los desafíos `submitted` de las organizaciones de su territorio: es una política
+de RLS nueva y una decisión sobre qué es «su territorio», que a su vez depende de
+la decisión 1 de este documento —no existe modelo de región—. (2) Exigir dos
+gestores por organización: barato en código, caro en la realidad. (3) Permitir la
+autorrevisión dejando constancia: rompe el control que RF-004 existe para poner.
+
+**Cuánto cuesta no decidirlo:** RF-004, RF-005, RF-006, RF-007, RF-009 y RF-010
+funcionan y están probados —47 pruebas contra el motor, 41 por HTTP—, pero en una
+organización con un solo gestor el desafío se queda en «enviado a revisión» para
+siempre. No es un defecto del código: es la regla de cuatro ojos haciendo su
+trabajo sin que haya un segundo par.
+
+---
+
 ## 5. No existe el rol «estudiante» · **bloquea que una estudiante postule sola**
 
 **Qué falta.** El catálogo de roles de membresía tiene **tres** —

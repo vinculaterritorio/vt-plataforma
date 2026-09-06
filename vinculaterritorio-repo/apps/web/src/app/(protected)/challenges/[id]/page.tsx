@@ -1,5 +1,11 @@
 /**
- * Detalle de desafío — GET/PATCH /challenges/{id}. Guardar ≠ publicar.
+ * Detalle de desafío — GET/PATCH /challenges/{id} y el ciclo de vida de M03.
+ *
+ * Guardar ≠ publicar, y ahora publicar existe: es «enviar a matching», dentro
+ * de <ChallengeLifecycle>. Lo que esta ficha edita sigue siendo sólo el
+ * borrador; el ciclo, la prioridad, la clasificación y el historial viven en
+ * ese componente para que se vean como lo que son —cuatro cosas distintas— y
+ * no como más campos del mismo formulario.
  */
 
 'use client';
@@ -8,9 +14,15 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Button, Input, Textarea } from '@vt/ui';
-import { getChallenge, updateChallenge, type Challenge } from '@/services/challenges';
+import {
+  challengePriorityLabel,
+  getChallenge,
+  updateChallenge,
+  type Challenge,
+} from '@/services/challenges';
 import { createProject, listProjects, type Project } from '@/services/projects';
 import { ChallengeMatching } from '@/components/ChallengeMatching';
+import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
@@ -131,12 +143,24 @@ export default function ChallengeDetailPage() {
         Visibilidad: <strong>{visibilityLabel(row.visibility)}</strong>. Guardar no
         publica.
       </p>
+      {/* RF-007. La prioridad se nombra aquí en frase aparte y NO pegada al
+          estado del breadcrumb: juntarlas en una sola línea las lee como una
+          escala única, que es la confusión que el requisito prohíbe. */}
+      <p className={styles.caption}>
+        Prioridad: <strong>{challengePriorityLabel(row.priority)}</strong>. No
+        depende de la admisibilidad.
+      </p>
       {row.needId && (
         <p className={styles.caption}>
           Origen:{' '}
           <Link href={`/needs/${row.needId}`}>necesidad de origen</Link>
         </p>
       )}
+
+      {/* M03. El ciclo va ARRIBA del formulario y de M04/M13: es lo que
+          decide si este desafío puede llegar a alguna parte, y leerlo después
+          de tres secciones de apoyo invierte la importancia. */}
+      <ChallengeLifecycle challenge={row} canAct={canEdit} onChanged={setRow} />
 
       {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
           sentido: «quien puede ayudarme con esto». */}
@@ -273,7 +297,9 @@ export default function ChallengeDetailPage() {
         )}
         {locked && (
           <p className={styles.caption}>
-            Este desafío ya no está en borrador; no se edita en VS-01.
+            {row.status === 'closed'
+              ? 'Este desafío está cerrado: su contenido, su clasificación y su motivo de cierre quedan como estaban.'
+              : 'Este desafío ya salió de borrador. Vuelve a ser editable si quien lo revisa pide antecedentes.'}
           </p>
         )}
       </form>

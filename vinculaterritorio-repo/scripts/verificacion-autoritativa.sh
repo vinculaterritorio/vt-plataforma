@@ -60,7 +60,13 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # Fue 57 hasta el 05-09-2026. Subió a 58 con `ai_agent` (migración 0024,
 # VT-M12-RF-003), y la puerta se puso roja hasta que alguien lo escribió aquí,
 # que es exactamente para lo que sirve.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-58}"
+#
+# 59 desde el 06-09-2026: `challenge_taxonomy` (migración 0036, VT-M03-RF-006).
+# Es la tabla N a N que clasifica un desafío con el MISMO vocabulario que una
+# capacidad —reutiliza `capability_taxonomy` de 0013 en vez de plantar un árbol
+# paralelo—, y lleva clave foránea compuesta contra `challenge (id,
+# organization_id)` para que el tenant lo imponga el motor.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-59}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0

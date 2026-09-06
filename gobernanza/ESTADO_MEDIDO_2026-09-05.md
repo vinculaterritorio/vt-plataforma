@@ -13,22 +13,26 @@ ningún requisito con el API completo y sin forma de usarlo desde el producto: l
 sujetos, lectura del consumo de IA, desligar una parte de un convenio y retirar
 una brecha del ecosistema— se cerró el 06-09.
 
-Lo que la puerta de verificación mide, arrancando de un PostgreSQL **vacío**:
+Lo que se mide, arrancando de un PostgreSQL **vacío**. Son **dos** trabajos, y
+el guion es el primero: no corre el navegador, eso es el segundo job del YAML.
 
-    29 migraciones · 58 tablas y 2 vistas · 10 suites SQL de ataque en verde
+    31 migraciones · 59 tablas y 2 vistas · 10 suites SQL de ataque en verde
     tests, tipos, lint, fronteras ADR-001, contraste y build del front
-    118 pruebas de navegador, con accesibilidad WCAG 2.2 AA a CERO infracciones
-    en escritorio y en móvil (390 px)
     ════ Todo pasa ════
 
     docker run -d --name vt_ci_pg -e POSTGRES_PASSWORD=vt_password_dev -p 55433:5432 postgres:18-alpine
     PSQL_BIN="docker exec -i vt_ci_pg psql" PGPORT_APP=55433 bash scripts/verificacion-autoritativa.sh
 
+Y el segundo, que abre las pantallas —**146 pruebas**, con accesibilidad WCAG 2.2
+AA a CERO infracciones en escritorio y en móvil (390 px)—:
+
+    pnpm --dir apps/web exec playwright test
+
 ## Lo que hay que saber antes de fiarse de esa cifra
 
 Tres números están fijados a mano **a propósito**, y la puerta se pone roja hasta
 que alguien los sube en el mismo commit que los cambia: las tablas esperadas
-(58), la distancia con el contrato OpenAPI (**110 rutas servidas que el contrato
+(59), la distancia con el contrato OpenAPI (**117 rutas servidas que el contrato
 no declara**) y el tope de infracciones de accesibilidad por pantalla (cero). Un
 número que sube sin que nadie lo escriba es deriva; uno que sube con su motivo es
 una decisión.
@@ -58,9 +62,12 @@ generado por nosotros no es oráculo—; VT-M12-RF-009 necesita un segundo prove
 real, porque caer al mock en silencio sería peor que fallar.
 
 **Sigue abierto en el código:** el historial de versiones del documento de un ítem
-de checklist (`file_id` es una columna, no una lista), las postulaciones que no
-cuelgan de un proyecto, y el ciclo de vida del desafío —seis requisitos P1 de M03
-que son inalcanzables porque un desafío nunca sale de borrador—.
+de checklist (`file_id` es una columna, no una lista) y las postulaciones que no
+cuelgan de un proyecto. El ciclo de vida del desafío —los seis requisitos P1 de
+M03 que eran inalcanzables— se cerró el 06-09-2026 con las migraciones 0036 y
+0037; lo que queda ahí no es código sino la decisión 4-bis: con un solo gestor
+en la organización, la regla de cuatro ojos deja el desafío parado en «enviado a
+revisión».
 
 ## Cómo se trabaja aquí, en cuatro líneas
 
@@ -760,3 +767,156 @@ Probado sujetando dos conexiones a propósito.
 Rama `fix/oauth-origen-callback`, **72 commits por delante de `origin/main` y sin
 empujar**. Mientras no se empuje, GitHub Actions no ha corrido ni una vez: la
 etapa 7 está probada en local y sin estrenar.
+
+
+# 06-09-2026, segunda parte — el desafío ya sale de borrador
+
+Seis requisitos P1 de M03 llevaban desde el principio en la lista de «abierto en
+el código» con el mismo motivo: **un desafío nacía en `draft` y no salía nunca**.
+El único UPDATE de todo el API era el de título, objetivo y alcance. No estaban a
+medias: eran inalcanzables. RF-004 (revisión de admisibilidad), RF-005
+(antecedentes), RF-006 (clasificar), RF-007 (priorizar), RF-009 (enviar a
+matching) y RF-010 (cerrar con motivo e historial) están ahora de punta a punta:
+motor, API y pantalla.
+
+El síntoma visible era código muerto que nadie ejecutaba: en la ficha,
+`locked = row.status !== 'draft'` no se activaba jamás y el texto «Este desafío
+ya no está en borrador» no se pintó nunca.
+
+## Lo que se impone en el motor, y no en un servicio
+
+- **El grafo de estados es un disparador**, no un CHECK: un CHECK sólo ve la fila
+  nueva, y el estado ANTERIOR sólo lo ve un disparador. Ocho aristas legítimas y
+  ninguna más.
+- **La revisión no la hace quien creó el desafío**, y la regla va por
+  **identidad**. Una regla de rol se esquivaría cambiando de contexto: medido en
+  `membership`, la identidad `…031` tiene dos membresías activas con roles
+  distintos en la misma organización.
+- **Prioridad y admisibilidad son ortogonales**, impuesto como prohibición: el
+  motor rechaza la sentencia que mueve estado y prioridad a la vez. No se puede
+  probar la ausencia de un CHECK; sí se puede probar esta prohibición.
+- **Publicar y levantar la visibilidad van juntas**, o no van. Eso convierte
+  «enviar a matching» en un acto con efecto observable.
+- **Y el matching no empieza solo** (migración 0037): un `match_candidate` sólo
+  cuelga de un desafío cuyo `matchable` es cierto —columna generada, índice
+  único, clave foránea compuesta, la técnica ya probada en 0014 y 0021—. Sin
+  esto, el envío seguía siendo una etiqueta: bastaba insertar candidatos contra
+  un borrador.
+
+Ese último cambio obligó a poner al día tres fixtures que montaban el desafío en
+`draft` y le colgaban candidatos —uno de vitest, uno de la suite SQL de M04 y uno
+de la prueba de navegador—. **No eran atajos inocentes: eran el estado que el
+motor declara imposible**, y la suite SQL lo dijo en rojo antes que nadie.
+
+## El preflight de 0036, que salió de aplicarla de verdad
+
+Sobre una base vacía 0036 pasa. Sobre `vt_dev` murió con «check constraint
+`challenge_admisible_lleva_revision` is violated by some row», sin decir cuál.
+Había un desafío publicado anterior a la migración: no podía tener constancia de
+su revisión porque la columna no existía.
+
+El preflight evidente —un `SELECT` que liste las filas— **no dispara nunca**, y
+ésa es la lección que quedó escrita dentro de la migración: la aplica
+`vt_migrator` y `challenge` lleva FORCE ROW LEVEL SECURITY, así que un SELECT
+desde dentro devuelve **cero filas aunque la tabla esté llena**. La validación de
+un CHECK, en cambio, la hace el motor sobre la tabla entera y RLS no la filtra.
+Así que el preflight pregunta con una restricción que se pone y se quita en el
+acto, y cuando encuentra algo dice qué mirar, con qué rol y qué decidir.
+
+No se reconcilia solo a propósito: inventar un revisor sería inventar el dato que
+RF-004 existe para exigir.
+
+## Lo que apareció al integrarlo, y no estaba en ningún informe
+
+- **`ai_agent` era de `postgres`** en la base compartida, con cero permisos para
+  `vt_migrator`: alguien aplicó la migración 0024 con el usuario equivocado. Seis
+  pruebas en rojo con «permission denied for table ai_agent», ninguna relacionada
+  con M03.
+- **Dos pruebas medían «la base está impoluta»** y no la propiedad que dicen
+  medir. La matriz de aceptación exigía que Carla viera cero necesidades y había
+  24 «M12-AUD …» que dejó un script de auditoría; y el aislamiento del gasto de
+  IA exigía cero filas donde había una previa. La primera se queda como está
+  —sobre una base recién creada es cierta— pero ahora su mensaje distingue las
+  dos causas; la segunda pasa a comparar contra la foto tomada ANTES, que es la
+  propiedad real: que lo de ese archivo no se filtre.
+- **P-05 cambiaba un 404 en 403.** Al poner un corte por rol delante de la
+  revisión, la comprobación «lo ajeno responde igual que lo inexistente» empezó a
+  medir el corte de rol en vez del aislamiento, porque la usaba con un
+  representante empresarial. Ahora la mide una gestora de OTRA organización
+  —cuyo rol sí revisa— y hay una prueba aparte para el 403: que sea el mismo para
+  un desafío real y para uno inventado, o el mensaje «tu rol no puede» sería un
+  buscador de identificadores ajenos.
+
+## P-05, decidido, y el límite que destapa
+
+Revisar la admisibilidad ya no es «crear»: tiene política propia. La hacen
+`gestor_institucional` y `gestor_regional`; `representante_empresarial` no,
+porque sería admitir su propio desafío.
+
+Y hay que decir la verdad medida sobre la Secretaría Técnica, que en el documento
+es quien revisa: **hoy no puede llegar**. `challenge` tiene una sola política de
+RLS, `organization_id = vt_current_org()`, así que no ve los desafíos de otra
+organización ni para leerlos. De ahí sale la decisión **4-bis** del documento de
+decisiones pendientes: como la regla de no autorrevisión va por identidad, una
+organización con **un solo gestor** deja el desafío parado en «enviado a
+revisión» para siempre. En el corpus sembrado le pasa a la UnACh, cuya única
+persona es María.
+
+No es un defecto: es la regla de cuatro ojos funcionando sin que haya un segundo
+par. La prueba de navegador se trae su propia gestora para demostrarlo por los
+dos lados.
+
+## Los recorridos de administración, revividos
+
+`modulo-a-gd1a.spec.ts` llevaba tiempo en la lista de specs que no corren. Vuelve
+con 11 pruebas, y trajo dos defectos de producto:
+
+1. **`apps/web/src/app/page.tsx` tapaba la home real.** Las dos pintan
+   `<h1>Mi trabajo</h1>`, y por eso `pantallas.spec.ts` pasaba sin ver nada. La
+   heredada no tiene el botón «Reclamar administración de la plataforma» —el
+   único camino para que exista un administrador de plataforma— ni el corte por
+   rol, y sí tiene un botón «Continuar borrador» sin manejador. Borrada. Medido
+   después: la home real pasa axe a cero, en escritorio y en móvil.
+2. **`SessionGuard` desmontaba a sus hijos en cada refresco.** Cualquier mutación
+   que pasa por el contexto de sesión pone `loading` a true; tapar entonces
+   desmonta la pantalla, vuelve montada de cero y el `setError` del `catch` se
+   pierde por el camino. Efecto: «Actuar aquí» respondía 403 con su mensaje y
+   quien lo pulsaba **no veía absolutamente nada**. Ahora sólo tapa la primera
+   carga, y el trinquete que documentaba el silencio se cambió por la aserción
+   del texto.
+
+## El modal, que tenía siete pruebas y ninguna corría
+
+`packages/ui` reportaba «8 passed | 1 skipped» y «7 skipped» en cada corrida. Los
+siete eran el archivo entero del Dialog, apagados sin motivo escrito. El motivo,
+medido al encenderlos: jsdom no implementa `showModal` ni `close`.
+
+Un polyfill los habría puesto verdes midiendo un modal de mentira —el foco que
+entra, el fondo inerte, el `::backdrop` y el foco que vuelve al cerrar son justo
+lo que jsdom no puede emular—. Se miden ahora en un navegador, con once pruebas.
+Y encontraron un defecto real: el diálogo declaraba
+`aria-describedby="grant-membership-description"` y **ningún elemento llevaba ese
+id**. axe pasó ese mismo diálogo con cero infracciones; lo cazó resolver el id
+contra el documento.
+
+## La ficha de M03, abierta en un navegador
+
+M03 llegó con el motor probado, el API probado y 20 pruebas de componente. Ninguna
+de las tres abre la página, y ésa es la combinación que ya engañó a este proyecto
+una vez: la pantalla de capacidades estuvo rota —500— con `tsc` en verde y sus
+siete pruebas de componente en verde.
+
+`e2e/m03-ciclo.spec.ts` recorre el ciclo pulsando los botones y contrasta cada
+paso contra la base, no contra el API que acaba de responder. Seis pruebas.
+
+## Los números, medidos
+
+    31 migraciones · 59 tablas y 2 vistas · 10 suites SQL de ataque en verde
+    apps/api  56 archivos · 843 pruebas   (+4: P-05 por los dos lados y RF-009 fuerte)
+    apps/web  29 archivos · 296 pruebas
+    @vt/ui     8 archivos · 138 pruebas   (ya sin ninguna saltada)
+    146 pruebas de navegador · accesibilidad WCAG 2.2 AA a cero, escritorio y móvil
+    contrato OpenAPI: 117 rutas sin declarar (eran 110; +7 de M03)
+
+Y 25 saboteos ejecutados sobre este trabajo —22 de los frentes, 3 al integrar—,
+cada uno con su prueba en rojo y restaurado después.

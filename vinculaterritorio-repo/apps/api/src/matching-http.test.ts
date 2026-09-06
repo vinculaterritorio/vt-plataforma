@@ -105,11 +105,22 @@ describe("M04: matching por HTTP", () => {
         [ORG_UNACH, MARIA_VT_IDENTITY],
       )
     ).rows[0] as { id: string };
+    // El desafío nace ENVIADO a matching, y no en borrador como hasta el
+    // 06-09-2026. Desde la migración 0037 un candidato sólo puede colgar de un
+    // desafío cuyo `matchable` es cierto —columna generada, clave foránea
+    // compuesta—, así que montarlo en `draft` y colgarle candidatos ya no es un
+    // atajo del fixture: es el estado que el motor declara imposible. El
+    // revisor tiene que ser distinto del creador (0036,
+    // `challenge_revision_no_es_autorrevision`), y `published` obliga a subir
+    // la visibilidad (`challenge_visibilidad_sigue_al_estado`).
     const ch = (
       await migrador.query(
-        `INSERT INTO challenge (organization_id, created_by, need_id, title)
-         VALUES ($1, $2, $3, 'Cadena de frio en Nuble') RETURNING id`,
-        [ORG_UNACH, MARIA_VT_IDENTITY, need.id],
+        `INSERT INTO challenge (organization_id, created_by, need_id, title,
+                                status, visibility, reviewed_by, reviewed_at,
+                                sent_to_matching_at)
+         VALUES ($1, $2, $3, 'Cadena de frio en Nuble',
+                 'published', 'ecosystem', $4, now(), now()) RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, need.id, RODRIGO_VT_IDENTITY],
       )
     ).rows[0] as { id: string };
     desafio = ch.id;

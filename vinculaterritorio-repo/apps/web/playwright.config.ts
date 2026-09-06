@@ -26,6 +26,8 @@ export default defineConfig({
     "**/m12-ia.spec.ts",
     "**/m13-financiamiento.spec.ts",
     "**/dialogo.spec.ts",
+    "**/modulo-a-gd1a.spec.ts",
+    "**/m03-ciclo.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

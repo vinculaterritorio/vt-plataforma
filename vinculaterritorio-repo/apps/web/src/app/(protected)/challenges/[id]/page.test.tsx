@@ -32,6 +32,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/services/challenges', () => ({
   getChallenge: vi.fn(),
   updateChallenge: vi.fn(),
+  // M03. La ficha nombra la prioridad al lado de la visibilidad; el mapa es
+  // presentación pura y se deja pasar tal cual para no fingirlo.
+  challengePriorityLabel: (p: string | null) => (p ? p : 'Sin priorizar'),
 }));
 
 vi.mock('@/services/projects', () => ({
@@ -55,6 +58,10 @@ vi.mock('@/contexts/SessionContext', () => ({
 // M04 vive en esta ficha y es de otro módulo: aquí sólo estorbaría con sus
 // propias llamadas al API.
 vi.mock('@/components/ChallengeMatching', () => ({ ChallengeMatching: () => null }));
+
+// M03 vive en su propio componente y tiene su propia prueba
+// (ChallengeLifecycle.test.tsx). Aquí sólo estorbaría con sus llamadas al API.
+vi.mock('@/components/ChallengeLifecycle', () => ({ ChallengeLifecycle: () => null }));
 
 /**
  * La sección de M13 se sustituye por un testigo que escribe las props con las
@@ -82,6 +89,8 @@ const desafio = (over: Record<string, unknown> = {}) => ({
   status: 'draft',
   visibility: 'private',
   needId: null,
+  priority: null,
+  infoRequest: null,
   ...over,
 });
 
