@@ -1,0 +1,113 @@
+/**
+ * Exportación masiva del catálogo — VT-SEC-EXP-001, VT-INT-EXP-001 (P0).
+ *
+ * Dos rutas, y las dos pasan por `exportar`, que es donde vive el tope y donde
+ * se escribe la bitácora en la misma transacción que la lectura. El controlador
+ * no decide nada: elige el catálogo, declara sus columnas y sirve el archivo.
+ *
+ * ------------------------------------------------ LAS COLUMNAS, UNA POR UNA
+ *
+ * No se exporta `SELECT *`. Las columnas están escritas aquí de una en una
+ * porque una exportación que arrastra lo que haya en la tabla convierte
+ * cualquier columna futura en una fuga silenciosa: el día que alguien añada
+ * `internal_note` o `contact_email` al catálogo, saldría por aquí sin que nadie
+ * lo decida. Con la lista escrita, incorporar una columna a la descarga es un
+ * cambio visible en este archivo.
+ *
+ * Queda fuera `created_by`: es el identificador de una persona, y quien exporta
+ * el catálogo no necesita saber quién escribió cada fila para llevárselo a una
+ * hoja de cálculo. `data/privacidad.md` §1, minimización.
+ */
+import { Controller, Get, Query, Req, Res } from "@nestjs/common";
+import type { Request, Response } from "express";
+import { RequirePolicy } from "../guards/policy.guard";
+import { enTransaccion } from "../db/pool";
+import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import * as needService from "../modules/needs/need.service";
+import * as challengeService from "../modules/challenges/challenge.service";
+import { exportar, type ColumnaExportada } from "../modules/exports/export.service";
+
+const COLUMNAS_NECESIDAD: readonly ColumnaExportada[] = [
+  { clave: "id", cabecera: "id" },
+  { clave: "title", cabecera: "titulo" },
+  { clave: "description", cabecera: "descripcion" },
+  { clave: "territory", cabecera: "territorio" },
+  { clave: "status", cabecera: "estado" },
+  { clave: "visibility", cabecera: "visibilidad" },
+  { clave: "created_at", cabecera: "creada_en" },
+  { clave: "updated_at", cabecera: "actualizada_en" },
+];
+
+const COLUMNAS_DESAFIO: readonly ColumnaExportada[] = [
+  { clave: "id", cabecera: "id" },
+  { clave: "need_id", cabecera: "necesidad_id" },
+  { clave: "title", cabecera: "titulo" },
+  { clave: "objective", cabecera: "objetivo" },
+  { clave: "scope", cabecera: "alcance" },
+  { clave: "status", cabecera: "estado" },
+  { clave: "visibility", cabecera: "visibilidad" },
+  { clave: "created_at", cabecera: "creado_en" },
+  { clave: "updated_at", cabecera: "actualizado_en" },
+];
+
+@Controller("exports")
+export class ExportsController {
+  @Get("needs.csv")
+  @RequirePolicy("need.export")
+  async exportarNecesidades(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Query("status") status?: string,
+    @Query("q") q?: string,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const salida = await enTransaccion((tx) =>
+      exportar(tx, ctx, {
+        sujeto: "need",
+        columnas: COLUMNAS_NECESIDAD,
+        // Los MISMOS filtros que el listado, y el mismo servicio. Si la
+        // exportación consultara por su cuenta podría enseñar lo que el listado
+        // esconde, y el permiso separado dejaría de significar nada.
+        leer: (t, c) => needService.listarNecesidades(t, c, { status, q }),
+      }),
+    );
+    this.servir(res, salida.csv, salida.nombreDeArchivo);
+  }
+
+  @Get("challenges.csv")
+  @RequirePolicy("challenge.export")
+  async exportarDesafios(@Req() req: Request, @Res() res: Response) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const salida = await enTransaccion((tx) =>
+      exportar(tx, ctx, {
+        sujeto: "challenge",
+        columnas: COLUMNAS_DESAFIO,
+        leer: (t, c) => challengeService.listarDesafios(t, c),
+      }),
+    );
+    this.servir(res, salida.csv, salida.nombreDeArchivo);
+  }
+
+  /**
+   * `text/csv` con `nosniff` y descarga forzada. El nombre es una constante de
+   * este archivo, no llega del cliente, así que no hay nada que sanear en el
+   * header —a diferencia de la descarga de documentos, donde el nombre lo puso
+   * quien subió el archivo y sí se sanea—.
+   *
+   * El BOM va delante a propósito: sin él, Excel en Windows abre el UTF-8 como
+   * ANSI y «Ñuble» sale «Ã‘uble». No es cosmético en un producto cuyo corpus es
+   * territorial chileno.
+   */
+  private servir(res: Response, csv: string, nombre: string): void {
+    const cuerpo = Buffer.from("﻿" + csv, "utf8");
+    res
+      .status(200)
+      .setHeader("Content-Type", "text/csv; charset=utf-8")
+      .setHeader("Content-Length", String(cuerpo.length))
+      .setHeader("Content-Disposition", `attachment; filename="${nombre}"`)
+      .setHeader("X-Content-Type-Options", "nosniff");
+    res.end(cuerpo);
+  }
+}

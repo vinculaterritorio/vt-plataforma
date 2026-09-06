@@ -2236,3 +2236,108 @@ horarias**, monedas y localización futura». Está declarado como ausente. Y ho
 mismo, en esta misma sesión, una prueba falló por mezclar hora local con formato
 UTC —pasaba toda la mañana y se rompía a las 20:00—. El requisito no estaba
 puesto por gusto.
+
+---
+
+# 06-09-2026, vigesimosegunda parte — la exportación masiva, con su control desde el primer commit
+
+Tres requisitos P0 del registro maestro eran **la misma carencia contada tres
+veces**, y así estaba escrito en la declaración de trazabilidad desde que se
+midió: «no existe ninguna exportación masiva, ni por tanto su control; cuando
+exista, el control va con ella». Ésta es esa vez.
+
+| | |
+|---|---|
+| `VT-SEC-EXP-001` (P0) | controlar y auditar exportaciones masivas |
+| `VT-INT-EXP-001` (P0) | distinguir permiso de visualización de permiso de exportación masiva |
+| `VT-TST-SEC-TEN-003` (P0) | probar aislamiento cross-tenant en exportaciones |
+
+    253 citados (+3) · 114 declaradas (-3) · 0 sin trazar · P0: 117/156 (+3)
+
+## Las decisiones, con lo que cuestan si estaban equivocadas
+
+**Permiso aparte, no un parámetro de `need.view`.** Ver una ficha y bajarse el
+catálogo entero no son la misma acción aunque devuelvan los mismos datos. Una
+deja a la persona dentro del sistema; la otra saca una copia que ya vive fuera,
+donde no hay RLS, ni sesión que caduque, ni membresía que revocar. Los gestores
+exportan; `representante_empresarial` no —una distinción que se la concediera a
+todos los que ya ven no distinguiría nada, sería la misma policy con otro
+nombre—. Es propuesta operativa ratificable, y **si el dueño decide otra matriz
+se toca un `const`**.
+
+**Tope de 5.000 filas por descarga.** Una exportación sin tope no es una
+exportación: es una copia de la base de datos por HTTP. Con tope, sacar todo
+obliga a filtrar y repetir, y cada repetición deja su propia fila en la
+bitácora, que es exactamente lo que «auditar exportaciones masivas» quiere poder
+ver. Si el número estorba, subirlo es una línea con su motivo.
+
+**La bitácora, en la misma transacción que la lectura.** Si la evidencia no
+entra, la exportación tampoco: no hay copia sin rastro. El detalle lleva
+`{rowCount, format}` y ni un carácter de texto libre —lo impone el CHECK de la
+migración 0040—, así que **el filtro `q`, que es texto escrito por una persona,
+NO se registra**.
+
+**Columnas escritas una a una, no `SELECT *`.** Una exportación que arrastra lo
+que haya en la tabla convierte cualquier columna futura en una fuga silenciosa:
+el día que alguien añada `contact_email`, saldría por aquí sin que nadie lo
+decida. Queda fuera `created_by` por minimización.
+
+## Un defecto que no venía en el requisito: inyección de CSV
+
+Un valor que empieza por `=`, `+`, `-` o `@` lo interpreta como fórmula la hoja
+de cálculo que abre el archivo, no el navegador que lo descarga. Y este producto
+es terreno fértil: **los títulos los escribe una persona de la empresa y el
+archivo lo abre otra de la universidad**. Va de un tenant a un equipo ajeno,
+donde se ejecuta con los permisos de quien lo abre, fuera de esta aplicación y
+sin dejar rastro en su bitácora.
+
+Se neutraliza anteponiendo una comilla simple. Sí, altera el dato —un teléfono
+que empiece por guion sale con una comilla delante—: se prefiere un carácter de
+más a un archivo que ejecuta código en el equipo de quien lo abre.
+
+## Sabotaje: los tres controles, por los dos lados
+
+    quitar la comprobación de rol del guard   -> 3 pruebas en rojo
+    quitar la escritura en la bitácora        -> 1 prueba en rojo
+    quitar el = de la lista de arranques      -> 2 pruebas en rojo
+    restaurado                                -> 7/7 y 13/13 en verde
+
+El aislamiento cross-tenant se prueba con **la misma identidad en dos
+organizaciones**, y no con dos personas distintas. Con dos personas, un fallo de
+aislamiento se confunde con un fallo de permisos; con la misma persona cambiando
+de contexto sólo queda una explicación posible para que el contenido cambie, que
+es el tenant. Cada prueba afirma lo que SÍ sale y lo que NO, así que ninguna de
+las dos puede pasar en vacío.
+
+## Lo que NO se probó, dicho en el archivo en vez de fingirlo
+
+El guard deja la exportación fuera de lo que puede hacer quien actúa como una
+organización —soporte que se descarga el catálogo completo de un cliente es
+justo la fuga que `VT-SEC-EXP-001` existe para ver—. **Esa rama no se puede
+ejercer hoy**: el act-as está cerrado desde el 05-09 y la sesión que haría falta
+ni siquiera cabe en la tabla, porque el CHECK `vt_session_contexto_coherente`
+prohíbe organización sin membresía. Medido al escribir la suite: el fixture
+falla al insertarse.
+
+Queda escrito y no ejercido. Es exactamente el error que ya se cometió una vez
+en este repositorio: sobre el act-as anterior se firmó «verificado» cuando la
+rama del guard no se había ejecutado nunca.
+
+**Tampoco hay botón.** La exportación es API. Poner el enlace en la interfaz es
+decisión de producto sobre dónde vive y quién lo ve.
+
+## Y dos cosas que salieron de correr la puerta, no de leerla
+
+**La lancé mal.** Sin `PSQL_BIN` ni `PGPORT_APP`, `psql` no existía y las 13
+suites SQL murieron por no poder clonar la base: 8 comprobaciones en rojo, ningún
+defecto real. La forma correcta está escrita en el README desde siempre. Coste:
+siete minutos.
+
+**El trinquete del contrato hizo su trabajo.** La distancia con el contrato
+congelado subió de 121 a 123 por las dos rutas nuevas y la puerta se puso roja.
+Sube con su motivo escrito en el mismo commit, que es una de las dos salidas que
+el propio archivo autoriza.
+
+Puerta entera en verde, código de salida real 0: 34 migraciones, 61 tablas, 13
+suites SQL, 886 tests, y «la suite corrió contra ESTA base · 273 eventos
+nuevos».

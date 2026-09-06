@@ -83,10 +83,19 @@ import { AppModule } from "./app.module";
  *         traspasos con su motivo. Mismo criterio que arriba: no se declaran en
  *         el contrato congelado desde el código.
  *
+ *   123 · 06-09-2026: +2 al escribir la exportación masiva —VT-SEC-EXP-001,
+ *         VT-INT-EXP-001 y VT-TST-SEC-TEN-003, tres P0 que eran la misma
+ *         carencia contada tres veces—. `/exports/needs.csv` y
+ *         `/exports/challenges.csv`, cada una con su policy propia
+ *         (`need.export`, `challenge.export`) porque el requisito pide
+ *         justamente distinguir ver de exportar. Van por rutas separadas y no
+ *         por un parámetro de los listados por la misma razón: un permiso
+ *         aparte necesita una ruta aparte donde exigirlo.
+ *
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 121;
+const DISTANCIA_MAXIMA = 123;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

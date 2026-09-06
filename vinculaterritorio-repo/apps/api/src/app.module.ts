@@ -17,6 +17,7 @@ import { ChallengesController } from "./controllers/challenges.controller";
 import { ProjectsController, ProjectItemsController } from "./controllers/projects.controller";
 import { OrganizationsController } from "./controllers/organizations.controller";
 import { UnitsController } from "./controllers/units.controller";
+import { ExportsController } from "./controllers/exports.controller";
 import { CapabilitiesController } from "./controllers/capabilities.controller";
 import { CapabilityTaxonomyController } from "./controllers/capability-taxonomy.controller";
 import { MatchingController, MatchItemsController } from "./controllers/matching.controller";
@@ -147,6 +148,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     ProjectItemsController,
     OrganizationsController,
     UnitsController,
+    ExportsController,
     CapabilitiesController,
     CapabilityTaxonomyController,
     MatchingController,

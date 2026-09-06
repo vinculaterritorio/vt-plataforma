@@ -329,12 +329,6 @@ export const SIN_CITAR = [
       "«Las importaciones deben validar, previsualizar, reportar errores y requerir confirmación». No hay importaciones de ningún tipo. Cuando las haya, las cuatro condiciones van con ellas.",
   },
   {
-    id: "VT-INT-EXP-001",
-    estado: "no está (P0)",
-    motivo:
-      "«Distinguir permiso de visualización de permiso de exportación masiva». No hay exportación masiva —ver VT-SEC-EXP-001—, así que tampoco su permiso separado. Es la misma carencia contada tres veces en el registro.",
-  },
-  {
     id: "VT-INT-FUND-002",
     estado: "no está",
     motivo:
@@ -421,14 +415,6 @@ export const SIN_CITAR = [
       "«Validar colaboración interregional autorizada de extremo a extremo». No se puede " +
       "probar lo que no existe: es la sexta consecuencia de la decisión 1, el modelo de " +
       "región.",
-  },
-  {
-    id: "VT-TST-SEC-TEN-003",
-    estado: "no está, porque no hay qué probar",
-    motivo:
-      "«Probar aislamiento cross-tenant en exportaciones». No hay exportaciones masivas " +
-      "—ver VT-SEC-EXP-001—, así que la prueba no tiene sujeto. Cuando se escriba la " +
-      "exportación, esta prueba va con ella y no después.",
   },
   {
     id: "VT-TST-DR-001",
@@ -725,8 +711,11 @@ export const SIN_CITAR = [
     estado: "no está",
     motivo:
       "Portabilidad de los datos del cliente. No hay exportación de los datos de una " +
-      "organización en ningún formato. Comparte causa con VT-SEC-EXP-001: cuando se " +
-      "escriba la exportación, el control de exportaciones masivas va con ella.",
+      "organización en ningún formato COMPLETO. Desde el 06-09-2026 se exportan dos " +
+      "catálogos —necesidades y desafíos— con su permiso y su registro, pero " +
+      "portabilidad es «los datos del cliente», y el cliente tiene además convenios, " +
+      "proyectos, indicadores, documentos y bitácora. Dos de once no es portabilidad; " +
+      "lo que sí hay ya es el mecanismo donde colgarla.",
   },
 
   /* ─── Transversales (familia CORE) ────────────────────────────────────── */
@@ -843,14 +832,6 @@ export const SIN_CITAR = [
       "Probar la restauración. Ésta es la que de verdad importa de las dos —un backup " +
       "sin restauración probada es una carpeta—, y por eso mismo no se puede simular: " +
       "necesita el despliegue real y su base real.",
-  },
-  {
-    id: "VT-SEC-EXP-001",
-    estado: "no está",
-    motivo:
-      "Controlar y auditar exportaciones masivas. Medido: hay descarga de DOCUMENTOS " +
-      "en M13 y M06, que es otra cosa; no existe ninguna exportación masiva, ni por " +
-      "tanto su control. Cuando exista, el control va con ella.",
   },
   {
     id: "VT-SEC-INT-001",

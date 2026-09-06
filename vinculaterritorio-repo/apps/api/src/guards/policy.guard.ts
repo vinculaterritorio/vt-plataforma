@@ -46,8 +46,16 @@ const DOMAIN_POLICIES = [
   "need.view",
   "need.update",
   "need.convert",
+  // VT-INT-EXP-001 (P0), «distinguir permiso de visualización de permiso de
+  // exportación masiva». Es una policy aparte y no un parámetro de need.view
+  // justamente porque el requisito pide que se puedan separar: ver una ficha
+  // deja a la persona dentro del sistema, bajar el catálogo entero saca una
+  // copia que ya vive fuera, sin RLS, sin sesión que caduque y sin membresía
+  // que revocar.
+  "need.export",
   "challenge.view",
   "challenge.create",
+  "challenge.export",
   // M03 · P-05. Revisar la admisibilidad no es crear: la hace quien gestiona,
   // no quien registra el desafío.
   "challenge.review",
@@ -108,6 +116,24 @@ const PLATFORM_POLICIES = ["platform.admin"] as const;
  * no. Si el dueño decide otra matriz, este set es el único punto a tocar.
  */
 const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+
+/**
+ * Quién puede EXPORTAR — VT-INT-EXP-001 (P0).
+ *
+ * Los gestores sí; «representante_empresarial» no. El requisito pide distinguir
+ * ver de exportar, y una distinción que se la conceda a todos los que ya ven no
+ * distingue nada: sería la misma policy con otro nombre.
+ *
+ * El criterio es el mismo que en membership.manage y sale del mismo sitio: la
+ * industria REGISTRA lo suyo (C1 Brief L35-37, data/roles.md §1), la
+ * universidad ESTRUCTURA el catálogo. Sacar una copia completa del catálogo es
+ * un acto de quien lo administra.
+ *
+ * Es PROPUESTA operativa, ratificable como R-2, y este set es el único punto a
+ * tocar si el dueño decide otra matriz. Lo que NO es negociable en código es
+ * que exista el punto: hoy la exportación tiene dónde restringirse.
+ */
+const EXPORT_ROLES = ["gestor_institucional", "gestor_regional"] as const;
 
 /**
  * R-1b — DESTIL, no propuesta (C1 Brief WF01-WF10 L35-37; data/roles.md §1;
@@ -215,6 +241,11 @@ export class PolicyGuard implements CanActivate {
     // dominio del tenant observado. No origina ni muta (C-14 / CB-H1):
     // need.create exigiría representante_empresarial; no se finge ese rol.
     if (ctx.platformAdmin && ctx.organizationId && !hasActiveContext) {
+      // Consultar lo del tenant observado, sí. LLEVÁRSELO, no: need.export y
+      // challenge.export están deliberadamente FUERA de esta lista. Actuar como
+      // una organización es una capacidad de soporte, y soporte que se descarga
+      // el catálogo completo de un cliente es la fuga que VT-SEC-EXP-001 existe
+      // para poder ver. Aquí ni siquiera llega a la bitácora: no ocurre.
       const actAsRead: readonly string[] = ["need.view", "challenge.view", "audit.view"];
       if (actAsRead.includes(requiredPolicy)) {
         return true;
@@ -248,6 +279,22 @@ export class PolicyGuard implements CanActivate {
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message: "Tu rol no permite administrar membresías.",
+          correlationId,
+        },
+      });
+    }
+
+    // VT-INT-EXP-001 (P0). Se evalúa junto a las demás policies que miran CUÁL
+    // rol es, y no en el controlador, porque una regla en el controlador se
+    // esquiva llamando al servicio por otra ruta.
+    if (
+      (requiredPolicy === "need.export" || requiredPolicy === "challenge.export") &&
+      !(EXPORT_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol permite consultar el catálogo, no exportarlo completo.",
           correlationId,
         },
       });
