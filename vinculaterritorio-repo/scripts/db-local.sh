@@ -97,6 +97,19 @@ cmd_seed() {
   # no tiene nada que ver con el codigo. El fork esta borrado.
   info "Sembrando datos de desarrollo (sintéticos)"
   psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seed-dev.sql"
+
+  # Y el catálogo de indicadores, que vive aparte y nadie aplicaba. Sin él,
+  # `db/tests/m10-ambito-y-firma.sql` es vacua de cabo a rabo: sus INSERT son
+  # `INSERT ... SELECT ... FROM indicator_definition WHERE code = 'M-01'` y sin
+  # definiciones eso es `INSERT 0 0`. Ni un bloque «DEBE FALLAR» era rechazado
+  # —no había fila que rechazar— y el lado que debe pasar tampoco insertaba nada.
+  # La puerta de la etapa 7 ya lo aplica; este guion es el otro camino al mismo
+  # entorno y tenía que decir lo mismo.
+  #
+  # Las trece entran como PROPUESTAS y ninguna firmada: firmar es un acto de una
+  # persona con nombre y fecha, y la migración 0015 lo exige por CHECK.
+  info "Sembrando el catálogo de indicadores (propuestas, ninguna firmada)"
+  psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seeds/indicadores-propuestos.sql"
 }
 
 cmd_status() {

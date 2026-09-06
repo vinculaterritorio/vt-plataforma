@@ -1,3 +1,77 @@
+# Estado de VinculaTerritorio
+
+**Esta primera página es la respuesta corta.** Debajo, a partir de «Estado medido
+— 05-09-2026», está el registro completo con la evidencia de cada cifra: cinco
+secciones fechadas, en orden. Ninguna se reescribe cuando cambia algo; se añade
+la siguiente. Lo que se corrige, se corrige diciendo qué decía antes.
+
+## Dónde estamos, en una pantalla
+
+Los **13 módulos** tienen migración, servicio, controlador y pantalla. Ya no queda
+ningún requisito con el API completo y sin forma de usarlo desde el producto: la
+última tanda —documentos de financiamiento, pre-evaluación sobre los tres
+sujetos, lectura del consumo de IA, desligar una parte de un convenio y retirar
+una brecha del ecosistema— se cerró el 06-09.
+
+Lo que la puerta de verificación mide, arrancando de un PostgreSQL **vacío**:
+
+    29 migraciones · 58 tablas y 2 vistas · 10 suites SQL de ataque en verde
+    tests, tipos, lint, fronteras ADR-001, contraste y build del front
+    118 pruebas de navegador, con accesibilidad WCAG 2.2 AA a CERO infracciones
+    en escritorio y en móvil (390 px)
+    ════ Todo pasa ════
+
+    docker run -d --name vt_ci_pg -e POSTGRES_PASSWORD=vt_password_dev -p 55433:5432 postgres:18-alpine
+    PSQL_BIN="docker exec -i vt_ci_pg psql" PGPORT_APP=55433 bash scripts/verificacion-autoritativa.sh
+
+## Lo que hay que saber antes de fiarse de esa cifra
+
+Tres números están fijados a mano **a propósito**, y la puerta se pone roja hasta
+que alguien los sube en el mismo commit que los cambia: las tablas esperadas
+(58), la distancia con el contrato OpenAPI (**110 rutas servidas que el contrato
+no declara**) y el tope de infracciones de accesibilidad por pantalla (cero). Un
+número que sube sin que nadie lo escriba es deriva; uno que sube con su motivo es
+una decisión.
+
+Y una advertencia sobre el entorno: **la base local antigua incumple ADR-043**.
+El compose ya está arreglado, pero un volumen creado antes sigue teniendo a
+`vt_migrator` como superusuario, y con eso la suite se pone verde por la razón
+equivocada. `roles-adr043.test.ts` lo dice en rojo con el comando dentro.
+
+## Lo que falta, y de quién es
+
+**Del dueño, y bloquea desplegar:** registrar el callback en Google Cloud Console
+—sin eso nadie ha entrado nunca por el flujo real—, romper el bucle de
+redirección del dominio, renombrar `VT_AI_PROVIDER` en el despliegue, y **empujar
+la rama**: va 75 commits por delante y, mientras no se empuje, GitHub Actions no
+ha corrido ni una vez. La etapa 7 está probada en local y sin estrenar.
+
+**Decisiones de producto, no de código:** `canStructureNeed` deja la IA sólo al
+gestor institucional y Agrícola no tiene ninguno, así que hoy nadie de esa
+empresa puede usarla sobre su propia necesidad; las 110 rutas fuera del contrato,
+cada una un CR-VT o una ruta que sobra; `CR-VT-0001` del modo soporte; y las cinco
+de `DECISIONES_PENDIENTES_2026-09-05.md`.
+
+**Necesitan algo de fuera:** VT-M12-RF-008 pide un conjunto dorado de necesidades
+reales con su estructura esperada, y eso sólo puede venir del cliente —un fixture
+generado por nosotros no es oráculo—; VT-M12-RF-009 necesita un segundo proveedor
+real, porque caer al mock en silencio sería peor que fallar.
+
+**Sigue abierto en el código:** el historial de versiones del documento de un ítem
+de checklist (`file_id` es una columna, no una lista), las postulaciones que no
+cuelgan de un proyecto, y el ciclo de vida del desafío —seis requisitos P1 de M03
+que son inalcanzables porque un desafío nunca sale de borrador—.
+
+## Cómo se trabaja aquí, en cuatro líneas
+
+Se verifica ejecutando, no leyendo: once de los doce defectos que han importado
+aparecieron ejecutando. Cada control se prueba por los dos lados y además se
+**sabotea**, porque un control que no se rompe a propósito no se sabe si mide.
+Lo que puede imponer el motor se impone en el motor. Y «N passed» no es
+verificación: lo que hay que mirar es «Test Files N passed».
+
+---
+
 # Estado medido — VinculaTerritorio, 05-09-2026
 
 Este documento sustituye a las tablas de estado que declaraban verificado lo que
