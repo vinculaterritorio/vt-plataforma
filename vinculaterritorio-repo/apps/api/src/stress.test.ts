@@ -24,7 +24,6 @@ import {
   ORG_AGRICOLA_LAS_VEGAS,
   ORG_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
-  MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
   RODRIGO_VT_IDENTITY,
   MARIA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
@@ -87,6 +86,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
   let app: INestApplication;
   let baseUrl: string;
   let sessionService: SessionService;
+  let mariaRepresentativeMembershipId: string;
 
   // Tracking para limpieza
   const createdNeeds: { id: string; orgId: string }[] = [];
@@ -106,6 +106,30 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
 
     sessionService = app.get(SessionService);
 
+    // Evita depender de un ID fijo del seed: requiere membresía ACTIVA con
+    // permiso de ingreso para need.create.
+    const membershipRow = await getPool().query<{ id: string }>(
+      `SELECT id
+         FROM active_membership
+        WHERE vt_identity_id = $1
+          AND organization_id = $2
+          AND role = 'representante_empresarial'
+        LIMIT 1`,
+      [MARIA_VT_IDENTITY, ORG_UNACH],
+    );
+
+    if (membershipRow.rows[0]?.id) {
+      mariaRepresentativeMembershipId = membershipRow.rows[0].id;
+    } else {
+      const inserted = await getPool().query<{ id: string }>(
+        `INSERT INTO membership (vt_identity_id, organization_id, role, status)
+         VALUES ($1, $2, 'representante_empresarial', 'active')
+         RETURNING id`,
+        [MARIA_VT_IDENTITY, ORG_UNACH],
+      );
+      mariaRepresentativeMembershipId = inserted.rows[0]!.id;
+    }
+
     // Sesión para Rodrigo (Agrícola) — puede crear needs
     await sessionService.registerFixture("11111111-1111-4111-8111-111111111111", {
       identityId: RODRIGO_VT_IDENTITY,
@@ -121,7 +145,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
       identityId: MARIA_VT_IDENTITY,
       displayName: "María Stress",
       organizationId: ORG_UNACH,
-      membershipId: MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
+      membershipId: mariaRepresentativeMembershipId,
       role: "representante_empresarial",
     });
   });
