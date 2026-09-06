@@ -19,11 +19,14 @@ import {
   Body,
   Param,
   Req,
+  Query,
+  BadRequestException,
   HttpCode,
   UnauthorizedException,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { Request } from "express";
+import { withTenantContext } from "@vt/auth";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion, hayBaseDeDatos } from "../db/pool";
@@ -123,10 +126,18 @@ function comoAdjuntos(docs: FileAssetWithContent[]): AdjuntoDeEstructuracion[] {
 export class NeedsController {
   @Get()
   @RequirePolicy("need.view")
-  async listNeeds(@Req() req: Request) {
+  async listNeeds(@Req() req: Request, @Query("status") status?: string, @Query("q") q?: string) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) => needService.listarNecesidades(tx, ctx));
+    if (status && !["draft", "structured", "converted", "archived"].includes(status)) {
+      throw new BadRequestException("status debe ser draft, structured, converted o archived.");
+    }
+    let filas = await enTransaccion((tx) => needService.listarNecesidades(tx, ctx));
+    if (status) filas = filas.filter((n) => n.status === status);
+    if (q) {
+      const needle = q.toLowerCase();
+      filas = filas.filter((n) => String(n.title ?? "").toLowerCase().includes(needle) || String(n.description ?? "").toLowerCase().includes(needle));
+    }
     return filas.map(comoNecesidad);
   }
 
@@ -195,10 +206,10 @@ export class NeedsController {
 
       // Linaje: qué produjo la sugerencia. Códigos estables, nunca texto libre.
       await enTransaccion((tx) =>
-        needService.auditar(tx, ctx, "AiAssistanceRequested", "need", id, true, {
+        withTenantContext(tx, ctx, (t) => needService.auditar(t, ctx, "AiAssistanceRequested", "need", id, true, {
           provider: resultado.provider,
           model: resultado.model,
-        }),
+        })),
       );
 
       return { suggestions: resultado.suggestions };
@@ -208,9 +219,9 @@ export class NeedsController {
       // Se registra que se intentó y no se pudo: el historial no puede mentir por
       // omisión. El motivo va como código, no como el mensaje del proveedor.
       await enTransaccion((tx) =>
-        needService.auditar(tx, ctx, "AiAssistanceUnavailable", "need", id, true, {
+        withTenantContext(tx, ctx, (t) => needService.auditar(t, ctx, "AiAssistanceUnavailable", "need", id, true, {
           outcomeCode: "VT_AI_PROVIDER_UNAVAILABLE",
-        }),
+        })),
       );
 
       // Qué pasó y qué hacer. La indisponibilidad de la IA no impide guardar

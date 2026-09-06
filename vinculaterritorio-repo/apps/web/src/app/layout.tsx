@@ -4,6 +4,8 @@
 
 import type { Metadata, Viewport } from 'next';
 import { SessionProvider } from '@/contexts/SessionContext';
+import '@vt/ui/styles/tokens.css';
+import '@/styles/fonts.css';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {

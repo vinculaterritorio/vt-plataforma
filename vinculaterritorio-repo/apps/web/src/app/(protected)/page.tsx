@@ -101,6 +101,20 @@ export default function HomePage() {
               : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, un gestor debe asignarte una membresía.'}
           </p>
         </div>
+        <section className={styles.emptyState} aria-live="polite" aria-label="Sin contexto activo">
+          <h2 className={styles.emptyTitle}>Aún no tienes un contexto activo</h2>
+          <p className={styles.emptyText}>
+            Elegir contexto define con qué organización trabajas ahora. Desde ahí se recalculan permisos ya autorizados.
+          </p>
+          <div className={styles.emptyActions}>
+            <Link href="/contexto" className={`${styles.btn} ${styles.btnPrimary}`}>
+              Elegir contexto
+            </Link>
+          </div>
+          <p className={styles.emptyMeta}>
+            Guardar no publica. Verás solo datos de la organización que elijas.
+          </p>
+        </section>
         {claimBlock}
       </div>
     );

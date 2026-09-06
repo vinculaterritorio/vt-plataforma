@@ -24,8 +24,22 @@ export function SideNav({
     session?.activeContext?.organizationId || session?.actingOrganization?.organizationId,
   );
 
-  const items = [
+  const items: {
+    href: string;
+    label: string;
+    match: (_pathname: string) => boolean;
+    isCta?: boolean;
+  }[] = [
     { href: '/', label: 'Mi trabajo', match: (p: string) => p === '/' },
+    ...(!hasTenant
+      ? [
+          {
+            href: '/contexto',
+            label: 'Elegir contexto',
+            match: (p: string) => p.startsWith('/contexto'),
+          },
+        ]
+      : []),
     {
       href: '/needs',
       label: 'Necesidades',
@@ -79,7 +93,7 @@ export function SideNav({
         <Link
           key={item.href}
           href={item.href}
-          className={`${styles.link} ${item.match(pathname) ? styles.active : ''}`}
+          className={`${styles.link} ${item.match(pathname) ? styles.active : ''} ${item.isCta ? styles.linkCta : ''}`}
         >
           <span>{item.label}</span>
         </Link>

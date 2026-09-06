@@ -55,19 +55,30 @@ export function TopBar({ onContextClick }: TopBarProps) {
   }
 
   const ctx = session.activeContext;
+  const sinContexto = !ctx;
 
   // Sesión autenticada sin contexto elegido todavía: el chip invita a elegirlo
   // en vez de mostrar una organización que nadie activó.
   const etiquetaOrg = ctx ? ctx.organizationName : 'Elegir contexto';
   const etiquetaRol = ctx ? ctx.role : '';
 
+  const abrirContexto = () => {
+    if (onContextClick) {
+      onContextClick();
+      return;
+    }
+    window.location.assign('/contexto');
+  };
+
   return (
     <header className={styles.topBar} role="banner">
       <span className={styles.brand}>VinculaTerritorio</span>
       <button
+        type="button"
         className={styles.chip}
-        onClick={onContextClick}
+        onClick={abrirContexto}
         aria-haspopup="dialog"
+        data-empty={sinContexto ? 'true' : 'false'}
         aria-label={
           ctx
             ? `Contexto activo: ${ctx.organizationName}, ${ctx.role}. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos.`
@@ -75,7 +86,11 @@ export function TopBar({ onContextClick }: TopBarProps) {
         }
       >
         <span className={styles.org}>{etiquetaOrg}</span>
-        {etiquetaRol && <span className={styles.role}>{etiquetaRol}</span>}
+        {etiquetaRol ? (
+          <span className={styles.role}>{etiquetaRol}</span>
+        ) : (
+          <span className={styles.helper}>Sin contexto activo</span>
+        )}
       </button>
       <div className={styles.spacer} />
       <span className={styles.persona}>{session.displayName}</span>

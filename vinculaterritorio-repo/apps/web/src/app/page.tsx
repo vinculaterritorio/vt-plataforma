@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { Shell } from '@/components/Shell';
 import { NeedsList } from '@/components/NeedsList';
 import { useSession } from '@/contexts/SessionContext';
-import { AccesoRequerido, ContextoRequerido } from '@/components/AccesoRequerido';
+import { AccesoRequerido } from '@/components/AccesoRequerido';
 import styles from './page.module.css';
 
 export default function HomePage() {
@@ -35,9 +35,29 @@ export default function HomePage() {
 
   // Acceder no otorga contexto: elegirlo es una acción aparte (S-003, ADR-026).
   if (!ctx) {
+    const disponibles = session.availableContexts ?? 0;
+    const sinMembresias = session.contextState === 'NO_MEMBERSHIPS' || disponibles === 0;
+
     return (
       <Shell>
-        <ContextoRequerido />
+        <section className={styles.emptyState} aria-live="polite" aria-label="Sin contexto activo">
+          <h1 className={styles.title}>Aun no tienes un contexto activo</h1>
+          <p className={styles.subtitle}>
+            {sinMembresias
+              ? 'Tu sesion esta abierta, pero no hay membresias activas para elegir. Pidele acceso a quien administra tu institucion.'
+              : disponibles === 1
+                ? 'Tienes 1 contexto disponible. Elige contexto para continuar.'
+                : `Tienes ${disponibles} contextos disponibles. Elige uno para ver y crear necesidades.`}
+          </p>
+          <div className={styles.actions}>
+            <Link href="/contexto" className={`${styles.btn} ${styles.btnPrimary}`}>
+              Elegir contexto
+            </Link>
+          </div>
+          <p className={styles.helperText}>
+            Guardar no publica. Solo veras datos de la organizacion elegida.
+          </p>
+        </section>
       </Shell>
     );
   }

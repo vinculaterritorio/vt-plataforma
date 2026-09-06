@@ -41,6 +41,21 @@ const pkceInFlight = new Map<
   { codeVerifier: string; state: string; expiresAt: number; redirectTo?: string }
 >();
 
+const PKCE_COOKIE = "vt_login";
+
+function parsePkceCookie(cookieHeader: string | undefined): { state: string; codeVerifier: string } | null {
+  if (!cookieHeader) return null;
+  const part = cookieHeader
+    .split(";")
+    .map((v) => v.trim())
+    .find((v) => v.startsWith(`${PKCE_COOKIE}=`));
+  if (!part) return null;
+  const raw = decodeURIComponent(part.slice(PKCE_COOKIE.length + 1));
+  const [state, codeVerifier] = raw.split(".", 2);
+  if (!state || !codeVerifier) return null;
+  return { state, codeVerifier };
+}
+
 @Controller("auth")
 export class AuthController {
   constructor(
@@ -101,6 +116,14 @@ export class AuthController {
       if (oidcIsLocalMock() && loginHint) authParams.loginHint = loginHint;
       const authUrl = await this.oauthService.buildAuthorizeUrl(authParams);
 
+      res.cookie(PKCE_COOKIE, `${state}.${pkce.codeVerifier}`, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 10 * 60 * 1000,
+        path: "/api/v1/auth",
+      });
+
       return res.redirect(authUrl);
     } catch (error) {
       console.error("Login error:", error instanceof Error ? error.message : "unknown");
@@ -140,10 +163,27 @@ export class AuthController {
         );
       }
 
-      const pkceData = pkceInFlight.get(state);
+      let pkceData = pkceInFlight.get(state);
       // Consume before any await: retries and concurrent callbacks cannot reuse it.
       pkceInFlight.delete(state);
       if (!pkceData) {
+        const cookiePkce = parsePkceCookie(req.headers.cookie);
+        if (cookiePkce?.state === state) {
+          pkceData = {
+            state,
+            codeVerifier: cookiePkce.codeVerifier,
+            expiresAt: Date.now() + 5 * 60 * 1000,
+          };
+        }
+      }
+      if (!pkceData) {
+        res.cookie(PKCE_COOKIE, "", {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          maxAge: 0,
+          path: "/api/v1/auth",
+        });
         throw new HttpException(
           "El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo.",
           HttpStatus.UNAUTHORIZED,
@@ -152,6 +192,13 @@ export class AuthController {
 
       if (pkceData.expiresAt < Date.now()) {
         pkceInFlight.delete(state);
+        res.cookie(PKCE_COOKIE, "", {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          maxAge: 0,
+          path: "/api/v1/auth",
+        });
         throw new HttpException(
           "El intento de ingreso expiró. Vuelve a intentarlo.",
           HttpStatus.UNAUTHORIZED,
@@ -234,9 +281,18 @@ export class AuthController {
         sameSite: "lax",
         maxAge: sessionTtl * 1000,
       });
+      res.cookie(PKCE_COOKIE, "", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 0,
+        path: "/api/v1/auth",
+      });
 
       const appBase = process.env.APP_BASE_URL || "http://localhost:3000";
-      const target = pkceData.redirectTo || `${appBase}/`;
+      const target = pkceData.redirectTo
+        ? new URL(pkceData.redirectTo, appBase).toString()
+        : `${appBase}/`;
       return res.redirect(target);
     } catch (error) {
       console.error("Callback error:", error instanceof Error ? error.message : "unknown");

@@ -72,14 +72,7 @@ cmd_roles() {
 cmd_migrate() {
   cmd_roles
   info "Aplicando migraciones"
-  for archivo in "$REPO"/db/migrations/*.sql; do
-    printf '  %-38s ' "$(basename "$archivo")"
-    if psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$archivo" > /tmp/vt-migrate.log 2>&1; then
-      echo "ok"
-    else
-      echo "FALLÓ"; sed 's/^/    /' /tmp/vt-migrate.log; exit 1
-    fi
-  done
+  bash "$REPO/db/migrate.sh" -U vt_migrator -d "$BASE"
 
   # vt_app_runtime es NOLOGIN por diseño (ADR-043): nadie se conecta como él. El rol
   # de login es miembro suyo y el pool hace SET ROLE al abrir cada conexión.
@@ -91,7 +84,7 @@ cmd_migrate() {
 
 cmd_seed() {
   info "Sembrando datos de desarrollo (sintéticos)"
-  psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seeds/dev.sql"
+  psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seed-dev.sql"
 }
 
 cmd_status() {
@@ -101,7 +94,7 @@ cmd_status() {
     psql -U vt_migrator -d "$BASE" -tAc \
       "SELECT '  tablas: ' || count(*) FROM pg_tables WHERE schemaname='public'" 2>/dev/null || true
     psql -U vt_migrator -d "$BASE" -tAc \
-      "SELECT '  sesiones vigentes: ' || count(*) FROM vt_session WHERE revoked_at IS NULL" 2>/dev/null || true
+      "SELECT '  sesiones vigentes: ' || count(*) FROM session WHERE expires_at > now()" 2>/dev/null || true
   else
     info "Detenido. Arranca con: ./scripts/db-local.sh start"
   fi

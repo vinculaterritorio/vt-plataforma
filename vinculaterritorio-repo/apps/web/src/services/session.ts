@@ -29,6 +29,10 @@ export interface Session {
    * Acceder no otorga contexto: elegirlo es S-003 y se revalida en el servidor.
    */
   activeContext: ContextOption | null;
+  /** Conteo de contextos activos elegibles para esta identidad. */
+  availableContexts?: number;
+  /** Estado del contexto calculado en servidor para UX y observabilidad. */
+  contextState?: 'ACTIVE' | 'REQUIRED' | 'NO_MEMBERSHIPS';
   /** Capacidad de plataforma (C-16). La emite el servidor; no es un rol. */
   platformAdmin?: boolean;
   /** Act-as: org en sesión sin membresía inventada. */

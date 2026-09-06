@@ -59,7 +59,10 @@ function rutaInterna(destino: string | undefined): string | null {
 }
 
 function rutaDeAcceso(destino: string | null): string {
-  const base = '/api/v1/auth/login';
+  const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();
+  const base = apiBase
+    ? `${apiBase.replace(/\/+$/, '').replace(/\/api\/v1$/, '')}/api/v1/auth/login`
+    : '/api/v1/auth/login';
   return destino ? `${base}?redirect_to=${encodeURIComponent(destino)}` : base;
 }
 
@@ -75,23 +78,40 @@ interface EstadoAcceso {
   desarrollo: EntradaDesarrollo[];
 }
 
+function oidcListoEnEsteProceso(): boolean {
+  const id = process.env.AUTH0_CLIENT_ID?.trim() ?? '';
+  const secreto = process.env.AUTH0_CLIENT_SECRET?.trim() ?? '';
+  const dominio = process.env.AUTH0_DOMAIN?.trim() ?? '';
+  if (!id || !secreto || !dominio) return false;
+  if (id === 'vt-local-dev') return false;
+  if (dominio.includes('localhost') || dominio.includes('127.0.0.1')) return false;
+  return true;
+}
+
 async function estadoDeAcceso(): Promise<EstadoAcceso> {
+  // El BFF de acceso vive en este mismo origen cuando las credenciales están
+  // en el proceso (Vercel). No se pregunta a /auth/status: ese endpoint exige
+  // sesión y un 401 se leía como «acceso no habilitado».
+  if (oidcListoEnEsteProceso()) {
+    return { disponible: true, desarrollo: [] };
+  }
+
   try {
     const cabeceras = await headers();
     const host = cabeceras.get('host');
     const esquema = cabeceras.get('x-forwarded-proto') ?? 'http';
-    const respuesta = await fetch(`${esquema}://${host}/api/v1/auth/status`, {
+    const origenApi = process.env.API_ORIGIN?.replace(/\/+$/, '');
+    const base = origenApi || `${esquema}://${host}`;
+    const respuesta = await fetch(`${base}/api/v1/auth/providers`, {
       cache: 'no-store',
     });
     if (!respuesta.ok) return { disponible: false, desarrollo: [] };
-    const estado = (await respuesta.json()) as Partial<EstadoAcceso>;
+    const estado = (await respuesta.json()) as Partial<EstadoAcceso> & { mode?: string };
     return {
-      disponible: estado.disponible === true,
+      disponible: estado.disponible === true || estado.mode === 'google',
       desarrollo: estado.desarrollo ?? [],
     };
   } catch {
-    // Si no se puede preguntar, se asume que no: mejor una pantalla que lo explique
-    // que una redirección a un error.
     return { disponible: false, desarrollo: [] };
   }
 }

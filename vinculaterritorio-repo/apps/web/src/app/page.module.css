@@ -10,6 +10,18 @@
   color: var(--vt-sem-text-secondary);
 }
 
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  max-width: 760px;
+  margin: var(--vt-space-xl) auto;
+  padding: var(--vt-space-xl);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-lg);
+}
+
 .header {
   display: flex;
   flex-direction: column;
@@ -17,22 +29,33 @@
 }
 
 .breadcrumb {
-  font-size: var(--vt-font-sm);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--vt-sem-text-tertiary);
   margin: 0;
 }
 
 .title {
-  font-size: var(--vt-font-2xl);
-  font-weight: var(--vt-font-bold);
+  font-size: 28px;
+  font-weight: 700;
   color: var(--vt-sem-text-primary);
   margin: 0;
+  line-height: 1.2;
 }
 
 .subtitle {
-  font-size: var(--vt-font-base);
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--vt-sem-text-secondary);
   margin: 0;
+}
+
+.helperText {
+  margin: 0;
+  font-size: 13px;
+  color: var(--vt-sem-text-tertiary);
 }
 
 .actions {
@@ -42,32 +65,62 @@
 }
 
 .btn {
-  padding: var(--vt-space-md) var(--vt-space-lg);
-  border: none;
-  border-radius: var(--vt-radius-md);
-  font-size: var(--vt-font-base);
-  font-weight: var(--vt-font-medium);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--vt-space-sm) var(--vt-space-lg);
+  border: 0;
+  border-radius: var(--vt-radius-sm);
+  min-height: var(--vt-density-control);
+  font-family: var(--vt-font-ui);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--vt-motion-base) var(--vt-ease-default);
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
   text-decoration: none;
-  display: inline-block;
 }
 
 .btnPrimary {
-  background-color: var(--vt-sem-action-primary);
-  color: var(--vt-sem-action-primary-text);
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-text-on-fill);
 }
 
 .btnPrimary:hover {
-  background-color: var(--vt-sem-action-primary-hover);
+  background: var(--vt-sem-int-hover);
 }
 
 .btnSecondary {
-  background-color: var(--vt-sem-action-secondary);
-  color: var(--vt-sem-action-secondary-text);
-  border: 1px solid var(--vt-sem-border-secondary);
+  background: var(--vt-sem-int-subtle-rest);
+  color: var(--vt-sem-text-primary);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
 }
 
 .btnSecondary:hover {
-  background-color: var(--vt-sem-action-secondary-hover);
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.btnPrimary:active {
+  background: var(--vt-sem-int-active);
+}
+
+.btnPrimary:focus-visible,
+.btnSecondary:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+@media (max-width: 767px) {
+  .title {
+    font-size: 22px;
+  }
+
+  .actions {
+    flex-direction: column;
+  }
+
+  .btn {
+    width: 100%;
+    min-height: var(--vt-density-row);
+  }
 }

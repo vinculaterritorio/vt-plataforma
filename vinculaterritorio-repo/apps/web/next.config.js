@@ -4,7 +4,7 @@ const nextConfig = {
     tsconfigPath: './tsconfig.json',
   },
   reactStrictMode: true,
-  swcMinify: true,
+  transpilePackages: ['@vt/ui'],
 
   /**
    * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en

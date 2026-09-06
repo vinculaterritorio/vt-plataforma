@@ -1,5 +1,0 @@
-{
-  "buildCommand": "pnpm --dir vinculaterritorio-repo run build",
-  "installCommand": "pnpm install",
-  "outputDirectory": "vinculaterritorio-repo/apps/web/.next"
-}

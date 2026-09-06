@@ -9,7 +9,7 @@ import { UnauthorizedException } from "@nestjs/common";
 import type { Request } from "express";
 import type { RequestContext } from "@vt/contracts";
 import { resolveIdentity } from "../db/identity.repository";
-import { findActiveMembership, toContextOption } from "../db/membership.repository";
+import { findActiveMembership, listActiveMemberships, toContextOption } from "../db/membership.repository";
 import { findOrganization } from "../db/platform-admin.repository";
 
 type Row = Record<string, unknown>;
@@ -55,6 +55,9 @@ export async function domainCtx(req: Request): Promise<RequestContext> {
 /** Wire GET /session (y equivalentes): platformAdmin lo emite el servidor. */
 export async function sessionWire(ctx: RequestContext) {
   const identity = await resolveIdentity(ctx.identityId);
+  const activeMemberships = identity
+    ? await listActiveMemberships(identity.vtIdentityId)
+    : [];
   const membership =
     identity && ctx.membershipId
       ? await findActiveMembership(identity.vtIdentityId, ctx.membershipId)
@@ -63,10 +66,19 @@ export async function sessionWire(ctx: RequestContext) {
     ctx.platformAdmin && ctx.organizationId && !membership
       ? await findOrganization(ctx.organizationId)
       : null;
+  const availableContexts = activeMemberships.length;
+  const contextState = membership || acting
+    ? "ACTIVE"
+    : availableContexts > 0
+      ? "REQUIRED"
+      : "NO_MEMBERSHIPS";
+
   return {
     identityId: ctx.identityId,
     displayName: identity?.displayName ?? ctx.displayName ?? "",
     activeContext: membership ? toContextOption(membership) : null,
+    availableContexts,
+    contextState,
     platformAdmin: Boolean(ctx.platformAdmin),
     actingOrganization: acting
       ? {

@@ -26,6 +26,7 @@
 .chip {
   display: inline-flex;
   align-items: center;
+  min-height: var(--vt-density-control);
   gap: var(--vt-space-sm);
   padding: var(--vt-space-xs) var(--vt-space-md);
   background: var(--vt-sem-int-subtle-rest);
@@ -37,6 +38,10 @@
   cursor: pointer;
   transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
     border-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.chip[data-empty='true'] {
+  border-color: var(--vt-sem-int-rest);
 }
 
 .chip:hover {
@@ -56,11 +61,21 @@
 .org {
   font-weight: 600;
   color: var(--vt-sem-text-secondary);
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .role {
   font-weight: 400;
   color: var(--vt-sem-text-tertiary);
+  font-size: 12px;
+}
+
+.helper {
+  font-weight: 600;
+  color: var(--vt-sem-int-rest);
   font-size: 12px;
 }
 
@@ -105,17 +120,33 @@
 
 /* Responsive: on mobile, brand shrinks */
 @media (max-width: 767px) {
+  .topBar {
+    flex-wrap: wrap;
+    row-gap: var(--vt-space-sm);
+  }
+
   .brand {
     font-size: 13px;
   }
 
   .chip {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
     font-size: 12px;
     padding: var(--vt-space-xs) var(--vt-space-sm);
   }
 
+  .org {
+    max-width: 60vw;
+  }
+
   /* Bajo 768px el nombre cede el sitio; la acción de salir no se esconde nunca. */
   .persona {
+    display: none;
+  }
+
+  .spacer {
     display: none;
   }
 }
@@ -143,7 +174,7 @@
 /* CU4-2: objetivos tactiles >=44px bajo 768px — regla no negociable. */
 @media (max-width: 768px) {
   .chip,
-  .logout {
+  .salir {
     min-height: var(--vt-density-row);
     display: inline-flex;
     align-items: center;
