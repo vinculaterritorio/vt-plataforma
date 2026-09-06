@@ -28,7 +28,6 @@ import {
   MARIA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
   ORG_UNACH,
-  NEED_FRAMBUESA_UNACH,
   NEED_MIEL_AGRICOLA,
 } from "./mocks/mock-corpus";
 

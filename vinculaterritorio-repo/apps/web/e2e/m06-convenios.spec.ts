@@ -30,8 +30,8 @@
  * La sesión se acuña por fuera (`sesion.ts`). No se enciende AUTH_DEV_LOGIN.
  */
 import { test, expect, type APIRequestContext, type Locator } from "@playwright/test";
-import { execFileSync } from "node:child_process";
 import { entrarComo, SEMILLA } from "./sesion";
+import { consultar } from "./oraculo";
 
 /** Mismo origen que usa el navegador: Next reescribe /api/v1 hacia el 3001. */
 const API = "/api/v1";
@@ -70,33 +70,19 @@ const dia = (desplazamiento: number): string => {
 };
 
 /**
- * La base como oráculo externo. El API también devuelve `status`, pero
- * creerle al API para comprobar lo que el API guarda es un oráculo circular:
- * si mintiera, mentiría en las dos respuestas.
+ * La base como oráculo externo. El API también devuelve `status`, pero creerle
+ * al API para comprobar lo que el API guarda es un oráculo circular: si
+ * mintiera, mentiría en las dos respuestas.
+ *
+ * La copia local de este ayudante —con `docker exec vt_postgres` escrito a
+ * mano— se fue a `oraculo.ts` el 06-09-2026: era una de tres copias iguales, y
+ * en CI el motor es un `services:` del job, sin ningún contenedor al que entrar
+ * por ese nombre. `salida` se conserva como nombre del campo para no tocar las
+ * veinte llamadas de abajo.
  */
 function sql(consulta: string): { ok: boolean; salida: string } {
-  const args = [
-    "exec", "vt_postgres", "psql",
-    // Como `postgres`, el superusuario, y a proposito: un oraculo externo mira la
-    // verdad desde FUERA de la aplicacion, RLS incluido. Antes ponia vt_migrator
-    // y funcionaba por accidente, porque el compose lo hacia superusuario contra
-    // lo que dice ADR-043. Al arreglar aquello, este oraculo se quedo ciego: veia
-    // cero filas y el spec lo leia como «el producto no guardo nada».
-    "-U", "postgres", "-d", "vt_dev",
-    "-v", "ON_ERROR_STOP=1", "-t", "-A", "-c", consulta,
-  ];
-  try {
-    return {
-      ok: true,
-      salida: execFileSync("docker", args, {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      }).trim(),
-    };
-  } catch (error) {
-    const e = error as { stdout?: string; stderr?: string };
-    return { ok: false, salida: `${e.stdout ?? ""}${e.stderr ?? ""}`.trim() };
-  }
+  const r = consultar(consulta);
+  return { ok: r.ok, salida: r.ok ? r.lineas.join("\n") : r.ultima };
 }
 
 const estadoGuardado = (id: string): string =>

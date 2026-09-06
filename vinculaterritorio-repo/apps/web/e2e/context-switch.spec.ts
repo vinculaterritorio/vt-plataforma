@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test.describe('S-003: Context Switch (Cambio de Contexto Activo)', () => {
   const API_URL = 'http://localhost:3001';
-  const APP_URL = 'http://localhost:3000';
+  const _APP_URL = 'http://localhost:3000';
 
   test('List contexts: Get available organizations for authenticated user', async ({
     page,

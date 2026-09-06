@@ -4,7 +4,7 @@ import crypto from 'crypto';
 test.describe('OAuth2 PKCE Flow — Complete End-to-End', () => {
   const API_URL = process.env.API_ORIGIN || 'http://localhost:3001';
   const APP_URL = 'http://localhost:3000';
-  const OIDC_URL = 'http://localhost:9090';
+  const _OIDC_URL = 'http://localhost:9090';
 
   test('Complete OAuth2 login flow with metrics', async ({ page, context }) => {
     const metrics = {
@@ -80,7 +80,7 @@ test.describe('OAuth2 PKCE Flow — Complete End-to-End', () => {
     console.log(`   ✅ State valid (UUID): ${params.state}`);
 
     const stateParam = params.state;
-    const codeChallenge = params.code_challenge;
+    const _codeChallenge = params.code_challenge;
 
     // Phase 4: Mock OIDC login flow
     console.log('\n📍 PHASE 4: Mock OIDC login...');

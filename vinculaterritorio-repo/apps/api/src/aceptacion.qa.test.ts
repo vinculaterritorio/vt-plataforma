@@ -405,9 +405,12 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       // nada. Si esta línea falla con una lista llena, hay dos causas posibles
       // y conviene distinguirlas antes de tocar nada: o RLS dejó pasar lo de
       // otra organización —el defecto grave—, o alguien dejó filas en la base
-      // de desarrollo. El 06-09-2026 fueron 24 necesidades «M12-AUD …» que dejó
-      // un script de auditoría; la puerta de verificación, que arranca de una
-      // base vacía, no lo habría visto nunca.
+      // de desarrollo. El 06-09-2026 fueron 24 necesidades «M12-AUD …», y la
+      // primera explicación —«las dejó un script de auditoría de otra sesión»—
+      // era falsa: las deja `apps/web/e2e/m12-ia.spec.ts` en cada corrida, tres
+      // por vez, y su cabecera lo daba por bueno. Se vio comparando las horas.
+      // Ese spec ya recoge lo suyo. La puerta de verificación, que arranca de
+      // una base vacía, no habría visto nunca ninguna de las dos cosas.
       const ajenas = needs.filter((n) => n.organizationId && n.organizationId !== ORG_UBB);
       expect(ajenas, "RLS dejó pasar necesidades de otra organización").toEqual([]);
       expect(

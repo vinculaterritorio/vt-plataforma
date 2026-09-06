@@ -31,12 +31,18 @@
  *
  * La sesión se acuña por fuera (`sesion.ts`). AUTH_DEV_LOGIN sigue apagado.
  *
- * Los datos que crea llevan el prefijo `M12-AUD` y se quedan en la base.
+ * Los datos que crea llevan el prefijo `M12-AUD` y se BORRAN al terminar.
+ * Hasta el 06-09-2026 se quedaban, y eso no era una molestia estética: la
+ * matriz de aceptación del API (`aceptacion.qa.test.ts`) exige que Carla no vea
+ * ninguna necesidad en la Universidad del Biobío, y cada corrida de este spec
+ * le dejaba tres. La suite del API salía roja según quién hubiera corrido
+ * antes, con un mensaje que parecía una fuga de RLS y no lo era.
  */
 import { test, expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { entrarComo, SEMILLA } from "./sesion";
+import { consultar } from "./oraculo";
 
 const UBB = SEMILLA.carla.organizationId;
 const CARLA = SEMILLA.carla.identityId;
@@ -45,56 +51,14 @@ const APPS_API = path.join(__dirname, "..", "..", "api");
 /** Lo que la aplicación usa en tiempo de ejecución. No es el dueño de la tabla. */
 const ROL_APP = "vt_app_runtime";
 
-interface Psql {
-  ok: boolean;
-  /** Última línea no vacía de la salida; con error, el texto del error. */
-  ultima: string;
-  todo: string;
-}
-
-/**
- * Una consulta contra la base real. Por defecto pregunta como `postgres`, el
- * superusuario, que es lo que debe hacer un oraculo externo: mirar la verdad
- * desde fuera de la aplicacion, RLS incluido. `rol` sirve para preguntar como
- * pregunta la aplicacion —`vt_app_runtime`, sometido a RLS y a los GRANT—.
- *
- * Antes ponia vt_migrator, y funcionaba por accidente: el compose lo hacia
- * superusuario contra lo que dice ADR-043. Arreglado aquello, este oraculo se
- * quedo ciego —cero filas— y el spec lo leia como «el producto no guardo nada».
- * Y ademas `set role vt_app_runtime` ya no le esta permitido.
+/*
+ * El ayudante vivía aquí, con `docker exec vt_postgres` escrito a mano. Se fue
+ * a `oraculo.ts` el 06-09-2026 por dos razones medidas: era la tercera copia de
+ * la misma función, y en CI el motor es un `services:` del job —no hay ningún
+ * contenedor al que entrar por ese nombre—, así que este spec habría fallado la
+ * primera vez que se empujara la rama.
  */
-function psql(sql: string, opciones: { rol?: string; org?: string } = {}): Psql {
-  const partes: string[] = [];
-  if (opciones.rol) partes.push(`set role ${opciones.rol};`);
-  if (opciones.org) partes.push(`select set_config('vt.organization_id', '${opciones.org}', false);`);
-  partes.push(sql);
-
-  const argumentos = [
-    "exec",
-    "vt_postgres",
-    "psql",
-    "-U",
-    "postgres",
-    "-d",
-    "vt_dev",
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-tAc",
-    partes.join(" "),
-  ];
-
-  try {
-    const salida = execFileSync("docker", argumentos, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    const lineas = salida.trim().split("\n").filter((l) => l.trim() !== "");
-    return { ok: true, ultima: (lineas.pop() ?? "").trim(), todo: salida };
-  } catch (error) {
-    const stderr = (error as { stderr?: string }).stderr ?? String(error);
-    return { ok: false, ultima: stderr.trim(), todo: stderr };
-  }
-}
+const psql = consultar;
 
 /** Valor escalar. Falla con la consulta puesta si la base dijo que no. */
 function valor(sql: string, opciones?: { rol?: string; org?: string }): string {
@@ -105,6 +69,17 @@ function valor(sql: string, opciones?: { rol?: string; org?: string }): string {
 
 /** Escapa una comilla simple para un literal SQL. Ningún texto de aquí lleva otras. */
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+/**
+ * Lo que este spec siembra, se lo lleva. En este orden: el consumo primero, que
+ * referencia a la necesidad. Va por prefijo y no por lista de ids para que
+ * también recoja lo que dejó una corrida anterior que se murió a medias.
+ */
+test.afterAll(() => {
+  psql(`delete from ai_interaction
+         where subject_id in (select id from need where title like 'M12-AUD %')`);
+  psql(`delete from need where title like 'M12-AUD %'`);
+});
 
 interface NecesidadDePrueba {
   id: string;

@@ -77,7 +77,7 @@ export async function analizar(
 
   const resultado = await page.evaluate(
     async ({ etiquetas, fuera }) => {
-      const axe = (window as unknown as { axe: { run: (ctx: unknown, opt: unknown) => Promise<unknown> } })
+      const axe = (window as unknown as { axe: { run: (_ctx: unknown, _opt: unknown) => Promise<unknown> } })
         .axe;
       const salida = (await axe.run(
         { exclude: fuera.map((s) => [s]) },

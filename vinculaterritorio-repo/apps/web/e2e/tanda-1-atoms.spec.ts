@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Tanda 1: Componentes Atómicos', () => {
-  const APP_URL = 'http://localhost:3000';
+  const _APP_URL = 'http://localhost:3000';
 
   test.describe('Input Component', () => {
     test('render input with label and help text', async ({ page }) => {

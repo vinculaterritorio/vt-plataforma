@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
-import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
+import { SessionService, closePool, withTx, withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
 import {

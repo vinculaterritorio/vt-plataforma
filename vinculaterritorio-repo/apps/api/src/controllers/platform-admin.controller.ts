@@ -37,11 +37,6 @@ import {
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
 
-function extractSid(req: Request): string | undefined {
-  const cookie = req.headers.cookie ?? "";
-  return /vt_sid=([a-f0-9-]+)/.exec(cookie)?.[1];
-}
-
 @Controller("admin")
 export class PlatformAdminController {
   constructor(@Inject(SessionService) private readonly sessionService: SessionService) {}

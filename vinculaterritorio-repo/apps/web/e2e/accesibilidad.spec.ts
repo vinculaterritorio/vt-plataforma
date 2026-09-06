@@ -24,7 +24,7 @@
  */
 import { test, expect } from "@playwright/test";
 import { entrarComo, type Persona } from "./sesion";
-import { analizar, comoTexto, type Infraccion } from "./axe";
+import { analizar, comoTexto } from "./axe";
 
 interface Pantalla {
   ruta: string;

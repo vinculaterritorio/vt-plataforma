@@ -110,13 +110,6 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
       headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
       body: body === undefined ? null : JSON.stringify(body),
     });
-  const patch = (path: string, sid: string, body: unknown) =>
-    fetch(`${baseUrl}/api/v1${path}`, {
-      method: "PATCH",
-      headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
   it("(1) sin capacidad → GET /admin/organizations 403", async () => {
     const res = await get("/admin/organizations", SID_RODRIGO);
     expect(res.status).toBe(403);
@@ -162,7 +155,7 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     // Se mira el mensaje, no el cuerpo entero: "correlationId" contiene la
     // subcadena "relation" y ponía roja esta aserción sin que hubiera fuga.
     expect(cuerpo.error.message).not.toMatch(
-      /(violates|constraint|vt_session|relation|select|insert|update)/i,
+      /\b(violates|constraint|vt_session|relation|select|insert|update)\b/i,
     );
 
     // Y la sesión sobrevive intacta: un intento denegado no puede dejarte fuera.

@@ -834,8 +834,13 @@ RF-004 existe para exigir.
   con M03.
 - **Dos pruebas medían «la base está impoluta»** y no la propiedad que dicen
   medir. La matriz de aceptación exigía que Carla viera cero necesidades y había
-  24 «M12-AUD …» que dejó un script de auditoría; y el aislamiento del gasto de
-  IA exigía cero filas donde había una previa. La primera se queda como está
+  24 «M12-AUD …»; y el aislamiento del gasto de IA exigía cero filas donde había
+  una previa. *(Corrección del mismo día: arriba se dijo que esas 24 las había
+  dejado «un script de auditoría de otra sesión». Falso. Las deja
+  `apps/web/e2e/m12-ia.spec.ts`, tres por corrida, y su propia cabecera lo daba
+  por bueno —«se quedan en la base»—. Se vio comparando las horas de creación
+  con las de mis dos corridas de navegador. Ese spec ya recoge lo suyo, así que
+  la suite del API deja de depender de quién corrió antes.)* La primera se queda como está
   —sobre una base recién creada es cierta— pero ahora su mensaje distingue las
   dos causas; la segunda pasa a comparar contra la foto tomada ANTES, que es la
   propiedad real: que lo de ese archivo no se filtre.
@@ -920,3 +925,104 @@ paso contra la base, no contra el API que acaba de responder. Seis pruebas.
 
 Y 25 saboteos ejecutados sobre este trabajo —22 de los frentes, 3 al integrar—,
 cada uno con su prueba en rojo y restaurado después.
+
+
+# 06-09-2026, tercera parte — el lint miraba una cuarta parte del código
+
+Salió de un tropiezo pequeño: al integrar M03, la puerta se puso roja por un
+error de lint en un nombre de parámetro **dentro de un tipo de función**, que no
+se ejecuta nunca. Tirando de ahí apareció que el lint de este repositorio miraba
+`apps/web/src` y nada más.
+
+## Lo que no se miraba
+
+- **`apps/web/e2e` entero.** Más de tres mil líneas de las que sale toda la
+  evidencia de navegador. 22 errores esperando.
+- **`apps/api` entero.** El paquete más grande —los guardas de política, el ciclo
+  de sesión, los servicios de los trece módulos— **no tenía guion de `lint`**.
+  El único `:lint` que aparecía en la salida de la puerta era el del front.
+
+## Por qué nadie lo había encendido
+
+Pasar la configuración del front sobre `apps/api/src` da **105 problemas**, y 93
+son `no-unused-vars`. Casi todos falsos, y por la misma razón que ya había
+obligado a apagar `no-undef` en TypeScript: la regla es de ESLint sobre
+JavaScript y no entiende dos cosas que este código usa en todas partes —el
+nombre de un parámetro dentro de un TIPO, y las propiedades de constructor de
+NestJS, que la inyección usa vía `this.deps`—.
+
+Con `@typescript-eslint/no-unused-vars`, que sí las entiende, los 105 pasan a
+**17**. Es decir: 88 de los 105 eran ruido de la herramienta, y ese ruido es
+exactamente lo que hace que nadie encienda un control.
+
+## El defecto que apareció al encenderlo
+
+`no-control-regex` señaló dos expresiones regulares. No era estilo: los archivos
+contenían un **byte 0x08 de verdad** —un retroceso— donde tenía que ir `\b` de
+límite de palabra. Alguien escribió `\b` dentro de una cadena que lo interpretó.
+
+El grave está en `platform-admin.test.ts`, y es la comprobación de B3 §32 de que
+un mensaje de error no filtre SQL ni nombres de tabla o restricción:
+
+    expect(cuerpo.error.message).not.toMatch(
+      /<BS>(violates|constraint|vt_session|relation|select|insert|update)<BS>/i,
+    );
+
+Con retrocesos en el patrón, el mensaje tendría que contener un carácter de
+retroceso para coincidir. **Ese `not.toMatch` no podía fallar nunca.** Llevaba
+verde desde que se escribió, sin medir nada.
+
+Restaurados los `\b`, la aserción pasa —el producto no filtraba— y el sabotaje
+la pone en rojo: añadir «(violates vt_session_pkey)» al mensaje del 403 la tumba.
+El otro caso, en `agreement.service.test.ts`, hacía que un `fakeTx` no
+reconociera su propia consulta.
+
+Es el mismo tipo de error que el intérprete me avisó a mí tres veces hoy
+(«SyntaxWarning: invalid escape sequence»), y aquí había llegado al repositorio.
+
+## Y una tercera cosa: los specs no habrían corrido en CI
+
+`e2e/oraculo.ts` pregunta a PostgreSQL con `docker exec vt_postgres`. En CI el
+motor es un `services:` del job: **no hay ningún contenedor con ese nombre**, así
+que los specs que lo usan habrían fallado la primera vez que se empujara la
+rama. Y había **tres copias** de ese ayudante —`oraculo.ts`, `m06-convenios` y
+`m12-ia`—, las tres con el nombre escrito a mano.
+
+Ahora hay una sola, configurable con `VT_PSQL` (misma convención que `PSQL_BIN`
+en el guion de la puerta), y el YAML se la pasa.
+
+## El otro defecto de datos
+
+`m12-ia.spec.ts` creaba tres necesidades en la Universidad del Biobío por corrida
+y su cabecera lo daba por bueno: «los datos que crea… se quedan en la base». Pero
+la matriz de aceptación del API exige que Carla **no vea ninguna necesidad** ahí,
+así que la suite del API salía roja según quién hubiera corrido antes, con un
+mensaje que parecía una fuga de RLS. Ya recoge lo suyo.
+
+*(Corrección de lo escrito más arriba el mismo día: la primera explicación de
+esas necesidades —«las dejó un script de auditoría de otra sesión»— era falsa. Se
+vio comparando la hora de creación de las filas con la de mis propias corridas.)*
+
+## Cómo queda
+
+    apps/web  eslint src e2e  ·  0 errores, 5 avisos (el tope, y son deliberados)
+    apps/api  eslint src      ·  0 errores, 2 avisos   ← guion nuevo
+    turbo run lint            ·  2 tareas, y la puerta falla si cualquiera cae
+
+Comprobado por el otro lado: una variable sobrante en `apps/api/src/main.ts`
+hace que `turbo run lint` termine con `Failed: @vt/api#lint`.
+
+Y las dependencias de eslint del API quedan **declaradas**, no heredadas por
+hoisting: funcionaban porque el almacén de pnpm las deja al alcance, que es
+exactamente lo que revienta en el primer `pnpm install --frozen-lockfile` de una
+máquina limpia —el mismo tipo de trampa que el `docker exec` del oráculo—.
+Comprobado corriendo `--frozen-lockfile` después de actualizar el candado.
+
+**Lo que sigue sin linterse, medido y sin arreglar:** `packages/auth` (5
+archivos), `packages/contracts` (3) y `packages/ui` (20). Los dos primeros están
+limpios hoy con la configuración del API —5 de 5 y 3 de 3 archivos mirados, cero
+problemas—, así que darles guion es un trinquete gratis. `packages/ui` es otra
+cosa: es `.tsx` y la configuración del API sólo mira `.ts`, así que de sus 20
+archivos sólo se han mirado 3. Ponerlos a los tres bajo lint pide una
+configuración compartida en la raíz del monorepo, y eso es una reordenación con
+su propio riesgo de instalación; no se hace de paso.

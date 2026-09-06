@@ -38,7 +38,36 @@ export default [
       'security/detect-no-csrf-before-method-override': 'warn',
       'security/detect-non-literal-fs-filename': 'warn',
       'security/detect-object-injection': 'off', // Too noisy
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      /*
+       * El tope de avisos del guion (`--max-warnings 5`) son exactamente
+       * estos cinco, medidos el 06-09-2026, y los cinco son deliberados:
+       * `e2e/axe.ts` busca la version de axe-core dentro del almacen de pnpm y
+       * la lee; `modulo-a-gd1a.spec.ts` lee un archivo del propio repositorio
+       * como oraculo; `m13-financiamiento.spec.ts` arma una expresion regular
+       * con el marcador de la corrida; y uno mas en `src`. Ninguno recibe la
+       * ruta de fuera. El sexto aviso pone la puerta roja, que es el punto.
+       *
+       * Hasta ese dia el guion solo miraba `src`: el directorio `e2e/` entero
+       * —de donde sale toda la evidencia de navegador— no se habia linteado
+       * nunca, y tenia 22 errores esperando.
+       */
+      /*
+       * El guion bajo vale para las tres formas, y no solo para los argumentos.
+       *
+       * `argsIgnorePattern` estaba solo, asi que una variable que se declara
+       * para conservar la LLAMADA y no su valor —`const _respuesta = await
+       * page.goto(...)`— no tenia forma de declararse a proposito: la unica
+       * salida era borrar la linea, y borrarla cambia lo que el codigo hace.
+       * Mismo caso con el error de un `catch` que no se mira.
+       */
+      'no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
     },
   },
   {

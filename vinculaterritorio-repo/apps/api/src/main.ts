@@ -29,7 +29,7 @@ if (existsSync(envPath)) {
         process.env[key.trim()] = valueParts.join('=').trim();
       }
     });
-  } catch (err) {
+  } catch {
     // Silencio si falla
   }
 }

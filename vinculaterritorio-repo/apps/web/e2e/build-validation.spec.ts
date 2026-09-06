@@ -75,7 +75,7 @@ test.describe('Build Validation Suite', () => {
       if (firstInternalLink) {
         const href = await firstInternalLink.getAttribute('href');
         expect(href).toBeTruthy();
-        expect(href).toMatch(/^\/[a-z0-9\-\/]*$/i);
+        expect(href).toMatch(/^\/[a-z0-9\-/]*$/i);
       }
     }
   });
@@ -138,7 +138,7 @@ test.describe('Build Validation Suite', () => {
   });
 
   test('✅ Compilación de Next.js completó', async ({ page }) => {
-    const response = await page.goto(BASE_URL);
+    const _response = await page.goto(BASE_URL);
 
     // Next.js inyecta un script con metadata
     const content = await page.content();

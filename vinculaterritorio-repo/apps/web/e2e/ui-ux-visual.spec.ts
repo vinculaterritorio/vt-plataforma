@@ -28,7 +28,7 @@ const BREAKPOINTS = {
 };
 
 // WCAG AAA color contrast minimum
-const WCAG_AAA_CONTRAST = 7; // 7:1 para AAA (vs 4.5:1 para AA)
+const _WCAG_AAA_CONTRAST = 7; // 7:1 para AAA (vs 4.5:1 para AA)
 
 test.describe("UI/UX Visual Testing", () => {
   let page: Page;
@@ -292,7 +292,7 @@ test.describe("UI/UX Visual Testing", () => {
         const fontSize = await elem.evaluate((e) =>
           window.getComputedStyle(e).fontSize
         );
-        const size = parseInt(fontSize);
+        const _size = parseInt(fontSize);
         console.log(`  Font size mobile: ${fontSize}`);
       }
 
@@ -414,7 +414,7 @@ test.describe("UI/UX Visual Testing", () => {
       expect(disabledButton).toBeTruthy();
 
       // Clickear no debe hacer nada
-      const initialUrl = page.url();
+      const _initialUrl = page.url();
       // (En real: sería botón real que hace algo)
       console.log("  ✅ Disabled state validado");
     });

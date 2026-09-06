@@ -304,7 +304,7 @@ describe("el día es el de Chile, no el de UTC (defecto 05-09-2026)", () => {
     // lo fechaba MAÑANA: el registro decía que dejó de valer un día que todavía
     // no había llegado.
     const tx = fakeTx(base((sql) =>
-      /FROM agreement/.test(sql) ? [{ ...convenio, status: "vigente" }] : null,
+      /FROM agreement\b/.test(sql) ? [{ ...convenio, status: "vigente" }] : null,
     ));
     await terminarConvenio(tx, ctx, AG_1, "Termino anticipado por acuerdo de las partes.");
     const update = tx.calls.find((c) => /UPDATE agreement/.test(c.sql))!.sql;

@@ -30,7 +30,7 @@ test('Complete OAuth2 Login Flow: Login Page → Auth → Home', async ({ page, 
   const authResponse = await page.request.get(`${APP_URL}/api/v1/auth/login`);
 
   // Get the redirected URL (even if 200, we can check headers)
-  const authResponseText = await authResponse.text();
+  const _authResponseText = await authResponse.text();
   const redirectUrl = authResponse.url(); // Playwright captures final URL after redirect
 
   const p2Duration = Date.now() - p2Start;

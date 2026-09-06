@@ -96,9 +96,11 @@ export function acunarSid(quien: Quien, conContexto = true): string {
     });
   } catch (error) {
     const causa = (error as { stderr?: string })?.stderr?.trim() || String(error);
-    throw new Error(`no se pudo acuñar la sesión de ${nombreDe(quien)}: ${causa}`, {
-      cause: error,
-    });
+    // `new Error(mensaje, { cause })` es de ES2022 y el `lib` de este paquete no
+    // llega; se encadena a mano para no perder la causa original.
+    const fallo = new Error(`no se pudo acuñar la sesión de ${nombreDe(quien)}: ${causa}`);
+    (fallo as Error & { cause?: unknown }).cause = error;
+    throw fallo;
   }
 
   const sid = salida.trim().split("\n").pop()?.trim() ?? "";
