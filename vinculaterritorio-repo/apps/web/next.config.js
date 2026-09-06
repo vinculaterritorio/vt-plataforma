@@ -12,7 +12,11 @@ const nextConfig = {
    * Sin API_ORIGIN no hay reescritura y /api/v1 lo sirve quien esté delante.
    */
   async rewrites() {
-    const origenApi = process.env.API_ORIGIN;
+    const fromPublic = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();
+    const derivedFromPublic = fromPublic
+      ? fromPublic.replace(/\/+$/, '').replace(/\/api\/v1$/, '')
+      : '';
+    const origenApi = (process.env.API_ORIGIN ?? '').trim() || derivedFromPublic;
     if (!origenApi) return [];
     return [{ source: '/api/v1/:path*', destination: `${origenApi}/api/v1/:path*` }];
   },

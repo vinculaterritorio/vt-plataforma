@@ -441,7 +441,19 @@ components:
       properties:
         identityId: {type: string, description: "uuid canónico de vt_identity. TRANSICIÓN (CB2-3, G-T-03): hasta que T-10 implemente el provisioning S-002, en dev viaja el sub del IdP (no uuid); el formato uuid es exigible desde T-10"}
         displayName: {type: string}
-        activeContext: {$ref: "#/components/schemas/ContextOption"}
+        activeContext:
+          allOf:
+            - {$ref: "#/components/schemas/ContextOption"}
+          nullable: true
+          description: "null cuando la sesión está autenticada pero todavía no hay contexto activo"
+        availableContexts:
+          type: integer
+          minimum: 0
+          description: "cantidad de contextos activos elegibles para la identidad"
+        contextState:
+          type: string
+          enum: [ACTIVE, REQUIRED, NO_MEMBERSHIPS]
+          description: "estado de contexto calculado por servidor para UX y observabilidad"
         platformAdmin: {type: boolean, description: "C-16. Capacidad de plataforma emitida por el servidor; no es membership.role"}
         actingOrganization:
           type: object
