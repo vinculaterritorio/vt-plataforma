@@ -2094,3 +2094,44 @@ producto.
 
 P0 citados: 59 → 82 en la sesión. Puerta entera en verde, salida real 0, incluido
 el build del front.
+
+---
+
+# 06-09-2026, decimonovena parte — la familia TST, o las pruebas que ya existían sin nombre
+
+Séptima tanda del trinquete. Veintidós requisitos de estrategia de pruebas, y
+**dieciséis estaban hechos, diez de ellos P0**. Casi todos llevaban meses
+escritos y sin un identificador que los atara:
+
+| | |
+|---|---|
+| `VT-TST-DAT-001` (P0) | el corpus sintético: en el repositorio no hay un solo dato de persona real |
+| `VT-TST-E2E-002/003/004/005` | los recorridos de financiamiento, formación, prácticas y convenios, cada uno con su spec de navegador |
+| `VT-TST-SEC-TEN-002/004/006` (P0) | aislamiento cross-tenant en búsqueda, en archivos y en analítica, cada uno en la suite SQL que lo ataca |
+| `VT-TST-SEC-OPER-001` (P0) | sustitución de Operador Regional y revocación — escrito hoy mismo |
+| `VT-TST-PRIV-001` (P0) | que guardar no publica ni amplía visibilidad |
+| `VT-TST-AI-FUND-001/002` (P0) | que la IA no presenta su estimación como decisión, y que la fuente comprobable la tiene el resultado oficial y no la estimación |
+| `VT-TST-RES-AI-001` | operación esencial con la IA caída: el API trae una **caída simulada a petición**, puesta justo para poder probarlo sin apagar nada |
+| `VT-TST-ACC-001` | recorridos por teclado |
+| `VT-TST-GATE-001` (P0) | «impedir release por calendario cuando exista bloqueo crítico»: **es la propia puerta**. Un calendario no la mueve porque no sabe cómo |
+
+## Las seis declaradas, y la más incómoda
+
+`VT-TST-PR-001` (P0) pide «incorporar QA y criterios de aceptación **desde la
+definición del requisito**». Es exactamente lo que no ocurrió en esta línea base,
+y lo dice su propio paquete: 129 de los 367 requisitos comparten la referencia
+`CA-FUN-01..15`, que no está definida en ninguna parte, y sólo 26 traen criterios
+ejecutables. No hay código que arregle eso hacia atrás; se anota para que quede
+dicho de dónde viene el trabajo de medir uno por uno.
+
+Y una que conviene no perder de vista: **`VT-TST-E2E-001` (P0)** —el flujo
+principal necesidad → desafío → matching → proyecto → resultado → conocimiento—
+está «a medias» de una forma concreta: **cada tramo tiene su prueba y todos
+pasan, pero ninguna los recorre enteros**. Lo que un recorrido completo mide y
+seis parciales no, es que la salida de un tramo sirva de entrada al siguiente.
+
+## Cómo va el trinquete
+
+    188 → 169 → 157 → 146 → 133 → 120 → 106 → 85
+
+P0 citados: 59 → 92 en la sesión. Puerta entera en verde, salida real 0.

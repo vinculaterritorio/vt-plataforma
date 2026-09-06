@@ -1,4 +1,6 @@
 /**
+ * VT-TST-E2E-003: el recorrido de formación de extremo a extremo.
+ *
  * M08 — Formación continua, atacada por los dos lados desde el navegador.
  *
  * Lo que este spec existe para fijar es UNA regla, la que define el módulo:

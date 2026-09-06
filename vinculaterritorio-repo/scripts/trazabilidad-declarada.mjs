@@ -18,6 +18,61 @@
  * `estado` sólo para leer de un vistazo. Lo que manda es el motivo.
  */
 export const SIN_CITAR = [
+  /* ─── Estrategia de pruebas (familia TST) ──────────────────────────────── */
+  {
+    id: "VT-TST-PR-001",
+    estado: "no está, y el propio paquete congelado lo explica",
+    motivo:
+      "«Incorporar QA y criterios de aceptación desde la definición del requisito». Es " +
+      "justo lo que NO ocurrió: 129 de los 367 requisitos comparten el texto " +
+      "«CA-FUN-01..15 + CA de módulo / Gate 5» en su columna de aceptación, y esos CA-FUN " +
+      "no están definidos en ninguna parte del paquete entregado. Sólo los 26 requisitos " +
+      "del backlog D1 traen criterios ejecutables. No es algo que el código pueda " +
+      "arreglar hacia atrás.",
+  },
+  {
+    id: "VT-TST-CORE-001",
+    estado: "a medias (P0)",
+    motivo:
+      "«Ejecutar smoke suite tras deployments relevantes». La suite existe " +
+      "—`smoke.test.ts`, que comprueba los contratos que el front asume del API— y corre " +
+      "en cada corrida de la puerta. Lo que no hay es DEPLOYMENT: no hay entorno " +
+      "desplegado tras el cual ejecutarla.",
+  },
+  {
+    id: "VT-TST-E2E-001",
+    estado: "a medias (P0)",
+    motivo:
+      "«Validar el flujo principal necesidad → desafío → matching → proyecto → resultado " +
+      "→ conocimiento». Cada TRAMO tiene su spec de navegador y todos pasan; lo que no " +
+      "existe es una prueba que lo recorra ENTERO de una vez. Y la diferencia no es " +
+      "cosmética: lo que un recorrido completo mide y seis parciales no es que la salida " +
+      "de un tramo sirva de entrada al siguiente.",
+  },
+  {
+    id: "VT-TST-E2E-006",
+    estado: "parado en una decisión",
+    motivo:
+      "«Validar colaboración interregional autorizada de extremo a extremo». No se puede " +
+      "probar lo que no existe: es la sexta consecuencia de la decisión 1, el modelo de " +
+      "región.",
+  },
+  {
+    id: "VT-TST-SEC-TEN-003",
+    estado: "no está, porque no hay qué probar",
+    motivo:
+      "«Probar aislamiento cross-tenant en exportaciones». No hay exportaciones masivas " +
+      "—ver VT-SEC-EXP-001—, así que la prueba no tiene sujeto. Cuando se escriba la " +
+      "exportación, esta prueba va con ella y no después.",
+  },
+  {
+    id: "VT-TST-DR-001",
+    estado: "no es código de esta aplicación",
+    motivo:
+      "«Ejecutar prueba completa de backup y restore». Necesita el despliegue real y su " +
+      "base real; es la pareja de VT-SEC-BACK-002 y se cierra con ella.",
+  },
+
   /* ─── Experiencia de uso (familia UX) ──────────────────────────────────── */
   {
     id: "VT-UX-WQ-001",

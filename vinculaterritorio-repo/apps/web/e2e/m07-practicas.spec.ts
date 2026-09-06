@@ -1,4 +1,6 @@
 /**
+ * VT-TST-E2E-004: el recorrido de prácticas o tesis de extremo a extremo.
+ *
  * M07 — Prácticas y tesis. «Una postulación la ven exactamente DOS partes».
  *
  * Lo que este spec fija no es que la pantalla pinte: eso ya lo cubre

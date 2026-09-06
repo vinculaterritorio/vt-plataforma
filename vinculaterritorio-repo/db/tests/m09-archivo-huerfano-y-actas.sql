@@ -1,3 +1,6 @@
+-- VT-TST-SEC-TEN-004 (P0): «probar aislamiento cross-tenant en archivos». Los
+-- adjuntos son el caso donde el aislamiento se rompe mas caro, porque un
+-- archivo huerfano sobrevive al objeto del que colgaba.
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set IDENT '00000000-0000-4000-8000-000000000031'

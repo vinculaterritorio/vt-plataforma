@@ -1,6 +1,10 @@
 /**
  * VT-M01-RF-009 (P0) — la sustitución, medida contra PostgreSQL de verdad.
  *
+ * Y es VT-TST-SEC-OPER-001 (P0), «probar sustitución de Operador Regional y
+ * revocación de permisos»: el registro de la línea base lo ata a VT-TST-P0-004,
+ * que es la fila del backlog que estas pruebas ejecutan.
+ *
  * `VT-US-0014` pide cinco cosas y `VT-TST-P0-004` las mide. Aquí están las
  * cinco, y cada una con su lado que debe fallar. Va contra la base y no contra
  * un `tx` de mentira a propósito: tres de los cinco criterios los impone el

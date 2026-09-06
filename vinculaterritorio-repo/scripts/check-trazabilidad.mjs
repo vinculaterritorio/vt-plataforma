@@ -144,8 +144,22 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         carácter no vinculante en fomento. Las siete declaradas incluyen tres
  *         ausencias limpias: no hay progressive disclosure (cero elementos
  *         details en todo el front), no hay notificaciones, y no hay onboarding.
+ *
+ *    85 · 06-09-2026, la familia TST: dieciséis de veintidós, y diez de ellas P0.
+ *         Casi todas estaban escritas hace tiempo y sin identificador —el corpus
+ *         sintético, los cuatro recorridos de módulo en navegador, el
+ *         aislamiento cross-tenant en búsqueda, archivos y analítica, que
+ *         guardar no publica, que la IA no presenta su estimación como decisión,
+ *         los recorridos por teclado— y una es de hoy: la sustitución de puesto
+ *         con su revocación. La propia puerta es la que impide liberar con un
+ *         bloqueo crítico.
+ *
+ *         Las seis declaradas incluyen la más incómoda: «incorporar QA y
+ *         criterios de aceptación desde la definición del requisito» es
+ *         exactamente lo que NO ocurrió en esta línea base, y lo dice su propio
+ *         paquete.
  */
-const SIN_TRAZAR_MAXIMO = 106;
+const SIN_TRAZAR_MAXIMO = 85;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(

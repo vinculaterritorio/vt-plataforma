@@ -1,6 +1,10 @@
 /**
  * Accesibilidad de las pantallas armadas, WCAG 2.2 AA.
  *
+ * Y VT-TST-ACC-001, «probar recorridos centrales por teclado»: aquí están el
+ * salto al contenido, el anillo de foco visible y el tamaño mínimo de objetivo
+ * táctil, que es lo que hace que un recorrido por teclado exista.
+ *
  * `packages/ui` ya prueba con `jest-axe` los átomos —un botón solo, un campo
  * solo— y `scripts/check-contrast.mjs` comprueba los pares de color de los
  * tokens. Las dos cosas son útiles y ninguna ve lo que ve una persona: la

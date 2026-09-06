@@ -1,4 +1,6 @@
 /**
+ * VT-TST-E2E-005: el recorrido de convenio y activación de extremo a extremo.
+ *
  * M06 — Convenios y alianzas. «Vencido se calcula, no se guarda».
  *
  * La regla del módulo no es una preferencia de diseño: es la diferencia entre

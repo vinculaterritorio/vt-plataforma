@@ -1,4 +1,9 @@
 /**
+ * VT-TST-RES-AI-001: «validar operación esencial con IA indisponible». El API
+ * trae una caída SIMULADA a petición (`iaCaidaSimulada` en needs.controller.ts)
+ * justo para poder probarlo sin apagar nada, y lo que se comprueba es que quien
+ * está escribiendo su necesidad puede seguir guardándola.
+ *
  * M12 — Inteligencia artificial. Lo que la IA deja escrito, y lo que no deja tocar.
  *
  * M12 no tiene pantalla propia: se usa desde el detalle de una necesidad, con el

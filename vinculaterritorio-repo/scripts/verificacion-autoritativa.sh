@@ -108,6 +108,11 @@ en()      { local db="$1"; shift; $PSQL_BIN -U vt_migrator -d "$db" -v ON_ERROR_
 # vt_migrator —lo que dice el README— falla al sembrar por FORCE ROW LEVEL SECURITY.
 como_super() { local db="$1"; shift; $PSQL_BIN -U "$SUPERUSUARIO" -d "$db" "$@"; }
 
+# VT-TST-GATE-001 (P0): «impedir release por calendario cuando exista bloqueo
+# crítico». Esta puerta ES ese impedimento, y por eso todo lo que puede bloquear
+# se mide aquí y no en la cabeza de nadie: los trinquetes sólo bajan, cada paso
+# se prueba por los dos lados, y ninguno se juzga por el código de salida de una
+# tubería. Un calendario no la mueve porque no sabe cómo.
 # ─────────────────────────────────────────────────────────────────────────────
 # 1. La base, desde cero
 # ─────────────────────────────────────────────────────────────────────────────

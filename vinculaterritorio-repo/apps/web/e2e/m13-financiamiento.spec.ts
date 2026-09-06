@@ -1,4 +1,11 @@
 /**
+ * Tres requisitos de prueba de la línea base viven aquí:
+ *   · VT-TST-E2E-002, el recorrido de financiamiento de extremo a extremo;
+ *   · VT-TST-AI-FUND-001 (P0), que la IA no presente la pre-evaluación como
+ *     decisión oficial —la conclusión no usa palabras de decisión—;
+ *   · VT-TST-AI-FUND-002 (P0), fuente y vigencia: la estimación NO ofrece fuente
+ *     que comprobar y el resultado oficial sí, que es justo la diferencia.
+ *
  * M13 — Financiamiento y fomento, abierto en el navegador. Personas: Rodrigo
  * Pérez, representante_empresarial en Agrícola Las Vegas Ltda., y María Fuentes
  * en su contexto de la Secretaría Técnica de Ñuble, que es `gestor_regional`.

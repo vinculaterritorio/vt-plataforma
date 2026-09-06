@@ -1,6 +1,10 @@
 /**
  * Matriz de aceptación de VS-01, por fin ejecutable.
  *
+ * Y VT-TST-PRIV-001 (P0), «probar que guardar no publica ni amplía visibilidad»:
+ * es el caso «Rodrigo registra un borrador, y guardar no lo publica», que
+ * comprueba el estado Y la visibilidad después de guardar.
+ *
  * Contrato: `gobernanza/MATRIZ_ACEPTACION_VS01.md`, secciones «Personas» y «Flujo UI».
  *
  * ─── Qué había aquí antes, y por qué importa ────────────────────────────────
