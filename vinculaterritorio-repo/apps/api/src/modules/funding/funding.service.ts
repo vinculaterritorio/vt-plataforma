@@ -363,7 +363,13 @@ export const listarCriterios = async (
     ),
   );
 
-/** RF-008, y RF-011 de M05: la postulación puede colgar de un proyecto. */
+/**
+ * VT-M13-RF-008 (el espacio de preparación) y **VT-M05-RF-011**: la postulación
+ * puede colgar de un proyecto, y el proyecto se comprueba que existe antes de
+ * guardarlo. El identificador de M05 se escribe entero a propósito: escrito
+ * «RF-011 de M05» ningún barrido de trazabilidad lo encuentra, y el requisito
+ * figuraba como no citado estando hecho.
+ */
 export const crearPostulacion = async (
   tx: Tx,
   ctx: RequestContext,

@@ -1,5 +1,10 @@
 /**
  * Adapter de estructuración de necesidad (S-006 / VT-ES-0021).
+ *
+ * VT-M12-RF-007 (P0) «exigir confirmación humana en decisiones críticas»: la
+ * última línea de esta cabecera —«este módulo no persiste»— ES el requisito.
+ * Lo que sale de aquí son sugerencias con identificador; escribirlas en la
+ * necesidad es un acto de una persona, nunca de la máquina.
  * Entrada = documento de la need en PG (title, description, original_text,
  * territory). Cero plantillas de dominio en duro.
  *

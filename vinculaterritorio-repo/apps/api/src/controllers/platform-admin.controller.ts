@@ -1,6 +1,11 @@
 /**
  * Capacidad de plataforma (C-16) — no es membership.role (roles.md §1).
  * Reclamar el puesto (tabla vacía), listar orgs, act-as, personas on/off.
+ *
+ * VT-M01-RF-001 (P0) «crear y mantener organizaciones diferenciadas»: el
+ * `POST organizations` de aquí es el único sitio donde nace una organización,
+ * con su `kind` —lo que las diferencia— y dejando evento de auditoría. El
+ * `organizationId` nace en el servidor, no en el cuerpo (ADR-026).
  */
 import {
   Controller,

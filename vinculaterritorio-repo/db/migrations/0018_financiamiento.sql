@@ -10,9 +10,12 @@
 --   VT-M13-RF-006 P0 toda pre-evaluación NO VINCULANTE  -> ver «LOS DOS P0»
 --   VT-M13-RF-007 criterios cumplidos/faltantes/dudosos -> funding_prescreen_criterion
 --   VT-M13-RF-008 workspace de preparación         -> funding_application
+--   VT-M05-RF-011 proyecto <-> financiamiento      -> funding_application.project_id
 --   VT-M13-RF-009 checklist y documentos           -> funding_application_item
 --   VT-M13-RF-010 registrar presentación externa   -> submitted_on + submission_ref
 --   VT-M13-RF-011 registrar resultado oficial      -> official_result + su fuente
+--   VT-M13-RF-012 P0 no presentar la recomendación de IA como decisión oficial
+--                    -> funding_prescreen.origin, ver la columna
 --   VT-M13-RF-013 roles beneficiario/asesor/...    -> funding_application_party
 --
 -- --------------------------------------------------------------- LOS DOS P0
@@ -110,8 +113,10 @@ CREATE TABLE IF NOT EXISTS funding_prescreen (
   subject_type text NOT NULL,
   subject_id   uuid NOT NULL,
 
-  -- RF-012. Distinguir el origen es lo que permite auditar después cuántas
-  -- estimaciones puso la máquina y cuántas sobrevivieron a una persona.
+  -- VT-M13-RF-012, y es P0: distinguir el origen es lo que permite auditar
+  -- después cuántas estimaciones puso la máquina y cuántas sobrevivieron a una
+  -- persona. El identificador va entero porque escrito «RF-012» no lo encuentra
+  -- ningún barrido: figuró como no citado estando hecho y probado.
   origin text NOT NULL,
 
   -- RF-006, EL P0. Fíjate en lo que NO está: «aprobado» y «rechazado». No es que

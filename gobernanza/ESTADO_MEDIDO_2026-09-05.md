@@ -1138,3 +1138,94 @@ cuál manda es del dueño; lo que no puede quedarse es la contradicción sin nom
     navegador             146 passed (8.2m), salida real 0
     lint                  5 tareas, 0 errores, los 5 paquetes bajo trinquete
     bytes de control      544 archivos, cero
+
+---
+
+# 06-09-2026, quinta parte — «¿cuánto falta?» deja de responderse leyendo
+
+Hasta aquí, la respuesta a cuánto falta salía de los documentos de gobernanza.
+Este es el contraste contra la hoja congelada, y los documentos decían de más.
+
+## Lo que apareció al contrastar
+
+`ANX-08` hoja 4 trae **125 requisitos con ID** (16 P0 · 105 P1 · 4 P2). Contados
+los que tienen **una cita dentro del monorepo** —no en `gobernanza/`, no en un
+CSV de planificación: en migraciones, servicios, guardas, pantallas o pruebas—:
+
+    21 requisitos sin una sola cita en el código
+     9 de ellos P0
+
+Y al ir a mirarlos uno por uno, **ocho estaban implementados**. Lo único que les
+faltaba era el identificador escrito entero:
+
+| | | |
+|---|---|---|
+| VT-M01-RF-001 | P0 | `POST platform/organizations`: nace con su `kind` y deja auditoría |
+| VT-M01-RF-005 | P0 | el guard de política: ninguna operación llega al servicio sin contexto |
+| VT-M01-RF-006 | P0 | los seis `scope_type` de `role_grant` (migración 0005) |
+| VT-M12-RF-001 | P0 | `ai.port.ts`: el dominio no conoce a ningún proveedor |
+| VT-M12-RF-006 | P0 | el contexto mínimo que cruza esa frontera (VT-AI-PRIV-001) |
+| VT-M12-RF-007 | P0 | `structure.adapter.ts`: «este módulo no persiste» — aplica una persona |
+| VT-M13-RF-012 | P0 | `funding_prescreen.origin`, con dos pruebas de navegador detrás |
+| VT-M05-RF-011 | P1 | `funding_application.project_id`, validado contra `project` |
+
+El caso de `VT-M13-RF-012` es el que justifica todo lo demás: la cabecera de su
+migración lista del RF-001 al RF-013 y **se salta el 012**, aunque la columna que
+lo cumple está tres pantallas más abajo con su comentario. Escrito «RF-012», que
+es como estaba, ningún barrido lo encuentra.
+
+## Los dos P0 que de verdad no están
+
+De los nueve P0 sin cita, siete eran trazabilidad. **Dos no**:
+
+- **VT-M01-RF-002 · unidades organizacionales jerárquicas.** `organization` tiene
+  id, nombre legal, `kind`, `ecosystem_id` y fecha, y ninguna columna de padre;
+  no hay tabla de unidad. El modelo de autorización sí las anticipa —`scope_type`
+  admite `'unit'` desde 0005—, así que el ámbito está reservado y falta el árbol.
+- **VT-M01-RF-009 · sustituir Operador Regional sin pérdida de continuidad.** Las
+  piezas están —concesiones con fecha de inicio y fin, estado, quién y por qué;
+  revocar y reactivar membresías—, pero no existe la **operación** de traspaso, y
+  hoy tropieza además con la decisión 4-bis: la política de RLS es
+  `organization_id = vt_current_org()` y nadie ve lo de otra organización.
+
+Ninguno de los dos aparecía como pendiente en ningún documento de estado.
+
+## El control, para que esto no vuelva a depender de que alguien mire
+
+`scripts/check-trazabilidad.mjs`, paso nuevo de la puerta. Cada requisito de
+ANX-08 está **citado en el código** o **declarado con el motivo medido** de por
+qué no lo está, en `scripts/trazabilidad-declarada.mjs`. No hay tercera opción, y
+la lista de declaraciones sólo puede encoger: **cero declaraciones es el final del
+proyecto**, medido y no opinado.
+
+El oráculo se lee del `.xlsx` recibido —versionado en este repositorio—, abriendo
+el zip a mano con `node:zlib`; sin dependencias nuevas y sin copiar la lista, que
+sería un fixture generado haciéndose pasar por oráculo.
+
+**Se pone rojo por los cuatro lados**, y los cuatro están probados:
+
+    quitar la cita de un P0 implementado   -> rojo, lo nombra
+    declarar uno que sí está citado        -> rojo, «la declaración caducó»
+    citar un ID que no existe en ANX-08    -> rojo, pide declararlo o quitarlo
+    sin el oráculo, o ilegible             -> rojo, no verde en vacío
+
+Y una trampa que se descubrió escribiéndolo: **el archivo de declaraciones no
+puede contar como cita**. Declarar un requisito lo hacía desaparecer de la lista
+de no citados —el control se tapaba a sí mismo—. Excluirlo es lo que destapó
+`VT-M13-RF-012`, que un barrido a mano daba por citado porque otra declaración lo
+mencionaba de pasada.
+
+## Una contradicción de la línea base, nombrada
+
+`VT-M12-RF-011` **no existe en ANX-08 hoja 4** y en
+`definicion/03_Ejecucion/D1_Backlog/D1_Backlog_P0.csv` figura como **P0** en tres
+filas (`VT-ES-0071`, `VT-ES-0072`, `VT-TST-P0-064`), con su verificación
+`VT-VER-M12-RF-011`: la capa de orquestación. Dos documentos de la línea base no
+dicen lo mismo sobre un P0. Cuál manda es decisión del dueño; queda declarado
+para que no se pierda.
+
+## Cómo queda
+
+    125 requisitos · 112 citados en el código · 13 declarados con motivo
+    P0: 14 de 16 citados; los 2 restantes, declarados y medidos
+    546 archivos revisados por el barrido

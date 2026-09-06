@@ -2,6 +2,11 @@
  * Guard de política de acceso — ADR-068, T-07.
  * Especificación: VT-SEC-API-001, VT-IAM-RF-011, VT-ES-0015.
  *
+ * VT-M01-RF-005 (P0) «aplicar denegación por defecto» es lo que hace este
+ * guard, y por eso está aquí y no en cada servicio: ninguna operación de
+ * dominio llega al servicio sin identidad y sin contexto activo válido. No se
+ * permite salvo que se demuestre; ADR-027 regla 1.
+ *
  * Evalúa sobre `req.context` (inyectado por RequestContextMiddleware desde la
  * cookie de sesión — jamás del cliente, ADR-026):
  *   1. Sin identidad → 401 VT_AUTH_REQUIRED.

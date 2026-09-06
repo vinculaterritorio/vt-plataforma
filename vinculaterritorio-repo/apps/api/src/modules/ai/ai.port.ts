@@ -1,5 +1,10 @@
 /**
  * Puerto de asistencia de IA — ADR-006 §4, S-006.
+ * VT-M12-RF-001 (P0) y VT-M12-RF-006 (P0), los dos aquí:
+ *  · RF-001, «capa de orquestación desacoplada del proveedor», es esta
+ *    interfaz: el dominio no conoce a ningún proveedor.
+ *  · RF-006, «proteger información confidencial», es el contexto mínimo que
+ *    se describe abajo: lo que NO cruza esta frontera.
  *
  * El dominio habla con esta interfaz y nunca con un proveedor. ADR-006 lo exige por
  * una razón concreta: «el proveedor se elige por sensibilidad del dato y política, no

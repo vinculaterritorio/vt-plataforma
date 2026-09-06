@@ -1,6 +1,10 @@
 -- 0005_role_grant_ambitos.sql
 -- Autorización por ámbitos explícitos.
 -- VT-ES-0029 (P0) · VT-IAM-RF-006 · VT-M01-RF-004 · VT-SEC-IAM-005 (P0)
+-- VT-M01-RF-006 (P0) «separar permisos institucionales, regionales y de
+-- proyecto»: son tres de los seis `scope_type` de abajo (organization,
+-- ecosystem, project). El identificador se escribe entero porque en forma
+-- abreviada ningún barrido de trazabilidad lo encuentra.
 -- ADR-027 (autorización) · ADR-026 · ADR-042
 -- Ejecutar como vt_migrator.
 --
