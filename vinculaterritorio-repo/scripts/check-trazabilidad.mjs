@@ -186,8 +186,21 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *
  *         Una declaración es un aviso: no hay retrieval, pero sí hay texto de
  *         usuario viajando al modelo, y hoy no se sanea ni se delimita.
+ *
+ *     0 · 06-09-2026, la familia NFR y el cierre. **Ya no queda ni un requisito
+ *         sin trazar**: los 367 de la línea base están citados en el código o
+ *         declarados con su motivo medido. Media familia NFR son números de
+ *         servicio —disponibilidad, percentiles, RPO, RTO— y un número de
+ *         servicio no se cumple escribiendo código: se cumple midiéndolo sobre
+ *         algo desplegado. No hay despliegue, así que ninguno está medido, y
+ *         decirlo de otra forma sería inventar la cifra más fácil de inventar
+ *         que existe.
+ *
+ *         Con el tope en CERO este trinquete cambia de oficio: ya no sirve para
+ *         reducir una deuda, sirve para que no vuelva a crecer. Un requisito
+ *         nuevo, o uno que pierda su cita, pone la puerta roja el mismo día.
  */
-const SIN_TRAZAR_MAXIMO = 32;
+const SIN_TRAZAR_MAXIMO = 0;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(

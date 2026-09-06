@@ -108,6 +108,12 @@ en()      { local db="$1"; shift; $PSQL_BIN -U vt_migrator -d "$db" -v ON_ERROR_
 # vt_migrator —lo que dice el README— falla al sembrar por FORCE ROW LEVEL SECURITY.
 como_super() { local db="$1"; shift; $PSQL_BIN -U "$SUPERUSUARIO" -d "$db" "$@"; }
 
+# VT-NFR-DEP-002 (P0): «impedir cambios ordinarios no trazados directamente en
+# producción». El esquema SÓLO cambia por migración numerada, y esta puerta las
+# aplica todas sobre una base vacía en cada corrida: un cambio hecho a mano en
+# una base viva no sobrevive a la siguiente ejecución, porque no está en ningún
+# archivo. Lo que no se puede reproducir desde cero, aquí no existe.
+#
 # VT-TST-GATE-001 (P0): «impedir release por calendario cuando exista bloqueo
 # crítico». Esta puerta ES ese impedimento, y por eso todo lo que puede bloquear
 # se mide aquí y no en la cabeza de nadie: los trinquetes sólo bajan, cada paso

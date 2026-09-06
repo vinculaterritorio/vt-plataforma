@@ -2191,3 +2191,48 @@ La diferencia entre «anótalo» y «arréglalo» fue una sola cosa: que **repro
     188 → 169 → 157 → 146 → 133 → 120 → 106 → 85 → 61
 
 P0 citados: 59 → 97 en la sesión. Puerta entera en verde, salida real 0.
+
+---
+
+# 06-09-2026, vigesimoprimera parte — cero sin trazar
+
+La familia NFR cierra el recorrido. **Ya no queda ni un requisito de la línea base
+sin trazar**: los 367 están citados en el código o declarados con su motivo
+medido.
+
+    367 requisitos · 250 citados en el código · 117 declarados · 0 sin trazar
+    P0: 114 de 156 citados
+
+Y el trinquete queda en **0**, lo que le cambia el oficio: ya no sirve para
+reducir una deuda, sirve para que no vuelva a crecer. Un requisito nuevo, o uno
+que pierda su cita, pone la puerta roja el mismo día.
+
+    188 → 169 → 157 → 146 → 133 → 120 → 106 → 85 → 61 → 32 → 0
+
+## Lo que la familia NFR enseña
+
+Media familia son **números de servicio** —disponibilidad mensual ≥99,5 %,
+percentiles de latencia, RPO ≤15 min, RTO ≤4 h— y un número de servicio no se
+cumple escribiendo código: se cumple **midiéndolo sobre algo desplegado, durante
+un tiempo**. No hay despliegue, así que ninguno está medido. Decir lo contrario
+sería inventar la cifra más fácil de inventar que existe.
+
+Lo que sí se citó, porque está:
+
+| | |
+|---|---|
+| `VT-NFR-SEC-001` (P0) | propagar cambios críticos de permisos «en plazo breve»: el plazo **era hasta doce horas** y desde hoy es la siguiente petición |
+| `VT-NFR-DAT-001` (P0) | sin estados parciales: la auditoría va en la MISMA transacción que el cambio que audita, así que si la evidencia no entra, el cambio tampoco |
+| `VT-NFR-OBS-004` | minimizar datos sensibles en telemetría: es el contrato de la bitácora que se impuso hoy en el motor |
+| `VT-NFR-DEP-002` (P0) | ningún cambio no trazado: el esquema sólo cambia por migración numerada, y la puerta las aplica todas sobre una base vacía en cada corrida. Lo que no se puede reproducir desde cero, aquí no existe |
+| `VT-NFR-MAIN-001` | bajo acoplamiento: no se vigila leyendo, lo vigila `check-boundaries.mjs` |
+| `VT-NFR-OBS-002` | correlation IDs en cada evento |
+| `VT-NFR-RES-001` | aislar fallas: si cae la IA, se sigue guardando |
+
+## Una ironía que conviene no perder
+
+`VT-NFR-I18N-001` pide «preparar la arquitectura para formatos, **zonas
+horarias**, monedas y localización futura». Está declarado como ausente. Y hoy
+mismo, en esta misma sesión, una prueba falló por mezclar hora local con formato
+UTC —pasaba toda la mañana y se rompía a las 20:00—. El requisito no estaba
+puesto por gusto.

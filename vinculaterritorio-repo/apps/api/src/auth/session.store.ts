@@ -214,6 +214,11 @@ interface FilaSql {
 /*
  * El contexto sólo se proyecta si la membresía SIGUE viva.
  *
+ * Y VT-NFR-SEC-001 (P0), «propagar cambios críticos de permisos a APIs,
+ * búsqueda, IA y archivos en plazo breve»: el plazo era hasta DOCE HORAS —lo que
+ * tardara la sesión en caducar sola— y ahora es la siguiente petición. Se
+ * propaga a todo a la vez porque todo pasa por aquí.
+ *
  * VT-US-0014, tercer criterio: «el saliente pierde acceso de forma inmediata».
  * Hasta el 06-09-2026 el JOIN era contra `membership` a secas, sin mirar el
  * estado, así que una membresía revocada seguía dando su rol y su organización a

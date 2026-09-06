@@ -17,6 +17,11 @@
 -- lo mismo el año pasado», que es exactamente el dato personal que el contrato
 -- existe para mantener fuera.
 --
+-- Y VT-NFR-OBS-004, «minimizar datos sensibles y secretos en telemetría»: la
+-- bitácora ES telemetría de negocio, y esta restricción es lo que la mantiene
+-- mínima. `auth_event` va por el mismo camino y desde antes: no tiene columnas
+-- para correo, sub, token, IP ni user-agent, así que no hay dónde ponerlos.
+--
 -- ------------------------------------------------------- POR QUÉ EN EL MOTOR
 --
 -- Un contrato sobre lo que se escribe no lo puede sostener quien escribe: hay

@@ -375,6 +375,7 @@ export class NeedsController {
       } else if (!(error instanceof AiNoDisponible)) {
         throw error;
       }
+      // VT-NFR-RES-001, «aislar fallas según criticidad del componente», y
       // VT-BPM-003, «los procesos deben degradarse de manera controlada cuando
       // fallen funciones no críticas»: la IA es exactamente eso. Si el proveedor
       // cae o el agente no está configurado, quien está escribiendo su necesidad

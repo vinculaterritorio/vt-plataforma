@@ -4,6 +4,10 @@
  *
  * Los módulos de dominio sólo se comunican por contratos publicados.
  *
+ * Y VT-NFR-MAIN-001, «diseñar modularidad mantenible y bajo acoplamiento
+ * innecesario»: el acoplamiento no se vigila leyendo, se vigila con esto. Un
+ * módulo que importa el interior de otro pone la puerta en rojo.
+ *
  * Y por eso esto es también VT-CORE-RF-003, «reutilizar objetos canónicos
  * compartidos y evitar duplicación entre módulos»: la regla que lo hace cierto
  * no es una convención, es este guion poniéndose rojo. El caso que lo enseña es

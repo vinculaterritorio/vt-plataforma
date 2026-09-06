@@ -1,6 +1,13 @@
 /**
  * Sustituir a quien ocupa un puesto — VT-M01-RF-009 (P0), VT-US-0014.
  *
+ * VT-NFR-DAT-001 (P0), «evitar estados parciales inconsistentes en operaciones
+ * críticas», se ve aquí mejor que en ninguna parte y por eso se cita aquí:
+ * designar al sucesor y revocar al saliente son DOS escrituras que no pueden
+ * quedar a medias. Y no es sólo esta operación: en todo el API la auditoría va
+ * en la MISMA transacción que el cambio que audita, así que si la evidencia no
+ * entra, el cambio tampoco.
+ *
  * Todo ocurre en UNA transacción, y el orden importa: el sucesor queda puesto
  * antes de que al saliente se le quite nada. Si algo falla por el camino, no se
  * revoca a nadie —criterio 1, «designar sucesor antes de revocar»—.

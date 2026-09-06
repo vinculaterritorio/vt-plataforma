@@ -1,5 +1,10 @@
 /**
  * T-QA — matriz de aceptación por rol (login OIDC real → OpenAPI).
+ *
+ * Y VT-TST-SEC-AUTHZ-001 (P0), «probar default deny en acciones sin política
+ * válida»: aquí está por los dos lados —una membresía revocada da 403
+ * `VT_CONTEXT_INVALID` al activarla, y sin cookie es 401 y no 400—. Denegar por
+ * defecto sólo se sabe probado cuando alguien intenta pasar sin permiso.
  * Contrato: gobernanza/MATRIZ_ACEPTACION_VS01.md. Cero registerFixture.
  */
 import "reflect-metadata";

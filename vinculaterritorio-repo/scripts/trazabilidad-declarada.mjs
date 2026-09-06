@@ -19,6 +19,163 @@
  */
 export const SIN_CITAR = [
   /*
+   * ─── No funcionales (familia NFR) ────────────────────────────────────────
+   *
+   * Media familia son NÚMEROS DE SERVICIO —disponibilidad mensual, percentiles
+   * de latencia, RPO, RTO— y un número de servicio no se cumple escribiendo
+   * código: se cumple midiéndolo sobre algo desplegado, durante un tiempo. Este
+   * proyecto no tiene despliegue, así que ninguno está medido, y decir lo
+   * contrario sería inventar la cifra más fácil de inventar que existe.
+   *
+   * Lo que sí se puede decir hoy es qué hace falta para medir cada uno, y está
+   * escrito en cada motivo.
+   */
+  {
+    id: "VT-NFR-AVL-001",
+    estado: "no medible sin despliegue",
+    motivo:
+      "«Disponibilidad mensual >= 99,5%». Es una medida sobre un mes de operación real. No hay operación.",
+  },
+  {
+    id: "VT-NFR-PERF-001",
+    estado: "no medido",
+    motivo:
+      "«Lecturas p95 <= 2 s bajo carga baseline». No hay medición de percentiles ni definición de la carga baseline. Lo unico medido hoy es una prueba de 50 GET en paralelo que exige menos de 5 s, en la suite del API.",
+  },
+  {
+    id: "VT-NFR-PERF-002",
+    estado: "no medido",
+    motivo:
+      "«Escrituras p95 <= 2,5 s». Lo mismo que PERF-001: falta el instrumento, no el codigo.",
+  },
+  {
+    id: "VT-NFR-PERF-003",
+    estado: "no medido",
+    motivo:
+      "«Busqueda estructurada p95 <= 3 s». Igual, y ademas las busquedas actuales no estan paginadas, asi que el percentil dependeria del tamano de la coleccion.",
+  },
+  {
+    id: "VT-NFR-PERF-004",
+    estado: "no aplica todavia",
+    motivo:
+      "«Busqueda semantica, primeros resultados utiles <= 5 s p95». No hay busqueda semantica: misma ausencia que VT-M02-RF-004 y VT-AI-RAG-001.",
+  },
+  {
+    id: "VT-NFR-PERF-005",
+    estado: "no medido",
+    motivo:
+      "«Dashboard estandar p95 <= 5 s». El tablero de indicadores existe y su latencia no se mide.",
+  },
+  {
+    id: "VT-NFR-PERF-006",
+    estado: "no está",
+    motivo:
+      "«Evaluar procesamiento asincrono para operaciones largas». No hay ninguna operacion asincrona: todo es peticion-respuesta. La unica candidata seria la IA, y hoy responde dentro de la peticion.",
+  },
+  {
+    id: "VT-NFR-PERF-007",
+    estado: "a medias",
+    motivo:
+      "«Paginar y filtrar colecciones potencialmente grandes». El directorio de organizaciones corta en 50 y LO DICE en la pantalla —una lista truncada en silencio hace creer que el ecosistema tiene 50—. Las demas colecciones no paginan; hoy no duele porque el corpus es pequeno.",
+  },
+  {
+    id: "VT-NFR-AI-001",
+    estado: "no medido",
+    motivo:
+      "«Interacciones IA simples, senal o primer resultado util en 5-8 s». Con el adaptador mock la respuesta es inmediata y no mide nada; con un proveedor real no se ha cronometrado.",
+  },
+  {
+    id: "VT-NFR-CAP-001",
+    estado: "no está",
+    motivo:
+      "«Probar al menos 5x del peak esperado». No hay prueba de capacidad, y antes falta decidir cual es el peak esperado, que es dato de negocio.",
+  },
+  {
+    id: "VT-NFR-DR-001",
+    estado: "no es codigo de esta aplicacion (P0)",
+    motivo:
+      "«RPO <= 15 min». Es una propiedad del alojamiento de la base y su politica de copias. Pareja de VT-SEC-BACK-001.",
+  },
+  {
+    id: "VT-NFR-DR-002",
+    estado: "no es codigo de esta aplicacion (P0)",
+    motivo:
+      "«RTO <= 4 h». Es un compromiso de operacion y solo se sabe cumplido ensayando la restauracion; ver VT-TST-DR-001.",
+  },
+  {
+    id: "VT-NFR-DR-003",
+    estado: "no es codigo de esta aplicacion (P0)",
+    motivo:
+      "«Backups automaticos acordes al RPO». La misma que VT-SEC-BACK-001, contada desde el objetivo de recuperacion.",
+  },
+  {
+    id: "VT-NFR-OBS-001",
+    estado: "no está",
+    motivo:
+      "«Health checks para componentes criticos». No hay endpoint de salud. Con la aplicacion sin desplegar no habria quien lo consultara, pero es de lo primero que hace falta el dia que se despliegue.",
+  },
+  {
+    id: "VT-NFR-OBS-003",
+    estado: "no está",
+    motivo:
+      "«Alertas automaticas accionables». No hay alertas de ningun tipo; sin despliegue tampoco hay a quien avisar ni de que.",
+  },
+  {
+    id: "VT-NFR-MAIN-002",
+    estado: "a medias",
+    motivo:
+      "«Documentar componentes criticos para mantenimiento por terceros». La practica del repositorio es que cada control explica POR QUE existe en el archivo donde vive, y eso es mas util que un documento aparte. Lo que no hay es una guia de entrada para quien llega, ni nada que impida que un control nuevo se escriba sin su porque.",
+  },
+  {
+    id: "VT-NFR-MAIN-003",
+    estado: "es proceso, y hoy no hay produccion",
+    motivo:
+      "«Someter codigo de alto riesgo a revision humana antes de produccion». La revision humana no la puede imponer el repositorio; lo que si impone es que nada llega sin pasar la puerta. Y produccion no hay.",
+  },
+  {
+    id: "VT-NFR-DEP-001",
+    estado: "a medias",
+    motivo:
+      "«Despliegues repetibles, trazables y suficientemente automatizados». Repetible SI lo es la construccion: la base se levanta desde cero con migraciones numeradas en cada corrida de la puerta, y el workflow ya esta donde GitHub lo lee. Lo que no existe es el despliegue en si.",
+  },
+  {
+    id: "VT-NFR-DEP-003",
+    estado: "no está",
+    motivo:
+      "«Rollback o roll-forward seguro». Las migraciones no traen vuelta atras, y con datos vivos la vuelta atras de un esquema casi nunca es segura: la estrategia realista es roll-forward, y no esta escrita como decision en ninguna parte.",
+  },
+  {
+    id: "VT-NFR-I18N-001",
+    estado: "no está",
+    motivo:
+      "«Preparar arquitectura para formatos, zonas horarias, monedas y localizacion futura». Medido: ni columna de idioma ni tabla de traducciones en las 61 tablas, los catalogos son literales en espanol dentro de los CHECK, y las fechas se manejan como `date` sin zona. Misma ausencia que VT-DAT-006. Y hoy mismo una prueba fallo por mezclar hora local con formato UTC, que es la clase de defecto que esto previene.",
+  },
+  {
+    id: "VT-NFR-EFF-001",
+    estado: "a medias",
+    motivo:
+      "«Evitar consumo innecesario de recursos y tokens IA». Lo que si esta: la IA solo se invoca a peticion, el adaptador por defecto es el mock, hay kill switch, y cada llamada registra sus tokens. Lo que no hay es tope de gasto ni nada que corte al superarlo.",
+  },
+  {
+    id: "VT-NFR-COST-001",
+    estado: "no está",
+    motivo:
+      "«Alertas de gasto y consumo tecnologico». El consumo se registra por cliente, agente y modelo —VT-AI-COST-001— pero nadie lo vigila ni avisa. El dato esta; la alerta no.",
+  },
+  {
+    id: "VT-NFR-SUP-001",
+    estado: "parado en una decision",
+    motivo:
+      "«Diagnostico de soporte sin acceso indiscriminado a contenido confidencial». Es el act-as, parado en CR-VT-0001. Y el requisito dice exactamente lo que hace falta decidir: que puede ver soporte y que no.",
+  },
+  {
+    id: "VT-NFR-TEST-001",
+    estado: "no está",
+    motivo:
+      "«Load testing sobre recorridos criticos antes de produccion». Hay una prueba de 50 peticiones en paralelo dentro de la suite, que es humo comparado con carga real. Falta ademas el numero de VT-NFR-CAP-001 para saber contra que probar.",
+  },
+
+  /*
    * ─── Inteligencia artificial (familia AI) ────────────────────────────────
    *
    * Media familia habla de RETRIEVAL —índices semánticos, autorización antes de

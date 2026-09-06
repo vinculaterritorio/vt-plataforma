@@ -23,7 +23,13 @@ export interface AuditEventInput {
   detail?: Record<string, unknown>;
 }
 
-/** INSERT append-only bajo el tenant del contexto (RLS WITH CHECK, 0003:51-53). */
+/**
+ * INSERT append-only bajo el tenant del contexto (RLS WITH CHECK, 0003:51-53).
+ *
+ * Y VT-NFR-OBS-002, «correlation IDs para rastrear operaciones relevantes»: cada
+ * evento lleva el `correlationId` de la petición que lo produjo, así que una
+ * operación que tocó cinco tablas se sigue entera desde su identificador.
+ */
 export const registrarEvento = async (
   tx: Tx,
   ctx: RequestContext,
