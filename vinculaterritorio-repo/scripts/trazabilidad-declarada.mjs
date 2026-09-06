@@ -18,6 +18,96 @@
  * `estado` sólo para leer de un vistazo. Lo que manda es el motivo.
  */
 export const SIN_CITAR = [
+  /*
+   * ─── Gobernanza de requisitos (familia REQ) ──────────────────────────────
+   *
+   * Casi toda esta familia es PROCESO: cómo se gestiona la línea base, quién
+   * responde de qué, qué se puede reabrir. Su evidencia son los documentos de
+   * gobernanza y las actas, no el repositorio. Declararlas «hechas» porque el
+   * proceso existe en alguna parte sería exactamente lo que este control
+   * impide; declararlas «no están» sería igual de falso, porque no es al
+   * código a quien le tocaba.
+   *
+   * Las cuatro que SÍ toca el código —el conteo mecánico, la trazabilidad del
+   * backlog, la conservación de identificadores y las dos de arquitectura— están
+   * citadas y no aquí.
+   */
+  {
+    id: "VT-REQ-GOV-001",
+    estado: "es proceso, no código",
+    motivo:
+      "«Después de Baseline no se permiten cambios semánticos silenciosos». El control " +
+      "de trazabilidad detecta que un identificador citado desaparezca del registro, " +
+      "pero un cambio de SEMÁNTICA con el mismo identificador no lo ve nadie desde el " +
+      "código: haría falta comparar el texto de la obligación entre versiones del " +
+      "anexo, y de este anexo hay una sola versión.",
+  },
+  {
+    id: "VT-REQ-GOV-002",
+    estado: "es proceso, no código",
+    motivo:
+      "«Resolver formalmente ambigüedades significativas antes de implementar». El " +
+      "repositorio lo practica —DECISIONES_PENDIENTES lista las que están abiertas y el " +
+      "código deniega por defecto donde falta la decisión— pero «formalmente» es un " +
+      "acto de gobierno con acta, y eso no vive aquí.",
+  },
+  {
+    id: "VT-REQ-GOV-004",
+    estado: "es proceso, no código",
+    motivo:
+      "«Asignar un owner accountable único a cada requisito crítico». El registro ANX-01 " +
+      "tiene columna «Owner principal» y está rellena; que esa persona exista, lo sepa y " +
+      "responda no lo puede comprobar un guion.",
+  },
+  {
+    id: "VT-REQ-GOV-005",
+    estado: "es proceso, no código",
+    motivo:
+      "«No reabrir decisiones aprobadas sin nueva evidencia o causa válida». Es una regla " +
+      "sobre reuniones. Lo más cerca que está el repositorio es la convención de que las " +
+      "secciones fechadas de ESTADO_MEDIDO no se reescriben: lo que se corrige, se " +
+      "corrige diciendo qué decía antes.",
+  },
+  {
+    id: "VT-REQ-GOV-006",
+    estado: "es proceso, y merece revisarse",
+    motivo:
+      "«No declarar Baseline con open issues críticos que puedan alterar el producto». La " +
+      "línea base SE DECLARÓ, y el registro de incidencias abiertas es ANX-05. Comprobar " +
+      "si alguna era crítica y alteraba el producto es arqueología de gobernanza, no " +
+      "código; queda señalado porque hoy hay al menos cinco decisiones pendientes que sí " +
+      "alteran el producto y siguen abiertas.",
+  },
+  {
+    id: "VT-REQ-PRI-001",
+    estado: "es proceso, no código",
+    motivo:
+      "«No diferir P0 únicamente para cumplir calendario». Es una regla sobre cómo se " +
+      "decide, no sobre qué hace el software. Lo que el repositorio sí aporta es el " +
+      "número: hoy 72 de 156 P0 están citados en el código, y ese dato es el que hace " +
+      "posible discutirlo.",
+  },
+  {
+    id: "VT-REQ-BLD-002",
+    estado: "es proceso, no código",
+    motivo:
+      "«Todo componente crítico tendrá responsable humano capaz de comprenderlo y " +
+      "mantenerlo». Es sobre personas. Lo que el código puede hacer por ello es lo que " +
+      "hace: explicar por qué cada control existe, en el archivo donde vive.",
+  },
+  {
+    id: "VT-REQ-ARCH-002",
+    estado: "NO ESTÁ, y es P0 de arquitectura",
+    motivo:
+      "«La multirregionalidad debe ser estructural desde V1.0». No lo es: no existe " +
+      "modelo de región. `organization.ecosystem_id` es un uuid sin tabla detrás, sin " +
+      "clave foránea y nulo en las cinco organizaciones del seed. Es la MISMA causa que " +
+      "bloquea VT-M02-RF-007, VT-M04-RF-009, VT-M10-RF-004 y VT-BPM-010 —la decisión 1 " +
+      "de DECISIONES_PENDIENTES—, pero éste es el que dice lo caro: los otros cuatro son " +
+      "funcionales y este es de ARQUITECTURA y P0. Cuanto más tarde se decida, más caro " +
+      "sale, porque «estructural» significa que atraviesa el esquema.",
+  },
+
   /* ─── Procesos de negocio (familia BPM) ────────────────────────────────── */
   {
     id: "VT-BPM-002",

@@ -1,5 +1,9 @@
 -- 0012_proyectos.sql — M05 Proyectos y portafolios, cimientos.
 --
+-- Y VT-REQ-ARCH-001 (P0), «la multiinstitucionalidad debe ser estructural desde
+-- V1.0»: estructural quiere decir en el esquema, no en una convención. Esta tabla
+-- y sus hermanas de convenios y postulaciones son esa estructura.
+--
 -- Y VT-BPM-009 (P0), «los procesos deben soportar colaboración interinstitucional
 -- explícita», que es lo mismo visto desde el proceso: la colaboración no se
 -- deduce de quién creó el proyecto, se declara con su papel.

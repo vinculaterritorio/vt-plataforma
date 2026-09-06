@@ -1,6 +1,12 @@
 -- 0003_roles_rls.sql
 -- Roles de base de datos y Row Level Security (ADR-042, ADR-043)
 -- Requisitos: VT-SEC-TEN-001, VT-SEC-TEN-004, VT-SEC-ADM-003 (todos P0)
+-- Y VT-REQ-ARCH-003 (P0), «mantener una sola base de producto configurable y no
+-- codebases por cliente o región»: RLS es lo que lo hace posible. Lo que cambia
+-- entre organizaciones son DATOS filtrados por política, no ramas de código; en
+-- todo el repositorio no hay una sola bifurcación por cliente. Sin aislamiento en
+-- la base, la alternativa habría sido un despliegue por institución.
+--
 -- Y VT-SEC-IAM-002 (P0), «mínimo privilegio a usuarios, roles y servicios»: es
 -- la línea de abajo —sin superusuario y sin BYPASSRLS— más los GRANT por tabla
 -- que formaliza 0004. La aplicación no puede evadir sus propias políticas.

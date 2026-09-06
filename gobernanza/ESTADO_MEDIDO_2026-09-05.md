@@ -1994,3 +1994,60 @@ a ciegas. Si vuelve, hay dos puntos y se tira del hilo.
     188 → 169 → 157 → 146 → 133
 
 P0 citados: 59 → 72 en la sesión.
+
+---
+
+# 06-09-2026, decimoséptima parte — la familia REQ, y el precio de la decisión 1
+
+Quinta tanda del trinquete. Trece requisitos de gobernanza de requisitos.
+
+## Tres de ellos son el control que se escribió hoy
+
+No los cumple: los **es**, y por eso se citan en `check-trazabilidad.mjs` y en
+ningún otro sitio.
+
+- **`VT-REQ-GOV-007`** — «obtener el conteo final mecánicamente desde el registro
+  consolidado». La cifra sale de leer ANX-01, no de una lista copiada ni de sumar
+  a mano. Ése era exactamente el problema que trajo el control: el conteo se
+  hacía leyendo documentos de gobernanza.
+- **`VT-REQ-BLD-001`** (P0) — «todo backlog debe poder rastrearse al DMR». La
+  misma regla del revés: un identificador citado en el código que no exista en el
+  registro pone esto en rojo.
+- **`VT-REQ-GOV-003`** (P0) — «conservar IDs durante consolidación y evolución».
+  No impide renumerar; impide hacerlo en silencio, que es lo que pide.
+
+Y las dos de arquitectura: la **multiinstitucionalidad** sí es estructural
+—`project_organization` y sus hermanas—, y una sola base de producto sin
+*codebases* por cliente es lo que hace posible RLS.
+
+## Ocho son proceso, y se declaran como tal
+
+Su evidencia son actas, no el repositorio. Declararlas «hechas» porque el proceso
+existe en alguna parte sería lo que este control impide; declararlas «no están»
+sería igual de falso, porque no le tocaba al código.
+
+Una queda señalada: **`VT-REQ-GOV-006`** dice «no declarar Baseline con open
+issues críticos que puedan alterar el producto». La línea base **se declaró**, y
+hoy hay al menos cinco decisiones pendientes que sí alteran el producto y siguen
+abiertas.
+
+## Y una que pone precio a la decisión 1
+
+**`VT-REQ-ARCH-002` (P0): «la multirregionalidad debe ser estructural desde
+V1.0».** No lo es. `organization.ecosystem_id` es un uuid sin tabla detrás, sin
+clave foránea y nulo en las cinco organizaciones del seed.
+
+Es la misma causa que bloquea `VT-M02-RF-007`, `VT-M04-RF-009`, `VT-M10-RF-004` y
+`VT-BPM-010` —la decisión 1 de `DECISIONES_PENDIENTES`— pero éste es el que dice
+lo caro: **los otros cuatro son funcionales y éste es de arquitectura**.
+«Estructural» significa que atraviesa el esquema, así que el coste de decidirlo
+tarde no es lineal.
+
+Hasta hoy la decisión 1 figuraba como «bloquea 3 requisitos». Son cinco, y uno es
+P0 de arquitectura.
+
+## Cómo va el trinquete
+
+    188 → 169 → 157 → 146 → 133 → 120
+
+P0 citados: 59 → 76 en la sesión. Puerta entera en verde, salida real 0.

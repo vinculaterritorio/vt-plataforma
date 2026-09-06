@@ -38,6 +38,24 @@
  * **Se pone rojo por los dos lados**: por lo que falta y por lo que sobra —una
  * declaración de un requisito que ya está citado es una declaración caducada—.
  *
+ * ─── TRES REQUISITOS DE GOBERNANZA QUE ESTE ARCHIVO ES ──────────────────────
+ *
+ * No los cumple: los ES, y por eso se citan aquí y en ningún otro sitio.
+ *
+ *  · VT-REQ-GOV-007 — «obtener el conteo final mecánicamente desde el registro
+ *    consolidado». La cifra que este guion imprime sale de leer ANX-01, no de
+ *    una lista copiada ni de sumar a mano. Ése era exactamente el problema que
+ *    lo trajo: el conteo se hacía leyendo documentos de gobernanza.
+ *
+ *  · VT-REQ-BLD-001 (P0) — «todo backlog debe poder rastrearse al DMR o a una
+ *    tarea técnica derivada justificada». Es la misma regla vista del revés: un
+ *    identificador de módulo citado en el código que no exista en el registro
+ *    pone esto en rojo.
+ *
+ *  · VT-REQ-GOV-003 (P0) — «conservar IDs existentes durante consolidación y
+ *    evolución». Renumerar un requisito rompe su cita y este guion lo dice. No
+ *    impide renumerar; impide hacerlo en silencio, que es lo que pide.
+ *
  * Depende de `check-bytes-de-control.mjs`: un archivo con un byte de control es
  * binario para las herramientas de texto y su contenido no se ve. Es exactamente
  * como este barrido se equivocó la primera vez.
@@ -107,8 +125,17 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         (Y aquí no se nombran identificadores declarados. Este archivo también
  *         lo barre el control, así que citar uno en su propio historial lo marca
  *         como «declaración caducada». Pasó al escribir esta entrada.)
+ *
+ *   120 · 06-09-2026, la familia REQ. Casi toda es gobernanza de requisitos y su
+ *         evidencia son actas, no el repositorio: ocho declaradas como proceso,
+ *         con su motivo. Las otras cinco sí toca el código, y tres de ellas SON
+ *         este archivo —el conteo mecánico desde el registro consolidado, la
+ *         trazabilidad del backlog al DMR y la conservación de identificadores—.
+ *         Las dos de arquitectura: la multiinstitucionalidad está en el esquema;
+ *         la multirregionalidad NO, y es P0. Esa es la cuarta consecuencia de la
+ *         decisión 1 y la primera que no es funcional sino estructural.
  */
-const SIN_TRAZAR_MAXIMO = 133;
+const SIN_TRAZAR_MAXIMO = 120;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(
