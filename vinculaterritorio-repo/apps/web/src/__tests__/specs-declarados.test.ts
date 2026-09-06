@@ -53,13 +53,22 @@ const NO_CORREN: Record<string, string> = {
     "María en sus dos contextos. Queda sin cubrir la revalidación de permisos al " +
     "cambiar, que sí merece un spec propio.",
   "ui-ux-visual.spec.ts":
-    "El de más valor sin cubrir: contraste AAA, anillo de foco, orden de tabulación " +
-    "igual al visual, etiquetas ARIA, texto alternativo y tres puntos de corte " +
-    "responsivos. Del contraste hay una parte en scripts/check-contrast.mjs, que sí " +
-    "corre en la puerta; lo demás no lo mide nadie.",
+    "Era el de más valor sin cubrir, y ya casi no lo es. Desde el 06-09-2026, " +
+    "e2e/accesibilidad.spec.ts pasa axe con las etiquetas WCAG 2.2 AA por las " +
+    "diecisiete pantallas —contraste, etiquetas ARIA, texto alternativo— y añade lo " +
+    "que axe no trae: un solo h1, salto al contenido, anillo de foco visible, y a " +
+    "390 px el desbordamiento horizontal y el tamaño de destino de 24x24. Lo que " +
+    "sigue sin medir nadie de este archivo es el TIEMPO DE CARGA (TTI bajo 5 s), y " +
+    "medirlo contra un servidor de desarrollo no diría nada: haría falta `next start` " +
+    "sobre el build de producción.",
   "tanda-1-atoms.spec.ts":
-    "Estados visuales de los átomos de @vt/ui (botón, campo, selector, insignia). " +
-    "Su sitio natural son las pruebas de componente de packages/ui, que sí corren.",
+    "23 pruebas de los átomos de @vt/ui. Comprobado el 06-09-2026, no supuesto: los " +
+    "OCHO átomos tienen ya prueba de componente en packages/ui —input 32, select 19, " +
+    "radio 18, checkbox 16— y las ocho incluyen jest-axe. Lo que aquí quedaba sin " +
+    "cubrir era lo que jsdom no puede medir: anillo de foco y orden de tabulación " +
+    "reales. Eso lo mide ahora e2e/accesibilidad.spec.ts sobre las páginas montadas, " +
+    "que es donde le pasa a una persona. Este archivo se puede borrar; no lo borro yo " +
+    "porque no es mío y su ausencia no cuesta nada mientras esté declarado.",
   "modulo-a-gd1a.spec.ts":
     "Recorridos de administración: reclamar la plataforma, deshabilitar a una persona, " +
     "crear organización, act-as y documentos. Vale la pena revivirlo, pero el act-as " +
