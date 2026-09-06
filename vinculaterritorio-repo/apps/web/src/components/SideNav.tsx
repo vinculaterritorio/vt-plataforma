@@ -1,5 +1,15 @@
 /**
  * Navegación — cada ítem abre una pantalla que habla con el API.
+ *
+ * VT-UX-PR-001 (P0), «organizar la navegación prioritariamente por tareas y
+ * objetivos, no por módulos técnicos»: por eso los rótulos son «Necesidades»,
+ * «Desafíos» o «Estructura» y no M03, M04 ni M01. El primero es «Mi trabajo»,
+ * que es una tarea y no un objeto.
+ *
+ * VT-UX-NAV-001 (P0), «mostrar navegación según permisos y relevancia»: la lista
+ * se arma con el contexto de la sesión —`hasTenant`, el rol y la capacidad de
+ * plataforma— así que nadie ve una puerta que le va a devolver 403. Es cortesía,
+ * no control: el control está en el guard del API.
  */
 
 'use client';

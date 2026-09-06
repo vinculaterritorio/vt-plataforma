@@ -2051,3 +2051,46 @@ P0 de arquitectura.
     188 → 169 → 157 → 146 → 133 → 120
 
 P0 citados: 59 → 76 en la sesión. Puerta entera en verde, salida real 0.
+
+---
+
+# 06-09-2026, decimoctava parte — la familia UX
+
+Sexta tanda del trinquete. Catorce requisitos de experiencia de uso, y **siete
+estaban hechos, cinco de ellos P0**. Son los que se ven al abrir el producto:
+
+| | |
+|---|---|
+| `VT-UX-PR-001` (P0) | la navegación va por dominio y no por módulos técnicos: los rótulos son «Necesidades», «Desafíos», «Estructura», y el primero es «Mi trabajo», que es una tarea |
+| `VT-UX-NAV-001` (P0) | la lista se arma con el contexto de la sesión, así que nadie ve una puerta que le va a devolver 403. Es cortesía, no control: el control está en el guard |
+| `VT-UX-SRCH-001` (P0) | la búsqueda no revela metadatos de lo no autorizado. Lo impone RLS de antemano, igual que `VT-SEC-SEARCH-001` |
+| `VT-UX-AI-001` (P0) | se distingue visualmente lo que sugirió la IA de lo que validó una persona: el origen viaja como `ia` o `manual` |
+| `VT-UX-VIS-001` (P0) | guardar no es publicar: publicar no se ofrece hasta que hay una razón escrita |
+| `VT-UX-FUND-001` (P0) | en fomento se muestra la fuente y el carácter no vinculante — y la estimación **no ofrece fuente comprobable**, que es justo la diferencia con el resultado oficial |
+| `VT-UX-NAV-002` | enlaces profundos estables: el identificador de la URL es el de la base |
+
+## Tres ausencias limpias, medidas
+
+- **Progressive disclosure**: cero elementos `<details>` y ningún acordeón en todo
+  el front. Los formularios largos se muestran enteros.
+- **Notificaciones**: no hay ninguna, ni por correo ni en la aplicación, así que
+  tampoco sus preferencias. Y las preferencias son la parte fácil: lo que falta
+  primero es decidir qué comunica el producto y por qué canal.
+- **Onboarding**: no existe. Una institución nueva aparece porque alguien de
+  plataforma la crea y le da una membresía.
+
+## Y una a medias que conviene leer
+
+`VT-UX-NEXT-001` y `VT-UX-STATE-001` piden estado, motivo **y siguiente paso**. Lo
+primero está —`services/labels.ts` traduce cada estado y cada tipo de evento a
+lenguaje de persona— y el motivo también, donde existe. El **siguiente paso está
+implícito**: qué botones quedan habilitados. Medido: ni «siguiente» ni «próxima»
+aparecen en el componente del ciclo del desafío, que es el proceso más largo del
+producto.
+
+## Cómo va el trinquete
+
+    188 → 169 → 157 → 146 → 133 → 120 → 106
+
+P0 citados: 59 → 82 en la sesión. Puerta entera en verde, salida real 0, incluido
+el build del front.

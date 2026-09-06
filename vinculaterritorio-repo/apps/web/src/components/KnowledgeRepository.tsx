@@ -11,6 +11,13 @@
  * vuelve a publicar desde aquí, porque republicar borraría que estuvo retirado.
  */
 
+/*
+ * VT-UX-VIS-001 (P0), «diferenciar guardar de publicar». Aquí se ve en que
+ * publicar NO se ofrece hasta que hay una razón escrita: guardar es escribir,
+ * publicar es un acto con consecuencias sobre quién lo ve. La misma distinción
+ * está en el registro de necesidades, donde guardar un borrador no lo publica.
+ */
+
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';

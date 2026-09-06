@@ -4,6 +4,13 @@
  * Aplicar usa el texto editado. Guardar no publica. P-05: no se ofrece ST.
  */
 
+/*
+ * VT-UX-NAV-002, «proveer URLs estables y deep-links para objetos principales»:
+ * esta ruta ES el enlace profundo de una necesidad, y el identificador de la URL
+ * es el de la base. Un enlace pegado en un correo abre la ficha, y sigue
+ * abriéndola mañana; nada del estado vive sólo en memoria del navegador.
+ */
+
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';

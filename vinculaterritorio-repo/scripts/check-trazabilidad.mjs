@@ -134,8 +134,18 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         Las dos de arquitectura: la multiinstitucionalidad está en el esquema;
  *         la multirregionalidad NO, y es P0. Esa es la cuarta consecuencia de la
  *         decisión 1 y la primera que no es funcional sino estructural.
+ *
+ *   106 · 06-09-2026, la familia UX. Siete de catorce estaban hechas, cinco de
+ *         ellas P0: la navegación por dominio y no por módulos técnicos, la que
+ *         se arma según permisos, los enlaces profundos estables, la búsqueda
+ *         que no revela lo no autorizado —lo mismo que ya imponía RLS—, la
+ *         diferencia visual entre lo que sugirió la IA y lo que validó una
+ *         persona, la que separa guardar de publicar, y la que muestra fuente y
+ *         carácter no vinculante en fomento. Las siete declaradas incluyen tres
+ *         ausencias limpias: no hay progressive disclosure (cero elementos
+ *         details en todo el front), no hay notificaciones, y no hay onboarding.
  */
-const SIN_TRAZAR_MAXIMO = 120;
+const SIN_TRAZAR_MAXIMO = 106;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(

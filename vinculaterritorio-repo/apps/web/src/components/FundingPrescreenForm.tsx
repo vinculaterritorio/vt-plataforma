@@ -43,6 +43,16 @@
  * se puede corregir.
  */
 
+/*
+ * VT-UX-AI-001 (P0), «diferenciar visualmente sugerencia IA de decisión
+ * validada», y VT-UX-FUND-001 (P0), «mostrar fuente, vigencia y carácter no
+ * vinculante en recomendaciones de fomento». Las dos se ven en esta pantalla:
+ * el origen viaja como `ia` o `manual` y se pinta distinto, la conclusión sólo
+ * ofrece estimaciones —ninguna palabra de decisión— y el resultado OFICIAL sí
+ * lleva fuente comprobable mientras que la estimación no la ofrece, que es
+ * precisamente la diferencia entre las dos.
+ */
+
 'use client';
 
 import { useState } from 'react';
