@@ -78,6 +78,10 @@ const exigirPropia = async (
   que: string,
 ): Promise<Row> => {
   const extra =
+    // VT-IAM-RF-009, «invitaciones y accesos temporales deben poder expirar o
+    // revocarse»: la vigencia se calcula aquí y se IMPONE abajo, en la condición
+    // `status = 'enviada' AND expires_at > now()`. La otra mitad —revocar— vive
+    // en las membresías, y desde el 06-09 revocar además corta la sesión viva.
     tabla === "collaboration_invitation" ? ", (expires_at < now()) AS vencida" : "";
   const fila = rows(
     await t.query(`SELECT *${extra} FROM ${tabla} WHERE id = $1`, [id]),

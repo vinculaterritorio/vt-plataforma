@@ -3,6 +3,13 @@
  * Hace cumplir la regla de dependencias del ADR-001.
  *
  * Los módulos de dominio sólo se comunican por contratos publicados.
+ *
+ * Y por eso esto es también VT-CORE-RF-003, «reutilizar objetos canónicos
+ * compartidos y evitar duplicación entre módulos»: la regla que lo hace cierto
+ * no es una convención, es este guion poniéndose rojo. El caso que lo enseña es
+ * `challenge_taxonomy` (migración 0036), que clasifica un desafío con el MISMO
+ * vocabulario que una capacidad —reutiliza `capability_taxonomy` de 0013— en vez
+ * de plantar un árbol paralelo.
  * Prohibido: importar el interior de otro módulo (apps/api/src/modules/<otro>/...).
  * Permitido: @vt/contracts y los paquetes compartidos.
  *

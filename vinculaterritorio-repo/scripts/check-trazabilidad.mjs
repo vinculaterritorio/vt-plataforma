@@ -72,8 +72,19 @@ import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
  *         10 MiB en el controlador Y en el DDL (VT-SEC-FILE-001)—. Las otras
  *         quince, declaradas: MFA, cifrado, backups, break-glass y acceso de
  *         soporte no son código de esta aplicación, o esperan CR-VT-0001.
+ *
+ *   157 · 06-09-2026, las familias IAM, PRIV y CORE. Cuatro estaban hechas y sin
+ *         citar: acumular varios roles compatibles (el UNIQUE es por rol, y en
+ *         el corpus una identidad ya tiene dos), la vigencia de las invitaciones
+ *         (`expires_at` impuesto en la consulta, no sólo guardado), el diseño de
+ *         agregación que evita identificar personas (el umbral small-N, que
+ *         deniega mientras nadie fije el número) y la reutilización de objetos
+ *         canónicos (que la impone `check-boundaries.mjs`, no una convención).
+ *         Las otras ocho, declaradas, y cinco de ellas «a medias» con la mitad
+ *         que falta escrita: contar cuatro sextos como seis es lo que este
+ *         control existe para impedir.
  */
-const SIN_TRAZAR_MAXIMO = 169;
+const SIN_TRAZAR_MAXIMO = 157;
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ANX01 = join(

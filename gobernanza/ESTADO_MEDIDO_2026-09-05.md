@@ -1735,3 +1735,43 @@ El paso nuevo de la puerta lleva escritas tres decisiones:
     367 requisitos · 173 citados · 25 declarados · 169 sin trazar
     P0: 64 de 156 citados
     puerta: 14 pasos, todos en verde, salida real 0
+
+---
+
+# 06-09-2026, duodécima parte — IAM, privacidad y transversales
+
+Segunda tanda del trinquete de trazabilidad. Doce requisitos, mirados uno por uno.
+
+## Cuatro estaban hechos y sin citar
+
+| | |
+|---|---|
+| `VT-IAM-RF-004` | acumular varios roles compatibles: lo permite el `UNIQUE (vt_identity_id, organization_id, role)`, que es por ROL y no por persona. No es teoría —en el corpus la identidad …031 ya tiene dos activas en la misma organización, y de ahí sale la regla de que una comprobación por rol se esquiva cambiando de contexto— |
+| `VT-IAM-RF-009` | vigencia de invitaciones: `expires_at` **impuesto en la consulta** (`status = 'enviada' AND expires_at > now()`), no sólo guardado. La otra mitad —revocar— vive en las membresías, y desde hoy revocar además corta la sesión viva |
+| `VT-PRIV-AGG-001` | agregación que reduce el riesgo de identificación: es el umbral *small-N*, que **deniega** la comparación entre organizaciones mientras nadie fije el número |
+| `VT-CORE-RF-003` | reutilizar objetos canónicos: lo impone `check-boundaries.mjs` poniéndose rojo, no una convención. El caso que lo enseña es `challenge_taxonomy`, que reutiliza el vocabulario de `capability_taxonomy` en vez de plantar un árbol paralelo |
+
+## Ocho declaradas, y cinco de ellas «a medias»
+
+La que más importa es **`VT-IAM-RF-005` (P0)**: «la autorización efectiva combina
+rol, ámbito, relación, atributos, estado del objeto y políticas». Medido, hay
+**cuatro de las seis** —rol y ámbito en `active_role_grant`, relación en RLS,
+estado del objeto en los CHECK del motor— y **no hay ABAC en ninguna parte**.
+Citarlo sería contar cuatro sextos como seis, que es exactamente lo que este
+control existe para impedir.
+
+Las otras cuatro «a medias» dicen qué mitad falta: la administración
+institucional está acotada al ámbito propio pero no se puede delegar
+(`CR-VT-0001`); la designación del Operador Regional es temporal y reemplazable
+—eso se cerró hoy— pero no acotada al ecosistema, que espera la decisión 1; la
+bandeja de trabajo existe como pantalla y no tiene ni pendientes, ni plazos, ni
+atrasos, aunque los plazos ya están en el modelo; y no hay una sola bifurcación
+de código por cliente —la mitad importante— pero tampoco configuración por
+organización: el umbral, el proveedor de IA y el kill switch son variables
+globales.
+
+## Cómo va el trinquete
+
+    188 → 169 → 157
+
+Cada bajada con su motivo dentro del guion. Puerta entera en verde, salida real 0.

@@ -18,6 +18,90 @@
  * `estado` sólo para leer de un vistazo. Lo que manda es el motivo.
  */
 export const SIN_CITAR = [
+  /* ─── Identidad y acceso (familia IAM) ─────────────────────────────────── */
+  {
+    id: "VT-IAM-RF-005",
+    estado: "a medias (P0)",
+    motivo:
+      "«La autorización efectiva combina rol, ámbito, relación, atributos, estado del " +
+      "objeto y políticas». Medido, hay CUATRO de los seis: rol y ámbito en " +
+      "`active_role_grant`; relación en RLS (`organization_id = vt_current_org()`); " +
+      "estado del objeto en los CHECK del motor —el de no autorrevisión de M03 mira " +
+      "quién creó el desafío—. Faltan ATRIBUTOS: no hay ABAC en ninguna parte. " +
+      "Declararlo citado sería contar cuatro sextos como seis.",
+  },
+  {
+    id: "VT-IAM-RF-007",
+    estado: "a medias",
+    motivo:
+      "«La administración institucional se limita al ámbito propio y puede delegarse " +
+      "bajo control». La primera mitad ESTÁ: `AdminMembershipsController` administra " +
+      "siempre `ctx.organizationId` (ADR-026) y cada consulta del repositorio repite " +
+      "el filtro como segunda barrera. La segunda —delegar— es el act-as, parado en " +
+      "`CR-VT-0001`.",
+  },
+  {
+    id: "VT-IAM-RF-008",
+    estado: "a medias",
+    motivo:
+      "«La designación del Operador Regional debe ser temporal, reemplazable y acotada " +
+      "al ecosistema». Dos de tres: TEMPORAL —`membership.valid_from`/`valid_until` y " +
+      "las mismas fechas en `role_grant`— y REEMPLAZABLE —la sustitución de puesto, " +
+      "VT-M01-RF-009, cerrada el 06-09—. La tercera, «acotada al ecosistema», la " +
+      "bloquea la decisión 1: no existe modelo de región, `organization.ecosystem_id` " +
+      "es un uuid sin tabla detrás y nulo en las cinco organizaciones del seed.",
+  },
+
+  /* ─── Privacidad (familia PRIV) ────────────────────────────────────────── */
+  {
+    id: "VT-PRIV-RET-001",
+    estado: "no está",
+    motivo:
+      "Política de retención por categorías. Medido: ninguna tabla tiene columna de " +
+      "caducidad ni hay proceso de purga; lo único con vencimiento son las sesiones y " +
+      "las invitaciones, que es otra cosa. Y «por categorías» exige decidir las " +
+      "categorías y sus plazos, que es decisión con asesoría legal, no código.",
+  },
+  {
+    id: "VT-PRIV-PORT-001",
+    estado: "no está",
+    motivo:
+      "Portabilidad de los datos del cliente. No hay exportación de los datos de una " +
+      "organización en ningún formato. Comparte causa con VT-SEC-EXP-001: cuando se " +
+      "escriba la exportación, el control de exportaciones masivas va con ella.",
+  },
+
+  /* ─── Transversales (familia CORE) ────────────────────────────────────── */
+  {
+    id: "VT-CORE-RF-001",
+    estado: "a medias",
+    motivo:
+      "«Bandeja de trabajo con pendientes, decisiones, plazos y atrasos». Hay pantalla " +
+      "de inicio —«Mi trabajo»— y no tiene ninguna de las cuatro cosas: medido, ni " +
+      "«pendiente», ni «plazo», ni «atraso» aparecen en ella. Los plazos existen en el " +
+      "modelo (`project.deadline`, `milestone`, `funding_call`), así que la bandeja " +
+      "es agregación de lo que ya hay, no modelo nuevo.",
+  },
+  {
+    id: "VT-CORE-RF-002",
+    estado: "no está",
+    motivo:
+      "Búsqueda global transversal sobre objetos autorizados. No existe: cada módulo " +
+      "busca lo suyo. La mitad difícil —«autorizados»— sí está resuelta de antemano " +
+      "por RLS, igual que en VT-SEC-SEARCH-001; lo que falta es el índice transversal, " +
+      "y hacerlo con ILIKE sobre trece tablas sería prometer lo que no aguanta.",
+  },
+  {
+    id: "VT-CORE-RF-004",
+    estado: "a medias",
+    motivo:
+      "«Configurabilidad sin bifurcar código por cliente». No hay una sola bifurcación " +
+      "por cliente en el código —lo que varía por organización son DATOS bajo RLS—, y " +
+      "eso es la mitad importante. Lo que no hay es configuración por organización: el " +
+      "umbral small-N, el proveedor de IA y el kill switch son variables de entorno " +
+      "globales, iguales para todos los tenants.",
+  },
+
   /*
    * ─── Seguridad de operación (familia SEC) ────────────────────────────────
    *

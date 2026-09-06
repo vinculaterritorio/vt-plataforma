@@ -431,6 +431,11 @@ export const compararEntreOrganizaciones = async (
   if (umbral === undefined) {
     // Denegar por defecto (ADR-027). El umbral está [VACÍO] y registrado como
     // P-16; inventarlo aquí escondería la decisión en vez de dejarla a la vista.
+    //
+    // Esto es VT-PRIV-AGG-001, «diseñar agregación o anonimización para reducir
+    // razonablemente el riesgo de identificación». El diseño está: la
+    // comparación entre organizaciones no sale sin un mínimo de casos por celda.
+    // Lo que falta es el NÚMERO, y es del dueño; mientras no esté, no se compara.
     throw new DomainError(
       ErrorCodes.VALIDATION_FAILED,
       "Las comparaciones entre organizaciones necesitan un umbral mínimo de casos " +
