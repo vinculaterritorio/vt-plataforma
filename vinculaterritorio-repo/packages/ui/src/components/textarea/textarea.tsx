@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import styles from "./textarea.module.css";
 
 type Variant = "primary" | "secondary" | "tertiary";

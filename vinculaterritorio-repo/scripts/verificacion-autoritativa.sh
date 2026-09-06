@@ -295,6 +295,7 @@ dejo_rastro() {
 if [ "${SALTAR_APP:-0}" != "1" ]; then
   ANTES_DE_LA_SUITE=$(huella)
   paso "fronteras (ADR-001)"          node scripts/check-boundaries.mjs
+  paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
   paso "contraste AA"                 node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
   paso "tests, tipos y lint"          npx turbo run test typecheck lint --force
   paso "la suite corrió contra ESTA base" dejo_rastro "$ANTES_DE_LA_SUITE"

@@ -101,6 +101,25 @@ describe("agruparPorAgente — el agregado", () => {
     expect(huerfanas.agentName).toBeNull();
   });
 
+  /*
+   * El caso que el comentario de arriba nombraba y ningún caso ejercía. Sin él,
+   * cambiar el centinela por `String(null)` deja la suite en verde: el defecto
+   * sólo aparece cuando existe de verdad un agente llamado "null".
+   *
+   * ANX-09 no permite ese código hoy. Da igual: el centinela está puesto para
+   * que la agrupación no dependa de que el catálogo siga siendo el de hoy.
+   */
+  it("un agente llamado literalmente «null» NO se mezcla con las huérfanas", () => {
+    const filas = agruparPorAgente([
+      fila({ agentCode: null, agentName: null, calls: 2 }),
+      fila({ agentCode: "null", agentName: "Agente llamado null", calls: 5 }),
+    ]);
+
+    expect(filas).toHaveLength(2);
+    expect(filas.find((f) => f.agentCode === null)!.calls).toBe(2);
+    expect(filas.find((f) => f.agentCode === "null")!.calls).toBe(5);
+  });
+
   it("ordena por la última fecha: lo que se está gastando ahora va primero", () => {
     const filas = agruparPorAgente([
       fila({ agentCode: "AI-01", lastAt: "2026-09-01T10:00:00.000Z" }),

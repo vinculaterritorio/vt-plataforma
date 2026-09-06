@@ -1026,3 +1026,115 @@ cosa: es `.tsx` y la configuración del API sólo mira `.ts`, así que de sus 20
 archivos sólo se han mirado 3. Ponerlos a los tres bajo lint pide una
 configuración compartida en la raíz del monorepo, y eso es una reordenación con
 su propio riesgo de instalación; no se hace de paso.
+
+---
+
+# 06-09-2026, cuarta parte — los tres paquetes que faltaban, y el byte que volvía invisible un archivo
+
+La tercera parte terminaba diciendo qué quedaba: `packages/auth`, `packages/contracts`
+y `packages/ui` sin lint, y que ponerlos pedía una configuración compartida en la
+raíz. Eso es lo que se hizo aquí, y de paso apareció otra cosa.
+
+## El lint, cerrado
+
+`eslint.config.base.js` en la raíz tiene las reglas y el porqué de cada una; los
+cinco paquetes la heredan y sólo añaden lo suyo —los globales de Node, o el JSX y
+los globales del navegador en `@vt/ui`—. `apps/api/eslint.config.js` pierde 90
+líneas: eran la copia.
+
+Cuántos archivos mira de verdad cada uno, contados con `eslint --format json`
+contra los que hay en disco, que es la única forma de saber que un verde no es un
+verde en vacío:
+
+    apps/api            140 de 142   (los 2 de `src/demo/`, ignorados a propósito)
+    apps/web            109 de 109
+    packages/auth         5 de 5
+    packages/contracts    3 de 3
+    packages/ui          20 de 20    ← eran 3 de 20 con la configuración del API
+
+`turbo run lint`: **5 tareas, 0 errores**, 7 avisos bajo trinquete
+(`--max-warnings 2` en el API, `5` en el front, `0` en los tres paquetes nuevos).
+
+**Probado por el otro lado, uno a uno.** Una variable sin usar metida en
+`apps/api/src/app.module.ts`, `packages/auth/src/db.ts`,
+`packages/contracts/src/request-context.ts` y
+`packages/ui/src/components/select/select.tsx` pone su lint en rojo con salida 1,
+y la salida **nombra la variable plantada**: el rojo es del sabotaje y no de otra
+cosa. El de `@vt/ui` es el que importaba, porque es `.tsx`: era exactamente el
+caso en que una configuración sólo-`.ts` canta cero problemas sin haber mirado
+17 de 20 archivos.
+
+## Lo que apareció al mirar `@vt/ui` por primera vez
+
+`Input` guardaba un estado `isClearing`: se ponía a `true` y a `false` 100 ms
+después, **nadie lo leía**, y no hay clase `clearing` en el CSS. Dos renders de
+más por cada limpieza y un temporizador capaz de dispararse sobre un componente
+ya desmontado. `Textarea` importaba `useState` sin usarlo. Fuera los dos; el
+`onClear` que sí importa lo cubren dos pruebas —clic y teclado—. `@vt/ui` queda
+en **Test Files 8 passed (8), 138 pruebas**.
+
+## El byte que volvía «binario» un archivo de TypeScript
+
+`apps/web/src/services/ai.ts` agrupa el consumo de IA y usa un centinela para que
+las filas sin agente no se mezclen con un agente que se llamara literalmente
+«null». El centinela es el byte NUL, y estaba escrito **como byte crudo** dentro
+de la cadena, no escapado.
+
+Funcionaba. Lo que no funcionaba era todo lo que lee texto: para `grep`, un
+archivo con un NUL es binario, y en vez de sus líneas responde «Binary file …
+matches». Se vio así: al trazar los requisitos congelados contra el repositorio,
+`VT-M12-RF-011` salió como «no citado en ninguna parte» **y sí estaba citado, en
+ese archivo**. El control no falló; miró para otro lado y devolvió la respuesta
+equivocada más creíble, que es «no hay nada».
+
+Arreglado escribiéndolo escapado —vale exactamente lo mismo—, y con dos cosas
+más:
+
+- **El centinela ahora está probado.** El comentario nombraba la colisión desde
+  siempre y ningún caso la ejercía: con un agente llamado literalmente «null»
+  entre las filas. Comprobado por el otro lado: cambiando el centinela por
+  `String(f.agentCode)`, la prueba vieja de las filas huérfanas **sigue verde** y
+  la nueva es la única que se pone roja.
+- **Lo impone el motor.** `scripts/check-bytes-de-control.mjs` recorre el código
+  fuente y prohíbe cualquier byte de control crudo salvo tabulador, salto de
+  línea y retorno de carro. Hoy: **544 archivos de texto, cero**. Es un paso más
+  de `verificacion-autoritativa.sh`. Probado por los dos lados: plantando un NUL
+  en un `.ts` termina con salida 1 y dice `archivo:línea:columna  byte NUL`.
+
+## La traza contra ANX-08, medida
+
+Aprovechando que ya se podía leer todo el repositorio, se contrastaron los
+identificadores de la hoja 4 del anexo congelado contra los citados en cualquier
+archivo:
+
+    125 requisitos con ID en ANX-08 hoja 4   (16 P0 · 105 P1 · 4 P2)
+    117 citados en algún sitio del repositorio
+      8 sin ninguna cita
+      1 citado que NO está en la hoja: VT-M12-RF-011
+
+**«Sin cita» no es «sin hacer».** Es que no hay trazabilidad, y hay que ir a
+mirar uno por uno. De los ocho se miraron los que parecían hechos:
+
+| Requisito | | Medido |
+|---|---|---|
+| VT-M01-RF-007 | Invitar usuarios con vigencia definida | A medias: `membership` tiene `valid_from`/`valid_until`, así que la vigencia existe; el **flujo de invitación** no —un administrador crea la membresía directamente— |
+| VT-M01-RF-008 | Delegar administración bajo control | Es el act-as: parado en `CR-VT-0001`, sin firmar |
+| VT-M02-RF-004 | Búsqueda semántica asistida por IA | No está. Cero coincidencias en todo el código |
+| VT-M05-RF-011 | Relacionar proyecto con financiamiento | **Hecho**, en M13: `funding_application.project_id`, validado contra `project` al crear. Sólo faltaba citarlo |
+| VT-M05-RF-012 | Relacionar proyecto con indicadores y evidencias | No está: `indicator_measurement` tiene `scope_level` y `organization_id`, y ninguna columna de proyecto |
+| VT-M05-RF-013 | Agrupar proyectos en portafolios (P2) | No está: no hay tabla de portafolio |
+| VT-M10-RF-009 | Exportar informes configurables (P2) | Sin citar; hay exportación de documentos en M13, no de informes de indicadores |
+| VT-M12-RF-010 | Distinguir sugerencia IA de dato validado | Sin citar. El equivalente sí está probado en M13 (`RF-012`, dos pruebas de navegador); en M12 no se encontró la cita |
+
+Y el caso al revés, que es de gobernanza y no de código: **`VT-M12-RF-011` no
+existe en ANX-08 hoja 4** y sí en `D1_Backlog_P0.csv`, donde figura como **P0**
+en tres filas (`VT-ES-0071`, `VT-ES-0072`, `VT-TST-P0-064`) con su verificación
+`VT-VER-M12-RF-011`. Dos documentos de la línea base no dicen lo mismo. Decidir
+cuál manda es del dueño; lo que no puede quedarse es la contradicción sin nombrar.
+
+## Cómo queda
+
+    puerta autoritativa   verde, salida real 0 (31 migraciones · 59 tablas · 10 suites SQL)
+    navegador             146 passed (8.2m), salida real 0
+    lint                  5 tareas, 0 errores, los 5 paquetes bajo trinquete
+    bytes de control      544 archivos, cero

@@ -15,5 +15,8 @@
     "@types/jsonwebtoken": "^9.0.6",
     "@types/node-fetch": "^2.6.9",
     "@types/pg": "^8.23.1"
+  },
+  "scripts": {
+    "lint": "eslint src --max-warnings 0"
   }
 }
