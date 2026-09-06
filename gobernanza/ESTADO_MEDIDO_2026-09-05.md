@@ -491,3 +491,133 @@ WhatsApp, comprobar `AUTH_DEV_LOGIN` en Railway y Vercel, registrar el callback
 en Google Cloud Console, romper el bucle del dominio, renombrar
 `VT_AI_PROVIDER`, firmar o rechazar `CR-VT-0001` y las cinco decisiones de
 producto. Y una nueva: **empujar la rama**, que sigue sin subir.
+
+---
+
+# Tercera parte del 05-09-2026 — los módulos cerrados, y la causa raíz de todo
+
+## 1. La suite estaba verde porque el entorno incumplía ADR-043
+
+Es la causa raíz de los cinco tests que caían sobre base limpia y de los tres
+archivos que caían sólo en su `afterAll` con todos sus tests en verde.
+
+`docker-compose.yml` arrancaba PostgreSQL con `POSTGRES_USER: vt_migrator`, y la
+imagen oficial hace **superusuario** a ese usuario. Medido: en `vt_dev`,
+`vt_migrator` tenía `rolsuper = t` y `rolbypassrls = t`. ADR-043 dice lo
+contrario dos veces —«ninguno es superusuario» y «FORCE ROW LEVEL SECURITY para
+que la política se aplique incluso a su propietario»—. Poner FORCE y dejar
+superusuario al dueño es no poner nada.
+
+Toda la suite del API prepara y limpia sus fixtures con una conexión de migrador,
+así que esas escrituras y lecturas evadían RLS sin que nadie lo hubiera decidido.
+Los síntomas no señalaban a la causa: un `INSERT` daba «new row violates
+row-level security policy», pero un `SELECT` sin tenant devuelve **cero filas y
+no un error**, así que se veía como `Cannot read properties of undefined`.
+
+- `roles-adr043.test.ts` comprueba el ADR contra el motor, rojo contra la base
+  que incumplía y verde contra la que cumple.
+- `pruebas/migrador-con-tenant.ts`: cada consulta de fixture corre en su
+  transacción con el tenant fijado. Ocho archivos convertidos, cada uno
+  saboteado cambiándole el tenant.
+- El arranque local cumple el ADR. No bastaba con quitar el privilegio:
+  PostgreSQL 18 rechaza degradar al superusuario de arranque —«The bootstrap
+  superuser must have the SUPERUSER attribute»—, así que el superusuario vuelve a
+  ser `postgres` y `vt_migrator` se crea como rol normal que adopta la identidad
+  durante las migraciones para seguir siendo dueño de las tablas.
+
+**Para adoptarlo hace falta un comando**, porque el volumen ya existía:
+
+    docker compose down -v && docker compose up -d postgres
+    docker exec -i vt_postgres psql -U vt_migrator -d vt_dev -f - < vinculaterritorio-repo/db/seed-dev.sql
+
+## 2. La puerta medía la base equivocada
+
+Turborepo 2 filtra el entorno por defecto, así que `turbo run test` **no recibía
+`DATABASE_URL`**. El `.env` de `apps/api` rellenaba el hueco y los tests corrían
+contra la base del desarrollador mientras el guion decía haber medido la de la
+etapa 7. Todo verde, midiendo otra cosa; y en CI, sin `.env`, habría fallado al
+arrancar con «variables faltantes», que no señala a la causa.
+
+Se declara `globalEnv` en `turbo.json` —en el hash del caché, porque contra qué
+base corrió una suite es parte de lo que identifica su resultado— y la puerta
+comprueba ahora que `audit_event` haya crecido **en esa base**. Saboteado
+quitando la declaración: se pone roja.
+
+## 3. Tres puntos de la auditoría, cerrados
+
+| # | Qué era | Cómo se cerró |
+|---|---|---|
+| 4 | `auth_event` tenía **cero filas**: cada reinicio se llevaba quién entró y quién falló | Persiste, y nunca rechaza —un registro que tumba la operación que audita se acaba quitando— |
+| 7 | El contrato OpenAPI «se quedó atrás» | Medido: declara 16, se sirven 107 que no declara, y **una que promete y ya no existe** (`/auth/login/google`). Trinquete: sólo puede bajar |
+| 8 | El pool de `@vt/auth` no hacía `SET ROLE`, y siete controladores lo usan | Lo hace. El test mide el rol **efectivo**, no que exista una línea |
+
+## 4. Los cuatro módulos
+
+**M13 — el bloqueante.** El catálogo de financiamiento no se podía crear por
+ninguna vía del producto. Lo mantiene `gestor_regional`, porque ANX-08 asigna
+RF-001 a «Product / Fomento Lead» y las tres tablas no tienen `organization_id`:
+son catálogo común. Migración 0023 con `INSERT` y `UPDATE` pero **nunca
+`DELETE`** —de una convocatoria cuelgan postulaciones—, seis rutas, filtro de rol
+probado por los dos lados, pantalla `/funding`, el 500 del ítem inexistente
+convertido en 404, el `GET` de partes que faltaba, y las acciones de registrar
+entrega y resultado que el API tenía y nadie podía usar.
+
+**M12.** El kill switch entendía sólo la palabra exacta `true`: con `1`, `TRUE` o
+`yes` la IA seguía encendida. La IA se disparaba con `need.view`, que satisface
+cualquier membresía activa. Y **VT-M12-RF-003 existe**: catálogo `ai_agent` con
+los once códigos de ANX-09 y kill switch **por agente**, que ADR-006 §5 exige y
+no había. Más la lectura del consumo, que estaba escrita y sin un solo llamador.
+
+**M08.** Un resultado registrado se sobrescribía en silencio; ahora lo impide un
+disparador `BEFORE UPDATE`, que es donde no se puede olvidar. Y el control que
+faltaba: al ecosistema no sale una brecha que **señala a otra organización**.
+Más compartir, ver y deshacer un grupo, la búsqueda que manda `q` de verdad, y
+auditoría en las diez operaciones y no en una.
+
+**M06.** Reactivar un convenio terminado daba 500. El huso horario estaba mal en
+**tres** sitios, no en dos: el tercero fechaba el cierre *mañana* si se terminaba
+después de las 20:00. Más las partes, los proyectos amparados y los documentos.
+
+## 5. Lo que la puerta mide hoy
+
+    26 migraciones · 58 tablas y 2 vistas · 10 suites SQL en verde
+    50 archivos y 652 tests del API · 144 del front · 138 de UI
+    fronteras ADR-001 · contraste AA · lint · build del front
+    221 eventos de rastro en ESA base
+    ════ Todo pasa ════
+
+Y **66 pruebas de navegador** en verde, con las cinco pantallas nuevas cubiertas
+y la matriz de aceptación de VS-01 ejecutándose por primera vez.
+
+Los dos números que la puerta fija a propósito subieron y se puso roja hasta que
+alguien los escribió, que es para lo que sirven: 57 → 58 tablas (`ai_agent`) y
+94 → 107 rutas fuera del contrato.
+
+## 6. Lo que queda, y de quién es
+
+**Decisiones de producto, no de código:**
+
+- `services/roles.ts` · `canStructureNeed` sólo deja estructurar con IA al
+  gestor institucional, y el API ya se lo permite también al representante
+  empresarial —dueño de la necesidad—. En el corpus, Agrícola Las Vegas **no
+  tiene ningún gestor institucional**, así que hoy nadie de esa empresa puede
+  usar la IA sobre su propia necesidad. Con la premisa contraria la función se
+  queda sin usuarios posibles.
+- Las **107 rutas fuera del contrato**: cada una es o una ampliación legítima que
+  necesita su CR-VT, o una ruta que no debería existir. Y `/auth/login/google`,
+  que el contrato promete y el código no sirve.
+- `CR-VT-0001` (act-as), y las cinco de `DECISIONES_PENDIENTES_2026-09-05.md`.
+
+**Requisitos que necesitan algo de fuera:**
+
+- M12 RF-008 (evaluación de agentes) necesita un **conjunto dorado del cliente**;
+  un fixture generado por nosotros no es oráculo.
+- M12 RF-009 (fallback) necesita un **segundo proveedor real**.
+
+**Pantalla que falta, con el API completo y probado detrás:** M13 RF-005
+(pre-evaluación), RF-009 (checklist de documentos) y RF-013 (partes).
+
+**Y lo que sólo puede hacer el dueño**, sin cambios: rotar las credenciales que
+viajaron por WhatsApp, comprobar `AUTH_DEV_LOGIN` en Railway y Vercel, registrar
+el callback en Google Cloud Console, romper el bucle del dominio, renombrar
+`VT_AI_PROVIDER` y **empujar la rama**, que va 68 commits por delante.
