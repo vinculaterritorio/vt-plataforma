@@ -1,7 +1,7 @@
 /**
  * Landing Page — VinculaTerritorio (PÚBLICA)
  * Página de bienvenida profesional, minimalista, con enfoque Ñuble.
- * No requiere autenticación. Usuarios autenticados ven CTA a /mi-trabajo.
+ * No requiere autenticación. Usuarios autenticados van directo a /needs.
  *
  * ARQUITECTURA:
  * - Tokens CSS: var(--vt-sem-*), var(--vt-space-*)
@@ -595,7 +595,9 @@ export default function LandingPage() {
         const res = await fetch('/api/v1/session', { credentials: 'include' });
         if (res.ok) {
           setHasSession(true);
-          router.replace('/mi-trabajo');
+          // Al destino real, no al alias: encadenar dos navegaciones deja un render
+          // a medio medir y rompe la instrumentación de React en desarrollo.
+          router.replace('/needs');
         }
       } catch {
         setHasSession(false);
