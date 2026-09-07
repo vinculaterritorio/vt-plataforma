@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "buildCommand": "cd apps/web && pnpm run build",
   "installCommand": "pnpm install --recursive",
+  "outputDirectory": "apps/web/.next",
   "env": {
     "NODE_ENV": "production"
   }
