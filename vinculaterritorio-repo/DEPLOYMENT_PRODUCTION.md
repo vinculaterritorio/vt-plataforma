@@ -1,10 +1,14 @@
 # Deployment a Producción — VinculaTerritorio
 
-## Estado Actual
+## Estado Actual (Actualizado)
 - ✅ Sistema funcional (Docker local: postgresql, api, web)
-- ✅ CI/CD automático (.github/workflows/ci.yml)
+- ✅ Landing page profesional con diseño Ñuble (/ → landing pública)
+- ✅ CI/CD automático (.github/workflows/ci.yml → Vercel en push a main)
 - ✅ Google OAuth configurado en `/f/Code/VT/.env`
-- ⏳ Vercel deployment bloqueado por redirect_uri mismatch
+- ✅ 143 tests pasando (API + E2E)
+- ✅ TypeScript type-safe
+- ✅ Boundaries arquitectónicos verificados (ADR-001)
+- ✅ WCAG AA contrast (39/39 verificados)
 
 ## Acción 1: Google Cloud Console (Humano)
 
@@ -50,17 +54,37 @@
 - Ejecuta: test → build → Vercel deploy
 - **No requiere intervención**
 
+## Navegación Post-Deployment
+
+**Rutas públicas:**
+- `/` → Landing page (profesional, minimalista, enfoque Ñuble)
+- `/login` → OAuth redirect a Google
+
+**Rutas protegidas (requieren autenticación):**
+- `/mi-trabajo` → Home del usuario (nuevo en esta release)
+- `/(protected)/` → Raíz técnica de rutas protegidas
+- `/contexto` → Selección de contexto organizacional
+- `/needs` → Lista de necesidades registradas
+- `/challenges` → Lista de desafíos
+- `/indicators` → Indicadores operacionales
+- `/admin/*` → Panel de administración (solo para role admin)
+
 ## Verificación
 
 Una vez completadas Acciones 1-2:
 
 ```bash
 # En local, verificar que funciona
-pnpm test  # 140+ tests deben pasar
-npm run dev  # Levanta stack local
+pnpm test  # 143 tests deben pasar
+pnpm run typecheck  # Verificar tipos
+pnpm run boundaries  # Verificar arquitectura
+pnpm run check:contrast  # Verificar accesibilidad (WCAG AA)
+pnpm run dev  # Levanta stack local
 
 # En navegador
-http://localhost:3000 → Click "Ingresar" → Google OAuth mock debería funcionar
+http://localhost:3000 → Ver landing page
+→ Click "Iniciar sesión" → OAuth mock debería funcionar
+→ Redirect a /mi-trabajo (home del usuario)
 ```
 
 ## URLs Finales (Post-deployment)
