@@ -42,6 +42,11 @@ import {
 } from "../modules/ai";
 import { RequirePolicy } from "../guards/policy.guard";
 import {
+  marcarOrigen,
+  origenesDe,
+  ORIGEN_POR_DISPOSICION,
+} from "../modules/needs/origen-del-dato";
+import {
   listNeedDocumentsWithContent,
   type FileAssetWithContent,
 } from "../db/file-asset.repository";
@@ -99,6 +104,25 @@ export function comoNecesidad(fila: Fila) {
     updatedAt: fila.updated_at,
   };
 }
+
+/*
+ * VT-M12-RF-010 — de dónde salió cada campo.
+ *
+ * Va en el CONTROLADOR y no en el servicio, que es lo contrario de lo que este
+ * repositorio hace con las invariantes, y a propósito: el motor puede impedir un
+ * dato imposible, pero no puede saber si un texto lo escribió una persona o lo
+ * propuso una máquina. Eso es intención, y la intención sólo la conoce la puerta
+ * por la que entró la petición.
+ *
+ * La consecuencia está en el módulo: editar a mano un campo que vino de la IA lo
+ * devuelve a 'manual', porque quien lo reescribe se hace responsable de lo que
+ * queda.
+ */
+const CAMPOS_DE_NECESIDAD = ["title", "description", "territory"] as const;
+
+/** Los que el cliente mandó de verdad: ausente ≠ vacío (guardado progresivo). */
+const camposMandados = (input: object | undefined | null): string[] =>
+  CAMPOS_DE_NECESIDAD.filter((c) => input != null && Object.prototype.hasOwnProperty.call(input, c));
 
 const EVENTO_POR_DISPOSICION: Record<string, string> = {
   applied: "SuggestionApplied",
@@ -185,7 +209,11 @@ export class NeedsController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     // Un borrador puede nacer sin título (S-005): no se valida aquí.
-    const fila = await enTransaccion((tx) => needService.crearNecesidad(tx, ctx, input ?? {}));
+    const fila = await enTransaccion(async (tx) => {
+      const creada = await needService.crearNecesidad(tx, ctx, input ?? {});
+      await marcarOrigen(tx, ctx, "need", String(creada.id), camposMandados(input), "manual");
+      return creada;
+    });
     return comoNecesidad(fila);
   }
 
@@ -232,13 +260,26 @@ export class NeedsController {
     };
   }
 
+  /**
+   * VT-M12-RF-010: la ficha dice de dónde salió cada campo.
+   *
+   * Va en la lectura de UNA necesidad y no en el listado: en el listado sería
+   * una consulta por fila, y la pregunta «¿esto lo propuso la máquina?» se hace
+   * mirando algo, no barriendo una lista.
+   */
   @Get(":id")
   @RequirePolicy("need.view")
   async getNeed(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const fila = await enTransaccion((tx) => needService.obtenerNecesidad(tx, ctx, id));
-    return comoNecesidad(fila);
+    const { fila, origenes } = await enTransaccion(async (tx) => ({
+      fila: await needService.obtenerNecesidad(tx, ctx, id),
+      origenes: await origenesDe(tx, ctx, "need", id),
+    }));
+    // Un campo sin fila de origen es un dato que existía antes de que esto se
+    // registrara: se dice «desconocido» en vez de suponer que lo escribió una
+    // persona, que es la suposición cómoda y la que el requisito quiere evitar.
+    return { ...comoNecesidad(fila), fieldOrigins: origenes };
   }
 
   @Patch(":id")
@@ -250,7 +291,11 @@ export class NeedsController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const fila = await enTransaccion((tx) => needService.guardarBorrador(tx, ctx, id, input ?? {}));
+    const fila = await enTransaccion(async (tx) => {
+      const guardada = await needService.guardarBorrador(tx, ctx, id, input ?? {});
+      await marcarOrigen(tx, ctx, "need", id, camposMandados(input), "manual");
+      return guardada;
+    });
     return comoNecesidad(fila);
   }
 
@@ -458,6 +503,11 @@ export class NeedsController {
         suggestionId: input?.suggestionId ?? null,
         disposition: disposicion,
       });
+
+      // VT-M12-RF-010. Descartar no cambia el dato, así que tampoco su origen:
+      // lo que hubiera antes sigue siendo lo que hay.
+      const origen = ORIGEN_POR_DISPOSICION[disposicion];
+      if (origen) await marcarOrigen(tx, ctx, "need", id, ["description"], origen);
 
       return comoNecesidad(fila);
     });

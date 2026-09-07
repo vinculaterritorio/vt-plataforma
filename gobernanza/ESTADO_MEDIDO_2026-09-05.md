@@ -2901,3 +2901,66 @@ real, porque **una comprobación escrita y no cableada es la forma más silencio
 de no tener una comprobación**.
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, trigésima parte — de dónde salió cada campo
+
+`VT-M12-RF-010` pide «distinguir sugerencia de IA de dato validado». Medido y
+escrito en la declaración: «ni `need` ni `challenge` tienen columna que marque
+qué vino de la máquina, y `ai_interaction` registra QUE hubo una interacción
+sobre un sujeto, no QUÉ dato sugirió».
+
+    263 citados · 104 declaradas · 0 sin trazar · P0: 122/156 · 65 tablas
+
+## Una tabla por CAMPO, no una columna en la fila
+
+Una columna `origin` en `need` diría de dónde vino la FILA, y ésa no es la
+pregunta. Una necesidad la escribe una persona y luego la IA sugiere su
+descripción: la fila es **mixta**, y el requisito pregunta por el dato. Con una
+fila por campo, «esta descripción la propuso la máquina y nadie la ha tocado
+desde entonces» tiene respuesta, y «el título lo escribió una persona» también.
+
+## Tres orígenes, y el del medio es el que hace honesta la distinción
+
+    ia          la máquina lo propuso y se aplicó tal cual
+    ia_editado  la máquina lo propuso y una persona lo cambió antes de aplicarlo
+    manual      lo escribió una persona
+
+Sin `ia_editado`, un texto que la máquina propuso y una persona reescribió entero
+tendría que contarse como una de las otras dos, y **las dos serían mentira**. Es
+la misma lección que `funding_prescreen_criterion`, donde «dudoso» evita que todo
+criterio inseguro acabe en «cumplido».
+
+El vocabulario es el de `funding_prescreen.origin` (migración 0018) a propósito:
+dos formas de decir lo mismo en una base son dos consultas distintas para la
+misma pregunta.
+
+## Dos decisiones que conviene tener a la vista
+
+**Editar a mano un campo que vino de la IA lo devuelve a `manual`.** Quien lo
+reescribe se hace responsable de lo que queda.
+
+**Descartar una sugerencia no toca el origen**, porque no toca el dato: lo que
+hubiera antes sigue siendo lo que hay.
+
+Y un campo sin fila de origen se devuelve como **ausente**, no como «manual»:
+suponer que lo escribió una persona es la suposición cómoda y justo la que el
+requisito quiere evitar.
+
+## Una excepción a la regla de este repositorio, dicha donde se toma
+
+Esto vive en el **controlador** y no en el motor, que es lo contrario de lo que
+aquí se hace con las invariantes. El motivo: el motor puede impedir un dato
+imposible, pero **no puede saber si un texto lo escribió una persona o lo propuso
+una máquina**. Eso es intención, y la intención sólo la conoce la puerta por la
+que entró la petición.
+
+## Sabotaje
+
+    contar «aplicado con cambios» como «aplicado tal cual» -> 1 prueba en rojo
+    editar a mano deja de re-marcar el campo               -> 1 prueba en rojo
+    descartar también marca origen                         -> 1 prueba en rojo
+    restaurado                                             -> 7 de 7 en verde
+
+Puerta entera en verde, código de salida real 0.

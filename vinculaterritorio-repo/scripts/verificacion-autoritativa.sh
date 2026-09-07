@@ -101,7 +101,12 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # organización—. Es la única tabla con texto libre por diseño, y no contradice
 # la 0040: aquella regla existe para que la bitácora automática no arrastre
 # prosa, y un campo de dominio para texto es justo lo que pedía usar en su lugar.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-64}"
+#
+# 65 desde el 06-09-2026: `field_origin` (migración 0044, VT-M12-RF-010). Una
+# fila por CAMPO y no una columna en `need`: una necesidad la escribe una
+# persona y luego la IA sugiere su descripción, así que la fila es mixta y el
+# requisito pregunta por el dato, no por el registro.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-65}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0
