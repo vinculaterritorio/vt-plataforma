@@ -94,7 +94,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
 
     const median = rows(
       await t.query(
-        `SELECT percentile_cont(0.5) WITHIN GROUP (
+        `SELECT count(*) AS pares, percentile_cont(0.5) WITHIN GROUP (
             ORDER BY EXTRACT(EPOCH FROM (c.created_at - n.created_at)) / 86400.0
           ) AS dias
            FROM challenge c
@@ -169,7 +169,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         denominadorExplicito: "conteo",
         exclusiones: "Pares sin need_id. Umbral >90 días no firmado: mediana cruda, sin recorte.",
         fuente: "need+challenge",
-        nCelda: convertidas,
+        nCelda: n(median?.pares),
         predicado: "mediana en días de challenge.created_at − need.created_at (pares del mes)",
       },
       {

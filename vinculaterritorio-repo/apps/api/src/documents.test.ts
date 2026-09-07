@@ -90,7 +90,7 @@ describe("GD-1a: /needs/:id/documents (HTTP real, PG real)", () => {
     // por FORCE RLS (R2-F1). audit_event se queda: append-only.
     if (createdIds.length > 0) {
       const admin = new Pool({
-        connectionString: "postgresql://postgres@127.0.0.1:55432/vt_dev",
+        connectionString: process.env.DATABASE_MIGRATION_URL,
         max: 1,
       });
       try {

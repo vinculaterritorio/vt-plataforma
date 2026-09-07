@@ -80,7 +80,7 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
     const orgs = new Set(createdNeeds.map((n) => n.orgId));
     if (orgs.size > 0) {
       const migrator = new Pool({
-        connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+        connectionString: process.env.DATABASE_MIGRATION_URL,
         max: 1,
       });
       const client = await migrator.connect();

@@ -114,7 +114,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     const orgs = new Set([...createdNeeds, ...createdChallenges].map((r) => r.orgId));
     if (orgs.size > 0) {
       const migrator = new Pool({
-        connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+        connectionString: process.env.DATABASE_MIGRATION_URL,
         max: 1,
       });
       const client = await migrator.connect();
@@ -244,7 +244,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
         expect(rows.rows).toHaveLength(2);
       } finally {
         const migrator = new Pool({
-          connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+          connectionString: process.env.DATABASE_MIGRATION_URL,
           max: 1,
         });
         try {

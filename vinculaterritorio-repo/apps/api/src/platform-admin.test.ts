@@ -60,7 +60,7 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     });
 
     migrator = new Pool({
-      connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+      connectionString: process.env.DATABASE_MIGRATION_URL,
       max: 1,
     });
     await migrator.query(

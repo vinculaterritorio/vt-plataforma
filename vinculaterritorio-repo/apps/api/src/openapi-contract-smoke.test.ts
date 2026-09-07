@@ -3,12 +3,17 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { parse } from "yaml";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import {
   CARLA_VT_IDENTITY,
   MARIA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_MARIA_ST_NUBLE,
+  ORG_ST_NUBLE,
   MEMBERSHIP_RODRIGO_AGRICOLA,
   NEED_MIEL_AGRICOLA,
   ORG_AGRICOLA_LAS_VEGAS,
@@ -27,6 +32,7 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
   const SID_MARIA = "cccc1111-2222-4333-8444-555555550001";
   const SID_RODRIGO = "cccc1111-2222-4333-8444-555555550002";
   const SID_CARLA = "cccc1111-2222-4333-8444-555555550003";
+  const SID_REGIONAL = "cccc1111-2222-4333-8444-555555550004";
 
   let createdNeedId = "";
   let createdChallengeId = "";
@@ -62,8 +68,13 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       displayName: "Carla Muñoz",
     });
 
+    await sessionService.registerFixture(SID_REGIONAL, {
+      identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes",
+      organizationId: ORG_ST_NUBLE, membershipId: MEMBERSHIP_MARIA_ST_NUBLE,
+      role: "gestor_regional",
+    });
     migrator = new Pool({
-      connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+      connectionString: process.env.DATABASE_MIGRATION_URL,
       max: 1,
     });
     await migrator.query(
@@ -88,14 +99,14 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       }
       await migrator.query("UPDATE person SET deactivated_at = NULL WHERE id = $1", [PERSON_CARLA]);
     } finally {
-      await migrator.end();
-      await app.close();
+      await migrator?.end();
+      await app?.close();
       await closePool();
     }
   });
 
-  const send = (method: string, path: string, sid?: string, body?: unknown, headers: Record<string, string> = {}) =>
-    fetch(`${baseUrl}/api/v1${path}`, {
+  const send = async (method: string, path: string, sid?: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const response = await fetch(`${baseUrl}/api/v1${path}`, {
       method,
       redirect: "manual",
       headers: {
@@ -105,13 +116,88 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    await validateResponse(method, path, response);
+    return response;
+  };
 
   const ok = (status: number, allowed: number[]) => {
-    expect(allowed.includes(status)).toBe(true);
+    expect(status, `HTTP esperado ${allowed.join("|")}`).toBeOneOf(allowed);
   };
+
+  const document = parse(readFileSync(resolve(__dirname, "../../../../specs/001-vs01/contracts/openapi.yaml"), "utf8"));
+  const dereference = (schema: any): any => schema?.$ref
+    ? schema.$ref.slice(2).split("/").reduce((value: any, key: string) => value[key], document) : schema;
+  const validateSchema = (value: any, raw: any, label: string): void => {
+    const schema = dereference(raw);
+    if (!schema || (value === null && schema.nullable)) return;
+    if (schema.enum) expect(schema.enum, label).toContain(value);
+    if (schema.type === "object") {
+      expect(value, label).toBeTypeOf("object");
+      expect(value, label).not.toBeNull();
+      expect(Array.isArray(value), label).toBe(false);
+      for (const key of schema.required ?? []) expect(value, `${label}.${key}`).toHaveProperty(key);
+      for (const [key, child] of Object.entries(schema.properties ?? {})) {
+        if (key in value) validateSchema(value[key], child, `${label}.${key}`);
+      }
+    } else if (schema.type === "array") {
+      expect(Array.isArray(value), label).toBe(true);
+      value.forEach((item: any, i: number) => validateSchema(item, schema.items, `${label}[${i}]`));
+    } else if (schema.type === "integer") {
+      expect(Number.isInteger(value), label).toBe(true);
+    } else if (schema.type) expect(typeof value, label).toBe(schema.type);
+    if (schema.format === "uuid") expect(value, label).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    if (schema.format === "date-time") expect(Number.isFinite(Date.parse(value)), label).toBe(true);
+  };
+  const validateResponse = async (method: string, path: string, response: Response) => {
+    const route = Object.keys(document.paths).find((template) =>
+      new RegExp(`^${template.replace(/\{[^}]+\}/g, "[^/]+")}$`).test(path.split("?")[0]));
+    expect(route, `${method} ${path} in OpenAPI`).toBeDefined();
+    const operation = document.paths[route!][method.toLowerCase()];
+    expect(operation, `${method} ${route}`).toBeDefined();
+    const declared = dereference(operation.responses[String(response.status)]);
+    const label = `${method} ${route} HTTP ${response.status}`;
+    if (response.status < 300) expect(declared, `${label} documented status`).toBeDefined();
+    if (response.headers.get("content-type")?.includes("application/json")) {
+      const body = await response.clone().json();
+      const schema = declared?.content?.["application/json"]?.schema;
+      if (schema) validateSchema(body, schema, label);
+      else if (response.status >= 400) validateSchema(body, document.components.schemas.Error, label);
+      else expect(body, `${label} nonempty body`).not.toEqual({});
+    }
+  };
+  const operations = Object.entries(document.paths).flatMap(([path, methods]: [string, any]) =>
+    Object.keys(methods).filter((method) => ["get", "post", "patch", "put", "delete"].includes(method))
+      .map((method) => ({ method: method.toUpperCase(), path })));
+  const publicPaths = ["/health", "/auth/providers", "/auth/login", "/auth/callback", "/auth/logout"];
+  it.each(operations.filter(({ path }) => !publicPaths.includes(path)))(
+    "$method $path rechaza anónimo con error VT no vacío", async ({ method, path }) => {
+      const concrete = path.replace(/\{subjectType\}/g, "need").replace(/\{[^}]+\}/g, NEED_MIEL_AGRICOLA);
+      const response = await send(method, concrete);
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({ error: { code: "VT_AUTH_REQUIRED" } });
+    });
+  it.each([["gestor_institucional", SID_MARIA], ["gestor_regional", SID_REGIONAL]])(
+    "%s no origina needs y no accede al tenant empresarial", async (_role, sid) => {
+      const denied = await send("POST", "/needs", sid, { title: "Debe rechazarse" });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({ error: { code: "VT_AUTH_FORBIDDEN" } });
+      const foreign = await send("GET", `/needs/${NEED_MIEL_AGRICOLA}`, sid);
+      expect(foreign.status).toBe(404);
+      expect(await foreign.json()).toMatchObject({ error: { code: "VT_NOT_FOUND" } });
+    });
+  it("representante empresarial no administra membresías ni plataforma", async () => {
+    for (const path of ["/admin/memberships", "/admin/organizations", "/admin/persons/directory"]) {
+      const response = await send("GET", path, SID_RODRIGO);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ error: { code: "VT_AUTH_FORBIDDEN" } });
+    }
+  });
 
   it("recorre todos los endpoints del contrato con estados esperados", async () => {
     // Session/Auth
+    const health = await send("GET", "/health");
+    expect(health.status).toBe(200);
+    expect(await health.json()).toMatchObject({ status: "healthy", database: "connected" });
     ok((await send("GET", "/auth/providers")).status, [200]);
     ok((await send("GET", "/auth/login")).status, [302]);
     ok((await send("GET", "/auth/callback")).status, [400]);
@@ -145,7 +231,16 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       [200],
     );
 
-    ok((await send("POST", `/needs/${NEED_MIEL_AGRICOLA}/actions/structure-with-ai`, SID_RODRIGO)).status, [200, 503]);
+    const ai = await send("POST", `/needs/${NEED_MIEL_AGRICOLA}/actions/structure-with-ai`, SID_RODRIGO);
+    ok(ai.status, [200, 503]);
+    const aiBody = await ai.json();
+    if (ai.status === 503) {
+      expect(aiBody).toMatchObject({ error: { code: "VT_AI_PROVIDER_UNAVAILABLE" } });
+      console.warn("BLOQUEO EXTERNO IA: HTTP 503 VT_AI_PROVIDER_UNAVAILABLE; proveedor no acreditado");
+    } else {
+      expect(aiBody.suggestions).toBeInstanceOf(Array);
+      expect(aiBody.suggestions.length).toBeGreaterThan(0);
+    }
     ok(
       (await send("POST", `/needs/${createdNeedId}/actions/apply-suggestion`, SID_RODRIGO, {
         suggestionId: "sug-1",
@@ -171,6 +266,7 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       body: form,
     });
     ok(upload.status, [201]);
+    await validateResponse("POST", `/needs/${NEED_MIEL_AGRICOLA}/documents`, upload);
     createdDocId = ((await upload.json()) as { id: string }).id;
 
     ok((await send("GET", `/needs/${NEED_MIEL_AGRICOLA}/documents`, SID_RODRIGO)).status, [200]);

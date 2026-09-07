@@ -75,7 +75,7 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     // audit_event permanecen — append-only). Hace la suite re-ejecutable.
     if (createdMembershipId) {
       const migrator = new Pool({
-        connectionString: "postgresql://vt_migrator@127.0.0.1:55432/vt_dev",
+        connectionString: process.env.DATABASE_MIGRATION_URL,
         max: 1,
       });
       try {
