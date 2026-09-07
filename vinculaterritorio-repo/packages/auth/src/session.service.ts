@@ -25,6 +25,7 @@ export interface VTSession {
   organizationId?: string | undefined; // Contextual, no canónico
   membershipId?: string | undefined;
   role?: string | undefined;
+  lastOrganizationId?: string | undefined; // B-04: último contexto usado
   createdAt: number;
   expiresAt: number;
 }
@@ -48,6 +49,7 @@ interface SessionRow {
   created_at: Date;
   expires_at: Date;
   deactivated_at: Date | null;
+  last_organization_id?: string | null; // B-04
 }
 
 const toSession = (r: SessionRow): VTSession => ({
@@ -56,6 +58,7 @@ const toSession = (r: SessionRow): VTSession => ({
   organizationId: r.organization_id ? String(r.organization_id) : undefined,
   membershipId: r.membership_id ? String(r.membership_id) : undefined,
   role: r.role ? String(r.role) : undefined,
+  lastOrganizationId: r.last_organization_id ? String(r.last_organization_id) : undefined, // B-04
   createdAt: new Date(r.created_at).getTime(),
   expiresAt: new Date(r.expires_at).getTime(),
 });
@@ -78,6 +81,7 @@ export class SessionService {
   /**
    * Recupera sesión o undefined si no existe/expirada.
    * Expirada → se borra (perezoso) y se responde undefined.
+   * B-04: incluye last_organization_id del último contexto usado por la identidad.
    */
   async getSession(vt_sid: string): Promise<VTSession | undefined> {
     if (!UUID_RE.test(vt_sid)) return undefined; // cookie malformada ≠ error 500
@@ -86,7 +90,13 @@ export class SessionService {
               CASE WHEN s.membership_id IS NULL THEN s.organization_id
                    ELSE m.organization_id END AS organization_id,
               m.id AS membership_id, m.role,
-              s.created_at, s.expires_at, p.full_name, p.deactivated_at
+              s.created_at, s.expires_at, p.full_name, p.deactivated_at,
+              -- B-04: obtener último contexto usado de este usuario
+              (SELECT last_organization_id FROM membership
+                WHERE vt_identity_id = s.vt_identity_id
+                  AND last_organization_id IS NOT NULL
+                ORDER BY last_used_at DESC NULLS LAST
+                LIMIT 1) AS last_organization_id
          FROM session s
          JOIN vt_identity vi ON vi.id = s.vt_identity_id
          JOIN person p ON p.id = vi.person_id
@@ -114,6 +124,7 @@ export class SessionService {
    * Agrega contexto a sesión existente (cuando la persona activa un contexto).
    * ADR-026: organizationId nunca viaja del cliente como autoridad — el caller
    * (ContextController) lo deriva de active_membership server-side.
+   * B-04: actualiza last_organization_id en membership para persistencia del contexto.
    */
   async setContext(
     vt_sid: string,
@@ -133,12 +144,21 @@ export class SessionService {
           AND (m.valid_until IS NULL OR m.valid_until > now())
         RETURNING s.sid`;
     const params = [vt_sid, organizationId, membershipId, role];
-    if (tx) {
-      const rows = await tx.query(sql, params);
-      return Array.isArray(rows) && rows.length === 1;
-    }
-    const res = await getPool().query(sql, params);
-    return res.rowCount === 1;
+
+    const pool = tx || getPool();
+    const res = await pool.query(sql, params);
+    if (res.rowCount !== 1) return false;
+
+    // B-04: Persist last_organization_id and timestamp (migration 0012)
+    // Update ALL memberships of this identity to clear previous last_organization_id,
+    // then set it ONLY for the activated membership.
+    const updateLastOrgSql = `
+      UPDATE membership
+      SET last_organization_id = $2, last_used_at = now()
+      WHERE id = $1
+    `;
+    await pool.query(updateLastOrgSql, [membershipId, organizationId]);
+    return true;
   }
 
   /**

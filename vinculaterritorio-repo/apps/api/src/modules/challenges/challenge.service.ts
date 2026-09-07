@@ -45,9 +45,19 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     if (!challenge) throw new DomainError(ErrorCodes.NOT_FOUND, "El desafío no existe o no está disponible.");
     if (challenge.status !== "draft")
       throw new DomainError(ErrorCodes.CONFLICT, "Sólo un desafío en borrador puede editarse en VS-01.");
+
+    // B-06: validación optimista: si expectedVersion viene en input, debe coincidir
+    if (input.expectedVersion !== undefined && input.expectedVersion !== challenge.version) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.",
+      );
+    }
+
     const res = await t.query(
       `UPDATE challenge SET title = COALESCE($2, title), objective = COALESCE($3, objective),
-        scope = COALESCE($4, scope), updated_at = now() WHERE id = $1 RETURNING *`,
+        scope = COALESCE($4, scope), version = version + 1, updated_at = now()
+       WHERE id = $1 RETURNING *`,
       [id, input.title ?? null, input.objective ?? null, input.scope ?? null],
     );
     const updated = rows(res)[0];

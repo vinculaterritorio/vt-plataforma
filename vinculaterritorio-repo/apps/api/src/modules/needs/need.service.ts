@@ -150,14 +150,26 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
     return need;
   });
 
-/** Guardado progresivo: no publica, no toca original_text ni visibility (S-005). */
+/** Guardado progresivo: no publica, no toca original_text ni visibility (S-005).
+ *  B-06: validación optimista de versión (precondición esperada).
+ */
 export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
     if (!need) throw new DomainError(ErrorCodes.NOT_FOUND, "La necesidad no existe o no está disponible.");
+
+    // B-06: validación optimista: si expectedVersion viene en input, debe coincidir
+    if (input.expectedVersion !== undefined && input.expectedVersion !== need.version) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.",
+      );
+    }
+
     const res = await t.query(
       `UPDATE need SET title = COALESCE($2, title), description = COALESCE($3, description),
-        territory = COALESCE($4, territory), updated_at = now() WHERE id = $1 RETURNING *`,
+        territory = COALESCE($4, territory), version = version + 1, updated_at = now()
+       WHERE id = $1 RETURNING *`,
       [id, input.title ?? null, input.description ?? null, input.territory ?? null],
     );
     const updated = rows(res)[0];
