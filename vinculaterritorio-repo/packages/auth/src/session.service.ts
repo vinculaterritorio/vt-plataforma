@@ -147,7 +147,7 @@ export class SessionService {
 
     const pool = tx || getPool();
     const res = await pool.query(sql, params);
-    if (res.rowCount !== 1) return false;
+    if ((res as any).rowCount !== 1) return false;
 
     // B-04: Persist last_organization_id and timestamp (migration 0012)
     // Update ALL memberships of this identity to clear previous last_organization_id,
