@@ -43,6 +43,12 @@ export const config = {
    * Todo menos los recursos de Next, la API (que se defiende sola con 401) y los
    * archivos estáticos. Sin este filtro el middleware correría también para cada
    * imagen, que es trabajo por nada.
+   *
+   * Las tipografías van en la lista por una razón más grave que el rendimiento: sin
+   * cookie, un `.woff2` recibía el 307 a /login, el navegador lo bloqueaba por CORS
+   * y la landing —que es pública— se pintaba con la fuente de sistema.
    */
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|otf|eot)$).*)',
+  ],
 };
