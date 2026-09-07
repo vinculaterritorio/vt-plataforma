@@ -2668,3 +2668,90 @@ forma que este repositorio ya tenía escrita.
 
 Puerta entera en verde, código de salida real 0: 35 migraciones, 63 tablas, 14
 suites SQL.
+
+---
+
+# 06-09-2026, vigesimoséptima parte — cuánto pesa cada decisión, y el registro de incidentes
+
+    259 citados · 108 declaradas · 0 sin trazar · P0: 122/156 · 64 tablas
+
+## `DECISIONES_PENDIENTES` gana una sección 7, y por fin números
+
+Con los 367 requisitos citados o declarados ya no hay que estimar cuánto bloquea
+cada decisión pendiente: se **cuenta**.
+
+| Decisión | Requisitos parados | De ellos P0 |
+|---|---|---|
+| 1 · modelo de región | 5 | 1 |
+| **7 · CR-VT-0001 (act-as)** | **6** | **2** |
+| 3 · umbral small-N | 2 | 0 |
+
+**CR-VT-0001 estaba como un renglón** en la lista de pendientes operativos, entre
+«renombrar una variable» y «registrar una URL de callback». Resulta ser la
+segunda decisión con más peso del documento y la única con dos P0 detrás:
+`VT-SEC-IAM-004`, `VT-SEC-ADM-001`, `VT-M01-RF-008`, `VT-IAM-RF-007`,
+`VT-SEC-IAM-007` y `VT-NFR-SUP-001`.
+
+La sección escribe las tres salidas con lo que cuesta cada una, incluida la
+incómoda: `VT-US-0017` enumera **cinco condiciones** para el acceso de soporte y
+**dos no se pueden entregar hoy** —el segundo responsable es imposible porque
+`claimPlatformAdmin` sólo permite que exista UN administrador de plataforma, y la
+notificación a la organización afectada no existe—. Así que «firmar tal cual» no
+es firmar: es construir dos cosas primero.
+
+Las otras tres decisiones no bloquean requisitos del registro maestro; bloquean
+el uso del producto, que es otra cosa y no menos urgente.
+
+## `VT-SEC-IR-001` (P0) — registro de incidentes de seguridad
+
+El requisito pide cuatro cosas —alcance, impacto, acciones y cierre— y lo que se
+impone es que **ninguna se pueda omitir**: un registro que admite filas a medias
+es peor que no tenerlo, porque da por documentado lo que no lo está. El error
+dice **cuál** de los cuatro falta; «uno de los cuatro campos es corto» no sirve
+para arreglarlo desde una pantalla.
+
+**Sin RLS, a propósito.** Un incidente de seguridad es de la plataforma, no de un
+tenant: la fuga de una credencial de servicio no pertenece a una organización, y
+ponerla bajo `organization_id` obligaría a elegir una o a repetir el incidente
+cinco veces. `affected_organizations` guarda a quién alcanzó, que es cosa
+distinta de a quién pertenece, y puede estar vacío.
+
+**Y sí lleva texto libre, sin contradecir la 0040.** Aquella regla existe porque
+la bitácora es un registro AUTOMÁTICO donde una frase acaba arrastrando datos
+personales sin que nadie lo decida. Aquí es al revés: el alcance y el impacto
+**son** prosa por definición —el requisito los pide con esas palabras— y los
+escribe deliberadamente quien administra la plataforma. Un campo de dominio para
+texto es exactamente lo que la 0040 pedía usar en vez de la bitácora.
+
+**Un incidente cerrado no se reescribe**, y lo impide un trigger. Si aparece algo
+nuevo después del cierre se registra un incidente nuevo que lo referencia:
+reescribir el cierre de un incidente es justo lo que un registro de incidentes
+existe para impedir.
+
+### Sabotaje
+
+    el cierre deja de exigir nota              -> 1 prueba en rojo
+    las rutas dejan de exigir platform.admin   -> 1 prueba en rojo
+    se quita el trigger del cierre             -> 1 prueba en rojo
+    restaurado                                 -> 8/8 en verde
+
+## Tres defectos míos, los tres encontrados ejecutando
+
+**`now()` de PostgreSQL es el inicio de la TRANSACCIÓN**, no el instante de la
+sentencia. Un `new Date()` de Node se toma después, así que «detectado ahora»
+salía posterior a «registrado ahora» y el CHECK
+`incidente_detectado_antes_de_registrarse` lo rechazaba: **cuatro pruebas en 500
+por dos relojes que se creían el mismo**. Sin fecha, ahora la pone la base.
+
+**Leer el cuerpo de la respuesta dos veces** —una para el mensaje del fallo y
+otra para el dato— deja «Body has already been read», que es un fallo de la
+prueba disfrazado de fallo del producto.
+
+**El `RAISE` del trigger usa `ERRCODE = 'check_violation'`**, o sea 23514 y no
+P0001, así que traducir sólo por código no bastaba y el error salía como 500
+«Error interno del servidor» —mentira: la petición estaba mal, no el servidor—.
+Lo que separa los dos casos no es el código sino el **nombre de la restricción**:
+un CHECK violado lo trae y su texto es SQL crudo que no puede salir; un RAISE no
+trae ninguno y su texto lo escribió una persona para que alguien lo lea.
+
+Puerta entera en verde, código de salida real 0: 36 migraciones, 64 tablas.

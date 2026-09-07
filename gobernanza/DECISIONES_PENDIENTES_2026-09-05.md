@@ -192,6 +192,54 @@ la plataforma, que es una decisión de producto de otro tamaño.
 
 ---
 
+## 7. Firmar o rechazar **CR-VT-0001** · **bloquea 6 requisitos, dos de ellos P0**
+
+*Añadido el 06-09-2026, cuando la trazabilidad contra ANX-01 permitió contarlo.*
+
+Estaba en la lista de abajo como un renglón entre otros cinco, y no lo es: es la
+decisión con más requisitos detrás después de la del modelo de región, y la única
+con **dos P0** parados.
+
+    VT-SEC-IAM-004  (P0)  acceso de soporte excepcional, temporal y auditado
+    VT-SEC-ADM-001  (P0)  el mismo requisito, escrito dos veces en el registro
+    VT-M01-RF-008         delegar administración bajo control
+    VT-IAM-RF-007         administración institucional delegable bajo control
+    VT-SEC-IAM-007        revisión periódica de accesos privilegiados
+    VT-NFR-SUP-001        diagnóstico de soporte sin acceso indiscriminado
+
+Todos son la misma capacidad: **el act-as**, cerrado a propósito el 05-09-2026.
+Su historia completa está en la primera sección de `ESTADO_MEDIDO`, y conviene
+recordarla al decidir: **figuró como «verificado» durante meses sin haber
+funcionado nunca** —escribía en una tabla que el middleware no lee y calculaba la
+respuesta sobre un contexto mutado en memoria—. Cuando se arregló eso, resultó
+que la sesión que hace falta **ni siquiera cabe en la tabla**: el CHECK
+`vt_session_contexto_coherente` prohíbe organización sin membresía.
+
+**Qué hay que decidir**, y no es «sí o no» a una función: `VT-US-0017` enumera
+cinco condiciones para el acceso de soporte, y **dos no se pueden entregar hoy**
+—la aprobación de un segundo responsable es imposible porque `claimPlatformAdmin`
+sólo permite que exista UN administrador de plataforma, y la notificación a la
+organización afectada no existe—. Entregar tres de cinco es recortar un P0 de
+seguridad congelado.
+
+Las tres salidas, con lo que cuesta cada una:
+
+1. **Firmar CR-VT-0001 tal cual**: hay que construir el segundo responsable y la
+   notificación antes de abrir el act-as. Es trabajo, no una firma.
+2. **Firmar una versión recortada**, diciendo por escrito qué dos condiciones se
+   difieren y hasta cuándo. Barato hoy, y queda un P0 de seguridad entregado a
+   medias con nombre y fecha.
+3. **Rechazarlo**: el soporte no entra al contenido de un cliente, y los seis
+   requisitos se declaran como decisión de negocio en vez de como deuda.
+
+Mientras tanto, el código está preparado en la dirección correcta y no en la
+cómoda: la exportación masiva escrita el 06-09 deja `need.export` y
+`challenge.export` **fuera** de lo que podría hacer quien actúa como una
+organización. Esa rama no se puede ejercer hoy —el act-as está cerrado— y por eso
+se dice aquí en vez de darla por probada.
+
+---
+
 ## 6. Fuera del producto, pero pendiente y con riesgo
 
 Esto no es del backlog, es de operación, y lleva abierto desde el inicio de la
@@ -207,7 +255,8 @@ sesión:
 - Romper el bucle de redirección entre el ápice y el `www` de
   `vinculaterritorio.cl`.
 - Renombrar `VT_AI_PROVIDER` → `AI_PROVIDER` en Railway y Vercel.
-- Firmar o rechazar **CR-VT-0001** (act-as).
+- Firmar o rechazar **CR-VT-0001** (act-as). Ya no cabe en un renglón: tiene su
+  propia sección, la 7, con los seis requisitos que bloquea.
 
 ---
 
@@ -217,3 +266,19 @@ Cada una de las cinco primeras está escrita también en el código que la
 necesita, junto a la restricción que la espera, y con un test que fija el
 comportamiento actual. Cuando decidas cualquiera de ellas, el sitio donde tocar
 está señalado y es uno solo.
+
+## Cuánto pesa cada una, medido el 06-09-2026
+
+Ya no hace falta estimarlo: con los 367 requisitos de ANX-01 citados en el código
+o declarados con su motivo, se puede **contar** cuántos depende de cada decisión.
+
+| Decisión | Requisitos parados | De ellos P0 |
+|---|---|---|
+| 1 · modelo de región | 5 | 1 |
+| 7 · CR-VT-0001 (act-as) | 6 | 2 |
+| 3 · umbral small-N | 2 | 0 |
+
+Las otras tres no bloquean requisitos del registro maestro: bloquean el uso del
+producto, que es otra cosa y no menos urgente —una taxonomía vacía deja el
+matching sin vocabulario, y con un solo gestor no sale ningún desafío de
+revisión—.

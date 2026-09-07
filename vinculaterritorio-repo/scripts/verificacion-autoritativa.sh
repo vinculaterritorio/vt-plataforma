@@ -94,7 +94,14 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # organizaciones tiene UN límite, no tres, y la petición se cuenta antes de
 # saber en qué organización está actuando. Su `subject` guarda SIEMPRE una
 # identidad y jamás una IP, ni en claro ni resumida.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-63}"
+#
+# 64 desde el 06-09-2026: `security_incident` (migración 0043, VT-SEC-IR-001,
+# P0). Sin RLS y a propósito: un incidente de seguridad es de la plataforma, no
+# de un tenant —la fuga de una credencial de servicio no pertenece a una
+# organización—. Es la única tabla con texto libre por diseño, y no contradice
+# la 0040: aquella regla existe para que la bitácora automática no arrastre
+# prosa, y un campo de dominio para texto es justo lo que pedía usar en su lugar.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-64}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0

@@ -92,10 +92,15 @@ import { AppModule } from "./app.module";
  *         por un parámetro de los listados por la misma razón: un permiso
  *         aparte necesita una ruta aparte donde exigirlo.
  *
+ *   126 · 06-09-2026: +3 al escribir el registro de incidentes de seguridad,
+ *         VT-SEC-IR-001 (P0). Registrar, listar y cambiar el estado, las tres
+ *         bajo `platform.admin`: un incidente de seguridad es de la plataforma
+ *         y no de un tenant, así que no cuelgan del catálogo sino de /admin.
+ *
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 123;
+const DISTANCIA_MAXIMA = 126;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

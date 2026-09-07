@@ -810,14 +810,6 @@ export const SIN_CITAR = [
       "(contexto mínimo, VT-AI-PRIV-001). Un filtro sobre una recuperación que no existe " +
       "sería teatro; el día que haya índice, el filtro va DELANTE.",
   },
-  {
-    id: "VT-SEC-IR-001",
-    estado: "no está",
-    motivo:
-      "Registrar incidentes de seguridad con alcance, impacto, acciones y cierre. No " +
-      "existe registro de incidentes: `audit_event` y `auth_event` registran hechos del " +
-      "producto, no incidentes. Es un proceso con su tabla, y hoy no hay ni una ni otro.",
-  },
 
   {
     id: "VT-M01-RF-007",
