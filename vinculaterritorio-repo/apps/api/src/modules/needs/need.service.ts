@@ -8,6 +8,7 @@
  *  - original_text y visibility no se tocan por guardado ordinario (VT-AI-01-001, VT-SEC-VIS-001).
  *  - audit_event.detail: solo IDs/códigos — nunca texto libre (data/privacidad.md §2.2).
  */
+import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
@@ -60,48 +61,19 @@ const mandado = (input: object, clave: string): boolean =>
  *
  * Añadir una clave aquí es una decisión revisable en el PR; añadirla en la llamada, no.
  */
-const CLAVES_DE_DETALLE = new Set([
-  "subjectId",
-  "needId",
-  "challengeId",
-  "membershipId",
-  "organizationId",
-  "suggestionId",
-  "disposition",
-  "outcomeCode",
-  "reason",
-  // Linaje de IA: qué proveedor y qué modelo produjeron una sugerencia (B2 §54
-  // pide esa trazabilidad para embeddings; vale igual para una sugerencia aplicada).
-  "provider",
-  "model",
-  // Y QUÉ agente. Desde VT-M12-RF-003 hay catálogo (`ai_agent`, migración 0024)
-  // y el proveedor ya no basta para saber qué produjo la sugerencia: dos agentes
-  // distintos pueden correr sobre el mismo modelo con prompts distintos. Es un
-  // código estable de ANX-09 —'AI-01'..'AI-11'—, nunca texto libre, así que pasa
-  // el filtro de VALOR_SEGURO igual que los demás.
-  "agentCode",
-]);
-
-/** Identificador o código estable: sin espacios, sin arroba, corto. */
-const VALOR_SEGURO = /^[A-Za-z0-9_.:-]{1,64}$/;
-
-function validarDetalle(detalle: Record<string, unknown>): void {
-  for (const [clave, valor] of Object.entries(detalle)) {
-    if (!CLAVES_DE_DETALLE.has(clave)) {
-      throw new DomainError(
-        ErrorCodes.VALIDATION_FAILED,
-        `La auditoría no admite el campo "${clave}".`,
-      );
-    }
-    if (valor === null || typeof valor === "boolean") continue;
-    if (typeof valor !== "string" || !VALOR_SEGURO.test(valor)) {
-      throw new DomainError(
-        ErrorCodes.VALIDATION_FAILED,
-        `El valor de "${clave}" no es un identificador ni un código estable.`,
-      );
-    }
-  }
-}
+/*
+ * La lista blanca de CLAVES que vivía aquí se retiró el 07-09-2026.
+ *
+ * Tenía diecisiete nombres de campo y sólo la aplicaba este módulo; los otros
+ * dos caminos a la bitácora hacían un INSERT crudo. Y no la adoptaron por un
+ * motivo concreto: adoptarla los habría roto, porque `rowCount`, `format`,
+ * `from`, `to`, `code`, `label`, `sizeBytes` y una docena más se escriben hoy
+ * y ninguno estaba en la lista.
+ *
+ * Una lista que nadie puede usar no es un control. Lo que sí se sostiene en los
+ * doce módulos —y es lo que el motor comprueba— es la forma del VALOR, y eso
+ * vive ahora en `bitacora/detalle.ts`, aplicado en las tres puertas.
+ */
 
 /**
  * Registra un evento de negocio. `detalle` admite sólo identificadores y códigos

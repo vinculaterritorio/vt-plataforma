@@ -9,6 +9,7 @@
  * (VT-SEC-VIS-001)», ese futuro es la migración 0036 y la mitad de abajo de este
  * archivo.
  */
+import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type ChallengeDraftInput } from "@vt/contracts";
@@ -224,14 +225,23 @@ const exigirDesafio = async (t: Tx, id: string): Promise<Row> => {
   return fila!;
 };
 
-const anotar = (
+/**
+ * Exportada a propósito, y sólo por esto: es una de las TRES puertas a la
+ * bitácora, y una puerta que no se puede llamar desde una prueba es una puerta
+ * cuyo control nadie comprueba. El 07-09-2026 se midió que saboteando la
+ * comprobación aquí la suite entera seguía en verde.
+ */
+export const anotar = (
   t: Tx,
   ctx: RequestContext,
   eventType: string,
   subjectId: string,
   detail: Record<string, unknown>,
-) =>
-  t.query(
+) => {
+  // La tercera puerta a la bitácora. Hasta el 07-09-2026 era un INSERT crudo sin
+  // comprobar nada, y por aquí entró todo el ciclo de vida del desafío.
+  validarDetalle(detail);
+  return t.query(
     `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type,
                               subject_id, performed_by_ai, detail, correlation_id)
      VALUES ($1, $2, $3, 'challenge', $4, false, $5::jsonb, $6)`,
@@ -244,6 +254,7 @@ const anotar = (
       ctx.correlationId,
     ],
   );
+};
 
 /**
  * El ESTADO ANTERIOR — VT-BPM-002 (P0), el quinto de los cinco.

@@ -7,6 +7,7 @@
  * libre, títulos, emails ni displayName. El wire tampoco lleva actorDisplayName
  * (CB2-7): AuditEvent lo declara nullable y aquí se omite.
  */
+import { validarDetalle } from "../../bitacora/detalle";
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 
@@ -36,6 +37,10 @@ export const registrarEvento = async (
   ev: AuditEventInput,
 ): Promise<void> =>
   withTenantContext(tx, ctx, async (t) => {
+    // El contrato de `detail`, comprobado ANTES de llegar al motor. Hasta el
+    // 07-09-2026 esta puerta no comprobaba nada: era un INSERT crudo, y por aquí
+    // pasa la inmensa mayoría de lo que se escribe.
+    validarDetalle({ subjectId: ev.subjectId, ...(ev.detail ?? {}) });
     await t.query(
       `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
