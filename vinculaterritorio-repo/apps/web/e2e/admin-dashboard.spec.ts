@@ -15,7 +15,7 @@ test.describe('Admin Dashboard', () => {
   });
 
   test('debería redirigir a login si no estoy autenticado', async ({ page }) => {
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE_URL}/admin/dashboard`, { waitUntil: 'networkidle' });
 
     // Middleware debe redirigir a /login
     expect(page.url()).toContain('/login');
@@ -35,7 +35,7 @@ test.describe('Admin Dashboard', () => {
       },
     ]);
 
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'networkidle',
     });
 
@@ -63,7 +63,7 @@ test.describe('Admin Dashboard', () => {
     // Para E2E local, esto requeriría un usuario admin seedeado en la BD
 
     // Por ahora, verificamos la estructura esperada
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -78,7 +78,7 @@ test.describe('Admin Dashboard', () => {
     // Este test se ejecutaría con un usuario admin válido
     // Aquí verificamos la estructura HTML esperada
 
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -93,7 +93,7 @@ test.describe('Admin Dashboard', () => {
   });
 
   test('debería aplicar filtros de membresías', async ({ page }) => {
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -109,7 +109,7 @@ test.describe('Admin Dashboard', () => {
   });
 
   test('debería limpiar filtros correctamente', async ({ page }) => {
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -163,7 +163,7 @@ test.describe('Admin Dashboard', () => {
       });
     });
 
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'networkidle',
     });
 
@@ -187,7 +187,7 @@ test.describe('Admin Dashboard', () => {
       });
     });
 
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'networkidle',
     });
 
@@ -199,7 +199,7 @@ test.describe('Admin Dashboard', () => {
   });
 
   test('debería ser completamente navegable por teclado', async ({ page }) => {
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -219,7 +219,7 @@ test.describe('Admin Dashboard', () => {
     // Viewport móvil
     await page.setViewportSize({ width: 390, height: 844 });
 
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -254,7 +254,7 @@ test.describe('Admin Dashboard', () => {
       });
     });
 
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'networkidle',
     });
 
@@ -264,7 +264,7 @@ test.describe('Admin Dashboard', () => {
   });
 
   test('debería cumplir con WCAG AA en contraste de colores', async ({ page }) => {
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'networkidle',
     });
 
@@ -327,7 +327,7 @@ test.describe('Admin Dashboard', () => {
       });
     });
 
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'networkidle',
     });
 
@@ -363,7 +363,7 @@ test.describe('Admin Dashboard', () => {
       });
     });
 
-    await page.goto(`${BASE_URL}/(protected)/admin/dashboard`, {
+    await page.goto(`${BASE_URL}/admin/dashboard`, {
       waitUntil: 'networkidle',
     });
 

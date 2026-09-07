@@ -54,7 +54,7 @@ test.describe("Módulo A: Súper Admin (C-16) + GD-1a: Documentos", () => {
   test("2. Admin: Personas → Deshabilitar usuario → PG check", async () => {
     // Prerequisito: estar logueado como admin
     // Ir a /admin/users
-    await page.goto(`${BASE_URL}/(protected)/admin/users`);
+    await page.goto(`${BASE_URL}/admin/users`);
 
     // Esperar lista de personas
     const personList = page.locator("table, [role='table']");
@@ -101,7 +101,7 @@ test.describe("Módulo A: Súper Admin (C-16) + GD-1a: Documentos", () => {
   });
 
   test("3. Admin: Plataforma → Crear org → Act-as", async () => {
-    await page.goto(`${BASE_URL}/(protected)/admin`);
+    await page.goto(`${BASE_URL}/admin`);
 
     // Esperar formulario de creación de org
     const legalNameInput = page.locator(
@@ -148,7 +148,7 @@ test.describe("Módulo A: Súper Admin (C-16) + GD-1a: Documentos", () => {
 
   test("4. Crear need → Adjuntar documento → Listar → Descargar", async () => {
     // Ir a crear necesidad
-    await page.goto(`${BASE_URL}/(protected)/needs/new`);
+    await page.goto(`${BASE_URL}/needs/new`);
 
     // Llenar formulario
     const titleInput = page.locator("input[id*='title'], input[placeholder*='título']");
@@ -170,7 +170,7 @@ test.describe("Módulo A: Súper Admin (C-16) + GD-1a: Documentos", () => {
 
     // Ir al detalle (si no estamos ya)
     if (!page.url().includes(`/needs/${needId}`)) {
-      await page.goto(`${BASE_URL}/(protected)/needs/${needId}`);
+      await page.goto(`${BASE_URL}/needs/${needId}`);
     }
 
     // Adjuntar documento
@@ -236,7 +236,7 @@ test.describe("Módulo A: Súper Admin (C-16) + GD-1a: Documentos", () => {
 
   test("6. Menú condicional: Personas/Plataforma solo si platformAdmin", async () => {
     // Sin admin: menú no muestra Personas/Plataforma
-    await page.goto(`${BASE_URL}/(protected)`);
+    await page.goto(`${BASE_URL}/dashboard`);
 
     const personasLink = page.locator("a, [role='link']").filter({
       hasText: /Personas/i,
