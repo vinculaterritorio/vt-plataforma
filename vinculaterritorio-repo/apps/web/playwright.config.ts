@@ -30,6 +30,7 @@ export default defineConfig({
     "**/m03-ciclo.spec.ts",
     "**/m01-unidades.spec.ts",
     "**/m01-sustitucion.spec.ts",
+    "**/bandeja.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

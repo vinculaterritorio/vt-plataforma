@@ -362,33 +362,6 @@ export const SIN_CITAR = [
 
   /* ─── Experiencia de uso (familia UX) ──────────────────────────────────── */
   {
-    id: "VT-UX-WQ-001",
-    estado: "a medias",
-    motivo:
-      "«Bandeja de trabajo con pendientes y próxima acción». Misma carencia que " +
-      "VT-CORE-RF-001 y se cierra con ella: la pantalla «Mi trabajo» existe y no trae " +
-      "ni pendientes ni próxima acción. Los plazos ya están en el modelo, así que es " +
-      "agregación de lo que hay.",
-  },
-  {
-    id: "VT-UX-NEXT-001",
-    estado: "a medias",
-    motivo:
-      "«Mostrar estado actual y siguiente acción en procesos relevantes». El estado SÍ " +
-      "se muestra, con etiqueta legible. La siguiente acción está IMPLÍCITA —qué botones " +
-      "quedan habilitados— y no escrita. Medido: ni «siguiente» ni «próxima» aparecen en " +
-      "el componente del ciclo del desafío, que es el proceso más largo del producto.",
-  },
-  {
-    id: "VT-UX-STATE-001",
-    estado: "a medias",
-    motivo:
-      "«Presentar estados comprensibles, motivo y siguiente paso». Dos de tres: " +
-      "`services/labels.ts` traduce cada estado y cada tipo de evento a lenguaje de " +
-      "persona, y el motivo se muestra donde existe (el cierre de un desafío lo exige de " +
-      "diez caracteres). El siguiente paso, no: ver VT-UX-NEXT-001.",
-  },
-  {
     id: "VT-UX-FRM-001",
     estado: "no está",
     motivo:
@@ -643,16 +616,6 @@ export const SIN_CITAR = [
   },
 
   /* ─── Transversales (familia CORE) ────────────────────────────────────── */
-  {
-    id: "VT-CORE-RF-001",
-    estado: "a medias",
-    motivo:
-      "«Bandeja de trabajo con pendientes, decisiones, plazos y atrasos». Hay pantalla " +
-      "de inicio —«Mi trabajo»— y no tiene ninguna de las cuatro cosas: medido, ni " +
-      "«pendiente», ni «plazo», ni «atraso» aparecen en ella. Los plazos existen en el " +
-      "modelo (`project.deadline`, `milestone`, `funding_call`), así que la bandeja " +
-      "es agregación de lo que ya hay, no modelo nuevo.",
-  },
   {
     id: "VT-CORE-RF-002",
     estado: "no está",

@@ -3100,3 +3100,88 @@ Linux, así que sellar el disco pondría la puerta roja en todos los PR legítim
   el día que haya más de un entorno vivo.
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, trigésimo tercera parte — la bandeja de trabajo
+
+Cuatro requisitos, la misma carencia contada desde cuatro sitios:
+`VT-CORE-RF-001` («bandeja con pendientes, decisiones, plazos y atrasos»),
+`VT-UX-WQ-001` («pendientes y próxima acción»), `VT-UX-NEXT-001` («estado actual
+y siguiente acción») y `VT-UX-STATE-001` («estados comprensibles, motivo y
+siguiente paso»).
+
+**Medido antes de tocar nada:** la pantalla de inicio se llama «Mi trabajo» y no
+traía ni la palabra «pendiente», ni «plazo», ni «atraso». Y la siguiente acción
+existía sólo de forma **implícita** —qué botones quedaban habilitados—, que es la
+peor forma de existir: obliga a cada persona a deducir de la interfaz lo que el
+sistema ya sabe.
+
+    270 citados (+5) · 97 declaradas (-5) · 0 sin trazar · P0: 122/156
+
+## Cada módulo dice qué está pendiente de SUS objetos
+
+«Qué falta hacer con esto» es una pregunta de dominio, y la respuesta sale de las
+reglas del módulo dueño. Un servicio central que las dedujera sería una copia de
+las reglas de cuatro módulos y **se quedaría vieja el día que una cambie, sin
+avisar**. El controlador sólo compone, calcula la urgencia contra el reloj y
+ordena; ninguna regla de negocio vive ahí.
+
+Y por eso la forma compartida vive **fuera** de `modules/`: si estuviera dentro,
+cada módulo tendría que importarla del interior de otro y `check-boundaries.mjs`
+pondría la puerta roja, con razón. Los módulos devuelven objetos con esa forma y
+TypeScript la comprueba en el controlador: la forma se cumple sin crear una
+dependencia, que es lo que ADR-001 persigue.
+
+## Dos decisiones, escritas donde se toman
+
+**Hoy cuenta como atrasado.** Un plazo que vence hoy ya no da margen para nada, y
+llamarlo «por vencer» lo escondería entre los que sí lo dan.
+
+**Lo que tiene fecha manda sobre lo que no**, aunque no urja: si se mezclaran, un
+desafío por revisar taparía un proyecto que vence en tres semanas.
+
+## Lo que la bandeja NO trae, y por qué
+
+Cuatro tipos: desafíos por revisar o devueltos, proyectos con plazo, acuerdos de
+reunión abiertos con fecha y convenios vigentes que caducan. Es lo que HOY tiene
+fecha o estado de espera en el modelo.
+
+No trae prácticas, formación, indicadores ni financiamiento, **y no por olvido**:
+ninguno de esos tiene hoy un estado que signifique «alguien tiene que hacer algo
+con esto». Añadirlos exigiría inventar ese estado, y una bandeja con pendientes
+inventados es peor que una bandeja corta: **enseña a ignorarla**.
+
+Y es la bandeja de la ORGANIZACIÓN, no de la persona: repartir por persona exige
+una asignación que hoy sólo existe en los acuerdos de reunión. Dicho para que no
+se confunda con un descuido.
+
+## En la pantalla
+
+La urgencia va **escrita** —«Atrasado», «Por vencer»— además de en color: un
+semáforo sin palabra deja fuera a quien no distingue rojo de ámbar, y el
+contraste se comprueba en la puerta justamente porque el color no puede ser el
+único portador de un significado (WCAG 2.2 §1.4.1).
+
+Y «no hay nada pendiente» se dice con palabras, porque una lista en blanco se lee
+como «esto no cargó», y alguien se iría tranquilo con trabajo atrasado encima.
+
+## Sabotaje
+
+    hoy deja de contar como atrasado          -> 2 pruebas en rojo
+    el resumen se cuenta aparte de la lista   -> 1 prueba en rojo
+    un proyecto cerrado vuelve a la bandeja   -> 1 prueba en rojo
+    restaurado                                -> 15 de 15, y 2 de navegador
+
+## Dos defectos míos, los dos sólo visibles ejecutando
+
+**`String(fecha).slice(0, 10)` sobre una columna `date`** da «Wed Sep 09», que
+`new Date` reinterpreta como el año 2001: un proyecto que vencía en tres días
+salía **atrasado**. Y la alternativa fácil tampoco valía: `toISOString()` habría
+restado un día entero en UTC-3, porque una columna `date` llega a medianoche
+LOCAL. Se leen las partes locales, que es lo que la fecha significa.
+
+**`entrarComo` recibe el contexto del navegador, no la página.** La cookie vive
+en el contexto; pasarle la página falla con «addCookies is not a function».
+
+Puerta entera en verde, código de salida real 0.

@@ -15,6 +15,7 @@
  * cerró—, mientras que un convenio vencido puede prorrogarse mañana y volver a
  * estar vigente. Un estado que puede desandarse no se guarda.
  */
+import { comoDia } from "../../bandeja/pendiente";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -579,3 +580,31 @@ export const porVencer = async (
     ),
   );
 };
+
+/**
+ * Convenios vigentes que caducan — VT-CORE-RF-001.
+ *
+ * Un convenio no se «hace»: se renueva o se deja morir, y las dos cosas hay que
+ * decidirlas ANTES de la fecha. Por eso entra en la bandeja mientras está
+ * vigente y con fecha de fin, y no cuando ya venció: entonces ya no hay decisión
+ * que tomar, hay un hecho.
+ */
+export const pendientes = async (tx: Tx, ctx: RequestContext) =>
+  withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `SELECT id, title, status, valid_until
+           FROM agreement
+          WHERE status = 'vigente' AND valid_until IS NOT NULL
+          ORDER BY valid_until ASC`,
+      ),
+    );
+    return filas.map((f) => ({
+      tipo: "agreement",
+      id: String(f.id),
+      titulo: String(f.title),
+      estado: String(f.status),
+      siguienteAccion: "Decidir si se renueva antes de que venza, o dejar escrito que no se renueva.",
+      plazo: comoDia(f.valid_until),
+    }));
+  });

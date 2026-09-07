@@ -19,6 +19,7 @@
  *    lo impone** —su FK sólo exige que la membresía exista— porque el conjunto
  *    permitido es variable. Vive aquí, con prueba propia por los dos lados.
  */
+import { comoDia } from "../../bandeja/pendiente";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -805,4 +806,33 @@ export const listarCandidatos = async (
         [permitidas],
       ),
     );
+  });
+
+/**
+ * Lo que falta hacer con un proyecto — VT-CORE-RF-001 y VT-UX-NEXT-001.
+ *
+ * Aquí sí hay fecha: `deadline`. Un proyecto cerrado no es un pendiente aunque
+ * su plazo haya pasado —ya terminó— y por eso el filtro mira `closed_at` y no
+ * sólo el estado: los ocho estados del documento institucional incluyen
+ * 'evaluacion', que es POSTERIOR al cierre.
+ */
+export const pendientes = async (tx: Tx, ctx: RequestContext) =>
+  withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `SELECT id, title, status, deadline
+           FROM project
+          WHERE closed_at IS NULL AND deadline IS NOT NULL
+          ORDER BY deadline ASC`,
+      ),
+    );
+    return filas.map((f) => ({
+      tipo: "project",
+      id: String(f.id),
+      titulo: String(f.title),
+      estado: String(f.status),
+      siguienteAccion:
+        "Avanzar el proyecto o cerrarlo con su nota: un plazo que pasa sin cierre deja el trabajo sin resultado escrito.",
+      plazo: comoDia(f.deadline),
+    }));
   });

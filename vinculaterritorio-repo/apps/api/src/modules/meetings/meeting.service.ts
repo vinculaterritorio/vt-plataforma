@@ -23,6 +23,7 @@
  * ESCRIBE porque ya lo sabía, no uno que el sistema le entrega. Esa es toda la
  * diferencia, y es la razón de que el campo exista.
  */
+import { comoDia } from "../../bandeja/pendiente";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -569,4 +570,31 @@ export const listarActas = async (
         [meetingId],
       ),
     );
+  });
+
+/**
+ * Acuerdos de reunión abiertos con fecha — VT-CORE-RF-001.
+ *
+ * Es el pendiente más literal del producto: alguien se comprometió a algo, con
+ * fecha, y consta por escrito. La descripción del acuerdo ES el título, porque
+ * un acuerdo no tiene otro nombre.
+ */
+export const pendientes = async (tx: Tx, ctx: RequestContext) =>
+  withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `SELECT id, description, status, due_on
+           FROM meeting_agreement
+          WHERE status = 'abierto' AND due_on IS NOT NULL
+          ORDER BY due_on ASC`,
+      ),
+    );
+    return filas.map((f) => ({
+      tipo: "meeting_agreement",
+      id: String(f.id),
+      titulo: String(f.description),
+      estado: String(f.status),
+      siguienteAccion: "Cerrar el acuerdo con su nota de cumplimiento, o reprogramarlo con fecha nueva.",
+      plazo: comoDia(f.due_on),
+    }));
   });

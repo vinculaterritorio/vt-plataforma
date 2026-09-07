@@ -102,10 +102,15 @@ import { AppModule } from "./app.module";
  *         una sonda no trae cookie, y separadas porque un 'no' en la primera
  *         reinicia el proceso y en la segunda sólo lo saca del tráfico.
  *
+ *   129 · 06-09-2026: +1 con la bandeja de trabajo, `GET /work-queue`
+ *         —VT-CORE-RF-001 y los tres requisitos de UX que la nombran—. Una sola
+ *         ruta: la bandeja compone lo que dice cada módulo sobre sus objetos, no
+ *         abre una consulta nueva por tipo.
+ *
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 128;
+const DISTANCIA_MAXIMA = 129;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

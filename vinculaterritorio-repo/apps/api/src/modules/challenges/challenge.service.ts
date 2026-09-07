@@ -528,3 +528,39 @@ export const desclasificar = async (
       return rows(await t.query(CONSULTA_CLASIFICACION, [id]));
     }),
   );
+
+/**
+ * Lo que falta hacer con un desafío — VT-CORE-RF-001 y VT-UX-NEXT-001.
+ *
+ * Vive aquí y no en la bandeja porque «qué falta» es una pregunta de dominio: la
+ * respuesta sale del ciclo de vida que este módulo impone, y cambia el día que
+ * el ciclo cambie. Un servicio central que lo dedujera sería una copia de estas
+ * reglas, y se quedaría vieja sin avisar.
+ *
+ * Dos situaciones, y ninguna tiene fecha límite en el modelo: el ciclo del
+ * desafío no la tiene. Se dice así —`plazo: null`— en vez de inventarse una a
+ * partir de `updated_at`, que sería un plazo que nadie acordó.
+ */
+export const pendientes = async (tx: Tx, ctx: RequestContext) =>
+  withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `SELECT id, title, status, info_request
+           FROM challenge
+          WHERE status = 'submitted'
+             OR (status = 'draft' AND info_request IS NOT NULL)
+          ORDER BY updated_at ASC`,
+      ),
+    );
+    return filas.map((f) => ({
+      tipo: "challenge",
+      id: String(f.id),
+      titulo: String(f.title),
+      estado: String(f.status),
+      siguienteAccion:
+        f.status === "submitted"
+          ? "Revisar la admisibilidad. La revisa otra persona: quien registró el desafío no puede admitirlo."
+          : "Responder los antecedentes que se pidieron y volver a enviarlo a revisión.",
+      plazo: null,
+    }));
+  });

@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@vt/ui';
 import { NeedsList } from '@/components/NeedsList';
+import { WorkQueue } from '@/components/WorkQueue';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
@@ -132,6 +133,13 @@ export default function HomePage() {
           </Link>
         </div>
       )}
+
+      {/*
+        * VT-CORE-RF-001 y VT-UX-WQ-001: la bandeja va ARRIBA de los borradores.
+        * Lo que ya tiene plazo pesa más que lo que todavía no ha empezado, y una
+        * bandeja debajo de una lista larga es una bandeja que nadie mira.
+        */}
+      <WorkQueue />
 
       <NeedsList status="draft" canRegister={registra} />
     </div>
