@@ -1,0 +1,250 @@
+/**
+ * R-2 — mantenedor de membresías: tests HTTP reales (Nest efímera + fetch,
+ * patrón app.test.ts; cero expect(true)). Corpus C1 Ñuble/Biobío (roles.md §3).
+ *
+ * LIMPIEZA: la membresía creada por el test (Carla ×
+ * representante_empresarial × UnACh) se ELIMINA en afterAll como vt_migrator
+ * (membership NO tiene RLS ni FK entrante desde audit_event) para que la suite
+ * sea re-ejecutable — el runtime jamás borra membresías (0005: sin DELETE).
+ * Los audit_event Membership* que el test genera se QUEDAN: la auditoría es
+ * append-only por diseño (VT-SEC-AUD-001) y no se limpia evidencia.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
+import { SessionService, closePool, withTx, withTenantContext } from "@vt/auth";
+import { AppModule } from "./app.module";
+import {
+  ORG_UNACH,
+  ORG_AGRICOLA_LAS_VEGAS,
+  MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  MARIA_VT_IDENTITY,
+  RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
+} from "./mocks/mock-corpus";
+
+describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let sessionService: SessionService;
+  /** id de la membresía creada por el test — se limpia en afterAll. */
+  let createdMembershipId: string | undefined;
+
+  const SID_MARIA = "aaaa1111-2222-4333-8444-555555550001";
+  const SID_RODRIGO = "aaaa1111-2222-4333-8444-555555550002";
+  const SID_CARLA = "aaaa1111-2222-4333-8444-555555550003";
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await app.listen(0);
+    const address = app.getHttpServer().address() as { port: number };
+    baseUrl = `http://127.0.0.1:${address.port}`;
+    sessionService = app.get(SessionService);
+
+    // María con contexto UnACh (gestor_institucional → administra, PROPUESTA R-2).
+    await sessionService.registerFixture(SID_MARIA, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+      role: "gestor_institucional",
+    });
+    // Rodrigo con contexto Agrícola (representante_empresarial → NO administra).
+    await sessionService.registerFixture(SID_RODRIGO, {
+      identityId: RODRIGO_VT_IDENTITY,
+      displayName: "Rodrigo Pérez",
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+      role: "representante_empresarial",
+    });
+    // Carla sin contexto: solo para listar SUS contextos activables.
+    await sessionService.registerFixture(SID_CARLA, {
+      identityId: CARLA_VT_IDENTITY,
+      displayName: "Carla Muñoz",
+    });
+  });
+
+  afterAll(async () => {
+    // Limpieza declarada: DELETE como vt_migrator (fuera del runtime; los
+    // audit_event permanecen — append-only). Hace la suite re-ejecutable.
+    if (createdMembershipId) {
+      const migrator = new Pool({
+        connectionString: process.env.DATABASE_MIGRATION_URL,
+        max: 1,
+      });
+      try {
+        await migrator.query(`DELETE FROM membership WHERE id = $1`, [createdMembershipId]);
+      } finally {
+        await migrator.end();
+      }
+    }
+    await app.close();
+    await closePool();
+  });
+
+  const post = (path: string, sid: string, body?: unknown) =>
+    fetch(`${baseUrl}/api/v1${path}`, {
+      method: "POST",
+      headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+  const get = (path: string, sid: string) =>
+    fetch(`${baseUrl}/api/v1${path}`, { headers: { cookie: `vt_sid=${sid}` } });
+
+  it("(1) representante_empresarial → GET /admin/memberships 403 VT_AUTH_FORBIDDEN sin PII", async () => {
+    const res = await get("/admin/memberships", SID_RODRIGO);
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as any;
+    expect(body.error.code).toBe("VT_AUTH_FORBIDDEN");
+    expect(body.error.message).toBe("Tu rol no permite administrar membresías.");
+    // Sin PII ni internals en el error.
+    expect(JSON.stringify(body)).not.toMatch(/Rodrigo|Pérez|@|membership_id|SELECT/i);
+  });
+
+  it("(2) María contexto UnACh → GET 200 con su propia fila (shape del contrato)", async () => {
+    const res = await get("/admin/memberships", SID_MARIA);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any[];
+    expect(Array.isArray(body)).toBe(true);
+    const own = body.find((m) => m.membershipId === MEMBERSHIP_MARIA_UNACH);
+    expect(own).toBeTruthy();
+    expect(own.fullName).toBe("María Fuentes");
+    expect(own.role).toBe("gestor_institucional");
+    expect(own.status).toBe("active");
+    expect(own.personId).toBe("00000000-0000-4000-8000-000000000021");
+    expect(own.validFrom).toBeTruthy();
+    // Aislamiento: NINGUNA membresía de otra org (Rodrigo/Agrícola) se filtra.
+    expect(body.map((m) => m.membershipId)).not.toContain(MEMBERSHIP_RODRIGO_AGRICOLA);
+  });
+
+  it("(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG", async () => {
+    const res = await post("/admin/memberships", SID_MARIA, {
+      vtIdentityId: CARLA_VT_IDENTITY,
+      role: "representante_empresarial",
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as any;
+    createdMembershipId = body.membershipId;
+    expect(body.fullName).toBe("Carla Muñoz");
+    expect(body.role).toBe("representante_empresarial");
+    expect(body.status).toBe("active");
+
+    // Evidencia en PG (SELECT bajo tenant UnACh — audit_event tiene RLS).
+    const events = await withTx((tx) =>
+      withTenantContext(
+        tx,
+        { organizationId: ORG_UNACH } as any,
+        async (t) =>
+          (await t.query(
+            `SELECT event_type, subject_type, detail FROM audit_event
+              WHERE subject_type = 'membership' AND subject_id = $1
+              ORDER BY id ASC`,
+            [createdMembershipId],
+          )) as any[],
+      ),
+    );
+    expect(events.length).toBe(1);
+    expect(events[0].event_type).toBe("MembershipCreated");
+    expect(events[0].detail.membershipId).toBe(createdMembershipId);
+    expect(events[0].detail.organizationId).toBe(ORG_UNACH);
+    expect(events[0].detail.targetIdentityId).toBe(CARLA_VT_IDENTITY);
+    // detail SOLO IDs: sin nombres, emails ni texto libre (privacidad.md §2.2).
+    expect(JSON.stringify(events[0].detail)).not.toMatch(/Carla|Muñoz|@/);
+
+    // Ahora Carla VE el contexto UnACh como activable.
+    const ctxRes = await get("/contexts", SID_CARLA);
+    expect(ctxRes.status).toBe(200);
+    const ctxs = (await ctxRes.json()) as any[];
+    expect(ctxs.map((c) => c.membershipId)).toContain(createdMembershipId);
+  });
+
+  it("(3b) POST repetido con la activa existente → 409 VT_CONFLICT", async () => {
+    const res = await post("/admin/memberships", SID_MARIA, {
+      vtIdentityId: CARLA_VT_IDENTITY,
+      role: "representante_empresarial",
+    });
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as any;
+    expect(body.error.code).toBe("VT_CONFLICT");
+  });
+
+  it("(4) revoke de esa membresía → 200 + MembershipRevoked + desaparece de /contexts de Carla", async () => {
+    const res = await post(`/admin/memberships/${createdMembershipId}/actions/revoke`, SID_MARIA);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.status).toBe("revoked");
+
+    const events = await withTx((tx) =>
+      withTenantContext(
+        tx,
+        { organizationId: ORG_UNACH } as any,
+        async (t) =>
+          (await t.query(
+            `SELECT event_type FROM audit_event
+              WHERE subject_type = 'membership' AND subject_id = $1 ORDER BY id ASC`,
+            [createdMembershipId],
+          )) as any[],
+      ),
+    );
+    expect(events.map((e: any) => e.event_type)).toEqual([
+      "MembershipCreated",
+      "MembershipRevoked",
+    ]);
+
+    // Revocada → ya NO aparece en los contextos activables de Carla.
+    const ctxRes = await get("/contexts", SID_CARLA);
+    expect(ctxRes.status).toBe(200);
+    const ctxs = (await ctxRes.json()) as any[];
+    expect(ctxs.map((c) => c.membershipId)).not.toContain(createdMembershipId);
+    // Pero SÍ sigue visible (status=revoked) en el mantenedor de María.
+    const adminList = (await (await get("/admin/memberships", SID_MARIA)).json()) as any[];
+    const row = adminList.find((m) => m.membershipId === createdMembershipId);
+    expect(row?.status).toBe("revoked");
+  });
+
+  it("(5) revocar la PROPIA membresía del contexto activo → 409 VT_CONFLICT", async () => {
+    const res = await post(`/admin/memberships/${MEMBERSHIP_MARIA_UNACH}/actions/revoke`, SID_MARIA);
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as any;
+    expect(body.error.code).toBe("VT_CONFLICT");
+    // La membresía sigue activa en PG (el 409 no mutó nada).
+    const adminList = (await (await get("/admin/memberships", SID_MARIA)).json()) as any[];
+    expect(adminList.find((m) => m.membershipId === MEMBERSHIP_MARIA_UNACH)?.status).toBe("active");
+  });
+
+  it("(6) membresía de OTRA organización por id → 404 indistinguible", async () => {
+    const res = await post(
+      `/admin/memberships/${MEMBERSHIP_RODRIGO_AGRICOLA}/actions/revoke`,
+      SID_MARIA,
+    );
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as any;
+    expect(body.error.code).toBe("VT_NOT_FOUND");
+    // Mismo mensaje que un id inexistente: no se revela que la membresía existe.
+    const ghost = await post(
+      `/admin/memberships/00000000-0000-4000-8000-0000000000ff/actions/revoke`,
+      SID_MARIA,
+    );
+    expect(ghost.status).toBe(404);
+    expect(((await ghost.json()) as any).error.message).toBe(body.error.message);
+  });
+
+  it("(extra) GET /admin/persons: sin q → 400; q='car' → Carla con vtIdentityId (PROPUESTA CB3-2)", async () => {
+    const noQ = await get("/admin/persons", SID_MARIA);
+    expect(noQ.status).toBe(400);
+    expect(((await noQ.json()) as any).error.code).toBe("VT_VALIDATION_FAILED");
+
+    const res = await get("/admin/persons?q=car", SID_MARIA);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any[];
+    expect(body.length).toBeLessThanOrEqual(10);
+    const carla = body.find((p) => p.vtIdentityId === CARLA_VT_IDENTITY);
+    expect(carla?.fullName).toBe("Carla Muñoz");
+  });
+});

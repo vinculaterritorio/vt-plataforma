@@ -1,0 +1,247 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "F:\\Code\\VT\\vinculaterritorio-repo\\apps\\web\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "--config",
+      "playwright.release.config.ts"
+    ],
+    "configFile": "F:\\Code\\VT\\vinculaterritorio-repo\\apps\\web\\playwright.release.config.ts",
+    "rootDir": "F:/Code/VT/vinculaterritorio-repo/apps/web/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "F:/Code/VT/gobernanza/evidencia/release-20260906/browser",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "F:/Code/VT/vinculaterritorio-repo/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/release-real.spec.ts"
+        ],
+        "timeout": 90000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "../../../gobernanza/evidencia/release-20260906/browser-results.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "release-real.spec.ts",
+      "file": "release-real.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "callback error is actionable; unauthenticated real session is VT_AUTH_REQUIRED",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4474,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-07T01:15:43.966Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "real-http-requests",
+                      "contentType": "application/json",
+                      "body": "WwogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogNDAxCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL3Nlc3Npb24iLAogICAgInN0YXR1cyI6IDQwMQogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9hdXRoL2xvZ2luIiwKICAgICJzdGF0dXMiOiAzMDIKICB9Cl0="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "073eebcf5f7559b7e989-86b6336f3dc4fad9ca70",
+          "file": "release-real.spec.ts",
+          "line": 34,
+          "column": 5
+        },
+        {
+          "title": "industry DB session → context → create/edit/private draft → challenge conversion",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 16901,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-07T01:15:49.050Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "real-http-requests",
+                      "contentType": "application/json",
+                      "body": "WwogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL3Nlc3Npb24iLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9zZXNzaW9uIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL2NvbnRleHRzIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvY29udGV4dHMiLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJQT1NUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvY29udGV4dHMvYWN0aW9ucy9hY3RpdmF0ZSIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIlBPU1QiLAogICAgInBhdGgiOiAiL2FwaS92MS9uZWVkcyIsCiAgICAic3RhdHVzIjogMjAxCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL25lZWRzLzZmNDQwOTNhLWJiZjgtNDk1YS05ODM3LWE1ZGYxN2Q4OWUxYiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL25lZWRzLzZmNDQwOTNhLWJiZjgtNDk1YS05ODM3LWE1ZGYxN2Q4OWUxYiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL2F1ZGl0L25lZWQvNmY0NDA5M2EtYmJmOC00OTVhLTk4MzctYTVkZjE3ZDg5ZTFiIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvYXVkaXQvbmVlZC82ZjQ0MDkzYS1iYmY4LTQ5NWEtOTgzNy1hNWRmMTdkODllMWIiLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9uZWVkcy82ZjQ0MDkzYS1iYmY4LTQ5NWEtOTgzNy1hNWRmMTdkODllMWIvZG9jdW1lbnRzIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvbmVlZHMvNmY0NDA5M2EtYmJmOC00OTVhLTk4MzctYTVkZjE3ZDg5ZTFiL2RvY3VtZW50cyIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIlBBVENIIiwKICAgICJwYXRoIjogIi9hcGkvdjEvbmVlZHMvNmY0NDA5M2EtYmJmOC00OTVhLTk4MzctYTVkZjE3ZDg5ZTFiIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvbmVlZHMvNmY0NDA5M2EtYmJmOC00OTVhLTk4MzctYTVkZjE3ZDg5ZTFiIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvYXVkaXQvbmVlZC82ZjQ0MDkzYS1iYmY4LTQ5NWEtOTgzNy1hNWRmMTdkODllMWIiLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9uZWVkcy82ZjQ0MDkzYS1iYmY4LTQ5NWEtOTgzNy1hNWRmMTdkODllMWIvZG9jdW1lbnRzIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiUE9TVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL25lZWRzLzZmNDQwOTNhLWJiZjgtNDk1YS05ODM3LWE1ZGYxN2Q4OWUxYi9kb2N1bWVudHMiLAogICAgInN0YXR1cyI6IDIwMQogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9uZWVkcy82ZjQ0MDkzYS1iYmY4LTQ5NWEtOTgzNy1hNWRmMTdkODllMWIiLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9hdWRpdC9uZWVkLzZmNDQwOTNhLWJiZjgtNDk1YS05ODM3LWE1ZGYxN2Q4OWUxYiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL25lZWRzLzZmNDQwOTNhLWJiZjgtNDk1YS05ODM3LWE1ZGYxN2Q4OWUxYi9kb2N1bWVudHMiLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9uZWVkcy82ZjQ0MDkzYS1iYmY4LTQ5NWEtOTgzNy1hNWRmMTdkODllMWIvZG9jdW1lbnRzL2QyYjg2ZDM2LTA5NjctNDU3Yi1iMGUwLWQxMTc5ZDA0NzM4Yi9jb250ZW50IiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiUE9TVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL25lZWRzLzZmNDQwOTNhLWJiZjgtNDk1YS05ODM3LWE1ZGYxN2Q4OWUxYi9hY3Rpb25zL2NvbnZlcnQiLAogICAgInN0YXR1cyI6IDIwMQogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9uZWVkcy82ZjQ0MDkzYS1iYmY4LTQ5NWEtOTgzNy1hNWRmMTdkODllMWIiLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9hdWRpdC9uZWVkLzZmNDQwOTNhLWJiZjgtNDk1YS05ODM3LWE1ZGYxN2Q4OWUxYiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL25lZWRzLzZmNDQwOTNhLWJiZjgtNDk1YS05ODM3LWE1ZGYxN2Q4OWUxYi9kb2N1bWVudHMiLAogICAgInN0YXR1cyI6IDIwMAogIH0KXQ=="
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "073eebcf5f7559b7e989-a8631095054067650a77",
+          "file": "release-real.spec.ts",
+          "line": 43,
+          "column": 5
+        },
+        {
+          "title": "gestor_institucional: choose context via keyboard, prohibit industry ingress, real VT_NOT_FOUND in UI",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4187,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-07T01:16:06.003Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "real-http-requests",
+                      "contentType": "application/json",
+                      "body": "WwogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL2NvbnRleHRzIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL2NvbnRleHRzIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiUE9TVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL2NvbnRleHRzL2FjdGlvbnMvYWN0aXZhdGUiLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9zZXNzaW9uIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL25lZWRzLzAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLWZmZmZmZmZmZmZmZiIsCiAgICAic3RhdHVzIjogNDA0CiAgfQpd"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "073eebcf5f7559b7e989-a26349ad6eda89bf8981",
+          "file": "release-real.spec.ts",
+          "line": 88,
+          "column": 7
+        },
+        {
+          "title": "gestor_regional: choose context via keyboard, prohibit industry ingress, real VT_NOT_FOUND in UI",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 90000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1488,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-07T01:16:10.209Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "real-http-requests",
+                      "contentType": "application/json",
+                      "body": "WwogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL2NvbnRleHRzIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL2NvbnRleHRzIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiUE9TVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL2NvbnRleHRzL2FjdGlvbnMvYWN0aXZhdGUiLAogICAgInN0YXR1cyI6IDIwMAogIH0sCiAgewogICAgIm1ldGhvZCI6ICJHRVQiLAogICAgInBhdGgiOiAiL2FwaS92MS9zZXNzaW9uIiwKICAgICJzdGF0dXMiOiAyMDAKICB9LAogIHsKICAgICJtZXRob2QiOiAiR0VUIiwKICAgICJwYXRoIjogIi9hcGkvdjEvc2Vzc2lvbiIsCiAgICAic3RhdHVzIjogMjAwCiAgfSwKICB7CiAgICAibWV0aG9kIjogIkdFVCIsCiAgICAicGF0aCI6ICIvYXBpL3YxL25lZWRzLzAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLWZmZmZmZmZmZmZmZiIsCiAgICAic3RhdHVzIjogNDA0CiAgfQpd"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "073eebcf5f7559b7e989-d59f23f3be4fcf28b909",
+          "file": "release-real.spec.ts",
+          "line": 88,
+          "column": 7
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-07T01:15:42.580Z",
+    "duration": 30292.611999999997,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

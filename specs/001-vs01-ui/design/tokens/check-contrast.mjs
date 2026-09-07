@@ -6,7 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 
-const file = process.argv[2] ?? new URL('./tokens.css', import.meta.url).pathname;
+const file = process.argv[2] ?? new URL('./tokens.css', import.meta.url);
 const css = readFileSync(file, 'utf8');
 
 // ── Resolución de variables ────────────────────────────────────────────────

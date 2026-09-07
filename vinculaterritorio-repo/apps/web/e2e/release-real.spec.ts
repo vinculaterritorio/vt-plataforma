@@ -96,7 +96,9 @@ for (const role of ['gestor_institucional', 'gestor_regional']) {
     expect((await activated.json()).activeContext.role).toBe(role);
     await expect(page.getByText('Las necesidades territoriales las registra un representante empresarial', { exact: false })).toBeVisible();
     await expect(page.locator('#need-title')).toHaveCount(0);
-    const denied = page.waitForResponse(r => r.url().endsWith('/needs/00000000-0000-4000-8000-ffffffffffff'));
+    const denied = page.waitForResponse(
+      r => r.url().endsWith('/api/v1/needs/00000000-0000-4000-8000-ffffffffffff') && r.request().method() === 'GET',
+    );
     await page.goto('/needs/00000000-0000-4000-8000-ffffffffffff');
     expect((await denied).status()).toBe(404);
     await expect(page.getByRole('alert').filter({ hasText: /.+/ }).first()).toBeVisible();
