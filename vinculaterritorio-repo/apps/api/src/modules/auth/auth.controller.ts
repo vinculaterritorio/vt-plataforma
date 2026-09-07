@@ -274,7 +274,7 @@ export class AuthController {
               "SessionStarted",
               {
                 provider: oidcIsLocalMock() ? "mock" : "google",
-                timestamp: new Date().toISOString(),
+                correlationId: (req as { correlationId?: string }).correlationId,
               },
             );
           });

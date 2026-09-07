@@ -75,6 +75,19 @@ paths:
       summary: Destruye la sesión server-side y borra la cookie vt_sid
       responses:
         "302": {description: Redirect a la web app}
+    post:
+      tags: [session]
+      summary: Destruye sesión (variante JSON para SPA)
+      responses:
+        "200":
+          description: Sesión destruida
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logoutUrl]
+                properties:
+                  logoutUrl: {type: string}
   /auth/status:
     get:
       tags: [session]
@@ -529,7 +542,7 @@ components:
         scope: {type: string}
     Challenge:
       type: object
-      required: [id, title, status, visibility]
+      required: [id, title, status, visibility, updatedAt]
       properties:
         id: {type: string, format: uuid}
         needId: {type: string, format: uuid, nullable: true, description: Vínculo trazable (VT-M03-RF-002); null si creación directa (VT-M03-RF-003)}
@@ -539,6 +552,7 @@ components:
         status: {type: string, enum: [draft, submitted, admissible, published, closed], description: Solo draft es alcanzable en VS-01}
         visibility: {type: string, enum: [private, ecosystem, public]}
         createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
     AiSuggestions:
       type: object
       required: [suggestions]

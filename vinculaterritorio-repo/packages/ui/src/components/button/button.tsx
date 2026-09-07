@@ -3,7 +3,7 @@
 import React from "react";
 import styles from "./button.module.css";
 
-type Variant = "primary" | "secondary" | "tertiary";
+type Variant = "primary" | "secondary" | "tertiary" | "destructive";
 type Size = "comfortable" | "compact";
 
 export interface ButtonProps

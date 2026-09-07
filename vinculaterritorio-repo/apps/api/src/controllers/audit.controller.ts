@@ -14,6 +14,7 @@ import { RequirePolicy } from "../guards/policy.guard";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { toAuditEventDto } from "./support";
 
 const TIPOS = ["need", "challenge"] as const;
 
@@ -45,12 +46,6 @@ export class AuditController {
 
     if (eventos.length === 0) return [];
 
-    return eventos.map((evento) => ({
-      eventType: evento.event_type,
-      actorDisplayName: evento.actor_name ?? null,
-      performedByAi: evento.performed_by_ai,
-      occurredAt: evento.occurred_at,
-      detail: evento.detail,
-    }));
+    return eventos.map(toAuditEventDto);
   }
 }

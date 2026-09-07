@@ -58,12 +58,13 @@ export const registrarEventoSesion = async (
   detail?: Record<string, unknown>,
 ): Promise<void> => {
   await tx.query(
-    `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
-     VALUES (NULL, $1, $2, NULL, NULL, $3::jsonb, NULL)`,
+    `INSERT INTO auth_event (vt_identity_id, event_type, connection, outcome_code, correlation_id)
+     VALUES ($1, $2, $3, NULL, $4)`,
     [
       identityId,
       eventType,
-      JSON.stringify(detail ?? {}),
+      typeof detail?.provider === "string" ? detail.provider : null,
+      typeof detail?.correlationId === "string" ? detail.correlationId : null,
     ],
   );
 };

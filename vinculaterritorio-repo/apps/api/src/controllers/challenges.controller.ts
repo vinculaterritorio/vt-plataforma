@@ -51,7 +51,7 @@ export class ChallengesController {
   }
 
   @Patch(":id")
-  @RequirePolicy("challenge.create")
+  @RequirePolicy("challenge.update")
   async updateChallengeDraft(
     @Param("id") id: string,
     @Body() input: ChallengeDraftInput,

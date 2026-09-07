@@ -110,6 +110,31 @@
   cursor: not-allowed;
 }
 
+/* ── destructivo ── */
+
+.variant-destructive {
+  background: var(--vt-sem-fb-danger-solid);
+  color: var(--vt-sem-int-on-fill);
+  border-color: var(--vt-sem-fb-danger-solid);
+}
+
+.variant-destructive:hover:not(:disabled) {
+  background: var(--vt-sem-fb-danger-border);
+  border-color: var(--vt-sem-fb-danger-border);
+}
+
+.variant-destructive:active:not(:disabled) {
+  background: var(--vt-sem-fb-danger-text);
+  border-color: var(--vt-sem-fb-danger-text);
+}
+
+.variant-destructive:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  border-color: var(--vt-sem-int-disabled-border);
+  cursor: not-allowed;
+}
+
 /* ── loading: glifo CSS + texto (el color no va solo). TBD: ¿spinner >250ms? ── */
 
 .spinner {

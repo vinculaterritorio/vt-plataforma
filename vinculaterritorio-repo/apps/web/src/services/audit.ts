@@ -9,7 +9,6 @@ export type AuditSubjectType = 'need' | 'challenge';
 
 export interface AuditEvent {
   eventType: string;
-  actorDisplayName?: string | null;
   performedByAi: boolean;
   occurredAt: string; // ISO 8601
   detail?: Record<string, unknown>; // Only IDs/codes/counters — never free text (D5 §2.2)

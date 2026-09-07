@@ -33,6 +33,11 @@ describe("Button", () => {
     expect(screen.getByRole("button", { name: "Tertiary" })).toHaveClass(
       "variant-tertiary"
     );
+
+    rerender(<Button variant="destructive">Destructive</Button>);
+    expect(screen.getByRole("button", { name: "Destructive" })).toHaveClass(
+      "variant-destructive"
+    );
   });
 
   it("renders all sizes", () => {

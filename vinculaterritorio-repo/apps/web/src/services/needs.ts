@@ -24,7 +24,6 @@ export interface NeedDraftInput {
   title?: string;
   description?: string;
   territory?: string | null;
-  expectedVersion?: number; // Optimistic locking (B-06)
 }
 
 export interface AiSuggestion {
@@ -110,4 +109,5 @@ export interface Challenge {
   status: 'draft' | 'submitted' | 'admissible' | 'published' | 'closed';
   visibility: NeedVisibility;
   createdAt: string;
+  updatedAt: string;
 }

@@ -13,6 +13,7 @@ export interface Challenge {
   status: string;
   visibility: string;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface ChallengeDraftInput {

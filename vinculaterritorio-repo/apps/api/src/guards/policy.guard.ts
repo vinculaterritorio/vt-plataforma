@@ -43,6 +43,7 @@ const DOMAIN_POLICIES = [
   "need.convert",
   "challenge.view",
   "challenge.create",
+  "challenge.update",
   "audit.view",
   "membership.manage",
   "platform.admin",
@@ -205,14 +206,15 @@ export class PolicyGuard implements CanActivate {
     if (
       (requiredPolicy === "need.update" ||
         requiredPolicy === "need.convert" ||
-        requiredPolicy === "challenge.create") &&
+        requiredPolicy === "challenge.create" ||
+        requiredPolicy === "challenge.update") &&
       !(NEED_UPDATE_ROLES as readonly string[]).includes(ctx.role)
     ) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message:
-            requiredPolicy === "challenge.create"
+            requiredPolicy === "challenge.create" || requiredPolicy === "challenge.update"
               ? "Tu rol no permite modificar este desafío."
               : "Tu rol no permite modificar esta necesidad.",
           correlationId,

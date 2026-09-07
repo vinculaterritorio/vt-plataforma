@@ -13,7 +13,7 @@
  * Default dev (PostgreSQL portable local, auth trust — no es secreto):
  *   postgresql://vt_app@127.0.0.1:55432/vt_dev
  */
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import type { Tx } from "./db-context";
 
 const DEFAULT_DEV_DATABASE_URL = "postgresql://vt_app@127.0.0.1:55432/vt_dev";
@@ -22,6 +22,7 @@ const DEFAULT_DEV_DATABASE_URL = "postgresql://vt_app@127.0.0.1:55432/vt_dev";
 const DATABASE_URL: string = process.env.DATABASE_URL || DEFAULT_DEV_DATABASE_URL;
 
 let pool: Pool | undefined;
+const RUNTIME_ROLE = process.env.DATABASE_RUNTIME_ROLE || "vt_app_runtime";
 
 /** Pool compartido del proceso (lazy). */
 export function getPool(): Pool {
@@ -29,6 +30,10 @@ export function getPool(): Pool {
     pool = new Pool({ connectionString: DATABASE_URL, max: 10 });
   }
   return pool;
+}
+
+async function setRuntimeRole(client: PoolClient): Promise<void> {
+  await client.query(`SET ROLE ${RUNTIME_ROLE}`);
 }
 
 /** Cierra el pool (tests / apagado ordenado). */
@@ -49,6 +54,7 @@ export async function closePool(): Promise<void> {
 export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   const client = await getPool().connect();
   try {
+    await setRuntimeRole(client);
     await client.query("BEGIN");
     const tx: Tx = {
       async query(sql: string, params?: unknown[]): Promise<unknown> {
