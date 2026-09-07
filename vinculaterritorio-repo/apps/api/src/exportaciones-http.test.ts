@@ -209,6 +209,31 @@ describe("Exportación masiva por HTTP", () => {
     expect(await eventosDeExportacion(ORG_UNACH)).toHaveLength(2);
   });
 
+  it("y la bitácora de exportaciones SE PUEDE LEER por el producto", async () => {
+    /*
+     * Añadido el 07-09-2026. La bitácora se escribía desde el 06-09 y no la podía
+     * leer nadie: `subject_type = 'export'` no estaba entre los tipos del lector
+     * por sujeto, y el sujeto de una exportación es la organización entera, no
+     * una fila. Un registro que no se puede consultar no cumple «auditar
+     * exportaciones masivas»: cumple escribirlas.
+     *
+     * La única forma de leerlo era abrir un Pool contra PostgreSQL, que es lo que
+     * hace esta misma suite unas líneas más arriba. Eso prueba que la fila está;
+     * no prueba que el producto pueda verla.
+     */
+    await limpiar();
+    await sembrar(ORG_UNACH, NECESIDAD_UNACH, TITULO_CON_FORMULA);
+    expect((await pedir("/exports/needs.csv", SID_GESTORA)).status).toBe(200);
+
+    const res = await pedir("/audit/exports", SID_GESTORA);
+    expect(res.status, await res.clone().text()).toBe(200);
+
+    const eventos = (await res.json()) as { eventType: string; detail: Record<string, unknown> }[];
+    const mia = eventos.find((e) => e.eventType === "NeedsExported");
+    expect(mia, "la descarga que acaba de ocurrir tiene que verse").toBeTruthy();
+    expect(mia!.detail.format).toBe("csv");
+  });
+
   it("un 403 no deja rastro de exportación, porque no hubo exportación", async () => {
     await limpiar();
     const res = await pedir("/exports/needs.csv", SID_REPRESENTANTE);

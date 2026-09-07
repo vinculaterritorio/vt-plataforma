@@ -670,6 +670,27 @@ describe("M03: el ciclo del desafío por HTTP", () => {
       expect(t.cicloHoras).toBeNull();
       expect(t.tramos).toEqual([]);
     });
+    it("los tiempos NO se piden de un tipo que no registra transiciones", async () => {
+      /*
+       * Añadido el 07-09-2026. La ruta aceptaba `need` y `project`, y ninguno de
+       * los dos escribe `{from, to}`: `tiemposDe` no encontraba transiciones y
+       * devolvía `{cicloHoras: null, tramos: []}`. Un ciclo vacío **se lee como un
+       * dato** —«este proyecto tardó cero»— en vez de «esto no se mide todavía».
+       *
+       * Se responde 400 diciendo qué tipos sí se miden, en vez de un número que
+       * nadie calculó.
+       */
+      const d = await crear();
+      const res = await pedir(`/audit/need/${d.id}/times`, SID_MARIA);
+      expect(res.status).toBe(400);
+      const cuerpo = (await res.json()) as { error: { message: string } };
+      expect(cuerpo.error.message).toMatch(/challenge/);
+
+      // Y el historial de esa misma necesidad sigue respondiendo: lo que se acotó
+      // son los TIEMPOS, no la auditoría.
+      expect((await pedir(`/audit/challenge/${d.id}`, SID_MARIA)).status).toBe(200);
+    });
+
     it("la clasificación queda en el historial con su nombre, no con su uuid", async () => {
       const d = await crear();
       await pedir(`/challenges/${d.id}/taxonomies`, SID_MARIA, {

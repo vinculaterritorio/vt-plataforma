@@ -57,6 +57,32 @@ export const registrarEvento = async (
     );
   });
 
+/**
+ * Las exportaciones masivas de la organización activa — VT-SEC-EXP-001.
+ *
+ * La bitácora de exportaciones se escribía desde el 06-09 y **no la podía leer
+ * nadie**: `subject_type = 'export'` no estaba entre los tipos que acepta el
+ * lector por sujeto, y además el sujeto de una exportación es la organización
+ * entera, no una fila. Lo señaló una revisión adversarial el 07-09.
+ *
+ * Un registro que no se puede consultar no cumple «auditar exportaciones
+ * masivas»: cumple escribirlas. Esto es la mitad que faltaba, y va por
+ * organización porque es la pregunta que se hace de verdad —«quién se ha
+ * descargado el catálogo y cuántas veces»— y no «qué le pasó a este objeto».
+ */
+export const listarExportaciones = async (tx: Tx, ctx: RequestContext): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) =>
+    rows(
+      await t.query(
+        `SELECT id, event_type, actor_identity, occurred_at, detail
+           FROM audit_event
+          WHERE subject_type = 'export'
+          ORDER BY occurred_at DESC, id DESC
+          LIMIT 200`,
+      ),
+    ),
+  );
+
 /** Historial de un objeto del tenant activo (RLS USING filtra por organización). */
 export const listarEventos = async (
   tx: Tx,

@@ -39,10 +39,26 @@ import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
 import { tiemposDe } from "../modules/audit/tiempos";
+import { listarExportaciones } from "../modules/audit/audit.service";
 import { withTenantContext } from "@vt/auth";
 import { isUuid } from "../db/membership.repository";
 
 const TIPOS = ["need", "challenge", "project"] as const;
+
+/**
+ * Los tipos que registran de dónde vienen sus transiciones.
+ *
+ * Sólo el desafío escribe `{from, to}` en cada cambio de estado (VT-BPM-002).
+ * Una necesidad y un proyecto también cambian de estado, pero sus eventos no
+ * dicen desde dónde, así que `tiemposDe` no encuentra ninguna transición y
+ * devuelve un ciclo vacío. Y un ciclo vacío **se lee como un dato**: «este
+ * proyecto tardó cero» en vez de «esto no se mide todavía».
+ *
+ * Por eso la ruta los rechaza en vez de contestarles. El día que necesidades o
+ * proyectos escriban su transición, se añaden aquí y la ruta empieza a
+ * responderles; lo que no se puede es devolver un número que nadie calculó.
+ */
+const TIPOS_CON_TRANSICION = ["challenge"] as const;
 
 /**
  * ¿El sujeto existe Y es visible en el tenant activo? RLS filtra, así que un
@@ -149,6 +165,31 @@ export class AuditController {
     }));
   }
 
+
+  /**
+   * Quién se descargó el catálogo, y cuántas veces — VT-SEC-EXP-001.
+   *
+   * Va ANTES de `:subjectType/:subjectId` porque si no, Express casa
+   * `/audit/exports` con esa ruta —`exports` como tipo, sin id— y la respuesta
+   * sería un 404 en vez de la lista. El orden de declaración es el contrato.
+   *
+   * Y va por organización, no por sujeto: la pregunta es «quién se ha llevado el
+   * catálogo», y el sujeto de una exportación es el catálogo entero.
+   */
+  @Get("exports")
+  @RequirePolicy("audit.view")
+  async getExportaciones(@Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+
+    const filas = await enTransaccion((tx) => listarExportaciones(tx, ctx));
+    return filas.map((f) => ({
+      eventType: f.event_type,
+      occurredAt: f.occurred_at,
+      detail: f.detail,
+    }));
+  }
+
   /**
    * Cuánto tardó y cuánto lleva en cada estado — VT-BPM-008.
    *
@@ -171,11 +212,11 @@ export class AuditController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
 
-    if (!TIPOS.includes(subjectType as (typeof TIPOS)[number])) {
+    if (!(TIPOS_CON_TRANSICION as readonly string[]).includes(subjectType)) {
       throw new BadRequestException({
         error: {
           code: "VT_VALIDATION_FAILED",
-          message: `El tipo de elemento debe ser uno de: ${TIPOS.join(", ")}.`,
+          message: `Hoy sólo se miden los tiempos de: ${TIPOS_CON_TRANSICION.join(", ")}. Los demás cambian de estado sin registrar desde dónde, y devolver un ciclo vacío se leería como que tardaron cero.`,
           correlationId: (req as any).correlationId || "",
         },
       });

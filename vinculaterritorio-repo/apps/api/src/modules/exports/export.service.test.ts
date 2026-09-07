@@ -9,7 +9,7 @@
  * pasar intacto.
  */
 import { describe, it, expect } from "vitest";
-import { celdaCsv, aCsv, neutralizarFormula, FILAS_MAXIMAS } from "./export.service";
+import { celdaCsv, aCsv, neutralizarFormula, exportar, FILAS_MAXIMAS } from "./export.service";
 
 const CRLF = String.fromCharCode(13, 10);
 const SALTO = String.fromCharCode(10);
@@ -115,5 +115,41 @@ describe("aCsv", () => {
 
   it("el tope existe y es un número, no una promesa del comentario", () => {
     expect(FILAS_MAXIMAS).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * El tope, EJERCIDO — añadido el 07-09-2026.
+ *
+ * Lo único que se comprobaba del tope era que la constante existiera. Una
+ * revisión adversarial lo señaló: quitar el `if` entero dejaba la suite en verde,
+ * así que el control que impide bajarse la base por HTTP no lo medía nadie.
+ *
+ * Se llama a `exportar` con un `leer` de mentira porque lo que se prueba es la
+ * decisión, no la consulta: cuántas filas devuelve la base es asunto de otra
+ * suite, y montar cinco mil necesidades de verdad para comprobar un `>` sería
+ * medir el insertador.
+ */
+describe("VT-SEC-EXP-001 · el tope de la exportación", () => {
+  const ctx = { organizationId: "00000000-0000-4000-8000-000000000001" } as never;
+  const tx = { query: async () => [] } as never;
+
+  const conFilas = (n: number) => ({
+    sujeto: "need",
+    columnas: [{ clave: "id", cabecera: "id" }],
+    leer: async () => Array.from({ length: n }, (_, i) => ({ id: String(i) })),
+  });
+
+  it("EL LADO QUE DEBE PASAR: justo en el tope se exporta", async () => {
+    const salida = await exportar(tx, ctx, conFilas(FILAS_MAXIMAS));
+    expect(salida.filas).toBe(FILAS_MAXIMAS);
+  });
+
+  it("una fila más y no se exporta: se dice que filtre", async () => {
+    // Con `>=` en vez de `>` el caso de arriba se caería y nadie lo notaría; con el
+    // `if` quitado se caería éste. Hacen falta los dos.
+    await expect(exportar(tx, ctx, conFilas(FILAS_MAXIMAS + 1))).rejects.toThrow(
+      /filtra y repite/i,
+    );
   });
 });

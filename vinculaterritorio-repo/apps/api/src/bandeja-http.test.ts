@@ -77,6 +77,39 @@ describe("VT-CORE-RF-001 · la bandeja de trabajo", () => {
       ],
     );
 
+    /*
+     * Y una fila de cada uno de los OTROS TRES módulos — añadido el 07-09-2026.
+     *
+     * La cabecera de esta suite prometía probar «que la bandeja junta de verdad
+     * lo que dicen los cuatro módulos», y el fixture sembraba proyectos y nada
+     * más. Con eso, borrar tres de las cuatro llamadas del `Promise.all` del
+     * controlador dejaba la suite en verde: lo que se medía era un módulo.
+     */
+    await migrador.query(
+      `INSERT INTO challenge (organization_id, created_by, title, objective, scope, status)
+       VALUES ($1, $2, $3, 'objetivo', 'alcance', 'submitted')`,
+      [ORG_UNACH, MARIA_VT_IDENTITY, `${MARCA} desafio por revisar`],
+    );
+
+    const reunion = (
+      await migrador.query<{ id: string }>(
+        `INSERT INTO meeting (organization_id, title, held_at) VALUES ($1, $2, now()) RETURNING id`,
+        [ORG_UNACH, `${MARCA} reunion`],
+      )
+    ).rows[0]!.id;
+
+    await migrador.query(
+      `INSERT INTO meeting_agreement (organization_id, meeting_id, description, due_on, status)
+       VALUES ($1, $2, $3, (now() - interval '5 days')::date, 'abierto')`,
+      [ORG_UNACH, reunion, `${MARCA} acuerdo de reunion`],
+    );
+
+    await migrador.query(
+      `INSERT INTO agreement (organization_id, title, status, valid_from, valid_until)
+       VALUES ($1, $2, 'vigente', (now() - interval '300 days')::date, (now() + interval '20 days')::date)`,
+      [ORG_UNACH, `${MARCA} convenio que caduca`],
+    );
+
     const svc = app.get(SessionService);
     await svc.registerFixture(SID, {
       identityId: MARIA_VT_IDENTITY,
@@ -87,6 +120,11 @@ describe("VT-CORE-RF-001 · la bandeja de trabajo", () => {
   });
 
   afterAll(async () => {
+    // En orden de dependencia: el acuerdo cuelga de la reunión.
+    await migrador.query(`DELETE FROM meeting_agreement WHERE description LIKE $1`, [`${MARCA}%`]);
+    await migrador.query(`DELETE FROM meeting WHERE title LIKE $1`, [`${MARCA}%`]);
+    await migrador.query(`DELETE FROM agreement WHERE title LIKE $1`, [`${MARCA}%`]);
+    await migrador.query(`DELETE FROM challenge WHERE title LIKE $1`, [`${MARCA}%`]);
     await migrador.query(`DELETE FROM project WHERE title LIKE $1`, [`${MARCA}%`]);
     await migrador.end();
     await app.close();
@@ -95,7 +133,8 @@ describe("VT-CORE-RF-001 · la bandeja de trabajo", () => {
 
   it("trae los pendientes con su plazo y su urgencia", async () => {
     const b = await bandeja();
-    const nuestros = mios(b);
+    // Sólo los proyectos: los otros tres módulos tienen su propio caso.
+    const nuestros = mios(b).filter((i) => i.tipo === "project");
 
     expect(nuestros).toHaveLength(3);
     const porTitulo = Object.fromEntries(nuestros.map((i) => [i.titulo, i]));
@@ -104,6 +143,14 @@ describe("VT-CORE-RF-001 · la bandeja de trabajo", () => {
     expect(porTitulo[`${MARCA} proyecto que vence`]!.urgencia).toBe("por_vencer");
     expect(porTitulo[`${MARCA} proyecto lejano`]!.urgencia).toBe("sin_plazo");
     for (const i of nuestros) expect(i.plazo).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("junta los CUATRO módulos, y no sólo el que se sembró primero", async () => {
+    const tipos = new Set(mios(await bandeja()).map((i) => i.tipo));
+    // Si el controlador dejara de preguntar a uno de los cuatro, aquí falta uno.
+    expect([...tipos].sort()).toEqual(
+      ["agreement", "challenge", "meeting_agreement", "project"],
+    );
   });
 
   it("cada pendiente dice qué falta hacer, escrito y no implícito", async () => {
@@ -119,12 +166,23 @@ describe("VT-CORE-RF-001 · la bandeja de trabajo", () => {
   });
 
   it("lo atrasado va primero, y lo lejano después de lo que vence", async () => {
-    const nuestros = mios(await bandeja());
+    const nuestros = mios(await bandeja()).filter((i) => i.tipo === "project");
     expect(nuestros.map((i) => i.titulo)).toEqual([
       `${MARCA} proyecto atrasado`,
       `${MARCA} proyecto que vence`,
       `${MARCA} proyecto lejano`,
     ]);
+  });
+
+  it("y el orden es GLOBAL, no por módulo: lo atrasado de cualquiera va arriba", async () => {
+    // El acuerdo de reunión venció hace cinco días y el proyecto hace diez: los
+    // dos son de módulos distintos y los dos tienen que salir por delante de lo
+    // que sólo está por vencer. Si el controlador ordenara dentro de cada
+    // módulo en vez de sobre la lista entera, esto se rompe.
+    const nuestros = mios(await bandeja());
+    const atrasados = nuestros.filter((i) => i.urgencia === "atrasado").map((i) => i.tipo);
+    expect(atrasados.sort()).toEqual(["meeting_agreement", "project"]);
+    expect(nuestros.slice(0, 2).every((i) => i.urgencia === "atrasado")).toBe(true);
   });
 
   it("el resumen cuadra con la lista: si contara aparte, una de las dos mentiría", async () => {

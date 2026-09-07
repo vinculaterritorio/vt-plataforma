@@ -113,10 +113,15 @@ import { AppModule } from "./app.module";
  *         calcularlo en cada apertura de la ficha, que es la mayoría de las
  *         veces que nadie lo mira.
  *
+ *   131 · 07-09-2026: +1 con `GET /audit/exports`, el lector de la bitácora de
+ *         exportaciones masivas. La bitácora se escribía desde el 06-09 y no la
+ *         podía leer nadie: un registro que no se puede consultar no cumple
+ *         «auditar exportaciones masivas», cumple escribirlas.
+ *
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 130;
+const DISTANCIA_MAXIMA = 131;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

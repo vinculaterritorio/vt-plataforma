@@ -24,6 +24,35 @@ export interface ApiError {
   };
 }
 
+/**
+ * Una clave de idempotencia por INTENTO de envío — VT-INT-ARCH-004.
+ *
+ * El mecanismo del servidor se escribió el 06-09 y **se desplegaba apagado**:
+ * ningún cliente mandaba la cabecera, así que el interceptor devolvía el control
+ * sin hacer nada y el requisito P0 estaba entregado sobre el papel. Lo señaló una
+ * revisión adversarial el 07-09.
+ *
+ * La forma es la que admite el CHECK de la migración 0041: de 8 a 200
+ * caracteres y sin espacios. Un uuid la cumple.
+ *
+ * POR INTENTO, y eso tiene consecuencias que conviene decir: protege del doble
+ * clic y del reintento del navegador —dos envíos del mismo clic comparten la
+ * petición, y por tanto la clave—, y NO protege de que alguien pulse otra vez
+ * diez segundos después. Eso son dos intenciones distintas, y el producto no
+ * puede distinguirlas de dos necesidades que se parecen.
+ *
+ * Una clave por FORMULARIO sí cubriría ese caso, pero exige que cada pantalla la
+ * cree al montarse y la mantenga viva, y además una decisión de producto sobre
+ * qué cuenta como «el mismo hecho». Queda anotado, no hecho.
+ */
+function claveDeIdempotencia(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  // Sólo por si alguna prueba corre sin `crypto` global. No es compatibilidad:
+  // los navegadores que este producto soporta lo tienen todos.
+  return 'k' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
 class ApiClient {
   private baseUrl = API_BASE;
 
@@ -75,6 +104,7 @@ class ApiClient {
     return this.request<T>(path, {
       method: 'POST',
       body: body ? JSON.stringify(body) : undefined,
+      headers: { 'Idempotency-Key': claveDeIdempotencia() },
     });
   }
 
@@ -83,6 +113,7 @@ class ApiClient {
       method: 'POST',
       body: form,
       credentials: 'include',
+      headers: { 'Idempotency-Key': claveDeIdempotencia() },
     });
     if (!response.ok) {
       const errorData = (await response.json()) as ApiError;
