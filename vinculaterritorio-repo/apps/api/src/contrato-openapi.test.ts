@@ -107,10 +107,16 @@ import { AppModule } from "./app.module";
  *         ruta: la bandeja compone lo que dice cada módulo sobre sus objetos, no
  *         abre una consulta nueva por tipo.
  *
+ *   130 · 06-09-2026: +1 con `GET /audit/:tipo/:id/times`, VT-BPM-008. Ruta
+ *         aparte del historial y no un campo más: son dos preguntas distintas
+ *         —«qué pasó» y «cuánto tardó»— y colgarlo del historial obligaría a
+ *         calcularlo en cada apertura de la ficha, que es la mayoría de las
+ *         veces que nadie lo mira.
+ *
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 129;
+const DISTANCIA_MAXIMA = 130;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

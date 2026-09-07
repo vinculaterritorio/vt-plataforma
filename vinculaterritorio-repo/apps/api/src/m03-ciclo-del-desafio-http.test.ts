@@ -639,6 +639,37 @@ describe("M03: el ciclo del desafío por HTTP", () => {
       });
     });
 
+    it("VT-BPM-008: el historial permite medir el ciclo y el tiempo en cada estado", async () => {
+      const d = await crear();
+      await accion(d.id, "submit");
+      await accion(d.id, "review", { outcome: "admisible" }, SID_REVISOR);
+      await accion(d.id, "send-to-matching");
+
+      const t = await json<{
+        cicloHoras: number | null;
+        tramos: { estado: string; horas: number; abierto: boolean; hasta: string | null }[];
+      }>(await pedir(`/audit/challenge/${d.id}/times`, SID_MARIA));
+
+      // Tres transiciones seguidas: el ciclo existe y los tramos son tres.
+      expect(t.cicloHoras).not.toBeNull();
+      expect(t.tramos.map((x) => x.estado)).toEqual(["submitted", "admissible", "published"]);
+
+      // El último sigue corriendo y los anteriores están cerrados. Sin esa
+      // marca, el estado actual parecería siempre el más corto.
+      expect(t.tramos.at(-1)!.abierto).toBe(true);
+      expect(t.tramos.at(-1)!.hasta).toBeNull();
+      for (const cerrado of t.tramos.slice(0, -1)) expect(cerrado.abierto).toBe(false);
+    });
+
+    it("un desafío recién creado no tiene ciclo, y se dice null en vez de cero", async () => {
+      const d = await crear();
+      const t = await json<{ cicloHoras: number | null; tramos: unknown[] }>(
+        await pedir(`/audit/challenge/${d.id}/times`, SID_MARIA),
+      );
+      // Cero horas se leería como «fue instantáneo»; null es «todavía no empezó».
+      expect(t.cicloHoras).toBeNull();
+      expect(t.tramos).toEqual([]);
+    });
     it("la clasificación queda en el historial con su nombre, no con su uuid", async () => {
       const d = await crear();
       await pedir(`/challenges/${d.id}/taxonomies`, SID_MARIA, {

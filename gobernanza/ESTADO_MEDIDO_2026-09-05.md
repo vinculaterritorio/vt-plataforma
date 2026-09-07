@@ -3185,3 +3185,81 @@ LOCAL. Se leen las partes locales, que es lo que la fecha significa.
 en el contexto; pasarle la página falla con «addCookies is not a function».
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, trigésimo cuarta parte — tres requisitos que ya estaban cerrados, y el tiempo de ciclo
+
+    274 citados · 93 declaradas · 0 sin trazar · P0: 122/156
+
+## Antes: la suite de navegador, tras tocar la pantalla de inicio
+
+La bandeja mete una sección nueva en la página que todas las pruebas cruzan al
+entrar, y trae colores de urgencia. La puerta no corre el navegador, así que eso
+sólo se ve corriéndolo: **158 de 158**, accesibilidad incluida, sin una sola
+infracción nueva.
+
+## Tres requisitos que ya estaban cerrados y no lo sabíamos
+
+`VT-DAT-002`, `VT-AI-01-002` y `VT-AI-01-004` se cierran con el `field_origin` de
+esta misma tarde, y **sus propias declaraciones lo anticipaban**: «es la misma
+carencia que VT-M12-RF-010, y se cierra con ella».
+
+El tercero merece nota. Aceptar y rechazar una sugerencia existían **de facto**
+—la salida de la IA no se persiste, así que la persona copiaba lo que quisiera y
+descartaba el resto—, pero **no quedaba registro de qué se aceptó**, y sin eso
+«aceptar una sugerencia» y «escribirlo a mano» son indistinguibles al día
+siguiente. Los tres valores de `origin` son ese registro, y `ia_editado` es
+literalmente «corregir».
+
+### Y el control de hace una hora me pilló a mí
+
+Las citas iban en la cabecera de la migración 0044. La puerta:
+
+    0044_origen_del_dato.sql — CAMBIÓ después de sellarse.
+
+Tenía razón. **«Es sólo un comentario» es exactamente el argumento que erosiona
+la regla**, y el ADR-072 dice que volver a sellar exige explicar por qué ninguna
+base tenía la versión anterior —que aquí sería falso: la de desarrollo la tiene—.
+Así que se movió el texto al servicio, que es donde también encaja, en vez de
+resellar. El control saltó sobre quien lo escribió, a la hora de escribirlo.
+
+## `VT-BPM-008` — el tiempo de ciclo y el tiempo en estado
+
+La declaración lo tenía medido y era una carencia rara: **el dato ya estaba** y
+lo que faltaba era quien lo calculara. «Es agregación de lo que ya existe, no
+modelo nuevo».
+
+Y sólo se puede calcular **desde hoy**. Hasta esta tarde las transiciones decían
+a dónde iban y no de dónde venían, así que el tiempo en estado había que
+reconstruirlo recorriendo el historial entero en orden y confiando en que no
+faltara ninguno. Con `{from, to}` —VT-BPM-002, cerrado esta tarde— cada evento
+dice por sí solo qué tramo cierra: **la diferencia entre medir y suponer**.
+
+Tres decisiones:
+
+- **El ciclo va de la primera transición a la última**, no desde `created_at`: un
+  desafío puede pasar semanas en borrador antes de que nadie lo mueva, y contar
+  esa espera como «ciclo» convierte la métrica en una medida de la
+  procrastinación ajena.
+- **El tramo actual va marcado como abierto.** Sin esa marca, el estado presente
+  parecería siempre el más corto y quien compare tramos sacaría la conclusión
+  contraria a la verdad.
+- **Nada de promedios ni percentiles.** Medir dos desafíos y publicar una media
+  es la forma más rápida de que alguien decida con un número que no significa
+  nada; el umbral de small-N sigue siendo decisión pendiente del dueño y esto se
+  queda del lado seguro: cifras por objeto, sin agregar.
+
+Y dos detalles que parecen menores y no lo son: sin transiciones el ciclo es
+**`null` y no cero** —cero se lee como «fue instantáneo», null como «todavía no
+empezó»—, y las horas llevan dos decimales, porque redondear convertiría en cero
+todo lo que dure minutos.
+
+### Sabotaje
+
+    no marcar el tramo abierto                    -> 2 pruebas en rojo
+    contar como transición lo que no lo es        -> 3 pruebas en rojo
+    devolver cero en vez de null sin transiciones -> 2 pruebas en rojo
+    restaurado                                    -> 55 de 55 en verde
+
+Puerta entera en verde, código de salida real 0.

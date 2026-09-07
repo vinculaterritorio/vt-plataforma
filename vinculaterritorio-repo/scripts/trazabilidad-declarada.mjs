@@ -198,18 +198,6 @@ export const SIN_CITAR = [
       "«Fallback controlado entre modelos o hacia modo degradado». El modo degradado SÍ está -si la IA cae, se sigue guardando: VT-BPM-003-. El fallback entre modelos no, y necesita un segundo proveedor real: caer al mock en silencio devolvería texto plausible presentado como salida de un modelo. Misma causa que VT-M12-RF-009.",
   },
   {
-    id: "VT-AI-01-002",
-    estado: "a medias",
-    motivo:
-      "«Diferenciar información declarada de sugerencias IA». Existe donde más duele -funding_prescreen.origin separa ia de manual- pero no en need ni challenge, donde ninguna columna dice qué vino de la máquina. Es la misma carencia que VT-M12-RF-010 y VT-DAT-002, y las tres se cierran con una columna.",
-  },
-  {
-    id: "VT-AI-01-004",
-    estado: "a medias",
-    motivo:
-      "«Permitir aceptar, corregir o rechazar sugerencias». Aceptar y rechazar existen de facto: la salida NO se persiste, así que la persona copia lo que quiera y descarta el resto. Lo que no hay es registro de qué se aceptó: nada distingue después un texto escrito de uno adoptado de una sugerencia, que es justo lo que VT-M12-RF-010 pide.",
-  },
-  {
     id: "VT-AI-11-001",
     estado: "no existe ese agente (P0)",
     motivo:
@@ -509,15 +497,6 @@ export const SIN_CITAR = [
       "no «quién debe».",
   },
   {
-    id: "VT-BPM-008",
-    estado: "a medias",
-    motivo:
-      "«Debe poder medirse el tiempo de ciclo y el tiempo en estado». El dato ESTÁ: cada " +
-      "transición deja su evento con fecha, así que las dos medidas se calculan de la " +
-      "bitácora. Lo que no hay es quien las calcule ni dónde verlas; el tablero de " +
-      "indicadores no las trae. Es agregación de lo que ya existe, no modelo nuevo.",
-  },
-  {
     id: "VT-BPM-010",
     estado: "parado en una decisión",
     motivo:
@@ -527,17 +506,6 @@ export const SIN_CITAR = [
   },
 
   /* ─── Modelo de datos (familia DAT) ────────────────────────────────────── */
-  {
-    id: "VT-DAT-002",
-    estado: "a medias",
-    motivo:
-      "«Distinguir datos declarados, calculados y generados o sugeridos por IA». Existe " +
-      "donde más duele —`funding_prescreen.origin` separa `ia` de `manual` (VT-M13-RF-012, " +
-      "P0) y las fórmulas de indicadores nacen `propuesta` hasta que alguien las firma— " +
-      "pero NO como modelo general: en `need` y `challenge` no hay ninguna columna que " +
-      "diga qué vino de la máquina. Es la misma carencia que VT-M12-RF-010, y se cierra " +
-      "con ella.",
-  },
   {
     id: "VT-DAT-006",
     estado: "no está",

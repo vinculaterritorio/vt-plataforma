@@ -38,6 +38,7 @@ import * as needService from "../modules/needs/need.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { tiemposDe } from "../modules/audit/tiempos";
 import { withTenantContext } from "@vt/auth";
 import { isUuid } from "../db/membership.repository";
 
@@ -146,6 +147,60 @@ export class AuditController {
       occurredAt: evento.occurred_at,
       detail: { ...(evento.detail as Record<string, unknown>), ...resuelto[i] },
     }));
+  }
+
+  /**
+   * Cuánto tardó y cuánto lleva en cada estado — VT-BPM-008.
+   *
+   * Ruta aparte y no un campo más del historial: son dos preguntas distintas
+   * —«qué pasó» y «cuánto tardó»— y quien pinta la línea de tiempo no siempre
+   * quiere las dos. Colgarlo del historial obligaría a calcularlo en cada
+   * apertura de la ficha, que es la mayoría de las veces que nadie lo mira.
+   *
+   * Las mismas comprobaciones que el historial, y en el mismo orden: el 404 mira
+   * la VISIBILIDAD del sujeto, no cuántos eventos tiene, porque un objeto
+   * legítimo puede no tener ninguno.
+   */
+  @Get(":subjectType/:subjectId/times")
+  @RequirePolicy("audit.view")
+  async getTiempos(
+    @Param("subjectType") subjectType: string,
+    @Param("subjectId") subjectId: string,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+
+    if (!TIPOS.includes(subjectType as (typeof TIPOS)[number])) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: `El tipo de elemento debe ser uno de: ${TIPOS.join(", ")}.`,
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
+    if (!isUuid(subjectId) || !(await sujetoVisible(ctx, subjectType, subjectId))) {
+      throw new NotFoundException({
+        error: {
+          code: "VT_NOT_FOUND",
+          message: "No encontramos ese elemento en tu organización activa.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
+    const eventos = await enTransaccion((tx) =>
+      needService.listarAuditoria(tx, ctx, subjectType, subjectId),
+    );
+
+    return tiemposDe(
+      eventos.map((e) => ({
+        occurred_at: e.occurred_at,
+        detail: e.detail as Record<string, unknown> | null,
+      })),
+    );
   }
 
   /**

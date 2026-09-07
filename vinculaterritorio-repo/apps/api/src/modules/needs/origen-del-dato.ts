@@ -4,6 +4,29 @@
  * «Distinguir sugerencia de IA de dato validado». La tabla y el porqué de su
  * forma están en `db/migrations/0044`; aquí sólo está el uso.
  *
+ * ─────────────────────────────────────────────── LOS OTROS TRES QUE CIERRA
+ *
+ * Tres declaraciones de trazabilidad decían lo mismo desde sitios distintos, y
+ * ellas mismas lo anticipaban —«es la misma carencia que VT-M12-RF-010, y se
+ * cierra con ella»—:
+ *
+ *   VT-DAT-002    distinguir datos declarados, calculados y sugeridos por IA
+ *   VT-AI-01-002  diferenciar información declarada de sugerencias de IA
+ *   VT-AI-01-004  permitir aceptar, corregir o rechazar sugerencias
+ *
+ * El tercero merece una nota. Aceptar y rechazar existían **de facto**: la
+ * salida de la IA no se persiste, así que la persona copiaba lo que quisiera y
+ * descartaba el resto. Lo que no quedaba era **registro de qué se aceptó**, y
+ * sin eso «aceptar una sugerencia» y «escribirlo a mano» son indistinguibles al
+ * día siguiente. Los tres valores de `origin` son ese registro, y `ia_editado`
+ * es literalmente «corregir».
+ *
+ * Este texto iba a ir en la cabecera de la migración 0044, y no puede: la 0044
+ * está sellada (ADR-072) y editarla —aunque sea un comentario— es exactamente lo
+ * que el sello impide. El control saltó a la hora de haberlo escrito, sobre
+ * quien lo escribió, y la respuesta correcta era mover el texto, no volver a
+ * sellar.
+ *
  * La regla es una y vale para todo lo que escriba en un campo de dominio:
  *
  *   · si lo escribió una persona a mano  -> 'manual'
