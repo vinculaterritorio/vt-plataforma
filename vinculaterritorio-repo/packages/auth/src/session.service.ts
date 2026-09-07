@@ -145,9 +145,16 @@ export class SessionService {
         RETURNING s.sid`;
     const params = [vt_sid, organizationId, membershipId, role];
 
-    const pool = tx || getPool();
-    const res = await pool.query(sql, params);
-    if ((res as any).rowCount !== 1) return false;
+    let activated = false;
+    if (tx) {
+      const rows = await tx.query(sql, params);
+      activated = Array.isArray(rows) && rows.length === 1;
+    } else {
+      const res = await getPool().query(sql, params);
+      activated = res.rowCount === 1;
+    }
+
+    if (!activated) return false;
 
     // B-04: Persist last_organization_id and timestamp (migration 0012)
     // Update ALL memberships of this identity to clear previous last_organization_id,
@@ -157,6 +164,7 @@ export class SessionService {
       SET last_organization_id = $2, last_used_at = now()
       WHERE id = $1
     `;
+    const pool = tx || getPool();
     await pool.query(updateLastOrgSql, [membershipId, organizationId]);
     return true;
   }
