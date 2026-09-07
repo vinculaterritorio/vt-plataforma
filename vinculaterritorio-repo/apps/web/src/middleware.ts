@@ -17,7 +17,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 const COOKIE_SESION = 'vt_sid';
 
 /** Rutas que existen precisamente para quien no tiene sesión. */
-const RUTAS_PUBLICAS = ['/login', '/auth/callback'];
+const RUTAS_PUBLICAS = ['/', '/login', '/auth/callback'];
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
