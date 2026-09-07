@@ -1,4 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "buildCommand": "cd apps/web && pnpm run build",
+  "installCommand": "pnpm install --recursive",
+  "env": {
+    "NODE_ENV": "production"
+  }
 }
