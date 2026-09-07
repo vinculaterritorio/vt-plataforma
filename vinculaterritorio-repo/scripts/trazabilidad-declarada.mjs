@@ -234,12 +234,6 @@ export const SIN_CITAR = [
       "«Mantener vínculo suficiente entre afirmaciones y fuentes cuando el caso requiera grounding». Donde el caso lo requiere -fomento- sí está: la recomendación conserva la convocatoria y su fecha de verificación. En la estructuración de necesidades no, porque la sugerencia deriva del propio texto de la necesidad y no de fuentes externas.",
   },
   {
-    id: "VT-AI-GOV-003",
-    estado: "no está",
-    motivo:
-      "«Señalar cuando información temporal pueda estar desactualizada». La fecha de verificación se guarda y es obligatoria, pero nada calcula ni marca si es vieja. Misma carencia que VT-INT-FUND-002, y falta antes decidir el umbral.",
-  },
-  {
     id: "VT-AI-GOV-004",
     estado: "a medias",
     motivo:
@@ -309,12 +303,6 @@ export const SIN_CITAR = [
     estado: "no está",
     motivo:
       "«Las importaciones deben validar, previsualizar, reportar errores y requerir confirmación». No hay importaciones de ningún tipo. Cuando las haya, las cuatro condiciones van con ellas.",
-  },
-  {
-    id: "VT-INT-FUND-002",
-    estado: "no está",
-    motivo:
-      "«Marcar oportunidades como pendientes de verificación cuando su frescura sea insuficiente». La fecha de verificación se guarda y es obligatoria, pero nada calcula si es vieja ni lo marca. Falta además decidir el umbral, que es producto.",
   },
   {
     id: "VT-INT-STO-001",

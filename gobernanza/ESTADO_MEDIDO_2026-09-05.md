@@ -2964,3 +2964,64 @@ que entró la petición.
     restaurado                                             -> 7 de 7 en verde
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, trigésimo primera parte — un dato con fecha que no decía nada
+
+`VT-INT-FUND-002` («marcar oportunidades como pendientes de verificación cuando
+su frescura sea insuficiente») y `VT-AI-GOV-003` («señalar cuando información
+temporal pueda estar desactualizada») eran la misma carencia, y así estaba
+escrito: **la fecha de verificación se guarda y es obligatoria, pero nada calcula
+ni marca si es vieja**.
+
+    265 citados · 102 declaradas · 0 sin trazar · P0: 122/156
+
+Toda fuente, instrumento y convocatoria lleva `verified_on`, y la migración 0018
+lo llama, con razón, «lo que separa un dato de un rumor». Hasta hoy ese dato
+**estaba y no decía nada**: una convocatoria comprobada hace ocho meses se veía
+exactamente igual que una comprobada ayer.
+
+## Se calcula al leer, no se guarda
+
+«Estar pendiente de verificación» no es un hecho que ocurra: es el paso del
+tiempo. Guardarlo en una columna obligaría a un proceso que la actualice, y el
+día que ese proceso falle el catálogo diría «verificado» **por inercia** —que es
+exactamente el defecto que el requisito existe para evitar—. Calculado al leer,
+no puede quedarse viejo.
+
+## Sin fecha, PENDIENTE
+
+Es lo contrario de lo cómodo y es lo correcto: un dato del que no consta cuándo
+se comprobó no está fresco, está sin comprobar. Y una verificación con fecha
+futura sale en negativo en vez de disfrazarse de cero: es un dato malo del
+catálogo y quien lo lea tiene que poder verlo.
+
+## El umbral no lo decido yo
+
+La declaración ya lo decía: «falta antes decidir el umbral, que es producto». Así
+que se escribe el mecanismo —que no es producto— y el número queda en **90 días**
+como valor de arranque, configurable, con su propia sección en
+`DECISIONES_PENDIENTES` y los dos costes escritos:
+
+- **por lo alto**: el catálogo enseña como vigente algo que ya cambió, y alguien
+  postula a una convocatoria con las bases viejas;
+- **por lo bajo**: media lista sale marcada como pendiente, nadie da abasto para
+  reverificarla, y la marca deja de significar nada porque está en todo.
+
+Quien conoce el ritmo real de las fuentes sabe ese número. Ponerlo a ojo con más
+precisión que ésta sería inventarlo.
+
+## Sabotaje
+
+    sin fecha se supone fresco               -> 1 prueba en rojo
+    un umbral vacío apaga el control         -> 1 prueba en rojo
+    el catálogo deja de decir la frescura    -> 2 pruebas en rojo
+    restaurado                               -> 37 de 37 en verde
+
+El segundo es el que menos se ve venir: `Number("")` es `0`, así que una variable
+mal escrita en un despliegue convertiría el umbral en cero y el control en
+«nunca pendiente». Por eso el valor se acepta sólo si es finito **y mayor que
+cero**, y hay una prueba que lo fija con cuatro formas de escribirlo mal.
+
+Puerta entera en verde, código de salida real 0.

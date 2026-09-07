@@ -189,6 +189,47 @@ describe("M13: financiamiento por HTTP", () => {
     }
   });
 
+  /*
+   * VT-INT-FUND-002 y VT-AI-GOV-003, por la ruta real.
+   *
+   * La función que calcula la frescura tiene su propia suite con los dos lados;
+   * esto prueba lo que aquélla no puede: que el catálogo la USA. Una
+   * comprobación escrita y no cableada es la forma más silenciosa de no tener
+   * una comprobación.
+   */
+  it("el catálogo dice si lo que muestra sigue fresco, y no sólo cuándo se comprobó", async () => {
+    const filas = (await (await pedir("/funding/calls?open=true", SID_UNACH)).json()) as {
+      id: string;
+      diasDesdeVerificacion: number | null;
+      pendienteDeVerificacion: boolean;
+    }[];
+    const nuestra = filas.find((f) => f.id === convocatoria)!;
+
+    expect(typeof nuestra.pendienteDeVerificacion).toBe("boolean");
+    expect(nuestra.diasDesdeVerificacion).not.toBeNull();
+    // La convocatoria del fixture se verificó al sembrarla, así que está fresca.
+    expect(nuestra.pendienteDeVerificacion).toBe(false);
+  });
+
+  it("y una convocatoria vieja sale marcada como pendiente de verificación", async () => {
+    // Se envejece la FILA, no el reloj: mover el reloj movería también los
+    // plazos de apertura y cierre, y entonces no se sabría cuál de las dos cosas
+    // hizo cambiar la respuesta.
+    await migrador.query(
+      `UPDATE funding_call SET verified_on = (now() - interval '400 days')::date WHERE id = $1`,
+      [convocatoria],
+    );
+
+    const filas = (await (await pedir("/funding/calls?open=true", SID_UNACH)).json()) as {
+      id: string;
+      diasDesdeVerificacion: number | null;
+      pendienteDeVerificacion: boolean;
+    }[];
+    const nuestra = filas.find((f) => f.id === convocatoria)!;
+
+    expect(nuestra.pendienteDeVerificacion).toBe(true);
+    expect(nuestra.diasDesdeVerificacion).toBeGreaterThan(365);
+  });
   it("P0 RF-006: una pre-evaluación no puede decir «aprobado», y se explica", async () => {
     const res = await pedir(`/funding/calls/${convocatoria}/prescreens`, SID_UNACH, {
       method: "POST",

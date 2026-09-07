@@ -24,6 +24,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Request, Response } from "express";
 import { DomainError, ErrorCodes } from "@vt/contracts";
+import { frescuraDe } from "../modules/funding/frescura";
 import * as financiamiento from "../modules/funding/funding.service";
 import * as papeles from "../modules/funding/funding-document.service";
 import { enTransaccion } from "../db/pool";
@@ -127,12 +128,23 @@ const comoDia = (v: unknown): string | null => {
   return String(v).slice(0, 10);
 };
 
+/*
+ * VT-INT-FUND-002 y VT-AI-GOV-003 — la frescura se dice, no se supone.
+ *
+ * Las tres fichas del catálogo llevan `verified_on` desde la migración 0018, que
+ * lo llama «lo que separa un dato de un rumor». Hasta hoy una convocatoria
+ * comprobada hace ocho meses se veía igual que una comprobada ayer, así que ese
+ * dato estaba y no decía nada. Va en las TRES —fuente, instrumento y
+ * convocatoria— porque las tres lo tienen y una fuente vieja envejece todo lo
+ * que cuelga de ella.
+ */
 const comoFuente = (f: Row) => ({
   id: f.id,
   name: f.name,
   kind: f.kind,
   officialUrl: f.official_url,
   verifiedOn: comoDia(f.verified_on),
+  ...frescuraDe(f.verified_on),
   instrumentCount:
     f.instrument_count === undefined ? undefined : Number(f.instrument_count),
 });
@@ -146,6 +158,7 @@ const comoInstrumento = (f: Row) => ({
   description: f.description ?? null,
   officialUrl: f.official_url,
   verifiedOn: comoDia(f.verified_on),
+  ...frescuraDe(f.verified_on),
 });
 
 const comoConvocatoria = (f: Row) => ({
@@ -162,6 +175,7 @@ const comoConvocatoria = (f: Row) => ({
   // RF-003: de dónde salió y cuándo se comprobó. Sin esto es un rumor.
   officialUrl: f.official_url,
   verifiedOn: comoDia(f.verified_on),
+  ...frescuraDe(f.verified_on),
 });
 
 const comoPreEvaluacion = (f: Row) => ({

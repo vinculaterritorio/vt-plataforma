@@ -240,6 +240,34 @@ se dice aquí en vez de darla por probada.
 
 ---
 
+## 8. ¿Cuántos días vale una verificación? · **el mecanismo ya está, falta el número**
+
+*Añadido el 06-09-2026.*
+
+Toda fuente, instrumento y convocatoria del catálogo de financiamiento lleva
+`verified_on`, y la migración 0018 lo llama, con razón, «lo que separa un dato de
+un rumor». Hasta hoy ese dato **estaba y no decía nada**: una convocatoria
+comprobada hace ocho meses se veía igual que una comprobada ayer.
+
+Ya está el mecanismo —`VT-INT-FUND-002` y `VT-AI-GOV-003`, cerrados el 06-09—:
+las tres fichas dicen cuántos días llevan sin comprobarse y si están pendientes
+de verificación. Lo que falta es **el umbral**, que es tuyo:
+
+- Hoy son **90 días**, un valor de arranque defendible para convocatorias
+  públicas, **no una respuesta**.
+- Cambiarlo es una variable de entorno, `VT_DIAS_HASTA_REVERIFICAR`, o una línea
+  en `apps/api/src/modules/funding/frescura.ts`.
+- **Lo que cuesta equivocarse por lo alto**: el catálogo enseña como vigente algo
+  que ya cambió, y alguien postula a una convocatoria con las bases viejas.
+- **Y por lo bajo**: media lista sale marcada como pendiente, nadie da abasto
+  para reverificarla, y la marca deja de significar nada porque está en todo.
+
+Quien conoce el ritmo real de las fuentes —cada cuánto cambian las bases de
+CORFO, ANID o un municipio— sabe este número; yo no, y ponerlo a ojo con más
+precisión que ésta sería inventarlo.
+
+---
+
 ## 6. Fuera del producto, pero pendiente y con riesgo
 
 Esto no es del backlog, es de operación, y lleva abierto desde el inicio de la
