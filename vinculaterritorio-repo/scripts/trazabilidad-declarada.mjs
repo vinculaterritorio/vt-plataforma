@@ -393,16 +393,6 @@ export const SIN_CITAR = [
       "desplegado tras el cual ejecutarla.",
   },
   {
-    id: "VT-TST-E2E-001",
-    estado: "a medias (P0)",
-    motivo:
-      "«Validar el flujo principal necesidad → desafío → matching → proyecto → resultado " +
-      "→ conocimiento». Cada TRAMO tiene su spec de navegador y todos pasan; lo que no " +
-      "existe es una prueba que lo recorra ENTERO de una vez. Y la diferencia no es " +
-      "cosmética: lo que un recorrido completo mide y seis parciales no es que la salida " +
-      "de un tramo sirva de entrada al siguiente.",
-  },
-  {
     id: "VT-TST-E2E-006",
     estado: "parado en una decisión",
     motivo:

@@ -2418,3 +2418,79 @@ veces; aquí no costó nada porque el ancla falla ruidosamente, y el caso caro
 sigue siendo el que compila y calla.
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, vigesimocuarta parte — el flujo principal, recorrido entero de una vez
+
+`VT-TST-E2E-001` (P0) pide validar el flujo principal:
+
+    necesidad → desafío → matching → proyecto → resultado → conocimiento
+
+Los seis tramos tenían ya su suite y todos pasaban. Lo que no existía es una
+prueba que lo recorra completo, y la diferencia no es cosmética: seis suites
+parciales miden que cada tramo funciona **con sus propios fixtures**; un
+recorrido completo mide lo único que ninguna de ellas puede medir, que es **que
+la salida de un tramo sirve de entrada al siguiente**.
+
+    256 citados (+1) · 111 declaradas (-1) · 0 sin trazar · P0: 120/156
+
+Por eso aquí no se siembra por SQL nada que el flujo pueda crearse a sí mismo
+—sólo la segunda persona que exige la regla de cuatro ojos y un nodo de
+taxonomía—: **cada identificador sale de la respuesta del paso anterior**. Y el
+final comprueba la cadena al revés, desde el último eslabón hasta el primero:
+conocimiento → proyecto → desafío → necesidad.
+
+Las juntas se comprueban por los **dos extremos** donde las hay: el desafío
+recuerda su necesidad y la necesidad queda `converted`. Comprobar una sola
+dirección deja pasar el caso en que el desafío apunta bien y la necesidad sigue
+como si nada.
+
+## Tres contextos, porque el flujo real no lo recorre una persona
+
+| | |
+|---|---|
+| la EMPRESA | registra la necesidad — `need.create` sólo lo tiene `representante_empresarial` |
+| la UNIVERSIDAD | la convierte y la lleva a matching |
+| una SEGUNDA identidad | admite, porque la no autorrevisión va por identidad y la impone el motor |
+
+María tiene dos membresías activas en UnACh con roles distintos, así que cubre
+las dos primeras sin inventar nada.
+
+## Cinco cosas que el código decía y yo suponía distintas
+
+Todas aparecieron ejecutando, y ninguna leyendo:
+
+    subjectType "unit"          -> "unidad"
+    /matching/:id/candidates    -> /challenges/:id/candidates
+    proponer un candidato exige un fundamento de 20+ caracteres
+    el candidato nace "propuesto", no "proposed"
+    cerrar un proyecto NO deja "closed" sino "cierre", el séptimo de los ocho
+      estados del documento institucional §26
+
+La última es la más interesante: el vocabulario de proyectos es **el del
+cliente**, en español, y una prueba escrita de memoria lo habría dado por
+inglés. El ayudante `paso()` hizo su trabajo —cada paso comprueba su código
+antes de seguir y el mensaje dice cuál falló—; sin él, un tramo roto se
+manifiesta tres pasos más abajo como «undefined no es un uuid».
+
+## Y el archivo en rojo con la prueba en verde, dos veces
+
+El patrón que ya mordió a `documents.test.ts` y a `practicas-http.test.ts`
+volvió en la limpieza:
+
+1. `project_deliverable` no existe: la tabla es `deliverable`.
+2. Borrar la capacidad chocaba con `match_candidate`, que la referencia **sin
+   cascada a propósito** —un match discutido no desaparece porque alguien retire
+   la capacidad que lo originó—. Los candidatos van primero.
+
+Las dos veces la prueba pasó y el archivo salió en rojo. Queda escrito dentro
+del archivo por qué el orden es ése.
+
+## Sabotaje
+
+    que el proyecto olvide de qué desafío salió
+      -> AssertionError: expected null to be 'ea87435d-...'
+    restaurado -> en verde
+
+Puerta entera en verde, código de salida real 0.
