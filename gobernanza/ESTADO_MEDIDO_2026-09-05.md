@@ -3515,9 +3515,34 @@ tarde.
 # 07-09-2026 (madrugada) · Búsqueda global, y un corte que no se decía
 
 Cerrados los cuatro hallazgos, el propio repositorio dice dónde está el final:
-«cero declaraciones sin citar». Quedaban 93, y de las 43 marcadas P0 casi todas
-están bloqueadas de verdad —sin despliegue, sin infraestructura, esperando una
-decisión de producto o un oráculo del cliente—. Una no lo estaba.
+«cero declaraciones sin citar». Quedaban 93, y de ellas **34 son P0 según
+ANX-01** —33 `P0` y una `P0/P1`—; casi todas están bloqueadas de verdad —sin
+despliegue, sin infraestructura, esperando una decisión de producto o un oráculo
+del cliente—. Una no lo estaba.
+
+> **Corrección del 07-09-2026 (mañana), medida.** Este párrafo decía «de las 43
+> marcadas P0», y el mensaje del commit `3746ccf` repite ese 43. Es falso, y el
+> origen del error está identificado: el conteo se hizo con
+>
+>     SIN_CITAR.filter(d => /P0|NO ESTÁ/i.test(d.estado))
+>
+> que mira el **texto libre del estado** de cada declaración —«no está», «a
+> medias (P0)»— y no la prioridad del registro maestro. Cruzando las 92
+> declaraciones contra ANX-01 con `lee-baseline.mjs`, que es el mismo lector que
+> usa la puerta, salen **34** con prioridad `P0*`: 33 `P0` y una `P0/P1`. Las
+> otras son 56 `P1` y 2 `P2`.
+>
+> Y el requisito que se cierra en esta sección, `VT-CORE-RF-002`, **es `P1` en
+> ANX-01**, no P0. Así que la frase «la única de las 43 declaraciones P0 que no
+> estaba bloqueada» está mal por los dos lados: ni eran 43 ni ese requisito es
+> P0. Lo que sigue escrito abajo —la migración 0047, la eñe, los nueve
+> sabotajes, el corte que no se decía— está verificado y se sostiene; lo que
+> estaba mal era **el motivo por el que se eligió ese requisito y no otro**.
+>
+> Los P0 declarados que siguen abiertos y no dependen de un despliegue ni de una
+> decisión tuya son cuatro: `VT-IAM-RF-005` (hay cuatro de los seis componentes
+> de la autorización efectiva), `VT-INT-STO-001` (permisos sí; cifrado y
+> versiones no), `VT-INT-ARCH-003` y `VT-TST-CORE-001`.
 
 ## VT-CORE-RF-002, y por qué su propia declaración dijo cómo hacerlo
 
