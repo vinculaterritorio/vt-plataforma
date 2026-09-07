@@ -12,6 +12,10 @@ import { SessionProvider } from '@/contexts/SessionContext';
 // serif por defecto, la navegacion en una columna suelta. Medido el 05-09-2026 en
 // navegador real, en /needs y en /projects por igual.
 import '@vt/ui/styles/tokens.css';
+// Las fuentes van despues de los tokens y antes de globals: el remoto las trajo
+// autoalojadas en /public/fonts (fonts.css existe en las dos ramas). Sin esta linea
+// los @font-face no se cargan nunca y el navegador cae al stack del sistema.
+import '@/styles/fonts.css';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {

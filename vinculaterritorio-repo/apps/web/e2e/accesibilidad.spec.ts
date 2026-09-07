@@ -42,7 +42,7 @@ interface Pantalla {
 }
 
 const PANTALLAS: Pantalla[] = [
-  { ruta: "/", persona: "carla", tope: 0 },
+  { ruta: "/mi-trabajo", persona: "carla", tope: 0 },
   { ruta: "/needs", persona: "rodrigo", tope: 0 },
   { ruta: "/needs/new", persona: "rodrigo", tope: 0 },
   { ruta: "/challenges", persona: "maria", tope: 0 },
@@ -62,8 +62,30 @@ const PANTALLAS: Pantalla[] = [
   { ruta: "/units", persona: "maria", tope: 0 },
 ];
 
-/** La puerta única, sin sesión: es la primera pantalla que ve cualquiera. */
-const SIN_SESION = { ruta: "/login", tope: 0 };
+/**
+ * Las pantallas públicas, que se miden SIN acuñar sesión.
+ *
+ * `/login` es la puerta única: la primera que ve cualquiera. `/` es la landing
+ * que llegó con origin/main el 07-09-2026 y que hasta hoy no medía NADIE, ni
+ * aquí ni en pantallas.spec.ts.
+ *
+ * Va aquí y no en PANTALLAS porque PANTALLAS acuña sesión antes de abrir, y con
+ * cookie la landing hace `router.replace('/mi-trabajo')` dentro de un efecto
+ * (el `router.replace` de `src/app/page.tsx`, leído). Metida arriba, axe habría
+ * analizado «Mi trabajo» por segunda vez, la landing ninguna, y en verde.
+ *
+ * ─── AVISO: el único número de este archivo que NO está medido ─────────────
+ * El `tope: 0` de "/" no sale de una corrida: sale del requisito. La landing
+ * mete su CSS en un `<style>` inline de varios cientos de líneas y nunca ha
+ * pasado por axe. Si la primera corrida sale roja, lo que está roto es la
+ * landing, no este test. Anotar aquí el número que salga —como sí se hizo con
+ * el resto de la tabla, midiendo— sería escribir el defecto en la línea base el
+ * mismo día en que entra, así que el tope sólo sube si el dueño lo decide.
+ */
+const PUBLICAS: { ruta: string; tope: number }[] = [
+  { ruta: "/login", tope: 0 },
+  { ruta: "/", tope: 0 },
+];
 
 test.describe("accesibilidad · WCAG 2.2 AA sobre la página armada", () => {
   for (const pantalla of PANTALLAS) {
@@ -91,20 +113,23 @@ test.describe("accesibilidad · WCAG 2.2 AA sobre la página armada", () => {
     });
   }
 
-  test(`${SIN_SESION.ruta} no empeora`, async ({ page }) => {
-    await page.goto(SIN_SESION.ruta, { waitUntil: "networkidle" });
-    await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+  for (const publica of PUBLICAS) {
+    test(`${publica.ruta} no empeora`, async ({ page }) => {
+      await page.goto(publica.ruta, { waitUntil: "networkidle" });
+      await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
 
-    const infracciones = await analizar(page);
-    expect(
-      infracciones.filter((v) => v.impact === "critical").map((v) => v.id),
-      `la puerta única tiene una infracción CRÍTICA:\n${comoTexto(SIN_SESION.ruta, infracciones)}`,
-    ).toEqual([]);
-    expect(
-      infracciones.length,
-      `${SIN_SESION.ruta} empeoró.\n${comoTexto(SIN_SESION.ruta, infracciones)}`,
-    ).toBeLessThanOrEqual(SIN_SESION.tope);
-  });
+      const infracciones = await analizar(page);
+      expect(
+        infracciones.filter((v) => v.impact === "critical").map((v) => v.id),
+        `${publica.ruta} tiene una infracción CRÍTICA: eso no es deuda, es una pantalla ` +
+          `que alguien no puede usar.\n${comoTexto(publica.ruta, infracciones)}`,
+      ).toEqual([]);
+      expect(
+        infracciones.length,
+        `${publica.ruta} empeoró (tope ${publica.tope}).\n${comoTexto(publica.ruta, infracciones)}`,
+      ).toBeLessThanOrEqual(publica.tope);
+    });
+  }
 });
 
 test.describe("accesibilidad · lo que axe no puede ver solo", () => {

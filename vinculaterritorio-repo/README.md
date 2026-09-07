@@ -88,5 +88,127 @@ cp apps/api/.env.example apps/api/.env
 pnpm dev      # base de datos + API (3001) + frontend (3000)
 ```
 
-Entra por <http://localhost:3000>. Detalle, roles de base de datos y diferencias con el
-stack rector: [`docs/entorno-local.md`](docs/entorno-local.md).
+Entra por <http://localhost:3000>: eso es ahora la **landing publica**. La home de
+trabajo se mudo a `/mi-trabajo`; el mapa completo esta en «Rutas de navegacion»,
+mas abajo. Detalle, roles de base de datos y diferencias con el stack rector:
+[`docs/entorno-local.md`](docs/entorno-local.md).
+
+## Rutas de navegacion
+
+Viene de `origin/main`. La raiz cambio de dueno en este merge: `/` es la landing
+publica y la home de trabajo pasa a `/mi-trabajo`. Antes las dos resolvian a `/`.
+
+**Publicas**
+
+- `/` — landing publica.
+- `/login` — acceso con Google (OAuth2 PKCE).
+
+**Con sesion**
+
+- `/mi-trabajo` — home de la persona.
+- `/contexto` — elegir organizacion activa.
+- `/needs`, `/needs/new` — necesidades.
+- `/challenges` — desafios (necesidades convertidas).
+- `/indicators` — indicadores operacionales.
+- `/admin/*` — panel de administracion.
+
+## Arquitectura
+
+Viene de `origin/main`, con las cifras contrastadas contra los `package.json` de
+este arbol.
+
+**Stack**
+
+- Frontend: Next.js 16.3.4 + TypeScript + CSS Modules.
+- Backend: NestJS 10 + TypeScript.
+- Base de datos: PostgreSQL 18 con RLS.
+- Autenticacion: OAuth2 PKCE (Google) + cookie HttpOnly SameSite.
+- Despliegue: Vercel para el frontend; el backend, por definir.
+
+**Seguridad**
+
+- Multi-tenant obligatorio: RLS en todas las tablas de dominio.
+- `RequestContextMiddleware` inyecta el contexto; `PolicyGuard` global autoriza.
+- Sesion BFF en `vt_session`, con cookie HttpOnly.
+- Helmet para las cabeceras.
+
+**Observabilidad**
+
+- Log JSON centralizado (correlationId, tenant, endpoint, estado, latencia).
+- `audit_event` es append-only: una fila que miente no se limpia.
+- Sondas de salud: `/api/v1/health/live` y `/api/v1/health/ready`. El README que
+  llegaba del remoto anunciaba `/api/v1/health` a secas, que HOY no existe:
+  `health.controller.ts` declara `@Controller("health")` con `@Get("live")` y
+  `@Get("ready")`, y `main.ts` pone el prefijo `api/v1`. Si se declara `/health`
+  en el contrato hace falta ademas un alias `@Get()`.
+
+## Despliegue
+
+Viene de `origin/main`.
+
+- Local: `pnpm dev` levanta base de datos, API (3001) y frontend (3000).
+- Vercel: al empujar a `main`, `.github/workflows/ci.yml` corre lint, typecheck,
+  tests, fronteras, contraste y validacion del OpenAPI, construye y despliega.
+- API en produccion: sin definir. Ver `DEPLOYMENT_PRODUCTION.md`.
+
+**Aviso, y es el motivo de que esta seccion no sustituya a la anterior:** ese
+flujo de GitHub Actions **no** ejecuta `scripts/verificacion-autoritativa.sh`, ni
+las migraciones desde cero, ni las suites SQL de ataque, ni el sellado, ni
+Playwright. En verde se lee como «verificado» y no lo es. La verificacion de
+verdad sigue siendo la de «Verificar de verdad: la etapa 7», mas arriba.
+
+## Estructura de carpetas
+
+Viene de `origin/main`, **corregida**: el arbol que traia inventaba
+`apps/api/src/services/`, que no existe, y se dejaba fuera `packages/contracts`.
+Lo de abajo es lo que devuelve `ls -d apps/api/src/*/ apps/web/src/*/ packages/*/`.
+
+```
+vinculaterritorio-repo/
+├── apps/
+│   ├── api/                  # backend NestJS
+│   │   └── src/
+│   │       ├── auth/         # OAuth, sesion, almacen de sesion
+│   │       ├── controllers/  # endpoints HTTP
+│   │       ├── modules/      # dominio: needs, challenges, audit, admin, ai...
+│   │       ├── guards/       # PolicyGuard
+│   │       ├── request-context/
+│   │       ├── db/           # pool y transacciones
+│   │       └── common/       # logging y utilidades transversales
+│   └── web/                  # frontend Next.js
+│       └── src/
+│           ├── app/          # App Router (rutas)
+│           ├── components/
+│           ├── contexts/     # contextos de React (sesion, etc.)
+│           ├── services/     # cliente del API
+│           └── styles/
+├── packages/
+│   ├── auth/                 # @vt/auth (SessionService, cookies)
+│   ├── contracts/            # @vt/contracts (tipos y codigos de error)
+│   └── ui/                   # @vt/ui (componentes y tokens CSS)
+├── db/                       # migraciones, semillas y suites SQL
+└── .github/workflows/        # ci.yml (ver el aviso de «Despliegue»)
+```
+
+## Del README que llegaba del remoto: que se descarto y por que
+
+Se injertaron las cuatro secciones de arriba. El resto de `origin/main` se
+descarto, y conviene que quede escrito para que nadie lo reponga de memoria:
+
+- **«143 tests deben pasar».** Se quita el numero y no se sustituye por otro. La
+  medicion del plan de este merge da del orden de mil casos entre API y front,
+  pero eso lo dice el plan, no una corrida de aqui: el unico numero legitimo es
+  el que imprima la suite al ejecutarse. Una cifra baja escrita como meta
+  convierte un rojo en una expectativa cumplida.
+- **`pwsh docker-setup.ps1` / `bash docker-setup.sh` como primer paso.** Los dos
+  guiones existen —en las dos ramas— pero en la **raiz del repositorio padre**,
+  no aqui: `git ls-files --with-tree=HEAD | grep docker-setup` los lista sin
+  prefijo, y `ls vinculaterritorio-repo/docker-setup.*` no encuentra nada. Tal
+  como estaba escrito, ejecutado desde esta carpeta, el primer paso del README
+  fallaba. El camino que si funciona es el de «Entorno local».
+- **«credenciales de Google OAuth en `/f/Code/VT/.env`».** Un README no apunta a
+  donde estan los secretos. Ademas esas credenciales viajaron por WhatsApp y
+  siguen sin rotar, asi que el README las estaba difundiendo una vez mas.
+- **Propuesta de valor, flujo principal, roles, sistema visual y contacto.** No
+  son falsos; son material de presentacion que duplica lo que ya vive en
+  `docs/` y en `gobernanza/`, y que aqui solo anade superficie que envejece.

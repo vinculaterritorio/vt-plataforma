@@ -121,6 +121,39 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
   let oidc: ReturnType<typeof startOIDCMockServer>;
   const envBackup: Record<string, string | undefined> = {};
 
+  it("POST logout desde UI revoca la sesion y borra la cookie", async () => {
+    const sid = await loginViaOidc(baseUrl, MARIA_SUB);
+    const response = await fetch(baseUrl + "/api/v1/auth/logout", {
+      method: "POST", headers: cookieHeader(sid), redirect: "manual",
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).logoutUrl).toContain("/login");
+    expect(response.headers.get("set-cookie")).toMatch(/vt_sid=;/);
+    expect(response.headers.get("set-cookie")).toMatch(/Expires=Thu, 01 Jan 1970/i);
+    const after = await fetch(baseUrl + "/api/v1/session", { headers: cookieHeader(sid) });
+    expect(after.status).toBe(401);
+  });
+
+  it("rechaza destinos externos y consume state antes de canjear", async () => {
+    process.env.OIDC_REDIRECT_URI = baseUrl + "/api/v1/auth/callback";
+    const login = await fetch(baseUrl + "/api/v1/auth/login?login_hint=" + encodeURIComponent(MARIA_SUB) + "&redirect_to=" + encodeURIComponent("//outside.invalid/"), { redirect: "manual" });
+    const authorize = await fetch(login.headers.get("location")!, { redirect: "manual" });
+    const callback = authorize.headers.get("location")!;
+    const response = await fetch(callback, { redirect: "manual" });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).not.toContain("outside.invalid");
+    await app.get(SessionService).destroySession(extractSid(response));
+    const replay = await fetch(callback, { redirect: "manual" });
+    expect(replay.status).toBe(401);
+    const secondLogin = await fetch(baseUrl + "/api/v1/auth/login", { redirect: "manual" });
+    const state = new URL(secondLogin.headers.get("location")!).searchParams.get("state");
+    const badCallback = baseUrl + "/api/v1/auth/callback?code=invalid&state=" + state;
+    expect((await fetch(badCallback)).status).toBe(401);
+    const retry = await fetch(badCallback);
+    expect(retry.status).toBe(401);
+    expect((await retry.json()).error.message).toContain("ya expir");
+  });
+
   beforeAll(async () => {
     envBackup.AUTH0_DOMAIN = process.env.AUTH0_DOMAIN;
     envBackup.OIDC_REDIRECT_URI = process.env.OIDC_REDIRECT_URI;

@@ -132,7 +132,30 @@ import { AppModule } from "./app.module";
  *         entró sin que nadie tuviera que escribir este párrafo. Desde hoy la
  *         comprobación es una IGUALDAD y eso no puede repetirse.
  */
-const DISTANCIA_MAXIMA = 131;
+/*
+ *   118 · 07-09-2026 (tarde): BAJA 13 con el merge de `origin/main`, y bajar es
+ *         la dirección buena. No se sirvió menos: se DECLARÓ más. El contrato
+ *         pasó de 16 rutas a 33 —admin/*, indicators/snapshot, los documentos de
+ *         una necesidad, /health y /auth/providers, que la aplicación ya servía
+ *         y el papel no reconocía—, así que 13 rutas dejaron de estar sin
+ *         declarar. Las 5 que el merge AÑADE al router (admin/metrics,
+ *         admin/organizations/audit, admin/memberships/audit, POST test/session
+ *         y el alias GET /health) también están declaradas, y por eso no suben.
+ *
+ *         EL NÚMERO ESTÁ MEDIDO, no calculado. Al resolver el merge se estimó
+ *         119 contando decoradores a mano y el valor real es 118: la diferencia
+ *         es exactamente por qué este archivo obliga a ejecutar y copiar lo que
+ *         dice el mensaje de fallo. Escribir el número de cabeza es cómo un
+ *         trinquete se convierte en un adorno.
+ *
+ *         AVISO PARA QUIEN LO VEA SUBIR A 119: `POST /test/session` sólo se
+ *         registra si `VT_TEST_SESSION_SECRET` está puesta (ver
+ *         `controllers/test-session.controller.ts`). Con la variable exportada
+ *         el router tiene una ruta más que el contrato no declara, y este número
+ *         sube. No es un fallo del trinquete: es el trinquete diciendo que la
+ *         puerta de acuñación está abierta en este entorno.
+ */
+const DISTANCIA_MAXIMA = 118;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

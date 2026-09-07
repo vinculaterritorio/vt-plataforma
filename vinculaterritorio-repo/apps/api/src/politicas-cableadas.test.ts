@@ -68,6 +68,15 @@ const SIN_POLITICA = new Map<string, string>([
       "peticiones no la cubre: cuenta identidades y aquí no hay ninguna—, y no " +
       "dice versiones, ni conexiones, ni el mensaje del error",
   ],
+  [
+    "/api/v1/health",
+    "alias de /health/ready, añadido en el merge del 07-09-2026 porque el " +
+      "contrato declara /health a secas y las alertas del alojamiento apuntan " +
+      "ahí. Devuelve exactamente lo mismo que ready() —no es una tercera " +
+      "respuesta que mantener— y es pública por el mismo motivo: una sonda no " +
+      "trae cookie. Esta línea la exigió este test, que vio la ruta nueva sin " +
+      "política el día que apareció",
+  ],
 ]);
 
 interface Capa {

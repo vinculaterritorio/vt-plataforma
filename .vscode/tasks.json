@@ -1,0 +1,100 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "vt-echo-smoke",
+			"type": "shell",
+			"command": "echo TASK_OK"
+		},
+		{
+			"label": "vt-web-routes-smoke",
+			"type": "shell",
+			"command": "powershell -NoProfile -Command \"$h=New-Object System.Net.Http.HttpClientHandler; $h.AllowAutoRedirect=$false; $c=[System.Net.Http.HttpClient]::new($h); '/','/login','/contexto','/needs','/admin' | ForEach-Object { $r=$c.GetAsync('http://localhost:3000'+$_).Result; $loc=if($r.Headers.Location){$r.Headers.Location.ToString()}else{''}; Write-Output (\\\"$_`t$([int]$r.StatusCode)`t$loc\\\") }; $c.Dispose()\""
+		},
+		{
+			"label": "vt-web-routes-smoke-2",
+			"type": "shell",
+			"command": "$paths=@('/','/login','/contexto','/needs','/admin'); foreach($p in $paths){ try{ $r=Invoke-WebRequest -UseBasicParsing -MaximumRedirection 0 -Uri ('http://localhost:3000'+$p) -ErrorAction Stop; $loc=$r.Headers.Location; Write-Output (\"$p`t$($r.StatusCode)`t$loc\") } catch { $resp=$_.Exception.Response; if($resp){ Write-Output (\"$p`t$([int]$resp.StatusCode)`t$($resp.Headers.Location)\") } else { Write-Output (\"$p`tERR`t$($_.Exception.Message)\") } } }"
+		},
+		{
+			"label": "vt-api-tests",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test"
+		},
+		{
+			"label": "vt-openapi-validate",
+			"type": "shell",
+			"command": "pnpm.cmd dlx swagger-cli validate specs/001-vs01/contracts/openapi.yaml"
+		},
+		{
+			"label": "vt-api-auth-regression",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test -- src/aceptacion.qa.test.ts"
+		},
+		{
+			"label": "vt-api-tests-rerun",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test"
+		},
+		{
+			"label": "vt-api-auth-regression-2",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test -- src/aceptacion.qa.test.ts"
+		},
+		{
+			"label": "vt-api-tests-rerun-2",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test"
+		},
+		{
+			"label": "vt-api-auth-regression-3",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test -- src/aceptacion.qa.test.ts"
+		},
+		{
+			"label": "vt-api-tests-rerun-3",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test"
+		},
+		{
+			"label": "vt-web-routes-curl",
+			"type": "shell",
+			"command": "$paths=@('/','/login','/contexto','/needs','/admin'); foreach($p in $paths){ $raw = curl.exe -s -o NUL -D - ('http://localhost:3000'+$p); $status = (($raw | Select-String '^HTTP/' | Select-Object -Last 1).Line); $locLine = (($raw | Select-String '^location:' | Select-Object -Last 1).Line); $loc = if($locLine){ $locLine.Substring(9).Trim() } else { '' }; Write-Output ($p + ' | ' + $status + ' | ' + $loc) }"
+		},
+		{
+			"label": "vt-api-openapi-smoke-only",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test -- src/openapi-contract-smoke.test.ts"
+		},
+		{
+			"label": "vt-web-e2e-release-real",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/web test:e2e -- --config playwright.release.config.ts"
+		},
+		{
+			"label": "vt-web-e2e-release-real-2",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/web exec playwright test --config playwright.release.config.ts"
+		},
+		{
+			"label": "vt-web-e2e-release-real-3",
+			"type": "shell",
+			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/web run test:e2e --config playwright.release.config.ts"
+		},
+		{
+			"label": "vt-git-baseline-final",
+			"type": "shell",
+			"command": "git rev-parse --abbrev-ref HEAD; git status --short; git log --oneline -n 5"
+		},
+		{
+			"label": "vt-stack-baseline-final",
+			"type": "shell",
+			"command": "docker ps --format \"table {{.Names}}\\t{{.Status}}\\t{{.Ports}}\""
+		},
+		{
+			"label": "vt-stack-baseline-final-2",
+			"type": "shell",
+			"command": "docker ps"
+		}
+	]
+}

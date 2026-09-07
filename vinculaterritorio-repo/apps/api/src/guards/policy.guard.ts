@@ -246,6 +246,16 @@ export class PolicyGuard implements CanActivate {
       // una organización es una capacidad de soporte, y soporte que se descarga
       // el catálogo completo de un cliente es la fuga que VT-SEC-EXP-001 existe
       // para poder ver. Aquí ni siquiera llega a la bitácora: no ocurre.
+      //
+      // El merge del 07-09-2026 traía aquí un cuarto elemento, "membership.manage".
+      // Descartado, y no por gusto: este `return true` está ANTES del filtro por
+      // MEMBERSHIP_ADMIN_ROLES de más abajo, y en act-as `ctx.role` viene vacío
+      // —no hay membresía—, así que la comprobación de rol nunca llegaría a
+      // ejecutarse. Admitirlo convertía «consultar lo del tenant observado» en
+      // «reescribir quién tiene acceso a él» sin que ningún rol lo respalde.
+      // Quién lo mide: platform-admin.test.ts, caso (3), que fija el 403 estable
+      // del modo soporte. Coste de descartarlo: cero — ninguna prueba de ninguna
+      // de las dos ramas ejercita esa rama con membership.manage.
       const actAsRead: readonly string[] = ["need.view", "challenge.view", "audit.view"];
       if (actAsRead.includes(requiredPolicy)) {
         return true;

@@ -8,6 +8,23 @@
  * (hallazgo R-02/C-03), lo que convertía a la lista de membresías en una lista de
  * llaves. Ahora el contexto se elige *dentro* de una sesión: cambiar de contexto
  * recalcula permisos ya autorizados, no otorga nuevos (ADR-026).
+ *
+ * ───────────────────────── LO QUE SE DESCARTÓ DEL LADO REMOTO, Y QUÉ LO MIDE
+ *
+ * El remoto reescribía `activateContext` sobre `SessionService.setContext`, que
+ * hace un UPDATE EN SITIO de `vt_session` y **nunca reemite la cookie**. Eso es
+ * fijación de sesión justo en el instante en que cambian los privilegios: un
+ * `vt_sid` capturado antes de activar el contexto sigue valiendo después, y ya
+ * con la organización y el rol nuevos. Ninguna prueba de ninguna de las dos
+ * ramas lo mide —por eso el cambio se veía inocuo—, y lo que HEAD tiene aquí
+ * (`rotarYFijar`: rotar el identificador y sólo entonces fijar) es precisamente
+ * la defensa contra eso. Gana la rotación.
+ *
+ * Se descarta también su `const mutable = ctx as { … }`: escribir sobre el
+ * RequestContext de la petición en curso para que la respuesta salga bonita
+ * miente sobre lo que ya ejecutaron los guards de ESA misma petición. El
+ * contexto nuevo vale a partir de la siguiente, que es cuando el middleware lo
+ * vuelve a leer de la sesión.
  */
 import { Controller, Get, Post, Body, Req, Res, BadRequestException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { Request, Response } from "express";
@@ -18,6 +35,7 @@ import { registrarAuthEvent } from "../auth/auth.events";
 import { withTx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { registrarEvento } from "../modules/audit/audit.service";
+import { isPlatformAdmin } from "../db/platform-admin.repository";
 
 /**
  * Mock de datos — membresías activas por identidad.
@@ -214,10 +232,18 @@ export class ContextController {
     // Evidencia de la conmutacion (VT-SEC-AUD-001), DESPUES de que la rotacion
     // haya tenido exito y ANTES de entregar la cookie nueva.
     //
-    // Aqui habia una llamada a registrarAuthEvent y solo eso: esa funcion NO toca
-    // PostgreSQL, empuja a un array en memoria (auth/auth.events.ts:28). El
-    // registro en `audit_event` lo perdio el merge a1c9263, y el gate S-003
-    // llevaba desde el 02-09-2026 declarando una auditoria que no ocurria.
+    // POR QUE HACEN FALTA DOS ESCRITURAS Y NO UNA. Mas abajo hay ademas un
+    // `registrarAuthEvent`, y no es un duplicado: escribe en `auth_event`
+    // (auth/auth.events.ts:66-94), que es la bitacora de autenticacion, sin
+    // tenant y con su propio CHECK de siete tipos. `audit_event` es la del
+    // dominio, va por organizacion y bajo RLS, y es la que cita el gate S-003.
+    // Ninguna de las dos sirve por la otra.
+    //
+    // (El comentario que habia aqui decia que `registrarAuthEvent` "NO toca
+    // PostgreSQL, empuja a un array en memoria". Dejo de ser verdad cuando esa
+    // funcion aprendio a escribir en `auth_event`: hoy empuja al array Y hace el
+    // INSERT. Se corrige porque un comentario obsoleto en el camino de la
+    // evidencia es peor que ninguno.)
     //
     // POR QUE AQUI Y NO ANTES DE ROTAR. El comentario original decia "la
     // evidencia va ANTES que el efecto: si el evento no puede registrarse, la
@@ -234,10 +260,35 @@ export class ContextController {
     // cae justo entre la rotacion y este INSERT- es recuperable: la persona
     // reintenta y la siguiente activacion si deja la fila.
     //
-    // CB3-1 EN SUS DOS SENTIDOS NO SE PUEDE CUMPLIR HOY: la auditoria va por el
-    // pool de packages/auth/src/db.ts y la sesion por el de apps/api/src/db/
-    // pool.ts, y no comparten transaccion. Cumplirlo exige unificarlos; queda
-    // como deuda declarada, no como promesa de un comentario.
+    // ─────────────────────────────── CB3-1: POR QUE SIGUE ABIERTA TRAS EL MERGE
+    //
+    // El lado remoto metia la escritura de la sesion y la de la evidencia en UNA
+    // transaccion (`withTx` + `setContext(…, tx)`), y eso es exactamente lo que
+    // CB3-1 pide. No se toma, y el motivo no es que no se pueda: es que su
+    // version del contexto activo no rota el sid, y entre transaccion y rotacion
+    // gana la rotacion (ver la cabecera de este archivo).
+    //
+    // Lo que dejaba escrito HEAD -«la auditoria va por el pool de
+    // packages/auth/src/db.ts y la sesion por el de apps/api/src/db/pool.ts, y no
+    // comparten transaccion»- describe el reparto de hoy, no un imposible. La
+    // receta, comprobada leyendo el codigo, cabe en tres lineas:
+    //
+    //   · `apps/api/src/db/pool.ts:79` exporta `enTransaccion(fn)`, que entrega
+    //     el MISMO tipo `Tx` de @vt/auth (su `comoTx` ya devuelve filas), asi que
+    //     `registrarEvento(tx, …)` lo acepta tal cual;
+    //   · `PostgresSessionStore` (auth/session.store.ts:261) recibe su ejecutor
+    //     por constructor, de modo que `new PostgresSessionStore(tx.query)`
+    //     dentro de esa transaccion rota y fija sobre la misma conexion.
+    //
+    // NO SE HACE AQUI, y esta es la razon honesta: unir rotacion y auditoria
+    // cambia el orden de efectos que la medicion del 04-09 (commit 6989e0d)
+    // fijo con concurrencia —dentro de una transaccion el UPDATE de `obtener`
+    // toma un bloqueo de fila y la segunda peticion simultanea deja de competir
+    // para pasar a esperar—, y esa medicion hay que REPETIRLA con 2 y con 8
+    // peticiones simultaneas del mismo sid, contando filas. Requiere PostgreSQL
+    // vivo y escribe en `audit_event`, que es append-only y no se puede limpiar:
+    // no es una comprobacion que se pueda hacer «por si acaso». Cambiarlo sin
+    // esa medicion seria firmar de nuevo lo que 6989e0d encontro por ejecutar.
     //
     // Solo con credencial real y con base: sin sesion (AUTH_DEV_LOGIN, que es un
     // agujero de autenticacion reconocido en el propio .env) cualquiera podria
@@ -278,9 +329,32 @@ export class ContextController {
         maxAgeSeconds: 12 * 60 * 60,
       }),
     );
+    /*
+     * `platformAdmin` VA EN LA RESPUESTA, y su ausencia era un defecto de verdad.
+     *
+     * Encontrado el 07-09-2026 por `openapi-contract-smoke.test.ts`, que valida
+     * cada respuesta contra su esquema: el contrato declara `Session` aquí, y
+     * `Session.required` incluye `platformAdmin`. Esto devolvía tres campos.
+     *
+     * No era papeleo. `apps/web/src/contexts/SessionContext.tsx:58` hace
+     * `setSession(data)` con esta respuesta —la reemplaza entera, no la mezcla—,
+     * así que al cambiar de contexto en la interfaz `session.platformAdmin`
+     * pasaba a `undefined`. Consecuencia medible: quien administra la plataforma
+     * PERDÍA sus entradas de menú y el camino de administración en cuanto
+     * cambiaba de organización, y no volvían hasta recargar la página. El
+     * SideNav decide con `canManageMemberships(role, platformAdmin)`.
+     *
+     * Se resuelve como el middleware: contra la tabla, por identidad. No se
+     * hereda de `req.context` porque en el primer activate de una sesión recién
+     * abierta ese contexto viene a medias — el mismo motivo por el que la
+     * auditoría de aquí abajo se construye a mano.
+     */
+    const platformAdmin = hayBaseDeDatos() ? await isPlatformAdmin(sesion.identityId) : false;
+
     return res.status(200).json({
       identityId: sesion.identityId,
       displayName: sesion.displayName,
+      platformAdmin,
       activeContext: {
         membershipId: sesion.membershipId,
         organizationId: sesion.organizationId,

@@ -12,14 +12,18 @@ import styles from './AccesoRequerido.module.css';
 
 export function AccesoRequerido({ motivo }: { motivo?: string }) {
   return (
-    <div className={styles.aviso} role="status">
-      <p className={styles.texto}>
-        {motivo ?? 'Tu sesión no está activa.'}
+    <section className={styles.aviso} role="status" aria-live="polite">
+      <h1 className={styles.titulo}>Necesitas volver a entrar</h1>
+      <p className={styles.texto}>{motivo ?? 'Tu sesion ya no esta activa.'}</p>
+      <p className={styles.meta}>
+        Te llevaremos a la puerta unica de acceso para continuar con seguridad.
       </p>
-      <Link href="/login" className={styles.accion}>
-        Ir a la pantalla de acceso
-      </Link>
-    </div>
+      <div className={styles.acciones}>
+        <Link href="/login" className={styles.accion}>
+          Ir a iniciar sesion
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -29,20 +33,26 @@ export function AccesoRequerido({ motivo }: { motivo?: string }) {
  */
 export function ContextoRequerido({ onElegir }: { onElegir?: () => void }) {
   return (
-    <div className={styles.aviso} role="status">
+    <section className={styles.aviso} role="status" aria-live="polite">
+      <h1 className={styles.titulo}>Aun no tienes un contexto activo</h1>
       <p className={styles.texto}>
-        Todavía no has elegido con qué organización trabajar. Elige un contexto para ver
-        y crear necesidades; sólo verás lo de la organización que elijas.
+        Elegir contexto define con que organizacion trabajas ahora. Desde ahi se recalculan
+        permisos ya autorizados y veras solo informacion de esa organizacion.
       </p>
+      <p className={styles.meta}>Guardar no publica. Primero elige contexto.</p>
       {onElegir ? (
-        <button type="button" className={styles.accion} onClick={onElegir}>
-          Elegir contexto
-        </button>
+        <div className={styles.acciones}>
+          <button type="button" className={styles.accion} onClick={onElegir}>
+            Elegir contexto
+          </button>
+        </div>
       ) : (
-        <Link href="/contexto" className={styles.accion}>
-          Elegir contexto
-        </Link>
+        <div className={styles.acciones}>
+          <Link href="/contexto" className={styles.accion}>
+            Elegir contexto
+          </Link>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

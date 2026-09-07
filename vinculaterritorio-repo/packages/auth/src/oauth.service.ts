@@ -70,12 +70,25 @@ export class OAuthService {
   ) {}
 
   /**
-   * redirect_uri EN VIVO: OIDC_REDIRECT_URI del entorno gana sobre el valor
-   * horneado en la factory (los tests HTTP escuchan en puerto efímero y fijan
-   * el env DESPUÉS de compilar el módulo; en prod ambos valores coinciden).
+   * redirect_uri EN VIVO:
+   * 1) OIDC_REDIRECT_URI explícito
+   * 2) APP_BASE_URL + callback canónico
+   * 3) valor horneado en la factory
+   *
+   * Esto evita depender de defaults del puerto API cuando el callback real
+   * cuelga del host web (cookie HttpOnly same-origin).
    */
   private currentRedirectUri(): string {
-    return process.env.OIDC_REDIRECT_URI || this.redirectUri;
+    const explicit = process.env.OIDC_REDIRECT_URI?.trim();
+    if (explicit) return explicit;
+
+    const appBase = process.env.APP_BASE_URL?.trim();
+    if (appBase) {
+      const base = appBase.replace(/\/+$/, "");
+      return `${base}/api/v1/auth/callback`;
+    }
+
+    return this.redirectUri;
   }
 
   generatePKCE(): PKCEPair {

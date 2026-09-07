@@ -17,3 +17,6 @@ apps/web/*.log
 
 # Salidas de Next con distDir propio (NEXT_DIST_DIR): dos procesos a la vez.
 apps/web/.next-*/
+
+# Llega del remoto: secretos de desarrollo local fuera del control de versiones.
+.env.local

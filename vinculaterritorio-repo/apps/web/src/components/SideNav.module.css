@@ -28,6 +28,21 @@
   cursor: pointer;
 }
 
+.linkCta {
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-text-on-fill);
+  font-weight: 600;
+}
+
+.linkCta:hover {
+  background: var(--vt-sem-int-hover);
+  color: var(--vt-sem-text-on-fill);
+}
+
+.linkCta:active {
+  background: var(--vt-sem-int-active);
+}
+
 .link:hover {
   background: var(--vt-sem-int-subtle-hover);
   color: var(--vt-sem-text-primary);
@@ -48,6 +63,13 @@
   font-weight: 600;
   border-left: var(--vt-border-thick) solid var(--vt-sem-int-selected-border);
   padding-left: calc(var(--vt-space-md) - var(--vt-border-thick));
+}
+
+.linkCta.active {
+  border-left: 0;
+  padding-left: var(--vt-space-md);
+  color: var(--vt-sem-text-on-fill);
+  background: var(--vt-sem-int-hover);
 }
 
 .icon {

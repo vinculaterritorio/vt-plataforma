@@ -70,7 +70,8 @@ test("«nuble» sin eñe encuentra «Ñuble», que es la región del producto", 
   // migración 0047 lo resuelve con `translate` en los dos lados; esto comprueba
   // que los dos lados llegan hasta el navegador, que es donde se escribe sin eñe.
   await entrarComo(context, "maria");
-  await page.goto("/");
+  // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+  await page.goto("/mi-trabajo");
 
   await page.getByRole("combobox", { name: "Buscar en todo" }).fill(`${MARCA} nuble`);
   await expect(
@@ -82,7 +83,8 @@ test("«nuble» sin eñe encuentra «Ñuble», que es la región del producto", 
 
 test("se llega y se elige sólo con el teclado", async ({ page, context }) => {
   await entrarComo(context, "maria");
-  await page.goto("/");
+  // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+  await page.goto("/mi-trabajo");
 
   const campo = page.getByRole("combobox", { name: "Buscar en todo" });
   await campo.focus();

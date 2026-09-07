@@ -97,7 +97,8 @@ test.describe("VS-01 · registrar es de quien tiene el problema", () => {
     // El CTA vive en «Mi trabajo», no en /needs: en la lista sólo aparece
     // «Registrar primera necesidad» y sólo cuando está vacía, así que quien ya
     // tiene una no encuentra por dónde registrar la siguiente desde ahí.
-    await page.goto("/", { waitUntil: "networkidle" });
+    // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
     await page.getByRole("link", { name: "Registrar necesidad" }).first().click();
     await expect(page).toHaveURL(/\/needs\/new/);
     await expect(page.getByText(/Guardar no publica/).first()).toBeVisible();

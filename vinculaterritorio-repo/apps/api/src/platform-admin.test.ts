@@ -77,11 +77,36 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
       connectionString: URL_MIGRADOR,
       max: 1,
     });
-    await migrator.query(
-      `INSERT INTO platform_admin (vt_identity_id) VALUES ($1)
-       ON CONFLICT (vt_identity_id) DO NOTHING`,
-      [MARIA_VT_IDENTITY],
-    );
+    /*
+     * Trasplantado de origin/main: es lo que hace el archivo RE-EJECUTABLE.
+     *
+     * El `ON CONFLICT (vt_identity_id)` que habia aqui no basta.
+     * `platform_admin` lleva un indice unico sobre ((true)) —un solo puesto de
+     * plataforma, 0010_organization_create.sql:18-19—, asi que si la butaca la
+     * ocupa OTRA identidad (una corrida anterior que no llego a su afterAll, o
+     * una fila sembrada), el INSERT choca contra `platform_admin_singleton` y
+     * no contra la PK: el ON CONFLICT no lo captura, el beforeAll revienta y
+     * los 7 tests del archivo salen en rojo sin haberse ejecutado.
+     *
+     * El DELETE incondicional deja la butaca libre antes de sentarse. El
+     * advisory lock evita que dos suites que tocan esta tabla se pisen, porque
+     * vitest corre archivos en paralelo.
+     *
+     * Del remoto se trae SOLO este bootstrap. Su `connectionString:
+     * process.env.DATABASE_MIGRATION_URL` se descarta a favor de URL_MIGRADOR
+     * (ver arriba), y su caso (3) tambien: espera 200 donde HEAD devuelve 403
+     * a proposito.
+     */
+    await migrator.query("SELECT pg_advisory_lock(909001)");
+    try {
+      await migrator.query("DELETE FROM platform_admin");
+      await migrator.query(
+        "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now())",
+        [MARIA_VT_IDENTITY],
+      );
+    } finally {
+      await migrator.query("SELECT pg_advisory_unlock(909001)");
+    }
   });
 
   afterAll(async () => {

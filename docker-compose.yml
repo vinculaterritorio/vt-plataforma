@@ -28,6 +28,10 @@ services:
       # versionado y recogido por el bucle de migraciones—.
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
       - ./vinculaterritorio-repo/db/migrations:/migraciones:ro
+      # Descartado del remoto: montar ./postgres-init/01-migrate.sh y
+      # ./postgres-init/zz-local-roles.sql sueltos. Ese guion depende de
+      # db/migrate.sh —escrito contra 9 migraciones cuando hay 41— y los dos
+      # archivos se borraron en este merge. Lo mide check-migraciones-selladas.mjs.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vt_migrator -d vt_dev"]
       interval: 10s

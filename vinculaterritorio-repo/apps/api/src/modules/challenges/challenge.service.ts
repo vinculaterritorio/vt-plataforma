@@ -118,6 +118,14 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     );
     const updated = rows(res)[0];
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
+    // El merge del 07-09-2026 traía aquí un INSERT crudo a audit_event: una
+    // CUARTA puerta a la bitácora, que se saltaba `validarDetalle` y con ella la
+    // lista de claves y la forma del valor (bitacora/detalle.ts). Se sustituye por
+    // `anotar`, que es la puerta del módulo y la única que comprueba. El detalle
+    // va vacío a propósito: el `subjectId` que el INSERT crudo repetía dentro del
+    // JSON ya vive en la columna `subject_id`, y ninguna de las otras ocho
+    // llamadas a `anotar` de este archivo lo duplica.
+    await anotar(t, ctx, "ChallengeUpdated", id, {});
     return updated;
   });
 

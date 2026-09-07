@@ -11,108 +11,137 @@ info:
 servers:
   - url: /api/v1
 tags:
-  - {name: auth, description: "S-001 — acceso BFF: Auth0 con Google como conexión social (ADR-069)"}
+  - {name: health, description: "Monitoreo de infraestructura — sin autenticación"}
   - {name: session, description: S-001/S-002}
   - {name: context, description: S-003}
   - {name: needs, description: S-005/S-006/S-007}
   - {name: challenges, description: S-007}
   - {name: audit, description: S-008}
+  - {name: admin, description: "R-2 membresías de la org del contexto (membership.manage) y C-16 capacidad de plataforma (platform.admin). NO es un 4º membership.role."}
+  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-conteos). PROPUESTA. No es warehouse M10."}
 paths:
-  /auth/status:
+  /health:
     get:
-      tags: [auth]
-      summary: Mecanismos de acceso disponibles en este entorno
-      description: >
-        La pantalla de acceso pinta sus botones con esto en vez de ofrecer un enlace
-        muerto cuando el tenant todavía no está configurado.
+      tags: [health]
+      summary: Estado de la API (sin autenticación) — usado por alertas Vercel
       responses:
         "200":
-          description: Estado del acceso
+          description: API healthy
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HealthResponse"}
+        "503":
+          description: API unhealthy (BD no disponible)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HealthResponse"}
+  /auth/providers:
+    get:
+      tags: [session]
+      summary: Modo del IdP (google | mock) para la pantalla de ingreso — sin secretos
+      responses:
+        "200":
+          description: mode=google (OIDC accounts.google.com) o mock (loopback)
           content:
             application/json:
               schema:
                 type: object
-                required: [disponible, mecanismos]
+                required: [mode]
                 properties:
-                  disponible: {type: boolean}
-                  mecanismos:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id: {type: string, example: google}
-                        etiqueta: {type: string, example: Continuar con Google}
-                        ruta: {type: string, example: /api/v1/auth/login/google}
+                  mode: {type: string, enum: [google, mock]}
+                  jitProvisioning: {type: boolean}
   /auth/login:
     get:
-      tags: [auth]
-      summary: Inicia el acceso (Universal Login del tenant)
-      description: >
-        Redirige a /authorize con Authorization Code + PKCE (S256). El state, el nonce
-        y el code_verifier quedan en auth_transaction y se consumen una sola vez.
+      tags: [session]
+      summary: Inicia el flujo OAuth2 PKCE (S-001) — redirige al proveedor OIDC
       parameters:
+        # Restaurado el 07-09-2026: el merge borró este parámetro y su regla, y
+        # la aplicación sí lo acepta. Un contrato que calla un parámetro que se
+        # acepta es peor que no tenerlo: quien lo lea creerá que mandarlo no
+        # hace nada.
         - name: redirect_to
           in: query
           required: false
-          description: Ruta interna a la que volver. Sólo rutas que empiezan por "/"; cualquier otra cosa se ignora.
-          schema: {type: string, example: /necesidades}
+          schema: {type: string}
+          description: >-
+            A dónde volver después de entrar. Sólo se acepta una ruta que empiece
+            por "/"; cualquier otra cosa —incluida una URL absoluta a otro
+            dominio— se ignora y se usa el destino por defecto. Es lo que impide
+            que un enlace de acceso preparado por un tercero acabe llevando fuera.
       responses:
-        "302": {description: Redirección al proveedor de identidad}
-        "503": {$ref: "#/components/responses/AuthUnavailable"}
+        "302": {description: Redirect al endpoint /authorize del proveedor OIDC}
   /auth/login/google:
     get:
-      tags: [auth]
+      tags: [session]
       summary: Inicia el acceso directamente con Google
       description: >
         Igual que /auth/login pero con connection=google-oauth2, de modo que la persona
-        ve la pantalla de Google y no la de selección de método. La conexión no se acepta
+        ve la pantalla de Google y no la de seleccion de metodo. La conexion no se acepta
         por query: hay una ruta por mecanismo.
+        RESTAURADA en el merge del 07-09-2026. La rama remota la borro del contrato sin
+        CR-VT y esta congelada desde el 15-08. Hoy no la sirve nadie: el AuthController
+        registrado es modules/auth/auth.controller.ts, que no la declara, y el de
+        apps/api/src/auth/auth.controller.ts si la tiene pero no esta en app.module.ts.
+        Por eso figura en ROTURAS_CONOCIDAS (apps/api/src/contrato-openapi.test.ts:146),
+        que se pone rojo el dia que alguien la sirva, y entonces se retira la excepcion.
+        El /auth/status que si esta registrado anuncia /api/v1/auth/login a secas
+        (modules/auth/auth.controller.ts:85); el que anuncia esta ruta es el controlador
+        muerto, apps/api/src/auth/auth.controller.ts:78. Servirla es reconectar los dos.
       parameters:
         - name: redirect_to
           in: query
           required: false
           schema: {type: string}
       responses:
-        "302": {description: Redirección a Google a través del tenant}
+        "302": {description: Redireccion a Google a traves del tenant}
         "503": {$ref: "#/components/responses/AuthUnavailable"}
   /auth/callback:
     get:
-      tags: [auth]
-      summary: Retorno del proveedor — abre la sesión del BFF
-      description: >
-        Valida el state, canjea el código con PKCE, verifica firma, emisor, audiencia,
-        vigencia y nonce del ID token, resuelve la identidad canónica (ADR-045) y emite
-        la cookie de sesión (HttpOnly, SameSite=Lax, Secure en producción). El navegador
-        no recibe ningún token. La sesión nace SIN contexto activo: elegirlo es S-003.
+      tags: [session]
+      summary: Callback OIDC — canjea code+PKCE, crea sesión server-side y setea cookie vt_sid
       parameters:
-        - {name: code, in: query, required: false, schema: {type: string}}
-        - {name: state, in: query, required: false, schema: {type: string}}
-        - {name: error, in: query, required: false, schema: {type: string}}
+        - {name: code, in: query, schema: {type: string}}
+        - {name: state, in: query, schema: {type: string}}
       responses:
         "302":
-          description: >
-            Redirige a {APP_BASE_URL}/auth/callback?status=ok&next=… con la cookie puesta,
-            o a …?status=error&code=VT_AUTH_* si el acceso no se completó.
+          description: Redirect a la web app; Set-Cookie vt_sid (HttpOnly; SameSite=Lax)
           headers:
-            Set-Cookie:
-              description: vt_sid opaco; HttpOnly; SameSite=Lax; Secure en producción
-              schema: {type: string}
-        "503": {$ref: "#/components/responses/AuthUnavailable"}
+            Set-Cookie: {schema: {type: string}, description: "vt_sid=<uuid>; HttpOnly; SameSite=Lax"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
   /auth/logout:
+    get:
+      tags: [session]
+      summary: Destruye la sesión server-side y borra la cookie vt_sid (navegación directa)
+      responses:
+        "302": {description: Redirect a la web app}
     post:
-      tags: [auth]
-      summary: Cierra la sesión y devuelve la URL de cierre del proveedor
+      tags: [session]
+      # Restaurado el 07-09-2026. El merge dejó sólo el GET, y el que usa el
+      # producto es el POST: apps/web/src/services/session.ts llama
+      # `apiClient.post<{ logoutUrl: string }>('/auth/logout')` y navega con lo
+      # que recibe. Sin este bloque el contrato no declaraba ni el método ni el
+      # cuerpo que el cliente consume, y no lo cazaba nada: la comprobación de
+      # `contrato-openapi.test.ts` compara RUTAS, no métodos.
+      summary: Destruye la sesión y devuelve a dónde ir (lo que usa la interfaz)
       responses:
         "200":
-          description: Sesión revocada y cookie caducada
+          description: Sesión destruida; la cookie vt_sid viene borrada en Set-Cookie
           content:
             application/json:
               schema:
                 type: object
                 required: [logoutUrl]
                 properties:
-                  logoutUrl: {type: string, description: El cliente navega aquí para cerrar también la sesión del proveedor}
-        "503": {$ref: "#/components/responses/AuthUnavailable"}
+                  logoutUrl: {type: string, description: "Destino al que la interfaz debe navegar"}
+  /auth/status:
+    get:
+      tags: [session]
+      summary: Sesión actual para el cliente BFF (equivalente a GET /session)
+      responses:
+        "200":
+          description: Sesión activa
+          content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
   /session:
     get:
       tags: [session]
@@ -179,7 +208,7 @@ paths:
   /needs/{id}/actions/structure-with-ai:
     post:
       tags: [needs]
-      summary: Solicitar sugerencias de estructuración (AI-01; HITL — no persiste). Documento = original_text + file_asset del tenant (GD-1b). Sin fileName hacia el modelo.
+      summary: Solicitar sugerencias de estructuración (AI-01; HITL — no persiste nada por sí sola)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Sugerencias diferenciadas del original, content: {application/json: {schema: {$ref: "#/components/schemas/AiSuggestions"}}}}
@@ -204,6 +233,56 @@ paths:
       responses:
         "201": {description: Challenge draft creado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
         "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /needs/{id}/documents:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [needs]
+      summary: "Adjuntar documento a la necesidad (GD-1a, orden del dueño 01-09). Almacenamiento PostgreSQL bytea bajo RLS del tenant (0007); APPEND-ONLY en VS-01 (sin update/delete — retiro/versionado es decisión futura del dueño). Alimenta la estructuración IA (GD-1b)"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: "Máx 10 MiB. MIME admitidos: application/pdf, text/plain, text/markdown, image/png, image/jpeg"}
+          application/json:
+            schema:
+              type: object
+              required: [fileName, mimeType, contentBase64]
+              description: Fallback para clientes sin multipart
+              properties:
+                fileName: {type: string}
+                mimeType: {type: string, enum: [application/pdf, text/plain, text/markdown, image/png, image/jpeg]}
+                contentBase64: {type: string, format: byte}
+      responses:
+        "201": {description: "Adjuntado (audita DocumentAttached; detail sin file_name — puede llevar PII). Nunca devuelve content", content: {application/json: {schema: {$ref: "#/components/schemas/FileAssetMeta"}}}}
+        "400": {description: "MIME fuera de la whitelist, archivo vacío o >10 MiB — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+    get:
+      tags: [needs]
+      summary: Documentos de la necesidad (metadatos; jamás content)
+      responses:
+        "200": {description: Lista cronológica, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/FileAssetMeta"}}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /needs/{id}/documents/{docId}/content:
+    get:
+      tags: [needs]
+      summary: "Descarga de los bytes del documento (Content-Disposition attachment; valida pertenencia doc→need). Doc ajeno/inexistente → 404 indistinguible (B3 §33)"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: docId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: Bytes con el mime_type original
+          content:
+            application/pdf: {schema: {type: string, format: binary}}
+            text/plain: {schema: {type: string}}
+            text/markdown: {schema: {type: string}}
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+        "404": {$ref: "#/components/responses/NotFound"}
   /challenges:
     get:
       tags: [challenges]
@@ -219,11 +298,183 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
     patch:
       tags: [challenges]
-      summary: Editar borrador (no publica). Autorización = challenge.create (industria o gestor institucional en SU org); no basta challenge.view.
+      summary: Editar borrador (no publica)
       requestBody:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+  /admin/memberships:
+    get:
+      tags: [admin]
+      summary: Membresías (activas Y revocadas) de la organización del contexto activo — nunca de otra
+      responses:
+        "200": {description: "Lista. fullName (PII) visible SOLO para administradores de la propia org — PROPUESTA R-2 pendiente de ratificación", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AdminMembership"}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: "Sin contexto (VT_CONTEXT_INVALID) o rol sin membership.manage (VT_AUTH_FORBIDDEN)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    post:
+      tags: [admin]
+      summary: Alta de membresía activa (org derivada del contexto, ADR-026). Revocada del mismo rol → se REACTIVA (200), no se duplica (UNIQUE identidad-org-rol)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [vtIdentityId, role], properties: {vtIdentityId: {type: string, format: uuid}, role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
+      responses:
+        "201": {description: Creada (audita MembershipCreated), content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "200": {description: Reactivada en su lugar (audita MembershipReactivated), content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "400": {description: Rol fuera del catálogo — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: Identidad inexistente, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Ya existe activa con ese rol — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/memberships/{id}/actions/revoke:
+    post:
+      tags: [admin]
+      summary: Revocar (status→revoked; jamás DELETE). Audita MembershipRevoked
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Revocada, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "404": {description: "Inexistente o de OTRA organización — indistinguibles (B3 §33)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Propia membresía del contexto activo (te dejarías fuera) o ya revocada — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/memberships/{id}/actions/reactivate:
+    post:
+      tags: [admin]
+      summary: Reactivar una revocada/suspendida (misma pertenencia a la org del contexto). Audita MembershipReactivated
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Reactivada, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "404": {description: Inexistente o de otra organización, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Ya activa — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/persons:
+    get:
+      tags: [admin]
+      summary: "Búsqueda de personas para el alta (LIMIT 10). PROPUESTA CB3-2 pendiente de ratificación: directorio global de full_name visible solo bajo membership.manage"
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, minLength: 2}}
+      responses:
+        "200": {description: Coincidencias, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/PersonOption"}}}}}
+        "400": {description: q ausente o menor a 2 caracteres — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/memberships/{id}/role:
+    patch:
+      tags: [admin]
+      summary: Cambiar role (catálogo de 3). UNIQUE identidad-org-rol → 409. No se inventan roles (P-26)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [role], properties: {role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
+      responses:
+        "200": {description: Rol actualizado, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "409": {description: "Propio contexto, mismo rol o UNIQUE — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/platform:
+    get:
+      tags: [admin]
+      summary: Estado del puesto de plataforma (claimed / youAreAdmin). Sesión requerida; sin PII
+      responses:
+        "200": {description: Estado, content: {application/json: {schema: {type: object, required: [claimed, youAreAdmin, count], properties: {claimed: {type: boolean}, youAreAdmin: {type: boolean}, count: {type: integer}}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /admin/platform/actions/claim:
+    post:
+      tags: [admin]
+      summary: Si la tabla está vacía, esta identidad reclama el puesto (C-16). No merge por email
+      responses:
+        "200": {description: Sesión con platformAdmin true, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "409": {description: Ya hay administrador — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/organizations:
+    get:
+      tags: [admin]
+      summary: Organizaciones para act-as (solo platform.admin)
+      responses:
+        "200": {description: Lista id + nombre + kind, content: {application/json: {schema: {type: array, items: {type: object, required: [organizationId, organizationName, kind], properties: {organizationId: {type: string, format: uuid}, organizationName: {type: string}, kind: {type: string}}}}}}}
+        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    post:
+      tags: [admin]
+      summary: Alta de organización (R-3 residual). Solo platform.admin. No siembra GORE/CORFO/SERCOTEC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [legalName, kind]
+              properties:
+                legalName: {type: string, minLength: 2, maxLength: 200}
+                kind: {type: string, enum: [universidad, empresa, estado, operador]}
+      responses:
+        "201":
+          description: Organización creada (sin membresía inventada)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizationId, organizationName, kind]
+                properties:
+                  organizationId: {type: string, format: uuid}
+                  organizationName: {type: string}
+                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
+        "400": {description: Nombre o tipo inválido — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/organizations/{id}/actions/act-as:
+    post:
+      tags: [admin]
+      summary: Actuar en una org sin inventar membership.role. Org resuelta en servidor (ADR-026)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Sesión con actingOrganization, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /admin/persons/directory:
+    get:
+      tags: [admin]
+      summary: Directorio de personas (incl. deshabilitadas) — platform.admin
+      responses:
+        "200": {description: "Lista personId fullName deactivated", content: {application/json: {schema: {type: array, items: {type: object, required: [personId, vtIdentityId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, vtIdentityId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}}
+  /admin/persons/{id}/actions/deactivate:
+    post:
+      tags: [admin]
+      summary: Deshabilitar una persona (no a sí mismo). Bloquea login
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Persona deshabilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
+        "409": {description: Ya deshabilitada o es el actor, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/persons/{id}/actions/reactivate:
+    post:
+      tags: [admin]
+      summary: Volver a habilitar una persona
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Persona habilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
+  /indicators/snapshot:
+    get:
+      tags: [indicators]
+      summary: Snapshot operacional del contexto activo — no warehouse (VT-INT-BI-001)
+      responses:
+        "200":
+          description: Indicadores M-xx con numerador denominador ventana frescura propuesta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, propuesta, aviso, ventana, indicators]
+                properties:
+                  kind: {type: string, enum: [operacional]}
+                  propuesta: {type: boolean}
+                  aviso: {type: string}
+                  ventana:
+                    type: object
+                    required: [tipo, desde, hasta]
+                    properties:
+                      tipo: {type: string, enum: [mes]}
+                      desde: {type: string, format: date-time}
+                      hasta: {type: string, format: date-time}
+                  indicators:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, numerador, propuesta, nCelda, estado]
+                      properties:
+                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08]}
+                        numerador: {type: number}
+                        denominador: {type: number, nullable: true}
+                        propuesta: {type: boolean}
+                        nCelda: {type: integer}
+                        estado: {type: string, enum: [CALCULABLE-VS01]}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: Sin contexto, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /audit/{subjectType}/{subjectId}:
     get:
       tags: [audit]
@@ -237,7 +488,7 @@ paths:
 components:
   responses:
     AuthUnavailable:
-      description: El acceso no está habilitado en este entorno — VT_AUTH_UNAVAILABLE
+      description: El acceso no esta habilitado en este entorno — VT_AUTH_UNAVAILABLE
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Unauthorized:
       description: Sin sesión — VT_AUTH_REQUIRED
@@ -256,22 +507,67 @@ components:
           properties:
             code:
               type: string
-              description: Estable, no depende del texto (B3 §31)
-              enum: [VT_AUTH_REQUIRED, VT_AUTH_UNAVAILABLE, VT_AUTH_STATE_INVALID, VT_AUTH_FAILED, VT_AUTH_LINK_PENDING, VT_AUTH_NO_MEMBERSHIP, VT_AUTH_PROVIDER_ERROR, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND, VT_INTERNAL_ERROR]
+              description: "Estable, no depende del texto (B3 §31). UNION de los dos enums del merge del 07-09-2026: el remoto habia recortado los seis VT_AUTH_* (UNAVAILABLE, STATE_INVALID, FAILED, LINK_PENDING, NO_MEMBERSHIP, PROVIDER_ERROR) que el BFF sigue emitiendo, y aportaba VT_SERVICE_UNAVAILABLE, que no estaba. Quitar un codigo de aqui es romper el contrato para el cliente que ya lo recibe."
+              enum: [VT_AUTH_REQUIRED, VT_AUTH_UNAVAILABLE, VT_AUTH_STATE_INVALID, VT_AUTH_FAILED, VT_AUTH_LINK_PENDING, VT_AUTH_NO_MEMBERSHIP, VT_AUTH_PROVIDER_ERROR, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND, VT_INTERNAL_ERROR, VT_SERVICE_UNAVAILABLE]
             message: {type: string, description: "Sin stack traces, SQL ni rutas internas (B3 §32)"}
             correlationId: {type: string}
             details: {type: array, items: {type: object}}
+    HealthResponse:
+      type: object
+      required: [estado, comprobaciones]
+      description: >-
+        Estado de la API para monitoreo (sin autenticación). Corregido el
+        07-09-2026: el merge trajo un esquema {status, database, uptime, version,
+        timestamp} que la aplicación NUNCA ha servido. Medido contra el proceso
+        vivo, GET /api/v1/health/ready responde
+        {"estado":"ok","comprobaciones":[{"nombre":"base-de-datos","estado":"ok","latenciaMs":24},...]}.
+        Un contrato que describe otra cosa no es documentación optimista: es una
+        alerta que se dispara o se calla por el motivo equivocado.
+      properties:
+        estado:
+          type: string
+          enum: [ok, degradado, caido]
+          description: >-
+            'degradado' es 200 y 'caido' es 503. La IA degradada no impide
+            atender —VT-BPM-003, «si cae la IA se sigue guardando»—; lo que
+            impide atender es no tener base de datos.
+        comprobaciones:
+          type: array
+          items:
+            type: object
+            required: [nombre, estado, latenciaMs]
+            properties:
+              nombre: {type: string, description: "base-de-datos | asistencia-ia"}
+              estado: {type: string, enum: [ok, degradado, caido]}
+              latenciaMs: {type: integer, minimum: 0}
     Session:
       type: object
       required: [identityId, displayName, platformAdmin]
       properties:
-        identityId: {type: string, format: uuid}
+        identityId: {type: string, format: uuid, description: "uuid canónico de vt_identity. El remoto habia quitado format uuid apelando a la transicion CB2-3 / G-T-03 (en dev viajaba el sub del IdP). Se restaura: sin el formato el contrato acepta cualquier cadena, que es justo lo que la transicion queria acotar, y T-10 ya paso."}
         displayName: {type: string}
         platformAdmin: {type: boolean, description: "C-16. Capacidad de plataforma emitida por el servidor; no es membership.role"}
         activeContext:
+          allOf:
+            - {$ref: "#/components/schemas/ContextOption"}
           nullable: true
-          description: null cuando la sesión está autenticada pero aún no eligió contexto (WF-02)
-          allOf: [{$ref: "#/components/schemas/ContextOption"}]
+          description: "null cuando la sesión está autenticada pero todavía no hay contexto activo"
+        availableContexts:
+          type: integer
+          minimum: 0
+          description: "cantidad de contextos activos elegibles para la identidad"
+        contextState:
+          type: string
+          enum: [ACTIVE, REQUIRED, NO_MEMBERSHIPS]
+          description: "estado de contexto calculado por servidor para UX y observabilidad"
+        actingOrganization:
+          type: object
+          nullable: true
+          description: Act-as de plataforma (org en sesión, sin membresía inventada)
+          properties:
+            organizationId: {type: string, format: uuid}
+            organizationName: {type: string}
+            kind: {type: string}
     ContextOption:
       type: object
       required: [membershipId, organizationId, organizationName, role]
@@ -334,12 +630,39 @@ components:
               suggestionId: {type: string}
               kind: {type: string, description: síntesis | objetivo | antecedente faltante | clasificación preliminar (WF-06)}
               text: {type: string}
+    AdminMembership:
+      type: object
+      description: "Fila del mantenedor R-2. fullName = person.full_name (PII) — visible SOLO a administradores de la propia organización (PROPUESTA ratificable)"
+      required: [membershipId, personId, fullName, role, status, validFrom]
+      properties:
+        membershipId: {type: string, format: uuid}
+        personId: {type: string, format: uuid}
+        fullName: {type: string}
+        role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+        status: {type: string, enum: [active, suspended, revoked]}
+        validFrom: {type: string, format: date-time}
+    PersonOption:
+      type: object
+      required: [vtIdentityId, fullName]
+      properties:
+        vtIdentityId: {type: string, format: uuid, description: Valor que espera POST /admin/memberships}
+        fullName: {type: string}
+    FileAssetMeta:
+      type: object
+      description: "Metadatos de un documento adjunto a la necesidad (GD-1a; DDL 0007 file_asset). El content solo viaja por /documents/{docId}/content"
+      required: [id, fileName, mimeType, sizeBytes, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        fileName: {type: string, description: "Puede llevar PII: nunca entra a audit_event.detail (privacidad.md §2.2)"}
+        mimeType: {type: string, enum: [application/pdf, text/plain, text/markdown, image/png, image/jpeg]}
+        sizeBytes: {type: integer, minimum: 1, maximum: 10485760}
+        createdAt: {type: string, format: date-time}
     AuditEvent:
       type: object
+      description: "Vista de negocio del evento. CB2-7/G-T-03: NO transporta identidad del actor en el wire (actorDisplayName retirado; actor_identity queda en la fila PG para peritaje con permisos propios)"
       required: [eventType, occurredAt, performedByAi]
       properties:
         eventType: {type: string}
-        actorDisplayName: {type: string, nullable: true}
         performedByAi: {type: boolean}
         occurredAt: {type: string, format: date-time}
         detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}

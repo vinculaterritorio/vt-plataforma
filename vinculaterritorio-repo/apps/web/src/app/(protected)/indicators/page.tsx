@@ -102,6 +102,15 @@ export default function IndicatorsPage() {
               </tr>
             </thead>
             <tbody>
+              {/* Se descarta la reescritura de celdas del remoto, que para las filas
+                  con `propuesta` pintaba '—' en "n de celda" y 'N/D (propuesta)' en
+                  "Valor". No es un riesgo, es rojo seguro: en snapshot.service.ts el
+                  objeto `base` lleva `propuesta: true as const` (linea 58) y se hace
+                  `...base` en los cinco indicadores (143,154,165,175,186), asi que
+                  TODAS las filas son propuesta. m10-indicadores.spec.ts:59 exige
+                  toHaveText(String(ind.nCelda)). Traia ademas color '#666' y
+                  opacity 0.6 en estilo inline, que ni check-contrast.mjs ni el axe
+                  de /indicators (tope: 0) saben mirar. */}
               {(data?.indicators ?? []).map((row) => (
                 <tr key={row.id}>
                   <td data-label="Indicador">

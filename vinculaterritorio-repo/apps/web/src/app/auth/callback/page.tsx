@@ -52,9 +52,12 @@ function Callback() {
 
     // El destino llega ya validado por el servidor; aquí se vuelve a exigir que sea
     // una ruta interna, porque un parámetro de la URL no es autoridad de nada.
+    // El destino por defecto es /mi-trabajo, no '/': con la OPCION 1 del merge la
+    // raiz es la landing publica, y quien acaba de entrar caeria en la pagina de
+    // marketing en vez de en su trabajo.
     const destino = siguiente && siguiente.startsWith('/') && !siguiente.startsWith('//')
       ? siguiente
-      : '/';
+      : '/mi-trabajo';
 
     // Entrar identifica; elegir contexto es el segundo paso del portal (S-003).
     // Sin contexto activo no hay nada que mostrar en el destino, así que se pasa

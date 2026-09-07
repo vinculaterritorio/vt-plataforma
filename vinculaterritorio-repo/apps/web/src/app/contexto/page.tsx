@@ -18,9 +18,13 @@ import { useSession } from '@/contexts/SessionContext';
 import { getContexts, type ContextOption } from '@/services/session';
 import styles from './page.module.css';
 
+// El respaldo es /mi-trabajo, no '/': con la OPCION 1 del merge '/' es la landing
+// publica del remoto. La validacion de ruta interna NO cambia -sigue exigiendo que
+// empiece por '/' y rechazando '//', las contrabarras y /contexto-; lo unico que
+// cambia es a donde se cae cuando el parametro no sirve.
 function rutaInterna(destino: string | null): string {
-  if (!destino || !destino.startsWith('/') || destino.startsWith('//')) return '/';
-  if (destino.includes('\\') || destino.startsWith('/contexto')) return '/';
+  if (!destino || !destino.startsWith('/') || destino.startsWith('//')) return '/mi-trabajo';
+  if (destino.includes('\\') || destino.startsWith('/contexto')) return '/mi-trabajo';
   return destino;
 }
 

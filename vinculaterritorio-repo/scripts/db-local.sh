@@ -72,6 +72,13 @@ cmd_roles() {
 cmd_migrate() {
   cmd_roles
   info "Aplicando migraciones"
+  # Descartado el `bash db/migrate.sh` que traia el remoto. Ese guion aborta con
+  # RAISE EXCEPTION 'Existing database without migration receipts' en cualquier
+  # clúster ya sembrado —el caso normal aquí, porque este script es idempotente y
+  # se vuelve a correr sobre el mismo ~/.vinculaterritorio/pgdata— y ademas hashea
+  # los .sql con sha256sum del disco, que con core.autocrlf=true no coincide entre
+  # Windows y Linux. Lo mide: bash db/migrate.sh contra una base con person y sin
+  # vt_schema_migration. Este bucle aplica los 41 archivos y no inventa historia.
   for archivo in "$REPO"/db/migrations/*.sql; do
     printf '  %-38s ' "$(basename "$archivo")"
     if psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$archivo" > /tmp/vt-migrate.log 2>&1; then
@@ -118,6 +125,11 @@ cmd_status() {
     echo "  DATABASE_URL=$VT_DATABASE_URL"
     psql -U vt_migrator -d "$BASE" -tAc \
       "SELECT '  tablas: ' || count(*) FROM pg_tables WHERE schemaname='public'" 2>/dev/null || true
+    # El remoto cambio esta consulta a: FROM session WHERE expires_at > now().
+    # Se descarta. La aplicacion acuna en vt_session (apps/api/src/auth/session.store.ts:268)
+    # y la 0004 es la que la crea, con revoked_at. La tabla session de la 0008 sigue
+    # existiendo pero nadie escribe en ella: contar ahi daria 0 SIEMPRE y el
+    # 2>/dev/null || true se traga el error. Seria un cero que miente, no un fallo.
     psql -U vt_migrator -d "$BASE" -tAc \
       "SELECT '  sesiones vigentes: ' || count(*) FROM vt_session WHERE revoked_at IS NULL" 2>/dev/null || true
   else

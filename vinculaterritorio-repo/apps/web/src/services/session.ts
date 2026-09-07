@@ -29,6 +29,10 @@ export interface Session {
    * Acceder no otorga contexto: elegirlo es S-003 y se revalida en el servidor.
    */
   activeContext: ContextOption | null;
+  /** Conteo de contextos activos elegibles para esta identidad. */
+  availableContexts?: number;
+  /** Estado del contexto calculado en servidor para UX y observabilidad. */
+  contextState?: 'ACTIVE' | 'REQUIRED' | 'NO_MEMBERSHIPS';
   /** Capacidad de plataforma (C-16). La emite el servidor; no es un rol. */
   platformAdmin?: boolean;
   /** Act-as: org en sesión sin membresía inventada. */
@@ -53,11 +57,11 @@ export async function getAuthStatus(): Promise<{
   disponible: boolean;
   mecanismos: MecanismoDeAcceso[];
 }> {
-  return apiClient.get('/auth/status');
+  return apiClient.get('/auth/providers');
 }
 
 /**
- * Cierra la sesión del BFF y devuelve la URL de cierre del proveedor (S-001).
+ * Cierra la sesión del BFF y devuelve la URL de regreso al acceso (S-001).
  */
 export async function logout(): Promise<{ logoutUrl: string }> {
   return apiClient.post<{ logoutUrl: string }>('/auth/logout');

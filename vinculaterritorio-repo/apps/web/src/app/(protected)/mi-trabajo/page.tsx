@@ -2,6 +2,14 @@
  * Home page — Mi trabajo (S-004)
  * Lists draft needs; shows CTA to create or continue
  * Protected by SessionGuard in (protected) layout
+ *
+ * MUDADA en el merge (OPCION 1): estaba en app/(protected)/page.tsx, que resolvia
+ * a '/' igual que la landing publica que trae el remoto en app/page.tsx. Dos
+ * paginas paralelas sobre la misma ruta: una de las dos se quedaba sin URL, y la
+ * que se quedaba sin URL era esta -la unica pantalla con «Reclamar administracion
+ * de la plataforma»-. Ahora vive en /mi-trabajo, dentro de (protected), asi que
+ * conserva SessionGuard y Shell. Apuntan aqui: SideNav.tsx, la landing
+ * (router.replace en app/page.tsx), auth/callback/page.tsx y contexto/page.tsx.
  */
 
 'use client';
@@ -102,6 +110,20 @@ export default function HomePage() {
               : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, un gestor debe asignarte una membresía.'}
           </p>
         </div>
+        <section className={styles.emptyState} aria-live="polite" aria-label="Sin contexto activo">
+          <h2 className={styles.emptyTitle}>Aún no tienes un contexto activo</h2>
+          <p className={styles.emptyText}>
+            Elegir contexto define con qué organización trabajas ahora. Desde ahí se recalculan permisos ya autorizados.
+          </p>
+          <div className={styles.emptyActions}>
+            <Link href="/contexto" className={`${styles.btn} ${styles.btnPrimary}`}>
+              Elegir contexto
+            </Link>
+          </div>
+          <p className={styles.emptyMeta}>
+            Guardar no publica. Verás solo datos de la organización que elijas.
+          </p>
+        </section>
         {claimBlock}
       </div>
     );

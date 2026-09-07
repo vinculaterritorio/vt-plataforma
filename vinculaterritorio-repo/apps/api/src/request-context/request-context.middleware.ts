@@ -10,6 +10,32 @@
  * (`auth/session.store.ts`), que tiene caducidad, revocación y una implementación
  * SQL contra `vt_session`. La API en memoria se conserva para la sesión de
  * desarrollo y para las pruebas.
+ *
+ * ───────────────────────────── LO QUE SE DESCARTÓ DEL LADO REMOTO, Y POR QUÉ
+ *
+ * El remoto traía aquí un «modo E2E»: un Map exportado `VT_SESSION_CONFIG`, un
+ * bloque que lo rellenaba desde las cabeceras `x-vt-test-identity` /
+ * `-role` / `-membership` / `-organization` cuando `NODE_ENV=development`, y una
+ * rama que servía esas sesiones sin tocar la base si el sid empezaba por
+ * `mock-test-`.
+ *
+ * Se descarta por DOS motivos independientes, y basta cualquiera de los dos:
+ *
+ * 1. ESTABA MUERTO. Su propio `readSessionCookie` exige que el valor sea un
+ *    identificador de sesión bien formado, y tres líneas más abajo preguntaba
+ *    `sid.startsWith("mock-test-")`. Ningún valor cumple las dos cosas: la rama
+ *    no se alcanzaba nunca. No es que no se probara — es que no podía ejecutarse.
+ *
+ * 2. Y ARREGLADO SERÍA PEOR. Aceptar `x-vt-test-identity` y `x-vt-test-role` es
+ *    dejar que cualquiera que alcance el proceso se declare quien quiera y con
+ *    el rol que quiera, sin cookie y sin registro. Como puerta sólo tenía
+ *    `NODE_ENV`, que es la misma puerta única que hizo falta endurecer en
+ *    `POST /test/session`. Lo que sostiene hoy las pruebas de extremo a extremo
+ *    es `SessionService.registerFixture` + `tools/acunar-sesion.cli.ts`: sesiones
+ *    REALES en `vt_session`, que recorren este mismo camino sin excepciones.
+ *
+ * Con el bloque se va `VT_SESSION_CONFIG`, que no lo importaba nadie más
+ * (`test-routes.ts`, su único otro lector, se borró en esta misma mezcla).
  */
 import { Injectable, NestMiddleware } from "@nestjs/common";
 import { Request, Response, NextFunction } from "express";
@@ -18,7 +44,7 @@ import { createNamespace } from "cls-hooked";
 import type { RequestContext } from "@vt/contracts";
 import { almacenEnMemoria, sessionStore, type NuevaSesion, type TtlSesion } from "../auth/session.store";
 import { isPlatformAdmin } from "../db/platform-admin.repository";
-import { leerSid } from "../auth/cookies";
+import { readSessionCookie } from "@vt/auth";
 
 /**
  * El namespace guarda el contexto bajo la clave "ctx", así que su tipo es el del
@@ -42,7 +68,19 @@ type SesionDeDesarrollo = {
 export class RequestContextMiddleware implements NestMiddleware {
   async use(req: Request, res: Response, next: NextFunction) {
     const correlationId = randomUUID();
-    const sid = leerSid(req.headers.cookie);
+
+    // `readSessionCookie` (@vt/auth) en lugar del `leerSid` de auth/cookies.ts.
+    // Lo único que cambia es el caso de la cabecera con DOS `vt_sid=`: `leerSid`
+    // devuelve la primera y deja que quien pueda escribir una cookie en un
+    // subdominio elija por el servidor cuál de las dos sesiones vale; aquí dos
+    // valores son cero valores. Un valor mal formado sigue siendo «sin sesión»,
+    // igual que antes, no un 500.
+    //
+    // Su regla de forma se cambió a la de `getSession`/`destroySession` al
+    // resolver packages/auth/src/session.service.ts: la que llegó del remoto
+    // sólo aceptaba UUID y los sid de esta rama son 64 hex, así que habría
+    // dejado sin sesión a TODO login real. El porqué completo está allí.
+    const sid = readSessionCookie(req.headers.cookie);
 
     // La lectura de la sesión ocurre fuera del namespace: cls-hooked no propaga el
     // contexto a través de un await iniciado dentro de run().
@@ -111,7 +149,11 @@ export class RequestContextMiddleware implements NestMiddleware {
         (req as any).session = sesion;
       }
 
-      (req as any).sid = sid;
+      // `?? null` a propósito: `readSessionCookie` devuelve `undefined` donde
+      // `leerSid` devolvía `null`, y ContextController lee esto como
+      // `string | null`. La ausencia de sesión se sigue escribiendo de una sola
+      // forma en todo el repositorio.
+      (req as any).sid = sid ?? null;
       (req as any).correlationId = correlationId;
       next();
     });

@@ -30,6 +30,13 @@ export interface AuditEventInput {
  * Y VT-NFR-OBS-002, «correlation IDs para rastrear operaciones relevantes»: cada
  * evento lleva el `correlationId` de la petición que lo produjo, así que una
  * operación que tocó cinco tablas se sigue entera desde su identificador.
+ *
+ * `subjectType`/`subjectId` siguen siendo OBLIGATORIOS. El lado remoto los hizo
+ * opcionales para poder reutilizar esta función en el login, que no tiene
+ * sujeto; no se acepta, porque los veintitantos llamadores de hoy los pasan
+ * todos —comprobado uno a uno— y volverlos opcionales convierte un olvido en
+ * una fila muda que ya no se puede borrar. El caso sin sujeto tiene su propia
+ * función aquí abajo.
  */
 export const registrarEvento = async (
   tx: Tx,
@@ -56,6 +63,95 @@ export const registrarEvento = async (
       ],
     );
   });
+
+/**
+ * Evento de sesion (SessionStarted) — llega del lado remoto, T-02, y alimenta
+ * M-02 (usuarios activos = PersonIds distintos con SessionStarted).
+ *
+ * No tiene sujeto: el login no le pasa nada a ninguna fila del dominio. Por eso
+ * no reutiliza `registrarEvento` —cuyo contrato exige subjectType/subjectId— y
+ * por eso `subject_type` y `subject_id` van NULL, que la 0002:67-68 admite.
+ *
+ * TRES CAMBIOS SOBRE LA VERSION QUE LLEGO, y ninguno es de estilo:
+ *
+ * 1. `validarDetalle` PRIMERO, antes incluso de consultar la membresia. El
+ *    remoto hacia `JSON.stringify(detail ?? {})` y lo metia crudo: era la cuarta
+ *    puerta a `audit_event` sin comprobar, de la misma clase que las tres que
+ *    cerro 495065f. El CHECK de la 0040 solo rechaza valores CON ESPACIOS, asi
+ *    que un ISO-8601 o un JWT pasan por el motor sin que nadie los pare; lo que
+ *    los para es la lista de claves de bitacora/detalle.ts. Va primero para no
+ *    gastar una consulta en algo que no se va a escribir.
+ *
+ * 2. `withTenantContext` en vez de `set_config('vt.organization_id', $1, false)`.
+ *    El tercer argumento `false` fija la variable a nivel de SESION, no de
+ *    transaccion: al terminar el COMMIT la conexion vuelve al pool
+ *    (packages/auth/src/db.ts:111) con el tenant de la ultima persona que hizo
+ *    login todavia puesto, y la siguiente peticion que tome esa conexion sin
+ *    fijar el suyo lee y escribe bajo una organizacion ajena. `withTenantContext`
+ *    usa `true`, que es local a la transaccion y se deshace sola en el COMMIT.
+ *
+ * 3. Sigue sin `correlation_id`, y eso es deuda declarada, no descuido: la firma
+ *    que trajo el remoto no recibe uno y ampliarla toca
+ *    modules/auth/auth.controller.ts, que no es de este grupo. Contra
+ *    VT-NFR-OBS-002 un SessionStarted no se puede enlazar hoy con el resto de la
+ *    peticion que lo produjo.
+ *
+ * ENTRA SIN PRUEBA: ninguna suite de ninguna de las dos ramas ejerce esta
+ * funcion. Lo unico que la ejercita es un login real contra PostgreSQL.
+ */
+export const registrarEventoSesion = async (
+  tx: Tx,
+  identityId: string,
+  eventType: string,
+  detail?: Record<string, unknown>,
+): Promise<void> => {
+  validarDetalle(detail ?? {});
+
+  const membershipRow = rows(
+    await tx.query(
+      `SELECT organization_id
+         FROM active_membership
+        WHERE vt_identity_id = $1
+        ORDER BY valid_from ASC
+        LIMIT 1`,
+      [identityId],
+    ),
+  )[0];
+
+  const organizationId =
+    membershipRow && typeof membershipRow.organization_id === "string"
+      ? membershipRow.organization_id
+      : null;
+
+  // Sin una membresía activa no hay tenant válido para auditoría bajo RLS, y
+  // `audit_event.organization_id` es NOT NULL (0002:64). Se sale en silencio, y
+  // eso significa que el PRIMER login de alguien —el que todavía no tiene
+  // membresía— no deja fila: M-02 cuenta de menos y no avisa.
+  if (!organizationId) return;
+
+  await withTenantContext(
+    tx,
+    // Sólo se usa `organizationId`: withTenantContext (packages/auth/src/db-context.ts:21)
+    // no lee ningún otro campo. El resto va vacío a propósito para que nadie lea
+    // este objeto como un contexto de petición de verdad.
+    {
+      requestId: "",
+      correlationId: "",
+      identityId,
+      membershipId: "",
+      organizationId,
+      role: "",
+      scope: [],
+    },
+    async (t) => {
+      await t.query(
+        `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
+         VALUES ($1, $2, $3, NULL, NULL, $4::jsonb, NULL)`,
+        [organizationId, identityId, eventType, JSON.stringify(detail ?? {})],
+      );
+    },
+  );
+};
 
 /**
  * Las exportaciones masivas de la organización activa — VT-SEC-EXP-001.

@@ -1,9 +1,10 @@
 /**
  * SessionService — sesión BFF vt_sid DURABLE en PostgreSQL (R-4/T-10).
- * Tabla `session` (migración 0008_session_store): infraestructura de auth PRE-contexto,
- * sin RLS (patrón 0003:20, igual que las tablas de identidad).
+ * Tabla `vt_session` (migración 0004_bff_session_google): infraestructura de auth
+ * PRE-contexto, sin RLS (patrón 0003:20, igual que las tablas de identidad).
  *
- * vt_sid es un UUID aleatorio que mapea a la fila server-side.
+ * El vt_sid es un identificador opaco que mapea a la fila server-side; en la
+ * tabla vive sólo su SHA-256.
  * Cookie: Secure (HTTPS en prod), HttpOnly, SameSite=Lax (ADR-026).
  *
  * Minimización (CB-2): la tabla NO guarda email ni display_name. El
@@ -21,6 +22,7 @@ function hashSid(sid: string): string {
   return createHash("sha256").update(sid, "utf8").digest("hex");
 }
 import { getPool } from "./db";
+import type { Tx } from "./db-context";
 
 export interface VTSession {
   /** uuid canónico de vt_identity (FK físico en la tabla session). */
@@ -45,6 +47,42 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * autorizar: lo que decide es el hash contra la tabla.
  */
 const SID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64})$/i;
+
+/**
+ * Lee la cookie vt_sid EXIGIENDO que aparezca una sola vez.
+ *
+ * Viene del lado remoto y se conserva porque tapa un agujero real que `leerSid`
+ * (apps/api/src/auth/cookies.ts:31-35) no ve: su expresion
+ * (?:^|;\s*)vt_sid=([a-f0-9-]+) devuelve la PRIMERA coincidencia, asi que una
+ * cabecera con dos vt_sid= —lo que consigue quien pueda escribir una cookie en
+ * un subdominio— elige por el servidor cual de las dos sesiones vale. Aqui dos
+ * valores son cero valores.
+ *
+ * PERO SU VALIDACION SE CAMBIO, y esto no es cosmetico. El remoto comprobaba
+ * UUID_RE, heredado de cuando createSession hacia randomUUID(). En HEAD los sid
+ * son 64 hex —randomBytes(32).toString("hex") aqui abajo, y crearSid() en
+ * apps/api/src/auth/pkce.ts:46-48, que es el que usa sessionStore—, de modo que
+ * con UUID_RE esta funcion devuelve undefined para TODA cookie emitida por un
+ * login real, por la rotacion de contexto y por el POST /test/session que el
+ * dueno decidio conservar. Medido:
+ *
+ *   node -e "const{randomBytes}=require('crypto');
+ *            const U=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ *            console.log(U.test(randomBytes(32).toString('hex')))"   ->  false
+ *
+ * Como esta funcion la usan el middleware de RequestContext, el logout de
+ * modules/auth/auth.controller.ts:338 y los controladores de contexto y de
+ * plataforma, dejar UUID_RE convertia a los cuatro en «aqui no hay sesion» sin
+ * un solo error en el log. Se valida con SID_RE, que es la misma regla que ya
+ * aplican getSession y destroySession: una sola definicion de que es un sid
+ * legible, no dos.
+ */
+export function readSessionCookie(cookie: string | undefined): string | undefined {
+  const values = (cookie ?? "").split(";").map((part) => part.trim())
+    .filter((part) => part.startsWith("vt_sid="))
+    .map((part) => part.slice("vt_sid=".length));
+  return values.length === 1 && SID_RE.test(values[0]!) ? values[0] : undefined;
+}
 
 interface SessionRow {
   vt_identity_id: string;
@@ -98,6 +136,43 @@ const REVOCAR = `UPDATE vt_session SET revoked_at = now(), revoked_reason = $2
                   WHERE sid_hash = $1 AND revoked_at IS NULL
                   RETURNING id`;
 
+/**
+ * Fijar contexto revalidando la membresia DENTRO del propio UPDATE.
+ *
+ * Se toma la idea del lado remoto y se adapta al esquema de HEAD (sid_hash,
+ * active_membership_id, revoked_at IS NULL). Antes el UPDATE escribia lo que le
+ * pasara el llamador sin comprobar nada: cualquiera que invocara este metodo con
+ * un par (organizationId, membershipId) arbitrario se fijaba una organizacion
+ * ajena en su propia sesion, y la unica comprobacion vivia en el controlador.
+ * Ahora la condicion viaja con la escritura: entre leer la membresia y
+ * escribirla no queda hueco.
+ *
+ * Se une contra la VISTA active_membership y no contra membership con las
+ * condiciones escritas a mano —que es lo que hacia el remoto—: la vista ya
+ * define que es una membresia vigente (0001:69-73: status activo, valid_from y
+ * valid_until) y tener esa regla en dos sitios es tener dos reglas. Es la misma
+ * decision, y por el mismo motivo, que apps/api/src/auth/session.store.ts:230-232.
+ *
+ * m.vt_identity_id = s.vt_identity_id es lo que impide activar el contexto de
+ * otra persona: la membresia se busca dentro de la identidad de la sesion.
+ *
+ * Los dos campos se escriben juntos porque el CHECK vt_session_contexto_coherente
+ * (0004:81-83) exige (active_membership_id IS NULL) = (organization_id IS NULL).
+ */
+const FIJAR_CONTEXTO = `
+  UPDATE vt_session s
+     SET organization_id = m.organization_id,
+         active_membership_id = m.id
+    FROM active_membership m
+   WHERE s.sid_hash = $1
+     AND s.revoked_at IS NULL
+     AND s.absolute_expires_at > now()
+     AND m.id = $3
+     AND m.organization_id = $2
+     AND m.role = $4
+     AND m.vt_identity_id = s.vt_identity_id
+  RETURNING s.id`;
+
 export class SessionService {
   /**
    * Crea sesión nueva para una identidad canónica YA provisionada (S-002).
@@ -133,10 +208,16 @@ export class SessionService {
       await getPool().query(REVOCAR, [hash, MOTIVO.ADMIN]);
       return undefined;
     }
+    // `<=` y no `<`, del lado remoto: el instante exacto del vencimiento
+    // pertenece a la sesion caducada. Con `<` una sesion cuya caducidad cae en
+    // el milisegundo que se lee sigue viva. Y es la regla que ya aplica el otro
+    // lector de la MISMA tabla, apps/api/src/auth/session.store.ts:112: dos
+    // lectores con reglas distintas terminan mandando el permisivo, que es la
+    // forma exacta del defecto de person.deactivated_at.
     const ahora = Date.now();
     if (
-      new Date(row.absolute_expires_at).getTime() < ahora ||
-      new Date(row.idle_expires_at).getTime() < ahora
+      new Date(row.absolute_expires_at).getTime() <= ahora ||
+      new Date(row.idle_expires_at).getTime() <= ahora
     ) {
       await getPool().query(REVOCAR, [hash, MOTIVO.EXPIRACION]);
       return undefined;
@@ -151,29 +232,52 @@ export class SessionService {
    * ADR-026: organizationId nunca viaja del cliente como autoridad — el caller
    * (ContextController) lo deriva de active_membership server-side.
    *
-   * `role` se ignora a propósito: en vt_session el rol sale del JOIN con
-   * membership. Se conserva en la firma porque el contrato del caller no cambia.
+   * `role` ya no se ignora, pero tampoco se guarda: en vt_session el rol sale
+   * del JOIN con membership. Se usa como CONDICION del UPDATE (ver
+   * FIJAR_CONTEXTO), asi que un rol que no coincide con el vigente devuelve
+   * false en vez de escribir. Ese es el caso que el llamador traduce a 403:
+   * entre que leyo la membresia y la escribe, alguien pudo cambiarla.
+   *
+   * `tx` opcional, del lado remoto: permite meter la escritura de la sesion en
+   * la MISMA transaccion que la evidencia de auditoria, que es lo que pide
+   * CB3-1. Sin `tx` se usa el pool y el comportamiento es el de antes.
+   *
+   * AVISO, y hay que decirlo: HOY NO LO LLAMA NADIE. ContextController (D-7) se
+   * quedo con la ROTACION del sid via sessionStore, porque un UPDATE en sitio no
+   * reemite cookie y deja abierta la fijacion de sesion justo en el instante en
+   * que cambian los privilegios. Se endurece igual porque esto es API publica de
+   * @vt/auth y estaba escribiendo sin comprobar nada; no porque se ejercite.
    */
   async setContext(
     vt_sid: string,
     organizationId: string,
     membershipId: string,
-    _role: string,
+    role: string,
+    tx?: Tx,
   ): Promise<boolean> {
     if (!SID_RE.test(vt_sid)) return false;
-    const res = await getPool().query(
-      `UPDATE vt_session
-          SET organization_id = $2, active_membership_id = $3
-        WHERE sid_hash = $1 AND revoked_at IS NULL AND absolute_expires_at > now()
-        RETURNING id`,
-      [hashSid(vt_sid), organizationId, membershipId],
-    );
+    const params = [hashSid(vt_sid), organizationId, membershipId, role];
+    if (tx) {
+      // El Tx de packages/auth/src/db.ts:90-99 devuelve el ARRAY de filas, no un
+      // Result de pg: contarlas es la unica forma de saber si el UPDATE toco algo.
+      const filas = await tx.query(FIJAR_CONTEXTO, params);
+      return Array.isArray(filas) && filas.length === 1;
+    }
+    const res = await getPool().query(FIJAR_CONTEXTO, params);
     return res.rowCount === 1;
   }
 
   /**
    * Act-as de plataforma: org validada en servidor, sin inventar membership.role.
    * active_membership_id queda NULL, así que el rol del JOIN también (ADR-026).
+   *
+   * NO LLAMAR. Escribir organization_id con active_membership_id en NULL es
+   * exactamente lo que prohibe el CHECK vt_session_contexto_coherente
+   * (0004:81-83): el UPDATE lanza y el filtro global lo devuelve como 500 con el
+   * SQL de PostgreSQL dentro. Esta sin llamadores A PROPOSITO desde el
+   * 05-09-2026; el motivo completo esta en el comentario del modo soporte de
+   * apps/api/src/controllers/platform-admin.controller.ts. Se conserva el metodo
+   * para no borrar API publica dentro de un merge, no porque funcione.
    */
   async setActingOrganization(vt_sid: string, organizationId: string): Promise<boolean> {
     if (!SID_RE.test(vt_sid) || !UUID_RE.test(organizationId)) return false;

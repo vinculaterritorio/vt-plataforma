@@ -13,16 +13,41 @@
  * Esto es sólo para no mostrar una pantalla que no se va a poder usar.
  */
 import { NextResponse, type NextRequest } from 'next/server';
+import { esRutaPublica } from '@/rutas-publicas';
 
 const COOKIE_SESION = 'vt_sid';
-
-/** Rutas que existen precisamente para quien no tiene sesión. */
-const RUTAS_PUBLICAS = ['/login', '/auth/callback'];
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  if (RUTAS_PUBLICAS.some((ruta) => pathname === ruta || pathname.startsWith(`${ruta}/`))) {
+  /*
+   * Quien YA tiene sesión no ve la portada de marketing: va a su trabajo.
+   *
+   * Esto lo hacía la landing desde el navegador, con un `useEffect` que pedía
+   * `/api/v1/session` y redirigía si respondía 200. Funcionaba, y tenía un
+   * precio que sólo se ve ejecutando: a un visitante ANÓNIMO —que es la razón
+   * de existir de una landing pública— ese `fetch` le devuelve 401, y el
+   * navegador lo escribe en la consola como error. Medido en la suite de
+   * navegador del 07-09-2026: `pantallas.spec.ts > / monta sin errores` recogía
+   * CUATRO «401 Unauthorized» en la primera visita.
+   *
+   * La decisión es de ruta, así que se toma donde se toman las de ruta y antes
+   * de pintar: sin petición, sin 401, sin consola sucia, y sin el parpadeo de
+   * ver la portada un instante antes de que el efecto redirija.
+   *
+   * Vale la misma advertencia de la cabecera: la cookie NO es autoridad. Si está
+   * caducada, `/mi-trabajo` pasa por la puerta de abajo, la API responde 401 y
+   * el destino acaba siendo `/login`. Un rodeo de una petición, y sólo para
+   * quien trae una cookie muerta.
+   */
+  if (pathname === '/' && request.cookies.has(COOKIE_SESION)) {
+    const destino = request.nextUrl.clone();
+    destino.pathname = '/mi-trabajo';
+    destino.search = '';
+    return NextResponse.redirect(destino);
+  }
+
+  if (esRutaPublica(pathname)) {
     return NextResponse.next();
   }
 

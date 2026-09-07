@@ -372,16 +372,46 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
   // ────────────────────────────────────────────────────────── S-004
   describe("S-004 — Inicio / lista por tenant (VT-SEC-TEN-001)", () => {
-    it("S-004/VT-US-0004: María (UnACh) ve la need 51 del seed y JAMÁS la 52 de Agrícola", async () => {
-      const res = await get("/needs", SID_MARIA_UNACH);
+    /*
+     * SE PIDE LA LISTA ENTERA Y SE COMPRUEBA QUE LO ES.
+     *
+     * Estos dos casos preguntaban `GET /needs` a secas, y eso los ataba al TOPE
+     * POR DEFECTO del listado, que son 100 con `ORDER BY updated_at DESC`. Las
+     * necesidades del corpus —la 51 y la 52— son las más VIEJAS de su tenant, o
+     * sea las últimas de esa ordenación: en cuanto el resto de la suite crea más
+     * de cien en Agrícola, la 52 se cae de la primera página y este caso dice
+     * «Rodrigo no ve su propia necesidad», que se lee como una rotura de
+     * aislamiento entre tenants cuando es un corte de paginación.
+     *
+     * Medido en la puerta del 07-09-2026: `expected false to be true`. Y es el
+     * mismo defecto que el 06-09 tumbó la necesidad de la miel en la pantalla,
+     * el día que Agrícola pasó de cien.
+     *
+     * Se piden 200 —el tope duro, `TOPE_DEL_LISTADO`— y se AFIRMA contra
+     * `X-Total-Count` que lo devuelto es todo. Así, el día que un tenant pase de
+     * 200, esto falla diciendo exactamente eso y no otra cosa.
+     */
+    const listaCompleta = async (sid: string) => {
+      const res = await get("/needs?limit=200", sid);
       expect(res.status).toBe(200);
+      const total = Number(res.headers.get("x-total-count"));
       const needs = (await res.json()) as { id: string }[];
+      expect(
+        needs.length,
+        `el tenant tiene ${total} necesidades y el listado trajo ${needs.length}: ` +
+          "esta comprobación necesita la lista entera, no la primera página",
+      ).toBe(total);
+      return needs;
+    };
+
+    it("S-004/VT-US-0004: María (UnACh) ve la need 51 del seed y JAMÁS la 52 de Agrícola", async () => {
+      const needs = await listaCompleta(SID_MARIA_UNACH);
       expect(needs.some((n) => n.id === NEED_FRAMBUESA_UNACH)).toBe(true);
       expect(needs.some((n) => n.id === NEED_MIEL_AGRICOLA)).toBe(false);
     });
 
     it("S-004: Rodrigo (Agrícola) ve la need 52 del seed y JAMÁS la 51 de UnACh", async () => {
-      const needs = (await (await get("/needs", SID_RODRIGO)).json()) as { id: string }[];
+      const needs = await listaCompleta(SID_RODRIGO);
       expect(needs.some((n) => n.id === NEED_MIEL_AGRICOLA)).toBe(true);
       expect(needs.some((n) => n.id === NEED_FRAMBUESA_UNACH)).toBe(false);
     });

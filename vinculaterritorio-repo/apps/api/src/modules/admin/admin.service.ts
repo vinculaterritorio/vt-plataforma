@@ -1,0 +1,203 @@
+/**
+ * AdminService — Ciclo 2, módulo ADMIN
+ * Encapsula la lógica de administración: métricas, organizaciones, membresías.
+ * Requisitos: openapi.yaml /admin/*, /indicators/*
+ * Auditoría: registra en audit_event bajo withTenantContext (RLS).
+ */
+
+import type { RequestContext } from "@vt/contracts";
+import { withTenantContext, type Tx } from "@vt/auth";
+
+type Row = Record<string, unknown>;
+const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
+const n = (v: unknown): number => {
+  const x = Number(v);
+  return Number.isFinite(x) ? x : 0;
+};
+
+/** Métricas globales de plataforma (solo PLATFORM_ADMIN). */
+export interface PlatformMetrics {
+  totalNeeds: number;
+  totalChallenges: number;
+  totalUsers: number;
+  totalOrganizations: number;
+}
+
+/** Fila de organización para admin. */
+export interface AdminOrgDto {
+  organizationId: string;
+  organizationName: string;
+  kind: string;
+  totalMembers?: number;
+  totalNeeds?: number;
+}
+
+/** Paginación estándar. */
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
+/**
+ * Calcula métricas globales de plataforma (sin tenant).
+ * Acceso: PLATFORM_ADMIN solamente.
+ */
+export async function calculatePlatformMetrics(tx: Tx): Promise<PlatformMetrics> {
+  const needCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM need`))[0];
+  const challengeCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM challenge`))[0];
+  const userCount = rows(await tx.query(`SELECT COUNT(DISTINCT vt_identity_id)::int AS n FROM membership`))[0];
+  const orgCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM organization`))[0];
+
+  return {
+    totalNeeds: n(needCount?.n),
+    totalChallenges: n(challengeCount?.n),
+    totalUsers: n(userCount?.n),
+    totalOrganizations: n(orgCount?.n),
+  };
+}
+
+/**
+ * Lista organizaciones (solo PLATFORM_ADMIN).
+ * Opcional: paginación.
+ */
+export async function listOrganizationsAdmin(
+  tx: Tx,
+  page: number = 1,
+  limit: number = 10,
+): Promise<PaginatedResponse<AdminOrgDto>> {
+  if (page < 1) page = 1;
+  if (limit < 1 || limit > 100) limit = 10;
+
+  const offset = (page - 1) * limit;
+
+  const totalRes = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM organization`))[0];
+  const total = n(totalRes?.n);
+
+  const orgsRes = await tx.query(
+    `SELECT
+       o.id,
+       o.legal_name,
+       o.kind,
+       COUNT(DISTINCT m.id) FILTER (WHERE m.status = 'active')::int AS total_members,
+       COUNT(DISTINCT n.id)::int AS total_needs
+     FROM organization o
+     LEFT JOIN membership m ON m.organization_id = o.id
+     LEFT JOIN need n ON n.organization_id = o.id
+     GROUP BY o.id
+     ORDER BY o.legal_name
+     LIMIT $1 OFFSET $2`,
+    [limit, offset],
+  );
+
+  const data = rows(orgsRes).map((r) => ({
+    organizationId: String(r.id),
+    organizationName: String(r.legal_name),
+    kind: String(r.kind),
+    totalMembers: n(r.total_members),
+    totalNeeds: n(r.total_needs),
+  }));
+
+  return {
+    data,
+    meta: { total, page, limit },
+  };
+}
+
+/**
+ * Auditoría de membresías de todas las organizaciones (solo PLATFORM_ADMIN).
+ * Lista todas las membresías con detalles de auditoría.
+ */
+export async function auditMemberships(
+  tx: Tx,
+  page: number = 1,
+  limit: number = 10,
+): Promise<PaginatedResponse<Record<string, unknown>>> {
+  if (page < 1) page = 1;
+  if (limit < 1 || limit > 100) limit = 10;
+
+  const offset = (page - 1) * limit;
+
+  const totalRes = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM membership`))[0];
+  const total = n(totalRes?.n);
+
+  const membershipsRes = await tx.query(
+    `SELECT
+       m.id,
+       m.vt_identity_id,
+       m.organization_id,
+       o.legal_name,
+       p.full_name,
+       m.role,
+       m.status,
+       m.valid_from,
+       m.valid_until
+     FROM membership m
+     JOIN organization o ON o.id = m.organization_id
+     JOIN vt_identity vi ON vi.id = m.vt_identity_id
+     JOIN person p ON p.id = vi.person_id
+     ORDER BY m.valid_from DESC
+     LIMIT $1 OFFSET $2`,
+    [limit, offset],
+  );
+
+  const data = rows(membershipsRes).map((r) => ({
+    membershipId: String(r.id),
+    vtIdentityId: String(r.vt_identity_id),
+    organizationId: String(r.organization_id),
+    organizationName: String(r.legal_name),
+    fullName: String(r.full_name),
+    role: String(r.role),
+    status: String(r.status),
+    validFrom: r.valid_from instanceof Date ? r.valid_from.toISOString() : String(r.valid_from),
+    validUntil: r.valid_until
+      ? r.valid_until instanceof Date
+        ? r.valid_until.toISOString()
+        : String(r.valid_until)
+      : null,
+  }));
+
+  return {
+    data,
+    meta: { total, page, limit },
+  };
+}
+
+/**
+ * Contar membresías activas por organización (para /indicators).
+ * Bajo RLS del contexto.
+ */
+export async function countActiveMemberships(tx: Tx, ctx: RequestContext): Promise<number> {
+  return withTenantContext(tx, ctx, async (t) => {
+    const res = rows(
+      await t.query(
+        `SELECT COUNT(DISTINCT m.id)::int AS n
+         FROM membership m
+         WHERE m.status = 'active' AND m.organization_id = $1`,
+        [ctx.organizationId],
+      ),
+    )[0];
+    return n(res?.n);
+  });
+}
+
+/**
+ * Contar necesidades activas por organización (para /indicators).
+ * Bajo RLS del contexto.
+ */
+export async function countActiveNeeds(tx: Tx, ctx: RequestContext): Promise<number> {
+  return withTenantContext(tx, ctx, async (t) => {
+    const res = rows(
+      await t.query(
+        `SELECT COUNT(*)::int AS n
+         FROM need
+         WHERE organization_id = $1 AND status != 'archived'`,
+        [ctx.organizationId],
+      ),
+    )[0];
+    return n(res?.n);
+  });
+}

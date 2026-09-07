@@ -35,10 +35,35 @@ interface Pantalla {
    * Carla no es administradora de plataforma.
    */
   admite403?: boolean;
+  /**
+   * Igual, pero con 401. Sólo la landing: pregunta por `/api/v1/session` a
+   * propósito para decidir si enseña «Iniciar sesión» o el atajo al trabajo, y
+   * para quien llega sin sesión —que es a quien la landing existe para recibir—
+   * la respuesta correcta es 401.
+   */
+  admite401?: boolean;
+  /**
+   * No acuñar sesión antes de abrirla. Lo necesita la landing y sólo ella: con
+   * cookie, `app/page.tsx` hace `router.replace('/mi-trabajo')` dentro de un
+   * efecto (el `router.replace` de `src/app/page.tsx`, leído), así que entrar
+   * con sesión mediría «Mi trabajo» DOS veces y la landing ninguna, en verde.
+   */
+  sinSesion?: boolean;
 }
 
+/*
+ * La raíz y la home de trabajo son dos pantallas distintas desde el 07-09-2026.
+ *
+ * El remoto trajo una landing pública y la puso en "/", donde hasta entonces
+ * estaba «Mi trabajo». Decisión del dueño (Opción 1): la raíz es del público y
+ * el trabajo se muda a "/mi-trabajo". Sin este par de filas, "/" seguiría en la
+ * tabla exigiendo el título de otra pantalla, y la landing no la mediría nadie:
+ * hoy no la mide nadie. Entra sin sesión y tolerando el 401 de /session, que es
+ * la respuesta correcta para quien llega sin cookie.
+ */
 const PANTALLAS: Pantalla[] = [
-  { ruta: "/", titulo: /mi trabajo|trabajo/i },
+  { ruta: "/", titulo: /conecta territorio/i, sinSesion: true, admite401: true },
+  { ruta: "/mi-trabajo", titulo: /mi trabajo|trabajo/i },
   { ruta: "/needs", titulo: /necesidades/i },
   { ruta: "/needs/new", titulo: /necesidad/i },
   { ruta: "/challenges", titulo: /desaf/i },
@@ -65,7 +90,9 @@ const esRuido = (texto: string) => RUIDO.some((r) => r.test(texto));
 test.describe("las pantallas se abren de verdad", () => {
   for (const pantalla of PANTALLAS) {
     test(`${pantalla.ruta} monta sin errores`, async ({ page, context, baseURL }) => {
-      await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+      if (!pantalla.sinSesion) {
+        await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+      }
 
       const erroresConsola: string[] = [];
       const peticionesFallidas: string[] = [];
@@ -85,6 +112,7 @@ test.describe("las pantallas se abren de verdad", () => {
         if (!url.includes("/api/v1")) return;
         if (respuesta.status() < 400) return;
         if (pantalla.admite403 && respuesta.status() === 403) return;
+        if (pantalla.admite401 && respuesta.status() === 401) return;
         peticionesFallidas.push(`${respuesta.status()} ${url}`);
       });
 
@@ -121,7 +149,11 @@ test.describe("elegir contexto pregunta sólo cuando hay algo que elegir", () =>
 
     await page.goto("/contexto", { waitUntil: "networkidle" });
 
-    await expect(page).toHaveURL(/\/$/);
+    // "/mi-trabajo" y no "/": la raíz es la landing pública desde el 07-09-2026,
+    // y /\/$/ ya no la distingue de ella. El destino lo decide
+    // `app/(protected)/contexto/page.tsx`; si allí se cambia, esto se pone rojo,
+    // que es exactamente lo que tiene que pasar.
+    await expect(page).toHaveURL(/\/mi-trabajo$/);
     await expect(page.locator("h1").first()).toHaveText(/mi trabajo/i);
   });
 

@@ -70,6 +70,11 @@ export default function PlatformAdminPage() {
 
       <p className={styles.subtitle}>
         <Link href="/admin/users">Ir al mantenedor de personas</Link>
+        {/* El remoto borraba SOLO el enlace a /memberships de este parrafo y dejaba
+            la pantalla en pie: supresion sin sentido. Se conserva HEAD entero.
+            Aviso: este ENLACE no lo mide nadie. Los specs entran por URL
+            (m01-sustitucion.spec.ts:69,86,124 hacen goto("/memberships")), y
+            accesibilidad/pantallas tambien. Borrarlo saldria verde. */}
         {' · '}
         <Link href="/memberships">Membresías del contexto activo</Link>
         {' · '}

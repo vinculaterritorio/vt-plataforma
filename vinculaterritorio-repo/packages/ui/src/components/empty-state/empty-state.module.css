@@ -1,0 +1,122 @@
+/* EmptyState — Tanda 2.
+   Estado vacío con icono, título, descripción y CTA. Solo --vt-sem-*,
+   --vt-space-*, --vt-radius-*, --vt-font-*, --vt-motion-*, --vt-ease-*,
+   --vt-density-*. */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-3xl) var(--vt-space-xl);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.empty-state.size-compact {
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-2xl) var(--vt-space-lg);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  font-size: 40px;
+  flex-shrink: 0;
+}
+
+.empty-state.size-compact .icon {
+  width: 48px;
+  height: 48px;
+  font-size: 32px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  max-width: 56ch;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--vt-sem-text-primary);
+}
+
+.empty-state.size-compact .title {
+  font-size: 16px;
+}
+
+.description {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-secondary);
+}
+
+.empty-state.size-compact .description {
+  font-size: 13px;
+}
+
+.action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vt-space-xs);
+  box-sizing: border-box;
+  min-height: var(--vt-density-control);
+  padding-block: 0;
+  padding-inline: var(--vt-density-cell-x);
+  font-family: var(--vt-font-ui);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-int-on-fill);
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    border-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.action-button:hover:not(:disabled) {
+  background: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-int-hover);
+}
+
+.action-button:active:not(:disabled) {
+  background: var(--vt-sem-int-active);
+  border-color: var(--vt-sem-int-active);
+}
+
+.action-button:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  border-color: var(--vt-sem-int-disabled-border);
+  cursor: not-allowed;
+}
+
+.action-button:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-button {
+    transition: none;
+  }
+}

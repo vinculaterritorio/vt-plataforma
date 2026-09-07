@@ -1,8 +1,9 @@
 /**
  * Ningún spec de navegador se queda fuera de la suite en silencio.
  *
- * `apps/web/e2e/` tiene dieciocho archivos y `playwright.config.ts` corre once.
- * Los otros siete no corren, y hasta hoy nadie lo sabía: parecen cobertura desde
+ * `apps/web/e2e/` tiene treinta y un archivos en su RAÍZ y `playwright.config.ts`
+ * corre diecinueve. Los otros doce no corren, y hasta que existió este test nadie
+ * lo sabía: parecen cobertura desde
  * el listado del directorio y no ejecutan una sola aserción. Es la misma forma
  * de teatro que este repositorio ya se encontró con ocho archivos de prueba
  * excluidos de `vitest.config.ts` —entre ellos los que ejercen el aislamiento
@@ -73,6 +74,30 @@ const NO_CORREN: Record<string, string> = {
     "Que la aplicación cargue, sin errores de red y con TTI bajo 5 s. Lo primero lo " +
     "cubre pantallas.spec.ts en las dieciséis pantallas; el tiempo de carga no lo mide " +
     "nadie.",
+  /*
+   * Los dos de abajo llegaron con origin/main el 07-09-2026. No se descartan por
+   * gusto: los dos están medidos y los dos miden CERO hoy.
+   */
+  "admin-dashboard.spec.ts":
+    "Catorce casos del panel de plataforma, y ninguno mide nada por dos motivos " +
+    "distintos. Entran con la cookie `vt_sid=test-user-session`, que SessionService " +
+    "rechaza por FORMA antes de mirar la tabla —espera uuid o 64 hex, " +
+    "packages/auth/src/session.service.ts:39—, así que la respuesta es 401. Y sus " +
+    "`page.route` interceptan `http://localhost:3001/api/v1/...` mientras el front " +
+    "pide a su propio origen (`services/api.ts:6`, API_BASE = '/api/v1'): ni un solo " +
+    "mock coincide. De propina carga axe desde cdnjs.cloudflare.com, red externa " +
+    "dentro de una prueba. Revivirlo es reescribir la entrada sobre `e2e/sesion.ts` " +
+    "y las rutas sobre un patrón relativo. La pantalla que dice cubrir, " +
+    "/admin/dashboard, entra en este merge sin ninguna prueba.",
+  "release-real.spec.ts":
+    "Tres casos escritos contra un esquema que no es el de esta rama: acuñan sesión " +
+    "con `INSERT INTO session (sid, ...)` en texto plano, y la sesión que el " +
+    "middleware lee es `vt_session` por `sid_hash` —el hash del sid, no el sid— " +
+    "(packages/auth/src/session.service.ts:117-121). La cookie que dejan no resuelve " +
+    "a nadie, así que los tres terminan en 401 creyendo medir la interfaz. Encima " +
+    "abren la base con `docker exec vt_postgres psql`, con el nombre del contenedor " +
+    "escrito a mano. Revivirlo es reescribirlo sobre `e2e/sesion.ts`, que ya acuña " +
+    "en vt_session y no necesita docker.",
 };
 
 function patronesDelConfig(): string[] {
@@ -86,6 +111,22 @@ function patronesDelConfig(): string[] {
 const nombreDelPatron = (p: string) => p.replace(/^\*\*\//, "");
 
 describe("los specs de navegador están todos declarados", () => {
+  /**
+   * AGUJERO CONOCIDO, y por eso escrito aquí: `readdirSync` NO es recursivo.
+   *
+   * Sólo ve la raíz de `e2e/`. Los tres de `e2e/roles/` —gestor-institucional,
+   * platform-admin y representante-empresarial, que llegaron con origin/main el
+   * 07-09-2026— no están en `testMatch` ni en NO_CORREN, y aun así este test
+   * pasa: entran como cobertura fantasma, exactamente la forma de teatro que el
+   * archivo existe para impedir, un nivel más abajo. Los tres usan además
+   * `fixtures/mock-session.ts` (POST /test/session), así que hoy no medirían.
+   *
+   * No se arregla en el mismo pase porque hacerlo recursivo obliga a decidir si
+   * la clave de NO_CORREN pasa a ser la ruta relativa —y entonces hay que tocar
+   * las doce entradas de abajo y el `nombreDelPatron` de los patrones— y eso es
+   * un cambio de forma, no una línea. Mientras tanto queda dicho: un spec nuevo
+   * dentro de una subcarpeta de `e2e/` NO pone esto en rojo.
+   */
   const archivos = readdirSync(E2E).filter((f) => f.endsWith(".spec.ts"));
   const corren = new Set(patronesDelConfig().map(nombreDelPatron));
 

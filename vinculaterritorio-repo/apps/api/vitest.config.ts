@@ -1,6 +1,21 @@
 import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
 
+/**
+ * Suite COMPLETA de la API: unidad + HTTP real (NestJS efimera + fetch) + PostgreSQL
+ * real (vt_dev :55432 con RLS y el corpus Nuble/Biobio de db/seed-dev.sql).
+ * Sin PostgreSQL, `pnpm test:unit` corre el subconjunto con vitest.unit.config.ts.
+ *
+ * De origin/main se toma SOLO esta cabecera. Sus dos cambios de comportamiento se
+ * descartan y aqui queda escrito por que, porque los dos se leen como inocentes:
+ *
+ *  - Borraba el bloque `env` de abajo. Sin el, el limite de peticiones vuelve a su
+ *    valor de producto (300/min por identidad) y 95 pruebas caen con 429. Eso no
+ *    sale rojo como "falta una variable": sale como si el producto fallara.
+ *  - Subia testTimeout/hookTimeout a 60_000. Los 20_000 de aqui estan medidos
+ *    (ver abajo); 60_000 no arregla nada que 20_000 no arregle ya, y triplica lo
+ *    que tarda la puerta en darse cuenta de que algo se colgo de verdad.
+ */
 export default defineConfig({
   resolve: {
     alias: {

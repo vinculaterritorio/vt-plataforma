@@ -102,6 +102,36 @@ export class HealthController {
     res.status(codigo).json(cuerpo);
   }
 
+  /**
+   * `/health` a secas — el mismo cuerpo y el mismo código que `/health/ready`.
+   *
+   * Lo pide el contrato: `specs/001-vs01/contracts/openapi.yaml` declara la ruta
+   * `/health`, y `contrato-openapi.test.ts` compara lo declarado contra lo que
+   * el AppModule sirve de verdad; una ruta en el papel que nadie sirve sale en
+   * la lista `desaparecidas` y pone el test rojo. Fuera de eso, casi toda sonda
+   * de alojamiento prueba primero la raíz del recurso.
+   *
+   * Es un ALIAS, no una segunda comprobación: delega en `ready` para que la
+   * caché, el 503 y el criterio de degradado sean UNA sola implementación. Dos
+   * endpoints de salud que se calculan por separado acaban discrepando, y el
+   * día que discrepen nadie va a saber a cuál creerle.
+   *
+   * Se descarta la versión que traía el merge del 07-09-2026, que abría un
+   * `Pool` propio y devolvía `{status, database, uptime, version, timestamp}`:
+   * (a) metía `err.message` en la respuesta de un endpoint público y sin sesión
+   * —justo lo que el bloque «QUÉ NO DICEN» de arriba prohíbe, porque el mensaje
+   * de `pg` trae la cadena de conexión—; (b) publicaba la versión del paquete,
+   * que es reconocimiento gratis; (c) creaba un segundo pool al margen de
+   * `db/pool.ts`, sin caché, o sea el amplificador que la caché existe para
+   * evitar. Su `health.test.ts` afirma sobre ese cuerpo `{status,database}` y
+   * por eso no vale contra esta implementación: quien mide esta ruta es
+   * `salud-http.test.ts`, con 9 casos.
+   */
+  @Get()
+  async raiz(@Res() res: Response) {
+    return this.ready(res);
+  }
+
   // ------------------------------------------------------------- privados
 
   private async base(): Promise<Comprobacion> {

@@ -7,18 +7,37 @@
  * pasa ninguna fila (fallo seguro).
  *
  * Configuración: DATABASE_URL del ENTORNO DEL PROCESO, capturada en el import
- * del módulo. T02-F1: `apps/api/src/main.ts` sobreescribe process.env con el
- * .env raíz DESPUÉS de evaluar los imports; capturar aquí garantiza que el
- * entorno del proceso gana y que este módulo no depende del .env raíz.
+ * del módulo. `apps/api/src/main.ts` rellena process.env con el .env de la raíz
+ * DESPUÉS de evaluar los imports, así que aquí ya no llega: este módulo no
+ * depende del .env raíz.
  * Default dev (PostgreSQL portable local, auth trust — no es secreto):
  *   postgresql://vt_app@127.0.0.1:55432/vt_dev
+ *
+ * ─── OJO: DESDE EL 07-09-2026 ESO PUEDE PARTIR LA CONFIGURACIÓN EN DOS ───────
+ *
+ * El relleno de main.ts cambió de «sólo si la clave no existe» a «si el valor es
+ * vacío» (`!process.env[key]`). Con `DATABASE_URL=` presente y vacía en el
+ * entorno, pasa esto y no hay quien lo avise:
+ *
+ *   · este módulo captura al importarse, ve `""`, y se queda con el DEFAULT de
+ *     desarrollo (127.0.0.1:55432/vt_dev);
+ *   · `apps/api/src/db/pool.ts` la lee TARDE, dentro de `obtenerPool()`, cuando
+ *     main.ts ya la rellenó desde el .env raíz — y se conecta a ESA otra base.
+ *
+ * Dos pools del mismo proceso contra dos bases distintas: la sesión en una, las
+ * necesidades en la otra. Antes del cambio la misma situación daba `""` a los
+ * dos y `obtenerPool()` devolvía null, que es ruidoso y se ve enseguida.
+ *
+ * No se arregla aquí porque capturar tarde rompe lo que este módulo garantiza.
+ * Se arregla no dejando variables vacías en el entorno. Nada lo mide: ninguna
+ * prueba cubre `bootstrap()`.
  */
 import { Pool } from "pg";
 import type { Tx } from "./db-context";
 
 const DEFAULT_DEV_DATABASE_URL = "postgresql://vt_app@127.0.0.1:55432/vt_dev";
 
-/** Capturada al evaluar el módulo: el entorno del proceso gana (T02-F1). */
+/** Capturada al evaluar el módulo, antes de que main.ts lea el .env raíz. */
 const DATABASE_URL: string = process.env.DATABASE_URL || DEFAULT_DEV_DATABASE_URL;
 
 let pool: Pool | undefined;

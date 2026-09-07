@@ -59,7 +59,10 @@ function rutaInterna(destino: string | undefined): string | null {
 }
 
 function rutaDeAcceso(destino: string | null): string {
-  const base = '/api/v1/auth/login';
+  const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();
+  const base = apiBase
+    ? `${apiBase.replace(/\/+$/, '').replace(/\/api\/v1$/, '')}/api/v1/auth/login`
+    : '/api/v1/auth/login';
   return destino ? `${base}?redirect_to=${encodeURIComponent(destino)}` : base;
 }
 
@@ -76,22 +79,42 @@ interface EstadoAcceso {
 }
 
 async function estadoDeAcceso(): Promise<EstadoAcceso> {
+  /*
+   * SE PREGUNTA SIEMPRE. El atajo de aquí se quitó el 07-09-2026.
+   *
+   * El merge traía un `if (oidcListoEnEsteProceso()) return { disponible: true }`
+   * antes de esta consulta, y su motivo escrito era que «el BFF de acceso vive en
+   * este mismo origen cuando las credenciales están en el proceso». Eso dejó de
+   * ser verdad en este mismo merge: los cuatro manejadores de ruta que el remoto
+   * metía en `apps/web/src/app/api/v1/auth/` se borraron —tapaban por precedencia
+   * la reescritura de `/api/v1` hacia la API y su callback nunca acuñaba sesión—,
+   * así que no hay ningún BFF en el proceso web.
+   *
+   * Con el atajo puesto, tener `AUTH0_*` exportadas bastaba para pintar el botón
+   * aunque la API estuviera caída: la pantalla afirmaba «se puede entrar» sin
+   * haber preguntado a nadie, y quien pulsaba se encontraba el error después.
+   * Se borra con el atajo la función `oidcListoEnEsteProceso()`, que sólo existía
+   * para alimentarlo: nadie más la llamaba.
+   *
+   * Tampoco se pregunta a `/auth/status`: exige sesión, y su 401 se leía como
+   * «acceso no habilitado». La que responde esto sin sesión es `/auth/providers`.
+   */
   try {
     const cabeceras = await headers();
     const host = cabeceras.get('host');
     const esquema = cabeceras.get('x-forwarded-proto') ?? 'http';
-    const respuesta = await fetch(`${esquema}://${host}/api/v1/auth/status`, {
+    const origenApi = process.env.API_ORIGIN?.replace(/\/+$/, '');
+    const base = origenApi || `${esquema}://${host}`;
+    const respuesta = await fetch(`${base}/api/v1/auth/providers`, {
       cache: 'no-store',
     });
     if (!respuesta.ok) return { disponible: false, desarrollo: [] };
-    const estado = (await respuesta.json()) as Partial<EstadoAcceso>;
+    const estado = (await respuesta.json()) as Partial<EstadoAcceso> & { mode?: string };
     return {
-      disponible: estado.disponible === true,
+      disponible: estado.disponible === true || estado.mode === 'google',
       desarrollo: estado.desarrollo ?? [],
     };
   } catch {
-    // Si no se puede preguntar, se asume que no: mejor una pantalla que lo explique
-    // que una redirección a un error.
     return { disponible: false, desarrollo: [] };
   }
 }

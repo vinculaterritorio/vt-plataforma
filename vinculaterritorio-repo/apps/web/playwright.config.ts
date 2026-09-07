@@ -9,6 +9,19 @@ import path from "node:path";
  * valor que el almacén de sesiones rechaza por forma antes de mirar la tabla.
  * Respondían 401 y creían estar midiendo la pantalla. Se quedan fuera hasta que
  * se reescriban sobre `e2e/sesion.ts` —que acuña una sesión real— o se borren.
+ *
+ * Esta lista es la mitad de un par: la otra es NO_CORREN en
+ * `src/__tests__/specs-declarados.test.ts`, que se ejecuta en `pnpm test` y exige
+ * que TODO archivo de la raíz de `e2e/` esté en una de las dos. Hoy: 31 archivos
+ * = 19 aquí + 12 allí. Un spec nuevo que no entre en ninguna pone eso en rojo.
+ *
+ * Del merge con origin/main (07-09-2026) NO entra ni un patrón nuevo. Los del
+ * remoto llegan con dos formas distintas de no medir nada —la cookie inventada de
+ * arriba, y `INSERT INTO session` contra un esquema que ya no es el nuestro—, y
+ * el motivo de cada uno está escrito en NO_CORREN. `ui-ux-visual.spec.ts` se
+ * queda fuera por un tercer motivo: sus nueve capturas están selladas como
+ * `-chromium-win32`, así que en un runner de Ubuntu fallarían por el sistema
+ * operativo y no por la pantalla.
  */
 export default defineConfig({
   testDir: "./e2e",

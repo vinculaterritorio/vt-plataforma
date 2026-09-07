@@ -13,9 +13,11 @@ import {
   useState,
   useEffect,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import type { Session } from '@/services/session';
 import { getSession, activateContext as activateContextApi } from '@/services/session';
 import { actAsOrganization as actAsOrganizationApi } from '@/services/platform';
+import { esRutaPublica } from '@/rutas-publicas';
 
 interface SessionContextType {
   session: Session | null;
@@ -30,6 +32,7 @@ interface SessionContextType {
 const SessionContext = createContext<SessionContextType | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -85,9 +88,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   // Load session on mount
+  /*
+   * En una ruta pública NO se pregunta.
+   *
+   * Este proveedor vive en el layout RAÍZ, así que envuelve también la landing.
+   * Preguntar ahí devuelve 401 a un visitante anónimo y el navegador lo escribe
+   * en la consola —un error que no se puede capturar: lo emite la capa de red,
+   * no la promesa—. Lo cazó `pantallas.spec.ts > / monta sin errores`.
+   *
+   * `loading` pasa a false en el mismo golpe: si se dejara en true, cualquier
+   * componente público que mire ese estado se quedaría esperando para siempre.
+   */
   useEffect(() => {
+    if (esRutaPublica(pathname)) {
+      setSession(null);
+      setLoading(false);
+      return;
+    }
     refreshSession();
-  }, [refreshSession]);
+  }, [refreshSession, pathname]);
 
   /**
    * Revalidar al volver a la pestaña. Una sesión puede caducar o revocarse mientras

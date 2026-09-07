@@ -1,0 +1,5 @@
+services:
+  postgres:
+    # Evita el PostgreSQL nativo de desarrollo que ocupa 55432.
+    ports: !override
+      - "55433:5432"

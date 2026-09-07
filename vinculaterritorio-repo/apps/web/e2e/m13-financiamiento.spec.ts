@@ -205,7 +205,8 @@ test.describe('M13 — cómo se llega y qué se ve', () => {
     context,
   }) => {
     await entrarComo(context, 'rodrigo', { baseURL: BASE });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    // «Mi trabajo» es '/mi-trabajo' desde el 07-09-2026; '/' es la landing pública.
+    await page.goto('/mi-trabajo', { waitUntil: 'networkidle' });
 
     // A golpe de clic y no por URL: un `page.goto('/projects/<id>')` daría verde
     // aunque la pantalla fuera inalcanzable para una persona.
@@ -561,7 +562,8 @@ test.describe('M13 — lo que estaba abierto y se cerró el mismo día', () => {
     context,
   }) => {
     await entrarComo(context, 'rodrigo', { baseURL: BASE });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    // «Mi trabajo» es '/mi-trabajo' desde el 07-09-2026; '/' es la landing pública.
+    await page.goto('/mi-trabajo', { waitUntil: 'networkidle' });
 
     const enlace = page.getByRole('link', { name: /financiamiento/i }).first();
     await expect(enlace, 'sin entrada en el menú, la pantalla no existe para una persona').toBeVisible();

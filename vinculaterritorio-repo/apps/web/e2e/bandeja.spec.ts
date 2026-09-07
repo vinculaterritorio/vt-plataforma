@@ -46,7 +46,8 @@ test("«Mi trabajo» enseña los pendientes, con su plazo y su siguiente acción
   // contexto del navegador. Pasarle la página falla con «addCookies is not a
   // function», medido al escribir esta suite.
   await entrarComo(context, "maria");
-  await page.goto("/");
+  // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+  await page.goto("/mi-trabajo");
 
   const bandeja = page.getByRole("list", { name: "Pendientes de la organización" });
   await expect(bandeja).toBeVisible();
@@ -69,7 +70,8 @@ test("«Mi trabajo» enseña los pendientes, con su plazo y su siguiente acción
 
 test("el resumen dice cuántos hay y cuántos van atrasados", async ({ page, context }) => {
   await entrarComo(context, "maria");
-  await page.goto("/");
+  // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+  await page.goto("/mi-trabajo");
 
   // «No hay nada pendiente» y una lista en blanco NO son lo mismo: lo segundo se
   // lee como «esto no cargó». Con la siembra de arriba, aquí hay al menos uno.

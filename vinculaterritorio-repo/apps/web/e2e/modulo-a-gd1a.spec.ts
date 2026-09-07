@@ -179,7 +179,8 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     context,
   }) => {
     await entrarComo(context, "carla");
-    await page.goto("/", { waitUntil: "networkidle" });
+    // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
 
     const menu = menuPrincipal(page);
     // Que el menú se pintó: sin esto, las dos ausencias de abajo también se
@@ -221,7 +222,18 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
       menu.getByRole("link", { name: "Personas" }),
       "reclamó el puesto y el menú no se abrió",
     ).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Plataforma" })).toBeVisible();
+    /*
+     * `exact: true`, y hace falta desde el merge del 07-09-2026: el menú tiene
+     * ahora DOS enlaces cuyo nombre empieza por «Plataforma» —«Plataforma», que
+     * va a /admin, y «Panel de plataforma», que va al /admin/dashboard que trae
+     * el remoto—. Sin `exact` esto casaba con los dos y Playwright lo rechaza
+     * por ambigüedad, no por ausencia: el mensaje era «resolved to 2 elements»,
+     * que se lee como si el menú estuviera roto cuando lo que pasa es que creció.
+     */
+    await expect(menu.getByRole("link", { name: "Plataforma", exact: true })).toBeVisible();
+    // Y el panel nuevo del remoto también tiene su puerta, que hasta hoy no
+    // enlazaba nada: si alguien lo quita del SideNav, esto cae.
+    await expect(menu.getByRole("link", { name: "Panel de plataforma" })).toBeVisible();
 
     // Y las dos pantallas dejan de rechazarla.
     //
@@ -248,7 +260,8 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     // El otro lado del TOFU, y el que importa: si el segundo reclamo pasara,
     // cualquiera que entrase después se quedaría la plataforma.
     await entrarComo(context, "rodrigo");
-    await page.goto("/", { waitUntil: "networkidle" });
+    // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
 
     const estado = await page.request.get("/api/v1/admin/platform");
     expect(await estado.json()).toMatchObject({ claimed: true, youAreAdmin: false, count: 1 });
@@ -269,7 +282,8 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     context,
   }) => {
     await entrarComo(context, "rodrigo");
-    await page.goto("/", { waitUntil: "networkidle" });
+    // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
 
     const menu = menuPrincipal(page);
     await expect(menu.getByRole("link", { name: "Mi trabajo" })).toBeVisible();
@@ -591,7 +605,8 @@ test.describe("GD-1a · documentos de la necesidad", () => {
     // que ser indistinguible de una inexistente (B3 §33). Carla es gestora en la
     // Universidad del Biobío, no en Agrícola.
     await entrarComo(context, "carla");
-    await page.goto("/", { waitUntil: "networkidle" });
+    // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
 
     const ajena = await page.request.get(`/api/v1/needs/${NECESIDAD_MIEL}/documents`);
     expect(ajena.status(), "leyó los documentos de otro tenant").toBe(404);

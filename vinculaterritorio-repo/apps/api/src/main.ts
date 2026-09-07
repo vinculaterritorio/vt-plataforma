@@ -23,9 +23,22 @@ if (existsSync(envPath)) {
     envContent.split('\n').forEach(line => {
       if (line.startsWith('#') || !line.trim()) return;
       const [key, ...valueParts] = line.split('=');
-      // T02-F1: el entorno del proceso GANA — el .env solo rellena lo ausente.
-      // (El .env de la raíz pertenece a otro contexto y no debe pisar la config dev.)
-      if (key && key.trim() && !(key.trim() in process.env)) {
+      // T02-F1, CORREGIDO EL 07-09-2026: el entorno del proceso gana SI TRAE
+      // VALOR. El .env de la raíz rellena lo ausente **y lo presente-pero-vacío**.
+      //
+      // Antes la condición era `!(key.trim() in process.env)`, o sea «la clave no
+      // existe». Con `apps/api/.env` de plantilla —`AUTH0_DOMAIN=`— la clave SÍ
+      // existe, con cadena vacía, y el valor real de la raíz no entraba nunca:
+      //   'AUTH0_DOMAIN' in process.env  → true   (no rellenaba)
+      //   !process.env['AUTH0_DOMAIN']   → true   (rellena)
+      // Un valor vacío no es una decisión de nadie: es una plantilla sin llenar.
+      //
+      // LO QUE ESTO CUESTA SI ESTUVO MAL. Quien quiera apagar una variable a
+      // propósito poniéndola vacía ya no puede: el .env raíz se la vuelve a
+      // encender. Para apagar hay que quitarla del .env raíz, no vaciarla en el
+      // entorno. Y ninguna prueba cubre `bootstrap()`, así que este cambio de
+      // precedencia entra SIN medición.
+      if (key && key.trim() && !process.env[key.trim()]) {
         process.env[key.trim()] = valueParts.join('=').trim();
       }
     });
@@ -95,6 +108,28 @@ async function bootstrap() {
    * no del filtro, y eso escondía el agujero.
    */
   app.useGlobalFilters(new GlobalExceptionFilter());
+
+  // AQUI NO SE MONTA NINGUNA RUTA DE PRUEBA A NIVEL DE EXPRESS.
+  //
+  // El merge del 07-09-2026 traia `app.use(createTestRoutes())` bajo
+  // `NODE_ENV === "development"`. Se descarta con su archivo
+  // (`src/routes/test-routes.ts`, borrado) por dos motivos medidos:
+  //
+  //   · no compilaba: importaba `VT_SESSION_CONFIG`, que no existe en esta
+  //     rama —`git grep -c VT_SESSION_CONFIG HEAD` da 0—, asi que el
+  //     `typecheck` de la puerta salia rojo;
+  //   · era una puerta trasera mas ancha que la que se conserva: su
+  //     `POST /test/session/register` aceptaba `identityId` Y `role` del
+  //     cuerpo, o sea acunar una sesion con el rol que uno pida, sin OAuth y
+  //     sin identidad previa en la base.
+  //
+  // La acunacion de sesiones para E2E entra por UN solo sitio: el
+  // `TestSessionController` registrado en `app.module.ts`, que resuelve la
+  // identidad contra `authentication_identity` (o sea, no la inventa) y esta
+  // cerrado por secreto compartido en cabecera.
+  //
+  // Ojo con lo que este bloque NO estaba protegiendo: `bootstrap()` no lo
+  // ejerce ninguna prueba. Lo que se escriba aqui no lo mide la puerta.
 
   await app.listen(process.env.PORT || 3000);
   console.log(`✓ VS-01 API running on http://localhost:${process.env.PORT || 3000}/api/v1`);

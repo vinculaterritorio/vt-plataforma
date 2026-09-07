@@ -38,10 +38,21 @@ import {
   organizationExists,
   setPersonDeactivated,
 } from "../db/platform-admin.repository";
+import { calculatePlatformMetrics, listOrganizationsAdmin, auditMemberships } from "../modules/admin/admin.service";
 
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
 
+// AQUI NO SE LEE LA COOKIE DE SESION.
+//
+// El merge del 07-09-2026 traia un `extractSid(req)` sobre `readSessionCookie`
+// para que `act-as` pudiera llamar a `setActingOrganization(sid, id)`. Se
+// descarta entero junto con esa rama: act-as responde 403 a proposito (ver el
+// bloque largo dentro de `actAs`), asi que el unico consumidor del sid ya no
+// existe. Quien necesite el contexto de la peticion usa `requireCtx(req)`, que
+// lo toma del middleware; un controlador que vuelva a parsear la cabecera
+// `cookie` por su cuenta es una segunda puerta a la sesion, y la sesion tiene
+// una sola.
 @Controller("admin")
 export class PlatformAdminController {
   constructor(@Inject(SessionService) private readonly sessionService: SessionService) {}
@@ -232,6 +243,41 @@ export class PlatformAdminController {
   @RequirePolicy("platform.admin")
   async reactivate(@Param("id") id: string, @Req() req: Request) {
     return this.togglePerson(id, req, false);
+  }
+
+  // ─── LAS TRES RUTAS DEL PANEL DE PLATAFORMA — ENTRAN SIN PRUEBA ────────────
+  //
+  // Llegan del merge del 07-09-2026 y las consume `admin/dashboard/page.tsx`.
+  // Se conservan porque son lectura pura bajo `platform.admin`, pero hay que
+  // decirlo tal cual: NO las cubre ninguna prueba —ni unitaria, ni e2e— ni
+  // llevan cita VT-*. Viven aqui, y no en el `admin.controller.ts` con el que
+  // venian, porque ese controlador cruzaba la frontera `admin -> audit` y
+  // ponia roja la puerta (`scripts/check-boundaries.mjs`, ARISTAS_MAXIMAS=12).
+  //
+  // La paginacion esta FIJA en (1, 100) porque las rutas no aceptan parametros
+  // de consulta: con mas de 100 filas la pagina 2 es inalcanzable. No es corte
+  // mudo —`admin.service` devuelve `meta:{total,page,limit}` y quien lea la
+  // respuesta ve que faltan— pero sigue siendo un tope sin manera de pasarlo.
+
+  /** Métricas globales de plataforma para el panel de administración. */
+  @Get("metrics")
+  @RequirePolicy("platform.admin")
+  async metrics() {
+    return withTx((tx) => calculatePlatformMetrics(tx));
+  }
+
+  /** Listado de organizaciones con detalle. Primera página de 100, ver nota. */
+  @Get("organizations/audit")
+  @RequirePolicy("platform.admin")
+  async organizationsAudit() {
+    return withTx((tx) => listOrganizationsAdmin(tx, 1, 100));
+  }
+
+  /** Membresías de todas las organizaciones. Primera página de 100, ver nota. */
+  @Get("memberships/audit")
+  @RequirePolicy("platform.admin")
+  async membershipsAudit() {
+    return withTx((tx) => auditMemberships(tx, 1, 100));
   }
 
   private async togglePerson(personId: string, req: Request, deactivated: boolean) {

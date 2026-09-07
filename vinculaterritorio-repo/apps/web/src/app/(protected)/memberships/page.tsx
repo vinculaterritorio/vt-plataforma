@@ -1,6 +1,13 @@
 /**
  * Mantenedor de membresías — R-2. Org = contexto activo (ADR-026).
  * WCAG AA · modal para otorgar · validaciones cliente · tabla responsive
+ *
+ * Se descarta la version del remoto (origin/main), que reemplazaba esta pantalla
+ * por un redirect a '/' alegando que @vt/ui ya no exporta Dialog. Es falso en su
+ * propio arbol: `git show origin/main:packages/ui/src/index.ts` sigue exportando
+ * Dialog y sus cinco piezas en las lineas 37-42. Y hay pruebas de navegador que
+ * dependen de esta pantalla: dialogo.spec.ts, m01-sustitucion.spec.ts,
+ * context-switch.spec.ts, accesibilidad.spec.ts y pantallas.spec.ts.
  */
 
 'use client';

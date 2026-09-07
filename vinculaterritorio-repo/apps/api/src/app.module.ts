@@ -9,6 +9,7 @@ import { Response } from "express";
 import { randomUUID } from "crypto";
 import { RequestContextMiddleware } from "./request-context";
 import { LimiteDePeticionesMiddleware } from "./guards/limite-de-peticiones.middleware";
+import { LoggerMiddleware } from "./common/logging";
 import { PolicyGuard } from "./guards/policy.guard";
 import { IdempotenciaInterceptor } from "./interceptors/idempotencia.interceptor";
 import { AuthModule } from "./modules/auth/auth.module";
@@ -39,6 +40,7 @@ import { AdminMembershipsController } from "./controllers/admin-memberships.cont
 import { PlatformAdminController } from "./controllers/platform-admin.controller";
 import { IndicatorsController } from "./controllers/indicators.controller";
 import { DocumentsController } from "./controllers/documents.controller";
+import { TestSessionController, hayAcunacionDePruebas } from "./controllers/test-session.controller";
 import { DomainError } from "@vt/contracts";
 
 /**
@@ -178,6 +180,30 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     IndicatorsController,
     // GD-1a: documentos adjuntos a la necesidad (file_asset, 0007).
     DocumentsController,
+    /*
+     * `POST /api/v1/test/session` — acuñación de sesión para las pruebas de
+     * navegador. Llega con el merge del 07-09-2026 y SE CONSERVA por decisión
+     * del dueño (07-09-2026), en contra de la recomendación del análisis, que
+     * pedía reescribir los cinco specs del remoto sobre `entrarComo`.
+     *
+     * NO SE REGISTRA EN PRODUCCIÓN, y el guardia es este `NODE_ENV` y no el
+     * `throw` del constructor del controlador. La diferencia importa: un
+     * controlador registrado que revienta al construirse tumba el arranque
+     * ENTERO de la aplicación —`NestFactory.create` instancia todo antes de
+     * escuchar—, así que el mismo despiste que hoy da 404 daría una API que no
+     * levanta. Aquí la ruta simplemente no existe.
+     *
+     * LO QUE ESTE ARCHIVO NO DECIDE: el secreto compartido por cabecera. Vive en
+     * `test-session.controller.ts` y es el que distingue «no configurado» (404,
+     * la ruta no está) de «cabecera equivocada» (403). Se deja ahí, y no aquí,
+     * para que las dos respuestas salgan del MISMO sitio y se puedan probar por
+     * los dos lados en un solo archivo. Si esa comprobación no llega, lo que
+     * queda registrado en desarrollo y en la suite es acuñación de sesión sin
+     * OAuth: mucho menos que el `test-routes.ts` que se borró —aquí la identidad
+     * tiene que existir ya en `authentication_identity` y el rol no se elige
+     * desde el cuerpo—, pero sigue siendo una puerta.
+     */
+    ...(hayAcunacionDePruebas() ? [TestSessionController] : []),
   ],
   providers: [
     // T-07: PolicyGuard registrado GLOBAL de verdad (antes era provider muerto).
@@ -199,6 +225,22 @@ export class AppModule implements NestModule {
     // El orden manda: el límite cuenta la IDENTIDAD, y la identidad la resuelve
     // el middleware de contexto. Al revés, todo se contaría por IP y una oficina
     // entera detrás de un NAT compartiría cupo.
-    consumer.apply(RequestContextMiddleware, LimiteDePeticionesMiddleware).forRoutes("*");
+    //
+    // El registro operacional (VT-NFR-OBS-001) va DESPUÉS de los dos, por el
+    // mismo motivo: lee `organizationId` e `identityId` del contexto, y antes de
+    // `RequestContextMiddleware` ese contexto está vacío — registraría todas las
+    // peticiones sin dueño.
+    //
+    // CONSECUENCIA ASUMIDA, NO DESCUIDO: con el límite delante, las peticiones
+    // que él corta (429) no llegan al registro y no dejan línea. Se prefiere así
+    // —quien te está inundando es justo quien más líneas generaría, y el registro
+    // dejaría de servir para leer nada— sabiendo que el precio es no ver los 429
+    // en el log operacional. El día que haga falta verlos, el sitio es el propio
+    // `LimiteDePeticionesMiddleware`, contándolos, no invertir este orden.
+    consumer
+      .apply(RequestContextMiddleware, LimiteDePeticionesMiddleware)
+      .forRoutes("*")
+      .apply(LoggerMiddleware)
+      .forRoutes("*");
   }
 }

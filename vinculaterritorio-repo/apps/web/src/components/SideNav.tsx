@@ -17,6 +17,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
+// Reintroducido a mano: el auto-merge se comio este import junto con la entrada de
+// Membresias. Medido sobre el arbol mezclado: 16 href y CERO /memberships.
 import { canManageMemberships } from '@/services/roles';
 import styles from './SideNav.module.css';
 
@@ -34,8 +36,28 @@ export function SideNav({
     session?.activeContext?.organizationId || session?.actingOrganization?.organizationId,
   );
 
-  const items = [
-    { href: '/', label: 'Mi trabajo', match: (p: string) => p === '/' },
+  const items: {
+    href: string;
+    label: string;
+    match: (_pathname: string) => boolean;
+    // Del remoto. Hoy NINGUN item lo pone: el campo y la clase .linkCta existen y
+    // no los ejerce nada. Se conserva porque es el enganche para destacar una
+    // entrada, pero que conste que entra sin uso y sin prueba.
+    isCta?: boolean;
+  }[] = [
+    // OPCION 1 del merge: '/' es la landing publica que trae el remoto, y la home
+    // de trabajo vive en /mi-trabajo (app/(protected)/mi-trabajo/page.tsx). Antes las
+    // dos resolvian a '/' y la pantalla de trabajo se quedaba sin URL.
+    { href: '/mi-trabajo', label: 'Mi trabajo', match: (p: string) => p === '/mi-trabajo' },
+    ...(!hasTenant
+      ? [
+          {
+            href: '/contexto',
+            label: 'Elegir contexto',
+            match: (p: string) => p.startsWith('/contexto'),
+          },
+        ]
+      : []),
     {
       href: '/needs',
       label: 'Necesidades',
@@ -117,6 +139,10 @@ export function SideNav({
           },
         ]
       : []),
+    // Reintroducido a mano tras el auto-merge, que borro esta entrada en silencio.
+    // Sin ella /memberships no tiene ninguna puerta de menu y ningun control lo
+    // caza: probe-rutas.mjs mira enlaces que apuntan a nada, no entradas que faltan,
+    // y los specs entran a /memberships por URL directa.
     ...(showMemberships
       ? [
           {
@@ -138,6 +164,16 @@ export function SideNav({
             label: 'Plataforma',
             match: (p: string) => p === '/admin',
           },
+          {
+            // 313 lineas que trae el remoto y que hasta aqui no tenian NINGUNA puerta
+            // de menu: solo se llegaba tecleando la direccion. Entra sin prueba -no
+            // hay e2e ni unitaria del panel, ni cita VT-*-, y por eso el enlace es lo
+            // unico que lo hace alcanzable. La pantalla exige PLATFORM_ADMIN, asi que
+            // va dentro de este bloque; el control sigue estando en el guard del API.
+            href: '/admin/dashboard',
+            label: 'Panel de plataforma',
+            match: (p: string) => p.startsWith('/admin/dashboard'),
+          },
         ]
       : []),
   ];
@@ -151,7 +187,7 @@ export function SideNav({
         <Link
           key={item.href}
           href={item.href}
-          className={`${styles.link} ${item.match(pathname) ? styles.active : ''}`}
+          className={`${styles.link} ${item.match(pathname) ? styles.active : ''} ${item.isCta ? styles.linkCta : ''}`}
         >
           <span>{item.label}</span>
         </Link>

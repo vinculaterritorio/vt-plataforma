@@ -97,6 +97,13 @@ export async function auditar(
   // no un error de datos: el endpoint devolvía 500. Fijarlo aquí es inocuo
   // dentro de las funciones que ya abrieron contexto: es el mismo set_config
   // LOCAL con el mismo valor.
+  //
+  // El merge del 07-09-2026 traía aquí la misma consulta con la forma
+  // `return withTenantContext(...)`. Es equivalente —la promesa se espera igual—
+  // y se descartó para no perder el comentario de arriba, que es lo único que
+  // explica por qué el withTenantContext existe. Quién lo mide: cualquier prueba
+  // que audite desde una transacción propia; sin el contexto, la política RLS
+  // rechaza el INSERT y el endpoint devuelve 500, no un error de datos.
   await withTenantContext(tx, ctx, async (t) =>
     t.query(
     `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
