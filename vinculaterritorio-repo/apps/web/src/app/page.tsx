@@ -70,7 +70,7 @@ export default function LandingPage() {
       {/* Hero Section */}
       <section
         style={{
-          background: 'linear-gradient(135deg, #2d6a4f 0%, #1b4d35 50%, #0f4c3a 100%)',
+          background: 'linear-gradient(135deg, rgba(45, 106, 79, 0.85) 0%, rgba(27, 77, 53, 0.85) 50%, rgba(15, 76, 58, 0.85) 100%), url("https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&h=800&fit=crop") center/cover',
           color: '#fff',
           padding: '160px 40px 120px',
           textAlign: 'center',
@@ -195,21 +195,25 @@ export default function LandingPage() {
                 num: '1',
                 title: 'Registro',
                 desc: 'Industria ingresa necesidades territoriales con contexto y documentos',
+                icon: '📋',
               },
               {
                 num: '2',
                 title: 'Estructuración',
                 desc: 'IA sugiere, equipo universitario valida y estructura datos',
+                icon: '⚙️',
               },
               {
                 num: '3',
                 title: 'Conversión',
-                desc: 'De necesidad a desafío con scope, recursos y indicadores',
+                desc: 'De necesidad a desafío con scope, recursos e indicadores',
+                icon: '🎯',
               },
               {
                 num: '4',
                 title: 'Auditoría',
                 desc: 'Cada cambio registrado. Quién, cuándo, por qué. 100% trazable.',
+                icon: '✓',
               },
             ].map((item, idx) => (
               <div
@@ -220,8 +224,25 @@ export default function LandingPage() {
                   borderRadius: '12px',
                   border: '1px solid #e5e7eb',
                   transition: 'all 0.3s',
+                  hover: { transform: 'translateY(-4px)', boxShadow: '0 12px 24px rgba(0,0,0,0.08)' },
+                }}
+                onMouseOver={(e) => {
+                  (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-4px)';
+                  (e.currentTarget as HTMLDivElement).style.boxShadow = '0 12px 24px rgba(0,0,0,0.08)';
+                }}
+                onMouseOut={(e) => {
+                  (e.currentTarget as HTMLDivElement).style.transform = 'translateY(0)';
+                  (e.currentTarget as HTMLDivElement).style.boxShadow = 'none';
                 }}
               >
+                <div
+                  style={{
+                    fontSize: '2.5rem',
+                    marginBottom: '10px',
+                  }}
+                >
+                  {item.icon}
+                </div>
                 <div
                   style={{
                     fontSize: '2.5rem',
@@ -238,6 +259,64 @@ export default function LandingPage() {
                 <p style={{ color: '#666', lineHeight: 1.6 }}>{item.desc}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Roles Section */}
+      <section
+        style={{
+          padding: '80px 40px',
+          background: 'linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%)',
+        }}
+      >
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+          <h2 style={{ fontSize: '2.5rem', fontWeight: 700, textAlign: 'center', marginBottom: '60px', letterSpacing: '-0.5px' }}>
+            Tres actores. Un propósito.
+          </h2>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '50px',
+              alignItems: 'center',
+            }}
+          >
+            <div>
+              <img
+                src="https://images.unsplash.com/photo-1552664730-d307ca884978?w=500&h=400&fit=crop"
+                alt="Equipo de trabajo colaborativo"
+                style={{
+                  width: '100%',
+                  borderRadius: '12px',
+                  boxShadow: '0 20px 40px rgba(0, 0, 0, 0.1)',
+                }}
+              />
+            </div>
+            <div>
+              {[
+                {
+                  role: 'Industria',
+                  desc: 'Reporta necesidades reales del territorio. Invierte tiempo, dinero, talento.',
+                },
+                {
+                  role: 'Universidad',
+                  desc: 'Valida, estructura, dimensiona. Asegura que cada iniciativa sea viable.',
+                },
+                {
+                  role: 'Estado',
+                  desc: 'Contextualiza políticas y recursos. Conecta iniciativas en el ecosistema.',
+                },
+              ].map((item, idx) => (
+                <div key={idx} style={{ marginBottom: '30px' }}>
+                  <h3 style={{ fontSize: '1.3rem', fontWeight: 700, color: '#2d6a4f', marginBottom: '8px' }}>
+                    {item.role}
+                  </h3>
+                  <p style={{ color: '#666', lineHeight: 1.6 }}>{item.desc}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
