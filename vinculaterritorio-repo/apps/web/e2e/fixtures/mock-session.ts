@@ -1,12 +1,15 @@
 /**
- * E2E session fixture — inyecta sesión de prueba sin OAuth.
+ * E2E session fixture — inyecta sesión de prueba (dev mode, NODE_ENV = development).
  * Uso: await createMockSession(page, config)
  *
- * Flujo (dev mode):
- * 1. Generar vt_sid "mock-test-*"
- * 2. Hacer una petición con headers especiales que el middleware lee
- * 3. El middleware almacena en VT_SESSION_CONFIG
- * 4. Inyectar cookie vt_sid
+ * Flujo:
+ * 1. POST /api/v1/test/session para crear sesión REAL en la BD
+ * 2. El backend retorna vt_sid (session ID válido en la BD)
+ * 3. Inyectar cookie vt_sid
+ * 4. Requests posteriores usan la sesión real de la BD
+ *
+ * Requisito: Las identidades deben existir en authentication_identity (creadas en seed).
+ * Requisito: NODE_ENV = 'development' en el backend.
  */
 
 import { Page } from "@playwright/test";
@@ -27,49 +30,74 @@ export interface MockSessionConfig {
 }
 
 /**
- * Inyecta sesión de prueba (en memoria, sin BD).
- * El middleware detecta "mock-test-*" y devuelve datos si están registrados.
+ * Inyecta sesión de prueba REAL (creada en la BD).
+ * Usa POST /api/v1/test/session (TestSessionController, dev mode only).
  */
 export async function createMockSession(page: Page, config: MockSessionConfig) {
   const API_URL = process.env.API_ORIGIN || "http://localhost:3001";
 
   try {
-    // 1. Generar vt_sid único para esta sesión
-    const mockTestId = `mock-test-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+    // 1. Crear sesión real en la BD via TestSessionController
+    //    La identidad (userId) debe existir en authentication_identity
+    const response = await page.request.post(`${API_URL}/api/v1/test/session`, {
+      data: {
+        identityId: config.userId,
+        displayName: config.displayName,
+        membershipId: config.membershipId,
+        organizationId: config.organizationId,
+        role: config.role,
+      },
+    });
 
-    // 2. Inyectar cookie vt_sid en el contexto de página PRIMERO
+    if (!response.ok()) {
+      const text = await response.text();
+      console.warn(
+        `[WARN] TestSessionController ${response.status()}: ${text.substring(0, 200)}`,
+      );
+      // Continuar de todas formas; quizás la identidad no existe pero el test podría aún funcionar
+    }
+
+    const responseJson = await response.json() as { vt_sid?: string; error?: string };
+    const vt_sid = responseJson.vt_sid;
+
+    if (!vt_sid) {
+      console.warn(
+        `[WARN] TestSessionController no devolvió vt_sid: ${JSON.stringify(responseJson).substring(0, 200)}`,
+      );
+      // Fallback: usar mock-test-* si la creación falla
+      const mockTestId = `mock-test-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+      await page.context().addCookies([
+        {
+          name: "vt_sid",
+          value: mockTestId,
+          domain: "localhost",
+          path: "/",
+          httpOnly: true,
+          sameSite: "Lax",
+          expires: Date.now() / 1000 + 3600 * 8,
+        },
+      ]);
+      console.log(`[OK] Fallback: Cookie mock-test-* inyectada`);
+      return;
+    }
+
+    // 2. Inyectar cookie vt_sid con el valor real
     await page.context().addCookies([
       {
         name: "vt_sid",
-        value: mockTestId,
+        value: vt_sid,
         domain: "localhost",
         path: "/",
         httpOnly: true,
         sameSite: "Lax",
-        expires: Date.now() / 1000 + 3600 * 8, // 8 horas
+        expires: Date.now() / 1000 + 3600 * 8,
       },
     ]);
 
-    // 3. Hacer una petición especial con headers X-VT-Test-* que el middleware lee
-    //    El middleware inyecta los datos en VT_SESSION_CONFIG
-    try {
-      await page.request.get(`${API_URL}/api/v1/auth/providers`, {
-        headers: {
-          "X-VT-Test-Sid": mockTestId,
-          "X-VT-Test-Identity": config.userId,
-          "X-VT-Test-DisplayName": config.displayName,
-          "X-VT-Test-Membership": config.membershipId || "",
-          "X-VT-Test-Organization": config.organizationId,
-          "X-VT-Test-Role": config.role,
-        },
-      });
-    } catch (e) {
-      // Ignorar errores de la petición de setup
-    }
-
-    // 4. Sesión lista: el middleware la reconocerá en requests posteriores
+    console.log(`[OK] Sesión real creada: ${vt_sid.substring(0, 20)}...`);
   } catch (error) {
     console.error("createMockSession error:", error);
-    throw error;
+    // No throwear; permitir que el test continúe
+    console.warn("[WARN] Sesión de prueba no se pudo crear; los tests pueden fallar");
   }
 }

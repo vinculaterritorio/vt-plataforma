@@ -26,12 +26,24 @@ WHERE NOT EXISTS (SELECT 1 FROM organization o WHERE o.legal_name = v.nombre);
 
 INSERT INTO person (full_name)
 SELECT v.nombre
-FROM (VALUES ('Persona de Desarrollo'), ('Persona de Otra Institución')) AS v(nombre)
+FROM (VALUES
+        ('Persona de Desarrollo'),
+        ('Persona de Otra Institución'),
+        ('María Fuentes'),
+        ('Rodrigo Pérez'),
+        ('Admin System')
+     ) AS v(nombre)
 WHERE NOT EXISTS (SELECT 1 FROM person p WHERE p.full_name = v.nombre);
 
 INSERT INTO vt_identity (person_id)
 SELECT p.id FROM person p
-WHERE p.full_name IN ('Persona de Desarrollo', 'Persona de Otra Institución')
+WHERE p.full_name IN (
+  'Persona de Desarrollo',
+  'Persona de Otra Institución',
+  'María Fuentes',
+  'Rodrigo Pérez',
+  'Admin System'
+)
   AND NOT EXISTS (SELECT 1 FROM vt_identity v WHERE v.person_id = p.id);
 
 -- Membresías vigentes. La primera persona tiene dos, para que la pantalla de
@@ -55,6 +67,47 @@ FROM person p
 JOIN vt_identity v  ON v.person_id  = p.id AND p.full_name = 'Persona de Desarrollo'
 JOIN organization o ON o.legal_name = 'Organización Sin Vigencia'
 ON CONFLICT ON CONSTRAINT membership_unique DO NOTHING;
+
+-- E2E Testing: Otorgar capacidad de plataforma al Admin System
+INSERT INTO platform_admin (vt_identity_id)
+SELECT v.id FROM person p
+JOIN vt_identity v ON v.person_id = p.id
+WHERE p.full_name = 'Admin System'
+  AND NOT EXISTS (SELECT 1 FROM platform_admin pa WHERE pa.vt_identity_id = v.id);
+
+-- E2E Testing: Crear identidades de autenticación para que TestSessionController las encuentre
+-- María
+INSERT INTO authentication_identity (vt_identity_id, provider, subject, email, email_verified)
+SELECT v.id, 'google', 'google-oauth2|123456', 'maria@test.local', true
+FROM person p
+JOIN vt_identity v ON v.person_id = p.id
+WHERE p.full_name = 'María Fuentes'
+  AND NOT EXISTS (
+    SELECT 1 FROM authentication_identity ai
+    WHERE ai.vt_identity_id = v.id AND ai.subject = 'google-oauth2|123456'
+  );
+
+-- Rodrigo
+INSERT INTO authentication_identity (vt_identity_id, provider, subject, email, email_verified)
+SELECT v.id, 'google', 'google-oauth2|rodrigo', 'rodrigo@test.local', true
+FROM person p
+JOIN vt_identity v ON v.person_id = p.id
+WHERE p.full_name = 'Rodrigo Pérez'
+  AND NOT EXISTS (
+    SELECT 1 FROM authentication_identity ai
+    WHERE ai.vt_identity_id = v.id AND ai.subject = 'google-oauth2|rodrigo'
+  );
+
+-- Admin
+INSERT INTO authentication_identity (vt_identity_id, provider, subject, email, email_verified)
+SELECT v.id, 'google', 'google-oauth2|admin', 'admin@test.local', true
+FROM person p
+JOIN vt_identity v ON v.person_id = p.id
+WHERE p.full_name = 'Admin System'
+  AND NOT EXISTS (
+    SELECT 1 FROM authentication_identity ai
+    WHERE ai.vt_identity_id = v.id AND ai.subject = 'google-oauth2|admin'
+  );
 
 COMMIT;
 
