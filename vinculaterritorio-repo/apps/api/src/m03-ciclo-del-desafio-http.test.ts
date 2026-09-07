@@ -586,6 +586,59 @@ describe("M03: el ciclo del desafío por HTTP", () => {
       expect(cierre?.detail?.reason).toBe(MOTIVO);
     });
 
+    it("VT-BPM-002: cada transición dice DESDE dónde, no sólo hacia dónde", async () => {
+      const d = await crear();
+      await accion(d.id, "submit");
+      await accion(d.id, "review", { outcome: "admisible" }, SID_REVISOR);
+      await accion(d.id, "send-to-matching");
+      await accion(d.id, "close", { reason: MOTIVO });
+
+      const eventos = await json<
+        Array<{ eventType: string; detail: Record<string, unknown> }>
+      >(await pedir(`/audit/challenge/${d.id}`, SID_MARIA));
+
+      const paso = (tipo: string) => eventos.find((e) => e.eventType === tipo)?.detail;
+
+      expect(paso("ChallengeSubmitted")).toMatchObject({ from: "draft", to: "submitted" });
+      expect(paso("ChallengeAdmitted")).toMatchObject({ from: "submitted", to: "admissible" });
+      expect(paso("ChallengeSentToMatching")).toMatchObject({
+        from: "admissible",
+        to: "published",
+      });
+      expect(paso("ChallengeClosed")).toMatchObject({ from: "published", to: "closed" });
+    });
+
+    it("y en un historial con idas y venidas, que es donde deducirlo falla", async () => {
+      /*
+       * El caso que justifica el requisito. Un desafío devuelto y reenviado pasa
+       * DOS veces por 'submitted', las dos desde 'draft'. Quien lea el historial
+       * para saber desde dónde se rechazó tiene que recorrerlo entero y en orden
+       * —y acertar— si el estado anterior no está escrito. Escrito, se lee.
+       */
+      const d = await crear();
+      await accion(d.id, "submit");
+      await accion(d.id, "review", { outcome: "antecedentes", note: MOTIVO }, SID_REVISOR);
+      await accion(d.id, "submit");
+      await accion(d.id, "review", { outcome: "inadmisible", note: MOTIVO }, SID_REVISOR);
+
+      const eventos = await json<
+        Array<{ eventType: string; detail: Record<string, unknown> }>
+      >(await pedir(`/audit/challenge/${d.id}`, SID_MARIA));
+
+      const envios = eventos.filter((e) => e.eventType === "ChallengeSubmitted");
+      expect(envios).toHaveLength(2);
+      for (const e of envios) expect(e.detail).toMatchObject({ from: "draft", to: "submitted" });
+
+      expect(eventos.find((e) => e.eventType === "ChallengeInfoRequested")?.detail).toMatchObject({
+        from: "submitted",
+        to: "draft",
+      });
+      expect(eventos.find((e) => e.eventType === "ChallengeRejected")?.detail).toMatchObject({
+        from: "submitted",
+        to: "closed",
+      });
+    });
+
     it("la clasificación queda en el historial con su nombre, no con su uuid", async () => {
       const d = await crear();
       await pedir(`/challenges/${d.id}/taxonomies`, SID_MARIA, {

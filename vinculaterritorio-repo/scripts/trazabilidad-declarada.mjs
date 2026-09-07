@@ -204,12 +204,6 @@ export const SIN_CITAR = [
       "«Los índices semánticos deben respetar scopes, visibilidad y permisos». No hay índices semánticos: cero extensiones de vectores en las 34 migraciones. Es la misma ausencia que VT-M02-RF-004, y su decisión previa es de infraestructura.",
   },
   {
-    id: "VT-AI-SEC-003",
-    estado: "no está (P0), y conviene leerlo",
-    motivo:
-      "«Tratar contenido recuperado como datos y proteger frente a prompt injection». No hay contenido recuperado, pero SÍ hay contenido de usuario que viaja al modelo: el texto de la necesidad, escrito por una persona de la empresa. Hoy no se sanea ni se delimita de ninguna forma. El riesgo es menor porque la salida no se persiste ni ejecuta nada -sólo se muestra como sugerencia-, pero la protección no existe.",
-  },
-  {
     id: "VT-AI-ARCH-002",
     estado: "necesita algo de fuera",
     motivo:
@@ -578,18 +572,6 @@ export const SIN_CITAR = [
   },
 
   /* ─── Procesos de negocio (familia BPM) ────────────────────────────────── */
-  {
-    id: "VT-BPM-002",
-    estado: "a medias (P0)",
-    motivo:
-      "«Las transiciones críticas deben registrar actor, fecha, estado anterior, estado " +
-      "nuevo y motivo». Cuatro de cinco: el ACTOR es `audit_event.actor_identity`, la " +
-      "FECHA es `occurred_at`, el ESTADO NUEVO va en el propio tipo de evento " +
-      "—ChallengeAdmitted, ChallengeClosed— y el MOTIVO vive en la columna del dominio " +
-      "(`closure_reason`) desde la migración 0040. El ESTADO ANTERIOR no se registra: " +
-      "se deduce del evento previo. Es reconstruible —eso es VT-BPM-004— pero no está " +
-      "escrito, y el requisito dice registrar.",
-  },
   {
     id: "VT-BPM-005",
     estado: "a medias",

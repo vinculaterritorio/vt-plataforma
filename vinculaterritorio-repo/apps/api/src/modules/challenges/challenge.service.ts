@@ -227,6 +227,31 @@ const anotar = (
     ],
   );
 
+/**
+ * El ESTADO ANTERIOR — VT-BPM-002 (P0), el quinto de los cinco.
+ *
+ * El requisito pide que una transición crítica registre «actor, fecha, estado
+ * anterior, estado nuevo y motivo». Cuatro estaban: el actor es
+ * `audit_event.actor_identity`, la fecha es `occurred_at`, el estado nuevo va
+ * en el propio tipo de evento —ChallengeAdmitted, ChallengeClosed— y el motivo
+ * vive en la columna del dominio desde la migración 0040.
+ *
+ * El anterior NO estaba. Se DEDUCÍA del evento previo, que no es lo mismo:
+ * deducir exige que la cadena esté completa y que quien lee la reconstruya
+ * entera y en orden. Y hay un caso en el que la deducción falla del todo:
+ * «pedir antecedentes» y «rechazar» salen los dos de `submitted`, pero
+ * `submitted` se alcanza desde `draft` tanto la primera vez como después de
+ * haber devuelto el desafío, así que un historial con idas y venidas no dice
+ * desde dónde se cerró sin recorrerlo entero.
+ *
+ * Dos códigos de estado, sin espacios: el CHECK de la 0040 los admite y el
+ * contrato de privacidad no se toca.
+ */
+const transicion = (antes: Row, despues: Row) => ({
+  from: String(antes.status),
+  to: String(despues.status),
+});
+
 const CONSULTA_CLASIFICACION = `SELECT ct.taxonomy_id, ct.added_at, tx.code, tx.label
      FROM challenge_taxonomy ct
      JOIN capability_taxonomy tx ON tx.id = ct.taxonomy_id
@@ -237,7 +262,7 @@ const CONSULTA_CLASIFICACION = `SELECT ct.taxonomy_id, ct.added_at, tx.code, tx.
 export const enviarARevision = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
   withTenantContext(tx, ctx, (t) =>
     conTraduccion(async () => {
-      await exigirDesafio(t, id);
+      const antes = await exigirDesafio(t, id);
       const res = await t.query(
         `UPDATE challenge SET status = 'submitted', updated_at = now() WHERE id = $1 RETURNING *`,
         [id],
@@ -246,7 +271,7 @@ export const enviarARevision = async (tx: Tx, ctx: RequestContext, id: string): 
       // El título es texto de una persona y NO va a la bitácora: el contrato de
       // `detail` son ids, códigos y contadores (data/privacidad.md §2), y el
       // `subjectId` ya dice de qué desafío se habla. La migración 0040 lo impone.
-      await anotar(t, ctx, "ChallengeSubmitted", id, {});
+      await anotar(t, ctx, "ChallengeSubmitted", id, transicion(antes, fila));
       return fila;
     }),
   );
@@ -286,7 +311,7 @@ export const registrarRevision = async (
         );
       }
 
-      await exigirDesafio(t, id);
+      const antes = await exigirDesafio(t, id);
 
       if (outcome === "admisible") {
         const res = await t.query(
@@ -296,7 +321,7 @@ export const registrarRevision = async (
           [id, ctx.identityId],
         );
         const fila = rows(res)[0]!;
-        await anotar(t, ctx, "ChallengeAdmitted", id, {});
+        await anotar(t, ctx, "ChallengeAdmitted", id, transicion(antes, fila));
         return fila;
       }
 
@@ -311,7 +336,7 @@ export const registrarRevision = async (
         const fila = rows(res)[0]!;
         // La nota ya quedó arriba, en `info_request`, que es su sitio. Repetirla
         // aquí la metía en la bitácora, donde el contrato prohíbe texto libre.
-        await anotar(t, ctx, "ChallengeInfoRequested", id, {});
+        await anotar(t, ctx, "ChallengeInfoRequested", id, transicion(antes, fila));
         return fila;
       }
 
@@ -325,7 +350,7 @@ export const registrarRevision = async (
       );
       const fila = rows(res)[0]!;
       // Igual que arriba: el motivo vive en `closure_reason`, no en la bitácora.
-      await anotar(t, ctx, "ChallengeRejected", id, {});
+      await anotar(t, ctx, "ChallengeRejected", id, transicion(antes, fila));
       return fila;
     }),
   );
@@ -339,7 +364,7 @@ export const registrarRevision = async (
 export const enviarAMatching = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
   withTenantContext(tx, ctx, (t) =>
     conTraduccion(async () => {
-      await exigirDesafio(t, id);
+      const antes = await exigirDesafio(t, id);
       const res = await t.query(
         `UPDATE challenge
             SET status = 'published', visibility = 'ecosystem', sent_to_matching_at = now(),
@@ -348,7 +373,7 @@ export const enviarAMatching = async (tx: Tx, ctx: RequestContext, id: string): 
         [id],
       );
       const fila = rows(res)[0]!;
-      await anotar(t, ctx, "ChallengeSentToMatching", id, {});
+      await anotar(t, ctx, "ChallengeSentToMatching", id, transicion(antes, fila));
       return fila;
     }),
   );
@@ -370,7 +395,7 @@ export const cerrarDesafio = async (
             `Es lo que queda en el historial.`,
         );
       }
-      await exigirDesafio(t, id);
+      const antes = await exigirDesafio(t, id);
       const res = await t.query(
         `UPDATE challenge
             SET status = 'closed', closed_at = now(), closed_by = $2, closure_reason = $3,
@@ -379,7 +404,7 @@ export const cerrarDesafio = async (
         [id, ctx.identityId, razon],
       );
       const fila = rows(res)[0]!;
-      await anotar(t, ctx, "ChallengeClosed", id, {});
+      await anotar(t, ctx, "ChallengeClosed", id, transicion(antes, fila));
       return fila;
     }),
   );

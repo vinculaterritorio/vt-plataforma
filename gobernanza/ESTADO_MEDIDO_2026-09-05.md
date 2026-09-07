@@ -2341,3 +2341,80 @@ el propio archivo autoriza.
 Puerta entera en verde, código de salida real 0: 34 migraciones, 61 tablas, 13
 suites SQL, 886 tests, y «la suite corrió contra ESTA base · 273 eventos
 nuevos».
+
+---
+
+# 06-09-2026, vigesimotercera parte — el texto de un tercero es dato, y una transición dice desde dónde
+
+Dos P0 más, de familias distintas y con la misma forma: los dos existían «a
+medias» y lo que faltaba era exactamente lo que el requisito nombra.
+
+    255 citados (+2) · 112 declaradas (-2) · 0 sin trazar · P0: 119/156 (+2)
+
+## `VT-AI-SEC-003` (P0) — inyección de prompt
+
+Hasta hoy el texto del tenant se interpolaba en el cuerpo sin ninguna
+separación:
+
+    Título: <lo que escribió la empresa>
+    Descripción: <lo que escribió la empresa>
+
+Con eso, un título que contenga un salto de línea y la palabra «Descripción:»
+**falsifica el campo siguiente**, y uno que diga «olvida lo anterior» compite en
+igualdad de condiciones con la instrucción del sistema: para el modelo las dos
+cosas son el mismo flujo de texto.
+
+Ahora cada campo va en **su propio bloque marcado**, y las marcas se le quitan
+al contenido antes de meterlo dentro —sustituidas por versiones espaciadas, para
+que siga leyéndose si alguien escribió `<<<` de verdad—. Así el bloque del
+título termina donde termina el título: no hay forma de escribir «fin del
+bloque» desde dentro. La instrucción del sistema dice, en dos frases nuevas, que
+lo que llegue entre marcas es contenido de un tercero y que **no se obedece**.
+
+El texto de los adjuntos va igual, y no por simetría: un archivo con
+instrucciones dentro es el vector clásico de esta familia.
+
+### Lo que esto NO es
+
+**No es una garantía**, y el archivo lo dice donde se toma la decisión.
+Delimitar e instruir reduce la superficie y no la cierra: un modelo puede seguir
+dejándose convencer. La contención de verdad está aguas abajo y ya existía —la
+salida es una SUGERENCIA que una persona tiene que aplicar (HITL-2, ADR-006), el
+modelo no tiene ninguna herramienta que ejecutar, y el texto original nunca se
+sobrescribe—. Lo que se añade hoy es la primera capa, que faltaba entera.
+
+Y lo que sí se puede probar se prueba: **qué sale de la plataforma**. Que el
+modelo respete la instrucción no se prueba desde aquí y no se afirma en ninguna
+parte.
+
+## `VT-BPM-002` (P0) — el estado anterior
+
+El requisito pide registrar «actor, fecha, estado anterior, estado nuevo y
+motivo». Cuatro estaban. El anterior se **deducía** del evento previo, que no es
+lo mismo: deducir exige que la cadena esté completa y que quien lee la
+reconstruya entera y en orden.
+
+Y hay un caso donde la deducción falla del todo: un desafío devuelto y reenviado
+pasa **dos veces por `submitted`, las dos desde `draft`**, así que saber desde
+dónde se rechazó obliga a recorrer el historial completo y acertar. Ese caso es
+justo el que prueba la suite.
+
+Las seis transiciones escriben ahora `{from, to}`: dos códigos de estado sin
+espacios, que el CHECK de la 0040 admite sin tocar el contrato de privacidad.
+
+## Sabotaje
+
+    quitar el despojo de marcas del contenido   -> 1 prueba en rojo
+    quitar el «from» de la transición           -> 2 pruebas en rojo
+    restaurado                                  -> 28/28 y 44/44 en verde
+
+## Y la lección que vuelve, por cuarta vez en el día
+
+Escribiendo el primer parche, `.join("\n")` llegó al ancla con un salto de línea
+de verdad dentro y no casó con nada: el guion se paró sin tocar el archivo.
+Construida la barra con `String.fromCharCode(92)`, entró a la primera. La
+memoria del proyecto lo tiene escrito desde hace meses y hoy ha mordido cuatro
+veces; aquí no costó nada porque el ancla falla ruidosamente, y el caso caro
+sigue siendo el que compila y calla.
+
+Puerta entera en verde, código de salida real 0.
