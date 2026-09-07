@@ -2836,3 +2836,68 @@ mapa de excepciones con su motivo escrito, que es la única forma de que la
 diferencia siga siendo visible.
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, vigesimonovena parte — mirar los bytes, no lo que dice quien sube
+
+`VT-INT-SEC-001` pide «analizar archivos antes de considerarlos seguros para
+procesamiento o descarga». La declaración lo tenía medido: «hay lista blanca de
+mime y tope de tamaño (VT-SEC-FILE-001) pero **ningún** análisis de contenido: un
+PDF con carga maliciosa pasa».
+
+    262 citados · 105 declaradas · 0 sin trazar · P0: 122/156
+
+## Dos comprobaciones, las dos sobre los bytes
+
+**1. El tipo declarado tiene que coincidir con la firma real.** Hasta hoy el mime
+lo ponía el cliente y nadie lo contrastaba: un ejecutable o una página con
+guiones dentro entraban diciendo «image/png», se guardaban con ese mime y luego
+se descargaban **hacia el equipo de otra organización**. Es la mentira más barata
+que se puede contar en una subida y no costaba nada.
+
+Para `text/plain` y `text/markdown` la regla es la contraria —no tienen firma,
+son cualquier cosa legible—: se rechaza lo que EMPIEZA por la firma de otro
+formato, que es el truco clásico de subir un ejecutable diciendo que es texto.
+
+**2. Un PDF con acciones automáticas se rechaza.** `/JavaScript`, `/OpenAction`,
+`/AA`, `/Launch` y `/EmbeddedFile` son las estructuras con las que un PDF ejecuta
+algo al abrirse. Ninguna hace falta en un documento de respaldo de una necesidad
+territorial.
+
+## Lo que NO es, escrito donde se decide
+
+**No es un antivirus, y decir que lo es sería peor que no tenerlo.** No mira
+firmas de malware, no descomprime, no emula: un PDF con una vulnerabilidad de día
+cero del lector pasa por aquí sin que nadie se entere. Lo que hace es cerrar las
+dos puertas que se abren con un editor de texto y quince segundos; el análisis de
+verdad exige un servicio externo, y eso es infraestructura, no código de esta
+aplicación.
+
+Y un límite honesto dentro de la segunda comprobación: se busca sobre los bytes
+del PDF **sin descomprimir sus flujos**, así que una acción escondida en un
+objeto comprimido no se detecta. Se acepta a sabiendas —descomprimir aquí
+significaría escribir medio lector de PDF— y queda dicho en el archivo.
+
+## Dos detalles para que no sea un control que alguien apaga a la semana
+
+- **El motivo del rechazo no cuenta qué firma se encontró.** Eso sería un mapa
+  para el siguiente intento. Sí dice qué hacer: volver a exportar el archivo
+  desde su programa de origen.
+- **Un Markdown que empieza por almohadilla sigue entrando.** `#` es `0x23` y el
+  shebang es `0x23 0x21`: mirar sólo el primer byte dejaría fuera todos los
+  documentos de este producto. Tiene su prueba.
+
+## Sabotaje
+
+    el controlador deja de llamar al análisis  -> 1 prueba en rojo (la de HTTP)
+    la firma deja de comprobarse               -> 4 pruebas en rojo
+    el PDF deja de mirarse por dentro          -> 1 prueba en rojo
+    restaurado                                 -> 18 de 18 en verde
+
+El primero es el que importa. La función tiene su propia suite con los dos lados
+de cada regla, pero eso sólo prueba la función: hace falta una prueba por la ruta
+real, porque **una comprobación escrita y no cableada es la forma más silenciosa
+de no tener una comprobación**.
+
+Puerta entera en verde, código de salida real 0.

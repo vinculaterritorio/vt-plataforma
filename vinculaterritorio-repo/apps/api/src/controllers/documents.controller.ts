@@ -45,6 +45,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
+import { analizarArchivo } from "../modules/needs/analisis-de-archivo";
 import { domainCtx } from "./support";
 import { isUuid } from "../db/membership.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
@@ -231,6 +232,16 @@ export class DocumentsController {
     if (content.length > MAX_FILE_BYTES) {
       validationError("El archivo supera el máximo de 10 MB. Reduce su tamaño e inténtalo de nuevo.");
     }
+
+    /*
+     * VT-INT-SEC-001: mirar los BYTES, y no lo que diga quien sube.
+     *
+     * Va DESPUÉS del tope de tamaño a propósito: analizar diez megas de algo que
+     * de todas formas se va a rechazar es trabajo regalado a quien lo mande.
+     */
+    const rechazo = analizarArchivo(mimeType, content);
+    if (rechazo) validationError(rechazo.motivo);
+
     return { fileName, mimeType, content };
   }
 

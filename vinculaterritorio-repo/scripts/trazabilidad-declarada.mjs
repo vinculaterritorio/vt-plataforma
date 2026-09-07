@@ -323,12 +323,6 @@ export const SIN_CITAR = [
       "«Abstraer almacenamiento de archivos con controles de permisos, cifrado y versiones». Medido: los archivos viven en la base como `bytea` en `file_asset`, con `organization_id` y RLS. Los PERMISOS son la parte fuerte y están; abstracción no hay —es PostgreSQL directo, sin adaptador—, cifrado tampoco, y versiones tampoco (es el mismo hueco que el historial de documentos de checklist).",
   },
   {
-    id: "VT-INT-SEC-001",
-    estado: "no está",
-    motivo:
-      "«Analizar archivos antes de considerarlos seguros». Hay lista blanca de mime y tope de tamaño (VT-SEC-FILE-001) pero NINGÚN análisis de contenido: un PDF con carga maliciosa pasa. Es lo primero que hay que añadir el día que los archivos salgan de la organización que los subió.",
-  },
-  {
     id: "VT-INT-API-001",
     estado: "no aplica todavía",
     motivo:
