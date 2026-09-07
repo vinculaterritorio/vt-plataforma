@@ -97,10 +97,15 @@ import { AppModule } from "./app.module";
  *         bajo `platform.admin`: un incidente de seguridad es de la plataforma
  *         y no de un tenant, así que no cuelgan del catálogo sino de /admin.
  *
+ *   128 · 06-09-2026: +2 al escribir la salud del servicio, VT-NFR-OBS-001 y
+ *         VT-INT-OBS-001. `/health/live` y `/health/ready`, sin sesión porque
+ *         una sonda no trae cookie, y separadas porque un 'no' en la primera
+ *         reinicia el proceso y en la segunda sólo lo saca del tráfico.
+ *
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
-const DISTANCIA_MAXIMA = 126;
+const DISTANCIA_MAXIMA = 128;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

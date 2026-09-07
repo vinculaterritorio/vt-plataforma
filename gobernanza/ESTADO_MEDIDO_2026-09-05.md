@@ -2755,3 +2755,84 @@ un CHECK violado lo trae y su texto es SQL crudo que no puede salir; un RAISE no
 trae ninguno y su texto lo escribió una persona para que alguien lo lea.
 
 Puerta entera en verde, código de salida real 0: 36 migraciones, 64 tablas.
+
+---
+
+# 06-09-2026, vigesimoctava parte — salud del servicio, y una prueba que no probaba nada
+
+    261 citados · 106 declaradas · 0 sin trazar · P0: 122/156
+
+## Antes: la suite de navegador, que la puerta no corre
+
+`verificacion-autoritativa.sh` **no corre el navegador** —eso es el segundo job
+del YAML—, y desde la última vez habían entrado un interceptor global de
+idempotencia, un middleware global de límite de peticiones y tres controladores.
+
+Al mirarlo apareció un fallo que sólo se ve ejecutando: **el API del navegador
+arranca con los valores de producción**, no con los de `vitest.config.ts`. Son
+300 peticiones por minuto y por identidad, y la suite recorre 156 casos con UNA
+identidad: el mismo caso que tumbó 95 pruebas del API por la tarde, entrando por
+otra puerta. Sin arreglarlo, la suite habría empezado a recibir 429 a mitad de
+camino y el fallo habría parecido del producto.
+
+Subidos los límites también en `playwright.config.ts`, con el motivo escrito.
+Resultado: **156 de 156**, sobre un `.next` limpio, código de salida real 0.
+
+## `VT-NFR-OBS-001` y `VT-INT-OBS-001` — salud del servicio
+
+Las dos declaraciones decían lo mismo: no hay endpoint de salud, y «es de lo
+primero que hace falta el día que se despliegue». Se escribe antes del
+despliegue, por el mismo motivo que el límite de peticiones.
+
+**Dos endpoints, y la diferencia no es cosmética.** `/health/live` no mira nada
+externo: si fallara por la base, un hipo del pool haría que el alojamiento
+**reiniciara el proceso**, que es lo peor que puede hacer —matar al único que
+podría recuperarse solo—. `/health/ready` sí mira, y un «no» ahí lo saca del
+reparto de tráfico sin matarlo; responde 503 y no 500, que es la diferencia
+entre «reintenta» y «el despliegue ha fallado».
+
+La IA apagada deja **degradado**, no caído: el producto está diseñado para seguir
+sin ella, y un 503 sacaría del tráfico un servicio que funciona.
+
+No dicen versiones, ni cadenas de conexión, ni el mensaje del error: son
+endpoints sin sesión —una sonda no trae cookie—, así que lo que digan lo lee
+cualquiera. Y `ready` guarda su respuesta unos segundos, porque un endpoint
+público que consulta la base es un amplificador, y el límite de peticiones no lo
+cubre: cuenta identidades y aquí no hay ninguna.
+
+## Y la mejor lección del día: el sabotaje pilló una prueba vacua DOS veces
+
+    1er intento: quito la consulta a la base entera  -> 7 de 7 EN VERDE
+    2º intento (ya verificando la respuesta)         -> 8 de 8 EN VERDE
+    3er intento (con el caso real)                   -> 1 en rojo
+    restaurado                                       -> 9 de 9
+
+**La primera vez** porque la prueba «ready sí comprueba la base» sólo miraba que
+no hubiera excepción, y sin consulta no hay excepción. Se cambió el código para
+comprobar la RESPUESTA y no la ausencia de error.
+
+**La segunda vez** porque el único caso rojo era «no hay base configurada», y ése
+ni siquiera llega a consultar: se cortocircuita antes. Hizo falta el caso de
+verdad —**base configurada y sin responder**, apuntando el pool a un puerto
+muerto— para que quitar la consulta se notara.
+
+De paso, otro detalle que sólo se ve ejecutando: **`cerrarPool()` no simula una
+caída**. Deja `intentado = false` y la siguiente consulta reabre el pool, así que
+la primera versión de esa prueba medía una base perfectamente viva.
+
+Una comprobación de salud que pasa sin haber comprobado nada es peor que no
+tenerla: dice que sí justo en el momento en que alguien confía en ella.
+
+## Y otro control del repositorio, haciendo su trabajo
+
+La puerta se puso roja con:
+
+    FAIL politicas-cableadas.test.ts
+    rutas sin @RequirePolicy: GET /api/v1/health/live, GET /api/v1/health/ready
+
+Ese test existe para que **olvidarse de `@RequirePolicy` no se parezca a decidir
+que una ruta es pública**. Las dos de salud lo son a propósito, así que van al
+mapa de excepciones con su motivo escrito, que es la única forma de que la
+diferencia siga siendo visible.
+
+Puerta entera en verde, código de salida real 0.

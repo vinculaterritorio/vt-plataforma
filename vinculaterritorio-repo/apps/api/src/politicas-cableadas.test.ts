@@ -55,6 +55,19 @@ const SIN_POLITICA = new Map<string, string>([
   ["/api/v1/auth/callback", "es la puerta"],
   ["/api/v1/auth/logout", "salir nunca se deniega"],
   ["/api/v1/auth/status", "diagnóstico de la puerta"],
+  [
+    "/api/v1/health/live",
+    "sonda de vida: una sonda de alojamiento no trae cookie, y exigirle sesión " +
+      "convertiría cada despliegue en un reinicio en bucle. No consulta nada ni " +
+      "devuelve nada que no sea la palabra «ok»",
+  ],
+  [
+    "/api/v1/health/ready",
+    "sonda de disponibilidad, por lo mismo. Sí toca la base, así que guarda su " +
+      "respuesta unos segundos para no ser un amplificador —el límite de " +
+      "peticiones no la cubre: cuenta identidades y aquí no hay ninguna—, y no " +
+      "dice versiones, ni conexiones, ni el mensaje del error",
+  ],
 ]);
 
 interface Capa {

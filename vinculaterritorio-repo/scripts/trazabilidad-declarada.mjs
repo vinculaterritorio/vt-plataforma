@@ -109,12 +109,6 @@ export const SIN_CITAR = [
       "«Backups automaticos acordes al RPO». La misma que VT-SEC-BACK-001, contada desde el objetivo de recuperacion.",
   },
   {
-    id: "VT-NFR-OBS-001",
-    estado: "no está",
-    motivo:
-      "«Health checks para componentes criticos». No hay endpoint de salud. Con la aplicacion sin desplegar no habria quien lo consultara, pero es de lo primero que hace falta el dia que se despliegue.",
-  },
-  {
     id: "VT-NFR-OBS-003",
     estado: "no está",
     motivo:
@@ -345,12 +339,6 @@ export const SIN_CITAR = [
     estado: "no está",
     motivo:
       "«Retries controlados, limitados e idempotentes». No hay reintentos en ninguna llamada externa: si el proveedor de IA falla, se degrada y se sigue (VT-BPM-003). Es una decisión defendible y no está escrita como tal en ninguna parte.",
-  },
-  {
-    id: "VT-INT-OBS-001",
-    estado: "no está",
-    motivo:
-      "«Health operacional de integraciones». No hay endpoint de salud ni panel: lo más cerca es que el consumo de IA se registra y se puede leer. Sin despliegue no hay a quién avisar.",
   },
   {
     id: "VT-INT-SEC-002",
