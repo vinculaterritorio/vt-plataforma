@@ -44,7 +44,7 @@ import type { Request } from "express";
 import type { RequestContext } from "@vt/contracts";
 import { createHash } from "node:crypto";
 import { Observable, from, of, switchMap } from "rxjs";
-import { tap, catchError } from "rxjs/operators";
+import { concatMap, catchError } from "rxjs/operators";
 import { enTransaccion, hayBaseDeDatos } from "../db/pool";
 import { withTenantContext } from "@vt/auth";
 
@@ -117,7 +117,27 @@ export class IdempotenciaInterceptor implements NestInterceptor {
       });
     }
 
-    const endpoint = `${req.method} ${req.route?.path ?? req.path}`;
+    /*
+     * La identidad de la operación incluye el RECURSO, no sólo la ruta.
+     *
+     * Corregido el 07-09-2026. `req.route.path` es el PATRÓN que Express tiene
+     * registrado —`/challenges/:id/actions/submit`, con los dos puntos
+     * literales—, no la URL concreta. Con eso, la misma clave sobre dos desafíos
+     * distintos compartía fila, y la acción sobre B devolvía la respuesta de A:
+     * reproducido, B se quedaba en 'draft' y quien llamó recibió 200 con el id y
+     * el título de A. La transición se perdía en silencio.
+     *
+     * Y la propia migración 0041 prometía lo contrario en el comentario de esta
+     * columna: «la misma clave en dos rutas distintas son dos operaciones
+     * distintas… devolver la respuesta de otra sería peor que no tener
+     * idempotencia». Lo era también entre dos recursos de la misma ruta.
+     *
+     * Se usa la URL sin la query: los parámetros de consulta no cambian QUÉ
+     * recurso se toca en un POST, y meterlos haría que dos reintentos idénticos
+     * con distinto orden de query fueran operaciones distintas.
+     */
+    const sinQuery = (req.originalUrl ?? req.url ?? "").split("?")[0];
+    const endpoint = `${req.method} ${sinQuery}`;
     const hash = hashDelCuerpo(req.body);
 
     return from(this.reservar(ctx, endpoint, clave, hash)).pipe(
@@ -131,11 +151,30 @@ export class IdempotenciaInterceptor implements NestInterceptor {
         }
 
         return siguiente.handle().pipe(
-          tap({
-            next: async (salida) => {
-              const res = contexto.switchToHttp().getResponse<{ statusCode: number }>();
-              await this.guardar(ctx, endpoint, clave, res.statusCode ?? 200, salida);
-            },
+          /*
+           * `concatMap` y no `tap`, y esto era un fallo grave.
+           *
+           * La versión anterior guardaba dentro de `tap({ next: async ... })`.
+           * rxjs descarta lo que devuelve `next`, así que esa promesa quedaba
+           * SIN DUEÑO: si el guardado fallaba —basta con que el pool se agote,
+           * y son diez conexiones con cinco segundos de espera— el rechazo no
+           * pasaba por `catchError`, no llegaba al filtro global, y en Node
+           * moderno **tumbaba el proceso entero**. Reproducido: la respuesta
+           * salía primero, el observable completaba sin error y el proceso moría
+           * con código 1, llevándose por delante todas las peticiones en vuelo.
+           *
+           * Peor todavía: como el observable completaba «bien», `soltar` no
+           * corría, y la reserva se quedaba en curso las 24 horas de su
+           * caducidad. Todo reintento de esa clave recibía 409 durante un día.
+           *
+           * Con `concatMap` la promesa está dentro de la cadena: si falla, la
+           * ve el `catchError` de abajo, se suelta la reserva y el error sale
+           * por donde salen todos.
+           */
+          concatMap(async (salida) => {
+            const res = contexto.switchToHttp().getResponse<{ statusCode: number }>();
+            await this.guardar(ctx, endpoint, clave, res.statusCode ?? 200, salida);
+            return salida;
           }),
           catchError((error) =>
             // La reserva se suelta y se propaga el error original tal cual: el

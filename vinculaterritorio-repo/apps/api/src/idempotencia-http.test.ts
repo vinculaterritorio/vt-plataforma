@@ -145,14 +145,58 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
     expect(await cuantas(titulo)).toBe(2);
   });
 
+  it("la MISMA clave sobre OTRO recurso no devuelve la respuesta del primero", async () => {
+    /*
+     * Corregido el 07-09-2026. La identidad de la operación usaba el PATRÓN de
+     * la ruta —`/needs/:id`, con los dos puntos literales— y no la URL, así que
+     * dos recursos distintos compartían reserva: la acción sobre B devolvía la
+     * respuesta de A y B se quedaba sin hacer, en silencio. La propia migración
+     * 0041 prometía lo contrario en el comentario de esa columna.
+     */
+    /*
+     * Hace falta una ruta CON `:id`, y ahí está la gracia. En `POST /needs` la
+     * URL es la misma para todos y el cuerpo distingue —dos cuerpos distintos con
+     * la misma clave son 409, que es correcto—. El defecto vivía en las rutas de
+     * acción: dos recursos, la misma URL registrada, el mismo cuerpo vacío.
+     */
+    const clave = `${MARCA}-dos-recursos`;
+    const a = (await (await crear(`${MARCA} recurso A`)).json()) as Necesidad;
+    const b = (await (await crear(`${MARCA} recurso B`)).json()) as Necesidad;
+
+    const aplicar = (id: string) =>
+      fetch(`${baseUrl}/api/v1/needs/${id}/actions/apply-suggestion`, {
+        method: "POST",
+        headers: {
+          cookie: `vt_sid=${SID}`,
+          "content-type": "application/json",
+          "idempotency-key": clave,
+        },
+        body: JSON.stringify({ suggestionId: "sug-1", disposition: "applied", finalText: "texto aplicado" }),
+      });
+
+    const uno = (await (await aplicar(a.id)).json()) as Necesidad;
+    const dos = (await (await aplicar(b.id)).json()) as Necesidad;
+
+    // Antes: `dos` traía el id de `a` y `b` se quedaba sin tocar, en silencio.
+    expect(uno.id).toBe(a.id);
+    expect(dos.id, "son dos recursos distintos, no un reintento").toBe(b.id);
+  });
+
   it("una clave con forma de frase no entra: es un identificador, no texto", async () => {
     // Lo comprueban los DOS: el interceptor, para responder 400 con un mensaje
     // que se entiende, y el CHECK de la migración 0041, que es quien lo impide
     // de verdad. Medido: sin la comprobación del interceptor esto llegaba al
     // motor y salía como 500 con el SQL dentro, contra la regla de no filtrar
     // detalles internos.
+    //
+    // El código EXACTO, y no «>= 400»: con el umbral suelto, esta prueba aceptaba
+    // como buena justamente la avería que dice estar impidiendo —un 500 con el
+    // SQL dentro la pasaba igual que el 400—. Lo señaló una revisión adversarial
+    // el 07-09-2026.
     const res = await crear(`${MARCA} clave mala`, "esto es una frase con espacios");
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(400);
+    const cuerpo = (await res.json()) as { error: { code: string } };
+    expect(cuerpo.error.code).toBe("VT_VALIDATION_FAILED");
   });
 
   it("dos peticiones a la vez: pase lo que pase, nunca dos filas", async () => {
@@ -187,6 +231,45 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
       expect(cb.id, "si las dos responden 201, la segunda es la repetición").toBe(ca.id);
     }
     expect(await cuantas(titulo), "una y sólo una, pase lo que pase").toBe(1);
+  });
+
+  it("si el GUARDADO falla, el proceso sigue vivo y la reserva se suelta", async () => {
+    /*
+     * El camino que ninguna prueba tocaba, y por el que se colaba un fallo grave.
+     *
+     * La versión anterior guardaba la respuesta dentro de un `tap({ next: async })`,
+     * y rxjs descarta lo que devuelve `next`: esa promesa quedaba sin dueño. Si el
+     * guardado fallaba —basta con que se agote el pool— el rechazo no pasaba por
+     * `catchError`, no llegaba al filtro global y en Node moderno **tumbaba el
+     * proceso**. Y como el observable completaba «bien», la reserva se quedaba en
+     * curso las 24 horas de su caducidad: todo reintento de esa clave, 409
+     * durante un día entero.
+     *
+     * Aquí el fallo se provoca de verdad, quitándole a la aplicación el permiso
+     * de escribir la respuesta. Si esta prueba se cuelga o el runner muere, es
+     * que volvió el defecto.
+     */
+    const clave = `${MARCA}-guardado-roto`;
+    const titulo = `${MARCA} guardado roto`;
+
+    await migrador.query(`REVOKE UPDATE ON idempotency_record FROM vt_app_runtime`);
+    try {
+      const res = await crear(titulo, clave);
+      // El error sale por donde salen todos: una respuesta, no una muerte.
+      expect(res.status).toBeGreaterThanOrEqual(500);
+
+      // Y la reserva no se queda puesta bloqueando la clave 24 horas.
+      const filas = await migrador.query(
+        `SELECT status_code FROM idempotency_record WHERE key = $1`,
+        [clave],
+      );
+      expect(filas.rows, "la reserva tiene que haberse soltado").toHaveLength(0);
+    } finally {
+      await migrador.query(`GRANT UPDATE ON idempotency_record TO vt_app_runtime`);
+    }
+
+    // Y el proceso sigue en pie: la siguiente petición contesta.
+    expect((await crear(`${MARCA} despues del fallo`)).status).toBe(201);
   });
 
   it("un error no quema la clave: el reintento legítimo puede pasar", async () => {
