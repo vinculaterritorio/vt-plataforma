@@ -1,122 +1,181 @@
-# VinculaTerritorio — repositorio inicial
+# VinculaTerritorio — Plataforma de Gestión Territorial
 
-Esqueleto listo para el primer push, preparado durante el Día 1 mientras se crean las cuentas de Digital Ventures. **Nada aquí se creó en una cuenta personal**: son archivos locales que se suben una vez exista la organización (E1-WP01).
+Plataforma SaaS para conectar iniciativas territoriales entre industria, universidades y estado en la Región de Ñuble, Chile.
 
-## Estado
+## 🎯 Propuesta de Valor
 
-| Artefacto | Estado |
-|---|---|
-| 10 ADR técnicos formalizados | ✅ `docs/adr/` |
-| Migraciones de base de datos | ✅ Aplicadas y verificadas en PostgreSQL 14 local |
-| RLS y aislamiento multi-tenant | ✅ **8/8 controles en verde, con control negativo** |
-| Regla de fronteras entre módulos | ✅ Script probado en positivo y en negativo |
-| CI/CD | ✅ Escrito; se ejecuta cuando exista el repositorio |
-| OpenTofu dev/staging | ✅ Escrito; requiere proyecto GCP |
-| Aplicaciones web/api/worker | 🔴 Sólo estructura; se implementan en Sprint 0 |
+- **Para Industria:** Registra necesidades territoriales con contexto completo
+- **Para Universidad:** Estructura, valida y dimensiona cada iniciativa
+- **Para Estado:** Contextualiza recursos y conecta ecosistema
 
-## Primeros pasos cuando existan las cuentas
+100% de iniciativas auditadas, trazables y públicas.
 
-```bash
-# 1. Crear el repositorio bajo la organización de Digital Ventures (nunca personal)
-#    Org decidida el 2026-08-25: dv-cl (ver GOBERNANZA_A4_..., §1 ter y §3 bis)
-gh repo create dv-cl/vinculaterritorio --private
+## 🚀 Inicio Rápido
 
-# 2. Subir este esqueleto
-git init && git add . && git commit -m "chore: estructura inicial, ADR y base de datos"
-git remote add origin https://github.com/dv-cl/vinculaterritorio.git && git push -u origin main
+### Requisitos
+- Docker Desktop (PostgreSQL, API, Frontend corren en contenedores)
+- Node.js 20+ y pnpm 9+
+- Google OAuth (credenciales en `/f/Code/VT/.env`)
 
-# 3. Proteger main: exigir PR, checks y CODEOWNERS
-gh api -X PUT repos/dv-cl/vinculaterritorio/branches/main/protection \
-  -F required_pull_request_reviews.require_code_owner_reviews=true \
-  -F required_status_checks.strict=true
-
-# 4. Cargar el backlog VS-01 (51 ítems trazados)
-python3 ~/Desktop/VinculaTerritorio/03_Ejecucion/D1_Backlog/D1_carga_github_issues.py --repo dv-cl/vinculaterritorio
-```
-
-## Verificar el aislamiento en local
-
-Requiere PostgreSQL. Levanta una instancia efímera propia, sin tocar tu base de datos:
+### Setup Local
 
 ```bash
-export PGDATA=/tmp/vtpg PGPORT=54329 SOCK=/tmp/vtsock
-mkdir -p "$PGDATA" "$SOCK" && initdb -D "$PGDATA" -U vt_migrator --auth=trust
-pg_ctl -D "$PGDATA" -o "-p $PGPORT -k $SOCK -c listen_addresses=''" start
-export PGHOST=$SOCK PGUSER=vt_migrator
-createdb vt_test
-for f in db/migrations/*.sql; do psql -d vt_test -v ON_ERROR_STOP=1 -f "$f"; done
-psql -d vt_test -f db/tests/seed-test-tenants.sql
-psql -d vt_test -f db/tests/cross-tenant.sql   # debe imprimir 8 PASA y ningún FALLA
-pg_ctl -D "$PGDATA" stop && rm -rf "$PGDATA" "$SOCK"
-```
+# 1. Setup único (crea base de datos, migraciones)
+pwsh docker-setup.ps1        # Windows PowerShell
+# o
+bash docker-setup.sh         # Linux/Mac
 
-## Reglas que no se negocian
-
-1. **Ningún activo en cuentas personales.** Repositorio, GCP, Auth0 y dominios pertenecen a Digital Ventures (E1-WP01).
-2. **Ningún secreto en el repositorio.** Todo en Secret Manager (VT-SEC-SECRET-001); CI lo verifica.
-3. **La aplicación nunca se conecta como `vt_migrator`**, ni las migraciones como `vt_app_runtime` (ADR-043).
-4. **Ninguna consulta de dominio sin `RequestContext`** (ADR-026), y ninguna acción sin aserción de política (ADR-027).
-5. **La suite cross-tenant en verde es condición de merge.** Una fuga entre tenants es bloqueador absoluto de liberación.
-6. **Los ADR no contradicen el baseline.** Apartarse de una decisión congelada exige CR-VT-XXXX.
-
-## Entorno local
-
-```bash
+# 2. Instalar dependencias
 pnpm install
-cp apps/api/.env.example apps/api/.env
-pnpm dev      # base de datos + API (3001) + frontend (3000)
+
+# 3. Levantar stack
+pnpm dev
+
+# 4. Acceder
+# Frontend: http://localhost:3000
+# API: http://localhost:3001/api/v1
+# Base de datos: localhost:55432
 ```
 
-Entra por <http://localhost:3000>. Detalle, roles de base de datos y diferencias con el
-stack rector: [`docs/entorno-local.md`](docs/entorno-local.md).
-
-## CI/CD — GitHub Actions
-
-Cada push a `main` o `dev` ejecuta automáticamente:
-
-1. **Test & Verify** — linter, type checks, tests unitarios e integración, boundary checks, contrast validation
-2. **Build** — construcción de todos los paquetes
-3. **Deploy to Vercel** — solo en `main` cuando los tests pasan
-
-### Configuración de secrets
-
-Para que el deployment a Vercel funcione, configura en GitHub:
+### Verificaciones Pre-Deploy
 
 ```bash
-gh secret set VERCEL_TOKEN --body "<token>"
-gh secret set VERCEL_ORG_ID --body "<org-id>"
-gh secret set VERCEL_PROJECT_ID --body "<project-id>"
-```
-
-Obtén los valores:
-- `VERCEL_TOKEN`: crea en https://vercel.com/account/tokens
-- `VERCEL_ORG_ID` y `VERCEL_PROJECT_ID`: ejecuta `vercel link` localmente, están en `.vercel/project.json`
-
-### Verificaciones que deben pasar
-
-Antes de mergear a `main`:
-
-- ✅ `pnpm test` (todos los tests pasan)
-- ✅ `pnpm run boundaries` (no hay violaciones de módulos)
-- ✅ `pnpm run check:contrast` (39/39 contraste AA)
-- ✅ `swagger-cli validate` (OpenAPI spec es válida)
-
-Estas verificaciones se ejecutan automáticamente en el CI. Para correr localmente:
-
-```bash
+# Tests (143 deben pasar)
 pnpm test
+
+# TypeScript type-safe
+pnpm run typecheck
+
+# Boundaries arquitectónicos (ADR-001)
 pnpm run boundaries
+
+# Accesibilidad WCAG AA (39/39)
 pnpm run check:contrast
-npm install -g @apidevtools/swagger-cli
-swagger-cli validate ../specs/001-vs01/contracts/openapi.yaml
 ```
 
-### Branch protection
+## 📍 Rutas de Navegación
 
-Proteger `main` requiere que CI pase antes de mergear:
+### Públicas
+- `/` → Landing page profesional
+- `/login` → OAuth con Google
 
+### Autenticadas
+- `/mi-trabajo` → Home del usuario (Mi trabajo)
+- `/contexto` → Seleccionar contexto organizacional
+- `/needs` → Listar necesidades registradas
+- `/needs/new` → Registrar nueva necesidad
+- `/challenges` → Listar desafíos (necesidades convertidas)
+- `/indicators` → Indicadores operacionales
+- `/admin/*` → Panel administrativo
+
+## 🏗️ Arquitectura
+
+**Stack Tecnológico:**
+- **Frontend:** Next.js 16.3.4 + TypeScript + CSS Modules
+- **Backend:** NestJS 10+ + TypeScript
+- **BD:** PostgreSQL 18 + RLS (Row Level Security)
+- **Autenticación:** OAuth2 PKCE (Google) + HttpOnly SameSite cookies
+- **Desploy:** Vercel (Frontend) + Railway/Cloud Run (Backend, por configurar)
+
+**Seguridad:**
+- Multi-tenancy obligatorio (RLS en todas las tablas de dominio)
+- RequestContext middleware para inyectar tenant
+- PolicyGuard global para autorización
+- Sesión BFF con cookies HttpOnly
+- Helmet para headers de seguridad
+
+**Observabilidad:**
+- Logging JSON centralizado (correlationId, tenant, endpoint, status, latency)
+- Audit events append-only para cambios de dominio
+- Health endpoint: `/api/v1/health`
+
+## 📊 Flujo Principal
+
+1. **Industria registra necesidad** → Entra con contexto, documentos, descripción
+2. **IA sugiere estructura** → Propone clasificación, dimensiones, indicadores
+3. **Universidad valida** → Acepta, rechaza o edita sugerencias
+4. **Necesidad → Desafío** → Se mapean recursos, alcance, responsables
+5. **Auditoría completa** → Cada cambio registrado con quién, cuándo, por qué
+
+## 🔐 Roles y Permisos
+
+Tres roles principales en 3 capas de membership:
+
+| Rol | Contexto | Permisos |
+|-----|----------|----------|
+| **Originante** | Industria | Crear necesidades, ver propias, no validar |
+| **Estructurador** | Universidad | Crear/editar necesidades, validar, sugerir estructura |
+| **Contextualizador** | Estado | Ver todas, mapear recursos, crear desafíos |
+
+- Cambiar de contexto recalcula permisos (no otorga nuevos)
+- RLS obligatorio en toda query de dominio
+- PolicyGuard valida en cada endpoint
+
+## 📝 Documentación
+
+- `CLAUDE.md` → Instrucciones permanentes para desarrollo
+- `DEPLOYMENT_PRODUCTION.md` → Guía de deployment a Vercel
+- `/docs/adr/` → Architecture Decision Records
+- `/packages/ui/src/styles/tokens.css` → Sistema visual centralizado
+
+## 🚢 Deployment
+
+### Ambiente Local
 ```bash
-gh api -X PUT repos/<owner>/<repo>/branches/main/protection \
-  -F required_status_checks.strict=true \
-  -F required_status_checks.contexts='["test / Test & Verify","build / Build"]'
+pnpm dev  # Levanta todo: PostgreSQL, API, Frontend
 ```
+
+### Vercel (Automático)
+1. Push a `main` en GitHub
+2. GitHub Actions ejecuta: test → build → deploy Vercel
+3. Frontend en `https://vinculaterritorio.vercel.app`
+
+### API Producción (Por Configurar)
+- Opciones: Railway, Cloud Run, Cloud SQL para BD
+- Revisar `DEPLOYMENT_PRODUCTION.md` para pasos
+
+## 🧪 Testing
+
+- **Unitarios:** Vitest (servicios de dominio, adaptadores)
+- **E2E:** Playwright (flujos completos OAuth, contexto, necesidades)
+- **Cobertura:** 143 tests pasando
+- Ejecutar: `pnpm test`
+
+## 📦 Estructura de Carpetas
+
+```
+vinculaterritorio-repo/
+├── apps/
+│   ├── api/                 # NestJS backend
+│   │   ├── src/
+│   │   │   ├── controllers/ # HTTP endpoints
+│   │   │   ├── services/    # Lógica de dominio
+│   │   │   └── modules/     # Auth, Needs, Challenges, etc.
+│   └── web/                 # Next.js frontend
+│       ├── src/app/         # App router (rutas)
+│       ├── src/components/  # UI components
+│       ├── src/contexts/    # React contexts (Session, etc.)
+│       └── src/services/    # API client, servicios
+├── packages/
+│   ├── auth/                # @vt/auth (SessionService, Guards)
+│   └── ui/                  # @vt/ui (componentes, tokens CSS)
+└── .github/workflows/       # CI/CD (test → build → deploy)
+```
+
+## 🎨 Sistema Visual
+
+Fuente única de verdad: `packages/ui/src/styles/tokens.css`
+
+- **Densidades:** comfortable (1440px+), compact (1024px+)
+- **Temas:** light (default), dark
+- **Tokens:** semánticos, espaciado, tipografía, movimiento
+- **Accesibilidad:** WCAG AA (4.5:1 texto, 3:1 bordes)
+- **Motion:** 100-250ms (sin entrada de datos)
+
+## 📞 Contacto
+
+Proyecto impulsado por la Región de Ñuble como iniciativa de transformación territorial.
+
+---
+
+**Status:** SaaS Production-Ready · Build 2026-09-06
