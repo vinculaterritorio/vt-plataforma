@@ -1,0 +1,43 @@
+name: Security Tests (RLS/Cross-Tenant)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: vt_test
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run migrations
+        run: |
+          psql postgresql://postgres:postgres@localhost:5432/vt_test < vinculaterritorio-repo/db/migrations/0001_baseline.sql
+          psql postgresql://postgres:postgres@localhost:5432/vt_test < vinculaterritorio-repo/db/migrations/0002_rls.sql
+          psql postgresql://postgres:postgres@localhost:5432/vt_test < vinculaterritorio-repo/db/migrations/0003_seed.sql
+
+      - name: Run cross-tenant security tests
+        run: psql postgresql://postgres:postgres@localhost:5432/vt_test < vinculaterritorio-repo/db/tests/cross-tenant.sql
+        env:
+          PGPASSWORD: postgres
