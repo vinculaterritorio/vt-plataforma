@@ -1,28 +1,36 @@
 /**
- * Landing Page — VinculaTerritorio
+ * Landing Page — VinculaTerritorio (PÚBLICA)
  * Página de bienvenida profesional, minimalista, con enfoque Ñuble.
- * Usuarios autenticados son redirigidos a /mi-trabajo.
+ * No requiere autenticación. Usuarios autenticados ven CTA a /mi-trabajo.
  */
 
 'use client';
 
-import { useEffect } from 'react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useSession } from '@/contexts/SessionContext';
 
 export default function LandingPage() {
-  const { session, loading } = useSession();
+  const [hasSession, setHasSession] = useState(false);
   const router = useRouter();
 
-  // Si está autenticado, redirect a /mi-trabajo
+  // Verificar sesión SIN usar SessionContext (evita redirección automática)
   useEffect(() => {
-    if (!loading && session) {
-      router.replace('/mi-trabajo');
-    }
-  }, [session, loading, router]);
-
-  if (loading) return null;
+    const checkSession = async () => {
+      try {
+        const res = await fetch('/api/v1/session', { credentials: 'include' });
+        if (res.ok) {
+          setHasSession(true);
+          // Si hay sesión, redirigir a home
+          router.replace('/mi-trabajo');
+        }
+      } catch {
+        // Sin sesión, mostrar landing page
+        setHasSession(false);
+      }
+    };
+    checkSession();
+  }, [router]);
 
   return (
     <div style={{ fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', margin: 0, padding: 0, color: '#1a1a1a' }}>
