@@ -341,12 +341,6 @@ export const SIN_CITAR = [
       "«Versionar contratos de APIs externas». No hay API expuesta a terceros. La interna lleva prefijo `/api/v1`, que es el gesto correcto para cuando la haya.",
   },
   {
-    id: "VT-INT-API-002",
-    estado: "no está",
-    motivo:
-      "«Rate limiting apropiado». No hay ninguno, ni siquiera para el login. Con la aplicación sin desplegar el riesgo es teórico; con ella desplegada, no.",
-  },
-  {
     id: "VT-INT-RES-001",
     estado: "no está",
     motivo:

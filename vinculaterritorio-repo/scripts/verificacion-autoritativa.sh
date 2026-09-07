@@ -88,7 +88,13 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # peticiones simultáneas con la misma clave las resuelve la clave primaria, no
 # un IF. Es la única tabla del repositorio con GRANT de DELETE: no es evidencia,
 # es una reserva con fecha de caducidad.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-62}"
+#
+# 63 desde el 06-09-2026: `rate_limit_counter` (migración 0042,
+# VT-INT-API-002). Sin RLS y a propósito: una identidad con membresías en tres
+# organizaciones tiene UN límite, no tres, y la petición se cuenta antes de
+# saber en qué organización está actuando. Su `subject` guarda SIEMPRE una
+# identidad y jamás una IP, ni en claro ni resumida.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-63}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0

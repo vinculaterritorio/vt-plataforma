@@ -2594,3 +2594,77 @@ juez reportó como fallos que no existían. Construida con `String.fromCharCode(
 entró a la primera.
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, vigesimosexta parte — límite de peticiones, escrito antes del despliegue
+
+`VT-INT-API-002` pide «rate limiting apropiado a APIs». La declaración lo tenía
+así, medido: **«no hay ninguno, ni siquiera para el login. Con la aplicación sin
+desplegar el riesgo es teórico; con ella desplegada, no»**.
+
+Se escribe ahora, antes del despliegue, porque el día que deje de ser teórico ya
+no hay margen para escribirlo con calma.
+
+    258 citados · 109 declaradas · 0 sin trazar · 63 tablas (+1, con su motivo)
+
+## Dos contadores, porque los sujetos son dos y sólo uno se puede guardar
+
+**Con sesión, se cuenta la IDENTIDAD**, en `rate_limit_counter`. Va en la base y
+no en memoria porque un contador en memoria cuenta por proceso: con dos
+procesos, un límite de 300 se convierte en 600 sin que nadie lo escriba, y el
+número deja de significar lo que dice.
+
+**Sin sesión, en `/auth/*`, se cuenta la IP** — y **en memoria del proceso**.
+`data/privacidad.md` mantiene la IP fuera de `auth_event` y de `audit_event` a
+propósito, y un hash sin clave de una IPv4 **se revierte probando cuatro mil
+millones de valores**: guardarlo «resumido» sería guardarlo. Compartir ese
+contador exigiría una clave de despliegue para un HMAC —dónde vive, cómo se
+rota—, y eso es decisión del dueño, no de un archivo de código.
+
+La consecuencia está escrita donde se decide: **el contador por IP cuenta por
+proceso**, así que con dos procesos detrás de un balanceo el límite efectivo por
+IP es el doble. Degradación conocida y acotada. El de identidad, que protege el
+grueso de la API, es exacto con cualquier número de procesos.
+
+Y es una **ventana fija**: en el peor caso deja pasar el doble del límite a
+caballo entre dos ventanas. Los números se eligieron contando con eso.
+
+## Lo que encontró correr la suite entera, y no leerla
+
+Con 300 por minuto y por identidad, **95 pruebas del API se cayeron con 429**.
+
+Eso no es un fallo de la suite. Es la prueba de que **un cliente automático
+legítimo no cabe en un límite pensado para personas**, que es exactamente por
+qué el requisito dice «apropiado» y no da una cifra. Así que:
+
+- el valor por defecto sigue siendo el de personas —300 por identidad, 30 por IP
+  en las rutas de autenticación, cada uno con su cálculo escrito—;
+- el entorno puede subirlo, y el middleware lee la variable **en cada petición**
+  y no al importarse, para que una prueba pueda fijarla y medir el control de
+  verdad en vez de medir su valor por defecto;
+- la suite lo sube en `vitest.config.ts`, **donde se ve y está en el
+  repositorio**, y no en un `.env` que en CI no existiría y haría que la puerta
+  midiera otra cosa que esta máquina.
+
+Las dos variables entran en `globalEnv` de Turborepo por el motivo que ese
+archivo ya explica: contra qué configuración corrió una suite es parte de lo que
+identifica su resultado.
+
+## Sabotaje
+
+    el contador por identidad deja de frenar   -> 2 pruebas en rojo
+    el contador por IP deja de frenar          -> 1 prueba en rojo
+    contar la IP también cuando hay sesión     -> 3 pruebas en rojo
+    restaurado                                 -> 7/7 en verde
+
+## Y la lección de «cero filas», tercera vez en el repositorio
+
+Dos casos comprobaban que no se hubiera escrito nada con `count(*) = 0`, y
+encontraron **7**: restos que había dejado otra suite. Eso no mide la propiedad
+que se quiere probar —mide que la tabla esté impoluta— y se rompe con cualquier
+cosa que pase antes. Ahora comparan contra la foto tomada justo antes, que es la
+forma que este repositorio ya tenía escrita.
+
+Puerta entera en verde, código de salida real 0: 35 migraciones, 63 tablas, 14
+suites SQL.

@@ -10,6 +10,25 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
+    /*
+     * El límite de peticiones, subido para la suite — VT-INT-API-002.
+     *
+     * El valor del producto son 300 por minuto y por identidad, pensado para
+     * personas. Esta suite hace novecientas peticiones con la MISMA identidad en
+     * menos de un minuto, así que con el valor de producto se cayeron 95
+     * pruebas, medido. No es un fallo de la suite: es que un cliente automático
+     * legítimo no cabe en un límite pensado para personas, y por eso el
+     * requisito dice «apropiado» y el número es configurable.
+     *
+     * Va AQUÍ y no en un `.env`: el `.env` no está en el repositorio, así que
+     * en CI no existiría y la puerta mediría otra cosa que esta máquina. El
+     * control sí se prueba, con sus valores de producto y por los dos lados, en
+     * `limite-de-peticiones-http.test.ts`.
+     */
+    env: {
+      VT_LIMITE_PETICIONES_POR_MINUTO: "1000000",
+      VT_LIMITE_AUTH_POR_MINUTO: "1000000",
+    },
     // PG compartido: deshabilitar/habilitar persona en C-16 no puede correr
     // en paralelo con búsquedas R-2 de la misma fila.
     fileParallelism: false,

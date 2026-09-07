@@ -8,6 +8,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { Response } from "express";
 import { randomUUID } from "crypto";
 import { RequestContextMiddleware } from "./request-context";
+import { LimiteDePeticionesMiddleware } from "./guards/limite-de-peticiones.middleware";
 import { PolicyGuard } from "./guards/policy.guard";
 import { IdempotenciaInterceptor } from "./interceptors/idempotencia.interceptor";
 import { AuthModule } from "./modules/auth/auth.module";
@@ -187,6 +188,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestContextMiddleware).forRoutes("*");
+    // El orden manda: el límite cuenta la IDENTIDAD, y la identidad la resuelve
+    // el middleware de contexto. Al revés, todo se contaría por IP y una oficina
+    // entera detrás de un NAT compartiría cupo.
+    consumer.apply(RequestContextMiddleware, LimiteDePeticionesMiddleware).forRoutes("*");
   }
 }

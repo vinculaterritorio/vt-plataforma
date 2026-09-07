@@ -1,0 +1,195 @@
+/**
+ * Límite de peticiones — VT-INT-API-002, por HTTP y contra PostgreSQL.
+ *
+ * Los dos contadores, por los dos lados: el que cuenta la identidad y vive en la
+ * base, y el que cuenta la IP de las rutas de autenticación y vive en memoria.
+ *
+ * El límite real son 300 por minuto, y hacer 301 peticiones en una prueba es
+ * caro y lento. Así que la prueba no lo agota a golpes: **siembra el contador**
+ * en la fila que el middleware va a leer, que es exactamente lo que habría
+ * dejado un cliente que ya hubiera gastado su cupo. Lo que se mide es la
+ * decisión del middleware, que es lo que puede estar mal.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { SessionService, closePool } from "@vt/auth";
+import { Pool } from "pg";
+import { AppModule } from "./app.module";
+import {
+  VENTANA_SEGUNDOS,
+  limitePorIdentidad,
+  limitePorIp,
+  reiniciarContadorPorIp,
+} from "./guards/limite-de-peticiones.middleware";
+
+/*
+ * Esta suite mide el control con los valores DEL PRODUCTO, no con los de la
+ * configuración de pruebas —que están subidos a un millón para que las otras
+ * novecientas pruebas quepan—. Se fijan aquí, en las dos variables que el
+ * middleware lee en cada petición.
+ */
+process.env.VT_LIMITE_PETICIONES_POR_MINUTO = "300";
+process.env.VT_LIMITE_AUTH_POR_MINUTO = "30";
+
+const LIMITE_POR_IDENTIDAD = limitePorIdentidad();
+const LIMITE_POR_IP = limitePorIp();
+import { MARIA_VT_IDENTITY, MEMBERSHIP_MARIA_UNACH, ORG_UNACH } from "./mocks/mock-corpus";
+
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+const SID = "11m00000-0000-4000-8000-00000000c001".replace("11m", "11a");
+
+describe("VT-INT-API-002 · límite de peticiones", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let migrador: Pool;
+
+  const pedir = (ruta: string, conSesion = true) =>
+    fetch(`${baseUrl}/api/v1${ruta}`, {
+      headers: conSesion ? { cookie: `vt_sid=${SID}` } : {},
+    });
+
+  const ventanaActual = () =>
+    Math.floor(Date.now() / (VENTANA_SEGUNDOS * 1000)) * VENTANA_SEGUNDOS;
+
+  /** Deja el contador de la identidad en `golpes` dentro de la ventana viva. */
+  const sembrarContador = async (golpes: number) => {
+    await migrador.query(
+      `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
+       VALUES ('api', $1, to_timestamp($2), $3)
+       ON CONFLICT ON CONSTRAINT rate_limit_counter_pk
+       DO UPDATE SET hits = EXCLUDED.hits`,
+      [MARIA_VT_IDENTITY, ventanaActual(), golpes],
+    );
+  };
+
+  const limpiar = () =>
+    migrador.query(`DELETE FROM rate_limit_counter WHERE subject = $1`, [MARIA_VT_IDENTITY]);
+
+  /*
+   * Cuántas filas hay AHORA. Se compara contra la foto tomada antes y no contra
+   * cero: exigir cero mediría que la tabla esté impoluta —y otras suites dejan
+   * las suyas—, no la propiedad que se quiere probar. Es la lección que este
+   * repositorio ya se llevó dos veces, y aquí se llevó la tercera: la primera
+   * versión de estos dos casos esperaba "0" y encontró "7".
+   */
+  const filasEnLaTabla = async () =>
+    (await migrador.query(`SELECT count(*)::text AS n FROM rate_limit_counter`))
+      .rows[0] as { n: string };
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await app.listen(0);
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+
+    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+
+    const svc = app.get(SessionService);
+    await svc.registerFixture(SID, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+      role: "gestor_institucional",
+    });
+  });
+
+  beforeEach(async () => {
+    await limpiar();
+    reiniciarContadorPorIp();
+  });
+
+  afterAll(async () => {
+    await limpiar();
+    await migrador.end();
+    await app.close();
+    await closePool();
+  });
+
+  it("EL LADO QUE DEBE PASAR: con el cupo libre, la API responde como siempre", async () => {
+    const res = await pedir("/needs");
+    expect(res.status).toBe(200);
+
+    // Y la petición se contó: sin esto, el resto de la suite mediría un
+    // contador que nadie incrementa.
+    const filas = await migrador.query(
+      `SELECT hits FROM rate_limit_counter WHERE subject = $1`,
+      [MARIA_VT_IDENTITY],
+    );
+    expect(Number((filas.rows[0] as { hits: number }).hits)).toBeGreaterThan(0);
+  });
+
+  it("agotado el cupo de la identidad, responde 429 y dice cuánto esperar", async () => {
+    await sembrarContador(LIMITE_POR_IDENTIDAD);
+
+    const res = await pedir("/needs");
+    expect(res.status).toBe(429);
+
+    const espera = Number(res.headers.get("retry-after"));
+    expect(espera).toBeGreaterThan(0);
+    expect(espera).toBeLessThanOrEqual(VENTANA_SEGUNDOS);
+
+    const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+    expect(cuerpo.error.code).toBe("VT_RATE_LIMITED");
+    // Sin detalles internos: ni el límite, ni la tabla, ni el sujeto contado.
+    expect(cuerpo.error.message).not.toMatch(/rate_limit_counter|subject|identity/i);
+  });
+
+  it("el cupo es de la identidad, no de la ruta: se agota para todas", async () => {
+    await sembrarContador(LIMITE_POR_IDENTIDAD);
+
+    // Tres rutas distintas, ninguna pasa. Si el contador fuera por ruta, un
+    // guion que barra la API tendría trescientas peticiones POR CADA UNA.
+    for (const ruta of ["/needs", "/challenges", "/projects"]) {
+      expect((await pedir(ruta)).status, ruta).toBe(429);
+    }
+  });
+
+  it("la ventana siguiente empieza de cero: el límite frena, no expulsa", async () => {
+    // Cupo agotado en la ventana ANTERIOR. La fila sigue en la tabla —nadie la
+    // ha purgado— y aun así la petición de ahora tiene que pasar: el middleware
+    // cuenta la ventana viva, no la última que encuentre.
+    await migrador.query(
+      `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
+       VALUES ('api', $1, to_timestamp($2), $3)`,
+      [MARIA_VT_IDENTITY, ventanaActual() - VENTANA_SEGUNDOS, LIMITE_POR_IDENTIDAD * 10],
+    );
+
+    expect((await pedir("/needs")).status).toBe(200);
+  });
+
+  it("una petición sin sesión y fuera de /auth no gasta cupo de nadie", async () => {
+    // La rechaza el guard con 401 antes de tocar la base. Contarla dejaría que
+    // cualquiera consumiera el cupo de una identidad que ni siquiera nombra.
+    const antes = (await filasEnLaTabla()).n;
+    expect((await pedir("/needs", false)).status).toBe(401);
+    expect((await filasEnLaTabla()).n).toBe(antes);
+  });
+
+  it("las rutas de autenticacion se limitan por IP, sin sesion y sin base", async () => {
+    // El contador por IP vive en memoria: se agota a golpes porque son treinta,
+    // no trescientas, y porque es lo único que prueba de verdad que cuenta.
+    // `/auth/providers` y no `/auth/status`: el segundo responde 401 por su
+    // cuenta cuando no hay cookie, así que no distinguiría «lo paró el límite»
+    // de «no hay sesión». El primero contesta 200 sin sesión.
+    const antes = (await filasEnLaTabla()).n;
+    let ultima = 200;
+    for (let i = 0; i < LIMITE_POR_IP + 1; i++) {
+      ultima = (await fetch(`${baseUrl}/api/v1/auth/providers`)).status;
+    }
+    expect(ultima).toBe(429);
+
+    // Y nada de esto llegó a la tabla: la IP no se guarda ni resumida.
+    expect((await filasEnLaTabla()).n).toBe(antes);
+  });
+
+  it("EL LADO QUE DEBE PASAR: bajo el límite, /auth/providers sigue contestando", async () => {
+    for (let i = 0; i < LIMITE_POR_IP - 1; i++) {
+      await fetch(`${baseUrl}/api/v1/auth/providers`);
+    }
+    expect((await fetch(`${baseUrl}/api/v1/auth/providers`)).status).toBe(200);
+  });
+});
