@@ -1,91 +1,334 @@
 /**
- * Home page — Mi trabajo (S-004)
- * Lists draft needs; shows CTA to create or continue
+ * Landing Page — VinculaTerritorio
+ * Página de bienvenida profesional, minimalista, con enfoque Ñuble.
+ * Usuarios autenticados son redirigidos a /mi-trabajo.
  */
 
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
-import { Shell } from '@/components/Shell';
-import { NeedsList } from '@/components/NeedsList';
+import { useRouter } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
-import { AccesoRequerido } from '@/components/AccesoRequerido';
-import styles from './page.module.css';
 
-export default function HomePage() {
+export default function LandingPage() {
   const { session, loading } = useSession();
+  const router = useRouter();
 
-  if (loading) {
-    return (
-      <Shell>
-        <div className={styles.loading}>Cargando sesión...</div>
-      </Shell>
-    );
-  }
+  // Si está autenticado, redirect a /mi-trabajo
+  useEffect(() => {
+    if (!loading && session) {
+      router.replace('/mi-trabajo');
+    }
+  }, [session, loading, router]);
 
-  if (!session) {
-    return (
-      <Shell>
-        <AccesoRequerido />
-      </Shell>
-    );
-  }
-
-  const ctx = session.activeContext;
-
-  // Acceder no otorga contexto: elegirlo es una acción aparte (S-003, ADR-026).
-  if (!ctx) {
-    const disponibles = session.availableContexts ?? 0;
-    const sinMembresias = session.contextState === 'NO_MEMBERSHIPS' || disponibles === 0;
-
-    return (
-      <Shell>
-        <section className={styles.emptyState} aria-live="polite" aria-label="Sin contexto activo">
-          <h1 className={styles.title}>Aun no tienes un contexto activo</h1>
-          <p className={styles.subtitle}>
-            {sinMembresias
-              ? 'Tu sesion esta abierta, pero no hay membresias activas para elegir. Pidele acceso a quien administra tu institucion.'
-              : disponibles === 1
-                ? 'Tienes 1 contexto disponible. Elige contexto para continuar.'
-                : `Tienes ${disponibles} contextos disponibles. Elige uno para ver y crear necesidades.`}
-          </p>
-          <div className={styles.actions}>
-            <Link href="/contexto" className={`${styles.btn} ${styles.btnPrimary}`}>
-              Elegir contexto
-            </Link>
-          </div>
-          <p className={styles.helperText}>
-            Guardar no publica. Solo veras datos de la organizacion elegida.
-          </p>
-        </section>
-      </Shell>
-    );
-  }
+  if (loading) return null;
 
   return (
-    <Shell>
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <p className={styles.breadcrumb}>
-            {ctx.organizationName} · Mi trabajo
-          </p>
-          <h1 className={styles.title}>Mi trabajo</h1>
-          <p className={styles.subtitle}>
-            Solo tu organización ve estos borradores. Guardar no publica.
-          </p>
+    <div style={{ fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', margin: 0, padding: 0, color: '#1a1a1a' }}>
+      {/* Header */}
+      <header
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          padding: '20px 40px',
+          position: 'fixed',
+          top: 0,
+          width: '100%',
+          background: 'rgba(255, 255, 255, 0.95)',
+          backdropFilter: 'blur(10px)',
+          borderBottom: '1px solid #f0f0f0',
+          zIndex: 1000,
+          boxSizing: 'border-box',
+        }}
+      >
+        <div style={{ fontSize: '20px', fontWeight: 700, letterSpacing: '-0.5px' }}>
+          VinculaTerritorio
         </div>
-
-        <div className={styles.actions}>
-          <Link href="/needs/new" className={`${styles.btn} ${styles.btnPrimary}`}>
-            Registrar necesidad
-          </Link>
-          <button className={`${styles.btn} ${styles.btnSecondary}`}>
-            Continuar borrador
+        <Link href="/login">
+          <button
+            style={{
+              padding: '8px 20px',
+              fontSize: '14px',
+              fontWeight: 500,
+              background: '#2563eb',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              transition: 'background 0.3s',
+            }}
+            onMouseOver={(e) => ((e.target as HTMLButtonElement).style.background = '#1d4ed8')}
+            onMouseOut={(e) => ((e.target as HTMLButtonElement).style.background = '#2563eb')}
+          >
+            Iniciar sesión
           </button>
-        </div>
+        </Link>
+      </header>
 
-        <NeedsList status="draft" />
-      </div>
-    </Shell>
+      {/* Hero Section */}
+      <section
+        style={{
+          background: 'linear-gradient(135deg, #2d6a4f 0%, #1b4d35 50%, #0f4c3a 100%)',
+          color: '#fff',
+          padding: '160px 40px 120px',
+          textAlign: 'center',
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems: 'center',
+          backgroundAttachment: 'fixed',
+          position: 'relative',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'radial-gradient(circle at 20% 80%, rgba(79, 172, 254, 0.1) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(34, 197, 94, 0.05) 0%, transparent 50%)',
+            pointerEvents: 'none',
+          }}
+        />
+
+        <div style={{ maxWidth: '800px', width: '100%', position: 'relative', zIndex: 1 }}>
+          <h1
+            style={{
+              fontSize: 'clamp(2.5rem, 8vw, 4rem)',
+              fontWeight: 800,
+              marginBottom: '20px',
+              letterSpacing: '-1.5px',
+              lineHeight: 1.2,
+            }}
+          >
+            Conecta territorio, genera impacto
+          </h1>
+
+          <p
+            style={{
+              fontSize: 'clamp(1rem, 2.5vw, 1.3rem)',
+              color: 'rgba(255, 255, 255, 0.85)',
+              marginBottom: '40px',
+              fontWeight: 300,
+              lineHeight: 1.6,
+            }}
+          >
+            Plataforma para vincular industria, universidades y estado en iniciativas territoriales de Ñuble
+          </p>
+
+          <Link href="/login">
+            <button
+              style={{
+                padding: '14px 50px',
+                fontSize: '16px',
+                fontWeight: 600,
+                background: '#fff',
+                color: '#2d6a4f',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                transition: 'all 0.3s',
+                boxShadow: '0 10px 30px rgba(0, 0, 0, 0.2)',
+              }}
+              onMouseOver={(e) => {
+                (e.target as HTMLButtonElement).style.transform = 'translateY(-2px)';
+                (e.target as HTMLButtonElement).style.boxShadow = '0 15px 40px rgba(0, 0, 0, 0.3)';
+              }}
+              onMouseOut={(e) => {
+                (e.target as HTMLButtonElement).style.transform = 'translateY(0)';
+                (e.target as HTMLButtonElement).style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.2)';
+              }}
+            >
+              Iniciar con Google
+            </button>
+          </Link>
+        </div>
+      </section>
+
+      {/* Problem Section */}
+      <section
+        style={{
+          padding: '80px 40px',
+          background: '#fff',
+          color: '#1a1a1a',
+        }}
+      >
+        <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
+          <h2 style={{ fontSize: '2.5rem', fontWeight: 700, marginBottom: '30px', letterSpacing: '-0.5px' }}>
+            Iniciativas desconexas. Fondos invisibles.
+          </h2>
+          <p style={{ fontSize: '1.1rem', lineHeight: 1.8, color: '#666', marginBottom: '20px' }}>
+            En Ñuble, industria, universidades y estado trabajan en paralelo sin visibilidad mutua. Los fondos fluyen, las iniciativas avanzan, pero nadie sabe quién financia qué ni cuál es el retorno real.
+          </p>
+          <p style={{ fontSize: '1.1rem', lineHeight: 1.8, color: '#666' }}>
+            VinculaTerritorio conecta esos puntos. Industria reporta necesidades. Universidades las estructuran. Estado las contextualiza. Todo registrado, auditado, público.
+          </p>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section
+        style={{
+          padding: '80px 40px',
+          background: '#f9fafb',
+        }}
+      >
+        <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+          <h2 style={{ fontSize: '2.5rem', fontWeight: 700, textAlign: 'center', marginBottom: '60px', letterSpacing: '-0.5px' }}>
+            Cómo funciona
+          </h2>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: '40px',
+            }}
+          >
+            {[
+              {
+                num: '1',
+                title: 'Registro',
+                desc: 'Industria ingresa necesidades territoriales con contexto y documentos',
+              },
+              {
+                num: '2',
+                title: 'Estructuración',
+                desc: 'IA sugiere, equipo universitario valida y estructura datos',
+              },
+              {
+                num: '3',
+                title: 'Conversión',
+                desc: 'De necesidad a desafío con scope, recursos y indicadores',
+              },
+              {
+                num: '4',
+                title: 'Auditoría',
+                desc: 'Cada cambio registrado. Quién, cuándo, por qué. 100% trazable.',
+              },
+            ].map((item, idx) => (
+              <div
+                key={idx}
+                style={{
+                  padding: '30px',
+                  background: '#fff',
+                  borderRadius: '12px',
+                  border: '1px solid #e5e7eb',
+                  transition: 'all 0.3s',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '2.5rem',
+                    fontWeight: 700,
+                    color: '#2563eb',
+                    marginBottom: '15px',
+                  }}
+                >
+                  {item.num}
+                </div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 600, marginBottom: '10px' }}>
+                  {item.title}
+                </h3>
+                <p style={{ color: '#666', lineHeight: 1.6 }}>{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Stats Section */}
+      <section
+        style={{
+          padding: '80px 40px',
+          background: '#fff',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ maxWidth: '900px', margin: '0 auto' }}>
+          <h2 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '50px', letterSpacing: '-0.5px' }}>
+            Transparencia total
+          </h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: '40px',
+            }}
+          >
+            {[
+              { metric: '100%', label: 'de iniciativas auditadas' },
+              { metric: '0%', label: 'datos ocultos dentro del sistema' },
+              { metric: '∞', label: 'trazabilidad de cambios' },
+            ].map((item, idx) => (
+              <div key={idx}>
+                <div style={{ fontSize: '3rem', fontWeight: 700, color: '#2563eb', marginBottom: '10px' }}>
+                  {item.metric}
+                </div>
+                <p style={{ fontSize: '1rem', color: '#666' }}>{item.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section
+        style={{
+          background: 'linear-gradient(135deg, #2d6a4f 0%, #1b4d35 100%)',
+          color: '#fff',
+          padding: '80px 40px',
+          textAlign: 'center',
+        }}
+      >
+        <h2 style={{ fontSize: '2rem', fontWeight: 700, marginBottom: '20px', letterSpacing: '-0.5px' }}>
+          Acceso para industria, universidad y estado
+        </h2>
+        <p style={{ fontSize: '1.1rem', color: 'rgba(255, 255, 255, 0.85)', marginBottom: '40px', maxWidth: '600px', margin: '0 auto 40px' }}>
+          Roles diferenciados. Permisos granulares. Todo integrado.
+        </p>
+        <Link href="/login">
+          <button
+            style={{
+              padding: '14px 50px',
+              fontSize: '16px',
+              fontWeight: 600,
+              background: '#fff',
+              color: '#2d6a4f',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              transition: 'all 0.3s',
+            }}
+            onMouseOver={(e) => {
+              (e.target as HTMLButtonElement).style.transform = 'translateY(-2px)';
+            }}
+            onMouseOut={(e) => {
+              (e.target as HTMLButtonElement).style.transform = 'translateY(0)';
+            }}
+          >
+            Entrar ahora
+          </button>
+        </Link>
+      </section>
+
+      {/* Footer */}
+      <footer
+        style={{
+          padding: '40px',
+          background: '#1a1a1a',
+          color: '#999',
+          textAlign: 'center',
+          fontSize: '0.9rem',
+        }}
+      >
+        <p>© 2026 VinculaTerritorio · Región de Ñuble · Conectando oportunidades territoriales</p>
+      </footer>
+    </div>
   );
 }
