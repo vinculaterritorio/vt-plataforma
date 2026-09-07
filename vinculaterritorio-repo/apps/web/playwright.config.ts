@@ -77,6 +77,20 @@ export default defineConfig({
         AUTH0_CLIENT_SECRET: "vt-local-dev-secret",
         OIDC_REDIRECT_URI: "http://localhost:3001/api/v1/auth/callback",
         AI_PROVIDER: "mock",
+        /*
+         * El límite de peticiones, subido para la suite — VT-INT-API-002.
+         *
+         * Por el mismo motivo que en `apps/api/vitest.config.ts`: el valor de
+         * producto son 300 por minuto y por identidad, pensado para personas, y
+         * un navegador automatizado recorriendo 156 casos con UNA identidad es
+         * un cliente automático, no una persona. Sin esto la suite empieza a
+         * recibir 429 a mitad de camino y el fallo parece del producto.
+         *
+         * El control se prueba con sus valores de producto, y por los dos
+         * lados, en `apps/api/src/limite-de-peticiones-http.test.ts`.
+         */
+        VT_LIMITE_PETICIONES_POR_MINUTO: "1000000",
+        VT_LIMITE_AUTH_POR_MINUTO: "1000000",
       },
     },
     {
