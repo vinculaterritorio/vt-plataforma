@@ -224,7 +224,6 @@ export default function LandingPage() {
                   borderRadius: '12px',
                   border: '1px solid #e5e7eb',
                   transition: 'all 0.3s',
-                  hover: { transform: 'translateY(-4px)', boxShadow: '0 12px 24px rgba(0,0,0,0.08)' },
                 }}
                 onMouseOver={(e) => {
                   (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-4px)';
