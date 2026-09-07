@@ -57,10 +57,31 @@ export const registrarEventoSesion = async (
   eventType: string,
   detail?: Record<string, unknown>,
 ): Promise<void> => {
+  const membershipRow = rows(
+    await tx.query(
+      `SELECT organization_id
+         FROM active_membership
+        WHERE vt_identity_id = $1
+        ORDER BY valid_from ASC
+        LIMIT 1`,
+      [identityId],
+    ),
+  )[0];
+
+  const organizationId =
+    membershipRow && typeof membershipRow.organization_id === "string"
+      ? membershipRow.organization_id
+      : null;
+
+  // Sin una membresía activa no hay tenant válido para auditoría bajo RLS.
+  if (!organizationId) return;
+
+  await tx.query("SELECT set_config('vt.organization_id', $1, false)", [organizationId]);
   await tx.query(
     `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
-     VALUES (NULL, $1, $2, NULL, NULL, $3::jsonb, NULL)`,
+     VALUES ($1, $2, $3, NULL, NULL, $4::jsonb, NULL)`,
     [
+      organizationId,
       identityId,
       eventType,
       JSON.stringify(detail ?? {}),

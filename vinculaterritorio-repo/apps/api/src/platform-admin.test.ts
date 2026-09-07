@@ -63,11 +63,16 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
       connectionString: process.env.DATABASE_MIGRATION_URL,
       max: 1,
     });
-    await migrator.query(
-      `INSERT INTO platform_admin (vt_identity_id) VALUES ($1)
-       ON CONFLICT (vt_identity_id) DO NOTHING`,
-      [MARIA_VT_IDENTITY],
-    );
+    await migrator.query("SELECT pg_advisory_lock(909001)");
+    try {
+      await migrator.query("DELETE FROM platform_admin");
+      await migrator.query(
+        "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now())",
+        [MARIA_VT_IDENTITY],
+      );
+    } finally {
+      await migrator.query("SELECT pg_advisory_unlock(909001)");
+    }
   });
 
   afterAll(async () => {
