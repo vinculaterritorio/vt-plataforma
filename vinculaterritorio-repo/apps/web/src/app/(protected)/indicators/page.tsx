@@ -102,14 +102,24 @@ export default function IndicatorsPage() {
             </thead>
             <tbody>
               {(data?.indicators ?? []).map((row) => (
-                <tr key={row.id}>
+                <tr key={row.id} style={row.propuesta ? { opacity: 0.6 } : {}}>
                   <td data-label="Indicador">
-                    {row.id} · {indicatorTitle(row.id)}
-                    {row.propuesta ? ' · Propuesta' : ''}
+                    <strong>{row.id}</strong> · {indicatorTitle(row.id)}
+                    {row.propuesta && (
+                      <div style={{ fontSize: '0.85em', color: '#666', marginTop: '0.25rem' }}>
+                        ⚠️ PROPUESTA (aprobación P-03 pendiente)
+                      </div>
+                    )}
                   </td>
-                  <td data-label="Valor">{formatValue(row)}</td>
-                  <td data-label="n de celda">{row.nCelda}</td>
-                  <td data-label="Qué se contó">{row.predicado}</td>
+                  <td data-label="Valor">
+                    {row.propuesta ? 'N/D (propuesta)' : formatValue(row)}
+                  </td>
+                  <td data-label="n de celda">
+                    {row.propuesta ? '—' : row.nCelda}
+                  </td>
+                  <td data-label="Qué se contó">
+                    {row.propuesta ? row.predicado + ' (no implementado)' : row.predicado}
+                  </td>
                 </tr>
               ))}
             </tbody>
