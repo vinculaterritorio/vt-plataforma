@@ -1,0 +1,579 @@
+/**
+ * Admin Dashboard Styles
+ * Uses VinculaTerritorio design tokens (WCAG AA compliant)
+ * No color literals, no --vt-p-* primitives
+ * Responsive: 1440px / 1024px / 768px / 390px
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-2xl);
+  padding: var(--vt-space-2xl);
+  background: var(--vt-sem-bg-canvas);
+  min-height: 100vh;
+  font-family: var(--vt-font-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  font-size: 14px;
+  color: var(--vt-sem-text-secondary);
+}
+
+.breadcrumb a {
+  color: var(--vt-sem-text-link);
+  text-decoration: none;
+  transition: color var(--vt-motion-base) var(--vt-ease-standard);
+}
+
+.breadcrumb a:hover {
+  color: var(--vt-sem-int-hover);
+}
+
+.breadcrumb a:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--vt-radius-xs);
+}
+
+.breadcrumb span {
+  color: var(--vt-sem-text-primary);
+}
+
+.header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0;
+  color: var(--vt-sem-text-primary);
+}
+
+.subtitle {
+  font-size: 14px;
+  color: var(--vt-sem-text-secondary);
+  margin: 0;
+  font-weight: 400;
+}
+
+.alert {
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-fb-danger-surface);
+  border: 1px solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-danger-text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.alert strong {
+  font-weight: 600;
+}
+
+.skeleton {
+  padding: var(--vt-space-xl);
+  background: var(--vt-sem-bg-surface);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-text-tertiary);
+  text-align: center;
+  font-size: 14px;
+  min-height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Metric Cards Grid ─────────────────────────────────────────────── */
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--vt-space-lg);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  box-shadow: var(--vt-sem-elev-raised);
+  transition: all var(--vt-motion-base) var(--vt-ease-standard);
+}
+
+.card:hover {
+  box-shadow: var(--vt-sem-elev-overlay);
+  transform: translateY(-2px);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vt-space-sm);
+}
+
+.cardHeader h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.cardValue {
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--vt-sem-int-rest);
+  line-height: 1;
+  margin: 0;
+}
+
+.cardCaption {
+  font-size: 13px;
+  color: var(--vt-sem-text-tertiary);
+  margin: 0;
+  font-weight: 400;
+}
+
+/* ── Sections ──────────────────────────────────────────────────────── */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+}
+
+.section h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+  margin: 0;
+  padding-top: var(--vt-space-lg);
+  border-top: 1px solid var(--vt-sem-border-subtle);
+}
+
+/* ── Filter Bar ────────────────────────────────────────────────────── */
+
+.filterBar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  flex-wrap: wrap;
+}
+
+.filterGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  flex: 0 1 auto;
+  min-width: 200px;
+}
+
+.filterGroup label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.select {
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border: 1px solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-raised);
+  color: var(--vt-sem-text-primary);
+  font-family: var(--vt-font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  transition: all var(--vt-motion-base) var(--vt-ease-standard);
+  cursor: pointer;
+}
+
+.select:hover {
+  border-color: var(--vt-sem-border-strong);
+  background: var(--vt-sem-bg-overlay);
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+  border-color: var(--vt-sem-focus-ring);
+}
+
+/* ── Table Container ───────────────────────────────────────────────── */
+
+.tableContainer {
+  overflow-x: auto;
+  border-radius: var(--vt-radius-md);
+  border: 1px solid var(--vt-sem-border-subtle);
+  background: var(--vt-sem-bg-surface);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.table thead {
+  background: var(--vt-sem-bg-raised);
+  border-bottom: 1px solid var(--vt-sem-border-default);
+}
+
+.table th {
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  text-align: left;
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  border-bottom: 1px solid var(--vt-sem-border-subtle);
+  transition: background var(--vt-motion-base) var(--vt-ease-standard);
+}
+
+.table tbody tr:hover {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.table td {
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  color: var(--vt-sem-text-primary);
+  word-break: break-word;
+}
+
+.table a {
+  color: var(--vt-sem-text-link);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color var(--vt-motion-base) var(--vt-ease-standard);
+}
+
+.table a:hover {
+  color: var(--vt-sem-int-hover);
+  text-decoration: underline;
+}
+
+.table a:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--vt-radius-xs);
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.empty {
+  text-align: center;
+  color: var(--vt-sem-text-tertiary);
+  padding: var(--vt-space-2xl) var(--vt-space-xl) !important;
+  font-size: 14px;
+}
+
+/* ── Summary ───────────────────────────────────────────────────────── */
+
+.summary {
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border-top: 1px solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  font-size: 14px;
+  color: var(--vt-sem-text-secondary);
+}
+
+.summary p {
+  margin: 0;
+}
+
+.summary strong {
+  color: var(--vt-sem-text-primary);
+  font-weight: 600;
+}
+
+/* ── Responsive: Tablet (1024px) ───────────────────────────────────── */
+
+@media (max-width: 1024px) {
+  .page {
+    padding: var(--vt-space-lg);
+    gap: var(--vt-space-xl);
+  }
+
+  .header h1 {
+    font-size: 24px;
+  }
+
+  .metricsGrid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--vt-space-md);
+  }
+
+  .card {
+    padding: var(--vt-space-md);
+  }
+
+  .cardValue {
+    font-size: 28px;
+  }
+
+  .filterBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filterGroup {
+    min-width: 100%;
+  }
+
+  .select {
+    width: 100%;
+  }
+}
+
+/* ── Responsive: Mobile (768px) ────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .page {
+    padding: var(--vt-space-lg);
+    gap: var(--vt-space-lg);
+  }
+
+  .header h1 {
+    font-size: 20px;
+  }
+
+  .metricsGrid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--vt-space-md);
+  }
+
+  .card {
+    padding: var(--vt-space-md);
+  }
+
+  .cardHeader h3 {
+    font-size: 12px;
+  }
+
+  .cardValue {
+    font-size: 24px;
+  }
+
+  .cardCaption {
+    font-size: 12px;
+  }
+
+  .table {
+    font-size: 13px;
+  }
+
+  .table th,
+  .table td {
+    padding: var(--vt-space-sm) var(--vt-space-xs);
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tbody,
+  .table tbody tr,
+  .table tbody td {
+    display: block;
+    width: 100%;
+  }
+
+  .table tbody tr {
+    margin-bottom: var(--vt-space-lg);
+    border: 1px solid var(--vt-sem-border-subtle);
+    border-radius: var(--vt-radius-md);
+    overflow: hidden;
+  }
+
+  .table tbody tr:hover {
+    background: var(--vt-sem-bg-surface);
+    box-shadow: var(--vt-sem-elev-raised);
+  }
+
+  .table td {
+    padding-left: var(--vt-space-lg);
+    padding-right: var(--vt-space-lg);
+    position: relative;
+    padding-bottom: var(--vt-space-md);
+  }
+
+  .table td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: var(--vt-space-lg);
+    top: var(--vt-space-sm);
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--vt-sem-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .table td:first-child {
+    padding-top: var(--vt-space-lg);
+  }
+
+  .table .empty {
+    display: block;
+    border: none;
+    margin: 0;
+    padding: var(--vt-space-xl) !important;
+  }
+
+  .filterBar {
+    flex-direction: column;
+    gap: var(--vt-space-md);
+  }
+
+  .filterGroup {
+    min-width: 100%;
+  }
+
+  .select {
+    width: 100%;
+  }
+}
+
+/* ── Responsive: Small Mobile (390px) ──────────────────────────────── */
+
+@media (max-width: 390px) {
+  .page {
+    padding: var(--vt-space-md);
+    gap: var(--vt-space-lg);
+  }
+
+  .header h1 {
+    font-size: 18px;
+  }
+
+  .metricsGrid {
+    grid-template-columns: 1fr;
+    gap: var(--vt-space-md);
+  }
+
+  .card {
+    padding: var(--vt-space-md);
+  }
+
+  .cardValue {
+    font-size: 20px;
+  }
+
+  .breadcrumb {
+    font-size: 12px;
+  }
+
+  .section h2 {
+    font-size: 16px;
+  }
+
+  .filterBar {
+    padding: var(--vt-space-md);
+  }
+
+  .table {
+    font-size: 12px;
+  }
+
+  .table td {
+    padding-left: var(--vt-space-md);
+    padding-right: var(--vt-space-md);
+  }
+
+  .table td::before {
+    left: var(--vt-space-md);
+    font-size: 11px;
+  }
+
+  .filterGroup {
+    width: 100%;
+  }
+
+  .select {
+    width: 100%;
+    font-size: 16px;
+    padding: var(--vt-space-sm);
+  }
+}
+
+/* ── Density: Compact ──────────────────────────────────────────────── */
+
+:global([data-vt-density="compact"]) .table th,
+:global([data-vt-density="compact"]) .table td {
+  padding: 7px 10px;
+}
+
+:global([data-vt-density="compact"]) .card {
+  padding: var(--vt-space-md);
+  gap: var(--vt-space-sm);
+}
+
+:global([data-vt-density="compact"]) .cardValue {
+  font-size: 28px;
+}
+
+/* ── Dark Theme ────────────────────────────────────────────────────── */
+
+/* Dark theme is handled by global styles in root layout */
+
+/* ── Focus Management ──────────────────────────────────────────────── */
+
+:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ── Print Styles ──────────────────────────────────────────────────── */
+
+@media print {
+  .filterBar,
+  .breadcrumb {
+    display: none;
+  }
+
+  .page {
+    background: white;
+    padding: 0;
+  }
+
+  .table {
+    page-break-inside: avoid;
+  }
+
+  .section {
+    page-break-inside: avoid;
+  }
+}

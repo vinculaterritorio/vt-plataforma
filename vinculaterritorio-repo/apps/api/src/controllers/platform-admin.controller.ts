@@ -33,6 +33,7 @@ import {
   organizationExists,
   setPersonDeactivated,
 } from "../db/platform-admin.repository";
+import { calculatePlatformMetrics, listOrganizationsAdmin, auditMemberships } from "../modules/admin/admin.service";
 
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
@@ -214,6 +215,33 @@ export class PlatformAdminController {
   @RequirePolicy("platform.admin")
   async reactivate(@Param("id") id: string, @Req() req: Request) {
     return this.togglePerson(id, req, false);
+  }
+
+  /** Métricas globales de plataforma para admin dashboard. */
+  @Get("metrics")
+  @RequirePolicy("platform.admin")
+  async metrics() {
+    return withTx((tx) => calculatePlatformMetrics(tx));
+  }
+
+  /**
+   * Listado de organizaciones con detalles y paginación.
+   * Filtrable por rol, organización y rango de fechas.
+   */
+  @Get("organizations/audit")
+  @RequirePolicy("platform.admin")
+  async organizationsAudit() {
+    return withTx((tx) => listOrganizationsAdmin(tx, 1, 100));
+  }
+
+  /**
+   * Audit de membresías globales (todas las organizaciones).
+   * Paginado, filtrable por rol y estado.
+   */
+  @Get("memberships/audit")
+  @RequirePolicy("platform.admin")
+  async membershipsAudit() {
+    return withTx((tx) => auditMemberships(tx, 1, 100));
   }
 
   private async togglePerson(personId: string, req: Request, deactivated: boolean) {

@@ -64,3 +64,52 @@ export function reactivatePerson(personId: string): Promise<PlatformPerson> {
     `/admin/persons/${personId}/actions/reactivate`,
   );
 }
+
+/** Dashboard metrics — global platform statistics. */
+export interface PlatformMetrics {
+  totalNeeds: number;
+  totalChallenges: number;
+  totalUsers: number;
+  totalOrganizations: number;
+}
+
+export interface AdminOrganization {
+  organizationId: string;
+  organizationName: string;
+  kind: string;
+  totalMembers?: number;
+  totalNeeds?: number;
+}
+
+export interface AdminMembership {
+  membershipId: string;
+  vtIdentityId: string;
+  organizationId: string;
+  organizationName: string;
+  fullName: string;
+  role: string;
+  status: string;
+  validFrom: string;
+  validUntil: string | null;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
+export function getMetrics(): Promise<PlatformMetrics> {
+  return apiClient.get<PlatformMetrics>("/admin/metrics");
+}
+
+export function listOrganizationsAudit(): Promise<PaginatedResponse<AdminOrganization>> {
+  return apiClient.get<PaginatedResponse<AdminOrganization>>("/admin/organizations/audit");
+}
+
+export function listMembershipsAudit(): Promise<PaginatedResponse<AdminMembership>> {
+  return apiClient.get<PaginatedResponse<AdminMembership>>("/admin/memberships/audit");
+}
