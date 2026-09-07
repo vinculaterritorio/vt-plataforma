@@ -3303,3 +3303,115 @@ todo lo que dure minutos.
     restaurado                                    -> 55 de 55 en verde
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 07-09-2026 — la revisión adversarial del trabajo del día, y sus ocho arreglos
+
+Catorce agentes, seis lentes en paralelo sobre `1d6b8b3..HEAD` —44 commits, 283
+archivos, 28.364 líneas— y un escéptico por hallazgo con la carga de la prueba
+invertida: si no lo reproduce ejecutando, el veredicto es «no es real».
+
+    30 hallazgos en bruto · 8 verificados · 8 CONFIRMADOS · 0 refutados
+    1,85 millones de tokens · 609 comandos · 27 minutos
+
+Ninguno de los ocho pudo ser refutado. Quedan **22 sin verificar**, devueltos tal
+cual y sin darlos por buenos.
+
+## El patrón que atraviesa casi todos
+
+No es código que falta. Es **un comentario que afirma algo que nadie comprobó**, y
+un control construido encima de esa afirmación. Tres veces el mismo error, las
+tres escritas por mí con seguridad:
+
+| Lo que decía el comentario | Lo que era verdad |
+|---|---|
+| «ver se hace de a una y deja a la persona dentro del sistema» | `GET /needs` devolvía el catálogo entero sin LIMIT |
+| «el resto sin sesión ya lo rechaza el guard sin tocar la base» | antes del guard corre el middleware de contexto, que consulta `vt_session` en cada petición |
+| «un puesto se traspasa UNA vez; la siguiente es la del sucesor, otra fila» | el servicio REACTIVA la misma fila, así que el id ya está gastado |
+
+Y uno más, en la migración 0038: «las cinco reglas se imponen aquí, en el motor,
+y no en un servicio». La cuarta estaba en el servicio.
+
+## Los ocho, y lo que se hizo
+
+**1. El permiso de exportar no servía de nada.** Quien recibía 403 en
+`/exports/needs.csv` pedía `/needs` con la misma cookie y se llevaba las mismas
+filas, sin tope, sin bitácora **y con `originalText`**, que el CSV había excluido
+a mano por minimización. El mismo dato tenía dos criterios y ganaba el laxo.
+→ Tope de 200 en la consulta, paginado, `limit` acotado, y el listado ya no lleva
+el texto original. Lo que NO resuelve, escrito: paginar sigue siendo posible; lo
+que cambia es el coste, cien peticiones en vez de una, contra un límite que ya
+existe.
+
+**2 y 8. El análisis de bytes cubría una de las tres puertas de subida.**
+Convenios y financiamiento aceptaban un ejecutable declarado como PNG, escribían
+en la misma `file_asset` y se descargaban igual. → Cableado en las tres, y movido
+fuera de `modules/needs/`: un control que vale para todo el producto no es de
+nadie en particular.
+
+**3. El límite de peticiones no contaba a quien no tiene sesión** fuera de
+`/auth`. Cien mil peticiones con una cookie inventada eran cien mil consultas a
+la base y cero incrementos en ningún contador. → El cubo por IP cubre toda la
+superficie sin sesión.
+
+**4. La regla 4 de la jerarquía vivía en el servicio** (migración 0045). Desactivar
+de abajo arriba y reactivar la hija dejaba ramas activas colgando de nodos
+apagados **sin un solo error**. No era explotable por la API —no hay ruta de
+reactivación— y el coste era el día que alguien escribiera el gemelo natural de
+`deactivate`.
+
+**5. «Un puesto se traspasa una vez» quemaba la membresía para siempre**
+(migración 0046). Sustituir, reactivar, sustituir: tres llamadas permitidas y un
+**500 en un P0**, meses después, cuando ya nadie relaciona una cosa con la otra.
+Ahora es una sustitución VIVA por saliente: volver cierra el traspaso.
+
+**6 y 7. Dos suites SQL imprimían un número que nadie comparaba.** Aflojando la
+política RLS de `idempotency_record` y de `unit`, las dos seguían diciendo «11 de
+11 bloques», exit 0. → Ahora comparan con un `DO` que lanza excepción, y la
+comparación no depende de la semilla: bajo RLS no puede verse NINGUNA fila de
+otra organización.
+
+## Y un agujero que la revisión no reportó: lo dejó pasar
+
+Al mover una constante entre dos módulos, `check-boundaries.mjs` dijo «sin cruces
+de frontera» y sí lo había. Sólo miraba rutas que contuvieran `modules/`, y **un
+módulo nunca escribe eso** para importar a su vecino: escribe
+`../audit/audit.service`, porque ya está dentro. La línea verde de ADR-001
+convivía con **doce aristas reales**.
+
+Ahora mira las tres formas, hay lista explícita con motivo y trinquete que sólo
+baja. Y al declararlas, el propio guion corrigió mi lista: **dos de las que
+escribí no existían**, así que el tope bajó de 14 a 12 en el mismo commit.
+
+## El sabotaje me pilló otra vez a mí
+
+La primera versión de la prueba del tope sembraba doce filas y comprobaba
+`length <= 200`. Eso es cierto con tope y sin él: quitar la acotación dejaba las
+siete pruebas en verde. **Medía el tamaño de la semilla, no el control.** Con 210
+sembradas, sin acotar caen 3 y sin `LIMIT` en la consulta caen 7.
+
+## Cuatro trampas más, todas de ejecutar
+
+- **PostgreSQL no admite subconsultas en un CHECK**, así que el preflight de la
+  0045 recorre organización por organización poniendo el tenant —la única forma
+  honesta de mirar una tabla con FORCE RLS sin ser superusuario—.
+- **Un bloque nuevo de la suite fallaba por RLS y no por el control** que quería
+  probar. Fallar por el motivo equivocado se lee igual de verde que fallar por el
+  bueno.
+- **Sin `SAVEPOINT` propio**, el bloque siguiente hereda la transacción abortada y
+  el juez inventa un fallo encima de uno real.
+- **Dar `UPDATE` a la aplicación para que el trigger funcionara rompía otro
+  control** que la suite ya probaba. `SECURITY DEFINER` lo resuelve: la función
+  corre como el dueño y la aplicación sigue sin poder editar una sustitución.
+
+## Y dos fixtures que mentían desde antes
+
+Al mirar los bytes de verdad, dos suites se cayeron: subían **texto plano
+diciendo que era un PDF** y un buffer de diez millones de letras «a» declarado
+como PDF. Pasaban porque nadie miraba el contenido. Ahora llevan la firma real, y
+las aserciones comparan contra lo que se envió en vez de contra un número escrito
+a mano.
+
+    991 pruebas del API · 14 suites SQL · 65 tablas · 40 migraciones selladas
+    ════ Todo pasa ════

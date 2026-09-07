@@ -39,6 +39,7 @@
  * obligatorios de la checklist en «archivos que alguien subió», que es
  * exactamente lo que hace que una postulación se presente incompleta.
  */
+import { analizarArchivo } from "../../archivos/analisis";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -131,6 +132,11 @@ export function validarArchivo(entrada: {
   if (content.length > MAX_BYTES_DOCUMENTO) {
     validacion("El archivo supera el máximo de 10 MB. Redúcelo e inténtalo de nuevo.");
   }
+
+  // VT-INT-SEC-001, la tercera puerta. Ver el porqué en agreement-document.service.
+  const rechazo = analizarArchivo(mimeType, content);
+  if (rechazo) validacion(rechazo.motivo);
+
   return { fileName, mimeType, content };
 }
 

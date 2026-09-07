@@ -74,9 +74,29 @@ ROLLBACK TO h;
 
 \echo ''
 \echo '=== (i) AISLAMIENTO: EL LADO QUE DEBE PASAR, cambiando de tenant ==='
+-- El bloque COMPARA, no imprime.
+--
+-- La primera version hacia SELECT count(*) y dejaba el numero en la salida. El
+-- juez de suites no compara valores -lo dice el mismo: ahi se calla y cuenta el
+-- bloque-, asi que nadie miraba ese cero. Medido el 07-09-2026 por una revision
+-- adversarial: aflojando la politica a USING (true) el contador pasaba de 0 a 2
+-- y la suite seguia diciendo 11 de 11 bloques, exit 0. El aislamiento que este
+-- bloque dice probar no lo probaba.
+--
+-- La comparacion no depende de la semilla: bajo RLS no puede verse NINGUNA fila
+-- de otra organizacion, cuente lo que cuente la tabla.
 SELECT set_config('vt.organization_id', :'OTRA', true);
-\echo '     ^ debe pasar sin error, y el contador de abajo tiene que salir 0'
-SELECT count(*) AS ajenas_visibles FROM idempotency_record WHERE key = 'clave-en-curso-1';
+\echo '     ^ debe pasar sin error: si RLS afloja, el DO de abajo lanza excepcion'
+DO $comprueba$
+DECLARE ajenas integer;
+BEGIN
+  SELECT count(*) INTO ajenas FROM idempotency_record
+   WHERE organization_id <> vt_current_org();
+  IF ajenas <> 0 THEN
+    RAISE EXCEPTION 'RLS no aisla idempotency_record: se ven % reservas ajenas', ajenas;
+  END IF;
+END
+$comprueba$;
 
 \echo ''
 \echo '=== (j) EL LADO QUE DEBE PASAR: y puede usar LA MISMA clave ==='

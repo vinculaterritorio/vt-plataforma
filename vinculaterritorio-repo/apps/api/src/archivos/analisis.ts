@@ -5,6 +5,19 @@
  * de tamaño (VT-SEC-FILE-001) pero NINGÚN análisis de contenido: un PDF con
  * carga maliciosa pasa».
  *
+ * ─────────────────────────────────── POR QUÉ VIVE AQUÍ Y NO DENTRO DE UN MÓDULO
+ *
+ * Nació en `modules/needs/` y se movió el 07-09-2026, porque una revisión
+ * adversarial encontró que sólo estaba cableado en UNA de las TRES puertas de
+ * subida: necesidades sí, convenios y financiamiento no. Las tres escriben en la
+ * misma tabla `file_asset` y las tres se descargan igual, así que un ejecutable
+ * declarado como PNG entraba por dos de ellas.
+ *
+ * Dejarlo dentro de un módulo obligaba a los otros dos a importar su interior
+ * —una arista de frontera— así que lo que estaba mal no era sólo el cableado:
+ * era el sitio. Un control que vale para todo el producto no es de nadie en
+ * particular.
+ *
  * ------------------------------------------------------------- LO QUE ESTO ES
  *
  * Dos comprobaciones sobre los BYTES, no sobre lo que diga quien sube:

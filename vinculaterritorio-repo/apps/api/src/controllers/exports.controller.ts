@@ -25,7 +25,7 @@ import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import * as needService from "../modules/needs/need.service";
 import * as challengeService from "../modules/challenges/challenge.service";
-import { exportar, type ColumnaExportada } from "../modules/exports/export.service";
+import { exportar, FILAS_MAXIMAS, type ColumnaExportada } from "../modules/exports/export.service";
 
 const COLUMNAS_NECESIDAD: readonly ColumnaExportada[] = [
   { clave: "id", cabecera: "id" },
@@ -69,7 +69,11 @@ export class ExportsController {
         // Los MISMOS filtros que el listado, y el mismo servicio. Si la
         // exportación consultara por su cuenta podría enseñar lo que el listado
         // esconde, y el permiso separado dejaría de significar nada.
-        leer: (t, c) => needService.listarNecesidades(t, c, { status, q }),
+        // Una fila MÁS que el tope: así se sabe que se pasó sin haber traído el
+        // catálogo entero para descartarlo. Antes se leía todo y luego se
+        // rechazaba, que es el trabajo hecho y tirado.
+        leer: (t, c) =>
+          needService.listarNecesidades(t, c, { status, q, limite: FILAS_MAXIMAS + 1 }),
       }),
     );
     this.servir(res, salida.csv, salida.nombreDeArchivo);
@@ -84,7 +88,7 @@ export class ExportsController {
       exportar(tx, ctx, {
         sujeto: "challenge",
         columnas: COLUMNAS_DESAFIO,
-        leer: (t, c) => challengeService.listarDesafios(t, c),
+        leer: (t, c) => challengeService.listarDesafios(t, c, { limite: FILAS_MAXIMAS + 1 }),
       }),
     );
     this.servir(res, salida.csv, salida.nombreDeArchivo);

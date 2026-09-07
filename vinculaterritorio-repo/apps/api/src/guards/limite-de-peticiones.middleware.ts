@@ -15,7 +15,7 @@
  *     El contador se comparte entre procesos, que es lo único que hace que el
  *     número signifique lo que dice.
  *
- *   · SIN SESIÓN, en `/auth/*` -> se cuenta la IP, EN MEMORIA de este proceso.
+ *   · SIN SESIÓN -> se cuenta la IP, EN MEMORIA de este proceso.
  *     No se guarda en la base, ni en claro ni resumida: `data/privacidad.md`
  *     mantiene la IP fuera de `auth_event` y de `audit_event` a propósito, y un
  *     hash sin clave de una IPv4 se revierte probando cuatro mil millones de
@@ -130,16 +130,25 @@ export class LimiteDePeticionesMiddleware implements NestMiddleware {
       return next();
     }
 
-    // Sin identidad: sólo se cuentan las rutas de autenticación. El resto sin
-    // sesión ya lo rechaza el guard con 401 sin tocar la base.
-    //
-    // `originalUrl` y no `path`: con el middleware montado en forRoutes("*"),
-    // Express recorta `path` respecto al punto de montaje y el prefijo global
-    // desaparece. Medido: la comprobación contra `path` no casaba nunca y el
-    // contador por IP no llegaba a contar ni una.
-    const ruta = req.originalUrl ?? req.url ?? "";
-    if (!ruta.startsWith("/api/v1/auth")) return next();
-
+    /*
+     * Sin identidad se cuenta TODO, no sólo `/auth` — corregido el 07-09-2026.
+     *
+     * La versión anterior sólo contaba las rutas de autenticación, con esta
+     * razón escrita: «el resto sin sesión ya lo rechaza el guard con 401 sin
+     * tocar la base». **Esa razón era falsa.** Antes del guard corre
+     * RequestContextMiddleware, que consulta `vt_session` en cada petición para
+     * resolver la cookie —y además `platform_admin`—, así que una petición con
+     * una cookie inventada SÍ toca la base y no se contaba en ninguna parte.
+     *
+     * Lo encontró una revisión adversarial: cien mil peticiones con
+     * `Cookie: vt_sid=basura` contra `/api/v1/needs` eran cien mil consultas a
+     * la base, cero incrementos en `rate_limit_counter` y cero en el mapa por IP.
+     * El único límite que quedaba era el ancho de banda del atacante.
+     *
+     * Ahora el cubo por IP cubre toda la superficie sin sesión, y el de
+     * `/auth/*` sigue siendo el mismo cubo: quien no ha entrado todavía es, para
+     * este contador, la misma clase de visitante en cualquier ruta.
+     */
     const ip = req.ip ?? req.socket.remoteAddress ?? "desconocida";
     const previo = porIp.get(ip);
     const golpes = previo && previo.ventana === ventana ? previo.golpes + 1 : 1;

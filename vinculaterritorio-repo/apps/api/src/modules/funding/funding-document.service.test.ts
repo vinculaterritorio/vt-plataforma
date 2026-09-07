@@ -21,7 +21,20 @@ import { DomainError, ErrorCodes } from "@vt/contracts";
 import { validarArchivo, MAX_BYTES_DOCUMENTO } from "./funding-document.service";
 
 /** Un buffer del tamaño pedido sin reservarlo byte a byte. */
-const bytes = (n: number) => Buffer.alloc(n, 0x61);
+/**
+ * Un PDF de `n` bytes que EMPIEZA como un PDF de verdad.
+ *
+ * Antes era `Buffer.alloc(n, 0x61)` —diez millones de letras «a»— y bastaba,
+ * porque nadie miraba el contenido. Desde el 07-09-2026 sí se mira
+ * (VT-INT-SEC-001, ahora cableado en las tres puertas de subida), y un archivo
+ * de puras «a» declarado como PDF se rechaza con razón: no es un PDF.
+ *
+ * El relleno no puede llevar «/JavaScript» ni las otras marcas de acción
+ * automática, así que se rellena con un carácter y ya.
+ */
+const CABECERA_PDF = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+const bytes = (n: number) =>
+  Buffer.concat([CABECERA_PDF, Buffer.alloc(Math.max(0, n - CABECERA_PDF.length), 0x61)]);
 
 const pdf = (n: number) => ({
   fileName: "carta.pdf",

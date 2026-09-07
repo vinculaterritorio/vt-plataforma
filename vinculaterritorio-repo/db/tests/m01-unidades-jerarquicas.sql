@@ -108,11 +108,95 @@ ROLLBACK TO j;
 
 \echo ''
 \echo '=== (k) EL LADO QUE DEBE PASAR: cada organizacion ve la suya y solo la suya ==='
-SELECT count(*) AS unidades_que_ve_unach FROM unit;
+-- El bloque COMPARA, no imprime.
+--
+-- La primera version imprimia tres cifras y no las comparaba con nada. Medido el
+-- 07-09-2026 por una revision adversarial: aflojando la politica a USING (true),
+-- las unidades que ve Agricola pasaban de 1 a 10 y la suite seguia en verde. Un
+-- numero en la salida que nadie compara no es una comprobacion: es una nota.
+--
+-- La comparacion es la propiedad misma y no depende de la semilla: bajo RLS no
+-- puede verse NINGUNA fila de otra organizacion.
+DO $comprueba$
+DECLARE ajenas integer; propias integer;
+BEGIN
+  SELECT count(*) INTO ajenas  FROM unit WHERE organization_id <> vt_current_org();
+  SELECT count(*) INTO propias FROM unit WHERE organization_id =  vt_current_org();
+  IF ajenas <> 0 THEN
+    RAISE EXCEPTION 'RLS no aisla unit: se ven % unidades ajenas', ajenas;
+  END IF;
+  -- Y que se vean las propias: un aislamiento perfecto que no deja ver NADA
+  -- pasaria la comprobacion de arriba sin que el producto sirviera.
+  IF propias = 0 THEN
+    RAISE EXCEPTION 'no se ve ninguna unidad propia: esto mide una tabla vacia, no aislamiento';
+  END IF;
+END
+$comprueba$;
 SELECT set_config('vt.organization_id', :'AGRICOLA', true);
-SELECT count(*) AS unidades_que_ve_agricola FROM unit;
-SELECT name AS la_unica_de_agricola FROM unit;
+DO $comprueba$
+DECLARE ajenas integer; propias integer;
+BEGIN
+  SELECT count(*) INTO ajenas  FROM unit WHERE organization_id <> vt_current_org();
+  SELECT count(*) INTO propias FROM unit WHERE organization_id =  vt_current_org();
+  IF ajenas <> 0 THEN
+    RAISE EXCEPTION 'RLS no aisla unit desde el otro tenant: se ven % ajenas', ajenas;
+  END IF;
+  IF propias = 0 THEN
+    RAISE EXCEPTION 'el segundo tenant no ve ninguna unidad propia: el bloque no compara nada';
+  END IF;
+END
+$comprueba$;
 
+\echo ''
+
+\echo ''
+\echo '=== (m) reactivar una hija con el padre apagado ==='
+-- El tenant vuelve a UnACh: el bloque (k) lo dejo en Agricola, y sin esto los
+-- INSERT de abajo fallan por la politica de RLS y NO por el control que se
+-- quiere probar. Medido al escribirlo: el bloque salia rojo con «new row
+-- violates row-level security policy», que es fallar por el motivo equivocado
+-- y se lee igual de verde que fallar por el bueno.
+SELECT set_config('vt.organization_id', :'UNACH', true);
+-- Anadido el 07-09-2026. Una revision adversarial encontro que la regla 4 se
+-- probaba por UN SOLO LADO: desactivar con hija activa y desactivar de abajo
+-- arriba. Nadie probaba reactivar, y por ahi el arbol quedaba con ramas activas
+-- colgando de nodos apagados sin un solo error. Lo arregla la migracion 0045.
+SAVEPOINT m;
+INSERT INTO unit (organization_id, name) VALUES (:'UNACH', 'PRUEBA-FAC-045') RETURNING id AS fac045 \gset
+INSERT INTO unit (organization_id, parent_id, name) VALUES (:'UNACH', :'fac045', 'PRUEBA-DEP-045') RETURNING id AS dep045 \gset
+UPDATE unit SET status = 'inactive' WHERE id = :'dep045';
+UPDATE unit SET status = 'inactive' WHERE id = :'fac045';
+UPDATE unit SET status = 'active' WHERE id = :'dep045';
+\echo '     ^ debe fallar: no cuelga una unidad activa de una desactivada'
+-- Al savepoint, no al principio: sin esto el bloque siguiente hereda la
+-- transaccion abortada y el juez lo reporta como «no fue rechazado por el
+-- motor», que es un fallo inventado encima de uno real.
+ROLLBACK TO m;
+
+\echo ''
+\echo '=== (n) colgar una hija NUEVA de un padre apagado ==='
+SAVEPOINT n;
+INSERT INTO unit (organization_id, name) VALUES (:'UNACH', 'PRUEBA-FAC-N') RETURNING id AS facn \gset
+UPDATE unit SET status = 'inactive' WHERE id = :'facn';
+INSERT INTO unit (organization_id, parent_id, name) VALUES (:'UNACH', :'facn', 'PRUEBA-NUEVA-045');
+\echo '     ^ debe fallar igual: la puerta de entrada estaba abierta tambien'
+ROLLBACK TO n;
+
+\echo ''
+\echo '=== (o) EL LADO QUE DEBE PASAR: se reactiva el padre y luego la hija ==='
+SAVEPOINT o;
+INSERT INTO unit (organization_id, name) VALUES (:'UNACH', 'PRUEBA-FAC-OK') RETURNING id AS facok \gset
+INSERT INTO unit (organization_id, parent_id, name) VALUES (:'UNACH', :'facok', 'PRUEBA-DEP-OK') RETURNING id AS depok \gset
+UPDATE unit SET status = 'inactive' WHERE id = :'depok';
+UPDATE unit SET status = 'inactive' WHERE id = :'facok';
+UPDATE unit SET status = 'active' WHERE id = :'facok';
+UPDATE unit SET status = 'active' WHERE id = :'depok';
+\echo '     ^ debe pasar: de arriba abajo el arbol nunca queda incoherente'
+SELECT count(*) AS reactivadas FROM unit WHERE name LIKE 'PRUEBA-%-OK' AND status = 'active';
+ROLLBACK TO o;
+-- El bloque (l) medía con el tenant de Agricola, que es donde lo dejó (k). Se
+-- devuelve para no cambiar lo que ese bloque comprueba.
+SELECT set_config('vt.organization_id', :'AGRICOLA', true);
 \echo ''
 \echo '=== (l) una unidad no cambia de organizacion ==='
 SAVEPOINT l;

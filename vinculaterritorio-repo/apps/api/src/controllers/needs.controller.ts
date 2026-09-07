@@ -41,6 +41,7 @@ import {
   type AgenteConfigurado,
 } from "../modules/ai";
 import { RequirePolicy } from "../guards/policy.guard";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import {
   marcarOrigen,
   origenesDe,
@@ -88,6 +89,19 @@ export function exigirBaseDeDatos(req: Request): void {
       },
     });
   }
+}
+
+/**
+ * La misma ficha, MENOS el texto original. Es lo que devuelve el listado.
+ *
+ * No es cosmético: `original_text` es lo que escribió una persona de la empresa,
+ * y la exportación en CSV lo excluyó a mano el 06-09 por minimización. Que el
+ * listado sí lo llevara era el mismo dato con dos criterios, y el más laxo
+ * ganaba. Al abrir UNA necesidad sigue estando, que es donde hace falta.
+ */
+export function comoNecesidadDeListado(fila: Fila) {
+  const { originalText: _fuera, ...resto } = comoNecesidad(fila);
+  return resto;
 }
 
 /** Fila de `need` → forma del contrato (OpenAPI §Need). */
@@ -187,19 +201,39 @@ export class NeedsController {
    * el controlador no decide qué es un estado válido, porque esa lista vive
    * junto al CHECK de la tabla y no en la capa HTTP.
    */
+  /**
+   * Con tope y paginado — corrección de seguridad del 07-09-2026.
+   *
+   * Sin `limit`, esto devolvía el catálogo entero y anulaba el permiso separado
+   * de exportación masiva: quien recibía 403 en `/exports/needs.csv` pedía
+   * `/needs` y se llevaba lo mismo, sin tope y sin bitácora. El porqué completo
+   * está en `listado/tope.ts`.
+   *
+   * Y el listado devuelve MENOS que la ficha: `originalText` —el texto crudo que
+   * escribió la empresa— sale sólo al abrir una necesidad concreta. Iba en el
+   * listado sin que nadie lo decidiera, y la exportación en CSV lo había
+   * excluido a mano por minimización: dos criterios distintos para el mismo dato.
+   */
   @Get()
   @RequirePolicy("need.view")
   async listNeeds(
     @Req() req: Request,
     @Query("status") status?: string,
     @Query("q") q?: string,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) =>
-      needService.listarNecesidades(tx, ctx, { status, q }),
+      needService.listarNecesidades(tx, ctx, {
+        status,
+        q,
+        limite: acotarLimite(limit),
+        desplazamiento: acotarDesplazamiento(offset),
+      }),
     );
-    return filas.map(comoNecesidad);
+    return filas.map(comoNecesidadDeListado);
   }
 
   @Post()

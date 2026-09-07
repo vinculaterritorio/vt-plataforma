@@ -22,6 +22,7 @@
  * con otro parámetro. Generalizar aquel repositorio es un cambio en un archivo
  * compartido y no lo decide este módulo.
  */
+import { analizarArchivo } from "../../archivos/analisis";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -104,6 +105,20 @@ export function validarArchivo(entrada: {
   if (content.length > MAX_BYTES_DOCUMENTO) {
     validacion("El archivo supera el máximo de 10 MB. Redúcelo e inténtalo de nuevo.");
   }
+
+  /*
+   * VT-INT-SEC-001: mirar los BYTES, y no lo que diga quien sube.
+   *
+   * Faltaba aquí. El control se escribió el 06-09 y se cableó sólo en la subida
+   * de necesidades; convenios y financiamiento seguían aceptando un ejecutable
+   * declarado como PNG. Lo encontró una revisión adversarial el 07-09, y no era
+   * un descuido menor: las tres puertas escriben en la misma `file_asset` y se
+   * descargan por el mismo camino, así que la que faltaba anulaba a la que
+   * estaba.
+   */
+  const rechazo = analizarArchivo(mimeType, content);
+  if (rechazo) validacion(rechazo.motivo);
+
   return { fileName, mimeType, content };
 }
 

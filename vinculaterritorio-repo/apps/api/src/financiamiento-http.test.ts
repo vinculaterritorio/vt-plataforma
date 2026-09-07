@@ -727,6 +727,22 @@ describe("M13: financiamiento por HTTP", () => {
       return { postulacion, item };
     };
 
+    /**
+     * Un PDF de prueba EMPIEZA como un PDF — desde el 07-09-2026.
+     *
+     * Estos fixtures mandaban texto plano diciendo que era un PDF, y eso pasaba
+     * porque nadie miraba el contenido. Ahora se mira (VT-INT-SEC-001, cableado
+     * en las tres puertas de subida) y un texto que dice ser PDF se rechaza, con
+     * razón. Se le antepone la firma real; el resto del cuerpo sigue siendo el
+     * texto que cada prueba quiera comprobar de vuelta.
+     *
+     * Sólo para `application/pdf`: los demás tipos de esta suite —o no tienen
+     * firma, como el texto, o se mandan precisamente para que los rechacen—.
+     */
+    const CABECERA_PDF = "%PDF-1.7" + String.fromCharCode(10);
+    const comoLlegaAlServidor = (mime: string, texto: string) =>
+      mime === "application/pdf" && texto !== "" ? CABECERA_PDF + texto : texto;
+
     const subir = (
       appId: string,
       itemId: string,
@@ -738,7 +754,9 @@ describe("M13: financiamiento por HTTP", () => {
         body: JSON.stringify({
           fileName: cuerpo.fileName,
           mimeType: cuerpo.mimeType,
-          contentBase64: Buffer.from(cuerpo.texto).toString("base64"),
+          contentBase64: Buffer.from(
+            comoLlegaAlServidor(cuerpo.mimeType, cuerpo.texto),
+          ).toString("base64"),
         }),
       });
 
@@ -764,14 +782,21 @@ describe("M13: financiamiento por HTTP", () => {
         sizeBytes: number;
       };
       expect(meta.fileName).toBe("carta-de-compromiso.pdf");
-      expect(meta.sizeBytes).toBe(25);
+      // Contra lo que se envió, no contra un número escrito a mano: el cuerpo
+      // ahora lleva la firma del PDF delante, y un literal aquí sólo diría en
+      // qué versión del fixture se escribió.
+      expect(meta.sizeBytes).toBe(
+        Buffer.byteLength(comoLlegaAlServidor("application/pdf", "Compromiso de la empresa.")),
+      );
 
       const bytes = await pedir(
         `/funding/applications/${postulacion.id}/items/${item.id}/document`,
         SID_UNACH,
       );
       expect(bytes.status).toBe(200);
-      expect(await bytes.text()).toBe("Compromiso de la empresa.");
+      expect(await bytes.text()).toBe(
+        comoLlegaAlServidor("application/pdf", "Compromiso de la empresa."),
+      );
       expect(bytes.headers.get("content-disposition")).toContain("carta-de-compromiso.pdf");
       expect(
         bytes.headers.get("x-content-type-options"),
@@ -805,7 +830,9 @@ describe("M13: financiamiento por HTTP", () => {
       const sin = items.find((i) => i.id === sinPapel.id)!;
       expect(con.document, "el ítem con documento sale sin él").not.toBeNull();
       expect(con.document!.fileName).toBe("e-rut.pdf");
-      expect(con.document!.sizeBytes).toBe(22);
+      expect(con.document!.sizeBytes).toBe(
+        Buffer.byteLength(comoLlegaAlServidor("application/pdf", "Inicio de actividades.")),
+      );
       expect(sin.document, "un ítem sin documento no puede parecer que lo tiene").toBeNull();
     });
 
@@ -956,7 +983,7 @@ describe("M13: financiamiento por HTTP", () => {
         `/funding/applications/${postulacion.id}/items/${item.id}/document`,
         SID_UNACH,
       );
-      expect(await bytes.text()).toBe("Sólo de UnACh.");
+      expect(await bytes.text()).toBe(comoLlegaAlServidor("application/pdf", "Sólo de UnACh."));
     });
 
     it("un ítem de OTRA postulación de la MISMA organización también es 404", async () => {
@@ -1001,7 +1028,7 @@ describe("M13: financiamiento por HTTP", () => {
         `/funding/applications/${a.postulacion.id}/items/${a.item.id}/document`,
         SID_UNACH,
       );
-      expect(await bytes.text()).toBe("Pertenece a la A.");
+      expect(await bytes.text()).toBe(comoLlegaAlServidor("application/pdf", "Pertenece a la A."));
     });
 
     it("el nombre del archivo NO entra en la auditoría (privacidad.md §2.2)", async () => {

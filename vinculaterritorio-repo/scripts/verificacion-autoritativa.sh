@@ -106,6 +106,11 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # fila por CAMPO y no una columna en `need`: una necesidad la escribe una
 # persona y luego la IA sugiere su descripción, así que la fila es mixta y el
 # requisito pregunta por el dato, no por el registro.
+#
+# Sigue en 65 el 07-09-2026: las migraciones 0045 y 0046 corrigen invariantes de
+# la 0038 y la 0039 —una unidad activa no cuelga de una desactivada, y un puesto
+# se traspasa una vez POR VEZ y no una vez en la vida— sin crear tablas nuevas.
+# Un trigger, un indice parcial y una columna.
 TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-65}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 

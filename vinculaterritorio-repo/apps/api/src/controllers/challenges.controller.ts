@@ -33,12 +33,13 @@
  * rol, porque en este mismo corpus María tiene dos membresías activas en UnACh
  * con roles distintos: una regla de rol la esquivaría cambiando de contexto.
  */
-import { Controller, Get, Post, Patch, Delete, Body, Param, Req, HttpCode } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, HttpCode } from "@nestjs/common";
 import { Request } from "express";
 import type { ChallengeDraftInput } from "@vt/contracts";
 import * as challengeService from "../modules/challenges/challenge.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { RequirePolicy } from "../guards/policy.guard";
 
 type Fila = Record<string, unknown>;
@@ -107,12 +108,22 @@ export class ChallengesController {
     return comoDesafio(fila);
   }
 
+  /** Con tope y paginado, por lo mismo que `/needs`. Ver `listado/tope.ts`. */
   @Get()
   @RequirePolicy("challenge.view")
-  async listChallenges(@Req() req: Request) {
+  async listChallenges(
+    @Req() req: Request,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
+  ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) => challengeService.listarDesafios(tx, ctx));
+    const filas = await enTransaccion((tx) =>
+      challengeService.listarDesafios(tx, ctx, {
+        limite: acotarLimite(limit),
+        desplazamiento: acotarDesplazamiento(offset),
+      }),
+    );
     return filas.map(comoDesafio);
   }
 

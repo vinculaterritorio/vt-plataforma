@@ -123,6 +123,39 @@ VALUES (:'AGRICOLA', :'m_saliente', :'m_sucesora', 'gestor_regional', 'colada', 
 ROLLBACK TO j;
 
 \echo ''
+\echo '=== (l) EL LADO QUE DEBE PASAR: quien vuelve se puede volver a sustituir ==='
+-- Anadido el 07-09-2026 tras una revision adversarial. La 0039 tenia
+-- UNIQUE (outgoing_membership_id) con esta premisa escrita al lado: «un puesto
+-- se traspasa UNA vez; la siguiente sustitucion es la de la membresia del
+-- sucesor, que es otra fila». Era falsa: el servicio REACTIVA la fila del
+-- sucesor en vez de crear otra, asi que la misma membresia volvia a ser un
+-- puesto ocupado con el id ya gastado, y la segunda sustitucion daba 500 en un
+-- P0. Lo arregla la 0046: una sustitucion VIVA por saliente, no una en la vida.
+-- El traspaso vivo lo dejo el bloque (f), que no hace ROLLBACK: es el estado
+-- real tras una sustitucion. Aqui se prueba lo que pasa cuando la persona VUELVE.
+SAVEPOINT l;
+UPDATE membership SET status = 'revoked' WHERE id = :'m_saliente';
+-- La persona vuelve: el trigger de la 0046 cierra el traspaso anterior.
+UPDATE membership SET status = 'active' WHERE id = :'m_saliente';
+INSERT INTO membership_substitution
+  (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
+VALUES (:'UNACH', :'m_saliente', :'m_sucesora', 'gestor_regional', 'segunda salida', :'MARIA');
+\echo '     ^ debe pasar: el traspaso anterior quedo cerrado al volver'
+SELECT count(*) AS vivas FROM membership_substitution
+ WHERE outgoing_membership_id = :'m_saliente' AND vigente;
+ROLLBACK TO l;
+
+\echo ''
+\echo '=== (m) y DOS traspasos vivos del mismo puesto siguen sin poder existir ==='
+-- El de (f) sigue vivo y la persona NO ha vuelto: un segundo traspaso a la vez.
+SAVEPOINT m;
+INSERT INTO membership_substitution
+  (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
+VALUES (:'UNACH', :'m_saliente', :'m_sucesora', 'gestor_regional', 'dos a la vez', :'MARIA');
+\echo '     ^ debe fallar: es lo que la 0039 queria impedir, y lo sigue impidiendo'
+ROLLBACK TO m;
+
+\echo ''
 \echo '=== (k) EL LADO QUE DEBE PASAR: la otra organizacion no ve la nuestra ==='
 SELECT count(*) AS ve_unach FROM membership_substitution;
 SELECT set_config('vt.organization_id', :'AGRICOLA', true);

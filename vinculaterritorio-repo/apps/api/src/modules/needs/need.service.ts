@@ -8,6 +8,7 @@
  *  - original_text y visibility no se tocan por guardado ordinario (VT-AI-01-001, VT-SEC-VIS-001).
  *  - audit_event.detail: solo IDs/códigos — nunca texto libre (data/privacidad.md §2.2).
  */
+import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -191,7 +192,11 @@ const ESTADOS_DE_NECESIDAD = ["draft", "structured", "converted", "archived"] as
 export interface FiltrosDeListado {
   status?: string | undefined;
   q?: string | undefined;
+  /** Cuántas filas como mucho. Ver TOPE_DEL_LISTADO. */
+  limite?: number | undefined;
+  desplazamiento?: number | undefined;
 }
+
 
 /**
  * Listado del tenant, con filtros opcionales.
@@ -232,8 +237,23 @@ export const listarNecesidades = async (
   }
 
   const donde = condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "";
+
+  // El tope va en la CONSULTA, no en un slice después: traer diez mil filas para
+  // devolver doscientas es el mismo trabajo para la base y el mismo tiempo para
+  // quien espera. Y el orden es estable —`updated_at` puede repetirse, `id` no—
+  // porque sin desempate una página puede repetir o saltarse filas.
+  params.push(filtros.limite ?? TOPE_DEL_LISTADO);
+  const limite = `$${params.length}`;
+  params.push(filtros.desplazamiento ?? 0);
+  const desplazamiento = `$${params.length}`;
+
   return withTenantContext(tx, ctx, async (t) =>
-    rows(await t.query(`SELECT * FROM need${donde} ORDER BY updated_at DESC`, params)),
+    rows(
+      await t.query(
+        `SELECT * FROM need${donde} ORDER BY updated_at DESC, id DESC LIMIT ${limite} OFFSET ${desplazamiento}`,
+        params,
+      ),
+    ),
   );
 };
 

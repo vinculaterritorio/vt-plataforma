@@ -9,6 +9,7 @@
  * (VT-SEC-VIS-001)», ese futuro es la migración 0036 y la mitad de abajo de este
  * archivo.
  */
+import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type ChallengeDraftInput } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -61,8 +62,25 @@ export const crearDesafio = async (tx: Tx, ctx: RequestContext, input: Challenge
     return challenge;
   });
 
-export const listarDesafios = async (tx: Tx, ctx: RequestContext): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) => rows(await t.query(`SELECT * FROM challenge ORDER BY created_at DESC`, [])));
+/**
+ * Listado con tope — corrección de seguridad del 07-09-2026, la misma que en
+ * `need.service.ts`: sin LIMIT, este listado entregaba el catálogo entero y
+ * anulaba el permiso separado de exportación masiva. El porqué completo está
+ * escrito allí, junto a TOPE_DEL_LISTADO.
+ */
+export const listarDesafios = async (
+  tx: Tx,
+  ctx: RequestContext,
+  opciones: { limite?: number; desplazamiento?: number } = {},
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) =>
+    rows(
+      await t.query(
+        `SELECT * FROM challenge ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`,
+        [opciones.limite ?? TOPE_DEL_LISTADO, opciones.desplazamiento ?? 0],
+      ),
+    ),
+  );
 
 export const obtenerDesafio = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {

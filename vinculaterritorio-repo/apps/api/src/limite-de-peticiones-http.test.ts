@@ -161,12 +161,38 @@ describe("VT-INT-API-002 · límite de peticiones", () => {
     expect((await pedir("/needs")).status).toBe(200);
   });
 
-  it("una petición sin sesión y fuera de /auth no gasta cupo de nadie", async () => {
-    // La rechaza el guard con 401 antes de tocar la base. Contarla dejaría que
-    // cualquiera consumiera el cupo de una identidad que ni siquiera nombra.
+  it("una petición sin sesión no gasta el cupo de NINGUNA identidad", async () => {
+    // No se cuenta contra una identidad —no la hay—: contarla dejaría que
+    // cualquiera consumiera el cupo de alguien que ni siquiera nombra. Se cuenta
+    // contra la IP, y eso lo prueba el caso de abajo.
     const antes = (await filasEnLaTabla()).n;
     expect((await pedir("/needs", false)).status).toBe(401);
     expect((await filasEnLaTabla()).n).toBe(antes);
+  });
+
+  it("pero SÍ se cuenta por IP, y fuera de /auth también", async () => {
+    /*
+     * Corrección del 07-09-2026. La versión anterior sólo contaba `/auth/*`, con
+     * esta razón escrita: «el resto sin sesión ya lo rechaza el guard con 401 sin
+     * tocar la base». Era falsa: antes del guard corre el middleware de contexto,
+     * que consulta `vt_session` en cada petición. Cien mil peticiones con una
+     * cookie inventada eran cien mil consultas y cero incrementos en ningún
+     * contador.
+     */
+    reiniciarContadorPorIp();
+
+    let ultima = 0;
+    for (let i = 0; i < LIMITE_POR_IP + 1; i++) {
+      ultima = (await pedir("/needs", false)).status;
+    }
+    expect(ultima).toBe(429);
+
+    // Y sigue sin gastar el cupo de nadie en la tabla: la IP no se guarda.
+    const filas = await migrador.query(
+      `SELECT count(*)::text AS n FROM rate_limit_counter WHERE subject = $1`,
+      [MARIA_VT_IDENTITY],
+    );
+    expect((filas.rows[0] as { n: string }).n).toBe("0");
   });
 
   it("las rutas de autenticacion se limitan por IP, sin sesion y sin base", async () => {

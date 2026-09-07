@@ -45,7 +45,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
-import { analizarArchivo } from "../modules/needs/analisis-de-archivo";
+import { analizarArchivo } from "../archivos/analisis";
 import { domainCtx } from "./support";
 import { isUuid } from "../db/membership.repository";
 import { registrarEvento } from "../modules/audit/audit.service";

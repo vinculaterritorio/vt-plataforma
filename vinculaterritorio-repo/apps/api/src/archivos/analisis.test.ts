@@ -6,7 +6,7 @@
  * alguien apaga a la semana.
  */
 import { describe, it, expect } from "vitest";
-import { analizarArchivo } from "./analisis-de-archivo";
+import { analizarArchivo } from "./analisis";
 
 /** Cabeceras reales, escritas por código para no depender de escapes. */
 const PDF = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a]);
@@ -58,6 +58,56 @@ describe("VT-INT-SEC-001 · el tipo declarado tiene que coincidir con los bytes"
     expect(rechazo?.motivo).not.toMatch(/0x|MZ|ELF|firma|byte/i);
     // Pero sí dice qué hacer.
     expect(rechazo?.motivo).toMatch(/vuelve a exportarlo|sube el documento/i);
+  });
+});
+
+/**
+ * Las TRES puertas, no una — corrección del 07-09-2026.
+ *
+ * Una revisión adversarial encontró que el control estaba escrito y cableado
+ * sólo en la subida de necesidades. Convenios y financiamiento validaban nombre,
+ * mime y tamaño, y no miraban un byte. Esta prueba no mira los bytes: mira que
+ * las tres puertas LLAMEN al que los mira, porque eso es lo que faltaba.
+ */
+describe("VT-INT-SEC-001 · las tres puertas de subida llaman al análisis", () => {
+  const EXE_COMO_PNG = Buffer.from([0x4d, 0x5a, 0x90, 0x00]);
+
+  it("necesidades lo rechaza", async () => {
+    const { analizarArchivo: analiza } = await import("./analisis");
+    expect(analiza("image/png", EXE_COMO_PNG)).not.toBeNull();
+  });
+
+  it("convenios lo rechaza", async () => {
+    const papeles = await import("../modules/agreements/agreement-document.service");
+    expect(() =>
+      papeles.validarArchivo({ fileName: "anexo.png", mimeType: "image/png", content: EXE_COMO_PNG }),
+    ).toThrow();
+  });
+
+  it("financiamiento lo rechaza", async () => {
+    const papeles = await import("../modules/funding/funding-document.service");
+    expect(() =>
+      papeles.validarArchivo({ fileName: "bases.png", mimeType: "image/png", content: EXE_COMO_PNG }),
+    ).toThrow();
+  });
+
+  it("EL LADO QUE DEBE PASAR: un PNG de verdad entra por las tres", async () => {
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from("relleno", "utf8"),
+    ]);
+    const { analizarArchivo: analiza } = await import("./analisis");
+    expect(analiza("image/png", png)).toBeNull();
+
+    const convenios = await import("../modules/agreements/agreement-document.service");
+    expect(() =>
+      convenios.validarArchivo({ fileName: "a.png", mimeType: "image/png", content: png }),
+    ).not.toThrow();
+
+    const fondos = await import("../modules/funding/funding-document.service");
+    expect(() =>
+      fondos.validarArchivo({ fileName: "b.png", mimeType: "image/png", content: png }),
+    ).not.toThrow();
   });
 });
 

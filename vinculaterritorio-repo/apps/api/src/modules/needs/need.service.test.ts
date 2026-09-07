@@ -7,6 +7,7 @@
  *  T4 convertir dos veces → VT_NEED_ALREADY_CONVERTED (S-007)
  *  T5 el guardado ordinario jamás toca original_text ni visibility (S-005)
  */
+import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import { describe, it, expect } from "vitest";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError } from "@vt/contracts";
@@ -281,13 +282,22 @@ describe("T10: el borrador convertido no se edita", () => {
 describe("listarNecesidades — filtros", () => {
   const filas = () => [needRow()];
 
-  it("T6a: sin filtros no añade condiciones al WHERE", async () => {
+  it("T6a: sin filtros no añade condiciones al WHERE, pero SÍ tope", async () => {
     const tx = fakeTx((sql) => (sql.includes("FROM need") ? filas() : []));
     await listarNecesidades(tx, ctx);
     const sel = tx.calls.find((c) => c.sql.includes("FROM need"))!;
     expect(sel.sql).not.toContain("status =");
     expect(sel.sql).not.toContain("ILIKE");
-    expect(sel.params).toEqual([]);
+
+    /*
+     * Los dos parámetros que quedan son el tope y el desplazamiento, y están
+     * desde el 07-09-2026: sin ellos este listado devolvía el catálogo entero y
+     * anulaba el permiso separado de exportación masiva. Que estén SIEMPRE, aun
+     * sin filtros, es la mitad que importa: un listado sin LIMIT no depende de si
+     * alguien filtró.
+     */
+    expect(sel.sql).toContain("LIMIT");
+    expect(sel.params).toEqual([TOPE_DEL_LISTADO, 0]);
   });
 
   it("T6b: status válido filtra y viaja como parámetro", async () => {
