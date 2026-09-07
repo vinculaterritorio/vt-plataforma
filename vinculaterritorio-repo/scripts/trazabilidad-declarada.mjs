@@ -133,12 +133,6 @@ export const SIN_CITAR = [
       "«Despliegues repetibles, trazables y suficientemente automatizados». Repetible SI lo es la construccion: la base se levanta desde cero con migraciones numeradas en cada corrida de la puerta, y el workflow ya esta donde GitHub lo lee. Lo que no existe es el despliegue en si.",
   },
   {
-    id: "VT-NFR-DEP-003",
-    estado: "no está",
-    motivo:
-      "«Rollback o roll-forward seguro». Las migraciones no traen vuelta atras, y con datos vivos la vuelta atras de un esquema casi nunca es segura: la estrategia realista es roll-forward, y no esta escrita como decision en ninguna parte.",
-  },
-  {
     id: "VT-NFR-I18N-001",
     estado: "no está",
     motivo:

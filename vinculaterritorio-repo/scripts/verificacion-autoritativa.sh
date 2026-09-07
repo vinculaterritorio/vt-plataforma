@@ -360,6 +360,7 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   ANTES_DE_LA_SUITE=$(huella)
   paso "fronteras (ADR-001)"          node scripts/check-boundaries.mjs
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
+  paso "migraciones selladas"         node scripts/check-migraciones-selladas.mjs
   paso "trazabilidad de la linea base" node scripts/check-trazabilidad.mjs
   # VT-SEC-VULN-001 (P0): «no liberar V1.0 con vulnerabilidades críticas
   # conocidas que afecten seguridad o datos». El día que se añadió, la respuesta

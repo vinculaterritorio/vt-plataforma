@@ -3025,3 +3025,78 @@ mal escrita en un despliegue convertiría el umbral en cero y el control en
 cero**, y hay una prueba que lo fija con cuatro formas de escribirlo mal.
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, trigésimo segunda parte — el esquema sólo avanza, y las migraciones se sellan
+
+`VT-NFR-DEP-003` pide «rollback o roll-forward seguro». No había ninguno de los
+dos escrito como decisión: las migraciones no traen vuelta atrás y eso estaba así
+por costumbre, no por haberlo decidido. La costumbre acertaba; lo que faltaba era
+decirlo y **sostenerlo con un control**.
+
+    266 citados · 101 declaradas · 0 sin trazar · P0: 122/156
+
+## El agujero que apareció al escribirlo
+
+La puerta reconstruye la base **desde cero** en cada corrida. Es una fortaleza, y
+esconde esto: **si alguien edita `0012_proyectos.sql`, la puerta sigue en
+verde**. Claro que sí —la base nueva sale con el contenido nuevo—.
+
+Lo que no sale igual es **cualquier base que ya tuviera aplicada la versión
+vieja**: la del desarrollador, la de preproducción y, el día que exista, la de
+producción. El esquema de dos entornos diverge en silencio y nadie tiene forma de
+notarlo hasta que una consulta falla en uno y no en el otro.
+
+## La decisión, con su control
+
+**ADR-072.** El esquema sólo avanza: lo que corrige una migración es otra
+migración. Y una migración, una vez en el repositorio, **no se reescribe** — lo
+impone un paso nuevo de la puerta, `check-migraciones-selladas.mjs`, con el sello
+de las 38 en `db/migrations/SELLOS.txt`.
+
+Añadir una migración pasa a tener dos gestos:
+
+    git add db/migrations/00NN_lo_que_sea.sql
+    node scripts/check-migraciones-selladas.mjs --sellar
+
+Olvidarlo no rompe nada en silencio: la puerta lo dice, y dice cómo.
+
+## Por qué no hay `down`
+
+Una vuelta atrás de esquema con datos vivos casi nunca es segura, y el caso
+típico se explica solo: la migración añadió una columna `NOT NULL` y se llenó con
+datos reales. El `down` la borra. Los datos no vuelven —ni siquiera están en otro
+sitio—, así que **«deshacer» es en realidad «perder»**, y el nombre esconde
+exactamente lo que hay que decidir a conciencia.
+
+Escribir `down` que nunca se ejecutan es peor que no tenerlos: dan la sensación
+de que existe una salida, y esa sensación se cobra en el peor momento posible,
+que es cuando algo ya se rompió.
+
+## El sello se calcula con `git ls-files -s`
+
+Es la misma lección que el congelado de la aceptación en la fábrica, y aquí es un
+caso vivo: los archivos de este repositorio están en **CRLF en el árbol de
+trabajo y en LF en el índice**. Un hash del disco no coincide entre Windows y
+Linux, así que sellar el disco pondría la puerta roja en todos los PR legítimos
+—y, peor, enseñaría a ignorar ese paso—.
+
+## Sabotaje
+
+    editar una migración ya sellada  -> rojo, nombrándola y diciendo qué hacer
+    borrar una migración sellada     -> rojo, nombrándola
+    restaurado                       -> 38 selladas y sin cambios
+
+## Lo que NO resuelve, escrito en el ADR
+
+- **No hay despliegue todavía**: la estrategia está probada contra la puerta, no
+  contra un incidente.
+- **Una migración destructiva sigue siendo destructiva.** El sello impide
+  reescribirla, no impide escribirla; contra eso está la revisión.
+- **El control mira el repositorio, no las bases**: no sabe qué migraciones tiene
+  aplicadas cada entorno. Saberlo exige una tabla de migraciones aplicadas, que
+  hoy no existe —las aplica un guion con un glob— y es el siguiente paso natural
+  el día que haya más de un entorno vivo.
+
+Puerta entera en verde, código de salida real 0.
