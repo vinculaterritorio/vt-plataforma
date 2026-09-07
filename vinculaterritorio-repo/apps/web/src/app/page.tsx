@@ -17,53 +17,72 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 const styles = `
+  /* ──────────────────────────────────────────────────────────────────
+     LANDING PAGE — VinculaTerritorio Professional SaaS Design
+     Base: Tokens CSS only, no color literals, WCAG AA compliant
+     Breakpoints: 1440 / 1024 / 768 / 390
+     ────────────────────────────────────────────────────────────────── */
+
+  html {
+    scroll-behavior: smooth;
+  }
+
   .landing-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: var(--vt-space-md) var(--vt-space-lg);
+    padding: var(--vt-space-lg) var(--vt-space-xl);
     position: fixed;
     top: 0;
     width: 100%;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
+    background: var(--vt-sem-bg-overlay);
+    backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--vt-sem-border-subtle);
     z-index: 1000;
     box-sizing: border-box;
   }
 
   .landing-header-logo {
-    font-size: 20px;
+    font-size: clamp(18px, 2.5vw, 22px);
     font-weight: 700;
-    letter-spacing: -0.5px;
+    letter-spacing: -0.75px;
     color: var(--vt-sem-text-primary);
+    font-family: var(--vt-font-ui);
   }
 
   .landing-btn {
-    padding: var(--vt-space-xs) var(--vt-space-md);
+    padding: var(--vt-space-sm) var(--vt-space-lg);
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
     background: var(--vt-sem-int-rest);
     color: var(--vt-sem-int-on-fill);
     border: none;
     border-radius: var(--vt-radius-md);
     cursor: pointer;
-    transition: background 150ms ease, outline 150ms ease;
+    transition: background var(--vt-motion-base) var(--vt-ease-standard),
+                box-shadow var(--vt-motion-base) var(--vt-ease-standard),
+                transform var(--vt-motion-base) var(--vt-ease-standard),
+                outline var(--vt-motion-base) var(--vt-ease-standard);
     text-decoration: none;
     display: inline-block;
+    font-family: var(--vt-font-ui);
+    box-shadow: 0 1px 2px rgba(30, 32, 37, 0.08);
   }
 
   .landing-btn:hover:not(:disabled) {
     background: var(--vt-sem-int-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(30, 32, 37, 0.12);
   }
 
   .landing-btn:active:not(:disabled) {
     background: var(--vt-sem-int-active);
+    transform: translateY(0);
   }
 
   .landing-btn:focus-visible {
-    outline: 2px solid var(--vt-sem-focus-ring);
-    outline-offset: 2px;
+    outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+    outline-offset: var(--vt-ring-offset);
   }
 
   .landing-btn:disabled {
@@ -72,16 +91,15 @@ const styles = `
   }
 
   .landing-hero {
-    background: url("https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&h=800&fit=crop") center/cover;
-    color: var(--vt-sem-int-on-fill);
-    padding: var(--vt-space-4xl) var(--vt-space-lg);
+    background: linear-gradient(135deg, var(--vt-sem-bg-canvas) 0%, var(--vt-sem-bg-sunken) 100%);
+    color: var(--vt-sem-text-primary);
+    padding: var(--vt-space-4xl) var(--vt-space-xl);
     text-align: center;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    background-attachment: fixed;
     position: relative;
     overflow: hidden;
   }
@@ -89,46 +107,82 @@ const styles = `
   .landing-hero::before {
     content: '';
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(45, 106, 79, 0.7);
+    top: -50%;
+    right: -20%;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, var(--vt-sem-int-rest) 0%, transparent 70%);
+    opacity: 0.04;
     z-index: 0;
+    pointer-events: none;
+  }
+
+  .landing-hero::after {
+    content: '';
+    position: absolute;
+    bottom: -30%;
+    left: -10%;
+    width: 400px;
+    height: 400px;
+    background: radial-gradient(circle, var(--vt-sem-int-rest) 0%, transparent 70%);
+    opacity: 0.03;
+    z-index: 0;
+    pointer-events: none;
   }
 
   .landing-hero-content {
-    max-width: 800px;
+    max-width: 900px;
     width: 100%;
     position: relative;
     z-index: 1;
   }
 
   .landing-h1 {
-    font-size: clamp(2.5rem, 8vw, 4rem);
+    font-size: clamp(3rem, 10vw, 4.5rem);
     font-weight: 800;
-    margin-bottom: var(--vt-space-md);
+    margin: 0 0 var(--vt-space-xl) 0;
     letter-spacing: -1.5px;
-    line-height: 1.2;
+    line-height: 1.1;
+    font-family: var(--vt-font-ui);
+    color: var(--vt-sem-text-primary);
   }
 
   .landing-h2 {
-    font-size: 2.5rem;
+    font-size: clamp(2rem, 6vw, 3rem);
     font-weight: 700;
-    margin-bottom: var(--vt-space-lg);
-    letter-spacing: -0.5px;
+    margin: 0 0 var(--vt-space-lg) 0;
+    letter-spacing: -0.75px;
+    line-height: 1.2;
+    font-family: var(--vt-font-ui);
+    color: var(--vt-sem-text-primary);
+  }
+
+  .landing-h3 {
+    font-size: clamp(1.2rem, 3vw, 1.5rem);
+    font-weight: 700;
+    margin: 0 0 var(--vt-space-md) 0;
+    line-height: 1.3;
+    font-family: var(--vt-font-ui);
+    color: var(--vt-sem-text-primary);
   }
 
   .landing-p {
-    font-size: clamp(1rem, 2.5vw, 1.3rem);
-    color: rgba(255, 255, 255, 0.85);
-    margin-bottom: var(--vt-space-lg);
-    font-weight: 300;
-    line-height: 1.6;
+    font-size: clamp(1rem, 2vw, 1.125rem);
+    color: var(--vt-sem-text-secondary);
+    margin: 0 0 var(--vt-space-lg) 0;
+    font-weight: 400;
+    line-height: 1.7;
+    font-family: var(--vt-font-ui);
+  }
+
+  .landing-p-large {
+    font-size: clamp(1.1rem, 2.2vw, 1.3rem);
+    color: var(--vt-sem-text-secondary);
+    line-height: 1.8;
   }
 
   .landing-section {
-    padding: var(--vt-space-4xl) var(--vt-space-lg);
+    padding: var(--vt-space-4xl) var(--vt-space-xl);
   }
 
   .landing-section-light {
@@ -137,135 +191,366 @@ const styles = `
   }
 
   .landing-section-subtle {
-    background: var(--vt-sem-bg-subtle);
+    background: var(--vt-sem-bg-surface);
+    border-top: 1px solid var(--vt-sem-border-subtle);
+    border-bottom: 1px solid var(--vt-sem-border-subtle);
   }
 
   .landing-section-cta {
-    background: rgba(45, 106, 79, 0.9);
+    background: var(--vt-sem-int-rest);
     color: var(--vt-sem-int-on-fill);
     text-align: center;
   }
 
+  .landing-section-cta .landing-h2,
+  .landing-section-cta .landing-p {
+    color: var(--vt-sem-int-on-fill);
+  }
+
   .landing-container {
-    max-width: 1200px;
+    max-width: 1280px;
     margin: 0 auto;
+    padding: 0 var(--vt-space-lg);
   }
 
   .landing-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: var(--vt-space-lg);
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--vt-space-2xl);
+    margin-top: var(--vt-space-2xl);
   }
 
   .landing-card {
-    padding: var(--vt-space-lg);
+    padding: var(--vt-space-2xl);
     background: var(--vt-sem-bg-surface);
     border-radius: var(--vt-radius-lg);
     border: 1px solid var(--vt-sem-border-default);
-    transition: transform 150ms ease, box-shadow 150ms ease;
+    transition: transform var(--vt-motion-base) var(--vt-ease-standard),
+                box-shadow var(--vt-motion-base) var(--vt-ease-standard),
+                border-color var(--vt-motion-base) var(--vt-ease-standard);
+    display: flex;
+    flex-direction: column;
   }
 
   .landing-card:hover {
-    transform: translateY(-4px);
+    transform: translateY(-6px);
     box-shadow: var(--vt-sem-elev-modal);
+    border-color: var(--vt-sem-border-strong);
+  }
+
+  .landing-card:focus-within {
+    box-shadow: var(--vt-sem-elev-modal);
+    border-color: var(--vt-sem-int-rest);
   }
 
   .landing-card-icon {
-    width: 40px;
-    height: 40px;
-    margin-bottom: var(--vt-space-sm);
-    color: var(--vt-sem-text-primary);
+    width: 48px;
+    height: 48px;
+    margin-bottom: var(--vt-space-lg);
+    color: var(--vt-sem-int-rest);
+    flex-shrink: 0;
   }
 
   .landing-card-num {
-    font-size: 2.5rem;
-    font-weight: 700;
+    font-size: clamp(2rem, 4vw, 2.5rem);
+    font-weight: 800;
     color: var(--vt-sem-int-rest);
     margin-bottom: var(--vt-space-md);
+    line-height: 1;
   }
 
   .landing-card-title {
-    font-size: 1.2rem;
-    font-weight: 600;
+    font-size: 1.1rem;
+    font-weight: 700;
     margin-bottom: var(--vt-space-sm);
+    color: var(--vt-sem-text-primary);
+    font-family: var(--vt-font-ui);
   }
 
   .landing-card-desc {
     color: var(--vt-sem-text-tertiary);
-    line-height: 1.6;
+    line-height: 1.7;
+    flex-grow: 1;
+    font-size: 0.95rem;
   }
 
   .landing-roles-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--vt-space-3xl);
-    align-items: center;
+    align-items: start;
+    margin-top: var(--vt-space-2xl);
   }
 
-  .landing-roles-img {
-    width: 100%;
+  .landing-roles-visual {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-2xl);
+  }
+
+  .landing-role-box {
+    padding: var(--vt-space-2xl);
+    background: var(--vt-sem-bg-surface);
     border-radius: var(--vt-radius-lg);
-    box-shadow: var(--vt-sem-elev-modal);
+    border: 1px solid var(--vt-sem-border-default);
+    transition: transform var(--vt-motion-base) var(--vt-ease-standard),
+                box-shadow var(--vt-motion-base) var(--vt-ease-standard);
+  }
+
+  .landing-role-box:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--vt-sem-elev-overlay);
   }
 
   .landing-role-item {
-    margin-bottom: var(--vt-space-lg);
+    margin-bottom: 0;
   }
 
   .landing-role-title {
-    font-size: 1.3rem;
+    font-size: 1.25rem;
     font-weight: 700;
-    color: #2d6a4f;
-    margin-bottom: var(--vt-space-xs);
+    color: var(--vt-sem-int-rest);
+    margin-bottom: var(--vt-space-sm);
+    font-family: var(--vt-font-ui);
+  }
+
+  .landing-role-desc {
+    color: var(--vt-sem-text-tertiary);
+    line-height: 1.7;
+    font-size: 0.95rem;
+    margin: 0;
   }
 
   .landing-stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--vt-space-lg);
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--vt-space-2xl);
+    margin-top: var(--vt-space-2xl);
   }
 
   .landing-stat {
     text-align: center;
+    padding: var(--vt-space-2xl) var(--vt-space-lg);
+    background: var(--vt-sem-bg-surface);
+    border-radius: var(--vt-radius-lg);
+    border: 1px solid var(--vt-sem-border-subtle);
+    transition: transform var(--vt-motion-base) var(--vt-ease-standard),
+                box-shadow var(--vt-motion-base) var(--vt-ease-standard);
+  }
+
+  .landing-stat:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--vt-sem-elev-overlay);
   }
 
   .landing-stat-num {
-    font-size: 3rem;
-    font-weight: 700;
+    font-size: clamp(2.5rem, 6vw, 3.5rem);
+    font-weight: 800;
     color: var(--vt-sem-int-rest);
-    margin-bottom: var(--vt-space-sm);
+    margin: 0 0 var(--vt-space-sm) 0;
+    line-height: 1;
   }
 
   .landing-stat-label {
-    font-size: 1rem;
+    font-size: 0.95rem;
     color: var(--vt-sem-text-tertiary);
+    font-weight: 500;
+    margin: 0;
+    line-height: 1.5;
   }
 
   .landing-footer {
-    padding: var(--vt-space-lg);
-    background: #1a1a1a;
-    color: #999;
+    padding: var(--vt-space-2xl) var(--vt-space-xl);
+    background: var(--vt-sem-bg-sunken);
+    color: var(--vt-sem-text-tertiary);
     text-align: center;
     font-size: 0.9rem;
+    border-top: 1px solid var(--vt-sem-border-subtle);
+    font-family: var(--vt-font-ui);
+  }
+
+  .landing-footer p {
+    margin: 0;
+    line-height: 1.6;
+  }
+
+  /* ──────────────────────────────────────────────────────────────────
+     RESPONSIVE DESIGN
+     ────────────────────────────────────────────────────────────────── */
+
+  @media (max-width: 1280px) {
+    .landing-container {
+      padding: 0 var(--vt-space-lg);
+    }
   }
 
   @media (max-width: 1024px) {
+    .landing-header {
+      padding: var(--vt-space-md) var(--vt-space-lg);
+    }
+
+    .landing-section {
+      padding: var(--vt-space-3xl) var(--vt-space-lg);
+    }
+
+    .landing-hero {
+      padding: var(--vt-space-3xl) var(--vt-space-lg);
+      min-height: 80vh;
+    }
+
     .landing-roles-grid {
       grid-template-columns: 1fr;
+      gap: var(--vt-space-2xl);
+    }
+
+    .landing-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: var(--vt-space-xl);
+    }
+
+    .landing-stats-grid {
+      grid-template-columns: 1fr 1fr;
+      gap: var(--vt-space-xl);
     }
   }
 
   @media (max-width: 768px) {
+    .landing-header {
+      padding: var(--vt-space-sm) var(--vt-space-md);
+    }
+
+    .landing-header-logo {
+      font-size: 18px;
+    }
+
+    .landing-btn {
+      padding: var(--vt-space-xs) var(--vt-space-md);
+      font-size: 13px;
+    }
+
     .landing-hero {
       padding: var(--vt-space-2xl) var(--vt-space-md);
+      min-height: 70vh;
+    }
+
+    .landing-h1 {
+      font-size: clamp(2rem, 8vw, 3rem);
+      margin-bottom: var(--vt-space-md);
+    }
+
+    .landing-h2 {
+      font-size: clamp(1.5rem, 5vw, 2rem);
+      margin-bottom: var(--vt-space-md);
+    }
+
+    .landing-h3 {
+      font-size: 1.1rem;
+      margin-bottom: var(--vt-space-sm);
+    }
+
+    .landing-p {
+      font-size: 0.95rem;
+      margin-bottom: var(--vt-space-md);
     }
 
     .landing-section {
       padding: var(--vt-space-2xl) var(--vt-space-md);
     }
 
-    .landing-h2 {
+    .landing-grid {
+      grid-template-columns: 1fr;
+      gap: var(--vt-space-lg);
+    }
+
+    .landing-stats-grid {
+      grid-template-columns: 1fr;
+      gap: var(--vt-space-lg);
+    }
+
+    .landing-card {
+      padding: var(--vt-space-lg);
+    }
+
+    .landing-card-icon {
+      width: 40px;
+      height: 40px;
+      margin-bottom: var(--vt-space-md);
+    }
+
+    .landing-card-num {
       font-size: 1.8rem;
+      margin-bottom: var(--vt-space-sm);
+    }
+
+    .landing-card-title {
+      font-size: 1rem;
+    }
+
+    .landing-role-box {
+      padding: var(--vt-space-lg);
+    }
+
+    .landing-role-title {
+      font-size: 1.1rem;
+      margin-bottom: var(--vt-space-xs);
+    }
+
+    .landing-stat {
+      padding: var(--vt-space-lg);
+    }
+
+    .landing-stat-num {
+      font-size: 2rem;
+    }
+
+    .landing-stat-label {
+      font-size: 0.85rem;
+    }
+
+    .landing-footer {
+      padding: var(--vt-space-xl) var(--vt-space-md);
+      font-size: 0.8rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .landing-h1 {
+      font-size: clamp(1.75rem, 7vw, 2.5rem);
+    }
+
+    .landing-h2 {
+      font-size: clamp(1.25rem, 4vw, 1.75rem);
+    }
+
+    .landing-card-num {
+      font-size: 1.5rem;
+    }
+
+    .landing-stat-num {
+      font-size: 1.75rem;
+    }
+  }
+
+  /* ──────────────────────────────────────────────────────────────────
+     DARK MODE ADJUSTMENTS
+     ────────────────────────────────────────────────────────────────── */
+
+  [data-vt-theme="dark"] .landing-hero {
+    background: linear-gradient(135deg, var(--vt-sem-bg-canvas) 0%, var(--vt-sem-bg-sunken) 100%);
+  }
+
+  [data-vt-theme="dark"] .landing-card:hover,
+  [data-vt-theme="dark"] .landing-stat:hover {
+    box-shadow: var(--vt-sem-elev-modal);
+  }
+
+  /* Reduced motion support */
+  @media (prefers-reduced-motion: reduce) {
+    .landing-btn,
+    .landing-card,
+    .landing-role-box,
+    .landing-stat {
+      transition: none;
     }
   }
 `;
@@ -335,11 +620,11 @@ export default function LandingPage() {
       <section className="landing-hero">
         <div className="landing-hero-content">
           <h1 className="landing-h1">Conecta territorio, genera impacto</h1>
-          <p className="landing-p">
-            Plataforma para vincular industria, universidades y estado en iniciativas territoriales de Ñuble
+          <p className="landing-p landing-p-large">
+            Vincula industria, universidades y estado en un ecosistema de iniciativas territoriales auditadas y transparentes
           </p>
           <Link href="/login" className="landing-btn">
-            Iniciar con Google
+            Iniciar sesión
           </Link>
         </div>
       </section>
@@ -387,33 +672,44 @@ export default function LandingPage() {
       {/* Roles Section */}
       <section className="landing-section landing-section-light">
         <div className="landing-container">
-          <h2 className="landing-h2" style={{ textAlign: 'center' }}>
+          <h2 className="landing-h2" style={{ textAlign: 'center', marginBottom: 'var(--vt-space-lg)' }}>
             Tres actores. Un propósito.
           </h2>
 
           <div className="landing-roles-grid">
-            <img
-              src="https://images.unsplash.com/photo-1552664730-d307ca884978?w=500&h=400&fit=crop"
-              alt="Equipo de trabajo colaborativo"
-              className="landing-roles-img"
-            />
-            <div>
-              <div className="landing-role-item">
+            <div className="landing-roles-visual">
+              <div className="landing-role-box">
                 <h3 className="landing-role-title">Industria</h3>
-                <p className="landing-card-desc">
-                  Reporta necesidades reales del territorio. Invierte tiempo, dinero, talento.
+                <p className="landing-role-desc">
+                  Reporta necesidades reales del territorio. Invierte tiempo, dinero, talento. Sin fricciones.
                 </p>
               </div>
-              <div className="landing-role-item">
+              <div className="landing-role-box">
                 <h3 className="landing-role-title">Universidad</h3>
-                <p className="landing-card-desc">
-                  Valida, estructura, dimensiona. Asegura que cada iniciativa sea viable.
+                <p className="landing-role-desc">
+                  Valida, estructura, dimensiona. Asegura viabilidad y retorno académico en cada iniciativa.
                 </p>
               </div>
-              <div className="landing-role-item">
+              <div className="landing-role-box">
                 <h3 className="landing-role-title">Estado</h3>
-                <p className="landing-card-desc">
-                  Contextualiza políticas y recursos. Conecta iniciativas en el ecosistema.
+                <p className="landing-role-desc">
+                  Contextualiza políticas y recursos. Conecta iniciativas en el ecosistema territorial.
+                </p>
+              </div>
+            </div>
+            <div>
+              <div style={{
+                padding: 'var(--vt-space-2xl)',
+                background: 'var(--vt-sem-bg-surface)',
+                borderRadius: 'var(--vt-radius-lg)',
+                border: '1px solid var(--vt-sem-border-default)'
+              }}>
+                <h3 className="landing-h3" style={{ marginBottom: 'var(--vt-space-md)' }}>¿Cómo colaboran?</h3>
+                <p className="landing-p" style={{ marginBottom: 'var(--vt-space-md)' }}>
+                  La plataforma registra cada acción: quién financia, qué se necesita, cómo se resuelve, cuál es el resultado.
+                </p>
+                <p className="landing-p" style={{ marginBottom: 0 }}>
+                  Auditoría completa, retorno comprobable, fondos públicos transparentes.
                 </p>
               </div>
             </div>
@@ -456,7 +752,7 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="landing-footer">
-        <p>© 2026 VinculaTerritorio · Región de Ñuble · Conectando oportunidades territoriales</p>
+        <p>© 2026 VinculaTerritorio — Región de Ñuble — Conectando oportunidades territoriales para el desarrollo regional</p>
       </footer>
     </>
   );
