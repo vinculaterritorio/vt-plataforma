@@ -20,7 +20,6 @@ import { AdminMembershipsController } from "./controllers/admin-memberships.cont
 import { PlatformAdminController } from "./controllers/platform-admin.controller";
 import { IndicatorsController } from "./controllers/indicators.controller";
 import { DocumentsController } from "./controllers/documents.controller";
-import { TestSessionController } from "./controllers/test-session.controller";
 import { HealthController } from "./controllers/health.controller";
 import { DomainError } from "@vt/contracts";
 
@@ -124,8 +123,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     IndicatorsController,
     // GD-1a: documentos adjuntos a la necesidad (file_asset, 0007).
     DocumentsController,
-    // E2E test sessions (development only)
-    ...(process.env.NODE_ENV === "development" ? [TestSessionController] : []),
   ] as any,
   providers: [
     // T-07: PolicyGuard registrado GLOBAL de verdad (antes era provider muerto).

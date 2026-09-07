@@ -12,7 +12,6 @@ import helmet from "helmet";
 import { getPool } from "@vt/auth";
 import { AppModule, GlobalExceptionFilter } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
-import { createTestRoutes } from "./routes/test-routes";
 
 // Carga .env manualmente
 import { readFileSync, existsSync } from 'fs';
@@ -100,11 +99,6 @@ async function bootstrap() {
    * no del filtro, y eso escondía el agujero.
    */
   app.useGlobalFilters(new GlobalExceptionFilter());
-
-  // E2E test routes (development mode only)
-  if (process.env.NODE_ENV === "development") {
-    app.use(createTestRoutes());
-  }
 
   await app.listen(process.env.PORT || 3000);
   console.log(`✓ VS-01 API running on http://localhost:${process.env.PORT || 3000}/api/v1`);
