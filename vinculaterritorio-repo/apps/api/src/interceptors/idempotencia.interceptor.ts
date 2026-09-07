@@ -1,0 +1,257 @@
+/**
+ * Idempotencia por cabecera — VT-INT-ARCH-004 (P0).
+ *
+ * «Garantizar idempotencia cuando una operación repetida represente el mismo
+ * hecho». El mecanismo entero está descrito en `db/migrations/0041`; aquí sólo
+ * está el orden en que se usa, que es lo que importa:
+ *
+ *   1. Sin cabecera `Idempotency-Key`, no pasa nada. La idempotencia se pide;
+ *      no se impone a quien no la necesita.
+ *   2. Con cabecera, se RESERVA la clave antes de ejecutar. Si la reserva choca:
+ *        · con una reserva en curso  -> 409, esa operación ya se está haciendo;
+ *        · con una respuesta guardada del MISMO cuerpo -> se devuelve tal cual;
+ *        · con una respuesta guardada de OTRO cuerpo   -> 409, la clave está
+ *          reutilizada, y devolver lo de la otra operación sería peor que no
+ *          tener idempotencia.
+ *   3. Si la operación va bien, la respuesta se guarda en la reserva.
+ *   4. Si falla, la reserva se BORRA. Un error no puede quemar la clave: el
+ *      reintento legítimo chocaría contra su propio intento anterior.
+ *
+ * ------------------------------------------------------------ DÓNDE SE APLICA
+ *
+ * Sólo a POST, y sólo con contexto de organización. Las lecturas ya son
+ * idempotentes por definición y no hace falta guardarlas; sin tenant no hay
+ * dónde escribir la reserva, porque la tabla lleva RLS como todas.
+ *
+ * ---------------------------------------------------------- LO QUE NO GARANTIZA
+ *
+ * La reserva y la operación NO están en la misma transacción, y no pueden
+ * estarlo: la operación abre la suya. Si el proceso muere entre el commit de la
+ * operación y el guardado de la respuesta, queda una reserva en curso que
+ * caduca sola y, hasta que caduque, un reintento recibe 409 en vez de la
+ * respuesta. Es el fallo elegido: preferimos que un reintento se quede sin
+ * respuesta a que una operación se ejecute dos veces.
+ */
+import {
+  BadRequestException,
+  CallHandler,
+  ConflictException,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+} from "@nestjs/common";
+import type { Request } from "express";
+import type { RequestContext } from "@vt/contracts";
+import { createHash } from "node:crypto";
+import { Observable, from, of, switchMap } from "rxjs";
+import { tap, catchError } from "rxjs/operators";
+import { enTransaccion, hayBaseDeDatos } from "../db/pool";
+import { withTenantContext } from "@vt/auth";
+
+export const CABECERA = "idempotency-key";
+
+/**
+ * La MISMA forma que el CHECK de la migración 0041, y a propósito en los dos
+ * sitios: el motor impide el dato malo pase quien pase, y esto responde 400 con
+ * un mensaje que se entiende en vez de dejar que reviente el driver con un 500.
+ * Es el patrón que ya usan los estados de proyecto y de necesidad.
+ */
+const CLAVE_VALIDA = /^[A-Za-z0-9_.:-]{8,200}$/;
+
+/**
+ * Veinticuatro horas. Es un número puesto a mano: lo bastante largo para cubrir
+ * un reintento humano —alguien que vuelve a pulsar tras un error de red— y lo
+ * bastante corto para que la tabla no crezca sin fin mientras no haya purga.
+ */
+const HORAS_DE_VIDA = 24;
+
+const hashDelCuerpo = (cuerpo: unknown): string =>
+  createHash("sha256")
+    .update(JSON.stringify(cuerpo ?? null))
+    .digest("hex");
+
+interface Reserva {
+  request_hash: string;
+  status_code: number | null;
+  response_body: unknown;
+}
+
+/**
+ * `t.query` de este repositorio devuelve las filas, no el resultado de pg. Se
+ * escribe aquí una vez porque darlo por hecho al revés costó cuatro pruebas en
+ * 500 con «Cannot read properties of undefined (reading 'length')».
+ */
+const filasDe = <T>(resultado: unknown): T[] => (Array.isArray(resultado) ? (resultado as T[]) : []);
+
+const enConflicto = (mensaje: string) =>
+  new ConflictException({
+    error: { code: "VT_CONFLICT", message: mensaje },
+  });
+
+@Injectable()
+export class IdempotenciaInterceptor implements NestInterceptor {
+  intercept(contexto: ExecutionContext, siguiente: CallHandler): Observable<unknown> {
+    const req = contexto.switchToHttp().getRequest<
+      Request & { context?: RequestContext }
+    >();
+
+    const clave = String(req.headers[CABECERA] ?? "").trim();
+    const ctx = req.context;
+
+    if (
+      req.method !== "POST" ||
+      clave === "" ||
+      !ctx?.organizationId ||
+      !hayBaseDeDatos()
+    ) {
+      return siguiente.handle();
+    }
+
+    if (!CLAVE_VALIDA.test(clave)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "La clave de idempotencia es un identificador: de 8 a 200 caracteres, sin espacios.",
+        },
+      });
+    }
+
+    const endpoint = `${req.method} ${req.route?.path ?? req.path}`;
+    const hash = hashDelCuerpo(req.body);
+
+    return from(this.reservar(ctx, endpoint, clave, hash)).pipe(
+      switchMap((guardada) => {
+        // Ya hay respuesta para esta clave y este cuerpo: se devuelve sin
+        // ejecutar nada. El código de estado original se respeta —un 201
+        // repetido sigue siendo 201—, que es lo que espera quien reintenta.
+        if (guardada) {
+          contexto.switchToHttp().getResponse().status(guardada.status_code);
+          return of(guardada.response_body);
+        }
+
+        return siguiente.handle().pipe(
+          tap({
+            next: async (salida) => {
+              const res = contexto.switchToHttp().getResponse<{ statusCode: number }>();
+              await this.guardar(ctx, endpoint, clave, res.statusCode ?? 200, salida);
+            },
+          }),
+          catchError((error) =>
+            // La reserva se suelta y se propaga el error original tal cual: el
+            // interceptor no cambia lo que responde el producto.
+            from(this.soltar(ctx, endpoint, clave)).pipe(
+              switchMap(() => {
+                throw error;
+              }),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  /**
+   * Devuelve la respuesta guardada si la hay; `null` si la reserva es nueva.
+   * Lanza 409 si la clave está en curso o reutilizada con otro cuerpo.
+   */
+  private async reservar(
+    ctx: RequestContext,
+    endpoint: string,
+    clave: string,
+    hash: string,
+  ): Promise<{ status_code: number; response_body: unknown } | null> {
+    return enTransaccion((tx) =>
+      withTenantContext(tx, ctx, async (t) => {
+        const insertado = filasDe(await t.query(
+          `INSERT INTO idempotency_record
+             (organization_id, key, endpoint, request_hash, expires_at)
+           VALUES ($1, $2, $3, $4, now() + ($5 || ' hours')::interval)
+           ON CONFLICT ON CONSTRAINT idempotency_record_pk DO NOTHING
+           RETURNING key`,
+          [ctx.organizationId, clave, endpoint, hash, String(HORAS_DE_VIDA)],
+        ));
+        if (insertado.length > 0) return null; // reserva nueva
+
+        const filas = filasDe<Reserva>(
+          await t.query(
+            `SELECT request_hash, status_code, response_body
+               FROM idempotency_record
+              WHERE organization_id = $1 AND endpoint = $2 AND key = $3
+                AND expires_at > now()`,
+            [ctx.organizationId, endpoint, clave],
+          ),
+        );
+
+        // Caducada: el ON CONFLICT no insertó, pero la fila ya no sirve. Se
+        // reemplaza en vez de rechazar; si no, una clave vieja bloquearía para
+        // siempre y la caducidad no significaría nada.
+        if (filas.length === 0) {
+          await t.query(
+            `UPDATE idempotency_record
+                SET request_hash = $4, status_code = NULL, response_body = NULL,
+                    created_at = now(), expires_at = now() + ($5 || ' hours')::interval
+              WHERE organization_id = $1 AND endpoint = $2 AND key = $3`,
+            [ctx.organizationId, endpoint, clave, hash, String(HORAS_DE_VIDA)],
+          );
+          return null;
+        }
+
+        const fila = filas[0]!;
+        /*
+         * La regla de tiempos constantes no aplica aquí y conviene decir por
+         * qué en vez de subir el tope de avisos: esto no compara un secreto.
+         * `request_hash` es el hash del cuerpo que mandó quien llama, de una
+         * fila que RLS ya le acotó a su propia organización; no hay nada que
+         * adivinar midiendo cuánto tarda, porque quien pregunta ya conoce las
+         * dos mitades. Donde sí importaría es en un token o una contraseña, y
+         * ahí no se compara así.
+         */
+        // eslint-disable-next-line security/detect-possible-timing-attacks
+        if (fila.request_hash !== hash) {
+          throw enConflicto(
+            "Esa clave de idempotencia ya se usó para otra petición distinta. Usa una clave nueva.",
+          );
+        }
+        if (fila.status_code === null) {
+          throw enConflicto(
+            "Esa operación ya se está ejecutando. Espera su respuesta en vez de repetirla.",
+          );
+        }
+        return { status_code: fila.status_code, response_body: fila.response_body };
+      }),
+    );
+  }
+
+  private async guardar(
+    ctx: RequestContext,
+    endpoint: string,
+    clave: string,
+    codigo: number,
+    salida: unknown,
+  ): Promise<void> {
+    await enTransaccion((tx) =>
+      withTenantContext(tx, ctx, (t) =>
+        t.query(
+          `UPDATE idempotency_record
+              SET status_code = $4, response_body = $5::jsonb
+            WHERE organization_id = $1 AND endpoint = $2 AND key = $3`,
+          [ctx.organizationId, endpoint, clave, codigo, JSON.stringify(salida ?? null)],
+        ),
+      ),
+    );
+  }
+
+  private async soltar(ctx: RequestContext, endpoint: string, clave: string): Promise<void> {
+    await enTransaccion((tx) =>
+      withTenantContext(tx, ctx, (t) =>
+        t.query(
+          `DELETE FROM idempotency_record
+            WHERE organization_id = $1 AND endpoint = $2 AND key = $3
+              AND status_code IS NULL`,
+          [ctx.organizationId, endpoint, clave],
+        ),
+      ),
+    );
+  }
+}

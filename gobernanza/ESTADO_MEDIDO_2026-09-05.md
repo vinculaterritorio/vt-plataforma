@@ -2494,3 +2494,103 @@ del archivo por qué el orden es ése.
     restaurado -> en verde
 
 Puerta entera en verde, código de salida real 0.
+
+---
+
+# 06-09-2026, vigesimoquinta parte — cuánto falta de verdad, e idempotencia
+
+## Primero, la medida: qué bloquea las 111 declaraciones
+
+Con cero requisitos sin trazar, «cuánto falta» ya no es una cifra de requisitos:
+es la pregunta de **qué impide cerrar cada declaración**. Agrupadas por su campo
+`estado`, que es lo que cada una dice de sí misma:
+
+    64  (P0 11)  CÓDIGO QUE SE PUEDE ESCRIBIR HOY
+    11  (P0  6)  SIN SUJETO TODAVÍA — no hay retrieval, ni agentes con
+                 herramientas, ni API externa: el requisito no tiene sobre qué
+     9  (P0  9)  NO ES CÓDIGO NUESTRO — MFA del proveedor de identidad, backups,
+                 cifrado en tránsito, RPO y RTO
+     9  (P0  6)  ES PROCESO, NO CÓDIGO — gobierno de requisitos, aprobaciones
+     7  (P0  2)  DECISIÓN DEL DUEÑO
+     6  (P0  0)  EXIGE DESPLIEGUE PARA MEDIRSE
+     5  (P0  1)  NECESITA ALGO DE FUERA — conjunto dorado, segundo proveedor
+
+**47 de las 111 no las cierra nadie escribiendo código, y 25 de ellas son P0.**
+Es una clasificación aproximada por arriba: sale del rótulo de cada declaración,
+no de releer las 111 una por una, y algunas del primer grupo esconden una
+decisión de producto en su motivo. Sirve para saber por dónde seguir, no para
+prometer un plazo.
+
+## `VT-INT-ARCH-004` (P0) — idempotencia, y una corrección a mi propia medición
+
+La declaración anterior decía que no hacía falta un mecanismo general «porque no
+hay quien llame dos veces: no existe cliente externo». Eso era cierto de las
+integraciones y **falso del producto**: el doble clic existe desde el primer día.
+Un botón «Registrar necesidad» pulsado dos veces —o una petición que el navegador
+reintenta al recuperar la red— crea hoy dos necesidades idénticas, y ninguna
+regla lo impide. El requisito no habla de integraciones: habla de «una operación
+repetida que representa el mismo hecho», y ése es el caso.
+
+    257 citados (+1) · 110 declaradas (-1) · 0 sin trazar · P0: 121/156
+    62 tablas (+1, con su motivo) · 14 suites SQL
+
+**Lo que decide todo el diseño: la reserva va ANTES de ejecutar.** Guardar la
+respuesta sólo al terminar deja fuera justo el caso que motiva el requisito —dos
+clics separados por 150 ms, con el segundo llegando antes de que el primero
+responda—. Con la reserva por delante, el segundo se encuentra la fila ya puesta
+y recibe 409 en vez de ejecutarse en paralelo.
+
+Y si la operación falla, **la reserva se borra**: un error no puede quemar la
+clave, porque entonces el reintento legítimo —que es para lo que sirve
+reintentar— chocaría contra su propio intento anterior.
+
+Va en la base y no en memoria por dos motivos: el reintento puede llegar a otro
+proceso, y reservar tiene que ser atómico —lo resuelve la clave primaria, no un
+IF—. La organización forma parte de esa clave, así que dos tenants pueden usar la
+misma clave sin que la reserva de uno le niegue el paso al otro.
+
+**Lo que NO garantiza**, escrito donde se decide: la reserva y la operación no
+están en la misma transacción y no pueden estarlo. Si el proceso muere entre el
+commit de la operación y el guardado de la respuesta, queda una reserva en curso
+que caduca sola, y hasta entonces un reintento recibe 409 en vez de la respuesta.
+Es el fallo elegido: **antes un reintento sin respuesta que una operación
+ejecutada dos veces**.
+
+## Sabotaje: tres controles arriba y uno abajo
+
+    la reserva deja de bloquear lo que está en curso  -> 1 prueba en rojo
+    la clave deja de mirar el cuerpo                  -> 1 prueba en rojo
+    la reserva no se suelta al fallar                 -> 1 prueba en rojo
+    quitar el CHECK de la forma de la clave           -> el juez SQL: 9 de 11
+    restaurado                                        -> 7/7 y 11 de 11
+
+## Dos errores míos que sólo aparecieron ejecutando
+
+**Una necesidad sin título SÍ se crea.** La prueba de «un error no quema la
+clave» daba por hecho que no, recibía 201 y no probaba nada. Un borrador de
+necesidad puede nacer sin título a propósito (S-005) y el controlador lo dice;
+un desafío sin título, no. Cambiada a desafíos.
+
+**La prueba de carrera estaba escrita demasiado estricta.** Exigía `[201, 409]`,
+y `[201, 201]` con el mismo id es igual de correcto: significa que la primera ya
+había terminado y la segunda es una repetición. Fijar uno de los dos hace una
+prueba que se pone roja según lo cargada que esté la máquina, y eso no mide el
+producto: **mide el reloj**. Lo invariante, y lo que el requisito pide, es que no
+haya dos filas.
+
+## Y un aviso de lint que no se tapa subiendo el tope
+
+`security/detect-possible-timing-attacks` marcó la comparación del hash. No
+aplica: no compara un secreto —es el hash del cuerpo que mandó quien llama, de
+una fila que RLS ya le acotó a su organización, y quien pregunta ya conoce las
+dos mitades—. Va con `eslint-disable-next-line` y el motivo escrito al lado, en
+vez de subir el tope global y perder el aviso donde sí importaría.
+
+## Escapes mutilados, quinta vez en el día
+
+Un `\echo` perdió su barra al escribirse a través del shell y quedó como `echo`:
+error de sintaxis, transacción abortada y **tres bloques arrastrados** que el
+juez reportó como fallos que no existían. Construida con `String.fromCharCode(92)`,
+entró a la primera.
+
+Puerta entera en verde, código de salida real 0.

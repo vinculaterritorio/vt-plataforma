@@ -81,7 +81,14 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # a propósito; y dos claves foráneas COMPUESTAS obligan a que las dos
 # membresías estén en la misma organización y con el mismo rol, que es la
 # definición de «el mismo puesto» impuesta por el motor y no por un servicio.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-61}"
+#
+# 62 desde el 06-09-2026: `idempotency_record` (migración 0041,
+# VT-INT-ARCH-004, P0). Va en la base y no en memoria porque el reintento puede
+# llegar a otro proceso, y porque reservar la clave tiene que ser atómico: dos
+# peticiones simultáneas con la misma clave las resuelve la clave primaria, no
+# un IF. Es la única tabla del repositorio con GRANT de DELETE: no es evidencia,
+# es una reserva con fecha de caducidad.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-62}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0

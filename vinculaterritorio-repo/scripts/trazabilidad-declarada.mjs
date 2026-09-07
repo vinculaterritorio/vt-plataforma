@@ -293,12 +293,6 @@ export const SIN_CITAR = [
       "«Clasificar integraciones por prioridad y evitar que todas sean obligatorias en V1.0». La parte que el código sí demuestra: la integración de IA NO es obligatoria —el adaptador por defecto es el mock y hay kill switch—. La clasificación por prioridad vive en ANX-10, no aquí.",
   },
   {
-    id: "VT-INT-ARCH-004",
-    estado: "a medias (P0)",
-    motivo:
-      "«Garantizar idempotencia cuando una operación repetida represente el mismo hecho». Hay idempotencia donde se decidió: crear una membresía que ya existe revocada REACTIVA en vez de duplicar, y clasificar dos veces el mismo desafío da 409. Lo que no hay es un mecanismo general —claves de idempotencia en las peticiones— porque no hay quien llame dos veces: no existe cliente externo.",
-  },
-  {
     id: "VT-INT-ARCH-005",
     estado: "no aplica todavía",
     motivo:
