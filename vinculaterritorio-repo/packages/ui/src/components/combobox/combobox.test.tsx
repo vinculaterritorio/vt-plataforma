@@ -67,7 +67,7 @@ describe("Combobox", () => {
     const user = userEvent.setup();
     render(<Combobox options={mockOptions} id="test" />);
 
-    const input = screen.getByRole("textbox");
+    const input = screen.getByRole("combobox");
     await user.click(input);
     await user.type(input, "Opción 2");
 
@@ -88,7 +88,7 @@ describe("Combobox", () => {
       />
     );
 
-    const input = screen.getByRole("textbox");
+    const input = screen.getByRole("combobox");
     await user.click(input);
     await user.click(screen.getByText("Opción 1"));
 
@@ -97,7 +97,7 @@ describe("Combobox", () => {
 
   it("handles disabled state", () => {
     render(<Combobox options={mockOptions} disabled id="test" />);
-    expect(screen.getByRole("textbox")).toBeDisabled();
+    expect(screen.getByRole("combobox")).toBeDisabled();
   });
 
   it("shows error message", () => {
@@ -135,7 +135,7 @@ describe("Combobox", () => {
     const user = userEvent.setup();
     render(<Combobox options={mockOptions} id="test" />);
 
-    const input = screen.getByRole("textbox");
+    const input = screen.getByRole("combobox");
     await user.click(input);
 
     await waitFor(() => {
@@ -158,7 +158,7 @@ describe("Combobox", () => {
       </>
     );
 
-    const input = screen.getByRole("textbox");
+    const input = screen.getByRole("combobox");
     await user.click(input);
 
     await waitFor(() => {
@@ -198,7 +198,7 @@ describe("Combobox", () => {
       const user = userEvent.setup();
       render(<Combobox options={mockOptions} id="test" />);
 
-      const input = screen.getByRole("textbox");
+      const input = screen.getByRole("combobox");
       await user.click(input);
       await user.keyboard("{ArrowDown}");
 
@@ -218,7 +218,7 @@ describe("Combobox", () => {
       await user.tab();
       expect(screen.getByRole("button", { name: "Before" })).toHaveFocus();
       await user.tab();
-      expect(screen.getByRole("textbox")).toHaveFocus();
+      expect(screen.getByRole("combobox")).toHaveFocus();
     });
 
     it("is not reachable with Tab when disabled", async () => {
@@ -231,6 +231,21 @@ describe("Combobox", () => {
       );
       await user.tab();
       expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    });
+
+    it("selects the active option with Enter", async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+
+      render(
+        <Combobox options={mockOptions} onValueChange={onValueChange} id="test" />
+      );
+
+      const input = screen.getByRole("combobox");
+      await user.click(input);
+      await user.keyboard("{ArrowDown}{Enter}");
+
+      expect(onValueChange).toHaveBeenCalledWith("opt1");
     });
   });
 
