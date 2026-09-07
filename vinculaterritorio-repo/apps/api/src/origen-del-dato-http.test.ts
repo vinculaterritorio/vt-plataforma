@@ -169,4 +169,42 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
     // filas, la política no estaría aplicándose.
     expect((ajenas.rows[0] as { n: string }).n).toBe("0");
   });
+
+  /*
+   * La tercera categoría de VT-DAT-002 — medida el 07-09-2026.
+   *
+   * VT-DAT-002 pide distinguir datos «declarados, CALCULADOS y sugeridos por
+   * IA», y el vocabulario de `field_origin` sólo tiene dos de los tres:
+   * 'manual', 'ia' e 'ia_editado' cubren declarado y sugerido. Una revisión
+   * adversarial lo señaló, y la respuesta NO es añadir un valor 'calculado' al
+   * CHECK: sería un valor que nadie escribe nunca.
+   *
+   * El motivo es que un dato calculado en este sistema no puede declararse, y no
+   * por convención: hay cuatro columnas `GENERATED ALWAYS AS ... STORED`
+   * —`challenge.matchable`, `match_candidate.invitable`,
+   * `internship_application.assignable`, `training_gap.clusterable`— y
+   * PostgreSQL rechaza escribirlas, por INSERT y por UPDATE. La distinción que
+   * el requisito pide está impuesta por el motor de la forma más fuerte que
+   * existe: el valor declarado no cabe.
+   *
+   * Lo que sigue lo mide en vez de afirmarlo, porque la frase «PostgreSQL no
+   * deja» es exactamente el tipo de cosa que este repositorio ya se creyó cuatro
+   * veces sin comprobarla. Y las dos mitades hacen falta: en PostgreSQL el
+   * INSERT y el UPDATE de una columna generada dan errores DISTINTOS, así que
+   * probar uno no dice nada del otro.
+   */
+  it("un dato calculado no se puede declarar: lo impide el motor, no un acuerdo", async () => {
+    const insertar = migrador.query(
+      `INSERT INTO challenge (organization_id, created_by, title, objective, scope, status, matchable)
+       VALUES ($1, $2, $3, 'objetivo', 'alcance', 'draft', true)`,
+      [ORG_UNACH, MARIA_VT_IDENTITY, `${MARCA} calculado`],
+    );
+    await expect(insertar).rejects.toThrow(/generated column|non-DEFAULT/i);
+
+    const actualizar = migrador.query(
+      `UPDATE challenge SET matchable = true WHERE title = $1`,
+      [`${MARCA} inexistente`],
+    );
+    await expect(actualizar).rejects.toThrow(/generated column|only be updated to DEFAULT/i);
+  });
 });

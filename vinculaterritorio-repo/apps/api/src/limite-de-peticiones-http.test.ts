@@ -149,9 +149,10 @@ describe("VT-INT-API-002 · límite de peticiones", () => {
   });
 
   it("la ventana siguiente empieza de cero: el límite frena, no expulsa", async () => {
-    // Cupo agotado en la ventana ANTERIOR. La fila sigue en la tabla —nadie la
-    // ha purgado— y aun así la petición de ahora tiene que pasar: el middleware
-    // cuenta la ventana viva, no la última que encuentre.
+    // Cupo agotado en la ventana ANTERIOR: la petición de ahora tiene que pasar
+    // igual, porque el middleware cuenta la ventana viva y no la última que
+    // encuentre. (Esa fila además se borra al abrirse la nueva; lo prueba el
+    // caso de abajo, y aquí lo único que se mide es el 200.)
     await migrador.query(
       `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
        VALUES ('api', $1, to_timestamp($2), $3)`,
@@ -159,6 +160,73 @@ describe("VT-INT-API-002 · límite de peticiones", () => {
     );
 
     expect((await pedir("/needs")).status).toBe(200);
+  });
+
+  /*
+   * La purga — añadida el 07-09-2026.
+   *
+   * La migración 0042 dejó escrito que la purga «cuando llegue, será un DELETE
+   * barato», y nunca llegó: la tabla acumulaba una fila por identidad y por
+   * minuto, para siempre. Cien personas trabajando ocho horas son 48.000 filas
+   * al día en el camino de toda petición autenticada.
+   *
+   * Ahora se borra al ABRIR la ventana nueva. Los dos casos de abajo se
+   * necesitan mutuamente: sin el primero, quitar el DELETE entero pasa
+   * inadvertido; sin el segundo, quitarle el filtro de sujeto —y borrar
+   * entonces las ventanas viejas de TODO EL MUNDO, incluidos contadores vivos
+   * de otras identidades— también pasa.
+   */
+  it("al abrirse la ventana nueva, la vieja de esa identidad se borra", async () => {
+    const dosVentanasAtras = ventanaActual() - VENTANA_SEGUNDOS * 2;
+    await migrador.query(
+      `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
+       VALUES ('api', $1, to_timestamp($2), 7), ('api', $1, to_timestamp($3), 9)`,
+      [MARIA_VT_IDENTITY, dosVentanasAtras, ventanaActual() - VENTANA_SEGUNDOS],
+    );
+
+    const suyas = async () =>
+      (
+        await migrador.query<{ inicio: string; hits: number }>(
+          `SELECT extract(epoch from window_start)::int AS inicio, hits
+             FROM rate_limit_counter WHERE subject = $1 ORDER BY window_start`,
+          [MARIA_VT_IDENTITY],
+        )
+      ).rows;
+
+    expect(await suyas()).toHaveLength(2);
+
+    expect((await pedir("/needs")).status).toBe(200);
+
+    // Queda UNA: la de ahora, estrenada por esta petición.
+    const despues = await suyas();
+    expect(despues).toHaveLength(1);
+    expect(Number(despues[0]!.inicio)).toBe(ventanaActual());
+    expect(Number(despues[0]!.hits)).toBe(1);
+  });
+
+  it("y no se lleva por delante las de otra identidad", async () => {
+    // Un contador VIVO de otra persona en la ventana de ahora, y uno viejo suyo.
+    // Un DELETE sin el filtro de sujeto se llevaría el viejo —y con un `<=` por
+    // error, también el vivo: alguien a quien el límite estuviera frenando
+    // volvería a tener cupo entero cada vez que otro estrena ventana—.
+    const OTRA = "00000000-0000-4000-8000-0000000000fa";
+    await migrador.query(
+      `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
+       VALUES ('api', $1, to_timestamp($2), 4), ('api', $1, to_timestamp($3), 5)`,
+      [OTRA, ventanaActual() - VENTANA_SEGUNDOS, ventanaActual()],
+    );
+
+    try {
+      expect((await pedir("/needs")).status).toBe(200);
+
+      const ajenas = await migrador.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM rate_limit_counter WHERE subject = $1`,
+        [OTRA],
+      );
+      expect(ajenas.rows[0]!.n).toBe("2");
+    } finally {
+      await migrador.query(`DELETE FROM rate_limit_counter WHERE subject = $1`, [OTRA]);
+    }
   });
 
   it("una petición sin sesión no gasta el cupo de NINGUNA identidad", async () => {

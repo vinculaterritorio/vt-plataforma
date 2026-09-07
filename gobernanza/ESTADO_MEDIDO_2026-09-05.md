@@ -3415,3 +3415,97 @@ a mano.
 
     991 pruebas del API · 14 suites SQL · 65 tablas · 40 migraciones selladas
     ════ Todo pasa ════
+
+---
+
+# 07-09-2026 · Lo que caducaba sin dejar de ocupar
+
+Tercera ronda. Quedaban cuatro hallazgos confirmados de la revisión adversarial y
+se cerraron los cuatro. Los dos primeros son el mismo defecto escrito dos veces
+por mí, en dos migraciones distintas, con las mismas palabras.
+
+## «La purga, cuando llegue, será un DELETE barato»
+
+Eso dice la migración 0042. Y la 0041: «`expires_at` lo dice y no hay proceso que
+las borre». Las dos dejaron la limpieza para después y después no llegó nunca.
+
+Lo que significaba en números, que es lo que no estaba escrito:
+
+| Tabla | Entraba | Salía |
+|---|---|---|
+| `rate_limit_counter` | una fila por identidad y por **minuto** | nada |
+| `idempotency_record` | una fila por **cada POST** del sistema | nada |
+
+Cien personas trabajando ocho horas dejan **48.000 filas al día** sólo en el
+contador, y en el camino de toda petición autenticada. `expires_at` sin purga
+significa «esta fila deja de valer», no «esta fila deja de ocupar», y confundir
+las dos es exactamente lo que hice al escribir esas dos cabeceras.
+
+Ninguna de las dos necesita un proceso aparte —que es otra cosa que desplegar,
+vigilar, y que se cae en silencio—: cada tabla se limpia dentro de la operación
+que la hace crecer. El contador borra las ventanas anteriores de esa identidad al
+**abrir** una nueva, que se sabe porque el `INSERT` devuelve `hits = 1`: una vez
+por minuto y por persona, no en cada petición. La idempotencia borra hasta 50
+caducadas por reserva nueva, con `LIMIT` y `SKIP LOCKED`. Entra una y salen
+cincuenta: converge por muy atrasada que vaya. Está en ADR-073, con lo que **no**
+resuelve —RLS acota la purga a quien llama, así que una organización dormida
+conserva las suyas—.
+
+### El sabotaje que importaba era el cuarto
+
+Cinco controles rotos a propósito, cinco pruebas en rojo, una cada uno:
+
+| Sabotaje | Quién lo cazó |
+|---|---|
+| quitar el `DELETE` del contador | «la ventana vieja se borra» |
+| quitarle el filtro de sujeto | «no se lleva las de otra identidad» |
+| no llamar a `purgarCaducadas` | «una reserva nueva se lleva las caducadas» |
+| **purgar también lo vivo** (`now() + 24h`) | «pero NO toca las que siguen vivas» |
+| quitar el `LIMIT` | «el borrado está acotado» |
+
+El cuarto es el que enseña algo: un `<` que se convierte en «lo de las próximas
+24 horas» **apaga la idempotencia entera** —borra la reserva antes de que sirva
+para nada— y deja verdes todas las demás pruebas de purga, porque borrar de más
+se parece muchísimo a borrar bien. Sin ese caso, el control estaría probado por
+un solo lado y se vería idéntico.
+
+## La tercera categoría que no hacía falta inventar
+
+`VT-DAT-002` pide distinguir datos «declarados, calculados y sugeridos por IA», y
+el vocabulario de `field_origin` tiene dos de los tres: `manual`, `ia`,
+`ia_editado`. La respuesta fácil era añadir `'calculado'` al CHECK. Habría sido un
+valor que nadie escribe nunca.
+
+Lo que hay de verdad son cuatro columnas `GENERATED ALWAYS AS ... STORED`
+—`challenge.matchable`, `match_candidate.invitable`,
+`internship_application.assignable`, `training_gap.clusterable`— y **PostgreSQL
+no deja declararlas**. Medido, no supuesto, y por los dos lados porque los
+errores son distintos:
+
+    ERROR:  cannot insert a non-DEFAULT value into column "matchable"
+    ERROR:  column "matchable" can only be updated to DEFAULT
+
+La distinción que pide el requisito está impuesta de la forma más fuerte que
+existe: el valor declarado no cabe. Un caso nuevo lo fija.
+
+## Y las dos migraciones que pueden fallar sobre datos
+
+0036 trae preflight y **no cubre todos sus propios controles**; 0037 no trae
+ninguno. En vez de escribir un aviso, construí una base hasta la 0035, le sembré
+las filas que estorban y las hice fallar. Tres cosas medidas:
+
+1. **Una migración que falla no deja nada a medias.** Las 40 van en
+   `BEGIN`…`COMMIT`. Después del error de la 0036, ni sus seis columnas nuevas ni
+   ninguna de sus restricciones existían. Con un esquema que sólo avanza
+   (ADR-072), eso es lo que separa un susto de un problema.
+2. La 0036 falla con `check constraint "challenge_cierre_coherente" ... is
+   violated by some row` y **no dice qué fila**.
+3. La 0037 falla con la foránea compuesta, y su `DETAIL` **sí nombra el desafío**.
+
+Las dos están selladas, así que el arreglo no puede ir dentro: va en
+`docs/migrar-sobre-datos.md`, con los errores literales y la consulta que saca las
+filas culpables. El fallo seguirá ocurriendo; durará dos minutos en vez de una
+tarde.
+
+    1012 pruebas del API (+21) · 14 suites SQL · 65 tablas · 40 migraciones selladas
+    ════ Todo pasa ════

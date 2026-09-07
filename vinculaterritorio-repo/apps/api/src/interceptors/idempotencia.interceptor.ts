@@ -65,6 +65,59 @@ const CLAVE_VALIDA = /^[A-Za-z0-9_.:-]{8,200}$/;
  */
 const HORAS_DE_VIDA = 24;
 
+/**
+ * Cuántas filas caducadas se llevan por delante en cada reserva nueva.
+ *
+ * Entra UNA por POST y salen hasta cincuenta, así que la tabla converge por muy
+ * atrasada que vaya. No es un número afinado: es «bastante más que uno y
+ * bastante menos que un barrido».
+ */
+export const PURGA_POR_RESERVA = 50;
+
+/**
+ * Borra filas ya caducadas — añadido el 07-09-2026.
+ *
+ * La migración 0041 dejó escrito que las filas caducan, que «no hay proceso que
+ * las borre» y que el índice estaba puesto «para que la purga, cuando llegue,
+ * sea un DELETE barato». La purga no llegó nunca, y sin ella `expires_at` sólo
+ * significaba «esta fila deja de valer», no «esta fila deja de ocupar»: la tabla
+ * crecía una fila por cada POST del sistema, para siempre. Lo señaló una
+ * revisión adversarial.
+ *
+ * Se hace aquí y no en un proceso aparte porque un proceso aparte es otra cosa
+ * que desplegar, vigilar y que se cae en silencio. Colgado de la reserva, se
+ * ejecuta exactamente cuando hay tráfico —que es cuando la tabla crece— y no se
+ * ejecuta cuando no lo hay, que es cuando tampoco hace falta.
+ *
+ * Tres decisiones que conviene dejar dichas:
+ *
+ * - **`LIMIT`**: sin él, la primera reserva después de un fin de semana
+ *   arrastraría el borrado entero de la tabla dentro de una petición de alguien.
+ * - **`SKIP LOCKED`**: dos peticiones a la vez tocarían las mismas filas más
+ *   viejas y una esperaría a la otra. Con esto, la segunda se lleva las
+ *   siguientes y ninguna espera.
+ * - **En la misma transacción que la reserva**: si algo falla, se deshacen las
+ *   dos y no se pierde nada —lo que no puede pasar es que se borre y la reserva
+ *   no llegue a existir—.
+ *
+ * Y una limitación que NO resuelve: RLS acota esto a la organización que está
+ * llamando, así que cada una purga la suya. Una que deje de usar el sistema se
+ * queda con sus filas hasta que vuelva. No crecen —dejaron de entrar—, pero ahí
+ * siguen; limpiarlas es trabajo del motor, no de una petición de otra.
+ */
+const purgarCaducadas = async (t: { query: (sql: string, params?: unknown[]) => Promise<unknown> }) => {
+  await t.query(
+    `DELETE FROM idempotency_record
+      WHERE ctid IN (
+        SELECT ctid FROM idempotency_record
+         WHERE expires_at < now()
+         ORDER BY expires_at
+         FOR UPDATE SKIP LOCKED
+         LIMIT $1)`,
+    [PURGA_POR_RESERVA],
+  );
+};
+
 const hashDelCuerpo = (cuerpo: unknown): string =>
   createHash("sha256")
     .update(JSON.stringify(cuerpo ?? null))
@@ -210,7 +263,10 @@ export class IdempotenciaInterceptor implements NestInterceptor {
            RETURNING key`,
           [ctx.organizationId, clave, endpoint, hash, String(HORAS_DE_VIDA)],
         ));
-        if (insertado.length > 0) return null; // reserva nueva
+        if (insertado.length > 0) {
+          await purgarCaducadas(t);
+          return null; // reserva nueva
+        }
 
         const filas = filasDe<Reserva>(
           await t.query(

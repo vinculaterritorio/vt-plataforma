@@ -14,6 +14,17 @@
  *   VT-AI-01-002  diferenciar información declarada de sugerencias de IA
  *   VT-AI-01-004  permitir aceptar, corregir o rechazar sugerencias
  *
+ * `VT-DAT-002` pide TRES categorías —«declarados, calculados y sugeridos por
+ * IA»— y este vocabulario tiene dos. No es un descuido y no se arregla añadiendo
+ * un valor `'calculado'` al CHECK, porque sería un valor que nadie escribiría
+ * nunca: **un dato calculado en este sistema no se puede declarar**. Las cuatro
+ * columnas `GENERATED ALWAYS AS ... STORED` que existen —`challenge.matchable`,
+ * `match_candidate.invitable`, `internship_application.assignable`,
+ * `training_gap.clusterable`— las rechaza PostgreSQL al escribirlas, por INSERT
+ * y por UPDATE, con dos errores distintos. La distinción que pide el requisito
+ * está impuesta por el motor de la forma más fuerte que hay: el valor declarado
+ * no cabe. Está medido en `origen-del-dato-http.test.ts`, no supuesto.
+ *
  * El tercero merece una nota. Aceptar y rechazar existían **de facto**: la
  * salida de la IA no se persiste, así que la persona copiaba lo que quisiera y
  * descartaba el resto. Lo que no quedaba era **registro de qué se aceptó**, y

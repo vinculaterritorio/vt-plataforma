@@ -74,6 +74,11 @@ qué antes de reescribirlas de memoria:
 4. **Ninguna consulta de dominio sin `RequestContext`** (ADR-026), y ninguna acción sin aserción de política (ADR-027).
 5. **La suite cross-tenant en verde es condición de merge.** Una fuga entre tenants es bloqueador absoluto de liberación.
 6. **Los ADR no contradicen el baseline.** Apartarse de una decisión congelada exige CR-VT-XXXX.
+7. **El esquema sólo avanza** (ADR-072): no hay migraciones de vuelta, y las que
+   ya corrieron están selladas. Antes de migrar una base **que ya tiene datos**,
+   [`docs/migrar-sobre-datos.md`](docs/migrar-sobre-datos.md): dos migraciones
+   pueden fallar por filas previas, con los errores literales y la consulta que
+   nombra las filas. Sobre una base desde cero no aplica nada de eso.
 
 ## Entorno local
 

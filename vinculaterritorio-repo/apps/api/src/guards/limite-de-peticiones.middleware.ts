@@ -175,6 +175,24 @@ export class LimiteDePeticionesMiddleware implements NestMiddleware {
   private async contarIdentidad(identidad: string, ventana: number): Promise<number> {
     if (!hayBaseDeDatos()) return 0;
     try {
+      /*
+       * La ventana anterior se borra al abrir la nueva — añadido el 07-09-2026.
+       *
+       * La migración 0042 decía que la purga «cuando llegue, será un DELETE
+       * barato» y dejaba la tabla creciendo. Una revisión adversarial señaló lo
+       * que eso significa de verdad: una fila por identidad y por MINUTO, para
+       * siempre, en el camino de toda petición autenticada. Cien personas
+       * trabajando ocho horas son 48.000 filas al día que nadie borra nunca.
+       *
+       * No hace falta un proceso aparte. La única fila que le importa a alguien
+       * es la de la ventana actual, así que al escribir la de ahora se borran las
+       * suyas anteriores: es O(1) por identidad, va por el índice de la clave
+       * primaria y ocurre exactamente cuando hace falta. La tabla deja de crecer
+       * sin que nadie tenga que acordarse.
+       *
+       * Va DESPUÉS del INSERT y no en la misma sentencia a propósito: si el
+       * borrado fallara, lo que no puede perderse es el contador.
+       */
       const filas = await consultar<{ hits: number }>(
         `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
          VALUES ('api', $1, to_timestamp($2), 1)
@@ -183,7 +201,19 @@ export class LimiteDePeticionesMiddleware implements NestMiddleware {
          RETURNING hits`,
         [identidad, ventana / 1000],
       );
-      return filas[0]?.hits ?? 0;
+      const golpes = filas[0]?.hits ?? 0;
+
+      // Sólo al ABRIR la ventana: una vez por minuto y por identidad, no en cada
+      // petición. Con `hits === 1` se sabe que este INSERT creó la fila.
+      if (golpes === 1) {
+        await consultar(
+          `DELETE FROM rate_limit_counter
+            WHERE bucket = 'api' AND subject = $1 AND window_start < to_timestamp($2)`,
+          [identidad, ventana / 1000],
+        );
+      }
+
+      return golpes;
     } catch {
       // Ver arriba: falla abierto a propósito, y sin ruido.
       return 0;

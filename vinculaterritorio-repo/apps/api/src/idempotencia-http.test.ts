@@ -19,6 +19,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
+import { PURGA_POR_RESERVA } from "./interceptors/idempotencia.interceptor";
 import {
   MARIA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
@@ -297,5 +298,93 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
       [clave],
     );
     expect(filas.rows, "una reserva fallida no se queda puesta").toHaveLength(0);
+  });
+
+  /*
+   * La purga — añadida el 07-09-2026.
+   *
+   * La migración 0041 decía que las filas caducan, que «no hay proceso que las
+   * borre» y que el índice estaba puesto «para que la purga, cuando llegue, sea
+   * un DELETE barato». No llegó, y sin ella `expires_at` sólo significaba «esta
+   * fila deja de valer», no «esta fila deja de ocupar»: una fila por cada POST
+   * del sistema, para siempre. Lo señaló una revisión adversarial.
+   *
+   * Los tres casos se necesitan entre sí. El primero exige que borre; el segundo
+   * exige que NO borre lo vivo —un `expires_at < now() + 24h` por descuido
+   * apagaría la idempotencia entera y el primero seguiría verde—; y el tercero
+   * exige que el borrado esté acotado, porque un DELETE sin tope arrastraría la
+   * tabla completa dentro de la petición de alguien.
+   */
+  describe("la purga de caducadas", () => {
+    const sembrar = (clave: string, segundosDeCaducidad: number) =>
+      migrador.query(
+        `INSERT INTO idempotency_record
+           (organization_id, key, endpoint, request_hash, created_at, expires_at,
+            status_code, response_body)
+         VALUES ($1, $2, 'POST /purga', 'da39a3ee', now() - interval '48 hours',
+                 now() + ($3 || ' seconds')::interval, 201, '{}'::jsonb)`,
+        [ORG_UNACH, clave, String(segundosDeCaducidad)],
+      );
+
+    const existe = async (clave: string) =>
+      (await migrador.query(`SELECT 1 FROM idempotency_record WHERE key = $1`, [clave]))
+        .rows.length > 0;
+
+    it("una reserva nueva se lleva por delante las que ya caducaron", async () => {
+      const muerta = `${MARCA}-caducada`;
+      await sembrar(muerta, -3600); // caducó hace una hora
+      expect(await existe(muerta)).toBe(true);
+
+      const res = await crear(`${MARCA} purga`, `${MARCA}-purga`);
+      expect(res.status, await res.clone().text()).toBe(201);
+
+      expect(await existe(muerta), "la caducada sigue ocupando sitio").toBe(false);
+    });
+
+    it("pero NO toca las que siguen vivas: eso apagaría la idempotencia", async () => {
+      const viva = `${MARCA}-viva`;
+      await sembrar(viva, 3600); // le queda una hora
+
+      const res = await crear(`${MARCA} purga viva`, `${MARCA}-purga-viva`);
+      expect(res.status).toBe(201);
+
+      expect(await existe(viva), "se borró una reserva que todavía valía").toBe(true);
+
+      // Y sigue sirviendo para lo que sirve: la clave de ESTA petición se
+      // guardó, así que repetirla devuelve lo mismo sin crear otra necesidad.
+      const otra = await crear(`${MARCA} purga viva`, `${MARCA}-purga-viva`);
+      expect(otra.status).toBe(201);
+      expect(await cuantas(`${MARCA} purga viva`)).toBe(1);
+    });
+
+    it("y el borrado está acotado: una petición no arrastra la tabla entera", async () => {
+      const sobrantes = 3;
+      await migrador.query(
+        `INSERT INTO idempotency_record
+           (organization_id, key, endpoint, request_hash, created_at, expires_at,
+            status_code, response_body)
+         SELECT $1, $2 || lpad(i::text, 4, '0'), 'POST /purga', 'da39a3ee',
+                now() - interval '48 hours', now() - interval '1 hour', 201, '{}'::jsonb
+           FROM generate_series(1, $3) AS i`,
+        [ORG_UNACH, `${MARCA}-lote-`, PURGA_POR_RESERVA + sobrantes],
+      );
+
+      const quedan = async () =>
+        Number(
+          (
+            await migrador.query<{ n: string }>(
+              `SELECT count(*)::text AS n FROM idempotency_record WHERE key LIKE $1`,
+              [`${MARCA}-lote-%`],
+            )
+          ).rows[0]!.n,
+        );
+      expect(await quedan()).toBe(PURGA_POR_RESERVA + sobrantes);
+
+      expect((await crear(`${MARCA} purga lote`, `${MARCA}-purga-lote`)).status).toBe(201);
+
+      // Exactamente el tope, ni una más: sin `LIMIT` quedarían cero, y el
+      // borrado entero habría corrido dentro de la petición de alguien.
+      expect(await quedan()).toBe(sobrantes);
+    });
   });
 });

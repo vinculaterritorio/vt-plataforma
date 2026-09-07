@@ -34,5 +34,7 @@ Se priorizaron los que gobiernan el VS-01.
 | [ADR-045](ADR-045-identidad-canonica.md) | Identidad canónica y vinculación de identidades | Aceptado |
 | [ADR-006](ADR-006-orquestacion-ia.md) | Orquestación de IA y Secure RAG | Aceptado |
 | [ADR-054](ADR-054-memoria-ia.md) | Memoria de IA desactivada por defecto | Aceptado |
+| [ADR-072](ADR-072-roll-forward.md) | El esquema sólo avanza: no hay migraciones de vuelta | Aceptado |
+| [ADR-073](ADR-073-purga-de-tablas-de-servicio.md) | Las tablas de servicio se purgan solas, colgadas del tráfico | Aceptado |
 
 Pendientes de formalizar: el resto de los 60, conforme se necesiten en los siguientes vertical slices.
