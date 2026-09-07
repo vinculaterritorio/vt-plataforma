@@ -26,7 +26,11 @@ if (existsSync(envPath)) {
       const [key, ...valueParts] = line.split('=');
       // T02-F1: el entorno del proceso GANA — el .env solo rellena lo ausente.
       // (El .env de la raíz pertenece a otro contexto y no debe pisar la config dev.)
-      if (key && key.trim() && !(key.trim() in process.env)) {
+      // IMPORTANTE: Verificar que el VALOR está vacío, no solo que la clave no existe.
+      // Si apps/api/.env tiene AUTH0_DOMAIN="" (plantilla vacía), necesitamos overridearlo
+      // con el valor real de la raíz. !(key in process.env) sería FALSE porque la clave
+      // existe pero con valor vacío; !process.env[key] es TRUE si el valor es falsy.
+      if (key && key.trim() && !process.env[key.trim()]) {
         process.env[key.trim()] = valueParts.join('=').trim();
       }
     });
