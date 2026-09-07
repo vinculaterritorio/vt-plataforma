@@ -1,41 +1,72 @@
 # Estado de VinculaTerritorio
 
-**Esta primera página es la respuesta corta.** Debajo, a partir de «Estado medido
-— 05-09-2026», está el registro completo con la evidencia de cada cifra: cinco
-secciones fechadas, en orden. Ninguna se reescribe cuando cambia algo; se añade
-la siguiente. Lo que se corrige, se corrige diciendo qué decía antes.
+**Esta primera página es la respuesta corta, y se reescribe.** Debajo, a partir
+de «Estado medido — 05-09-2026», está el registro completo con la evidencia de
+cada cifra: secciones fechadas, en orden. **Ésas no se reescriben nunca**; se
+añade la siguiente. Lo que se corrige, se corrige diciendo qué decía antes.
+
+*Portada actualizada el 06-09-2026 por la noche. La anterior decía 31
+migraciones, 59 tablas y 146 pruebas de navegador: era la foto de la mañana.*
 
 ## Dónde estamos, en una pantalla
 
-Los **13 módulos** tienen migración, servicio, controlador y pantalla. Ya no queda
-ningún requisito con el API completo y sin forma de usarlo desde el producto: la
-última tanda —documentos de financiamiento, pre-evaluación sobre los tres
-sujetos, lectura del consumo de IA, desligar una parte de un convenio y retirar
-una brecha del ecosistema— se cerró el 06-09.
+Los **13 módulos** tienen migración, servicio, controlador y pantalla. Lo que se
+mide arranca de un PostgreSQL **vacío**. Son **dos** trabajos, y el guion es el
+primero: no corre el navegador, eso es el segundo job del YAML.
 
-Lo que se mide, arrancando de un PostgreSQL **vacío**. Son **dos** trabajos, y
-el guion es el primero: no corre el navegador, eso es el segundo job del YAML.
-
-    31 migraciones · 59 tablas y 2 vistas · 10 suites SQL de ataque en verde
-    tests, tipos, lint, fronteras ADR-001, contraste y build del front
+    38 migraciones · 65 tablas y 2 vistas · 14 suites SQL de ataque en verde
+    migraciones selladas · fronteras ADR-001 · sin bytes de control
+    trazabilidad de la línea base · sin vulnerabilidades críticas · contraste AA
+    tests, tipos, lint y build del front
     ════ Todo pasa ════
 
     docker run -d --name vt_ci_pg -e POSTGRES_PASSWORD=vt_password_dev -p 55433:5432 postgres:18-alpine
     PSQL_BIN="docker exec -i vt_ci_pg psql" PGPORT_APP=55433 bash scripts/verificacion-autoritativa.sh
 
-Y el segundo, que abre las pantallas —**146 pruebas**, con accesibilidad WCAG 2.2
-AA a CERO infracciones en escritorio y en móvil (390 px)—:
+**Las dos variables no son opcionales.** Sin ellas `psql` no está en el PATH y la
+puerta sale con ocho comprobaciones en rojo sin un solo defecto real.
+
+Y el segundo trabajo, que abre las pantallas —**158 pruebas**, con accesibilidad
+WCAG 2.2 AA a CERO infracciones en escritorio y en móvil (390 px)—:
 
     pnpm --dir apps/web exec playwright test
 
-## Lo que hay que saber antes de fiarse de esa cifra
+## Cuánto falta, contado y no estimado
 
-Tres números están fijados a mano **a propósito**, y la puerta se pone roja hasta
-que alguien los sube en el mismo commit que los cambia: las tablas esperadas
-(59), la distancia con el contrato OpenAPI (**117 rutas servidas que el contrato
-no declara**) y el tope de infracciones de accesibilidad por pantalla (cero). Un
-número que sube sin que nadie lo escriba es deriva; uno que sube con su motivo es
-una decisión.
+Desde el 06-09 la pregunta tiene respuesta numérica. Los **367 requisitos** del
+registro maestro ANX-01 —no de ANX-08, que sólo trae 125— están **citados en el
+código o declarados con su motivo medido**, sin tercera opción, y la puerta lo
+comprueba en cada corrida:
+
+    367 requisitos · 274 citados en el código · 93 declarados · 0 sin trazar
+    P0: 122 de 156 citados
+
+El trinquete de «sin trazar» recorrió **188 → 169 → … → 32 → 0** y en cero cambia
+de oficio: ya no reduce una deuda, impide que vuelva a crecer. Un requisito nuevo,
+o uno que pierda su cita, pone la puerta roja el mismo día.
+
+**Y las 93 declaraciones no son 93 tareas.** Agrupadas por lo que las bloquea:
+
+| | |
+|---|---|
+| **46** | código que se puede escribir hoy |
+| 11 | sin sujeto todavía: no hay retrieval, ni agentes con herramientas, ni API externa |
+| 9 | no es código nuestro: MFA del proveedor, backups, cifrado en tránsito, RPO y RTO |
+| 9 | es proceso, no código |
+| 7 | esperan una decisión tuya |
+| 6 | exigen despliegue para poder medirse |
+| 5 | necesitan algo de fuera |
+
+Casi la mitad no las cierra nadie escribiendo código.
+
+## Lo que hay que saber antes de fiarse de esas cifras
+
+Cinco números están fijados a mano **a propósito**, y la puerta se pone roja hasta
+que alguien los sube en el mismo commit que los cambia: tablas esperadas (**65**),
+distancia con el contrato OpenAPI (**130 rutas servidas que el contrato no
+declara**), requisitos sin trazar (**0**), infracciones de accesibilidad (cero) y
+los sellos de las 38 migraciones. Un número que sube sin que nadie lo escriba es
+deriva; uno que sube con su motivo es una decisión.
 
 Y una advertencia sobre el entorno: **la base local antigua incumple ADR-043**.
 El compose ya está arreglado, pero un volumen creado antes sigue teniendo a
@@ -47,33 +78,42 @@ equivocada. `roles-adr043.test.ts` lo dice en rojo con el comando dentro.
 **Del dueño, y bloquea desplegar:** registrar el callback en Google Cloud Console
 —sin eso nadie ha entrado nunca por el flujo real—, romper el bucle de
 redirección del dominio, renombrar `VT_AI_PROVIDER` en el despliegue, y **empujar
-la rama**: va 75 commits por delante y, mientras no se empuje, GitHub Actions no
-ha corrido ni una vez. La etapa 7 está probada en local y sin estrenar.
+la rama**: va **114 commits** por delante y, mientras no se empuje, GitHub Actions
+no ha corrido ni una vez. La etapa 7 está probada en local y sin estrenar.
 
-**Decisiones de producto, no de código:** `canStructureNeed` deja la IA sólo al
-gestor institucional y Agrícola no tiene ninguno, así que hoy nadie de esa
-empresa puede usarla sobre su propia necesidad; las 110 rutas fuera del contrato,
-cada una un CR-VT o una ruta que sobra; `CR-VT-0001` del modo soporte; y las cinco
-de `DECISIONES_PENDIENTES_2026-09-05.md`.
+**Ocho decisiones te esperan** en `DECISIONES_PENDIENTES_2026-09-05.md`, y desde
+el 06-09 se sabe cuánto pesa cada una: la **1** (no existe modelo de región)
+bloquea 5 requisitos, uno P0; la **7** (`CR-VT-0001`, el acceso de soporte)
+bloquea 6, dos de ellos P0; la **8** (cuántos días vale una verificación) es sólo
+un número, porque el mecanismo ya está escrito.
 
 **Necesitan algo de fuera:** VT-M12-RF-008 pide un conjunto dorado de necesidades
 reales con su estructura esperada, y eso sólo puede venir del cliente —un fixture
 generado por nosotros no es oráculo—; VT-M12-RF-009 necesita un segundo proveedor
 real, porque caer al mock en silencio sería peor que fallar.
 
-**Sigue abierto en el código:** el historial de versiones del documento de un ítem
-de checklist (`file_id` es una columna, no una lista) y las postulaciones que no
-cuelgan de un proyecto. El ciclo de vida del desafío —los seis requisitos P1 de
-M03 que eran inalcanzables— se cerró el 06-09-2026 con las migraciones 0036 y
-0037; lo que queda ahí no es código sino la decisión 4-bis: con un solo gestor
-en la organización, la regla de cuatro ojos deja el desafío parado en «enviado a
-revisión».
+## Lo que se cerró el 06-09, por si se busca el patrón
+
+Con migración: unidades jerárquicas (0038), sustitución de puesto (0039),
+**bitácora sin texto libre** impuesta por el motor (0040), **idempotencia** con
+reserva previa (0041), **límite de peticiones** (0042), **registro de incidentes**
+de seguridad (0043) y **origen por campo** —ia / ia_editado / manual— (0044).
+
+Sin migración: **exportación masiva** con permiso propio, tope, registro en la
+misma transacción e inyección de CSV neutralizada; **delimitación del texto que
+viaja al modelo** frente a prompt injection; **estado anterior** en las seis
+transiciones del desafío; el **recorrido completo** necesidad → conocimiento en
+una sola prueba; **salud del servicio**; **análisis de los bytes** de los archivos
+subidos; **frescura** del catálogo de financiamiento; **sellos** de las
+migraciones con su ADR de roll-forward; la **bandeja de trabajo** con plazos,
+atrasos y siguiente acción escrita; y el **tiempo de ciclo y en estado**.
 
 ## Cómo se trabaja aquí, en cuatro líneas
 
 Se verifica ejecutando, no leyendo: once de los doce defectos que han importado
 aparecieron ejecutando. Cada control se prueba por los dos lados y además se
-**sabotea**, porque un control que no se rompe a propósito no se sabe si mide.
+**sabotea**, porque un control que no se rompe a propósito no se sabe si mide
+—el 06-09 ese hábito pilló dos pruebas propias que pasaban sin comprobar nada—.
 Lo que puede imponer el motor se impone en el motor. Y «N passed» no es
 verificación: lo que hay que mirar es «Test Files N passed».
 
