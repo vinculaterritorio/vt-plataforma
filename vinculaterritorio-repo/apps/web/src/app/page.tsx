@@ -5,9 +5,9 @@
  *
  * ARQUITECTURA:
  * - Tokens CSS: var(--vt-sem-*), var(--vt-space-*)
- * - Lucide icons: Clipboard, Settings, Target, CheckCircle2
+ * - SVGs inline: Clipboard, Settings, Target, CheckCircle2
  * - Accesibilidad: :focus-visible, semántica Link/button
- * - Sin gradientes, sin emojis, sin literales de color
+ * - Sin gradientes, sin emojis, sin literales de color, sin dependencias externas
  */
 
 'use client';
@@ -15,7 +15,6 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Clipboard, Settings, Target, CheckCircle2 } from 'lucide-react';
 
 const styles = `
   .landing-header {
@@ -142,7 +141,7 @@ const styles = `
   }
 
   .landing-section-cta {
-    background: linear-gradient(135deg, #2d6a4f 0%, #1b4d35 100%);
+    background: rgba(45, 106, 79, 0.9);
     color: var(--vt-sem-int-on-fill);
     text-align: center;
   }
@@ -172,7 +171,8 @@ const styles = `
   }
 
   .landing-card-icon {
-    font-size: 2.5rem;
+    width: 40px;
+    height: 40px;
     margin-bottom: var(--vt-space-sm);
     color: var(--vt-sem-text-primary);
   }
@@ -270,6 +270,36 @@ const styles = `
   }
 `;
 
+// SVG Icons inline (no external dependencies)
+const IconClipboard = () => (
+  <svg className="landing-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+    <rect x="8" y="2" width="8" height="4" rx="1" />
+  </svg>
+);
+
+const IconSettings = () => (
+  <svg className="landing-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 1v6m0 6v6M4.22 4.22l4.24 4.24m5.08 0l4.24-4.24M1 12h6m6 0h6m-16.78 7.78l4.24-4.24m5.08 0l4.24 4.24" />
+  </svg>
+);
+
+const IconTarget = () => (
+  <svg className="landing-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="6" />
+    <circle cx="12" cy="12" r="2" />
+  </svg>
+);
+
+const IconCheckCircle = () => (
+  <svg className="landing-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+    <polyline points="22 4 12 14.01 9 11.01" />
+  </svg>
+);
+
 export default function LandingPage() {
   const [hasSession, setHasSession] = useState(false);
   const router = useRouter();
@@ -338,21 +368,18 @@ export default function LandingPage() {
 
           <div className="landing-grid">
             {[
-              { num: '1', title: 'Registro', desc: 'Industria ingresa necesidades territoriales con contexto y documentos', icon: Clipboard },
-              { num: '2', title: 'Estructuración', desc: 'IA sugiere, equipo universitario valida y estructura datos', icon: Settings },
-              { num: '3', title: 'Conversión', desc: 'De necesidad a desafío con scope, recursos e indicadores', icon: Target },
-              { num: '4', title: 'Auditoría', desc: 'Cada cambio registrado. Quién, cuándo, por qué. 100% trazable.', icon: CheckCircle2 },
-            ].map((item, idx) => {
-              const Icon = item.icon;
-              return (
-                <div key={idx} className="landing-card">
-                  <Icon className="landing-card-icon" />
-                  <div className="landing-card-num">{item.num}</div>
-                  <h3 className="landing-card-title">{item.title}</h3>
-                  <p className="landing-card-desc">{item.desc}</p>
-                </div>
-              );
-            })}
+              { num: '1', title: 'Registro', desc: 'Industria ingresa necesidades territoriales con contexto y documentos', Icon: IconClipboard },
+              { num: '2', title: 'Estructuración', desc: 'IA sugiere, equipo universitario valida y estructura datos', Icon: IconSettings },
+              { num: '3', title: 'Conversión', desc: 'De necesidad a desafío con scope, recursos e indicadores', Icon: IconTarget },
+              { num: '4', title: 'Auditoría', desc: 'Cada cambio registrado. Quién, cuándo, por qué. 100% trazable.', Icon: IconCheckCircle },
+            ].map((item) => (
+              <div key={item.num} className="landing-card">
+                <item.Icon />
+                <div className="landing-card-num">{item.num}</div>
+                <h3 className="landing-card-title">{item.title}</h3>
+                <p className="landing-card-desc">{item.desc}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
