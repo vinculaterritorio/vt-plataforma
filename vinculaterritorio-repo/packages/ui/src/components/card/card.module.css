@@ -1,0 +1,29 @@
+/* Card — Tanda 2.
+   Contenedor básico con tres variantes. Solo --vt-sem-*, --vt-space-*,
+   --vt-radius-*, --vt-border-*. */
+
+.card {
+  box-sizing: border-box;
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-surface);
+}
+
+/* ── default: solo fondo, sin borde ni sombra ── */
+
+.card.variant-default {
+  background: var(--vt-sem-bg-surface);
+}
+
+/* ── elevated: sombra suave sobre fondo canvas ── */
+
+.card.variant-elevated {
+  background: var(--vt-sem-bg-raised);
+  box-shadow: var(--vt-sem-elev-raised);
+}
+
+/* ── outlined: borde sutil ── */
+
+.card.variant-outlined {
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}

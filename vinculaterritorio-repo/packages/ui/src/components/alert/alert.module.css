@@ -1,0 +1,181 @@
+/* Alert — Tanda 2.
+   Contenedor con icono, título, descripción y botones. Solo --vt-sem-*,
+   --vt-space-*, --vt-radius-*, --vt-font-*, --vt-motion-*, --vt-ease-*,
+   --vt-density-*, --vt-border-*. */
+
+.alert {
+  display: flex;
+  gap: var(--vt-space-md);
+  align-items: flex-start;
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  border-radius: var(--vt-radius-md);
+  border: var(--vt-border-hair) solid;
+  background: var(--vt-sem-bg-surface);
+  box-sizing: border-box;
+}
+
+.alert.size-compact {
+  padding: calc(var(--vt-density-cell-y) - 2px) var(--vt-density-cell-x);
+  gap: var(--vt-space-sm);
+}
+
+/* ── success ── */
+
+.alert.variant-success {
+  background: var(--vt-sem-fb-success-surface);
+  border-color: var(--vt-sem-fb-success-border);
+}
+
+.variant-success .icon {
+  color: var(--vt-sem-fb-success-solid);
+}
+
+.variant-success .title,
+.variant-success .description {
+  color: var(--vt-sem-fb-success-text);
+}
+
+/* ── warning ── */
+
+.alert.variant-warning {
+  background: var(--vt-sem-fb-warning-surface);
+  border-color: var(--vt-sem-fb-warning-border);
+}
+
+.variant-warning .icon {
+  color: var(--vt-sem-fb-warning-solid);
+}
+
+.variant-warning .title,
+.variant-warning .description {
+  color: var(--vt-sem-fb-warning-text);
+}
+
+/* ── danger ── */
+
+.alert.variant-danger {
+  background: var(--vt-sem-fb-danger-surface);
+  border-color: var(--vt-sem-fb-danger-border);
+}
+
+.variant-danger .icon {
+  color: var(--vt-sem-fb-danger-solid);
+}
+
+.variant-danger .title,
+.variant-danger .description {
+  color: var(--vt-sem-fb-danger-text);
+}
+
+/* ── info ── */
+
+.alert.variant-info {
+  background: var(--vt-sem-fb-info-surface);
+  border-color: var(--vt-sem-fb-info-border);
+}
+
+.variant-info .icon {
+  color: var(--vt-sem-fb-info-solid);
+}
+
+.variant-info .title,
+.variant-info .description {
+  color: var(--vt-sem-fb-info-text);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--vt-space-lg);
+  width: var(--vt-space-lg);
+  height: var(--vt-space-lg);
+  font-size: 18px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  flex: 1;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.description {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+.actions {
+  display: flex;
+  gap: var(--vt-space-xs);
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.action-button,
+.dismiss-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--vt-space-xs) var(--vt-space-sm);
+  border: none;
+  border-radius: var(--vt-radius-xs);
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--vt-font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
+  min-height: 32px;
+}
+
+.action-button {
+  color: var(--vt-sem-int-rest);
+}
+
+.action-button:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.action-button:active {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.dismiss-button {
+  color: currentColor;
+  font-size: 14px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  opacity: 0.6;
+}
+
+.dismiss-button:hover {
+  opacity: 1;
+}
+
+.dismiss-button:active {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-button,
+  .dismiss-button {
+    transition: none;
+  }
+}

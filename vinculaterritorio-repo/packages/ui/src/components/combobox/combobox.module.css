@@ -1,0 +1,193 @@
+/* Combobox — Tanda 2.
+   Búsqueda + dropdown. Solo --vt-sem-*, --vt-space-*, --vt-radius-*,
+   --vt-font-*, --vt-motion-*, --vt-ease-*, --vt-density-*. */
+
+.container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--vt-space-xs);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--vt-sem-text-primary);
+  font-family: var(--vt-font-ui);
+}
+
+.wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--vt-density-control);
+  padding-inline: var(--vt-density-cell-x);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  transition:
+    border-color var(--vt-motion-fast) var(--vt-ease-standard),
+    box-shadow var(--vt-motion-fast) var(--vt-ease-standard);
+  gap: var(--vt-space-xs);
+}
+
+.wrapper.size-compact {
+  min-height: calc(var(--vt-density-control) - 8px);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-family: var(--vt-font-ui);
+  font-size: 14.5px;
+  color: var(--vt-sem-text-primary);
+  padding: 0;
+  outline: none;
+  cursor: text;
+}
+
+.input::placeholder {
+  color: var(--vt-sem-text-tertiary);
+}
+
+.input:disabled {
+  color: var(--vt-sem-text-disabled);
+  cursor: not-allowed;
+}
+
+.wrapper:focus-within {
+  border-color: var(--vt-sem-int-rest);
+  box-shadow: 0 0 0 2px var(--vt-sem-bg-canvas),
+    0 0 0 4px var(--vt-sem-int-rest);
+}
+
+.wrapper:focus-within:invalid {
+  border-color: var(--vt-sem-fb-danger-solid);
+  box-shadow: 0 0 0 2px var(--vt-sem-bg-canvas),
+    0 0 0 4px var(--vt-sem-fb-danger-surface);
+}
+
+.dropdown-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--vt-space-md);
+  height: var(--vt-space-md);
+  color: var(--vt-sem-text-tertiary);
+  font-size: 9px;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.clear-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--vt-space-md);
+  height: var(--vt-space-md);
+  border: none;
+  background: transparent;
+  color: var(--vt-sem-text-tertiary);
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+  flex-shrink: 0;
+}
+
+.clear-button:hover:not(:disabled) {
+  color: var(--vt-sem-text-primary);
+}
+
+.clear-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.listbox {
+  position: absolute;
+  top: calc(100% + var(--vt-space-xs));
+  left: 0;
+  right: 0;
+  list-style: none;
+  margin: 0;
+  padding: var(--vt-space-xs);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-sm);
+  box-shadow: var(--vt-sem-elev-overlay);
+  z-index: 1000;
+  min-width: max-content;
+  animation: slideDown var(--vt-motion-base) var(--vt-ease-enter);
+}
+
+.option {
+  display: block;
+  width: 100%;
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: var(--vt-radius-xs);
+  font-family: var(--vt-font-ui);
+  font-size: 14.5px;
+  color: var(--vt-sem-text-primary);
+  cursor: pointer;
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.option:hover:not(:disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.option:active:not(:disabled) {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+.option.selected {
+  background: var(--vt-sem-int-selected-bg);
+  color: var(--vt-sem-int-rest);
+  font-weight: 600;
+}
+
+.option.disabled {
+  color: var(--vt-sem-text-disabled);
+  cursor: not-allowed;
+}
+
+.no-results {
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  color: var(--vt-sem-text-tertiary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.error-text {
+  display: block;
+  margin-top: var(--vt-space-xs);
+  font-size: 13px;
+  color: var(--vt-sem-fb-danger-text);
+  margin: 0;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listbox {
+    animation: none;
+  }
+}

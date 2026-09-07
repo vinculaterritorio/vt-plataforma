@@ -1,0 +1,242 @@
+import React from "react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe, toHaveNoViolations } from "jest-axe";
+import { describe, it, expect, vi } from "vitest";
+import { Combobox, ComboboxOption } from "./combobox";
+
+const css = readFileSync(
+  resolve(import.meta.dirname, "combobox.module.css"),
+  "utf8"
+);
+const tsx = readFileSync(resolve(import.meta.dirname, "combobox.tsx"), "utf8");
+
+expect.extend(toHaveNoViolations);
+
+const mockOptions: ComboboxOption[] = [
+  { value: "opt1", label: "Opción 1" },
+  { value: "opt2", label: "Opción 2" },
+  { value: "opt3", label: "Opción 3" },
+];
+
+describe("Combobox", () => {
+  it("renders with label and placeholder", () => {
+    render(
+      <Combobox
+        id="test"
+        label="Selecciona una opción"
+        placeholder="Buscar..."
+        options={mockOptions}
+      />
+    );
+    expect(screen.getByText("Selecciona una opción")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Buscar...")).toBeInTheDocument();
+  });
+
+  it("renders all size variants", () => {
+    const { rerender } = render(
+      <Combobox
+        options={mockOptions}
+        size="comfortable"
+        data-testid="combobox-comfortable"
+      />
+    );
+    expect(
+      document.querySelector('[data-testid="combobox-comfortable"]')?.parentElement?.classList.contains(
+        "size-comfortable"
+      )
+    ).toBeTruthy();
+
+    rerender(
+      <Combobox
+        options={mockOptions}
+        size="compact"
+        data-testid="combobox-compact"
+      />
+    );
+    expect(
+      document.querySelector('[data-testid="combobox-compact"]')?.parentElement?.classList.contains(
+        "size-compact"
+      )
+    ).toBeTruthy();
+  });
+
+  it("filters options based on search input", async () => {
+    const user = userEvent.setup();
+    render(<Combobox options={mockOptions} id="test" />);
+
+    const input = screen.getByRole("textbox");
+    await user.click(input);
+    await user.type(input, "Opción 2");
+
+    await waitFor(() => {
+      expect(screen.getByText("Opción 2")).toBeInTheDocument();
+    });
+  });
+
+  it("selects an option and updates value", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+
+    render(
+      <Combobox
+        options={mockOptions}
+        onValueChange={onValueChange}
+        id="test"
+      />
+    );
+
+    const input = screen.getByRole("textbox");
+    await user.click(input);
+    await user.click(screen.getByText("Opción 1"));
+
+    expect(onValueChange).toHaveBeenCalledWith("opt1");
+  });
+
+  it("handles disabled state", () => {
+    render(<Combobox options={mockOptions} disabled id="test" />);
+    expect(screen.getByRole("textbox")).toBeDisabled();
+  });
+
+  it("shows error message", () => {
+    render(
+      <Combobox
+        options={mockOptions}
+        error="Este campo es requerido"
+        id="test"
+      />
+    );
+    expect(screen.getByText("Este campo es requerido")).toBeInTheDocument();
+  });
+
+  it("clears selection when clearable is true and button is clicked", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+
+    render(
+      <Combobox
+        options={mockOptions}
+        value="opt1"
+        onValueChange={onValueChange}
+        clearable
+        id="test"
+      />
+    );
+
+    const clearButton = screen.getByLabelText("Clear selection");
+    await user.click(clearButton);
+
+    expect(onValueChange).toHaveBeenCalledWith("");
+  });
+
+  it("closes listbox on Escape key", async () => {
+    const user = userEvent.setup();
+    render(<Combobox options={mockOptions} id="test" />);
+
+    const input = screen.getByRole("textbox");
+    await user.click(input);
+
+    await waitFor(() => {
+      expect(screen.getByText("Opción 1")).toBeInTheDocument();
+    });
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByText("Opción 1")).not.toBeInTheDocument();
+    });
+  });
+
+  it("closes listbox when clicking outside", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Combobox options={mockOptions} id="test" />
+        <button>Outside</button>
+      </>
+    );
+
+    const input = screen.getByRole("textbox");
+    await user.click(input);
+
+    await waitFor(() => {
+      expect(screen.getByText("Opción 1")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText("Outside"));
+
+    await waitFor(() => {
+      expect(screen.queryByText("Opción 1")).not.toBeInTheDocument();
+    });
+  });
+
+  it("no escribe literales de color, primitivos ni --vt-font-body", () => {
+    const forbidden =
+      /#[0-9a-fA-F]{3,8}|rgb\(|hsl\(|--vt-p-|--vt-font-body|--vt-ease-out|--vt-sem-int-disabled-fill|--vt-sem-border-emphasized|--vt-sem-text-link-active/;
+    expect(css).not.toMatch(forbidden);
+    expect(tsx).not.toMatch(forbidden);
+    expect(css).toMatch(/--vt-sem-border-control/);
+    expect(css).toMatch(/--vt-density-control/);
+  });
+
+  it("has no accessibility violations", async () => {
+    const { container } = render(
+      <Combobox
+        options={mockOptions}
+        label="Test combobox"
+        id="test"
+      />
+    );
+    const results = await axe(container);
+    expect(results).toHaveNoViolations();
+  });
+
+  describe("Keyboard navigation", () => {
+    it("opens listbox with ArrowDown", async () => {
+      const user = userEvent.setup();
+      render(<Combobox options={mockOptions} id="test" />);
+
+      const input = screen.getByRole("textbox");
+      await user.click(input);
+      await user.keyboard("{ArrowDown}");
+
+      await waitFor(() => {
+        expect(screen.getByText("Opción 1")).toBeInTheDocument();
+      });
+    });
+
+    it("is reachable with Tab", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <button>Before</button>
+          <Combobox options={mockOptions} id="test" />
+        </>
+      );
+      await user.tab();
+      expect(screen.getByRole("button", { name: "Before" })).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole("textbox")).toHaveFocus();
+    });
+
+    it("is not reachable with Tab when disabled", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Combobox options={mockOptions} disabled id="test" />
+          <button>After</button>
+        </>
+      );
+      await user.tab();
+      expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    });
+  });
+
+  it("forwards ref", () => {
+    const ref = React.createRef<HTMLInputElement>();
+    render(<Combobox ref={ref} options={mockOptions} id="test" />);
+    expect(ref.current).toBeInstanceOf(HTMLInputElement);
+  });
+});

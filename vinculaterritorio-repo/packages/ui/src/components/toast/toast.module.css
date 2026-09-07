@@ -1,0 +1,187 @@
+/* Toast — Tanda 2.
+   Notificación transitoria. Solo --vt-sem-*, --vt-space-*, --vt-radius-*,
+   --vt-font-*, --vt-motion-*, --vt-ease-*, --vt-border-*. */
+
+.toast {
+  display: flex;
+  gap: var(--vt-space-md);
+  align-items: center;
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  border-radius: var(--vt-radius-md);
+  border: var(--vt-border-hair) solid;
+  background: var(--vt-sem-bg-surface);
+  box-sizing: border-box;
+  min-width: 320px;
+  max-width: 420px;
+  animation: slideIn var(--vt-motion-base) var(--vt-ease-enter);
+  box-shadow: var(--vt-sem-elev-overlay);
+}
+
+/* ── success ── */
+
+.toast.variant-success {
+  background: var(--vt-sem-fb-success-surface);
+  border-color: var(--vt-sem-fb-success-border);
+}
+
+.variant-success .icon {
+  color: var(--vt-sem-fb-success-solid);
+}
+
+.variant-success .title,
+.variant-success .description {
+  color: var(--vt-sem-fb-success-text);
+}
+
+/* ── warning ── */
+
+.toast.variant-warning {
+  background: var(--vt-sem-fb-warning-surface);
+  border-color: var(--vt-sem-fb-warning-border);
+}
+
+.variant-warning .icon {
+  color: var(--vt-sem-fb-warning-solid);
+}
+
+.variant-warning .title,
+.variant-warning .description {
+  color: var(--vt-sem-fb-warning-text);
+}
+
+/* ── danger ── */
+
+.toast.variant-danger {
+  background: var(--vt-sem-fb-danger-surface);
+  border-color: var(--vt-sem-fb-danger-border);
+}
+
+.variant-danger .icon {
+  color: var(--vt-sem-fb-danger-solid);
+}
+
+.variant-danger .title,
+.variant-danger .description {
+  color: var(--vt-sem-fb-danger-text);
+}
+
+/* ── info ── */
+
+.toast.variant-info {
+  background: var(--vt-sem-fb-info-surface);
+  border-color: var(--vt-sem-fb-info-border);
+}
+
+.variant-info .icon {
+  color: var(--vt-sem-fb-info-solid);
+}
+
+.variant-info .title,
+.variant-info .description {
+  color: var(--vt-sem-fb-info-text);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--vt-space-lg);
+  width: var(--vt-space-lg);
+  height: var(--vt-space-lg);
+  font-size: 18px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  flex: 1;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.description {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+.action-button,
+.close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--vt-space-xs) var(--vt-space-sm);
+  border: none;
+  border-radius: var(--vt-radius-xs);
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--vt-font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
+  flex-shrink: 0;
+}
+
+.action-button {
+  color: var(--vt-sem-int-rest);
+}
+
+.action-button:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.action-button:active {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.close-button {
+  color: currentColor;
+  font-size: 14px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  opacity: 0.6;
+}
+
+.close-button:hover {
+  opacity: 1;
+}
+
+.close-button:active {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+
+  .action-button,
+  .close-button {
+    transition: none;
+  }
+}
