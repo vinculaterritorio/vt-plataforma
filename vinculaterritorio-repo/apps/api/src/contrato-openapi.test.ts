@@ -121,6 +121,17 @@ import { AppModule } from "./app.module";
  * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
  * es que suba sin que nadie lo escriba.
  */
+/*
+ *   131 · 07-09-2026: +1 con `GET /search`, VT-CORE-RF-002, la búsqueda global
+ *         transversal. Una sola ruta para nueve tipos de objeto: son nueve ramas
+ *         de un `UNION ALL`, no nueve consultas, y abrir una ruta por tipo
+ *         obligaría a la pantalla a coserlas y a ordenar por su cuenta.
+ *
+ *         Esta línea es además la que destapó que el trinquete tenía holgura: el
+ *         número ya decía 131 cuando la distancia real era 130, así que esta ruta
+ *         entró sin que nadie tuviera que escribir este párrafo. Desde hoy la
+ *         comprobación es una IGUALDAD y eso no puede repetirse.
+ */
 const DISTANCIA_MAXIMA = 131;
 
 /**
@@ -230,5 +241,23 @@ describe("contrato OpenAPI · la distancia con el código no crece", () => {
       sinDeclarar.length,
       `la distancia con el contrato creció. Sin declarar:\n${sinDeclarar.map((r) => `  ${r}`).join("\n")}`,
     ).toBeLessThanOrEqual(DISTANCIA_MAXIMA);
+
+    /*
+     * Y tampoco SOBRA — añadido el 07-09-2026.
+     *
+     * `<=` sólo pone techo, y la holgura bajo un techo es una ruta que entra
+     * gratis. Se vio al añadir `GET /search`: la suite siguió en verde sin tocar
+     * el número. Medido: la distancia real era 130, `DISTANCIA_MAXIMA` decía 131
+     * desde el día anterior, y la ruta nueva se comió el hueco **sin que nadie
+     * escribiera su motivo**, que es justamente lo que este trinquete existe para
+     * obligar.
+     *
+     * Con la igualdad, quitar rutas también obliga a bajar el tope. Un trinquete
+     * que sólo mira hacia arriba deja que la deuda se quede quieta.
+     */
+    expect(
+      sinDeclarar.length,
+      `la distancia real es ${sinDeclarar.length} y DISTANCIA_MAXIMA dice ${DISTANCIA_MAXIMA}: ajústalo en este mismo commit con su motivo, o el trinquete deja sitio libre para la siguiente ruta.`,
+    ).toBe(DISTANCIA_MAXIMA);
   });
 });

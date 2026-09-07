@@ -9,6 +9,7 @@ import { useState } from 'react';
 import styles from './TopBar.module.css';
 import { useSession } from '@/contexts/SessionContext';
 import { logout } from '@/services/session';
+import { BuscadorGlobal } from './BuscadorGlobal';
 
 interface TopBarProps {
   onContextClick?: () => void;
@@ -77,6 +78,13 @@ export function TopBar({ onContextClick }: TopBarProps) {
         <span className={styles.org}>{etiquetaOrg}</span>
         {etiquetaRol && <span className={styles.role}>{etiquetaRol}</span>}
       </button>
+      {/*
+        * El buscador va entre el contexto y la persona, y no en una pantalla
+        * propia: «búsqueda global transversal» sólo significa algo si está en
+        * todas. Sólo aparece con sesión — sin contexto no hay nada que buscar y
+        * el API contestaría 401.
+        */}
+      <BuscadorGlobal />
       <div className={styles.spacer} />
       <span className={styles.persona}>{session.displayName}</span>
       <button

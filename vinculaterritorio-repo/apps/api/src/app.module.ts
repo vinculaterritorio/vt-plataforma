@@ -23,6 +23,7 @@ import { ExportsController } from "./controllers/exports.controller";
 import { IncidentsController } from "./controllers/incidents.controller";
 import { HealthController } from "./controllers/health.controller";
 import { BandejaController } from "./controllers/bandeja.controller";
+import { BusquedaController } from "./controllers/busqueda.controller";
 import { CapabilitiesController } from "./controllers/capabilities.controller";
 import { CapabilityTaxonomyController } from "./controllers/capability-taxonomy.controller";
 import { MatchingController, MatchItemsController } from "./controllers/matching.controller";
@@ -157,6 +158,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     IncidentsController,
     HealthController,
     BandejaController,
+    BusquedaController,
     CapabilitiesController,
     CapabilityTaxonomyController,
     MatchingController,

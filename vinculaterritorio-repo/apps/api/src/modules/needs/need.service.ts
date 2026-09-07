@@ -184,11 +184,12 @@ export interface FiltrosDeListado {
  * del usuario actúan como comodines de ILIKE; es la semántica de búsqueda
  * habitual y no se escapa a propósito.
  */
-export const listarNecesidades = async (
-  tx: Tx,
-  ctx: RequestContext,
-  filtros: FiltrosDeListado = {},
-): Promise<Row[]> => {
+/**
+ * El WHERE del listado, en un solo sitio: lo usan la consulta que trae la página
+ * y la que cuenta el total. Copiarlo sería garantizar que un día digan cosas
+ * distintas sobre las mismas filas.
+ */
+const condicionesDeListado = (filtros: FiltrosDeListado) => {
   const condiciones: string[] = [];
   const params: unknown[] = [];
 
@@ -208,7 +209,15 @@ export const listarNecesidades = async (
     condiciones.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length})`);
   }
 
-  const donde = condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "";
+  return { donde: condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "", params };
+};
+
+export const listarNecesidades = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeListado = {},
+): Promise<Row[]> => {
+  const { donde, params } = condicionesDeListado(filtros);
 
   // El tope va en la CONSULTA, no en un slice después: traer diez mil filas para
   // devolver doscientas es el mismo trabajo para la base y el mismo tiempo para
@@ -227,6 +236,33 @@ export const listarNecesidades = async (
       ),
     ),
   );
+};
+
+/**
+ * Cuántas hay EN TOTAL con esos mismos filtros, sin tope y sin desplazamiento.
+ *
+ * Existe por un defecto que duró un día: el tope del listado se puso el 06-09 y
+ * se puso mudo, así que cien filas de cien y cien de ciento tres se leían igual.
+ * Sin este número, el corte no se puede decir; y un corte que no se dice es una
+ * lista incompleta que parece completa.
+ *
+ * Los filtros se construyen con el MISMO código que la consulta de arriba —
+ * `condicionesDeListado`— y no copiados. Dos listas de condiciones que hay que
+ * mantener a la par son dos listas que un día dejan de estarlo, y entonces el
+ * total contaría una cosa y la página mostraría otra.
+ */
+export const contarNecesidades = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeListado = {},
+): Promise<number> => {
+  const { donde, params } = condicionesDeListado(filtros);
+  return withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(
+      await t.query(`SELECT count(*)::text AS n FROM need${donde}`, params),
+    )[0] as { n: string } | undefined;
+    return Number(fila?.n ?? 0);
+  });
 };
 
 export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>

@@ -31,6 +31,7 @@ export default defineConfig({
     "**/m01-unidades.spec.ts",
     "**/m01-sustitucion.spec.ts",
     "**/bandeja.spec.ts",
+    "**/busqueda.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

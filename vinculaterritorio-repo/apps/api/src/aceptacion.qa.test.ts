@@ -35,6 +35,25 @@ import {
 const TITLE_FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
 const TITLE_MIEL = "Trazabilidad de origen en miel";
 
+/*
+ * `?limit=10000` en las cuatro llamadas al listado — corregido el 07-09-2026.
+ *
+ * Las cuatro pedían `/needs` a secas y llevaban meses en verde. Una se puso roja
+ * SOLA, sin que nadie la tocara, el día que Agrícola pasó de CIEN necesidades:
+ * el listado tiene tope desde el 06-09, la de la miel es del corpus —o sea la más
+ * vieja, o sea la última con `ORDER BY updated_at DESC`— y se cayó de la primera
+ * página.
+ *
+ * El defecto que eso destapó no era el tope, que está bien, sino que **el tope no
+ * se decía**: cien filas de cien y cien filas de ciento tres se leen igual. Se
+ * arregló con `X-Total-Count` (ver `listado-con-tope-http.test.ts`).
+ *
+ * Aquí lo que se mide es el AISLAMIENTO entre organizaciones, no la paginación,
+ * así que estas cuatro piden todo lo que quepa. Las otras tres se cambian
+ * también aunque hoy pasarían: están a una necesidad de romperse por lo mismo, y
+ * arreglar sólo la que duele es esperar a que duelan las otras.
+ */
+
 function cookieHeader(sid: string): Record<string, string> {
   return { cookie: `vt_sid=${sid}` };
 }
@@ -215,7 +234,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(session.activeContext.organizationId).toBe(ORG_UNACH);
       expect(session.activeContext.role).toBe("gestor_institucional");
 
-      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
+      const needsRes = await fetch(`${baseUrl}/api/v1/needs?limit=10000`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
       const needs = (await needsRes.json()) as { id: string; title: string; territory: string }[];
       expect(Array.isArray(needs)).toBe(true);
@@ -243,7 +262,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(st.activeContext.organizationId).toBe(ORG_ST_NUBLE);
       expect(st.activeContext.role).toBe("gestor_regional");
 
-      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
+      const needsRes = await fetch(`${baseUrl}/api/v1/needs?limit=10000`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
       const needs = (await needsRes.json()) as { id: string; title: string }[];
       expect(Array.isArray(needs)).toBe(true);
@@ -316,7 +335,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       sid = activacion.sidNuevo;
       expect(sid).not.toBe(sidViejo);
 
-      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
+      const needsRes = await fetch(`${baseUrl}/api/v1/needs?limit=10000`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
       const needs = (await needsRes.json()) as { id: string; title: string; territory: string }[];
       expect(needs.some((n) => n.id === NEED_MIEL_AGRICOLA)).toBe(true);
@@ -403,7 +422,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       sid = activacion.sidNuevo;
       expect(sid).not.toBe(sidViejo);
 
-      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
+      const needsRes = await fetch(`${baseUrl}/api/v1/needs?limit=10000`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
       const needs = (await needsRes.json()) as { id: string; organizationId?: string }[];
       // El seed no pone ninguna necesidad en la UBB, así que aquí Carla no ve

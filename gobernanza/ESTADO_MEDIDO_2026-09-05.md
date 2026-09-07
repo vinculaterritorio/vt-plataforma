@@ -3509,3 +3509,132 @@ tarde.
 
     1012 pruebas del API (+21) · 14 suites SQL · 65 tablas · 40 migraciones selladas
     ════ Todo pasa ════
+
+---
+
+# 07-09-2026 (madrugada) · Búsqueda global, y un corte que no se decía
+
+Cerrados los cuatro hallazgos, el propio repositorio dice dónde está el final:
+«cero declaraciones sin citar». Quedaban 93, y de las 43 marcadas P0 casi todas
+están bloqueadas de verdad —sin despliegue, sin infraestructura, esperando una
+decisión de producto o un oráculo del cliente—. Una no lo estaba.
+
+## VT-CORE-RF-002, y por qué su propia declaración dijo cómo hacerlo
+
+El motivo que la declaraba sin citar decía que faltaba «el índice transversal» y
+que hacerlo «con ILIKE sobre trece tablas sería prometer lo que no aguanta».
+Las dos cosas eran ciertas, y la segunda fue la que enseñó el camino: `tsvector`
+con índice GIN, que viene en PostgreSQL sin extensión ninguna.
+
+Migración **0047**: nueve columnas `GENERATED ALWAYS AS ... STORED` con su índice
+GIN, sobre los nueve objetos que tienen pantalla propia. Calculadas y no
+mantenidas por disparador, así que **no se pueden escribir a mano** y el índice no
+puede desincronizarse del dato.
+
+**La autorización no se escribió.** No hay ni un `WHERE organization_id` en el
+servicio: ocho de las nueve tablas llevan RLS con FORCE y la consulta hereda la
+política de cada una. Cuatro tienen además una segunda política que deja ver lo
+que otra organización PUBLICÓ, y eso también se hereda —el ecosistema es el
+producto—. La novena, `organization`, no lleva RLS, y está dicho en los dos
+sitios: es la única donde «lo autoriza RLS» sería falso.
+
+## La eñe no era un detalle
+
+Medido antes de escribir la migración: el lematizador español quita las tildes de
+las vocales —«arándanos» se indexa `arandan` y se encuentra escribiendo
+«arandano»— y **no toca la eñe**. «Ñuble» se indexaba `ñubl` y buscar «nuble»
+devolvía **cero**. Ñuble es la región para la que existe este producto entero.
+
+Se resuelve con `translate(x,'ñÑ','nN')` **en los dos lados**, al indexar y al
+buscar. El precio, dicho en voz alta: «año» y «ano» pasan a ser la misma palabra
+en el índice. Es un falso positivo en un buscador, no un dato mal guardado.
+La alternativa «correcta» era la extensión `unaccent`, y se descartó porque su
+función no es IMMUTABLE: no cabe en una columna calculada sin envolverla en otra
+que MIENTA declarándose inmutable, y una mentira al planificador para ahorrarse un
+`translate` no vale la pena.
+
+## Nueve sabotajes, nueve rojos
+
+Cinco en el servidor y cuatro en la pantalla, cada uno cazado por la prueba que
+debía cazarlo. Dos merecen nota.
+
+**El primero no probaba lo que parecía.** Quitar `withTenantContext` deja la
+consulta sin tenant, RLS devuelve cero filas y **«lo privado de otra organización
+no aparece» sigue en verde**: nada aparece. El sabotaje honesto es el contrario
+—forzar el tenant de la OTRA organización, es decir, que vea de más—, y con ése sí
+se pone rojo.
+
+**Y el del tope por tipo hizo falta.** Sin `LIMIT` por rama, quince necesidades
+ruidosas tapan al desafío, al proyecto, al convenio y a la capacidad, y el
+buscador «transversal» devuelve un solo tipo.
+
+## El corte que no se decía
+
+Al correr la suite entera apareció una prueba de aceptación en rojo que llevaba
+meses en verde y que **nadie había tocado**: la necesidad de la miel, que es del
+corpus, dejó de aparecer en `GET /needs`.
+
+No la borró nadie. El tope del listado se puso el 06-09 —200 como máximo, 100 por
+defecto— y Agrícola pasó de cien necesidades. Con `ORDER BY updated_at DESC` la
+más vieja es la última, y se cayó de la primera página.
+
+**El defecto no era el tope: era que el tope no se decía.** Cien filas de cien y
+cien filas de ciento tres se leen exactamente igual, y quien las lee decide sobre
+lo que no está. Ahora `GET /needs` devuelve `X-Total-Count`, `X-Limit` y
+`X-Offset`, con el total contado con **los mismos filtros** —el `WHERE` se extrajo
+a una función que usan las dos consultas, porque dos listas de condiciones que hay
+que mantener a la par son dos listas que un día dejan de estarlo—.
+
+### Y mi propia prueba del filtro no medía nada
+
+La primera versión filtraba por `status=draft`, que en esta base es casi todo, así
+que «el total respeta el filtro» y «el total lo ignora» daban cifras parecidas y
+las dos pasaban. **El sabotaje lo destapó**: quitarle el `WHERE` al conteo dejaba
+la suite en verde. Con un filtro de verdad selectivo —la marca de la corrida— el
+número es exacto y el sabotaje da 222 donde debía dar 210.
+
+## Dos veces me equivoqué al medir, y las dos quedaron escritas
+
+**Creí que una prueba mía había borrado la semilla.** Conté las necesidades como
+`vt_migrator` sin fijar el tenant y vi cuatro tablas en cero. Bajo FORCE RLS un
+`SELECT` sin tenant devuelve **cero filas, no un error**: había 103 necesidades en
+Agrícola. La lección estaba escrita en `migrador-con-tenant.ts` desde hace días y
+aun así caí. Varias tablas en cero a la vez es la firma de RLS, no la de un
+borrado.
+
+**Y escribí una expresión regular insegura**, con un cuantificador dentro de otro,
+en la prueba que comprueba que nada de lo que se escriba llegue a ser sintaxis.
+La cazó el lint de la puerta, que la marca como error y no como aviso. La regla
+tenía razón, y el reemplazo —trocear y comprobar pieza a pieza— además dice mejor
+lo que quiere decir.
+
+    1050+ pruebas del API · 158 de navegador · 41 migraciones selladas
+    ANX-01: 275 citados · 92 declarados (una menos) · 0 sin trazar
+
+## Coda del 07-09: el mismo defecto, visto desde la pantalla
+
+La suite de navegador encontró **el mismo corte mudo una capa más arriba**:
+`vs01-aceptacion.spec.ts › Rodrigo ve la miel y cero frambuesa` llevaba meses en
+verde, nadie la tocó, y se puso roja porque la pantalla de necesidades pedía
+`/needs` a secas y se llevaba las cien primeras. La necesidad del corpus
+**desapareció de la interfaz**, no sólo del JSON.
+
+Arreglado pidiendo el tope explícito, y **dicho lo que eso no arregla**: con más
+de 200 necesidades la pantalla vuelve a enseñar un trozo sin avisar. El API ya
+devuelve `X-Total-Count`, así que el dato existe; falta que el cliente HTTP deje
+leer cabeceras y que la pantalla pagine. Eso es trabajo de pantalla y queda
+anotado, no tapado con un número más grande.
+
+## Y el trinquete de rutas tenía holgura
+
+`GET /search` entró **sin que nadie escribiera su motivo**: `DISTANCIA_MAXIMA`
+decía 131, la distancia real era 130, y la comprobación era un `<=`. Medido
+imprimiendo la lista: la ruta nueva se comió el hueco en silencio.
+
+Desde hoy la comprobación es una **igualdad**. Un trinquete que sólo mira hacia
+arriba deja que la deuda se quede quieta, y quitar rutas también tiene que
+obligar a bajar el número. Comprobado por los dos lados: subir el tope a 132 con
+131 rutas reales pone la prueba en rojo.
+
+    161 pruebas de navegador (158 + 3 del buscador) · 3 de 3 del buscador en verde,
+    incluida la eñe y el recorrido sólo con teclado

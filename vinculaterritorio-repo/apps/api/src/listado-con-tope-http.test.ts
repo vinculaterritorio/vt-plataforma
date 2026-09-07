@@ -183,4 +183,72 @@ describe("El listado tiene tope, y el permiso de exportar vuelve a significar al
     expect(porElListado.length).toBe(TOPE_DEL_LISTADO);
     for (const n of porElListado) expect(n.originalText).toBeUndefined();
   });
+
+  /*
+   * EL CORTE SE DICE — añadido el 07-09-2026, por un defecto que duró un día.
+   *
+   * El tope se puso ayer y se puso MUDO. Lo cazó una prueba de aceptación que
+   * llevaba meses en verde: la necesidad de la miel, que es del corpus y por
+   * tanto la más vieja, dejó de aparecer en `GET /needs` el día que su
+   * organización pasó de cien necesidades. Nadie la borró y nadie la ocultó:
+   * simplemente cayó fuera de la primera página, y **cien filas de cien y cien
+   * filas de ciento tres se leen exactamente igual**.
+   *
+   * Un listado que trunca sin decirlo no es una lista corta: es una lista
+   * incompleta que parece completa, y quien la lee toma decisiones sobre lo que
+   * no está.
+   */
+  it("dice cuántas hay en total, no sólo cuántas devuelve", async () => {
+    const res = await pedir("/needs?limit=10", SID_GESTORA);
+    const items = (await res.json()) as Necesidad[];
+
+    expect(items.length).toBe(10);
+    const total = Number(res.headers.get("x-total-count"));
+    // Esta suite siembra más de 200: si el total fuera el de la página, esto
+    // sería 10 y no habría forma de saber que falta nada.
+    expect(total).toBeGreaterThan(items.length);
+    expect(res.headers.get("x-limit")).toBe("10");
+    expect(res.headers.get("x-offset")).toBe("0");
+  });
+
+  it("y el total cuenta con LOS MISMOS filtros que la página, no la tabla entera", async () => {
+    /*
+     * El filtro tiene que ser SELECTIVO de verdad, y la primera versión de este
+     * caso no lo era: filtraba por `status=draft`, que en esta base es casi todo,
+     * así que «el total respeta el filtro» y «el total ignora el filtro» daban
+     * cifras parecidas y las dos pasaban. Lo destapó el sabotaje —quitarle el
+     * WHERE al conteo dejaba la suite en verde— y ésa es la única forma de
+     * enterarse.
+     *
+     * Con `?q=` sobre la marca de esta corrida el filtro deja exactamente las
+     * sembradas aquí, así que el número es conocido y comparable.
+     */
+    const res = await pedir(`/needs?q=${MARCA}&limit=5`, SID_GESTORA);
+    const conFiltro = Number(res.headers.get("x-total-count"));
+    expect(conFiltro).toBe(SEMBRADAS);
+
+    const sinFiltro = Number((await pedir("/needs?limit=5", SID_GESTORA)).headers.get("x-total-count"));
+    // Estrictamente menor: la base tiene más necesidades que las de esta corrida.
+    // Si el conteo ignorara el filtro, las dos cifras serían la misma.
+    expect(conFiltro).toBeLessThan(sinFiltro);
+
+    // Y cuadra con lo que devuelve pedirlas todas con ese mismo filtro: pedir
+    // diez mil trae `min(total, tope)`, que es la relación exacta entre las dos
+    // cifras, y aquí el total es MAYOR que lo que cabe en una página.
+    const todas = await listar(`?q=${MARCA}&limit=10000`, SID_GESTORA);
+    expect(todas.length).toBe(Math.min(conFiltro, TOPE_DEL_LISTADO));
+  });
+
+  it("el desplazamiento trae la página siguiente, y el total no se mueve", async () => {
+    const p1 = await pedir("/needs?limit=5", SID_GESTORA);
+    const p2 = await pedir("/needs?limit=5&offset=5", SID_GESTORA);
+
+    const ids1 = ((await p1.json()) as Necesidad[]).map((n) => n.id);
+    const ids2 = ((await p2.json()) as Necesidad[]).map((n) => n.id);
+
+    // Sin desempate estable en el ORDER BY, dos páginas pueden repetir filas.
+    expect(ids1.filter((id) => ids2.includes(id))).toHaveLength(0);
+    expect(p1.headers.get("x-total-count")).toBe(p2.headers.get("x-total-count"));
+    expect(p2.headers.get("x-offset")).toBe("5");
+  });
 });

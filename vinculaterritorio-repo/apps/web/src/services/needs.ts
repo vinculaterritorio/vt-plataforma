@@ -38,13 +38,33 @@ export interface AiSuggestions {
 }
 
 /**
+ * Lo máximo que el API sirve de una vez (`TOPE_DEL_LISTADO`). Se pide explícito
+ * porque **el valor por defecto es 100**, no el tope, y esta pantalla no pagina.
+ */
+const TOPE_DEL_LISTADO = 200;
+
+/**
  * List needs of active context (RLS; only own tenant) — S-004
+ *
+ * `limit` explícito — corregido el 07-09-2026. Esta llamada pedía `/needs` a
+ * secas y se llevaba las cien primeras. El 06-09 se le puso tope al listado y el
+ * defecto tardó un día en verse: cuando Agrícola pasó de cien necesidades, la del
+ * corpus —la más vieja, y por tanto la última con `ORDER BY updated_at DESC`—
+ * **desapareció de la pantalla**. Lo cazó una prueba de navegador que llevaba
+ * meses en verde y que nadie había tocado.
+ *
+ * LO QUE ESTO NO ARREGLA, y conviene decirlo en vez de dar la lista por completa:
+ * con más de 200 necesidades la pantalla vuelve a enseñar un trozo sin avisar.
+ * El API ya devuelve `X-Total-Count`, así que el dato existe; lo que falta es que
+ * el cliente HTTP deje leer las cabeceras y que la pantalla pagine. Es trabajo de
+ * pantalla, no de esta línea, y hacerlo a medias aquí sería tapar el hueco con un
+ * número más grande.
  */
 export async function listNeeds(status?: NeedStatus): Promise<Need[]> {
   const params = new URLSearchParams();
   if (status) params.append('status', status);
-  const query = params.toString();
-  return apiClient.get<Need[]>(`/needs${query ? `?${query}` : ''}`);
+  params.append('limit', String(TOPE_DEL_LISTADO));
+  return apiClient.get<Need[]>(`/needs?${params.toString()}`);
 }
 
 /**

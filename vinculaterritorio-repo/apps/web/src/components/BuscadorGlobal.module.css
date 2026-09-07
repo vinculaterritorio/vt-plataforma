@@ -1,0 +1,116 @@
+/**
+ * Buscador global — VT-CORE-RF-002.
+ * Sin literales de color: todo sale de la capa semántica de tokens.css.
+ *
+ * La etiqueta está en el árbol y no a la vista: el campo lleva su marcador de
+ * posición y su `aria-label` implícito por el `for`, pero un `placeholder` NO es
+ * una etiqueta —desaparece al escribir— y WCAG 3.3.2 pide una que no desaparezca.
+ * `.soloLectores` es el patrón de siempre, y no `display:none`, que la quitaría
+ * también del lector.
+ */
+
+.caja {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 180px;
+  max-width: 420px;
+}
+
+.etiqueta,
+.soloLectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.campo {
+  width: 100%;
+  padding: var(--vt-space-xs) var(--vt-space-md);
+  font-family: var(--vt-font-ui);
+  font-size: 14px;
+  color: var(--vt-sem-text-primary);
+  background: var(--vt-sem-bg-canvas);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-pill);
+}
+
+.campo::placeholder {
+  color: var(--vt-sem-text-secondary);
+}
+
+.campo:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.lista {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--vt-space-xs));
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: var(--vt-space-xs);
+  list-style: none;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+  box-shadow: var(--vt-sem-elev-overlay);
+}
+
+.item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vt-space-sm);
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border-radius: var(--vt-radius-sm);
+  cursor: pointer;
+}
+
+/*
+ * El resaltado NO es sólo color de fondo: lleva además una barra a la izquierda.
+ * Quien no distinga el matiz del fondo tiene que poder ver cuál está marcado
+ * antes de pulsar Intro. WCAG 2.2 §1.4.1.
+ */
+.itemResaltado {
+  background: var(--vt-sem-int-subtle-hover);
+  box-shadow: inset 3px 0 0 0 var(--vt-sem-focus-ring);
+}
+
+.tipo {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-secondary);
+}
+
+.titulo {
+  flex: 1 1 auto;
+  font-size: 14px;
+  color: var(--vt-sem-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contexto {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--vt-sem-text-secondary);
+}
+
+.aviso {
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  font-size: 13.5px;
+  color: var(--vt-sem-text-secondary);
+}

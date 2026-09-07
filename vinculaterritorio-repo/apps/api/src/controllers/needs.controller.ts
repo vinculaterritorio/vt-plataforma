@@ -20,11 +20,12 @@ import {
   Param,
   Query,
   Req,
+  Res,
   HttpCode,
   UnauthorizedException,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { Request } from "express";
+import { Request, Response } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion, hayBaseDeDatos } from "../db/pool";
@@ -214,10 +215,29 @@ export class NeedsController {
    * listado sin que nadie lo decidiera, y la exportación en CSV lo había
    * excluido a mano por minimización: dos criterios distintos para el mismo dato.
    */
+  /*
+   * El corte SE DICE, y no es un adorno — corregido el 07-09-2026.
+   *
+   * El tope se puso el 06-09 y se puso mudo: quien pedía `GET /needs` recibía
+   * cien filas y **ninguna forma de saber si eran todas**. Lo cazó una prueba de
+   * aceptación que llevaba meses en verde: la necesidad de la miel, que es del
+   * corpus y por tanto la más vieja, dejó de aparecer el día que su organización
+   * pasó de 100 necesidades. Cien filas de cien y cien filas de ciento tres se
+   * leen exactamente igual.
+   *
+   * `X-Total-Count` y no un objeto con `{items, total}`: cambiar la forma del
+   * cuerpo rompe el contrato que ya consumen el front y catorce pruebas, y lo que
+   * falta no es un dato del dominio —es metadato del transporte, que es
+   * literalmente para lo que existen las cabeceras—.
+   *
+   * `passthrough: true` en la respuesta: sin él, tocar `res` hace que Nest deje
+   * de serializar lo que devuelve el método y la respuesta sale vacía.
+   */
   @Get()
   @RequirePolicy("need.view")
   async listNeeds(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Query("status") status?: string,
     @Query("q") q?: string,
     @Query("limit") limit?: string,
@@ -225,14 +245,20 @@ export class NeedsController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) =>
-      needService.listarNecesidades(tx, ctx, {
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await needService.listarNecesidades(tx, ctx, {
         status,
         q,
-        limite: acotarLimite(limit),
-        desplazamiento: acotarDesplazamiento(offset),
+        limite,
+        desplazamiento,
       }),
-    );
+      total: await needService.contarNecesidades(tx, ctx, { status, q }),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoNecesidadDeListado);
   }
 

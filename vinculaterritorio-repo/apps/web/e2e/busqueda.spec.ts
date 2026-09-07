@@ -1,0 +1,100 @@
+/**
+ * El buscador global, abierto en un navegador — VT-CORE-RF-002.
+ *
+ * Las otras dos suites prueban las dos mitades por separado y ninguna prueba el
+ * conjunto: la del API prueba que la consulta encuentra, y la del componente
+ * prueba el teclado contra un servicio de mentira. Lo que sólo se puede medir
+ * aquí es que **la cadena entera existe**: escribir en la barra, que la petición
+ * salga con la sesión puesta, que RLS acote de verdad y que pulsar el resultado
+ * lleve a la ficha.
+ *
+ * Es también la única prueba que ve el buscador **desde otra pantalla**, que es
+ * lo que distingue «búsqueda global» de una pantalla de búsqueda: se abre
+ * `/needs` y se busca un PROYECTO.
+ */
+import { test, expect } from "@playwright/test";
+import { entrarComo, SEMILLA } from "./sesion";
+import { consultar, lit } from "./oraculo";
+
+const MARCA = `busqe2e${Date.now().toString(36)}`;
+const PROYECTO = `${MARCA} canal de regadio en Ñuble`;
+
+test.beforeAll(() => {
+  consultar(
+    `INSERT INTO project (organization_id, created_by, title, summary, status)
+     VALUES (${lit(SEMILLA.maria.organizationId)}::uuid,
+             ${lit(SEMILLA.maria.identityId)}::uuid,
+             ${lit(PROYECTO)},
+             'sembrado por la prueba de busqueda',
+             'ejecucion')`,
+  );
+});
+
+test.afterAll(() => {
+  consultar(`DELETE FROM project WHERE title = ${lit(PROYECTO)}`);
+});
+
+test("desde otra pantalla, encuentra un proyecto y lleva a su ficha", async ({
+  page,
+  context,
+}) => {
+  // La sesión va en el CONTEXTO, no en la página: la cookie vive en el contexto
+  // del navegador y pasarle la página falla con «addCookies is not a function».
+  await entrarComo(context, "maria");
+
+  // A propósito NO se empieza en la pantalla de proyectos: si el buscador sólo
+  // funcionara en su propia pantalla no sería global.
+  await page.goto("/needs");
+
+  const campo = page.getByRole("combobox", { name: "Buscar en todo" });
+  await expect(campo).toBeVisible();
+
+  await campo.fill(MARCA);
+
+  const resultados = page.getByRole("listbox", { name: "Resultados" });
+  const fila = resultados.getByRole("option").filter({ hasText: PROYECTO });
+  await expect(fila).toHaveCount(1);
+  // El tipo, escrito: sin él dos objetos que se llaman parecido son el mismo.
+  await expect(fila).toContainText("Proyecto");
+
+  await fila.click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: PROYECTO })).toBeVisible();
+});
+
+test("«nuble» sin eñe encuentra «Ñuble», que es la región del producto", async ({
+  page,
+  context,
+}) => {
+  // El lematizador español quita las tildes de las vocales y NO la eñe. La
+  // migración 0047 lo resuelve con `translate` en los dos lados; esto comprueba
+  // que los dos lados llegan hasta el navegador, que es donde se escribe sin eñe.
+  await entrarComo(context, "maria");
+  await page.goto("/");
+
+  await page.getByRole("combobox", { name: "Buscar en todo" }).fill(`${MARCA} nuble`);
+  await expect(
+    page.getByRole("listbox", { name: "Resultados" }).getByRole("option").filter({
+      hasText: PROYECTO,
+    }),
+  ).toHaveCount(1);
+});
+
+test("se llega y se elige sólo con el teclado", async ({ page, context }) => {
+  await entrarComo(context, "maria");
+  await page.goto("/");
+
+  const campo = page.getByRole("combobox", { name: "Buscar en todo" });
+  await campo.focus();
+  await campo.fill(MARCA);
+  await expect(
+    page.getByRole("listbox", { name: "Resultados" }).getByRole("option").first(),
+  ).toBeVisible();
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+
+  // Sin ratón en ningún momento. Un buscador al que sólo se llega pulsando es un
+  // buscador que la mitad de la gente no puede usar.
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+});

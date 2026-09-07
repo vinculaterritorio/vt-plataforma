@@ -584,15 +584,17 @@ export const SIN_CITAR = [
   },
 
   /* ─── Transversales (familia CORE) ────────────────────────────────────── */
-  {
-    id: "VT-CORE-RF-002",
-    estado: "no está",
-    motivo:
-      "Búsqueda global transversal sobre objetos autorizados. No existe: cada módulo " +
-      "busca lo suyo. La mitad difícil —«autorizados»— sí está resuelta de antemano " +
-      "por RLS, igual que en VT-SEC-SEARCH-001; lo que falta es el índice transversal, " +
-      "y hacerlo con ILIKE sobre trece tablas sería prometer lo que no aguanta.",
-  },
+  /*
+   * VT-CORE-RF-002 estaba aquí hasta el 07-09-2026, y su motivo decía que faltaba
+   * «el índice transversal» y que hacerlo «con ILIKE sobre trece tablas sería
+   * prometer lo que no aguanta». Las dos cosas eran ciertas, y la segunda fue la
+   * que dijo cómo hacerlo bien: `tsvector` con índice GIN, que viene en
+   * PostgreSQL sin extensión ninguna. Migración 0047 y `modules/search/`.
+   *
+   * La declaración se borra porque el requisito ya se cita en el código. El propio
+   * `check-trazabilidad.mjs` se pondría rojo si se dejara: una declaración de algo
+   * que sí aparece es una mentira que envejece sola.
+   */
   {
     id: "VT-CORE-RF-004",
     estado: "a medias",
