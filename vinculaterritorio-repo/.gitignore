@@ -10,3 +10,4 @@ apps/web/test-results/
 apps/web/*.log
 **/tsconfig.tsbuildinfo
 .vercel
+.env.local
