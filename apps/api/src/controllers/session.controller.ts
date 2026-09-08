@@ -77,6 +77,21 @@ export class SessionController {
             role: sesion.role,
           }
         : null,
+      /*
+       * B-04. El contrato ya lo declaraba —`Session.lastOrganizationId`, llegó
+       * con el merge de `origin/main`— y la API no lo devolvía: quedaba una
+       * propiedad descrita y nunca emitida, y la pantalla que la consume no
+       * podía reabrir en el último contexto.
+       *
+       * No está en el `required` del esquema, así que su ausencia no ponía roja
+       * ninguna puerta. Por eso llevaba días sin verse.
+       *
+       * Es un identificador de organización, no un contexto: dice DÓNDE estaba
+       * trabajando la persona, no que tenga permiso ahora. Quien lo consuma
+       * tiene que comprobarlo contra `/contexts`, porque la membresía pudo
+       * revocarse entre medias.
+       */
+      lastOrganizationId: sesion.lastOrganizationId,
     };
   }
 }

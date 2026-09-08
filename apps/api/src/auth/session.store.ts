@@ -31,6 +31,16 @@ export interface VtSession {
   lastSeenAt: Date;
   idleExpiresAt: Date;
   absoluteExpiresAt: Date;
+  /**
+   * B-04 — la última organización que esta identidad activó, para que al reabrir
+   * la aplicación no haya que volver a elegir contexto.
+   *
+   * NO sale de la sesión: sale de `membership.last_organization_id`, columna que
+   * crea la migración 0048. Por eso sobrevive a la rotación del sid —que ocurre
+   * en cada cambio de contexto— y al cierre del navegador. Es `null` mientras la
+   * identidad no haya activado ningún contexto nunca.
+   */
+  lastOrganizationId: string | null;
 }
 
 export interface NuevaSesion {
@@ -75,13 +85,30 @@ function enSegundos(desde: Date, segundos: number): Date {
 
 // --------------------------------------------------------------------- memoria
 
-interface FilaMemoria extends Omit<VtSession, "sid"> {
+/*
+ * `lastOrganizationId` NO va en la fila, y por eso se excluye del `Omit`: en la
+ * base vive en `membership`, colgada de la IDENTIDAD, no de la sesión. Guardarla
+ * aquí dentro haría que se perdiera al rotar el sid —que es lo que ocurre en
+ * cada cambio de contexto— y este almacén dejaría de parecerse al de verdad
+ * justo en la propiedad que B-04 necesita.
+ */
+interface FilaMemoria extends Omit<VtSession, "sid" | "lastOrganizationId"> {
   sidHash: string;
   revokedAt: Date | null;
 }
 
 export class InMemorySessionStore implements SessionStore {
   private readonly filas = new Map<string, FilaMemoria>();
+  /** B-04, por identidad: sobrevive a la rotación del sid, igual que en la base. */
+  private readonly ultimaOrganizacion = new Map<string, string>();
+
+  private conUltima(fila: FilaMemoria, sid: string): VtSession {
+    return {
+      ...fila,
+      sid,
+      lastOrganizationId: this.ultimaOrganizacion.get(fila.identityId) ?? null,
+    };
+  }
 
   async crear(entrada: NuevaSesion, ttl: TtlSesion): Promise<VtSession> {
     const sid = crearSid();
@@ -102,7 +129,7 @@ export class InMemorySessionStore implements SessionStore {
       revokedAt: null,
     };
     this.filas.set(fila.sidHash, fila);
-    return { ...fila, sid };
+    return this.conUltima(fila, sid);
   }
 
   async obtener(sid: string): Promise<VtSession | null> {
@@ -120,7 +147,7 @@ export class InMemorySessionStore implements SessionStore {
       Math.round((fila.idleExpiresAt.getTime() - fila.createdAt.getTime()) / 1000),
     );
     if (fila.idleExpiresAt > fila.absoluteExpiresAt) fila.idleExpiresAt = fila.absoluteExpiresAt;
-    return { ...fila, sid };
+    return this.conUltima(fila, sid);
   }
 
   async fijarContexto(sid: string, contexto: ContextoActivo): Promise<VtSession | null> {
@@ -130,7 +157,9 @@ export class InMemorySessionStore implements SessionStore {
     fila.organizationId = contexto.organizationId;
     fila.organizationName = contexto.organizationName ?? fila.organizationName;
     fila.role = contexto.role;
-    return { ...fila, sid };
+    // B-04: se recuerda por IDENTIDAD, igual que el UPDATE sobre membership.
+    this.ultimaOrganizacion.set(fila.identityId, contexto.organizationId);
+    return this.conUltima(fila, sid);
   }
 
   async revocar(sid: string, _motivo: MotivoRevocacion): Promise<void> {
@@ -180,7 +209,7 @@ export class InMemorySessionStore implements SessionStore {
       revokedAt: null,
     };
     this.filas.set(fila.sidHash, fila);
-    return { ...fila, sid };
+    return this.conUltima(fila, sid);
   }
 
   /** Sólo para pruebas y para el arranque en desarrollo. */
@@ -203,6 +232,7 @@ interface FilaSql {
   last_seen_at: string;
   idle_expires_at: string;
   absolute_expires_at: string;
+  last_organization_id: string | null;
 }
 
 /**
@@ -251,7 +281,22 @@ const PROYECCION = `
   s.connection,
   s.created_at, s.last_seen_at, s.idle_expires_at, s.absolute_expires_at,
   p.full_name, m.role,
-  CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE o.legal_name END AS organization_name
+  CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE o.legal_name END AS organization_name,
+  /*
+   * B-04. Se busca por IDENTIDAD y no por la membresía de esta sesión, porque la
+   * pregunta que responde es «¿dónde estaba trabajando esta persona?», y la
+   * respuesta puede estar en otra de sus membresías.
+   *
+   * \`NULLS LAST\` importa: una membresía con \`last_organization_id\` puesto pero
+   * \`last_used_at\` nulo no puede ganarle a una con fecha. Sólo entran las que
+   * tienen organización recordada; el resto no son candidatas.
+   */
+  (SELECT mm.last_organization_id
+     FROM membership mm
+    WHERE mm.vt_identity_id = s.vt_identity_id
+      AND mm.last_organization_id IS NOT NULL
+    ORDER BY mm.last_used_at DESC NULLS LAST
+    LIMIT 1) AS last_organization_id
   FROM fila s
   JOIN vt_identity i ON i.id = s.vt_identity_id
   JOIN person      p ON p.id = i.person_id
@@ -324,6 +369,30 @@ export class PostgresSessionStore implements SessionStore {
     return fila ? this.aSesion(sid, fila) : null;
   }
 
+  /**
+   * B-04 — dónde se recuerda el contexto, y por qué AQUÍ.
+   *
+   * `origin/main` puso esta escritura dentro de `SessionService.setContext`
+   * (`packages/auth`). Copiarla ahí en esta rama habría sido código muerto: ese
+   * método lleva escrito «HOY NO LO LLAMA NADIE», porque el controlador de
+   * contexto usa `rotarYFijar` —rotar el sid y sólo entonces fijar—, ya que un
+   * UPDATE en sitio no reemite la cookie y deja abierta la fijación de sesión
+   * justo en el instante en que cambian los privilegios.
+   *
+   * `rotarYFijar` termina AQUÍ. Éste es el único camino por el que un contexto
+   * se activa de verdad, así que es donde la memoria tiene que escribirse.
+   *
+   * Va en la MISMA sentencia, colgando de `fila`: si la sesión no se actualizó
+   * —revocada, caducada, sid que no existe— la subconsulta `EXISTS` es falsa y
+   * no se recuerda nada. Recordar un contexto que no llegó a activarse haría que
+   * la próxima apertura mandara a la persona a una organización en la que no
+   * entró.
+   *
+   * `membership` NO está bajo RLS: es plano de identidad (ADR-045), y
+   * `vt_app_runtime` tiene UPDATE sobre ella desde la migración 0005. Si
+   * estuviera bajo RLS, este UPDATE afectaría a cero filas SIN ERROR y la
+   * funcionalidad quedaría muerta sin que nada se quejara.
+   */
   async fijarContexto(sid: string, contexto: ContextoActivo): Promise<VtSession | null> {
     const filas = await this.consultar<FilaSql>(
       `WITH fila AS (
@@ -331,12 +400,31 @@ export class PostgresSessionStore implements SessionStore {
             SET active_membership_id = $2, organization_id = $3
           WHERE sid_hash = $1 AND revoked_at IS NULL AND absolute_expires_at > now()
           RETURNING *
+       ), recordada AS (
+         UPDATE membership
+            SET last_organization_id = $3, last_used_at = now()
+          WHERE id = $2 AND EXISTS (SELECT 1 FROM fila)
+          RETURNING id
        )
        SELECT ${PROYECCION}`,
       [hashHex(sid), contexto.membershipId, contexto.organizationId],
     );
     const fila = filas[0];
-    return fila ? this.aSesion(sid, fila) : null;
+    if (!fila) return null;
+    /*
+     * `lastOrganizationId` se corrige a mano, y no es cosmético.
+     *
+     * Todas las subsentencias de una CTE ven el MISMO snapshot, así que la
+     * subconsulta de la proyección no puede ver el UPDATE que `recordada` acaba
+     * de hacer: devolvería la organización ANTERIOR. Una lectura posterior
+     * —otro `GET /session`— sí la ve, porque es otra sentencia.
+     *
+     * Dejarlo así daría una respuesta que se contradice sola: activas un
+     * contexto y la misma respuesta dice que el último usado es otro. Tras esta
+     * sentencia la última organización usada es, por definición, la que se
+     * acaba de activar.
+     */
+    return { ...this.aSesion(sid, fila), lastOrganizationId: contexto.organizationId };
   }
 
   async revocar(sid: string, motivo: MotivoRevocacion): Promise<void> {
@@ -380,6 +468,7 @@ export class PostgresSessionStore implements SessionStore {
       lastSeenAt: new Date(fila.last_seen_at),
       idleExpiresAt: new Date(fila.idle_expires_at),
       absoluteExpiresAt: new Date(fila.absolute_expires_at),
+      lastOrganizationId: fila.last_organization_id ?? null,
     };
   }
 }
