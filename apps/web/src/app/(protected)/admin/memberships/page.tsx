@@ -193,7 +193,6 @@ export default function AdminMembershipsPage() {
           setRevokeModalOpen(true);
         }}
         onReactivate={handleReactivate}
-        onRefresh={loadMemberships}
       />
 
       <AddMembershipModal
@@ -208,7 +207,6 @@ export default function AdminMembershipsPage() {
 
       <RevokeConfirmModal
         open={revokeModalOpen}
-        membershipId={revokeTarget?.id || ''}
         personName={revokeTarget?.name || ''}
         organizationName={org.organizationName}
         loading={revoking}

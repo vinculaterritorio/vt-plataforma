@@ -35,6 +35,26 @@ const CONFIG = resolve(__dirname, "../../playwright.config.ts");
  * `e2e/sesion.ts`, que acuña una sesión real sin encender `AUTH_DEV_LOGIN`.
  */
 const NO_CORREN: Record<string, string> = {
+  // ── Llegan con el merge de origin/main del 08-09-2026 ──────────────────────
+  "auto-activate-last-context.spec.ts":
+    "B-04 de origin/main: reabrir la aplicación y reactivar el último contexto. " +
+    "No corre por DOS motivos, y el segundo es el que manda. (1) Manda la cookie " +
+    "inventada `vt_sid=mock-session-user-1`, que el almacén rechaza por forma " +
+    "antes de mirar la tabla: respondería 401 creyendo medir la pantalla. (2) La " +
+    "mitad SERVIDOR de B-04 no está cableada aquí: `0048` crea las columnas " +
+    "`last_organization_id` y `last_used_at`, pero se conservó NUESTRO " +
+    "session.service.ts —que guarda el sid hasheado— en lugar del de main, que " +
+    "lo guarda en crudo y era quien leía ese campo. Nadie lo escribe ni lo lee " +
+    "todavía. Y el propio spec no serviría de aviso: cuando el campo falta hace " +
+    "`console.warn('Backend did not persist lastOrganizationId')` y PASA. " +
+    "Para rescatarlo hay que cablear el servidor primero y luego reescribirlo " +
+    "sobre `e2e/sesion.ts`, con una aserción que falle de verdad.",
+  "admin-memberships.spec.ts":
+    "R-2 de origin/main: administración de membresías. Misma razón que el resto " +
+    "del grupo: acuña la sesión con cookies inventadas —`test-user-no-permissions` " +
+    "y compañía— que el almacén rechaza por forma. Lo que comprueba de verdad, la " +
+    "matriz de permisos de /admin/memberships, ya lo mide `admin-memberships.test.ts` " +
+    "en la API contra HTTP y PostgreSQL reales.",
   "oauth-flow.spec.ts":
     "Cinco variantes del mismo recorrido de OAuth, escritas mientras se depuraba el " +
     "login. Ésta es la que más valor tiene y la única que merece rescate: lleva " +
