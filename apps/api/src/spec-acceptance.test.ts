@@ -115,20 +115,33 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       membershipId: MEMBERSHIP_MARIA_ST_NUBLE // H-009: Set to actual membership
     });
 
-    // H-009 FIX: Insertar membresías de fixture en PostgreSQL (findActiveMembership requiere datos reales en BD)
-    // ADR-026: Session fixtures (S-003) necesitan membresías activas en BD para que context activate funcione
+    // H-009 FIX: Insertar identity + membership para que resolveIdentity + findActiveMembership funcionen
     const pool = getPool();
-    const membershipClient = await pool.connect();
+    const fixtureClient = await pool.connect();
     try {
-      // Insertar directamente como vt_migrator (sin RLS constraints)
-      await membershipClient.query(
+      // 1. Insertar person (requerido para vt_identity)
+      await fixtureClient.query(
+        `INSERT INTO person (id, full_name, deactivated_at)
+         VALUES ($1, 'María Fuentes (Fixture)', NULL)
+         ON CONFLICT (id) DO NOTHING`,
+        [MARIA_VT_IDENTITY]
+      );
+      // 2. Insertar vt_identity (requerido para resolveIdentity)
+      await fixtureClient.query(
+        `INSERT INTO vt_identity (id, person_id)
+         VALUES ($1, $2)
+         ON CONFLICT (id) DO NOTHING`,
+        [MARIA_VT_IDENTITY, MARIA_VT_IDENTITY]
+      );
+      // 3. Insertar membership (requerido para findActiveMembership)
+      await fixtureClient.query(
         `INSERT INTO membership (id, vt_identity_id, organization_id, role, status, valid_from, valid_until)
          VALUES ($1, $2, $3, $4, 'active', now(), NULL)
          ON CONFLICT (id) DO NOTHING`,
         [MEMBERSHIP_MARIA_ST_NUBLE, MARIA_VT_IDENTITY, ORG_ST_NUBLE, 'gestor_regional'],
       );
     } finally {
-      membershipClient.release();
+      fixtureClient.release();
     }
   });
 
