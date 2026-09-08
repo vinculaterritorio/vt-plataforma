@@ -83,6 +83,12 @@ const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
 test.afterAll(() => {
   psql(`delete from ai_interaction
          where subject_id in (select id from need where title like 'M12-AUD %')`);
+  // La fila ajena que siembra la última prueba para poder comprobar que RLS la
+  // esconde. Va aparte porque NO cuelga de una necesidad `M12-AUD `: cuelga de
+  // una necesidad de otra organización, que no es nuestra y no se toca. Se
+  // reconoce por su `model`, y se borra por ahí y no por id para que también
+  // recoja lo que dejara una corrida que se murió a medias.
+  psql(`delete from ai_interaction where model = 'M12-AUD-AJENA'`);
   psql(`delete from need where title like 'M12-AUD %'`);
 });
 
@@ -399,12 +405,49 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
       "quedó registrada una llamada que nunca ocurrió",
     ).toBe(totalAntes);
 
-    // Y lo que la organización de Carla ve del registro es sólo lo suyo.
+    /*
+     * Y lo que la organización de Carla ve del registro es sólo lo suyo.
+     *
+     * La fila ajena SE SIEMBRA AQUÍ, y esa es la corrección del 08-09-2026.
+     * Antes esta comprobación daba por hecho que ya existía gasto de otra
+     * organización, y no lo sembraba nadie: ni `db/seed-dev.sql` ni
+     * `db/seeds/indicadores-propuestos.sql` insertan en `ai_interaction`, y las
+     * CUATRO pruebas de este archivo entran como «carla», que es UBB. O sea que
+     * todas las filas del registro eran de UBB.
+     *
+     * Sobre una base recién creada eso da `propias === total` y la comprobación
+     * se cae con su propio mensaje —«no hay filas de otras organizaciones con
+     * las que comparar»—, que es exactamente lo que pasó al correr la suite
+     * contra `vt_ci` limpia: 3 y 3. Pasaba sólo sobre una base sucia, con restos
+     * de corridas anteriores. Una prueba que necesita que la base esté sucia
+     * mide la suciedad, no la propiedad.
+     *
+     * Se inserta como superusuario y a propósito: lo que se afirma es que el ROL
+     * DE LA APLICACIÓN no la ve. Sembrarla por la aplicación sería imposible
+     * —tendría que entrar como alguien de esa otra organización— y además
+     * probaría otra cosa.
+     */
+    const orgAjena = valor(`select organization_id from need where id = ${lit(ajena)};`);
+    expect(orgAjena, "la necesidad ajena no tiene organización").toMatch(/^[0-9a-f-]{36}$/);
+    expect(orgAjena, "la 'ajena' resultó ser de UBB").not.toBe(UBB);
+    /*
+     * La marca va en `model` y no en `agent_code`. `agent_code` tiene clave
+     * foránea contra `ai_agent(code)` —`ai_interaction_agente_del_catalogo`—,
+     * así que un valor inventado ahí no entra: lo dijo el motor al intentarlo.
+     * `model` es texto libre, con la única condición de no estar vacío.
+     */
+    valor(
+      `insert into ai_interaction
+         (organization_id, purpose, subject_type, subject_id, provider, model, outcome, agent_code)
+       values (${lit(orgAjena)}, 'AI-01', 'need', ${lit(ajena)}, 'mock', 'M12-AUD-AJENA', 'ok', 'AI-01')
+       returning id;`,
+    );
+
     const propias = Number(
       valor("select count(*) from ai_interaction;", { rol: ROL_APP, org: UBB }),
     );
     const total = Number(valor("select count(*) from ai_interaction;"));
-    expect(propias, "no hay filas de otras organizaciones con las que comparar").toBeLessThan(
+    expect(propias, "la fila ajena recién sembrada no aparece en el total").toBeLessThan(
       total,
     );
     expect(
