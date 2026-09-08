@@ -84,7 +84,6 @@ export class ContextController {
     // Sesión y evidencia se confirman juntas; un fallo revierte ambas.
     const sid = extractSid(req);
     await withTx(async (tx) => {
-      const identity = await resolveIdentity(ctx.identityId);
       const updated = sid && await this.sessionService.setContext(
         sid,
         membership.organizationId,
@@ -103,7 +102,7 @@ export class ContextController {
       }
       await registrarEvento(
         tx,
-        { ...ctx, identityId: identity?.vtIdentityId, organizationId: membership.organizationId },
+        { ...ctx, organizationId: membership.organizationId },
         {
           eventType: "ContextSwitched",
           subjectType: "membership",
