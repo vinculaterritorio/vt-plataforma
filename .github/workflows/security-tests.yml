@@ -15,7 +15,8 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_DB: vt_test
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: vt_migrator
+          POSTGRES_PASSWORD: vt_password_test
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -33,11 +34,11 @@ jobs:
 
       - name: Run migrations
         run: |
-          psql postgresql://postgres:postgres@localhost:5432/vt_test < db/migrations/0001_baseline.sql
-          psql postgresql://postgres:postgres@localhost:5432/vt_test < db/migrations/0002_rls.sql
-          psql postgresql://postgres:postgres@localhost:5432/vt_test < db/migrations/0003_seed.sql
+          psql postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test < db/migrations/0001_baseline.sql
+          psql postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test < db/migrations/0002_rls.sql
+          psql postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test < db/migrations/0003_seed.sql
 
       - name: Run cross-tenant security tests
-        run: psql postgresql://postgres:postgres@localhost:5432/vt_test < db/tests/cross-tenant.sql
+        run: psql postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test < db/tests/cross-tenant.sql
         env:
-          PGPASSWORD: postgres
+          PGPASSWORD: vt_password_test
