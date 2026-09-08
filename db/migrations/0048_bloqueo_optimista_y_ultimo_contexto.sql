@@ -31,34 +31,41 @@ ALTER TABLE need
 ALTER TABLE challenge
   ADD COLUMN version integer NOT NULL DEFAULT 0;
 
--- Trigger para actualizar updated_at automáticamente en need
-CREATE OR REPLACE FUNCTION update_need_timestamp()
-RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at := now();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER need_update_timestamp
-  BEFORE UPDATE ON need
-  FOR EACH ROW
-  WHEN (OLD.* IS DISTINCT FROM NEW.*)
-  EXECUTE FUNCTION update_need_timestamp();
-
--- Trigger para actualizar updated_at automáticamente en challenge
-CREATE OR REPLACE FUNCTION update_challenge_timestamp()
-RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at := now();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER challenge_update_timestamp
-  BEFORE UPDATE ON challenge
-  FOR EACH ROW
-  WHEN (OLD.* IS DISTINCT FROM NEW.*)
-  EXECUTE FUNCTION update_challenge_timestamp();
+-- ────────────────────────────────────────────────────────────────────────
+-- AQUÍ NO VAN LOS DOS TRIGGERS DE `updated_at`, y no es un descuido.
+--
+-- Esta migración llega de `origin/main` como su `0012`. Allí traía además
+-- `update_need_timestamp()` y `update_challenge_timestamp()`, dos triggers
+-- BEFORE UPDATE con esta condición:
+--
+--     WHEN (OLD.* IS DISTINCT FROM NEW.*)
+--
+-- Sobre el esquema de main —doce migraciones— aplica. Sobre éste NO, y el
+-- motor lo dice literalmente al correr la verificación autoritativa el
+-- 08-09-2026 sobre una base recién creada:
+--
+--     ERROR: BEFORE trigger's WHEN condition cannot reference NEW generated columns
+--     LINE 4:   WHEN (OLD.* IS DISTINCT FROM NEW.*)
+--     DETAIL: A whole-row reference is used and the table contains generated columns.
+--
+-- El motivo: `need` y `challenge` tienen columnas GENERATED ALWAYS ... STORED
+-- que aquí no existían cuando main escribió esto —`busqueda tsvector` de
+-- `0047_busqueda_global.sql`, y `matchable` de
+-- `0037_candidato_solo_de_desafio_enviado.sql`—. Una referencia a la fila
+-- entera (`NEW.*`) las incluye, y PostgreSQL prohíbe leer una columna generada
+-- en la condición de un trigger BEFORE, porque en ese momento aún no está
+-- calculada.
+--
+-- Y como todo esto va en un único BEGIN…COMMIT, no fallaba «el trigger»:
+-- fallaba la migración ENTERA y las columnas `version` y `last_organization_id`
+-- no llegaban a existir. El síntoma en la aplicación habría sido
+-- `column "version" does not exist` en cada guardado de borrador.
+--
+-- No se arreglan quitando el WHEN: se retiran. Lo único que hacían era poner
+-- `updated_at := now()`, y eso ya lo escribe el servicio en cada UPDATE
+-- (`need.service.ts` y `challenge.service.ts` lo ponen explícitamente). Un
+-- trigger BEFORE sin WHEN, además, pisaría `updated_at` también en las
+-- actualizaciones que a propósito no quieren tocarlo.
+-- ────────────────────────────────────────────────────────────────────────
 
 COMMIT;

@@ -94,7 +94,7 @@ requerimientos/
 
 | Capa | Carpeta | Pregunta | Autoridad | Editable |
 |---|---|---|---|---|
-| **A1** | `docs/definicion/` | ¿Qué congeló el freeze? | Baseline (inmutable) | ❌ No |
+| **A1** | `definicion/` | ¿Qué congeló el freeze? | Baseline (inmutable) | ❌ No |
 | **A2** | `data/` | ¿Cómo es el dato? | Destilado desde specs | ✅ Sí (con evidencia) |
 | **A3** | `docs/specs/` | ¿Qué se construye ahora? | Vigente, manda en conflicto | ✅ Sí |
 | **B** | `apps/`, `packages/`, `db/` | ¿Qué corre? | Código compilado | ✅ Sí (con tests) |
