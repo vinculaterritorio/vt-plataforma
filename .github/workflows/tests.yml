@@ -24,7 +24,7 @@ jobs:
           POSTGRES_PASSWORD: vt_password_test
           POSTGRES_INITDB_ARGS: "-c shared_preload_libraries=pgcrypto"
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
