@@ -367,6 +367,11 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
   paso "migraciones selladas"         node scripts/check-migraciones-selladas.mjs
   paso "trazabilidad de la linea base" node scripts/check-trazabilidad.mjs
+  # No decide la forma de paginacion —eso es del dueno y esta parqueado en
+  # gobernanza/DECISIONES_PARA_CERRAR_2026-09-08.md—. Impide que mientras se
+  # decide nazca una TERCERA: hoy conviven dos incompatibles y el contrato
+  # congelado no declara ninguna.
+  paso "formas de paginacion"         node scripts/check-paginacion.mjs
   # VT-SEC-VULN-001 (P0): «no liberar V1.0 con vulnerabilidades críticas
   # conocidas que afecten seguridad o datos». El día que se añadió, la respuesta
   # era DOS críticas: vitest < 3.2.6, cuyo servidor de UI lee y ejecuta archivos
