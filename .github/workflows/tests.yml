@@ -1,0 +1,67 @@
+name: Tests & TypeScript
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    env:
+      DATABASE_URL: "postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test"
+      DATABASE_MIGRATION_URL: "postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test"
+      NODE_ENV: "test"
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: vt_test
+          POSTGRES_USER: vt_migrator
+          POSTGRES_PASSWORD: vt_password_test
+          POSTGRES_INITDB_ARGS: "-c shared_preload_libraries=pgcrypto"
+        options: >-
+          --health-cmd "pg_isready -U vt_migrator"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install
+
+      - name: Run backend tests
+        run: pnpm --dir apps/api test
+        env:
+          DATABASE_URL: postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
+          DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
+          NODE_ENV: test
+
+      - name: Run frontend tests
+        run: pnpm --dir apps/web test
+        env:
+          NODE_ENV: test
+
+      - name: Run UI tests
+        run: pnpm --dir packages/ui test
+        env:
+          NODE_ENV: test
+
+      - name: TypeScript check (monorepo)
+        run: pnpm -r typecheck
+
+      - name: Module boundaries
+        run: pnpm boundaries
