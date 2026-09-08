@@ -18,6 +18,7 @@ export interface CheckboxProps
   error?: string;
   helperText?: string;
   indeterminate?: boolean;
+  size?: "comfortable" | "compact";
 }
 
 export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
@@ -31,6 +32,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
       checked,
       onChange,
       className,
+      size = "comfortable",
       ...props
     },
     ref
@@ -47,6 +49,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
               styles.checkbox,
               indeterminate ? styles.indeterminate : "",
               hasError ? styles.error : "",
+              size === "compact" ? styles.compact : "",
               className,
             ]
               .filter(Boolean)

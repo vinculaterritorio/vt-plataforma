@@ -219,3 +219,19 @@
     padding-left: calc(24px + var(--vt-space-sm));
   }
 }
+
+/* Size variants */
+.compact .radio {
+  width: 18px;
+  height: 18px;
+}
+
+.compact .radio_dot {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+}
+
+.compact .helper-text {
+  padding-left: calc(18px + var(--vt-space-sm));
+}
