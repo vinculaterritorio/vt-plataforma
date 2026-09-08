@@ -90,7 +90,29 @@ describe("M07: prácticas por HTTP", () => {
 
     migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
 
-    // La tercera organización: cualquiera que no sea ninguna de las dos partes.
+    /*
+     * La tercera organización: cualquiera que no sea ninguna de las dos partes,
+     * pero con una membresía VIGENTE y elegida de forma determinista.
+     *
+     * Las dos condiciones se añadieron el 08-09-2026 porque faltaban las dos, y
+     * su ausencia hacía que esta prueba dependiera del orden FÍSICO de las filas:
+     *
+     *   · sin `status = 'active'` podía tocarle `…013`, que es la membresía
+     *     REVOCADA de Andes SpA del corpus. La sesión que se acuña con ella no
+     *     tiene contexto vivo —la proyección de `session.store.ts` lo anula—, y
+     *     la petición devuelve 403 en vez de una lista vacía. La afirmación
+     *     entonces no falla diciendo «se ve una postulación ajena»: falla con
+     *     `expected undefined to be +0`, porque el cuerpo no es un array.
+     *   · sin `ORDER BY` no hay orden garantizado, y `LIMIT 1` devuelve lo que el
+     *     motor tenga a mano.
+     *
+     * Pasaba por suerte. Lo destapó una escritura nueva sobre `membership` —la
+     * memoria del último contexto, B-04— que reescribió dos filas y las empujó
+     * al final del montón, ascendiendo la revocada al primer puesto.
+     *
+     * Lo que esta prueba quiere de esa organización es poder MIRAR y no ver
+     * nada; para eso su sesión tiene que ser utilizable.
+     */
     const t = (
       await migrador.sinTenant(
         // `membership` no lleva RLS (es identidad, no dato de tenant) y aquí se
@@ -98,10 +120,16 @@ describe("M07: prácticas por HTTP", () => {
         // tenant puesto esto no encontraría nada.
         `SELECT m.id AS membership_id, m.organization_id, m.vt_identity_id
            FROM membership m
-          WHERE m.organization_id NOT IN ($1, $2) LIMIT 1`,
+          WHERE m.organization_id NOT IN ($1, $2)
+            AND m.status = 'active'
+            AND m.valid_from <= now()
+            AND (m.valid_until IS NULL OR m.valid_until > now())
+          ORDER BY m.id
+          LIMIT 1`,
         [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
       )
     ).rows[0] as { membership_id: string; organization_id: string; vt_identity_id: string };
+    expect(t, "no hay ninguna membresía vigente en una tercera organización").toBeTruthy();
     tercera = t.organization_id;
 
     const svc = app.get(SessionService);
