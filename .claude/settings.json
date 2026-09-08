@@ -2,7 +2,12 @@
   "permissions": {
     "allow": [
       "PowerShell(gh pr view 32 --json statusCheckRollup)",
-      "PowerShell(git push origin agents/plataforma-mejora-y-auditoria)"
+      "PowerShell(git push origin agents/plataforma-mejora-y-auditoria)",
+      "PowerShell(git add apps/api/src/db/ apps/api/src/modules/admin/ packages/auth/src/db.ts)",
+      "PowerShell(gh pr view 32 --repo vinculaterritorio/requerimientos 2>&1)",
+      "PowerShell(gh api repos/vinculaterritorio/requerimientos/commits/main -q '.commit.message' 2>&1)",
+      "PowerShell(head -1)",
+      "PowerShell(gh api repos/vinculaterritorio/requerimientos/commits/agents/plataforma-mejora-y-auditoria -q '.commit.message' 2>&1)"
     ]
   }
 }

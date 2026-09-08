@@ -42,7 +42,7 @@ export async function closePool(): Promise<void> {
 
 /**
  * Ejecuta `fn` dentro de UNA transacción real. El Tx entregado cumple el
- * contrato de los servicios de dominio: `query(sql, params)` → QueryResult.
+ * contrato de los servicios de dominio: `query(sql, params)` → array de filas.
  * `set_config(..., true)` de withTenantContext queda local a esta transacción,
  * por lo que el contexto de tenant no se filtra entre conexiones del pool.
  */
@@ -53,7 +53,7 @@ export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     const tx: Tx = {
       async query(sql: string, params?: unknown[]): Promise<unknown> {
         const res = await client.query(sql, (params ?? []) as unknown[]);
-        return res;
+        return res.rows;
       },
     };
     const out = await fn(tx);
