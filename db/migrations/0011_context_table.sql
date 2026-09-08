@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS _session_context (
 ALTER TABLE _session_context ENABLE ROW LEVEL SECURITY;
 -- No RLS en esta tabla (es de control)
 
+-- Grant permissions to runtime role (H-010 insert/update context for each tx)
+GRANT SELECT, INSERT, UPDATE ON _session_context TO vt_app_runtime;
+
 -- Función simplificada de contexto
 CREATE OR REPLACE FUNCTION vt_current_org_v2() RETURNS uuid AS $$
   SELECT organization_id FROM _session_context 

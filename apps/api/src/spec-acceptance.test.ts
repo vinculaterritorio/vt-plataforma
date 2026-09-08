@@ -88,6 +88,61 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     baseUrl = `http://127.0.0.1:${address.port}`;
     sessionService = app.get(SessionService);
 
+    // Cargar seed: personas, orgs, identidades, membresías (FK requeridas para session)
+    await withTx(async (tx) => {
+      // Insertar personas con IDs fijos del mock-corpus
+      await tx.query(
+        `INSERT INTO person (id, full_name) VALUES ($1, $2), ($3, $4), ($5, $6)
+         ON CONFLICT (id) DO NOTHING`,
+        [MARIA_VT_IDENTITY, "María Fuentes", RODRIGO_VT_IDENTITY, "Rodrigo Parra", CARLA_VT_IDENTITY, "Carla González"]
+      );
+
+      // Insertar organizaciones (4 orgs: UnACh, ST Ñuble, Agrícola, UBB)
+      const orgs = [
+        [ORG_UNACH, "UnACh", "universidad"],
+        [ORG_ST_NUBLE, "Secretaría Técnica Ñuble", "estado"],
+        [ORG_AGRICOLA_LAS_VEGAS, "Agrícola Las Vegas", "empresa"],
+        [ORG_UBB, "UBB", "universidad"],
+      ];
+      for (const [id, name, kind] of orgs) {
+        await tx.query(
+          `INSERT INTO organization (id, legal_name, kind) VALUES ($1, $2, $3)
+           ON CONFLICT (id) DO NOTHING`,
+          [id, name, kind]
+        );
+      }
+
+      // Insertar vt_identity (links person ↔ identity)
+      const identities = [
+        [MARIA_VT_IDENTITY, MARIA_VT_IDENTITY],
+        [RODRIGO_VT_IDENTITY, RODRIGO_VT_IDENTITY],
+        [CARLA_VT_IDENTITY, CARLA_VT_IDENTITY],
+      ];
+      for (const [id, personId] of identities) {
+        await tx.query(
+          `INSERT INTO vt_identity (id, person_id) VALUES ($1, $2)
+           ON CONFLICT (id) DO NOTHING`,
+          [id, personId]
+        );
+      }
+
+      // Insertar membresías (4 memberships)
+      const memberships = [
+        [MEMBERSHIP_MARIA_UNACH, MARIA_VT_IDENTITY, ORG_UNACH, "gestor_institucional"],
+        [MEMBERSHIP_MARIA_ST_NUBLE, MARIA_VT_IDENTITY, ORG_ST_NUBLE, "gestor_regional"],
+        [MEMBERSHIP_RODRIGO_AGRICOLA, RODRIGO_VT_IDENTITY, ORG_AGRICOLA_LAS_VEGAS, "representante_empresarial"],
+        [MEMBERSHIP_CARLA_UBB, CARLA_VT_IDENTITY, ORG_UBB, "gestor_institucional"],
+      ];
+      for (const [id, identityId, orgId, role] of memberships) {
+        await tx.query(
+          `INSERT INTO membership (id, vt_identity_id, organization_id, role, status, valid_from)
+           VALUES ($1, $2, $3, $4, 'active', now())
+           ON CONFLICT (id) DO NOTHING`,
+          [id, identityId, orgId, role]
+        );
+      }
+    });
+
     await sessionService.registerFixture(SID_MARIA_UNACH, {
       identityId: MARIA_VT_IDENTITY,
       displayName: "María Fuentes",
