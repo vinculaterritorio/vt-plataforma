@@ -13,7 +13,7 @@ import styles from "./checkbox.module.css";
  */
 
 export interface CheckboxProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
   label?: string;
   error?: string;
   helperText?: string;

@@ -13,7 +13,7 @@ import styles from "./radio.module.css";
  */
 
 export interface RadioProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
   label?: string;
   error?: string;
   helperText?: string;
