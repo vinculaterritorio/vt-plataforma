@@ -2,9 +2,19 @@
  * Un trinquete sobre CÓMO se pagina, no sobre qué se pagina.
  *
  * Este archivo no decide nada. No puede: elegir la forma de paginación es una
- * decisión del dueño y está parqueada en
- * `gobernanza/DECISIONES_PARA_CERRAR_2026-09-08.md` (VT-NFR-PERF-007). Lo que
- * hace es impedir que mientras esa decisión espera nazca una TERCERA forma.
+ * decisión del dueño y está parqueada en el requisito de paginación de
+ * `gobernanza/DECISIONES_PARA_CERRAR_2026-09-08.md`. Lo que hace es impedir que
+ * mientras esa decisión espera nazca una TERCERA forma.
+ *
+ * AQUÍ NO SE CITA EL IDENTIFICADOR DEL REQUISITO, y no es descuido. En este
+ * repositorio citar un `VT-…` en el código significa «esto lo implementa», y
+ * `check-trazabilidad.mjs` pone la puerta ROJA si un id está citado y declarado
+ * a la vez. Este archivo no implementa el requisito: lo custodia mientras se
+ * decide. Ponerle el id obligaría a borrar su declaración, y eso sería afirmar
+ * que la paginación está resuelta cuando no lo está.
+ *
+ * Se descubrió cayendo en ello: la primera versión llevaba el id en el
+ * `describe` y la puerta salió con «la declaración caducó: bórrala».
  *
  * ─────────────────────────────────────────────── LO QUE SE MIDIÓ EL 08-09-2026
  *
@@ -78,7 +88,7 @@ function fuentes(dir: string): string[] {
   return out;
 }
 
-describe("VT-NFR-PERF-007 · trinquete de la forma de paginación", () => {
+describe("trinquete de la forma de paginación", () => {
   const archivos = fuentes(join(RAIZ_API, "src"));
 
   it("el barrido mide algo: hay fuentes que revisar", () => {
