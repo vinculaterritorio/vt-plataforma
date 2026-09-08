@@ -72,6 +72,7 @@ export class RequestContextMiddleware implements NestMiddleware {
           displayName: session.displayName,
           role: session.role ?? "",
           scope: [],
+          sessionId: sid || undefined,
           platformAdmin,
         };
         requestContextNamespace.run(() => {

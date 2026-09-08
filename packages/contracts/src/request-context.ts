@@ -17,6 +17,8 @@ export interface RequestContext {
   readonly role: string;
   readonly scope: readonly string[];
   readonly displayName?: string;
+  /** Session ID (vt_sid cookie) — H-010 RLS context lookup. */
+  readonly sessionId?: string;
   /**
    * Capacidad de plataforma (C-16). NO es membership.role.
    * Lo resuelve el servidor contra `platform_admin`; jamás el cliente.
