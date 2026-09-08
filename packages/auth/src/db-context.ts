@@ -19,21 +19,13 @@ export async function withTenantContext<T>(
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
   // ADR-042: Setear contexto de tenant LOCAL a transacción
-  // H-010 WORKAROUND: Usa tabla _session_context en lugar de GUC registration
-  // Evita necesidad de registrar custom GUC en PostgreSQL
-  const sessionId = ctx.sessionId || "anonymous";
+  // set_config LOCAL a la transacción (no filtra entre conexiones del pool)
   const orgIdStr = ctx.organizationId ? String(ctx.organizationId) : "";
 
-  // Insertar en tabla de contexto
+  // Setear organization_id para RLS policies
   await tx.query(
-    "INSERT INTO _session_context (session_id, organization_id) VALUES ($1, $2::uuid) ON CONFLICT (session_id) DO UPDATE SET organization_id = $2::uuid",
-    [sessionId, orgIdStr]
-  );
-
-  // Setear session_id para que vt_current_org_v2() pueda leerlo
-  await tx.query(
-    "SELECT set_config('vt.session_id', $1::text, true) as _ctx_set",
-    [sessionId]
+    "SELECT set_config('vt.organization_id', $1::text, true) as _ctx_set",
+    [orgIdStr]
   );
 
   return fn(tx);
