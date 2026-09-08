@@ -55,6 +55,40 @@ Guía completa: `DOCKER_SETUP.md`
 **Rama:** `dev` (GitHub) — protege `main` del trabajo en progreso.
 **Próximo:** S-005 (necesidad + IA) o CODE-03 (endpoints REST).
 
+### Estado del árbol a 08-09-2026 — léelo antes de mezclar nada
+
+El trabajo vive en **`integracion/main-a-la-raiz`**, que ya trae `origin/main`
+entero: **127 commits por delante y CERO por detrás**. No está empujada. El punto
+de retorno es el tag `respaldo/antes-de-mezclar-main-20260908`.
+
+Lo que hay que saber antes de tocar:
+
+- **El monorepo está en la RAÍZ.** `vinculaterritorio-repo/` no existe. Toda ruta
+  que suba niveles con `..` para salir de él está mal.
+- **`gobernanza/`, `definicion/` y `specs/` están en la raíz, no bajo `docs/`.**
+  `origin/main` los metió ahí y se devolvieron a propósito: `docs/` está dentro
+  del universo de `check-trazabilidad.mjs`, y ahí dentro una mención en prosa
+  cuenta como cita de un requisito. `definicion/` es el registro de requisitos:
+  los nombra los 367 por construcción.
+- **La migración `0011_context_table.sql` de main está rechazada, no pendiente.**
+  Activa RLS sobre `_session_context` sin crear ni una política, y declara
+  `vt_current_org_v2()` `STABLE`, que es el defecto que `0003_roles_rls.sql` dice
+  haber arreglado. No la reintroduzcas sin leer las dos.
+- **La autenticación vive SÓLO en la API** (`apps/api/src/auth/`). Las rutas
+  `apps/web/src/app/api/v1/auth/*` de main no son un proxy: son una segunda
+  implementación OIDC con su propio PKCE y su propia cookie. Están fuera a
+  propósito.
+- **`AUTH_DEV_LOGIN` va en `"false"` en los tres sitios** donde aparece
+  (`docker-compose.yml`, `ci.yml`, `verificacion-autoritativa.yml`). En `main`
+  vale `true` y allí es inofensivo porque ningún código suyo la lee; aquí sí la
+  lee `auth/dev-login.ts`, y enciende activar contexto sin autenticarse.
+- **Ningún paso de CI lleva `continue-on-error`.** Si vuelve a aparecer, se
+  retira: un paso que no puede fallar informa en verde mientras el defecto pasa.
+
+Y una trampa del sellado que cuesta diez minutos: `check-migraciones-selladas.mjs`
+lee el SHA del blob **en el índice** (`git ls-files -s`). Se hace `git add` de la
+migración **y luego** `--sellar`; al revés, sella el contenido viejo.
+
 ## Gobernanza (resumen — texto rector en `gobernanza/PROMPT_ARRANQUE.md`)
 
 - `definicion/` es baseline congelado: **no se edita jamás**; discrepancias → `gobernanza/CONCILIACIONES.md`.
