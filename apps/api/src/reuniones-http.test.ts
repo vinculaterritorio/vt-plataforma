@@ -217,13 +217,29 @@ describe("M09: reuniones por HTTP", () => {
     // Sin proyecto que las relacione, Carla de la UBB no es alcanzable desde una
     // reunión de UnACh.
     const suelta = (
-      // `membership` no está bajo RLS: sin tenant, para poder ver una de fuera.
+      /*
+       * `membership` no está bajo RLS: sin tenant, para poder ver una de fuera.
+       *
+       * VIGENTE y con `ORDER BY`, añadido el 08-09-2026. Sin lo primero podía
+       * tocarle la membresía REVOCADA del corpus, y entonces esta prueba pasaba
+       * POR EL MOTIVO EQUIVOCADO: inalcanzable por estar revocada, no por ser de
+       * otra organización sin proyecto que la relacione, que es lo que dice
+       * defender. Sin lo segundo, cuál toca depende del orden FÍSICO de las
+       * filas — su hermana de `practicas-http.test.ts` se puso roja justo así el
+       * día que una escritura nueva sobre `membership` movió esas filas de sitio.
+       */
       await migrador.sinTenant<{ id: string }>(
-        `SELECT id FROM membership WHERE organization_id NOT IN ($1, $2) LIMIT 1`,
+        `SELECT id FROM membership
+          WHERE organization_id NOT IN ($1, $2)
+            AND status = 'active'
+            AND valid_from <= now()
+            AND (valid_until IS NULL OR valid_until > now())
+          ORDER BY id
+          LIMIT 1`,
         [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
       )
     ).rows[0] as { id: string } | undefined;
-    expect(suelta?.id, "hace falta una membresía de otra organización").toBeTruthy();
+    expect(suelta?.id, "hace falta una membresía VIGENTE de otra organización").toBeTruthy();
 
     const reunion = (await (
       await crearReunion(SID_UNACH, { title: "Suelta", heldAt: "2026-09-03T15:00:00.000Z" })
