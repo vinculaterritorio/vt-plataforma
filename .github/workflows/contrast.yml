@@ -25,4 +25,4 @@ jobs:
       - run: pnpm install
 
       - name: Check contrast (WCAG 2.2 AA)
-        run: pnpm check:contrast
+        run: pnpm --dir packages/ui check:contrast

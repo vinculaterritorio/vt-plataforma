@@ -22,5 +22,4 @@ jobs:
           node-version: 20
 
       - name: Validate OpenAPI contract
-        run: npx -y @apidevtools/swagger-cli@4 validate ../specs/001-vs01/contracts/openapi.yaml
-        working-directory: ./vinculaterritorio-repo
+        run: npx -y @apidevtools/swagger-cli@4 validate ./docs/specs/001-vs01/contracts/openapi.yaml
