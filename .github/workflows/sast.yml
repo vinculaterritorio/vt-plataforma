@@ -27,17 +27,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run ESLint on frontend
-        run: pnpm --dir vinculaterritorio-repo/apps/web exec eslint src
+        run: pnpm --dir apps/web exec eslint src
         continue-on-error: true
 
       - name: Run pnpm audit (fail on high/critical)
         run: pnpm audit --audit-level=high
-        working-directory: vinculaterritorio-repo
 
       - name: TypeScript type checking (API)
         run: pnpm --dir apps/api exec tsc --noEmit
-        working-directory: vinculaterritorio-repo
 
       - name: TypeScript type checking (Web)
         run: pnpm --dir apps/web run typecheck
-        working-directory: vinculaterritorio-repo

@@ -19,7 +19,7 @@
 		{
 			"label": "vt-api-tests",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test"
+			"command": "pnpm.cmd --filter @vt/api test"
 		},
 		{
 			"label": "vt-openapi-validate",
@@ -29,32 +29,32 @@
 		{
 			"label": "vt-api-auth-regression",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test -- src/aceptacion.qa.test.ts"
+			"command": "pnpm.cmd --filter @vt/api test -- src/aceptacion.qa.test.ts"
 		},
 		{
 			"label": "vt-api-tests-rerun",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test"
+			"command": "pnpm.cmd --filter @vt/api test"
 		},
 		{
 			"label": "vt-api-auth-regression-2",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test -- src/aceptacion.qa.test.ts"
+			"command": "pnpm.cmd --filter @vt/api test -- src/aceptacion.qa.test.ts"
 		},
 		{
 			"label": "vt-api-tests-rerun-2",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test"
+			"command": "pnpm.cmd --filter @vt/api test"
 		},
 		{
 			"label": "vt-api-auth-regression-3",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test -- src/aceptacion.qa.test.ts"
+			"command": "pnpm.cmd --filter @vt/api test -- src/aceptacion.qa.test.ts"
 		},
 		{
 			"label": "vt-api-tests-rerun-3",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test"
+			"command": "pnpm.cmd --filter @vt/api test"
 		},
 		{
 			"label": "vt-web-routes-curl",
@@ -64,22 +64,22 @@
 		{
 			"label": "vt-api-openapi-smoke-only",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/api test -- src/openapi-contract-smoke.test.ts"
+			"command": "pnpm.cmd --filter @vt/api test -- src/openapi-contract-smoke.test.ts"
 		},
 		{
 			"label": "vt-web-e2e-release-real",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/web test:e2e -- --config playwright.release.config.ts"
+			"command": "pnpm.cmd --filter @vt/web test:e2e -- --config playwright.release.config.ts"
 		},
 		{
 			"label": "vt-web-e2e-release-real-2",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/web exec playwright test --config playwright.release.config.ts"
+			"command": "pnpm.cmd --filter @vt/web exec playwright test --config playwright.release.config.ts"
 		},
 		{
 			"label": "vt-web-e2e-release-real-3",
 			"type": "shell",
-			"command": "pnpm.cmd --dir vinculaterritorio-repo --filter @vt/web run test:e2e --config playwright.release.config.ts"
+			"command": "pnpm.cmd --filter @vt/web run test:e2e --config playwright.release.config.ts"
 		},
 		{
 			"label": "vt-git-baseline-final",

@@ -1,0 +1,286 @@
+/**
+ * El contrato congelado, medido contra el router real.
+ *
+ * `specs/001-vs01/contracts/openapi.yaml` declara 16 rutas. La aplicación sirve
+ * muchas más: ninguna de `/admin`, ni las de M02, M04, M05, M10, ni los ocho
+ * módulos que llegaron después. El documento de estado lo lleva abierto como
+ * punto 7 y dice, con razón, que «el contrato congelado se quedó atrás respecto
+ * al código».
+ *
+ * Este archivo no cierra ese hueco: **lo mide y lo cierra por arriba**. Ponerlo
+ * al día no es trabajo de un test, porque no es mecánico —cada ruta que el
+ * contrato no declara es una de dos cosas, y sólo el dueño puede decir cuál:
+ * una ampliación legítima que necesita su CR-VT, o una ruta que no debería
+ * existir—. Lo que sí puede hacer un test es impedir que la distancia crezca
+ * mientras nadie decide, que es exactamente lo que pasó hasta ahora.
+ *
+ * Es un trinquete: el número de abajo sólo puede bajar. Si añades una ruta que
+ * el contrato no declara, este test se pone rojo y tienes dos salidas honestas
+ * —declararla en el contrato, o subir el número en el mismo commit y decir por
+ * qué—. Lo que ya no se puede es que la distancia crezca sin que nadie lo vea.
+ *
+ * La lista de rutas sale del router de Express, no de una lista escrita a mano:
+ * la misma técnica que `politicas-cableadas.test.ts`, por la misma razón —una
+ * lista a mano mide la lista—.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+
+/**
+ * Cuántas rutas servidas NO están en el contrato. El contrato declara 16.
+ *
+ * Sólo puede bajar. Si sube, o declaras la ruta en el contrato o cambias este
+ * número en el mismo commit explicando por qué. Historial, para que se vea que
+ * el trinquete se usa y no se ignora:
+ *
+ *   94  · 05-09-2026, primera medición.
+ *   117 · 06-09-2026: +7 al cerrar el ciclo de vida de M03 (migración 0036).
+ *         Seis requisitos P1 eran inalcanzables porque un desafío nacía en
+ *         'draft' y no salía nunca. Cuatro rutas de acción —enviar a revisión,
+ *         registrar el resultado de la revisión, enviar a matching y cerrar—,
+ *         una de prioridad (RF-007, ruta propia para que estado y prioridad no
+ *         compartan cuerpo: el motor rechaza la sentencia que mueve las dos) y
+ *         dos de clasificación (RF-006). POST /challenges (RF-003) no suma: el
+ *         camino /challenges ya se servía.
+ *   110 · 06-09-2026: +3 al cerrar los últimos huecos con el API detrás. Dos de
+ *         M13 —subir y descargar el documento de un ítem de checklist, la mitad
+ *         de RF-009 que sólo existía como columna `file_id` sin escribir— y una
+ *         de M06, desligar una parte de un convenio, que la migración 0017 ya
+ *         concedía y no tenía puerta.
+ *   107 · 05-09-2026, mismo día: +13 al cerrar cuatro módulos. Seis de M13 para
+ *         mantener el catálogo de financiamiento (VT-M13-RF-001/002), sin las
+ *         cuales once de sus trece requisitos eran inalcanzables; cuatro de M08
+ *         (compartir una brecha, ver y deshacer un grupo, RF-004/RF-005); dos de
+ *         M06 (listar proyectos amparados y adjuntar documentos, RF-004/RF-005);
+ *         y una de M12, la lectura del consumo de IA (RF-005), que hasta hoy
+ *         sólo se veía con psql.
+ *
+ *   119 · 06-09-2026: +2 al implementar VT-M01-RF-002 (P0), las unidades
+ *         organizacionales jerárquicas. Son `/units` —que sirve el listado y
+ *         la creación, y por eso cuenta como UNA— y
+ *         `/units/:id/actions/deactivate`. Desactivar va por ruta de acción y
+ *         no por un PATCH de campo suelto a propósito: tiene consecuencia sobre
+ *         lo que cuelga debajo y deja evento de auditoría; dentro de una
+ *         edición pasaría inadvertido.
+ *
+ *         Se sube el número en vez de declararlas en
+ *         `specs/001-vs01/contracts/openapi.yaml` porque ese contrato está
+ *         CONGELADO: meterle rutas desde aquí sería tomar por el código la
+ *         decisión que la cabecera de este archivo reserva al dueño —cada ruta
+ *         fuera del contrato es una ampliación con su CR-VT o una ruta que
+ *         sobra—. Éstas son lo primero, y su CR va con las otras 117.
+ *
+ *   121 · 06-09-2026: +2 al implementar VT-M01-RF-009 (P0), el último de los
+ *         dieciséis. `/memberships/:id/actions/replace` —la sustitución, que va
+ *         aparte de `revoke` porque revocar deja el puesto vacío y sustituir no
+ *         lo deja nunca— y `/memberships/substitutions`, el historial de
+ *         traspasos con su motivo. Mismo criterio que arriba: no se declaran en
+ *         el contrato congelado desde el código.
+ *
+ *   123 · 06-09-2026: +2 al escribir la exportación masiva —VT-SEC-EXP-001,
+ *         VT-INT-EXP-001 y VT-TST-SEC-TEN-003, tres P0 que eran la misma
+ *         carencia contada tres veces—. `/exports/needs.csv` y
+ *         `/exports/challenges.csv`, cada una con su policy propia
+ *         (`need.export`, `challenge.export`) porque el requisito pide
+ *         justamente distinguir ver de exportar. Van por rutas separadas y no
+ *         por un parámetro de los listados por la misma razón: un permiso
+ *         aparte necesita una ruta aparte donde exigirlo.
+ *
+ *   126 · 06-09-2026: +3 al escribir el registro de incidentes de seguridad,
+ *         VT-SEC-IR-001 (P0). Registrar, listar y cambiar el estado, las tres
+ *         bajo `platform.admin`: un incidente de seguridad es de la plataforma
+ *         y no de un tenant, así que no cuelgan del catálogo sino de /admin.
+ *
+ *   128 · 06-09-2026: +2 al escribir la salud del servicio, VT-NFR-OBS-001 y
+ *         VT-INT-OBS-001. `/health/live` y `/health/ready`, sin sesión porque
+ *         una sonda no trae cookie, y separadas porque un 'no' en la primera
+ *         reinicia el proceso y en la segunda sólo lo saca del tráfico.
+ *
+ *   129 · 06-09-2026: +1 con la bandeja de trabajo, `GET /work-queue`
+ *         —VT-CORE-RF-001 y los tres requisitos de UX que la nombran—. Una sola
+ *         ruta: la bandeja compone lo que dice cada módulo sobre sus objetos, no
+ *         abre una consulta nueva por tipo.
+ *
+ *   130 · 06-09-2026: +1 con `GET /audit/:tipo/:id/times`, VT-BPM-008. Ruta
+ *         aparte del historial y no un campo más: son dos preguntas distintas
+ *         —«qué pasó» y «cuánto tardó»— y colgarlo del historial obligaría a
+ *         calcularlo en cada apertura de la ficha, que es la mayoría de las
+ *         veces que nadie lo mira.
+ *
+ *   131 · 07-09-2026: +1 con `GET /audit/exports`, el lector de la bitácora de
+ *         exportaciones masivas. La bitácora se escribía desde el 06-09 y no la
+ *         podía leer nadie: un registro que no se puede consultar no cumple
+ *         «auditar exportaciones masivas», cumple escribirlas.
+ *
+ * Que el número suba al AÑADIR producto es lo esperado; lo que este test impide
+ * es que suba sin que nadie lo escriba.
+ */
+/*
+ *   131 · 07-09-2026: +1 con `GET /search`, VT-CORE-RF-002, la búsqueda global
+ *         transversal. Una sola ruta para nueve tipos de objeto: son nueve ramas
+ *         de un `UNION ALL`, no nueve consultas, y abrir una ruta por tipo
+ *         obligaría a la pantalla a coserlas y a ordenar por su cuenta.
+ *
+ *         Esta línea es además la que destapó que el trinquete tenía holgura: el
+ *         número ya decía 131 cuando la distancia real era 130, así que esta ruta
+ *         entró sin que nadie tuviera que escribir este párrafo. Desde hoy la
+ *         comprobación es una IGUALDAD y eso no puede repetirse.
+ */
+/*
+ *   118 · 07-09-2026 (tarde): BAJA 13 con el merge de `origin/main`, y bajar es
+ *         la dirección buena. No se sirvió menos: se DECLARÓ más. El contrato
+ *         pasó de 16 rutas a 33 —admin/*, indicators/snapshot, los documentos de
+ *         una necesidad, /health y /auth/providers, que la aplicación ya servía
+ *         y el papel no reconocía—, así que 13 rutas dejaron de estar sin
+ *         declarar. Las 5 que el merge AÑADE al router (admin/metrics,
+ *         admin/organizations/audit, admin/memberships/audit, POST test/session
+ *         y el alias GET /health) también están declaradas, y por eso no suben.
+ *
+ *         EL NÚMERO ESTÁ MEDIDO, no calculado. Al resolver el merge se estimó
+ *         119 contando decoradores a mano y el valor real es 118: la diferencia
+ *         es exactamente por qué este archivo obliga a ejecutar y copiar lo que
+ *         dice el mensaje de fallo. Escribir el número de cabeza es cómo un
+ *         trinquete se convierte en un adorno.
+ *
+ *         AVISO PARA QUIEN LO VEA SUBIR A 119: `POST /test/session` sólo se
+ *         registra si `VT_TEST_SESSION_SECRET` está puesta (ver
+ *         `controllers/test-session.controller.ts`). Con la variable exportada
+ *         el router tiene una ruta más que el contrato no declara, y este número
+ *         sube. No es un fallo del trinquete: es el trinquete diciendo que la
+ *         puerta de acuñación está abierta en este entorno.
+ */
+const DISTANCIA_MAXIMA = 118;
+
+/**
+ * Rutas que el contrato promete y la aplicación ya no sirve.
+ *
+ * `/auth/login/google` es la única, y NO se borra del contrato desde aquí: el
+ * contrato está congelado desde el 15-08-2026 y apartarse de una decisión
+ * congelada exige un CR-VT —regla 6 del README—. Quitarla es una decisión de
+ * producto; lo que sí es trabajo de este test es que no se olvide y que no
+ * aparezca una segunda.
+ */
+const ROTURAS_CONOCIDAS = ["/auth/login/google"];
+
+const CONTRATO = resolve(__dirname, "../../../specs/001-vs01/contracts/openapi.yaml");
+const PREFIJO = "/api/v1";
+
+/** Las rutas del contrato: líneas `  /algo:` bajo `paths:`. */
+function rutasDelContrato(): Set<string> {
+  const texto = readFileSync(CONTRATO, "utf8");
+  const rutas = new Set<string>();
+  let dentroDePaths = false;
+  for (const linea of texto.split(/\r?\n/)) {
+    if (/^paths:\s*$/.test(linea)) {
+      dentroDePaths = true;
+      continue;
+    }
+    if (dentroDePaths && /^\S/.test(linea)) break; // otra sección de primer nivel
+    const m = /^ {2}(\/\S*):\s*$/.exec(linea);
+    if (dentroDePaths && m) rutas.add(normalizar(m[1]!));
+  }
+  return rutas;
+}
+
+/** `/needs/{id}` y `/needs/:id` son la misma ruta con dos vestidos. */
+function normalizar(ruta: string): string {
+  return ruta
+    .replace(new RegExp(`^${PREFIJO}`), "")
+    .replace(/\{[^}]+\}/g, ":p")
+    .replace(/:[A-Za-z0-9_]+/g, ":p")
+    .replace(/\/+$/, "");
+}
+
+describe("contrato OpenAPI · la distancia con el código no crece", () => {
+  let app: INestApplication;
+  let servidas: Set<string>;
+  let declaradas: Set<string>;
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+
+    // `_router` PRIMERO: en Express 4 el getter `app.router` lanza
+    // «'app.router' is deprecated!» en vez de devolver nada.
+    const servidor = app.getHttpAdapter().getInstance();
+    const pila = (servidor._router?.stack ?? servidor.router?.stack ?? []) as Array<{
+      route?: { path: string };
+    }>;
+
+    servidas = new Set(
+      pila
+        .filter((c) => c.route?.path?.startsWith(PREFIJO))
+        .map((c) => normalizar(c.route!.path)),
+    );
+    declaradas = rutasDelContrato();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await closePool();
+  });
+
+  it("se leyeron rutas de los dos lados: si no, lo de abajo no mide nada", () => {
+    // Sin esto, un cambio en Express o un `paths:` que no case dejaría los dos
+    // conjuntos vacíos y la distancia saldría cero, que se lee como «al día».
+    expect(servidas.size, "el router no devolvió rutas").toBeGreaterThan(25);
+    expect(declaradas.size, "no se leyó ninguna ruta del contrato").toBeGreaterThan(5);
+  });
+
+  it("no aparece una segunda ruta prometida y no servida", () => {
+    // Este lado no es un trinquete abierto: que el contrato prometa algo que ya
+    // no se sirve es una rotura, no una deuda, y la única que hay está escrita
+    // arriba con su motivo.
+    const desaparecidas = [...declaradas]
+      .filter((r) => !servidas.has(r) && !ROTURAS_CONOCIDAS.includes(r))
+      .sort();
+
+    expect(desaparecidas, "el contrato declara rutas que la aplicación ya no sirve").toEqual([]);
+  });
+
+  it("la rotura conocida sigue siendo exactamente la que se anotó", () => {
+    // Si alguien restaura `/auth/login/google`, este test se pone rojo y la
+    // excepción se retira. Una lista de excepciones que sobrevive a su motivo se
+    // convierte en permiso permanente.
+    const rotas = ROTURAS_CONOCIDAS.filter((r) => !servidas.has(r));
+    expect(
+      rotas,
+      "una rotura anotada ya no lo es: quita la entrada de ROTURAS_CONOCIDAS",
+    ).toEqual(ROTURAS_CONOCIDAS);
+  });
+
+  it("la distancia no crece: rutas servidas que el contrato no declara", () => {
+    const sinDeclarar = [...servidas].filter((r) => !declaradas.has(r)).sort();
+
+    expect(
+      sinDeclarar.length,
+      `la distancia con el contrato creció. Sin declarar:\n${sinDeclarar.map((r) => `  ${r}`).join("\n")}`,
+    ).toBeLessThanOrEqual(DISTANCIA_MAXIMA);
+
+    /*
+     * Y tampoco SOBRA — añadido el 07-09-2026.
+     *
+     * `<=` sólo pone techo, y la holgura bajo un techo es una ruta que entra
+     * gratis. Se vio al añadir `GET /search`: la suite siguió en verde sin tocar
+     * el número. Medido: la distancia real era 130, `DISTANCIA_MAXIMA` decía 131
+     * desde el día anterior, y la ruta nueva se comió el hueco **sin que nadie
+     * escribiera su motivo**, que es justamente lo que este trinquete existe para
+     * obligar.
+     *
+     * Con la igualdad, quitar rutas también obliga a bajar el tope. Un trinquete
+     * que sólo mira hacia arriba deja que la deuda se quede quieta.
+     */
+    expect(
+      sinDeclarar.length,
+      `la distancia real es ${sinDeclarar.length} y DISTANCIA_MAXIMA dice ${DISTANCIA_MAXIMA}: ajústalo en este mismo commit con su motivo, o el trinquete deja sitio libre para la siguiente ruta.`,
+    ).toBe(DISTANCIA_MAXIMA);
+  });
+});

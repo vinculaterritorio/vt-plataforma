@@ -27,7 +27,7 @@ services:
       # repositorio —así apareció db/migrations/zz-local-roles.sql con 0 bytes,
       # versionado y recogido por el bucle de migraciones—.
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
-      - ./vinculaterritorio-repo/db/migrations:/migraciones:ro
+      - ./db/migrations:/migraciones:ro
       # Descartado del remoto: montar ./postgres-init/01-migrate.sh y
       # ./postgres-init/zz-local-roles.sql sueltos. Ese guion depende de
       # db/migrate.sh —escrito contra 9 migraciones cuando hay 41— y los dos
@@ -43,7 +43,7 @@ services:
   # API — NestJS Backend
   api:
     build:
-      context: ./vinculaterritorio-repo
+      context: .
       dockerfile: Dockerfile.api
     container_name: vt_api
     depends_on:
@@ -83,7 +83,7 @@ services:
     ports:
       - "3001:3001"
     volumes:
-      - ./vinculaterritorio-repo/apps/api/src:/app/apps/api/src
+      - ./apps/api/src:/app/apps/api/src
     networks:
       - vt_network
     command: pnpm --dir apps/api dev
@@ -91,7 +91,7 @@ services:
   # Frontend — Next.js
   web:
     build:
-      context: ./vinculaterritorio-repo
+      context: .
       dockerfile: Dockerfile.web
     container_name: vt_web
     depends_on:
@@ -103,8 +103,8 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - ./vinculaterritorio-repo/apps/web/src:/app/apps/web/src
-      - ./vinculaterritorio-repo/apps/web/public:/app/apps/web/public
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/public:/app/apps/web/public
     networks:
       - vt_network
     command: pnpm --dir apps/web dev

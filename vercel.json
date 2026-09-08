@@ -1,5 +1,7 @@
 {
-  "buildCommand": "pnpm --dir vinculaterritorio-repo run build",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "pnpm run build",
   "installCommand": "pnpm install",
-  "outputDirectory": "vinculaterritorio-repo/apps/web/.next"
+  "outputDirectory": "apps/web/.next"
 }

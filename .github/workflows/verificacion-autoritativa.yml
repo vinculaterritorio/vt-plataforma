@@ -14,9 +14,10 @@
 # decía «diseñado y nunca ejecutado»; la verdad medida era «diseñado y, tal como
 # estaba puesto, inejecutable».
 #
-# El monorepo cuelga de `vinculaterritorio-repo/`, así que los dos trabajos
-# declaran `working-directory` una sola vez con `defaults`. Es el mismo patrón
-# que ya usaban `sast.yml` y `dast.yml`, que sí estaban donde debían.
+# Desde el 08-09-2026 el monorepo YA NO cuelga de `vinculaterritorio-repo/`: se
+# subió a la raíz. Por eso los dos trabajos perdieron su bloque `defaults` con
+# `working-directory` — apuntaba a un directorio que ya no existe, y un
+# `working-directory` inexistente falla el paso entero, no lo ignora.
 #
 # Este archivo NO repite los pasos: llama a `scripts/verificacion-autoritativa.sh`,
 # que es el mismo guion que se puede ejecutar en local contra un contenedor. Si
@@ -49,9 +50,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    defaults:
-      run:
-        working-directory: vinculaterritorio-repo
 
     services:
       postgres:
@@ -83,7 +81,7 @@ jobs:
           # pnpm-lock.yaml, porque el monorepo cuelga de un subdirectorio— y
           # el trabajo muere antes de instalar nada:
           # «Dependencies lock file is not found».
-          cache-dependency-path: vinculaterritorio-repo/pnpm-lock.yaml
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
@@ -101,9 +99,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    defaults:
-      run:
-        working-directory: vinculaterritorio-repo
 
     services:
       postgres:
@@ -135,7 +130,7 @@ jobs:
           # pnpm-lock.yaml, porque el monorepo cuelga de un subdirectorio— y
           # el trabajo muere antes de instalar nada:
           # «Dependencies lock file is not found».
-          cache-dependency-path: vinculaterritorio-repo/pnpm-lock.yaml
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile

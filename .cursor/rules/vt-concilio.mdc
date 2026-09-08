@@ -6,7 +6,7 @@ alwaysApply: true
 Hogar del repo: `F:\Code\VT`. Lee `CLAUDE.md`, `MAPA.md` y `gobernanza/SESSION_STATE.json` antes de editar.
 
 - `definicion/` es solo lectura. Discrepancias → `gobernanza/CONCILIACIONES.md`.
-- Código y ADR viven en `vinculaterritorio-repo/` (L-004). No dupliques `apps/` ni `packages/` en la raíz.
+- Código y ADR viven en la raíz (L-004): `apps/`, `packages/`, `docs/adr/`. Hasta el 08-09-2026 colgaban de `vinculaterritorio-repo/`.
 - Spec vigente: `specs/` (`S-###` citan `VT-*` inmutables). Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
 - Datos destilados: `data/`. Cero dato sintético. Cero columna sin origen.
 - Decisiones humanas: `gobernanza/PREGUNTAS_ABIERTAS.md`. El agente no las contesta.
@@ -15,6 +15,6 @@ Hogar del repo: `F:\Code\VT`. Lee `CLAUDE.md`, `MAPA.md` y `gobernanza/SESSION_S
 - Stack: TypeScript/GCP. Prohibido FastAPI, Tailwind, Redis, DuckDB, S3, JWT-en-cliente (L-025).
 - `organizationId` jamás del cliente. Nada de PII en logs ni en `audit_event.detail`. Guardar ≠ publicar. Aplicar IA = texto editado.
 - Verificas ejecutando: tests api, boundaries, check:contrast, swagger-cli.
-- Demo en `vinculaterritorio-repo/apps/api/src/demo` es arnés, no producción.
+- Demo en `apps/api/src/demo` es arnés, no producción.
 - Plan: `gobernanza/PLAN_EJECUCION.md`. Orquestador: `gobernanza/PROMPT_CONCILIO.md`.
 - GUI: skill `claude-design-vt`, comando `/design`, MCP `.cursor/mcp.json`. C1 HTML no es freeze visual.

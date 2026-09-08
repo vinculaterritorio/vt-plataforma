@@ -64,7 +64,7 @@
     "evidencia_o_silencio": true,
     "cero_dato_sintetico": true,
     "ids_vt_inmutables": true,
-    "hogar_unico_adr": "vinculaterritorio-repo/docs/adr/",
-    "base_final_codigo": "vinculaterritorio-repo/"
+    "hogar_unico_adr": "docs/adr/",
+    "base_final_codigo": "la raíz del repositorio (desde 08-09-2026)"
   }
 }
