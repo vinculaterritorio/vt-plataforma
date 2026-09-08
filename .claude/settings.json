@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(gh pr view 32 --json statusCheckRollup)",
+      "PowerShell(git push origin agents/plataforma-mejora-y-auditoria)"
+    ]
+  }
+}

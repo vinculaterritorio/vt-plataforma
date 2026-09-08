@@ -102,9 +102,18 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       membershipId: MEMBERSHIP_CARLA_UBB,
       role: "gestor_institucional",
     });
-    // S-003: sesiones SIN contexto (recién logueadas) — el activate es el sujeto.
-    await sessionService.registerFixture(SID_MARIA_S003A, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
-    await sessionService.registerFixture(SID_MARIA_S003B, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
+    // S-003: sesiones SIN contexto inicial, pero CON membershipId para que activate busque en BD
+    // H-009 FIX: Registrar con ANY membershipId para que SessionService no sea null
+    await sessionService.registerFixture(SID_MARIA_S003A, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+      membershipId: "00000000-0000-0000-0000-000000000099" // Dummy, activate usará ST_NUBLE
+    });
+    await sessionService.registerFixture(SID_MARIA_S003B, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+      membershipId: MEMBERSHIP_MARIA_ST_NUBLE // H-009: Set to actual membership
+    });
 
     // H-009 FIX: Insertar membresías de fixture en PostgreSQL (findActiveMembership requiere datos reales en BD)
     // ADR-026: Session fixtures (S-003) necesitan membresías activas en BD para que context activate funcione

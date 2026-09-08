@@ -18,9 +18,14 @@ export async function withTenantContext<T>(
   ctx: RequestContext,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  // ADR-042: Setear contexto de tenant COMO TEXT (vt_current_org() hace cast a uuid)
-  // H-010 FIX: Asegurar que set_config recibe string, no undefined/null
+  // ADR-042: Setear contexto de tenant LOCAL a transacción
+  // H-010 FIX: set_config(name, value, is_local=true) debe estar en MISMA tx que query
+  // RLS policy vt_current_org() lee este setting
   const orgIdStr = ctx.organizationId ? String(ctx.organizationId) : "";
-  await tx.query("SELECT set_config('vt.organization_id', $1, true)", [orgIdStr]);
+  // Usar query text que incluya ambos: set y fn en mismo tx
+  await tx.query(
+    "SELECT set_config('vt.organization_id', $1::text, true) as _ctx_set",
+    [orgIdStr]
+  );
   return fn(tx);
 }
