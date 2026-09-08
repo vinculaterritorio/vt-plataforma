@@ -7,7 +7,7 @@
 # Se regenera con: node scripts/check-migraciones-selladas.mjs --sellar
 8d76212002c97a419e2c80a409b2fb51243ff5ca  0001_identity_core.sql
 f39dbd8f617d5b232f3414d32778801ce5fba245  0002_need_challenge_audit.sql
-b08601973f30d5499d713cc1f7b47425a1735368  0003_roles_rls.sql
+1459310a1cd0f0850319c2c207e87b8e3c1b3eab  0003_roles_rls.sql
 45b9b0d69644a5604dfd0fe015210353ec6287eb  0004_bff_session_google.sql
 23bfbb4b2f8018d15ea606816488364c1e59625d  0004_roles_check_grants.sql
 f2b6dfb0939d85dfce12e77ad351a802c35e3e71  0005_membership_admin_grants.sql
@@ -47,3 +47,4 @@ d9e6ea0fdca3a656806fbd2f4f9554d404912277  0045_jerarquia_activa_de_verdad.sql
 45b69014c9a84ab1ccdc107b21e0f6248e37a5a1  0046_una_sustitucion_por_vez.sql
 4cd2d5e21d2055a8dacce1c30603ec9dc21a8bb4  0047_busqueda_global.sql
 fdd9f6f550ed8262744100483fc92c7f2f8e9e3a  0048_bloqueo_optimista_y_ultimo_contexto.sql
+77b59c790398555167489db603c5b75ac70ed271  0049_vt_current_org_volatile.sql
