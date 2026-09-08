@@ -105,6 +105,22 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     // S-003: sesiones SIN contexto (recién logueadas) — el activate es el sujeto.
     await sessionService.registerFixture(SID_MARIA_S003A, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
     await sessionService.registerFixture(SID_MARIA_S003B, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
+
+    // H-009 FIX: Insertar membresías de fixture en PostgreSQL (findActiveMembership requiere datos reales en BD)
+    // ADR-026: Session fixtures (S-003) necesitan membresías activas en BD para que context activate funcione
+    const pool = getPool();
+    const membershipClient = await pool.connect();
+    try {
+      // Insertar directamente como vt_migrator (sin RLS constraints)
+      await membershipClient.query(
+        `INSERT INTO membership (id, vt_identity_id, organization_id, role, status, valid_from, valid_until)
+         VALUES ($1, $2, $3, $4, 'active', now(), NULL)
+         ON CONFLICT (id) DO NOTHING`,
+        [MEMBERSHIP_MARIA_ST_NUBLE, MARIA_VT_IDENTITY, ORG_ST_NUBLE, 'gestor_regional'],
+      );
+    } finally {
+      membershipClient.release();
+    }
   });
 
   afterAll(async () => {

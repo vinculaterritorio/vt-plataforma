@@ -18,6 +18,9 @@ export async function withTenantContext<T>(
   ctx: RequestContext,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  await tx.query("SELECT set_config('vt.organization_id', $1, true)", [ctx.organizationId]);
+  // ADR-042: Setear contexto de tenant COMO TEXT (vt_current_org() hace cast a uuid)
+  // H-010 FIX: Asegurar que set_config recibe string, no undefined/null
+  const orgIdStr = ctx.organizationId ? String(ctx.organizationId) : "";
+  await tx.query("SELECT set_config('vt.organization_id', $1, true)", [orgIdStr]);
   return fn(tx);
 }
