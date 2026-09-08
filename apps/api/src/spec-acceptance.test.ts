@@ -137,17 +137,35 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       membershipId: MEMBERSHIP_CARLA_UBB,
       role: "gestor_institucional",
     });
-    // S-003: sesiones SIN contexto inicial, pero CON membershipId para que activate busque en BD
-    // H-009 FIX: Registrar con ANY membershipId para que SessionService no sea null
+    /*
+     * S-003: sesiones SIN contexto inicial. Sin `membershipId` y sin
+     * `organizationId`, y las dos cosas juntas o ninguna.
+     *
+     * `origin/main` traía aquí un `membershipId` —uno inventado
+     * (…099) en la primera y el real en la segunda— rotulado «H-009 FIX:
+     * registrar con ANY membershipId para que SessionService no sea null». Eso
+     * choca de frente con el CHECK `vt_session_contexto_coherente` de la
+     * migración 0004: `(active_membership_id IS NULL) = (organization_id IS
+     * NULL)`. El contexto activo es coherente o no existe; nunca media
+     * membresía. Medido el 08-09-2026: `new row for relation "vt_session"
+     * violates check constraint "vt_session_contexto_coherente"`, y con él caía
+     * el `beforeAll` entero y las 9 specs con él.
+     *
+     * El parche no hace falta aquí. Resolvía que `resolveIdentity` de main
+     * pudiera devolver null; nuestro `context.controller.ts` no lo usa: busca la
+     * membresía dentro de la identidad de la sesión con `membresiasVigentes`.
+     *
+     * Y sin contexto es lo que las propias pruebas exigen: la de más abajo
+     * afirma `expect(session.activeContext).toBeNull()` — «el estado anterior
+     * (ninguno) persiste» tras un activate rechazado con 403.
+     */
     await sessionService.registerFixture(SID_MARIA_S003A, {
       identityId: MARIA_VT_IDENTITY,
       displayName: "María Fuentes",
-      membershipId: "00000000-0000-0000-0000-000000000099" // Dummy, activate usará ST_NUBLE
     });
     await sessionService.registerFixture(SID_MARIA_S003B, {
       identityId: MARIA_VT_IDENTITY,
       displayName: "María Fuentes",
-      membershipId: MEMBERSHIP_MARIA_ST_NUBLE // H-009: Set to actual membership
     });
 
     // H-009 FIX: Insertar identity + membership para que resolveIdentity + findActiveMembership funcionen

@@ -117,6 +117,17 @@ export function comoNecesidad(fila: Fila) {
     visibility: fila.visibility,
     createdAt: fila.created_at,
     updatedAt: fila.updated_at,
+    /*
+     * B-06, y no es un campo decorativo: SIN ESTO el bloqueo optimista no se
+     * puede usar. `guardarBorrador` compara `input.expectedVersion` con la fila,
+     * y el cliente no tiene de dónde sacar ese número si la lectura no se lo
+     * devuelve. Quedaría un control escrito y jamás ejercido.
+     *
+     * El contrato lo pide en el `required` de `Need` desde el merge del
+     * 08-09-2026, y lo cazó `openapi-contract-smoke.test.ts`: «GET /needs HTTP
+     * 200[0].version: expected { …(8) } to have property "version"».
+     */
+    version: fila.version,
   };
 }
 
@@ -598,6 +609,12 @@ export class NeedsController {
       visibility: fila.visibility,
       createdAt: fila.created_at,
       updatedAt: fila.updated_at,
+      // B-06: esto devuelve un Challenge, y el contrato lo pide en su `required`.
+      // Es una segunda forma de armar la respuesta, distinta de la de
+      // `challenges.controller.ts`, así que el campo hay que añadirlo también
+      // aquí: el `openapi-contract-smoke` lo cazó por separado
+      // («POST /needs/{id}/actions/convert HTTP 201.version»).
+      version: fila.version,
     };
   }
 }

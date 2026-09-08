@@ -70,6 +70,13 @@ function comoDesafio(fila: Fila) {
     closureReason: fila.closure_reason ?? null,
     createdAt: fila.created_at,
     updatedAt: fila.updated_at,
+    /*
+     * B-06. Mismo motivo que en `comoNecesidad`: `editarBorrador` compara
+     * `input.expectedVersion` contra la fila, y sin devolver `version` en la
+     * lectura el cliente no puede mandar la precondición. El contrato lo pide en
+     * el `required` de `Challenge` desde el merge del 08-09-2026.
+     */
+    version: fila.version,
   };
 }
 
