@@ -8,7 +8,10 @@
       "PowerShell(gh api repos/vinculaterritorio/requerimientos/commits/main -q '.commit.message' 2>&1)",
       "PowerShell(head -1)",
       "PowerShell(gh api repos/vinculaterritorio/requerimientos/commits/agents/plataforma-mejora-y-auditoria -q '.commit.message' 2>&1)",
-      "PowerShell(gh pr view 32 --repo vinculaterritorio/requerimientos --json statusCheckRollup 2>&1)"
+      "PowerShell(gh pr view 32 --repo vinculaterritorio/requerimientos --json statusCheckRollup 2>&1)",
+      "PowerShell(pnpm -r lint 2>&1)",
+      "PowerShell(tail -5)",
+      "PowerShell(pnpm --dir apps/api test 2>&1)"
     ]
   }
 }

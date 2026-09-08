@@ -19,13 +19,22 @@ export async function withTenantContext<T>(
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
   // ADR-042: Setear contexto de tenant LOCAL a transacción
-  // H-010 FIX: set_config(name, value, is_local=true) debe estar en MISMA tx que query
-  // RLS policy vt_current_org() lee este setting
+  // H-010 WORKAROUND: Usa tabla _session_context en lugar de GUC registration
+  // Evita necesidad de registrar custom GUC en PostgreSQL
+  const sessionId = ctx.sessionId || "anonymous";
   const orgIdStr = ctx.organizationId ? String(ctx.organizationId) : "";
-  // Usar query text que incluya ambos: set y fn en mismo tx
+
+  // Insertar en tabla de contexto
   await tx.query(
-    "SELECT set_config('vt.organization_id', $1::text, true) as _ctx_set",
-    [orgIdStr]
+    "INSERT INTO _session_context (session_id, organization_id) VALUES ($1, $2::uuid) ON CONFLICT (session_id) DO UPDATE SET organization_id = $2::uuid",
+    [sessionId, orgIdStr]
   );
+
+  // Setear session_id para que vt_current_org_v2() pueda leerlo
+  await tx.query(
+    "SELECT set_config('vt.session_id', $1::text, true) as _ctx_set",
+    [sessionId]
+  );
+
   return fn(tx);
 }
