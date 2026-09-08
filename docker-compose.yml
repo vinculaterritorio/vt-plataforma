@@ -7,7 +7,7 @@ services:
       POSTGRES_DB: vt_dev
       POSTGRES_USER: vt_migrator
       POSTGRES_PASSWORD: vt_password_dev
-      POSTGRES_INITDB_ARGS: "--auth=trust"
+      POSTGRES_INITDB_ARGS: "--auth=md5"
       PGDATA: /var/lib/postgresql/18/docker
     ports:
       - "55432:5432"

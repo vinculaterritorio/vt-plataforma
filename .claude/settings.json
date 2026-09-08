@@ -11,7 +11,8 @@
       "PowerShell(gh pr view 32 --repo vinculaterritorio/requerimientos --json statusCheckRollup 2>&1)",
       "PowerShell(pnpm -r lint 2>&1)",
       "PowerShell(tail -5)",
-      "PowerShell(pnpm --dir apps/api test 2>&1)"
+      "PowerShell(pnpm --dir apps/api test 2>&1)",
+      "Read(//f/Code/VT.worktrees/plataforma-mejora-y-auditoria/.github/workflows/**)"
     ]
   }
 }
