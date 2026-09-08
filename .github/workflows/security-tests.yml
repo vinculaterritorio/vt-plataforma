@@ -12,13 +12,14 @@ jobs:
 
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: vt_test
           POSTGRES_USER: vt_migrator
           POSTGRES_PASSWORD: vt_password_test
+          POSTGRES_INITDB_ARGS: "-c shared_preload_libraries=pgcrypto"
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U vt_migrator"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -32,14 +33,21 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: '9.12.0'
+
       - name: Run migrations
         run: |
-          for file in db/migrations/000[0-9]_*.sql db/migrations/00[1-9][0-9]_*.sql; do
+          for file in db/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
             if [ -f "$file" ]; then
               echo "Running migration: $file"
               psql postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test < "$file"
             fi
           done
+        env:
+          PGPASSWORD: vt_password_test
 
       - name: Run cross-tenant security tests
         run: psql postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test < db/tests/cross-tenant.sql

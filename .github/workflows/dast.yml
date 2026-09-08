@@ -39,6 +39,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Create .env for CI tests
+        run: |
+          cat > .env << EOF
+          DATABASE_URL=postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
+          DATABASE_MIGRATION_URL=postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
+          NODE_ENV=test
+          EOF
+
       - name: Run backend unit tests
         run: pnpm --dir apps/api test
         env:
