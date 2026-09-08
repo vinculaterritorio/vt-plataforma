@@ -76,11 +76,11 @@ jobs:
 
       - name: Validate OpenAPI specification
         run: |
-          if [ -f "../specs/001-vs01/contracts/openapi.yaml" ]; then
+          if [ -f "./specs/001-vs01/contracts/openapi.yaml" ]; then
             npm install -g @apidevtools/swagger-cli
-            swagger-cli validate ../specs/001-vs01/contracts/openapi.yaml
+            swagger-cli validate ./specs/001-vs01/contracts/openapi.yaml
           else
-            echo "OpenAPI spec not found at ../specs/001-vs01/contracts/openapi.yaml"
+            echo "OpenAPI spec not found at ./specs/001-vs01/contracts/openapi.yaml"
             echo "Skipping OpenAPI validation (specs directory is optional in CI)"
           fi
 

@@ -169,7 +169,7 @@ pnpm check:contrast
 # Esperado: "✓ Todos los pares críticos cumplen WCAG 2.2 AA"
 
 # (5) Swagger
-npx -y @apidevtools/swagger-cli@4 validate ../specs/001-vs01/contracts/openapi.yaml
+npx -y @apidevtools/swagger-cli@4 validate ./specs/001-vs01/contracts/openapi.yaml
 # Esperado: exit 0
 ```
 

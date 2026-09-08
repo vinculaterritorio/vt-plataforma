@@ -35,24 +35,20 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v2
         with:
-          version: 8
+          version: 9
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        working-directory: vinculaterritorio-repo
 
       - name: Run backend unit tests
         run: pnpm --dir apps/api test
-        working-directory: vinculaterritorio-repo
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vt_dev
           NODE_ENV: test
 
       - name: Run frontend unit tests
         run: pnpm --dir apps/web test
-        working-directory: vinculaterritorio-repo
 
       - name: Run E2E tests (Playwright)
         run: pnpm --dir apps/web test:e2e
-        working-directory: vinculaterritorio-repo
         continue-on-error: true
