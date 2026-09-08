@@ -320,37 +320,59 @@ paths:
   /admin/organizations:
     get:
       tags: [admin]
-      summary: Organizaciones para act-as (solo platform.admin)
+      summary: "Listar organizaciones (R-3). Solo platform.admin. Paginación: skip (default 0), take (default 20, max 100)"
+      parameters:
+        - {name: skip, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: take, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {name: region, in: query, schema: {type: string}, description: "Filtro opcional por región"}
       responses:
-        "200": {description: Lista id + nombre + kind, content: {application/json: {schema: {type: array, items: {type: object, required: [organizationId, organizationName, kind], properties: {organizationId: {type: string, format: uuid}, organizationName: {type: string}, kind: {type: string}}}}}}}
+        "200": {description: Lista paginada de organizaciones, content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationsListResponse"}}}}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
     post:
       tags: [admin]
-      summary: Alta de organización (R-3 residual). Solo platform.admin. No siembra GORE/CORFO/SERCOTEC
+      summary: "Alta de organización (R-3). Solo platform.admin. No siembra GORE/CORFO/SERCOTEC"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [legalName, kind]
-              properties:
-                legalName: {type: string, minLength: 2, maxLength: 200}
-                kind: {type: string, enum: [universidad, empresa, estado, operador]}
+            schema: {$ref: "#/components/schemas/CreateOrganizationInput"}
       responses:
         "201":
-          description: Organización creada (sin membresía inventada)
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [organizationId, organizationName, kind]
-                properties:
-                  organizationId: {type: string, format: uuid}
-                  organizationName: {type: string}
-                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
-        "400": {description: Nombre o tipo inválido — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+          description: Organización creada
+          content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationR3"}}}
+        "400": {description: Validación fallida (nombre vacío, abreviatura inválida, etc.) — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Nombre o abreviatura duplicados — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/organizations/{id}:
+    get:
+      tags: [admin]
+      summary: "Obtener detalles de organización con miembros (R-3). Solo platform.admin"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: Detalles con lista de miembros activos, content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationDetailR3"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    patch:
+      tags: [admin]
+      summary: "Actualizar metadatos de organización (R-3). Solo platform.admin. Restricción: region es inmutable"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UpdateOrganizationInput"}
+      responses:
+        "200": {description: Organización actualizada, content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationR3"}}}}
+        "400": {description: "Validación fallida — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {description: "Duplicado (nombre o abreviatura) — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    delete:
+      tags: [admin]
+      summary: "Borrar organización (R-3 — no implementado en VS-01). Retorna 405 Not Implemented"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "405": {description: "No implementado en VS-01. Decisión futura: soft-delete vs. hard-delete vs. prohibir si hay miembros", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /admin/organizations/{id}/actions/act-as:
     post:
       tags: [admin]
@@ -593,3 +615,54 @@ components:
         performedByAi: {type: boolean}
         occurredAt: {type: string, format: date-time}
         detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}
+    # Schemas R-3: Alta de organizaciones
+    CreateOrganizationInput:
+      type: object
+      required: [name, abbreviation, region]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255, description: "Nombre único de la organización"}
+        abbreviation: {type: string, minLength: 2, maxLength: 4, pattern: "^[A-Z0-9]+$", description: "ID corto único (ej: UNBL). Solo mayúsculas y números"}
+        region: {type: string, description: "Geografía de operación (Ñuble, Biobío, Valparaíso, Santiago, ...)"}
+        description: {type: string, maxLength: 1000, nullable: true, description: "Narrativa opcional"}
+    UpdateOrganizationInput:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255, nullable: true, description: "Nombre (opcional; si se proporciona debe ser único)"}
+        abbreviation: {type: string, minLength: 2, maxLength: 4, pattern: "^[A-Z0-9]+$", nullable: true, description: "Abreviatura (opcional; si se proporciona debe ser única)"}
+        description: {type: string, maxLength: 1000, nullable: true, description: "Descripción (opcional). Region NO se puede cambiar"}
+    OrganizationR3:
+      type: object
+      required: [id, name, abbreviation, region, createdAt]
+      description: "Organización en el esquema R-3 (Alta de organizaciones)"
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        abbreviation: {type: string}
+        region: {type: string}
+        description: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time, nullable: true}
+        membersCount: {type: integer, minimum: 0, nullable: true}
+    OrganizationMember:
+      type: object
+      required: [id, name, email, role, status, joinedAt]
+      properties:
+        id: {type: string, format: uuid, description: "membershipId"}
+        name: {type: string, description: "full_name del person"}
+        email: {type: string, format: email, description: "Del authentication_identity del proveedor OIDC; puede estar vacío"}
+        role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+        status: {type: string, enum: [active, suspended, revoked]}
+        joinedAt: {type: string, format: date-time}
+    OrganizationDetailR3:
+      allOf:
+        - {$ref: "#/components/schemas/OrganizationR3"}
+        - type: object
+          required: [members]
+          properties:
+            members: {type: array, items: {$ref: "#/components/schemas/OrganizationMember"}, description: "Miembros activos"}
+    OrganizationsListResponse:
+      type: object
+      required: [organizations, total]
+      properties:
+        organizations: {type: array, items: {$ref: "#/components/schemas/OrganizationR3"}}
+        total: {type: integer, minimum: 0, description: "Total de organizaciones (sin paginación)"}

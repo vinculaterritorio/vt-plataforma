@@ -1,0 +1,115 @@
+{
+  "fecha_ejecucion": "2026-09-08T00:00:00Z",
+  "sesion_id": "014E7Q9B7ZHyYXu7J68tPKDU",
+  "radiografia_resumen": {
+    "frontend": {
+      "estado": "VALIDADO",
+      "pantallas_auditadas": 7,
+      "pantallas_funcionales": 7,
+      "criterio": "Todas las pantallas de VS-01 (25-login..34-conversion-historial) están implementadas y conectadas a API",
+      "hallazgo_sorpresa": "S-005..S-008 ya están implementados. CLAUDE.md está desactualizado (dice solo S-001/003/004)"
+    },
+    "gobernanza": {
+      "estado": "CRITICO",
+      "documentos_contradictorios": 8,
+      "contradiccion_principal": "SESSION_STATE.json (227/227 tests) vs realidad (50 PASS/36 FAIL)",
+      "deployment_vercel": "Contradicción intradocumental: SESSION_STATE dice 'deployed', ESTADO_CRITICO dice '404 bloqueado' (misma fecha 2026-09-04)",
+      "eslist_roto": "AUDIT_FINAL_HONESTO_2026-09-02 dice 0 errores, realidad 42 errores",
+      "postgresql_falta": "ECONNREFUSED 127.0.0.1:55432 — infraestructura no levantada localmente"
+    },
+    "ui_ux": {
+      "estado": "PARCIAL",
+      "componentes_validados": 4,
+      "componentes_con_hallazgo": 2,
+      "detalles": {
+        "validados": ["Button (7/7)", "Input (7/7)", "Textarea (7/7)", "Select (7/7)"],
+        "observado": [
+          "Checkbox (6/7) — falta prop size para densidad compact en desktop",
+          "Radio (6/7) — falta prop size para densidad compact en desktop"
+        ]
+      }
+    },
+    "backend": {
+      "estado": "VALIDADO",
+      "criterios_s001_a_s009": 26,
+      "criterios_validados": 26,
+      "criterios_parciales": 0,
+      "criterios_ausentes": 0,
+      "resumen": "Código + tests implementados para todos S-001..S-009. TypeScript compila sin errores. Tests skipped (BD no corre) pero estructura verificable.",
+      "multi_tenant": "RLS FORCE implementado (0003_roles_rls.sql). NOBYPASSRLS en vt_app_runtime. Auditoría append-only (SELECT, INSERT only).",
+      "adrs_implementados": ["ADR-026 (organizationId server-side)", "ADR-043 (RLS no bypassable)", "ADR-045 (cero merge por email)"]
+    },
+    "bi": {
+      "estado": "PARCIAL",
+      "numeros_expuestos_en_ui": 5,
+      "con_linaje_completo": 5,
+      "con_small_n_protegido": 0,
+      "hallazgo_critico": "M-03, M-04, M-05, M-06, M-08 expuestas sin guardia. Si tenant.count<50, identificable. P-16 debe firmar umbrales.",
+      "vacíos_bloqueantes": [
+        "M-14: sin definición de 'empresa atendida' (bloquea BI-01)",
+        "M-15: sin metodología atribución (bloquea BI-07)"
+      ]
+    }
+  },
+  "hallazgos_prioritarios": [
+    {
+      "id": "H-001",
+      "titulo": "SESSION_STATE.json es el registro de mentiras",
+      "severidad": "CRITICA",
+      "evidencia": "227/227 tests declarado vs 50 PASS / 36 FAIL ejecutado. Documento nunca se actualizó tras contradicción del 2026-09-04",
+      "recomendacion": "Deletear SESSION_STATE.json. Generar ESTADO.md desde GitHub API (Fase 3)"
+    },
+    {
+      "id": "H-002",
+      "titulo": "40 APPROVE_WITH_FINDINGS se basan en datos obsoletos",
+      "severidad": "CRITICA",
+      "evidencia": "Gobernanza audit: gate system aprobó con deuda sobre hechos no verificados. ESLint 42 errores vs 0 reportados. Tests frontend 'bloqueado' vs 'PASS' actual",
+      "recomendacion": "Revisar 28 actas de gate. Convertir hallazgos reales a issues. Cerrar gates falsos"
+    },
+    {
+      "id": "H-003",
+      "titulo": "PostgreSQL no está corriendo — tests skipped pero recuperables",
+      "severidad": "MEDIA",
+      "evidencia": "ECONNREFUSED 127.0.0.1:55432. Backend tiene 26 criterios verificables, tests definidos, solo necesita BD",
+      "recomendacion": "Docker setup (docstring en CLAUDE.md). Ejecutar pnpm --dir apps/api test una sola vez"
+    },
+    {
+      "id": "H-004",
+      "titulo": "Checkbox/Radio no cumplen DoD 7/7 (falta densidad compact)",
+      "severidad": "BAJA",
+      "evidencia": "UI/UX audit: prop size falta en Checkbox.tsx, Radio.tsx. Desktop es fijo 20px, mobile escala 24px. Tanda 1 requiere dos densidades",
+      "recomendacion": "Agregar size?: 'comfortable'|'compact' prop (L-040 en PREGUNTAS_ABIERTAS.md)"
+    },
+    {
+      "id": "H-005",
+      "titulo": "BI: pequeño-N sin guardia — riesgo BAJO hoy, MEDIO en M10",
+      "severidad": "MEDIA",
+      "evidencia": "5 números (M-03..M-08) exponen sin umbral. Single-org hoy pero M10 comparativas necesitan protección. P-16 sin firmar",
+      "recomendacion": "Registrar deuda técnica. Esperar P-16 (umbrales). Implementar guardia antes de M10"
+    },
+    {
+      "id": "H-006",
+      "titulo": "M-14 y M-15 = [VACÍO] — bloqueadores BI-01 y BI-07",
+      "severidad": "MEDIA",
+      "evidencia": "data/metricas.md L-25/26: sin definición de 'empresa atendida', sin metodología atribución",
+      "recomendacion": "P-03 (Product): Firmar M-14 y M-15. Son prerequisito para cerrar BI-01 y BI-07"
+    },
+    {
+      "id": "H-007",
+      "titulo": "Workflows CI en carpeta equivocada — no ejecutan",
+      "severidad": "CRITICA",
+      "evidencia": "ci.yml, tests.yml, contrast.yml, swagger-validate.yml, security-tests.yml en vinculaterritorio-repo/.github/workflows. GitHub Actions solo lee .github/workflows de la raíz. Es el issue #20 (C-04), abierto",
+      "recomendacion": "Fase 2: git mv vinculaterritorio-repo/.github/workflows/* a .github/workflows/ (una sola vez). Verificar que 7 workflows corren en el PR del move"
+    },
+    {
+      "id": "H-008",
+      "titulo": "Comando de verificación en CLAUDE.md no funciona",
+      "severidad": "MEDIA",
+      "evidencia": "CLAUDE.md L-67: 'pnpm --dir apps/api test' pero apps/api no existe en raíz (está en vinculaterritorio-repo/apps/api)",
+      "recomendacion": "Fase 2: mover código a raíz. Luego actualizar CLAUDE.md"
+    }
+  ],
+  "proxima_fase_propuesta": "Fase 2 — Reestructurar (git mv una sola vez)",
+  "proxima_fase_descripcion": "Código a la raíz, gobernanza a docs/, 7 workflows a .github/workflows. Verificación: 7 workflows corren en el PR de este commit. Si no corren, el commit no entra.",
+  "por_que_fase_2_es_critica": "Si creo 44 issues GitHub ahora que citan 'vinculaterritorio-repo/apps/api/...', mañana los reescribo todos. Se mueve una sola vez."
+}

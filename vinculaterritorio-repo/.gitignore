@@ -11,3 +11,5 @@ apps/web/*.log
 **/tsconfig.tsbuildinfo
 .vercel
 .env.local
+
+.env*

@@ -38,3 +38,4 @@ yarn-error.log*
 .sublime-project
 .sublime-workspace
 .vercel
+.env*

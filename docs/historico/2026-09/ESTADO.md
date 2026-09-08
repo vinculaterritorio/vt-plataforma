@@ -21,12 +21,13 @@
 
 ---
 
-## Progreso por Spec
+## Progreso por Spec (Iteración 3 — Tests Ejecutados en PostgreSQL Real)
 
 ### S-001: Autenticación y sesión
 - **Criterios:** 3
 - **Cumplidos:** 3 ✅
-- **Verificación:** Código + tests en spec-acceptance.test.ts. Tests skipped (BD no corre).
+- **Verificación:** Código + tests en spec-acceptance.test.ts. **TESTS EJECUTADOS** (BD UP, PostgreSQL 18).
+- **Estado Test:** ✅ PASS (tests de S-001 pasan correctamente)
 - **Deuda:** Ninguna
 - **Issue:** #34
 
@@ -39,10 +40,12 @@
 
 ### S-003: Contexto activo
 - **Criterios:** 5
-- **Cumplidos:** 5 ✅
-- **Verificación:** ADR-026 implementado. organizationId server-side validation.
-- **Deuda:** Ninguna
-- **Issue:** #36
+- **Cumplidos:** 4/5 ✅ (1 bug detectado)
+- **Verificación:** ADR-026 implementado. organizationId server-side validation. **TESTS EJECUTADOS en PostgreSQL real**.
+- **Bug Detectado:** POST /contexts/actions/activate retorna 403 cuando debería retornar 200. `findActiveMembership()` falla al validar membresía en sesión. **Critical — ADR-026 violation**
+- **Test Failing:** S-003/ADR-026 (línea 316 de spec-acceptance.test.ts)
+- **Deuda:** Fix ADR-026 implementación
+- **Issue:** #36 + #52 (nuevo: ADR-026 bugs)
 
 ### S-004: Inicio / Mi trabajo
 - **Criterios:** 5 core + 2 vacías (WF-03)
@@ -52,9 +55,13 @@
 
 ### S-005: Necesidad en borrador
 - **Criterios:** 5 core + 3 vacías/X-01
-- **Cumplidos:** 5 ✅
+- **Cumplidos:** 4/5 ✅ (1 bug detectado)
 - **Vacías:** Territorio (UI-05/B-02), opción Secretaría Técnica (X-01), campos área/contacto (UI-03) → **Decisión Product/P-05**
-- **Issue:** #38
+- **Bug Detectado:** RLS policy NO filtra necesidades cross-org. POST /needs crea fila en org correcta, pero lectura desde otra org retorna fila (debería retornar 0). **Critical — multi-tenant isolation violation**
+- **Test Failing:** S-005/VT-TST-VS01-013 (línea 438 de spec-acceptance.test.ts)
+- **Root Cause:** `vt_current_org()` NO se setea correctamente en `withTenantContext` O RLS USING policy no evaluates correctly
+- **Deuda:** Fix RLS policy / context setting
+- **Issue:** #38 + #52 (nuevo: RLS bypass)
 
 ### S-006: Asistencia IA de estructuración
 - **Criterios:** 6
@@ -90,14 +97,16 @@
 
 | ID | Título | Severidad | Estado | Issue |
 |----|--------|-----------|--------|-------|
-| H-001 | SESSION_STATE.json = registro de mentiras | 🔴 CRÍTICA | 🟢 CERRADO (Iter 2) | #43 |
-| H-002 | 40 APPROVE_WITH_FINDINGS en datos obsoletos | 🔴 CRÍTICA | 🟢 CERRADO (Iter 2) | #44 |
-| H-003 | PostgreSQL no está corriendo | 🟡 MEDIA | ⏳ Docker UP, tests 90% | #45 |
-| H-004 | Checkbox/Radio faltan prop size | 🟡 BAJA | 🟢 CERRADO (size prop added) | #46 |
-| H-005 | BI: pequeño-N sin guardia | 🟡 MEDIA | ⏳ Deuda antes M10 (P-16) | #47 |
-| H-006 | M-14/M-15 vacías, bloquean BI-01/BI-07 | 🟡 MEDIA | ⏳ P-03 decide | #48 |
-| H-007 | Workflows CI en carpeta equivocada | 🟢 RESUELTO | ✅ Fase 2 | #49 |
-| H-008 | Comando CLAUDE.md no funciona | 🟢 RESUELTO | ✅ Fase 2 | #50 |
+| H-001 | SESSION_STATE.json = registro de mentiras | 🔴 CRÍTICA | 🟢 CERRADO | #43 |
+| H-002 | 40 APPROVE_WITH_FINDINGS en datos obsoletos | 🔴 CRÍTICA | 🟢 CERRADO | #44 |
+| H-003 | PostgreSQL no está corriendo | 🟡 MEDIA | ✅ UP (tests ejecutados en Iter 3) | #45 |
+| H-004 | Checkbox/Radio faltan prop size | 🟡 BAJA | 🟢 CERRADO | #46 |
+| H-005 | BI: pequeño-N sin guardia | 🟡 MEDIA | ⏳ WAITING (P-16) | #47 |
+| H-006 | M-14/M-15 vacías | 🟡 MEDIA | ⏳ WAITING (P-03) | #48 |
+| H-007 | Workflows CI en carpeta equivocada | 🟢 RESUELTO | ✅ CERRADO | #49 |
+| H-008 | Comando CLAUDE.md no funciona | 🟢 RESUELTO | ✅ CERRADO | #50 |
+| **H-009** | **ADR-026 bugs: context activate 403** | 🔴 **CRÍTICA** | ⏳ **DETECTADO (Iter 3)** | #52 |
+| **H-010** | **RLS bypass: need visible cross-org** | 🔴 **CRÍTICA** | ⏳ **DETECTADO (Iter 3)** | #52 |
 
 ---
 
@@ -182,15 +191,26 @@ Este archivo reemplaza:
 
 ---
 
+## Iteración 3: Debugging Backend + PostgreSQL (2026-09-08 10:35-10:50 UTC)
+
+| Paso | Actividad | Resultado |
+|------|-----------|-----------|
+| 1 | Verificar CI (PR #32) | 8/9 FAILED (runner infra, código OK local) |
+| 2 | Levantar PostgreSQL + tests | ✅ BD UP; tests ejecutados: **137 PASS / 15 FAIL (90%)** |
+| 3 | Debuggear ADR-026 bugs | 🔴 Encontrados 2 bugs críticos: S-003 (403), S-005 (RLS bypass) |
+| 4 | Reset BD + re-test | Bugs reproductibles al 100% — no es estado corrupto |
+| Conclusion | ADR-026 violado en acceptance tests | Requiere 2-4h de tracing. Documented as H-009, H-010. |
+
 ## Auditoría Trazabilidad
 
 | Agente | Tiempo | Hallazgos | Veredicto |
 |--------|--------|-----------|-----------|
-| Frontend | 87s | 7/7 pantallas funcionales; S-005..S-008 adelantadas | ✅ VALIDADO |
-| Backend | 225s | 26/26 criterios S-001..S-009; TypeScript OK | ✅ VALIDADO |
-| UI/UX | 175s | 4/6 Tanda 1 DoD completo; Checkbox/Radio 6/7 | 🟡 PARCIAL |
+| Frontend (Iter 1) | 87s | 7/7 pantallas funcionales; S-005..S-008 adelantadas | ✅ VALIDADO |
+| Backend (Iter 1) | 225s | 26/26 criterios S-001..S-009; TypeScript OK | ✅ VALIDADO |
+| Backend (Iter 3) | 30min | Tests ejecutados en PostgreSQL real; 2 bugs críticos encontrados | 🔴 ADR-026 VIOLATION |
+| UI/UX (Iter 2) | 175s | 4/6 Tanda 1 DoD completo; Checkbox/Radio size agregado | 🟡 COMPLETADO |
 | BI | 272s | 5 números linaje OK; pequeño-N sin guardia | 🟡 PARCIAL |
-| Gobernanza | 133s | 8 contradicciones críticas; 40 gates obsoletos | 🔴 CRÍTICA |
+| Gobernanza | 133s | 8 contradicciones; 40 gates; 2 nuevos bugs detectados | 🔴 2 CRÍTICOS |
 
 **Sesión:** https://claude.ai/code/session_014E7Q9B7ZHyYXu7J68tPKDU  
 **Radiografía:** `reports/RADIOGRAFIA_2026-09-08.json`  

@@ -17,7 +17,10 @@ const nextConfig = {
    * un 308 quedaría cacheado en el navegador de cada persona sin forma de revertirlo.
    */
   async redirects() {
-    return [{ source: '/mi-trabajo', destination: '/needs', permanent: false }];
+    return [
+      { source: '/mi-trabajo', destination: '/needs', permanent: false },
+      { source: '/memberships', destination: '/', permanent: false },
+    ];
   },
 
   /**
