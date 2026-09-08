@@ -201,3 +201,60 @@ cita, el requisito sigue contando como no cerrado.
 
 Es correcto que sea así, pero no está escrito en ninguna parte y muerde al
 primer intento.
+
+---
+---
+
+# Los otros catorce: la muestra completa
+
+**Ampliado el 08-09-2026, más tarde.** Arriba se examinaron seis de los veinte
+del grupo. Faltaban catorce, y decir «ninguno es cerrable» a partir de seis era
+extrapolar. Se sometieron los catorce al mismo interrogatorio.
+
+**Ninguno se cierra sin ti tampoco. Veinte de veinte.** Ya no es una
+extrapolación: es la muestra entera.
+
+Y hay un patrón que conviene ver, porque explica por qué no es mala suerte: **el
+texto congelado delega la respuesta y el criterio de aceptación no existe.** Los
+requisitos dicen «cuando corresponda», «lo requiera», «potencialmente grandes»,
+«componentes críticos». Su columna de aceptación remite a `CA-NFR-01..20`,
+`CA-FUN-01..15`, `CA-BPM-01..20` — y **esos criterios no están definidos en
+ninguna parte del paquete entregado**. Cerrar cualquiera de ellos es escribir el
+criterio que falta, y eso no lo firma quien implementa.
+
+## Lo que hay que decidir, uno por uno
+
+| Requisito | La decisión, en una línea | Esfuerzo |
+|---|---|---|
+| `VT-NFR-PERF-006` | Qué operación es «larga». Sin número no hay sujeto. Y si la IA pasa a asíncrona, quien la pidió deja de esperar y hay que avisarle — y no hay notificaciones. | pequeño |
+| `VT-NFR-MAIN-002` | Qué es un «componente crítico» y qué tiene que traer para contar como documentado. Además: la guía es para un tercero externo, y eso no lleva lo mismo que una interna. | medio |
+| `VT-NFR-I18N-001` | De dónde sale el idioma (persona, organización, sesión, cabecera), si la zona horaria pasa a ser por usuario —el código decidió lo contrario con motivo escrito: un convenio vence a medianoche de Chile—, y qué catálogos se traducen. | medio |
+| `VT-NFR-EFF-001` | Si «evitar consumo innecesario» se cumple PREVINIENDO (nada se llama sin que alguien lo pida, que es lo que hay) o exige LIMITAR con un techo que corte. | pequeño |
+| `VT-AI-GOV-001` | Si las sugerencias de IA deben apuntar al fragmento del que derivan. Ojo: el motivo escrito hoy dice que no, y **ANX-09 lista `grounding` entre las evaluaciones mínimas** — el repositorio contradice a la fuente congelada. | medio |
+| `VT-INT-STO-001` (P0) | Qué es una versión de documento, y qué se cifra. Las dos las nombra el propio código como tuyas: «el versionado es una decisión FUTURA del dueño, no un poder implícito». | grande |
+| `VT-INT-RES-001` | Qué llamadas se reintentan. No se deduce: el canje de código de Auth0 **no** es idempotente —reintentarlo devuelve `invalid_grant`—, y reintentar Gemini cuesta dinero por intento. | pequeño |
+| `VT-UX-FRM-003` | Qué datos cuentan como «ya conocidos». Y en concreto: si una capacidad puede seguir declarando una unidad NO registrada (texto libre) o sólo las de la tabla. | pequeño |
+| `VT-BPM-005` | Si «configurable» es por plataforma o por organización. Si es por organización: **¿puede un cliente bajar su propio umbral small-N?** Eso es autorizarle a bajar su piso de privacidad. | grande |
+| `VT-DAT-006` | Si «preparado para i18n» significa «el modelo no lo bloquea» (ya cumplido, coste cero) o «las costuras existen» (columna de idioma, tabla de traducciones, y romper el contrato congelado). | medio |
+| `VT-DAT-010` | Qué información exige versión. Rama estrecha: un listado. Rama ancha: poder reconstruir **qué decía un objeto cuando se decidió sobre él** — hoy imposible, editar sobreescribe y la bitácora tiene prohibido el texto libre. | medio |
+| `VT-IAM-RF-005` (P0) | Qué son «atributos» en este producto: del sujeto, del objeto o del entorno, sobre qué objetos, y qué manda frente al rol. Cualquier atributo que elija yo ES la decisión disfrazada. | grande |
+| `VT-CORE-RF-004` | Lo mismo que BPM-005 visto desde el otro lado, y arrastra al mismo umbral small-N, que sigue `[VACÍO]` y asignado a Privacidad+Datos+Producto. | grande |
+| `VT-M10-RF-005` | **Qué es un «perfil».** El código tiene tres roles; el requisito habla de cuatro interlocutores (GORE, rector, Secretaría Técnica, empresa) que **no mapean**: GORE no tiene rol ni organización. Elegir «perfil = rol» decide en silencio que GORE no tiene tablero. | pequeño |
+
+## Tres cosas que salieron de mirar, y no son decisiones
+
+1. **El repositorio contradice a la fuente congelada en `VT-AI-GOV-001`.** El
+   motivo declarado dice que la estructuración de necesidades no requiere
+   *grounding*; ANX-09 lo lista entre las evaluaciones mínimas de ese agente.
+   Una de las dos está mal y no es una preferencia.
+
+2. **Diferir no es gratis.** Varios de estos son «Mandatory V1.0» y su columna
+   de control dice que **cualquier diferimiento requiere control de cambio**.
+   Decidir «hoy no» también es una firma tuya, no una omisión.
+
+3. **`VT-DAT-010` esconde algo más grande de lo que parece.** Si «versionar»
+   significa poder reconstruir qué decía una necesidad cuando alguien decidió
+   sobre ella, hoy es **imposible**: editar sobreescribe el texto, y la bitácora
+   no puede guardarlo ni queriendo porque la migración 0040 se lo prohíbe en el
+   motor. Para un sistema de trazabilidad de fondos públicos, esa pregunta no es
+   menor.
