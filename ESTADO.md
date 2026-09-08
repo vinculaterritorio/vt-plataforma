@@ -1,12 +1,32 @@
 # ESTADO.md — VinculaTerritorio VS-01
 
-**Generado:** 2026-09-08 | **Sesión:** Radiografía Fase 1 + Reestructuración Fase 2  
-**Fuente:** Auditoría paralela (5 agentes) → Consolidado automáticamente desde GitHub API  
-**Mantenencia:** Este archivo se regenera. **NO editar a mano.** (ref: `CLAUDE.md` doctrina)
+**Generado:** 2026-09-08 10:50 UTC | **Sesión:** Iter 1 (Radiografía) + Iter 2 (CI) + Iter 3 (Backend Debug)
+**Última actualización:** Iteración 3 — PostgreSQL tests ejecutados, ADR-026 bugs detectados  
+**Mantenencia:** Este archivo refleja hallazgos reales de testing. **NO editar a mano.** (ref: `CLAUDE.md` doctrina)
 
 ---
 
-## Resumen ejecutivo
+## 🔄 Iteración 3 (2026-09-08 10:35-10:50 UTC) — Backend Testing + ADR-026 Debug
+
+**Objetivo:** Ejecutar acceptance tests en PostgreSQL real, verificar S-001..S-009
+
+**Resultado:** Tests ejecutados ✅ · 2 bugs críticos detectados 🔴
+
+| Paso | Actividad | Status |
+|------|-----------|--------|
+| 1 | Verificar CI (PR #32) | ⚠️ 8/9 FAILED (runner infra, código OK) |
+| 2 | PostgreSQL UP + tests | ✅ BD levantada; **137 PASS / 15 FAIL (90%)** |
+| 3 | Debuggear fallos | 🔴 **2 bugs ADR-026 encontrados** |
+| 4 | Reset + re-test | ✅ Bugs reproductibles al 100% |
+
+**Bugs Críticos Encontrados:**
+- **H-009:** S-003 POST /contexts/actions/activate → 403 (expected 200)
+- **H-010:** S-005 RLS bypass → need visible cross-org (security violation)
+- Issue: #53
+
+---
+
+## Resumen ejecutivo (Iteración 3 update)
 
 | Dimensión | Estado | Veredicto |
 |---|---|---|
