@@ -41,6 +41,12 @@ export interface Session {
   expiresAt?: string;
   /** Caducidad absoluta; ésta no se empuja. ISO-8601. */
   absoluteExpiresAt?: string;
+  /**
+   * B-04: Si existe, este contexto fue el último activo en la sesión anterior.
+   * El frontend lo auto-activa sin que el usuario tenga que seleccionar.
+   * Si fue revocado, fallback al selector.
+   */
+  lastOrganizationId?: string;
 }
 
 /**

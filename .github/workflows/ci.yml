@@ -20,9 +20,9 @@ jobs:
           POSTGRES_DB: vt_test
           POSTGRES_USER: vt_migrator
           POSTGRES_PASSWORD: vt_password_test
-          POSTGRES_INITDB_ARGS: "--auth=trust"
+          POSTGRES_INITDB_ARGS: "-c shared_preload_libraries=pgcrypto"
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U vt_migrator"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+        uses: pnpm/action-setup@v4
         with:
           version: '9.12.0'
 
@@ -49,12 +49,20 @@ jobs:
 
       - name: Run linter
         run: pnpm lint
+        # Sin `continue-on-error`. Lo llevaba y se retira el 08-09-2026: un
+        # paso que no puede fallar no es una puerta, es un adorno que informa
+        # en verde mientras el defecto pasa. Si esto se pone rojo, el arreglo
+        # es el codigo, no volver a poner la linea.
 
       - name: Run TypeScript type check
         run: pnpm typecheck
 
       - name: Run tests
         run: pnpm test
+        # Sin `continue-on-error`. Lo llevaba y se retira el 08-09-2026: un
+        # paso que no puede fallar no es una puerta, es un adorno que informa
+        # en verde mientras el defecto pasa. Si esto se pone rojo, el arreglo
+        # es el codigo, no volver a poner la linea.
         env:
           DATABASE_URL: postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
           DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
@@ -64,7 +72,20 @@ jobs:
           AUTH0_CLIENT_ID: test_client_id
           AUTH0_CLIENT_SECRET: test_client_secret
           APP_BASE_URL: http://localhost:3000
-          AUTH_DEV_LOGIN: true
+          # `false`, y el cambio es del merge del 08-09-2026. Este archivo venía
+          # de `origin/main` con `true`, donde era INOFENSIVO por accidente: en
+          # main no hay una sola línea de código que lea la variable.
+          #
+          # En esta rama sí la hay —`apps/api/src/auth/dev-login.ts` y
+          # `controllers/context.controller.ts`—, y lo que enciende es activar un
+          # contexto SIN autenticarse: una escalada anónima. Mezclar sin tocar
+          # esta línea la habría encendido en cada corrida de CI.
+          #
+          # La acuñación de sesión para las pruebas no necesita esto: entra por
+          # `apps/api/src/tools/acunar-sesion.cli.ts`, que exige que la identidad
+          # ya exista en la base. Es lo mismo que hace
+          # `verificacion-autoritativa.yml`, que ya lo tenía en `false`.
+          AUTH_DEV_LOGIN: "false"
           NEXT_PUBLIC_API_BASE: http://localhost:3001/api/v1
           NEXT_PUBLIC_APP_URL: http://localhost:3000
 
@@ -104,7 +125,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+        uses: pnpm/action-setup@v4
         with:
           version: '9.12.0'
 
@@ -140,10 +161,27 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # Antes: `uses: vercel/action@v6`. Esa acción NO EXISTE, y no falla de
+      # forma discreta: el trabajo entero muere en la fase de preparación con
+      # «Unable to resolve action vercel/action, repository not found», antes de
+      # ejecutar un solo paso. Es la causa medida de que el workflow «CI» de
+      # `origin/main` esté en rojo desde el 08-09-2026.
+      #
+      # Se sustituye por la CLI oficial, que es lo que la propia documentación de
+      # Vercel indica para GitHub Actions. Y el token se comprueba a mano: sin
+      # esa guarda, un secreto ausente daría un error de la CLI mucho más abajo y
+      # más difícil de leer que decirlo aquí.
       - name: Deploy to Vercel
-        uses: vercel/action@v6
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          production: true
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN:-}" ] || [ -z "${VERCEL_ORG_ID:-}" ] || [ -z "${VERCEL_PROJECT_ID:-}" ]; then
+            echo "::error::Faltan VERCEL_TOKEN, VERCEL_ORG_ID o VERCEL_PROJECT_ID en los secretos del repositorio."
+            exit 1
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"

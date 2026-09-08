@@ -1,0 +1,1203 @@
+
+> @vt/api@0.1.0 test F:\Code\VT.worktrees\plataforma-mejora-y-auditoria\apps\api
+> vitest run
+
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mF:/Code/VT.worktrees/plataforma-mejora-y-auditoria/apps/api[39m
+
+[90mstdout[2m | src/aceptacion.qa.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)
+[22m[39m✓ Mock OIDC server (RS256, kid=vt-mock-rs256-1) on http://localhost:0
+
+(node:10412) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mPOST logout desde UI revoca la sesion y borra la cookie
+[22m[39m{"timestamp":"2026-09-08T13:35:50.078Z","correlationId":"6274a780-4ba4-4418-ad7a-4fe6958f5777","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/auth/logout","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mPOST logout desde UI revoca la sesion y borra la cookie
+[22m[39m{"timestamp":"2026-09-08T13:35:50.102Z","correlationId":"460149ba-c1bb-4031-b040-d58bd02b5da9","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":0,"errorMessage":"Sesión requerida."}
+
+[90mstderr[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mrechaza destinos externos y consume state antes de canjear
+[22m[39mCallback error: El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo.
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mrechaza destinos externos y consume state antes de canjear
+[22m[39m{"timestamp":"2026-09-08T13:35:50.208Z","correlationId":"c063fdb4-eb01-444c-8b2b-ff75bc77bd54","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/auth/callback","status":401,"latencyMs":1,"errorMessage":"El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo."}
+
+[90mstderr[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mrechaza destinos externos y consume state antes de canjear
+[22m[39mOIDC token exchange/verify failed: Token endpoint error: 400
+Callback error: No pudimos validar tu identidad con el proveedor. Vuelve a intentar el ingreso.
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mrechaza destinos externos y consume state antes de canjear
+[22m[39m{"timestamp":"2026-09-08T13:35:50.227Z","correlationId":"dc08c4c6-b9b4-4b7a-b38c-61a353640473","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/auth/callback","status":401,"latencyMs":2,"errorMessage":"No pudimos validar tu identidad con el proveedor. Vuelve a intentar el ingreso."}
+
+[90mstderr[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mrechaza destinos externos y consume state antes de canjear
+[22m[39mCallback error: El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo.
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mrechaza destinos externos y consume state antes de canjear
+[22m[39m{"timestamp":"2026-09-08T13:35:50.239Z","correlationId":"1f2b306b-8347-48bf-a154-2a381bf1a0bc","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/auth/callback","status":401,"latencyMs":1,"errorMessage":"El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2msin cookie → 401 VT_AUTH_REQUIRED (no 400)
+[22m[39m{"timestamp":"2026-09-08T13:35:50.253Z","correlationId":"29a4ba1e-aab3-41e9-9624-7386076a57e7","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/needs","status":401,"latencyMs":0,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mMaría Fuentes[2m > [22m[2mlogin OIDC → cookie vt_sid; session displayName del seed; activeContext null
+[22m[39m{"timestamp":"2026-09-08T13:35:50.326Z","correlationId":"189fa7a0-8c62-416b-9ab4-a9a7b8cb7f9b","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":4,"errorMessage":null}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mMaría Fuentes[2m > [22m[2mGET /contexts = 3 activas; revocada excluida
+[22m[39m{"timestamp":"2026-09-08T13:35:50.342Z","correlationId":"2a7a6a32-a20b-446e-a6a8-449910015b65","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/contexts","status":200,"latencyMs":5,"errorMessage":null}
+
+[90mstderr[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mMaría Fuentes[2m > [22m[2mactivate Andes revocada → 403 VT_CONTEXT_INVALID
+[22m[39m[ContextController] Activation rejected: no active membership for requested membershipId
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mMaría Fuentes[2m > [22m[2mactivate Andes revocada → 403 VT_CONTEXT_INVALID
+[22m[39m{"timestamp":"2026-09-08T13:35:50.447Z","correlationId":"ce700d46-fd8f-4fc6-b394-ebefa95dddb4","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":403,"latencyMs":5,"errorMessage":"La membresía no existe, no te pertenece o fue revocada."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mMaría Fuentes[2m > [22m[2mactivate UnACh 200; organizationId atacante ignorado; needs = frambuesa
+[22m[39m{"timestamp":"2026-09-08T13:35:50.471Z","correlationId":"a74cecd6-e8bf-4784-9905-7d30709458f7","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":403,"latencyMs":9,"errorMessage":"La sesión o la membresía ya no permite activar este contexto."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mMaría Fuentes[2m > [22m[2mST Ñuble → GET /needs sin fuga cross-tenant (CB2-6)
+[22m[39m{"timestamp":"2026-09-08T13:35:50.501Z","correlationId":"057c3c99-3b71-4de8-83a9-5096472e7892","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":403,"latencyMs":11,"errorMessage":"La sesión o la membresía ya no permite activar este contexto."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mMaría Fuentes[2m > [22m[2mUnACh: POST /needs 403 — el ingreso es de la industria (C1 Brief L35)
+[22m[39m{"timestamp":"2026-09-08T13:35:50.603Z","correlationId":"607f57c4-865c-4637-a5de-b772d77288fc","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":403,"latencyMs":7,"errorMessage":"La sesión o la membresía ya no permite activar este contexto."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mMaría Fuentes[2m > [22m[2mlogout → cookie muerta
+[22m[39m{"timestamp":"2026-09-08T13:35:50.692Z","correlationId":"30ddc4fb-e240-4c81-81e0-c6c28997e917","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":0,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mRodrigo Pérez[2m > [22m[2mlogin → displayName seed; 1 contexto Agrícola; needs = miel
+[22m[39m{"timestamp":"2026-09-08T13:35:50.851Z","correlationId":"de149d58-d3f3-4023-aa08-991e04cb7be0","organizationId":"","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mRodrigo Pérez[2m > [22m[2mlogin → displayName seed; 1 contexto Agrícola; needs = miel
+[22m[39m{"timestamp":"2026-09-08T13:35:50.865Z","correlationId":"69849f71-b23c-4ddc-9f2e-b54ca2fc932b","organizationId":"","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/contexts","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mRodrigo Pérez[2m > [22m[2mlogin → displayName seed; 1 contexto Agrícola; needs = miel
+[22m[39m{"timestamp":"2026-09-08T13:35:50.878Z","correlationId":"725a0291-6c66-49ba-841d-ff658f1eca2f","organizationId":"","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":403,"latencyMs":5,"errorMessage":"La sesión o la membresía ya no permite activar este contexto."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mRodrigo Pérez[2m > [22m[2mGET need UnACh → 404
+[22m[39m{"timestamp":"2026-09-08T13:35:50.893Z","correlationId":"db6ddd2f-7bc8-4bff-b4e8-084de5a660fb","organizationId":"","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs/00000000-0000-4000-8000-000000000051","status":403,"latencyMs":1,"errorMessage":"Activa un contexto para continuar."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mRodrigo Pérez[2m > [22m[2mPOST /needs 201 draft+private Ñuble; PATCH no toca originalText ni visibility
+[22m[39m{"timestamp":"2026-09-08T13:35:50.908Z","correlationId":"f3b6e663-46bd-462b-ad1d-6611ddf9d1f8","organizationId":"","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":403,"latencyMs":0,"errorMessage":"Activa un contexto para continuar."}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mCarla Muñoz[2m > [22m[2mlogin → UBB; GET /needs []; no ve UnACh ni Agrícola
+[22m[39m{"timestamp":"2026-09-08T13:35:51.052Z","correlationId":"41802d1b-8800-4e8c-8384-eaf2a3e0314d","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/aceptacion.qa.test.ts[2m > [22m[2mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22m[2mCarla Muñoz[2m > [22m[2mlogin → UBB; GET /needs []; no ve UnACh ni Agrícola
+[22m[39m{"timestamp":"2026-09-08T13:35:51.066Z","correlationId":"7eb90f10-2752-4065-9ba7-f64e78ec62f8","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/contexts","status":200,"latencyMs":3,"errorMessage":null}
+
+ [31m❯[39m src/aceptacion.qa.test.ts [2m([22m[2m14 tests[22m[2m | [22m[31m7 failed[39m[2m)[22m[33m 1286[2mms[22m[39m
+   [32m✓[39m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mPOST logout desde UI revoca la sesion y borra la cookie[32m 281[2mms[22m[39m
+   [32m✓[39m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mrechaza destinos externos y consume state antes de canjear[32m 135[2mms[22m[39m
+   [32m✓[39m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22msin cookie → 401 VT_AUTH_REQUIRED (no 400)[32m 15[2mms[22m[39m
+   [32m✓[39m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mlogin OIDC → cookie vt_sid; session displayName del seed; activeContext null[32m 15[2mms[22m[39m
+   [32m✓[39m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mGET /contexts = 3 activas; revocada excluida[32m 17[2mms[22m[39m
+   [32m✓[39m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mactivate Andes revocada → 403 VT_CONTEXT_INVALID[32m 103[2mms[22m[39m
+[31m   [31m×[31m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mactivate UnACh 200; organizationId atacante ignorado; needs = frambuesa[39m[32m 30[2mms[22m[39m
+[31m     → expected 403 to be 200 // Object.is equality[39m
+[31m   [31m×[31m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mST Ñuble → GET /needs sin fuga cross-tenant (CB2-6)[39m[32m 24[2mms[22m[39m
+[31m     → expected 403 to be 200 // Object.is equality[39m
+[31m   [31m×[31m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mUnACh: POST /needs 403 — el ingreso es de la industria (C1 Brief L35)[39m[32m 102[2mms[22m[39m
+[31m     → expected 403 to be 200 // Object.is equality[39m
+   [32m✓[39m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mlogout → cookie muerta[32m 88[2mms[22m[39m
+[31m   [31m×[31m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mRodrigo Pérez[2m > [22mlogin → displayName seed; 1 contexto Agrícola; needs = miel[39m[32m 55[2mms[22m[39m
+[31m     → expected 403 to be 200 // Object.is equality[39m
+[31m   [31m×[31m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mRodrigo Pérez[2m > [22mGET need UnACh → 404[39m[32m 14[2mms[22m[39m
+[31m     → expected 403 to be 404 // Object.is equality[39m
+[31m   [31m×[31m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mRodrigo Pérez[2m > [22mPOST /needs 201 draft+private Ñuble; PATCH no toca originalText ni visibility[39m[32m 16[2mms[22m[39m
+[31m     → expected 403 to be 201 // Object.is equality[39m
+[31m   [31m×[31m T-QA: matriz aceptación por rol (OIDC → API)[2m > [22mCarla Muñoz[2m > [22mlogin → UBB; GET /needs []; no ve UnACh ni Agrícola[39m[32m 160[2mms[22m[39m
+[31m     → expected [ { …(6) }, { …(6) } ] to have a length of 1 but got 2[39m
+[90mstdout[2m | src/spec-acceptance.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-001 — Autenticación y sesión[2m > [22m[2mS-001/VT-SEC-API-001: request sin cookie → 401 VT_AUTH_REQUIRED
+[22m[39m{"timestamp":"2026-09-08T13:35:52.030Z","correlationId":"504bd99a-c20d-432a-8f7f-663ab26ed080","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/needs","status":401,"latencyMs":1,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-001 — Autenticación y sesión[2m > [22m[2mS-001: cookie vt_sid inválida (sesión inexistente) → 401 VT_AUTH_REQUIRED
+[22m[39m{"timestamp":"2026-09-08T13:35:52.047Z","correlationId":"3187c91f-e738-415d-9b17-074e009e4503","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":0,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-001 — Autenticación y sesión[2m > [22m[2mS-001: GET /auth/providers no exige sesión y no expone secretos
+[22m[39m{"timestamp":"2026-09-08T13:35:52.059Z","correlationId":"e215987c-848b-4e3e-9dc2-0f9a37bf919a","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/auth/providers","status":200,"latencyMs":1,"errorMessage":null}
+
+[90mstderr[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-001 — Autenticación y sesión[2m > [22m[2mS-001/VT-US-0001: login fallido (state inválido en callback) NO crea filas person/vt_identity
+[22m[39mCallback error: El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo.
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-001 — Autenticación y sesión[2m > [22m[2mS-001/VT-US-0001: login fallido (state inválido en callback) NO crea filas person/vt_identity
+[22m[39m{"timestamp":"2026-09-08T13:35:52.067Z","correlationId":"326d56ea-1149-4117-b1d2-75a06f3f4668","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/auth/callback","status":401,"latencyMs":2,"errorMessage":"El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo."}
+
+[90mstderr[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-001 — Autenticación y sesión[2m > [22m[2mS-001/VT-US-0001: login fallido (state inválido en callback) NO crea filas person/vt_identity
+[22m[39mCallback error: Falta información del proveedor de identidad. Vuelve a intentar el ingreso.
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-001 — Autenticación y sesión[2m > [22m[2mS-001/VT-US-0001: login fallido (state inválido en callback) NO crea filas person/vt_identity
+[22m[39m{"timestamp":"2026-09-08T13:35:52.074Z","correlationId":"2ebb529a-bdfe-43e4-a082-41c48099fb82","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/auth/callback","status":400,"latencyMs":1,"errorMessage":"Falta información del proveedor de identidad. Vuelve a intentar el ingreso."}
+
+[90mstderr[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-003 — Contexto activo (ADR-026)[2m > [22m[2mS-003/VT-UX-CTX-002: activate de membresía AJENA → 403 VT_CONTEXT_INVALID y el contexto anterior persiste
+[22m[39m[ContextController] Activation rejected: no active membership for requested membershipId
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-003 — Contexto activo (ADR-026)[2m > [22m[2mS-003/VT-UX-CTX-002: activate de membresía AJENA → 403 VT_CONTEXT_INVALID y el contexto anterior persiste
+[22m[39m{"timestamp":"2026-09-08T13:35:52.151Z","correlationId":"2b83ea3f-86da-4e27-bfea-e210b1bf00d4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":403,"latencyMs":4,"errorMessage":"La membresía no existe, no te pertenece o fue revocada."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-003 — Contexto activo (ADR-026)[2m > [22m[2mS-003/VT-UX-CTX-002: activate de membresía AJENA → 403 VT_CONTEXT_INVALID y el contexto anterior persiste
+[22m[39m{"timestamp":"2026-09-08T13:35:52.179Z","correlationId":"a111825e-0852-407a-98e3-8672928fd30a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":5,"errorMessage":null}
+
+[90mstderr[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-003 — Contexto activo (ADR-026)[2m > [22m[2mS-003/VT-IAM-RF-011: activate de membresía REVOCADA → 403 y la sesión queda sin contexto
+[22m[39m[ContextController] Activation rejected: no active membership for requested membershipId
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-003 — Contexto activo (ADR-026)[2m > [22m[2mS-003/VT-IAM-RF-011: activate de membresía REVOCADA → 403 y la sesión queda sin contexto
+[22m[39m{"timestamp":"2026-09-08T13:35:52.207Z","correlationId":"8f16bf7b-2f08-4aa0-a42b-9f9edc6be9bb","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":403,"latencyMs":3,"errorMessage":"La membresía no existe, no te pertenece o fue revocada."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-003 — Contexto activo (ADR-026)[2m > [22m[2mS-003/VT-IAM-RF-011: activate de membresía REVOCADA → 403 y la sesión queda sin contexto
+[22m[39m{"timestamp":"2026-09-08T13:35:52.221Z","correlationId":"39f5ab17-b016-42ec-8845-f3f5f3da8da1","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":4,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-003 — Contexto activo (ADR-026)[2m > [22m[2mS-003/ADR-026: organizationId del body se IGNORA; ContextSwitched queda auditado EN PG; el contexto persiste entre requests
+[22m[39m{"timestamp":"2026-09-08T13:35:52.256Z","correlationId":"b2b62d6a-a52e-47e7-a08f-63c91b446455","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":403,"latencyMs":5,"errorMessage":"La sesión o la membresía ya no permite activar este contexto."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22m[2mS-004/VT-US-0004: María (UnACh) ve la need 51 del seed y JAMÁS la 52 de Agrícola
+[22m[39m{"timestamp":"2026-09-08T13:35:52.295Z","correlationId":"5c329482-f5f2-47e5-881c-a5ffc19fa910","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":15,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22m[2mS-004: Rodrigo (Agrícola) ve la need 52 del seed y JAMÁS la 51 de UnACh
+[22m[39m{"timestamp":"2026-09-08T13:35:52.326Z","correlationId":"2676ae04-2c14-4a60-9f73-1450e8c384a2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":13,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22m[2mS-004: Carla (UBB, tercer tenant) no ve NINGUNA need del seed 51/52 (cross-tenant por ID, no conteo global)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.344Z","correlationId":"2010ed6c-5e57-446b-98de-2bedfc0bc304","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22m[2mS-005/Q-E1/C1 Brief L35: representante_empresarial (Rodrigo/Agrícola) INGRESA la necesidad → 201 draft+private
+[22m[39m{"timestamp":"2026-09-08T13:35:52.366Z","correlationId":"50f8c1be-f6c5-4623-965e-1b0dca23f3e3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":9,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22m[2mS-005/destil C-14 (R-1b): gestor_institucional NO puede INGRESAR una necesidad → POST /needs 403
+[22m[39m{"timestamp":"2026-09-08T13:35:52.389Z","correlationId":"90b99ad3-a4ac-49d0-a6db-6482156a0b8d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/needs","status":403,"latencyMs":0,"errorMessage":"El ingreso de necesidades corresponde a la industria (representante empresarial de la empresa). Tu rol estructura las necesidades ya ingresadas."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22m[2mS-005/VT-TST-VS01-013 (ADR-026): organizationId del body se IGNORA en POST /needs — la fila queda en la org del contexto
+[22m[39m{"timestamp":"2026-09-08T13:35:52.409Z","correlationId":"576989fd-1274-4aa9-a774-38d8a0e244c7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22m[2mS-005/VT-AI-01-001: PATCH del borrador NO toca original_text ni visibility (guardar ≠ publicar)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.450Z","correlationId":"623517c2-f601-4685-8834-e0f34dc549ef","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"PATCH","endpoint":"/api/v1/needs/81216337-f17e-47b9-a35b-ac5d8d906ecd","status":200,"latencyMs":11,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-006 — Asistencia IA (AI-01, HITL)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.485Z","correlationId":"53aefb64-709c-487d-b4c7-aa742db6f575","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-006 — Asistencia IA (AI-01, HITL)[2m > [22m[2mS-006/VT-AI-01-001: las sugerencias derivan del contenido REAL de la need (sug-1 contiene el texto propio)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.506Z","correlationId":"546e5b00-ea57-471b-b6dd-664d74db6b51","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/58d3b7a3-ff94-49e4-a06a-3a2e30de1efb/actions/structure-with-ai","status":200,"latencyMs":11,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-006 — Asistencia IA (AI-01, HITL)[2m > [22m[2mS-006/VT-AI-ARCH-003 (VT-TST-VS01-008): IA caída → 503 VT_AI_PROVIDER_UNAVAILABLE y el guardado SIGUE funcionando
+[22m[39m{"timestamp":"2026-09-08T13:35:52.543Z","correlationId":"79dbafd7-b99a-4016-b58d-b9ee0a57b74f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/58d3b7a3-ff94-49e4-a06a-3a2e30de1efb/actions/structure-with-ai","status":503,"latencyMs":9,"errorMessage":"La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-006 — Asistencia IA (AI-01, HITL)[2m > [22m[2mS-006/VT-AI-ARCH-003 (VT-TST-VS01-008): IA caída → 503 VT_AI_PROVIDER_UNAVAILABLE y el guardado SIGUE funcionando
+[22m[39m{"timestamp":"2026-09-08T13:35:52.564Z","correlationId":"4dfb6345-068a-4a49-b726-f23ad1e446a0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"PATCH","endpoint":"/api/v1/needs/58d3b7a3-ff94-49e4-a06a-3a2e30de1efb","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-006 — Asistencia IA (AI-01, HITL)[2m > [22m[2mS-006/UI-06 (VT-TST-VS01-007): apply applied_edited persiste el finalText; original_text byte a byte intacto; auditoría performed_by_ai=true con detail sin texto libre
+[22m[39m{"timestamp":"2026-09-08T13:35:52.581Z","correlationId":"5ee19e49-37ca-443e-81d1-f23a7895133d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/58d3b7a3-ff94-49e4-a06a-3a2e30de1efb/actions/apply-suggestion","status":200,"latencyMs":8,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-007 — Conversión Need→Challenge (VT-M03-RF-002)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.615Z","correlationId":"6c6f5b68-2a2b-46e6-bf4d-b8566a2ea9e8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-007 — Conversión Need→Challenge (VT-M03-RF-002)[2m > [22m[2mS-007/VT-TST-VS01-009: convert transaccional — challenge con need_id, need.status=converted, 2 eventos, la need NO se borra
+[22m[39m{"timestamp":"2026-09-08T13:35:52.631Z","correlationId":"ce317746-25ea-4946-ae13-e1a0c88407b1","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/d9a7402a-9be8-4383-8fa8-3ca6d389c662/actions/convert","status":201,"latencyMs":11,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-007 — Conversión Need→Challenge (VT-M03-RF-002)[2m > [22m[2mS-007/VT-TST-VS01-009: convert transaccional — challenge con need_id, need.status=converted, 2 eventos, la need NO se borra
+[22m[39m{"timestamp":"2026-09-08T13:35:52.653Z","correlationId":"6fd99b59-bd43-4b86-b448-4b73c425b41e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs/d9a7402a-9be8-4383-8fa8-3ca6d389c662","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-007 — Conversión Need→Challenge (VT-M03-RF-002)[2m > [22m[2mS-007: repetir convert sobre la misma need → 409 VT_NEED_ALREADY_CONVERTED (y no nace un segundo desafío)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.669Z","correlationId":"d717799a-fd3b-4d51-b76f-d41c363233d8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/d9a7402a-9be8-4383-8fa8-3ca6d389c662/actions/convert","status":409,"latencyMs":3,"errorMessage":"Esta necesidad ya fue convertida en desafío."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-007 — Conversión Need→Challenge (VT-M03-RF-002)[2m > [22m[2mS-007 (traza para S-009): la need convertida sale del filtro draft
+[22m[39m{"timestamp":"2026-09-08T13:35:52.688Z","correlationId":"d931c589-e5e3-497c-8e64-0999c6d68155","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22m[2mS-008/VT-US-0010: historial por objeto en orden cronológico; el primer evento es NeedCreated
+[22m[39m{"timestamp":"2026-09-08T13:35:52.720Z","correlationId":"a87d30b3-bf52-4364-9f45-8ec74721244a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/audit/need/58d3b7a3-ff94-49e4-a06a-3a2e30de1efb","status":200,"latencyMs":5,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22m[2mS-008/D5 §2.2: el detail de TODOS los eventos de mis fixtures no contiene emails, nombres ni texto libre
+[22m[39m{"timestamp":"2026-09-08T13:35:52.731Z","correlationId":"2d0be2e6-57ca-4445-88d8-0d530612ecde","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/audit/need/81216337-f17e-47b9-a35b-ac5d8d906ecd","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22m[2mS-008/D5 §2.2: el detail de TODOS los eventos de mis fixtures no contiene emails, nombres ni texto libre
+[22m[39m{"timestamp":"2026-09-08T13:35:52.747Z","correlationId":"c910c98a-c211-4479-84e6-7d1b7d98a3e3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/audit/need/e13fb79d-614e-4902-8247-5848245a5174","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22m[2mS-008/D5 §2.2: el detail de TODOS los eventos de mis fixtures no contiene emails, nombres ni texto libre
+[22m[39m{"timestamp":"2026-09-08T13:35:52.764Z","correlationId":"49dbaee5-6b67-4025-9855-82d76bbb2dae","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/audit/need/58d3b7a3-ff94-49e4-a06a-3a2e30de1efb","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22m[2mS-008/D5 §2.2: el detail de TODOS los eventos de mis fixtures no contiene emails, nombres ni texto libre
+[22m[39m{"timestamp":"2026-09-08T13:35:52.778Z","correlationId":"6d24bb7c-1ce1-4a1c-b33b-8fed8992c9c3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/audit/need/d9a7402a-9be8-4383-8fa8-3ca6d389c662","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22m[2mS-008/VT-SEC-IAM-006: el historial de un objeto de OTRA organización es inaccesible → []
+[22m[39m{"timestamp":"2026-09-08T13:35:52.791Z","correlationId":"f975ab14-43ca-4ab7-9ee3-4654beb634b4","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/audit/need/00000000-0000-4000-8000-000000000052","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22m[2mS-008/VT-SEC-IAM-006: el historial de un objeto de OTRA organización es inaccesible → []
+[22m[39m{"timestamp":"2026-09-08T13:35:52.810Z","correlationId":"185e6f4c-c944-4c8e-99d3-375282e0600b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/audit/need/81216337-f17e-47b9-a35b-ac5d8d906ecd","status":200,"latencyMs":4,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22m[2mS-009/B3 §33: need ajena por ID → 404 INDISTINGUIBLE de un id inexistente (mismo código y mensaje)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.823Z","correlationId":"bff8c223-cd7c-4398-9575-6cf58a04c70b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs/00000000-0000-4000-8000-000000000051","status":404,"latencyMs":3,"errorMessage":"La necesidad no existe o no está disponible."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22m[2mS-009/B3 §33: need ajena por ID → 404 INDISTINGUIBLE de un id inexistente (mismo código y mensaje)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.839Z","correlationId":"dffbf316-4bf1-4652-9cc0-0ac03c4acc76","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs/00000000-0000-4000-8000-0000000000ff","status":404,"latencyMs":2,"errorMessage":"La necesidad no existe o no está disponible."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22m[2mS-009: q= filtra por contenido dentro del tenant (solo filas propias con el marcador)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.857Z","correlationId":"64404ece-13d8-4427-9089-2779ad4a46ec","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22m[2mS-009: status= filtra (converted incluye la convertida; draft no)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.869Z","correlationId":"9db6a569-3a1d-40f0-b0f1-d1f68e0cc7f0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22m[2mS-009: status= filtra (converted incluye la convertida; draft no)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.890Z","correlationId":"cb2e5c34-4e6c-4821-81a0-a102817982e2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22m[2mS-009/CF3-3: status inválido → 400 VT_VALIDATION_FAILED (no lista vacía silenciosa)
+[22m[39m{"timestamp":"2026-09-08T13:35:52.916Z","correlationId":"31c39d2a-a636-47bb-9a29-d208b951051b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":400,"latencyMs":0,"errorMessage":"status debe ser draft, structured, converted o archived."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mR-2 — contraste de roles en /admin/memberships (sin crear membresías)[2m > [22m[2mR-2: representante_empresarial (Rodrigo) → 403 VT_AUTH_FORBIDDEN en GET /admin/memberships
+[22m[39m{"timestamp":"2026-09-08T13:35:52.928Z","correlationId":"7b746d14-de51-460d-8dbd-706e193d6519","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/memberships","status":403,"latencyMs":0,"errorMessage":"Tu rol no permite administrar membresías."}
+
+[90mstdout[2m | src/spec-acceptance.test.ts[2m > [22m[2mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22m[2mR-2 — contraste de roles en /admin/memberships (sin crear membresías)[2m > [22m[2mR-2: gestora institucional (María/UnACh) lista SU organización — sin filas de Agrícola
+[22m[39m{"timestamp":"2026-09-08T13:35:52.947Z","correlationId":"7e64be50-04fe-454a-959b-9465f6fb7c1c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships","status":200,"latencyMs":3,"errorMessage":null}
+
+ [31m❯[39m src/spec-acceptance.test.ts [2m([22m[2m30 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 1002[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-001 — Autenticación y sesión[2m > [22mS-001/VT-SEC-API-001: request sin cookie → 401 VT_AUTH_REQUIRED[32m 20[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-001 — Autenticación y sesión[2m > [22mS-001: cookie vt_sid inválida (sesión inexistente) → 401 VT_AUTH_REQUIRED[32m 10[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-001 — Autenticación y sesión[2m > [22mS-001: GET /auth/providers no exige sesión y no expone secretos[32m 12[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-001 — Autenticación y sesión[2m > [22mS-001/VT-US-0001: login fallido (state inválido en callback) NO crea filas person/vt_identity[32m 16[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-002 — Identidad canónica y vinculación[2m > [22mS-002/VT-IAM-RF-001 — JIT crea person+vt_identity+authentication_identity; cero merge por email (ADR-045)[32m 52[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-003 — Contexto activo (ADR-026)[2m > [22mS-003/VT-UX-CTX-002: activate de membresía AJENA → 403 VT_CONTEXT_INVALID y el contexto anterior persiste[32m 51[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-003 — Contexto activo (ADR-026)[2m > [22mS-003/VT-IAM-RF-011: activate de membresía REVOCADA → 403 y la sesión queda sin contexto[32m 43[2mms[22m[39m
+[31m   [31m×[31m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-003 — Contexto activo (ADR-026)[2m > [22mS-003/ADR-026: organizationId del body se IGNORA; ContextSwitched queda auditado EN PG; el contexto persiste entre requests[39m[32m 40[2mms[22m[39m
+[31m     → expected 403 to be 200 // Object.is equality[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22mS-004/VT-US-0004: María (UnACh) ve la need 51 del seed y JAMÁS la 52 de Agrícola[32m 34[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22mS-004: Rodrigo (Agrícola) ve la need 52 del seed y JAMÁS la 51 de UnACh[32m 33[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22mS-004: Carla (UBB, tercer tenant) no ve NINGUNA need del seed 51/52 (cross-tenant por ID, no conteo global)[32m 15[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/Q-E1/C1 Brief L35: representante_empresarial (Rodrigo/Agrícola) INGRESA la necesidad → 201 draft+private[32m 23[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/destil C-14 (R-1b): gestor_institucional NO puede INGRESAR una necesidad → POST /needs 403[32m 26[2mms[22m[39m
+[31m   [31m×[31m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/VT-TST-VS01-013 (ADR-026): organizationId del body se IGNORA en POST /needs — la fila queda en la org del contexto[39m[32m 25[2mms[22m[39m
+[31m     → expected [ Array(1) ] to have a length of +0 but got 1[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/VT-AI-01-001: PATCH del borrador NO toca original_text ni visibility (guardar ≠ publicar)[32m 32[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-006 — Asistencia IA (AI-01, HITL)[2m > [22mS-006/VT-AI-01-001: las sugerencias derivan del contenido REAL de la need (sug-1 contiene el texto propio)[32m 22[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-006 — Asistencia IA (AI-01, HITL)[2m > [22mS-006/VT-AI-ARCH-003 (VT-TST-VS01-008): IA caída → 503 VT_AI_PROVIDER_UNAVAILABLE y el guardado SIGUE funcionando[32m 57[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-006 — Asistencia IA (AI-01, HITL)[2m > [22mS-006/UI-06 (VT-TST-VS01-007): apply applied_edited persiste el finalText; original_text byte a byte intacto; auditoría performed_by_ai=true con detail sin texto libre[32m 25[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-007 — Conversión Need→Challenge (VT-M03-RF-002)[2m > [22mS-007/VT-TST-VS01-009: convert transaccional — challenge con need_id, need.status=converted, 2 eventos, la need NO se borra[32m 38[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-007 — Conversión Need→Challenge (VT-M03-RF-002)[2m > [22mS-007: repetir convert sobre la misma need → 409 VT_NEED_ALREADY_CONVERTED (y no nace un segundo desafío)[32m 19[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-007 — Conversión Need→Challenge (VT-M03-RF-002)[2m > [22mS-007 (traza para S-009): la need convertida sale del filtro draft[32m 24[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22mS-008/VT-US-0010: historial por objeto en orden cronológico; el primer evento es NeedCreated[32m 24[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22mS-008/D5 §2.2: el detail de TODOS los eventos de mis fixtures no contiene emails, nombres ni texto libre[32m 62[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22mS-008/VT-SEC-IAM-006: el historial de un objeto de OTRA organización es inaccesible → [][32m 29[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22mS-009/B3 §33: need ajena por ID → 404 INDISTINGUIBLE de un id inexistente (mismo código y mensaje)[32m 29[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22mS-009: q= filtra por contenido dentro del tenant (solo filas propias con el marcador)[32m 17[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22mS-009: status= filtra (converted incluye la convertida; draft no)[32m 35[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22mS-009/CF3-3: status inválido → 400 VT_VALIDATION_FAILED (no lista vacía silenciosa)[32m 24[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mR-2 — contraste de roles en /admin/memberships (sin crear membresías)[2m > [22mR-2: representante_empresarial (Rodrigo) → 403 VT_AUTH_FORBIDDEN en GET /admin/memberships[32m 12[2mms[22m[39m
+   [32m✓[39m T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mR-2 — contraste de roles en /admin/memberships (sin crear membresías)[2m > [22mR-2: gestora institucional (María/UnACh) lista SU organización — sin filas de Agrícola[32m 19[2mms[22m[39m
+[90mstdout[2m | src/boundary.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTamaños extremos de campo[2m > [22m[2mB-SIZE-1: title vacío (0 chars) → 400 o acepta default
+[22m[39m{"timestamp":"2026-09-08T13:35:53.820Z","correlationId":"d2699b27-6377-40b8-b988-b972013d20c7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":26,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTamaños extremos de campo[2m > [22m[2mB-SIZE-2: title 500 chars (válido, bajo límite) → 201
+[22m[39m{"timestamp":"2026-09-08T13:35:53.840Z","correlationId":"27d189b4-f7a7-49e7-8b91-eb30f40a74e0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTamaños extremos de campo[2m > [22m[2mB-SIZE-3: title 5000 chars (muy largo) → puede rechazar o aceptar según DDL
+[22m[39m{"timestamp":"2026-09-08T13:35:53.858Z","correlationId":"807dfa03-3c18-4dea-bd74-ceb7a06b9a6c","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":9,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTamaños extremos de campo[2m > [22m[2mB-SIZE-4: description null (válido) → acepta default vacío
+[22m[39m{"timestamp":"2026-09-08T13:35:53.890Z","correlationId":"d9c607cd-bb12-4422-8c36-eb6648966b91","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTamaños extremos de campo[2m > [22m[2mB-SIZE-5: description vacío explícito → 201
+[22m[39m{"timestamp":"2026-09-08T13:35:53.904Z","correlationId":"82128da2-719d-4456-a58f-af8a46604e06","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTamaños extremos de campo[2m > [22m[2mB-SIZE-6: description 100k chars (muy largo) → aceptado o rechazado
+[22m[39m{"timestamp":"2026-09-08T13:35:53.996Z","correlationId":"4ac66519-afd0-488f-bb5d-103cd56e0950","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":31,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTerritory — campo flexible[2m > [22m[2mB-TERR-1: territory null (válido) → acepta
+[22m[39m{"timestamp":"2026-09-08T13:35:54.031Z","correlationId":"44f6649a-f7ad-4ba1-999c-f1304eaef034","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTerritory — campo flexible[2m > [22m[2mB-TERR-2: territory vacío → acepta
+[22m[39m{"timestamp":"2026-09-08T13:35:54.066Z","correlationId":"e5406e3a-f60b-4802-a52a-832b30793b7e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mTerritory — campo flexible[2m > [22m[2mB-TERR-3: territory valor fuera del catálogo → sigue siendo text, aceptado (B-02)
+[22m[39m{"timestamp":"2026-09-08T13:35:54.092Z","correlationId":"b7a54350-5646-4726-8cc4-83d73202b8c0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mOrganization — ADR-026, RLS[2m > [22m[2mB-ORG-1: POST /needs con organizationId ajena en body → se ignora, need en org del contexto
+[22m[39m{"timestamp":"2026-09-08T13:35:54.108Z","correlationId":"f631ef0c-76be-4b31-8e68-d430d1a75255","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":8,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mMemberships — aislamiento[2m > [22m[2mB-MEM-1: GET /admin/memberships con sesión sin contexto → 403
+[22m[39m{"timestamp":"2026-09-08T13:35:54.146Z","correlationId":"7fd1d654-eea2-4fa1-b88b-d4dbb53e8562","organizationId":"","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/memberships","status":403,"latencyMs":0,"errorMessage":"Activa un contexto para continuar."}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mMemberships — aislamiento[2m > [22m[2mB-MEM-2: GET /admin/memberships con rol representante_empresarial → 403
+[22m[39m{"timestamp":"2026-09-08T13:35:54.161Z","correlationId":"e9225c2e-e854-49cd-9e7d-e34b3d58c827","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/memberships","status":403,"latencyMs":0,"errorMessage":"Tu rol no permite administrar membresías."}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mConvert — race conditions y validación[2m > [22m[2mB-CONV-1: convert de need ya convertida → 409 VT_NEED_ALREADY_CONVERTED
+[22m[39m{"timestamp":"2026-09-08T13:35:54.182Z","correlationId":"c9ff2d79-06c0-4afc-9600-474332ce9e7b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mConvert — race conditions y validación[2m > [22m[2mB-CONV-1: convert de need ya convertida → 409 VT_NEED_ALREADY_CONVERTED
+[22m[39m{"timestamp":"2026-09-08T13:35:54.203Z","correlationId":"4506d116-f3a3-41ed-b3fc-b281fa80ab7e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/572dc50a-3947-46e3-b03b-983d83cdfcc5/actions/convert","status":201,"latencyMs":12,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mConvert — race conditions y validación[2m > [22m[2mB-CONV-1: convert de need ya convertida → 409 VT_NEED_ALREADY_CONVERTED
+[22m[39m{"timestamp":"2026-09-08T13:35:54.230Z","correlationId":"d616348d-4791-432b-80b3-47b3099e053e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/572dc50a-3947-46e3-b03b-983d83cdfcc5/actions/convert","status":409,"latencyMs":3,"errorMessage":"Esta necesidad ya fue convertida en desafío."}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mHTTP Methods — no permitidos[2m > [22m[2mB-HTTP-1: DELETE /needs/{id} → 404 (endpoint no existe)
+[22m[39m{"timestamp":"2026-09-08T13:35:54.243Z","correlationId":"30518c73-8fd9-4e09-ba47-2dbbacaa8eae","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":5,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mHTTP Methods — no permitidos[2m > [22m[2mB-HTTP-1: DELETE /needs/{id} → 404 (endpoint no existe)
+[22m[39m{"timestamp":"2026-09-08T13:35:54.254Z","correlationId":"fad51d69-6b73-4cd2-a222-50f079a5e346","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"DELETE","endpoint":"/api/v1/needs/f11b29a8-70c1-49fa-8559-d4e9a1c42cab","status":404,"latencyMs":1,"errorMessage":"Cannot DELETE /api/v1/needs/f11b29a8-70c1-49fa-8559-d4e9a1c42cab"}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mHTTP Methods — no permitidos[2m > [22m[2mB-HTTP-2: PUT /needs/{id} → 404 (PATCH es el método, no PUT)
+[22m[39m{"timestamp":"2026-09-08T13:35:54.275Z","correlationId":"b7518185-7647-4a67-9c40-a124a71ce0f0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mHTTP Methods — no permitidos[2m > [22m[2mB-HTTP-2: PUT /needs/{id} → 404 (PATCH es el método, no PUT)
+[22m[39m{"timestamp":"2026-09-08T13:35:54.284Z","correlationId":"84090a57-ed3a-454f-b2bb-7cd98c0a0fea","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"PUT","endpoint":"/api/v1/needs/7111a77b-6796-4c33-8976-409d2623ba20","status":404,"latencyMs":0,"errorMessage":"Cannot PUT /api/v1/needs/7111a77b-6796-4c33-8976-409d2623ba20"}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mEnums y validación de valores[2m > [22m[2mB-ENUM-1: status inválido en GET /needs?status=unknown → 400 VT_VALIDATION_FAILED
+[22m[39m{"timestamp":"2026-09-08T13:35:54.301Z","correlationId":"f29eb910-0540-4867-ba2c-be49bc86833a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":400,"latencyMs":0,"errorMessage":"status debe ser draft, structured, converted o archived."}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mEnums y validación de valores[2m > [22m[2mB-ENUM-2: status válido en GET /needs?status=draft → 200 (solo drafts)
+[22m[39m{"timestamp":"2026-09-08T13:35:54.326Z","correlationId":"3b1fc5e9-c146-4af9-941b-8c3c1b13fd5d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":11,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mRLS — casos de borde[2m > [22m[2mB-RLS-1: Carla (UBB) no puede ver need de Rodrigo (Agrícola) por ID → 404 indistinguible
+[22m[39m{"timestamp":"2026-09-08T13:35:54.354Z","correlationId":"6c4fe9bc-1841-4aa4-b3a4-a5dbb1377711","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":5,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mRLS — casos de borde[2m > [22m[2mB-RLS-1: Carla (UBB) no puede ver need de Rodrigo (Agrícola) por ID → 404 indistinguible
+[22m[39m{"timestamp":"2026-09-08T13:35:54.365Z","correlationId":"283fc6fd-15bc-4094-837a-8cd7ecf1c00e","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/needs/9c3e25a6-16e9-4e5f-bbf7-7a8cd5c75be0","status":404,"latencyMs":4,"errorMessage":"La necesidad no existe o no está disponible."}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mRLS — casos de borde[2m > [22m[2mB-RLS-2: GET /audit/need/{id} de otra org → array vacío (RLS silencio)
+[22m[39m{"timestamp":"2026-09-08T13:35:54.383Z","correlationId":"950d6a48-5506-4fa7-b64c-c07e7ac02148","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":5,"errorMessage":null}
+
+[90mstdout[2m | src/boundary.test.ts[2m > [22m[2mT-BOUNDARY — Validación de límites y edge cases[2m > [22m[2mRLS — casos de borde[2m > [22m[2mB-RLS-2: GET /audit/need/{id} de otra org → array vacío (RLS silencio)
+[22m[39m{"timestamp":"2026-09-08T13:35:54.397Z","correlationId":"e2141e1c-d3d0-4f5e-8570-3c788ed098ad","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/audit/need/8d82cf8d-2063-4cb5-9a79-767d09c01c19","status":200,"latencyMs":5,"errorMessage":null}
+
+ [31m❯[39m src/boundary.test.ts [2m([22m[2m19 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 699[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTamaños extremos de campo[2m > [22mB-SIZE-1: title vacío (0 chars) → 400 o acepta default[32m 62[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTamaños extremos de campo[2m > [22mB-SIZE-2: title 500 chars (válido, bajo límite) → 201[32m 16[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTamaños extremos de campo[2m > [22mB-SIZE-3: title 5000 chars (muy largo) → puede rechazar o aceptar según DDL[32m 18[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTamaños extremos de campo[2m > [22mB-SIZE-4: description null (válido) → acepta default vacío[32m 32[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTamaños extremos de campo[2m > [22mB-SIZE-5: description vacío explícito → 201[32m 14[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTamaños extremos de campo[2m > [22mB-SIZE-6: description 100k chars (muy largo) → aceptado o rechazado[32m 94[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTerritory — campo flexible[2m > [22mB-TERR-1: territory null (válido) → acepta[32m 33[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTerritory — campo flexible[2m > [22mB-TERR-2: territory vacío → acepta[32m 35[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mTerritory — campo flexible[2m > [22mB-TERR-3: territory valor fuera del catálogo → sigue siendo text, aceptado (B-02)[32m 26[2mms[22m[39m
+[31m   [31m×[31m T-BOUNDARY — Validación de límites y edge cases[2m > [22mOrganization — ADR-026, RLS[2m > [22mB-ORG-1: POST /needs con organizationId ajena en body → se ignora, need en org del contexto[39m[32m 28[2mms[22m[39m
+[31m     → expected 1 to be +0 // Object.is equality[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mMemberships — aislamiento[2m > [22mB-MEM-1: GET /admin/memberships con sesión sin contexto → 403[32m 26[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mMemberships — aislamiento[2m > [22mB-MEM-2: GET /admin/memberships con rol representante_empresarial → 403[32m 15[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mConvert — race conditions y validación[2m > [22mB-CONV-1: convert de need ya convertida → 409 VT_NEED_ALREADY_CONVERTED[32m 69[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mHTTP Methods — no permitidos[2m > [22mB-HTTP-1: DELETE /needs/{id} → 404 (endpoint no existe)[32m 24[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mHTTP Methods — no permitidos[2m > [22mB-HTTP-2: PUT /needs/{id} → 404 (PATCH es el método, no PUT)[32m 30[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mEnums y validación de valores[2m > [22mB-ENUM-1: status inválido en GET /needs?status=unknown → 400 VT_VALIDATION_FAILED[32m 17[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mEnums y validación de valores[2m > [22mB-ENUM-2: status válido en GET /needs?status=draft → 200 (solo drafts)[32m 29[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mRLS — casos de borde[2m > [22mB-RLS-1: Carla (UBB) no puede ver need de Rodrigo (Agrícola) por ID → 404 indistinguible[32m 35[2mms[22m[39m
+   [32m✓[39m T-BOUNDARY — Validación de límites y edge cases[2m > [22mRLS — casos de borde[2m > [22mB-RLS-2: GET /audit/need/{id} de otra org → array vacío (RLS silencio)[32m 32[2mms[22m[39m
+[90mstdout[2m | src/admin-memberships.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(1) representante_empresarial → GET /admin/memberships 403 VT_AUTH_FORBIDDEN sin PII
+[22m[39m{"timestamp":"2026-09-08T13:35:55.366Z","correlationId":"8c9bfb24-9a63-4b46-aba5-039f38022197","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/memberships","status":403,"latencyMs":3,"errorMessage":"Tu rol no permite administrar membresías."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(2) María contexto UnACh → GET 200 con su propia fila (shape del contrato)
+[22m[39m{"timestamp":"2026-09-08T13:35:55.448Z","correlationId":"27d452ec-fee1-4b8f-bece-6241cb46d125","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships","status":200,"latencyMs":9,"errorMessage":null}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG
+[22m[39m{"timestamp":"2026-09-08T13:35:55.527Z","correlationId":"5a35b221-9158-4bcf-9f6f-868e5c73c1a6","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships","status":409,"latencyMs":9,"errorMessage":"Esa persona ya tiene una membresía con ese rol en esta organización."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(3b) POST repetido con la activa existente → 409 VT_CONFLICT
+[22m[39m{"timestamp":"2026-09-08T13:35:55.559Z","correlationId":"ccc5ee42-adef-4210-be29-d59994d9c62a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships","status":409,"latencyMs":7,"errorMessage":"Esa persona ya tiene una membresía con ese rol en esta organización."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(4) revoke de esa membresía → 200 + MembershipRevoked + desaparece de /contexts de Carla
+[22m[39m{"timestamp":"2026-09-08T13:35:55.571Z","correlationId":"7766ae95-3eac-48cd-bf75-25a35afb283b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/undefined/actions/revoke","status":404,"latencyMs":4,"errorMessage":"La membresía no existe o no está disponible."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(5) revocar la PROPIA membresía del contexto activo → 409 VT_CONFLICT
+[22m[39m{"timestamp":"2026-09-08T13:35:55.602Z","correlationId":"74ffea54-a302-4998-8051-4b0069d690e0","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-000000000011/actions/revoke","status":409,"latencyMs":6,"errorMessage":"No puedes revocar la membresía de tu propio contexto activo: te quedarías sin acceso. Pide a otra persona administradora que lo haga."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(5) revocar la PROPIA membresía del contexto activo → 409 VT_CONFLICT
+[22m[39m{"timestamp":"2026-09-08T13:35:55.684Z","correlationId":"4ece23aa-5311-4027-9916-bddbdb7d270d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships","status":200,"latencyMs":5,"errorMessage":null}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(6) membresía de OTRA organización por id → 404 indistinguible
+[22m[39m{"timestamp":"2026-09-08T13:35:55.770Z","correlationId":"1f47332a-142c-44d3-a4cc-db034c615bc8","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-000000000014/actions/revoke","status":404,"latencyMs":4,"errorMessage":"La membresía no existe o no está disponible."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(6) membresía de OTRA organización por id → 404 indistinguible
+[22m[39m{"timestamp":"2026-09-08T13:35:55.782Z","correlationId":"7210d0e7-0ddb-44cd-a85f-ec0cab68fe19","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-0000000000ff/actions/revoke","status":404,"latencyMs":5,"errorMessage":"La membresía no existe o no está disponible."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(extra) GET /admin/persons: sin q → 400; q='car' → Carla con vtIdentityId (PROPUESTA CB3-2)
+[22m[39m{"timestamp":"2026-09-08T13:35:55.801Z","correlationId":"ff48922b-db3b-4f2c-8449-b0aa675a56ff","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons","status":400,"latencyMs":2,"errorMessage":"Escribe al menos 2 caracteres para buscar personas."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(extra) GET /admin/persons: sin q → 400; q='car' → Carla con vtIdentityId (PROPUESTA CB3-2)
+[22m[39m{"timestamp":"2026-09-08T13:35:55.819Z","correlationId":"6f67b0bc-52ea-4278-b6a0-a6949edde028","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons","status":200,"latencyMs":5,"errorMessage":null}
+
+ [31m❯[39m src/admin-memberships.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 593[2mms[22m[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(1) representante_empresarial → GET /admin/memberships 403 VT_AUTH_FORBIDDEN sin PII[32m 93[2mms[22m[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(2) María contexto UnACh → GET 200 con su propia fila (shape del contrato)[32m 74[2mms[22m[39m
+[31m   [31m×[31m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG[39m[32m 85[2mms[22m[39m
+[31m     → expected 409 to be 201 // Object.is equality[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(3b) POST repetido con la activa existente → 409 VT_CONFLICT[32m 24[2mms[22m[39m
+[31m   [31m×[31m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(4) revoke de esa membresía → 200 + MembershipRevoked + desaparece de /contexts de Carla[39m[32m 12[2mms[22m[39m
+[31m     → expected 404 to be 200 // Object.is equality[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(5) revocar la PROPIA membresía del contexto activo → 409 VT_CONFLICT[32m 113[2mms[22m[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(6) membresía de OTRA organización por id → 404 indistinguible[32m 98[2mms[22m[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(extra) GET /admin/persons: sin q → 400; q='car' → Carla con vtIdentityId (PROPUESTA CB3-2)[32m 37[2mms[22m[39m
+[90mstdout[2m | src/platform-admin.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(1) sin capacidad → GET /admin/organizations 403
+[22m[39m{"timestamp":"2026-09-08T13:35:57.056Z","correlationId":"b131e701-5e7a-4fd8-926a-256b47e7e134","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/organizations","status":403,"latencyMs":2,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(2) María con grant → session.platformAdmin y lista de orgs
+[22m[39m{"timestamp":"2026-09-08T13:35:57.081Z","correlationId":"2c92d645-fb7f-44f9-93b2-a047dd82a14d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(2) María con grant → session.platformAdmin y lista de orgs
+[22m[39m{"timestamp":"2026-09-08T13:35:57.104Z","correlationId":"29f8c5d1-9e54-48fa-9274-a3b9a15e102d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(3) act-as Agrícola + menú de dominio + cambio de rol + restore
+[22m[39m{"timestamp":"2026-09-08T13:35:57.148Z","correlationId":"4dbac331-15f1-4a31-aa1e-62c366d2aff9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/organizations/00000000-0000-4000-8000-000000000004/actions/act-as","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(3) act-as Agrícola + menú de dominio + cambio de rol + restore
+[22m[39m{"timestamp":"2026-09-08T13:35:57.181Z","correlationId":"0796efd5-5195-4e1c-87ce-d748097896bf","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":22,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(3) act-as Agrícola + menú de dominio + cambio de rol + restore
+[22m[39m{"timestamp":"2026-09-08T13:35:57.207Z","correlationId":"81e037cb-497e-4ffb-8137-122b2aa2dbcb","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/needs","status":403,"latencyMs":1,"errorMessage":"Actuar como una organización permite consultar lo suyo, no registrar ni modificar. El ingreso lo hace un representante empresarial con membresía real."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(3) act-as Agrícola + menú de dominio + cambio de rol + restore
+[22m[39m{"timestamp":"2026-09-08T13:35:57.229Z","correlationId":"9148d910-253e-4f6d-aeec-81e27371dabe","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"PATCH","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-000000000014/role","status":200,"latencyMs":13,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(3) act-as Agrícola + menú de dominio + cambio de rol + restore
+[22m[39m{"timestamp":"2026-09-08T13:35:57.244Z","correlationId":"ed6c5840-eef2-4dab-8ce0-98c89c115e0d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"PATCH","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-000000000014/role","status":200,"latencyMs":8,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-08T13:35:57.269Z","correlationId":"aa3b4bb9-94d0-4d13-b0fa-156084bf069c","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":4,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-08T13:35:57.289Z","correlationId":"5b864e45-fe5b-4109-a48e-f8558163e28e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-000000000023/actions/deactivate","status":200,"latencyMs":8,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-08T13:35:57.313Z","correlationId":"4fd28451-18ea-4f2e-8a63-c2dbaf013e70","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":1,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-08T13:35:57.336Z","correlationId":"1cd3a214-cd6c-4b04-b017-32146d2b9667","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-000000000023/actions/reactivate","status":200,"latencyMs":8,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-08T13:35:57.361Z","correlationId":"475bf79c-9412-4ed4-ba1c-c919eda14ec2","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":2,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(5) no puedes deshabilitarte a ti mismo
+[22m[39m{"timestamp":"2026-09-08T13:35:57.377Z","correlationId":"5be80823-7edc-4c49-ad85-57e1ca31b2aa","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-000000000021/actions/deactivate","status":409,"latencyMs":3,"errorMessage":"No puedes deshabilitarte a ti mismo."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(6) claim: 409 si ya hay admin; 200 solo si la tabla queda vacía
+[22m[39m{"timestamp":"2026-09-08T13:35:57.394Z","correlationId":"a619a49e-2a9d-4e6a-a603-d5da56e0ea0e","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/admin/platform","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(6) claim: 409 si ya hay admin; 200 solo si la tabla queda vacía
+[22m[39m{"timestamp":"2026-09-08T13:35:57.411Z","correlationId":"914f1cde-0b85-45cf-8c29-6e59de36e3c9","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/admin/platform/actions/claim","status":409,"latencyMs":5,"errorMessage":"Ya hay quien administra la plataforma. Pídele que te habilite o te asigne una membresía."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(7) alta de organización: 201, aparece en lista, sin membresía inventada
+[22m[39m{"timestamp":"2026-09-08T13:35:57.421Z","correlationId":"345b9aaf-7217-4f6d-867d-cdeca9764c24","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/admin/organizations","status":403,"latencyMs":0,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(7) alta de organización: 201, aparece en lista, sin membresía inventada
+[22m[39m{"timestamp":"2026-09-08T13:35:57.436Z","correlationId":"00784a69-16e7-4059-8a30-c11c64bd24bc","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/organizations","status":400,"latencyMs":0,"errorMessage":"El tipo debe ser universidad, empresa, estado u operador. No se inventan roles."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(7) alta de organización: 201, aparece en lista, sin membresía inventada
+[22m[39m{"timestamp":"2026-09-08T13:35:57.457Z","correlationId":"843df849-f8a0-4309-8fe4-72b7f8a8e086","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/organizations","status":500,"latencyMs":5,"errorMessage":"new row for relation \"organization\" violates check constraint \"organization_name_not_empty\""}
+
+ [31m❯[39m src/platform-admin.test.ts [2m([22m[2m7 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 602[2mms[22m[39m
+   [32m✓[39m C-16: platform_admin (HTTP real, PG real)[2m > [22m(1) sin capacidad → GET /admin/organizations 403[32m 36[2mms[22m[39m
+   [32m✓[39m C-16: platform_admin (HTTP real, PG real)[2m > [22m(2) María con grant → session.platformAdmin y lista de orgs[32m 40[2mms[22m[39m
+   [32m✓[39m C-16: platform_admin (HTTP real, PG real)[2m > [22m(3) act-as Agrícola + menú de dominio + cambio de rol + restore[32m 140[2mms[22m[39m
+   [32m✓[39m C-16: platform_admin (HTTP real, PG real)[2m > [22m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)[32m 116[2mms[22m[39m
+   [32m✓[39m C-16: platform_admin (HTTP real, PG real)[2m > [22m(5) no puedes deshabilitarte a ti mismo[32m 15[2mms[22m[39m
+   [32m✓[39m C-16: platform_admin (HTTP real, PG real)[2m > [22m(6) claim: 409 si ya hay admin; 200 solo si la tabla queda vacía[32m 35[2mms[22m[39m
+[31m   [31m×[31m C-16: platform_admin (HTTP real, PG real)[2m > [22m(7) alta de organización: 201, aparece en lista, sin membresía inventada[39m[32m 53[2mms[22m[39m
+[31m     → expected 500 to be 201 // Object.is equality[39m
+[90mstdout[2m | src/documents.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/documents.test.ts[2m > [22m[2mGD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m[2m(1) Rodrigo adjunta un .md a SU need → 201 + fila en PG + DocumentAttached sin file_name
+[22m[39m{"timestamp":"2026-09-08T13:35:58.465Z","correlationId":"28ccc1ce-91b7-447d-9356-52b077856dce","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/00000000-0000-4000-8000-000000000052/documents","status":201,"latencyMs":20,"errorMessage":null}
+
+[90mstdout[2m | src/documents.test.ts[2m > [22m[2mGD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m[2m(2) mime fuera de la whitelist → 400 VT_VALIDATION_FAILED con mensaje claro
+[22m[39m{"timestamp":"2026-09-08T13:35:58.505Z","correlationId":"a54d4da8-fd51-4c36-ad5e-defb6625973e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/00000000-0000-4000-8000-000000000052/documents","status":400,"latencyMs":3,"errorMessage":"Tipo de archivo no admitido. Usa PDF, texto plano, Markdown, PNG o JPEG (application/pdf, text/plain, text/markdown, image/png, image/jpeg)."}
+
+[90mstdout[2m | src/documents.test.ts[2m > [22m[2mGD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m[2m(3) 10 MiB + 1 byte → 400 VT_VALIDATION_FAILED (decisión: multer corta recién en 11 MiB; el tope de negocio 10 MiB lo valida el handler)
+[22m[39m{"timestamp":"2026-09-08T13:35:58.579Z","correlationId":"8acb4305-e7ad-4ba0-a4ed-40eb10fa32a6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/00000000-0000-4000-8000-000000000052/documents","status":400,"latencyMs":23,"errorMessage":"El archivo supera el máximo de 10 MB. Reduce su tamaño e inténtalo de nuevo."}
+
+[90mstdout[2m | src/documents.test.ts[2m > [22m[2mGD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m[2m(4) María/UnACh lista documentos de la need …052 (ajena) → 404 indistinguible
+[22m[39m{"timestamp":"2026-09-08T13:35:58.594Z","correlationId":"4f3dd90e-76a0-4908-a4e8-a471c1a6d1ae","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/needs/00000000-0000-4000-8000-000000000052/documents","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/documents.test.ts[2m > [22m[2mGD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m[2m(6) sesión SIN contexto activo → 403 VT_CONTEXT_INVALID del guard
+[22m[39m{"timestamp":"2026-09-08T13:35:58.623Z","correlationId":"7a1b45db-8a53-40f2-84dc-4dc3b13a0a9d","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/needs/00000000-0000-4000-8000-000000000052/documents","status":403,"latencyMs":0,"errorMessage":"Activa un contexto para continuar."}
+
+[90mstdout[2m | src/documents.test.ts[2m > [22m[2mGD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m[2m(7) GD-1b: estructurar con IA menciona adjuntos y no filtra el nombre de archivo
+[22m[39m{"timestamp":"2026-09-08T13:35:58.667Z","correlationId":"5829110b-f8ea-41de-b1cd-4113ac4d8ec8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/00000000-0000-4000-8000-000000000052/actions/structure-with-ai","status":200,"latencyMs":28,"errorMessage":null}
+
+ [31m❯[39m src/documents.test.ts [2m([22m[2m7 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 408[2mms[22m[39m
+   [32m✓[39m GD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m(1) Rodrigo adjunta un .md a SU need → 201 + fila en PG + DocumentAttached sin file_name[32m 64[2mms[22m[39m
+   [32m✓[39m GD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m(2) mime fuera de la whitelist → 400 VT_VALIDATION_FAILED con mensaje claro[32m 29[2mms[22m[39m
+   [32m✓[39m GD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m(3) 10 MiB + 1 byte → 400 VT_VALIDATION_FAILED (decisión: multer corta recién en 11 MiB; el tope de negocio 10 MiB lo valida el handler)[32m 71[2mms[22m[39m
+[31m   [31m×[31m GD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m(4) María/UnACh lista documentos de la need …052 (ajena) → 404 indistinguible[39m[32m 20[2mms[22m[39m
+[31m     → expected 200 to be 404 // Object.is equality[39m
+   [32m✓[39m GD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m(5) descarga: bytes idénticos (sha256) + Content-Type y Content-Disposition correctos[32m 16[2mms[22m[39m
+   [32m✓[39m GD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m(6) sesión SIN contexto activo → 403 VT_CONTEXT_INVALID del guard[32m 8[2mms[22m[39m
+   [32m✓[39m GD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m(7) GD-1b: estructurar con IA menciona adjuntos y no filtra el nombre de archivo[32m 44[2mms[22m[39m
+[90mstdout[2m | src/context-transaction.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [31m❯[39m src/context-transaction.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 67[2mms[22m[39m
+   [32m✓[39m S-003: sesión y auditoría atómicas (PG)[2m > [22msesión eliminada entre lectura y activación rechaza sin evento[32m 37[2mms[22m[39m
+[31m   [31m×[31m S-003: sesión y auditoría atómicas (PG)[2m > [22mfallo de auditoría revierte actualización de sesión y contexto[39m[32m 14[2mms[22m[39m
+[31m     → expected [Function] to throw error including 'audit unavailable' but got 'Forbidden Exception'[39m
+   [32m✓[39m S-003: sesión y auditoría atómicas (PG)[2m > [22mla escritura rechaza membresía ajena y rol alterado[32m 10[2mms[22m[39m
+[90mstdout[2m | src/openapi-contract-smoke.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/stress.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.026Z","correlationId":"fa879431-99c6-48b1-b93e-650c2d1306f1","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":59,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.057Z","correlationId":"ebf448fc-1674-47af-a197-1a2141c2560e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":62,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.063Z","correlationId":"98fac6c3-2848-47b5-b4e7-4599e5994b50","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":61,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.066Z","correlationId":"d8fa2f0a-db38-47e5-b9f9-658ab874ad8f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":66,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.069Z","correlationId":"d79a1f52-a003-4ed6-9309-455bd5072ebe","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":60,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.071Z","correlationId":"e638655f-d7be-4607-9d31-365bcaf40ad9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":67,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.073Z","correlationId":"6ad4541e-2278-464a-92c1-70e065c17b6a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":60,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.075Z","correlationId":"28d83430-a78e-41b3-9af4-57305a998303","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":64,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.076Z","correlationId":"31a91554-ab4a-4d89-a4c7-a0784a65308e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":61,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mConcurrencia — 10 usuarios paralelos creando needs[2m > [22m[2mT-STRESS-C1: 10 usuarios en Agrícola, cada uno crea 1 need → todos retornan 201
+[22m[39m{"timestamp":"2026-09-08T13:36:01.077Z","correlationId":"f21b52ea-2a0e-424d-8232-6da206f1763c","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":53,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.191Z","correlationId":"a604377d-f2fb-4b7b-9476-7e75cc35b309","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":19,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.250Z","correlationId":"8e3ba9b1-b715-4f5c-af6c-1c8ab7504e69","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":73,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.253Z","correlationId":"ba41ecd5-cc91-45b8-b488-bd8dac5c5d60","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":70,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.275Z","correlationId":"b5f29cfb-9731-4eb4-b069-10fe36cc6312","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":87,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.281Z","correlationId":"8c10bb4b-fad7-4252-af67-504f09d8e003","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":97,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.286Z","correlationId":"df2537f6-f64e-4e65-bdf4-4c55070a92e8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":98,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.289Z","correlationId":"49ea5590-6b1f-4d3e-ae9e-a25bf6c54991","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":83,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.292Z","correlationId":"519b2821-0c20-4b86-999b-4ec905eda37a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":98,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.298Z","correlationId":"ac44e46c-1389-429f-8544-389cf076db01","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":91,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.305Z","correlationId":"c79eab64-0b2c-4250-a82e-f63d2f92f2ad","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":87,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.308Z","correlationId":"b3f5a139-32b4-44ce-8f77-525ccc7f7330","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":83,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.311Z","correlationId":"522823bd-d999-4503-85cb-d2cd9265c1d9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":91,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.314Z","correlationId":"aadcbe02-985f-4270-bdfe-86a6559a7961","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":89,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.331Z","correlationId":"4c86ed93-1755-4f9a-8e72-11321d817d8f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":93,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.338Z","correlationId":"7c8c9caa-19f2-498d-b18f-8ae59e1ae91a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":113,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.341Z","correlationId":"9f7ddabd-b7cf-4eed-8610-dfc75caed7cd","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":116,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.346Z","correlationId":"a3795c47-56ad-4538-9037-17fbecafa41f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":107,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.349Z","correlationId":"bc70cd62-b66e-4ca5-8add-fe9e7f76ef6a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":111,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.353Z","correlationId":"09835528-5ba7-4ab3-9f38-9e7b0fdc0656","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":113,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.361Z","correlationId":"b6320e2f-8d47-41c5-94da-55e9fbd15034","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":120,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.367Z","correlationId":"41a35586-14f8-42ab-a8b2-aa8411fa2183","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":124,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.372Z","correlationId":"5f74408e-660f-40e8-99e7-88a7551f28ca","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":131,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.375Z","correlationId":"b7ceb785-2a0a-46c8-9404-e836bbb45d05","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":133,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.378Z","correlationId":"503c11dc-2faf-46f5-948f-2f00119f8f20","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":137,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.390Z","correlationId":"99b0ea4b-9a3e-4f14-8fd3-fccac8d35752","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":148,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.399Z","correlationId":"ada6192d-35f4-4548-bb0b-b53b317a9238","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":154,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.407Z","correlationId":"125afd13-dee0-4ef7-8bb2-8a04b0159894","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":159,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.410Z","correlationId":"34eadf2a-0c2b-462b-a9fd-a68aa4894d8b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":163,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.413Z","correlationId":"0f6a14dd-b723-48cc-ba5e-c55e3f872f76","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":166,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.415Z","correlationId":"38f4d546-13f1-403d-81d8-5d2d1cb0092c","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":167,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.422Z","correlationId":"8052ec0e-5e2b-42c3-92a7-a7efed6ae0a1","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":171,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.439Z","correlationId":"8c0c314d-1f34-491b-909a-6bb7e9b60c47","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":182,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.441Z","correlationId":"4762198e-de3f-4c8b-a9bb-960b5e05ff23","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":184,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.446Z","correlationId":"455cda5e-e6ab-4d02-a7c8-57ebb047386c","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":188,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.448Z","correlationId":"374ebff2-cae5-4ca9-8d0f-7c74ad501b8b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":192,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.463Z","correlationId":"2bee00cc-7808-4def-9b13-96874aa23d32","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":203,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.478Z","correlationId":"3104b9c5-82bc-405d-82b1-0424f0347f67","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":216,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.481Z","correlationId":"a48d2d56-6bb0-4144-8fd2-8dd32c72c06e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":219,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.488Z","correlationId":"e3f79b7e-982f-49e9-80e6-41a0751a9607","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":224,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.491Z","correlationId":"feacdd37-995a-497f-a113-38e803a7623b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":227,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.499Z","correlationId":"68f57cd6-6da2-4d5b-9cfc-52cf74ac878f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":221,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.502Z","correlationId":"d3e10db7-623b-407a-8893-b0a846455b09","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":225,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.504Z","correlationId":"6ea3d47e-e302-498d-b8ba-c1570197e94b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":241,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.519Z","correlationId":"00fd64f6-273d-4b75-b04f-ad60872c8ce2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":237,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.522Z","correlationId":"271f07f5-cff1-42e8-88c5-ca39b5972d84","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":243,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.528Z","correlationId":"f47420ff-c6e7-4756-8366-399375a16344","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":245,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.532Z","correlationId":"5edacd3c-96aa-41df-8d82-ec5a9f599a7d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":249,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.538Z","correlationId":"f5674f25-6f82-4a22-9030-74f44a79bde0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":254,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.541Z","correlationId":"1468159c-bc30-4f0c-804c-719759a80a5a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":258,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mCarga — 50 GET /needs en paralelo[2m > [22m[2mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+[22m[39m{"timestamp":"2026-09-08T13:36:01.544Z","correlationId":"2ccc8de1-c953-4bb5-a406-e964fec94cbd","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":261,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mTransacciones — Race condition en convert[2m > [22m[2mT-STRESS-TX1: convert simultáneo de misma need → solo 1 gana (201), resto 409
+[22m[39m{"timestamp":"2026-09-08T13:36:01.700Z","correlationId":"56952cbc-db99-4277-89ad-89cffccd19d2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":13,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mTransacciones — Race condition en convert[2m > [22m[2mT-STRESS-TX1: convert simultáneo de misma need → solo 1 gana (201), resto 409
+[22m[39m{"timestamp":"2026-09-08T13:36:01.808Z","correlationId":"912b90b2-521d-42d7-9755-1f05474ad703","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/0c82aeac-b265-4225-8b37-2206dba25dc8/actions/convert","status":201,"latencyMs":62,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mTransacciones — Race condition en convert[2m > [22m[2mT-STRESS-TX1: convert simultáneo de misma need → solo 1 gana (201), resto 409
+[22m[39m{"timestamp":"2026-09-08T13:36:01.810Z","correlationId":"8da4889b-d203-44fc-93de-c6a64e179773","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/0c82aeac-b265-4225-8b37-2206dba25dc8/actions/convert","status":409,"latencyMs":64,"errorMessage":"Esta necesidad ya fue convertida en desafío."}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mTransacciones — Race condition en convert[2m > [22m[2mT-STRESS-TX1: convert simultáneo de misma need → solo 1 gana (201), resto 409
+[22m[39m{"timestamp":"2026-09-08T13:36:01.813Z","correlationId":"a6a13035-1a44-4dc7-bfa6-f08814551794","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/0c82aeac-b265-4225-8b37-2206dba25dc8/actions/convert","status":409,"latencyMs":69,"errorMessage":"Esta necesidad ya fue convertida en desafío."}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mTransacciones — Race condition en convert[2m > [22m[2mT-STRESS-TX1: convert simultáneo de misma need → solo 1 gana (201), resto 409
+[22m[39m{"timestamp":"2026-09-08T13:36:01.815Z","correlationId":"49b3dee6-8642-4ddd-bd0e-ccf911acf395","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/0c82aeac-b265-4225-8b37-2206dba25dc8/actions/convert","status":409,"latencyMs":69,"errorMessage":"Esta necesidad ya fue convertida en desafío."}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mTransacciones — Race condition en convert[2m > [22m[2mT-STRESS-TX1: convert simultáneo de misma need → solo 1 gana (201), resto 409
+[22m[39m{"timestamp":"2026-09-08T13:36:01.816Z","correlationId":"50a22210-e080-47f8-8a38-838213029416","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/0c82aeac-b265-4225-8b37-2206dba25dc8/actions/convert","status":409,"latencyMs":71,"errorMessage":"Esta necesidad ya fue convertida en desafío."}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mRLS — 2 orgs en paralelo, zero cross-tenant leaks[2m > [22m[2mT-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total
+[22m[39m{"timestamp":"2026-09-08T13:36:01.852Z","correlationId":"f135743c-eb4d-4904-b42a-7c52b637cc5f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":11,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mRLS — 2 orgs en paralelo, zero cross-tenant leaks[2m > [22m[2mT-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total
+[22m[39m{"timestamp":"2026-09-08T13:36:01.855Z","correlationId":"2f336ef8-798e-41cb-a836-228c17dabac1","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":13,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mRLS — 2 orgs en paralelo, zero cross-tenant leaks[2m > [22m[2mT-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total
+[22m[39m{"timestamp":"2026-09-08T13:36:01.858Z","correlationId":"b0068fad-b5bb-44ad-a567-5bb2345600c2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":15,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mRLS — 2 orgs en paralelo, zero cross-tenant leaks[2m > [22m[2mT-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total
+[22m[39m{"timestamp":"2026-09-08T13:36:01.893Z","correlationId":"d4aea410-6641-444d-aa2a-4fd18f4570ca","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":22,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mRLS — 2 orgs en paralelo, zero cross-tenant leaks[2m > [22m[2mT-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total
+[22m[39m{"timestamp":"2026-09-08T13:36:01.942Z","correlationId":"e07610aa-8f44-419b-8c9e-c2c51eb5f0da","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":9,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mRLS — 2 orgs en paralelo, zero cross-tenant leaks[2m > [22m[2mT-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total
+[22m[39m{"timestamp":"2026-09-08T13:36:01.943Z","correlationId":"640937f6-c07b-4040-bc4f-89381aafe72a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mRLS — 2 orgs en paralelo, zero cross-tenant leaks[2m > [22m[2mT-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total
+[22m[39m{"timestamp":"2026-09-08T13:36:01.966Z","correlationId":"312eb164-201f-414d-a698-716e83516fb7","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":5,"errorMessage":null}
+
+[90mstdout[2m | src/stress.test.ts[2m > [22m[2mT-STRESS — Concurrencia, carga y RLS[2m > [22m[2mRLS — 2 orgs en paralelo, zero cross-tenant leaks[2m > [22m[2mT-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total
+[22m[39m{"timestamp":"2026-09-08T13:36:01.987Z","correlationId":"1c51f040-9ae0-4c7e-ad04-9556c5718671","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":11,"errorMessage":null}
+
+ [32m✓[39m src/stress.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1185[2mms[22m[39m
+   [33m[2m✓[22m[39m T-STRESS — Concurrencia, carga y RLS[2m > [22mCarga — 50 GET /needs en paralelo[2m > [22mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido [33m 576[2mms[22m[39m
+[90mstdout[2m | src/session-regression.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2mcreateSession → middleware → session; revocación desde otra instancia → 401
+[22m[39m{"timestamp":"2026-09-08T13:36:03.496Z","correlationId":"168d77dc-dcc7-4a2c-a8e8-9090902c0685","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2mcreateSession → middleware → session; revocación desde otra instancia → 401
+[22m[39m{"timestamp":"2026-09-08T13:36:03.530Z","correlationId":"582f685e-16ba-4f64-bc28-5d4aa6b32012","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":1,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2mexpiración no se renueva leyendo la cookie
+[22m[39m{"timestamp":"2026-09-08T13:36:03.546Z","correlationId":"2a18ef16-7e2d-408c-b592-76ae33434c38","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":0,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2muna cookie prefijada, truncada o duplicada no autentica
+[22m[39m{"timestamp":"2026-09-08T13:36:03.556Z","correlationId":"a14189fc-171e-49b9-a6e8-7a5381f8291c","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":0,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2muna cookie prefijada, truncada o duplicada no autentica
+[22m[39m{"timestamp":"2026-09-08T13:36:03.560Z","correlationId":"c978d5ee-cdae-4c35-8bbd-db2e2a08b722","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":0,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2muna cookie prefijada, truncada o duplicada no autentica
+[22m[39m{"timestamp":"2026-09-08T13:36:03.572Z","correlationId":"43ba7071-a1ac-4b9f-95d7-74d00cd4e4f9","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":1,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2mel rol actual prevalece sobre el rol cacheado
+[22m[39m{"timestamp":"2026-09-08T13:36:03.621Z","correlationId":"e983187d-8365-4de2-9edd-7b5b1c05f39a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/needs","status":403,"latencyMs":0,"errorMessage":"El ingreso de necesidades corresponde a la industria (representante empresarial de la empresa). Tu rol estructura las necesidades ya ingresadas."}
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2mmembresía revocada o ajena 00000000-0000-4000-8000-000000000013 no habilita dominio
+[22m[39m{"timestamp":"2026-09-08T13:36:03.639Z","correlationId":"9fd2adbf-f7af-42b4-9d19-2dc27a0d449d","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/needs","status":403,"latencyMs":1,"errorMessage":"Activa un contexto para continuar."}
+
+[90mstdout[2m | src/session-regression.test.ts[2m > [22m[2mS-001/S-003 VT-SEC-API-001/VT-IAM-RF-011: sesión canónica[2m > [22m[2mmembresía revocada o ajena 00000000-0000-4000-8000-000000000014 no habilita dominio
+[22m[39m{"timestamp":"2026-09-08T13:36:03.677Z","correlationId":"d3ce77ff-44d2-42f5-a872-9727491ecbf0","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/needs","status":403,"latencyMs":0,"errorMessage":"Activa un contexto para continuar."}
+
+ [32m✓[39m src/session-regression.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 313[2mms[22m[39m
+[90mstdout[2m | src/indicators.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/indicators.test.ts[2m > [22m[2mC-17: GET /indicators/snapshot[2m > [22m[2mexige contexto
+[22m[39m{"timestamp":"2026-09-08T13:36:04.830Z","correlationId":"8615c3bd-b3bb-42d2-8f82-602b9240d280","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/indicators/snapshot","status":401,"latencyMs":2,"errorMessage":"Sesión requerida."}
+
+[90mstdout[2m | src/indicators.test.ts[2m > [22m[2mC-17: GET /indicators/snapshot[2m > [22m[2mMaría UnACh: contrato M-03..M-08 sin M-07 ni PII ni tasa inventada
+[22m[39m{"timestamp":"2026-09-08T13:36:04.887Z","correlationId":"f2951b77-5147-4b8e-9fc6-ca859a50b33b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/indicators/snapshot","status":200,"latencyMs":18,"errorMessage":null}
+
+[90mstdout[2m | src/indicators.test.ts[2m > [22m[2mC-17: GET /indicators/snapshot[2m > [22m[2mRodrigo no ve el organizationId de UnACh en su snapshot
+[22m[39m{"timestamp":"2026-09-08T13:36:04.933Z","correlationId":"696a28d1-721b-449d-b64d-631862053f76","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/indicators/snapshot","status":200,"latencyMs":13,"errorMessage":null}
+
+ [32m✓[39m src/indicators.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 235[2mms[22m[39m
+[90mstdout[2m | src/health.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstdout[2m | src/health.test.ts[2m > [22m[2mGET /health — estado de la API[2m > [22m[2mretorna 200 con status healthy cuando BD está conectada
+[22m[39m{"timestamp":"2026-09-08T13:36:05.904Z","correlationId":"23aad6e0-d7c3-42e1-b571-b4813a90e8bf","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/health","status":200,"latencyMs":21,"errorMessage":null}
+
+[90mstdout[2m | src/health.test.ts[2m > [22m[2mGET /health — estado de la API[2m > [22m[2mno requiere autenticación (sin cookies)
+[22m[39m{"timestamp":"2026-09-08T13:36:05.919Z","correlationId":"f73042f9-757a-498e-ad9b-459dc4b18658","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/health","status":200,"latencyMs":2,"errorMessage":null}
+
+[90mstdout[2m | src/health.test.ts[2m > [22m[2mGET /health — estado de la API[2m > [22m[2mretorna timestamp en ISO 8601
+[22m[39m{"timestamp":"2026-09-08T13:36:05.941Z","correlationId":"9ff1735a-a6cb-4369-9ebe-d4f3ce156799","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/health","status":200,"latencyMs":3,"errorMessage":null}
+
+ [32m✓[39m src/health.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 103[2mms[22m[39m
+[90mstdout[2m | src/admin.controller.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/admin.controller.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 85[2mms[22m[39m
+[90mstdout[2m | src/modules/ai/ai.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/modules/ai/ai.test.ts[2m > [22m[2mS-006 · registro de asistentes (ADR-006 §1 y §5)[2m > [22m[2mun proveedor no registrado no se invoca
+[22m[39m[ia] Asistencia deshabilitada: Proveedor de IA no registrado: "el-que-sea".
+
+[90mstderr[2m | src/modules/ai/ai.test.ts[2m > [22m[2mS-006 · registro de asistentes (ADR-006 §1 y §5)[2m > [22m[2mgemini sin clave queda deshabilitado en vez de tumbar la API
+[22m[39m[ia] Asistencia deshabilitada: Falta GEMINI_API_KEY.
+
+ [32m✓[39m src/modules/ai/ai.test.ts [2m([22m[2m15 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+[90mstdout[2m | src/modules/needs/need.service.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/modules/needs/need.service.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+[90mstdout[2m | src/app.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/app.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+[90mstdout[2m | src/modules/challenges/challenge.service.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/modules/challenges/challenge.service.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+[90mstdout[2m | src/modules/analytics/snapshot.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/modules/analytics/snapshot.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+[90mstdout[2m | src/modules/ai/structure.adapter.test.ts
+[22m[39m✓ Test setup: .env cargado correctamente
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/modules/ai/structure.adapter.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 2[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Suites 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/openapi-contract-smoke.test.ts[2m [ src/openapi-contract-smoke.test.ts ][22m
+[31m[1mError[22m: ENOENT: no such file or directory, open 'F:\Code\VT.worktrees\specs\001-vs01\contracts\openapi.yaml'[39m
+[36m [2m❯[22m src/openapi-contract-smoke.test.ts:[2m132:26[22m[39m
+    [90m130| [39m  }[33m;[39m
+    [90m131| [39m
+    [90m132| [39m  const document = parse(readFileSync(resolve(__dirname, "../../../../…
+    [90m   | [39m                         [31m^[39m
+    [90m133| [39m  [35mconst[39m dereference [33m=[39m (schema[33m:[39m any)[33m:[39m any [33m=>[39m schema[33m?.[39m$ref
+    [90m134| [39m    ? schema.$ref.slice(2).split("/").reduce((value: any, key: string)…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯[22m[39m
+
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 15 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/aceptacion.qa.test.ts[2m > [22mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mactivate UnACh 200; organizationId atacante ignorado; needs = frambuesa
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/aceptacion.qa.test.ts:[2m213:26[22m[39m
+    [90m211| [39m        })[33m,[39m
+    [90m212| [39m      })[33m;[39m
+    [90m213| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m214| [39m      [35mconst[39m session [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m {
+    [90m215| [39m        displayName[33m:[39m string[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/aceptacion.qa.test.ts[2m > [22mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mST Ñuble → GET /needs sin fuga cross-tenant (CB2-6)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/aceptacion.qa.test.ts:[2m244:26[22m[39m
+    [90m242| [39m        body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_ST_NUBLE…
+    [90m243| [39m      })[33m;[39m
+    [90m244| [39m      [34mexpect[39m(act[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m245| [39m      const st = (await act.json()) as { activeContext: { organization…
+    [90m246| [39m      [34mexpect[39m(st[33m.[39mactiveContext[33m.[39morganizationId)[33m.[39m[34mtoBe[39m([33mORG_ST_NUBLE[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/aceptacion.qa.test.ts[2m > [22mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22mMaría Fuentes[2m > [22mUnACh: POST /needs 403 — el ingreso es de la industria (C1 Brief L35)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/aceptacion.qa.test.ts:[2m264:26[22m[39m
+    [90m262| [39m        body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ membershipId[33m:[39m [33mMEMBERSHIP_MARIA_UNACH[39m })[33m,[39m
+    [90m263| [39m      })[33m;[39m
+    [90m264| [39m      [34mexpect[39m(act[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m265| [39m
+    [90m266| [39m      [35mconst[39m created [33m=[39m [35mawait[39m [34mfetch[39m([32m`[39m[36m${[39mbaseUrl[36m}[39m[32m/api/v1/needs`[39m[33m,[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/aceptacion.qa.test.ts[2m > [22mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22mRodrigo Pérez[2m > [22mlogin → displayName seed; 1 contexto Agrícola; needs = miel
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/aceptacion.qa.test.ts:[2m318:26[22m[39m
+    [90m316| [39m        body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICO…
+    [90m317| [39m      })[33m;[39m
+    [90m318| [39m      [34mexpect[39m(act[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m319| [39m
+    [90m320| [39m      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { header…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/aceptacion.qa.test.ts[2m > [22mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22mRodrigo Pérez[2m > [22mGET need UnACh → 404
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/aceptacion.qa.test.ts:[2m333:26[22m[39m
+    [90m331| [39m        headers[33m:[39m [34mcookieHeader[39m(sid)[33m,[39m
+    [90m332| [39m      })[33m;[39m
+    [90m333| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m334| [39m    })[33m;[39m
+    [90m335| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/aceptacion.qa.test.ts[2m > [22mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22mRodrigo Pérez[2m > [22mPOST /needs 201 draft+private Ñuble; PATCH no toca originalText ni visibility
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/aceptacion.qa.test.ts:[2m346:30[22m[39m
+    [90m344| [39m        })[33m,[39m
+    [90m345| [39m      })[33m;[39m
+    [90m346| [39m      [34mexpect[39m(created[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                             [31m^[39m
+    [90m347| [39m      [35mconst[39m need [33m=[39m ([35mawait[39m created[33m.[39m[34mjson[39m()) [35mas[39m {
+    [90m348| [39m        id[33m:[39m string[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/aceptacion.qa.test.ts[2m > [22mT-QA: matriz aceptación por rol (OIDC → API)[2m > [22mCarla Muñoz[2m > [22mlogin → UBB; GET /needs []; no ve UnACh ni Agrícola
+[31m[1mAssertionError[22m: expected [ { …(6) }, { …(6) } ] to have a length of 1 but got 2[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 2[39m
+
+[36m [2m❯[22m src/aceptacion.qa.test.ts:[2m395:20[22m[39m
+    [90m393| [39m      const ctxRes = await fetch(`${baseUrl}/api/v1/contexts`, { heade…
+    [90m394| [39m      const ctxs = (await ctxRes.json()) as { membershipId: string; or…
+    [90m395| [39m      [34mexpect[39m(ctxs)[33m.[39m[34mtoHaveLength[39m([34m1[39m)[33m;[39m
+    [90m   | [39m                   [31m^[39m
+    [90m396| [39m      [34mexpect[39m(ctxs[[34m0[39m][33m.[39mmembershipId)[33m.[39m[34mtoBe[39m([33mMEMBERSHIP_CARLA_UBB[39m)[33m;[39m
+    [90m397| [39m      [34mexpect[39m(ctxs[[34m0[39m][33m.[39morganizationId)[33m.[39m[34mtoBe[39m([33mORG_UBB[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/admin-memberships.test.ts[2m > [22mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG
+[31m[1mAssertionError[22m: expected 409 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 409[39m
+
+[36m [2m❯[22m src/admin-memberships.test.ts:[2m131:24[22m[39m
+    [90m129| [39m      role[33m:[39m [32m"representante_empresarial"[39m[33m,[39m
+    [90m130| [39m    })[33m;[39m
+    [90m131| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m132| [39m    [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m133| [39m    createdMembershipId [33m=[39m body[33m.[39mmembershipId[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/admin-memberships.test.ts[2m > [22mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m(4) revoke de esa membresía → 200 + MembershipRevoked + desaparece de /contexts de Carla
+[31m[1mAssertionError[22m: expected 404 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 404[39m
+
+[36m [2m❯[22m src/admin-memberships.test.ts:[2m179:24[22m[39m
+    [90m177| [39m  it("(4) revoke de esa membresía → 200 + MembershipRevoked + desapare…
+    [90m178| [39m    const res = await post(`/admin/memberships/${createdMembershipId}/…
+    [90m179| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m180| [39m    [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m181| [39m    [34mexpect[39m(body[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m"revoked"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/boundary.test.ts[2m > [22mT-BOUNDARY — Validación de límites y edge cases[2m > [22mOrganization — ADR-026, RLS[2m > [22mB-ORG-1: POST /needs con organizationId ajena en body → se ignora, need en org del contexto
+[31m[1mAssertionError[22m: expected 1 to be +0 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 1[39m
+
+[36m [2m❯[22m src/boundary.test.ts:[2m311:28[22m[39m
+    [90m309| [39m        t[33m.[39m[34mquery[39m([32m"SELECT id FROM need WHERE id = $1"[39m[33m,[39m [body[33m.[39mid])[33m,[39m
+    [90m310| [39m      )) [35mas[39m [33mRow[39m[][33m;[39m
+    [90m311| [39m      [34mexpect[39m(enUbb[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m [90m// RLS: no la ve[39m
+    [90m   | [39m                           [31m^[39m
+    [90m312| [39m    })[33m;[39m
+    [90m313| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/context-transaction.test.ts[2m > [22mS-003: sesión y auditoría atómicas (PG)[2m > [22mfallo de auditoría revierte actualización de sesión y contexto
+[31m[1mAssertionError[22m: expected [Function] to throw error including 'audit unavailable' but got 'Forbidden Exception'[39m
+
+Expected: [32m"audit unavailable"[39m
+Received: [31m"Forbidden Exception"[39m
+
+[36m [2m❯[22m src/context-transaction.test.ts:[2m46:5[22m[39m
+    [90m 44| [39m    [35mconst[39m req [33m=[39m [34mrequest[39m(sid)[33m;[39m
+    [90m 45| [39m    vi.spyOn(audit, "registrarEvento").mockRejectedValueOnce(new Error…
+    [90m 46| [39m    await expect(controller.activateContext({ membershipId: MEMBERSHIP…
+    [90m   | [39m    [31m^[39m
+    [90m 47| [39m      [33m.[39mrejects[33m.[39m[34mtoThrow[39m([32m"audit unavailable"[39m)[33m;[39m
+    [90m 48| [39m    const result = await getPool().query("SELECT organization_id, memb…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/documents.test.ts[2m > [22mGD-1a: /needs/:id/documents (HTTP real, PG real)[2m > [22m(4) María/UnACh lista documentos de la need …052 (ajena) → 404 indistinguible
+[31m[1mAssertionError[22m: expected 200 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 200[39m
+
+[36m [2m❯[22m src/documents.test.ts:[2m224:24[22m[39m
+    [90m222| [39m  it("(4) María/UnACh lista documentos de la need …052 (ajena) → 404 i…
+    [90m223| [39m    const res = await get(`/needs/${NEED_MIEL_AGRICOLA}/documents`, SI…
+    [90m224| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m225| [39m    [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m226| [39m    [34mexpect[39m(body[33m.[39merror[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m"VT_NOT_FOUND"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/platform-admin.test.ts[2m > [22mC-16: platform_admin (HTTP real, PG real)[2m > [22m(7) alta de organización: 201, aparece en lista, sin membresía inventada
+[31m[1mAssertionError[22m: expected 500 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 500[39m
+
+[36m [2m❯[22m src/platform-admin.test.ts:[2m225:24[22m[39m
+    [90m223| [39m      kind[33m:[39m [32m"empresa"[39m[33m,[39m
+    [90m224| [39m    })[33m;[39m
+    [90m225| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m226| [39m    [35mconst[39m created [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m {
+    [90m227| [39m      organizationId[33m:[39m string[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-003 — Contexto activo (ADR-026)[2m > [22mS-003/ADR-026: organizationId del body se IGNORA; ContextSwitched queda auditado EN PG; el contexto persiste entre requests
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m316:26[22m[39m
+    [90m314| [39m        organizationId: "org-atacante", // ADR-026: jamás autoridad de…
+    [90m315| [39m      })[33m;[39m
+    [90m316| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m317| [39m      [35mconst[39m session [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m318| [39m      expect(session.activeContext.organizationId).toBe(ORG_ST_NUBLE);…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/16]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/VT-TST-VS01-013 (ADR-026): organizationId del body se IGNORA en POST /needs — la fila queda en la org del contexto
+[31m[1mAssertionError[22m: expected [ Array(1) ] to have a length of +0 but got 1[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 0[39m
+[31m+ 1[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m438:21[22m[39m
+    [90m436| [39m        t[33m.[39m[34mquery[39m([32m"SELECT id FROM need WHERE id = $1"[39m[33m,[39m [need[33m.[39mid])[33m,[39m
+    [90m437| [39m      )) [35mas[39m [33mRow[39m[][33m;[39m
+    [90m438| [39m      [34mexpect[39m(enUbb)[33m.[39m[34mtoHaveLength[39m([34m0[39m)[33m;[39m
+    [90m   | [39m                    [31m^[39m
+    [90m439| [39m    })[33m;[39m
+    [90m440| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/16]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m8 failed[39m[22m[2m | [22m[1m[32m11 passed[39m[22m[90m (19)[39m
+[2m      Tests [22m [1m[31m15 failed[39m[22m[2m | [22m[1m[32m137 passed[39m[22m[90m (152)[39m
+[2m   Start at [22m 10:35:48
+[2m   Duration [22m 20.15s[2m (transform 466ms, setup 86ms, collect 8.16s, tests 6.61s, environment 3ms, prepare 1.60s)[22m
+
+ ELIFECYCLE  Test failed. See above for more details.

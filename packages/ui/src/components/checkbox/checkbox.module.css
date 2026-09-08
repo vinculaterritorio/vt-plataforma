@@ -194,3 +194,19 @@
     padding-left: calc(24px + var(--vt-space-sm));
   }
 }
+
+/* Size variants */
+.compact .checkbox {
+  width: 18px;
+  height: 18px;
+}
+
+.compact .checkmark {
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+
+.compact .helper-text {
+  padding-left: calc(18px + var(--vt-space-sm));
+}

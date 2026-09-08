@@ -14,10 +14,11 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: vt_dev
+          POSTGRES_USER: vt_migrator
+          POSTGRES_PASSWORD: vt_password_test
+          POSTGRES_DB: vt_test
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U vt_migrator"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -30,12 +31,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 8
+        uses: pnpm/action-setup@v4
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -43,7 +42,8 @@ jobs:
       - name: Run backend unit tests
         run: pnpm --dir apps/api test
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vt_dev
+          DATABASE_URL: postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
+          DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_test@localhost:5432/vt_test
           NODE_ENV: test
 
       - name: Run frontend unit tests
@@ -51,4 +51,7 @@ jobs:
 
       - name: Run E2E tests (Playwright)
         run: pnpm --dir apps/web test:e2e
-        continue-on-error: true
+        # Sin `continue-on-error`. Lo llevaba y se retira el 08-09-2026: un
+        # paso que no puede fallar no es una puerta, es un adorno que informa
+        # en verde mientras el defecto pasa. Si esto se pone rojo, el arreglo
+        # es el codigo, no volver a poner la linea.

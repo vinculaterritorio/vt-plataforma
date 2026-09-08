@@ -552,6 +552,7 @@ components:
             - {$ref: "#/components/schemas/ContextOption"}
           nullable: true
           description: "null cuando la sesión está autenticada pero todavía no hay contexto activo"
+        lastOrganizationId: {type: string, format: uuid, nullable: true, description: "B-04 — última org usada por este usuario en esta sesión"}
         availableContexts:
           type: integer
           minimum: 0
@@ -588,7 +589,7 @@ components:
         expectedVersion: {type: integer, description: Precondición optimista (B-06); opcional en VS-01}
     Need:
       type: object
-      required: [id, title, status, visibility, createdAt]
+      required: [id, title, status, visibility, createdAt, version]
       properties:
         id: {type: string, format: uuid}
         title: {type: string}
@@ -599,15 +600,17 @@ components:
         visibility: {type: string, enum: [private, ecosystem, public], description: private por defecto; cambiar visibilidad es acción explícita futura (VT-SEC-VIS-001)}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
     ChallengeDraftInput:
       type: object
       properties:
         title: {type: string}
         objective: {type: string}
         scope: {type: string}
+        expectedVersion: {type: integer, description: Precondición optimista (B-06); opcional en VS-01}
     Challenge:
       type: object
-      required: [id, title, status, visibility]
+      required: [id, title, status, visibility, createdAt, version]
       properties:
         id: {type: string, format: uuid}
         needId: {type: string, format: uuid, nullable: true, description: Vínculo trazable (VT-M03-RF-002); null si creación directa (VT-M03-RF-003)}
@@ -617,6 +620,8 @@ components:
         status: {type: string, enum: [draft, submitted, admissible, published, closed], description: Solo draft es alcanzable en VS-01}
         visibility: {type: string, enum: [private, ecosystem, public]}
         createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
     AiSuggestions:
       type: object
       required: [suggestions]

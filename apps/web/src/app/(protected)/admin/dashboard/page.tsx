@@ -90,7 +90,7 @@ export default function AdminDashboardPage() {
       <div className={styles.page}>
         <div className={styles.header}>
           <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-            <Link href="/mi-trabajo">Inicio</Link>
+            <Link href="/needs">Inicio</Link>
             <span>Admin</span>
           </nav>
           <h1>Admin Dashboard</h1>
@@ -105,7 +105,7 @@ export default function AdminDashboardPage() {
       {/* Header */}
       <div className={styles.header}>
         <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-          <Link href="/mi-trabajo">Inicio</Link>
+          <Link href="/needs">Inicio</Link>
           <span>Admin Dashboard</span>
         </nav>
         <h1>Admin Dashboard</h1>

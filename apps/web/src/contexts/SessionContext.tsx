@@ -15,7 +15,11 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import type { Session } from '@/services/session';
-import { getSession, activateContext as activateContextApi } from '@/services/session';
+import {
+  getSession,
+  getContexts,
+  activateContext as activateContextApi,
+} from '@/services/session';
 import { actAsOrganization as actAsOrganizationApi } from '@/services/platform';
 import { esRutaPublica } from '@/rutas-publicas';
 
@@ -107,6 +111,45 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     refreshSession();
   }, [refreshSession, pathname]);
+
+  /**
+   * B-04: Auto-activate lastOrganizationId if available and not revoked.
+   * Triggered after initial session load completes.
+   * If activation fails, falls back to context selector (current behavior).
+   */
+  useEffect(() => {
+    if (loading || !session || session.activeContext) {
+      // Still loading, no session, or already has active context
+      return;
+    }
+
+    const autoActivate = async () => {
+      if (!session.lastOrganizationId || !session.availableContexts || session.availableContexts === 0) {
+        // No last context recorded, or no available contexts to switch to
+        return;
+      }
+
+      try {
+        // Fetch available contexts and find one matching lastOrganizationId
+        const contexts = await getContexts();
+        const targetContext = contexts.find(
+          (ctx) => ctx.organizationId === session.lastOrganizationId
+        );
+
+        if (!targetContext) {
+          // Last context was revoked or no longer available
+          return;
+        }
+
+        // Auto-activate silently
+        await activateContext(targetContext.membershipId);
+      } catch (_err) {
+        // If auto-activation fails, let user manually select context (safe fallback)
+      }
+    };
+
+    autoActivate();
+  }, [session, loading, activateContext]);
 
   /**
    * Revalidar al volver a la pestaña. Una sesión puede caducar o revocarse mientras

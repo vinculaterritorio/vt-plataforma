@@ -105,6 +105,11 @@ services:
     volumes:
       - ./apps/web/src:/app/apps/web/src
       - ./apps/web/public:/app/apps/web/public
+      # Sin esto, next.config.js queda horneado en la imagen: editarlo en el host no
+      # cambia nada dentro del contenedor y el síntoma es desconcertante (rutas que
+      # existen en disco pero no en el navegador). Next lo lee sólo al arrancar, así
+      # que tras tocarlo hace falta `docker compose restart web`.
+      - ./apps/web/next.config.js:/app/apps/web/next.config.js
     networks:
       - vt_network
     command: pnpm --dir apps/web dev

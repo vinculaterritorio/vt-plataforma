@@ -99,9 +99,32 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     if (challenge!.status !== "draft")
       throw new DomainError(ErrorCodes.CONFLICT, "Sólo un desafío en borrador puede editarse en VS-01.");
 
-    // Solo lo que el cliente mandó. Con COALESCE, el `objective: null` que la
-    // pantalla envía al vaciar el campo significaba «no lo toques» y el valor
-    // viejo volvía bajo un «Borrador guardado».
+    /*
+     * B-06, bloqueo optimista. Llega de `origin/main` y se conserva entero: si
+     * el cliente manda `expectedVersion`, tiene que coincidir con la fila que
+     * acabamos de leer; si no, alguien la cambió entre la lectura y esta
+     * escritura, y se rechaza en vez de pisarla en silencio.
+     *
+     * La columna `version` la crea `0048_bloqueo_optimista_y_ultimo_contexto.sql`,
+     * que es la `0012` de main renumerada al final: aquí las 41 anteriores ya
+     * están selladas y aplicadas, y su número chocaba con `0012_proyectos.sql`.
+     */
+    if (input.expectedVersion !== undefined && input.expectedVersion !== challenge!.version) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.",
+      );
+    }
+
+    /*
+     * Solo lo que el cliente mandó. Con COALESCE, el `objective: null` que la
+     * pantalla envía al vaciar el campo significaba «no lo toques», y el valor
+     * viejo volvía bajo un «Borrador guardado».
+     *
+     * `origin/main` mantenía el COALESCE. De su versión se toma el bloqueo
+     * optimista y el `version = version + 1`; se descarta el COALESCE. Son dos
+     * cosas independientes y sólo una de las dos estaba mal.
+     */
     const asignaciones: string[] = [];
     const params: unknown[] = [id];
     const poner = (columna: string, valor: unknown) => {
@@ -113,7 +136,7 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     if (mandado(input, "scope")) poner("scope", input.scope ?? null);
 
     const res = await t.query(
-      `UPDATE challenge SET ${[...asignaciones, "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
+      `UPDATE challenge SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
       params,
     );
     const updated = rows(res)[0];

@@ -10,7 +10,7 @@ Plataforma SaaS B2B **multi-tenant** de vinculación universidad–territorio (�
 |---|---|---|
 | [definicion/](definicion/) | Base documental congelada: DMR V1.0, 367 requisitos (MRR), arquitectura B1–B4, 13 anexos con manifiesto SHA-256 (verificado 13/13), ejecución C1/D1/E1, gobernanza y planificación. **Solo lectura.** | Fuente congelada |
 | [definicion/INDICE_DEFINICION.md](definicion/INDICE_DEFINICION.md) | Índice clasificado de los 63 documentos (tipo, tema, rol, estado) | Índice |
-| [vinculaterritorio-repo/](vinculaterritorio-repo/) | **Base final unificada de código y evidencia técnica**: migraciones 0001–0003 con RLS probada, servicios de dominio con tests, tokens de producción, suite cross-tenant, ADR, infra staging (OpenTofu), monorepo pnpm/turbo. Integraciones con criterio de los tres roles y gate. | Código/evidencia |
+| [Código y evidencia técnica](#) | **Base final unificada de código y evidencia técnica**: migraciones 0001–0003 con RLS probada, servicios de dominio con tests, tokens de producción, suite cross-tenant, ADR, infra staging (OpenTofu), monorepo pnpm/turbo. Integraciones con criterio de los tres roles y gate. | Código/evidencia |
 | [gobernanza/](gobernanza/) | Proceso SDD: prompt rector, ledger append-only (L-001..), estado de sesión, conciliaciones, preguntas abiertas (P-01..), actas de gates | Proceso |
 | [specs/](specs/) | Specs vigentes `S-###` por slice: [specs/001-vs01/](specs/001-vs01/) (spec, plan, tasks, data-model, **OpenAPI**) y [specs/001-vs01-ui/](specs/001-vs01-ui/) (design system + handoff). Ante conflicto con `definicion/`, manda `specs/` **con la conciliación citada** | Spec vigente |
 | [data/](data/) | Destilado F1: modelo lógico, [roles.md](data/roles.md) (T-00), métricas, preguntas, dimensiones, privacidad | Derivado |
@@ -27,7 +27,7 @@ Plataforma SaaS B2B **multi-tenant** de vinculación universidad–territorio (�
 | [gobernanza/PROMPT_CONCILIO.md](gobernanza/PROMPT_CONCILIO.md) | Prompt experto para Claude Code | Orquestador |
 | [.cursor/mcp.json](.cursor/mcp.json) | MCP Claude Design + Playwright en Cursor | Plugins |
 
-Los ADR viven en [vinculaterritorio-repo/docs/adr/](vinculaterritorio-repo/docs/adr/) (único hogar; ADR-001..067).
+Los ADR viven en `docs/adr/` (único hogar; ADR-001..067).
 
 ## Stack tecnológico (resumen — detalle en STACK_TECNOLOGICO_SAAS.docx)
 
@@ -35,8 +35,8 @@ Los ADR viven en [vinculaterritorio-repo/docs/adr/](vinculaterritorio-repo/docs/
 
 ## Sistema de diseño
 
-- Fuente única: [vinculaterritorio-repo/packages/ui/src/styles/tokens.css](vinculaterritorio-repo/packages/ui/src/styles/tokens.css) — 3 capas (primitivos OkLCh → tenant → semánticos), claro/oscuro, densidades, movimiento. Espejo de diseño en [specs/001-vs01-ui/design/tokens/](specs/001-vs01-ui/design/tokens/).
-- **Contraste medido, no estimado:** `pnpm run check:contrast` (en `vinculaterritorio-repo/`) → 39/39 pares WCAG 2.2 AA; incluye la corrección del anillo de foco claro (L-022).
+- Fuente única: `packages/ui/src/styles/tokens.css` — 3 capas (primitivos OkLCh → tenant → semánticos), claro/oscuro, densidades, movimiento. Espejo de diseño en [specs/001-vs01-ui/design/tokens/](specs/001-vs01-ui/design/tokens/).
+- **Contraste medido, no estimado:** `pnpm run check:contrast` → 39/39 pares WCAG 2.2 AA; incluye la corrección del anillo de foco claro (L-022).
 - Previews de los 21 componentes + página del sistema sincronizados al proyecto **Claude Design "VinculaTerritorio VS-01"**; orden de construcción en [specs/001-vs01-ui/handoff/PLAN-DE-CONSTRUCCION.md](specs/001-vs01-ui/handoff/PLAN-DE-CONSTRUCCION.md) (Tandas 0–5). Iconos: Lucide (default por decisión del dueño, ratificación P-20).
 
 ## Verificaciones reproducibles
@@ -47,14 +47,14 @@ cd definicion/02_Baseline_Controlado/Anexos/VinculaTerritorio_DMR_V1_0_Baseline_
 tr -d '\r' < VinculaTerritorio_Baseline_SHA256_Manifest.txt | sha256sum -c -
 
 # Servicios de dominio (7/7) + tipos + fronteras
-cd vinculaterritorio-repo && corepack pnpm install
+corepack pnpm install
 corepack pnpm --dir apps/api test && corepack pnpm --dir apps/api exec tsc --noEmit && corepack pnpm run boundaries
 
 # Contraste WCAG 2.2 AA del sistema de diseño (39/39)
 corepack pnpm run check:contrast
 
 # Contrato API
-npx -y @apidevtools/swagger-cli@4 validate ../specs/001-vs01/contracts/openapi.yaml
+npx -y @apidevtools/swagger-cli@4 validate ./specs/001-vs01/contracts/openapi.yaml
 ```
 
 ## Invariantes (texto completo en [gobernanza/PROMPT_ARRANQUE.md](gobernanza/PROMPT_ARRANQUE.md))

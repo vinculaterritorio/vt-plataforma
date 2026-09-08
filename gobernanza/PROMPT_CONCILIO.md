@@ -40,7 +40,7 @@ pnpm --dir apps/api exec tsc --noEmit
 pnpm --dir packages/ui test
 pnpm run boundaries
 pnpm run check:contrast
-npx -y @apidevtools/swagger-cli@4 validate ../specs/001-vs01/contracts/openapi.yaml
+npx -y @apidevtools/swagger-cli@4 validate ./specs/001-vs01/contracts/openapi.yaml
 ```
 
 ## Entrega de módulo

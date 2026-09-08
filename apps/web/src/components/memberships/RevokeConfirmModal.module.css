@@ -1,0 +1,84 @@
+/* RevokeConfirmModal */
+
+.header {
+  padding: var(--vt-space-lg);
+  border-bottom: 1px solid var(--vt-sem-border-default);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.content {
+  padding: var(--vt-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+}
+
+.message {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--vt-sem-text-primary);
+}
+
+.message strong {
+  font-weight: 600;
+}
+
+.warning {
+  display: flex;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md);
+  background-color: var(--vt-sem-fb-warning-surface);
+  border: 1px solid var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-sm);
+  align-items: flex-start;
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--vt-sem-fb-warning-text);
+  margin-top: 2px;
+}
+
+.warningText {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.actions {
+  display: flex;
+  gap: var(--vt-space-md);
+  justify-content: flex-end;
+  padding: var(--vt-space-lg);
+  border-top: 1px solid var(--vt-sem-border-default);
+}
+
+@media (max-width: 640px) {
+  .content {
+    padding: var(--vt-space-md);
+    gap: var(--vt-space-md);
+  }
+
+  .header {
+    padding: var(--vt-space-md);
+  }
+
+  .actions {
+    flex-direction: column;
+    gap: var(--vt-space-sm);
+    padding: var(--vt-space-md);
+
+    & button {
+      width: 100%;
+    }
+  }
+}

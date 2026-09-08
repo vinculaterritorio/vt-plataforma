@@ -61,7 +61,7 @@
  * como este barrido se equivocó la primera vez.
  */
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
-import { join, relative, dirname } from "node:path";
+import { join, relative, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { requisitosDelMrr } from "./lee-baseline.mjs";
 import { SIN_CITAR } from "./trazabilidad-declarada.mjs";
@@ -249,6 +249,23 @@ const UNIVERSO = [
   "infra",
   "scripts",
 ];
+
+/*
+ * Recortes DENTRO del universo. Van por ruta completa, no por nombre de
+ * directorio, para que excluir uno no excluya de rebote a otro que se llame
+ * igual en otra rama del árbol.
+ *
+ * `docs/historico/` es el archivo de documentos RETIRADOS. Se llenó el
+ * 08-09-2026 al mezclar `origin/main`, que archivó ahí 35 .md. Medido en el
+ * acto: cuatro requisitos declarados pasaron a «declaración caducada» porque
+ * aparecían nombrados en `docs/historico/2026-09/AUDITORIA_MULTIROL_2026-08-27.md`.
+ *
+ * Un informe archivado es lo contrario de una cita: dice lo que se creía
+ * entonces, no lo que el código sostiene hoy. Contarlo deja pasar requisitos que
+ * nadie implementó porque alguien los nombró una vez en una auditoría vieja.
+ */
+const RECORTES = ["docs/historico"].map((p) => join(RAIZ, ...p.split("/")));
+const recortado = (ruta) => RECORTES.some((r) => ruta === r || ruta.startsWith(r + sep));
 const EXTENSIONES = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|sql|json|md|css|yml|yaml|sh|html|txt)$/i;
 const NO_ES_CITA = new Set([join(RAIZ, "scripts", "trazabilidad-declarada.mjs")]);
 
@@ -264,6 +281,7 @@ function archivos(dir) {
   for (const e of entradas) {
     if (NO_MIRAR.has(e)) continue;
     const p = join(dir, e);
+    if (recortado(p)) continue;
     let st;
     try { st = statSync(p); } catch { continue; }
     if (st.isDirectory()) out = out.concat(archivos(p));

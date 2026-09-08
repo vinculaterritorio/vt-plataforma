@@ -1,7 +1,7 @@
 /**
  * Landing Page — VinculaTerritorio (PÚBLICA)
  * Página de bienvenida profesional, minimalista, con enfoque Ñuble.
- * No requiere autenticación. Usuarios autenticados ven CTA a /mi-trabajo.
+ * No requiere autenticación. Usuarios autenticados van directo a /needs.
  *
  * ARQUITECTURA:
  * - Tokens CSS: var(--vt-sem-*), var(--vt-space-*)

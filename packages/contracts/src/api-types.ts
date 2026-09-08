@@ -19,12 +19,16 @@ export interface Need {
   visibility: Visibility;
   createdAt: string;
   updatedAt: string;
+  /** B-06: versión para validación optimista (precondición esperada en PATCH). */
+  version: number;
 }
 
 export interface NeedDraftInput {
   title?: string;
   description?: string;
   territory?: string | null;
+  /** B-06: precondición optimista (opcional en VS-01). */
+  expectedVersion?: number;
 }
 
 export interface Challenge {
@@ -36,12 +40,17 @@ export interface Challenge {
   status: ChallengeStatus;
   visibility: Visibility;
   createdAt: string;
+  updatedAt: string;
+  /** B-06: versión para validación optimista (precondición esperada en PATCH). */
+  version: number;
 }
 
 export interface ChallengeDraftInput {
   title?: string;
   objective?: string;
   scope?: string;
+  /** B-06: precondición optimista (opcional en VS-01). */
+  expectedVersion?: number;
 }
 
 /** Códigos estables del envelope de error (B3 §30-31). */

@@ -290,14 +290,21 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
  * PATCH seguía abierto por HTTP y devolvía 200, así que el texto que el desafío
  * cita se podía reescribir por detrás. El servicio hermano de desafíos ya
  * impone exactamente esta regla (`editarBorrador` → 409 fuera de `draft`).
+ *
+ * `origin/main` no trae este control. Se conserva: es lo único que cierra el
+ * PATCH por HTTP, y perderlo en el merge dejaría el agujero abierto otra vez.
  */
 const NO_EDITABLES = new Set(["converted", "archived"]);
 
-/** Guardado progresivo: no publica, no toca original_text ni visibility (S-005). */
+/** Guardado progresivo: no publica, no toca original_text ni visibility (S-005).
+ *  B-06 (de `origin/main`): validación optimista de versión como precondición.
+ */
 export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
+    // `noExiste()` en vez del `throw` literal de origin/main: es la misma
+    // respuesta, escrita en un solo sitio y ya usada por el resto del archivo.
     if (!need) noExiste();
     if (NO_EDITABLES.has(String(need!.status))) {
       throw new DomainError(
@@ -306,8 +313,26 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
       );
     }
 
-    // Solo las columnas que el cliente mandó. `null` significa «déjalo vacío»;
-    // ausente significa «no lo toques» (guardado progresivo, S-005).
+    /*
+     * B-06, bloqueo optimista, de `origin/main`. La columna `version` la crea
+     * `0048_bloqueo_optimista_y_ultimo_contexto.sql` —su migración 0012,
+     * renumerada al final porque aquí ya hay 41 selladas—.
+     */
+    if (input.expectedVersion !== undefined && input.expectedVersion !== need!.version) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.",
+      );
+    }
+
+    /*
+     * Solo las columnas que el cliente mandó. `null` significa «déjalo vacío»;
+     * ausente significa «no lo toques» (guardado progresivo, S-005).
+     *
+     * De origin/main se toma el bloqueo optimista y el `version = version + 1`,
+     * y se descarta su COALESCE, que convierte el «déjalo vacío» en «no lo
+     * toques» y devuelve el valor viejo bajo un «Borrador guardado».
+     */
     const asignaciones: string[] = [];
     const params: unknown[] = [id];
     const poner = (columna: string, valor: unknown) => {
@@ -319,7 +344,7 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
     if (mandado(input, "territory")) poner("territory", input.territory ?? null);
 
     const res = await t.query(
-      `UPDATE need SET ${[...asignaciones, "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
+      `UPDATE need SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
       params,
     );
     const updated = rows(res)[0];

@@ -30,6 +30,29 @@ const nextConfig = {
   // Viene del remoto; HEAD no lo tenia porque su arbol no llegaba a ese import.
   transpilePackages: ['@vt/ui'],
 
+  /*
+   * AQUÍ NO HAY REDIRECT DE `/mi-trabajo`, y es una decisión del merge del
+   * 08-09-2026, no un olvido.
+   *
+   * `origin/main` traía `redirects() -> [{ source: '/mi-trabajo', destination:
+   * '/needs' }]`. Su razón era buena y se conserva escrita porque vuelve a valer
+   * si alguien reintroduce una página-redirectora: resolver un alias con una
+   * página que navega en un efecto obliga a React a montar y desmontar un
+   * componente en el mismo tick, la medición del render queda abierta y se
+   * cierra después de la navegación, y `performance.measure` recibe una
+   * duración negativa.
+   *
+   * Pero en esta rama `/mi-trabajo` NO es un alias: es la pantalla de verdad,
+   * en `app/(protected)/mi-trabajo/page.tsx`, y no navega en ningún efecto. Un
+   * redirect aquí la dejaría sin URL alcanzable.
+   *
+   * Por qué la pantalla no está en `(protected)/page.tsx`, que es donde la tiene
+   * `origin/main`: esa ruta resuelve a `/`, igual que la landing pública de
+   * `app/page.tsx`. Dos páginas paralelas sobre el mismo camino, que en el App
+   * Router no es una preferencia sino un error de compilación. `origin/main`
+   * tiene HOY los dos archivos a la vez.
+   */
+
   /**
    * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en
    * el mismo origen que la aplicación. Con la API en otro host, se reescribe aquí.

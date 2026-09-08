@@ -35,8 +35,12 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // data-scroll-behavior="smooth": la landing declara `scroll-behavior: smooth` en
+  // <html> para sus anclas de sección. Sin este atributo Next lo aplica también al
+  // cambio de ruta, que es justo lo que las reglas de movimiento prohíben animar.
+  // Con él, el scroll suave queda sólo para las anclas.
   return (
-    <html lang="es" data-vt-theme="light">
+    <html lang="es" data-vt-theme="light" data-scroll-behavior="smooth">
       <head>
         <meta charSet="utf-8" />
         <link rel="icon" href="/favicon.ico" />
