@@ -116,7 +116,13 @@ function detalleLegible(evento: AuditEvent): string | null {
 export function ChallengeLifecycle({ challenge, canAct, onChanged }: Props) {
   const [etiquetas, setEtiquetas] = useState<ChallengeTaxonomy[]>([]);
   const [catalogo, setCatalogo] = useState<TaxonomyNode[]>([]);
-  const [eventos, setEventos] = useState<AuditEvent[]>([]);
+  /**
+   * El historial. `null` significa «no se pudo leer», y NO es lo mismo que un
+   * array vacío, que significa «no ha pasado nada todavía». En un producto
+   * cuyo propósito es la trazabilidad, confundirlos es afirmar sobre el
+   * registro algo que no se sabe.
+   */
+  const [eventos, setEventos] = useState<AuditEvent[] | null>([]);
   const [nodoElegido, setNodoElegido] = useState('');
   const [nota, setNota] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -132,7 +138,11 @@ export function ChallengeLifecycle({ challenge, canAct, onChanged }: Props) {
     // Que falle no puede impedir operar el ciclo: son datos de apoyo.
     await Promise.all([
       listChallengeTaxonomies(id).then(setEtiquetas).catch(() => setEtiquetas([])),
-      getAuditLog('challenge', id).then(setEventos).catch(() => setEventos([])),
+      // Que falle no impide operar el ciclo —siguen siendo datos de apoyo— pero
+      // el fallo se RECUERDA: antes se guardaba un array vacío y la pantalla
+      // afirmaba «aún no hay eventos», que es una declaración FALSA sobre la
+      // bitácora, no una ausencia de datos.
+      getAuditLog('challenge', id).then(setEventos).catch(() => setEventos(null)),
     ]);
   }, [id]);
 
@@ -430,7 +440,12 @@ export function ChallengeLifecycle({ challenge, canAct, onChanged }: Props) {
         <h3 id="historial-titulo" className={styles.encabezado}>
           Historial
         </h3>
-        {eventos.length === 0 ? (
+        {eventos === null ? (
+          <p className={styles.vacio} role="status" data-testid="historial-sin-leer">
+            No se pudo leer el historial. Vuelve a cargar la página para
+            intentarlo de nuevo.
+          </p>
+        ) : eventos.length === 0 ? (
           <p className={styles.vacio}>Aún no hay eventos de negocio en este desafío.</p>
         ) : (
           <ul className={styles.linea}>

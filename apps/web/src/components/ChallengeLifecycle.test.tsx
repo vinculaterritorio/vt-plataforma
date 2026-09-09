@@ -307,3 +307,35 @@ describe('quien sólo consulta ve el estado pero no lo mueve', () => {
     await waitFor(() => expect(screen.getAllByText(/^Cerrado/).length).toBeGreaterThan(1));
   });
 });
+
+/**
+ * El historial, por sus tres lados.
+ *
+ * El primero es el que faltaba: hasta el 08-09-2026, si `getAuditLog` fallaba se
+ * guardaba un array vacío y la pantalla AFIRMABA «aún no hay eventos de negocio
+ * en este desafío». En un producto cuyo propósito es la trazabilidad, eso no es
+ * una ausencia de datos: es una declaración falsa sobre la bitácora.
+ */
+describe('RF-010 · el historial no se inventa un vacío', () => {
+  it('si no se pudo leer, LO DICE en vez de decir que no ha pasado nada', async () => {
+    vi.mocked(getAuditLog).mockRejectedValue(new Error('se cayó la red'));
+    await pintar(desafio({ status: 'draft' }));
+
+    expect(
+      await screen.findByTestId('historial-sin-leer'),
+      'un fallo al leer la bitácora se afirmaba como «aún no hay eventos»',
+    ).toBeDefined();
+    expect(
+      screen.queryByText(/aún no hay eventos/i),
+      'dice a la vez que falló y que no hay nada',
+    ).toBeNull();
+  });
+
+  it('y si de verdad no hay eventos, lo dice como antes', async () => {
+    vi.mocked(getAuditLog).mockResolvedValue([]);
+    await pintar(desafio({ status: 'draft' }));
+
+    expect(await screen.findByText(/aún no hay eventos/i)).toBeDefined();
+    expect(screen.queryByTestId('historial-sin-leer')).toBeNull();
+  });
+});
