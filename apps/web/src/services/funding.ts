@@ -8,6 +8,7 @@
  */
 
 import { apiClient } from "./api";
+import { conTope } from "./listado";
 
 /**
  * Un día de calendario se pinta SIN pasar por zona horaria.
@@ -134,7 +135,7 @@ export function listCalls(q?: string, open = true): Promise<FundingCall[]> {
   if (q) qs.set("q", q);
   if (open) qs.set("open", "true");
   const cola = qs.toString();
-  return apiClient.get<FundingCall[]>(`/funding/calls${cola ? `?${cola}` : ""}`);
+  return apiClient.get<FundingCall[]>(`/funding/calls?${conTope(cola)}`);
 }
 
 export function listPrescreens(

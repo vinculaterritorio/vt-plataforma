@@ -9,6 +9,7 @@
  */
 
 import { apiClient } from "./api";
+import { conTope } from "./listado";
 
 export interface Project {
   id: string;
@@ -68,7 +69,7 @@ export function listProjects(filtros: { status?: string; q?: string } = {}): Pro
   if (filtros.status) qs.set("status", filtros.status);
   if (filtros.q) qs.set("q", filtros.q);
   const cola = qs.toString();
-  return apiClient.get<Project[]>(`/projects${cola ? `?${cola}` : ""}`);
+  return apiClient.get<Project[]>(`/projects?${conTope(cola)}`);
 }
 
 export function getProject(id: string): Promise<Project> {

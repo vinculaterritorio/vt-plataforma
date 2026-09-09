@@ -14,6 +14,7 @@
  */
 
 import { apiClient } from "./api";
+import { conTope } from "./listado";
 
 export interface Capability {
   id: string;
@@ -59,7 +60,7 @@ export function searchCapabilities(f: CapabilityFilters = {}): Promise<Capabilit
   if (f.subjectType) qs.set("subjectType", f.subjectType);
   if (f.onlyMine) qs.set("onlyMine", "true");
   const cola = qs.toString();
-  return apiClient.get<Capability[]>(`/capabilities${cola ? `?${cola}` : ""}`);
+  return apiClient.get<Capability[]>(`/capabilities?${conTope(cola)}`);
 }
 
 export function getCapability(id: string): Promise<Capability> {

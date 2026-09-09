@@ -13,6 +13,8 @@
 'use client';
 
 import Link from 'next/link';
+import { ListaCortada } from './ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { useEffect, useState } from 'react';
 import { Input, Select } from '@vt/ui';
 import { listProjects, type Project } from '@/services/projects';
@@ -119,6 +121,8 @@ export function ProjectsList() {
     );
   } else {
     cuerpo = (
+      <>
+      <ListaCortada mostradas={rows.length} total={null} tope={TOPE_DEL_LISTADO} />
       <table className={styles.table}>
         <thead>
           <tr>
@@ -151,6 +155,7 @@ export function ProjectsList() {
           ))}
         </tbody>
       </table>
+      </>
     );
   }
 

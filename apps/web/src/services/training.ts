@@ -15,6 +15,7 @@
  */
 
 import { apiClient } from "./api";
+import { conTope } from "./listado";
 
 
 export interface TrainingGap {
@@ -70,7 +71,7 @@ export interface TrainingEnrollment {
 }
 
 export function listGaps(): Promise<TrainingGap[]> {
-  return apiClient.get<TrainingGap[]>("/training/gaps");
+  return apiClient.get<TrainingGap[]>(`/training/gaps?${conTope("")}`);
 }
 
 export function createGap(input: {

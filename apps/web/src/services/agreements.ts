@@ -14,6 +14,7 @@
  */
 
 import { apiClient } from "./api";
+import { conTope } from "./listado";
 
 
 export interface Agreement {
@@ -38,7 +39,7 @@ export interface AgreementParty {
 }
 
 export function listAgreements(): Promise<Agreement[]> {
-  return apiClient.get<Agreement[]>("/agreements");
+  return apiClient.get<Agreement[]>(`/agreements?${conTope("")}`);
 }
 
 /** RF-007. `days` tiene valor por defecto en el servidor. */

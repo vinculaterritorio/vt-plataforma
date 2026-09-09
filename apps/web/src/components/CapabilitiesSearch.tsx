@@ -20,6 +20,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Checkbox, Input, Select } from '@vt/ui';
 import {
   searchCapabilities,
@@ -165,6 +167,8 @@ export function CapabilitiesSearch() {
     );
   } else {
     cuerpo = (
+      <>
+      <ListaCortada mostradas={rows.length} total={null} tope={TOPE_DEL_LISTADO} />
       <table className={styles.table}>
         <thead>
           <tr>
@@ -248,6 +252,7 @@ export function CapabilitiesSearch() {
           ))}
         </tbody>
       </table>
+      </>
     );
   }
 

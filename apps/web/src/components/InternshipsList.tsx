@@ -16,6 +16,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Input, Select } from '@vt/ui';
 import {
   listOpportunities,
@@ -108,6 +110,8 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
           </p>
         </div>
       ) : (
+        <>
+        <ListaCortada mostradas={oportunidades.length} total={null} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {oportunidades.map((o) => {
             // Quien publicó gobierna. Todo lo demás se deriva de esto.
@@ -208,6 +212,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
             );
           })}
         </ul>
+        </>
       )}
 
       <div className={propio.buscador}>

@@ -28,6 +28,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ListaCortada } from '@/components/ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import Link from 'next/link';
 import { Button, Input, Select } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
@@ -207,6 +209,8 @@ export default function FundingPage() {
           </p>
         </div>
       ) : (
+        <>
+        <ListaCortada mostradas={convocatorias.length} total={null} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {convocatorias.map((c) => (
             <li key={c.id} className={propio.fila} data-testid={`call-${c.id}`}>
@@ -319,6 +323,7 @@ export default function FundingPage() {
             </li>
           ))}
         </ul>
+        </>
       )}
 
       {/* ------------------------------------------------------- RF-001 */}

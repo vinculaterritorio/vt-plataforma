@@ -76,7 +76,9 @@ export function challengePriorityLabel(priority: string | null): string {
  * cuando una organizacion paso de cien, la mas antigua desaparecio de la
  * pantalla sin que nada avisara.
  */
-export const TOPE_DEL_LISTADO = 200;
+import { TOPE_DEL_LISTADO } from "./listado";
+// Se reexporta para que las pantallas lo lean del servicio que ya usan.
+export { TOPE_DEL_LISTADO };
 
 /**
  * `/challenges` NO emite `X-Total-Count` —hoy solo lo hace `/needs`—, asi que

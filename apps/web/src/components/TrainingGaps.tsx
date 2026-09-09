@@ -31,6 +31,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Input, Select } from '@vt/ui';
 import {
   listGaps,
@@ -210,6 +212,8 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           </p>
         </div>
       ) : (
+        <>
+        <ListaCortada mostradas={brechas.length} total={null} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {brechas.map((b) => {
             const mia = b.organizationId === organizationId;
@@ -283,6 +287,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
             );
           })}
         </ul>
+        </>
       )}
 
       <div className={propio.buscador}>

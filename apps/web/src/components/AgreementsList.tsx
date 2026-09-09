@@ -23,6 +23,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Input, Select, Textarea } from '@vt/ui';
 import {
   listAgreements,
@@ -230,6 +232,8 @@ export function AgreementsList() {
           </p>
         </div>
       ) : (
+        <>
+        <ListaCortada mostradas={convenios.length} total={null} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {convenios.map((c) => (
             <li key={c.id} className={propio.fila} data-testid={`ag-${c.id}`}>
@@ -525,6 +529,7 @@ export function AgreementsList() {
             </li>
           ))}
         </ul>
+        </>
       )}
 
       <div className={detalleStyles.nuevo}>

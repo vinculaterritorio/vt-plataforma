@@ -12,6 +12,7 @@
  */
 
 import { apiClient } from "./api";
+import { conTope } from "./listado";
 
 export interface Opportunity {
   id: string;
@@ -53,7 +54,7 @@ export interface Assignment {
 }
 
 export function listOpportunities(): Promise<Opportunity[]> {
-  return apiClient.get<Opportunity[]>("/internships/opportunities");
+  return apiClient.get<Opportunity[]>(`/internships/opportunities?${conTope("")}`);
 }
 
 export function createOpportunity(input: {

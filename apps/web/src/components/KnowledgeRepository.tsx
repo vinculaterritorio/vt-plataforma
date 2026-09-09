@@ -21,6 +21,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Input, Select } from '@vt/ui';
 import {
   listAssets,
@@ -127,6 +129,8 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
           </p>
         </div>
       ) : (
+        <>
+        <ListaCortada mostradas={activos.length} total={null} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {activos.map((a) => {
             const esMio = a.organizationId === organizationId;
@@ -215,6 +219,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
             );
           })}
         </ul>
+        </>
       )}
 
       <div className={propio.buscador}>

@@ -13,6 +13,7 @@
  */
 
 import { apiClient } from "./api";
+import { conTope } from "./listado";
 
 export interface KnowledgeAsset {
   id: string;
@@ -54,7 +55,7 @@ export function listAssets(filtros: { topic?: string; q?: string } = {}): Promis
   if (filtros.topic) p.set("topic", filtros.topic);
   if (filtros.q) p.set("q", filtros.q);
   const cola = p.toString();
-  return apiClient.get<KnowledgeAsset[]>(`/knowledge/assets${cola ? `?${cola}` : ""}`);
+  return apiClient.get<KnowledgeAsset[]>(`/knowledge/assets?${conTope(cola)}`);
 }
 
 export function createAsset(input: {
