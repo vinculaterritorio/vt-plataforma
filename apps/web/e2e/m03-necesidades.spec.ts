@@ -41,7 +41,10 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     const registrar = page.locator('a[href="/needs/new"]');
     await expect(registrar, "la lista llena se quedaba sin puerta a /needs/new").toHaveCount(1);
     await registrar.click();
-    await expect(page).toHaveURL(/\/needs\/new$/);
+    // `waitForURL`, no `toHaveURL`: en `next dev` la primera entrada a una ruta
+    // incluye compilarla, y eso no cabe en el presupuesto de una aserción.
+    // Medido y explicado en `busqueda.spec.ts`.
+    await page.waitForURL(/\/needs\/new$/);
     await expect(page.getByRole("heading", { name: "Registrar necesidad" })).toBeVisible();
   });
 
@@ -68,7 +71,8 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
       .getByRole("textbox", { name: "Descripción" })
       .fill("El canal pierde caudal entre la bocatoma y el predio.");
     await page.getByRole("button", { name: "Guardar borrador" }).click();
-    await expect(page).toHaveURL(/\/needs\/[0-9a-f-]{36}$/);
+    // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
+    await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
 
     // Los siete pasos del stepper, hasta la confirmación de dos toques.
     for (let i = 0; i < 6; i++) {
@@ -87,7 +91,8 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     ).toHaveCount(1);
     await alDesafio.click();
 
-    await expect(page).toHaveURL(/\/challenges\/[0-9a-f-]{36}$/);
+    // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
+    await page.waitForURL(/\/challenges\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(titulo);
     // Y el camino de vuelta, que sí existía: la cadena se recorre en los dos sentidos.
     await expect(page.getByRole("link", { name: "necesidad de origen" })).toBeVisible();

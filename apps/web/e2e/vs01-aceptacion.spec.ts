@@ -100,7 +100,8 @@ test.describe("VS-01 · registrar es de quien tiene el problema", () => {
     // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
     await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
     await page.getByRole("link", { name: "Registrar necesidad" }).first().click();
-    await expect(page).toHaveURL(/\/needs\/new/);
+    // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
+    await page.waitForURL(/\/needs\/new/);
     await expect(page.getByText(/Guardar no publica/).first()).toBeVisible();
 
     await page.getByLabel("Título").fill(marca);

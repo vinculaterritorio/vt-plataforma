@@ -64,6 +64,53 @@ type SesionDeDesarrollo = {
   role: string;
 };
 
+/*
+ * ─── QUE UNA BASE INALCANZABLE NO SE DISFRACE DE SESIÓN CADUCADA ────────────
+ *
+ * Leer la sesión puede fallar por algo que no es la sesión: la base caída, un
+ * `DATABASE_URL` que apunta a otra, el pool sin conexiones libres. Responder
+ * como si no hubiera sesión es lo correcto —se falla cerrado, nunca se deja
+ * pasar—, pero CALLAR EL MOTIVO no lo es: el cliente recibe «Tu sesión no está
+ * activa», que es palabra por palabra lo que recibe una sesión caducada de
+ * verdad, y en el servidor no queda ni una línea.
+ *
+ * Lo que costó: el 09-09-2026 la suite de navegador dejó 85 fallos. En 48 de
+ * ellos el navegador mandaba una cookie recién acuñada y recibía este 401. Las
+ * capturas enseñaban la pantalla de acceso, así que se buscó una regresión en
+ * el frontend y se anotó un sospechoso que las trazas de red acabaron
+ * refutando: no había ni una petición de activación de contexto, el 401 llegaba
+ * en la PRIMERA lectura de sesión. Con una línea de registro aquí, el motivo
+ * habría estado en la consola del API desde el primer minuto.
+ *
+ * Se limita a un aviso por minuto, con la cuenta de los que se callaron: una
+ * base caída son miles de peticiones por minuto, y un registro que inunda es
+ * otra forma de no decir nada.
+ */
+let ultimoAviso = 0;
+let avisosCallados = 0;
+
+function avisarSesionIlegible(error: unknown): void {
+  avisosCallados += 1;
+  const ahora = Date.now();
+  if (ahora - ultimoAviso < 60_000) return;
+  ultimoAviso = ahora;
+  const cuantos = avisosCallados;
+  avisosCallados = 0;
+  console.error(
+    `[sesión] no se pudo LEER la sesión (${cuantos} ${cuantos === 1 ? "vez" : "veces"} desde el ` +
+      `aviso anterior): ${(error as Error)?.message ?? String(error)}. ` +
+      "La petición sigue como anónima y el cliente ve un 401 idéntico al de una sesión " +
+      "caducada. Si esto se repite, el problema no es de nadie que haya perdido la sesión: " +
+      "mira DATABASE_URL y que la base conteste.",
+  );
+}
+
+/** Sólo para pruebas: olvida el último aviso para poder medir el siguiente. */
+export function reiniciarAvisoDeSesion(): void {
+  ultimoAviso = 0;
+  avisosCallados = 0;
+}
+
 @Injectable()
 export class RequestContextMiddleware implements NestMiddleware {
   async use(req: Request, res: Response, next: NextFunction) {
@@ -88,9 +135,11 @@ export class RequestContextMiddleware implements NestMiddleware {
     if (sid) {
       try {
         sesion = await sessionStore.obtener(sid);
-      } catch {
-        // Una sesión ilegible es una petición sin sesión, no un 500.
+      } catch (error) {
+        // Una sesión ilegible es una petición sin sesión, no un 500. El 401 se
+        // conserva; lo que deja de perderse es POR QUÉ. Ver `avisarSesionIlegible`.
         sesion = null;
+        avisarSesionIlegible(error);
       }
     }
 

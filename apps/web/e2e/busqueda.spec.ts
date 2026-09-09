@@ -58,7 +58,34 @@ test("desde otra pantalla, encuentra un proyecto y lleva a su ficha", async ({
   await expect(fila).toContainText("Proyecto");
 
   await fila.click();
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+  /*
+   * `waitForURL` Y NO `toHaveURL`, Y EL MOTIVO SE MIDIÓ.
+   *
+   * Esta línea puso la suite en rojo el 09-09-2026 con `toHaveURL`. La traza
+   * de aquel fallo dice que el clic SÍ navegó: salió la petición RSC de
+   * `/projects/<id>` y contestó 200. Tardó **5018 ms**, y el presupuesto por
+   * defecto de una aserción de Playwright es 5000. La navegación no se perdió:
+   * llegó 18 ms tarde.
+   *
+   * Lo que costaba esos cinco segundos no es el producto: es que `next dev`
+   * compila la ruta la PRIMERA vez que alguien entra en ella. Medido sobre esta
+   * misma máquina ociosa: 2,27 s en frío contra 0,131–0,156 s en caliente, la
+   * misma URL. Con la máquina cargada por 163 pruebas, ese arranque cruza los
+   * cinco segundos. Por eso repetir la prueba diez veces seguidas NO reproduce
+   * nada —la primera pagó la compilación y las otras nueve reusaron el
+   * servidor— y por eso parecía inestabilidad sin causa.
+   *
+   * `toHaveURL` gasta el presupuesto de una ASERCIÓN (5 s) en algo que es una
+   * NAVEGACIÓN. `waitForURL` usa el presupuesto de navegación, que aquí no está
+   * fijado y queda acotado por el tiempo de la prueba (30 s). Un clic que de
+   * verdad no navegue sigue saliendo rojo; lo que deja de salir rojo es el
+   * compilador.
+   *
+   * Y no se sube el número a 10 s: un umbral inventado vuelve a ser una puerta
+   * de rendimiento sobre el servidor de desarrollo, que es lo que nunca quiso
+   * medir esta prueba.
+   */
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: PROYECTO })).toBeVisible();
 });
 
@@ -98,5 +125,8 @@ test("se llega y se elige sólo con el teclado", async ({ page, context }) => {
 
   // Sin ratón en ningún momento. Un buscador al que sólo se llega pulsando es un
   // buscador que la mitad de la gente no puede usar.
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+  //
+  // `waitForURL` por lo mismo que arriba: la navegación no cabe en el
+  // presupuesto de una aserción cuando `next dev` compila la ruta al entrar.
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/);
 });

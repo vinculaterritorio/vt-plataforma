@@ -211,10 +211,12 @@ test.describe('M13 — cómo se llega y qué se ve', () => {
     // A golpe de clic y no por URL: un `page.goto('/projects/<id>')` daría verde
     // aunque la pantalla fuera inalcanzable para una persona.
     await page.getByRole('link', { name: 'Proyectos', exact: true }).click();
-    await expect(page).toHaveURL(/\/projects$/);
+    // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
+    await page.waitForURL(/\/projects$/);
     await page.getByRole('link', { name: TITULO_PROYECTO }).first().click();
 
-    await expect(page).toHaveURL(new RegExp(`/projects/${proyectoId}`));
+    // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
+    await page.waitForURL(new RegExp(`/projects/${proyectoId}`));
     await expect(page.getByRole('heading', { name: 'Financiamiento', exact: true })).toBeVisible({
       timeout: 15_000,
     });
@@ -569,7 +571,8 @@ test.describe('M13 — lo que estaba abierto y se cerró el mismo día', () => {
     await expect(enlace, 'sin entrada en el menú, la pantalla no existe para una persona').toBeVisible();
 
     await enlace.click();
-    await expect(page).toHaveURL(/\/funding/);
+    // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
+    await page.waitForURL(/\/funding/);
   });
 
   test('el historial traduce los eventos de M13 en vez de enseñar su identificador', async ({

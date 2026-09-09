@@ -16,7 +16,44 @@ import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
 // Carga .env manualmente
 import { readFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
-const envPath = resolve(process.cwd(), '../../..', '.env');
+/*
+ * `__dirname` Y NO `process.cwd()`, Y LA DIFERENCIA ERA EL REPOSITORIO ENTERO.
+ *
+ * Esta línea decía `resolve(process.cwd(), '../../..', '.env')`. Arrancando la
+ * API desde `apps/api` —que es como la arranca todo el mundo y como la arranca
+ * `playwright.config.ts`— eso resuelve a `E:\Prueba\.env`: un nivel POR ENCIMA
+ * del repositorio. Medido, no deducido:
+ *
+ *     cwd      E:\Prueba\requerimientos\apps\api
+ *     buscaba  E:\Prueba\.env            (existe: false)
+ *     raíz     E:\Prueba\requerimientos\.env
+ *
+ * Dos cosas se seguían de ahí. La primera: toda la precedencia que documenta el
+ * bloque de abajo —«el .env de la raíz rellena lo ausente y lo presente-pero-
+ * vacío»— NO OCURRÍA NUNCA, porque el archivo que leía no era el de la raíz. La
+ * segunda es peor: cualquier `.env` colocado fuera del repositorio configuraba
+ * esta API en silencio, y ahí no llegan ni el control de versiones ni
+ * `scripts/check-secretos.mjs`.
+ *
+ * Es la quinta víctima de la mudanza del monorepo a la raíz (08-09-2026), del
+ * mismo tipo que las cuatro ya anotadas —el oráculo ANX-01, el contrato en
+ * `verify.sh` y `ci.yml`, y el `../../../../specs/` de las dos pruebas de
+ * contrato—: antes de mover el árbol, `apps/api` colgaba de
+ * `vinculaterritorio-repo/`, y entonces `../../..` desde el directorio actual SÍ
+ * daba la raíz. La mudanza le quitó un nivel y nadie lo notó porque el modo de
+ * fallar es no hacer nada.
+ *
+ * Con `__dirname` deja de depender de desde dónde se arranca, que es el defecto
+ * de fondo —el mismo del que ya avisa `src/env.ts`—: desde `apps/api/src`,
+ * `../../..` es la raíz del repositorio y lo es siempre. `oidc-mock.server.ts:85`
+ * ya lo hacía así.
+ *
+ * LO QUE CUESTA SI ESTUVO MAL: hoy, nada — no hay `.env` en la raíz, sólo
+ * `.env.example`, así que `existsSync` era falso antes y sigue siéndolo. Lo que
+ * cambia es el día que alguien cree ese archivo: a partir de entonces se leerá
+ * de verdad, que es lo que estos comentarios llevan diciendo desde el principio.
+ */
+const envPath = resolve(__dirname, '../../..', '.env');
 if (existsSync(envPath)) {
   try {
     const envContent = readFileSync(envPath, 'utf-8');

@@ -25,6 +25,18 @@ import path from "node:path";
  */
 export default defineConfig({
   testDir: "./e2e",
+  /**
+   * Antes de la primera prueba: que el API reconozca una sesión recién acuñada.
+   *
+   * Playwright levanta los `webServer` ANTES de los `globalSetup` —el arranque
+   * de los servidores es un plugin, y los plugins van primero—, así que cuando
+   * esto corre el par 3000/3001 ya está en pie, incluido el caso peligroso: el
+   * servidor REUTILIZADO por `reuseExistingServer`, con el entorno de quien lo
+   * arrancó y no con el de esta corrida.
+   *
+   * El motivo entero, con las trazas que lo probaron, está en el archivo.
+   */
+  globalSetup: "./e2e/arnes-listo.ts",
   testMatch: [
     "**/accesibilidad.spec.ts",
     "**/vs01-aceptacion.spec.ts",
