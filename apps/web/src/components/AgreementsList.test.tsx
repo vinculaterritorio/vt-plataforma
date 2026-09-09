@@ -467,3 +467,37 @@ describe("registrar un convenio (RF-001)", () => {
     );
   });
 });
+
+/**
+ * Los avisos de vencimiento, por sus tres lados.
+ *
+ * El del medio es el que faltaba: hasta el 08-09-2026, si la consulta de
+ * vencimientos fallaba, se guardaba una lista VACÍA y la pantalla decía —sin
+ * saberlo— que no había ningún convenio por vencer. Un fallo de red se leía como
+ * una buena noticia, que es la peor forma de equivocarse en un aviso.
+ */
+describe("AgreementsList — los vencimientos no se callan al fallar", () => {
+  it("si no se pudieron comprobar, LO DICE", async () => {
+    todos.mockResolvedValue([]);
+    porVencer.mockRejectedValue(new Error("se cayó la red"));
+    render(<AgreementsList />);
+
+    expect(
+      await screen.findByTestId("avisos-sin-comprobar"),
+      "un fallo al comprobar vencimientos se leía como «no vence ninguno»",
+    ).toBeDefined();
+  });
+
+  it("y si de verdad no vence ninguno, NO dice nada", async () => {
+    todos.mockResolvedValue([]);
+    porVencer.mockResolvedValue([]);
+    render(<AgreementsList />);
+
+    await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
+    expect(
+      screen.queryByTestId("avisos-sin-comprobar"),
+      "avisa de un fallo que no hubo",
+    ).toBeNull();
+    expect(screen.queryByTestId("avisos")).toBeNull();
+  });
+});

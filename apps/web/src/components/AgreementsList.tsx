@@ -83,7 +83,12 @@ const DETALLE_VACIO: Detalle = { partes: [], proyectos: [], documentos: [] };
 
 export function AgreementsList() {
   const [convenios, setConvenios] = useState<Agreement[]>([]);
-  const [avisos, setAvisos] = useState<Agreement[]>([]);
+  /**
+   * Convenios que requieren atención. `null` NO es lo mismo que lista vacía:
+   * vacía es «ninguno vence», `null` es «no se pudo comprobar». Confundirlos
+   * hace que un fallo de red se lea como una buena noticia.
+   */
+  const [avisos, setAvisos] = useState<Agreement[] | null>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [titulo, setTitulo] = useState('');
@@ -108,8 +113,11 @@ export function AgreementsList() {
 
   const recargar = async () => {
     setConvenios(await listAgreements());
-    // El aviso puede fallar sin que la lista deje de servir.
-    setAvisos(await listExpiring().catch(() => []));
+    // El aviso puede fallar sin que la lista deje de servir, y eso sigue
+    // siendo cierto. Lo que cambia es que el fallo se RECUERDA: antes se
+    // guardaba una lista vacía y la pantalla decía, sin saberlo, que no había
+    // ningún convenio por vencer.
+    setAvisos(await listExpiring().catch(() => null));
   };
 
   useEffect(() => {
@@ -199,7 +207,16 @@ export function AgreementsList() {
         </div>
       )}
 
-      {avisos.length > 0 && (
+      {avisos === null && (
+        // Ni alarma ni silencio: se dice que no se sabe. Un fallo al comprobar
+        // los vencimientos no puede leerse igual que «no vence ninguno».
+        <p className={styles.emptyHint} role="status" data-testid="avisos-sin-comprobar">
+          No se pudieron comprobar los convenios por vencer. Vuelve a cargar la
+          página para intentarlo de nuevo.
+        </p>
+      )}
+
+      {avisos !== null && avisos.length > 0 && (
         // «Requieren atención» y no «vencen pronto»: la consulta incluye los que
         // YA vencieron, y esos son más urgentes, no menos. Llamarlos «vencen
         // pronto» sería inexacto justo en el aviso que existe para que nadie se
