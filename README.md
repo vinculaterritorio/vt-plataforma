@@ -1,131 +1,161 @@
 # VinculaTerritorio
 
-SaaS B2B **multi-tenant** de vinculación universidad–territorio en Ñuble y Biobío.
+[![CI](https://github.com/vinculaterritorio/requerimientos/actions/workflows/ci.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/ci.yml)
+[![Tests](https://github.com/vinculaterritorio/requerimientos/actions/workflows/tests.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/tests.yml)
+[![Contraste WCAG AA](https://github.com/vinculaterritorio/requerimientos/actions/workflows/contrast.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/contrast.yml)
 
-Universidad, industria y Estado administran fondos en la región. Esta plataforma muestra **en qué necesidad territorial se trabaja, quién la sostiene y qué quedó registrado**. No es un CRUD de iniciativas ni un panel de IA de demostración.
+Plataforma **SaaS B2B multi-tenant** para vincular universidad, industria y Estado en Ñuble y Biobío: registrar necesidades territoriales, estructurarlas con asistencia de IA (siempre con una persona en el circuito) y convertirlas en desafíos auditables.
 
-**Slice vigente: VS-01** — identidad, contexto organizacional, necesidad en borrador, asistencia de IA con humano en el circuito, conversión a desafío *draft* y auditoría.
+Demo: [web-vt-5419.vercel.app](https://web-vt-5419.vercel.app)
 
-Matching, publicación al ecosistema, admisibilidad y tablero de impacto (M10) **no** están en este slice. El producto no está cerrado como SaaS productivo.
+## Contenido
 
-Preview: [web-vt-5419.vercel.app](https://web-vt-5419.vercel.app) · Snapshot operativo: [`ESTADO.md`](ESTADO.md) · Qué se construye: [`spec.md`](spec.md)
+- [Características](#características)
+- [Requisitos](#requisitos)
+- [Inicio rápido](#inicio-rápido)
+- [Variables de entorno](#variables-de-entorno)
+- [Arquitectura](#arquitectura)
+- [Estructura](#estructura)
+- [Scripts](#scripts)
+- [Documentación](#documentación)
 
-## Quién hace qué
+## Características
 
-Tres actos distintos. Destil en [`data/roles.md`](data/roles.md).
-
-| Quién | Rol de membresía | En VS-01 |
-|---|---|---|
-| Industria | `representante_empresarial` | **Registra** la necesidad de su empresa |
-| Universidad | `gestor_institucional` | **Estructura** (no origina el ingreso) |
-| Secretaría Técnica | `gestor_regional` en org `operador` | Contexto y home. Es una **función** de la organización, no un rol extra |
-
-GORE, CORFO y SERCOTEC, si entran, son **organizaciones**, no roles. Cambiar de contexto recalcula permisos ya autorizados; no otorga nuevos. El `organizationId` **jamás** viaja del cliente como autoridad.
-
-Guardar **no** es publicar. Toda pantalla que persiste algo dice quién puede verlo.
-
-## Qué hay y qué no
-
-| En VS-01 | Fuera de este slice |
+| Área | Qué incluye |
 |---|---|
-| Login con Google (OIDC + PKCE; cookie `vt_sid` HttpOnly, SameSite) | Tenant Auth0 institucional |
-| Contexto activo y RLS por organización | Compartir necesidades entre tenants |
-| Borrador de necesidad, documentos bajo RLS, IA HITL | Publicar, matching, admisibilidad |
-| Desafío *draft* y auditoría (solo IDs en `detail`) | Tablero M10 y métricas firmadas |
-| Admin de plataforma cuando aplica | Matriz de visibilidad de la Secretaría Técnica |
+| Acceso | OAuth 2.0 PKCE con Google. Sesión en cookie `vt_sid` (HttpOnly, SameSite). Los tokens no viajan al navegador. |
+| Contexto | Una persona puede tener varias membresías. Al cambiar de organización se recalculan los permisos en el servidor. |
+| Necesidades | Alta en borrador, adjuntos bajo RLS, edición. Guardar no publica. |
+| IA | Sugerencia de estructuración. El texto original y la sugerencia se distinguen. Nada se aplica sin acción explícita. |
+| Desafíos | Conversión transaccional de necesidad → desafío *draft*, con historial de auditoría. |
+| Aislamiento | PostgreSQL 18 con Row Level Security en las tablas de dominio. El `organizationId` no es autoridad del cliente. |
+| Accesibilidad | Sistema de tokens en CSS; contraste WCAG 2.2 AA comprobado en CI. |
+
+Roles de membresía: industria registra (`representante_empresarial`), universidad estructura (`gestor_institucional`), Secretaría Técnica opera como contexto (`gestor_regional`). Detalle: [`data/roles.md`](data/roles.md).
+
+Fuera del slice VS-01: matching, publicación al ecosistema, tablero de impacto (M10) y SSO institucional.
+
+## Requisitos
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop) con Compose v2 (camino recomendado), **o**
+- Node.js 22+, [pnpm 9](https://pnpm.io/) (`packageManager` del repo) y PostgreSQL 18 en el puerto `55432`
+
+## Inicio rápido
+
+```bash
+git clone https://github.com/vinculaterritorio/requerimientos.git
+cd requerimientos
+
+# Windows
+pwsh docker-setup.ps1
+
+# Linux / macOS
+bash docker-setup.sh
+```
+
+| Servicio | URL |
+|---|---|
+| Aplicación | http://localhost:3000 |
+| API (`/api/v1`) | http://localhost:3001/api/v1 |
+| Health | http://localhost:3001/api/v1/health |
+| PostgreSQL | `localhost:55432` · base `vt_dev` |
+
+```bash
+docker compose logs -f     # seguir logs
+docker compose down        # detener
+```
+
+Sin Docker: `corepack pnpm install`, configurar la base según [`docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md`](docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md) y levantar `apps/api` y `apps/web`.
+
+## Variables de entorno
+
+Compose lee `.env.docker` en la raíz (no versionar secretos). Mínimo:
+
+| Variable | Uso |
+|---|---|
+| `AUTH0_CLIENT_ID` | Client ID de Google OAuth (el prefijo `AUTH0_*` es el nombre histórico de las variables) |
+| `AUTH0_CLIENT_SECRET` | Client secret de ese cliente |
+| `GEMINI_API_KEY` | Opcional. Sin clave, la IA usa el proveedor `mock` |
+| `VT_AI_PROVIDER` | `gemini` o `mock` |
+
+Plantilla de la API: [`apps/api/.env.example`](apps/api/.env.example). Guía OAuth: [`docs/auth0-google-setup.md`](docs/auth0-google-setup.md).
+
+El redirect URI local debe coincidir con el cliente de Google: `http://localhost:3000/api/v1/auth/callback`. Next reescribe `/api/v1/*` hacia la API para que la cookie viaje en el mismo origen.
+
+## Arquitectura
 
 ```mermaid
 flowchart LR
-  Navegador --> Web["vt-web · Next.js · :3000"]
-  Web --> API["vt-api · NestJS · :3001"]
-  API --> PG[("PostgreSQL 18 · RLS FORCE")]
-  API --> IdP["Google OIDC"]
+  Browser["Navegador"] --> Web["apps/web · Next.js 16 · :3000"]
+  Web --> API["apps/api · NestJS 10 · :3001"]
+  API --> PG[("PostgreSQL 18 + RLS")]
+  API --> Google["Google OIDC"]
 ```
 
-## Arranque local
-
-Requisito: [Docker Desktop](https://www.docker.com/products/docker-desktop) con Compose v2.
-
-```bash
-pwsh docker-setup.ps1    # Windows
-# o
-bash docker-setup.sh     # Linux / macOS
-```
-
-| Superficie | Dónde |
+| Pieza | Tecnología |
 |---|---|
-| Aplicación | http://localhost:3000 |
-| API | http://localhost:3001/api/v1 |
-| Salud | http://localhost:3001/api/v1/health |
-| PostgreSQL | `localhost:55432` · base `vt_dev` |
-
-Logs: `docker compose logs -f`. Parar: `docker compose down`.
-
-Compose espera `AUTH0_CLIENT_ID` y `AUTH0_CLIENT_SECRET` (cliente OAuth de Google; el prefijo `AUTH0_*` es histórico). `GEMINI_API_KEY` es opcional: sin clave, la estructuración usa el derivador local. Plantilla de la API: [`apps/api/.env.example`](apps/api/.env.example). El callback local debe coincidir con el cliente de Google: `http://localhost:3000/api/v1/auth/callback`.
-
-Sin Docker: Node.js 22+, pnpm 9, PostgreSQL 18 en `:55432`. Luego `corepack pnpm install` y los scripts del `package.json`.
-
-## Recorrido mínimo
-
-1. http://localhost:3000 → **Ingresar con Google**.
-2. Elegir contexto. Una membresía revocada se ve y no se puede activar.
-3. Como industria: registrar en `/needs/new`. Queda en borrador, visible solo en la org.
-4. Como universidad: estructurar en `/needs/{id}`. Original y sugerencia de IA se distinguen; nada se incorpora sin acción explícita. «Aplicar» toma el texto ya editado.
-5. Convertir a desafío *draft* cuando el flujo lo permita. Cada cambio relevante deja `audit_event` sin PII en `detail`.
-
-## Stack
-
-| Capa | Tecnología |
-|---|---|
-| Web | Next.js 16, React 19, TypeScript, CSS Modules, `@vt/ui` |
-| API | NestJS 10+ |
+| Frontend | Next.js 16, React 19, TypeScript, CSS Modules, `@vt/ui` |
+| Backend | NestJS 10+ |
 | Datos | PostgreSQL 18, RLS `FORCE`, `withTenantContext` |
-| Identidad | OIDC Google, BFF, cookie opaca (tokens nunca en el navegador) |
-| IA | Gemini cuando hay clave; `mock` en tests |
-| Visual | [`packages/ui/src/styles/tokens.css`](packages/ui/src/styles/tokens.css) — contraste WCAG 2.2 AA medido (`pnpm run check:contrast`) |
-| Deploy | Vercel (frontend). Host de API y Postgres productivos: abierto |
+| Auth | OIDC (Google), BFF, cookie opaca |
+| IA | Gemini 2.5 Flash si hay clave; `mock` en tests |
+| Tokens visuales | [`packages/ui/src/styles/tokens.css`](packages/ui/src/styles/tokens.css) |
+| Hosting web | Vercel (`vercel.json`) |
 
-**No** forman parte del stack: FastAPI, Tailwind, Redis, DuckDB, S3, JWT en el cliente.
+Contrato HTTP: [`specs/001-vs01/contracts/openapi.yaml`](specs/001-vs01/contracts/openapi.yaml).
 
-Contrato HTTP: [`specs/001-vs01/contracts/openapi.yaml`](specs/001-vs01/contracts/openapi.yaml). Decisiones: [`docs/adr/`](docs/adr/). Detalle: [`STACK_TECNOLOGICO_SAAS.docx`](STACK_TECNOLOGICO_SAAS.docx).
+## Estructura
 
-## Mapa
+```
+requerimientos/
+├── apps/web              Frontend (App Router)
+├── apps/api              API REST /api/v1
+├── packages/ui           Componentes y tokens CSS
+├── packages/auth         Sesión, RequestContext, RLS
+├── packages/contracts    Tipos espejo del OpenAPI
+├── db/migrations         DDL PostgreSQL
+├── data/                 Modelo, roles, métricas, privacidad
+├── specs/001-vs01        Spec S-001…S-009 + OpenAPI
+├── docs/                 ADR, gobernanza, definición, operaciones
+├── docker-compose.yml
+├── docker-setup.ps1 / .sh
+└── package.json          pnpm + turbo
+```
 
-Código en la raíz. Definición y gobernanza en `docs/`. Navegación: [`MAPA.md`](MAPA.md).
+Índice de carpetas: [`MAPA.md`](MAPA.md). Índice de docs: [`docs/README.md`](docs/README.md).
 
-| Ruta | Qué es |
-|---|---|
-| [`apps/web`](apps/web) · [`apps/api`](apps/api) | Next.js y NestJS |
-| [`packages/ui`](packages/ui) · [`packages/auth`](packages/auth) · [`packages/contracts`](packages/contracts) | Tokens, sesión/RLS, tipos OpenAPI |
-| [`db/migrations`](db/migrations) | DDL y políticas RLS |
-| [`specs/001-vs01`](specs/001-vs01) | Spec vigente `S-001`…`S-009` y OpenAPI |
-| [`data/`](data) | Destilado: roles, modelo, métricas, privacidad |
-| [`docs/definicion/`](docs/definicion) | Baseline congelado. **Solo lectura.** |
-| [`docs/gobernanza/`](docs/gobernanza) | Proceso, gates, conciliaciones |
-| [`docs/operaciones/`](docs/operaciones) | Runbooks locales y de deploy |
-| [`CLAUDE.md`](CLAUDE.md) | Cómo se trabaja aquí |
+## Scripts
 
-Ante conflicto entre spec y baseline: manda la spec, con fila en [`docs/gobernanza/CONCILIACIONES.md`](docs/gobernanza/CONCILIACIONES.md).
-
-## Verificaciones
-
-Se ejecutan; no se declaran.
+Desde la raíz, con dependencias instaladas:
 
 ```bash
 corepack pnpm install
 corepack pnpm --dir apps/api test
-corepack pnpm --dir apps/api exec tsc --noEmit
+corepack pnpm --dir apps/web test
+corepack pnpm run typecheck
 corepack pnpm run boundaries
 corepack pnpm run check:contrast
 npx -y @apidevtools/swagger-cli@4 validate ./specs/001-vs01/contracts/openapi.yaml
 ```
 
-## Invariantes
+| Script | Efecto |
+|---|---|
+| `pnpm test` | Tests del workspace (turbo) |
+| `pnpm run typecheck` | TypeScript |
+| `pnpm run boundaries` | Fronteras de paquetes |
+| `pnpm run check:contrast` | Contraste WCAG 2.2 AA de tokens |
+| `pnpm --dir apps/web run test:e2e` | Playwright |
 
-1. `docs/definicion/` no se edita.
-2. Evidencia o silencio. Cero dato sintético. IDs `VT-*` inmutables.
-3. Multi-tenancy y RLS en toda tabla de dominio. Nada de PII en logs ni en `audit_event.detail`.
-4. Ninguna sugerencia de IA se incorpora sin acción de la persona.
-5. Las decisiones humanas no las contesta el agente.
+## Documentación
 
-No hay licencia open source publicada: es un producto institucional.
+| Documento | Para |
+|---|---|
+| [`spec.md`](spec.md) | Qué cubre VS-01 |
+| [`specs/001-vs01/spec.md`](specs/001-vs01/spec.md) | Criterios S-001…S-009 |
+| [`CLAUDE.md`](CLAUDE.md) | Convenciones de desarrollo |
+| [`docs/adr/`](docs/adr/) | Decisiones de arquitectura |
+| [`ESTADO.md`](ESTADO.md) | Snapshot de estado |
+| [`STACK_TECNOLOGICO_SAAS.docx`](STACK_TECNOLOGICO_SAAS.docx) | Stack (v1.3) |
+| [`docs/operaciones/`](docs/operaciones/) | Deploy local y producción |
+
+Este repositorio no publica licencia open source.
