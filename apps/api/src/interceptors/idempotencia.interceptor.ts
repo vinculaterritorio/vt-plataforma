@@ -225,7 +225,45 @@ export class IdempotenciaInterceptor implements NestInterceptor {
            * por donde salen todos.
            */
           concatMap(async (salida) => {
-            const res = contexto.switchToHttp().getResponse<{ statusCode: number }>();
+            const res = contexto
+              .switchToHttp()
+              .getResponse<{ statusCode: number; headersSent: boolean }>();
+
+            /*
+             * UN HANDLER QUE RESPONDE POR SU CUENTA NO DEVUELVE UN CUERPO.
+             *
+             * Con `@Res()`, NestJS no serializa nada: el handler escribe la
+             * respuesta él mismo y lo que «devuelve» es el objeto `Response` de
+             * Express. Guardarlo era doblemente malo, y el 09-09-2026 costó el
+             * API entero:
+             *
+             *   · `JSON.stringify` sobre `Response` lanza —es circular, «property
+             *     'socket' closes the circle»—, y para cuando lanza la respuesta
+             *     YA SALIÓ, así que el filtro global intentaba escribir otra vez
+             *     y Node mataba el proceso. Bastaba cambiar de organización dos
+             *     veces desde la interfaz, porque el front manda
+             *     `Idempotency-Key` en todos sus POST;
+             *   · y aunque no lanzara, lo guardado no sería la respuesta. Un
+             *     reintento con la misma clave recibiría basura en vez del
+             *     cuerpo real, que es peor que no tener idempotencia.
+             *
+             * Se comprueba `headersSent` y no «¿es serializable?» a propósito: la
+             * pregunta que importa no es de qué forma es el valor, sino QUIÉN
+             * respondió. Si respondió el handler, aquí no hay nada que repetir.
+             *
+             * SE SUELTA LA RESERVA, y hay que decir lo que eso significa: esta
+             * operación deja de ser idempotente y dos envíos de la misma clave se
+             * ejecutan dos veces. Es lo honesto — la respuesta de
+             * `contexts/actions/activate` es sobre todo una COOKIE con un sid
+             * nuevo, y la cookie no se guarda aquí: devolver el cuerpo archivado
+             * le daría al cliente un contexto para el que no tiene identificador.
+             * Reejecutar es recuperable; contestar con un sid que no viajó, no.
+             */
+            if (res.headersSent) {
+              await this.soltar(ctx, endpoint, clave);
+              return salida;
+            }
+
             await this.guardar(ctx, endpoint, clave, res.statusCode ?? 200, salida);
             return salida;
           }),

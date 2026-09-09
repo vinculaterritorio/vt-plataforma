@@ -134,6 +134,38 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const correlationId = request.correlationId || randomUUID();
 
+    /*
+     * SI LA RESPUESTA YA SALIO, ESCRIBIR OTRA VEZ MATA EL PROCESO.
+     *
+     * Anadido el 09-09-2026 tras tumbar el API usandolo. `response.json()` sobre
+     * una respuesta ya enviada lanza `ERR_HTTP_HEADERS_SENT` DESDE DENTRO del
+     * filtro, y un throw aqui no lo recoge nadie: Node se lleva el proceso
+     * entero, con todas las peticiones en vuelo de todos los demas. Medido:
+     * cambiar de organizacion por segunda vez desde la interfaz bastaba
+     * (`idempotencia-respuesta-propia.test.ts` reproduce la cadena completa).
+     *
+     * Que un error llegue tarde -despues de que el handler haya respondido- es
+     * raro pero legitimo: pasa con `@Res()`, con streams y con cualquier trabajo
+     * posterior al envio. Lo que no puede pasar es que el precio sea el
+     * servidor. Aqui la peticion ya tiene su respuesta; lo unico que queda por
+     * hacer es DEJAR CONSTANCIA, que si no el fallo desaparece sin rastro.
+     *
+     * No se intenta cambiar el estado: los encabezados ya viajaron y `status()`
+     * sobre una respuesta enviada no llega a ningun sitio. Mentiria el log sin
+     * cambiar nada en el cable.
+     */
+    if (response.headersSent) {
+      console.error(
+        `[error-tras-responder] status-pretendido=${status} code=${code} ` +
+          `correlationId=${correlationId} mensaje=${exception?.message ?? exception}`,
+      );
+      // `writableEnded` y no `headersSent`: si el cuerpo se quedo a medias hay
+      // que cerrarlo o el cliente espera hasta el timeout, pero cerrar dos veces
+      // vuelve a lanzar y estariamos en el mismo sitio.
+      if (!response.writableEnded) response.end();
+      return;
+    }
+
     response.status(status).json({
       error: {
         code,
