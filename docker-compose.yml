@@ -1,18 +1,20 @@
 services:
   # PostgreSQL 18 — Base de datos local
   postgres:
-    image: postgres:18-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
     container_name: vt_postgres
     environment:
       # Nombres VT_LOCAL_* a propósito: el .env raíz de Vercel/Supabase define
       # POSTGRES_PASSWORD / POSTGRES_DB de producción y no deben interpolarse aquí.
       POSTGRES_DB: ${VT_LOCAL_DB_NAME:-vt_dev}
-      POSTGRES_USER: ${VT_LOCAL_DB_USER:-vt_migrator}
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${VT_LOCAL_DB_PASSWORD:-vt_password_dev}
-      POSTGRES_INITDB_ARGS: "--auth=trust"
+      POSTGRES_INITDB_ARGS: "--auth=scram-sha-256"
       PGDATA: /var/lib/postgresql/18/docker
     ports:
-      - "${POSTGRES_PORT:-55432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./vinculaterritorio-repo/db:/opt/vt-db:ro

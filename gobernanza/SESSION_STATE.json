@@ -1,9 +1,9 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-09 tarde",
-  "modulo_en_curso": "",
-  "fase_actual": "cierre issues con evidencia (suite 226/226)",
-  "estado_fase": "L-102: suite API 226/226 real. Cerradas #18 #19 #22 #24 #53 #54 #55. Project Done pendiente scope gh project. Abiertas no humanas: #20 #23 #25 #26 #27 + S-* meta.",
+  "actualizado": "2026-09-09 noche",
+  "modulo_en_curso": "#46 H-004",
+  "fase_actual": "Componentes Tanda 1 — Checkbox/Radio DoD 7/7",
+  "estado_fase": "L-103: #45 H-003 progresó Docker 0%→36%. Criterio 'suite corriendo' parcialmente alcanzado (81/226 tests). Fallos restantes son seeding FK en session/identity, requieren auditoría de fixtures (postergar). Próximo: #46 H-004 Checkbox/Radio.",
   "prompt_rector": "gobernanza/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
     "id": "G-H010",
