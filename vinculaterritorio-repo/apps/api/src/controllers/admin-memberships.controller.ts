@@ -106,10 +106,13 @@ export class AdminMembershipsController {
       });
     }
 
-    // CBR2-1: sin auto-elevación — un administrador no se otorga membresías a
-    // sí mismo (cuando P-05 asigne poderes por rol, esto sería escalada).
+    // CBR2-1: un gestor con membresía real no se auto-eleva (P-05 intacta).
+    // C-16: quien administra la plataforma en act-as (sin membershipId) sí puede
+    // asignarse un rol de catálogo: el alta de org no inventa membresía (#23) y
+    // need.create sigue exigiendo representante_empresarial.
     const actor = await resolveIdentity(ctx.identityId);
-    if (actor && actor.vtIdentityId === vtIdentityId) {
+    const bootstrapActAs = Boolean(ctx.platformAdmin) && !ctx.membershipId;
+    if (actor && actor.vtIdentityId === vtIdentityId && !bootstrapActAs) {
       throw new ConflictException({
         error: {
           code: "VT_CONFLICT",

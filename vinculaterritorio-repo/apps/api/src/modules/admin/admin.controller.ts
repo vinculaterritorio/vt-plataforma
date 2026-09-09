@@ -72,21 +72,11 @@ export class AdminController {
     @Query("region") region?: string,
     @Req() req?: Request,
   ): Promise<PaginatedOrgResponse> {
-    const ctx = requireCtx(req!);
+    requireCtx(req!);
     const validSkip = Math.max(0, skip);
     const validTake = Math.max(1, Math.min(take, 100));
 
-    return withTx(async (tx) => {
-      try {
-        await registrarEvento(tx, ctx, {
-          eventType: "AdminOrganizationsListed",
-          detail: { skip: String(validSkip), take: String(validTake) },
-        });
-      } catch {
-        /* listado no se bloquea si el append de auditoría falla */
-      }
-      return listarOrganizaciones(tx, validSkip, validTake, region);
-    });
+    return withTx((tx) => listarOrganizaciones(tx, validSkip, validTake, region));
   }
 
   @Post("organizations")
@@ -132,9 +122,11 @@ export class AdminController {
     return withTx(async (tx) => {
       try {
         const org = await obtenerOrganizacion(tx, orgId);
-        await registrarEvento(tx, ctx, {
+        await registrarEvento(tx, { ...ctx, organizationId: org.id }, {
           eventType: "OrganizationViewed",
-          detail: { organizationId: orgId },
+          subjectType: "organization",
+          subjectId: org.id,
+          detail: { organizationId: org.id },
         });
         return org;
       } catch (err) {
@@ -155,9 +147,11 @@ export class AdminController {
     return withTx(async (tx) => {
       try {
         const org = await actualizarOrganizacion(tx, orgId, input);
-        await registrarEvento(tx, ctx, {
+        await registrarEvento(tx, { ...ctx, organizationId: org.id }, {
           eventType: "OrganizationUpdated",
-          detail: { organizationId: orgId },
+          subjectType: "organization",
+          subjectId: org.id,
+          detail: { organizationId: org.id },
         });
         return org;
       } catch (err) {

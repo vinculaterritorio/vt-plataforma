@@ -6,12 +6,14 @@
   box-sizing: border-box;
 }
 
-* {
-  margin: 0;
-  padding: 0;
-}
-
 a {
   text-decoration: none;
   transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }

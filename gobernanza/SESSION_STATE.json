@@ -1,9 +1,9 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-09 (L-092: #22 H-01 + #24 H-03 + #20 C-04 CLOSED; #55 H-010 + #54 H-009 comentados; 220/220 API verde)",
-  "modulo_en_curso": "#23 H-02 (Agy WIP: dos @Controller admin; take default 20)",
-  "fase_actual": "corrección de hallazgos abiertos + CI workflows en raíz",
-  "estado_fase": "API 220/220 ✅ · Workflows CI en .github/ ✅ · Hallazgos H-009/H-010 cerrados ✅ · Siguiente: #23 controller consolidation + PATCH audit",
+  "actualizado": "2026-09-09 (L-094: /admin alinea shell+formulario al handoff; HAR confirma API viva)",
+  "modulo_en_curso": "",
+  "fase_actual": "flujo vivo local (Google JIT → reclamo C-16 → org empresa → membresía → need)",
+  "estado_fase": "API de /admin viva. Diseño de plataforma reescrito (grid 220px, form 44ch). Siguiente usable: recarga dura de /admin y alta de empresa Ñuble.",
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md + gobernanza/PROMPT_ANTIGRAVITY.md",
   "gate_anterior": {
     "id": "G-H010",
@@ -37,22 +37,18 @@
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432 (project worktree plataforma-mejora-y-auditoria); no interpolar POSTGRES_* de Vercel",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
-  "hallazgos_cerrados_sesion": [
-    "H-03: suite API 220/220 ✅",
-    "H-010/#55: API isolation verde 34/34 ✅",
-    "H-009/#54: context activation 200 OK ✅",
-    "PATCH desafío audit_event: ChallengeUpdated verificado ✅"
-  ],
   "hallazgos_abiertos": [
-    "E2E-F1: no hay MCP de navegador; Google no se clicó (limitación técnica)",
-    "axe del modal contexto y del stepper no ejecutado (test faltante)",
-    "P-05: visibilidad Secretaría Técnica / X-01 (bloqueado decisión)",
-    "P-26: GORE/CORFO/SERCOTEC (alta manual; no seed; bloqueado)",
-    "P-27: proveedor/tier Gemini para datos reales (bloqueado costo)",
-    "R1b-F1: universidad no ve needs de empresa (working as designed)",
-    "C-17: snapshot operacional PROPUESTA (feature futura)",
-    "#23: dos @Controller(admin) — feedback enviado a Agy (consolidation recommendation)",
-    "compose desde F:\\Code\\VT no puede recrear vt_postgres (nombre tomado proyecto)"
+    "H-03: suite API 223/223 (L-093); el 250/250 de L-039-H03 y L-092 sigue siendo doble conteo de spec-acceptance",
+    "E2E-F1: no hay MCP de navegador; /admin con sesión no se midió en píxeles esta franja",
+    "axe del modal contexto y del stepper no ejecutado",
+    "landing `/` sigue con rgba/gradientes (fuera de WIP C-16)",
+    "P-05: visibilidad Secretaría Técnica / X-01",
+    "P-26: GORE/CORFO/SERCOTEC (alta manual; no seed)",
+    "P-27: proveedor/tier Gemini para datos reales",
+    "R1b-F1: universidad no ve needs de empresa (RLS; no se inventa sharing)",
+    "C-17: snapshot operacional PROPUESTA; no es M10",
+    "#23: dos @Controller(admin); take default 20",
+    "compose desde F:\\Code\\VT no puede recrear vt_postgres (nombre tomado por otro project)"
   ],
   "bloqueos": [
     "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",

@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Alert } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
+import { canManageMemberships } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import {
   listMemberships,
@@ -129,18 +130,16 @@ export default function AdminMembershipsPage() {
     );
   }
 
-  // Verificar permisos
-  const canManageMemberships = ['gestor_institucional', 'gestor_regional'].includes(
-    org.role || '',
-  );
+  const allowed = canManageMemberships(org.role || undefined, session?.platformAdmin);
 
-  if (!canManageMemberships) {
+  if (!allowed) {
     return (
       <div className={styles.page}>
         <h1 className={styles.title}>Acceso denegado</h1>
         <p className={styles.subtitle}>
-          Solo gestor_institucional o gestor_regional pueden administrar
-          membresías.
+          Solo quien administra la organización (gestor institucional o regional)
+          o quien administra la plataforma en act-as puede asignar membresías.
+          Actuar no inventa un rol. Guardar no publica.
         </p>
       </div>
     );
@@ -152,8 +151,10 @@ export default function AdminMembershipsPage() {
         <p className={styles.breadcrumb}>{org.organizationName} · Membresías</p>
         <h1 className={styles.title}>Administración de membresías</h1>
         <p className={pageStyles.subtitle}>
-          Asigna roles (gestor_institucional, gestor_regional, representante_empresarial) y
-          revoca o reactiva membresías según sea necesario. Guardar no publica nada.
+          Asigna un rol del catálogo (gestor institucional, gestor regional o
+          representante empresarial). Revocar o reactivar no publica nada. Si
+          te asignaste un rol en act-as, después elige contexto: actuar no finge
+          representante y no permite registrar necesidades.
         </p>
       </div>
 

@@ -46,7 +46,11 @@ if (Test-Path ".env.docker") {
 
 Write-Host ""
 Write-Host "Levantando contenedores..." -ForegroundColor Cyan
-docker compose up -d
+if (Test-Path ".env.docker") {
+  docker compose --env-file .env.docker up -d
+} else {
+  docker compose up -d
+}
 if ($LASTEXITCODE -ne 0) {
   Write-Host "[ERROR] No se pudieron levantar los contenedores. Verifica Docker Desktop en ejecucion." -ForegroundColor Red
   exit 1

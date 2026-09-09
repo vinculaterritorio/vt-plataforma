@@ -13,9 +13,7 @@ import {
   listOrganizations,
   type PlatformOrganization,
 } from '@/services/platform';
-import styles from '../needs/page.module.css';
-import listStyles from '@/components/NeedsList.module.css';
-import formStyles from '../needs/[id]/page.module.css';
+import styles from './page.module.css';
 
 export default function PlatformAdminPage() {
   const { session, loading, actAsOrganization } = useSession();
@@ -54,9 +52,12 @@ export default function PlatformAdminPage() {
     return (
       <div className={styles.page}>
         <h1 className={styles.title}>Plataforma</h1>
-        <p className={styles.subtitle}>
+        <p className={styles.caption}>
           Esta pantalla es de quien administra la plataforma. Si el puesto está
-          libre, reclámalo desde Inicio.
+          libre, reclámalo en Elegir contexto.
+        </p>
+        <p className={styles.links}>
+          <Link href="/contexto">Ir a elegir contexto</Link>
         </p>
       </div>
     );
@@ -65,168 +66,185 @@ export default function PlatformAdminPage() {
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <h1 className={styles.title}>Plataforma</h1>
-        <p className={formStyles.caption}>
+        <p className={styles.breadcrumb}>Plataforma</p>
+        <h1 className={styles.title}>Organizaciones</h1>
+        <p className={styles.caption}>
           Capacidad de operación del SaaS, no un cuarto rol territorial. Actuar
-          en una organización no inventa membresía. El alta de tenant no siembra
-          GORE, CORFO ni SERCOTEC. Guardar no publica.
+          no inventa membresía. El alta no siembra GORE, CORFO ni SERCOTEC.
+          Guardar no publica.
         </p>
       </div>
 
-      <p className={styles.subtitle}>
-        <Link href="/admin/users">Ir al mantenedor de personas</Link>
+      <p className={styles.links}>
+        <Link href="/admin/users">Personas</Link>
+        {session.actingOrganization ? (
+          <Link href="/admin/memberships">
+            Membresías de {session.actingOrganization.organizationName}
+          </Link>
+        ) : null}
       </p>
 
-      {error && (
-        <div className={listStyles.error} role="alert">
+      {error ? (
+        <div className={styles.error} role="alert">
           {error}
         </div>
-      )}
-      {notice && (
-        <p className={formStyles.notice} role="status">
+      ) : null}
+      {notice ? (
+        <p className={styles.notice} role="status">
           {notice}
-        </p>
-      )}
-
-      <form
-        className={formStyles.form}
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setCreating(true);
-          setError(null);
-          setNotice(null);
-          try {
-            await createOrganization({
-              name,
-              kind,
-              abbreviation: abbreviation.trim().toUpperCase(),
-              region,
-              description: description.trim() || undefined,
-            });
-            const listed = await reloadOrgs();
-            setName('');
-            setAbbreviation('');
-            setRegion('');
-            setDescription('');
-            setNotice(
-              `${listed.organizations.find((o) => o.name === name)?.name ?? 'La organización'} quedó dada de alta. Actúa en ella y asigna membresías. No se publica nada.`,
-            );
-          } catch (err) {
-            setError(
-              err instanceof Error
-                ? err.message
-                : 'No se pudo dar de alta la organización.',
-            );
-          } finally {
-            setCreating(false);
-          }
-        }}
-      >
-        <Input
-          id="org-name"
-          label="Nombre legal"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={255}
-          required
-        />
-        <Select
-          id="org-kind"
-          label="Tipo"
-          value={kind}
-          onChange={(e) =>
-            setKind(e.target.value as 'universidad' | 'empresa' | 'estado' | 'operador')
-          }
-          options={[
-            { value: 'universidad', label: 'Universidad' },
-            { value: 'empresa', label: 'Empresa' },
-            { value: 'estado', label: 'Estado' },
-            { value: 'operador', label: 'Operador' },
-          ]}
-        />
-        <Input
-          id="org-abbreviation"
-          label="Abreviatura"
-          value={abbreviation}
-          onChange={(e) => setAbbreviation(e.target.value.toUpperCase())}
-          maxLength={4}
-          required
-        />
-        <Input
-          id="org-region"
-          label="Región de operación"
-          value={region}
-          onChange={(e) => setRegion(e.target.value)}
-          required
-        />
-        <Input
-          id="org-description"
-          label="Descripción (opcional)"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          maxLength={1000}
-        />
-        <div className={formStyles.actions}>
-          <Button type="submit" loading={creating}>
-            Dar de alta organización
-          </Button>
-        </div>
-      </form>
-
-      {orgs.length === 0 ? (
-        <p className={styles.subtitle}>
-          No hay organizaciones. Da de alta la primera para poder actuar en un
-          tenant.
         </p>
       ) : null}
 
-      <div className={listStyles.list}>
-        <table className={listStyles.table}>
-          <thead>
-            <tr>
-              <th scope="col">Organización</th>
-              <th scope="col">Tipo</th>
-              <th scope="col">Abreviatura</th>
-              <th scope="col">Región</th>
-              <th scope="col">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orgs.map((o) => (
-              <tr key={o.id}>
-                <td data-label="Organización">{o.name}</td>
-                <td data-label="Tipo">{o.kind}</td>
-                <td data-label="Abreviatura">{o.abbreviation || '—'}</td>
-                <td data-label="Región">{o.region || '—'}</td>
-                <td data-label="Acción">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="compact"
-                    loading={busy === o.id}
-                    onClick={async () => {
-                      setBusy(o.id);
-                      setError(null);
-                      try {
-                        await actAsOrganization(o.id);
-                      } catch (err) {
-                        setError(
-                          err instanceof Error
-                            ? err.message
-                            : 'No se pudo actuar en esa organización.',
-                        );
-                      } finally {
-                        setBusy(null);
-                      }
-                    }}
-                  >
-                    Actuar aquí
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className={styles.split}>
+        <section className={styles.panel} aria-labelledby="alta-org">
+          <h2 id="alta-org" className={styles.panelTitle}>
+            Dar de alta
+          </h2>
+          <form
+            className={styles.form}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setCreating(true);
+              setError(null);
+              setNotice(null);
+              try {
+                await createOrganization({
+                  name,
+                  kind,
+                  abbreviation: abbreviation.trim().toUpperCase(),
+                  region,
+                  description: description.trim() || undefined,
+                });
+                const listed = await reloadOrgs();
+                setName('');
+                setAbbreviation('');
+                setRegion('');
+                setDescription('');
+                setNotice(
+                  `${listed.organizations.find((o) => o.name === name)?.name ?? 'La organización'} quedó dada de alta. Actúa en ella, asígnate una membresía y luego elige contexto. Actuar no inventa un rol. No se publica nada.`,
+                );
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : 'No se pudo dar de alta la organización.',
+                );
+              } finally {
+                setCreating(false);
+              }
+            }}
+          >
+            <Input
+              id="org-name"
+              label="Nombre legal"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={255}
+              required
+            />
+            <Select
+              id="org-kind"
+              label="Tipo"
+              value={kind}
+              onChange={(e) =>
+                setKind(e.target.value as 'universidad' | 'empresa' | 'estado' | 'operador')
+              }
+              options={[
+                { value: 'universidad', label: 'Universidad' },
+                { value: 'empresa', label: 'Empresa' },
+                { value: 'estado', label: 'Estado' },
+                { value: 'operador', label: 'Operador' },
+              ]}
+            />
+            <Input
+              id="org-abbreviation"
+              label="Abreviatura"
+              value={abbreviation}
+              onChange={(e) => setAbbreviation(e.target.value.toUpperCase())}
+              maxLength={4}
+              required
+            />
+            <Input
+              id="org-region"
+              label="Región de operación"
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              required
+            />
+            <Input
+              id="org-description"
+              label="Descripción (opcional)"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              maxLength={1000}
+            />
+            <div className={styles.actions}>
+              <Button type="submit" loading={creating}>
+                Dar de alta organización
+              </Button>
+            </div>
+          </form>
+        </section>
+
+        <section aria-labelledby="lista-org">
+          <h2 id="lista-org" className={styles.panelTitle}>
+            Tenants
+          </h2>
+          {orgs.length === 0 ? (
+            <p className={styles.empty}>
+              No hay organizaciones. Da de alta la primera para poder actuar en un
+              tenant.
+            </p>
+          ) : (
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Organización</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Abreviatura</th>
+                    <th scope="col">Región</th>
+                    <th scope="col">Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orgs.map((o) => (
+                    <tr key={o.id}>
+                      <td data-label="Organización">{o.name}</td>
+                      <td data-label="Tipo">{o.kind}</td>
+                      <td data-label="Abreviatura">{o.abbreviation || '—'}</td>
+                      <td data-label="Región">{o.region || '—'}</td>
+                      <td data-label="Acción">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          loading={busy === o.id}
+                          onClick={async () => {
+                            setBusy(o.id);
+                            setError(null);
+                            try {
+                              await actAsOrganization(o.id);
+                            } catch (err) {
+                              setError(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'No se pudo actuar en esa organización.',
+                              );
+                            } finally {
+                              setBusy(null);
+                            }
+                          }}
+                        >
+                          Actuar aquí
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

@@ -64,6 +64,11 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const wrapperClasses = [
       styles.wrapper,
       sizeClass,
+      variantClass,
+      loading ? styles.loading : "",
+      error ? styles.error : "",
+      readOnly ? styles.readonly : "",
+      disabled ? styles.disabled : "",
     ]
       .filter(Boolean)
       .join(" ");

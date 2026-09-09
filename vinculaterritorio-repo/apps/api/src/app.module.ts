@@ -103,6 +103,24 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const correlationId = request.correlationId || randomUUID();
 
+    // El callback OIDC es navegación del browser (Accept: text/html). Un JSON 403
+    // deja la pantalla en crudo. Los tests de API piden */* y siguen recibiendo envelope.
+    const accept = String(request.headers?.accept ?? "");
+    const ruta = String(request.originalUrl ?? request.url ?? "");
+    const esNavegador = accept.includes("text/html");
+    const esRetornoOidc = ruta.includes("/auth/callback") || ruta.includes("/auth/login");
+    if (esNavegador && esRetornoOidc && status >= 400) {
+      const appBase = (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+      const reason =
+        status === 403 || code === "VT_AUTH_FORBIDDEN"
+          ? "VT_AUTH_NO_MEMBERSHIP"
+          : status === 401
+            ? "VT_AUTH_STATE_INVALID"
+            : "VT_AUTH_PROVIDER_ERROR";
+      response.redirect(302, `${appBase}/login?reason=${encodeURIComponent(reason)}`);
+      return;
+    }
+
     response.status(status).json({
       error: {
         code,

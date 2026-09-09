@@ -4,6 +4,8 @@
 
 import type { Metadata, Viewport } from 'next';
 import { SessionProvider } from '@/contexts/SessionContext';
+import { UnregisterStaleWorkers } from '@/components/UnregisterStaleWorkers';
+import { APPEARANCE_BOOT_SCRIPT, AppearanceProvider } from '@vt/ui';
 import '@vt/ui/styles/tokens.css';
 import '@/styles/fonts.css';
 import '@/styles/globals.css';
@@ -34,9 +36,13 @@ export default function RootLayout({
       <head>
         <meta charSet="utf-8" />
         <link rel="icon" href="/favicon.ico" />
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
       </head>
       <body>
-        <SessionProvider>{children}</SessionProvider>
+        <AppearanceProvider>
+          <UnregisterStaleWorkers />
+          <SessionProvider>{children}</SessionProvider>
+        </AppearanceProvider>
       </body>
     </html>
   );

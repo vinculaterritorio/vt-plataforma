@@ -49,6 +49,11 @@ const MOTIVOS: Record<string, { titulo: string; mensaje: string }> = {
     mensaje:
       'Tu cuenta es válida, pero nadie te ha dado acceso aún. Pídeselo a quien administra tu institución.',
   },
+  VT_AUTH_FORBIDDEN: {
+    titulo: 'Todavía no perteneces a ninguna organización',
+    mensaje:
+      'Tu cuenta es válida, pero nadie te ha dado acceso aún. Pídeselo a quien administra tu institución.',
+  },
 };
 
 /** Sólo rutas internas: un parámetro de la URL no es autoridad de nada. */
@@ -59,10 +64,7 @@ function rutaInterna(destino: string | undefined): string | null {
 }
 
 function rutaDeAcceso(destino: string | null): string {
-  const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();
-  const base = apiBase
-    ? `${apiBase.replace(/\/+$/, '').replace(/\/api\/v1$/, '')}/api/v1/auth/login`
-    : '/api/v1/auth/login';
+  const base = '/api/v1/auth/login';
   return destino ? `${base}?redirect_to=${encodeURIComponent(destino)}` : base;
 }
 
@@ -76,26 +78,12 @@ interface EntradaDesarrollo {
 interface EstadoAcceso {
   disponible: boolean;
   desarrollo: EntradaDesarrollo[];
-}
-
-function oidcListoEnEsteProceso(): boolean {
-  const id = process.env.AUTH0_CLIENT_ID?.trim() ?? '';
-  const secreto = process.env.AUTH0_CLIENT_SECRET?.trim() ?? '';
-  const dominio = process.env.AUTH0_DOMAIN?.trim() ?? '';
-  if (!id || !secreto || !dominio) return false;
-  if (id === 'vt-local-dev') return false;
-  if (dominio.includes('localhost') || dominio.includes('127.0.0.1')) return false;
-  return true;
+  falloComprobacion: boolean;
 }
 
 async function estadoDeAcceso(): Promise<EstadoAcceso> {
-  // El BFF de acceso vive en este mismo origen cuando las credenciales están
-  // en el proceso (Vercel). No se pregunta a /auth/status: ese endpoint exige
-  // sesión y un 401 se leía como «acceso no habilitado».
-  if (oidcListoEnEsteProceso()) {
-    return { disponible: true, desarrollo: [] };
-  }
-
+  // La disponibilidad la dice Nest (Google vs mock), no un IdP copiado en Next.
+  // Un ECONNREFUSED no significa «IdP no configurado»: es la API caída un momento.
   try {
     const cabeceras = await headers();
     const host = cabeceras.get('host');
@@ -105,14 +93,15 @@ async function estadoDeAcceso(): Promise<EstadoAcceso> {
     const respuesta = await fetch(`${base}/api/v1/auth/providers`, {
       cache: 'no-store',
     });
-    if (!respuesta.ok) return { disponible: false, desarrollo: [] };
+    if (!respuesta.ok) return { disponible: false, desarrollo: [], falloComprobacion: true };
     const estado = (await respuesta.json()) as Partial<EstadoAcceso> & { mode?: string };
     return {
       disponible: estado.disponible === true || estado.mode === 'google',
       desarrollo: estado.desarrollo ?? [],
+      falloComprobacion: false,
     };
   } catch {
-    return { disponible: false, desarrollo: [] };
+    return { disponible: false, desarrollo: [], falloComprobacion: true };
   }
 }
 
@@ -129,21 +118,37 @@ export default async function LoginPage({
 
   const destino = rutaInterna(leer('redirect_to'));
   const motivo = leer('reason');
-  const { disponible, desarrollo } = await estadoDeAcceso();
+  const { disponible, desarrollo, falloComprobacion } = await estadoDeAcceso();
 
-  if (disponible && !motivo) {
+  if (disponible && !motivo && !falloComprobacion) {
     // El caso normal: nada que decir, se entra.
     redirect(rutaDeAcceso(destino));
   }
 
   const aviso = motivo ? MOTIVOS[motivo] : undefined;
+  const mostrarEntrar = Boolean(motivo) || falloComprobacion || disponible;
 
   return (
     <main className={styles.pagina}>
       <div className={styles.tarjeta}>
         <span className={styles.marca}>VinculaTerritorio</span>
 
-        {!disponible ? (
+        {aviso ? (
+          <>
+            <h1 className={styles.titulo}>{aviso.titulo}</h1>
+            <p className={styles.aviso} role="alert">
+              {aviso.mensaje}
+            </p>
+          </>
+        ) : falloComprobacion ? (
+          <>
+            <h1 className={styles.titulo}>No pudimos comprobar el acceso</h1>
+            <p className={styles.aviso} role="alert">
+              El servicio no respondió. Vuelve a intentarlo; si sigue igual, avisa a quien
+              administra la plataforma.
+            </p>
+          </>
+        ) : !disponible ? (
           <>
             <h1 className={styles.titulo}>El acceso todavía no está habilitado</h1>
             <p className={styles.aviso} role="alert">
@@ -153,14 +158,17 @@ export default async function LoginPage({
           </>
         ) : (
           <>
-            <h1 className={styles.titulo}>{aviso?.titulo ?? 'Vuelve a entrar'}</h1>
+            <h1 className={styles.titulo}>Vuelve a entrar</h1>
             <p className={styles.aviso} role="alert">
-              {aviso?.mensaje ?? 'Necesitamos que inicies sesión de nuevo para continuar.'}
+              Necesitamos que inicies sesión de nuevo para continuar.
             </p>
-            <a href={rutaDeAcceso(destino)} className={styles.boton}>
-              Entrar
-            </a>
           </>
+        )}
+
+        {mostrarEntrar && (
+          <a href={rutaDeAcceso(destino)} className={styles.boton}>
+            Entrar
+          </a>
         )}
 
         {desarrollo.length > 0 && (

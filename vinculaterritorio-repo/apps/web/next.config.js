@@ -19,14 +19,15 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/mi-trabajo', destination: '/needs', permanent: false },
-      { source: '/memberships', destination: '/', permanent: false },
+      { source: '/memberships', destination: '/admin/memberships', permanent: false },
     ];
   },
 
   /**
    * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en
-   * el mismo origen que la aplicación. Con la API en otro host, se reescribe aquí.
-   * Sin API_ORIGIN no hay reescritura y /api/v1 lo sirve quien esté delante.
+   * el mismo origen que la aplicación. Con la API en otro host, se reescribe aquí
+   * hacia API_ORIGIN (en Docker: http://api:3001). No uses NEXT_PUBLIC_* hacia
+   * localhost:3001: el navegador vería otro origen y no guardaría vt_sid en :3000.
    */
   async rewrites() {
     const fromPublic = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();

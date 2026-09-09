@@ -1,95 +1,30 @@
 /**
- * Home page — Mi trabajo (S-004)
- * Lists draft needs; shows CTA to create or continue
- * Protected by SessionGuard in (protected) layout
+ * Home page — Mi trabajo (S-004).
+ *
+ * La ruta `/` la gana `app/page.tsx` (landing pública). Este archivo queda como
+ * implementación de «mi trabajo» si esa colisión se resuelve; el flujo vivo
+ * post-login usa `/contexto` (reclamo C-16) y `/needs`.
  */
 
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@vt/ui';
 import { NeedsList } from '@/components/NeedsList';
+import { ClaimPlatformBlock } from '@/components/ClaimPlatformBlock';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
-import { claimPlatform, getPlatformStatus } from '@/services/platform';
 import styles from './page.module.css';
 
 export default function HomePage() {
-  const { session, refreshSession } = useSession();
-  const [canClaim, setCanClaim] = useState(false);
-  const [claiming, setClaiming] = useState(false);
-  const [claimError, setClaimError] = useState<string | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!session || session.platformAdmin) {
-      setCanClaim(false);
-      setStatusError(null);
-      return;
-    }
-    getPlatformStatus()
-      .then((s) => {
-        setCanClaim(!s.claimed);
-        setStatusError(null);
-      })
-      .catch(() => {
-        setCanClaim(false);
-        setStatusError(
-          'No se pudo comprobar si el puesto de administración está libre. Recarga la página.',
-        );
-      });
-  }, [session]);
-
-  async function onClaim() {
-    setClaiming(true);
-    setClaimError(null);
-    try {
-      await claimPlatform();
-      await refreshSession();
-    } catch (err) {
-      setClaimError(
-        err instanceof Error ? err.message : 'No se pudo reclamar el puesto.',
-      );
-    } finally {
-      setClaiming(false);
-    }
-  }
+  const { session } = useSession();
 
   if (!session) {
-    return null; // SessionGuard will redirect if not authenticated
+    return null;
   }
 
   const ctx = workingOrganization(session);
-  const claimBlock = (canClaim || statusError || claimError) && (
-    <div className={styles.actions}>
-      {canClaim && (
-        <p className={styles.subtitle}>
-          Nadie administra la plataforma todavía. Si eres quien la opera,
-          reclama el puesto: verás Personas y Plataforma. Las cifras de
-          operación aparecen cuando hay una organización de trabajo.
-        </p>
-      )}
-      {statusError && (
-        <p className={styles.error} role="alert">
-          {statusError}
-        </p>
-      )}
-      {claimError && (
-        <p className={styles.error} role="alert">
-          {claimError}
-        </p>
-      )}
-      {canClaim && (
-        <Button type="button" loading={claiming} onClick={onClaim}>
-          Reclamar administración de la plataforma
-        </Button>
-      )}
-    </div>
-  );
 
-  // CU-2: sin contexto no se ofrecen acciones que van a fallar — se guía.
   if (!ctx) {
     return (
       <div className={styles.page}>
@@ -97,8 +32,8 @@ export default function HomePage() {
           <h1 className={styles.title}>Mi trabajo</h1>
           <p className={styles.subtitle}>
             {session.platformAdmin
-              ? 'Elige una organización con «Elegir contexto». Actuar no inventa un rol de membresía.'
-              : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, un gestor debe asignarte una membresía.'}
+              ? 'Elige una organización con «Elegir contexto» o actúa desde Plataforma. Actuar no inventa un rol de membresía.'
+              : 'Para comenzar, elige un contexto. Si acabas de ingresar y no ves organizaciones, reclama el puesto si está libre o pídele una membresía a quien administra.'}
           </p>
         </div>
         <section className={styles.emptyState} aria-live="polite" aria-label="Sin contexto activo">
@@ -115,7 +50,7 @@ export default function HomePage() {
             Guardar no publica. Verás solo datos de la organización que elijas.
           </p>
         </section>
-        {claimBlock}
+        <ClaimPlatformBlock />
       </div>
     );
   }
@@ -137,7 +72,7 @@ export default function HomePage() {
         <p className={styles.subtitle}>{subtitle}</p>
       </div>
 
-      {claimBlock}
+      <ClaimPlatformBlock />
 
       {registra && (
         <div className={styles.actions}>

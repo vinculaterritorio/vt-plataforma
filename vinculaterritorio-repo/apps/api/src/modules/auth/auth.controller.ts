@@ -311,11 +311,16 @@ export class AuthController {
         path: "/api/v1/auth",
       });
 
-      const appBase = process.env.APP_BASE_URL || "http://localhost:3000";
-      const target = pkceData.redirectTo
-        ? new URL(pkceData.redirectTo, appBase).toString()
-        : `${appBase}/`;
-      return res.redirect(target);
+      const appBase = (process.env.APP_BASE_URL || "http://localhost:3000").replace(
+        /\/+$/,
+        "",
+      );
+      // JIT no otorga membresía (C-16). La landing pública en `/` salta el reclamo.
+      const path =
+        !pkceData.redirectTo || pkceData.redirectTo === "/"
+          ? "/contexto"
+          : pkceData.redirectTo;
+      return res.redirect(new URL(path, appBase).toString());
     } catch (error) {
       console.error("Callback error:", error instanceof Error ? error.message : "unknown");
       if (error instanceof HttpException) {

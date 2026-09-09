@@ -99,8 +99,17 @@ export async function activateContext(
   });
 }
 
-/** Tenant de trabajo: retorna el contexto activo si existe. */
+/** Tenant de trabajo: membresía activa, o act-as de plataforma sin fingir rol. */
 export function workingOrganization(session: Session | null | undefined): ContextOption | null {
   if (!session) return null;
-  return session.activeContext;
+  if (session.activeContext) return session.activeContext;
+  if (session.actingOrganization) {
+    return {
+      membershipId: '',
+      organizationId: session.actingOrganization.organizationId,
+      organizationName: session.actingOrganization.organizationName,
+      role: '',
+    };
+  }
+  return null;
 }

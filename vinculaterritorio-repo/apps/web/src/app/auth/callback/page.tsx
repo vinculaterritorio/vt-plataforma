@@ -52,9 +52,13 @@ function Callback() {
 
     // El destino llega ya validado por el servidor; aquí se vuelve a exigir que sea
     // una ruta interna, porque un parámetro de la URL no es autoridad de nada.
-    const destino = siguiente && siguiente.startsWith('/') && !siguiente.startsWith('//')
-      ? siguiente
-      : '/';
+    const destino =
+      siguiente &&
+      siguiente.startsWith('/') &&
+      !siguiente.startsWith('//') &&
+      siguiente !== '/'
+        ? siguiente
+        : '/needs';
 
     // Entrar identifica; elegir contexto es el segundo paso del portal (S-003).
     // Sin contexto activo no hay nada que mostrar en el destino, así que se pasa

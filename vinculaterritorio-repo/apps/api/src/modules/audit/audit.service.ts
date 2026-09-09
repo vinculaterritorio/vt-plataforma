@@ -13,6 +13,14 @@ import { withTenantContext, type Tx } from "@vt/auth";
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function tenantId(ctx: Pick<RequestContext, "organizationId">): string | null {
+  const raw = typeof ctx.organizationId === "string" ? ctx.organizationId.trim() : "";
+  return UUID_RE.test(raw) ? raw : null;
+}
+
 export interface AuditEventInput {
   eventType: string;
   /** 'need' | 'challenge' | 'membership' (ContextSwitched). Para SessionStarted: undefined. */
@@ -28,13 +36,18 @@ export const registrarEvento = async (
   tx: Tx,
   ctx: RequestContext,
   ev: AuditEventInput,
-): Promise<void> =>
-  withTenantContext(tx, ctx, async (t) => {
+): Promise<void> => {
+  const organizationId = tenantId(ctx);
+  // C-16: platform admin sin membresía llega con organizationId "". INSERT uuid
+  // aborta la transacción; un catch en el caller deja el listado en 500.
+  if (!organizationId) return;
+
+  await withTenantContext(tx, { ...ctx, organizationId }, async (t) => {
     await t.query(
       `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
       [
-        ctx.organizationId,
+        organizationId,
         ctx.identityId,
         ev.eventType,
         ev.subjectType,
@@ -45,6 +58,7 @@ export const registrarEvento = async (
       ],
     );
   });
+};
 
 /**
  * Registra evento de sesión (SessionStarted, etc.) sin subject.

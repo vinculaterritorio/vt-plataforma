@@ -1,7 +1,8 @@
 /**
  * Landing Page — VinculaTerritorio (PÚBLICA)
  * Página de bienvenida profesional, minimalista, con enfoque Ñuble.
- * No requiere autenticación. Usuarios autenticados van directo a /needs.
+ * No requiere autenticación. Con sesión y contexto activo → /needs; sin
+ * membresía → /contexto (C-16: el reclamo vive ahí, no en esta ruta).
  *
  * ARQUITECTURA:
  * - Tokens CSS: var(--vt-sem-*), var(--vt-space-*)
@@ -13,8 +14,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from '@/contexts/SessionContext';
 
 const styles = `
   /* ──────────────────────────────────────────────────────────────────
@@ -586,25 +588,17 @@ const IconCheckCircle = () => (
 );
 
 export default function LandingPage() {
-  const [hasSession, setHasSession] = useState(false);
   const router = useRouter();
+  const { session, loading } = useSession();
 
   useEffect(() => {
-    const checkSession = async () => {
-      try {
-        const res = await fetch('/api/v1/session', { credentials: 'include' });
-        if (res.ok) {
-          setHasSession(true);
-          // Al destino real, no al alias: encadenar dos navegaciones deja un render
-          // a medio medir y rompe la instrumentación de React en desarrollo.
-          router.replace('/needs');
-        }
-      } catch {
-        setHasSession(false);
-      }
-    };
-    checkSession();
-  }, [router]);
+    if (loading || !session) return;
+    if (session.activeContext || session.actingOrganization) {
+      router.replace('/needs');
+      return;
+    }
+    router.replace('/contexto');
+  }, [loading, session, router]);
 
   return (
     <>
