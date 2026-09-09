@@ -184,8 +184,59 @@ test("quien no puede administrar membresías no ve el botón que abre", async ({
   await entrarComo(context, "rodrigo");
   await page.goto("/memberships", { waitUntil: "networkidle" });
 
-  await expect(page.getByText(/tu rol no permite administrar membresías/i)).toBeVisible({
-    timeout: 15_000,
-  });
+  // El texto dice AHORA en qué organización, y no es cosmético: el 09-09-2026
+  // decía «pídeselo a un gestor de X» a alguien que era gestor de X en otra de
+  // sus membresías. Se comprueba con la organización dentro para que el mensaje
+  // no pueda volver a quedarse en un «tu rol» sin sujeto.
+  await expect(
+    page.getByText(/tu rol en .+ no permite administrar membresías/i),
+    "el aviso no dice en qué organización no puede",
+  ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: NOMBRE_DISPARADOR })).toHaveCount(0);
+
+  /*
+   * Y LA SALIDA. Rodrigo tiene una sola membresía, así que para él no hay otro
+   * contexto que sirva — y eso también hay que decirlo: cerrar la puerta con
+   * claridad ahorra la búsqueda. Lo que NO puede salir es «no se pudo
+   * comprobar», que es el estado de cuando `/contexts` falla; si apareciera
+   * aquí, el aviso estaría tapando un error de red con una respuesta.
+   */
+  await expect(
+    page.getByText(/ninguno de tus contextos permite administrar membresías/i),
+    "no dice si alguno de sus contextos serviría",
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByText(/no se pudo comprobar/i),
+    "el aviso salió en su estado de «no lo sé» con la consulta funcionando",
+  ).toHaveCount(0);
+});
+
+test("y quien SÍ puede desde otro contexto ve el camino, no un callejón", async ({
+  context,
+  page,
+}) => {
+  /*
+   * El caso que destapó todo esto, fijado desde fuera. María en su membresía de
+   * industria no puede administrar membresías en la UnACh, pero SÍ es gestora
+   * institucional de esa misma universidad y gestora regional en Ñuble. La
+   * pantalla le decía «pídeselo a un gestor de la Universidad Adventista», que
+   * era mandarla a pedírselo a sí misma.
+   *
+   * Se entra como `mariaIndustria` y no como `maria` a propósito: el rol se pide
+   * por su nombre porque el orden de la consulta no lo garantizaba.
+   */
+  await entrarComo(context, "mariaIndustria");
+  await page.goto("/memberships", { waitUntil: "networkidle" });
+
+  await expect(page.getByRole("button", { name: NOMBRE_DISPARADOR })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /gestor institucional en/i }),
+    "no ofrece el contexto suyo que sí puede",
+  ).toBeVisible({ timeout: 15_000 });
+
+  // El rol se nombra en castellano: el identificador del catálogo no se enseña.
+  await expect(
+    page.getByText(/gestor_institucional/),
+    "enseñó el identificador crudo de la base a una persona",
+  ).toHaveCount(0);
 });

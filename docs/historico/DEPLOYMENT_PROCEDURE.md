@@ -33,7 +33,7 @@ DATABASE_URL="postgres://postgres.xqhynzwcbzbzjwbokkym:NGFSXOlpjc4kPjUD@aws-0-us
 # Auth (Google OAuth)
 AUTH0_DOMAIN="https://accounts.google.com"
 AUTH0_CLIENT_ID="1000810742199-k0e80vkoeb9ior22o5snt4d5li68i428.apps.googleusercontent.com"
-AUTH0_CLIENT_SECRET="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"
+AUTH0_CLIENT_SECRET="«REVOCADO-Y-PENDIENTE-DE-ROTAR»  # el valor real estuvo aquí hasta el 09-09-2026; ver docs/operaciones/SECRETO-FILTRADO.md"
 APP_BASE_URL="https://your-app.vercel.app"  # Se generará después del deploy
 OIDC_REDIRECT_URI="https://your-app.vercel.app/api/v1/auth/callback"
 

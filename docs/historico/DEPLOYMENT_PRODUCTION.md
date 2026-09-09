@@ -31,7 +31,7 @@
 
    ```
    AUTH0_CLIENT_ID=1000810742199-k0e80vkoeb9ior22o5snt4d5li68i428.apps.googleusercontent.com
-   AUTH0_CLIENT_SECRET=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
+   AUTH0_CLIENT_SECRET=«REVOCADO-Y-PENDIENTE-DE-ROTAR»  # el valor real estuvo aquí hasta el 09-09-2026; ver docs/operaciones/SECRETO-FILTRADO.md
    AUTH0_DOMAIN=https://accounts.google.com
    AUTH0_GOOGLE_CONNECTION=google-oauth2
    AUTH0_SCOPE=openid profile email

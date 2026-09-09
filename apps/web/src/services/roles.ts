@@ -57,6 +57,48 @@ export function canEditNeedDraft(
  * por el mismo motivo: la estructura interna de una institución la ordena quien
  * la gestiona. Es cortesía de interfaz; el control está en el guard del API.
  */
+/**
+ * Policy `challenge.review`: quién declara admisible un desafío.
+ *
+ * ──────────────────────── NO ES `canEditNeedDraft`, Y CONFUNDIRLAS COSTABA CARO
+ *
+ * Medido el 09-09-2026 comparando cada policy del guard con su regla de
+ * interfaz. `ChallengeLifecycle` enseñaba los tres botones de revisión
+ * —admisible, pedir antecedentes, inadmisible— con `canEditNeedDraft`, que es
+ * `[representante_empresarial, gestor_institucional]`. El endpoint
+ * `POST /challenges/:id/actions/review` pide `challenge.review`, que en
+ * `policy.guard.ts` es `[gestor_regional, gestor_institucional]`.
+ *
+ * Los conjuntos se cruzan en uno solo, así que fallaba por los DOS lados:
+ *
+ *   · al REPRESENTANTE EMPRESARIAL le ofrecía botones que el servidor rechaza
+ *     con «La revisión de admisibilidad corresponde a quien gestiona, no a
+ *     quien registra el desafío»;
+ *   · y al GESTOR REGIONAL —de quien ES el trabajo— se los escondía, y encima
+ *     le decía «hacerlo avanzar corresponde a quien registra o estructura».
+ *     La interfaz le negaba al revisor que revisar fuera suyo.
+ *
+ * El resto del ciclo (`submit`, `send-to-matching`, `close`) sí pide
+ * `challenge.create`, y para eso `canEditNeedDraft` es la regla correcta. Por
+ * eso son dos funciones y no una: son dos permisos distintos del servidor.
+ */
+export const ROLES_QUE_REVISAN_ADMISIBILIDAD = [
+  'gestor_regional',
+  'gestor_institucional',
+] as const;
+
+export function canReviewChallenge(
+  role: string | undefined,
+  platformAdmin?: boolean,
+): boolean {
+  // Misma forma que `canManageMemberships`: con rol de catálogo decide el rol,
+  // aunque además administre la plataforma (`isPlatformActing`, C1 Brief L35).
+  if (role) {
+    return (ROLES_QUE_REVISAN_ADMISIBILIDAD as readonly string[]).includes(role);
+  }
+  return Boolean(platformAdmin);
+}
+
 export function canManageUnits(
   role: string | undefined,
   platformAdmin?: boolean,

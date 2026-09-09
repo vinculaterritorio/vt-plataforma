@@ -76,6 +76,12 @@ interface Props {
    */
   canAct: boolean;
   /**
+   * Quién declara la admisibilidad. SEPARADO de `canAct` porque el servidor los
+   * separa: `challenge.review` es de gestores; el resto del ciclo es de quien
+   * registra o estructura. Ver `canReviewChallenge`.
+   */
+  canReview: boolean;
+  /**
    * Se llama después de cada acto para que la ficha vuelva a leer la fila.
    *
    * El guion bajo no es un descuido: `no-unused-vars` de ESLint es una regla de
@@ -113,7 +119,7 @@ function detalleLegible(evento: AuditEvent): string | null {
   return null;
 }
 
-export function ChallengeLifecycle({ challenge, canAct, onChanged }: Props) {
+export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: Props) {
   const [etiquetas, setEtiquetas] = useState<ChallengeTaxonomy[]>([]);
   const [catalogo, setCatalogo] = useState<TaxonomyNode[]>([]);
   /**
@@ -132,6 +138,8 @@ export function ChallengeLifecycle({ challenge, canAct, onChanged }: Props) {
   const cerrado = challenge.status === 'closed';
   /** Se puede operar el ciclo: ni cerrado, ni sin permiso. */
   const puedeObrar = canAct && !cerrado;
+  /** Revisar es otro permiso, y por eso otra variable. */
+  const puedeRevisar = canReview && !cerrado;
   const id = challenge.id;
 
   const recargarApoyo = useCallback(async () => {
@@ -236,7 +244,7 @@ export function ChallengeLifecycle({ challenge, canAct, onChanged }: Props) {
           </div>
         )}
 
-        {puedeObrar && challenge.status === 'submitted' && (
+        {puedeRevisar && challenge.status === 'submitted' && (
           <>
             <Textarea
               id="ch-nota-revision"
@@ -317,10 +325,26 @@ export function ChallengeLifecycle({ challenge, canAct, onChanged }: Props) {
           </>
         )}
 
-        {!canAct && !cerrado && (
+        {/*
+          * El aviso mira los DOS permisos. Antes miraba sólo `canAct`, y a un
+          * gestor regional —que sí revisa— le decía que hacer avanzar el
+          * desafío era de otros, con los botones de revisión escondidos.
+          */}
+        {!canAct && !canReview && !cerrado && (
           <p className={styles.explicacion}>
             Puedes consultar este desafío. Hacerlo avanzar corresponde a quien
             registra o estructura en esta organización.
+          </p>
+        )}
+
+        {/*
+          * Y el caso al revés: puede revisar pero no operar el resto del ciclo.
+          * Sin esto la pantalla se quedaba muda para quien más tiene que hacer.
+          */}
+        {!canAct && canReview && !cerrado && challenge.status !== 'submitted' && (
+          <p className={styles.explicacion}>
+            Te toca revisar la admisibilidad, y este desafío no está esperando
+            revisión ahora mismo.
           </p>
         )}
 

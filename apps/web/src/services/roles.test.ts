@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits } from "./roles";
+import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge } from "./roles";
 
 describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   it("mapea los tres ids del catálogo", () => {
@@ -50,6 +50,44 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     // Y `canManageUnits` delega en ésta, así que hereda la corrección: se
     // comprueba, porque «delega» es una afirmación sobre el código de hoy.
     expect(canManageUnits("representante_empresarial", true)).toBe(false);
+  });
+
+  it("revisar admisibilidad NO es lo mismo que editar el borrador", () => {
+    /*
+     * Los dos conjuntos se cruzan en `gestor_institucional` y sólo en él, que es
+     * lo que hacía tan fácil confundirlos. `ChallengeLifecycle` enseñaba los
+     * botones de revisión con `canEditNeedDraft` y fallaba por los dos lados;
+     * aquí se fija cada diferencia por separado para que no puedan volver a
+     * fundirse en una sola regla sin ponerse rojo.
+     *
+     * La referencia es `CHALLENGE_REVIEW_ROLES` de `apps/api/src/guards/policy.guard.ts`.
+     */
+    expect(canReviewChallenge("gestor_regional")).toBe(true);
+    expect(canReviewChallenge("gestor_institucional")).toBe(true);
+    expect(canReviewChallenge("representante_empresarial")).toBe(false);
+
+    // Y las dos diferencias con la regla que se usaba antes, escritas como
+    // diferencias: es lo que se rompió.
+    expect(
+      canEditNeedDraft("gestor_regional"),
+      "el gestor regional no edita borradores",
+    ).toBe(false);
+    expect(
+      canReviewChallenge("gestor_regional"),
+      "pero SÍ revisa: la pantalla le escondía sus propios botones",
+    ).toBe(true);
+    expect(
+      canEditNeedDraft("representante_empresarial"),
+      "la industria sí edita su borrador",
+    ).toBe(true);
+    expect(
+      canReviewChallenge("representante_empresarial"),
+      "pero NO revisa: la pantalla le ofrecía botones que el API rechaza",
+    ).toBe(false);
+
+    // Misma forma que las demás: el rol real manda sobre el de plataforma.
+    expect(canReviewChallenge("representante_empresarial", true)).toBe(false);
+    expect(canReviewChallenge(undefined, true)).toBe(true);
     expect(canRegisterNeed(undefined, true)).toBe(false);
     expect(canRegisterNeed("gestor_institucional", true)).toBe(false);
     expect(canStructureNeed(undefined, true)).toBe(false);

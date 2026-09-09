@@ -38,6 +38,16 @@ export interface OpcionesAcunar {
   identityId: string;
   /** Sin organización la sesión queda autenticada y sin contexto (WF-02). */
   organizationId?: string | undefined;
+  /**
+   * Con qué rol, cuando la persona tiene VARIAS membresías en la misma
+   * organización. Sin esto la elección la decidía el orden de la consulta, y no
+   * había orden: ver la nota de `MEMBRESIA_ACTIVA`.
+   *
+   * Si se pide un rol que esa persona no tiene ahí, NO se acuña con otro: se
+   * falla con el nombre puesto. Caer de vuelta al primero disponible es lo que
+   * convirtió esto en una moneda al aire.
+   */
+  role?: string | undefined;
   ttlSeconds?: number;
 }
 
@@ -61,8 +71,32 @@ const MEMBRESIA_ACTIVA = `
         AND m.organization_id = $2
         AND m.status = 'active'
         AND (m.valid_until IS NULL OR m.valid_until > now())
-      ORDER BY m.valid_from
+        AND ($3::text IS NULL OR m.role = $3)
+      ORDER BY m.valid_from, m.id
       LIMIT 1`;
+
+/*
+ * `ORDER BY m.valid_from, m.id`, Y EL SEGUNDO CAMPO NO SOBRA.
+ *
+ * Corregido el 09-09-2026. Con `ORDER BY m.valid_from` a secas esto era una
+ * MONEDA AL AIRE, y se vio ejecutando: María Fuentes tiene dos membresías en la
+ * Universidad Adventista -gestora institucional y representante empresarial- y
+ * el seed les pone el MISMO `valid_from`, igual hasta el microsegundo. Sin
+ * desempate PostgreSQL puede devolver cualquiera de las dos, y devolvía
+ * cualquiera de las dos: dos ejecuciones del mismo comando, con los mismos
+ * argumentos, imprimieron roles distintos.
+ *
+ * Lo que costaba: las trece specs de navegador que entran como «maria» recibían
+ * un rol u otro según la corrida. `dialogo.spec.ts` -diez pruebas- necesita una
+ * gestora para que exista el botón que abre el modal, y cuando salía cruz las
+ * diez fallaban a la vez con «no salió el botón». Se leía como una regresión de
+ * la interfaz y era el fixture. El arnés de `e2e/sesion.ts` incluso DECLARA en
+ * su comentario «María Fuentes, gestor_institucional en la UnACh»: la
+ * declaración y el comportamiento llevaban divergiendo en silencio.
+ *
+ * El desempate por `id` lo hace determinista; el filtro por `role` deja que
+ * quien llama DIGA lo que necesita en vez de confiar en un orden.
+ */
 
 export async function acunarSesion(opciones: OpcionesAcunar): Promise<SesionAcunada> {
   // Primero, y antes de tocar la base: en producción esta herramienta no
@@ -99,10 +133,12 @@ export async function acunarSesion(opciones: OpcionesAcunar): Promise<SesionAcun
     const membresia = await getPool().query<{ id: string; role: string }>(MEMBRESIA_ACTIVA, [
       identityId,
       organizationId,
+      opciones.role ?? null,
     ]);
     if (membresia.rowCount === 0) {
       throw new Error(
-        `no hay membresía activa de ${displayName} en la organización ${organizationId}`,
+        `no hay membresía activa de ${displayName} en la organización ${organizationId}` +
+          (opciones.role ? ` con el rol ${opciones.role}` : ""),
       );
     }
     membershipId = membresia.rows[0]!.id;

@@ -259,7 +259,23 @@ export class IdempotenciaInterceptor implements NestInterceptor {
              * le daría al cliente un contexto para el que no tiene identificador.
              * Reejecutar es recuperable; contestar con un sid que no viajó, no.
              */
-            if (res.headersSent) {
+            /*
+             * DOS SEÑALES, Y LA PRIMERA NO BASTABA.
+             *
+             * `headersSent` sola dejaba un hueco, visto el 09-09-2026 en la
+             * suite de navegador: quedó UNA línea de «Converting circular
+             * structure to JSON» sin `ERR_HTTP_HEADERS_SENT` detrás, es decir
+             * con la respuesta TODAVÍA sin salir. El proceso sobrevivió —para
+             * eso está la defensa del filtro global— pero la petición murió con
+             * un 500 que no le tocaba.
+             *
+             * La pregunta correcta no es «¿ya salió?», que depende del momento y
+             * de si el cliente sigue conectado, sino «¿esto es un cuerpo?».
+             * `salida === res` la responde exacto: un handler con `@Res()`
+             * escribe él la respuesta y lo que devuelve es el propio objeto
+             * `Response` de Express, sin importar cuándo se envíe.
+             */
+            if (salida === (res as unknown) || res.headersSent) {
               await this.soltar(ctx, endpoint, clave);
               return salida;
             }

@@ -78,8 +78,13 @@ const desafio = (over: Partial<Challenge> = {}): Challenge => ({
 const selectDePrioridad = () =>
   screen.getByRole('combobox', { name: /^prioridad$/i }) as HTMLSelectElement;
 
-const pintar = async (c: Challenge, canAct = true) => {
-  render(<ChallengeLifecycle challenge={c} canAct={canAct} onChanged={vi.fn()} />);
+const pintar = async (c: Challenge, canAct = true, canReview = canAct) => {
+  // `canReview` toma por omisión el valor de `canAct` para no reescribir las
+  // pruebas que ya había: describen el ciclo con quien puede todo. Las dos que
+  // separan los permisos lo pasan explícito.
+  render(
+    <ChallengeLifecycle challenge={c} canAct={canAct} canReview={canReview} onChanged={vi.fn()} />,
+  );
   // El componente arranca con dos llamadas de apoyo; sin esperarlas, cada
   // aserción correría sobre el primer render y mediría el estado vacío.
   await waitFor(() => expect(listChallengeTaxonomies).toHaveBeenCalled());
@@ -337,5 +342,52 @@ describe('RF-010 · el historial no se inventa un vacío', () => {
 
     expect(await screen.findByText(/aún no hay eventos/i)).toBeDefined();
     expect(screen.queryByTestId('historial-sin-leer')).toBeNull();
+  });
+});
+
+describe('challenge.review no es challenge.create: la pantalla los separa', () => {
+  /*
+   * Medido el 09-09-2026 comparando el guard del API con la regla de la
+   * interfaz. Los tres botones de revisión salían con `canEditNeedDraft`
+   * —`[representante_empresarial, gestor_institucional]`— y el endpoint pide
+   * `challenge.review` —`[gestor_regional, gestor_institucional]`—. Fallaba por
+   * los dos lados, y aquí se fijan los dos.
+   */
+  const revisar = /declarar admisible/i;
+
+  it('quien registra NO ve los botones de revisión: el API se los rechazaría', async () => {
+    // representante_empresarial: canAct sí, canReview no.
+    await pintar(desafio({ status: 'submitted' }), true, false);
+    expect(
+      screen.queryByRole('button', { name: revisar }),
+      'ofreció una acción que el servidor responde con 403',
+    ).toBeNull();
+  });
+
+  it('quien revisa SÍ los ve, aunque no pueda operar el resto del ciclo', async () => {
+    // gestor_regional: canAct no, canReview sí. Antes se le escondían.
+    await pintar(desafio({ status: 'submitted' }), false, true);
+    expect(
+      screen.getByRole('button', { name: revisar }),
+      'le escondió a quien revisa sus propios botones',
+    ).toBeDefined();
+  });
+
+  it('y a quien revisa NO se le dice que avanzar el desafío es de otros', async () => {
+    // El aviso miraba sólo `canAct`, así que al gestor regional le negaba por
+    // escrito un trabajo que sí es suyo.
+    await pintar(desafio({ status: 'submitted' }), false, true);
+    expect(
+      screen.queryByText(/corresponde a quien registra o estructura/i),
+      'le dijo al revisor que revisar no era suyo',
+    ).toBeNull();
+  });
+
+  it('quien no puede nada sigue viendo el aviso de sólo consulta', async () => {
+    // El lado que tiene que seguir funcionando: sin esto, el arreglo podría ser
+    // «quitar el aviso» y nadie se enteraría.
+    await pintar(desafio({ status: 'submitted' }), false, false);
+    expect(screen.getByText(/puedes consultar este desafío/i)).toBeDefined();
+    expect(screen.queryByRole('button', { name: revisar })).toBeNull();
   });
 });

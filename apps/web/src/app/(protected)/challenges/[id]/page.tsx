@@ -26,7 +26,7 @@ import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
-import { canEditNeedDraft } from '@/services/roles';
+import { canEditNeedDraft, canReviewChallenge } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
 
@@ -51,6 +51,8 @@ export default function ChallengeDetailPage() {
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
   const canEdit = canEditNeedDraft(org?.role, session?.platformAdmin);
+  // `challenge.review` es otra policy del guard, con otro conjunto de roles.
+  const canReview = canReviewChallenge(org?.role, session?.platformAdmin);
   const locked = row !== null && row.status !== 'draft';
   const fieldsReadOnly = locked || !canEdit;
 
@@ -160,7 +162,12 @@ export default function ChallengeDetailPage() {
       {/* M03. El ciclo va ARRIBA del formulario y de M04/M13: es lo que
           decide si este desafío puede llegar a alguna parte, y leerlo después
           de tres secciones de apoyo invierte la importancia. */}
-      <ChallengeLifecycle challenge={row} canAct={canEdit} onChanged={setRow} />
+      <ChallengeLifecycle
+        challenge={row}
+        canAct={canEdit}
+        canReview={canReview}
+        onChanged={setRow}
+      />
 
       {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
           sentido: «quien puede ayudarme con esto». */}

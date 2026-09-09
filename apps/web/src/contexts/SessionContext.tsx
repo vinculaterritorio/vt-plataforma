@@ -116,12 +116,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * B-04: Auto-activate lastOrganizationId if available and not revoked.
    * Triggered after initial session load completes.
    * If activation fails, falls back to context selector (current behavior).
+   *
+   * ─────────────────────────── SALVO EN LA PANTALLA QUE ELIGE CONTEXTO
+   *
+   * `/contexto` activa por su cuenta: si sólo hay una membresía la enciende
+   * sola, y si hay varias las ofrece y espera. Dejar que esto corra ahí a la
+   * vez rompía las dos mitades, y las dos se midieron el 09-09-2026 en la
+   * suite de navegador:
+   *
+   *   · CON UNA SOLA MEMBRESÍA, los dos mecanismos mandaban el MISMO
+   *     `POST /contexts/actions/activate` con el MISMO sid, a la vez. Activar
+   *     rota el identificador —defensa contra fijación de sesión—, así que el
+   *     segundo llegaba con un sid ya muerto, recibía 401 y la aplicación lo
+   *     leía como sesión caducada: **abrir la aplicación te echaba a la
+   *     pantalla de acceso**. La propia cabecera de `context.controller.ts` ya
+   *     había medido esta carrera con dos peticiones simultáneas del mismo
+   *     sid; aquí las dos las mandaba el front solo, sin doble clic de nadie.
+   *
+   *   · CON VARIAS, la pantalla no elige a propósito —«ofrece y no elige por
+   *     su cuenta»— y esto elegía por ella y se la saltaba. La pantalla cuyo
+   *     trabajo es preguntar, no preguntaba.
+   *
+   * No se arregla serializando ni reintentando: son dos dueños para una misma
+   * decisión, y en esa pantalla el dueño es la pantalla.
    */
   useEffect(() => {
     if (loading || !session || session.activeContext) {
       // Still loading, no session, or already has active context
       return;
     }
+    if (pathname?.startsWith('/contexto')) return;
 
     const autoActivate = async () => {
       if (!session.lastOrganizationId || !session.availableContexts || session.availableContexts === 0) {
@@ -149,7 +173,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
 
     autoActivate();
-  }, [session, loading, activateContext]);
+  }, [session, loading, activateContext, pathname]);
 
   /**
    * Revalidar al volver a la pestaña. Una sesión puede caducar o revocarse mientras

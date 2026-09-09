@@ -37,9 +37,35 @@ export const SEMILLA = {
     organizationId: "00000000-0000-4000-8000-000000000005",
   },
   /** María Fuentes, gestor_institucional en la UnACh. */
+  /*
+   * EL ROL VA ESCRITO, Y ESTE CAMPO NACIO DE UN DEFECTO.
+   *
+   * Maria tiene DOS membresias en la Universidad Adventista -gestora
+   * institucional y representante empresarial- y el seed les pone el mismo
+   * `valid_from` hasta el microsegundo. La herramienta ordenaba solo por esa
+   * columna, asi que cual salia era una moneda al aire: dos ejecuciones del
+   * mismo comando devolvian roles distintos, medido el 09-09-2026.
+   *
+   * Se llevaba por delante `dialogo.spec.ts` entero -diez pruebas- cuando salia
+   * cruz: sin rol de gestora no existe el boton que abre el modal, y las diez
+   * fallaban a la vez con «no salio el boton». Parecia una regresion de la
+   * interfaz y era el fixture. Este comentario ya decia «gestor_institucional»
+   * cuando el codigo no lo garantizaba.
+   */
   maria: {
     identityId: "00000000-0000-4000-8000-000000000031",
     organizationId: "00000000-0000-4000-8000-000000000001",
+    role: "gestor_institucional",
+  },
+  /**
+   * La misma Maria en su OTRA membresia de la UnACh. La industria es quien
+   * registra necesidades (`canRegisterNeed`), asi que un spec que necesite ese
+   * lado tiene que pedirlo por su nombre y no confiar en que salga.
+   */
+  mariaIndustria: {
+    identityId: "00000000-0000-4000-8000-000000000031",
+    organizationId: "00000000-0000-4000-8000-000000000001",
+    role: "representante_empresarial",
   },
   /**
    * La misma María en su segundo contexto: gestor_regional en la Secretaría
@@ -50,6 +76,7 @@ export const SEMILLA = {
   mariaRegional: {
     identityId: "00000000-0000-4000-8000-000000000031",
     organizationId: "00000000-0000-4000-8000-000000000002",
+    role: "gestor_regional",
   },
   /** Rodrigo Pérez, representante_empresarial en Agrícola Las Vegas. */
   rodrigo: {
@@ -70,6 +97,8 @@ export type Persona = keyof typeof SEMILLA;
 export interface Forastera {
   identityId: string;
   organizationId: string;
+  /** Con qué rol, si tuviera más de una membresía ahí. */
+  role?: string;
   /** Sólo para el mensaje de error si la acuñación falla. */
   nombre?: string;
 }
@@ -83,9 +112,16 @@ const nombreDe = (quien: Quien) =>
   typeof quien === "string" ? quien : (quien.nombre ?? quien.identityId);
 
 export function acunarSid(quien: Quien, conContexto = true): string {
-  const { identityId, organizationId } = identificadores(quien);
+  const identificacion = identificadores(quien);
+  const { identityId, organizationId } = identificacion;
+  const role = (identificacion as { role?: string }).role;
   const args = ["--import", "tsx", CLI, identityId];
-  if (conContexto) args.push(organizationId);
+  // El rol solo viaja con la organizacion: sin contexto no hay membresia que
+  // elegir, y mandarlo suelto seria un argumento que no significa nada.
+  if (conContexto) {
+    args.push(organizationId);
+    if (role) args.push(role);
+  }
 
   let salida: string;
   try {
