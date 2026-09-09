@@ -1,0 +1,47 @@
+name: Security (RLS Verification)
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: vt_migrator
+          POSTGRES_DB: vt_dev
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 55432:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Run migrations
+        run: |
+          cd vinculaterritorio-repo/db
+          psql -h 127.0.0.1 -U vt_migrator -d vt_dev -f seed-dev.sql
+        env:
+          PGPASSWORD: ''
+
+      - name: Run cross-tenant tests
+        run: |
+          cd vinculaterritorio-repo/db
+          psql -h 127.0.0.1 -U vt_migrator -d vt_dev -f tests/cross-tenant.sql
+        env:
+          PGPASSWORD: ''

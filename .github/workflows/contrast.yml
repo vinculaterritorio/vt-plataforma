@@ -1,0 +1,27 @@
+name: Contrast (WCAG AA)
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  contrast:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'pnpm'
+
+      - run: npm install -g pnpm
+
+      - run: pnpm install
+        working-directory: vinculaterritorio-repo
+
+      - run: pnpm run check:contrast
+        working-directory: vinculaterritorio-repo

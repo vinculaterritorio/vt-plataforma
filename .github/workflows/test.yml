@@ -1,0 +1,50 @@
+name: Test
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: vt_app
+          POSTGRES_DB: vt_dev
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 55432:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'pnpm'
+
+      - run: npm install -g pnpm
+
+      - run: pnpm install
+        working-directory: vinculaterritorio-repo
+
+      - run: pnpm run migrate:dev
+        working-directory: vinculaterritorio-repo
+        env:
+          DATABASE_URL: postgresql://vt_app@127.0.0.1:55432/vt_dev
+
+      - run: pnpm test
+        working-directory: vinculaterritorio-repo/apps/api
+        env:
+          DATABASE_URL: postgresql://vt_app@127.0.0.1:55432/vt_dev
+          NODE_ENV: test
