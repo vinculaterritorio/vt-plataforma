@@ -21,6 +21,17 @@ import { AddMembershipModal } from '@/components/memberships/AddMembershipModal'
 import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal';
 import styles from '../page.module.css';
 import pageStyles from './page.module.css';
+import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
+import { getRoleLabel } from '@/services/roles';
+
+/** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
+const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
+
+/** Una sola definición: el efecto de carga y la compuerta de la pantalla tienen
+ * que decidir igual, o se pide lo que no se puede enseñar. */
+function puedeAdministrar(role: string | undefined | null): boolean {
+  return (ROLES_QUE_ADMINISTRAN as readonly string[]).includes(role ?? '');
+}
 
 export default function AdminMembershipsPage() {
   const { session, loading } = useSession();
@@ -57,9 +68,17 @@ export default function AdminMembershipsPage() {
     }
   };
 
-  // Cargar al montar
+  /*
+   * Cargar al montar, PERO SOLO SI SE PUEDE.
+   *
+   * Aquí faltaba la condición del rol y se veía: la pantalla pintaba «Acceso
+   * denegado» y a la vez pedía `/admin/memberships`, que respondía 403 y dejaba
+   * un error rojo en la consola del navegador en cada visita. Ninguna persona lo
+   * notaba y por eso llevaba ahí: era una petición que nunca podía servir para
+   * nada, y un 403 de rutina en el log del servidor enseña a no mirar los 403.
+   */
   useEffect(() => {
-    if (session && org) {
+    if (session && org && puedeAdministrar(org.role)) {
       loadMemberships();
     }
   }, [session, org]);
@@ -130,18 +149,26 @@ export default function AdminMembershipsPage() {
   }
 
   // Verificar permisos
-  const canManageMemberships = ['gestor_institucional', 'gestor_regional'].includes(
-    org.role || '',
-  );
+  const canManageMemberships = puedeAdministrar(org.role);
 
   if (!canManageMemberships) {
     return (
       <div className={styles.page}>
         <h1 className={styles.title}>Acceso denegado</h1>
+        {/*
+         * Los roles se nombran en castellano con `getRoleLabel`, que es el único
+         * mapa permitido (T-02). Aquí se pintaban los identificadores de la base
+         * —`gestor_institucional`, con guion bajo— a una persona.
+         */}
         <p className={styles.subtitle}>
-          Solo gestor_institucional o gestor_regional pueden administrar
-          membresías.
+          Administrar membresías es de{' '}
+          {ROLES_QUE_ADMINISTRAN.map(getRoleLabel).join(' o ')}, y tu rol en{' '}
+          {org.organizationName} es {getRoleLabel(org.role || '')}.
         </p>
+        <OtroContextoLoPermite
+          rolesQuePermiten={ROLES_QUE_ADMINISTRAN}
+          accion="administrar membresías"
+        />
       </div>
     );
   }
@@ -152,8 +179,10 @@ export default function AdminMembershipsPage() {
         <p className={styles.breadcrumb}>{org.organizationName} · Membresías</p>
         <h1 className={styles.title}>Administración de membresías</h1>
         <p className={pageStyles.subtitle}>
-          Asigna roles (gestor_institucional, gestor_regional, representante_empresarial) y
-          revoca o reactiva membresías según sea necesario. Guardar no publica nada.
+          Asigna roles ({['gestor_institucional', 'gestor_regional', 'representante_empresarial']
+            .map(getRoleLabel)
+            .join(', ')}
+          ) y revoca o reactiva membresías según sea necesario. Guardar no publica nada.
         </p>
       </div>
 

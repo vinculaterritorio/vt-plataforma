@@ -40,6 +40,10 @@ import {
 import { membershipStatusLabel } from '@/services/labels';
 import { SubstituteMembership } from '@/components/SubstituteMembership';
 import styles from './page.module.css';
+import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
+
+/** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
+const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
 
 const ROLE_OPTIONS = [
   { value: 'gestor_institucional', label: getRoleLabel('gestor_institucional') },
@@ -256,9 +260,20 @@ export default function MembershipsPage() {
         <div className={styles.header}>
           <h1 className={styles.title}>Membresías</h1>
           <p className={styles.caption}>
-            Tu rol no permite administrar membresías. Pídeselo a un gestor de{' '}
-            {orgName}.
+            Tu rol en {orgName} no permite administrar membresías.
           </p>
+          {/*
+           * Aquí decía «Pídeselo a un gestor de {orgName}», y con la sesión de
+           * prueba del 09-09-2026 eso era literalmente mandar a la persona a
+           * pedirse permiso a sí misma: María es gestora institucional de esa
+           * misma universidad, en otra de sus membresías. El aviso averigua si
+           * alguno de sus contextos sirve y, si no, entonces sí dice que no hay
+           * salida — que es cuando esa frase es verdad.
+           */}
+          <OtroContextoLoPermite
+            rolesQuePermiten={ROLES_QUE_ADMINISTRAN}
+            accion="administrar membresías"
+          />
         </div>
       </div>
     );
