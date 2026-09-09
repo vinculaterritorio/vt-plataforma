@@ -33,6 +33,28 @@ describe('ListaCortada', () => {
     expect(container.textContent?.trim()).toBe('');
   });
 
+  it('con sugerencia, la dice EN VEZ del texto por defecto', () => {
+    render(
+      <ListaCortada
+        mostradas={50}
+        total={null}
+        tope={50}
+        sugerencia="Si la que buscas no está, búscala por nombre."
+      />,
+    );
+    expect(screen.getByText(/búscala por nombre/i)).toBeDefined();
+    // Y no promete a la vez que no hay forma de verlas: sería contradecirse.
+    expect(
+      screen.queryByText(/no hay forma de verlas/i),
+      'dice la sugerencia Y el texto por defecto a la vez',
+    ).toBeNull();
+  });
+
+  it('sin sugerencia sigue diciendo que no hay salida', () => {
+    render(<ListaCortada mostradas={50} total={null} tope={50} />);
+    expect(screen.getByText(/no hay forma de verlas/i)).toBeDefined();
+  });
+
   it('el caso raro: total menor que lo mostrado tampoco avisa', () => {
     // No debería ocurrir, pero si el API se contradice, callar es mejor que
     // enseñar «se muestran 10 de 3».

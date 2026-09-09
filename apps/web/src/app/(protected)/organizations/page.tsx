@@ -20,6 +20,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ListaCortada } from '@/components/ListaCortada';
 import Link from 'next/link';
 import { Button, Input } from '@vt/ui';
 import {
@@ -109,12 +110,17 @@ export default function OrganizationsDirectoryPage() {
               </li>
             ))}
           </ul>
-          {filas.length === TOPE_DEL_API && (
-            <p className={formStyles.caption}>
-              El listado corta en {TOPE_DEL_API}. Si la que buscas no está,
-              búscala por nombre.
-            </p>
-          )}
+          {/* Mismo aviso que el resto de la aplicación, con la salida que ESTA
+              pantalla sí tiene. Antes llevaba su propia redacción —«el listado
+              corta en 50»— y eran dos formas de decir lo mismo en sitios
+              distintos. La pista se conserva porque aquí no es adorno: es lo
+              único que puede hacer quien no encuentra su organización. */}
+          <ListaCortada
+            mostradas={filas.length}
+            total={null}
+            tope={TOPE_DEL_API}
+            sugerencia="Si la que buscas no está, búscala por nombre."
+          />
         </>
       )}
     </div>

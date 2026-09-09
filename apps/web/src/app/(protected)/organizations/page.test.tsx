@@ -50,17 +50,29 @@ describe('Directorio de organizaciones', () => {
     await waitFor(() => expect(directorio).toHaveBeenCalledWith('biobío'));
   });
 
+  /*
+   * La redacción cambió el 08-09-2026 al pasar este aviso al componente
+   * compartido `ListaCortada`: antes decía «el listado corta en 50» y ahora dice
+   * «se muestran las primeras 50», igual que las otras nueve pantallas. Lo que
+   * NO cambió es lo que estas dos pruebas defienden —que avisa al llegar al tope
+   * y que calla cuando no—, ni la pista de buscar por nombre, que aquí no es
+   * adorno: es lo único que puede hacer quien no encuentra su organización.
+   */
   it('avisa del corte sólo cuando llega al tope', async () => {
     directorio.mockResolvedValue(muchas(50));
     render(<OrganizationsDirectoryPage />);
-    await waitFor(() => expect(screen.getByText(/corta en 50/i)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(/se muestran las primeras 50/i)).toBeDefined());
+    expect(
+      screen.getByText(/búscala por nombre/i),
+      'se perdió la única salida que ofrece esta pantalla',
+    ).toBeDefined();
   });
 
   it('y no avisa cuando no llega: un aviso permanente se ignora', async () => {
     directorio.mockResolvedValue(muchas(49));
     render(<OrganizationsDirectoryPage />);
     await screen.findByRole('link', { name: 'Organización 0' });
-    expect(screen.queryByText(/corta en 50/i)).toBeNull();
+    expect(screen.queryByText(/se muestran las primeras/i)).toBeNull();
   });
 
   it('si el API falla lo dice en vez de enseñar una lista vacía', async () => {

@@ -33,6 +33,7 @@
  * Y no aparece nada cuando no falta nada: un aviso permanente se deja de leer, y
  * entonces no avisa el día que sí sobra algo.
  */
+import type { ReactNode } from 'react';
 import styles from './ListaCortada.module.css';
 
 interface ListaCortadaProps {
@@ -45,15 +46,23 @@ interface ListaCortadaProps {
   total: number | null;
   /** El tope que se pidió. Sirve para saber si la lista llegó al borde. */
   tope: number;
+  /**
+   * Qué puede hacer la persona al respecto, si en esa pantalla hay algo que
+   * hacer. Opcional a propósito: la mayoría no ofrece salida —no hay
+   * paginación— y prometer una que no existe es peor que callar. El
+   * directorio de organizaciones SÍ tiene buscador, y decirlo ahí es la mitad
+   * útil del aviso.
+   */
+  sugerencia?: ReactNode;
 }
 
-export function ListaCortada({ mostradas, total, tope }: ListaCortadaProps) {
+export function ListaCortada({ mostradas, total, tope, sugerencia }: ListaCortadaProps) {
   if (total !== null) {
     if (total <= mostradas) return null;
     return (
       <p className={styles.aviso} role="status">
-        Se muestran {mostradas} de {total}. Todavía no hay forma de ver las
-        siguientes desde aquí.
+        Se muestran {mostradas} de {total}.{' '}
+        {sugerencia ?? 'Todavía no hay forma de ver las siguientes desde aquí.'}
       </p>
     );
   }
@@ -63,8 +72,8 @@ export function ListaCortada({ mostradas, total, tope }: ListaCortadaProps) {
   if (mostradas < tope) return null;
   return (
     <p className={styles.aviso} role="status">
-      Se muestran las primeras {mostradas}. Puede haber más, y todavía no hay
-      forma de verlas desde aquí.
+      Se muestran las primeras {mostradas}.{' '}
+      {sugerencia ?? 'Puede haber más, y todavía no hay forma de verlas desde aquí.'}
     </p>
   );
 }
