@@ -17,7 +17,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { NeedsList } from "./NeedsList";
 import { listNeeds } from "@/services/needs";
 
-vi.mock("@/services/needs", () => ({ listNeeds: vi.fn() }));
+// La fábrica del mock tiene que declarar TODO lo que el componente importa
+// del módulo: si falta un nombre, Vitest no lo deja `undefined`, revienta el
+// módulo entero y la pantalla no renderiza NADA. Pasó al extraer el aviso a
+// `ListaCortada`, que trajo consigo el import de `TOPE_DEL_LISTADO`.
+vi.mock("@/services/needs", () => ({ listNeeds: vi.fn(), TOPE_DEL_LISTADO: 200 }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -114,15 +118,22 @@ describe("NeedsList — el corte no es mudo", () => {
     ).toBeNull();
   });
 
-  it("y tampoco afirma un número cuando el API no lo manda", async () => {
-    // `total: null` es «no lo sé», no cero. Inventar un total sería peor que
-    // callarse: la pantalla estaría afirmando algo que nadie le dijo.
+  it("sin cabecera avisa del tope, pero NO se inventa un total", async () => {
+    /*
+     * `total: null` es «no lo sé», no cero.
+     *
+     * Esta prueba afirmaba antes que en ese caso no se dijera NADA, y eso era
+     * peor: con 200 filas y un tope de 200 puede faltar de todo, y callarlo es
+     * el mismo defecto que este aviso vino a cerrar. Desde que la lógica vive
+     * en `ListaCortada` se dice el tope —cierto pase lo que pase— y se sigue
+     * sin afirmar una cifra que nadie mandó.
+     */
     mock.mockResolvedValue({ items: muchas(200) as never, total: null });
     render(<NeedsList />);
 
-    await screen.findByText("Necesidad 0");
+    expect(await screen.findByText(/se muestran las primeras 200/i)).toBeDefined();
     expect(
-      screen.queryByText(/se muestran/i),
+      screen.queryByText(/de 2\d\d/i),
       "se inventó un total que el API no mandó",
     ).toBeNull();
   });

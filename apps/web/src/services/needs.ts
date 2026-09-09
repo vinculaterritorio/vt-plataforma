@@ -41,7 +41,7 @@ export interface AiSuggestions {
  * Lo máximo que el API sirve de una vez (`TOPE_DEL_LISTADO`). Se pide explícito
  * porque **el valor por defecto es 100**, no el tope, y esta pantalla no pagina.
  */
-const TOPE_DEL_LISTADO = 200;
+export const TOPE_DEL_LISTADO = 200;
 
 /**
  * List needs of active context (RLS; only own tenant) — S-004

@@ -7,10 +7,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { listNeeds } from '@/services/needs';
+import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need } from '@/services/needs';
 import { needStatusLabel, visibilityLabel } from '@/services/labels';
 import { Badge } from './Badge';
+import { ListaCortada } from './ListaCortada';
 import styles from './NeedsList.module.css';
 
 interface NeedsListProps {
@@ -112,12 +113,7 @@ export function NeedsList({ status, canRegister = false }: NeedsListProps) {
          · `total > needs.length` — un aviso permanente se deja de leer, así que
            sólo aparece cuando de verdad falta algo por ver.
       */}
-      {total !== null && total > needs.length && (
-        <p className={styles.aviso} role="status">
-          Se muestran {needs.length} de {total}. Todavía no hay forma de ver las
-          siguientes desde aquí.
-        </p>
-      )}
+      <ListaCortada mostradas={needs.length} total={total} tope={TOPE_DEL_LISTADO} />
       <table className={styles.table}>
         <thead>
           <tr>

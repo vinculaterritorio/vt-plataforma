@@ -12,9 +12,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
 import {
   challengePriorityLabel,
   listChallenges,
+  TOPE_DEL_LISTADO,
   type Challenge,
 } from '@/services/challenges';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
@@ -85,6 +87,9 @@ export function ChallengesList() {
 
   return (
     <div className={styles.list}>
+      {/* El corte se dice. Sin `X-Total-Count` no se puede afirmar cuantos hay,
+          asi que solo se avisa cuando la lista llego JUSTO al tope. */}
+      <ListaCortada mostradas={rows.length} total={null} tope={TOPE_DEL_LISTADO} />
       <table className={styles.table}>
         <thead>
           <tr>

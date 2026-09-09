@@ -66,8 +66,26 @@ export function challengePriorityLabel(priority: string | null): string {
   return PRIORITY_LABEL[priority] ?? priority;
 }
 
+/**
+ * Lo maximo que el API sirve de una vez. Se pide EXPLICITO, y ese es el arreglo
+ * del 08-09-2026: sin `limit`, `acotarLimite` de `apps/api/src/listado/tope.ts`
+ * aplica su valor por defecto, que es CIEN y no el tope. Esta llamada se llevaba
+ * los cien primeros desafios y la pantalla no lo decia.
+ *
+ * Es el mismo defecto que ya mordio al proyecto el 07-09 con las necesidades:
+ * cuando una organizacion paso de cien, la mas antigua desaparecio de la
+ * pantalla sin que nada avisara.
+ */
+export const TOPE_DEL_LISTADO = 200;
+
+/**
+ * `/challenges` NO emite `X-Total-Count` —hoy solo lo hace `/needs`—, asi que
+ * aqui no se puede decir cuantos hay en total: solo si la lista llego al tope.
+ * Anadir la cabecera a este endpoint es trabajo de API, y la forma de paginar
+ * es una decision del dueno que sigue abierta.
+ */
 export function listChallenges(): Promise<Challenge[]> {
-  return apiClient.get<Challenge[]>("/challenges");
+  return apiClient.get<Challenge[]>(`/challenges?limit=${TOPE_DEL_LISTADO}`);
 }
 
 export function getChallenge(id: string): Promise<Challenge> {
