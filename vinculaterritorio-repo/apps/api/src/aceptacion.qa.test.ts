@@ -26,6 +26,7 @@ import {
   MEMBERSHIP_CARLA_UBB,
   NEED_FRAMBUESA_UNACH,
   NEED_MIEL_AGRICOLA,
+  RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 
 const TITLE_FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
@@ -303,13 +304,9 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
         max: 1,
       });
       try {
-        // Usar uuid hardcodeado para Rodrigo (RODRIGO_VT_IDENTITY del mock-corpus)
-        // NO confiar en la query de authentication_identity, puede fallar
-        const RODRIGO_VT_IDENTITY = "00000000-0000-4000-8000-000000000032";
-
         await migrator.query("SELECT pg_advisory_lock(909004)");
         try {
-          // Eliminar TODAS las membresías de Rodrigo excepto la que necesita
+          // Solo MEMBERSHIP_RODRIGO_AGRICOLA; extras de C-16/act-as contaminan GET /contexts.
           const result = await migrator.query(
             `DELETE FROM membership WHERE vt_identity_id = $1 AND id != $2`,
             [RODRIGO_VT_IDENTITY, MEMBERSHIP_RODRIGO_AGRICOLA],
