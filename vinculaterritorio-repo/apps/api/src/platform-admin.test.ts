@@ -25,6 +25,7 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
   let baseUrl: string;
   let sessionService: SessionService;
   let migrator: Pool;
+  let priorPlatformAdmins: string[] = [];
 
   const SID_MARIA = "bbbb1111-2222-4333-8444-555555550001";
   const SID_RODRIGO = "bbbb1111-2222-4333-8444-555555550002";
@@ -65,6 +66,8 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     });
     await migrator.query("SELECT pg_advisory_lock(909001)");
     try {
+      const prior = await migrator.query("SELECT vt_identity_id FROM platform_admin");
+      priorPlatformAdmins = prior.rows.map((r: { vt_identity_id: string }) => String(r.vt_identity_id));
       await migrator.query("DELETE FROM platform_admin");
       await migrator.query(
         "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now())",
@@ -78,9 +81,13 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
   afterAll(async () => {
     try {
       await migrator.query(`UPDATE person SET deactivated_at = NULL WHERE id = $1`, [PERSON_CARLA]);
-      await migrator.query(`DELETE FROM platform_admin WHERE vt_identity_id = ANY($1::uuid[])`, [
-        [MARIA_VT_IDENTITY, CARLA_VT_IDENTITY],
-      ]);
+      await migrator.query("DELETE FROM platform_admin");
+      for (const id of priorPlatformAdmins) {
+        await migrator.query(
+          "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now()) ON CONFLICT (vt_identity_id) DO NOTHING",
+          [id],
+        );
+      }
       await migrator.query(
         `UPDATE membership SET role = 'representante_empresarial'
           WHERE id = $1 AND organization_id = $2`,
@@ -302,9 +309,11 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     );
     expect(members.rows[0]?.n).toBe(0);
 
-    await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [created.id]);
+    await migrator.query("BEGIN");
+    await migrator.query(`SELECT set_config('vt.organization_id', $1, true)`, [created.id]);
     await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [created.id]);
     await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.id]);
+    await migrator.query("COMMIT");
   });
 
   it("(8) CBR2-1: gestor con membresía no se auto-otorga", async () => {
@@ -355,14 +364,50 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
         role: "representante_empresarial",
       });
       expect(granted.status).toBe(201);
-      const row = (await granted.json()) as { role: string; status: string };
+      const row = (await granted.json()) as { membershipId: string; role: string; status: string };
       expect(row.role).toBe("representante_empresarial");
       expect(row.status).toBe("active");
+      expect(row.membershipId).toMatch(/^[0-9a-f-]{36}$/i);
+
+      const activated = await post("/contexts/actions/activate", SID_ACTAS, {
+        membershipId: row.membershipId,
+      });
+      expect(activated.status).toBe(200);
+      const session = (await activated.json()) as {
+        activeContext: { membershipId: string; role: string } | null;
+      };
+      expect(session.activeContext?.membershipId).toBe(row.membershipId);
+      expect(session.activeContext?.role).toBe("representante_empresarial");
+
+      const createdNeed = await post("/needs", SID_ACTAS, {
+        title: "Pérdidas postcosecha en Chillán",
+        description: "Borrador privado de la empresa. Guardar no publica.",
+      });
+      expect(createdNeed.status).toBe(201);
+      const need = (await createdNeed.json()) as {
+        id: string;
+        status: string;
+        visibility: string;
+      };
+      expect(need.status).toBe("draft");
+      expect(need.visibility).toBe("private");
+      expect(JSON.stringify(need)).not.toMatch(/organizationId/i);
+
+      const listed = await get("/needs", SID_ACTAS);
+      expect(listed.status).toBe(200);
+      const mine = (await listed.json()) as { id: string }[];
+      expect(mine.map((n) => n.id)).toContain(need.id);
+
+      const alien = await get(`/needs/${need.id}`, SID_RODRIGO);
+      expect(alien.status).toBe(404);
     } finally {
-      await migrator.query(`DELETE FROM membership WHERE organization_id = $1`, [created.id]);
-      await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [created.id]);
-      await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [created.id]);
-      await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.id]);
+      await migrator.query("BEGIN");
+      await migrator.query("SELECT set_config('vt.organization_id', $1, true)", [created.id]);
+      await migrator.query("DELETE FROM need WHERE organization_id = $1", [created.id]);
+      await migrator.query("DELETE FROM audit_event WHERE organization_id = $1", [created.id]);
+      await migrator.query("DELETE FROM membership WHERE organization_id = $1", [created.id]);
+      await migrator.query("DELETE FROM organization WHERE id = $1", [created.id]);
+      await migrator.query("COMMIT");
     }
   });
 });

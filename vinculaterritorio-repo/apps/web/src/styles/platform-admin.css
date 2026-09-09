@@ -1,28 +1,29 @@
 /**
- * Plataforma (C-16) — alta de organización y act-as.
- * Medida de formulario 44ch; tabla con borde, no collage de NeedsList.
+ * Plataforma (C-16) — alta, personas y cromo de membresías.
+ * CSS global cargado en el layout: no es un chunk de página que React precargue
+ * (el preload + SW de extensión de Edge deja /admin sin hoja).
  */
 
-.page {
+.vt-admin-page {
   width: 100%;
   min-width: 0;
 }
 
-.loading {
+.vt-admin-loading {
   color: var(--vt-sem-text-secondary);
 }
 
-.header {
+.vt-admin-header {
   margin-bottom: var(--vt-space-xl);
 }
 
-.breadcrumb {
+.vt-admin-breadcrumb {
   margin: 0 0 var(--vt-space-sm);
   font-size: 12.5px;
   color: var(--vt-sem-text-tertiary);
 }
 
-.title {
+.vt-admin-title {
   margin: 0 0 var(--vt-space-sm);
   font-size: 24px;
   font-weight: 700;
@@ -31,7 +32,7 @@
   color: var(--vt-sem-text-primary);
 }
 
-.caption {
+.vt-admin-caption {
   margin: 0;
   max-width: var(--vt-measure-prose);
   font-size: 12.5px;
@@ -39,7 +40,7 @@
   color: var(--vt-sem-text-secondary);
 }
 
-.subtitle {
+.vt-admin-subtitle {
   margin: var(--vt-space-md) 0 0;
   max-width: var(--vt-measure-prose);
   font-size: 13.5px;
@@ -47,7 +48,7 @@
   color: var(--vt-sem-text-secondary);
 }
 
-.links {
+.vt-admin-links {
   display: flex;
   flex-wrap: wrap;
   gap: var(--vt-space-md);
@@ -56,40 +57,40 @@
   font-weight: 600;
 }
 
-.links a {
+.vt-admin-links a {
   color: var(--vt-sem-text-link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.error,
-.notice {
+.vt-admin-error,
+.vt-admin-notice {
   margin: 0 0 var(--vt-space-lg);
   padding: var(--vt-space-md) var(--vt-space-lg);
   border-radius: var(--vt-radius-sm);
   font-size: 13px;
 }
 
-.error {
+.vt-admin-error {
   border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
   background: var(--vt-sem-fb-danger-surface);
   color: var(--vt-sem-fb-danger-text);
 }
 
-.notice {
+.vt-admin-notice {
   border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   background: var(--vt-sem-bg-sunken);
   color: var(--vt-sem-text-secondary);
 }
 
-.split {
+.vt-admin-split {
   display: grid;
   grid-template-columns: minmax(0, var(--vt-measure-form)) minmax(280px, 1fr);
   gap: var(--vt-space-xl);
   align-items: start;
 }
 
-.panel {
+.vt-admin-panel {
   background: var(--vt-sem-bg-surface);
   border: var(--vt-border-hair) solid var(--vt-sem-border-default);
   border-radius: var(--vt-radius-md);
@@ -97,26 +98,26 @@
   box-shadow: var(--vt-sem-elev-raised);
 }
 
-.panelTitle {
+.vt-admin-panel-title {
   margin: 0 0 var(--vt-space-lg);
   font-size: 16px;
   font-weight: 700;
   color: var(--vt-sem-text-primary);
 }
 
-.form {
+.vt-admin-form {
   display: flex;
   flex-direction: column;
   gap: var(--vt-space-lg);
 }
 
-.actions {
+.vt-admin-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--vt-space-sm);
 }
 
-.empty {
+.vt-admin-empty {
   padding: var(--vt-space-2xl);
   background: var(--vt-sem-bg-surface);
   border: var(--vt-border-hair) dashed var(--vt-sem-border-default);
@@ -125,11 +126,11 @@
   font-size: 13.5px;
 }
 
-.tableWrap {
+.vt-admin-table-wrap {
   overflow-x: auto;
 }
 
-.table {
+.vt-admin-table {
   width: 100%;
   border-collapse: collapse;
   background: var(--vt-sem-bg-surface);
@@ -137,7 +138,7 @@
   border-radius: var(--vt-radius-md);
 }
 
-.table th {
+.vt-admin-table th {
   text-align: left;
   font-size: 11px;
   font-weight: 600;
@@ -149,37 +150,37 @@
   background: var(--vt-sem-bg-sunken);
 }
 
-.table td {
+.vt-admin-table td {
   padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
   border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   vertical-align: middle;
 }
 
 @media (max-width: 1024px) {
-  .split {
+  .vt-admin-split {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 767px) {
-  .table thead {
+  .vt-admin-table thead {
     display: none;
   }
 
-  .table,
-  .table tbody,
-  .table tr,
-  .table td {
+  .vt-admin-table,
+  .vt-admin-table tbody,
+  .vt-admin-table tr,
+  .vt-admin-table td {
     display: block;
     width: 100%;
   }
 
-  .table {
+  .vt-admin-table {
     border: 0;
     background: transparent;
   }
 
-  .table tr {
+  .vt-admin-table tr {
     background: var(--vt-sem-bg-surface);
     border: var(--vt-border-hair) solid var(--vt-sem-border-default);
     border-radius: var(--vt-radius-md);
@@ -187,12 +188,12 @@
     margin-bottom: var(--vt-space-md);
   }
 
-  .table td {
+  .vt-admin-table td {
     border-bottom: 0;
     padding: var(--vt-space-xs) 0;
   }
 
-  .table td::before {
+  .vt-admin-table td::before {
     content: attr(data-label);
     display: block;
     font-size: 11px;

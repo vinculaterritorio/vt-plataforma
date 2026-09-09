@@ -169,4 +169,18 @@ describe("GUC leak prevention (ADR-042)", () => {
       client.release();
     }
   });
+
+  it("withTenantContext con organizationId no-UUID no aborta vt_current_org", async () => {
+    const { withTx, withTenantContext } = await import("@vt/auth");
+    await withTx((tx) =>
+      withTenantContext(
+        tx,
+        { organizationId: "not-a-uuid" } as unknown as import("@vt/contracts").RequestContext,
+        async (t) => {
+          const r = (await t.query("SELECT vt_current_org() AS org")) as { org: string | null }[];
+          expect(r[0]?.org ?? null).toBeNull();
+        },
+      ),
+    );
+  });
 });

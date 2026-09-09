@@ -13,11 +13,18 @@ export interface Tx {
   query(sql: string, params?: unknown[]): Promise<unknown>;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function withTenantContext<T>(
   tx: Tx,
   ctx: RequestContext,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  await tx.query("SELECT set_config('vt.organization_id', $1, true)", [ctx.organizationId]);
+  const raw = typeof ctx.organizationId === "string" ? ctx.organizationId.trim() : "";
+  // C-16: platform admin sin membresía llega con "". Un no-UUID aborta
+  // vt_current_org() (::uuid) y deja la transacción inutilizable.
+  const organizationId = UUID_RE.test(raw) ? raw : "";
+  await tx.query("SELECT set_config('vt.organization_id', $1, true)", [organizationId]);
   return fn(tx);
 }

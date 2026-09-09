@@ -7,12 +7,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button, Alert } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { canManageMemberships } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import {
   listMemberships,
+  createMembership,
   revokeMembership,
   reactivateMembership,
   type AdminMembership,
@@ -20,15 +22,16 @@ import {
 import { MembershipsTable } from '@/components/memberships/MembershipsTable';
 import { AddMembershipModal } from '@/components/memberships/AddMembershipModal';
 import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal';
-import styles from '../page.module.css';
 import pageStyles from './page.module.css';
 
 export default function AdminMembershipsPage() {
-  const { session, loading } = useSession();
+  const router = useRouter();
+  const { session, loading, activateContext } = useSession();
   const [memberships, setMemberships] = useState<AdminMembership[]>([]);
   const [tableLoading, setTableLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [assigningSelf, setAssigningSelf] = useState(false);
 
   // Modal states
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -40,6 +43,32 @@ export default function AdminMembershipsPage() {
   const [revoking, setRevoking] = useState(false);
 
   const org = workingOrganization(session);
+  const bootstrapActAs = Boolean(
+    session?.platformAdmin && session.actingOrganization && !session.activeContext,
+  );
+
+  async function assignSelfRepresentante() {
+    if (!session?.identityId) return;
+    setAssigningSelf(true);
+    setError(null);
+    try {
+      const row = await createMembership(
+        session.identityId,
+        'representante_empresarial',
+      );
+      await loadMemberships();
+      await activateContext(row.membershipId);
+      router.push('/needs/new');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo asignar la membresía. Inténtalo de nuevo.',
+      );
+    } finally {
+      setAssigningSelf(false);
+    }
+  }
 
   // Cargar membresías
   const loadMemberships = async () => {
@@ -106,23 +135,23 @@ export default function AdminMembershipsPage() {
   };
 
   if (loading) {
-    return <div className={styles.loading}>Cargando…</div>;
+    return <div className="vt-admin-loading">Cargando…</div>;
   }
 
   if (!session) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Sesión requerida</h1>
-        <p className={styles.subtitle}>No se pudo iniciar sesión.</p>
+      <div className="vt-admin-page">
+        <h1 className="vt-admin-title">Sesión requerida</h1>
+        <p className="vt-admin-subtitle">No se pudo iniciar sesión.</p>
       </div>
     );
   }
 
   if (!org) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Administración de membresías</h1>
-        <p className={styles.subtitle}>
+      <div className="vt-admin-page">
+        <h1 className="vt-admin-title">Administración de membresías</h1>
+        <p className="vt-admin-subtitle">
           Elige un contexto con el botón «Elegir contexto» de la barra superior
           para administrar membresías.
         </p>
@@ -134,9 +163,9 @@ export default function AdminMembershipsPage() {
 
   if (!allowed) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Acceso denegado</h1>
-        <p className={styles.subtitle}>
+      <div className="vt-admin-page">
+        <h1 className="vt-admin-title">Acceso denegado</h1>
+        <p className="vt-admin-subtitle">
           Solo quien administra la organización (gestor institucional o regional)
           o quien administra la plataforma en act-as puede asignar membresías.
           Actuar no inventa un rol. Guardar no publica.
@@ -146,15 +175,13 @@ export default function AdminMembershipsPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{org.organizationName} · Membresías</p>
-        <h1 className={styles.title}>Administración de membresías</h1>
+    <div className="vt-admin-page">
+      <div className="vt-admin-header">
+        <p className="vt-admin-breadcrumb">{org.organizationName} · Membresías</p>
+        <h1 className="vt-admin-title">Administración de membresías</h1>
         <p className={pageStyles.subtitle}>
-          Asigna un rol del catálogo (gestor institucional, gestor regional o
-          representante empresarial). Revocar o reactivar no publica nada. Si
-          te asignaste un rol en act-as, después elige contexto: actuar no finge
-          representante y no permite registrar necesidades.
+          Asigna un rol del catálogo. Actuar no inventa representante: hay que
+          asignar la membresía y luego activar contexto. Guardar no publica.
         </p>
       </div>
 
@@ -181,7 +208,16 @@ export default function AdminMembershipsPage() {
       )}
 
       <div className={pageStyles.actions}>
-        <Button onClick={() => setAddModalOpen(true)}>
+        {bootstrapActAs ? (
+          <Button
+            type="button"
+            loading={assigningSelf}
+            onClick={() => void assignSelfRepresentante()}
+          >
+            Asignarme representante empresarial
+          </Button>
+        ) : null}
+        <Button type="button" variant="secondary" onClick={() => setAddModalOpen(true)}>
           Agregar membresía
         </Button>
       </div>

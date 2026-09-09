@@ -76,6 +76,7 @@ export class AdminController {
     const validSkip = Math.max(0, skip);
     const validTake = Math.max(1, Math.min(take, 100));
 
+    // C-16: sin membresía no hay tenant; listar no escribe audit_event.
     return withTx((tx) => listarOrganizaciones(tx, validSkip, validTake, region));
   }
 

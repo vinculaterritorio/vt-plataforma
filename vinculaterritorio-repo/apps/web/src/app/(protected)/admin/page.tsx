@@ -13,7 +13,27 @@ import {
   listOrganizations,
   type PlatformOrganization,
 } from '@/services/platform';
-import styles from './page.module.css';
+
+/** Clases de `platform-admin.css` (layout). No es CSS module: HMR no deja `styles` huérfano. */
+const styles = {
+  page: 'vt-admin-page',
+  loading: 'vt-admin-loading',
+  header: 'vt-admin-header',
+  breadcrumb: 'vt-admin-breadcrumb',
+  title: 'vt-admin-title',
+  caption: 'vt-admin-caption',
+  links: 'vt-admin-links',
+  error: 'vt-admin-error',
+  notice: 'vt-admin-notice',
+  split: 'vt-admin-split',
+  panel: 'vt-admin-panel',
+  panelTitle: 'vt-admin-panel-title',
+  form: 'vt-admin-form',
+  actions: 'vt-admin-actions',
+  empty: 'vt-admin-empty',
+  tableWrap: 'vt-admin-table-wrap',
+  table: 'vt-admin-table',
+} as const;
 
 export default function PlatformAdminPage() {
   const { session, loading, actAsOrganization } = useSession();
@@ -224,6 +244,7 @@ export default function PlatformAdminPage() {
                             setError(null);
                             try {
                               await actAsOrganization(o.id);
+                              window.location.assign("/admin/memberships");
                             } catch (err) {
                               setError(
                                 err instanceof Error
