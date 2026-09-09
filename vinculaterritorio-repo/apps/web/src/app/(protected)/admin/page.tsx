@@ -23,22 +23,27 @@ export default function PlatformAdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [legalName, setLegalName] = useState('');
+  const [name, setName] = useState('');
   const [kind, setKind] = useState<'universidad' | 'empresa' | 'estado' | 'operador'>('empresa');
+  const [abbreviation, setAbbreviation] = useState('');
+  const [region, setRegion] = useState('');
+  const [description, setDescription] = useState('');
   const [creating, setCreating] = useState(false);
+
+  const reloadOrgs = () =>
+    listOrganizations().then((listed) => {
+      setOrgs(listed.organizations);
+      setError(null);
+      return listed;
+    });
 
   useEffect(() => {
     if (!session?.platformAdmin) return;
-    listOrganizations()
-      .then((rows) => {
-        setOrgs(rows);
-        setError(null);
-      })
-      .catch((err) => {
-        setError(
-          err instanceof Error ? err.message : 'No se pudieron cargar las organizaciones.',
-        );
-      });
+    reloadOrgs().catch((err) => {
+      setError(
+        err instanceof Error ? err.message : 'No se pudieron cargar las organizaciones.',
+      );
+    });
   }, [session?.platformAdmin]);
 
   if (loading) {
@@ -91,15 +96,20 @@ export default function PlatformAdminPage() {
           setError(null);
           setNotice(null);
           try {
-            const created = await createOrganization({ legalName, kind });
-            setOrgs((prev) =>
-              [...prev, created].sort((a, b) =>
-                a.organizationName.localeCompare(b.organizationName, 'es'),
-              ),
-            );
-            setLegalName('');
+            await createOrganization({
+              name,
+              kind,
+              abbreviation: abbreviation.trim().toUpperCase(),
+              region,
+              description: description.trim() || undefined,
+            });
+            const listed = await reloadOrgs();
+            setName('');
+            setAbbreviation('');
+            setRegion('');
+            setDescription('');
             setNotice(
-              `${created.organizationName} quedó dada de alta. Actúa en ella y asigna membresías. No se publica nada.`,
+              `${listed.organizations.find((o) => o.name === name)?.name ?? 'La organización'} quedó dada de alta. Actúa en ella y asigna membresías. No se publica nada.`,
             );
           } catch (err) {
             setError(
@@ -113,11 +123,11 @@ export default function PlatformAdminPage() {
         }}
       >
         <Input
-          id="org-legal-name"
+          id="org-name"
           label="Nombre legal"
-          value={legalName}
-          onChange={(e) => setLegalName(e.target.value)}
-          maxLength={200}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={255}
           required
         />
         <Select
@@ -133,6 +143,28 @@ export default function PlatformAdminPage() {
             { value: 'estado', label: 'Estado' },
             { value: 'operador', label: 'Operador' },
           ]}
+        />
+        <Input
+          id="org-abbreviation"
+          label="Abreviatura"
+          value={abbreviation}
+          onChange={(e) => setAbbreviation(e.target.value.toUpperCase())}
+          maxLength={4}
+          required
+        />
+        <Input
+          id="org-region"
+          label="Región de operación"
+          value={region}
+          onChange={(e) => setRegion(e.target.value)}
+          required
+        />
+        <Input
+          id="org-description"
+          label="Descripción (opcional)"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          maxLength={1000}
         />
         <div className={formStyles.actions}>
           <Button type="submit" loading={creating}>
@@ -154,25 +186,29 @@ export default function PlatformAdminPage() {
             <tr>
               <th scope="col">Organización</th>
               <th scope="col">Tipo</th>
+              <th scope="col">Abreviatura</th>
+              <th scope="col">Región</th>
               <th scope="col">Acción</th>
             </tr>
           </thead>
           <tbody>
             {orgs.map((o) => (
-              <tr key={o.organizationId}>
-                <td data-label="Organización">{o.organizationName}</td>
+              <tr key={o.id}>
+                <td data-label="Organización">{o.name}</td>
                 <td data-label="Tipo">{o.kind}</td>
+                <td data-label="Abreviatura">{o.abbreviation || '—'}</td>
+                <td data-label="Región">{o.region || '—'}</td>
                 <td data-label="Acción">
                   <Button
                     type="button"
                     variant="secondary"
                     size="compact"
-                    loading={busy === o.organizationId}
+                    loading={busy === o.id}
                     onClick={async () => {
-                      setBusy(o.organizationId);
+                      setBusy(o.id);
                       setError(null);
                       try {
-                        await actAsOrganization(o.organizationId);
+                        await actAsOrganization(o.id);
                       } catch (err) {
                         setError(
                           err instanceof Error

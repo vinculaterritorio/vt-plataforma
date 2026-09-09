@@ -97,6 +97,7 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       }
       if (createdNeedId) {
         await migrator.query("SELECT set_config('vt.organization_id', $1, false)", [ORG_AGRICOLA_LAS_VEGAS]);
+        await migrator.query("DELETE FROM challenge WHERE need_id = $1", [createdNeedId]);
         await migrator.query("DELETE FROM need WHERE id = $1", [createdNeedId]);
       }
       if (managedMembershipId) {
@@ -310,13 +311,19 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     ok((await send("POST", "/admin/platform/actions/claim", SID_MARIA)).status, [200, 409]);
 
     ok((await send("GET", "/admin/organizations", SID_MARIA)).status, [200]);
+    const token = `${Date.now().toString(36)}${Math.random().toString(36)}`.replace(/[^a-z0-9]/gi, "").slice(-8).toUpperCase();
     const createdOrg = await send("POST", "/admin/organizations", SID_MARIA, {
-      legalName: `Org Smoke ${Date.now().toString(36)}`,
+      name: `Org ${token}`,
       kind: "empresa",
+      abbreviation: token.slice(0, 4),
+      region: "Ñuble",
     });
     ok(createdOrg.status, [201]);
-    const org = (await createdOrg.json()) as { organizationId: string };
-    ok((await send("POST", `/admin/organizations/${org.organizationId}/actions/act-as`, SID_MARIA)).status, [200]);
+    const org = (await createdOrg.json()) as { id: string };
+    ok((await send("GET", `/admin/organizations/${org.id}`, SID_MARIA)).status, [200]);
+    ok((await send("PATCH", `/admin/organizations/${org.id}`, SID_MARIA, { description: "smoke" })).status, [200]);
+    ok((await send("DELETE", `/admin/organizations/${org.id}`, SID_MARIA)).status, [405]);
+    ok((await send("POST", `/admin/organizations/${org.id}/actions/act-as`, SID_MARIA)).status, [200]);
 
     // Persons directory and disable/enable
     ok((await send("GET", "/admin/persons/directory", SID_MARIA)).status, [200]);
@@ -328,8 +335,8 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     ok((await send("GET", `/audit/need/${createdNeedId}`, SID_RODRIGO)).status, [200]);
 
     // cleanup org created in test
-    await migrator.query("SELECT set_config('vt.organization_id', $1, false)", [org.organizationId]);
-    await migrator.query("DELETE FROM audit_event WHERE organization_id = $1", [org.organizationId]);
-    await migrator.query("DELETE FROM organization WHERE id = $1", [org.organizationId]);
+    await migrator.query("SELECT set_config('vt.organization_id', $1, false)", [org.id]);
+    await migrator.query("DELETE FROM audit_event WHERE organization_id = $1", [org.id]);
+    await migrator.query("DELETE FROM organization WHERE id = $1", [org.id]);
   });
 });

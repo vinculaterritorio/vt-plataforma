@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-04 (VS-01 tests 227/227 pasan; Vercel main ▶️)",
+  "actualizado": "2026-09-09 (#23 H-02 contrato orgs único 70/70; #22 H-01 GUC en paralelo L-038-H01; siguiente #24 H-03)",
   "modulo_en_curso": "",
-  "fase_actual": "VS-01 entregado; Vercel activo",
-  "estado_fase": "en_deployment",
+  "fase_actual": "remediación P0 multi-tenant (ADR-026)",
+  "estado_fase": "H-009/H-010 verdes; #22 GUC LOCAL; #23 OpenAPI orgs unificado. Siguiente #24 H-03",
   "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
   "gate_anterior": {
-    "id": "G-GD-1b",
+    "id": "G-H010",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-GD-1B.md (L-057)"
+    "acta": "gobernanza/gates/G-H010.md (L-089)"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -25,7 +25,9 @@
     "G-T-01: APPROVE_WITH_FINDINGS (L-053, sesión única real)",
     "G-T-02: APPROVE_WITH_FINDINGS (L-054, contratos + roles catálogo)",
     "G-T-03: APPROVE_WITH_FINDINGS (L-056, Postgres 18.1 :55432 + RLS runtime)",
-    "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)"
+    "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)",
+    "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
+    "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
   "deployment_status": "vercel_main_deployed_2026-09-04",
@@ -36,7 +38,7 @@
   "postgres_local": "F:\\tools\\pgsql :55432 vt_dev (DEPLOY_LOCAL.md)",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "HTTP vitest 401 VT_AUTH_REQUIRED: registerFixture no inyecta sesión en esta corrida",
+    "H-010/#55: API isolation verde 34/34; issue GitHub sigue OPEN hasta comentario",
     "E2E-F1: no hay MCP de navegador; Google no se clicó",
     "axe del modal contexto y del stepper no ejecutado",
     "PATCH desafío sin audit_event",
@@ -44,7 +46,8 @@
     "P-26: GORE/CORFO/SERCOTEC (alta manual; no seed)",
     "P-27: proveedor/tier Gemini para datos reales",
     "R1b-F1: universidad no ve needs de empresa (RLS; no se inventa sharing)",
-    "C-17: snapshot operacional PROPUESTA; no es M10"
+    "C-17: snapshot operacional PROPUESTA; no es M10",
+    "#23: dos @Controller(admin); take default 20"
   ],
   "bloqueos": [
     "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",

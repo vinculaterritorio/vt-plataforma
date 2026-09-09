@@ -1,10 +1,7 @@
 /**
- * AdminController — Ciclo 2, endpoints de administración de plataforma.
- * Requisitos: openapi.yaml /admin/metrics, /admin/organizations (CRUD R-3)
- * @RequirePolicy("platform.admin") en todos los endpoints.
- * Auditoría: registra accesos administrativos en audit_event.
+ * AdminController — R-3 alta de organizaciones (HTTP vivo vía AdminModule).
+ * Un DTO = OpenAPI CreateOrganizationInput. @RequirePolicy("platform.admin").
  */
-
 import {
   Controller,
   Get,
@@ -18,8 +15,8 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
-  ForbiddenException,
-  NotImplementedException,
+  HttpException,
+  HttpStatus,
   ParseIntPipe,
   DefaultValuePipe,
   HttpCode,
@@ -30,14 +27,7 @@ import { DomainError, ErrorCodes } from "@vt/contracts";
 import { RequirePolicy } from "../../guards/policy.guard";
 import { requireCtx } from "../../controllers/support";
 import { registrarEvento } from "../audit/audit.service";
-import {
-  calculatePlatformMetrics,
-  listOrganizationsAdmin,
-  auditMemberships,
-  type PlatformMetrics,
-  type PaginatedResponse,
-  type AdminOrgDto,
-} from "./admin.service";
+import { listOrganizationsAdmin } from "./admin.service";
 import {
   crearOrganizacion,
   listarOrganizaciones,
@@ -53,40 +43,27 @@ import {
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
 
+function vtError(req: Request, code: string, message: string) {
+  return { error: { code, message, correlationId: cid(req) } };
+}
+
+function rethrowDomain(err: unknown, req: Request): never {
+  if (err instanceof DomainError) {
+    if (err.code === ErrorCodes.CONFLICT) {
+      throw new ConflictException(vtError(req, err.code, err.message));
+    }
+    if (err.code === ErrorCodes.VALIDATION_FAILED) {
+      throw new BadRequestException(vtError(req, err.code, err.message));
+    }
+    if (err.code === ErrorCodes.NOT_FOUND) {
+      throw new NotFoundException(vtError(req, err.code, err.message));
+    }
+  }
+  throw err;
+}
+
 @Controller("admin")
 export class AdminController {
-  /**
-   * GET /admin/metrics — métricas globales de plataforma.
-   * Solo PLATFORM_ADMIN. Registra acceso en auditoría.
-   * Retorna: { totalNeeds, totalChallenges, totalUsers, totalOrganizations }
-   */
-  @Get("metrics")
-  @RequirePolicy("platform.admin")
-  async getMetrics(@Req() req: Request): Promise<PlatformMetrics> {
-    const ctx = requireCtx(req);
-    return withTx(async (tx) => {
-      // Registra acceso administrativo en auditoría
-      try {
-        await registrarEvento(tx, ctx, {
-          eventType: "AdminMetricsAccessed",
-          detail: { accessedBy: ctx.identityId },
-        });
-      } catch (err) {
-        // No bloquea si la auditoría falla
-        console.error("AdminMetricsAccessed audit failed:", err);
-      }
-
-      const metrics = await calculatePlatformMetrics(tx);
-      return metrics;
-    });
-  }
-
-  /**
-   * GET /admin/organizations — listado de organizaciones con paginación (R-3).
-   * Solo PLATFORM_ADMIN.
-   * Query params: skip (default 0), take (default 20, max 100), region (optional)
-   * Retorna: { organizations: [...], total }
-   */
   @Get("organizations")
   @RequirePolicy("platform.admin")
   async listarOrganizacionesAdmin(
@@ -103,23 +80,15 @@ export class AdminController {
       try {
         await registrarEvento(tx, ctx, {
           eventType: "AdminOrganizationsListed",
-          detail: { skip: validSkip.toString(), take: validTake.toString() },
+          detail: { skip: String(validSkip), take: String(validTake) },
         });
-      } catch (err) {
-        console.error("AdminOrganizationsListed audit failed:", err);
+      } catch {
+        /* listado no se bloquea si el append de auditoría falla */
       }
-
       return listarOrganizaciones(tx, validSkip, validTake, region);
     });
   }
 
-  /**
-   * POST /admin/organizations — crear organización (R-3).
-   * Solo PLATFORM_ADMIN.
-   * Body: { name, abbreviation, region, description? }
-   * Retorna: 201 { id, name, abbreviation, region, createdAt, ... }
-   * Errores: 400 (validación), 409 (duplicado)
-   */
   @Post("organizations")
   @RequirePolicy("platform.admin")
   @HttpCode(201)
@@ -132,31 +101,26 @@ export class AdminController {
     return withTx(async (tx) => {
       try {
         const org = await crearOrganizacion(tx, ctx, input);
-        await registrarEvento(tx, ctx, {
+        const auditCtx = { ...ctx, organizationId: org.id };
+        await registrarEvento(tx, auditCtx, {
           eventType: "OrganizationCreated",
-          detail: { organizationId: org.id },
+          subjectType: "organization",
+          subjectId: org.id,
+          detail: { organizationId: org.id, kind: org.kind },
         });
         return org;
       } catch (err) {
-        if (err instanceof DomainError) {
-          if (err.code === ErrorCodes.CONFLICT) {
-            throw new ConflictException(err.message);
-          }
-          if (err.code === ErrorCodes.VALIDATION_FAILED) {
-            throw new BadRequestException(err.message);
-          }
-        }
-        throw err;
+        rethrowDomain(err, req);
       }
     });
   }
 
-  /**
-   * GET /admin/organizations/{id} — obtener detalles de organización (R-3).
-   * Solo PLATFORM_ADMIN.
-   * Retorna: { id, name, abbreviation, region, description, createdAt, members: [...] }
-   * Errores: 404 (no existe)
-   */
+  @Get("organizations/audit")
+  @RequirePolicy("platform.admin")
+  async organizationsAudit() {
+    return withTx((tx) => listOrganizationsAdmin(tx, 1, 100));
+  }
+
   @Get("organizations/:id")
   @RequirePolicy("platform.admin")
   async obtenerOrganizacionAdmin(
@@ -174,22 +138,11 @@ export class AdminController {
         });
         return org;
       } catch (err) {
-        if (err instanceof DomainError && err.code === ErrorCodes.NOT_FOUND) {
-          throw new NotFoundException(err.message);
-        }
-        throw err;
+        rethrowDomain(err, req!);
       }
     });
   }
 
-  /**
-   * PATCH /admin/organizations/{id} — actualizar organización (R-3).
-   * Solo PLATFORM_ADMIN.
-   * Body: { name?, abbreviation?, description? }
-   * Restricción: region NO se puede cambiar (inmutable)
-   * Retorna: 200 { id, name, abbreviation, region, createdAt, updatedAt, ... }
-   * Errores: 400 (validación), 404 (no existe), 409 (duplicado)
-   */
   @Patch("organizations/:id")
   @RequirePolicy("platform.admin")
   async actualizarOrganizacionAdmin(
@@ -208,65 +161,18 @@ export class AdminController {
         });
         return org;
       } catch (err) {
-        if (err instanceof DomainError) {
-          if (err.code === ErrorCodes.NOT_FOUND) {
-            throw new NotFoundException(err.message);
-          }
-          if (err.code === ErrorCodes.CONFLICT) {
-            throw new ConflictException(err.message);
-          }
-          if (err.code === ErrorCodes.VALIDATION_FAILED) {
-            throw new BadRequestException(err.message);
-          }
-        }
-        throw err;
+        rethrowDomain(err, req);
       }
     });
   }
 
-  /**
-   * DELETE /admin/organizations/{id} — borrar organización (R-3).
-   * No implementado en VS-01. Retorna 405 Not Implemented.
-   * TBD: soft-delete, hard-delete, o prohibir si hay miembros
-   */
   @Delete("organizations/:id")
   @RequirePolicy("platform.admin")
-  async eliminarOrganizacionAdmin(@Param("id") orgId: string): Promise<void> {
-    throw new NotImplementedException(
-      "Borrado de organizaciones no permitido en VS-01. Usar soft-delete en futuro.",
+  async eliminarOrganizacionAdmin(@Param("id") orgId: string, @Req() req: Request): Promise<void> {
+    void orgId;
+    throw new HttpException(
+      vtError(req, "VT_CONFLICT", "Borrado de organizaciones no permitido en VS-01."),
+      HttpStatus.METHOD_NOT_ALLOWED,
     );
-  }
-
-  /**
-   * GET /admin/memberships — auditoría de todas las membresías (plataforma).
-   * Solo PLATFORM_ADMIN.
-   * Query params: page (default 1), limit (default 10, max 100)
-   * Retorna: { data: [...], meta: { total, page, limit } }
-   */
-  @Get("memberships/audit")
-  @RequirePolicy("platform.admin")
-  async auditAllMemberships(
-    @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number,
-    @Query("limit", new DefaultValuePipe(10), ParseIntPipe) limit: number,
-    @Req() req: Request,
-  ): Promise<PaginatedResponse<Record<string, unknown>>> {
-    const ctx = requireCtx(req);
-    // Garantizar límites válidos
-    const validPage = Math.max(1, page);
-    const validLimit = Math.max(1, Math.min(limit, 100));
-
-    return withTx(async (tx) => {
-      // Registra acceso administrativo
-      try {
-        await registrarEvento(tx, ctx, {
-          eventType: "AdminMembershipsAudited",
-          detail: { page: validPage, limit: validLimit, accessedBy: ctx.identityId },
-        });
-      } catch (err) {
-        console.error("AdminMembershipsAudited audit failed:", err);
-      }
-
-      return auditMemberships(tx, validPage, validLimit);
-    });
   }
 }

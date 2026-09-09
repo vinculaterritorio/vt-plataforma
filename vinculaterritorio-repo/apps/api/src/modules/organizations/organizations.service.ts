@@ -10,6 +10,7 @@
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import type { Tx } from "@vt/auth";
+import { isOrgKind, type OrgKind } from "../../db/platform-admin.repository";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -18,10 +19,17 @@ const n = (v: unknown): number => {
   return Number.isFinite(x) ? x : 0;
 };
 
+const ORG_SELECT = `id, legal_name, kind, name, abbreviation, region, description, created_at, updated_at`;
+
+function isUniqueViolation(err: unknown): boolean {
+  return Boolean(err && typeof err === "object" && "code" in err && (err as { code: string }).code === "23505");
+}
+
 /** DTO de organización para responses. */
 export interface OrganizationDto {
   id: string;
   name: string;
+  kind: OrgKind | string;
   abbreviation: string;
   region: string;
   description?: string | null;
@@ -45,9 +53,10 @@ export interface OrganizationDetailDto extends OrganizationDto {
   members: OrganizationMemberDto[];
 }
 
-/** Request de creación de organización. */
+/** Request de creación de organización. Un solo JSON: OpenAPI = Nest = web = tests. */
 export interface CreateOrganizationInput {
   name: string;
+  kind: OrgKind | string;
   abbreviation: string;
   region: string;
   description?: string;
@@ -84,46 +93,60 @@ function validarAbreviatura(abbr: string): void {
   }
 }
 
+function validarKind(kind: string): asserts kind is OrgKind {
+  if (!isOrgKind(kind)) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.",
+    );
+  }
+}
+
 /**
  * Valida entrada de creación.
  */
 function validarCreacion(input: CreateOrganizationInput): void {
-  const { name, abbreviation, region } = input;
+  const name = String(input.name ?? "").trim();
+  const abbreviation = String(input.abbreviation ?? "").trim();
+  const region = String(input.region ?? "").trim();
+  const kind = String(input.kind ?? "").trim();
 
-  if (!name || name.trim().length === 0) {
+  if (name.length === 0) {
     throw new DomainError(
       ErrorCodes.VALIDATION_FAILED,
-      "Nombre es requerido y no puede estar vacío.",
+      "Indica el nombre legal de la organización.",
     );
   }
 
-  if (name.length > 255) {
+  if (name.length < 2 || name.length > 255) {
     throw new DomainError(
       ErrorCodes.VALIDATION_FAILED,
-      "Nombre no puede exceder 255 caracteres.",
+      "El nombre debe tener entre 2 y 255 caracteres.",
     );
   }
 
-  if (!abbreviation || abbreviation.length === 0) {
+  validarKind(kind);
+
+  if (abbreviation.length === 0) {
     throw new DomainError(
       ErrorCodes.VALIDATION_FAILED,
-      "Abreviatura es requerida.",
+      "La abreviatura es requerida (2 a 4 caracteres, mayúsculas y números).",
     );
   }
 
   validarAbreviatura(abbreviation);
 
-  if (!region || region.trim().length === 0) {
+  if (region.length === 0) {
     throw new DomainError(
       ErrorCodes.VALIDATION_FAILED,
-      "Región es requerida.",
+      "Indica la región de operación.",
     );
   }
 
   if (input.description && input.description.length > 1000) {
     throw new DomainError(
       ErrorCodes.VALIDATION_FAILED,
-      "Descripción no puede exceder 1000 caracteres.",
+      "La descripción no puede exceder 1000 caracteres.",
     );
   }
 }
@@ -132,20 +155,27 @@ function validarCreacion(input: CreateOrganizationInput): void {
  * Convierte fila de BD a DTO.
  */
 function rowToDto(row: Row): OrganizationDto {
-  return {
+  const createdAt = row.created_at instanceof Date
+    ? row.created_at.toISOString()
+    : String(row.created_at);
+  const dto: OrganizationDto = {
     id: String(row.id),
-    name: String(row.name),
-    abbreviation: String(row.abbreviation),
-    region: String(row.region),
+    name: String(row.name ?? row.legal_name ?? ""),
+    kind: String(row.kind),
+    abbreviation: row.abbreviation == null ? "" : String(row.abbreviation),
+    region: row.region == null ? "" : String(row.region),
     description: row.description ? String(row.description) : null,
-    createdAt: row.created_at instanceof Date
-      ? row.created_at.toISOString()
-      : String(row.created_at),
-    updatedAt: row.updated_at ? (row.updated_at instanceof Date
+    createdAt,
+  };
+  if (row.updated_at) {
+    dto.updatedAt = row.updated_at instanceof Date
       ? row.updated_at.toISOString()
-      : String(row.updated_at)) : undefined,
-    membersCount: row.members_count ? n(row.members_count) : undefined,
-  } as OrganizationDto;
+      : String(row.updated_at);
+  }
+  if (row.members_count != null) {
+    dto.membersCount = n(row.members_count);
+  }
+  return dto;
 }
 
 /**
@@ -158,54 +188,69 @@ export async function crearOrganizacion(
   ctx: RequestContext,
   input: CreateOrganizationInput,
 ): Promise<OrganizationDto> {
-  // Validar entrada
+  void ctx;
   validarCreacion(input);
+  const name = input.name.trim();
+  const kind = String(input.kind).trim();
+  const abbreviation = input.abbreviation.trim();
+  const region = input.region.trim();
+  const description = input.description?.trim() ? input.description.trim() : null;
 
-  // Verificar unicidad de name
   const nameExists = rows(
     await tx.query(
-      `SELECT 1 FROM organization WHERE LOWER(name) = LOWER($1)`,
-      [input.name],
+      `SELECT 1 FROM organization
+        WHERE LOWER(COALESCE(name, legal_name)) = LOWER($1)`,
+      [name],
     ),
   );
   if (nameExists.length > 0) {
     throw new DomainError(
       ErrorCodes.CONFLICT,
-      `Organización con nombre "${input.name}" ya existe.`,
+      "Ya existe una organización con ese nombre.",
     );
   }
 
-  // Verificar unicidad de abbreviation
   const abbrExists = rows(
     await tx.query(
       `SELECT 1 FROM organization WHERE LOWER(abbreviation) = LOWER($1)`,
-      [input.abbreviation],
+      [abbreviation],
     ),
   );
   if (abbrExists.length > 0) {
     throw new DomainError(
       ErrorCodes.CONFLICT,
-      `Abreviatura "${input.abbreviation}" ya está en uso.`,
+      "Esa abreviatura ya está en uso.",
     );
   }
 
-  // Insertar bajo contexto admin
-  // Nota: legal_name y kind son NOT NULL en la tabla existente, así que los poblamos
-  // kind es legacy (0001); en R-3 no se especifica, usa "operador" como default
-  const result = rows(
-    await tx.query(
-      `INSERT INTO organization (legal_name, kind, name, abbreviation, region, description, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
-       RETURNING id, name, abbreviation, region, description, created_at, updated_at`,
-      [input.name, 'operador', input.name, input.abbreviation, input.region, input.description || null],
-    ),
-  );
+  try {
+    const result = rows(
+      await tx.query(
+        `INSERT INTO organization (legal_name, kind, name, abbreviation, region, description, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+         RETURNING ${ORG_SELECT}`,
+        [name, kind, name, abbreviation, region, description],
+      ),
+    );
 
-  if (result.length === 0) {
-    throw new Error("Fallo creando organización: INSERT retornó sin filas");
+    if (result.length === 0) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "La organización no pudo crearse.",
+      );
+    }
+
+    return rowToDto(result[0]!);
+  } catch (err) {
+    if (err instanceof DomainError) throw err;
+    if (isUniqueViolation(err)) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Ya existe una organización con ese nombre o esa abreviatura.",
+      );
+    }
+    throw err;
   }
-
-  return rowToDto(result[0]!);
 }
 
 /**
@@ -236,7 +281,8 @@ export async function listarOrganizaciones(
   // Listar con filtro
   let listQuery = `
     SELECT
-      o.id, o.name, o.abbreviation, o.region, o.description,
+      o.id, o.legal_name, o.kind, COALESCE(o.name, o.legal_name) AS name,
+      o.abbreviation, o.region, o.description,
       o.created_at, o.updated_at,
       COUNT(DISTINCT m.id) FILTER (WHERE m.status = 'active')::int AS members_count
     FROM organization o
@@ -273,7 +319,7 @@ export async function obtenerOrganizacion(
   // Obtener org
   const orgRes = rows(
     await tx.query(
-      `SELECT id, name, abbreviation, region, description, created_at, updated_at
+      `SELECT ${ORG_SELECT}
        FROM organization
        WHERE id = $1`,
       [orgId],
@@ -335,7 +381,7 @@ export async function actualizarOrganizacion(
   // Obtener org actual
   const current = rows(
     await tx.query(
-      `SELECT id, name, abbreviation, region, description, created_at, updated_at
+      `SELECT ${ORG_SELECT}
        FROM organization
        WHERE id = $1`,
       [orgId],
@@ -379,7 +425,7 @@ export async function actualizarOrganizacion(
       if (exists.length > 0) {
         throw new DomainError(
           ErrorCodes.CONFLICT,
-          `Nombre "${input.name}" ya está en uso.`,
+          "Ya existe una organización con ese nombre.",
         );
       }
     }
@@ -402,7 +448,7 @@ export async function actualizarOrganizacion(
       if (exists.length > 0) {
         throw new DomainError(
           ErrorCodes.CONFLICT,
-          `Abreviatura "${input.abbreviation}" ya está en uso.`,
+          "Esa abreviatura ya está en uso.",
         );
       }
     }
@@ -434,10 +480,21 @@ export async function actualizarOrganizacion(
     UPDATE organization
     SET ${setClauses}, updated_at = NOW()
     WHERE id = $${cols.length + 1}
-    RETURNING id, name, abbreviation, region, description, created_at, updated_at
+    RETURNING ${ORG_SELECT}
   `;
 
-  const result = rows(await tx.query(updateQuery, params.slice(0, -1)));
+  let result: Row[];
+  try {
+    result = rows(await tx.query(updateQuery, params.slice(0, -1)));
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Ya existe una organización con ese nombre o esa abreviatura.",
+      );
+    }
+    throw err;
+  }
 
   if (result.length === 0) {
     throw new DomainError(

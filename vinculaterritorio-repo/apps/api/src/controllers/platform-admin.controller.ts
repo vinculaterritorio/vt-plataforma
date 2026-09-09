@@ -7,33 +7,27 @@ import {
   Get,
   Post,
   Param,
-  Body,
   Req,
   HttpCode,
   Inject,
   ForbiddenException,
   NotFoundException,
   ConflictException,
-  BadRequestException,
 } from "@nestjs/common";
 import { Request } from "express";
 import { SessionService, withTx, readSessionCookie } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { requireCtx, sessionWire, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
-import { registrarEvento } from "../modules/audit/audit.service";
 import {
   claimPlatformAdmin,
   countPlatformAdmins,
-  createOrganization,
-  isOrgKind,
   isPlatformAdmin,
-  listOrganizations,
   listPersonsAll,
   organizationExists,
   setPersonDeactivated,
 } from "../db/platform-admin.repository";
-import { calculatePlatformMetrics, listOrganizationsAdmin, auditMemberships } from "../modules/admin/admin.service";
+import { calculatePlatformMetrics, auditMemberships } from "../modules/admin/admin.service";
 
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
@@ -99,71 +93,9 @@ export class PlatformAdminController {
     return sessionWire(ctx);
   }
 
-  @Get("organizations")
-  @RequirePolicy("platform.admin")
-  async organizations() {
-    return withTx(async (tx) => {
-      const rows = await listOrganizations(tx);
-      return rows.map((o) => ({
-        organizationId: o.organizationId,
-        organizationName: o.legalName,
-        kind: o.kind,
-      }));
-    });
-  }
-
-  /**
-   * Alta de tenant (R-3 residual). No siembra GORE/CORFO/SERCOTEC.
-   * organizationId nace en servidor. No inventa membresía.
-   */
-  @Post("organizations")
-  @HttpCode(201)
-  @RequirePolicy("platform.admin")
-  async createOrg(
-    @Body() body: { legalName?: string; kind?: string },
-    @Req() req: Request,
-  ) {
-    const legalName = String(body?.legalName ?? "").trim();
-    const kind = String(body?.kind ?? "").trim();
-    if (legalName.length < 2 || legalName.length > 200) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_VALIDATION_FAILED",
-          message: "Indica el nombre legal de la organización (entre 2 y 200 caracteres).",
-          correlationId: cid(req),
-        },
-      });
-    }
-    if (!isOrgKind(kind)) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_VALIDATION_FAILED",
-          message:
-            "El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.",
-          correlationId: cid(req),
-        },
-      });
-    }
-    const ctx = await domainCtx(req);
-    return withTx(async (tx) => {
-      const org = await createOrganization(tx, { legalName, kind });
-      const auditCtx = { ...ctx, organizationId: org.organizationId };
-      await registrarEvento(tx, auditCtx, {
-        eventType: "OrganizationCreated",
-        subjectType: "organization",
-        subjectId: org.organizationId,
-        detail: { organizationId: org.organizationId, kind },
-      });
-      return {
-        organizationId: org.organizationId,
-        organizationName: org.legalName,
-        kind: org.kind,
-      };
-    });
-  }
-
   /**
    * Actuar en una organización sin inventar membresía. Org resuelta en servidor.
+   * Alta/listado/CRUD: AdminController (mismo DTO OpenAPI).
    */
   @Post("organizations/:id/actions/act-as")
   @HttpCode(200)
@@ -225,18 +157,7 @@ export class PlatformAdminController {
   }
 
   /**
-   * Listado de organizaciones con detalles y paginación.
-   * Filtrable por rol, organización y rango de fechas.
-   */
-  @Get("organizations/audit")
-  @RequirePolicy("platform.admin")
-  async organizationsAudit() {
-    return withTx((tx) => listOrganizationsAdmin(tx, 1, 100));
-  }
-
-  /**
    * Audit de membresías globales (todas las organizaciones).
-   * Paginado, filtrable por rol y estado.
    */
   @Get("memberships/audit")
   @RequirePolicy("platform.admin")

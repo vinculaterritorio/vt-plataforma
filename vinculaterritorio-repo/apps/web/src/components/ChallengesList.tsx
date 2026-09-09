@@ -8,10 +8,13 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { listChallenges, type Challenge } from '@/services/challenges';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
+import { useSession } from '@/contexts/SessionContext';
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
 
 export function ChallengesList() {
+  const { session } = useSession();
+  const membershipId = session?.activeContext?.membershipId ?? '';
   const [rows, setRows] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export function ChallengesList() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [membershipId]);
 
   if (loading) {
     return <div className={styles.loading}>Cargando desafíos…</div>;

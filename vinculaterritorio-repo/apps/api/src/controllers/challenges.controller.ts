@@ -27,6 +27,7 @@ function comoDesafio(fila: Fila) {
     visibility: fila.visibility,
     createdAt: fila.created_at,
     updatedAt: fila.updated_at,
+    version: Number(fila.version ?? 0),
   };
 }
 

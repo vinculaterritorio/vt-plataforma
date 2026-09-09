@@ -116,15 +116,34 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     expect(JSON.stringify(body)).not.toMatch(/Rodrigo|Pérez|@/i);
   });
 
+  it("anónimo GET/PATCH/DELETE por id → 401 VT_AUTH_REQUIRED", async () => {
+    const fake = "00000000-0000-4000-8000-000000000099";
+    for (const [method, path] of [
+      ["GET", `/admin/organizations/${fake}`],
+      ["PATCH", `/admin/organizations/${fake}`],
+      ["DELETE", `/admin/organizations/${fake}`],
+    ] as const) {
+      const res = await fetch(`${baseUrl}/api/v1${path}`, {
+        method,
+        headers: method === "PATCH" ? { "content-type": "application/json" } : undefined,
+        body: method === "PATCH" ? JSON.stringify({ description: "x" }) : undefined,
+      });
+      expect(res.status, method).toBe(401);
+      const body = (await res.json()) as { error: { code: string } };
+      expect(body.error.code).toBe("VT_AUTH_REQUIRED");
+    }
+  });
+
   it("(2) María con grant → session.platformAdmin y lista de orgs", async () => {
     const session = await (await get("/session", SID_MARIA)).json();
     expect(session.platformAdmin).toBe(true);
 
-    const res = await get("/admin/organizations", SID_MARIA);
+    const res = await get("/admin/organizations?take=100", SID_MARIA);
     expect(res.status).toBe(200);
-    const orgs = (await res.json()) as { organizationId: string; organizationName: string }[];
-    expect(orgs.map((o) => o.organizationId)).toContain(ORG_UNACH);
-    expect(orgs.map((o) => o.organizationId)).toContain(ORG_AGRICOLA_LAS_VEGAS);
+    const listed = (await res.json()) as { organizations: { id: string }[]; total: number };
+    expect(listed.organizations.map((o) => o.id)).toContain(ORG_UNACH);
+    expect(listed.organizations.map((o) => o.id)).toContain(ORG_AGRICOLA_LAS_VEGAS);
+    expect(typeof listed.total).toBe("number");
   });
 
   it("(3) act-as Agrícola + menú de dominio + cambio de rol + restore", async () => {
@@ -205,43 +224,64 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
   });
 
   it("(7) alta de organización: 201, aparece en lista, sin membresía inventada", async () => {
-    const denied = await post("/admin/organizations", SID_RODRIGO, {
-      legalName: "Cooperativa Ñuble Sur",
-      kind: "empresa",
-    });
+    const token = `${Date.now().toString(36)}${Math.random().toString(36)}`.replace(/[^a-z0-9]/gi, "").slice(-8).toUpperCase();
+    const name = `Org ${token}`;
+    const abbreviation = token.slice(0, 4);
+    const body = {
+      name,
+      kind: "empresa" as const,
+      abbreviation,
+      region: "Ñuble",
+    };
+
+    const denied = await post("/admin/organizations", SID_RODRIGO, body);
     expect(denied.status).toBe(403);
 
-    const bad = await post("/admin/organizations", SID_MARIA, {
-      legalName: "Cooperativa Ñuble Sur",
-      kind: "gore",
-    });
+    const bad = await post("/admin/organizations", SID_MARIA, { ...body, kind: "gore" });
     expect(bad.status).toBe(400);
-    expect(JSON.stringify(await bad.json())).not.toMatch(/gore|super_admin/i);
+    const badJson = (await bad.json()) as { error: { code: string } };
+    expect(badJson.error.code).toBe("VT_VALIDATION_FAILED");
+    expect(JSON.stringify(badJson)).not.toMatch(/gore|super_admin/i);
+    const leftover = await migrator.query(`SELECT 1 FROM organization WHERE name = $1`, [name]);
+    expect(leftover.rowCount).toBe(0);
 
-    const res = await post("/admin/organizations", SID_MARIA, {
-      legalName: "Cooperativa Ñuble Sur",
-      kind: "empresa",
-    });
+    const res = await post("/admin/organizations", SID_MARIA, body);
     expect(res.status).toBe(201);
     const created = (await res.json()) as {
-      organizationId: string;
-      organizationName: string;
+      id: string;
+      name: string;
       kind: string;
+      abbreviation: string;
+      region: string;
+      createdAt: string;
     };
-    expect(created.organizationName).toBe("Cooperativa Ñuble Sur");
+    expect(created.id).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(created.name).toBe(name);
     expect(created.kind).toBe("empresa");
+    expect(created.abbreviation).toBe(abbreviation);
+    expect(created.region).toBe("Ñuble");
+    expect(Number.isFinite(Date.parse(created.createdAt))).toBe(true);
 
-    const listed = (await (await get("/admin/organizations", SID_MARIA)).json()) as {
-      organizationId: string;
-    }[];
-    expect(listed.map((o) => o.organizationId)).toContain(created.organizationId);
+    const listed = (await (await get("/admin/organizations?take=100", SID_MARIA)).json()) as {
+      organizations: { id: string }[];
+      total: number;
+    };
+    expect(listed.organizations.map((o) => o.id)).toContain(created.id);
 
-    await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [
-      created.organizationId,
-    ]);
-    await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [
-      created.organizationId,
-    ]);
-    await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.organizationId]);
+    const pg = await migrator.query(
+      `SELECT legal_name, kind FROM organization WHERE id = $1`,
+      [created.id],
+    );
+    expect(pg.rows[0]?.legal_name).toBe(name);
+    expect(pg.rows[0]?.kind).toBe("empresa");
+    const members = await migrator.query(
+      `SELECT count(*)::int AS n FROM membership WHERE organization_id = $1`,
+      [created.id],
+    );
+    expect(members.rows[0]?.n).toBe(0);
+
+    await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [created.id]);
+    await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [created.id]);
+    await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.id]);
   });
 });

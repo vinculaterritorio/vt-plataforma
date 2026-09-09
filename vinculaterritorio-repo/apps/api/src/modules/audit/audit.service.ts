@@ -50,6 +50,9 @@ export const registrarEvento = async (
  * Registra evento de sesión (SessionStarted, etc.) sin subject.
  * organizationId es NULL en login (no hay contexto aún).
  * T-02: emitido por auth.controller después de createSession().
+ *
+ * ADR-042: Fija el GUC con set_config(..., true) LOCAL a la transacción,
+ * no a la sesión de conexión, para evitar fugas entre conexiones del pool.
  */
 export const registrarEventoSesion = async (
   tx: Tx,
@@ -76,17 +79,20 @@ export const registrarEventoSesion = async (
   // Sin una membresía activa no hay tenant válido para auditoría bajo RLS.
   if (!organizationId) return;
 
-  await tx.query("SELECT set_config('vt.organization_id', $1, false)", [organizationId]);
-  await tx.query(
-    `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
-     VALUES ($1, $2, $3, NULL, NULL, $4::jsonb, NULL)`,
-    [
-      organizationId,
-      identityId,
-      eventType,
-      JSON.stringify(detail ?? {}),
-    ],
-  );
+  // Contexto mínimo para withTenantContext: solo necesita organizationId.
+  const minimalCtx: Pick<RequestContext, "organizationId"> = { organizationId };
+  await withTenantContext(tx, minimalCtx as RequestContext, async (t) => {
+    await t.query(
+      `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
+       VALUES ($1, $2, $3, NULL, NULL, $4::jsonb, NULL)`,
+      [
+        organizationId,
+        identityId,
+        eventType,
+        JSON.stringify(detail ?? {}),
+      ],
+    );
+  });
 };
 
 /** Historial de un objeto del tenant activo (RLS USING filtra por organización). */
