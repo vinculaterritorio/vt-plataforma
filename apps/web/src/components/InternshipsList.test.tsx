@@ -173,3 +173,36 @@ describe("InternshipsList", () => {
     expect(aviso.textContent).toContain("No se pudo cargar.");
   });
 });
+
+/**
+ * Las postulaciones que no se pudieron leer, por sus dos lados.
+ *
+ * El primero es el que faltaba: hasta el 08-09-2026, si fallaba la consulta de
+ * postulaciones de una oportunidad se guardaba un array VACÍO y esa oportunidad
+ * se veía exactamente igual que una a la que no postuló nadie. Quien la publicó
+ * podía cerrarla creyendo que no interesó.
+ */
+describe("InternshipsList — las postulaciones no se callan al fallar", () => {
+  it("si no se pudieron leer, LO DICE en esa oportunidad", async () => {
+    oportunidades.mockResolvedValue([op() as never]);
+    postulaciones.mockRejectedValue(new Error("se cayó la red"));
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    expect(
+      await screen.findByTestId("post-fallo-op-1"),
+      "un fallo al leer postulaciones se veía como «no postuló nadie»",
+    ).toBeDefined();
+  });
+
+  it("y si de verdad no postuló nadie, NO dice nada", async () => {
+    oportunidades.mockResolvedValue([op() as never]);
+    postulaciones.mockResolvedValue([]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    await screen.findByText(/Práctica en packing/i);
+    expect(
+      screen.queryByTestId("post-fallo-op-1"),
+      "avisa de un fallo que no hubo",
+    ).toBeNull();
+  });
+});

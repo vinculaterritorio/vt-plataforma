@@ -48,7 +48,13 @@ const plazoCerrado = (o: Opportunity): boolean =>
 
 export function InternshipsList({ organizationId }: { organizationId: string }) {
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
-  const [postulaciones, setPostulaciones] = useState<Record<string, Application[]>>({});
+  /**
+   * Postulaciones por oportunidad. El valor `null` significa «no se pudieron
+   * leer», y NO es lo mismo que un array vacío, que significa «nadie postuló».
+   * Confundirlos puede hacer que alguien cierre una oportunidad creyendo que
+   * no interesó a nadie.
+   */
+  const [postulaciones, setPostulaciones] = useState<Record<string, Application[] | null>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [titulo, setTitulo] = useState('');
@@ -60,8 +66,11 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
     const lista = await listOpportunities();
     setOportunidades(lista);
     const pares = await Promise.all(
-      // Que no se puedan leer las postulaciones de una no debe esconder el resto.
-      lista.map(async (o) => [o.id, await listApplications(o.id).catch(() => [])] as const),
+      // Que no se puedan leer las postulaciones de una no debe esconder el resto,
+      // y eso sigue siendo cierto. Lo que cambia es que el fallo se RECUERDA:
+      // antes se guardaba un array vacío y la oportunidad se veía igual que una
+      // a la que no postuló nadie.
+      lista.map(async (o) => [o.id, await listApplications(o.id).catch(() => null)] as const),
     );
     setPostulaciones(Object.fromEntries(pares));
   }, []);
@@ -117,7 +126,10 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
             // Quien publicó gobierna. Todo lo demás se deriva de esto.
             const esMia = o.organizationId === organizationId;
             const cerrada = plazoCerrado(o);
-            const suyas = postulaciones[o.id] ?? [];
+            // `undefined` mientras carga, `null` si falló, array si se leyó.
+            const suyas = postulaciones[o.id];
+            const noSePudieron = suyas === null;
+            const leidas = suyas ?? [];
 
             return (
               <li key={o.id} className={propio.fila} data-testid={`op-${o.id}`}>
@@ -138,7 +150,13 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                     {o.vacancies > 1 ? ` · ${o.vacancies} vacantes` : ''}
                   </span>
 
-                  {suyas.map((p) => (
+                  {noSePudieron && (
+                    <span className={propio.fundamento} role="status" data-testid={`post-fallo-${o.id}`}>
+                      No se pudieron leer las postulaciones de esta oportunidad.
+                    </span>
+                  )}
+
+                  {leidas.map((p) => (
                     <span key={p.id} className={propio.fundamento}>
                       {p.applicantName}
                       {p.applicantOrganizationName ? ` · ${p.applicantOrganizationName}` : ''}{' '}
