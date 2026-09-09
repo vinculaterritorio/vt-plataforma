@@ -20,6 +20,11 @@ interface NeedsListProps {
 
 export function NeedsList({ status, canRegister = false }: NeedsListProps) {
   const [needs, setNeeds] = useState<Need[]>([]);
+  /**
+   * Cuántas hay EN TOTAL, no cuántas se ven. `null` significa «no lo sé» —el API
+   * no mandó la cabecera—, y entonces no se afirma ningún número.
+   */
+  const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,14 +32,16 @@ export function NeedsList({ status, canRegister = false }: NeedsListProps) {
     (async () => {
       try {
         setLoading(true);
-        const data = await listNeeds(status);
-        setNeeds(data);
+        const { items, total: cuantas } = await listNeeds(status);
+        setNeeds(items);
+        setTotal(cuantas);
         setError(null);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : 'No se pudieron cargar las necesidades. Revisa tu conexión e intenta de nuevo.',
         );
         setNeeds([]);
+        setTotal(null);
       } finally {
         setLoading(false);
       }
@@ -87,6 +94,28 @@ export function NeedsList({ status, canRegister = false }: NeedsListProps) {
           <Link href="/needs/new" className={styles.cta}>
             Registrar necesidad
           </Link>
+        </p>
+      )}
+      {/*
+        EL CORTE SE DICE. Hasta el 08-09-2026 esta lista se cortaba en el tope
+        del API y no lo avisaba: con 213 necesidades se veían 200 y la pantalla
+        se leía igual que si hubiera 200 en total. Una lista truncada en
+        silencio no es una lista incompleta, es una lista que MIENTE.
+
+        El número es el de verdad —`X-Total-Count`, que el API ya emitía y el
+        cliente tiraba—, no un «hay más». Es la misma decisión que ya había
+        tomado la pantalla de organizaciones, que dice su corte; aquí se puede
+        decir mejor porque el total viaja.
+
+        Las dos condiciones importan y se prueban por separado:
+         · `total !== null` — sin cabecera no se afirma ningún número;
+         · `total > needs.length` — un aviso permanente se deja de leer, así que
+           sólo aparece cuando de verdad falta algo por ver.
+      */}
+      {total !== null && total > needs.length && (
+        <p className={styles.aviso} role="status">
+          Se muestran {needs.length} de {total}. Todavía no hay forma de ver las
+          siguientes desde aquí.
         </p>
       )}
       <table className={styles.table}>

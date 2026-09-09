@@ -56,10 +56,22 @@ function claveDeIdempotencia(): string {
 class ApiClient {
   private baseUrl = API_BASE;
 
-  private async request<T>(
+  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    return (await this.pedir<T>(path, options)).cuerpo;
+  }
+
+  /**
+   * Lo mismo que `request`, pero devuelve también la respuesta.
+   *
+   * Se partió en dos el 08-09-2026 para que alguien pueda leer una cabecera sin
+   * repetir el manejo de errores ni la expulsión por 401. Duplicar ese bloque
+   * era la otra opción, y significaba dos sitios donde arreglar el día que la
+   * puerta única cambie.
+   */
+  private async pedir<T>(
     path: string,
     options: RequestInit = {}
-  ): Promise<T> {
+  ): Promise<{ cuerpo: T; respuesta: Response }> {
     const url = `${this.baseUrl}${path}`;
     const response = await fetch(url, {
       ...options,
@@ -90,14 +102,38 @@ class ApiClient {
     }
 
     if (response.status === 204) {
-      return undefined as T;
+      return { cuerpo: undefined as T, respuesta: response };
     }
 
-    return response.json() as Promise<T>;
+    return { cuerpo: (await response.json()) as T, respuesta: response };
   }
 
   async get<T>(path: string): Promise<T> {
     return this.request<T>(path, { method: 'GET' });
+  }
+
+  /**
+   * Igual que `get`, pero además devuelve cuántas filas hay EN TOTAL.
+   *
+   * Existe porque `request` hace `response.json()` y tira las cabeceras, y el
+   * API ya calcula el total de los listados que acota: lo manda en
+   * `X-Total-Count` y hasta hoy no lo leía nadie. El dato existía y no llegaba.
+   *
+   * Sin esto, una lista cortada en el tope se lee igual que una lista completa.
+   * Es el mismo defecto que la pantalla de organizaciones ya evita diciendo su
+   * corte; aquí se puede hacer mejor, porque el número verdadero viaja.
+   *
+   * `total` es `null` cuando la cabecera no viene —hoy sólo la emite `/needs`—.
+   * Null NO es cero: significa «no sé cuántas hay», y quien lo consuma no debe
+   * afirmar un número que no tiene.
+   */
+  async getConTotal<T>(path: string): Promise<{ datos: T; total: number | null }> {
+    const { cuerpo, respuesta } = await this.pedir<T>(path, { method: 'GET' });
+    const crudo = respuesta.headers.get('X-Total-Count');
+    if (crudo === null) return { datos: cuerpo, total: null };
+    const total = Number(crudo);
+    // Una cabecera presente pero ilegible es «no sé», no cero.
+    return { datos: cuerpo, total: Number.isFinite(total) ? total : null };
   }
 
   async post<T>(path: string, body?: unknown): Promise<T> {

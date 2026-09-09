@@ -53,18 +53,25 @@ const TOPE_DEL_LISTADO = 200;
  * **desapareció de la pantalla**. Lo cazó una prueba de navegador que llevaba
  * meses en verde y que nadie había tocado.
  *
- * LO QUE ESTO NO ARREGLA, y conviene decirlo en vez de dar la lista por completa:
- * con más de 200 necesidades la pantalla vuelve a enseñar un trozo sin avisar.
- * El API ya devuelve `X-Total-Count`, así que el dato existe; lo que falta es que
- * el cliente HTTP deje leer las cabeceras y que la pantalla pagine. Es trabajo de
- * pantalla, no de esta línea, y hacerlo a medias aquí sería tapar el hueco con un
- * número más grande.
+ * EL CORTE YA NO ES MUDO — 08-09-2026. Aquí decía que con más de 200 necesidades
+ * la pantalla volvía a enseñar un trozo sin avisar, y que el arreglo era «trabajo
+ * de pantalla». Eso es lo que se hizo: `getConTotal` lee `X-Total-Count`, que el
+ * API ya emitía y nadie leía, y la lista dice cuántas hay de verdad.
+ *
+ * Lo que sigue sin haber es PAGINACIÓN: se ven las 200 primeras y no hay forma de
+ * pedir las siguientes. Decirlo es estrictamente mejor que callarlo —una lista
+ * truncada en silencio se lee igual que una completa—, pero no es lo mismo que
+ * poder verlas. La forma de paginar es una decisión del dueño y está parqueada en
+ * `gobernanza/DECISIONES_PARA_CERRAR_2026-09-08.md`.
  */
-export async function listNeeds(status?: NeedStatus): Promise<Need[]> {
+export async function listNeeds(
+  status?: NeedStatus,
+): Promise<{ items: Need[]; total: number | null }> {
   const params = new URLSearchParams();
   if (status) params.append('status', status);
   params.append('limit', String(TOPE_DEL_LISTADO));
-  return apiClient.get<Need[]>(`/needs?${params.toString()}`);
+  const { datos, total } = await apiClient.getConTotal<Need[]>(`/needs?${params.toString()}`);
+  return { items: datos, total };
 }
 
 /**
