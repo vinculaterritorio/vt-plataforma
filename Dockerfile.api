@@ -1,35 +1,24 @@
-# API — NestJS Backend
-# Basada en Node 22 Alpine
-
-FROM node:22-alpine AS builder
-
-WORKDIR /app
-
-# Instalar pnpm v8 (más compatible con Alpine)
-RUN npm install -g pnpm@8
-
-# Copiar configuración
-COPY package.json pnpm-workspace.yaml ./
-COPY apps/api/package.json ./apps/api/
-COPY packages/ ./packages/
-
-# Instalar sin lock file (regenerar en Alpine sin problemas)
-RUN rm -f pnpm-lock.yaml && pnpm install --no-optional
-
-# Copiar código
-COPY apps/api ./apps/api
-COPY tsconfig.base.json ./
-
-# Runtime
+# API — NestJS Backend (Production)
 FROM node:22-alpine
 
 WORKDIR /app
 
-RUN npm install -g pnpm@8
+# Instalar pnpm
+RUN npm install -g pnpm@9
 
-# Copiar node_modules del builder
-COPY --from=builder /app ./
+# Copiar archivos de configuración
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/api ./apps/api
+COPY packages ./packages
+COPY tsconfig.base.json ./
+
+# Instalar dependencias con lock file
+RUN pnpm install --frozen-lockfile
+
+# Build de la API
+RUN pnpm --cwd apps/api run build
 
 EXPOSE 3001
 
-CMD ["pnpm", "--dir", "apps/api", "dev"]
+# Ejecutar en producción
+CMD ["pnpm", "--cwd", "apps/api", "start"]
