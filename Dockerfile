@@ -12,8 +12,8 @@ COPY pnpm-workspace.yaml ./
 COPY apps/api ./apps/api
 COPY packages ./packages
 
-# Instalar (skip scripts para evitar issues)
-RUN pnpm install --frozen-lockfile --ignore-scripts
+# Instalar con scripts (necesarios para type definitions)
+RUN pnpm install --frozen-lockfile
 
 # Build solo la API
 RUN cd apps/api && npm run build
