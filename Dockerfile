@@ -6,8 +6,9 @@ WORKDIR /app
 # Instalar pnpm
 RUN npm install -g pnpm@9
 
-# Copiar solo lo necesario
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+# Copiar solo lo necesario (sin pnpm-workspace.yaml que Railway no detecta)
+COPY package.json pnpm-lock.yaml ./
+COPY pnpm-workspace.yaml ./
 COPY apps/api ./apps/api
 COPY packages ./packages
 
