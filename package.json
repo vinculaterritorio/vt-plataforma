@@ -10,6 +10,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "build": "turbo run build",
+    "start": "pnpm --cwd apps/api start",
     "boundaries": "node scripts/check-boundaries.mjs",
     "check:contrast": "node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css",
     "dev": "./scripts/dev.sh",
