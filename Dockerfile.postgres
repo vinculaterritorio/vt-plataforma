@@ -1,0 +1,10 @@
+FROM postgres:18-bookworm
+
+# Crear directorio y copiar scripts de BD
+COPY vinculaterritorio-repo/db/ /opt/vt-db/
+RUN chmod +x /opt/vt-db/migrate.sh
+
+# Copiar scripts de inicialización de contenedor
+COPY postgres-init/zz-local-roles.sql /docker-entrypoint-initdb.d/
+COPY postgres-init/01-migrate.sh /docker-entrypoint-initdb.d/01-migrate.sh
+RUN chmod +x /docker-entrypoint-initdb.d/01-migrate.sh
