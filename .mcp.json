@@ -13,8 +13,11 @@
       "args": ["-y", "@playwright/mcp@latest"]
     },
     "github": {
-      "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/"
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github@latest"],
+      "env": {
+        "GITHUB_TOKEN": "${GITHUB_TOKEN_CLASIC}"
+      }
     }
   }
 }
