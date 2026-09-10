@@ -1,0 +1,11 @@
+{
+  "$schema": "https://railway.app/railway.schema.json",
+  "build": {
+    "builder": "nixpacks"
+  },
+  "deploy": {
+    "startCommand": "pnpm --cwd apps/api start",
+    "healthcheckPath": "/api/v1/health",
+    "healthcheckTimeout": 30
+  }
+}

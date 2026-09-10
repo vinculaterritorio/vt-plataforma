@@ -1,0 +1,26 @@
+{
+  "buildCommand": "pnpm run build",
+  "outputDirectory": "apps/web/.next",
+  "framework": "nextjs",
+  "projectSettings": {
+    "nodeVersion": "24.x"
+  },
+  "env": {
+    "API_ORIGIN": {
+      "description": "Origen de la API NestJS. En Vercel: http://localhost:3001 (internal routing)",
+      "required": false,
+      "default": "http://localhost:3001"
+    },
+    "NEXT_PUBLIC_API_BASE_URL": {
+      "description": "URL base pública de la API para el cliente",
+      "required": false
+    }
+  },
+  "functions": {
+    "apps/api/src/main.ts": {
+      "runtime": "nodejs24.x",
+      "memory": 1024,
+      "maxDuration": 300
+    }
+  }
+}
