@@ -25,6 +25,7 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+        working-directory: vinculaterritorio-repo
 
       - name: Run ESLint on frontend
         run: pnpm --dir vinculaterritorio-repo/apps/web exec eslint src
