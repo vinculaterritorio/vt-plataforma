@@ -1,9 +1,11 @@
 [build]
 builder = "nixpacks"
-buildCommand = "pnpm install && pnpm --cwd apps/api build"
+buildCommand = "pnpm install --frozen-lockfile && pnpm --cwd apps/api build"
+dockerfile = "Dockerfile.api"
 
 [deploy]
-startCommand = "pnpm --cwd apps/api start"
+startCommand = "cd apps/api && node dist/apps/api/src/main.js"
 healthcheckPath = "/api/v1/health"
 healthcheckTimeout = 30
 restartPolicyMaxRetries = 5
+port = 3001
