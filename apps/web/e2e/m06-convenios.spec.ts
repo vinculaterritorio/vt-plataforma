@@ -262,7 +262,21 @@ test("el ciclo de la pantalla: registrar, poner en vigencia y terminar", async (
   await li.getByLabel("Hasta").fill(dia(60));
   await li.getByRole("button", { name: "Confirmar vigencia" }).click();
 
-  await expect(li).toContainText("Vigente");
+  // NO se comprueba con toContainText("Vigente"), y el motivo importa: el
+  // formulario de vigencia se dibuja DENTRO de este mismo `li` y su primer
+  // campo se llama «Vigente desde». Esa aserción casaba con la etiqueta del
+  // formulario ABIERTO y pasaba en el primer intento, sin esperar a nada.
+  // Medía el formulario, no el estado.
+  //
+  // En esta máquina el API contestaba antes de que corriera la línea siguiente
+  // y salía verde; en el runner de Actions no, y `estadoGuardado` leía la base
+  // con la petición aún en vuelo: esperaba «vigente» y encontraba «borrador».
+  // Verde aquí y rojo allá, con el mismo código y la misma prueba.
+  //
+  // «Terminar» sólo se dibuja cuando `c.status === 'vigente'`, y ese estado
+  // llega de releer la lista DESPUÉS de que la activación resolviera. Si el
+  // botón está, el servidor ya lo guardó.
+  await expect(li.getByRole("button", { name: "Terminar" })).toBeVisible();
   expect(estadoGuardado(id)).toBe("vigente");
 
   // --- terminar: el lado que DEBE fallar -----------------------------------
