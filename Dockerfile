@@ -7,7 +7,7 @@ WORKDIR /app
 RUN npm install -g pnpm@9
 
 # Copiar solo lo necesario
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api ./apps/api
 COPY packages ./packages
 
