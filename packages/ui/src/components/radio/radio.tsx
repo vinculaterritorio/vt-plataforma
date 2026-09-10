@@ -13,10 +13,11 @@ import styles from "./radio.module.css";
  */
 
 export interface RadioProps
-  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "size"> {
   label?: string;
   error?: string;
   helperText?: string;
+  size?: "comfortable" | "compact";
 }
 
 export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
@@ -29,6 +30,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
       checked,
       onChange,
       className,
+      size = "comfortable",
       ...props
     },
     ref
@@ -44,6 +46,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
             className={[
               styles.radio,
               hasError ? styles.error : "",
+              size === "compact" ? styles.compact : "",
               className,
             ]
               .filter(Boolean)
