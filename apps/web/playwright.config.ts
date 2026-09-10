@@ -57,6 +57,7 @@ export default defineConfig({
     "**/m01-sustitucion.spec.ts",
     "**/bandeja.spec.ts",
     "**/busqueda.spec.ts",
+    "**/contexto-y-fichas.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

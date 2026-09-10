@@ -49,6 +49,7 @@ import { getAuditLog, type AuditEvent } from '@/services/audit';
 import { getRoleLabel } from '@/services/roles';
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
 import { getChallenge, type Challenge } from '@/services/challenges';
+import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { ProjectMeetings } from '@/components/ProjectMeetings';
 import { ProjectFunding } from '@/components/ProjectFunding';
 import {
@@ -173,6 +174,10 @@ export default function ProjectDetailPage() {
   const [orgId, setOrgId] = useState('');
   const [orgPapel, setOrgPapel] = useState('coejecutora');
 
+  // Vuelve a pedir los datos al cambiar de contexto. El porqué, medido, en
+  // `clave-de-contexto.ts`.
+  const claveDeContexto = useClaveDeContexto();
+
   const recargar = useCallback(async () => {
     // En paralelo: son cuatro rutas independientes y encadenarlas sólo suma
     // latencia. El historial va aparte porque puede fallar sin que la ficha
@@ -209,7 +214,7 @@ export default function ProjectDetailPage() {
         setDesafio(null);
       }
     }
-  }, [id]);
+  }, [id, claveDeContexto]);
 
   // El directorio no depende del proyecto y se carga una vez, aparte: que falle
   // no debe impedir ver la ficha.

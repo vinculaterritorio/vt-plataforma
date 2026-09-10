@@ -30,6 +30,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { etiquetaDeBusqueda } from "@/services/etiqueta-de-busqueda";
 import { useRouter } from "next/navigation";
 import { buscar, type ResultadoDeBusqueda } from "@/services/busqueda";
 import styles from "./BuscadorGlobal.module.css";
@@ -190,7 +191,19 @@ export function BuscadorGlobal() {
             >
               <span className={styles.tipo}>{r.etiqueta}</span>
               <span className={styles.titulo}>{r.titulo}</span>
-              {r.contexto && <span className={styles.contexto}>{r.contexto}</span>}
+              {/*
+                El estado se dice en castellano y con las MISMAS palabras que la
+                ficha: `etiquetaDeBusqueda` reutiliza los mapas de `labels.ts`.
+                Antes se pintaba `r.contexto` tal cual, que es la columna cruda
+                de la base —`draft`, `ejecucion`—, y convivía con el `BORRADOR`
+                de la tabla de al lado. Si no hay etiqueta devuelve `null` y no
+                se pinta nada: enseñar el valor crudo es el defecto, no el
+                remedio. */}
+              {etiquetaDeBusqueda(r.tipo, r.contexto) && (
+                <span className={styles.contexto}>
+                  {etiquetaDeBusqueda(r.tipo, r.contexto)}
+                </span>
+              )}
             </li>
           ))}
         </ul>

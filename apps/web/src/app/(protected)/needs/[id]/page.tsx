@@ -37,6 +37,7 @@ import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/la
 import { Badge } from '@/components/Badge';
 import { ConvertStepper } from '@/components/ConvertStepper';
 import { useSession } from '@/contexts/SessionContext';
+import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import { useParams } from 'next/navigation';
@@ -45,6 +46,9 @@ import styles from './page.module.css';
 export default function NeedDetailPage() {
   const params = useParams() as { id: string };
   const { session } = useSession();
+  // Vuelve a pedir los datos al cambiar de contexto. El porqué, medido, en
+  // `clave-de-contexto.ts`.
+  const claveDeContexto = useClaveDeContexto();
   const [need, setNeed] = useState<Need | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [title, setTitle] = useState('');
@@ -94,7 +98,7 @@ export default function NeedDetailPage() {
     } catch {
       setDocuments([]);
     }
-  }, [params.id]);
+  }, [params.id, claveDeContexto]);
 
   useEffect(() => {
     (async () => {

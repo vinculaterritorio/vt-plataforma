@@ -206,3 +206,15 @@
   margin: 0 0 var(--vt-space-md);
   color: var(--vt-sem-text-secondary);
 }
+
+/* El título de la lista, cuando la pantalla necesita decir cuál es.
+   Mismo tamaño y peso que el encabezado de `WorkQueue`, que es la sección con
+   la que convive en «Mi trabajo»: si uno pesara más que el otro, parecería que
+   una lista manda sobre la otra. Los tokens son los `--vt-*`, que son los que
+   de verdad existen en packages/ui. */
+.titulo {
+  margin: 0 0 var(--vt-space-md);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}

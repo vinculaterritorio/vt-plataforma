@@ -138,3 +138,52 @@ describe("NeedsList — el corte no es mudo", () => {
     ).toBeNull();
   });
 });
+
+/**
+ * La tabla tiene que llamarse de alguna manera.
+ *
+ * MEDIDO CONDUCIENDO EL PRODUCTO el 09-09-2026. En «Mi trabajo», `WorkQueue`
+ * escribe «Pendientes · No hay nada pendiente en esta organización» y justo
+ * debajo esta lista pintaba una tabla con una necesidad dentro. Leído seguido,
+ * es una contradicción: la línea de arriba dice que no hay nada y la de abajo
+ * enseña algo. No lo eran —son dos cosas distintas—, pero nada lo decía: la
+ * tabla era un `<table>` pelado, sin título ni nombre accesible.
+ *
+ * axe no lo marca, porque no es una infracción WCAG. Es peor: se entiende mal.
+ * Y para quien navega con lector de pantalla, una tabla sin nombre en una
+ * página con dos tablas no se distingue de la otra.
+ */
+describe("NeedsList — la tabla dice qué lista es", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("siempre tiene nombre accesible, aunque no se le pase título", async () => {
+    mock.mockResolvedValue({ items: [necesidad()], total: 1 } as never);
+    render(<NeedsList />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
+    const tabla = screen.getByRole("table");
+    expect(
+      tabla.getAttribute("aria-label") ?? tabla.getAttribute("aria-labelledby"),
+      "la tabla no se llama de ninguna manera",
+    ).toBeTruthy();
+  });
+
+  it("con título, lo escribe como encabezado y la tabla lo toma como nombre", async () => {
+    mock.mockResolvedValue({ items: [necesidad()], total: 1 } as never);
+    render(<NeedsList titulo="Borradores" />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
+
+    // Visible, para quien lee la pantalla y necesita saber qué lista es ésta.
+    expect(screen.getByRole("heading", { name: "Borradores" })).toBeTruthy();
+    // Y atado a la tabla, para quien no la ve.
+    expect(screen.getByRole("table", { name: "Borradores" })).toBeTruthy();
+  });
+
+  it("sin título no inventa un encabezado en la pantalla", async () => {
+    // El otro lado: en `/needs` el `<h1>` ya dice «Necesidades», y un segundo
+    // encabezado repitiéndolo sería ruido.
+    mock.mockResolvedValue({ items: [necesidad()], total: 1 } as never);
+    render(<NeedsList />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+});

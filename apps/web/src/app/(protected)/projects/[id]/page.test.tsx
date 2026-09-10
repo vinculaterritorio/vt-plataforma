@@ -64,6 +64,31 @@ vi.mock('@/services/challenges', () => ({ getChallenge: vi.fn() }));
 // M13 y M09 viven dentro de la ficha pero son de otros módulos: aquí sólo
 // estorbarían con sus propias llamadas al API.
 vi.mock('@/components/ProjectFunding', () => ({ ProjectFunding: () => null }));
+
+/*
+ * La ficha lee la sesión desde el 09-09-2026, para volver a pedir los datos
+ * cuando se cambia de contexto: sin eso enseñaba lo del contexto anterior con
+ * el nombre del nuevo. Ver `contexts/clave-de-contexto.ts`.
+ *
+ * Aquí se sustituye por lo mismo que hace la ficha de desafío, que ya
+ * dependía de la sesión: sin proveedor, `useSession` lanza y la pantalla no
+ * renderiza nada. El contexto es fijo a propósito —esta suite no mide el
+ * cambio de contexto, eso vive en `e2e/contexto-y-fichas.spec.ts`, que lo
+ * pulsa de verdad en un navegador.
+ */
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => ({
+    session: {
+      activeContext: {
+        membershipId: 'mem-1',
+        organizationId: 'org-1',
+        organizationName: 'UnACh',
+        role: 'gestor_institucional',
+      },
+      platformAdmin: false,
+    },
+  }),
+}));
 vi.mock('@/components/ProjectMeetings', () => ({ ProjectMeetings: () => null }));
 
 const proyecto = {

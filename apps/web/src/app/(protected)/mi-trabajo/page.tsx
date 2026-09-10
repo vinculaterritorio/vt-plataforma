@@ -163,7 +163,13 @@ export default function HomePage() {
         */}
       <WorkQueue />
 
-      <NeedsList status="draft" canRegister={registra} />
+      {/*
+        El título NO es decoración: sin él, esta tabla quedaba justo debajo de
+        «Pendientes · No hay nada pendiente en esta organización» y la
+        desmentía. Son dos listas distintas y ahora lo dicen. Medido conduciendo
+        el producto el 09-09-2026.
+      */}
+      <NeedsList status="draft" canRegister={registra} titulo="Borradores" />
     </div>
   );
 }

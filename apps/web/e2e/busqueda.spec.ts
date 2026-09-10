@@ -89,6 +89,31 @@ test("desde otra pantalla, encuentra un proyecto y lleva a su ficha", async ({
   await expect(page.getByRole("heading", { name: PROYECTO })).toBeVisible();
 });
 
+test("el resultado dice el estado en castellano, no el valor de la base", async ({
+  page,
+  context,
+}) => {
+  // Medido conduciendo el producto el 09-09-2026: el desplegable decía `draft`
+  // mientras la tabla de la misma pantalla decía `BORRADOR`. El servicio de
+  // búsqueda proyecta la columna cruda y el `<li>` la pintaba tal cual, en las
+  // NUEVE ramas. Aquí se mide sobre un proyecto en ejecución, que es lo que
+  // siembra este archivo.
+  await entrarComo(context, "maria");
+  await page.goto("/mi-trabajo");
+
+  await page.getByRole("combobox", { name: "Buscar en todo" }).fill(MARCA);
+  const fila = page
+    .getByRole("listbox", { name: "Resultados" })
+    .getByRole("option")
+    .filter({ hasText: PROYECTO });
+  await expect(fila).toHaveCount(1);
+
+  await expect(fila, "el desplegable enseñó el valor crudo de la base").not.toContainText(
+    "ejecucion",
+  );
+  await expect(fila).toContainText("En ejecución");
+});
+
 test("«nuble» sin eñe encuentra «Ñuble», que es la región del producto", async ({
   page,
   context,

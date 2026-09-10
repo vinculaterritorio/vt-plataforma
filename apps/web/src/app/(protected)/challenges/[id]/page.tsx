@@ -26,6 +26,7 @@ import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
+import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canReviewChallenge } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
@@ -34,6 +35,9 @@ export default function ChallengeDetailPage() {
   const params = useParams() as { id: string };
   const router = useRouter();
   const { session } = useSession();
+  // Vuelve a pedir los datos al cambiar de contexto. El porqué, medido, en
+  // `clave-de-contexto.ts`.
+  const claveDeContexto = useClaveDeContexto();
   const [row, setRow] = useState<Challenge | null>(null);
   const [title, setTitle] = useState('');
   const [objective, setObjective] = useState('');
@@ -62,7 +66,7 @@ export default function ChallengeDetailPage() {
     setTitle(data.title ?? '');
     setObjective(data.objective ?? '');
     setScope(data.scope ?? '');
-  }, [params.id]);
+  }, [params.id, claveDeContexto]);
 
   useEffect(() => {
     // Que falle no debe impedir ver el desafío: es información de apoyo.

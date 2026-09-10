@@ -6,7 +6,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need } from '@/services/needs';
 import { needStatusLabel, visibilityLabel } from '@/services/labels';
@@ -17,9 +17,25 @@ import styles from './NeedsList.module.css';
 interface NeedsListProps {
   status?: 'draft' | 'structured' | 'converted' | 'archived';
   canRegister?: boolean;
+  /**
+   * Cómo se llama esta lista en la pantalla donde va.
+   *
+   * Nace de conducir el producto el 09-09-2026: en «Mi trabajo», `WorkQueue`
+   * escribe «Pendientes · No hay nada pendiente en esta organización» y justo
+   * debajo esta tabla enseñaba una necesidad. Leído seguido, contradice. No lo
+   * era —son dos listas distintas— pero nada lo decía.
+   *
+   * Es opcional a propósito: en `/needs` el `<h1>` ya dice «Necesidades» y un
+   * segundo encabezado repitiéndolo sería ruido. Sin título no se pinta ningún
+   * encabezado, pero la tabla SIEMPRE lleva nombre accesible: una tabla sin
+   * nombre, en una pantalla con dos, no se distingue de la otra para quien
+   * navega con lector de pantalla. axe no lo marca; se entiende mal igual.
+   */
+  titulo?: string;
 }
 
-export function NeedsList({ status, canRegister = false }: NeedsListProps) {
+export function NeedsList({ status, canRegister = false, titulo }: NeedsListProps) {
+  const idTitulo = useId();
   const [needs, setNeeds] = useState<Need[]>([]);
   /**
    * Cuántas hay EN TOTAL, no cuántas se ven. `null` significa «no lo sé» —el API
@@ -114,7 +130,15 @@ export function NeedsList({ status, canRegister = false }: NeedsListProps) {
            sólo aparece cuando de verdad falta algo por ver.
       */}
       <ListaCortada mostradas={needs.length} total={total} tope={TOPE_DEL_LISTADO} />
-      <table className={styles.table}>
+      {titulo && (
+        <h2 id={idTitulo} className={styles.titulo}>
+          {titulo}
+        </h2>
+      )}
+      <table
+        className={styles.table}
+        {...(titulo ? { 'aria-labelledby': idTitulo } : { 'aria-label': 'Necesidades' })}
+      >
         <thead>
           <tr>
             <th scope="col">Título</th>

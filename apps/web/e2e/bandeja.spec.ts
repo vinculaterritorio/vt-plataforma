@@ -77,3 +77,31 @@ test("el resumen dice cuántos hay y cuántos van atrasados", async ({ page, con
   // lee como «esto no cargó». Con la siembra de arriba, aquí hay al menos uno.
   await expect(page.getByText(/pendiente\(s\).*atrasado\(s\).*por vencer/i)).toBeVisible();
 });
+
+test("«Pendientes» y la lista de abajo se distinguen: no se leen como una contradicción", async ({
+  page,
+  context,
+}) => {
+  /*
+   * Medido conduciendo el producto el 09-09-2026. Esta pantalla escribía
+   * «Pendientes · No hay nada pendiente en esta organización» y justo debajo
+   * pintaba una tabla con una necesidad dentro. Son dos listas distintas, pero
+   * nada lo decía: la tabla era un `<table>` pelado, sin título y sin nombre
+   * accesible. Leído seguido, la segunda línea desmiente a la primera.
+   *
+   * axe no lo marca —no es una infracción WCAG— así que las 163 pruebas de
+   * navegador pasaban con esto en pantalla.
+   */
+  await entrarComo(context, "maria");
+  await page.goto("/mi-trabajo");
+
+  await expect(page.getByRole("heading", { name: "Pendientes" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Borradores" }),
+    "la tabla de abajo sigue sin decir qué lista es",
+  ).toBeVisible();
+
+  // Y con nombre, para quien no ve la pantalla: dos tablas sin nombre en la
+  // misma página son indistinguibles con un lector.
+  await expect(page.getByRole("table", { name: "Borradores" })).toBeVisible();
+});

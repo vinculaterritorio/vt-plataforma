@@ -14,7 +14,7 @@ export function needStatusLabel(status: string): string {
   return NEED_STATUS_LABEL[status] ?? status;
 }
 
-const CHALLENGE_STATUS_LABEL: Record<string, string> = {
+export const CHALLENGE_STATUS_LABEL: Record<string, string> = {
   draft: "Borrador",
   submitted: "Enviado",
   admissible: "Admisible",
@@ -122,7 +122,7 @@ export const PROJECT_STATUSES = [
   "evaluacion",
 ] as const;
 
-const PROJECT_STATUS_LABEL: Record<string, string> = {
+export const PROJECT_STATUS_LABEL: Record<string, string> = {
   revision: "En revisión",
   formulacion: "En formulación",
   aprobacion: "En aprobación",
@@ -253,7 +253,7 @@ export function capabilitySubjectLabel(tipo: string): string {
  */
 export const CAPABILITY_VISIBILITIES = ["institucional", "ecosistema"] as const;
 
-const CAPABILITY_VISIBILITY_LABEL: Record<string, string> = {
+export const CAPABILITY_VISIBILITY_LABEL: Record<string, string> = {
   institucional: "Sólo mi institución",
   ecosistema: "Compartida con el ecosistema",
 };
@@ -303,7 +303,7 @@ export function invitationStatusLabel(estado: string): string {
  * se calculan al responder. Etiquetarlos aqui es lo que permite que la pantalla
  * muestre el estado efectivo en vez del almacenado.
  */
-const AGREEMENT_STATUS_LABEL: Record<string, string> = {
+export const AGREEMENT_STATUS_LABEL: Record<string, string> = {
   borrador: "Borrador",
   por_comenzar: "Aún no empieza",
   vigente: "Vigente",
@@ -394,7 +394,7 @@ export function internshipKindLabel(k: string): string {
   return INTERNSHIP_KIND_LABEL[k] ?? k;
 }
 
-const INTERNSHIP_STATUS_LABEL: Record<string, string> = {
+export const INTERNSHIP_STATUS_LABEL: Record<string, string> = {
   borrador: "Borrador",
   publicada: "Publicada",
   cerrada: "Cerrada",
@@ -434,7 +434,7 @@ const KNOWLEDGE_KIND: Record<string, string> = {
   otro: 'Otro',
 };
 
-const KNOWLEDGE_STATUS: Record<string, string> = {
+export const KNOWLEDGE_STATUS: Record<string, string> = {
   borrador: 'Borrador',
   publicado: 'Publicado',
   retirado: 'Retirado',
@@ -482,3 +482,39 @@ export const gapScopeLabel = (s: string): string => GAP_SCOPE[s] ?? s;
 export const trainingModalityLabel = (s: string): string => TRAINING_MODALITY[s] ?? s;
 export const enrollmentStatusLabel = (s: string): string => ENROLLMENT_STATUS[s] ?? s;
 export const trainingResultLabel = (s: string): string => TRAINING_RESULT[s] ?? s;
+
+/*
+ * Los tres que faltaban, y que el buscador global enseñaba en crudo.
+ *
+ * El vocabulario de cada uno es el del CHECK de la base, leído con psql el
+ * 09-09-2026. El nombre de la restricción va escrito para poder contrastarlo:
+ * nada compara automáticamente esta lista con `pg_constraint`, así que un
+ * estado nuevo entraría sin etiqueta. El motivo, y qué haría falta para
+ * cerrarlo, están en `etiqueta-de-busqueda.test.ts`.
+ */
+
+/** `organization_kind_check`. */
+export const ORGANIZATION_KIND_LABEL: Record<string, string> = {
+  universidad: "Universidad",
+  empresa: "Empresa",
+  estado: "Estado",
+  operador: "Operador",
+};
+
+export function organizationKindLabel(kind: string): string {
+  return ORGANIZATION_KIND_LABEL[kind] ?? kind;
+}
+
+/** `knowledge_asset_status_check`. Ya existía como `KNOWLEDGE_STATUS`, más
+ * arriba en este archivo: se exporta en vez de escribirlo otra vez. */
+
+/** `training_offer_status_check`. */
+export const TRAINING_OFFER_STATUS_LABEL: Record<string, string> = {
+  borrador: "Borrador",
+  vigente: "Vigente",
+  cerrada: "Cerrada",
+};
+
+export function trainingOfferStatusLabel(status: string): string {
+  return TRAINING_OFFER_STATUS_LABEL[status] ?? status;
+}
