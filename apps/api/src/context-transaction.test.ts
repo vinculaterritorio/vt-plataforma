@@ -2,11 +2,12 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { Request } from "express";
-import { SessionService, closePool, getPool } from "@vt/auth";
+import { SessionService, closePool, getPool, withTx } from "@vt/auth";
 import { ContextController } from "./controllers/context.controller";
 import * as audit from "./modules/audit/audit.service";
 import { MARIA_VT_IDENTITY, MEMBERSHIP_MARIA_UNACH, ORG_UNACH,
-  MEMBERSHIP_RODRIGO_AGRICOLA, ORG_AGRICOLA_LAS_VEGAS } from "./mocks/mock-corpus";
+  MEMBERSHIP_RODRIGO_AGRICOLA, ORG_AGRICOLA_LAS_VEGAS,
+  MEMBERSHIP_MARIA_ANDES_REVOKED, ORG_ANDES_SPA } from "./mocks/mock-corpus";
 
 describe("S-003: sesión y auditoría atómicas (PG)", () => {
   const service = new SessionService();
@@ -58,5 +59,32 @@ describe("S-003: sesión y auditoría atómicas (PG)", () => {
       MEMBERSHIP_MARIA_UNACH, "representante_empresarial")).toBe(false);
     expect(await service.setContext(sid, ORG_UNACH,
       MEMBERSHIP_MARIA_UNACH, "gestor_institucional")).toBe(true);
+  });
+
+  it("setContext bajo withTx: válido cuenta filas; inexistente y revocada fail-closed", async () => {
+    const sidOk = await create();
+    const ok = await withTx((tx) =>
+      service.setContext(sidOk, ORG_UNACH, MEMBERSHIP_MARIA_UNACH, "gestor_institucional", tx),
+    );
+    expect(ok).toBe(true);
+    const persisted = await getPool().query(
+      "SELECT membership_id FROM session WHERE sid = $1",
+      [sidOk],
+    );
+    expect(persisted.rows[0]?.membership_id).toBe(MEMBERSHIP_MARIA_UNACH);
+
+    const sidDenied = await create();
+    const missing = "00000000-0000-4000-8000-000000000099";
+    await withTx(async (tx) => {
+      expect(await service.setContext(sidDenied, ORG_UNACH, missing, "gestor_institucional", tx)).toBe(false);
+      expect(await service.setContext(
+        sidDenied, ORG_ANDES_SPA, MEMBERSHIP_MARIA_ANDES_REVOKED, "gestor_institucional", tx,
+      )).toBe(false);
+    });
+    const unchanged = await getPool().query(
+      "SELECT membership_id, organization_id FROM session WHERE sid = $1",
+      [sidDenied],
+    );
+    expect(unchanged.rows[0]).toEqual({ membership_id: null, organization_id: null });
   });
 });

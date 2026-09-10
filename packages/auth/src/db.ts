@@ -48,8 +48,20 @@ export async function closePool(): Promise<void> {
  */
 export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   const client = await getPool().connect();
+  let released = false;
+  const release = (poison?: unknown) => {
+    if (released) return;
+    released = true;
+    if (poison) {
+      client.release(poison instanceof Error ? poison : true);
+      return;
+    }
+    client.release();
+  };
   try {
     await client.query("BEGIN");
+    // Sombra cualquier GUC de sesión heredado del pool (H-01). Vacío = fail-closed.
+    await client.query("SELECT set_config('vt.organization_id', '', true)");
     const tx: Tx = {
       async query(sql: string, params?: unknown[]): Promise<unknown> {
         const res = await client.query(sql, (params ?? []) as unknown[]);
@@ -58,15 +70,15 @@ export async function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     };
     const out = await fn(tx);
     await client.query("COMMIT");
+    release();
     return out;
   } catch (err) {
     try {
       await client.query("ROLLBACK");
     } catch {
-      /* la conexión pudo morir; release la descarta */
+      /* la conexión pudo morir o quedar aborted */
     }
+    release(err);
     throw err;
-  } finally {
-    client.release();
   }
 }

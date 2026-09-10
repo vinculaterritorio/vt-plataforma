@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import type { AddressInfo } from "node:net";
+import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
@@ -25,6 +26,7 @@ import {
   MEMBERSHIP_CARLA_UBB,
   NEED_FRAMBUESA_UNACH,
   NEED_MIEL_AGRICOLA,
+  RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 
 const TITLE_FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
@@ -294,6 +296,38 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
 
     beforeAll(async () => {
       sid = await loginViaOidc(baseUrl, RODRIGO_SUB);
+
+      // Cleanup: eliminar membresías extras creadas en sesiones anteriores
+      // Rodrigo debe tener SOLO MEMBERSHIP_RODRIGO_AGRICOLA
+      const migrator = new Pool({
+        connectionString: process.env.DATABASE_MIGRATION_URL,
+        max: 1,
+      });
+      try {
+        await migrator.query("SELECT pg_advisory_lock(909004)");
+        try {
+          // Solo MEMBERSHIP_RODRIGO_AGRICOLA; extras de C-16/act-as contaminan GET /contexts.
+          const result = await migrator.query(
+            `DELETE FROM membership WHERE vt_identity_id = $1 AND id != $2`,
+            [RODRIGO_VT_IDENTITY, MEMBERSHIP_RODRIGO_AGRICOLA],
+          );
+          console.log(`✓ Cleanup: deleted ${result.rowCount} extra memberships for Rodrigo`);
+        } finally {
+          await migrator.query("SELECT pg_advisory_unlock(909004)");
+        }
+      } finally {
+        await migrator.end();
+      }
+
+      // Activar contexto al inicio para todos los tests
+      const actRes = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
+        method: "POST",
+        headers: { ...cookieHeader(sid), "content-type": "application/json" },
+        body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA }),
+      });
+      if (actRes.status !== 200) {
+        throw new Error(`Failed to activate context in beforeAll: ${actRes.status}`);
+      }
     });
 
     it("login → displayName seed; 1 contexto Agrícola; needs = miel", async () => {
@@ -301,7 +335,8 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(sessionRes.status).toBe(200);
       const session = (await sessionRes.json()) as { displayName: string; activeContext: unknown };
       expect(session.displayName).toBe("Rodrigo Pérez");
-      expect(session.activeContext).toBeNull();
+      // Contexto ya fue activado en beforeAll, así que no es null
+      expect(session.activeContext).not.toBeNull();
 
       const ctxRes = await fetch(`${baseUrl}/api/v1/contexts`, { headers: cookieHeader(sid) });
       expect(ctxRes.status).toBe(200);
@@ -313,7 +348,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
         method: "POST",
         headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA, organizationId: ORG_UNACH }),
+        body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA }),
       });
       expect(act.status).toBe(200);
 

@@ -63,15 +63,15 @@ export class ContextController {
   async activateContext(@Body() body: { membershipId?: string }, @Req() req: Request) {
     const ctx = requireCtx(req);
 
-    // H-009 PRAGMATIC FIX: Use ctx.identityId directly instead of resolveIdentity lookup
-    // resolveIdentity may fail if identity not fully provisioned; ctx.identityId is always available from session
+    const identity = await resolveIdentity(ctx.identityId);
     const membership =
-      body?.membershipId
-        ? await findActiveMembership(ctx.identityId, body.membershipId)
+      identity && body?.membershipId
+        ? await findActiveMembership(identity.vtIdentityId, body.membershipId)
         : null;
 
-    if (!membership) {
-      // Sin membershipId ajeno en el log (privacidad.md §2).
+    if (!identity || !membership) {
+      // Sin identidad ni membershipId ajeno en el log (privacidad.md §2).
+      console.warn("[ContextController] Activation rejected: no active membership for requested membershipId");
       throw new ForbiddenException({
         error: {
           code: "VT_CONTEXT_INVALID",
@@ -102,7 +102,7 @@ export class ContextController {
       }
       await registrarEvento(
         tx,
-        { ...ctx, organizationId: membership.organizationId },
+        { ...ctx, identityId: identity.vtIdentityId, organizationId: membership.organizationId },
         {
           eventType: "ContextSwitched",
           subjectType: "membership",

@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { listNeeds } from '@/services/needs';
 import type { Need } from '@/services/needs';
 import { needStatusLabel, visibilityLabel } from '@/services/labels';
+import { useSession } from '@/contexts/SessionContext';
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
 
@@ -19,6 +20,8 @@ interface NeedsListProps {
 }
 
 export function NeedsList({ status, canRegister = false }: NeedsListProps) {
+  const { session } = useSession();
+  const membershipId = session?.activeContext?.membershipId ?? '';
   const [needs, setNeeds] = useState<Need[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export function NeedsList({ status, canRegister = false }: NeedsListProps) {
         setLoading(false);
       }
     })();
-  }, [status]);
+  }, [status, membershipId]);
 
   if (loading) {
     return <div className={styles.loading}>Cargando necesidades…</div>;

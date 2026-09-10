@@ -1,127 +1,173 @@
 /**
- * AdminController — Ciclo 2, endpoints de administración de plataforma.
- * Requisitos: openapi.yaml /admin/metrics, /admin/organizations (nuevo)
- * @RequirePolicy("platform.admin") en métricas y orgs.
- * Auditoría: registra accesos administrativos en audit_event.
+ * AdminController — R-3 alta de organizaciones (HTTP vivo vía AdminModule).
+ * Un DTO = OpenAPI CreateOrganizationInput. @RequirePolicy("platform.admin").
  */
-
 import {
   Controller,
   Get,
+  Post,
+  Patch,
+  Delete,
   Query,
+  Body,
+  Param,
   Req,
-  ForbiddenException,
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  HttpException,
+  HttpStatus,
   ParseIntPipe,
   DefaultValuePipe,
+  HttpCode,
 } from "@nestjs/common";
 import { Request } from "express";
 import { withTx } from "@vt/auth";
+import { DomainError, ErrorCodes } from "@vt/contracts";
 import { RequirePolicy } from "../../guards/policy.guard";
 import { requireCtx } from "../../controllers/support";
 import { registrarEvento } from "../audit/audit.service";
+import { listOrganizationsAdmin } from "./admin.service";
 import {
-  calculatePlatformMetrics,
-  listOrganizationsAdmin,
-  auditMemberships,
-  type PlatformMetrics,
-  type PaginatedResponse,
-  type AdminOrgDto,
-} from "./admin.service";
+  crearOrganizacion,
+  listarOrganizaciones,
+  obtenerOrganizacion,
+  actualizarOrganizacion,
+  type OrganizationDto,
+  type OrganizationDetailDto,
+  type CreateOrganizationInput,
+  type UpdateOrganizationInput,
+  type PaginatedOrgResponse,
+} from "../organizations/organizations.service";
 
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
 
+function vtError(req: Request, code: string, message: string) {
+  return { error: { code, message, correlationId: cid(req) } };
+}
+
+function rethrowDomain(err: unknown, req: Request): never {
+  if (err instanceof DomainError) {
+    if (err.code === ErrorCodes.CONFLICT) {
+      throw new ConflictException(vtError(req, err.code, err.message));
+    }
+    if (err.code === ErrorCodes.VALIDATION_FAILED) {
+      throw new BadRequestException(vtError(req, err.code, err.message));
+    }
+    if (err.code === ErrorCodes.NOT_FOUND) {
+      throw new NotFoundException(vtError(req, err.code, err.message));
+    }
+  }
+  throw err;
+}
+
 @Controller("admin")
 export class AdminController {
-  /**
-   * GET /admin/metrics — métricas globales de plataforma.
-   * Solo PLATFORM_ADMIN. Registra acceso en auditoría.
-   * Retorna: { totalNeeds, totalChallenges, totalUsers, totalOrganizations }
-   */
-  @Get("metrics")
-  @RequirePolicy("platform.admin")
-  async getMetrics(@Req() req: Request): Promise<PlatformMetrics> {
-    const ctx = requireCtx(req);
-    return withTx(async (tx) => {
-      // Registra acceso administrativo en auditoría
-      try {
-        await registrarEvento(tx, ctx, {
-          eventType: "AdminMetricsAccessed",
-          detail: { accessedBy: ctx.identityId },
-        });
-      } catch (err) {
-        // No bloquea si la auditoría falla
-        console.error("AdminMetricsAccessed audit failed:", err);
-      }
-
-      const metrics = await calculatePlatformMetrics(tx);
-      return metrics;
-    });
-  }
-
-  /**
-   * GET /admin/organizations — listado de organizaciones con paginación.
-   * Solo PLATFORM_ADMIN.
-   * Query params: page (default 1), limit (default 10, max 100)
-   * Retorna: { data: [...], meta: { total, page, limit } }
-   */
   @Get("organizations")
   @RequirePolicy("platform.admin")
-  async getOrganizations(
-    @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number,
-    @Query("limit", new DefaultValuePipe(10), ParseIntPipe) limit: number,
+  async listarOrganizacionesAdmin(
+    @Query("skip", new DefaultValuePipe(0), ParseIntPipe) skip: number,
+    @Query("take", new DefaultValuePipe(20), ParseIntPipe) take: number,
+    @Query("region") region?: string,
+    @Req() req?: Request,
+  ): Promise<PaginatedOrgResponse> {
+    requireCtx(req!);
+    const validSkip = Math.max(0, skip);
+    const validTake = Math.max(1, Math.min(take, 100));
+
+    // C-16: sin membresía no hay tenant; listar no escribe audit_event.
+    return withTx((tx) => listarOrganizaciones(tx, validSkip, validTake, region));
+  }
+
+  @Post("organizations")
+  @RequirePolicy("platform.admin")
+  @HttpCode(201)
+  async crearOrganizacionAdmin(
+    @Body() input: CreateOrganizationInput,
     @Req() req: Request,
-  ): Promise<PaginatedResponse<AdminOrgDto>> {
+  ): Promise<OrganizationDto> {
     const ctx = requireCtx(req);
-    // Garantizar límites válidos
-    const validPage = Math.max(1, page);
-    const validLimit = Math.max(1, Math.min(limit, 100));
 
     return withTx(async (tx) => {
-      // Registra acceso administrativo
       try {
-        await registrarEvento(tx, ctx, {
-          eventType: "AdminOrganizationsListed",
-          detail: { page: validPage, limit: validLimit, accessedBy: ctx.identityId },
+        const org = await crearOrganizacion(tx, ctx, input);
+        const auditCtx = { ...ctx, organizationId: org.id };
+        await registrarEvento(tx, auditCtx, {
+          eventType: "OrganizationCreated",
+          subjectType: "organization",
+          subjectId: org.id,
+          detail: { organizationId: org.id, kind: org.kind },
         });
+        return org;
       } catch (err) {
-        console.error("AdminOrganizationsListed audit failed:", err);
+        rethrowDomain(err, req);
       }
-
-      return listOrganizationsAdmin(tx, validPage, validLimit);
     });
   }
 
-  /**
-   * GET /admin/memberships — auditoría de todas las membresías (plataforma).
-   * Solo PLATFORM_ADMIN.
-   * Query params: page (default 1), limit (default 10, max 100)
-   * Retorna: { data: [...], meta: { total, page, limit } }
-   */
-  @Get("memberships/audit")
+  @Get("organizations/audit")
   @RequirePolicy("platform.admin")
-  async auditAllMemberships(
-    @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number,
-    @Query("limit", new DefaultValuePipe(10), ParseIntPipe) limit: number,
-    @Req() req: Request,
-  ): Promise<PaginatedResponse<Record<string, unknown>>> {
-    const ctx = requireCtx(req);
-    // Garantizar límites válidos
-    const validPage = Math.max(1, page);
-    const validLimit = Math.max(1, Math.min(limit, 100));
+  async organizationsAudit() {
+    return withTx((tx) => listOrganizationsAdmin(tx, 1, 100));
+  }
+
+  @Get("organizations/:id")
+  @RequirePolicy("platform.admin")
+  async obtenerOrganizacionAdmin(
+    @Param("id") orgId: string,
+    @Req() req?: Request,
+  ): Promise<OrganizationDetailDto> {
+    const ctx = requireCtx(req!);
 
     return withTx(async (tx) => {
-      // Registra acceso administrativo
       try {
-        await registrarEvento(tx, ctx, {
-          eventType: "AdminMembershipsAudited",
-          detail: { page: validPage, limit: validLimit, accessedBy: ctx.identityId },
+        const org = await obtenerOrganizacion(tx, orgId);
+        await registrarEvento(tx, { ...ctx, organizationId: org.id }, {
+          eventType: "OrganizationViewed",
+          subjectType: "organization",
+          subjectId: org.id,
+          detail: { organizationId: org.id },
         });
+        return org;
       } catch (err) {
-        console.error("AdminMembershipsAudited audit failed:", err);
+        rethrowDomain(err, req!);
       }
-
-      return auditMemberships(tx, validPage, validLimit);
     });
+  }
+
+  @Patch("organizations/:id")
+  @RequirePolicy("platform.admin")
+  async actualizarOrganizacionAdmin(
+    @Param("id") orgId: string,
+    @Body() input: UpdateOrganizationInput,
+    @Req() req: Request,
+  ): Promise<OrganizationDto> {
+    const ctx = requireCtx(req);
+
+    return withTx(async (tx) => {
+      try {
+        const org = await actualizarOrganizacion(tx, orgId, input);
+        await registrarEvento(tx, { ...ctx, organizationId: org.id }, {
+          eventType: "OrganizationUpdated",
+          subjectType: "organization",
+          subjectId: org.id,
+          detail: { organizationId: org.id },
+        });
+        return org;
+      } catch (err) {
+        rethrowDomain(err, req);
+      }
+    });
+  }
+
+  @Delete("organizations/:id")
+  @RequirePolicy("platform.admin")
+  async eliminarOrganizacionAdmin(@Param("id") orgId: string, @Req() req: Request): Promise<void> {
+    void orgId;
+    throw new HttpException(
+      vtError(req, "VT_CONFLICT", "Borrado de organizaciones no permitido en VS-01."),
+      HttpStatus.METHOD_NOT_ALLOWED,
+    );
   }
 }

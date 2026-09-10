@@ -19,15 +19,17 @@ export function Shell({ children }: ShellProps) {
 
   return (
     <div className={styles.shell}>
-      <TopBar onContextClick={() => setShowContextSwitcher(true)} />
-      <div className={styles.container}>
-        <SideNav />
-        <main className={styles.main}>{children}</main>
+      <div className={styles.top}>
+        <TopBar onContextClick={() => setShowContextSwitcher(true)} />
       </div>
+      <SideNav />
+      <main className={styles.main}>{children}</main>
       <SideNav placement="bottom" />
-      {showContextSwitcher && (
-        <ContextSwitcher onClose={() => setShowContextSwitcher(false)} />
-      )}
+      {showContextSwitcher ? (
+        <div className={styles.modalHost}>
+          <ContextSwitcher onClose={() => setShowContextSwitcher(false)} />
+        </div>
+      ) : null}
     </div>
   );
 }

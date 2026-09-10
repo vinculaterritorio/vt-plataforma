@@ -12,12 +12,16 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError } from "@vt/contracts";
 import { crearNecesidad, guardarBorrador, convertirEnDesafio } from "./need.service";
 
+/** UUID real: withTenantContext (L-096) blanquea no-UUID para no abortar vt_current_org(). */
+const ORG_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const ORG_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
 const ctx: RequestContext = {
   requestId: "req-1",
   correlationId: "corr-1",
   identityId: "id-maria",
   membershipId: "m-1",
-  organizationId: "org-A",
+  organizationId: ORG_A,
   role: "gestor_institucional",
   scope: [],
 };
@@ -36,7 +40,7 @@ function fakeTx(responder: (sql: string, n: number) => unknown[]) {
 }
 
 const needRow = (over: Record<string, unknown> = {}) => ({
-  id: "need-1", organization_id: "org-A", created_by: "id-maria", title: "t",
+  id: "need-1", organization_id: ORG_A, created_by: "id-maria", title: "t",
   description: "d", original_text: "d", territory: null, status: "draft",
   visibility: "private", ...over,
 });
@@ -46,18 +50,19 @@ describe("crearNecesidad", () => {
     const tx = fakeTx((sql) => (sql.includes("INSERT INTO need") ? [needRow()] : []));
     await crearNecesidad(tx, ctx, { title: "t", description: "d" });
     expect(tx.calls[0]!.sql).toContain("set_config('vt.organization_id'");
-    expect(tx.calls[0]!.params[0]).toBe("org-A");
+    expect(tx.calls[0]!.params[0]).toBe(ORG_A);
+    expect(tx.calls[0]!.sql).toMatch(/set_config\('vt\.organization_id',\s*\$1,\s*true\)/);
     const idx = tx.calls.findIndex((c) => c.sql.includes("INSERT INTO need"));
     expect(idx).toBeGreaterThan(0);
   });
 
   it("T2: organization_id viene de ctx aunque el input lo contrabandee", async () => {
     const tx = fakeTx((sql) => (sql.includes("INSERT INTO need") ? [needRow()] : []));
-    const malicioso = { title: "t", organizationId: "org-B", organization_id: "org-B" } as never;
+    const malicioso = { title: "t", organizationId: ORG_B, organization_id: ORG_B } as never;
     await crearNecesidad(tx, ctx, malicioso);
     const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO need"))!;
-    expect(ins.params[0]).toBe("org-A");
-    expect(ins.params).not.toContain("org-B");
+    expect(ins.params[0]).toBe(ORG_A);
+    expect(ins.params).not.toContain(ORG_B);
   });
 
   it("T3: audita NeedCreated con detail de solo IDs (sin texto libre)", async () => {

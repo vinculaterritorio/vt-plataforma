@@ -13,9 +13,6 @@ import {
   reactivatePerson,
   type PlatformPerson,
 } from '@/services/platform';
-import styles from '../../needs/page.module.css';
-import listStyles from '@/components/NeedsList.module.css';
-import formStyles from '../../needs/[id]/page.module.css';
 
 export default function PlatformUsersPage() {
   const { session, loading: sessionLoading } = useSession();
@@ -68,14 +65,14 @@ export default function PlatformUsersPage() {
   }
 
   if (sessionLoading) {
-    return <div className={styles.loading}>Cargando…</div>;
+    return <div className="vt-admin-loading">Cargando…</div>;
   }
 
   if (!session?.platformAdmin) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Personas</h1>
-        <p className={styles.subtitle}>
+      <div className="vt-admin-page">
+        <h1 className="vt-admin-title">Personas</h1>
+        <p className="vt-admin-subtitle">
           Solo quien administra la plataforma habilita o deshabilita una cuenta.
         </p>
       </div>
@@ -83,31 +80,34 @@ export default function PlatformUsersPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Personas</h1>
-        <p className={formStyles.caption}>
+    <div className="vt-admin-page">
+      <div className="vt-admin-header">
+        <p className="vt-admin-breadcrumb">Plataforma</p>
+        <h1 className="vt-admin-title">Personas</h1>
+        <p className="vt-admin-caption">
           Una persona deshabilitada no inicia sesión. No puedes deshabilitarte a
-          ti mismo. El nombre es visible solo aquí.
+          ti mismo. El nombre es visible solo aquí. Guardar no publica.
         </p>
       </div>
 
-      {error && (
-        <div className={listStyles.error} role="alert">
+      {error ? (
+        <div className="vt-admin-error" role="alert">
           {error}
         </div>
-      )}
-      {notice && (
-        <p className={formStyles.notice} role="status">
+      ) : null}
+      {notice ? (
+        <p className="vt-admin-notice" role="status">
           {notice}
         </p>
-      )}
+      ) : null}
 
       {loading ? (
-        <div className={listStyles.loading}>Cargando personas…</div>
+        <div className="vt-admin-loading">Cargando personas…</div>
+      ) : rows.length === 0 ? (
+        <p className="vt-admin-empty">No hay personas en el directorio.</p>
       ) : (
-        <div className={listStyles.list}>
-          <table className={listStyles.table}>
+        <div className="vt-admin-table-wrap">
+          <table className="vt-admin-table">
             <thead>
               <tr>
                 <th scope="col">Persona</th>

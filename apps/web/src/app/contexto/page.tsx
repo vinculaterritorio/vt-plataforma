@@ -15,12 +15,15 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
+import { ClaimPlatformBlock } from '@/components/ClaimPlatformBlock';
 import { getContexts, type ContextOption } from '@/services/session';
 import styles from './page.module.css';
 
 function rutaInterna(destino: string | null): string {
-  if (!destino || !destino.startsWith('/') || destino.startsWith('//')) return '/';
-  if (destino.includes('\\') || destino.startsWith('/contexto')) return '/';
+  if (!destino || !destino.startsWith('/') || destino.startsWith('//')) return '/needs';
+  if (destino.includes('\\') || destino.startsWith('/contexto') || destino === '/') {
+    return '/needs';
+  }
   return destino;
 }
 
@@ -96,10 +99,11 @@ function Contexto() {
         <div className={styles.tarjeta}>
           <h1 className={styles.titulo}>Todavía no perteneces a ninguna organización</h1>
           <p className={styles.lead}>
-            Tu cuenta es válida, pero nadie te ha dado acceso a una organización todavía.
-            Pídeselo a quien administra tu institución; en cuanto la membresía exista,
-            aparecerá aquí.
+            Entrar identifica; no otorga membresía. Si nadie administra la plataforma
+            todavía, puedes reclamar el puesto y crear la primera organización. Si ya hay
+            quien administra, pídele una membresía. Guardar no publica.
           </p>
+          <ClaimPlatformBlock />
         </div>
       </main>
     );

@@ -218,6 +218,16 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     expect(adminList.find((m) => m.membershipId === MEMBERSHIP_MARIA_UNACH)?.status).toBe("active");
   });
 
+  it("(5b) POST auto-membresía del gestor del contexto → 409 CBR2-1", async () => {
+    const res = await post("/admin/memberships", SID_MARIA, {
+      vtIdentityId: MARIA_VT_IDENTITY,
+      role: "representante_empresarial",
+    });
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("VT_CONFLICT");
+  });
+
   it("(6) membresía de OTRA organización por id → 404 indistinguible", async () => {
     const res = await post(
       `/admin/memberships/${MEMBERSHIP_RODRIGO_AGRICOLA}/actions/revoke`,

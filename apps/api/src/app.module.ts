@@ -11,6 +11,7 @@ import { RequestContextMiddleware } from "./request-context";
 import { LoggerMiddleware } from "./common/logging";
 import { PolicyGuard } from "./guards/policy.guard";
 import { AuthModule } from "./modules/auth/auth.module";
+import { AdminModule } from "./modules/admin/admin.module";
 import { SessionController } from "./controllers/session.controller";
 import { ContextController } from "./controllers/context.controller";
 import { NeedsController } from "./controllers/needs.controller";
@@ -32,6 +33,7 @@ const STATUS_TO_CODE: Record<number, string> = {
   401: "VT_AUTH_REQUIRED",
   403: "VT_AUTH_FORBIDDEN",
   404: "VT_NOT_FOUND",
+  405: "VT_CONFLICT",
   409: "VT_CONFLICT",
   // GD1a-H2: payload sobre el límite → código del CONTRATO (el enum del
   // OpenAPI no tiene PAYLOAD_TOO_LARGE; no se inventan códigos).
@@ -55,11 +57,15 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       status =
         exception.code === "VT_NOT_FOUND"
           ? 404
-          : exception.code === "VT_NEED_ALREADY_CONVERTED"
+          : exception.code === "VT_NEED_ALREADY_CONVERTED" || exception.code === "VT_CONFLICT"
             ? 409
             : exception.code === "VT_VALIDATION_FAILED"
               ? 400
-              : 403;
+              : exception.code === "VT_AUTH_REQUIRED"
+                ? 401
+                : exception.code === "VT_AI_PROVIDER_UNAVAILABLE"
+                  ? 503
+                  : 403;
       code = exception.code;
       message = exception.message;
     } else if (exception.response) {
@@ -97,6 +103,24 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const correlationId = request.correlationId || randomUUID();
 
+    // El callback OIDC es navegación del browser (Accept: text/html). Un JSON 403
+    // deja la pantalla en crudo. Los tests de API piden */* y siguen recibiendo envelope.
+    const accept = String(request.headers?.accept ?? "");
+    const ruta = String(request.originalUrl ?? request.url ?? "");
+    const esNavegador = accept.includes("text/html");
+    const esRetornoOidc = ruta.includes("/auth/callback") || ruta.includes("/auth/login");
+    if (esNavegador && esRetornoOidc && status >= 400) {
+      const appBase = (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+      const reason =
+        status === 403 || code === "VT_AUTH_FORBIDDEN"
+          ? "VT_AUTH_NO_MEMBERSHIP"
+          : status === 401
+            ? "VT_AUTH_STATE_INVALID"
+            : "VT_AUTH_PROVIDER_ERROR";
+      response.redirect(302, `${appBase}/login?reason=${encodeURIComponent(reason)}`);
+      return;
+    }
+
     response.status(status).json({
       error: {
         code,
@@ -109,7 +133,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 }
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, AdminModule],
   controllers: [
     HealthController,
     SessionController,

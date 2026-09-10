@@ -112,8 +112,8 @@ export async function createOrganization(
   input: { legalName: string; kind: OrgKind },
 ): Promise<OrgOption> {
   const res = await tx.query(
-    `INSERT INTO organization (legal_name, kind)
-     VALUES ($1, $2)
+    `INSERT INTO organization (legal_name, name, kind)
+     VALUES ($1, $1, $2)
      RETURNING id, legal_name, kind`,
     [input.legalName, input.kind],
   );

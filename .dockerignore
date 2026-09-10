@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.next
+**/.next
+.pnpm-store
+**/.pnpm-store
+.git
+.gitignore
+
+# Secretos: nunca al contexto de build
+.env
+.env.*

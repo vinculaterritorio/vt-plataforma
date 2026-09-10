@@ -48,13 +48,6 @@ const RUN = `qa-spec-${Date.now().toString(36)}`;
 
 type Row = Record<string, unknown>;
 
-/** Extrae rows de QueryResult o array (defensiva — tx.query ahora retorna QueryResult). */
-const rows = (r: unknown): Row[] => {
-  if (Array.isArray(r)) return r as Row[];
-  if (r && typeof r === 'object' && 'rows' in r) return (r as any).rows;
-  return [];
-};
-
 /** SELECT bajo tenant (vt_app + RLS): la misma vía que usan los servicios. */
 const pgTenant = <T>(organizationId: string, fn: (t: Tx) => Promise<T>): Promise<T> =>
   withTx((tx) => withTenantContext(tx, { organizationId } as unknown as RequestContext, fn));
@@ -109,54 +102,9 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       membershipId: MEMBERSHIP_CARLA_UBB,
       role: "gestor_institucional",
     });
-    // S-003: sesiones SIN contexto inicial, pero CON membershipId para que activate busque en BD
-    // H-009 FIX: Registrar con ANY membershipId para que SessionService no sea null
-    await sessionService.registerFixture(SID_MARIA_S003A, {
-      identityId: MARIA_VT_IDENTITY,
-      displayName: "María Fuentes",
-      membershipId: "00000000-0000-0000-0000-000000000099" // Dummy, activate usará ST_NUBLE
-    });
-    await sessionService.registerFixture(SID_MARIA_S003B, {
-      identityId: MARIA_VT_IDENTITY,
-      displayName: "María Fuentes",
-      membershipId: MEMBERSHIP_MARIA_ST_NUBLE // H-009: Set to actual membership
-    });
-
-    // H-009 FIX: Insertar identity + membership para que resolveIdentity + findActiveMembership funcionen
-    const pool = getPool();
-    const fixtureClient = await pool.connect();
-    try {
-      // 1. Insertar person (requerido para vt_identity)
-      await fixtureClient.query(
-        `INSERT INTO person (id, full_name, deactivated_at)
-         VALUES ($1, 'María Fuentes (Fixture)', NULL)
-         ON CONFLICT (id) DO NOTHING`,
-        [MARIA_VT_IDENTITY]
-      );
-      // 2. Insertar vt_identity (requerido para resolveIdentity)
-      await fixtureClient.query(
-        `INSERT INTO vt_identity (id, person_id)
-         VALUES ($1, $2)
-         ON CONFLICT (id) DO NOTHING`,
-        [MARIA_VT_IDENTITY, MARIA_VT_IDENTITY]
-      );
-      // 3. Insertar membership (requerido para findActiveMembership)
-      await fixtureClient.query(
-        `INSERT INTO membership (id, vt_identity_id, organization_id, role, status, valid_from, valid_until)
-         VALUES ($1, $2, $3, $4, 'active', now(), NULL)
-         ON CONFLICT (id) DO NOTHING`,
-        [MEMBERSHIP_MARIA_ST_NUBLE, MARIA_VT_IDENTITY, ORG_ST_NUBLE, 'gestor_regional'],
-      );
-      // 4. Insertar sesión en BD (H-009 FIX: setContext requiere que la sesión exista en BD)
-      await fixtureClient.query(
-        `INSERT INTO session (sid, vt_identity_id, expires_at)
-         VALUES ($1, $2, now() + interval '8 hours')
-         ON CONFLICT (sid) DO NOTHING`,
-        [SID_MARIA_S003B, MARIA_VT_IDENTITY],
-      );
-    } finally {
-      fixtureClient.release();
-    }
+    // S-003: sesiones SIN contexto (recién logueadas) — el activate es el sujeto.
+    await sessionService.registerFixture(SID_MARIA_S003A, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
+    await sessionService.registerFixture(SID_MARIA_S003B, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
   });
 
   afterAll(async () => {
@@ -356,9 +304,9 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
     it("S-003/ADR-026: organizationId del body se IGNORA; ContextSwitched queda auditado EN PG; el contexto persiste entre requests", async () => {
       // Línea base ANTES del efecto (BD compartida: solo delta por id).
-      const beforeRows = rows(await pgTenant(ORG_ST_NUBLE, async (t) =>
+      const beforeRows = (await pgTenant(ORG_ST_NUBLE, async (t) =>
         t.query("SELECT COALESCE(MAX(id), 0) AS max_id FROM audit_event"),
-      ));
+      )) as Row[];
       const maxId = Number(beforeRows[0].max_id);
 
       const res = await post("/contexts/actions/activate", SID_MARIA_S003B, {
@@ -371,13 +319,13 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(session.activeContext.role).toBe("gestor_regional");
 
       // Evidencia en PG (RLS bajo tenant ST): ContextSwitched, detail solo IDs.
-      const events = rows(await pgTenant(ORG_ST_NUBLE, async (t) =>
+      const events = (await pgTenant(ORG_ST_NUBLE, async (t) =>
         t.query(
           `SELECT event_type, subject_type, subject_id, detail FROM audit_event
             WHERE id > $1 AND subject_type = 'membership' AND subject_id = $2`,
           [maxId, MEMBERSHIP_MARIA_ST_NUBLE],
         ),
-      ));
+      )) as Row[];
       expect(events.length).toBeGreaterThanOrEqual(1);
       for (const ev of events) {
         expect(ev.event_type).toBe("ContextSwitched");
@@ -461,9 +409,9 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(((await res.json()) as any).error.code).toBe("VT_AUTH_FORBIDDEN");
 
       // Evidencia física: ninguna fila con ese título quedó en UnACh.
-      const filas = rows(await pgTenant(ORG_UNACH, async (t) =>
+      const filas = (await pgTenant(ORG_UNACH, async (t) =>
         t.query("SELECT id FROM need WHERE title = $1", [`[${RUN}] Ingreso indebido por gestor_institucional (C-14)`]),
-      ));
+      )) as Row[];
       expect(filas).toHaveLength(0);
     });
 
@@ -478,15 +426,15 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       createdNeeds.push({ id: need.id, orgId: ORG_AGRICOLA_LAS_VEGAS });
 
       // Evidencia física: la fila existe bajo Agrícola…
-      const enAgricola = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const enAgricola = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query("SELECT organization_id FROM need WHERE id = $1", [need.id]),
-      ));
+      )) as Row[];
       expect(enAgricola).toHaveLength(1);
       expect(enAgricola[0].organization_id).toBe(ORG_AGRICOLA_LAS_VEGAS);
       // …y NO existe bajo UBB (RLS).
       const enUbb = (await pgTenant(ORG_UBB, async (t) =>
         t.query("SELECT id FROM need WHERE id = $1", [need.id]),
-      ));
+      )) as Row[];
       expect(enUbb).toHaveLength(0);
     });
 
@@ -560,21 +508,21 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(need.originalText).toBe(ORIGINAL); // wire
 
       // Byte a byte en PG (no solo el DTO).
-      const fila = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const fila = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query("SELECT original_text, description FROM need WHERE id = $1", [iaNeedId]),
-      ));
+      )) as Row[];
       expect(fila[0].original_text).toBe(ORIGINAL);
       expect(fila[0].description).toBe(FINAL);
 
       // Evento en PG: SuggestionAppliedWithEdits, performed_by_ai=true,
       // detail EXACTAMENTE {subjectId, suggestionId, disposition} — cero texto libre.
-      const events = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const events = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query(
           `SELECT performed_by_ai, detail FROM audit_event
             WHERE subject_type = 'need' AND subject_id = $1 AND event_type = 'SuggestionAppliedWithEdits'`,
           [iaNeedId],
         ),
-      ));
+      )) as Row[];
       expect(events).toHaveLength(1);
       expect(events[0].performed_by_ai).toBe(true);
       const detail = events[0].detail as Row;
@@ -615,13 +563,13 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(challenge.visibility).toBe("private"); // nace no publicado
 
       // Evidencia física en PG bajo el tenant.
-      const filas = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const filas = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query(
           `SELECT (SELECT status FROM need WHERE id = $1) AS need_status,
                   (SELECT need_id FROM challenge WHERE id = $2) AS challenge_need_id`,
           [convNeedId, challengeId],
         ),
-      ));
+      )) as Row[];
       expect(filas[0].need_status).toBe("converted");
       expect(filas[0].challenge_need_id).toBe(convNeedId);
 
@@ -633,7 +581,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
                OR (subject_type = 'need' AND subject_id = $2 AND event_type = 'NeedConverted')`,
           [challengeId, convNeedId],
         ),
-      ));
+      )) as Row[];
       expect(events.map((e) => e.event_type).sort()).toEqual(["ChallengeCreated", "NeedConverted"]);
 
       // La need original sigue existiendo y accesible (no se elimina).
@@ -647,9 +595,9 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(res.status).toBe(409);
       expect(((await res.json()) as any).error.code).toBe("VT_NEED_ALREADY_CONVERTED");
 
-      const challenges = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const challenges = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query("SELECT id FROM challenge WHERE need_id = $1", [convNeedId]),
-      ));
+      )) as Row[];
       expect(challenges).toHaveLength(1); // exactamente el de la primera conversión
     });
 

@@ -104,13 +104,13 @@ test.describe("Módulo A: Súper Admin (C-16) + GD-1a: Documentos", () => {
     await page.goto(`${BASE_URL}/admin`);
 
     // Esperar formulario de creación de org
-    const legalNameInput = page.locator(
-      "input[id*='legal'], input[placeholder*='nombre']"
-    );
-    await expect(legalNameInput).toBeVisible();
-
-    // Llenar formulario
-    await legalNameInput.fill("Test Org SaaS");
+    const nameInput = page.locator("#org-name");
+    await expect(nameInput).toBeVisible();
+    await nameInput.fill("Org E2E Alta");
+    const abbrInput = page.locator("#org-abbreviation");
+    await abbrInput.fill("E2E1");
+    const regionInput = page.locator("#org-region");
+    await regionInput.fill("Ñuble");
 
     const kindSelect = page.locator("select[id*='kind'], select[id*='tipo']");
     if (await kindSelect.isVisible()) {
@@ -133,7 +133,7 @@ test.describe("Módulo A: Súper Admin (C-16) + GD-1a: Documentos", () => {
     // Buscar botón "Actuar aquí" de la nueva org
     const actAsButton = page
       .locator("tr, [role='row']")
-      .filter({ hasText: /Test Org/ })
+      .filter({ hasText: /Org E2E/ })
       .locator("button:has-text('Actuar')");
 
     if (await actAsButton.isVisible()) {

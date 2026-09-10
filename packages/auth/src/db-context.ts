@@ -13,20 +13,18 @@ export interface Tx {
   query(sql: string, params?: unknown[]): Promise<unknown>;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function withTenantContext<T>(
   tx: Tx,
   ctx: RequestContext,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  // ADR-042: Setear contexto de tenant LOCAL a transacción
-  // set_config LOCAL a la transacción (no filtra entre conexiones del pool)
-  const orgIdStr = ctx.organizationId ? String(ctx.organizationId) : "";
-
-  // Setear organization_id para RLS policies
-  await tx.query(
-    "SELECT set_config('vt.organization_id', $1::text, true) as _ctx_set",
-    [orgIdStr]
-  );
-
+  const raw = typeof ctx.organizationId === "string" ? ctx.organizationId.trim() : "";
+  // C-16: platform admin sin membresía llega con "". Un no-UUID aborta
+  // vt_current_org() (::uuid) y deja la transacción inutilizable.
+  const organizationId = UUID_RE.test(raw) ? raw : "";
+  await tx.query("SELECT set_config('vt.organization_id', $1, true)", [organizationId]);
   return fn(tx);
 }

@@ -1,23 +1,27 @@
 services:
   # PostgreSQL 18 — Base de datos local
   postgres:
-    image: postgres:18-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
     container_name: vt_postgres
     environment:
-      POSTGRES_DB: vt_dev
-      POSTGRES_USER: vt_migrator
-      POSTGRES_PASSWORD: vt_password_dev
-      POSTGRES_INITDB_ARGS: "--auth=trust"
+      # Nombres VT_LOCAL_* a propósito: el .env raíz de Vercel/Supabase define
+      # POSTGRES_PASSWORD / POSTGRES_DB de producción y no deben interpolarse aquí.
+      POSTGRES_DB: ${VT_LOCAL_DB_NAME:-vt_dev}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${VT_LOCAL_DB_PASSWORD:-vt_password_dev}
+      POSTGRES_INITDB_ARGS: "--auth=scram-sha-256"
       PGDATA: /var/lib/postgresql/18/docker
     ports:
-      - "55432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./db:/opt/vt-db:ro
       - ./postgres-init/01-migrate.sh:/docker-entrypoint-initdb.d/01-migrate.sh:ro
       - ./postgres-init/zz-local-roles.sql:/docker-entrypoint-initdb.d/zz-local-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U vt_migrator -d vt_dev"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,30 +40,30 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3001
-      DATABASE_URL: postgresql://vt_app:vt_password_dev@postgres:5432/vt_dev
-      DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_dev@postgres:5432/vt_dev
+      DATABASE_URL: postgresql://vt_app:${VT_LOCAL_DB_PASSWORD:-vt_password_dev}@postgres:5432/${VT_LOCAL_DB_NAME:-vt_dev}
+      DATABASE_MIGRATION_URL: postgresql://vt_migrator:${VT_LOCAL_DB_PASSWORD:-vt_password_dev}@postgres:5432/${VT_LOCAL_DB_NAME:-vt_dev}
       DATABASE_RUNTIME_ROLE: vt_app_runtime
       PGSSLMODE: disable
       DATABASE_POOL_MAX: 10
-      APP_BASE_URL: http://localhost:3000
-      OIDC_REDIRECT_URI: http://localhost:3000/api/v1/auth/callback
-      AUTH0_DOMAIN: https://accounts.google.com
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:3000/api/v1/auth/callback}
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN:-https://accounts.google.com}
       AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID}
       AUTH0_CLIENT_SECRET: ${AUTH0_CLIENT_SECRET}
-      AUTH0_GOOGLE_CONNECTION: google-oauth2
-      AUTH0_SCOPE: openid profile email
-      AUTH0_POST_LOGIN_PATH: /
-      AUTH_ALLOW_JIT_PROVISIONING: "true"
-      AUTH_DEV_LOGIN: "true"
-      VT_OIDC_MOCK: "0"
+      AUTH0_GOOGLE_CONNECTION: ${AUTH0_GOOGLE_CONNECTION:-google-oauth2}
+      AUTH0_SCOPE: ${AUTH0_SCOPE:-openid profile email}
+      AUTH0_POST_LOGIN_PATH: ${AUTH0_POST_LOGIN_PATH:-/contexto}
+      AUTH_ALLOW_JIT_PROVISIONING: ${AUTH_ALLOW_JIT_PROVISIONING:-true}
+      AUTH_DEV_LOGIN: ${AUTH_DEV_LOGIN:-true}
+      VT_OIDC_MOCK: ${VT_OIDC_MOCK:-0}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
-      GEMINI_MODEL: gemini-2.5-flash
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       VT_AI_PROVIDER: ${VT_AI_PROVIDER:-gemini}
-      SESSION_IDLE_TTL_SECONDS: 3600
-      SESSION_ABSOLUTE_TTL_SECONDS: 43200
-      LOGIN_TRANSACTION_TTL_SECONDS: 600
+      SESSION_IDLE_TTL_SECONDS: ${SESSION_IDLE_TTL_SECONDS:-3600}
+      SESSION_ABSOLUTE_TTL_SECONDS: ${SESSION_ABSOLUTE_TTL_SECONDS:-43200}
+      LOGIN_TRANSACTION_TTL_SECONDS: ${LOGIN_TRANSACTION_TTL_SECONDS:-600}
     ports:
-      - "3001:3001"
+      - "${API_PORT:-3001}:3001"
     volumes:
       - ./apps/api/src:/app/apps/api/src
     networks:
@@ -76,10 +80,12 @@ services:
       - api
     environment:
       NODE_ENV: development
-      NEXT_PUBLIC_API_BASE_URL: http://localhost:3001/api/v1
+      # Same-origin /api/v1 + cookie HttpOnly. No NEXT_PUBLIC_* hacia :3001:
+      # eso mueve login/callback a otro origen y la sesión no llega al navegador.
       API_ORIGIN: http://api:3001
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
     volumes:
       - ./apps/web/src:/app/apps/web/src
       - ./apps/web/public:/app/apps/web/public

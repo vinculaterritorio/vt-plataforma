@@ -52,7 +52,8 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
         const data = await getContexts();
         setContexts(data);
         if (session?.platformAdmin) {
-          setOrgs(await listOrganizations());
+          const listed = await listOrganizations();
+          setOrgs(listed.organizations);
         }
         setError(null);
       } catch (err) {
@@ -70,10 +71,13 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
       await activateContext(membershipId);
       onClose();
     } catch (err) {
+      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: string }).code) : '';
       setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo activar el contexto. Revisa tu conexión e inténtalo de nuevo.',
+        code === 'VT_CONTEXT_INVALID'
+          ? 'Ese contexto ya no está disponible para ti. Elige otro.'
+          : err instanceof Error
+            ? err.message
+            : 'No se pudo activar el contexto. Revisa tu conexión e inténtalo de nuevo.',
       );
     }
   };
@@ -164,22 +168,22 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             </p>
             {orgs.map((org) => (
               <button
-                key={org.organizationId}
+                key={org.id}
                 type="button"
                 className={`${styles.option} ${
-                  session.actingOrganization?.organizationId === org.organizationId
+                  session.actingOrganization?.organizationId === org.id
                     ? styles.active
                     : ''
                 }`}
-                onClick={() => handleActAs(org.organizationId)}
+                onClick={() => handleActAs(org.id)}
                 disabled={loading}
-                aria-label={`${org.organizationName}, administración de plataforma`}
+                aria-label={`${org.name}, administración de plataforma`}
                 aria-pressed={
-                  session.actingOrganization?.organizationId === org.organizationId
+                  session.actingOrganization?.organizationId === org.id
                 }
               >
                 <div className={styles.optionContent}>
-                  <div className={styles.optionName}>{org.organizationName}</div>
+                  <div className={styles.optionName}>{org.name}</div>
                   <div className={styles.optionRole}>Actuar como administración</div>
                 </div>
               </button>

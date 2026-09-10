@@ -25,10 +25,8 @@ GRANT USAGE, SELECT ON SEQUENCE audit_event_id_seq TO vt_app_runtime;
 -- ------------------------------------------------- contexto de transacción
 -- Devuelve la organización activa. NULL si no se fijó contexto: la política
 -- entonces no deja pasar ninguna fila (fallo seguro, ADR-042).
--- VOLATILE (no STABLE) porque lee current_setting() que cambia entre transactions.
--- STABLE hace cachear el resultado, rompiendo RLS si set_config() cambia el setting.
 CREATE OR REPLACE FUNCTION vt_current_org() RETURNS uuid
-LANGUAGE sql VOLATILE AS $$
+LANGUAGE sql STABLE AS $$
   SELECT NULLIF(current_setting('vt.organization_id', true), '')::uuid
 $$;
 

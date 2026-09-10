@@ -38,6 +38,18 @@ Guía completa: `DOCKER_SETUP.md`
 
 **Por qué Docker:** Portabilidad, escalabilidad, evita "funciona en mi máquina". A futuro (producción): Vercel (web) + Railway (API) + Cloud SQL (BD).
 
+## Variables de Entorno — REGLA CRÍTICA
+
+**ÚNICA FUENTE DE VERDAD: `F:\Code\VT\.env`** (raíz del proyecto)
+
+- ✅ **USAR SOLO:** `F:\Code\VT\.env`
+- ❌ **NO CREAR:** `.env.local`, `.env.docker`, `.env.example`, `.env.production`, `apps/api/.env`, `apps/web/.env`, etc.
+- **Cómo se carga:** `apps/api/src/main.ts` → `process.loadEnvFile()` al arrancar (Node >=20.12)
+- **Precedencia:** entorno real > este archivo > valor por defecto en código
+- **En Vercel:** Environment Variables del proyecto (este .env no existe allá)
+
+**Instancia crítica:** El usuario ha insistido múltiples veces. Esta es una regla PERMANENTE.
+
 ## Estado actual (rama `dev`, commit 9e60c4d)
 
 | Spec | Estado | Detalle |

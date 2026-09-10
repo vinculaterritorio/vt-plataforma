@@ -88,6 +88,7 @@ export function comoNecesidad(fila: Fila) {
     visibility: fila.visibility,
     createdAt: fila.created_at,
     updatedAt: fila.updated_at,
+    version: Number(fila.version ?? 0),
   };
 }
 
@@ -299,6 +300,7 @@ export class NeedsController {
       visibility: fila.visibility,
       createdAt: fila.created_at,
       updatedAt: fila.updated_at,
+      version: Number(fila.version ?? 0),
     };
   }
 }

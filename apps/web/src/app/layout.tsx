@@ -4,9 +4,12 @@
 
 import type { Metadata, Viewport } from 'next';
 import { SessionProvider } from '@/contexts/SessionContext';
+import { UnregisterStaleWorkers } from '@/components/UnregisterStaleWorkers';
+import { APPEARANCE_BOOT_SCRIPT, AppearanceProvider } from '@vt/ui';
 import '@vt/ui/styles/tokens.css';
 import '@/styles/fonts.css';
 import '@/styles/globals.css';
+import '@/styles/platform-admin.css';
 
 export const metadata: Metadata = {
   title: 'VinculaTerritorio — Gestión de necesidades y desafíos',
@@ -34,9 +37,21 @@ export default function RootLayout({
       <head>
         <meta charSet="utf-8" />
         <link rel="icon" href="/favicon.ico" />
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
+        {process.env.NODE_ENV === 'development' ? (
+          <script
+            dangerouslySetInnerHTML={{
+              __html:
+                "(function(){try{if(!('serviceWorker' in navigator))return;navigator.serviceWorker.getRegistrations().then(function(rs){for(var i=0;i<rs.length;i++)void rs[i].unregister();});}catch(e){}})();",
+            }}
+          />
+        ) : null}
       </head>
       <body>
-        <SessionProvider>{children}</SessionProvider>
+        <AppearanceProvider>
+          <UnregisterStaleWorkers />
+          <SessionProvider>{children}</SessionProvider>
+        </AppearanceProvider>
       </body>
     </html>
   );

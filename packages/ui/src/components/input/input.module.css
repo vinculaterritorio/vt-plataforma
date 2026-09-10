@@ -21,7 +21,9 @@
   position: relative;
   background: var(--vt-sem-bg-surface);
   border-radius: var(--vt-radius-sm);
-  transition: all var(--vt-motion-fast) var(--vt-ease-out);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    border-color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
 .input {
@@ -65,89 +67,62 @@
   font-size: 13px;
 }
 
-/* ─────────────────────────────────────── */
-/* Variante: primario (borde brand) */
+/* El borde vive en el wrapper. El input interno sigue sin borde propio:
+   si ambas clases ganan por orden de CSS modules, el campo queda «sin caja». */
 
-.variant-primary {
-  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+.wrapper.variant-primary {
+  border-color: var(--vt-sem-border-control);
 }
 
-.wrapper:not(.readonly):not(.loading) .variant-primary:hover {
-  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+.wrapper.variant-primary:hover:not(.readonly):not(.loading):not(.disabled) {
+  border-color: var(--vt-sem-int-hover);
 }
 
-.wrapper:not(.readonly):not(.loading) .variant-primary:focus {
+.wrapper.variant-primary:focus-within:not(.readonly):not(.loading) {
   border-color: var(--vt-sem-int-rest);
 }
 
-.variant-primary:focus-visible {
-  outline: 2px solid var(--vt-sem-focus-ring);
-  outline-offset: 2px;
+.input:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
 }
 
-.variant-primary:disabled {
-  background: var(--vt-sem-int-disabled-fill);
+.wrapper.disabled {
+  background: var(--vt-sem-int-disabled-bg);
   border-color: var(--vt-sem-int-disabled-border);
   color: var(--vt-sem-int-disabled-text);
   cursor: not-allowed;
 }
 
-/* ─────────────────────────────────────── */
-/* Variante: secundario (fondo sutil) */
-
-.variant-secondary {
+.wrapper.variant-secondary {
   background: var(--vt-sem-int-subtle-rest);
-  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
-  color: var(--vt-sem-text-primary);
+  border-color: var(--vt-sem-border-default);
 }
 
-.wrapper:not(.readonly):not(.loading) .variant-secondary:hover {
+.wrapper.variant-secondary:hover:not(.readonly):not(.loading):not(.disabled) {
   background: var(--vt-sem-int-subtle-hover);
-  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+  border-color: var(--vt-sem-int-hover);
 }
 
-.variant-secondary:focus-visible {
-  outline: 2px solid var(--vt-sem-focus-ring);
-  outline-offset: 2px;
-}
-
-.variant-secondary:disabled {
-  background: var(--vt-sem-bg-sunken);
-  border-color: var(--vt-sem-border-subtle);
-  color: var(--vt-sem-text-tertiary);
-  cursor: not-allowed;
-}
-
-/* ─────────────────────────────────────── */
-/* Variante: terciario (sin borde visible) */
-
-.variant-tertiary {
-  background: transparent;
-  border: var(--vt-border-hair) solid transparent;
-  color: var(--vt-sem-text-primary);
-}
-
-.wrapper:not(.readonly):not(.loading) .variant-tertiary:hover {
-  background: var(--vt-sem-int-subtle-hover);
-  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
-}
-
-.variant-tertiary:focus-visible {
-  outline: 2px solid var(--vt-sem-focus-ring);
-  outline-offset: 2px;
-}
-
-.variant-tertiary:disabled {
+.wrapper.variant-tertiary {
   background: transparent;
   border-color: transparent;
-  color: var(--vt-sem-text-tertiary);
-  cursor: not-allowed;
+}
+
+.wrapper.variant-tertiary:hover:not(.readonly):not(.loading):not(.disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-int-hover);
+}
+
+.wrapper.disabled.variant-tertiary {
+  background: transparent;
+  border-color: transparent;
 }
 
 /* ─────────────────────────────────────── */
 /* Estado: error */
 
-.input.error {
+.wrapper.error {
   border-color: var(--vt-sem-fb-danger-solid);
 }
 
@@ -240,7 +215,8 @@
   color: var(--vt-sem-text-tertiary);
   font-size: 12px;
   font-weight: bold;
-  transition: all var(--vt-motion-fast) var(--vt-ease-out);
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard),
+    background-color var(--vt-motion-fast) var(--vt-ease-standard);
   flex-shrink: 0;
 }
 

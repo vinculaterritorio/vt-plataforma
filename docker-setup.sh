@@ -38,7 +38,11 @@ fi
 
 echo ""
 echo "🚀 Levantando contenedores..."
-docker compose up -d
+if [ -f .env.docker ]; then
+  docker compose --env-file .env.docker up -d
+else
+  docker compose up -d
+fi
 
 echo ""
 echo "⏳ Esperando a que PostgreSQL esté listo..."

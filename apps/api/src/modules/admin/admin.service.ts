@@ -9,11 +9,7 @@ import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 
 type Row = Record<string, unknown>;
-const rows = (r: unknown): Row[] => {
-  if (Array.isArray(r)) return r as Row[];
-  if (r && typeof r === 'object' && 'rows' in r) return (r as any).rows;
-  return [];
-};
+const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
 const n = (v: unknown): number => {
   const x = Number(v);
   return Number.isFinite(x) ? x : 0;

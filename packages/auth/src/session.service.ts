@@ -16,6 +16,7 @@
 
 import { randomUUID } from "crypto";
 import { getPool } from "./db";
+import type { Tx } from "./db-context";
 
 export interface VTSession {
   /** uuid canónico de vt_identity (FK físico en la tabla session). */
@@ -131,7 +132,7 @@ export class SessionService {
     organizationId: string,
     membershipId: string,
     role: string,
-    tx?: import("./db-context").Tx,
+    tx?: Tx,
   ): Promise<boolean> {
     if (!UUID_RE.test(vt_sid)) return false;
     const sql = `UPDATE session s
@@ -145,22 +146,30 @@ export class SessionService {
         RETURNING s.sid`;
     const params = [vt_sid, organizationId, membershipId, role];
 
-    const pool = tx || getPool();
-    const res = await pool.query(sql, params);
-    // H-009 FIX: tx.query() returns rows array; pool.query() returns QueryResult.
-    // Normalize: array.length === 1 or QueryResult.rowCount === 1
-    const affected = Array.isArray(res) ? res.length : (res as any).rowCount;
-    if (affected !== 1) return false;
+    // withTx (db.ts) entrega Tx.query → filas[]; Pool.query → QueryResult.rowCount.
+    // Fail-closed: forma inesperada o ≠ 1 fila actualizada → false (403 en activate).
+    let hit = 0;
+    if (tx) {
+      const rows = await tx.query(sql, params);
+      hit = Array.isArray(rows) ? rows.length : 0;
+    } else {
+      const res = await getPool().query(sql, params);
+      hit = res.rowCount ?? 0;
+    }
+    if (hit !== 1) return false;
 
-    // B-04: Persist last_organization_id and timestamp (migration 0012)
-    // Update ALL memberships of this identity to clear previous last_organization_id,
-    // then set it ONLY for the activated membership.
+    // B-04: persist last_organization_id y timestamp (migración 0012)
+    // solo en la membresía activada.
     const updateLastOrgSql = `
       UPDATE membership
       SET last_organization_id = $2, last_used_at = now()
       WHERE id = $1
     `;
-    await pool.query(updateLastOrgSql, [membershipId, organizationId]);
+    if (tx) {
+      await tx.query(updateLastOrgSql, [membershipId, organizationId]);
+    } else {
+      await getPool().query(updateLastOrgSql, [membershipId, organizationId]);
+    }
     return true;
   }
 

@@ -22,6 +22,10 @@ const RUTAS_PUBLICAS = ['/', '/login', '/auth/callback'];
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  if (pathname.startsWith('/.well-known')) {
+    return NextResponse.next();
+  }
+
   if (RUTAS_PUBLICAS.some((ruta) => pathname === ruta || pathname.startsWith(`${ruta}/`))) {
     return NextResponse.next();
   }
@@ -40,15 +44,19 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   /**
-   * Todo menos los recursos de Next, la API (que se defiende sola con 401) y los
-   * archivos estáticos. Sin este filtro el middleware correría también para cada
-   * imagen, que es trabajo por nada.
+   * Todo menos los recursos de Next, la API (que se defiende sola con 401),
+   * `/.well-known` y los archivos estáticos. Sin este filtro el middleware
+   * correría también para cada imagen, que es trabajo por nada.
    *
    * Las tipografías van en la lista por una razón más grave que el rendimiento: sin
    * cookie, un `.woff2` recibía el 307 a /login, el navegador lo bloqueaba por CORS
    * y la landing —que es pública— se pintaba con la fuente de sistema.
+   *
+   * `/.well-known` es la sonda de Automatic Workspace Folders de Chromium. Sin
+   * cookie, Edge recibía un 307 a `/login` y lo leía como carpeta del proyecto:
+   * «Unable to add filesystem: <illegal path>». No es una ruta de producto.
    */
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|otf|eot)$).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|\\.well-known|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|otf|eot)$).*)',
   ],
 };

@@ -17,23 +17,17 @@ const nextConfig = {
    * un 308 quedaría cacheado en el navegador de cada persona sin forma de revertirlo.
    */
   async redirects() {
-    return [{ source: '/mi-trabajo', destination: '/needs', permanent: false }];
+    return [
+      { source: '/mi-trabajo', destination: '/needs', permanent: false },
+      { source: '/memberships', destination: '/admin/memberships', permanent: false },
+    ];
   },
 
   /**
-   * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en
-   * el mismo origen que la aplicación. Con la API en otro host, se reescribe aquí.
-   * Sin API_ORIGIN no hay reescritura y /api/v1 lo sirve quien esté delante.
+   * Same-origin `/api/v1/*` lo atiende `src/app/api/v1/[...path]/route.ts` (runtime).
+   * No rewrites aquí: en Vercel un API_ORIGIN ausente/mal en el build dejaba
+   * `/session` en 404 HTML cacheada. El route handler lee API_ORIGIN por request.
    */
-  async rewrites() {
-    const fromPublic = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();
-    const derivedFromPublic = fromPublic
-      ? fromPublic.replace(/\/+$/, '').replace(/\/api\/v1$/, '')
-      : '';
-    const origenApi = (process.env.API_ORIGIN ?? '').trim() || derivedFromPublic;
-    if (!origenApi) return [];
-    return [{ source: '/api/v1/:path*', destination: `${origenApi}/api/v1/:path*` }];
-  },
 };
 
 module.exports = nextConfig;
