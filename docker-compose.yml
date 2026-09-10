@@ -17,7 +17,7 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
-      - ./vinculaterritorio-repo/db:/opt/vt-db:ro
+      - ./db:/opt/vt-db:ro
       - ./postgres-init/01-migrate.sh:/docker-entrypoint-initdb.d/01-migrate.sh:ro
       - ./postgres-init/zz-local-roles.sql:/docker-entrypoint-initdb.d/zz-local-roles.sql:ro
     healthcheck:
@@ -31,7 +31,7 @@ services:
   # API — NestJS Backend
   api:
     build:
-      context: ./vinculaterritorio-repo
+      context: .
       dockerfile: Dockerfile.api
     container_name: vt_api
     depends_on:
@@ -65,7 +65,7 @@ services:
     ports:
       - "${API_PORT:-3001}:3001"
     volumes:
-      - ./vinculaterritorio-repo/apps/api/src:/app/apps/api/src
+      - ./apps/api/src:/app/apps/api/src
     networks:
       - vt_network
     command: pnpm --dir apps/api dev
@@ -73,7 +73,7 @@ services:
   # Frontend — Next.js
   web:
     build:
-      context: ./vinculaterritorio-repo
+      context: .
       dockerfile: Dockerfile.web
     container_name: vt_web
     depends_on:
@@ -87,13 +87,13 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
     volumes:
-      - ./vinculaterritorio-repo/apps/web/src:/app/apps/web/src
-      - ./vinculaterritorio-repo/apps/web/public:/app/apps/web/public
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/public:/app/apps/web/public
       # Sin esto, next.config.js queda horneado en la imagen: editarlo en el host no
       # cambia nada dentro del contenedor y el síntoma es desconcertante (rutas que
       # existen en disco pero no en el navegador). Next lo lee sólo al arrancar, así
       # que tras tocarlo hace falta `docker compose restart web`.
-      - ./vinculaterritorio-repo/apps/web/next.config.js:/app/apps/web/next.config.js
+      - ./apps/web/next.config.js:/app/apps/web/next.config.js
     networks:
       - vt_network
     command: pnpm --dir apps/web dev

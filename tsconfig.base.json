@@ -1,22 +1,25 @@
 {
   "compilerOptions": {
-    "target": "ES2020",
-    "lib": ["ES2020"],
-    "module": "commonjs",
+    "target": "ES2022",
+    "module": "ESNext",
     "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
     "strict": true,
-    "esModuleInterop": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
+    "esModuleInterop": true,
     "resolveJsonModule": true,
     "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
-    "baseUrl": ".",
     "paths": {
-      "@vt/contracts": ["packages/contracts/src"],
-      "@vt/auth": ["packages/auth/src"],
-      "@vt/ui": ["packages/ui/src"]
+      "@vt/contracts": ["./packages/contracts/src"],
+      "@vt/auth": ["./packages/auth/src"],
+      "@vt/config": ["./packages/config/src"],
+      "@vt/observability": ["./packages/observability/src"],
+      "@vt/ui": ["./packages/ui/src"],
+      "@vt/testing": ["./packages/testing/src"],
+      "@vt/ai-sdk": ["./packages/ai-sdk/src"]
     }
   }
 }
