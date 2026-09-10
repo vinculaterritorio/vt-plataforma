@@ -24,20 +24,10 @@ const nextConfig = {
   },
 
   /**
-   * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en
-   * el mismo origen que la aplicación. Con la API en otro host, se reescribe aquí
-   * hacia API_ORIGIN (en Docker: http://api:3001). No uses NEXT_PUBLIC_* hacia
-   * localhost:3001: el navegador vería otro origen y no guardaría vt_sid en :3000.
+   * Same-origin `/api/v1/*` lo atiende `src/app/api/v1/[...path]/route.ts` (runtime).
+   * No rewrites aquí: en Vercel un API_ORIGIN ausente/mal en el build dejaba
+   * `/session` en 404 HTML cacheada. El route handler lee API_ORIGIN por request.
    */
-  async rewrites() {
-    const fromPublic = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();
-    const derivedFromPublic = fromPublic
-      ? fromPublic.replace(/\/+$/, '').replace(/\/api\/v1$/, '')
-      : '';
-    const origenApi = (process.env.API_ORIGIN ?? '').trim() || derivedFromPublic;
-    if (!origenApi) return [];
-    return [{ source: '/api/v1/:path*', destination: `${origenApi}/api/v1/:path*` }];
-  },
 };
 
 module.exports = nextConfig;

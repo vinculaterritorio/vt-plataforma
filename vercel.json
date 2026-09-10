@@ -1,7 +1,7 @@
 {
-  "buildCommand": "pnpm run build",
-  "outputDirectory": "apps/web/.next",
+  "buildCommand": "pnpm --dir apps/web run build",
   "framework": "nextjs",
+  "installCommand": "pnpm install --frozen-lockfile",
   "projectSettings": {
     "nodeVersion": "24.x"
   }
