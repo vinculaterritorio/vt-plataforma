@@ -22,12 +22,12 @@
 BEGIN;
 
 -- ── Organizaciones (roles.md §3, kind por capa B) ────────────────────────────
-INSERT INTO organization (id, legal_name, kind) VALUES
-  ('00000000-0000-4000-8000-000000000001', 'Universidad Adventista de Chile', 'universidad'),
-  ('00000000-0000-4000-8000-000000000002', 'Secretaría Técnica Ñuble',        'operador'),
-  ('00000000-0000-4000-8000-000000000003', 'Consultora Andes SpA',            'empresa'),
-  ('00000000-0000-4000-8000-000000000004', 'Agrícola Las Vegas Ltda.',        'empresa'),
-  ('00000000-0000-4000-8000-000000000005', 'Universidad del Biobío',          'universidad')
+INSERT INTO organization (id, legal_name, name, kind) VALUES
+  ('00000000-0000-4000-8000-000000000001', 'Universidad Adventista de Chile', 'Universidad Adventista de Chile', 'universidad'),
+  ('00000000-0000-4000-8000-000000000002', 'Secretaría Técnica Ñuble',        'Secretaría Técnica Ñuble',        'operador'),
+  ('00000000-0000-4000-8000-000000000003', 'Consultora Andes SpA',            'Consultora Andes SpA',            'empresa'),
+  ('00000000-0000-4000-8000-000000000004', 'Agrícola Las Vegas Ltda.',        'Agrícola Las Vegas Ltda.',        'empresa'),
+  ('00000000-0000-4000-8000-000000000005', 'Universidad del Biobío',          'Universidad del Biobío',          'universidad')
 ON CONFLICT (id) DO NOTHING;
 
 -- ── Personas + identidad canónica + mecanismo de acceso ──────────────────────

@@ -18,4 +18,7 @@ GRANT vt_app_runtime TO vt_app;
 GRANT CONNECT ON DATABASE $DB TO vt_app;
 SQL
 
-PGUSER=vt_migrator PGPASSWORD=$PW psql -v ON_ERROR_STOP=1 -d "$DB" -q -f db/seed-dev.sql
+# SEED=0 deja la base sin datos (la suite cross-tenant trae sus propios fixtures).
+if [ "${SEED:-1}" = "1" ]; then
+  PGUSER=vt_migrator PGPASSWORD=$PW psql -v ON_ERROR_STOP=1 -d "$DB" -q -f db/seed-dev.sql
+fi

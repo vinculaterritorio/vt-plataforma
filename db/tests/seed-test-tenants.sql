@@ -2,7 +2,7 @@
 -- Datos sintéticos. Nunca datos productivos en pruebas (VT-SEC-SDLC-001).
 BEGIN;
 
-INSERT INTO organization (legal_name, kind) VALUES ('Org A', 'universidad'), ('Org B', 'empresa');
+INSERT INTO organization (legal_name, name, kind) VALUES ('Org A', 'Org A', 'universidad'), ('Org B', 'Org B', 'empresa');
 
 INSERT INTO person (full_name) VALUES ('Persona A'), ('Persona B');
 INSERT INTO vt_identity (person_id) SELECT id FROM person;
