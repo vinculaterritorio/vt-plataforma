@@ -34,14 +34,14 @@ jobs:
 
       - name: Run migrations
         run: |
-          cd vinculaterritorio-repo/db
+          cd db
           psql -h 127.0.0.1 -U vt_migrator -d vt_dev -f seed-dev.sql
         env:
           PGPASSWORD: ''
 
       - name: Run cross-tenant tests
         run: |
-          cd vinculaterritorio-repo/db
+          cd db
           psql -h 127.0.0.1 -U vt_migrator -d vt_dev -f tests/cross-tenant.sql
         env:
           PGPASSWORD: ''

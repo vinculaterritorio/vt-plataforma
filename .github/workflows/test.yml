@@ -36,15 +36,13 @@ jobs:
       - run: npm install -g pnpm
 
       - run: pnpm install
-        working-directory: vinculaterritorio-repo
 
       - run: pnpm run migrate:dev
-        working-directory: vinculaterritorio-repo
         env:
           DATABASE_URL: postgresql://vt_app@127.0.0.1:55432/vt_dev
 
       - run: pnpm test
-        working-directory: vinculaterritorio-repo/apps/api
+        working-directory: apps/api
         env:
           DATABASE_URL: postgresql://vt_app@127.0.0.1:55432/vt_dev
           NODE_ENV: test

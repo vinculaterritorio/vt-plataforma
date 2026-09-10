@@ -21,7 +21,5 @@ jobs:
       - run: npm install -g pnpm
 
       - run: pnpm install
-        working-directory: vinculaterritorio-repo
 
       - run: pnpm run boundaries
-        working-directory: vinculaterritorio-repo
