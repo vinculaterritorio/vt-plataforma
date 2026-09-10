@@ -1,3 +1,0 @@
-# Ignorar todo excepto Dockerfile para que Railway solo use el Dockerfile
-*
-!Dockerfile.api

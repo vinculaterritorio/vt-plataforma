@@ -1,7 +1,0 @@
-[build]
-dockerfile = "Dockerfile.api"
-
-[deploy]
-healthcheckPath = "/api/v1/health"
-healthcheckTimeout = 30
-port = 3001
