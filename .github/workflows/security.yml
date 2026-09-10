@@ -32,6 +32,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/ci-db.sh
+        env:
+          SEED: "0"
       - run: psql -v ON_ERROR_STOP=1 -d vt_dev -q -f db/tests/seed-test-tenants.sql
       - name: Cross-tenant (VT-TST-VS01-011..015)
         run: |
