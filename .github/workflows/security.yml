@@ -14,34 +14,27 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_USER: vt_migrator
-          POSTGRES_DB: vt_dev
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: postgres
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 55432:5432
 
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 55432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
     steps:
       - uses: actions/checkout@v4
-
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client
-
-      - name: Run migrations
+      - run: bash scripts/ci-db.sh
+      - run: psql -v ON_ERROR_STOP=1 -d vt_dev -q -f db/tests/seed-test-tenants.sql
+      - name: Cross-tenant (VT-TST-VS01-011..015)
         run: |
-          cd db
-          psql -h 127.0.0.1 -U vt_migrator -d vt_dev -f seed-dev.sql
-        env:
-          PGPASSWORD: ''
-
-      - name: Run cross-tenant tests
-        run: |
-          cd db
-          psql -h 127.0.0.1 -U vt_migrator -d vt_dev -f tests/cross-tenant.sql
-        env:
-          PGPASSWORD: ''
+          psql -v ON_ERROR_STOP=1 -d vt_dev -tA -f db/tests/cross-tenant.sql | tee cross-tenant.txt
+          # Los casos de lectura informan FALLA como fila; se convierte en error.
+          ! grep -q '^FALLA' cross-tenant.txt

@@ -14,35 +14,32 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_USER: vt_app
-          POSTGRES_DB: vt_dev
-          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_PASSWORD: postgres
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 55432:5432
 
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 55432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
     steps:
       - uses: actions/checkout@v4
-
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
-          cache: 'pnpm'
-
-      - run: npm install -g pnpm
-
-      - run: pnpm install
-
-      - run: pnpm run migrate:dev
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/ci-db.sh
+      - run: pnpm --dir apps/api test
         env:
-          DATABASE_URL: postgresql://vt_app@127.0.0.1:55432/vt_dev
-
-      - run: pnpm test
-        working-directory: apps/api
-        env:
-          DATABASE_URL: postgresql://vt_app@127.0.0.1:55432/vt_dev
           NODE_ENV: test
+          DATABASE_URL: postgresql://vt_app:vt_ci@127.0.0.1:55432/vt_dev
+          DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_ci@127.0.0.1:55432/vt_dev

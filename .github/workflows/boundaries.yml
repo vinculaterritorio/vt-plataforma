@@ -9,17 +9,12 @@ on:
 jobs:
   boundaries:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
-          cache: 'pnpm'
-
-      - run: npm install -g pnpm
-
-      - run: pnpm install
-
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm run boundaries
