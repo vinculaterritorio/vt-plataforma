@@ -53,6 +53,59 @@ export async function claimPlatformAdmin(vtIdentityId: string): Promise<boolean>
   }
 }
 
+/**
+ * Otorgamiento pendiente de capacidad de plataforma (0052).
+ *
+ * Operación registra un correo en `platform_admin_pendiente` (rol migrador; los
+ * correos no viven en el código). En el login, si el IdP afirma ese correo
+ * VERIFICADO, la identidad ya resuelta recibe la capacidad y la fila queda
+ * consumida con quién y cuándo. Sin verificación no se otorga nada: un correo
+ * sin verificar no prueba que la persona controle esa dirección.
+ *
+ * Devuelve true solo si ESTA llamada consumió un otorgamiento.
+ */
+export async function concederPlataformaPendiente(
+  vtIdentityId: string,
+  email: string | null | undefined,
+  emailVerified: boolean,
+): Promise<boolean> {
+  if (!isUuid(vtIdentityId) || !emailVerified) return false;
+  const correo = email?.trim().toLowerCase();
+  if (!correo) return false;
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const pendiente = await client.query(
+      `SELECT email FROM platform_admin_pendiente
+        WHERE email = $1 AND concedida_a IS NULL
+        FOR UPDATE`,
+      [correo],
+    );
+    if ((pendiente.rowCount ?? 0) === 0) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    await client.query(
+      `INSERT INTO platform_admin (vt_identity_id) VALUES ($1)
+       ON CONFLICT (vt_identity_id) DO NOTHING`,
+      [vtIdentityId],
+    );
+    await client.query(
+      `UPDATE platform_admin_pendiente
+          SET concedida_a = $2, concedida_en = now()
+        WHERE email = $1`,
+      [correo, vtIdentityId],
+    );
+    await client.query("COMMIT");
+    return true;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 export const ORG_KINDS = ["universidad", "empresa", "estado", "operador"] as const;
 export type OrgKind = (typeof ORG_KINDS)[number];
 
