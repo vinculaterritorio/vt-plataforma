@@ -34,6 +34,30 @@ const arbol = (page: Page) =>
   page.getByRole("list", { name: "Unidades de la organización" });
 
 /**
+ * La FILA PROPIA de una unidad, que NO es su `<li>`.
+ *
+ * El árbol anida: dentro del `<li>` de la facultad va el `<li>` del
+ * departamento (`units/page.tsx` pinta `<Rama nodos={n.children}/>` DENTRO del
+ * `<li>`). Así que filtrar los `listitem` por el nombre de la facultad casa un
+ * elemento que CONTIENE la insignia «desactivada» del hijo, y
+ * `toContainText("desactivada")` sobre él pasa en cuanto el hijo está
+ * desactivado — sin mirar al padre.
+ *
+ * No es teoría. Medido el 11-09-2026 abortando el POST que desactiva la
+ * facultad: la aserción pasó IGUAL y el test sólo cayó al leer la base, ya con
+ * la petición en vuelo. Eso era lo que lo volvía intermitente en Actions — la
+ * compuerta que debía esperar a que la facultad se desactivara no podía ponerse
+ * roja, así que la lectura de la base corría cuando le tocara.
+ *
+ * Esto apunta al `<div>` hijo DIRECTO del `<li>` que lleva el nombre EXACTO.
+ * Exacto y no parcial porque los dos nombres comparten la marca de la corrida.
+ */
+const fila = (page: Page, nombre: string) =>
+  arbol(page)
+    .locator("li > div")
+    .filter({ has: page.getByText(nombre, { exact: true }) });
+
+/**
  * El aviso de la PANTALLA. `getByRole("alert")` a secas casa además
  * `#__next-route-announcer__`, la región viva que Next monta en el layout y que
  * está vacía. Mismo recorte que usan m03 y m06.
@@ -105,14 +129,10 @@ test.describe.serial("M01 · la estructura de la organización", () => {
     await page.goto("/units");
 
     await page.getByRole("button", { name: `Desactivar ${DEPTO}` }).click();
-    await expect(
-      arbol(page).getByRole("listitem").filter({ hasText: DEPTO }).last(),
-    ).toContainText("desactivada");
+    await expect(fila(page, DEPTO)).toContainText("desactivada");
 
     await page.getByRole("button", { name: `Desactivar ${FACULTAD}` }).click();
-    await expect(
-      arbol(page).getByRole("listitem").filter({ hasText: FACULTAD }).first(),
-    ).toContainText("desactivada");
+    await expect(fila(page, FACULTAD)).toContainText("desactivada");
 
     expect(valor(`SELECT status FROM unit WHERE name = ${lit(DEPTO)}`)).toBe("inactive");
     expect(valor(`SELECT status FROM unit WHERE name = ${lit(FACULTAD)}`)).toBe("inactive");
