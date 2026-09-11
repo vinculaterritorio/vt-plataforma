@@ -19,7 +19,7 @@ import { usePathname } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
 // Reintroducido a mano: el auto-merge se comio este import junto con la entrada de
 // Membresias. Medido sobre el arbol mezclado: 16 href y CERO /memberships.
-import { canManageMemberships } from '@/services/roles';
+import { canSeeMembershipsNav } from '@/services/roles';
 import styles from './SideNav.module.css';
 
 export function SideNav({
@@ -31,7 +31,9 @@ export function SideNav({
   const { session } = useSession();
   const role = session?.activeContext?.role;
   const platformAdmin = Boolean(session?.platformAdmin);
-  const showMemberships = canManageMemberships(role, platformAdmin);
+  // «¿Le enseño la entrada?», que NO es «¿puede gestionar?». El porqué, y el
+  // caso en que las dos respuestas difieren, están en `canSeeMembershipsNav`.
+  const showMemberships = canSeeMembershipsNav(role, platformAdmin);
   const hasTenant = Boolean(
     session?.activeContext?.organizationId || session?.actingOrganization?.organizationId,
   );
