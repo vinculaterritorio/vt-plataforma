@@ -91,3 +91,58 @@ No se arregla con otra migración numerada, porque el orden es alfabético y la
 conservar, y eso lo sabe el dueño. Lo que sí se deja escrito es que la fusión
 del repositorio **no migra ninguna base**: son dos operaciones, y la segunda no
 la hace git.
+
+---
+
+# Paso 2: no hay renombrados que replicar
+
+El plan decía «replicar en esta rama los cambios estructurales de `origin/main`,
+en su propio commit, ANTES de mezclar» — la maniobra que el 08-09 bajó los
+conflictos de 350 a 172.
+
+**Medido, resulta que aquí no aplica.** Los workflows de `origin/main` parecían
+renombrados de los nuestros:
+
+```
+tests.yml -> test.yml · swagger-validate.yml -> swagger.yml
+security-tests.yml -> security.yml
+```
+
+No lo son. Los seis comparados difieren en contenido, y los nuestros son
+consistentemente más largos:
+
+| nuestro | suyo | líneas |
+|---|---|---|
+| `tests.yml` | `test.yml` | 67 vs 45 |
+| `security-tests.yml` | `security.yml` | 81 vs 42 |
+| `dast.yml` | `dast.yml` | 57 vs 26 |
+| `sast.yml` | `sast.yml` | 41 vs 32 |
+| `contrast.yml` | `contrast.yml` | 26 vs 20 |
+| `swagger-validate.yml` | `swagger.yml` | 25 vs 22 |
+
+La diferencia es lo que esta rama añadió: las cuatro puertas que no podían
+fallar —`continue-on-error: true` en lint y tests, en el eslint de `sast.yml` y
+en el E2E de `dast.yml`— y el juez de suites SQL, que no se fía del código de
+salida de psql.
+
+Y su commit «workflows ejecutables desde la raíz con pnpm 9 y Node 22» era
+alcanzarnos: los nuestros ya usan Node 22, ya fijan pnpm 9.12.0 y ya corren
+desde la raíz (`pnpm --dir apps/api test`).
+
+**Regla para resolver la fusión:** en los seis workflows gana el nuestro. Los
+cuatro nombres que sólo existen allá —`boundaries.yml`, `security.yml`,
+`swagger.yml`, `test.yml`— llegarían como archivos NUEVOS y hay que borrarlos, o
+el repositorio acaba con trece workflows y la mitad duplicados. Las fronteras de
+ADR-001 ya las comprueba `verificacion-autoritativa.yml`.
+
+## Nota de entorno, que costó una conclusión equivocada
+
+En Git Bash sobre Windows, `git show origin/main:.github/workflows/test.yml`
+**devuelve vacío sin error**: MSYS convierte la ruta a
+`origin\main;.github\workflows\test.yml`. Los dos puntos se vuelven punto y coma
+y las barras se invierten, y sólo pasa con rutas que empiezan por punto.
+
+Con eso se concluyó primero que los workflows eran renombrados idénticos. Lo
+eran sólo porque la comparación medía dos cadenas vacías. Se arregla con
+`MSYS_NO_PATHCONV=1`, y es una trampa que este repositorio ya conoce en otra
+forma: un comando que responde vacío en vez de fallar.
