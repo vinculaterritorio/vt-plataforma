@@ -56,7 +56,10 @@ test('industry DB session → context → create/edit/private draft → challeng
   expect(response.status()).toBe(201);
   const need = await response.json();
   expect(need.visibility).toBe('private'); expect(need.status).toBe('draft');
-  await expect(page).toHaveURL(new RegExp(`/needs/${need.id}$`));
+  // Sin expresión regular: `toHaveURL` acepta un predicado, y comparar la ruta
+  // con `endsWith` dice exactamente lo mismo sin construir un patrón con un
+  // identificador que viene de la respuesta del API.
+  await expect(page).toHaveURL((url) => url.pathname.endsWith(`/needs/${need.id}`));
   await expect(page.locator('#need-original')).toHaveValue('Sólo Agrícola Las Vegas debe verla');
   await page.locator('#need-description').fill('Sólo Agrícola Las Vegas debe verla. Quillón.');
   const saved = page.waitForResponse(r => r.url().endsWith(`/needs/${need.id}`) && r.request().method() === 'PATCH');

@@ -1,5 +1,7 @@
 declare module 'cls-hooked' {
-  export interface Namespace<T> {
+  // `_T` no se usa dentro: la forma la exige `createNamespace<T>`, que sí lo
+  // recibe en la llamada (`createNamespace<{ ctx: RequestContext }>`).
+  export interface Namespace<_T> {
     run<R>(fn: () => R): R;
     runAndReturn<R>(fn: () => R): R;
     set(key: string, value: any): void;

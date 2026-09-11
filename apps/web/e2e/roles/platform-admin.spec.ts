@@ -178,7 +178,6 @@ test.describe("PLATFORM ADMIN — Sistema de Administración", () => {
   test("4. Crear membresía — Admin crea nueva membresía", async ({ page }) => {
     console.log("\n📍 TEST 4: Crear membresía");
 
-    const vt_sid = await getCookie(page, "vt_sid");
 
     // Navegar a usuarios
     await page.goto(`${APP_URL}/admin/users`);

@@ -59,7 +59,7 @@ Guía completa: `DOCKER_SETUP.md`
 | **S-004** | ✅ Completado | Needs List con filtros (status, search), mock data (4 needs) |
 | **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
 | **E2E Tests** | ✅ Completado | OAuth, contexto, necesidades, componentes (Playwright) |
-| **Tokens** | ✅ Verificado | 39/39 contraste AA, tokens.css centralizado |
+| **Tokens** | ✅ Verificado | 52/52 contraste AA, tokens.css centralizado |
 | **S-005** | ⏳ Pendiente | Pantalla necesidad con IA (usa Tanda 1) |
 | **Tanda 2** | ⏳ Pendiente | Combobox, Alert, Toast, Card, Skeleton, Empty State |
 | **CODE-03** | ⏳ Pendiente | 14 endpoints HTTP, policy guards, vitest |
@@ -67,20 +67,55 @@ Guía completa: `DOCKER_SETUP.md`
 **Rama:** `dev` (GitHub) — protege `main` del trabajo en progreso.
 **Próximo:** S-005 (necesidad + IA) o CODE-03 (endpoints REST).
 
+### Estado del árbol a 08-09-2026 — léelo antes de mezclar nada
+
+El trabajo vive en **`integracion/main-a-la-raiz`**, que ya trae `origin/main`
+entero: **127 commits por delante y CERO por detrás**. No está empujada. El punto
+de retorno es el tag `respaldo/antes-de-mezclar-main-20260908`.
+
+Lo que hay que saber antes de tocar:
+
+- **El monorepo está en la RAÍZ.** `vinculaterritorio-repo/` no existe. Toda ruta
+  que suba niveles con `..` para salir de él está mal.
+- **`gobernanza/`, `definicion/` y `specs/` están en la raíz, no bajo `docs/`.**
+  `origin/main` los metió ahí y se devolvieron a propósito: `docs/` está dentro
+  del universo de `check-trazabilidad.mjs`, y ahí dentro una mención en prosa
+  cuenta como cita de un requisito. `definicion/` es el registro de requisitos:
+  los nombra los 367 por construcción.
+- **La migración `0011_context_table.sql` de main está rechazada, no pendiente.**
+  Activa RLS sobre `_session_context` sin crear ni una política, y declara
+  `vt_current_org_v2()` `STABLE`, que es el defecto que `0003_roles_rls.sql` dice
+  haber arreglado. No la reintroduzcas sin leer las dos.
+- **La autenticación vive SÓLO en la API** (`apps/api/src/auth/`). Las rutas
+  `apps/web/src/app/api/v1/auth/*` de main no son un proxy: son una segunda
+  implementación OIDC con su propio PKCE y su propia cookie. Están fuera a
+  propósito.
+- **`AUTH_DEV_LOGIN` va en `"false"` en los tres sitios** donde aparece
+  (`docker-compose.yml`, `ci.yml`, `verificacion-autoritativa.yml`). En `main`
+  vale `true` y allí es inofensivo porque ningún código suyo la lee; aquí sí la
+  lee `auth/dev-login.ts`, y enciende activar contexto sin autenticarse.
+- **Ningún paso de CI lleva `continue-on-error`.** Si vuelve a aparecer, se
+  retira: un paso que no puede fallar informa en verde mientras el defecto pasa.
+
+Y una trampa del sellado que cuesta diez minutos: `check-migraciones-selladas.mjs`
+lee el SHA del blob **en el índice** (`git ls-files -s`). Se hace `git add` de la
+migración **y luego** `--sellar`; al revés, sella el contenido viejo.
+
 ## Gobernanza (resumen — texto rector en `gobernanza/PROMPT_ARRANQUE.md`)
 
 - `definicion/` es baseline congelado: **no se edita jamás**; discrepancias → `gobernanza/CONCILIACIONES.md`.
-- `vinculaterritorio-repo/` es la base final de código y evidencia (L-004). Los ADR viven en `vinculaterritorio-repo/docs/adr/`.
+- El código y la evidencia viven **en la raíz** (L-004). Los ADR están en `docs/adr/`. Hasta el 08-09-2026 todo esto colgaba de `vinculaterritorio-repo/`; ese directorio ya no existe. Se subió a la raíz porque **GitHub Actions solo lee `.github/workflows/` de la raíz** y los cinco workflows de dentro no se ejecutaron nunca.
+- **La puerta de verificación es `scripts/verificacion-autoritativa.sh`, no `pnpm verify`**: la segunda no corre el lint, ni el build del front, ni las suites SQL, ni comprueba que las migraciones apliquen sobre una base vacía. El arnés de demo (`apps/api/src/demo`) no es producción.
 - Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`); las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
 - Specs vigentes: `specs/` (S-### citan VT-*). Modelo de datos destilado: `data/`. Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
 - El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md`. En **Cursor**, Claude Design entra por `.cursor/mcp.json` + skill `claude-design-vt` + comando `/design` (ver `gobernanza/MCP_SETUP.md`). En Claude Code, DesignSync. Los HTML de C1 no son freeze visual; pantallas hi-fi: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.
 - **Stack tecnológico rector:** `STACK_TECNOLOGICO_SAAS.docx` v1.3 — TypeScript; NestJS 10+; MER = DDL. **Deploy ahora: Vercel, no GCP** (P-25). Anexo §12 no se deroga. No FastAPI, Redis, S3, JWT-en-cliente. No afirmar tests HTTP ni Drizzle como si existieran (L-046/L-047).
 - **Backend (vt-api):** **NestJS 10+** (ADR-068, L-033). Middleware RequestContext inyecta tenant desde cookie; Guard evalúa policies (need.create/view); RLS obligatorio (`withTenantContext` en servicios). Sesión BFF Auth0 es CODE-05; CODE-03 usa mock HttpOnly.
-- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm --dir apps/api test` (7/7) · `pnpm run boundaries` · `pnpm run check:contrast` (39/39 AA) · `swagger-cli validate` del OpenAPI. Se ejecutan, no se declaran.
+- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm --dir apps/api test` (7/7) · `pnpm run boundaries` · `pnpm run check:contrast` (52/52 AA) · `swagger-cli validate` del OpenAPI. Se ejecutan, no se declaran.
 
 ## Sistema visual
 
-- La fuente única de verdad es `vinculaterritorio-repo/packages/ui/src/styles/tokens.css` (espejo de diseño: `specs/001-vs01-ui/design/tokens/tokens.css`). No se define ningún color, tamaño, espaciado, radio, sombra ni duración fuera de ese archivo.
+- La fuente única de verdad es `packages/ui/src/styles/tokens.css` (espejo de diseño: `specs/001-vs01-ui/design/tokens/tokens.css`). No se define ningún color, tamaño, espaciado, radio, sombra ni duración fuera de ese archivo.
 - **Ningún componente escribe `--vt-p-*`** (primitivos) ni un literal de color. Solo consume `--vt-sem-*`, `--vt-space-*`, `--vt-radius-*`, `--vt-font-*`, `--vt-motion-*`, `--vt-ease-*`, `--vt-density-*` y, excepcionalmente, `--vt-cmp-*`.
 - Un token nuevo de capa 3 (`--vt-cmp-*`) requiere justificación escrita en el PR: qué decisión irreductible representa y por qué no se deduce de la capa semántica.
 - La marca es conmutable por tenant (`--vt-tenant-brand-*`, once variables). El cobre (`--vt-sem-ai-*`) y los colores de feedback no lo son.
@@ -90,7 +125,7 @@ Guía completa: `DOCKER_SETUP.md`
 
 ## Accesibilidad — no negociable
 
-- WCAG 2.2 AA: 4.5:1 texto, 3:1 bordes de control y estados. `pnpm run check:contrast` (en `vinculaterritorio-repo/`) debe pasar.
+- WCAG 2.2 AA: 4.5:1 texto, 3:1 bordes de control y estados. `pnpm run check:contrast` (desde la raíz) debe pasar.
 - El color nunca es el único portador de significado: todo estado lleva además texto o forma (icono, subrayado, barra lateral, patrón).
 - Operable íntegramente por teclado. Orden de tabulación = orden visual.
 - Una fila de tabla accionable se activa mediante un **enlace o botón real** dentro de la celda de título. Nunca `onclick` sobre `<tr>`, nunca `tabindex` sobre elementos no interactivos.

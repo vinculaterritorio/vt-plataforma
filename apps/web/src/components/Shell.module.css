@@ -1,54 +1,32 @@
 /**
- * Shell — grid del handoff (vt-app): top · nav · main · bottom móvil.
+ * Shell layout — responsive grid
  */
 
 .shell {
-  display: grid;
-  grid-template-columns: 220px 1fr;
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas:
-    'top top'
-    'nav main'
-    'bottom bottom';
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   background: var(--vt-sem-bg-canvas);
   color: var(--vt-sem-text-primary);
 }
 
-.top {
-  grid-area: top;
+.container {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
 }
 
 .main {
-  grid-area: main;
-  min-width: 0;
+  flex: 1;
   overflow-y: auto;
-  padding: var(--vt-space-xl);
+  padding: var(--vt-space-2xl);
   background: var(--vt-sem-bg-canvas);
 }
 
-.modalHost {
-  grid-column: 1 / -1;
-  grid-row: 1 / -1;
-  z-index: 40;
-  pointer-events: none;
-}
-
-.modalHost :global(dialog) {
-  pointer-events: auto;
-}
-
+/* Mobile: side nav hidden, full width main */
 @media (max-width: 1023px) {
-  .shell {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      'top'
-      'main'
-      'bottom';
-  }
-
   .main {
-    padding: var(--vt-space-lg);
+    padding: var(--vt-space-xl);
   }
 }
 
@@ -56,4 +34,29 @@
   .main {
     padding: var(--vt-space-lg);
   }
+}
+
+/*
+ * Salto al contenido (WCAG 2.4.1). Oculto hasta que se enfoca: quien usa el
+ * ratón no lo necesita, quien usa el teclado lo encuentra en la primera
+ * tabulación. No se usa `display:none` ni `visibility:hidden` a propósito —eso
+ * lo sacaría también del orden de tabulación y dejaría el enlace inalcanzable,
+ * que es la forma habitual de que este control exista y no sirva—.
+ */
+.saltarAlContenido {
+  position: absolute;
+  left: var(--vt-space-md);
+  top: -100%;
+  z-index: 100;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-sem-bg-surface);
+  color: var(--vt-sem-text-link);
+  font-weight: 600;
+  text-decoration: underline;
+  transition: top 120ms ease-out;
+}
+
+.saltarAlContenido:focus-visible {
+  top: var(--vt-space-md);
 }

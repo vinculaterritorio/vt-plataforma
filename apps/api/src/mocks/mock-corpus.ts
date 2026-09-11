@@ -1,5 +1,11 @@
 /**
  * Corpus territorial C1 Ñuble/Biobío — UUIDs deterministas del seed (data/roles.md §3).
+ *
+ * Y VT-TST-DAT-001 (P0), «usar prioritariamente datos sintéticos o controlados en
+ * pruebas no productivas»: este corpus es esa decisión. Personas, organizaciones
+ * y membresías inventadas, con identificadores deterministas para que una prueba
+ * pueda afirmar sobre ellos. En el repositorio no hay un solo dato de persona
+ * real.
  * T-03: el runtime YA NO lee membresías de aquí — la fuente es PostgreSQL
  * (db/seed-dev.sql + vista active_membership). Este archivo queda como fuente
  * única de UUIDs para seed y tests, y como forma wire ContextOption.

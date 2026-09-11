@@ -45,6 +45,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
+import { analizarArchivo } from "../archivos/analisis";
 import { domainCtx } from "./support";
 import { isUuid } from "../db/membership.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
@@ -55,7 +56,14 @@ import {
   getNeedDocumentContent,
 } from "../db/file-asset.repository";
 
-/** Tope de negocio por archivo (= CHECK size_bytes del DDL 0007). */
+/**
+ * Tope de negocio por archivo (= CHECK size_bytes del DDL 0007).
+ *
+ * Esto y la lista blanca de mime de arriba son **VT-SEC-FILE-001** (P0),
+ * «aplicar controles de seguridad a archivos cargados». El tope está en los DOS
+ * sitios a propósito: aquí para dar un 400 con mensaje, y en el DDL para que no
+ * dependa de que la petición pase por este controlador.
+ */
 const MAX_FILE_BYTES = 10_485_760; // 10 MiB
 /** Corte duro de multer: por encima de esto ni siquiera se bufferiza. */
 const MULTER_HARD_LIMIT = 11 * 1024 * 1024;
@@ -224,6 +232,16 @@ export class DocumentsController {
     if (content.length > MAX_FILE_BYTES) {
       validationError("El archivo supera el máximo de 10 MB. Reduce su tamaño e inténtalo de nuevo.");
     }
+
+    /*
+     * VT-INT-SEC-001: mirar los BYTES, y no lo que diga quien sube.
+     *
+     * Va DESPUÉS del tope de tamaño a propósito: analizar diez megas de algo que
+     * de todas formas se va a rechazar es trabajo regalado a quien lo mande.
+     */
+    const rechazo = analizarArchivo(mimeType, content);
+    if (rechazo) validationError(rechazo.motivo);
+
     return { fileName, mimeType, content };
   }
 

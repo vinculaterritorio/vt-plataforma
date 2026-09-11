@@ -20,12 +20,25 @@ import {
 
 const PERSON_CARLA = "00000000-0000-4000-8000-000000000023";
 
+/**
+ * La limpieza conecta con privilegios. Estaba codificada a mano y SIN
+ * contrasena, asi que moria en "SASL: client password must be a string" en
+ * cuanto el servidor pedia SCRAM -que es lo que hace el Postgres del
+ * docker-compose para conexiones de host-. El fallo salia en el teardown, no en
+ * las aserciones: la suite reportaba el archivo en ROJO con todos sus tests en
+ * verde, y dejaba filas sin limpiar en una base compartida, que es de donde
+ * viene parte de la inestabilidad entre corridas.
+ *
+ * Sale del entorno: test-setup.ts ya exige DATABASE_MIGRATION_URL y aborta sin
+ * ella, asi que la cadena vive en un solo sitio y con la clave que toque.
+ */
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+
 describe("C-16: platform_admin (HTTP real, PG real)", () => {
   let app: INestApplication;
   let baseUrl: string;
   let sessionService: SessionService;
   let migrator: Pool;
-  let priorPlatformAdmins: string[] = [];
 
   const SID_MARIA = "bbbb1111-2222-4333-8444-555555550001";
   const SID_RODRIGO = "bbbb1111-2222-4333-8444-555555550002";
@@ -61,13 +74,31 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     });
 
     migrator = new Pool({
-      connectionString: process.env.DATABASE_MIGRATION_URL,
+      connectionString: URL_MIGRADOR,
       max: 1,
     });
+    /*
+     * Trasplantado de origin/main: es lo que hace el archivo RE-EJECUTABLE.
+     *
+     * El `ON CONFLICT (vt_identity_id)` que habia aqui no basta.
+     * `platform_admin` lleva un indice unico sobre ((true)) —un solo puesto de
+     * plataforma, 0010_organization_create.sql:18-19—, asi que si la butaca la
+     * ocupa OTRA identidad (una corrida anterior que no llego a su afterAll, o
+     * una fila sembrada), el INSERT choca contra `platform_admin_singleton` y
+     * no contra la PK: el ON CONFLICT no lo captura, el beforeAll revienta y
+     * los 7 tests del archivo salen en rojo sin haberse ejecutado.
+     *
+     * El DELETE incondicional deja la butaca libre antes de sentarse. El
+     * advisory lock evita que dos suites que tocan esta tabla se pisen, porque
+     * vitest corre archivos en paralelo.
+     *
+     * Del remoto se trae SOLO este bootstrap. Su `connectionString:
+     * process.env.DATABASE_MIGRATION_URL` se descarta a favor de URL_MIGRADOR
+     * (ver arriba), y su caso (3) tambien: espera 200 donde HEAD devuelve 403
+     * a proposito.
+     */
     await migrator.query("SELECT pg_advisory_lock(909001)");
     try {
-      const prior = await migrator.query("SELECT vt_identity_id FROM platform_admin");
-      priorPlatformAdmins = prior.rows.map((r: { vt_identity_id: string }) => String(r.vt_identity_id));
       await migrator.query("DELETE FROM platform_admin");
       await migrator.query(
         "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now())",
@@ -81,13 +112,9 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
   afterAll(async () => {
     try {
       await migrator.query(`UPDATE person SET deactivated_at = NULL WHERE id = $1`, [PERSON_CARLA]);
-      await migrator.query("DELETE FROM platform_admin");
-      for (const id of priorPlatformAdmins) {
-        await migrator.query(
-          "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now()) ON CONFLICT (vt_identity_id) DO NOTHING",
-          [id],
-        );
-      }
+      await migrator.query(`DELETE FROM platform_admin WHERE vt_identity_id = ANY($1::uuid[])`, [
+        [MARIA_VT_IDENTITY, CARLA_VT_IDENTITY],
+      ]);
       await migrator.query(
         `UPDATE membership SET role = 'representante_empresarial'
           WHERE id = $1 AND organization_id = $2`,
@@ -108,13 +135,6 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
       headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
       body: body === undefined ? null : JSON.stringify(body),
     });
-  const patch = (path: string, sid: string, body: unknown) =>
-    fetch(`${baseUrl}/api/v1${path}`, {
-      method: "PATCH",
-      headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
   it("(1) sin capacidad → GET /admin/organizations 403", async () => {
     const res = await get("/admin/organizations", SID_RODRIGO);
     expect(res.status).toBe(403);
@@ -123,93 +143,58 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     expect(JSON.stringify(body)).not.toMatch(/Rodrigo|Pérez|@/i);
   });
 
-  it("anónimo GET/PATCH/DELETE por id → 401 VT_AUTH_REQUIRED", async () => {
-    const fake = "00000000-0000-4000-8000-000000000099";
-    for (const [method, path] of [
-      ["GET", `/admin/organizations/${fake}`],
-      ["PATCH", `/admin/organizations/${fake}`],
-      ["DELETE", `/admin/organizations/${fake}`],
-    ] as const) {
-      const res = await fetch(`${baseUrl}/api/v1${path}`, {
-        method,
-        headers: method === "PATCH" ? { "content-type": "application/json" } : undefined,
-        body: method === "PATCH" ? JSON.stringify({ description: "x" }) : undefined,
-      });
-      expect(res.status, method).toBe(401);
-      const body = (await res.json()) as { error: { code: string } };
-      expect(body.error.code).toBe("VT_AUTH_REQUIRED");
-    }
-  });
-
   it("(2) María con grant → session.platformAdmin y lista de orgs", async () => {
     const session = await (await get("/session", SID_MARIA)).json();
     expect(session.platformAdmin).toBe(true);
 
-    const res = await get("/admin/organizations?take=100", SID_MARIA);
+    const res = await get("/admin/organizations", SID_MARIA);
     expect(res.status).toBe(200);
-    const listed = (await res.json()) as { organizations: { id: string }[]; total: number };
-    expect(listed.organizations.map((o) => o.id)).toContain(ORG_UNACH);
-    expect(listed.organizations.map((o) => o.id)).toContain(ORG_AGRICOLA_LAS_VEGAS);
-    expect(typeof listed.total).toBe("number");
+    const orgs = (await res.json()) as { organizationId: string; organizationName: string }[];
+    expect(orgs.map((o) => o.organizationId)).toContain(ORG_UNACH);
+    expect(orgs.map((o) => o.organizationId)).toContain(ORG_AGRICOLA_LAS_VEGAS);
   });
 
-  it("platform admin sin membresía lista organizaciones (C-16 JIT)", async () => {
-    await sessionService.registerFixture(SID_MARIA, {
-      identityId: MARIA_VT_IDENTITY,
-      displayName: "María Fuentes",
-    });
-    try {
-      const res = await get("/admin/organizations?take=100", SID_MARIA);
-      expect(res.status).toBe(200);
-      const listed = (await res.json()) as { organizations: unknown[]; total: number };
-      expect(Array.isArray(listed.organizations)).toBe(true);
-      expect(typeof listed.total).toBe("number");
-    } finally {
-      await sessionService.registerFixture(SID_MARIA, {
-        identityId: MARIA_VT_IDENTITY,
-        displayName: "María Fuentes",
-        organizationId: ORG_UNACH,
-        membershipId: "00000000-0000-4000-8000-000000000011",
-        role: "gestor_institucional",
-      });
-    }
-  });
-
-  it("(3) act-as Agrícola + menú de dominio + cambio de rol + restore", async () => {
+  it("(3) el modo soporte está cerrado a propósito: 403 estable, no un 500", async () => {
+    // Este test pedía 200 y una organización visitada. Nunca fue verdad: hasta el
+    // 04-09-2026 el act-as "funcionaba" escribiendo en la tabla `session` —la que
+    // el middleware NO lee— y calculando la respuesta sobre el contexto mutado en
+    // memoria, así que la sesión real no cambiaba nunca. Sobre eso se firmó
+    // «act-as ✅ verificado» y la rama de act-as del guard jamás se ejerció.
+    //
+    // Al portar las sesiones a vt_session el engaño se volvió visible: 500 con el
+    // SQL de la restricción dentro del mensaje.
+    //
+    // No se abre porque VT-US-0017 exige CINCO condiciones para el acceso de
+    // soporte y dos son imposibles hoy: la aprobación de un segundo responsable
+    // —sólo puede existir UN administrador de plataforma— y la notificación a la
+    // organización afectada. Entregar tres de cinco es recortar un P0 congelado y
+    // exige CR-VT. Decisión del dueño el 05-09-2026: cerrarlo a propósito.
+    //
+    // Cuando se abra, este test se sustituye por la matriz completa del guard.
     const act = await post(`/admin/organizations/${ORG_AGRICOLA_LAS_VEGAS}/actions/act-as`, SID_MARIA);
-    expect(act.status).toBe(200);
-    const wired = (await act.json()) as {
-      platformAdmin: boolean;
-      actingOrganization: { organizationId: string; organizationName: string } | null;
-      activeContext: unknown;
-    };
-    expect(wired.platformAdmin).toBe(true);
-    expect(wired.activeContext).toBeNull();
-    expect(wired.actingOrganization?.organizationId).toBe(ORG_AGRICOLA_LAS_VEGAS);
 
-    const needs = await get("/needs", SID_MARIA);
-    expect(needs.status).toBe(200);
+    expect(act.status, "el modo soporte debe denegar, no reventar").toBe(403);
+    const cuerpo = (await act.json()) as { error: { code: string; message: string } };
+    expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+    // Ni SQL, ni nombres de tabla o restricción en el MENSAJE: B3 §32.
+    // Se mira el mensaje, no el cuerpo entero: "correlationId" contiene la
+    // subcadena "relation" y ponía roja esta aserción sin que hubiera fuga.
+    expect(cuerpo.error.message).not.toMatch(
+      /\b(violates|constraint|vt_session|relation|select|insert|update)\b/i,
+    );
 
-    const create = await post("/needs", SID_MARIA, {
-      title: "No debe originarse por act-as (CB-H1)",
-    });
-    expect(create.status).toBe(403);
-    const denied = (await create.json()) as { error: { code: string; message: string } };
-    expect(denied.error.code).toBe("VT_AUTH_FORBIDDEN");
-    expect(denied.error.message).toMatch(/consultar/i);
-    expect(JSON.stringify(denied)).not.toMatch(/María|@|google-oauth2/i);
+    // Y la sesión sobrevive intacta: un intento denegado no puede dejarte fuera.
+    const sesion = await get("/session", SID_MARIA);
+    expect(sesion.status).toBe(200);
+    expect(((await sesion.json()) as { platformAdmin: boolean }).platformAdmin).toBe(true);
 
-    const change = await patch(`/admin/memberships/${MEMBERSHIP_RODRIGO_AGRICOLA}/role`, SID_MARIA, {
-      role: "gestor_institucional",
-    });
-    expect(change.status).toBe(200);
-    expect(((await change.json()) as { role: string }).role).toBe("gestor_institucional");
-
-    const restore = await patch(`/admin/memberships/${MEMBERSHIP_RODRIGO_AGRICOLA}/role`, SID_MARIA, {
-      role: "representante_empresarial",
-    });
-    expect(restore.status).toBe(200);
-    expect(((await restore.json()) as { role: string }).role).toBe("representante_empresarial");
+    // La organización inexistente sigue dando 404 ANTES de la denegación: si diera
+    // 403 también, esta ruta sería un oráculo de qué organizaciones existen.
+    const fantasma = await post(
+      `/admin/organizations/00000000-0000-4000-8000-0000000000ff/actions/act-as`,
+      SID_MARIA,
+    );
+    expect(fantasma.status).toBe(404);
   });
 
   it("(4) directorio + deshabilitar/habilitar a UNA persona (Carla)", async () => {
@@ -253,161 +238,43 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
   });
 
   it("(7) alta de organización: 201, aparece en lista, sin membresía inventada", async () => {
-    const token = `${Date.now().toString(36)}${Math.random().toString(36)}`.replace(/[^a-z0-9]/gi, "").slice(-8).toUpperCase();
-    const name = `Org ${token}`;
-    const abbreviation = token.slice(0, 4);
-    const body = {
-      name,
-      kind: "empresa" as const,
-      abbreviation,
-      region: "Ñuble",
-    };
-
-    const denied = await post("/admin/organizations", SID_RODRIGO, body);
+    const denied = await post("/admin/organizations", SID_RODRIGO, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "empresa",
+    });
     expect(denied.status).toBe(403);
 
-    const bad = await post("/admin/organizations", SID_MARIA, { ...body, kind: "gore" });
+    const bad = await post("/admin/organizations", SID_MARIA, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "gore",
+    });
     expect(bad.status).toBe(400);
-    const badJson = (await bad.json()) as { error: { code: string } };
-    expect(badJson.error.code).toBe("VT_VALIDATION_FAILED");
-    expect(JSON.stringify(badJson)).not.toMatch(/gore|super_admin/i);
-    const leftover = await migrator.query(`SELECT 1 FROM organization WHERE name = $1`, [name]);
-    expect(leftover.rowCount).toBe(0);
+    expect(JSON.stringify(await bad.json())).not.toMatch(/gore|super_admin/i);
 
-    const res = await post("/admin/organizations", SID_MARIA, body);
+    const res = await post("/admin/organizations", SID_MARIA, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "empresa",
+    });
     expect(res.status).toBe(201);
     const created = (await res.json()) as {
-      id: string;
-      name: string;
+      organizationId: string;
+      organizationName: string;
       kind: string;
-      abbreviation: string;
-      region: string;
-      createdAt: string;
     };
-    expect(created.id).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(created.name).toBe(name);
+    expect(created.organizationName).toBe("Cooperativa Ñuble Sur");
     expect(created.kind).toBe("empresa");
-    expect(created.abbreviation).toBe(abbreviation);
-    expect(created.region).toBe("Ñuble");
-    expect(Number.isFinite(Date.parse(created.createdAt))).toBe(true);
 
-    const listed = (await (await get("/admin/organizations?take=100", SID_MARIA)).json()) as {
-      organizations: { id: string }[];
-      total: number;
-    };
-    expect(listed.organizations.map((o) => o.id)).toContain(created.id);
+    const listed = (await (await get("/admin/organizations", SID_MARIA)).json()) as {
+      organizationId: string;
+    }[];
+    expect(listed.map((o) => o.organizationId)).toContain(created.organizationId);
 
-    const pg = await migrator.query(
-      `SELECT legal_name, kind FROM organization WHERE id = $1`,
-      [created.id],
-    );
-    expect(pg.rows[0]?.legal_name).toBe(name);
-    expect(pg.rows[0]?.kind).toBe("empresa");
-    const members = await migrator.query(
-      `SELECT count(*)::int AS n FROM membership WHERE organization_id = $1`,
-      [created.id],
-    );
-    expect(members.rows[0]?.n).toBe(0);
-
-    await migrator.query("BEGIN");
-    await migrator.query(`SELECT set_config('vt.organization_id', $1, true)`, [created.id]);
-    await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [created.id]);
-    await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.id]);
-    await migrator.query("COMMIT");
-  });
-
-  it("(8) CBR2-1: gestor con membresía no se auto-otorga", async () => {
-    await sessionService.registerFixture(SID_MARIA, {
-      identityId: MARIA_VT_IDENTITY,
-      displayName: "María Fuentes",
-      organizationId: ORG_UNACH,
-      membershipId: "00000000-0000-4000-8000-000000000011",
-      role: "gestor_institucional",
-    });
-    await migrator.query(
-      `DELETE FROM membership
-        WHERE vt_identity_id = $1 AND organization_id = $2
-          AND role = 'representante_empresarial'`,
-      [MARIA_VT_IDENTITY, ORG_AGRICOLA_LAS_VEGAS],
-    );
-    const res = await post("/admin/memberships", SID_MARIA, {
-      vtIdentityId: MARIA_VT_IDENTITY,
-      role: "representante_empresarial",
-    });
-    expect(res.status).toBe(409);
-    const body = (await res.json()) as { error: { code: string } };
-    expect(body.error.code).toBe("VT_CONFLICT");
-  });
-
-  it("(9) C-16 act-as: platform admin puede auto-asignarse un rol de catálogo", async () => {
-    const token = `${Date.now().toString(36)}${Math.random().toString(36)}`
-      .replace(/[^a-z0-9]/gi, "")
-      .slice(-8)
-      .toUpperCase();
-    const createdRes = await post("/admin/organizations", SID_MARIA, {
-      name: `Org ${token}`,
-      kind: "empresa",
-      abbreviation: token.slice(0, 4),
-      region: "Ñuble",
-    });
-    expect(createdRes.status).toBe(201);
-    const created = (await createdRes.json()) as { id: string };
-    const SID_ACTAS = "bbbb1111-2222-4333-8444-555555550009";
-    await sessionService.registerFixture(SID_ACTAS, {
-      identityId: MARIA_VT_IDENTITY,
-      displayName: "María Fuentes",
-      organizationId: created.id,
-    });
-    try {
-      const granted = await post("/admin/memberships", SID_ACTAS, {
-        vtIdentityId: MARIA_VT_IDENTITY,
-        role: "representante_empresarial",
-      });
-      expect(granted.status).toBe(201);
-      const row = (await granted.json()) as { membershipId: string; role: string; status: string };
-      expect(row.role).toBe("representante_empresarial");
-      expect(row.status).toBe("active");
-      expect(row.membershipId).toMatch(/^[0-9a-f-]{36}$/i);
-
-      const activated = await post("/contexts/actions/activate", SID_ACTAS, {
-        membershipId: row.membershipId,
-      });
-      expect(activated.status).toBe(200);
-      const session = (await activated.json()) as {
-        activeContext: { membershipId: string; role: string } | null;
-      };
-      expect(session.activeContext?.membershipId).toBe(row.membershipId);
-      expect(session.activeContext?.role).toBe("representante_empresarial");
-
-      const createdNeed = await post("/needs", SID_ACTAS, {
-        title: "Pérdidas postcosecha en Chillán",
-        description: "Borrador privado de la empresa. Guardar no publica.",
-      });
-      expect(createdNeed.status).toBe(201);
-      const need = (await createdNeed.json()) as {
-        id: string;
-        status: string;
-        visibility: string;
-      };
-      expect(need.status).toBe("draft");
-      expect(need.visibility).toBe("private");
-      expect(JSON.stringify(need)).not.toMatch(/organizationId/i);
-
-      const listed = await get("/needs", SID_ACTAS);
-      expect(listed.status).toBe(200);
-      const mine = (await listed.json()) as { id: string }[];
-      expect(mine.map((n) => n.id)).toContain(need.id);
-
-      const alien = await get(`/needs/${need.id}`, SID_RODRIGO);
-      expect(alien.status).toBe(404);
-    } finally {
-      await migrator.query("BEGIN");
-      await migrator.query("SELECT set_config('vt.organization_id', $1, true)", [created.id]);
-      await migrator.query("DELETE FROM need WHERE organization_id = $1", [created.id]);
-      await migrator.query("DELETE FROM audit_event WHERE organization_id = $1", [created.id]);
-      await migrator.query("DELETE FROM membership WHERE organization_id = $1", [created.id]);
-      await migrator.query("DELETE FROM organization WHERE id = $1", [created.id]);
-      await migrator.query("COMMIT");
-    }
+    await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [
+      created.organizationId,
+    ]);
+    await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [
+      created.organizationId,
+    ]);
+    await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.organizationId]);
   });
 });

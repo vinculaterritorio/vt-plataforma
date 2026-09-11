@@ -4,12 +4,19 @@
 
 import type { Metadata, Viewport } from 'next';
 import { SessionProvider } from '@/contexts/SessionContext';
-import { UnregisterStaleWorkers } from '@/components/UnregisterStaleWorkers';
-import { APPEARANCE_BOOT_SCRIPT, AppearanceProvider } from '@vt/ui';
+// Los tokens ANTES de globals.css, que es lo que su propio comentario de
+// cabecera decia que pasaba: «tokens.css se importa en layout.tsx, una sola vez,
+// antes de este archivo». No se importaba en ninguna parte. Como cada regla de
+// cada modulo CSS es `var(--vt-...)`, sin este archivo TODAS resolvian a nada y
+// la aplicacion entera se renderizaba sin estilos: fondo transparente, tipografia
+// serif por defecto, la navegacion en una columna suelta. Medido el 05-09-2026 en
+// navegador real, en /needs y en /projects por igual.
 import '@vt/ui/styles/tokens.css';
+// Las fuentes van despues de los tokens y antes de globals: el remoto las trajo
+// autoalojadas en /public/fonts (fonts.css existe en las dos ramas). Sin esta linea
+// los @font-face no se cargan nunca y el navegador cae al stack del sistema.
 import '@/styles/fonts.css';
 import '@/styles/globals.css';
-import '@/styles/platform-admin.css';
 
 export const metadata: Metadata = {
   title: 'VinculaTerritorio — Gestión de necesidades y desafíos',
@@ -37,21 +44,9 @@ export default function RootLayout({
       <head>
         <meta charSet="utf-8" />
         <link rel="icon" href="/favicon.ico" />
-        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
-        {process.env.NODE_ENV === 'development' ? (
-          <script
-            dangerouslySetInnerHTML={{
-              __html:
-                "(function(){try{if(!('serviceWorker' in navigator))return;navigator.serviceWorker.getRegistrations().then(function(rs){for(var i=0;i<rs.length;i++)void rs[i].unregister();});}catch(e){}})();",
-            }}
-          />
-        ) : null}
       </head>
       <body>
-        <AppearanceProvider>
-          <UnregisterStaleWorkers />
-          <SessionProvider>{children}</SessionProvider>
-        </AppearanceProvider>
+        <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
   );

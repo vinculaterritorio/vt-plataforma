@@ -1,0 +1,180 @@
+/**
+ * Catálogo de indicadores — M10 RF-005.
+ *
+ * Dos obligaciones que ninguna otra pantalla del sistema tiene:
+ *
+ * 1. **Una fórmula propuesta se rotula como propuesta.** Las trece del catálogo
+ *    esperan la firma del dueño de analítica (P-03, `data/metricas.md`). Una
+ *    cifra que alguien cita en una reunión sin saber que su fórmula no está
+ *    acordada es peor que no dar la cifra: la discusión se vuelve sobre el
+ *    número en vez de sobre cómo se calculó.
+ *
+ * 2. **Las negativas de agregación se leen como explicaciones.** «Esto no se
+ *    puede sumar porque son medianas» es información útil, y pintarla como un
+ *    fallo enseña a la gente a ignorarla. El API responde 200 con el motivo
+ *    precisamente para eso.
+ *
+ * Y una regla de presentación que viene de `data/dimensiones.md` §2 regla 6:
+ * ningún agregado se rotula como «resultado». Hasta que exista metodología de
+ * atribución (M-15, [VACÍO]) lo único honesto es decir qué se contó.
+ */
+
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  listDefinitions,
+  getAggregate,
+  type IndicatorDefinition,
+  type Aggregate,
+} from '@/services/indicator-catalog';
+import { Badge } from './Badge';
+import styles from './NeedsList.module.css';
+import propio from './IndicatorCatalog.module.css';
+
+/** Formatea según la unidad. Una tasa sin su denominador no se puede juzgar. */
+function cifra(a: Aggregate | undefined): { texto: string; apoyo: string | null } {
+  if (!a || !a.ok) return { texto: '—', apoyo: null };
+  if (a.unit === 'tasa' || a.unit === 'porcentaje') {
+    const pct = (Number(a.value) * 100).toLocaleString('es-CL', {
+      maximumFractionDigits: 1,
+    });
+    return {
+      texto: `${pct} %`,
+      // 1 de 10 y 1000 de 10 000 dan el mismo porcentaje y no merecen la misma
+      // confianza. El denominador va siempre a la vista.
+      apoyo: a.denominator == null ? null : `sobre ${Number(a.denominator).toLocaleString('es-CL')}`,
+    };
+  }
+  return {
+    texto: Number(a.value).toLocaleString('es-CL'),
+    apoyo: a.parts && a.parts > 1 ? `${a.parts} mediciones` : null,
+  };
+}
+
+export function IndicatorCatalog() {
+  const [defs, setDefs] = useState<IndicatorDefinition[]>([]);
+  const [agregados, setAgregados] = useState<Record<string, Aggregate>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        const lista = await listDefinitions();
+        setDefs(lista);
+        setError(null);
+
+        // Cada agregado por separado y tolerante: que uno falle no puede dejar
+        // el tablero entero en blanco.
+        const pares = await Promise.all(
+          lista.map(async (d) => {
+            try {
+              return [d.code, await getAggregate(d.code)] as const;
+            } catch {
+              return [d.code, { ok: false, reason: 'No se pudo calcular.' }] as const;
+            }
+          }),
+        );
+        setAgregados(Object.fromEntries(pares));
+      } catch (err) {
+        // Esto SÍ es un error: el catálogo no se pudo leer.
+        setError(err instanceof Error ? err.message : 'No se pudo cargar el catálogo.');
+        setDefs([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) return <div className={styles.loading}>Cargando indicadores…</div>;
+
+  if (error) {
+    return (
+      <div className={styles.error} role="alert">
+        {error}
+      </div>
+    );
+  }
+
+  if (defs.length === 0) {
+    return (
+      <div className={styles.empty}>
+        <p>No hay indicadores en el catálogo</p>
+        <p className={styles.emptyHint}>
+          Las definiciones se cargan desde el catálogo acordado. Mientras esté
+          vacío no hay nada que medir.
+        </p>
+      </div>
+    );
+  }
+
+  const firmadas = defs.filter((d) => d.status === 'firmada').length;
+
+  return (
+    <>
+      {/* Se CUENTA, no se afirma. La página traía esta frase escrita a mano con
+          un «ninguna fórmula está firmada» fijo: el día que se firme la primera,
+          el texto seguiría diciendo lo contrario de lo que muestran las
+          tarjetas, y ésta es justo la pantalla que no se lo puede permitir. */}
+      <p className={propio.resumenFirmas}>
+        {firmadas === 0
+          ? `Ninguna de las ${defs.length} fórmulas está firmada: hasta que lo estén, estas cifras sirven para discutir el cálculo, no para citarlas.`
+          : `${firmadas} de ${defs.length} fórmulas están acordadas. Las demás siguen siendo propuestas: sus cifras sirven para discutir el cálculo, no para citarlas.`}
+      </p>
+      <ul className={propio.rejilla}>
+      {defs.map((d) => {
+        const a = agregados[d.code];
+        const { texto, apoyo } = cifra(a);
+        const sinFirmar = d.status !== 'firmada';
+
+        return (
+          <li key={d.code} className={propio.tarjeta} data-testid={`ind-${d.code}`}>
+            <div className={propio.cabecera}>
+              <span className={propio.codigo}>{d.code}</span>
+              {sinFirmar ? (
+                // No es decoración: es lo que impide que la cifra se cite como
+                // acordada. Ver la cabecera del archivo.
+                <Badge status="draft">Fórmula propuesta, sin firmar</Badge>
+              ) : (
+                // Y la acordada lo dice EN POSITIVO. Distinguir por la AUSENCIA
+                // de un aviso obliga a tener las dos tarjetas delante: con una
+                // sola a la vista no se sabe si está acordada o si el aviso no
+                // llegó a pintarse.
+                <Badge status="success">
+                  Fórmula acordada
+                  {d.signedAt ? `, ${new Date(d.signedAt).toLocaleDateString('es-CL')}` : ''}
+                </Badge>
+              )}
+            </div>
+
+            <h3 className={propio.nombre}>{d.name}</h3>
+
+            <p className={propio.valor}>
+              {texto}
+              {apoyo && <span className={propio.apoyo}> · {apoyo}</span>}
+            </p>
+
+            {/* La negativa va aquí, en el sitio del número, y con el mismo tono
+                que el resto: es una explicación, no un fallo. */}
+            {a && !a.ok && <p className={propio.motivo}>{a.reason}</p>}
+
+            {d.formulaNumerator && (
+              <p className={propio.formula}>
+                {d.formulaNumerator}
+                {d.formulaDenominator ? ` ÷ ${d.formulaDenominator}` : ''}
+              </p>
+            )}
+
+            <p className={propio.pie}>
+              {d.windowLabel}
+              {d.sourceRef ? ` · ${d.sourceRef}` : ''}
+            </p>
+          </li>
+        );
+      })}
+      </ul>
+    </>
+  );
+}

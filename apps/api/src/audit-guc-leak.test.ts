@@ -41,7 +41,7 @@ describe("GUC leak prevention (ADR-042)", () => {
         tx,
         MARIA_VT_IDENTITY,
         "SessionStarted",
-        { provider: "mock", timestamp: new Date().toISOString() },
+        { provider: "mock" },
       );
       await client.query("COMMIT");
 
@@ -72,7 +72,7 @@ describe("GUC leak prevention (ADR-042)", () => {
         tx,
         MARIA_VT_IDENTITY,
         "SessionStarted",
-        { provider: "mock", timestamp: new Date().toISOString() },
+        { provider: "mock" },
       );
       await client.query("COMMIT");
 
@@ -103,7 +103,7 @@ describe("GUC leak prevention (ADR-042)", () => {
         tx,
         MARIA_VT_IDENTITY,
         "SessionStarted",
-        { provider: "mock", timestamp: new Date().toISOString() },
+        { provider: "mock" },
       );
       await client.query("COMMIT");
 
@@ -135,7 +135,7 @@ describe("GUC leak prevention (ADR-042)", () => {
         tx,
         MARIA_VT_IDENTITY,
         "SessionStarted",
-        { provider: "mock", timestamp: new Date().toISOString() },
+        { provider: "mock" },
       );
 
       // Verificación: la fila fue insertada en audit_event
@@ -170,17 +170,28 @@ describe("GUC leak prevention (ADR-042)", () => {
     }
   });
 
-  it("withTenantContext con organizationId no-UUID no aborta vt_current_org", async () => {
+  // ADAPTADO. El caso original afirmaba lo contrario —que un organizationId
+  // malformado degrada a NULL sin abortar—, y aquí NO es así: `vt_current_org()`
+  // hace `current_setting(...)::uuid` y un valor que no es uuid revienta con
+  // 22P02. Las dos formas fallan cerradas y ninguna filtra filas ajenas, así que
+  // es una decision, no un defecto.
+  //
+  // No se cambia la funcion para que la prueba importada pase: `vt_current_org`
+  // es exactamente lo que la migracion 0049 existe para proteger, y hacerla mas
+  // permisiva para acomodar una prueba seria el mismo error que 0049 corrige.
+  // Se fija el comportamiento REAL, para que nadie lo relaje sin darse cuenta.
+  it("un organizationId malformado revienta en vez de pasar por «sin inquilino»", async () => {
     const { withTx, withTenantContext } = await import("@vt/auth");
-    await withTx((tx) =>
-      withTenantContext(
-        tx,
-        { organizationId: "not-a-uuid" } as unknown as import("@vt/contracts").RequestContext,
-        async (t) => {
-          const r = (await t.query("SELECT vt_current_org() AS org")) as { org: string | null }[];
-          expect(r[0]?.org ?? null).toBeNull();
-        },
+    await expect(
+      withTx((tx) =>
+        withTenantContext(
+          tx,
+          { organizationId: "not-a-uuid" } as unknown as import("@vt/contracts").RequestContext,
+          async (t) => {
+            await t.query("SELECT vt_current_org() AS org");
+          },
+        ),
       ),
-    );
+    ).rejects.toMatchObject({ code: "22P02" });
   });
 });

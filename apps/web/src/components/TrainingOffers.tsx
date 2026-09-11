@@ -1,0 +1,314 @@
+/**
+ * Oferta formativa y participación — M08.
+ *
+ * La regla que importa es RF-008: **no hay «finalizar» a secas**. El resultado
+ * se elige en la misma fila y el botón no se activa hasta que hay uno. El API
+ * tampoco lo admite, así que ofrecerlo sería enseñar un camino que no existe.
+ *
+ * Publicar es sólo de quien creó la oferta: hasta que se publica, nadie fuera de
+ * la institución la ve, y eso es correcto —una oferta en borrador todavía puede
+ * no tener cupos ni fechas—.
+ *
+ * Dos cosas que el API tenía y esta pantalla no usaba:
+ *
+ *  - RF-004 «buscar oferta formativa existente». El API busca en español con
+ *    `to_tsvector` desde 0021 y aquí no había caja de búsqueda ni se mandaba `q`
+ *    nunca: con dos ofertas da igual, con doscientas el requisito no está.
+ *  - RF-005 «relacionar oferta con brecha». Estaba en la base y en el API, y
+ *    aquí no existía ni la función de servicio. Una oferta que no dice qué
+ *    brecha atiende deja las dos listas sin manera de contrastarse, que es lo
+ *    único que hace útil tenerlas juntas.
+ */
+
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Button, Input, Select } from '@vt/ui';
+import {
+  listOffers,
+  createOffer,
+  publishOffer,
+  listEnrollments,
+  enroll,
+  completeEnrollment,
+  listGaps,
+  linkOfferToGap,
+  type TrainingOffer,
+  type TrainingEnrollment,
+  type TrainingGap,
+} from '@/services/training';
+import {
+  trainingModalityLabel,
+  enrollmentStatusLabel,
+  trainingResultLabel,
+} from '@/services/labels';
+import { Badge } from './Badge';
+import styles from './NeedsList.module.css';
+import propio from './ChallengeMatching.module.css';
+
+const RESULTADOS = ['aprobada', 'reprobada', 'sin_evaluacion'];
+
+export function TrainingOffers({ organizationId }: { organizationId: string }) {
+  const [ofertas, setOfertas] = useState<TrainingOffer[]>([]);
+  const [participaciones, setParticipaciones] = useState<
+    Record<string, TrainingEnrollment[]>
+  >({});
+  const [resultados, setResultados] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [titulo, setTitulo] = useState('');
+  const [modalidad, setModalidad] = useState('presencial');
+  const [inscribiendo, setInscribiendo] = useState<string | null>(null);
+  const [persona, setPersona] = useState('');
+  const [brechas, setBrechas] = useState<TrainingGap[]>([]);
+  const [brechaElegida, setBrechaElegida] = useState<Record<string, string>>({});
+  /** Lo que se escribe, y lo que se ha pedido de verdad: no son lo mismo. */
+  const [busqueda, setBusqueda] = useState('');
+  const [consulta, setConsulta] = useState('');
+
+  const recargar = useCallback(async () => {
+    // RF-004: `q` vacío es «tráelas todas», no «busca la cadena vacía».
+    const lista = await listOffers(consulta === '' ? undefined : consulta);
+    setOfertas(lista);
+    const pares = await Promise.all(
+      // Que no se puedan leer las de una no debe esconder el resto: la lista de
+      // participantes es privada de quien inscribió.
+      lista.map(async (o) => [o.id, await listEnrollments(o.id).catch(() => [])] as const),
+    );
+    setParticipaciones(Object.fromEntries(pares));
+    // Para RF-005. Si no se pueden leer, la pantalla sigue sirviendo para lo
+    // demás y simplemente no ofrece relacionar.
+    setBrechas(await listGaps().catch(() => []));
+  }, [consulta]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        await recargar();
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
+        setOfertas([]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [recargar]);
+
+  const accion = async (fn: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await fn();
+      await recargar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
+    }
+  };
+
+  if (loading) return <div className={styles.loading}>Cargando oferta formativa…</div>;
+
+  return (
+    <div>
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+
+      {/* RF-004. Se busca al pulsar y no a cada tecla: cada búsqueda es una
+          consulta de texto completo sobre la tabla entera. */}
+      <div className={propio.buscador}>
+        <Input
+          id="offer-buscar"
+          label="Buscar en la oferta"
+          size="compact"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+        <Button variant="tertiary" onClick={() => setConsulta(busqueda.trim())}>
+          Buscar
+        </Button>
+      </div>
+
+      {ofertas.length === 0 ? (
+        <div className={styles.empty}>
+          <p>No hay oferta formativa</p>
+          <p className={styles.emptyHint}>
+            Una oferta nace en borrador y sólo la ven las demás instituciones
+            cuando se publica.
+          </p>
+        </div>
+      ) : (
+        <ul className={propio.lista}>
+          {ofertas.map((o) => {
+            const mia = o.organizationId === organizationId;
+            const suyas = participaciones[o.id] ?? [];
+            return (
+              <li key={o.id} className={propio.fila} data-testid={`offer-${o.id}`}>
+                <span className={propio.texto}>
+                  <span className={propio.titulo}>
+                    {o.title} · {trainingModalityLabel(o.modality)}
+                  </span>
+                  <span className={propio.meta}>
+                    {o.organizationName}
+                    {o.hours ? ` · ${o.hours} horas` : ''}
+                  </span>
+
+                  {suyas.map((p) => (
+                    <span key={p.id} className={propio.fundamento}>
+                      {p.personLabel}{' '}
+                      <Badge status={p.status === 'finalizada' ? 'converted' : 'draft'}>
+                        {p.result
+                          ? trainingResultLabel(p.result)
+                          : enrollmentStatusLabel(p.status)}
+                      </Badge>
+                      {/* RF-008: el resultado va con la misma acción. */}
+                      {p.status !== 'finalizada' && (
+                        <>
+                          <Select
+                            id={`resultado-${p.id}`}
+                            label="Cómo terminó"
+                            size="compact"
+                            value={resultados[p.id] ?? ''}
+                            onChange={(e) =>
+                              setResultados((r) => ({ ...r, [p.id]: e.target.value }))
+                            }
+                            options={[
+                              { value: '', label: 'Elige' },
+                              ...RESULTADOS.map((v) => ({
+                                value: v,
+                                label: trainingResultLabel(v),
+                              })),
+                            ]}
+                          />
+                          <Button
+                            variant="tertiary"
+                            disabled={!resultados[p.id]}
+                            onClick={() =>
+                              accion(() => completeEnrollment(p.id, resultados[p.id]!))
+                            }
+                          >
+                            Finalizar
+                          </Button>
+                        </>
+                      )}
+                    </span>
+                  ))}
+                </span>
+
+                <span className={propio.acciones}>
+                  <Badge status={o.status === 'vigente' ? 'converted' : 'draft'}>
+                    {o.status === 'vigente' ? 'Vigente' : 'Borrador'}
+                  </Badge>
+                  {mia && o.status === 'borrador' && (
+                    <Button variant="secondary" onClick={() => accion(() => publishOffer(o.id))}>
+                      Publicar
+                    </Button>
+                  )}
+                  {o.status === 'vigente' && (
+                    <Button variant="tertiary" onClick={() => setInscribiendo(o.id)}>
+                      Inscribir
+                    </Button>
+                  )}
+                </span>
+
+                {/* RF-005. Sólo en las propias: el API responde no-encontrado
+                    para la oferta de otra, así que ofrecerlo sería enseñar un
+                    camino que no existe. Y sólo si hay brechas: un desplegable
+                    vacío con un botón al lado no lleva a ninguna parte. */}
+                {mia && brechas.length > 0 && (
+                  <span className={propio.formulario}>
+                    <Select
+                      id={`brecha-${o.id}`}
+                      label="Brecha que atiende"
+                      size="compact"
+                      value={brechaElegida[o.id] ?? ''}
+                      onChange={(e) =>
+                        setBrechaElegida((b) => ({ ...b, [o.id]: e.target.value }))
+                      }
+                      options={[
+                        { value: '', label: 'Elige' },
+                        ...brechas.map((g) => ({ value: g.id, label: g.title })),
+                      ]}
+                    />
+                    <Button
+                      variant="tertiary"
+                      disabled={!brechaElegida[o.id]}
+                      onClick={() =>
+                        accion(async () => {
+                          await linkOfferToGap(o.id, brechaElegida[o.id]!);
+                          setBrechaElegida((b) => ({ ...b, [o.id]: '' }));
+                        })
+                      }
+                    >
+                      Relacionar
+                    </Button>
+                  </span>
+                )}
+
+                {inscribiendo === o.id && (
+                  <span className={propio.formulario}>
+                    <Input
+                      id={`persona-${o.id}`}
+                      label="A nombre de quién"
+                      size="compact"
+                      value={persona}
+                      onChange={(e) => setPersona(e.target.value)}
+                    />
+                    <Button
+                      variant="secondary"
+                      disabled={persona.trim().length < 2}
+                      onClick={() =>
+                        accion(async () => {
+                          await enroll(o.id, persona);
+                          setInscribiendo(null);
+                          setPersona('');
+                        })
+                      }
+                    >
+                      Inscribir en esta oferta
+                    </Button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className={propio.buscador}>
+        <Input
+          id="offer-titulo"
+          label="Nueva oferta"
+          size="compact"
+          value={titulo}
+          onChange={(e) => setTitulo(e.target.value)}
+        />
+        <Select
+          id="offer-modalidad"
+          label="Modalidad"
+          size="compact"
+          value={modalidad}
+          onChange={(e) => setModalidad(e.target.value)}
+          options={['presencial', 'online', 'mixta'].map((k) => ({
+            value: k,
+            label: trainingModalityLabel(k),
+          }))}
+        />
+        <Button
+          variant="secondary"
+          disabled={!titulo}
+          onClick={() =>
+            accion(async () => {
+              await createOffer({ title: titulo, modality: modalidad });
+              setTitulo('');
+            })
+          }
+        >
+          Crear
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -17,6 +17,12 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+// `getPool` lo trae origin/main y el automerge lo perdio: se quedo con ESTA linea
+// de import, que es la de HEAD, y con el cuerpo del remoto, que si lo llama -- dos
+// veces, en el beforeAll, para buscar la membresia de representante de Maria en vez
+// de fijarla por un ID del seed. Sin `getPool` el archivo NO COMPILA: «Cannot find
+// name getPool» en `turbo run typecheck`. Ni HEAD ni el remoto estaban rotos; el
+// merge automatico si, y en un archivo que nadie marco como conflicto.
 import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";

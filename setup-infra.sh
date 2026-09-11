@@ -60,7 +60,7 @@ LOGIN_TRANSACTION_TTL_SECONDS=600
 # IA (Opcional)
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 GEMINI_MODEL=gemini-2.5-flash
-VT_AI_PROVIDER=gemini
+AI_PROVIDER=gemini
 EOF
 
 echo -e "${GREEN}✓${NC} Creado: .env.production.local"
@@ -76,9 +76,9 @@ echo "  3. Copiar DATABASE_URL → .env.production.local"
 echo "  4. Ejecutar migraciones:"
 echo ""
 echo "    export DATABASE_URL='tu_url_aqui'"
-echo "    psql \$DATABASE_URL -f vinculaterritorio-repo/db/migrations/0001_identity_core.sql"
-echo "    psql \$DATABASE_URL -f vinculaterritorio-repo/db/migrations/0002_need_challenge_audit.sql"
-echo "    psql \$DATABASE_URL -f vinculaterritorio-repo/db/migrations/0003_roles_rls.sql"
+echo "    psql \$DATABASE_URL -f db/migrations/0001_identity_core.sql"
+echo "    psql \$DATABASE_URL -f db/migrations/0002_need_challenge_audit.sql"
+echo "    psql \$DATABASE_URL -f db/migrations/0003_roles_rls.sql"
 echo ""
 
 # 4. Instruir sobre Railway

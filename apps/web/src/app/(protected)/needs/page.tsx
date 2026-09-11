@@ -6,7 +6,6 @@
 'use client';
 
 import { NeedsList } from '@/components/NeedsList';
-import { ClaimPlatformBlock } from '@/components/ClaimPlatformBlock';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
@@ -35,11 +34,9 @@ export default function NeedsPage() {
           <h1 className={styles.title}>Necesidades</h1>
           <p className={styles.subtitle}>
             Elige un contexto con el botón «Elegir contexto» de la barra superior
-            para ver las necesidades de tu organización. Entrar no otorga membresía.
-            Guardar no publica.
+            para ver las necesidades de tu organización.
           </p>
         </div>
-        <ClaimPlatformBlock />
       </div>
     );
   }

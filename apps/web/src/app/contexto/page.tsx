@@ -15,15 +15,16 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
-import { ClaimPlatformBlock } from '@/components/ClaimPlatformBlock';
 import { getContexts, type ContextOption } from '@/services/session';
 import styles from './page.module.css';
 
+// El respaldo es /mi-trabajo, no '/': con la OPCION 1 del merge '/' es la landing
+// publica del remoto. La validacion de ruta interna NO cambia -sigue exigiendo que
+// empiece por '/' y rechazando '//', las contrabarras y /contexto-; lo unico que
+// cambia es a donde se cae cuando el parametro no sirve.
 function rutaInterna(destino: string | null): string {
-  if (!destino || !destino.startsWith('/') || destino.startsWith('//')) return '/needs';
-  if (destino.includes('\\') || destino.startsWith('/contexto') || destino === '/') {
-    return '/needs';
-  }
+  if (!destino || !destino.startsWith('/') || destino.startsWith('//')) return '/mi-trabajo';
+  if (destino.includes('\\') || destino.startsWith('/contexto')) return '/mi-trabajo';
   return destino;
 }
 
@@ -99,11 +100,10 @@ function Contexto() {
         <div className={styles.tarjeta}>
           <h1 className={styles.titulo}>Todavía no perteneces a ninguna organización</h1>
           <p className={styles.lead}>
-            Entrar identifica; no otorga membresía. Si nadie administra la plataforma
-            todavía, puedes reclamar el puesto y crear la primera organización. Si ya hay
-            quien administra, pídele una membresía. Guardar no publica.
+            Tu cuenta es válida, pero nadie te ha dado acceso a una organización todavía.
+            Pídeselo a quien administra tu institución; en cuanto la membresía exista,
+            aparecerá aquí.
           </p>
-          <ClaimPlatformBlock />
         </div>
       </main>
     );

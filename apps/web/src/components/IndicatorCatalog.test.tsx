@@ -1,0 +1,179 @@
+/**
+ * El tablero de M10 tiene dos obligaciones que ninguna otra pantalla tiene:
+ *
+ *  1. No presentar una fórmula PROPUESTA como si estuviera acordada. Las trece
+ *     del catálogo esperan la firma del dueño de analítica (P-03), y una cifra
+ *     que alguien cita en una reunión sin saberlo es peor que no dar la cifra.
+ *  2. Mostrar las negativas de agregación como EXPLICACIONES, no como errores.
+ *     «No se puede sumar esto» es información útil; un aspa roja no lo es.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { IndicatorCatalog } from "./IndicatorCatalog";
+import { listDefinitions, getAggregate } from "@/services/indicator-catalog";
+
+vi.mock("@/services/indicator-catalog", () => ({
+  listDefinitions: vi.fn(),
+  getSeries: vi.fn(),
+  getAggregate: vi.fn(),
+  getComparison: vi.fn(),
+}));
+
+const definiciones = vi.mocked(listDefinitions);
+const agregado = vi.mocked(getAggregate);
+
+const def = (over: Record<string, unknown> = {}) => ({
+  code: "M-03",
+  name: "Necesidades registradas",
+  description: "Necesidades creadas en la ventana.",
+  formulaNumerator: "Nº de need creadas en la ventana",
+  formulaDenominator: null,
+  exclusions: null,
+  windowLabel: "Mes / acumulado",
+  freshnessHours: 24,
+  unit: "conteo",
+  scopeLevel: "organizacion",
+  sourceRef: "Estrategia §11.25",
+  status: "propuesta",
+  signedAt: null,
+  ...over,
+});
+
+beforeEach(() => {
+  definiciones.mockReset();
+  agregado.mockReset();
+  agregado.mockResolvedValue({ ok: true, value: 12, parts: 1, unit: "conteo" });
+});
+
+describe("IndicatorCatalog", () => {
+  it("avisa de que una fórmula propuesta NO está acordada", async () => {
+    definiciones.mockResolvedValue([def() as never]);
+    render(<IndicatorCatalog />);
+
+    const fila = await screen.findByTestId("ind-M-03");
+    expect(within(fila).getByText(/sin firmar|no acordada|propuesta/i)).toBeDefined();
+  });
+
+  it("y no lo avisa cuando sí está firmada", async () => {
+    // El lado que debe pasar: sin él, el aviso podría ser un texto fijo que
+    // aparece siempre y no comunica nada.
+    definiciones.mockResolvedValue([
+      def({ status: "firmada", signedAt: "2026-09-05T00:00:00.000Z" }) as never,
+    ]);
+    render(<IndicatorCatalog />);
+
+    const fila = await screen.findByTestId("ind-M-03");
+    expect(within(fila).queryByText(/sin firmar|no acordada/i)).toBeNull();
+  });
+
+  it("una acordada lo dice EN POSITIVO, no por la ausencia del aviso", async () => {
+    // Distinguirlas por lo que NO pone obliga a tener las dos tarjetas delante:
+    // con una sola a la vista, «sin distintivo» tanto puede ser «acordada» como
+    // «el aviso no llegó a pintarse».
+    definiciones.mockResolvedValue([
+      def({ status: "firmada", signedAt: "2026-09-05T00:00:00.000Z" }) as never,
+    ]);
+    render(<IndicatorCatalog />);
+
+    const fila = await screen.findByTestId("ind-M-03");
+    expect(within(fila).getByText(/acordada/i)).toBeDefined();
+  });
+
+  it("el resumen de firmas se CUENTA, no se afirma", async () => {
+    // La frase vivía escrita a mano en la página: «Ninguna fórmula está firmada
+    // todavía». El día que se firme la primera, un texto fijo contradice a las
+    // tarjetas de debajo, y ésta es la pantalla que no se lo puede permitir.
+    definiciones.mockResolvedValue([
+      def({ code: "M-03" }) as never,
+      def({ code: "M-04", status: "firmada", signedAt: "2026-09-05T00:00:00.000Z" }) as never,
+    ]);
+    render(<IndicatorCatalog />);
+
+    await screen.findByTestId("ind-M-03");
+    expect(screen.getByText(/1 de 2 fórmulas están acordadas/i)).toBeDefined();
+    expect(screen.queryByText(/ninguna de las/i)).toBeNull();
+  });
+
+  it("y dice «ninguna» sólo cuando de verdad no hay ninguna", async () => {
+    definiciones.mockResolvedValue([
+      def({ code: "M-03" }) as never,
+      def({ code: "M-04" }) as never,
+    ]);
+    render(<IndicatorCatalog />);
+
+    await screen.findByTestId("ind-M-03");
+    expect(screen.getByText(/ninguna de las 2 fórmulas está firmada/i)).toBeDefined();
+    expect(screen.queryByText(/están acordadas/i)).toBeNull();
+  });
+
+  it("muestra la fórmula: sin ella la cifra no se puede discutir", async () => {
+    definiciones.mockResolvedValue([def() as never]);
+    render(<IndicatorCatalog />);
+    const fila = await screen.findByTestId("ind-M-03");
+    expect(within(fila).getByText(/Nº de need creadas/)).toBeDefined();
+  });
+
+  it("cuando no se puede agregar, explica por qué en vez de dar un error", async () => {
+    agregado.mockResolvedValue({
+      ok: false,
+      reason: "«duracion_dias» no se agrega. Las métricas de duración son medianas.",
+    });
+    definiciones.mockResolvedValue([def({ code: "M-06", unit: "duracion_dias" }) as never]);
+    render(<IndicatorCatalog />);
+
+    const fila = await screen.findByTestId("ind-M-06");
+    expect(within(fila).getByText(/son medianas/)).toBeDefined();
+    // No es un fallo: no debe pintarse como alerta ni ensuciar la pantalla.
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("«sin mediciones» no se muestra como un cero", async () => {
+    // Un 0 haría creer que se midió y salió cero. La diferencia importa cuando
+    // alguien decide con esa cifra.
+    agregado.mockResolvedValue({
+      ok: false,
+      reason: "No hay nada que agregar: sin mediciones en ese periodo.",
+    });
+    definiciones.mockResolvedValue([def() as never]);
+    render(<IndicatorCatalog />);
+
+    const fila = await screen.findByTestId("ind-M-03");
+    expect(within(fila).queryByText(/^0$/)).toBeNull();
+    expect(within(fila).getByText(/sin mediciones/i)).toBeDefined();
+  });
+
+  it("una tasa se muestra como porcentaje con su denominador a la vista", async () => {
+    // Un «10 %» sin saber sobre cuántos casos es un número que no se puede
+    // juzgar: 1 de 10 y 1000 de 10000 no merecen la misma confianza.
+    agregado.mockResolvedValue({
+      ok: true,
+      value: 0.25,
+      denominator: 40,
+      unit: "tasa",
+      parts: 2,
+    });
+    definiciones.mockResolvedValue([def({ code: "M-05", unit: "tasa" }) as never]);
+    render(<IndicatorCatalog />);
+
+    const fila = await screen.findByTestId("ind-M-05");
+    // Preciso a proposito: /25/ tambien casaba con «Estrategia §11.25» del pie,
+    // y el test pasaba sin comprobar el porcentaje.
+    expect(within(fila).getByText(/25 %/)).toBeDefined();
+    expect(within(fila).getByText(/sobre 40/)).toBeDefined();
+  });
+
+  it("cuando el API falla sí es un error, y se dice", async () => {
+    definiciones.mockImplementation(() =>
+      Promise.reject(new Error("No se pudo cargar el catálogo.")),
+    );
+    render(<IndicatorCatalog />);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain("No se pudo cargar el catálogo.");
+  });
+
+  it("un catálogo vacío no es un tablero vacío sin explicación", async () => {
+    definiciones.mockResolvedValue([]);
+    render(<IndicatorCatalog />);
+    await waitFor(() => expect(screen.getByText(/No hay indicadores/i)).toBeDefined());
+  });
+});

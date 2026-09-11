@@ -28,7 +28,7 @@ const BREAKPOINTS = {
 };
 
 // WCAG AAA color contrast minimum
-const WCAG_AAA_CONTRAST = 7; // 7:1 para AAA (vs 4.5:1 para AA)
+const _WCAG_AAA_CONTRAST = 7; // 7:1 para AAA (vs 4.5:1 para AA)
 
 test.describe("UI/UX Visual Testing", () => {
   let page: Page;
@@ -148,7 +148,7 @@ test.describe("UI/UX Visual Testing", () => {
 
   test.describe("Accesibilidad WCAG AAA", () => {
     test("Color contrast AAA (7:1 o mayor) en textos críticos", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       // Buscar todos los textos
       const textElements = await page.locator("body *:has-text(.)").all();
@@ -248,7 +248,7 @@ test.describe("UI/UX Visual Testing", () => {
     });
 
     test("Alt text: imágenes tienen alt descriptivo", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const images = await page.locator("img").all();
 
@@ -278,7 +278,7 @@ test.describe("UI/UX Visual Testing", () => {
         height: 800,
       });
 
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       // Verificar que no hay scroll horizontal
       const bodyWidth = await page.evaluate(() => document.body.scrollWidth);
@@ -292,7 +292,7 @@ test.describe("UI/UX Visual Testing", () => {
         const fontSize = await elem.evaluate((e) =>
           window.getComputedStyle(e).fontSize
         );
-        const size = parseInt(fontSize);
+        const _size = parseInt(fontSize);
         console.log(`  Font size mobile: ${fontSize}`);
       }
 
@@ -325,7 +325,7 @@ test.describe("UI/UX Visual Testing", () => {
         height: 900,
       });
 
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       // Verificar que sidebar está visible (en desktop, no colapsado)
       const sidebar = await page.locator("nav, [role='navigation']").first();
@@ -338,7 +338,7 @@ test.describe("UI/UX Visual Testing", () => {
     });
 
     test("Breakpoints: media queries se aplican correctamente", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       // Verificar en diferentes anchos que los media queries se aplican
       for (const [name, width] of Object.entries(BREAKPOINTS)) {
@@ -414,7 +414,7 @@ test.describe("UI/UX Visual Testing", () => {
       expect(disabledButton).toBeTruthy();
 
       // Clickear no debe hacer nada
-      const initialUrl = page.url();
+      const _initialUrl = page.url();
       // (En real: sería botón real que hace algo)
       console.log("  ✅ Disabled state validado");
     });
@@ -454,7 +454,7 @@ test.describe("UI/UX Visual Testing", () => {
       }
 
       const darkPage = await context.newPage();
-      await darkPage.goto(`${BASE_URL}/dashboard`);
+      await darkPage.goto(`${BASE_URL}/admin/dashboard`);
 
       // Verificar que el tema se aplicó
       const bgColor = await darkPage.evaluate(() =>
@@ -499,7 +499,7 @@ test.describe("UI/UX Visual Testing", () => {
     });
 
     test("CLS (Cumulative Layout Shift) < 0.1", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const cls = await page.evaluate(() => {
         let clsValue = 0;
@@ -528,7 +528,7 @@ test.describe("UI/UX Visual Testing", () => {
 
   test.describe("Iconografía (Lucide)", () => {
     test("Icons cargan correctamente, no broken images", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const svgs = await page.locator("svg").all();
 
@@ -550,7 +550,7 @@ test.describe("UI/UX Visual Testing", () => {
 
   test.describe("Tipografía", () => {
     test("Font scale: h1 > h2 > h3 > p", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const headings = {
         h1: await page.locator("h1").first(),
@@ -579,7 +579,7 @@ test.describe("UI/UX Visual Testing", () => {
     });
 
     test("Font weights: bold > normal en títulos", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const h1 = await page.locator("h1").first();
       const weight = await h1.evaluate((e) =>
@@ -599,7 +599,7 @@ test.describe("UI/UX Visual Testing", () => {
 
   test.describe("Espaciado y Design Tokens", () => {
     test("Espaciado usa tokens (--vt-space-*), no hard-coded", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const elements = await page.locator("*[style*='padding'], *[style*='margin']").all();
 
@@ -611,7 +611,7 @@ test.describe("UI/UX Visual Testing", () => {
     });
 
     test("Radio button: todos usan --vt-radius-* token", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const elements = await page.locator("button, input, select").all();
 
@@ -632,7 +632,7 @@ test.describe("UI/UX Visual Testing", () => {
 
   test.describe("Densidad (Comfortable / Compact)", () => {
     test("Comfortable density: padding >= 12px en botones", async () => {
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const buttons = await page.locator("button").all();
 
@@ -651,7 +651,7 @@ test.describe("UI/UX Visual Testing", () => {
         height: 800,
       });
 
-      await page.goto(`${BASE_URL}/dashboard`);
+      await page.goto(`${BASE_URL}/admin/dashboard`);
 
       const buttons = await page.locator("button").all();
 

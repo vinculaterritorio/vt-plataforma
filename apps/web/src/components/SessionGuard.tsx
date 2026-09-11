@@ -27,7 +27,13 @@ export function SessionGuard({ children }: SessionGuardProps) {
     }
   }, [session, loading, router]);
 
-  if (loading) {
+  // Sólo la PRIMERA carga tapa la pantalla. Cada mutación que pasa por
+  // SessionContext —«actuar aquí», activar contexto— vuelve a poner `loading`
+  // en true, y tapar entonces DESMONTA a los hijos: la pantalla vuelve montada
+  // de cero y el `setError` del catch se pierde por el camino. Medido: «Actuar
+  // aquí» responde 403 con su mensaje y quien lo pulsa no ve absolutamente
+  // nada. Con la sesión ya cargada, refrescar no debe tapar nada.
+  if (loading && !session) {
     return <div className={styles.frame}>Cargando sesión…</div>;
   }
 

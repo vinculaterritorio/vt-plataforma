@@ -1,0 +1,116 @@
+/**
+ * Bandeja de trabajo — VT-CORE-RF-001, VT-UX-WQ-001.
+ * Sin literales de color: todo sale de la capa semántica de tokens.css.
+ *
+ * El color de la urgencia acompaña a la palabra, nunca la sustituye: quien no
+ * distinga rojo de ámbar tiene que poder leer «Atrasado». WCAG 2.2 §1.4.1.
+ */
+
+.seccion {
+  margin-top: var(--vt-space-xl);
+}
+
+.tituloSeccion {
+  margin: 0 0 var(--vt-space-xs);
+  font-family: var(--vt-font-ui);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.resumen {
+  margin: 0 0 var(--vt-space-lg);
+  color: var(--vt-sem-text-secondary);
+  font-size: 13.5px;
+}
+
+.error {
+  margin: 0;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.item {
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.item[data-urgencia="atrasado"] {
+  border-color: var(--vt-sem-fb-danger-border);
+}
+
+.item[data-urgencia="por_vencer"] {
+  border-color: var(--vt-sem-fb-warning-border);
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  margin-bottom: var(--vt-space-xs);
+  font-size: 12.5px;
+}
+
+.tipo {
+  color: var(--vt-sem-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.urgencia {
+  padding: 2px var(--vt-space-sm);
+  border-radius: var(--vt-radius-sm);
+  font-weight: 600;
+  background: var(--vt-sem-bg-sunken);
+  color: var(--vt-sem-text-secondary);
+}
+
+.urgencia[data-urgencia="atrasado"] {
+  background: var(--vt-sem-fb-danger-surface);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.urgencia[data-urgencia="por_vencer"] {
+  background: var(--vt-sem-fb-warning-surface);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.plazo {
+  color: var(--vt-sem-text-secondary);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-xs);
+  font-size: 14.5px;
+  color: var(--vt-sem-text-primary);
+}
+
+.titulo a {
+  color: var(--vt-sem-text-link);
+}
+
+.siguiente {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--vt-sem-text-secondary);
+}
+
+.etiquetaSiguiente {
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}

@@ -1,0 +1,170 @@
+/**
+ * Registrar capacidad — M02 RF-001.
+ *
+ * Nace `declarada` y visible sólo para su institución: los dos son DEFAULT del
+ * DDL y no se ofrecen aquí. Que una capacidad se estrene validada, o compartida
+ * con el ecosistema, tienen que ser actos aparte y de alguien.
+ *
+ * Las capacidades de PERSONA no se registran desde este formulario, y no es un
+ * olvido: el nombre de una persona es CL-2 y su afiliación laboral se deduce de
+ * la fila. Registrar «Fulano sabe de X» desde un formulario general convierte a
+ * cualquiera con contexto en editor del perfil profesional de otra persona.
+ */
+
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button, Input, Select, Textarea } from '@vt/ui';
+import { createCapability, listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
+import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
+import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel } from '@/services/labels';
+import styles from '../../needs/new/page.module.css';
+
+export default function NewCapabilityPage() {
+  const router = useRouter();
+  const { session, loading } = useSession();
+  const [subjectType, setSubjectType] = useState('organizacion');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [subjectUnit, setSubjectUnit] = useState('');
+  const [taxonomyId, setTaxonomyId] = useState('');
+  const [taxonomia, setTaxonomia] = useState<TaxonomyNode[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Nace vacía y puede fallar sin que el formulario deje de servir: la
+    // categoría es opcional.
+    void listTaxonomy()
+      .then(setTaxonomia)
+      .catch(() => setTaxonomia([]));
+  }, []);
+
+  if (loading) {
+    return <div className={styles.loading}>Cargando…</div>;
+  }
+
+  const org = workingOrganization(session);
+  if (!org) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <h1 className={styles.title}>Registrar capacidad</h1>
+          <p className={styles.subtitle}>
+            Elige un contexto con «Elegir contexto»: la capacidad se registra a
+            nombre de esa organización.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await createCapability({
+        subjectType,
+        title,
+        description: description || undefined,
+        subjectUnit: subjectType === 'unidad' ? subjectUnit : undefined,
+        taxonomyId: taxonomyId || undefined,
+      });
+      router.push('/capabilities');
+    } catch (err) {
+      // El mensaje del API se muestra tal cual: ya viene escrito para quien lo
+      // lee, y reescribirlo aquí crearía dos versiones de la misma regla.
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo registrar la capacidad. Intenta nuevamente.',
+      );
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <p className={styles.breadcrumb}>{`${org.organizationName} · Registrar capacidad`}</p>
+        <h1 className={styles.title}>Registrar capacidad</h1>
+        <p className={styles.subtitle}>
+          Queda como <strong>declarada</strong> y visible sólo para{' '}
+          {org.organizationName}. Validarla y compartirla con el ecosistema son
+          pasos aparte.
+        </p>
+      </div>
+
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+
+      <form className={styles.form} onSubmit={onSubmit} noValidate>
+        <Select
+          id="cap-tipo"
+          label="¿De quién es la capacidad?"
+          value={subjectType}
+          onChange={(e) => setSubjectType(e.target.value)}
+          options={CAPABILITY_SUBJECT_TYPES.filter((t) => t !== 'persona').map((t) => ({
+            value: t,
+            label: capabilitySubjectLabel(t),
+          }))}
+        />
+        <p className={styles.hint}>
+          Las capacidades de una persona no se registran aquí: el nombre de una
+          persona es un dato personal y su afiliación se deduce de la ficha, así
+          que no debe entrar por un formulario general.
+        </p>
+
+        {subjectType === 'unidad' && (
+          <Input
+            id="cap-unidad"
+            label="Nombre de la unidad"
+            value={subjectUnit}
+            onChange={(e) => setSubjectUnit(e.target.value)}
+          />
+        )}
+
+        <Input
+          id="cap-titulo"
+          label="Capacidad"
+          value={title}
+          maxLength={300}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+
+        <Textarea
+          id="cap-descripcion"
+          label="Descripción"
+          value={description}
+          rows={4}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+
+        {taxonomia.length > 0 && (
+          <Select
+            id="cap-categoria"
+            label="Categoría"
+            value={taxonomyId}
+            onChange={(e) => setTaxonomyId(e.target.value)}
+            options={[
+              { value: '', label: 'Sin clasificar' },
+              ...taxonomia.map((t) => ({ value: t.id, label: t.label })),
+            ]}
+          />
+        )}
+
+        <div className={styles.actions}>
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Registrando…' : 'Registrar capacidad'}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

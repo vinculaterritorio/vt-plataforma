@@ -59,6 +59,20 @@ const PAIRS = [
   ['--vt-sem-text-secondary', '--vt-sem-bg-surface', 4.5, 'texto secundario'],
   ['--vt-sem-text-secondary', '--vt-sem-bg-canvas',  4.5, 'texto secundario sobre lienzo (Badge neutral, CU11-3)'],
   ['--vt-sem-text-tertiary',  '--vt-sem-bg-surface', 4.5, 'texto terciario (mínimo permitido)'],
+  // Los tres pares que FALTABAN, y con ellos el fallo que este guion no vio.
+  //
+  // El texto terciario se pinta en la migaja y el subtítulo de CADA pantalla, y
+  // esas viven sobre el LIENZO, no sobre la superficie. Aquí sólo estaba el par
+  // contra superficie: #6B707B sobre #fff da 4.97 y pasaba, mientras que sobre
+  // el lienzo #EFF0F3 daba 4.36 y no llega al 4.5. Medido con axe sobre las
+  // páginas montadas el 06-09-2026: quince de dieciséis pantallas incumplían
+  // «color-contrast» con este guion en verde.
+  //
+  // La lección es del método, no del color: un par que no se comprueba es un par
+  // que no cumple. Si un token se usa sobre un fondo, ese fondo entra aquí.
+  ['--vt-sem-text-tertiary',  '--vt-sem-bg-canvas',  4.5, 'texto terciario sobre lienzo (migaja y subtítulo de cada pantalla)'],
+  ['--vt-sem-text-tertiary',  '--vt-sem-bg-raised',  4.5, 'texto terciario sobre elevado'],
+  ['--vt-sem-text-link',      '--vt-sem-bg-canvas',  4.5, 'enlace sobre lienzo'],
   ['--vt-sem-text-link',      '--vt-sem-bg-surface', 4.5, 'enlace'],
   ['--vt-sem-int-on-fill',    '--vt-sem-int-rest',   4.5, 'etiqueta sobre relleno interactivo'],
   ['--vt-sem-int-on-fill',    '--vt-sem-int-hover',  4.5, 'etiqueta sobre relleno hover'],

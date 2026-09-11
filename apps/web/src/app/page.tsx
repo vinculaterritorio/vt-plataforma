@@ -1,22 +1,35 @@
 /**
  * Landing Page — VinculaTerritorio (PÚBLICA)
  * Página de bienvenida profesional, minimalista, con enfoque Ñuble.
- * No requiere autenticación. Con sesión y contexto activo → /needs; sin
- * membresía → /contexto (C-16: el reclamo vive ahí, no en esta ruta).
+ * No requiere autenticación. Usuarios autenticados van directo a /needs.
  *
  * ARQUITECTURA:
  * - Tokens CSS: var(--vt-sem-*), var(--vt-space-*)
  * - SVGs inline: Clipboard, Settings, Target, CheckCircle2
  * - Accesibilidad: :focus-visible, semántica Link/button
  * - Sin gradientes, sin emojis, sin literales de color, sin dependencias externas
+ *
+ * DECISION DEL MERGE (OPCION 1): esta pantalla se queda en '/', que es publica en
+ * middleware.ts (RUTAS_PUBLICAS), y la home de trabajo se muda a '/mi-trabajo'
+ * -antes las dos resolvian a '/' y la de trabajo se quedaba sin URL-.
+ *
+ * ENTRA SIN PRUEBA, y hay que decirlo: no aparece en pantallas.spec.ts ni en
+ * accesibilidad.spec.ts, asi que sus ~570 lineas de <style> en linea nunca han
+ * pasado por axe ni por check-contrast.mjs (que ademas no mira estilos en linea).
+ * Se borro su page.module.css, que no lo importaba nadie: el CSS va en el <style>
+ * de mas abajo.
  */
 
-'use client';
+/*
+ * SIN 'use client'. Al mover la redirección de quien ya tiene sesión al
+ * middleware, esta pantalla se quedó sin un solo gancho de React: ni estado, ni
+ * efectos, ni manejadores. Era de cliente sólo por el `useEffect` que se fue.
+ * Como componente de servidor se pinta entero en el servidor y no manda su
+ * JavaScript al navegador, que en 759 líneas con la hoja de estilos dentro no es
+ * poco.
+ */
 
 import Link from 'next/link';
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useSession } from '@/contexts/SessionContext';
 
 const styles = `
   /* ──────────────────────────────────────────────────────────────────
@@ -588,17 +601,24 @@ const IconCheckCircle = () => (
 );
 
 export default function LandingPage() {
-  const router = useRouter();
-  const { session, loading } = useSession();
 
-  useEffect(() => {
-    if (loading || !session) return;
-    if (session.activeContext || session.actingOrganization) {
-      router.replace('/needs');
-      return;
-    }
-    router.replace('/contexto');
-  }, [loading, session, router]);
+  // El remoto guardaba aqui un estado `hasSession` que NADIE leia: se escribia en
+  // las dos ramas y no lo consumia ni una linea del JSX. No es cosmetico: la regla
+  // @typescript-eslint/no-unused-vars lo marca como ERROR, y `eslint src e2e
+  // --max-warnings 5` sale 1 con un error por mucho presupuesto de avisos que
+  // quede, o sea que dejaba el paso de lint de la puerta en rojo. Medido:
+  //   npx eslint src/app/page.tsx  ->  599:10 error 'hasSession' is assigned a
+  //   value but never used
+  // Se borra el estado, no se renombra a _hasSession: lo que sobra es el estado.
+  // El unico efecto que si hacia falta -mandar a /mi-trabajo a quien ya entro- se
+  // conserva tal cual.
+  /*
+   * Aquí había un `useEffect` que pedía `/api/v1/session` y redirigía a
+   * `/mi-trabajo` si respondía 200. Se movió al middleware el 07-09-2026: a un
+   * visitante anónimo ese fetch le devolvía 401 y el navegador lo escribía en la
+   * consola —cuatro veces—, y `pantallas.spec.ts` lo cazó. La redirección la
+   * hace ahora el servidor, antes de pintar nada.
+   */
 
   return (
     <>

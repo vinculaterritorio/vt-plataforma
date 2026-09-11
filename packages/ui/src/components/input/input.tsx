@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import styles from "./input.module.css";
 
 type Variant = "primary" | "secondary" | "tertiary";
@@ -12,7 +12,12 @@ type InputType =
   | "tel"
   | "number"
   | "search"
-  | "url";
+  | "url"
+  // Las fechas comprometidas de un hito (M05 RF-005) se escriben aqui. El
+  // selector nativo del navegador ya respeta el idioma y el teclado del
+  // dispositivo; un campo de texto obligaria a inventar un formato y a
+  // validarlo dos veces.
+  | "date";
 
 export interface InputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -48,8 +53,6 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     },
     ref
   ) => {
-    const [isClearing, setIsClearing] = useState(false);
-
     const baseClass = styles.input;
     const variantClass = styles[`variant-${variant}`];
     const sizeClass = styles[`size-${size}`];
@@ -64,18 +67,16 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const wrapperClasses = [
       styles.wrapper,
       sizeClass,
-      variantClass,
-      loading ? styles.loading : "",
-      error ? styles.error : "",
-      readOnly ? styles.readonly : "",
-      disabled ? styles.disabled : "",
     ]
       .filter(Boolean)
       .join(" ");
 
+    // `isClearing` vivía aquí: se ponía a true y a false 100 ms después, y no
+    // lo leía nadie —tampoco había clase `clearing` en el CSS—. Eran dos
+    // renders de más por cada limpieza y un temporizador capaz de dispararse
+    // sobre un componente ya desmontado. Lo encontró el lint el 06-09-2026, la
+    // primera vez que alguien miró este paquete.
     const handleClear = () => {
-      setIsClearing(true);
-      setTimeout(() => setIsClearing(false), 100);
       onClear?.();
     };
 

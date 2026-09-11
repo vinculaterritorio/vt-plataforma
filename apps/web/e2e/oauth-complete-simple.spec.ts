@@ -25,8 +25,8 @@ test('OAuth2 Flow - Login Button and Redirect Parameters', async ({ page }) => {
   console.log(`   Button HTML: ${buttonHTML.substring(0, 150)}...`);
 
   // Listen for navigation requests
-  const navigationPromise = page.waitForEvent('popup');
-  let navigationUrl: string | null = null;
+  const _navigationPromise = page.waitForEvent('popup');
+  let _navigationUrl: string | null = null;
 
   // Setup listener for network requests to capture the redirect
   page.on('response', (response) => {
@@ -39,7 +39,7 @@ test('OAuth2 Flow - Login Button and Redirect Parameters', async ({ page }) => {
   // Try clicking button with different approach
   try {
     // Use evaluate to check what happens on click
-    const clickResult = await button.evaluate((el: HTMLElement) => {
+    const _clickResult = await button.evaluate((el: HTMLElement) => {
       const clickEvent = new MouseEvent('click', {
         bubbles: true,
         cancelable: true,

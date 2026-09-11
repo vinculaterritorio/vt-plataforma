@@ -1,27 +1,39 @@
 services:
   # PostgreSQL 18 — Base de datos local
   postgres:
-    build:
-      context: .
-      dockerfile: Dockerfile.postgres
+    image: postgres:18-alpine
     container_name: vt_postgres
     environment:
-      # Nombres VT_LOCAL_* a propósito: el .env raíz de Vercel/Supabase define
-      # POSTGRES_PASSWORD / POSTGRES_DB de producción y no deben interpolarse aquí.
-      POSTGRES_DB: ${VT_LOCAL_DB_NAME:-vt_dev}
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${VT_LOCAL_DB_PASSWORD:-vt_password_dev}
-      POSTGRES_INITDB_ARGS: "--auth=scram-sha-256"
+      POSTGRES_DB: vt_dev
+      # SIN `POSTGRES_USER: vt_migrator`, y es el punto entero de este bloque.
+      # La imagen oficial hace SUPERUSUARIO a POSTGRES_USER, y PostgreSQL 18 no
+      # deja degradar después al superusuario de arranque: «The bootstrap
+      # superuser must have the SUPERUSER attribute». Con vt_migrator ahí, el
+      # dueño de las tablas evadía RLS para siempre, contra lo que dice ADR-043,
+      # y la suite del API estaba verde por eso. El superusuario vuelve a ser
+      # `postgres` y sólo existe como salida de emergencia; `vt_migrator` lo crea
+      # `00-vt-roles.sql` como rol normal. Ver ese archivo.
+      POSTGRES_PASSWORD: vt_password_dev
+      POSTGRES_INITDB_ARGS: "--auth=trust"
       PGDATA: /var/lib/postgresql/18/docker
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+      - "55432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
-      - ./db:/opt/vt-db:ro
-      - ./postgres-init/01-migrate.sh:/docker-entrypoint-initdb.d/01-migrate.sh:ro
-      - ./postgres-init/zz-local-roles.sql:/docker-entrypoint-initdb.d/zz-local-roles.sql:ro
+      # El arranque es postgres-init/ entero, y las migraciones van APARTE, en
+      # /migraciones, que las aplica 10-migraciones.sh. Antes las migraciones
+      # eran el propio initdb.d y los guiones de arranque se montaban sueltos
+      # dentro: eso hace que Docker cree esos archivos, VACÍOS, en el
+      # repositorio —así apareció db/migrations/zz-local-roles.sql con 0 bytes,
+      # versionado y recogido por el bucle de migraciones—.
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+      - ./db/migrations:/migraciones:ro
+      # Descartado del remoto: montar ./postgres-init/01-migrate.sh y
+      # ./postgres-init/zz-local-roles.sql sueltos. Ese guion depende de
+      # db/migrate.sh —escrito contra 9 migraciones cuando hay 41— y los dos
+      # archivos se borraron en este merge. Lo mide check-migraciones-selladas.mjs.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U vt_migrator -d vt_dev"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -40,30 +52,36 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3001
-      DATABASE_URL: postgresql://vt_app:${VT_LOCAL_DB_PASSWORD:-vt_password_dev}@postgres:5432/${VT_LOCAL_DB_NAME:-vt_dev}
-      DATABASE_MIGRATION_URL: postgresql://vt_migrator:${VT_LOCAL_DB_PASSWORD:-vt_password_dev}@postgres:5432/${VT_LOCAL_DB_NAME:-vt_dev}
+      DATABASE_URL: postgresql://vt_app:vt_password_dev@postgres:5432/vt_dev
+      DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_dev@postgres:5432/vt_dev
       DATABASE_RUNTIME_ROLE: vt_app_runtime
       PGSSLMODE: disable
       DATABASE_POOL_MAX: 10
-      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
-      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:3000/api/v1/auth/callback}
-      AUTH0_DOMAIN: ${AUTH0_DOMAIN:-https://accounts.google.com}
+      APP_BASE_URL: http://localhost:3000
+      OIDC_REDIRECT_URI: http://localhost:3000/api/v1/auth/callback
+      AUTH0_DOMAIN: https://accounts.google.com
       AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID}
       AUTH0_CLIENT_SECRET: ${AUTH0_CLIENT_SECRET}
-      AUTH0_GOOGLE_CONNECTION: ${AUTH0_GOOGLE_CONNECTION:-google-oauth2}
-      AUTH0_SCOPE: ${AUTH0_SCOPE:-openid profile email}
-      AUTH0_POST_LOGIN_PATH: ${AUTH0_POST_LOGIN_PATH:-/contexto}
-      AUTH_ALLOW_JIT_PROVISIONING: ${AUTH_ALLOW_JIT_PROVISIONING:-true}
-      AUTH_DEV_LOGIN: ${AUTH_DEV_LOGIN:-true}
-      VT_OIDC_MOCK: ${VT_OIDC_MOCK:-0}
+      AUTH0_GOOGLE_CONNECTION: google-oauth2
+      AUTH0_SCOPE: openid profile email
+      AUTH0_POST_LOGIN_PATH: /
+      AUTH_ALLOW_JIT_PROVISIONING: "true"
+      # En "false", igual que apps/api/.env. Estaba en "true" aquí, y con esa
+      # variable cualquiera entra sin credencial: con la capacidad de plataforma
+      # cableada, esa puerta encadena hasta reclamar la administración y crear
+      # organizaciones sin autenticarse. Reproducido. Para mirar las pantallas no
+      # hace falta encenderla: la sesión se acuña por fuera con
+      # apps/api/src/tools/acunar-sesion.cli.ts, que no tiene ruta HTTP.
+      AUTH_DEV_LOGIN: "false"
+      VT_OIDC_MOCK: "0"
       GEMINI_API_KEY: ${GEMINI_API_KEY}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
-      VT_AI_PROVIDER: ${VT_AI_PROVIDER:-gemini}
-      SESSION_IDLE_TTL_SECONDS: ${SESSION_IDLE_TTL_SECONDS:-3600}
-      SESSION_ABSOLUTE_TTL_SECONDS: ${SESSION_ABSOLUTE_TTL_SECONDS:-43200}
-      LOGIN_TRANSACTION_TTL_SECONDS: ${LOGIN_TRANSACTION_TTL_SECONDS:-600}
+      GEMINI_MODEL: gemini-2.5-flash
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      SESSION_IDLE_TTL_SECONDS: 3600
+      SESSION_ABSOLUTE_TTL_SECONDS: 43200
+      LOGIN_TRANSACTION_TTL_SECONDS: 600
     ports:
-      - "${API_PORT:-3001}:3001"
+      - "3001:3001"
     volumes:
       - ./apps/api/src:/app/apps/api/src
     networks:
@@ -80,12 +98,10 @@ services:
       - api
     environment:
       NODE_ENV: development
-      # Same-origin /api/v1 + cookie HttpOnly. No NEXT_PUBLIC_* hacia :3001:
-      # eso mueve login/callback a otro origen y la sesión no llega al navegador.
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3001/api/v1
       API_ORIGIN: http://api:3001
-      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "3000:3000"
     volumes:
       - ./apps/web/src:/app/apps/web/src
       - ./apps/web/public:/app/apps/web/public

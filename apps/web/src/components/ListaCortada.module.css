@@ -1,0 +1,12 @@
+/*
+ * El aviso de que la lista está cortada.
+ *
+ * Secundario y no terciario a propósito: terciario es para lo que se puede no
+ * leer, y esto cambia lo que la persona cree que está viendo. No lleva color de
+ * alerta porque no es un error —la lista es correcta, sólo incompleta— y teñirla
+ * de rojo enseñaría a ignorar los rojos de verdad.
+ */
+.aviso {
+  margin: 0 0 var(--vt-space-md);
+  color: var(--vt-sem-text-secondary);
+}

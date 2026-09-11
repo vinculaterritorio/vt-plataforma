@@ -54,9 +54,14 @@ abierta con un rol privilegiado atravesaría las políticas sin que nadie se ent
 
 ### Datos sembrados
 
-`db/seeds/dev.sql` crea la situación que dibuja WF-02: una persona con **dos** membresías
+`db/seed-dev.sql` crea la situación que dibuja WF-02: una persona con **dos** membresías
 vigentes (para que la pantalla de contexto tenga algo que preguntar) y **una revocada**,
 para comprobar que no aparece y no otorga permisos.
+
+Ojo con el nombre: **`db/seed-dev.sql`, no `db/seeds/dev.sql`**. Eran dos semillas
+distintas y `scripts/db-local.sh` llegó a usar la equivocada —la de `db/seeds/` no
+trae las identidades `…031/032/033` del corpus—. La de `db/seeds/` se retiró en el
+merge del 08-09-2026; ahí sólo queda `indicadores-propuestos.sql`.
 
 ## Entrar al portal
 

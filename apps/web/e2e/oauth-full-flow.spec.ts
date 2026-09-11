@@ -6,7 +6,7 @@ test('Complete OAuth2 Flow: Login → OIDC Auth → Home Redirect', async ({ pag
   const startTime = Date.now();
   const APP_URL = 'http://localhost:3000';
   const API_URL = 'http://localhost:3001';
-  const OIDC_URL = 'http://localhost:9090';
+  const _OIDC_URL = 'http://localhost:9090';
 
   const metrics = {
     phases: {} as Record<string, { start: number; duration: number }>,
@@ -220,7 +220,7 @@ test('Complete OAuth2 Flow: Login → OIDC Auth → Home Redirect', async ({ pag
 test('OAuth2 Error Handling: Invalid State', async ({ page }) => {
   console.log('\n🧪 ERROR HANDLING TEST: Invalid State\n');
 
-  const API_URL = 'http://localhost:3001';
+  const _API_URL = 'http://localhost:3001';
   const APP_URL = 'http://localhost:3000';
 
   // Try callback with invalid state

@@ -1,8 +1,9 @@
 {
-  "buildCommand": "pnpm --dir apps/web run build",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
+  "buildCommand": "pnpm --dir apps/web run build",
   "installCommand": "pnpm install --frozen-lockfile",
   "projectSettings": {
-    "nodeVersion": "24.x"
+    "nodeVersion": "22.x"
   }
 }

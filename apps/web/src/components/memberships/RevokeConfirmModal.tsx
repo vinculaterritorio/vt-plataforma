@@ -8,9 +8,18 @@ import { useRef } from 'react';
 import { Dialog, Button } from '@vt/ui';
 import styles from './RevokeConfirmModal.module.css';
 
+/*
+ * Sin `membershipId`. Llegaba de origin/main y este modal no lo usaba: sólo
+ * pinta un nombre y avisa a quien lo abrió. Quien sabe A QUIÉN se revoca es la
+ * página, que guarda `revokeTarget` y llama a `revokeMembership(revokeTarget.id)`
+ * dentro de `onConfirm`.
+ *
+ * Se retira en vez de renombrarlo a `_membershipId`: un identificador que un
+ * modal de confirmación recibe y no mira invita a creer que la confirmación va
+ * atada a esa fila, y no lo está.
+ */
 interface RevokeConfirmModalProps {
   open: boolean;
-  membershipId: string;
   personName: string;
   organizationName?: string;
   loading?: boolean;
@@ -20,7 +29,6 @@ interface RevokeConfirmModalProps {
 
 export function RevokeConfirmModal({
   open,
-  membershipId,
   personName,
   organizationName = 'esta organización',
   loading = false,

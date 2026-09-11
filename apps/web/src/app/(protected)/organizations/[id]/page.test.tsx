@@ -1,0 +1,108 @@
+/**
+ * VT-M13-RF-005 en la ficha de una ORGANIZACIÓN — el sujeto «empresas» del
+ * requisito, que es el que menos sitio tenía dónde vivir.
+ *
+ * El requisito nombra tres sujetos; el API acepta los tres; el producto sólo
+ * ofrecía uno. Un desafío tenía al menos su ficha donde montar la sección; una
+ * organización no tenía ficha ninguna: el único listado que existía era
+ * `/admin`, que exige `platform.admin` y que un gestor institucional no puede
+ * abrir. Por eso esta pantalla nace aquí, sobre el directorio que ya existía
+ * (`GET /organizations`, ADR-045: id y nombre, sin RLS, con contexto activo).
+ *
+ * Lo que se mide, y por los dos lados:
+ *
+ *  1. La sección se monta con ESTA organización como sujeto —tipo
+ *     `organization` e id de la ruta—, y no con `project`.
+ *  2. Que el directorio no traiga esta organización NO deja la pantalla en
+ *     blanco. El directorio corta en 50 filas (`MAXIMO` en
+ *     organizations.controller.ts) y no hay `GET /organizations/:id`: si el
+ *     nombre fuera condición para pintar, la pre-evaluación desaparecería para
+ *     la organización número 51 sin que nadie supiera por qué.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import OrganizationDetailPage from './page';
+import { obtenerOrganizacion } from '@/services/organizations';
+
+vi.mock('next/navigation', () => ({
+  useParams: () => ({ id: 'org-42' }),
+}));
+
+vi.mock('@/services/organizations', () => ({
+  obtenerOrganizacion: vi.fn(),
+}));
+
+vi.mock('@/components/SubjectFundingPrescreens', () => ({
+  SubjectFundingPrescreens: ({
+    subjectType,
+    subjectId,
+  }: {
+    subjectType: string;
+    subjectId: string;
+  }) => <div data-testid="m13-sujeto" data-tipo={subjectType} data-id={subjectId} />,
+}));
+
+const ficha = vi.mocked(obtenerOrganizacion);
+
+/** Una ficha completa; los campos vacíos van `null`, no ausentes. */
+const comoFicha = (id: string, legalName: string) => ({
+  id,
+  legalName,
+  kind: 'empresa',
+  abbreviation: null,
+  region: null,
+  email: null,
+  website: null,
+  description: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+});
+
+beforeEach(() => {
+  // Se pide ESTA organización, no el directorio entero. Antes la pantalla
+  // llamaba al listado y buscaba el id dentro: el listado corta en 50 y a
+  // partir de la 51 la ficha enseñaba un rótulo genérico como si fuera el
+  // nombre. Eso ya no puede pasar, y estas pruebas lo fijan.
+  ficha.mockReset().mockResolvedValue(comoFicha('org-42', 'Agrícola Las Vegas Ltda.'));
+});
+
+describe('Ficha de organización — RF-005 de M13', () => {
+  it('monta la pre-evaluación con ESTA organización como sujeto', async () => {
+    render(<OrganizationDetailPage />);
+    const seccion = await screen.findByTestId('m13-sujeto');
+    expect(seccion.getAttribute('data-tipo')).toBe('organization');
+    expect(seccion.getAttribute('data-id')).toBe('org-42');
+    expect(seccion.getAttribute('data-tipo')).not.toBe('project');
+  });
+
+  it('enseña el nombre legal que devuelve su ficha', async () => {
+    render(<OrganizationDetailPage />);
+    expect(
+      await screen.findByRole('heading', { name: /Agrícola Las Vegas Ltda\./ }),
+    ).toBeDefined();
+  });
+
+  it('si la ficha no existe (404) la pre-evaluación sigue estando', async () => {
+    // Que no se sepa el nombre no puede esconder el requisito. Y ahora es un
+    // 404 de verdad, no «no estaba en las primeras 50».
+    ficha.mockRejectedValue(new Error('404'));
+    render(<OrganizationDetailPage />);
+    await waitFor(() => expect(screen.getByTestId('m13-sujeto')).toBeDefined());
+    expect(screen.getByTestId('m13-sujeto').getAttribute('data-id')).toBe('org-42');
+  });
+
+  it('si la ficha falla la pre-evaluación sigue estando', async () => {
+    ficha.mockRejectedValue(new Error('500'));
+    render(<OrganizationDetailPage />);
+    await waitFor(() => expect(screen.getByTestId('m13-sujeto')).toBeDefined());
+  });
+
+  it('el vocabulario es el de una estimación, no el de una decisión', async () => {
+    const { container } = render(<OrganizationDetailPage />);
+    await screen.findByTestId('m13-sujeto');
+    expect(
+      container.textContent ?? '',
+      `la pantalla usa vocabulario de decisión: ${JSON.stringify(container.textContent)}`,
+    ).not.toMatch(/aprob|adjudic|rechaz|denegar|veredicto/i);
+  });
+});

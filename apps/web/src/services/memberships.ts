@@ -50,6 +50,32 @@ export function reactivateMembership(id: string): Promise<AdminMembership> {
   );
 }
 
+export interface Substitution {
+  substitutionId: string;
+  role: string;
+  reason: string;
+  performedAt: string;
+  outgoingMembershipId: string;
+  successorMembershipId: string;
+  grantsTransferred: number;
+}
+
+/**
+ * VT-M01-RF-009. Va aparte de `revokeMembership` porque son dos actos
+ * distintos: revocar deja el puesto vacío y sustituir no lo deja nunca. El
+ * servidor lo hace en UNA transacción —designar sucesor y revocar al saliente—,
+ * así que aquí no hay dos llamadas que puedan quedarse a medias.
+ */
+export function replaceMembership(
+  id: string,
+  input: { successorIdentityId: string; reason: string },
+): Promise<Substitution> {
+  return apiClient.post<Substitution>(
+    `/admin/memberships/${id}/actions/replace`,
+    input,
+  );
+}
+
 export function changeMembershipRole(
   id: string,
   role: string,

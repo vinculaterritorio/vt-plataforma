@@ -7,14 +7,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Button, Alert } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
-import { canManageMemberships } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import {
   listMemberships,
-  createMembership,
   revokeMembership,
   reactivateMembership,
   type AdminMembership,
@@ -22,16 +19,26 @@ import {
 import { MembershipsTable } from '@/components/memberships/MembershipsTable';
 import { AddMembershipModal } from '@/components/memberships/AddMembershipModal';
 import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal';
+import styles from '../page.module.css';
 import pageStyles from './page.module.css';
+import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
+import { getRoleLabel } from '@/services/roles';
+
+/** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
+const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
+
+/** Una sola definición: el efecto de carga y la compuerta de la pantalla tienen
+ * que decidir igual, o se pide lo que no se puede enseñar. */
+function puedeAdministrar(role: string | undefined | null): boolean {
+  return (ROLES_QUE_ADMINISTRAN as readonly string[]).includes(role ?? '');
+}
 
 export default function AdminMembershipsPage() {
-  const router = useRouter();
-  const { session, loading, activateContext } = useSession();
+  const { session, loading } = useSession();
   const [memberships, setMemberships] = useState<AdminMembership[]>([]);
   const [tableLoading, setTableLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [assigningSelf, setAssigningSelf] = useState(false);
 
   // Modal states
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -43,32 +50,6 @@ export default function AdminMembershipsPage() {
   const [revoking, setRevoking] = useState(false);
 
   const org = workingOrganization(session);
-  const bootstrapActAs = Boolean(
-    session?.platformAdmin && session.actingOrganization && !session.activeContext,
-  );
-
-  async function assignSelfRepresentante() {
-    if (!session?.identityId) return;
-    setAssigningSelf(true);
-    setError(null);
-    try {
-      const row = await createMembership(
-        session.identityId,
-        'representante_empresarial',
-      );
-      await loadMemberships();
-      await activateContext(row.membershipId);
-      router.push('/needs/new');
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo asignar la membresía. Inténtalo de nuevo.',
-      );
-    } finally {
-      setAssigningSelf(false);
-    }
-  }
 
   // Cargar membresías
   const loadMemberships = async () => {
@@ -87,9 +68,17 @@ export default function AdminMembershipsPage() {
     }
   };
 
-  // Cargar al montar
+  /*
+   * Cargar al montar, PERO SOLO SI SE PUEDE.
+   *
+   * Aquí faltaba la condición del rol y se veía: la pantalla pintaba «Acceso
+   * denegado» y a la vez pedía `/admin/memberships`, que respondía 403 y dejaba
+   * un error rojo en la consola del navegador en cada visita. Ninguna persona lo
+   * notaba y por eso llevaba ahí: era una petición que nunca podía servir para
+   * nada, y un 403 de rutina en el log del servidor enseña a no mirar los 403.
+   */
   useEffect(() => {
-    if (session && org) {
+    if (session && org && puedeAdministrar(org.role)) {
       loadMemberships();
     }
   }, [session, org]);
@@ -135,23 +124,23 @@ export default function AdminMembershipsPage() {
   };
 
   if (loading) {
-    return <div className="vt-admin-loading">Cargando…</div>;
+    return <div className={styles.loading}>Cargando…</div>;
   }
 
   if (!session) {
     return (
-      <div className="vt-admin-page">
-        <h1 className="vt-admin-title">Sesión requerida</h1>
-        <p className="vt-admin-subtitle">No se pudo iniciar sesión.</p>
+      <div className={styles.page}>
+        <h1 className={styles.title}>Sesión requerida</h1>
+        <p className={styles.subtitle}>No se pudo iniciar sesión.</p>
       </div>
     );
   }
 
   if (!org) {
     return (
-      <div className="vt-admin-page">
-        <h1 className="vt-admin-title">Administración de membresías</h1>
-        <p className="vt-admin-subtitle">
+      <div className={styles.page}>
+        <h1 className={styles.title}>Administración de membresías</h1>
+        <p className={styles.subtitle}>
           Elige un contexto con el botón «Elegir contexto» de la barra superior
           para administrar membresías.
         </p>
@@ -159,29 +148,41 @@ export default function AdminMembershipsPage() {
     );
   }
 
-  const allowed = canManageMemberships(org.role || undefined, session?.platformAdmin);
+  // Verificar permisos
+  const canManageMemberships = puedeAdministrar(org.role);
 
-  if (!allowed) {
+  if (!canManageMemberships) {
     return (
-      <div className="vt-admin-page">
-        <h1 className="vt-admin-title">Acceso denegado</h1>
-        <p className="vt-admin-subtitle">
-          Solo quien administra la organización (gestor institucional o regional)
-          o quien administra la plataforma en act-as puede asignar membresías.
-          Actuar no inventa un rol. Guardar no publica.
+      <div className={styles.page}>
+        <h1 className={styles.title}>Acceso denegado</h1>
+        {/*
+         * Los roles se nombran en castellano con `getRoleLabel`, que es el único
+         * mapa permitido (T-02). Aquí se pintaban los identificadores de la base
+         * —`gestor_institucional`, con guion bajo— a una persona.
+         */}
+        <p className={styles.subtitle}>
+          Administrar membresías es de{' '}
+          {ROLES_QUE_ADMINISTRAN.map(getRoleLabel).join(' o ')}, y tu rol en{' '}
+          {org.organizationName} es {getRoleLabel(org.role || '')}.
         </p>
+        <OtroContextoLoPermite
+          rolesQuePermiten={ROLES_QUE_ADMINISTRAN}
+          accion="administrar membresías"
+        />
       </div>
     );
   }
 
   return (
-    <div className="vt-admin-page">
-      <div className="vt-admin-header">
-        <p className="vt-admin-breadcrumb">{org.organizationName} · Membresías</p>
-        <h1 className="vt-admin-title">Administración de membresías</h1>
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <p className={styles.breadcrumb}>{org.organizationName} · Membresías</p>
+        <h1 className={styles.title}>Administración de membresías</h1>
         <p className={pageStyles.subtitle}>
-          Asigna un rol del catálogo. Actuar no inventa representante: hay que
-          asignar la membresía y luego activar contexto. Guardar no publica.
+          Asigna roles ({['gestor_institucional', 'gestor_regional', 'representante_empresarial']
+            .map(getRoleLabel)
+            .join(', ')}
+          ) y revoca o reactiva membresías según sea necesario. Guardar no publica nada.
         </p>
       </div>
 
@@ -208,16 +209,7 @@ export default function AdminMembershipsPage() {
       )}
 
       <div className={pageStyles.actions}>
-        {bootstrapActAs ? (
-          <Button
-            type="button"
-            loading={assigningSelf}
-            onClick={() => void assignSelfRepresentante()}
-          >
-            Asignarme representante empresarial
-          </Button>
-        ) : null}
-        <Button type="button" variant="secondary" onClick={() => setAddModalOpen(true)}>
+        <Button onClick={() => setAddModalOpen(true)}>
           Agregar membresía
         </Button>
       </div>
@@ -230,7 +222,6 @@ export default function AdminMembershipsPage() {
           setRevokeModalOpen(true);
         }}
         onReactivate={handleReactivate}
-        onRefresh={loadMemberships}
       />
 
       <AddMembershipModal
@@ -245,7 +236,6 @@ export default function AdminMembershipsPage() {
 
       <RevokeConfirmModal
         open={revokeModalOpen}
-        membershipId={revokeTarget?.id || ''}
         personName={revokeTarget?.name || ''}
         organizationName={org.organizationName}
         loading={revoking}

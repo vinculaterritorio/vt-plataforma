@@ -40,6 +40,20 @@ const MD_BYTES = Buffer.from(
   "utf8",
 );
 
+/**
+ * La limpieza conecta con privilegios. Estaba codificada a mano y SIN
+ * contrasena, asi que moria en "SASL: client password must be a string" en
+ * cuanto el servidor pedia SCRAM -que es lo que hace el Postgres del
+ * docker-compose para conexiones de host-. El fallo salia en el teardown, no en
+ * las aserciones: la suite reportaba el archivo en ROJO con todos sus tests en
+ * verde, y dejaba filas sin limpiar en una base compartida, que es de donde
+ * viene parte de la inestabilidad entre corridas.
+ *
+ * Sale del entorno: test-setup.ts ya exige DATABASE_MIGRATION_URL y aborta sin
+ * ella, asi que la cadena vive en un solo sitio y con la clave que toque.
+ */
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+
 describe("GD-1a: /needs/:id/documents (HTTP real, PG real)", () => {
   let app: INestApplication;
   let baseUrl: string;
@@ -90,7 +104,7 @@ describe("GD-1a: /needs/:id/documents (HTTP real, PG real)", () => {
     // por FORCE RLS (R2-F1). audit_event se queda: append-only.
     if (createdIds.length > 0) {
       const admin = new Pool({
-        connectionString: process.env.DATABASE_MIGRATION_URL,
+        connectionString: URL_MIGRADOR,
         max: 1,
       });
       try {
@@ -253,6 +267,52 @@ describe("GD-1a: /needs/:id/documents (HTTP real, PG real)", () => {
     const hash = (b: Buffer) => createHash("sha256").update(b).digest("hex");
     expect(hash(bytes)).toBe(hash(MD_BYTES));
     expect(bytes.length).toBe(MD_BYTES.length);
+  });
+
+  /*
+   * VT-INT-SEC-001, por la ruta de verdad.
+   *
+   * La función que mira los bytes tiene su propia suite —los dos lados de cada
+   * regla— y aquí se prueba lo que aquélla no puede: que el controlador la
+   * LLAMA. Una comprobación escrita y no cableada es la forma más silenciosa de
+   * no tener una comprobación.
+   */
+  it("(5-bis) un ejecutable diciendo que es PNG no se guarda, y nada queda en PG", async () => {
+    const antes = await withTx((tx) =>
+      tx.query(`SELECT count(*)::text AS n FROM file_asset`),
+    );
+
+    const res = await postMultipart(
+      `/needs/${NEED_MIEL_AGRICOLA}/documents`,
+      SID_RODRIGO,
+      "informe.png",
+      "image/png",
+      Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]),
+    );
+    expect(res.status).toBe(400);
+
+    const despues = await withTx((tx) =>
+      tx.query(`SELECT count(*)::text AS n FROM file_asset`),
+    );
+    // Contra la foto de antes y no contra cero: otras pruebas de este archivo
+    // dejan las suyas, y exigir cero mediría que la tabla esté impoluta.
+    expect(JSON.stringify(despues)).toBe(JSON.stringify(antes));
+  });
+
+  it("(5-ter) EL LADO QUE DEBE PASAR: un PNG de verdad sí entra", async () => {
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from("bytes de relleno del cuerpo del png", "utf8"),
+    ]);
+    const res = await postMultipart(
+      `/needs/${NEED_MIEL_AGRICOLA}/documents`,
+      SID_RODRIGO,
+      "grafico.png",
+      "image/png",
+      png,
+    );
+    expect(res.status, await res.clone().text()).toBe(201);
+    createdIds.push(((await res.json()) as { id: string }).id);
   });
 
   it("(6) sesión SIN contexto activo → 403 VT_CONTEXT_INVALID del guard", async () => {

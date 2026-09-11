@@ -4,9 +4,17 @@
  * Aplicar usa el texto editado. Guardar no publica. P-05: no se ofrece ST.
  */
 
+/*
+ * VT-UX-NAV-002, «proveer URLs estables y deep-links para objetos principales»:
+ * esta ruta ES el enlace profundo de una necesidad, y el identificador de la URL
+ * es el de la base. Un enlace pegado en un correo abre la ficha, y sigue
+ * abriéndola mañana; nada del estado vive sólo en memoria del navegador.
+ */
+
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Button, Input, Textarea } from '@vt/ui';
 import {
   applySuggestion,
@@ -29,6 +37,7 @@ import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/la
 import { Badge } from '@/components/Badge';
 import { ConvertStepper } from '@/components/ConvertStepper';
 import { useSession } from '@/contexts/SessionContext';
+import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import { useParams } from 'next/navigation';
@@ -37,6 +46,9 @@ import styles from './page.module.css';
 export default function NeedDetailPage() {
   const params = useParams() as { id: string };
   const { session } = useSession();
+  // Vuelve a pedir los datos al cambiar de contexto. El porqué, medido, en
+  // `clave-de-contexto.ts`.
+  const claveDeContexto = useClaveDeContexto();
   const [need, setNeed] = useState<Need | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [title, setTitle] = useState('');
@@ -53,6 +65,17 @@ export default function NeedDetailPage() {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [documents, setDocuments] = useState<NeedDocument[]>([]);
   const [uploading, setUploading] = useState(false);
+  /**
+   * El desafío que acaba de nacer de esta necesidad.
+   *
+   * `convertNeedToChallenge` devuelve el desafío entero —con su id— y la
+   * pantalla lo tiraba: decía «Desafío creado en borrador» y, como la necesidad
+   * pasaba a `converted`, el stepper desaparecía y no quedaba ni un enlace.
+   * Para seguir la cadena había que irse a «Desafíos» y adivinar cuál de ellos
+   * era. El desafío sí enlaza de vuelta a su necesidad de origen; faltaba el
+   * camino de ida, que es justo el que recorre la demo.
+   */
+  const [desafioCreado, setDesafioCreado] = useState<{ id: string; title: string } | null>(null);
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
@@ -75,7 +98,7 @@ export default function NeedDetailPage() {
     } catch {
       setDocuments([]);
     }
-  }, [params.id]);
+  }, [params.id, claveDeContexto]);
 
   useEffect(() => {
     (async () => {
@@ -234,6 +257,14 @@ export default function NeedDetailPage() {
       {notice && (
         <p className={styles.notice} role="status">
           {notice}
+        </p>
+      )}
+      {desafioCreado && (
+        <p className={styles.notice}>
+          Sigue aquí:{' '}
+          <Link href={`/challenges/${desafioCreado.id}`}>
+            {desafioCreado.title || 'el desafío recién creado'}
+          </Link>
         </p>
       )}
 
@@ -466,7 +497,8 @@ export default function NeedDetailPage() {
                 setConverting(true);
                 setError(null);
                 try {
-                  await convertNeedToChallenge(need.id, input);
+                  const creado = await convertNeedToChallenge(need.id, input);
+                  setDesafioCreado({ id: creado.id, title: creado.title });
                   await reload();
                   setNotice(
                     'Desafío creado en borrador. No está publicado. La necesidad quedó convertida.',

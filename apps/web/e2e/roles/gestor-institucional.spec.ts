@@ -348,7 +348,11 @@ test.describe("GESTOR INSTITUCIONAL — María Fuentes (UnACh + STN)", () => {
         await page.goto(`${APP_URL}/challenges`);
         await page.waitForLoadState("networkidle");
 
-        const challengesList = page.locator('[role="link"], a').filter({ hasText: new RegExp(needs[0].title, "i") });
+        // `hasText` con una cadena ya busca subcadena sin distinguir mayúsculas:
+        // el `new RegExp(titulo, "i")` no añadía nada y sí rompía con cualquier
+        // título que trajera un carácter con significado en una expresión
+        // regular —un paréntesis basta—, que es texto que escribe una persona.
+        const challengesList = page.locator('[role="link"], a').filter({ hasText: needs[0].title });
         if (await challengesList.first().isVisible().catch(() => false)) {
           console.log(`   ✅ Desafío aparece en lista de desafíos`);
         }

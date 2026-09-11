@@ -73,14 +73,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       .filter(Boolean)
       .join(" ");
 
-    const wrapperClasses = [
-      styles.wrapper,
-      sizeClass,
-      variantClass,
-      error ? styles.error : "",
-      readOnly ? styles.readonly : "",
-      disabled ? styles.disabled : "",
-    ]
+    const wrapperClasses = [styles.wrapper, sizeClass]
       .filter(Boolean)
       .join(" ");
 

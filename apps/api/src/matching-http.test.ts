@@ -1,0 +1,492 @@
+/**
+ * M04 de punta a punta con PostgreSQL real.
+ *
+ * Lo que aquí se mide y no se puede medir con un `tx` falso: que el control P0
+ * —RF-004, ninguna recomendación se convierte en invitación sin que una persona
+ * la ponga en lista corta— lo impone el MOTOR. Las pruebas unitarias comprueban
+ * que el servicio responde 409 con una frase entendible; éstas comprueban que,
+ * aunque el servicio se equivocara, la base lo rechazaría igual.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { SessionService, closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import {
+  MARIA_VT_IDENTITY,
+  RODRIGO_VT_IDENTITY,
+  MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  ORG_UNACH,
+  ORG_AGRICOLA_LAS_VEGAS,
+} from "./mocks/mock-corpus";
+
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+const SID_UNACH = "5f000000-0000-4000-8000-00000000d001";
+const SID_AGRICOLA = "5f000000-0000-4000-8000-00000000d002";
+const FUNDAMENTO =
+  "Tiene planta de frio a 40 km del predio y experiencia documentada en berries.";
+
+interface Candidato {
+  id: string;
+  status: string;
+  origin: string;
+  capabilityTitle: string;
+  organizationName: string;
+  invitationId: string | null;
+  invitationStatus: string | null;
+}
+
+describe("M04: matching por HTTP", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  // Con el tenant puesto: vt_migrator es dueño de las tablas, pero FORCE ROW
+  // LEVEL SECURITY se lo aplica igual (ADR-043). El grueso de los datos es de
+  // UnACh —el desafío y todo lo que cuelga de él—, así que ése es el tenant por
+  // defecto; las dos capacidades son de Agrícola y van por `comoOrg`.
+  let migrador: MigradorConTenant;
+  let desafio = "";
+  let capacidadCompartida = "";
+  let capacidadReservada = "";
+  // Dos capacidades más, sólo para el ciclo de vida de la invitación: el
+  // UNIQUE (challenge_id, capability_id) impide reutilizar la primera, y estas
+  // pruebas necesitan candidatos que no arrastren el estado de las anteriores.
+  let capacidadSegunda = "";
+  let capacidadTercera = "";
+  // `org` es de quién son las filas: sin él, el DELETE de limpieza de las
+  // capacidades no alcanzaría ninguna fila y dejaría basura de otra corrida.
+  const limpiar: { tabla: string; org: string; ids: string[] }[] = [];
+
+  const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
+    fetch(`${baseUrl}/api/v1${ruta}`, {
+      ...init,
+      headers: {
+        cookie: `vt_sid=${sid}`,
+        "content-type": "application/json",
+        ...(init.headers ?? {}),
+      },
+    });
+
+  const proponer = (capabilityId: string, origin = "manual") =>
+    pedir(`/challenges/${desafio}/candidates`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ capabilityId, origin, rationale: FUNDAMENTO }),
+    });
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await app.listen(0);
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+
+    const svc = app.get(SessionService);
+    await svc.registerFixture(SID_UNACH, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+    });
+    await svc.registerFixture(SID_AGRICOLA, {
+      identityId: RODRIGO_VT_IDENTITY,
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+    });
+
+    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+
+    // Un desafío de UnACh, del que colgarán los candidatos.
+    const need = (
+      await migrador.query(
+        `INSERT INTO need (organization_id, created_by, title, original_text)
+         VALUES ($1, $2, 'Perdidas post-cosecha', 'texto') RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY],
+      )
+    ).rows[0] as { id: string };
+    // El desafío nace ENVIADO a matching, y no en borrador como hasta el
+    // 06-09-2026. Desde la migración 0037 un candidato sólo puede colgar de un
+    // desafío cuyo `matchable` es cierto —columna generada, clave foránea
+    // compuesta—, así que montarlo en `draft` y colgarle candidatos ya no es un
+    // atajo del fixture: es el estado que el motor declara imposible. El
+    // revisor tiene que ser distinto del creador (0036,
+    // `challenge_revision_no_es_autorrevision`), y `published` obliga a subir
+    // la visibilidad (`challenge_visibilidad_sigue_al_estado`).
+    const ch = (
+      await migrador.query(
+        `INSERT INTO challenge (organization_id, created_by, need_id, title,
+                                status, visibility, reviewed_by, reviewed_at,
+                                sent_to_matching_at)
+         VALUES ($1, $2, $3, 'Cadena de frio en Nuble',
+                 'published', 'ecosystem', $4, now(), now()) RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, need.id, RODRIGO_VT_IDENTITY],
+      )
+    ).rows[0] as { id: string };
+    desafio = ch.id;
+    limpiar.push(
+      { tabla: "challenge", org: ORG_UNACH, ids: [ch.id] },
+      { tabla: "need", org: ORG_UNACH, ids: [need.id] },
+    );
+
+    // Dos capacidades de Agrícola: una compartida, otra reservada a su casa.
+    const compartida = (
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', 'Packing con cadena de frio', 'ecosistema') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      )
+    ).rows[0] as { id: string };
+    const reservada = (
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', 'Costos internos', 'institucional') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      )
+    ).rows[0] as { id: string };
+    const segunda = (
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', 'Logistica refrigerada con frio', 'ecosistema') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      )
+    ).rows[0] as { id: string };
+    const tercera = (
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', 'Camara de frio movil', 'ecosistema') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      )
+    ).rows[0] as { id: string };
+    capacidadCompartida = compartida.id;
+    capacidadReservada = reservada.id;
+    capacidadSegunda = segunda.id;
+    capacidadTercera = tercera.id;
+    limpiar.push({
+      tabla: "capability",
+      org: ORG_AGRICOLA_LAS_VEGAS,
+      ids: [compartida.id, reservada.id, segunda.id, tercera.id],
+    });
+  });
+
+  afterAll(async () => {
+    // El orden importa: las invitaciones apuntan a candidatos, y los candidatos
+    // a capacidades y desafíos.
+    await migrador.query(`DELETE FROM collaboration_invitation WHERE organization_id = $1`, [
+      ORG_UNACH,
+    ]);
+    await migrador.query(`DELETE FROM match_candidate WHERE organization_id = $1`, [ORG_UNACH]);
+    for (const { tabla, org, ids } of limpiar) {
+      await migrador.comoOrg(org, `DELETE FROM ${tabla} WHERE id = ANY($1::uuid[])`, [ids]);
+    }
+    await migrador.end();
+    await app.close();
+    await closePool();
+  });
+
+  it("busca capacidades compatibles y encuentra la compartida, no la reservada (RF-001)", async () => {
+    const res = await pedir(`/challenges/${desafio}/compatible-capabilities?q=frio`, SID_UNACH);
+    expect(res.status).toBe(200);
+    const filas = (await res.json()) as { capabilityId: string }[];
+    const ids = filas.map((f) => f.capabilityId);
+    expect(ids).toContain(capacidadCompartida);
+    expect(ids, "lo institucional de otra organizacion no entra").not.toContain(
+      capacidadReservada,
+    );
+  });
+
+  it("una capacidad que no se ve no se puede proponer (la FK la aceptaria)", async () => {
+    // La capacidad EXISTE: si se usara un uuid inventado, el 404 vendría de que
+    // no existe y el test pasaría sin probar nada.
+    const res = await proponer(capacidadReservada);
+    expect(res.status).toBe(404);
+
+    const filas = await migrador.query(
+      `SELECT 1 FROM match_candidate WHERE capability_id = $1`,
+      [capacidadReservada],
+    );
+    expect(filas.rowCount, "no debe quedar fila").toBe(0);
+  });
+
+  it("el candidato de la IA nace propuesto y NO invitable (RF-002, RF-004)", async () => {
+    const res = await proponer(capacidadCompartida, "ia");
+    expect(res.status).toBe(201);
+    const c = (await res.json()) as Candidato;
+    expect(c.status).toBe("propuesto");
+    expect(c.origin).toBe("ia");
+
+    const fila = (
+      await migrador.query(
+        `SELECT invitable, shortlisted_by FROM match_candidate WHERE id = $1`,
+        [c.id],
+      )
+    ).rows[0] as { invitable: boolean; shortlisted_by: string | null };
+    expect(fila.invitable, "columna generada por la base").toBe(false);
+    expect(fila.shortlisted_by).toBeNull();
+  });
+
+  it("invitar sin lista corta es 409, y la base lo rechazaria igual (RF-004, P0)", async () => {
+    const c = (await (
+      await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+    ).json()) as Candidato[];
+    const propuesto = c.find((x) => x.status === "propuesto")!;
+
+    const res = await pedir(`/match-candidates/${propuesto.id}/actions/invite`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as any).error.message).toMatch(/lista corta/i);
+
+    // Y ahora saltándose el servicio entero: SQL directo contra la base.
+    await expect(
+      migrador.query(
+        `INSERT INTO collaboration_invitation (organization_id, candidate_id, expires_at)
+         VALUES ($1, $2, now() + interval '14 days')`,
+        [ORG_UNACH, propuesto.id],
+      ),
+      "la clave foranea compuesta lo impide aunque el servicio se equivoque",
+    ).rejects.toThrow(/foreign key|clave foránea/i);
+  });
+
+  it("con lista corta se invita, y queda quien decidio y cuando (RF-005, RF-006)", async () => {
+    const c = (await (
+      await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+    ).json()) as Candidato[];
+    const propuesto = c.find((x) => x.status === "propuesto")!;
+
+    const corta = await pedir(
+      `/match-candidates/${propuesto.id}/actions/shortlist`,
+      SID_UNACH,
+      { method: "POST", body: "{}" },
+    );
+    expect(corta.status).toBe(200);
+    expect(((await corta.json()) as Candidato).status).toBe("en_shortlist");
+
+    const sello = (
+      await migrador.query(
+        `SELECT shortlisted_by, shortlisted_at, invitable FROM match_candidate WHERE id = $1`,
+        [propuesto.id],
+      )
+    ).rows[0] as { shortlisted_by: string; shortlisted_at: Date; invitable: boolean };
+    expect(sello.shortlisted_by, "sale del contexto, no del cuerpo").toBe(MARIA_VT_IDENTITY);
+    expect(sello.shortlisted_at).toBeTruthy();
+    expect(sello.invitable).toBe(true);
+
+    const inv = await pedir(`/match-candidates/${propuesto.id}/actions/invite`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ message: "Nos interesa trabajar con ustedes." }),
+    });
+    expect(inv.status).toBe(201);
+    const invitacion = (await inv.json()) as { id: string; status: string; expiresAt: string };
+    expect(invitacion.status).toBe("enviada");
+    expect(new Date(invitacion.expiresAt).getTime()).toBeGreaterThan(Date.now());
+
+    // Responder sella la fecha, que el CHECK exige.
+    const resp = await pedir(
+      `/collaboration-invitations/${invitacion.id}/actions/respond`,
+      SID_UNACH,
+      { method: "POST", body: JSON.stringify({ response: "aceptada" }) },
+    );
+    expect(resp.status).toBe(200);
+    expect(((await resp.json()) as { respondedAt: string }).respondedAt).toBeTruthy();
+  });
+
+  it("el matching de otra organizacion no se ve ni se toca (RLS)", async () => {
+    const res = await pedir(`/challenges/${desafio}/candidates`, SID_AGRICOLA);
+    expect(res.status, "el desafio es de UnACh").toBe(404);
+  });
+
+  it("caducar marca las vencidas sin sellar respuesta (RF-007)", async () => {
+    // Se fuerza una invitación ya vencida por SQL: esperar 14 días no es un test.
+    const c = (await (
+      await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+    ).json()) as Candidato[];
+    const conInvitacion = c.find((x) => x.invitationStatus !== null)!;
+
+    await migrador.query(
+      `UPDATE collaboration_invitation
+          SET status = 'enviada', responded_at = NULL, response_note = NULL,
+              sent_at = now() - interval '30 days', expires_at = now() - interval '1 day'
+        WHERE candidate_id = $1`,
+      [conInvitacion.id],
+    );
+
+    const res = await pedir("/collaboration-invitations/actions/expire-overdue", SID_UNACH, {
+      method: "POST",
+      body: "{}",
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { expired: number }).expired).toBeGreaterThan(0);
+
+    const fila = (
+      await migrador.query(
+        `SELECT status, responded_at FROM collaboration_invitation WHERE candidate_id = $1`,
+        [conInvitacion.id],
+      )
+    ).rows[0] as { status: string; responded_at: Date | null };
+    expect(fila.status).toBe("expirada");
+    expect(fila.responded_at, "no la respondio nadie").toBeNull();
+  });
+
+  it("una invitacion vencida no se acepta tarde (RF-007)", async () => {
+    const invitacion = (
+      await migrador.query(
+        `SELECT id FROM collaboration_invitation WHERE organization_id = $1 LIMIT 1`,
+        [ORG_UNACH],
+      )
+    ).rows[0] as { id: string };
+    await migrador.query(
+      `UPDATE collaboration_invitation
+          SET status = 'enviada', responded_at = NULL,
+              sent_at = now() - interval '30 days', expires_at = now() - interval '1 day'
+        WHERE id = $1`,
+      [invitacion.id],
+    );
+
+    const res = await pedir(
+      `/collaboration-invitations/${invitacion.id}/actions/respond`,
+      SID_UNACH,
+      { method: "POST", body: JSON.stringify({ response: "aceptada" }) },
+    );
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as any).error.message).toMatch(/venci/i);
+  });
+
+  /**
+   * Encontrado en el navegador el 05-09-2026: un DOBLE CLIC en «Invitar a
+   * colaborar» mandaba dos invitaciones con 16 ms de diferencia, y desde
+   * entonces el candidato salía DUPLICADO en la lista —React: «Encountered two
+   * children with the same key»— para siempre, porque el LEFT JOIN devolvía una
+   * fila por invitación. Los dos lados del control:
+   */
+  describe("una invitación en curso no se duplica", () => {
+    const enShortlist = async (capabilityId: string) => {
+      const c = (await (await proponer(capabilityId)).json()) as Candidato;
+      const corta = await pedir(`/match-candidates/${c.id}/actions/shortlist`, SID_UNACH, {
+        method: "POST",
+        body: "{}",
+      });
+      expect(corta.status, "la lista corta es el paso previo").toBe(200);
+      return c.id;
+    };
+
+    const filasDe = async (candidateId: string) => {
+      const lista = (await (
+        await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+      ).json()) as Candidato[];
+      return lista.filter((x) => x.id === candidateId);
+    };
+
+    it("la segunda invitación seguida es 409 y el candidato sigue saliendo UNA vez", async () => {
+      const id = await enShortlist(capacidadSegunda);
+
+      const primera = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+        method: "POST",
+        body: "{}",
+      });
+      expect(primera.status).toBe(201);
+
+      const segunda = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+        method: "POST",
+        body: "{}",
+      });
+      expect(segunda.status, "invitar dos veces no es invitar más fuerte").toBe(409);
+      expect(((await segunda.json()) as any).error.message).toMatch(/en curso|ya .*invit/i);
+
+      const cuantas = (
+        await migrador.query(
+          `SELECT count(*)::int AS n FROM collaboration_invitation WHERE candidate_id = $1`,
+          [id],
+        )
+      ).rows[0] as { n: number };
+      expect(cuantas.n, "una sola fila en la base").toBe(1);
+
+      const filas = await filasDe(id);
+      expect(filas.length, "una sola fila en la lista: la key de React es el id").toBe(1);
+      expect(filas[0]!.invitationStatus).toBe("enviada");
+    });
+
+    it("y con la anterior ya vencida SÍ se puede volver a invitar (RF-010)", async () => {
+      // El lado que debe pasar. Sin él, lo anterior se cumpliría prohibiendo
+      // invitar dos veces jamás, y un candidato cuya invitación caducó quedaría
+      // en un callejón sin salida: el propio API dice «envía una nueva».
+      const id = await enShortlist(capacidadTercera);
+      expect(
+        (await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+          method: "POST",
+          body: "{}",
+        })).status,
+      ).toBe(201);
+
+      await migrador.query(
+        `UPDATE collaboration_invitation
+            SET status = 'expirada', sent_at = now() - interval '30 days',
+                expires_at = now() - interval '1 day'
+          WHERE candidate_id = $1`,
+        [id],
+      );
+
+      const otra = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+        method: "POST",
+        body: "{}",
+      });
+      expect(otra.status, "una invitación vencida no bloquea la siguiente").toBe(201);
+
+      const filas = await filasDe(id);
+      expect(filas.length, "dos invitaciones, un solo candidato en la lista").toBe(1);
+      expect(filas[0]!.invitationStatus, "manda la última, no la vencida").toBe("enviada");
+      expect(filas[0]!.invitationId, "sin el id la pantalla no puede responderla").toBeTruthy();
+    });
+
+    it("descartar a quien ya se invitó es 409, no un 500 con la restricción dentro", async () => {
+      // La clave foránea compuesta de 0014 apunta a `invitable`, que es una
+      // columna GENERADA a partir de `status`. Descartar la pone en false y la
+      // invitación existente se queda sin padre: PostgreSQL aborta y el usuario
+      // veía «Error interno del servidor».
+      const conInvitacion = (
+        await migrador.query(
+          `SELECT candidate_id FROM collaboration_invitation
+            WHERE organization_id = $1 ORDER BY sent_at DESC LIMIT 1`,
+          [ORG_UNACH],
+        )
+      ).rows[0] as { candidate_id: string };
+
+      const res = await pedir(
+        `/match-candidates/${conInvitacion.candidate_id}/actions/discard`,
+        SID_UNACH,
+        { method: "POST", body: JSON.stringify({ reason: "ya no hace falta" }) },
+      );
+      expect(res.status).toBe(409);
+      const cuerpo = (await res.json()) as any;
+      expect(cuerpo.error.code, "500 sería VT_INTERNAL_ERROR").toBe("VT_CONFLICT");
+      expect(
+        JSON.stringify(cuerpo),
+        "el nombre de la restricción no sale a la pantalla",
+      ).not.toMatch(/collaboration_invitation_candidato_en_shortlist/);
+
+      const sigue = (
+        await migrador.query(`SELECT status FROM match_candidate WHERE id = $1`, [
+          conInvitacion.candidate_id,
+        ])
+      ).rows[0] as { status: string };
+      expect(sigue.status, "la transacción no dejó el candidato a medias").toBe("en_shortlist");
+    });
+  });
+
+  it("un fundamento de relleno es 400 (RF-003)", async () => {
+    const res = await pedir(`/challenges/${desafio}/candidates`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        capabilityId: capacidadCompartida,
+        origin: "manual",
+        rationale: "sirve",
+      }),
+    });
+    expect(res.status).toBe(400);
+  });
+});

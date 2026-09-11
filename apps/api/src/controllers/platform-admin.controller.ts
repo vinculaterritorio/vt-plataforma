@@ -1,41 +1,61 @@
 /**
  * Capacidad de plataforma (C-16) — no es membership.role (roles.md §1).
  * Reclamar el puesto (tabla vacía), listar orgs, act-as, personas on/off.
+ *
+ * VT-M01-RF-001 (P0) «crear y mantener organizaciones diferenciadas»: el
+ * `POST organizations` de aquí es el único sitio donde nace una organización,
+ * con su `kind` —lo que las diferencia— y dejando evento de auditoría. El
+ * `organizationId` nace en el servidor, no en el cuerpo (ADR-026).
  */
 import {
   Controller,
   Get,
   Post,
   Param,
+  Body,
   Req,
   HttpCode,
   Inject,
   ForbiddenException,
   NotFoundException,
   ConflictException,
+  BadRequestException,
+  Patch,
 } from "@nestjs/common";
 import { Request } from "express";
-import { SessionService, withTx, readSessionCookie } from "@vt/auth";
+import { SessionService, withTx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { requireCtx, sessionWire, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
+import { registrarEvento } from "../modules/audit/audit.service";
 import {
   claimPlatformAdmin,
   countPlatformAdmins,
+  createOrganization,
+  updateOrganization,
+  type FichaOrganizacion,
+  isOrgKind,
   isPlatformAdmin,
+  listOrganizations,
   listPersonsAll,
   organizationExists,
   setPersonDeactivated,
 } from "../db/platform-admin.repository";
-import { calculatePlatformMetrics, auditMemberships } from "../modules/admin/admin.service";
+import { calculatePlatformMetrics, listOrganizationsAdmin, auditMemberships } from "../modules/admin/admin.service";
 
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
 
-function extractSid(req: Request): string | undefined {
-  return readSessionCookie(req.headers.cookie);
-}
-
+// AQUI NO SE LEE LA COOKIE DE SESION.
+//
+// El merge del 07-09-2026 traia un `extractSid(req)` sobre `readSessionCookie`
+// para que `act-as` pudiera llamar a `setActingOrganization(sid, id)`. Se
+// descarta entero junto con esa rama: act-as responde 403 a proposito (ver el
+// bloque largo dentro de `actAs`), asi que el unico consumidor del sid ya no
+// existe. Quien necesite el contexto de la peticion usa `requireCtx(req)`, que
+// lo toma del middleware; un controlador que vuelva a parsear la cabecera
+// `cookie` por su cuenta es una segunda puerta a la sesion, y la sesion tiene
+// una sola.
 @Controller("admin")
 export class PlatformAdminController {
   constructor(@Inject(SessionService) private readonly sessionService: SessionService) {}
@@ -93,15 +113,184 @@ export class PlatformAdminController {
     return sessionWire(ctx);
   }
 
+  @Get("organizations")
+  @RequirePolicy("platform.admin")
+  async organizations() {
+    return withTx(async (tx) => {
+      const rows = await listOrganizations(tx);
+      return rows.map((o) => ({
+        organizationId: o.organizationId,
+        organizationName: o.legalName,
+        kind: o.kind,
+      }));
+    });
+  }
+
+  /**
+   * Alta de tenant (R-3 residual). No siembra GORE/CORFO/SERCOTEC.
+   * organizationId nace en servidor. No inventa membresía.
+   */
+  @Post("organizations")
+  @HttpCode(201)
+  @RequirePolicy("platform.admin")
+  async createOrg(
+    @Body() body: { legalName?: string; kind?: string },
+    @Req() req: Request,
+  ) {
+    const legalName = String(body?.legalName ?? "").trim();
+    const kind = String(body?.kind ?? "").trim();
+    if (legalName.length < 2 || legalName.length > 200) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: "Indica el nombre legal de la organización (entre 2 y 200 caracteres).",
+          correlationId: cid(req),
+        },
+      });
+    }
+    if (!isOrgKind(kind)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    const ctx = await domainCtx(req);
+    return withTx(async (tx) => {
+      const org = await createOrganization(tx, { legalName, kind });
+      const auditCtx = { ...ctx, organizationId: org.organizationId };
+      await registrarEvento(tx, auditCtx, {
+        eventType: "OrganizationCreated",
+        subjectType: "organization",
+        subjectId: org.organizationId,
+        detail: { organizationId: org.organizationId, kind },
+      });
+      return {
+        organizationId: org.organizationId,
+        organizationName: org.legalName,
+        kind: org.kind,
+      };
+    });
+  }
+
+  /**
+   * Edición de la ficha (10-09-2026). Vive AQUÍ y no en `/organizations` porque
+   * aquí ya vivía el alta: escribir organizaciones es de `platform.admin`, y
+   * repartir la escritura en dos sitios con dos permisos distintos es como se
+   * acaba con una puerta que nadie revisó.
+   *
+   * Si esto tiene que abrirse al gestor de su propia organización, se abre
+   * entonces y con su criterio: ensanchar después es fácil, estrechar no.
+   *
+   * PATCH y no PUT: llegan sólo los campos que cambian. Mandar la ficha entera
+   * obligaría al cliente a leerla antes, y dos clientes a la vez se pisarían
+   * los campos que ninguno tocó.
+   */
+  @Patch("organizations/:id")
+  @RequirePolicy("platform.admin")
+  async updateOrg(
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+  ) {
+    const malo: (message: string) => never = (message: string) => {
+      throw new BadRequestException({
+        error: { code: "VT_VALIDATION_FAILED", message, correlationId: cid(req) },
+      });
+    };
+
+    /** Texto opcional: `null` borra el campo, ausente no lo toca. */
+    const texto = (clave: string, max: number): string | null | undefined => {
+      if (!(clave in body)) return undefined;
+      const crudo = body[clave];
+      if (crudo === null) return null;
+      const v = String(crudo).trim();
+      if (v.length === 0) return null;
+      if (v.length > max) malo(`El campo «${clave}» no puede pasar de ${max} caracteres.`);
+      return v;
+    };
+
+    // Se ponen SOLO las claves que llegaron. Con `exactOptionalPropertyTypes`
+    // una clave presente con valor `undefined` NO es lo mismo que ausente, y
+    // aquí la diferencia importa: ausente = no tocar, null = borrar.
+    const ficha: FichaOrganizacion = {};
+    for (const [clave, max] of [
+      ["abbreviation", 32],
+      ["region", 120],
+      ["email", 254],
+      ["website", 400],
+      ["description", 2000],
+    ] as const) {
+      const v = texto(clave, max);
+      if (v !== undefined) ficha[clave] = v;
+    }
+
+    if ("legalName" in body) {
+      const v = String(body.legalName ?? "").trim();
+      if (v.length < 2 || v.length > 200) {
+        malo("Indica el nombre legal de la organización (entre 2 y 200 caracteres).");
+      }
+      ficha.legalName = v;
+    }
+    if ("kind" in body) {
+      const v = String(body.kind ?? "").trim();
+      if (!isOrgKind(v)) {
+        malo("El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.");
+      }
+      ficha.kind = v;
+    }
+    // El correo se comprueba aquí Y en la base (organization_email_forma). Que
+    // el CHECK exista no basta: sin esto el cliente recibiría un 500 del motor
+    // en vez de una frase que explique qué escribió mal.
+    if (typeof ficha.email === "string" && !/^[^@\s]+@[^@\s]+$/.test(ficha.email)) {
+      malo("Ese correo no tiene forma de correo: falta la arroba o sobra un espacio.");
+    }
+
+    const ctx = await domainCtx(req);
+    return withTx(async (tx) => {
+      const org = await updateOrganization(tx, id, ficha);
+      if (!org) {
+        throw new NotFoundException({
+          error: {
+            code: "VT_NOT_FOUND",
+            message: "Esa organización no está en el directorio.",
+            correlationId: cid(req),
+          },
+        });
+      }
+      const auditCtx = { ...ctx, organizationId: org.organizationId };
+      await registrarEvento(tx, auditCtx, {
+        eventType: "OrganizationUpdated",
+        subjectType: "organization",
+        subjectId: org.organizationId,
+        // `rowCount` es cuántos campos se tocaron. La bitácora no admite texto
+        // libre (CLAVES_DE_DETALLE), así que NO se guardan los valores: para
+        // eso está el estado, no el registro.
+        detail: {
+          organizationId: org.organizationId,
+          kind: org.kind,
+          rowCount: Object.values(ficha).filter((v) => v !== undefined).length,
+        },
+      });
+      return {
+        organizationId: org.organizationId,
+        organizationName: org.legalName,
+        kind: org.kind,
+      };
+    });
+  }
+
   /**
    * Actuar en una organización sin inventar membresía. Org resuelta en servidor.
-   * Alta/listado/CRUD: AdminController (mismo DTO OpenAPI).
    */
   @Post("organizations/:id/actions/act-as")
   @HttpCode(200)
   @RequirePolicy("platform.admin")
   async actAs(@Param("id") id: string, @Req() req: Request) {
-    const ctx = requireCtx(req);
+    requireCtx(req);
     const exists = await withTx((tx) => organizationExists(tx, id));
     if (!exists) {
       throw new NotFoundException({
@@ -112,21 +301,38 @@ export class PlatformAdminController {
         },
       });
     }
-    const sid = extractSid(req);
-    if (!sid || !(await this.sessionService.setActingOrganization(sid, id))) {
-      throw new ForbiddenException({
-        error: {
-          code: "VT_CONTEXT_INVALID",
-          message: "No se pudo activar esa organización. Vuelve a iniciar sesión.",
-          correlationId: cid(req),
-        },
-      });
-    }
-    const mutable = ctx as { organizationId: string; membershipId: string; role: string };
-    mutable.organizationId = id;
-    mutable.membershipId = "";
-    mutable.role = "";
-    return sessionWire(ctx);
+    // El modo soporte NO esta disponible, y responde diciendolo.
+    //
+    // Hasta el 05-09-2026 esta rama llamaba a setActingOrganization, que escribe
+    // organization_id con active_membership_id en NULL: exactamente lo que
+    // prohibe el CHECK vt_session_contexto_coherente (migracion 0004). El
+    // resultado era un 500 con el SQL de PostgreSQL dentro del mensaje, contra
+    // B3 s32, y etiquetado VT_CONFLICT, que es codigo de 409.
+    //
+    // Antes de eso "funcionaba" escribiendo en la tabla `session` -la que el
+    // middleware NO lee- y calculando la respuesta sobre el contexto mutado en
+    // memoria. Devolvia 200 sin que la sesion real cambiara nunca. Sobre eso se
+    // firmo "act-as verificado": la rama de act-as del guard jamas se ejercio.
+    //
+    // POR QUE NO SE ABRE AHORA. VT-US-0017 enumera CINCO condiciones para el
+    // acceso de soporte y dos no se pueden entregar hoy: la aprobacion de un
+    // segundo responsable es imposible -claimPlatformAdmin solo permite que
+    // exista UN administrador de plataforma- y la notificacion a la organizacion
+    // afectada no existe. Entregar tres de cinco es recortar un P0 de seguridad
+    // congelado, y eso exige CR-VT. Decision del dueno, 05-09-2026: cerrar a
+    // proposito en vez de abrir a medias.
+    //
+    // Se deniega DESPUES de comprobar que la organizacion existe, para no
+    // convertir esta ruta en un oraculo de que organizaciones hay.
+    throw new ForbiddenException({
+      error: {
+        code: "VT_AUTH_FORBIDDEN",
+        message:
+          "El modo soporte no esta disponible todavia. Para operar en otra " +
+          "organizacion hace falta una membresia en ella.",
+        correlationId: cid(req),
+      },
+    });
   }
 
   @Get("persons/directory")
@@ -149,16 +355,35 @@ export class PlatformAdminController {
     return this.togglePerson(id, req, false);
   }
 
-  /** Métricas globales de plataforma para admin dashboard. */
+  // ─── LAS TRES RUTAS DEL PANEL DE PLATAFORMA — ENTRAN SIN PRUEBA ────────────
+  //
+  // Llegan del merge del 07-09-2026 y las consume `admin/dashboard/page.tsx`.
+  // Se conservan porque son lectura pura bajo `platform.admin`, pero hay que
+  // decirlo tal cual: NO las cubre ninguna prueba —ni unitaria, ni e2e— ni
+  // llevan cita VT-*. Viven aqui, y no en el `admin.controller.ts` con el que
+  // venian, porque ese controlador cruzaba la frontera `admin -> audit` y
+  // ponia roja la puerta (`scripts/check-boundaries.mjs`, ARISTAS_MAXIMAS=12).
+  //
+  // La paginacion esta FIJA en (1, 100) porque las rutas no aceptan parametros
+  // de consulta: con mas de 100 filas la pagina 2 es inalcanzable. No es corte
+  // mudo —`admin.service` devuelve `meta:{total,page,limit}` y quien lea la
+  // respuesta ve que faltan— pero sigue siendo un tope sin manera de pasarlo.
+
+  /** Métricas globales de plataforma para el panel de administración. */
   @Get("metrics")
   @RequirePolicy("platform.admin")
   async metrics() {
     return withTx((tx) => calculatePlatformMetrics(tx));
   }
 
-  /**
-   * Audit de membresías globales (todas las organizaciones).
-   */
+  /** Listado de organizaciones con detalle. Primera página de 100, ver nota. */
+  @Get("organizations/audit")
+  @RequirePolicy("platform.admin")
+  async organizationsAudit() {
+    return withTx((tx) => listOrganizationsAdmin(tx, 1, 100));
+  }
+
+  /** Membresías de todas las organizaciones. Primera página de 100, ver nota. */
   @Get("memberships/audit")
   @RequirePolicy("platform.admin")
   async membershipsAudit() {

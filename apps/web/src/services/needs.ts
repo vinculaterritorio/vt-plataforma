@@ -38,13 +38,42 @@ export interface AiSuggestions {
 }
 
 /**
- * List needs of active context (RLS; only own tenant) — S-004
+ * Lo máximo que el API sirve de una vez (`TOPE_DEL_LISTADO`). Se pide explícito
+ * porque **el valor por defecto es 100**, no el tope, y esta pantalla no pagina.
  */
-export async function listNeeds(status?: NeedStatus): Promise<Need[]> {
+import { TOPE_DEL_LISTADO } from "./listado";
+// Se reexporta para que las pantallas lo lean del servicio que ya usan.
+export { TOPE_DEL_LISTADO };
+
+/**
+ * List needs of active context (RLS; only own tenant) — S-004
+ *
+ * `limit` explícito — corregido el 07-09-2026. Esta llamada pedía `/needs` a
+ * secas y se llevaba las cien primeras. El 06-09 se le puso tope al listado y el
+ * defecto tardó un día en verse: cuando Agrícola pasó de cien necesidades, la del
+ * corpus —la más vieja, y por tanto la última con `ORDER BY updated_at DESC`—
+ * **desapareció de la pantalla**. Lo cazó una prueba de navegador que llevaba
+ * meses en verde y que nadie había tocado.
+ *
+ * EL CORTE YA NO ES MUDO — 08-09-2026. Aquí decía que con más de 200 necesidades
+ * la pantalla volvía a enseñar un trozo sin avisar, y que el arreglo era «trabajo
+ * de pantalla». Eso es lo que se hizo: `getConTotal` lee `X-Total-Count`, que el
+ * API ya emitía y nadie leía, y la lista dice cuántas hay de verdad.
+ *
+ * Lo que sigue sin haber es PAGINACIÓN: se ven las 200 primeras y no hay forma de
+ * pedir las siguientes. Decirlo es estrictamente mejor que callarlo —una lista
+ * truncada en silencio se lee igual que una completa—, pero no es lo mismo que
+ * poder verlas. La forma de paginar es una decisión del dueño y está parqueada en
+ * `gobernanza/DECISIONES_PARA_CERRAR_2026-09-08.md`.
+ */
+export async function listNeeds(
+  status?: NeedStatus,
+): Promise<{ items: Need[]; total: number | null }> {
   const params = new URLSearchParams();
   if (status) params.append('status', status);
-  const query = params.toString();
-  return apiClient.get<Need[]>(`/needs${query ? `?${query}` : ''}`);
+  params.append('limit', String(TOPE_DEL_LISTADO));
+  const { datos, total } = await apiClient.getConTotal<Need[]>(`/needs?${params.toString()}`);
+  return { items: datos, total };
 }
 
 /**

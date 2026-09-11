@@ -1,23 +1,139 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices } from "@playwright/test";
+import path from "node:path";
 
+/**
+ * T-QA: aceptación de VS-01 más el recorrido de todas las pantallas (Chromium).
+ *
+ * Los specs que no aparecen en `testMatch` no corren, y no es un descuido que
+ * haya que arreglar deprisa: mandan `Cookie: vt_sid=mock-session-user-1`, un
+ * valor que el almacén de sesiones rechaza por forma antes de mirar la tabla.
+ * Respondían 401 y creían estar midiendo la pantalla. Se quedan fuera hasta que
+ * se reescriban sobre `e2e/sesion.ts` —que acuña una sesión real— o se borren.
+ *
+ * Esta lista es la mitad de un par: la otra es NO_CORREN en
+ * `src/__tests__/specs-declarados.test.ts`, que se ejecuta en `pnpm test` y exige
+ * que TODO archivo de la raíz de `e2e/` esté en una de las dos. Hoy: 31 archivos
+ * = 19 aquí + 12 allí. Un spec nuevo que no entre en ninguna pone eso en rojo.
+ *
+ * Del merge con origin/main (07-09-2026) NO entra ni un patrón nuevo. Los del
+ * remoto llegan con dos formas distintas de no medir nada —la cookie inventada de
+ * arriba, y `INSERT INTO session` contra un esquema que ya no es el nuestro—, y
+ * el motivo de cada uno está escrito en NO_CORREN. `ui-ux-visual.spec.ts` se
+ * queda fuera por un tercer motivo: sus nueve capturas están selladas como
+ * `-chromium-win32`, así que en un runner de Ubuntu fallarían por el sistema
+ * operativo y no por la pantalla.
+ */
 export default defineConfig({
-  testDir: './e2e',
-  fullyParallel: true,
+  testDir: "./e2e",
+  /**
+   * Antes de la primera prueba: que el API reconozca una sesión recién acuñada.
+   *
+   * Playwright levanta los `webServer` ANTES de los `globalSetup` —el arranque
+   * de los servidores es un plugin, y los plugins van primero—, así que cuando
+   * esto corre el par 3000/3001 ya está en pie, incluido el caso peligroso: el
+   * servidor REUTILIZADO por `reuseExistingServer`, con el entorno de quien lo
+   * arrancó y no con el de esta corrida.
+   *
+   * El motivo entero, con las trazas que lo probaron, está en el archivo.
+   */
+  globalSetup: "./e2e/arnes-listo.ts",
+  testMatch: [
+    "**/accesibilidad.spec.ts",
+    "**/vs01-aceptacion.spec.ts",
+    "**/pantallas.spec.ts",
+    "**/m02-capacidades.spec.ts",
+    "**/m03-necesidades.spec.ts",
+    "**/m06-convenios.spec.ts",
+    "**/m07-practicas.spec.ts",
+    "**/m08-formacion.spec.ts",
+    "**/m10-indicadores.spec.ts",
+    "**/m11-conocimiento.spec.ts",
+    "**/m12-ia.spec.ts",
+    "**/m13-financiamiento.spec.ts",
+    "**/dialogo.spec.ts",
+    "**/modulo-a-gd1a.spec.ts",
+    "**/m03-ciclo.spec.ts",
+    "**/m01-unidades.spec.ts",
+    "**/m01-sustitucion.spec.ts",
+    "**/bandeja.spec.ts",
+    "**/busqueda.spec.ts",
+    "**/contexto-y-fichas.spec.ts",
+  ],
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'list',
+  /**
+   * Cero reintentos, también en CI. Estaba en 2, y reintentar es exactamente
+   * cómo una prueba inestable se ve verde: el propio juez de las suites SQL de
+   * este repositorio se creyó tres resultados distintos de la misma suite antes
+   * de que alguien contara. Si una prueba de navegador es inestable, eso es lo
+   * que hay que arreglar, no repetirla hasta que salga.
+   */
+  retries: 0,
+  workers: 1,
+  reporter: "list",
   use: {
-    baseURL: 'http://localhost:3000',
-    trace: 'on-first-retry',
+    baseURL: "http://localhost:3000",
+    trace: "retain-on-failure",
   },
-
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Edge existe en la máquina del dueño y no en un runner de Ubuntu. Sin
+        // esta condición, todo el trabajo de CI se cae al arrancar el navegador
+        // con un error que no habla de la aplicación.
+        ...(process.env.CI ? {} : { channel: "msedge" }),
+      },
     },
   ],
-
-  webServer: undefined,
+  webServer: [
+    {
+      command: "pnpm exec tsx src/main.ts",
+      cwd: path.join(__dirname, "../api"),
+      port: 3001,
+      // En CI no hay nada que reutilizar, y reutilizar seria peor: un servidor ya
+      // levantado apunta a OTRA base, y la verificacion mediria la equivocada.
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        PORT: "3001",
+        NODE_ENV: "development",
+        AUTH0_DOMAIN: "http://127.0.0.1:9090",
+        AUTH0_CLIENT_ID: "vt-local-dev",
+        AUTH0_CLIENT_SECRET: "vt-local-dev-secret",
+        OIDC_REDIRECT_URI: "http://localhost:3001/api/v1/auth/callback",
+        AI_PROVIDER: "mock",
+        /*
+         * El límite de peticiones, subido para la suite — VT-INT-API-002.
+         *
+         * Por el mismo motivo que en `apps/api/vitest.config.ts`: el valor de
+         * producto son 300 por minuto y por identidad, pensado para personas, y
+         * un navegador automatizado recorriendo 156 casos con UNA identidad es
+         * un cliente automático, no una persona. Sin esto la suite empieza a
+         * recibir 429 a mitad de camino y el fallo parece del producto.
+         *
+         * El control se prueba con sus valores de producto, y por los dos
+         * lados, en `apps/api/src/limite-de-peticiones-http.test.ts`.
+         */
+        VT_LIMITE_PETICIONES_POR_MINUTO: "1000000",
+        VT_LIMITE_AUTH_POR_MINUTO: "1000000",
+      },
+    },
+    {
+      command: "npx next dev -p 3000",
+      cwd: __dirname,
+      port: 3000,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      /**
+       * Sin `API_ORIGIN` no hay reescritura de `/api/v1` y el front pide a su
+       * propio origen, donde no hay nadie: cada pantalla sale vacía y parece un
+       * problema de datos. La cookie es `SameSite=Lax`, así que llamar al 3001
+       * desde el 3000 tampoco vale —no viajaría—.
+       */
+      env: { ...process.env, API_ORIGIN: "http://localhost:3001" },
+    },
+  ],
 });

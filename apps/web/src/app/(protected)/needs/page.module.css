@@ -39,10 +39,3 @@
   font-weight: 700;
   color: var(--vt-sem-text-primary);
 }
-
-.subtitle {
-  margin: var(--vt-space-sm) 0 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--vt-sem-text-secondary);
-}
