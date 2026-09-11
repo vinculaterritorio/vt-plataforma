@@ -1,9 +1,9 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-09 noche",
-  "modulo_en_curso": "#46 H-004",
-  "fase_actual": "Componentes Tanda 1 — Checkbox/Radio DoD 7/7",
-  "estado_fase": "L-103: #45 H-003 progresó Docker 0%→36%. Criterio 'suite corriendo' parcialmente alcanzado (81/226 tests). Fallos restantes son seeding FK en session/identity, requieren auditoría de fixtures (postergar). Próximo: #46 H-004 Checkbox/Radio.",
+  "actualizado": "2026-09-11",
+  "modulo_en_curso": null,
+  "fase_actual": "L-107 integración diseno/direccion-a → dev (PR #63 abierto; sin merge)",
+  "estado_fase": "PR #63 (integration/diseno-direccion-a → dev): base = diseno/direccion-a + 2 cortes quirúrgicos (8934cc4, 47e41a0). tsc api/web 0, check-secretos OK, preview Vercel READY. Siguiente: merge PR #63 a dev (merge commit) → PR dev→main precedido por reconciliación de BD + deploy de API Railway → verificar Production Ready.",
   "prompt_rector": "gobernanza/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
     "id": "G-H010",
@@ -30,34 +30,43 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "vercel_web_plus_supabase_prod; local docker postgres + host api/web",
+  "deployment_status": "prod web Vercel team vt-5419 (Hobby) proyecto web → www.vinculaterritorio.cl, Production Branch main; API Railway vinculaterritorio-api desplegada por CLI (no conectada a git); Postgres Railway privado. Deploys con autor git no miembro del team → BLOCKED.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "dev",
+  "rama": "integration/diseno-direccion-a (PR #63 → dev)",
   "hogar_repo": "F:\\Code\\VT",
-  "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel",
+  "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Esquema local en línea de dev (11 migraciones), no en la de diseno (46).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "#23 H-02 residual: dos @Controller(admin); take default 20",
+    "PR #63 → dev abierto: suites pesadas de CI pendientes al escribir L-107",
+    "Paso 2 (dev → main) exige antes: pg_dump + reconciliación de BD (86fa2e1) + deploy de API por CLI; si no, www queda con UI nueva contra API/BD viejas",
+    "Merge con «Create a merge commit» desde vinculaterritorio (Hobby bloquea commits de autores fuera del team)",
+    "PR #62 (diseno/direccion-a → main) superado por #63 si el dueño lo acepta; cerrarlo es decisión del dueño",
+    "Deuda previa: .env.example raíz y apps/api; dev.sh/db-local.sh/e2e arnes-listo esperan apps/api/.env; env.ts loadEnvFile relativo al cwd",
+    "lucide-react retirado de apps/web (0 imports); P-20 sigue abierta",
+    "CLAUDE.md trae sección histórica «Estado del árbol a 08-09-2026» con rama integracion/main-a-la-raiz ya obsoleta",
+    "Resguardo local sin push: wip/L104-L106-auditoria-membresias (37247c8)",
     "#20 C-04 = P-11 (workflows ≠ branch protection; no cerrar)",
     "#25 H-04 privilegios migrador PG",
     "#26 H-05 PII/CORS/small-N",
     "#27 H-06 artefactos y docs de estado",
-    "E2E-F1: UI Google → /needs/new no clicada con MCP",
+    "MCP: claude-design 403; vercel MCP en C4All (usar CLI/API vt-5419); 21st en scope local (rotar key expuesta en chat)",
     "Project board: falta scope gh auth -s project para marcar Done"
   ],
   "bloqueos": [
     "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",
     "P-11/P-12: plan GitHub + CI",
     "P-20: ratificación Lucide",
-    "P-25 residual: host PostgreSQL productivo (Vercel+Supabase ya existe; no se inventa otro host)",
+    "P-25 residual: host PostgreSQL productivo",
     "P-05: visibilidad Secretaría Técnica / X-01",
     "P-26: GORE/CORFO/SERCOTEC como org",
     "P-27: Gemini pago / Vertex para datos reales",
+    "P-03: firma de métricas M-03..M-08",
+    "P-16: umbrales small-N",
     "H-2: rotar secret Google en Cloud Console"
   ],
   "decisiones_humanas_pendientes": [
-    "P-01..P-12, P-14 residual, P-16..P-27 (P-13 y P-15 sustantivo cerrados); H-2 rotación secret Google"
+    "P-01..P-12, P-14 residual, P-16..P-27 (P-13 y P-15 sustantivo cerrados); H-2 rotación secret Google; aprobar reconciliación de BD de producción antes de dev→main"
   ],
   "invariantes": {
     "definicion_solo_lectura": true,
