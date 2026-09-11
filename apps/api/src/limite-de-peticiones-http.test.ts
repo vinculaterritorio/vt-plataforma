@@ -53,15 +53,33 @@ describe("VT-INT-API-002 · límite de peticiones", () => {
   const ventanaActual = () =>
     Math.floor(Date.now() / (VENTANA_SEGUNDOS * 1000)) * VENTANA_SEGUNDOS;
 
-  /** Deja el contador de la identidad en `golpes` dentro de la ventana viva. */
+  /**
+   * Deja el contador de la identidad en `golpes` — en la ventana viva Y EN LA
+   * SIGUIENTE.
+   *
+   * Sembrar sólo la actual es una carrera contra el reloj que se pierde de vez
+   * en cuando: la ventana es un cubo fijo (`floor(ahora / ventana)`), y si el
+   * borde se cruza entre esta siembra y la petición, el middleware cuenta la
+   * ventana NUEVA, no encuentra nada, y responde 200 donde la prueba espera
+   * 429. Pasó en Actions el 10-09-2026 con el código intacto: «expected 200 to
+   * be 429». La cabecera de este archivo ya avisaba del «caballo entre dos
+   * ventanas» y confiaba en que los números lo evitaran; no basta.
+   *
+   * Sembrar las dos no debilita nada: lo que se afirma es «con el cupo agotado
+   * responde 429», y así el cupo está agotado caiga donde caiga la petición.
+   * El lado que debe pasar —cupo libre— vive en otra prueba y no toca esto.
+   */
   const sembrarContador = async (golpes: number) => {
-    await migrador.query(
-      `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
-       VALUES ('api', $1, to_timestamp($2), $3)
-       ON CONFLICT ON CONSTRAINT rate_limit_counter_pk
-       DO UPDATE SET hits = EXCLUDED.hits`,
-      [MARIA_VT_IDENTITY, ventanaActual(), golpes],
-    );
+    const inicio = ventanaActual();
+    for (const ventana of [inicio, inicio + VENTANA_SEGUNDOS]) {
+      await migrador.query(
+        `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
+         VALUES ('api', $1, to_timestamp($2), $3)
+         ON CONFLICT ON CONSTRAINT rate_limit_counter_pk
+         DO UPDATE SET hits = EXCLUDED.hits`,
+        [MARIA_VT_IDENTITY, ventana, golpes],
+      );
+    }
   };
 
   const limpiar = () =>

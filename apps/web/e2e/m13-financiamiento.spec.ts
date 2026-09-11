@@ -279,7 +279,11 @@ test.describe('M13 — cómo se llega y qué se ve', () => {
     const nombre = `${PREFIJO} Fuente ${Date.now()}`;
     await page.getByRole('button', { name: /Añadir fuente/i }).click();
     await page.getByLabel(/Nombre de la fuente/i).fill(nombre);
-    await page.getByLabel(/Página oficial/i).fill('https://www.sercotec.cl/');
+    const pagina = page.getByLabel(/Página oficial/i);
+    await pagina.fill('https://www.sercotec.cl/');
+    // Misma carrera que en la pre-evaluación: `fill` y `click` sin esperar a
+    // que el valor esté en el campo envía el formulario a medio llenar.
+    await expect(pagina).toHaveValue('https://www.sercotec.cl/');
     await page.getByRole('button', { name: /^Añadir fuente$/i }).click();
 
     await expect(page.getByRole('status')).toContainText(/Fuente dada de alta/i, {
@@ -524,7 +528,9 @@ test.describe('M13 — la sección dejó de ser de sólo lectura (RF-008, RF-010
 
     await enPreparacion.getByRole('button', { name: /Registrar entrega/i }).click();
     await enPreparacion.getByLabel(/Fecha en que se presentó/i).fill('2026-09-02');
-    await enPreparacion.getByLabel(/Folio/i).fill('FOLIO-AGENTE-M13-2');
+    const folio = enPreparacion.getByLabel(/Folio/i);
+    await folio.fill('FOLIO-AGENTE-M13-2');
+    await expect(folio).toHaveValue('FOLIO-AGENTE-M13-2');
     await enPreparacion.getByRole('button', { name: /^Registrar entrega$/i }).click();
 
     // La fecha que se ve es la que se escribió: sin desplazamiento de un día.
@@ -647,7 +653,9 @@ test.describe('M13 — RF-009: la checklist de una postulación', () => {
     await expect(fila).toContainText(/todavía no tiene checklist/i);
 
     await fila.getByRole('button', { name: /Añadir ítem/i }).click();
-    await fila.getByLabel(/Qué hace falta/i).fill('Carta de compromiso');
+    const queFalta = fila.getByLabel(/Qué hace falta/i);
+    await queFalta.fill('Carta de compromiso');
+    await expect(queFalta).toHaveValue('Carta de compromiso');
     await fila.getByRole('button', { name: /^Añadir a la checklist$/ }).click();
 
     const resumen = fila.getByTestId('checklist-resumen');
@@ -783,7 +791,14 @@ test.describe('M13 — RF-005: registrar una pre-evaluación desde la pantalla',
     // `exact` obligatorio: «Estado del criterio 1» y «Nota del criterio 1»
     // contienen la subcadena «criterio 1», y sin él el localizador resuelve a
     // tres elementos.
-    await formulario.getByLabel('Criterio 1', { exact: true }).fill('Tamano de empresa');
+    const criterio = formulario.getByLabel('Criterio 1', { exact: true });
+    await criterio.fill('Tamano de empresa');
+    // Se espera a que el valor ESTÉ en el campo antes de enviar. `fill` seguido
+    // de `click` es una carrera con el estado de React: si el click gana, el
+    // criterio viaja vacío y la estimación nace sin él. Pasó en Actions el
+    // 10-09-2026 —«un criterio que nadie comprobó salió como cumplido» falló
+    // con el código intacto—, y aquí nunca, porque esta máquina es más rápida.
+    await expect(criterio).toHaveValue('Tamano de empresa');
     await boton.click();
 
     const nueva = page.getByTestId(/^pre-/).filter({ hasText: fundamento }).first();
