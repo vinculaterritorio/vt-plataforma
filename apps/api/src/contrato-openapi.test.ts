@@ -154,8 +154,24 @@ import { AppModule } from "./app.module";
  *         el router tiene una ruta más que el contrato no declara, y este número
  *         sube. No es un fallo del trinquete: es el trinquete diciendo que la
  *         puerta de acuñación está abierta en este entorno.
+ *
+ *         10-09-2026 · 118 -> 120. Dos rutas nuevas que el contrato tampoco
+ *         declara, y por qué se suben en vez de declararse:
+ *
+ *           · GET   /organizations/:id        — la ficha de una organización
+ *           · PATCH /admin/organizations/:id  — editarla
+ *
+ *         El contrato de VS-01 está CONGELADO, así que una ruta nueva sube este
+ *         número en lugar de aparecer en el papel. Las dos existen por lo mismo:
+ *         la pantalla de ficha resolvía el nombre buscándolo dentro del LISTADO,
+ *         que corta en 50 y no lo decía, y a partir de la organización 51
+ *         mostraba un rótulo genérico como si fuera el nombre.
+ *
+ *         EL NÚMERO ESTÁ MEDIDO: el mensaje de fallo dijo 120 y aquí va 120. No
+ *         se escribió 120 porque «118 más dos» — el trinquete se comprueba con
+ *         IGUALDAD justo para que nadie deje holgura donde entre la siguiente.
  */
-const DISTANCIA_MAXIMA = 118;
+const DISTANCIA_MAXIMA = 120;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

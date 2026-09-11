@@ -20,6 +20,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  Patch,
 } from "@nestjs/common";
 import { Request } from "express";
 import { SessionService, withTx } from "@vt/auth";
@@ -31,6 +32,8 @@ import {
   claimPlatformAdmin,
   countPlatformAdmins,
   createOrganization,
+  updateOrganization,
+  type FichaOrganizacion,
   isOrgKind,
   isPlatformAdmin,
   listOrganizations,
@@ -164,6 +167,113 @@ export class PlatformAdminController {
         subjectType: "organization",
         subjectId: org.organizationId,
         detail: { organizationId: org.organizationId, kind },
+      });
+      return {
+        organizationId: org.organizationId,
+        organizationName: org.legalName,
+        kind: org.kind,
+      };
+    });
+  }
+
+  /**
+   * Edición de la ficha (10-09-2026). Vive AQUÍ y no en `/organizations` porque
+   * aquí ya vivía el alta: escribir organizaciones es de `platform.admin`, y
+   * repartir la escritura en dos sitios con dos permisos distintos es como se
+   * acaba con una puerta que nadie revisó.
+   *
+   * Si esto tiene que abrirse al gestor de su propia organización, se abre
+   * entonces y con su criterio: ensanchar después es fácil, estrechar no.
+   *
+   * PATCH y no PUT: llegan sólo los campos que cambian. Mandar la ficha entera
+   * obligaría al cliente a leerla antes, y dos clientes a la vez se pisarían
+   * los campos que ninguno tocó.
+   */
+  @Patch("organizations/:id")
+  @RequirePolicy("platform.admin")
+  async updateOrg(
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+  ) {
+    const malo: (message: string) => never = (message: string) => {
+      throw new BadRequestException({
+        error: { code: "VT_VALIDATION_FAILED", message, correlationId: cid(req) },
+      });
+    };
+
+    /** Texto opcional: `null` borra el campo, ausente no lo toca. */
+    const texto = (clave: string, max: number): string | null | undefined => {
+      if (!(clave in body)) return undefined;
+      const crudo = body[clave];
+      if (crudo === null) return null;
+      const v = String(crudo).trim();
+      if (v.length === 0) return null;
+      if (v.length > max) malo(`El campo «${clave}» no puede pasar de ${max} caracteres.`);
+      return v;
+    };
+
+    // Se ponen SOLO las claves que llegaron. Con `exactOptionalPropertyTypes`
+    // una clave presente con valor `undefined` NO es lo mismo que ausente, y
+    // aquí la diferencia importa: ausente = no tocar, null = borrar.
+    const ficha: FichaOrganizacion = {};
+    for (const [clave, max] of [
+      ["abbreviation", 32],
+      ["region", 120],
+      ["email", 254],
+      ["website", 400],
+      ["description", 2000],
+    ] as const) {
+      const v = texto(clave, max);
+      if (v !== undefined) ficha[clave] = v;
+    }
+
+    if ("legalName" in body) {
+      const v = String(body.legalName ?? "").trim();
+      if (v.length < 2 || v.length > 200) {
+        malo("Indica el nombre legal de la organización (entre 2 y 200 caracteres).");
+      }
+      ficha.legalName = v;
+    }
+    if ("kind" in body) {
+      const v = String(body.kind ?? "").trim();
+      if (!isOrgKind(v)) {
+        malo("El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.");
+      }
+      ficha.kind = v;
+    }
+    // El correo se comprueba aquí Y en la base (organization_email_forma). Que
+    // el CHECK exista no basta: sin esto el cliente recibiría un 500 del motor
+    // en vez de una frase que explique qué escribió mal.
+    if (typeof ficha.email === "string" && !/^[^@\s]+@[^@\s]+$/.test(ficha.email)) {
+      malo("Ese correo no tiene forma de correo: falta la arroba o sobra un espacio.");
+    }
+
+    const ctx = await domainCtx(req);
+    return withTx(async (tx) => {
+      const org = await updateOrganization(tx, id, ficha);
+      if (!org) {
+        throw new NotFoundException({
+          error: {
+            code: "VT_NOT_FOUND",
+            message: "Esa organización no está en el directorio.",
+            correlationId: cid(req),
+          },
+        });
+      }
+      const auditCtx = { ...ctx, organizationId: org.organizationId };
+      await registrarEvento(tx, auditCtx, {
+        eventType: "OrganizationUpdated",
+        subjectType: "organization",
+        subjectId: org.organizationId,
+        // `rowCount` es cuántos campos se tocaron. La bitácora no admite texto
+        // libre (CLAVES_DE_DETALLE), así que NO se guardan los valores: para
+        // eso está el estado, no el registro.
+        detail: {
+          organizationId: org.organizationId,
+          kind: org.kind,
+          rowCount: Object.values(ficha).filter((v) => v !== undefined).length,
+        },
       });
       return {
         organizationId: org.organizationId,

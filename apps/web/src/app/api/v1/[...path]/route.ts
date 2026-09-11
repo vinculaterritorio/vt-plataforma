@@ -89,6 +89,15 @@ async function proxy(
     'cache-control',
     'www-authenticate',
     'location',
+    // Las de paginación van aquí o el aviso de corte no llega NUNCA al
+    // navegador. El API las emite desde el 06-09 —`GET /needs`— y este proxy
+    // las tiraba en silencio: la pantalla recibía cien filas sin ninguna forma
+    // de saber si eran todas, que es exactamente el defecto que esas cabeceras
+    // existen para evitar. Un proxy que filtra metadatos de transporte convierte
+    // una lista cortada en una lista completa a ojos de quien la lee.
+    'x-total-count',
+    'x-limit',
+    'x-offset',
   ];
   for (const name of pass) {
     const value = upstream.headers.get(name);

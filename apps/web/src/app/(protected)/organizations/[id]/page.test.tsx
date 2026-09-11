@@ -22,14 +22,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import OrganizationDetailPage from './page';
-import { listOrganizationDirectory } from '@/services/organizations';
+import { obtenerOrganizacion } from '@/services/organizations';
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'org-42' }),
 }));
 
 vi.mock('@/services/organizations', () => ({
-  listOrganizationDirectory: vi.fn(),
+  obtenerOrganizacion: vi.fn(),
 }));
 
 vi.mock('@/components/SubjectFundingPrescreens', () => ({
@@ -42,13 +42,28 @@ vi.mock('@/components/SubjectFundingPrescreens', () => ({
   }) => <div data-testid="m13-sujeto" data-tipo={subjectType} data-id={subjectId} />,
 }));
 
-const directorio = vi.mocked(listOrganizationDirectory);
+const ficha = vi.mocked(obtenerOrganizacion);
+
+/** Una ficha completa; los campos vacíos van `null`, no ausentes. */
+const comoFicha = (id: string, legalName: string) => ({
+  id,
+  legalName,
+  kind: 'empresa',
+  abbreviation: null,
+  region: null,
+  email: null,
+  website: null,
+  description: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+});
 
 beforeEach(() => {
-  directorio.mockReset().mockResolvedValue([
-    { id: 'org-42', legalName: 'Agrícola Las Vegas Ltda.' },
-    { id: 'org-7', legalName: 'Universidad del Biobío' },
-  ]);
+  // Se pide ESTA organización, no el directorio entero. Antes la pantalla
+  // llamaba al listado y buscaba el id dentro: el listado corta en 50 y a
+  // partir de la 51 la ficha enseñaba un rótulo genérico como si fuera el
+  // nombre. Eso ya no puede pasar, y estas pruebas lo fijan.
+  ficha.mockReset().mockResolvedValue(comoFicha('org-42', 'Agrícola Las Vegas Ltda.'));
 });
 
 describe('Ficha de organización — RF-005 de M13', () => {
@@ -60,23 +75,24 @@ describe('Ficha de organización — RF-005 de M13', () => {
     expect(seccion.getAttribute('data-tipo')).not.toBe('project');
   });
 
-  it('enseña el nombre legal cuando el directorio lo trae', async () => {
+  it('enseña el nombre legal que devuelve su ficha', async () => {
     render(<OrganizationDetailPage />);
     expect(
       await screen.findByRole('heading', { name: /Agrícola Las Vegas Ltda\./ }),
     ).toBeDefined();
   });
 
-  it('sin nombre en el directorio la pre-evaluación sigue estando', async () => {
-    // El corte de 50 del directorio no puede esconder el requisito.
-    directorio.mockResolvedValue([{ id: 'org-7', legalName: 'Universidad del Biobío' }]);
+  it('si la ficha no existe (404) la pre-evaluación sigue estando', async () => {
+    // Que no se sepa el nombre no puede esconder el requisito. Y ahora es un
+    // 404 de verdad, no «no estaba en las primeras 50».
+    ficha.mockRejectedValue(new Error('404'));
     render(<OrganizationDetailPage />);
     await waitFor(() => expect(screen.getByTestId('m13-sujeto')).toBeDefined());
     expect(screen.getByTestId('m13-sujeto').getAttribute('data-id')).toBe('org-42');
   });
 
-  it('si el directorio falla la pre-evaluación sigue estando', async () => {
-    directorio.mockRejectedValue(new Error('500'));
+  it('si la ficha falla la pre-evaluación sigue estando', async () => {
+    ficha.mockRejectedValue(new Error('500'));
     render(<OrganizationDetailPage />);
     await waitFor(() => expect(screen.getByTestId('m13-sujeto')).toBeDefined());
   });

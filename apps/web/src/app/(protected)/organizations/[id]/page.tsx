@@ -33,20 +33,27 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { listOrganizationDirectory } from '@/services/organizations';
+import { obtenerOrganizacion, type OrganizationFicha } from '@/services/organizations';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import styles from '../../needs/[id]/page.module.css';
 
 export default function OrganizationDetailPage() {
   const params = useParams() as { id: string };
-  const [nombre, setNombre] = useState<string | null>(null);
+  const [ficha, setFicha] = useState<OrganizationFicha | null>(null);
 
   useEffect(() => {
-    // Que falle no debe impedir pre-evaluar: es información de apoyo.
-    void listOrganizationDirectory()
-      .then((filas) => setNombre(filas.find((o) => o.id === params.id)?.legalName ?? null))
-      .catch(() => setNombre(null));
+    // Se pide ESTA organización, no el listado entero. Antes se llamaba al
+    // directorio y se buscaba el id dentro, y ese listado corta: a partir de la
+    // número 51 la ficha mostraba el rótulo genérico como si fuera el nombre.
+    //
+    // Que falle no debe impedir pre-evaluar —es información de apoyo—, pero
+    // tampoco puede disfrazarse: si no se sabe el nombre, la pantalla lo dice.
+    void obtenerOrganizacion(params.id)
+      .then(setFicha)
+      .catch(() => setFicha(null));
   }, [params.id]);
+
+  const nombre = ficha?.legalName ?? null;
 
   return (
     <div className={styles.page}>

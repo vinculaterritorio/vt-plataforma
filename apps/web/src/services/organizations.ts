@@ -1,10 +1,18 @@
 /**
  * Directorio de organizaciones — lo que RF-003 necesita para ser usable.
  *
- * El otro listado, `/admin/organizations` en platform.ts, exige `platform.admin`
- * y trae la ficha completa. Éste sólo trae id y nombre, y lo puede llamar
- * cualquiera con contexto activo: sirve para elegir una contraparte, no para
- * inspeccionar el ecosistema.
+ * El otro listado, `/admin/organizations` en platform.ts, exige `platform.admin`.
+ * Éste lo puede llamar cualquiera con contexto activo: sirve para elegir una
+ * contraparte y para ver la ficha de una.
+ *
+ * PEDIR UNA NO ES BUSCARLA EN EL LISTADO (10-09-2026)
+ * ---------------------------------------------------
+ * La ficha `/organizations/[id]` resolvía su nombre llamando al LISTADO y
+ * buscando el id dentro. Ese listado tenía tope y no decía cuál, así que a
+ * partir de la organización 51 la ficha mostraba «Organización del ecosistema»
+ * en vez del nombre —sin error y sin aviso—. Para pedir una está
+ * `obtenerOrganizacion`, que responde 404 si no existe: «no existe» y «existe y
+ * no sé su nombre» son cosas distintas.
  */
 
 import { apiClient } from "./api";
@@ -14,7 +22,53 @@ export interface OrganizationOption {
   legalName: string;
 }
 
+/** La ficha completa. Lo opcional viene `null` cuando nadie lo llenó. */
+export interface OrganizationFicha extends OrganizationOption {
+  kind: string;
+  abbreviation: string | null;
+  region: string | null;
+  email: string | null;
+  website: string | null;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Lo devuelto y CUÁNTAS hay. `total` es `null` cuando la cabecera no llega, y
+ * null NO es cero: significa «no sé», y quien lo pinta no debe afirmar un
+ * número que no tiene.
+ */
+export interface Directorio {
+  filas: OrganizationOption[];
+  total: number | null;
+}
+
+/** Para selectores: sólo id y nombre, sin preguntar cuántas hay. */
 export function listOrganizationDirectory(q?: string): Promise<OrganizationOption[]> {
   const cola = q ? `?q=${encodeURIComponent(q)}` : "";
   return apiClient.get<OrganizationOption[]>(`/organizations${cola}`);
+}
+
+/** El directorio diciendo cuántas hay en total, para poder avisar del corte. */
+export async function listarDirectorio(opciones: {
+  q?: string;
+  limite?: number;
+  desplazamiento?: number;
+} = {}): Promise<Directorio> {
+  const p = new URLSearchParams();
+  if (opciones.q) p.set("q", opciones.q);
+  if (opciones.limite !== undefined) p.set("limit", String(opciones.limite));
+  if (opciones.desplazamiento !== undefined) p.set("offset", String(opciones.desplazamiento));
+  const cola = p.toString() ? `?${p.toString()}` : "";
+
+  const { datos, total } = await apiClient.getConTotal<OrganizationOption[]>(
+    `/organizations${cola}`,
+  );
+  return { filas: datos, total };
+}
+
+/** Una organización por su id. Lanza si no existe: 404 no es una ficha vacía. */
+export function obtenerOrganizacion(id: string): Promise<OrganizationFicha> {
+  return apiClient.get<OrganizationFicha>(`/organizations/${encodeURIComponent(id)}`);
 }

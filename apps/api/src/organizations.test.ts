@@ -100,4 +100,89 @@ describe("GET /organizations", () => {
     const res = await fetch(`${baseUrl}/api/v1/organizations`);
     expect(res.status).toBe(401);
   });
+
+  // ------------------------------------------------- el tope deja de ser mudo
+
+  it("dice CUANTAS hay, no solo cuantas devuelve", async () => {
+    // Sin esta cabecera, cincuenta de cincuenta y cincuenta de ochenta se leen
+    // igual. El front ya sabia leerla (`getConTotal`) y el API no la emitia.
+    const res = await pedir("/organizations?limit=1", SID);
+    expect(res.status).toBe(200);
+    const filas = (await res.json()) as unknown[];
+    expect(filas.length).toBe(1);
+
+    const total = Number(res.headers.get("X-Total-Count"));
+    expect(Number.isFinite(total)).toBe(true);
+    // El lado que da valor al control: hay MAS de las devueltas, y se dice.
+    expect(total).toBeGreaterThan(filas.length);
+    expect(res.headers.get("X-Limit")).toBe("1");
+    expect(res.headers.get("X-Offset")).toBe("0");
+  });
+
+  it("el total cuenta con el MISMO filtro, no el total de la tabla", async () => {
+    // Un total que ignorase el filtro seria peor que no dar ninguno: pareceria
+    // una respuesta y diria que faltan filas que no existen.
+    const todas = Number(
+      (await pedir("/organizations?limit=1", SID)).headers.get("X-Total-Count"),
+    );
+    const res = await pedir("/organizations?q=zzzz-no-existe-zzzz", SID);
+    expect((await res.json()) as unknown[]).toEqual([]);
+    expect(Number(res.headers.get("X-Total-Count"))).toBe(0);
+    expect(todas).toBeGreaterThan(0);
+  });
+
+  it("offset pagina de verdad: la segunda pagina no repite la primera", async () => {
+    const a = (await (await pedir("/organizations?limit=1&offset=0", SID)).json()) as {
+      id: string;
+    }[];
+    const b = (await (await pedir("/organizations?limit=1&offset=1", SID)).json()) as {
+      id: string;
+    }[];
+    expect(a[0]!.id).not.toBe(b[0]!.id);
+  });
+
+  // ------------------------------------------------------ la ficha de una sola
+
+  it("la ficha de una organizacion se pide, no se busca dentro del listado", async () => {
+    const res = await pedir(`/organizations/${ORG_UNACH}`, SID);
+    expect(res.status).toBe(200);
+    const ficha = (await res.json()) as Record<string, unknown>;
+    expect(ficha.id).toBe(ORG_UNACH);
+    expect(typeof ficha.legalName).toBe("string");
+    // Los campos de ficha existen aunque esten vacios: `null` es «no se lleno»,
+    // y ausente seria «esta pantalla no lo sabe».
+    for (const clave of ["abbreviation", "region", "email", "website", "description"]) {
+      expect(clave in ficha).toBe(true);
+    }
+  });
+
+  it("un id que no existe es 404, no una ficha vacia", async () => {
+    const res = await pedir("/organizations/00000000-0000-4000-8000-999999999999", SID);
+    expect(res.status).toBe(404);
+  });
+
+  it("un id que no es uuid es 404 y no un 500 del motor", async () => {
+    // Sin la comprobacion previa, `$1::uuid` revienta con 22P02 y el cliente ve
+    // «error interno» cuando lo que pasa es que pidio algo que no existe.
+    const res = await pedir("/organizations/no-soy-un-uuid", SID);
+    expect(res.status).toBe(404);
+  });
+
+  it("sin contexto activo no se ve el directorio ni la ficha", async () => {
+    expect((await pedir("/organizations", SID_SIN_CONTEXTO)).status).not.toBe(200);
+    expect((await pedir(`/organizations/${ORG_UNACH}`, SID_SIN_CONTEXTO)).status).not.toBe(200);
+  });
+
+  // ------------------------------------------------------------ quien escribe
+
+  it("editar la ficha NO es de cualquiera con contexto", async () => {
+    // Maria es gestora institucional, no administradora de plataforma. El lado
+    // que debe fallar, y sin el los demas no prueban nada.
+    const res = await fetch(`${baseUrl}/api/v1/admin/organizations/${ORG_UNACH}`, {
+      method: "PATCH",
+      headers: { cookie: `vt_sid=${SID}`, "content-type": "application/json" },
+      body: JSON.stringify({ region: "Nuble" }),
+    });
+    expect(res.status).toBe(403);
+  });
 });

@@ -132,6 +132,12 @@ async function bootstrap() {
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    // Sin `exposedHeaders` el navegador NO deja a JavaScript leer estas
+    // cabeceras en una respuesta de otro origen: existen, viajan, y `fetch` las
+    // devuelve vacías. Es el segundo sitio donde se traga el aviso de lista
+    // cortada —el primero era el proxy del front, que las filtraba—, y el
+    // resultado era el mismo: cien filas de ciento tres se leen como todas.
+    exposedHeaders: ['X-Total-Count', 'X-Limit', 'X-Offset'],
   });
 
   // Prefix global para todos los endpoints

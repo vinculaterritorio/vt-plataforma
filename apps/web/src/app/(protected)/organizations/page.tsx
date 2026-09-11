@@ -24,7 +24,7 @@ import { ListaCortada } from '@/components/ListaCortada';
 import Link from 'next/link';
 import { Button, Input } from '@vt/ui';
 import {
-  listOrganizationDirectory,
+  listarDirectorio,
   type OrganizationOption,
 } from '@/services/organizations';
 import styles from '../needs/page.module.css';
@@ -40,6 +40,8 @@ const TOPE_DEL_API = 50;
 
 export default function OrganizationsDirectoryPage() {
   const [filas, setFilas] = useState<OrganizationOption[]>([]);
+  // `null` = no consta. No es cero, y no se pinta como si lo fuera.
+  const [total, setTotal] = useState<number | null>(null);
   const [texto, setTexto] = useState('');
   const [consulta, setConsulta] = useState('');
   const [loading, setLoading] = useState(true);
@@ -49,7 +51,11 @@ export default function OrganizationsDirectoryPage() {
     (async () => {
       try {
         setLoading(true);
-        setFilas(await listOrganizationDirectory(consulta || undefined));
+        const d = await listarDirectorio(
+          consulta ? { q: consulta, limite: TOPE_DEL_API } : { limite: TOPE_DEL_API },
+        );
+        setFilas(d.filas);
+        setTotal(d.total);
         setError(null);
       } catch (err) {
         setError(
@@ -117,7 +123,7 @@ export default function OrganizationsDirectoryPage() {
               único que puede hacer quien no encuentra su organización. */}
           <ListaCortada
             mostradas={filas.length}
-            total={null}
+            total={total}
             tope={TOPE_DEL_API}
             sugerencia="Si la que buscas no está, búscala por nombre."
           />

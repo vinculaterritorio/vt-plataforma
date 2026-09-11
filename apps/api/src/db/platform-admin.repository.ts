@@ -137,6 +137,82 @@ export async function createOrganization(
   };
 }
 
+/** Los campos de la ficha que se pueden editar. `undefined` = no se toca. */
+export interface FichaOrganizacion {
+  legalName?: string;
+  kind?: OrgKind;
+  abbreviation?: string | null;
+  region?: string | null;
+  email?: string | null;
+  website?: string | null;
+  description?: string | null;
+}
+
+/**
+ * Actualiza la ficha. Devuelve `null` si esa organización no existe, para que
+ * quien llama responda 404 en vez de inventarse un éxito sobre cero filas.
+ *
+ * El SET se construye con las claves PERMITIDAS, nunca con las que llegan del
+ * cliente: una lista blanca y no una lista negra. Los valores siempre van como
+ * parámetros. `updated_at` lo pone el servidor, no el cliente.
+ */
+export async function updateOrganization(
+  tx: Tx,
+  organizationId: string,
+  ficha: FichaOrganizacion,
+): Promise<{ organizationId: string; legalName: string; kind: string } | null> {
+  if (!isUuid(organizationId)) return null;
+
+  const COLUMNAS: Record<keyof FichaOrganizacion, string> = {
+    legalName: "legal_name",
+    kind: "kind",
+    abbreviation: "abbreviation",
+    region: "region",
+    email: "email",
+    website: "website",
+    description: "description",
+  };
+
+  const asignaciones: string[] = [];
+  const valores: unknown[] = [];
+  for (const clave of Object.keys(COLUMNAS) as (keyof FichaOrganizacion)[]) {
+    const valor = ficha[clave];
+    if (valor === undefined) continue;
+    valores.push(valor);
+    asignaciones.push(`${COLUMNAS[clave]} = $${valores.length}`);
+  }
+
+  // Sin nada que cambiar no se escribe: un UPDATE vacío tocaría `updated_at` y
+  // dejaría en la bitácora un cambio que no ocurrió.
+  if (asignaciones.length === 0) {
+    const res = await tx.query(
+      `SELECT id, legal_name, kind FROM organization WHERE id = $1`,
+      [organizationId],
+    );
+    const r = (Array.isArray(res) ? res : [])[0] as
+      | { id: string; legal_name: string; kind: string }
+      | undefined;
+    return r
+      ? { organizationId: String(r.id), legalName: String(r.legal_name), kind: String(r.kind) }
+      : null;
+  }
+
+  valores.push(organizationId);
+  const res = await tx.query(
+    `UPDATE organization
+        SET ${asignaciones.join(", ")}, updated_at = NOW()
+      WHERE id = $${valores.length}
+      RETURNING id, legal_name, kind`,
+    valores,
+  );
+  const r = (Array.isArray(res) ? res : [])[0] as
+    | { id: string; legal_name: string; kind: string }
+    | undefined;
+  return r
+    ? { organizationId: String(r.id), legalName: String(r.legal_name), kind: String(r.kind) }
+    : null;
+}
+
 export async function organizationExists(tx: Tx, organizationId: string): Promise<boolean> {
   if (!isUuid(organizationId)) return false;
   const res = await tx.query(`SELECT 1 FROM organization WHERE id = $1`, [organizationId]);

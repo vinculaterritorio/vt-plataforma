@@ -14,21 +14,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import OrganizationsDirectoryPage from './page';
-import { listOrganizationDirectory } from '@/services/organizations';
+import { listarDirectorio } from '@/services/organizations';
 
 vi.mock('@/services/organizations', () => ({
-  listOrganizationDirectory: vi.fn(),
+  listarDirectorio: vi.fn(),
 }));
 
-const directorio = vi.mocked(listOrganizationDirectory);
+const directorio = vi.mocked(listarDirectorio);
 
 const muchas = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ id: `org-${i}`, legalName: `Organización ${i}` }));
 
 beforeEach(() => {
-  directorio.mockReset().mockResolvedValue([
-    { id: 'org-42', legalName: 'Agrícola Las Vegas Ltda.' },
-  ]);
+  // total == filas.length: por defecto están TODAS, así que no debe salir
+  // ningún aviso de corte. Un aviso que sale siempre no lo lee nadie.
+  directorio.mockReset().mockResolvedValue({
+    total: 1,
+    filas: [{ id: 'org-42', legalName: 'Agrícola Las Vegas Ltda.' }],
+  });
 });
 
 describe('Directorio de organizaciones', () => {
@@ -47,7 +50,12 @@ describe('Directorio de organizaciones', () => {
       target: { value: 'biobío' },
     });
     fireEvent.click(screen.getByRole('button', { name: /buscar/i }));
-    await waitFor(() => expect(directorio).toHaveBeenCalledWith('biobío'));
+    // La firma cambió el 10-09-2026: ahora se pide también el total, para poder
+    // decir cuántas hay. Lo que esta prueba defiende no cambia — que el texto
+    // viaje al API y no se filtre aquí dentro.
+    await waitFor(() =>
+      expect(directorio).toHaveBeenCalledWith(expect.objectContaining({ q: 'biobío' })),
+    );
   });
 
   /*
@@ -58,21 +66,31 @@ describe('Directorio de organizaciones', () => {
    * y que calla cuando no—, ni la pista de buscar por nombre, que aquí no es
    * adorno: es lo único que puede hacer quien no encuentra su organización.
    */
-  it('avisa del corte sólo cuando llega al tope', async () => {
-    directorio.mockResolvedValue(muchas(50));
+  it('dice CUÁNTAS hay, no sólo que la lista llegó al tope', async () => {
+    // Desde el 10-09-2026 el API manda X-Total-Count, así que el aviso puede
+    // decir el número en vez de insinuar que «puede que falten».
+    directorio.mockResolvedValue({ total: 83, filas: muchas(50) });
     render(<OrganizationsDirectoryPage />);
-    await waitFor(() => expect(screen.getByText(/se muestran las primeras 50/i)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(/se muestran 50 de 83/i)).toBeDefined());
     expect(
       screen.getByText(/búscala por nombre/i),
       'se perdió la única salida que ofrece esta pantalla',
     ).toBeDefined();
   });
 
-  it('y no avisa cuando no llega: un aviso permanente se ignora', async () => {
-    directorio.mockResolvedValue(muchas(49));
+  it('y no avisa cuando están todas: un aviso permanente se ignora', async () => {
+    directorio.mockResolvedValue({ total: 49, filas: muchas(49) });
     render(<OrganizationsDirectoryPage />);
     await screen.findByRole('link', { name: 'Organización 0' });
-    expect(screen.queryByText(/se muestran las primeras/i)).toBeNull();
+    expect(screen.queryByText(/se muestran/i)).toBeNull();
+  });
+
+  it('si el total no consta, sigue avisando al llegar al tope', async () => {
+    // `total: null` es «no sé cuántas hay» —la cabecera no llegó— y NO es cero.
+    // Callar ahí sería afirmar que están todas justo cuando no se sabe.
+    directorio.mockResolvedValue({ total: null, filas: muchas(50) });
+    render(<OrganizationsDirectoryPage />);
+    await waitFor(() => expect(screen.getByText(/se muestran las primeras 50/i)).toBeDefined());
   });
 
   it('si el API falla lo dice en vez de enseñar una lista vacía', async () => {
