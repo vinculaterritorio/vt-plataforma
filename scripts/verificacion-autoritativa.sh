@@ -111,7 +111,13 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # la 0038 y la 0039 —una unidad activa no cuelga de una desactivada, y un puesto
 # se traspasa una vez POR VEZ y no una vez en la vida— sin crear tablas nuevas.
 # Un trigger, un indice parcial y una columna.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-65}"
+#
+# 66 desde el 11-09-2026: `platform_admin_pendiente` (migración 0052, orden del
+# dueño: capacidad de plataforma para varias cuentas). Sin RLS y a propósito,
+# igual que `platform_admin`: se resuelve en el login, antes de cualquier
+# contexto, y no pertenece a un tenant. La escribe operación con el migrador; el
+# runtime solo la lee y marca el consumo.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-66}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0
