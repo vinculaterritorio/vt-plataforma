@@ -1,6 +1,6 @@
 # API — colecciones Postman y guía de pentest
 
-Contrato vigente: [`specs/001-vs01/contracts/openapi.yaml`](.././specs/001-vs01/contracts/openapi.yaml). Roles de membresía: [`data/roles.md`](../../data/roles.md). Estado real del HTTP: [`gobernanza/GAPS_VS01.md`](../../gobernanza/GAPS_VS01.md) (la colección no prueba que la sesión autentique).
+Contrato vigente: [`specs/001-vs01/contracts/openapi.yaml`](../../specs/001-vs01/contracts/openapi.yaml). Roles de membresía: [`data/roles.md`](../../data/roles.md). Estado real del HTTP: [`gobernanza/GAPS_VS01.md`](../../gobernanza/GAPS_VS01.md) (la colección no prueba que la sesión autentique).
 
 | Archivo | Qué es |
 |---|---|

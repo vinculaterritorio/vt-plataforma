@@ -11,7 +11,7 @@ El catálogo canónico de **roles de membresía VS-01** vive en [`data/roles.md`
 | Roles de conexión PG (`vt_app_runtime`) | [ADR-043](../../vinculaterritorio-repo/docs/adr/ADR-043-roles-base-datos.md) — no son roles de negocio |
 | Identidad canónica | [ADR-045](../../vinculaterritorio-repo/docs/adr/ADR-045-identidad-canonica.md) |
 | RLS | [ADR-042](../../vinculaterritorio-repo/docs/adr/ADR-042-rls.md) |
-| Spec contexto / chip org+rol | [`specs/001-vs01/spec.md`](.././specs/001-vs01/spec.md) S-003 |
+| Spec contexto / chip org+rol | [`specs/001-vs01/spec.md`](../../specs/001-vs01/spec.md) S-003 |
 | Deuda runtime (`admin`/`member`, cookie que no autentica) | [`gobernanza/GAPS_VS01.md`](../../gobernanza/GAPS_VS01.md) |
 
 **Contrato T-01:** no emitir `admin` ni `member`. Ver `data/roles.md` §4.

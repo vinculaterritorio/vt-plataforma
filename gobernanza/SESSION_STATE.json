@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-04 (VS-01 tests 227/227 pasan; Vercel main ▶️)",
-  "modulo_en_curso": "",
-  "fase_actual": "VS-01 entregado; Vercel activo",
-  "estado_fase": "en_deployment",
-  "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
+  "actualizado": "2026-09-09 noche",
+  "modulo_en_curso": "#46 H-004",
+  "fase_actual": "Componentes Tanda 1 — Checkbox/Radio DoD 7/7",
+  "estado_fase": "L-103: #45 H-003 progresó Docker 0%→36%. Criterio 'suite corriendo' parcialmente alcanzado (81/226 tests). Fallos restantes son seeding FK en session/identity, requieren auditoría de fixtures (postergar). Próximo: #46 H-004 Checkbox/Radio.",
+  "prompt_rector": "gobernanza/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "G-GD-1b",
+    "id": "G-H010",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-GD-1B.md (L-057)"
+    "acta": "gobernanza/gates/G-H010.md (L-089)"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -25,32 +25,32 @@
     "G-T-01: APPROVE_WITH_FINDINGS (L-053, sesión única real)",
     "G-T-02: APPROVE_WITH_FINDINGS (L-054, contratos + roles catálogo)",
     "G-T-03: APPROVE_WITH_FINDINGS (L-056, Postgres 18.1 :55432 + RLS runtime)",
-    "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)"
+    "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)",
+    "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
+    "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "vercel_main_deployed_2026-09-04",
+  "deployment_status": "vercel_web_plus_supabase_prod; local docker postgres + host api/web",
   "iteracion": 1,
   "bounded_loop_max": 3,
   "rama": "dev",
   "hogar_repo": "F:\\Code\\VT",
-  "postgres_local": "F:\\tools\\pgsql :55432 vt_dev (DEPLOY_LOCAL.md)",
+  "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "HTTP vitest 401 VT_AUTH_REQUIRED: registerFixture no inyecta sesión en esta corrida",
-    "E2E-F1: no hay MCP de navegador; Google no se clicó",
-    "axe del modal contexto y del stepper no ejecutado",
-    "PATCH desafío sin audit_event",
-    "P-05: visibilidad Secretaría Técnica / X-01",
-    "P-26: GORE/CORFO/SERCOTEC (alta manual; no seed)",
-    "P-27: proveedor/tier Gemini para datos reales",
-    "R1b-F1: universidad no ve needs de empresa (RLS; no se inventa sharing)",
-    "C-17: snapshot operacional PROPUESTA; no es M10"
+    "#23 H-02 residual: dos @Controller(admin); take default 20",
+    "#20 C-04 = P-11 (workflows ≠ branch protection; no cerrar)",
+    "#25 H-04 privilegios migrador PG",
+    "#26 H-05 PII/CORS/small-N",
+    "#27 H-06 artefactos y docs de estado",
+    "E2E-F1: UI Google → /needs/new no clicada con MCP",
+    "Project board: falta scope gh auth -s project para marcar Done"
   ],
   "bloqueos": [
     "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",
     "P-11/P-12: plan GitHub + CI",
     "P-20: ratificación Lucide",
-    "P-25 residual: host PostgreSQL productivo y vt-api en Vercel",
+    "P-25 residual: host PostgreSQL productivo (Vercel+Supabase ya existe; no se inventa otro host)",
     "P-05: visibilidad Secretaría Técnica / X-01",
     "P-26: GORE/CORFO/SERCOTEC como org",
     "P-27: Gemini pago / Vertex para datos reales",

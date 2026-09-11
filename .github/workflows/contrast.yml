@@ -1,26 +1,20 @@
-name: Contrast Check (WCAG AA)
+name: Contrast (WCAG AA)
 
 on:
-  pull_request:
-    branches: [main]
   push:
-    branches: [main]
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
 
 jobs:
   contrast:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: pnpm/action-setup@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
           cache: pnpm
-
-      - run: pnpm install
-
-      - name: Check contrast (WCAG 2.2 AA)
-        run: pnpm --dir packages/ui check:contrast
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:contrast
