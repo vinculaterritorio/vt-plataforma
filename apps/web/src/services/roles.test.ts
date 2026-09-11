@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge } from "./roles";
+import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav } from "./roles";
 
 describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   it("mapea los tres ids del catálogo", () => {
@@ -27,7 +27,24 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canManageMemberships("gestor_institucional")).toBe(true);
     expect(canManageMemberships("gestor_regional")).toBe(true);
     expect(canManageMemberships("representante_empresarial")).toBe(false);
-    expect(canManageMemberships(undefined, true)).toBe(true);
+    /*
+     * PLATAFORMA SIN NINGUN ROL DE CATALOGO: TAMPOCO.
+     *
+     * Esto fijaba `true` desde el 01-09-2026 y el servidor nunca estuvo de
+     * acuerdo. Sin rol de catalogo, `hasActiveContext` es falso en
+     * `policy.guard.ts`, y responde 403 por una de dos puertas:
+     *
+     *   · con organizacion en sesion (modo soporte) entra por la rama act-as
+     *     de la linea 243, que excluye `membership.manage` A PROPOSITO;
+     *   · sin organizacion, por VT_CONTEXT_INVALID.
+     *
+     * La anotacion del 09-09-2026 lo dejo pasar argumentando que la pantalla
+     * guiaba, pero solo miro la SEGUNDA puerta. Por la primera el mensaje habla
+     * de registrar necesidades y de representante empresarial, en la pantalla de
+     * membresias. Medido el 11-09-2026.
+     */
+    expect(canManageMemberships(undefined)).toBe(false);
+    expect(canManageUnits(undefined)).toBe(false);
 
     /*
      * LA COMBINACIÓN QUE FALTABA, Y QUE COSTÓ UNA PANTALLA MENTIROSA.
@@ -43,13 +60,46 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
      * exige que `ctx.role` esté en `MEMBERSHIP_ADMIN_ROLES`. Aquí se fija esa
      * misma regla por los dos lados.
      */
-    expect(canManageMemberships("representante_empresarial", true)).toBe(false);
-    expect(canManageMemberships("gestor_institucional", true)).toBe(true);
-    expect(canManageMemberships("gestor_regional", true)).toBe(true);
+    expect(canManageMemberships("representante_empresarial")).toBe(false);
+    expect(canManageMemberships("gestor_institucional")).toBe(true);
+    expect(canManageMemberships("gestor_regional")).toBe(true);
 
     // Y `canManageUnits` delega en ésta, así que hereda la corrección: se
     // comprueba, porque «delega» es una afirmación sobre el código de hoy.
-    expect(canManageUnits("representante_empresarial", true)).toBe(false);
+    expect(canManageUnits("representante_empresarial")).toBe(false);
+  });
+
+  it("ver la entrada del menú NO es lo mismo que poder gestionar", () => {
+    /*
+     * Son dos preguntas distintas y durante meses las respondió una sola
+     * función, que es de donde salía la pantalla mentirosa.
+     *
+     * A quien administra la plataforma SIN rol en la organización activa se le
+     * ENSEÑA la entrada aunque no pueda gestionar: desde el PR #65 esa pantalla
+     * le explica el caso y le dice cómo salir —«elige un contexto con uno de
+     * esos roles»—. Si se escondiera, ese mensaje sería inalcanzable, que es
+     * exactamente el defecto que `OtroContextoLoPermite` existe para no repetir.
+     *
+     * Lo que NO se hace es enseñársela a un rol de catálogo que no administra:
+     * ése ya tiene rol, no hay nada que explicarle que no diga la propia
+     * ausencia de la entrada.
+     */
+    expect(
+      canSeeMembershipsNav(undefined, true),
+      "plataforma sin rol: se le enseña, porque la pantalla le explica",
+    ).toBe(true);
+    expect(
+      canManageMemberships(undefined),
+      "pero NO puede: el guard responde 403",
+    ).toBe(false);
+
+    expect(canSeeMembershipsNav("gestor_institucional", false)).toBe(true);
+    expect(canSeeMembershipsNav("gestor_regional", false)).toBe(true);
+    expect(
+      canSeeMembershipsNav("representante_empresarial", true),
+      "tiene rol de catálogo y no administra: no se le enseña",
+    ).toBe(false);
+    expect(canSeeMembershipsNav(undefined, false)).toBe(false);
   });
 
   it("revisar admisibilidad NO es lo mismo que editar el borrador", () => {
@@ -65,6 +115,11 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canReviewChallenge("gestor_regional")).toBe(true);
     expect(canReviewChallenge("gestor_institucional")).toBe(true);
     expect(canReviewChallenge("representante_empresarial")).toBe(false);
+
+    // Misma correccion que en `canManageMemberships`, y por el mismo motivo: el
+    // guard (policy.guard.ts:364) exige CHALLENGE_REVIEW_ROLES y no mira
+    // `platformAdmin`. Si la interfaz lo mira, promete lo que el servidor niega.
+    expect(canReviewChallenge(undefined)).toBe(false);
 
     // Y las dos diferencias con la regla que se usaba antes, escritas como
     // diferencias: es lo que se rompió.
@@ -85,9 +140,13 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
       "pero NO revisa: la pantalla le ofrecía botones que el API rechaza",
     ).toBe(false);
 
-    // Misma forma que las demás: el rol real manda sobre el de plataforma.
-    expect(canReviewChallenge("representante_empresarial", true)).toBe(false);
-    expect(canReviewChallenge(undefined, true)).toBe(true);
+    /*
+     * Aquí había dos casos más con `platformAdmin`: uno fijaba que el rol manda
+     * sobre la plataforma, y el otro —`canReviewChallenge(undefined)`—
+     * fijaba `true`, que era el defecto. Ninguno se puede escribir ya: desde el
+     * 11-09-2026 esta función no recibe `platformAdmin`, y eso lo garantiza el
+     * compilador, que es más fuerte que una aserción que alguien puede borrar.
+     */
     expect(canRegisterNeed(undefined, true)).toBe(false);
     expect(canRegisterNeed("gestor_institucional", true)).toBe(false);
     expect(canStructureNeed(undefined, true)).toBe(false);
