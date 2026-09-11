@@ -75,7 +75,7 @@ OIDC_REDIRECT_URI=https://api.yourdomain.com/api/v1/auth/callback
 # AI
 GEMINI_API_KEY=<GEMINI_KEY>
 GEMINI_MODEL=gemini-2.5-flash
-VT_AI_PROVIDER=gemini
+AI_PROVIDER=gemini
 
 # Session
 SESSION_IDLE_TTL_SECONDS=3600

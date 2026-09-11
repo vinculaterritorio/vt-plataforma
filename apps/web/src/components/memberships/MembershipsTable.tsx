@@ -11,12 +11,20 @@ import { Badge } from '@vt/ui';
 import type { AdminMembership } from '@/services/memberships';
 import styles from './MembershipsTable.module.css';
 
+/*
+ * Aquí NO hay `onRefresh`. Llegaba de origin/main declarada en la interfaz y
+ * pasada desde la página (`onRefresh={loadMemberships}`), pero este componente
+ * no la llamaba ni una vez: un cable conectado por un solo extremo.
+ *
+ * No se rescata porque no falta: `handleConfirmRevoke` de la página ya hace
+ * `await loadMemberships()` después de revocar. Llamarla también aquí pediría la
+ * lista dos veces por la misma acción.
+ */
 interface MembershipsTableProps {
   memberships: AdminMembership[];
   loading?: boolean;
   onRevoke: (id: string, name: string) => void;
   onReactivate: (id: string, name: string) => void;
-  onRefresh: () => void;
 }
 
 const statusBadgeTone = (status: string): 'success' | 'warning' | 'danger' => {
@@ -76,7 +84,6 @@ export function MembershipsTable({
   loading = false,
   onRevoke,
   onReactivate,
-  onRefresh,
 }: MembershipsTableProps) {
   const [revoking, setRevoking] = useState<string | null>(null);
   const [reactivating, setReactivating] = useState<string | null>(null);

@@ -1,3 +1,9 @@
+> **Este documento es del 04-09-2026 y no se ha actualizado desde entonces.**
+> El estado vigente está en [`gobernanza/ESTADO_MEDIDO_2026-09-05.md`](gobernanza/ESTADO_MEDIDO_2026-09-05.md),
+> cuya primera página resume dónde estamos y qué falta. Lo de aquí abajo se
+> conserva como registro de lo que se sabía ese día; varias de sus afirmaciones
+> las corrigió después la verificación desde una base vacía.
+
 # QA Metrics - VinculaTerritorio Deploy 2026-09-04
 
 ## Timeline y Acciones

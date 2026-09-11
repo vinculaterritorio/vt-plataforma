@@ -92,11 +92,33 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
       ),
     )[0];
 
+    // `pares` sale de la MISMA consulta que la mediana a propósito. Antes M-06
+    // declaraba como nCelda la cohorte de M-05 —necesidades creadas en la
+    // ventana y convertidas dentro de ella—, que no es la población de esta
+    // mediana: aquí entran los desafíos del mes con `need_id`, venga la
+    // necesidad de cuando venga. Una necesidad de agosto convertida en
+    // septiembre daba mediana 21 días y nCelda 0, y la pantalla escribe «Sin
+    // pares en el mes» cuando nCelda es 0: tapaba una cifra real. Y nCelda es lo
+    // que gobierna el umbral small-N, así que equivocarlo no es cosmético.
+    // El automezclado del 07-09-2026 dejó DOS columnas `pares` en este SELECT: la
+    // del remoto —`count(*) AS pares`, pegada al SELECT— y la de HEAD, la de
+    // abajo. Se quitó la del remoto y queda la tipada a int, que es la que hace
+    // falta: sin `::int`, node-pg entrega un bigint como cadena.
+    //
+    // Y el motivo por el que se quitó NO es el que se escribió en el plan del
+    // merge («PostgreSQL falla por columna ambigua y el endpoint revienta»). Eso
+    // es falso, medido contra postgres:18-alpine: los alias repetidos en la lista
+    // de salida son legales —`SELECT count(*) AS pares, 9 AS dias, count(*)::int
+    // AS pares` devuelve 3|2|3 sin quejarse—, y node-pg construye la fila
+    // quedándose con la ÚLTIMA: `{"pares":3,"dias":9}`. O sea que el duplicado no
+    // habría reventado nada; habría sido una columna muerta y muda, que es peor de
+    // encontrar. Se quita por eso, no por un fallo que no ocurre.
     const median = rows(
       await t.query(
-        `SELECT count(*) AS pares, percentile_cont(0.5) WITHIN GROUP (
+        `SELECT percentile_cont(0.5) WITHIN GROUP (
             ORDER BY EXTRACT(EPOCH FROM (c.created_at - n.created_at)) / 86400.0
-          ) AS dias
+          ) AS dias,
+          count(*)::int AS pares
            FROM challenge c
            JOIN need n ON n.id = c.need_id
           WHERE c.need_id IS NOT NULL
@@ -127,6 +149,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
     const creadas = n(cohort?.creadas);
     const convertidas = n(cohort?.convertidas);
     const dias = median?.dias == null ? null : n(median.dias);
+    const paresMediana = n(median?.pares);
 
     const indicators: IndicatorWire[] = [
       {
@@ -169,7 +192,12 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         denominadorExplicito: "conteo",
         exclusiones: "Pares sin need_id. Umbral >90 días no firmado: mediana cruda, sin recorte.",
         fuente: "need+challenge",
-        nCelda: n(median?.pares),
+        // El merge del 07-09-2026 traía aquí `n(median?.pares)`, que calcula lo
+        // mismo pero recalculándolo en el sitio. Se queda `paresMediana`, la
+        // constante de arriba, porque es la que también usa el umbral small-N:
+        // con dos expresiones separadas, cambiar una y olvidar la otra deja el
+        // umbral juzgando una población distinta de la que se publica.
+        nCelda: paresMediana,
         predicado: "mediana en días de challenge.created_at − need.created_at (pares del mes)",
       },
       {

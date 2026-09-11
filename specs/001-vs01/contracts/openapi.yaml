@@ -54,8 +54,47 @@ paths:
     get:
       tags: [session]
       summary: Inicia el flujo OAuth2 PKCE (S-001) — redirige al proveedor OIDC
+      parameters:
+        # Restaurado el 07-09-2026: el merge borró este parámetro y su regla, y
+        # la aplicación sí lo acepta. Un contrato que calla un parámetro que se
+        # acepta es peor que no tenerlo: quien lo lea creerá que mandarlo no
+        # hace nada.
+        - name: redirect_to
+          in: query
+          required: false
+          schema: {type: string}
+          description: >-
+            A dónde volver después de entrar. Sólo se acepta una ruta que empiece
+            por "/"; cualquier otra cosa —incluida una URL absoluta a otro
+            dominio— se ignora y se usa el destino por defecto. Es lo que impide
+            que un enlace de acceso preparado por un tercero acabe llevando fuera.
       responses:
         "302": {description: Redirect al endpoint /authorize del proveedor OIDC}
+  /auth/login/google:
+    get:
+      tags: [session]
+      summary: Inicia el acceso directamente con Google
+      description: >
+        Igual que /auth/login pero con connection=google-oauth2, de modo que la persona
+        ve la pantalla de Google y no la de seleccion de metodo. La conexion no se acepta
+        por query: hay una ruta por mecanismo.
+        RESTAURADA en el merge del 07-09-2026. La rama remota la borro del contrato sin
+        CR-VT y esta congelada desde el 15-08. Hoy no la sirve nadie: el AuthController
+        registrado es modules/auth/auth.controller.ts, que no la declara, y el de
+        apps/api/src/auth/auth.controller.ts si la tiene pero no esta en app.module.ts.
+        Por eso figura en ROTURAS_CONOCIDAS (apps/api/src/contrato-openapi.test.ts:146),
+        que se pone rojo el dia que alguien la sirva, y entonces se retira la excepcion.
+        El /auth/status que si esta registrado anuncia /api/v1/auth/login a secas
+        (modules/auth/auth.controller.ts:85); el que anuncia esta ruta es el controlador
+        muerto, apps/api/src/auth/auth.controller.ts:78. Servirla es reconectar los dos.
+      parameters:
+        - name: redirect_to
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        "302": {description: Redireccion a Google a traves del tenant}
+        "503": {$ref: "#/components/responses/AuthUnavailable"}
   /auth/callback:
     get:
       tags: [session]
@@ -72,9 +111,28 @@ paths:
   /auth/logout:
     get:
       tags: [session]
-      summary: Destruye la sesión server-side y borra la cookie vt_sid
+      summary: Destruye la sesión server-side y borra la cookie vt_sid (navegación directa)
       responses:
         "302": {description: Redirect a la web app}
+    post:
+      tags: [session]
+      # Restaurado el 07-09-2026. El merge dejó sólo el GET, y el que usa el
+      # producto es el POST: apps/web/src/services/session.ts llama
+      # `apiClient.post<{ logoutUrl: string }>('/auth/logout')` y navega con lo
+      # que recibe. Sin este bloque el contrato no declaraba ni el método ni el
+      # cuerpo que el cliente consume, y no lo cazaba nada: la comprobación de
+      # `contrato-openapi.test.ts` compara RUTAS, no métodos.
+      summary: Destruye la sesión y devuelve a dónde ir (lo que usa la interfaz)
+      responses:
+        "200":
+          description: Sesión destruida; la cookie vt_sid viene borrada en Set-Cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logoutUrl]
+                properties:
+                  logoutUrl: {type: string, description: "Destino al que la interfaz debe navegar"}
   /auth/status:
     get:
       tags: [session]
@@ -320,65 +378,37 @@ paths:
   /admin/organizations:
     get:
       tags: [admin]
-      summary: "Listar organizaciones (R-3). Solo platform.admin. Paginación: skip (default 0), take (default 20, max 100)"
-      parameters:
-        - {name: skip, in: query, schema: {type: integer, minimum: 0, default: 0}}
-        - {name: take, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
-        - {name: region, in: query, schema: {type: string}, description: "Filtro opcional por región"}
+      summary: Organizaciones para act-as (solo platform.admin)
       responses:
-        "200": {description: Lista paginada de organizaciones, content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationsListResponse"}}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
+        "200": {description: Lista id + nombre + kind, content: {application/json: {schema: {type: array, items: {type: object, required: [organizationId, organizationName, kind], properties: {organizationId: {type: string, format: uuid}, organizationName: {type: string}, kind: {type: string}}}}}}}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
     post:
       tags: [admin]
-      summary: "Alta de organización (R-3). Solo platform.admin. No siembra GORE/CORFO/SERCOTEC"
+      summary: Alta de organización (R-3 residual). Solo platform.admin. No siembra GORE/CORFO/SERCOTEC
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/CreateOrganizationInput"}
+            schema:
+              type: object
+              required: [legalName, kind]
+              properties:
+                legalName: {type: string, minLength: 2, maxLength: 200}
+                kind: {type: string, enum: [universidad, empresa, estado, operador]}
       responses:
         "201":
-          description: Organización creada
-          content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationR3"}}}
-        "400": {description: "Validación fallida (nombre vacío, abreviatura inválida, tipo fuera de catálogo) — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "409": {description: "Nombre o abreviatura duplicados — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+          description: Organización creada (sin membresía inventada)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizationId, organizationName, kind]
+                properties:
+                  organizationId: {type: string, format: uuid}
+                  organizationName: {type: string}
+                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
+        "400": {description: Nombre o tipo inválido — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-  /admin/organizations/{id}:
-    get:
-      tags: [admin]
-      summary: "Obtener detalles de organización con miembros (R-3). Solo platform.admin"
-      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
-      responses:
-        "200": {description: Detalles con lista de miembros activos, content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationDetailR3"}}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-    patch:
-      tags: [admin]
-      summary: "Actualizar metadatos de organización (R-3). Solo platform.admin. Restricción: region es inmutable"
-      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: "#/components/schemas/UpdateOrganizationInput"}
-      responses:
-        "200": {description: Organización actualizada, content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationR3"}}}}
-        "400": {description: "Validación fallida — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: "Duplicado (nombre o abreviatura) — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-    delete:
-      tags: [admin]
-      summary: "Borrar organización (R-3 — no implementado en VS-01). Retorna 405 Not Implemented"
-      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
-      responses:
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "405": {description: "No implementado en VS-01. Decisión futura: soft-delete vs. hard-delete vs. prohibir si hay miembros", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /admin/organizations/{id}/actions/act-as:
     post:
       tags: [admin]
@@ -457,6 +487,9 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
 components:
   responses:
+    AuthUnavailable:
+      description: El acceso no esta habilitado en este entorno — VT_AUTH_UNAVAILABLE
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Unauthorized:
       description: Sin sesión — VT_AUTH_REQUIRED
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -474,28 +507,46 @@ components:
           properties:
             code:
               type: string
-              description: Estable, no depende del texto (B3 §31)
-              enum: [VT_AUTH_REQUIRED, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND, VT_SERVICE_UNAVAILABLE]
+              description: "Estable, no depende del texto (B3 §31). UNION de los dos enums del merge del 07-09-2026: el remoto habia recortado los seis VT_AUTH_* (UNAVAILABLE, STATE_INVALID, FAILED, LINK_PENDING, NO_MEMBERSHIP, PROVIDER_ERROR) que el BFF sigue emitiendo, y aportaba VT_SERVICE_UNAVAILABLE, que no estaba. Quitar un codigo de aqui es romper el contrato para el cliente que ya lo recibe."
+              enum: [VT_AUTH_REQUIRED, VT_AUTH_UNAVAILABLE, VT_AUTH_STATE_INVALID, VT_AUTH_FAILED, VT_AUTH_LINK_PENDING, VT_AUTH_NO_MEMBERSHIP, VT_AUTH_PROVIDER_ERROR, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND, VT_INTERNAL_ERROR, VT_SERVICE_UNAVAILABLE]
             message: {type: string, description: "Sin stack traces, SQL ni rutas internas (B3 §32)"}
             correlationId: {type: string}
             details: {type: array, items: {type: object}}
     HealthResponse:
       type: object
-      required: [status, database, uptime, version, timestamp]
-      description: Estado de la API para monitoreo (sin autenticación)
+      required: [estado, comprobaciones]
+      description: >-
+        Estado de la API para monitoreo (sin autenticación). Corregido el
+        07-09-2026: el merge trajo un esquema {status, database, uptime, version,
+        timestamp} que la aplicación NUNCA ha servido. Medido contra el proceso
+        vivo, GET /api/v1/health/ready responde
+        {"estado":"ok","comprobaciones":[{"nombre":"base-de-datos","estado":"ok","latenciaMs":24},...]}.
+        Un contrato que describe otra cosa no es documentación optimista: es una
+        alerta que se dispara o se calla por el motivo equivocado.
       properties:
-        status: {type: string, enum: [healthy, degraded, unhealthy]}
-        database: {type: string, enum: [connected, error]}
-        uptime: {type: integer, minimum: 0, description: "Segundos desde el inicio del proceso"}
-        version: {type: string, description: "Versión de la API"}
-        timestamp: {type: string, format: date-time}
-        details: {type: string, description: "Información adicional de diagnóstico (opcional)"}
+        estado:
+          type: string
+          enum: [ok, degradado, caido]
+          description: >-
+            'degradado' es 200 y 'caido' es 503. La IA degradada no impide
+            atender —VT-BPM-003, «si cae la IA se sigue guardando»—; lo que
+            impide atender es no tener base de datos.
+        comprobaciones:
+          type: array
+          items:
+            type: object
+            required: [nombre, estado, latenciaMs]
+            properties:
+              nombre: {type: string, description: "base-de-datos | asistencia-ia"}
+              estado: {type: string, enum: [ok, degradado, caido]}
+              latenciaMs: {type: integer, minimum: 0}
     Session:
       type: object
-      required: [identityId, displayName]
+      required: [identityId, displayName, platformAdmin]
       properties:
-        identityId: {type: string, description: "uuid canónico de vt_identity. TRANSICIÓN (CB2-3, G-T-03): hasta que T-10 implemente el provisioning S-002, en dev viaja el sub del IdP (no uuid); el formato uuid es exigible desde T-10"}
+        identityId: {type: string, format: uuid, description: "uuid canónico de vt_identity. El remoto habia quitado format uuid apelando a la transicion CB2-3 / G-T-03 (en dev viajaba el sub del IdP). Se restaura: sin el formato el contrato acepta cualquier cadena, que es justo lo que la transicion queria acotar, y T-10 ya paso."}
         displayName: {type: string}
+        platformAdmin: {type: boolean, description: "C-16. Capacidad de plataforma emitida por el servidor; no es membership.role"}
         activeContext:
           allOf:
             - {$ref: "#/components/schemas/ContextOption"}
@@ -510,7 +561,6 @@ components:
           type: string
           enum: [ACTIVE, REQUIRED, NO_MEMBERSHIPS]
           description: "estado de contexto calculado por servidor para UX y observabilidad"
-        platformAdmin: {type: boolean, description: "C-16. Capacidad de plataforma emitida por el servidor; no es membership.role"}
         actingOrganization:
           type: object
           nullable: true
@@ -621,56 +671,3 @@ components:
         performedByAi: {type: boolean}
         occurredAt: {type: string, format: date-time}
         detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}
-    # Schemas R-3: Alta de organizaciones
-    CreateOrganizationInput:
-      type: object
-      required: [name, kind, abbreviation, region]
-      properties:
-        name: {type: string, minLength: 2, maxLength: 255, description: "Nombre legal. Persiste en organization.legal_name y organization.name"}
-        kind: {type: string, enum: [universidad, empresa, estado, operador], description: "Tipo de organización (data/roles.md §B, DDL 0001). gore/corfo u otro → 400"}
-        abbreviation: {type: string, minLength: 2, maxLength: 4, pattern: "^[A-Z0-9]+$", description: "ID corto único. Solo mayúsculas y números"}
-        region: {type: string, minLength: 1, description: "Geografía de operación (texto que escribe la persona; no un UUID)"}
-        description: {type: string, maxLength: 1000, nullable: true, description: "Narrativa opcional"}
-    UpdateOrganizationInput:
-      type: object
-      properties:
-        name: {type: string, minLength: 1, maxLength: 255, nullable: true, description: "Nombre (opcional; si se proporciona debe ser único)"}
-        abbreviation: {type: string, minLength: 2, maxLength: 4, pattern: "^[A-Z0-9]+$", nullable: true, description: "Abreviatura (opcional; si se proporciona debe ser única)"}
-        description: {type: string, maxLength: 1000, nullable: true, description: "Descripción (opcional). Region NO se puede cambiar"}
-    OrganizationR3:
-      type: object
-      required: [id, name, kind, abbreviation, region, createdAt]
-      description: "Organización en el esquema R-3 (Alta de organizaciones)"
-      properties:
-        id: {type: string, format: uuid}
-        name: {type: string}
-        kind: {type: string, enum: [universidad, empresa, estado, operador]}
-        abbreviation: {type: string}
-        region: {type: string}
-        description: {type: string, nullable: true}
-        createdAt: {type: string, format: date-time}
-        updatedAt: {type: string, format: date-time, nullable: true}
-        membersCount: {type: integer, minimum: 0, nullable: true}
-    OrganizationMember:
-      type: object
-      required: [id, name, email, role, status, joinedAt]
-      properties:
-        id: {type: string, format: uuid, description: "membershipId"}
-        name: {type: string, description: "full_name del person"}
-        email: {type: string, format: email, description: "Del authentication_identity del proveedor OIDC; puede estar vacío"}
-        role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
-        status: {type: string, enum: [active, suspended, revoked]}
-        joinedAt: {type: string, format: date-time}
-    OrganizationDetailR3:
-      allOf:
-        - {$ref: "#/components/schemas/OrganizationR3"}
-        - type: object
-          required: [members]
-          properties:
-            members: {type: array, items: {$ref: "#/components/schemas/OrganizationMember"}, description: "Miembros activos"}
-    OrganizationsListResponse:
-      type: object
-      required: [organizations, total]
-      properties:
-        organizations: {type: array, items: {$ref: "#/components/schemas/OrganizationR3"}}
-        total: {type: integer, minimum: 0, description: "Total de organizaciones (sin paginación)"}

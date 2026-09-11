@@ -14,7 +14,7 @@ export function needStatusLabel(status: string): string {
   return NEED_STATUS_LABEL[status] ?? status;
 }
 
-const CHALLENGE_STATUS_LABEL: Record<string, string> = {
+export const CHALLENGE_STATUS_LABEL: Record<string, string> = {
   draft: "Borrador",
   submitted: "Enviado",
   admissible: "Admisible",
@@ -44,6 +44,18 @@ export function visibilityLabel(visibility: string): string {
 }
 
 const AUDIT_LABEL: Record<string, string> = {
+  // M03 · el ciclo del desafío (migración 0036). Sin estas entradas el
+  // historial enseñaría «ChallengeClosed» al lado de «Necesidad creada», que es
+  // el defecto que M13 ya pagó una vez.
+  ChallengeSubmitted: "Enviado a revisión de admisibilidad",
+  ChallengeAdmitted: "Declarado admisible",
+  ChallengeInfoRequested: "Antecedentes solicitados",
+  ChallengeRejected: "Declarado inadmisible y cerrado",
+  ChallengeSentToMatching: "Enviado a matching",
+  ChallengeClosed: "Cerrado",
+  ChallengePrioritized: "Prioridad fijada",
+  ChallengeClassified: "Clasificación añadida",
+  ChallengeUnclassified: "Clasificación retirada",
   NeedCreated: "Necesidad creada",
   NeedUpdated: "Borrador guardado",
   Created: "Creada",
@@ -60,8 +72,449 @@ const AUDIT_LABEL: Record<string, string> = {
   MembershipRoleChanged: "Rol de membresía cambiado",
   DocumentAttached: "Documento adjunto",
   OrganizationCreated: "Organización dada de alta",
+  // M05. Un test lee los eventType de project.service.ts y exige etiqueta para
+  // cada uno, asi que este bloque no se puede quedar atras en silencio.
+  ProjectCreated: "Proyecto creado",
+  ProjectStatusChanged: "Estado del proyecto cambiado",
+  ProjectClosed: "Proyecto cerrado",
+  ProjectMemberAdded: "Persona sumada al equipo",
+  ProjectOrganizationAdded: "Organización sumada al proyecto",
+  MilestoneCreated: "Hito comprometido",
+  MilestoneMet: "Hito cumplido",
+  DeliverableCreated: "Entregable definido",
+  DeliverableDelivered: "Entregable entregado",
+  RiskRegistered: "Riesgo registrado",
+  RiskStatusChanged: "Estado del riesgo cambiado",
+  // M13. Sin estas entradas `auditEventLabel` devuelve el eventType crudo y el
+  // historial de un proyecto ensena «FundingPrescreenRecorded» al lado de
+  // «Proyecto creado». El vocabulario de los dos P0 se respeta tambien aqui:
+  // una pre-evaluacion se «registra», nunca se «aprueba».
+  FundingPrescreenRecorded: "Pre-evaluación registrada (no vinculante)",
+  FundingApplicationOpened: "Postulación abierta",
+  FundingApplicationSubmitted: "Postulación presentada",
+  FundingResultRecorded: "Resultado oficial registrado",
+  FundingSourceRegistered: "Fuente de financiamiento dada de alta",
+  FundingSourceUpdated: "Fuente de financiamiento corregida",
+  FundingInstrumentRegistered: "Instrumento dado de alta",
+  FundingInstrumentUpdated: "Instrumento corregido",
+  FundingCallRegistered: "Convocatoria dada de alta",
+  FundingCallUpdated: "Convocatoria corregida",
 };
 
 export function auditEventLabel(eventType: string): string {
   return AUDIT_LABEL[eventType] ?? eventType;
+}
+
+/**
+ * Proyectos — M05. Los ocho estados son los del documento institucional §26 y
+ * los del CHECK de la migración 0012; están enumerados aquí, y no sólo en el
+ * mapa, para que un test pueda comprobar que ninguno se quedó sin traducir.
+ * Un estado sin etiqueta no falla: se cuela como id crudo en la pantalla.
+ */
+export const PROJECT_STATUSES = [
+  "revision",
+  "formulacion",
+  "aprobacion",
+  "ejecucion",
+  "observacion",
+  "suspendido",
+  "cierre",
+  "evaluacion",
+] as const;
+
+export const PROJECT_STATUS_LABEL: Record<string, string> = {
+  revision: "En revisión",
+  formulacion: "En formulación",
+  aprobacion: "En aprobación",
+  ejecucion: "En ejecución",
+  observacion: "Con observaciones",
+  suspendido: "Suspendido",
+  cierre: "Cerrado",
+  evaluacion: "En evaluación",
+};
+
+export function projectStatusLabel(status: string): string {
+  return PROJECT_STATUS_LABEL[status] ?? status;
+}
+
+const DELIVERABLE_STATUS_LABEL: Record<string, string> = {
+  pendiente: "Pendiente",
+  en_curso: "En curso",
+  entregado: "Entregado",
+  rechazado: "Rechazado",
+};
+
+export function deliverableStatusLabel(status: string): string {
+  return DELIVERABLE_STATUS_LABEL[status] ?? status;
+}
+
+/** Probabilidad e impacto comparten escala; el wire sólo cambia el género. */
+export const RISK_LEVELS = ["baja", "media", "alta"] as const;
+
+const RISK_LEVEL_LABEL: Record<string, string> = {
+  baja: "Baja",
+  media: "Media",
+  alta: "Alta",
+  bajo: "Bajo",
+  medio: "Medio",
+  alto: "Alto",
+};
+
+export function riskLevelLabel(nivel: string): string {
+  return RISK_LEVEL_LABEL[nivel] ?? nivel;
+}
+
+const RISK_STATUS_LABEL: Record<string, string> = {
+  abierto: "Abierto",
+  mitigado: "Mitigado",
+  // «Materializado» no se suaviza a «Ocurrido» ni a «Activo»: un riesgo que se
+  // cumplió tiene que leerse como tal en el informe que ve la contraparte.
+  materializado: "Materializado",
+  cerrado: "Cerrado",
+};
+
+export function riskStatusLabel(status: string): string {
+  return RISK_STATUS_LABEL[status] ?? status;
+}
+
+/** Papeles dentro del equipo (RF-004) y de las organizaciones (RF-003). */
+export const PROJECT_MEMBER_ROLES = [
+  "responsable",
+  "participante",
+  "tutor",
+  "contraparte",
+] as const;
+
+const PROJECT_MEMBER_ROLE_LABEL: Record<string, string> = {
+  responsable: "Responsable",
+  participante: "Participante",
+  tutor: "Tutor",
+  contraparte: "Contraparte",
+};
+
+export function projectMemberRoleLabel(papel: string): string {
+  return PROJECT_MEMBER_ROLE_LABEL[papel] ?? papel;
+}
+
+export const PROJECT_ORG_ROLES = [
+  "coejecutora",
+  "beneficiaria",
+  "financiadora",
+  "colaboradora",
+] as const;
+
+const PROJECT_ORG_ROLE_LABEL: Record<string, string> = {
+  coejecutora: "Co-ejecutora",
+  beneficiaria: "Beneficiaria",
+  financiadora: "Financiadora",
+  colaboradora: "Colaboradora",
+};
+
+export function projectOrgRoleLabel(papel: string): string {
+  return PROJECT_ORG_ROLE_LABEL[papel] ?? papel;
+}
+
+/** Capacidades — M02. */
+export const CAPABILITY_VALIDATION_STATUSES = [
+  "declarada",
+  "en_revision",
+  "validada",
+  "rechazada",
+] as const;
+
+const CAPABILITY_VALIDATION_LABEL: Record<string, string> = {
+  // «Declarada» y no «Pendiente»: dice quién lo afirmó, no que falte un trámite.
+  declarada: "Declarada",
+  en_revision: "En revisión",
+  validada: "Validada",
+  rechazada: "Rechazada",
+};
+
+export function capabilityValidationLabel(estado: string): string {
+  return CAPABILITY_VALIDATION_LABEL[estado] ?? estado;
+}
+
+export const CAPABILITY_SUBJECT_TYPES = ["organizacion", "unidad", "persona"] as const;
+
+const CAPABILITY_SUBJECT_LABEL: Record<string, string> = {
+  organizacion: "Organización",
+  unidad: "Unidad",
+  persona: "Persona",
+};
+
+export function capabilitySubjectLabel(tipo: string): string {
+  return CAPABILITY_SUBJECT_LABEL[tipo] ?? tipo;
+}
+
+/**
+ * Sólo dos, y la ausencia de «regional» es deliberada: hace falta saber qué
+ * organizaciones comparten región y `organization.ecosystem_id` es una columna
+ * sin tabla detrás. Ver la cabecera de la migración 0013.
+ */
+export const CAPABILITY_VISIBILITIES = ["institucional", "ecosistema"] as const;
+
+export const CAPABILITY_VISIBILITY_LABEL: Record<string, string> = {
+  institucional: "Sólo mi institución",
+  ecosistema: "Compartida con el ecosistema",
+};
+
+export function capabilityVisibilityLabel(v: string): string {
+  return CAPABILITY_VISIBILITY_LABEL[v] ?? v;
+}
+
+/** Matching — M04. */
+const MATCH_CANDIDATE_STATUS_LABEL: Record<string, string> = {
+  propuesto: "Propuesto",
+  en_shortlist: "En lista corta",
+  descartado: "Descartado",
+};
+
+export function matchCandidateStatusLabel(estado: string): string {
+  return MATCH_CANDIDATE_STATUS_LABEL[estado] ?? estado;
+}
+
+/**
+ * «Sugerido por IA» y no «Automático»: la maquina propone y una persona decide.
+ * Llamarlo automatico contradiria el requisito P0 en la propia etiqueta.
+ */
+const MATCH_ORIGIN_LABEL: Record<string, string> = {
+  manual: "Propuesto por una persona",
+  ia: "Sugerido por IA",
+};
+
+export function matchOriginLabel(origen: string): string {
+  return MATCH_ORIGIN_LABEL[origen] ?? origen;
+}
+
+const INVITATION_STATUS_LABEL: Record<string, string> = {
+  enviada: "enviada",
+  aceptada: "aceptada",
+  rechazada: "rechazada",
+  // En minuscula porque va dentro de una frase: «invitacion vencida».
+  expirada: "vencida",
+};
+
+export function invitationStatusLabel(estado: string): string {
+  return INVITATION_STATUS_LABEL[estado] ?? estado;
+}
+
+/**
+ * Convenios — M06. Incluye `vencido` y `por_comenzar`, que la base NO guarda:
+ * se calculan al responder. Etiquetarlos aqui es lo que permite que la pantalla
+ * muestre el estado efectivo en vez del almacenado.
+ */
+export const AGREEMENT_STATUS_LABEL: Record<string, string> = {
+  borrador: "Borrador",
+  por_comenzar: "Aún no empieza",
+  vigente: "Vigente",
+  vencido: "Vencido",
+  terminado: "Terminado",
+};
+
+export function agreementStatusLabel(estado: string): string {
+  return AGREEMENT_STATUS_LABEL[estado] ?? estado;
+}
+
+const AGREEMENT_KIND_LABEL: Record<string, string> = {
+  marco: "Convenio marco",
+  especifico: "Convenio específico",
+  carta_intencion: "Carta de intención",
+  memorandum: "Memorándum",
+};
+
+export function agreementKindLabel(tipo: string): string {
+  return AGREEMENT_KIND_LABEL[tipo] ?? tipo;
+}
+
+/**
+ * Financiamiento — M13. Las etiquetas de una pre-evaluacion y las de un
+ * resultado oficial son DISJUNTAS a proposito, igual que en la base: traducir
+ * «probable» a «Aprobado» porque suena mejor romperia el P0 sin tocar el
+ * servidor.
+ */
+const PRESCREEN_OUTCOME_LABEL: Record<string, string> = {
+  probable: "Probable",
+  improbable: "Improbable",
+  requiere_revision: "Requiere revisión",
+};
+
+export function prescreenOutcomeLabel(o: string): string {
+  return PRESCREEN_OUTCOME_LABEL[o] ?? o;
+}
+
+const PRESCREEN_ORIGIN_LABEL: Record<string, string> = {
+  manual: "Estimado por una persona",
+  ia: "Sugerido por IA",
+};
+
+export function prescreenOriginLabel(o: string): string {
+  return PRESCREEN_ORIGIN_LABEL[o] ?? o;
+}
+
+const CRITERION_STATUS_LABEL: Record<string, string> = {
+  cumplido: "cumplido",
+  faltante: "faltante",
+  // En minuscula porque va dentro de una enumeracion.
+  dudoso: "dudoso",
+};
+
+export function criterionStatusLabel(s: string): string {
+  return CRITERION_STATUS_LABEL[s] ?? s;
+}
+
+const OFFICIAL_RESULT_LABEL: Record<string, string> = {
+  adjudicado: "Adjudicado",
+  no_adjudicado: "No adjudicado",
+  desistido: "Desistido",
+};
+
+export function officialResultLabel(r: string): string {
+  return OFFICIAL_RESULT_LABEL[r] ?? r;
+}
+
+const APPLICATION_STATUS_LABEL: Record<string, string> = {
+  preparacion: "En preparación",
+  presentada: "Presentada",
+  cerrada: "Cerrada",
+};
+
+export function applicationStatusLabel(s: string): string {
+  return APPLICATION_STATUS_LABEL[s] ?? s;
+}
+
+/** Practicas y tesis — M07. */
+const INTERNSHIP_KIND_LABEL: Record<string, string> = {
+  practica: "Práctica",
+  tesis: "Tesis",
+  memoria: "Memoria",
+  pasantia: "Pasantía",
+};
+
+export function internshipKindLabel(k: string): string {
+  return INTERNSHIP_KIND_LABEL[k] ?? k;
+}
+
+export const INTERNSHIP_STATUS_LABEL: Record<string, string> = {
+  borrador: "Borrador",
+  publicada: "Publicada",
+  cerrada: "Cerrada",
+};
+
+export function internshipStatusLabel(s: string): string {
+  return INTERNSHIP_STATUS_LABEL[s] ?? s;
+}
+
+/**
+ * Se llama `applicationStatusM07Label` y no `applicationStatusLabel` porque ese
+ * nombre ya lo ocupa M13: una POSTULACION a financiamiento y una a una practica
+ * son cosas distintas con estados distintos, y colapsarlas en un mapa comun
+ * haria que anadir un estado a una cambiara el texto de la otra.
+ */
+const INTERNSHIP_APPLICATION_STATUS_LABEL: Record<string, string> = {
+  postulada: "Postulada",
+  seleccionada: "Seleccionada",
+  descartada: "Descartada",
+  retirada: "Retirada",
+};
+
+export function applicationStatusM07Label(s: string): string {
+  return INTERNSHIP_APPLICATION_STATUS_LABEL[s] ?? s;
+}
+
+// ----------------------------------------------------------------- M11
+// El repositorio de conocimiento. `provenanceLabel` traduce la procedencia a lo
+// que una persona reconoce: la columna dice «project», la pantalla dice
+// «proyecto», y quien lee no tiene que saber cómo está hecho por dentro.
+const KNOWLEDGE_KIND: Record<string, string> = {
+  informe: 'Informe',
+  metodologia: 'Metodología',
+  dato: 'Conjunto de datos',
+  leccion: 'Lección aprendida',
+  publicacion: 'Publicación',
+  otro: 'Otro',
+};
+
+export const KNOWLEDGE_STATUS: Record<string, string> = {
+  borrador: 'Borrador',
+  publicado: 'Publicado',
+  retirado: 'Retirado',
+};
+
+const PROVENANCE: Record<string, string> = {
+  project: 'Del proyecto',
+  challenge: 'Del desafío',
+  need: 'De la necesidad',
+  meeting: 'De la reunión',
+  externo: 'De fuera',
+};
+
+export const knowledgeKindLabel = (k: string): string => KNOWLEDGE_KIND[k] ?? k;
+export const knowledgeStatusLabel = (s: string): string => KNOWLEDGE_STATUS[s] ?? s;
+export const provenanceLabel = (s: string): string => PROVENANCE[s] ?? s;
+
+// ----------------------------------------------------------------- M08
+const GAP_SCOPE: Record<string, string> = {
+  empresa: 'Empresa',
+  sector: 'Sector',
+  territorio: 'Territorio',
+};
+
+const TRAINING_MODALITY: Record<string, string> = {
+  presencial: 'Presencial',
+  online: 'En línea',
+  mixta: 'Mixta',
+};
+
+const ENROLLMENT_STATUS: Record<string, string> = {
+  inscrita: 'Inscrita',
+  cursando: 'Cursando',
+  abandonada: 'Abandonada',
+  finalizada: 'Finalizada',
+};
+
+const TRAINING_RESULT: Record<string, string> = {
+  aprobada: 'Aprobada',
+  reprobada: 'Reprobada',
+  sin_evaluacion: 'Sin evaluación',
+};
+
+export const gapScopeLabel = (s: string): string => GAP_SCOPE[s] ?? s;
+export const trainingModalityLabel = (s: string): string => TRAINING_MODALITY[s] ?? s;
+export const enrollmentStatusLabel = (s: string): string => ENROLLMENT_STATUS[s] ?? s;
+export const trainingResultLabel = (s: string): string => TRAINING_RESULT[s] ?? s;
+
+/*
+ * Los tres que faltaban, y que el buscador global enseñaba en crudo.
+ *
+ * El vocabulario de cada uno es el del CHECK de la base, leído con psql el
+ * 09-09-2026. El nombre de la restricción va escrito para poder contrastarlo:
+ * nada compara automáticamente esta lista con `pg_constraint`, así que un
+ * estado nuevo entraría sin etiqueta. El motivo, y qué haría falta para
+ * cerrarlo, están en `etiqueta-de-busqueda.test.ts`.
+ */
+
+/** `organization_kind_check`. */
+export const ORGANIZATION_KIND_LABEL: Record<string, string> = {
+  universidad: "Universidad",
+  empresa: "Empresa",
+  estado: "Estado",
+  operador: "Operador",
+};
+
+export function organizationKindLabel(kind: string): string {
+  return ORGANIZATION_KIND_LABEL[kind] ?? kind;
+}
+
+/** `knowledge_asset_status_check`. Ya existía como `KNOWLEDGE_STATUS`, más
+ * arriba en este archivo: se exporta en vez de escribirlo otra vez. */
+
+/** `training_offer_status_check`. */
+export const TRAINING_OFFER_STATUS_LABEL: Record<string, string> = {
+  borrador: "Borrador",
+  vigente: "Vigente",
+  cerrada: "Cerrada",
+};
+
+export function trainingOfferStatusLabel(status: string): string {
+  return TRAINING_OFFER_STATUS_LABEL[status] ?? status;
 }

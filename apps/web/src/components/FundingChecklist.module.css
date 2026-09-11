@@ -1,0 +1,83 @@
+/**
+ * RF-009, la mitad de DOCUMENTOS. Sólo lo que la línea del documento necesita:
+ * el resto de la checklist sigue en ProjectFunding.module.css, que es
+ * compartido con la ficha del proyecto y no se toca desde aquí.
+ */
+
+/**
+ * El ítem pasa a ser DOS renglones: la casilla arriba y su documento debajo.
+ * Antes era una fila sola. Con las dos cosas en la misma línea, en 1280 px el
+ * nombre del archivo empujaba el rótulo «Obligatorio» fuera de la vista y había
+ * que recorrer la fila para saber si el ítem bloqueaba la entrega.
+ */
+.fila {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/**
+ * El documento va SANGRADO bajo su casilla, para que se lea como algo del ítem
+ * y no como un ítem más de la lista. La sangría es la de la casilla más su
+ * separación, medida en el navegador.
+ */
+.documento {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  padding-left: calc(var(--vt-space-md) + 4px);
+}
+
+/**
+ * El nombre del archivo se parte por donde sea antes que desbordar: llega del
+ * cliente y puede ser una sola palabra de 120 caracteres.
+ */
+.nombre {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+/**
+ * El `<input type="file">` nativo pinta su propio «Sin archivos seleccionados»
+ * en cada fila, que en una checklist de ocho ítems son ocho veces la misma
+ * frase. Se oculta SIN `display:none` ni `visibility:hidden`: las dos lo sacan
+ * del orden de tabulación y dejan el control inalcanzable con el teclado.
+ */
+.entradaArchivo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/**
+ * La etiqueta es el control visible del input de arriba. Lleva `:focus-within`
+ * porque el foco lo recibe el input oculto: sin esto, tabular hasta «Adjuntar»
+ * no se ve por ninguna parte y el teclado se queda sin pista de dónde está.
+ */
+.adjuntar {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vt-sem-text-link);
+  cursor: pointer;
+  text-decoration: underline;
+  border-radius: var(--vt-radius-sm);
+}
+
+.adjuntar:focus-within {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/* Mientras se guarda, el control no responde y tiene que parecerlo. */
+.adjuntarInerte {
+  color: var(--vt-sem-text-tertiary);
+  cursor: default;
+  text-decoration: none;
+}

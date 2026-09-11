@@ -38,7 +38,11 @@ interface AdminRow {
   valid_from: Date | string;
 }
 
-const rows = (r: unknown): AdminRow[] => (Array.isArray(r) ? (r as AdminRow[]) : []);
+const rows = (r: unknown): AdminRow[] => {
+  if (Array.isArray(r)) return r as AdminRow[];
+  if (r && typeof r === 'object' && 'rows' in r) return (r as any).rows;
+  return [];
+};
 const iso = (v: Date | string): string => (v instanceof Date ? v.toISOString() : String(v));
 
 const toDto = (r: AdminRow): AdminMembershipDto => ({

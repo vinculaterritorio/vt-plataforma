@@ -18,8 +18,8 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { Pool } from "pg";
 import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
 import { resolveOrProvisionIdentity } from "./db/identity.repository";
@@ -35,18 +35,41 @@ import {
   MEMBERSHIP_CARLA_UBB,
   NEED_FRAMBUESA_UNACH,
   NEED_MIEL_AGRICOLA,
-  MARIA_SUB,
-  RODRIGO_SUB,
-  CARLA_SUB,
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
   CARLA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 
 /** Marcador único de esta corrida: identifica las filas propias (minúsculas → filtro q=). */
+/**
+ * La limpieza conecta como vt_migrator. Estaba codificada a mano y SIN
+ * contrasena, asi que moria en "SASL: client password must be a string" en
+ * cuanto el servidor pedia SCRAM -que es lo que hace el Postgres del
+ * docker-compose para conexiones de host-. El fallo salia en el `finally`, no
+ * en las aserciones, asi que tumbaba un test que por lo demas pasaba.
+ *
+ * Sale del entorno: test-setup.ts ya exige DATABASE_MIGRATION_URL y aborta sin
+ * ella, y asi la cadena vive en un solo sitio.
+ *
+ * Y ya no se conecta a pelo: ser dueno de las tablas NO basta. ADR-043 exige
+ * FORCE ROW LEVEL SECURITY, asi que la politica alcanza tambien a vt_migrator.
+ * Sobre la base de desarrollo eso no se notaba —docker-compose arranca Postgres
+ * con POSTGRES_USER: vt_migrator y la imagen oficial lo hace SUPERUSUARIO, que
+ * evade RLS—, pero sobre una base construida como manda el ADR un SELECT sin
+ * tenant devuelve CERO FILAS y no un error. Ver `pruebas/migrador-con-tenant.ts`.
+ */
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+
 const RUN = `qa-spec-${Date.now().toString(36)}`;
 
 type Row = Record<string, unknown>;
+
+/** Extrae rows de QueryResult o array (defensiva — tx.query ahora retorna QueryResult). */
+const rows = (r: unknown): Row[] => {
+  if (Array.isArray(r)) return r as Row[];
+  if (r && typeof r === 'object' && 'rows' in r) return (r as any).rows;
+  return [];
+};
 
 /** SELECT bajo tenant (vt_app + RLS): la misma vía que usan los servicios. */
 const pgTenant = <T>(organizationId: string, fn: (t: Tx) => Promise<T>): Promise<T> =>
@@ -56,6 +79,16 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
   let app: INestApplication;
   let baseUrl: string;
   let sessionService: SessionService;
+  /**
+   * Conexion de fixtures (vt_migrator) CON el tenant puesto en cada consulta.
+   *
+   * Tenant por defecto: Agricola Las Vegas. Es la organizacion de Rodrigo, que
+   * es quien crea todas las filas de esta corrida —las needs de S-005/S-006/
+   * S-007, el challenge de S-007 y las interacciones de IA de S-006—. La unica
+   * excepcion es el intento fallido de S-005 bajo UnACh, que se limpia con
+   * `.comoOrg(ORG_UNACH, ...)` si el 403 no se cumpliera.
+   */
+  let migrador: MigradorConTenant;
 
   // Filas creadas por ESTA corrida → limpieza exacta en afterAll.
   const createdNeeds: { id: string; orgId: string }[] = [];
@@ -72,6 +105,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
   const SID_MARIA_S003B = "beefbeef-0005-4000-8000-000000000005"; // S-003 activate+audit
 
   beforeAll(async () => {
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
+
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
@@ -102,9 +137,72 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       membershipId: MEMBERSHIP_CARLA_UBB,
       role: "gestor_institucional",
     });
-    // S-003: sesiones SIN contexto (recién logueadas) — el activate es el sujeto.
-    await sessionService.registerFixture(SID_MARIA_S003A, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
-    await sessionService.registerFixture(SID_MARIA_S003B, { identityId: MARIA_VT_IDENTITY, displayName: "María Fuentes" });
+    /*
+     * S-003: sesiones SIN contexto inicial. Sin `membershipId` y sin
+     * `organizationId`, y las dos cosas juntas o ninguna.
+     *
+     * `origin/main` traía aquí un `membershipId` —uno inventado
+     * (…099) en la primera y el real en la segunda— rotulado «H-009 FIX:
+     * registrar con ANY membershipId para que SessionService no sea null». Eso
+     * choca de frente con el CHECK `vt_session_contexto_coherente` de la
+     * migración 0004: `(active_membership_id IS NULL) = (organization_id IS
+     * NULL)`. El contexto activo es coherente o no existe; nunca media
+     * membresía. Medido el 08-09-2026: `new row for relation "vt_session"
+     * violates check constraint "vt_session_contexto_coherente"`, y con él caía
+     * el `beforeAll` entero y las 9 specs con él.
+     *
+     * El parche no hace falta aquí. Resolvía que `resolveIdentity` de main
+     * pudiera devolver null; nuestro `context.controller.ts` no lo usa: busca la
+     * membresía dentro de la identidad de la sesión con `membresiasVigentes`.
+     *
+     * Y sin contexto es lo que las propias pruebas exigen: la de más abajo
+     * afirma `expect(session.activeContext).toBeNull()` — «el estado anterior
+     * (ninguno) persiste» tras un activate rechazado con 403.
+     */
+    await sessionService.registerFixture(SID_MARIA_S003A, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+    });
+    await sessionService.registerFixture(SID_MARIA_S003B, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+    });
+
+    // H-009 FIX: Insertar identity + membership para que resolveIdentity + findActiveMembership funcionen
+    const pool = getPool();
+    const fixtureClient = await pool.connect();
+    try {
+      // 1. Insertar person (requerido para vt_identity)
+      await fixtureClient.query(
+        `INSERT INTO person (id, full_name, deactivated_at)
+         VALUES ($1, 'María Fuentes (Fixture)', NULL)
+         ON CONFLICT (id) DO NOTHING`,
+        [MARIA_VT_IDENTITY]
+      );
+      // 2. Insertar vt_identity (requerido para resolveIdentity)
+      await fixtureClient.query(
+        `INSERT INTO vt_identity (id, person_id)
+         VALUES ($1, $2)
+         ON CONFLICT (id) DO NOTHING`,
+        [MARIA_VT_IDENTITY, MARIA_VT_IDENTITY]
+      );
+      // 3. Insertar membership (requerido para findActiveMembership)
+      await fixtureClient.query(
+        `INSERT INTO membership (id, vt_identity_id, organization_id, role, status, valid_from, valid_until)
+         VALUES ($1, $2, $3, $4, 'active', now(), NULL)
+         ON CONFLICT (id) DO NOTHING`,
+        [MEMBERSHIP_MARIA_ST_NUBLE, MARIA_VT_IDENTITY, ORG_ST_NUBLE, 'gestor_regional'],
+      );
+      // 4. Insertar sesión en BD (H-009 FIX: setContext requiere que la sesión exista en BD)
+      await fixtureClient.query(
+        `INSERT INTO session (sid, vt_identity_id, expires_at)
+         VALUES ($1, $2, now() + interval '8 hours')
+         ON CONFLICT (sid) DO NOTHING`,
+        [SID_MARIA_S003B, MARIA_VT_IDENTITY],
+      );
+    } finally {
+      fixtureClient.release();
+    }
   });
 
   afterAll(async () => {
@@ -112,30 +210,20 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     // aplica también al owner → set_config del tenant DENTRO de la transacción.
     // audit_event NO se toca (append-only). Nada ajeno se borra: id = ANY(mis ids).
     const orgs = new Set([...createdNeeds, ...createdChallenges].map((r) => r.orgId));
-    if (orgs.size > 0) {
-      const migrator = new Pool({
-        connectionString: process.env.DATABASE_MIGRATION_URL,
-        max: 1,
-      });
-      const client = await migrator.connect();
-      try {
-        for (const orgId of orgs) {
-          const chIds = createdChallenges.filter((c) => c.orgId === orgId).map((c) => c.id);
-          const needIds = createdNeeds.filter((n) => n.orgId === orgId).map((n) => n.id);
-          await client.query("BEGIN");
-          await client.query("SELECT set_config('vt.organization_id', $1, true)", [orgId]);
-          if (chIds.length > 0) {
-            await client.query("DELETE FROM challenge WHERE id = ANY($1::uuid[])", [chIds]);
-          }
-          if (needIds.length > 0) {
-            await client.query("DELETE FROM need WHERE id = ANY($1::uuid[])", [needIds]);
-          }
-          await client.query("COMMIT");
+    try {
+      for (const orgId of orgs) {
+        const chIds = createdChallenges.filter((c) => c.orgId === orgId).map((c) => c.id);
+        const needIds = createdNeeds.filter((n) => n.orgId === orgId).map((n) => n.id);
+        // El challenge primero: `challenge.need_id` referencia a la need.
+        if (chIds.length > 0) {
+          await migrador.comoOrg(orgId, "DELETE FROM challenge WHERE id = ANY($1::uuid[])", [chIds]);
         }
-      } finally {
-        client.release();
-        await migrator.end();
+        if (needIds.length > 0) {
+          await migrador.comoOrg(orgId, "DELETE FROM need WHERE id = ANY($1::uuid[])", [needIds]);
+        }
       }
+    } finally {
+      await migrador.end();
     }
     await app.close();
     await closePool();
@@ -243,31 +331,27 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
         );
         expect(rows.rows).toHaveLength(2);
       } finally {
-        const migrator = new Pool({
-          connectionString: process.env.DATABASE_MIGRATION_URL,
-          max: 1,
-        });
-        try {
-          await migrator.query(
-            `DELETE FROM authentication_identity
-              WHERE provider = 'google-oauth2' AND subject IN ($1, $2)`,
-            [subjectA, subjectB],
-          );
-          await migrator.query(
-            `DELETE FROM vt_identity WHERE id IN (
-               SELECT vi.id FROM vt_identity vi
-               JOIN person p ON p.id = vi.person_id
-               WHERE p.full_name IN ('Persona JIT A', 'Persona JIT B')
-                 AND NOT EXISTS (SELECT 1 FROM authentication_identity ai WHERE ai.vt_identity_id = vi.id)
-             )`,
-          );
-          await migrator.query(
-            `DELETE FROM person WHERE full_name IN ('Persona JIT A', 'Persona JIT B')
-               AND NOT EXISTS (SELECT 1 FROM vt_identity vi WHERE vi.person_id = person.id)`,
-          );
-        } finally {
-          await migrator.end();
-        }
+        // `.sinTenant()`: person, vt_identity y authentication_identity NO
+        // llevan datos de tenant y no tienen RLS (identity.repository.ts:14-15,
+        // verificado en pg_class: relrowsecurity = f). Fijarles un tenant no
+        // cambiaria nada, pero decir cual es una mentira: no tienen.
+        await migrador.sinTenant(
+          `DELETE FROM authentication_identity
+            WHERE provider = 'google-oauth2' AND subject IN ($1, $2)`,
+          [subjectA, subjectB],
+        );
+        await migrador.sinTenant(
+          `DELETE FROM vt_identity WHERE id IN (
+             SELECT vi.id FROM vt_identity vi
+             JOIN person p ON p.id = vi.person_id
+             WHERE p.full_name IN ('Persona JIT A', 'Persona JIT B')
+               AND NOT EXISTS (SELECT 1 FROM authentication_identity ai WHERE ai.vt_identity_id = vi.id)
+           )`,
+        );
+        await migrador.sinTenant(
+          `DELETE FROM person WHERE full_name IN ('Persona JIT A', 'Persona JIT B')
+             AND NOT EXISTS (SELECT 1 FROM vt_identity vi WHERE vi.person_id = person.id)`,
+        );
         if (prev === undefined) delete process.env.AUTH_ALLOW_JIT_PROVISIONING;
         else process.env.AUTH_ALLOW_JIT_PROVISIONING = prev;
       }
@@ -304,9 +388,9 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
     it("S-003/ADR-026: organizationId del body se IGNORA; ContextSwitched queda auditado EN PG; el contexto persiste entre requests", async () => {
       // Línea base ANTES del efecto (BD compartida: solo delta por id).
-      const beforeRows = (await pgTenant(ORG_ST_NUBLE, async (t) =>
+      const beforeRows = rows(await pgTenant(ORG_ST_NUBLE, async (t) =>
         t.query("SELECT COALESCE(MAX(id), 0) AS max_id FROM audit_event"),
-      )) as Row[];
+      ));
       const maxId = Number(beforeRows[0].max_id);
 
       const res = await post("/contexts/actions/activate", SID_MARIA_S003B, {
@@ -319,13 +403,13 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(session.activeContext.role).toBe("gestor_regional");
 
       // Evidencia en PG (RLS bajo tenant ST): ContextSwitched, detail solo IDs.
-      const events = (await pgTenant(ORG_ST_NUBLE, async (t) =>
+      const events = rows(await pgTenant(ORG_ST_NUBLE, async (t) =>
         t.query(
           `SELECT event_type, subject_type, subject_id, detail FROM audit_event
             WHERE id > $1 AND subject_type = 'membership' AND subject_id = $2`,
           [maxId, MEMBERSHIP_MARIA_ST_NUBLE],
         ),
-      )) as Row[];
+      ));
       expect(events.length).toBeGreaterThanOrEqual(1);
       for (const ev of events) {
         expect(ev.event_type).toBe("ContextSwitched");
@@ -336,9 +420,21 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
       // Persistencia entre requests + recálculo de permisos: bajo ST no se ve
       // ninguna need del seed de UnACh/Agrícola (51/52).
-      const session2 = (await (await get("/session", SID_MARIA_S003B)).json()) as any;
+      // Activar ROTA el sid —cierra la fijación de sesión— y el endpoint devuelve la
+      // cookie nueva. Seguir con la vieja mide una sesión ya revocada, no la
+      // persistencia del contexto, que es lo que este bloque dice comprobar.
+      const cookies = (
+        typeof res.headers.getSetCookie === "function"
+          ? res.headers.getSetCookie()
+          : [res.headers.get("set-cookie") ?? ""]
+      ).join("; ");
+      const rotado = /vt_sid=([a-f0-9-]+)/i.exec(cookies)?.[1];
+      expect(rotado, "el activate no devolvió cookie nueva").toBeTruthy();
+      expect(rotado).not.toBe(SID_MARIA_S003B);
+
+      const session2 = (await (await get("/session", rotado!)).json()) as any;
       expect(session2.activeContext.organizationId).toBe(ORG_ST_NUBLE);
-      const needs = (await (await get("/needs", SID_MARIA_S003B)).json()) as { id: string }[];
+      const needs = (await (await get("/needs", rotado!)).json()) as { id: string }[];
       expect(needs.some((n) => n.id === NEED_FRAMBUESA_UNACH)).toBe(false);
       expect(needs.some((n) => n.id === NEED_MIEL_AGRICOLA)).toBe(false);
     });
@@ -346,16 +442,46 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
 
   // ────────────────────────────────────────────────────────── S-004
   describe("S-004 — Inicio / lista por tenant (VT-SEC-TEN-001)", () => {
-    it("S-004/VT-US-0004: María (UnACh) ve la need 51 del seed y JAMÁS la 52 de Agrícola", async () => {
-      const res = await get("/needs", SID_MARIA_UNACH);
+    /*
+     * SE PIDE LA LISTA ENTERA Y SE COMPRUEBA QUE LO ES.
+     *
+     * Estos dos casos preguntaban `GET /needs` a secas, y eso los ataba al TOPE
+     * POR DEFECTO del listado, que son 100 con `ORDER BY updated_at DESC`. Las
+     * necesidades del corpus —la 51 y la 52— son las más VIEJAS de su tenant, o
+     * sea las últimas de esa ordenación: en cuanto el resto de la suite crea más
+     * de cien en Agrícola, la 52 se cae de la primera página y este caso dice
+     * «Rodrigo no ve su propia necesidad», que se lee como una rotura de
+     * aislamiento entre tenants cuando es un corte de paginación.
+     *
+     * Medido en la puerta del 07-09-2026: `expected false to be true`. Y es el
+     * mismo defecto que el 06-09 tumbó la necesidad de la miel en la pantalla,
+     * el día que Agrícola pasó de cien.
+     *
+     * Se piden 200 —el tope duro, `TOPE_DEL_LISTADO`— y se AFIRMA contra
+     * `X-Total-Count` que lo devuelto es todo. Así, el día que un tenant pase de
+     * 200, esto falla diciendo exactamente eso y no otra cosa.
+     */
+    const listaCompleta = async (sid: string) => {
+      const res = await get("/needs?limit=200", sid);
       expect(res.status).toBe(200);
+      const total = Number(res.headers.get("x-total-count"));
       const needs = (await res.json()) as { id: string }[];
+      expect(
+        needs.length,
+        `el tenant tiene ${total} necesidades y el listado trajo ${needs.length}: ` +
+          "esta comprobación necesita la lista entera, no la primera página",
+      ).toBe(total);
+      return needs;
+    };
+
+    it("S-004/VT-US-0004: María (UnACh) ve la need 51 del seed y JAMÁS la 52 de Agrícola", async () => {
+      const needs = await listaCompleta(SID_MARIA_UNACH);
       expect(needs.some((n) => n.id === NEED_FRAMBUESA_UNACH)).toBe(true);
       expect(needs.some((n) => n.id === NEED_MIEL_AGRICOLA)).toBe(false);
     });
 
     it("S-004: Rodrigo (Agrícola) ve la need 52 del seed y JAMÁS la 51 de UnACh", async () => {
-      const needs = (await (await get("/needs", SID_RODRIGO)).json()) as { id: string }[];
+      const needs = await listaCompleta(SID_RODRIGO);
       expect(needs.some((n) => n.id === NEED_MIEL_AGRICOLA)).toBe(true);
       expect(needs.some((n) => n.id === NEED_FRAMBUESA_UNACH)).toBe(false);
     });
@@ -409,9 +535,9 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(((await res.json()) as any).error.code).toBe("VT_AUTH_FORBIDDEN");
 
       // Evidencia física: ninguna fila con ese título quedó en UnACh.
-      const filas = (await pgTenant(ORG_UNACH, async (t) =>
+      const filas = rows(await pgTenant(ORG_UNACH, async (t) =>
         t.query("SELECT id FROM need WHERE title = $1", [`[${RUN}] Ingreso indebido por gestor_institucional (C-14)`]),
-      )) as Row[];
+      ));
       expect(filas).toHaveLength(0);
     });
 
@@ -426,15 +552,15 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       createdNeeds.push({ id: need.id, orgId: ORG_AGRICOLA_LAS_VEGAS });
 
       // Evidencia física: la fila existe bajo Agrícola…
-      const enAgricola = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const enAgricola = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query("SELECT organization_id FROM need WHERE id = $1", [need.id]),
-      )) as Row[];
+      ));
       expect(enAgricola).toHaveLength(1);
       expect(enAgricola[0].organization_id).toBe(ORG_AGRICOLA_LAS_VEGAS);
       // …y NO existe bajo UBB (RLS).
       const enUbb = (await pgTenant(ORG_UBB, async (t) =>
         t.query("SELECT id FROM need WHERE id = $1", [need.id]),
-      )) as Row[];
+      ));
       expect(enUbb).toHaveLength(0);
     });
 
@@ -495,6 +621,50 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(saved.status).toBe(200);
     });
 
+    it("VT-M12-RF-004/005: las dos llamadas quedan registradas, y la caída SIN consumo", async () => {
+      // Proveedor y modelo ya se anotaban en el historial. El consumo no, y sin
+      // él el registro no responde a lo único que un registro de consumo debe
+      // responder: si conviene seguir usando este proveedor.
+      //
+      // Los dos tests anteriores hicieron una llamada buena y una caída. Aquí se
+      // comprueba que las dos dejaron fila, y que la de la caída tiene los
+      // tokens en NULL —«no lo sabemos»— y no en cero.
+      //
+      // La consulta va CON tenant. `ai_interaction` declara ENABLE + FORCE ROW
+      // LEVEL SECURITY (0022_registro_de_ia.sql), asi que la politica
+      // `organization_id = vt_current_org()` alcanza tambien a vt_migrator, su
+      // dueno. Sin `vt.organization_id` fijado el SELECT no da error: devuelve
+      // CERO FILAS, y el sintoma es `ok` indefinido tres lineas mas abajo.
+      // El tenant es Agricola Las Vegas porque la need de S-006 la creo Rodrigo.
+      const { rows } = await migrador.query(
+        `SELECT outcome, provider, total_tokens, latency_ms, purpose, agent_code, prompt_version
+           FROM ai_interaction
+          WHERE subject_id = $1
+          ORDER BY created_at ASC`,
+        [iaNeedId],
+      );
+      const ok = rows.find((r) => r.outcome === "ok");
+      const caida = rows.find((r) => r.outcome === "no_disponible");
+
+      expect(ok, "la llamada buena tiene que dejar fila").toBeDefined();
+      expect(ok!.provider).toBe("mock");
+      expect(Number(ok!.latency_ms)).toBeGreaterThanOrEqual(0);
+
+      // VT-M12-RF-003: qué agente atendió. Era el literal 'estructurar_necesidad',
+      // que no cruzaba con el catálogo de ANX-09 ni con ninguna otra tabla; ahora
+      // es el código del agente y `agent_code` lleva clave foránea a `ai_agent`
+      // (migración 0024). Sin esto, «cuánto cuesta cada función de IA» no tiene
+      // respuesta en una tabla que además no admite UPDATE.
+      expect(ok!.purpose).toBe("AI-01");
+      expect(ok!.agent_code).toBe("AI-01");
+      expect(ok!.prompt_version).toBe("v1");
+
+      expect(caida, "la caida tambien es una interaccion").toBeDefined();
+      // NULL, no 0: el mock no consume y el proveedor caído no lo dijo.
+      expect(caida!.total_tokens).toBeNull();
+      expect(caida!.purpose, "una caída también dice qué función se pidió").toBe("AI-01");
+    });
+
     it("S-006/UI-06 (VT-TST-VS01-007): apply applied_edited persiste el finalText; original_text byte a byte intacto; auditoría performed_by_ai=true con detail sin texto libre", async () => {
       const FINAL = `Síntesis editada por la persona antes de aplicar (${RUN}-editado).`;
       const res = await post(`/needs/${iaNeedId}/actions/apply-suggestion`, SID_RODRIGO, {
@@ -508,21 +678,21 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(need.originalText).toBe(ORIGINAL); // wire
 
       // Byte a byte en PG (no solo el DTO).
-      const fila = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const fila = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query("SELECT original_text, description FROM need WHERE id = $1", [iaNeedId]),
-      )) as Row[];
+      ));
       expect(fila[0].original_text).toBe(ORIGINAL);
       expect(fila[0].description).toBe(FINAL);
 
       // Evento en PG: SuggestionAppliedWithEdits, performed_by_ai=true,
       // detail EXACTAMENTE {subjectId, suggestionId, disposition} — cero texto libre.
-      const events = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const events = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query(
           `SELECT performed_by_ai, detail FROM audit_event
             WHERE subject_type = 'need' AND subject_id = $1 AND event_type = 'SuggestionAppliedWithEdits'`,
           [iaNeedId],
         ),
-      )) as Row[];
+      ));
       expect(events).toHaveLength(1);
       expect(events[0].performed_by_ai).toBe(true);
       const detail = events[0].detail as Row;
@@ -563,13 +733,13 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(challenge.visibility).toBe("private"); // nace no publicado
 
       // Evidencia física en PG bajo el tenant.
-      const filas = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const filas = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query(
           `SELECT (SELECT status FROM need WHERE id = $1) AS need_status,
                   (SELECT need_id FROM challenge WHERE id = $2) AS challenge_need_id`,
           [convNeedId, challengeId],
         ),
-      )) as Row[];
+      ));
       expect(filas[0].need_status).toBe("converted");
       expect(filas[0].challenge_need_id).toBe(convNeedId);
 
@@ -581,7 +751,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
                OR (subject_type = 'need' AND subject_id = $2 AND event_type = 'NeedConverted')`,
           [challengeId, convNeedId],
         ),
-      )) as Row[];
+      ));
       expect(events.map((e) => e.event_type).sort()).toEqual(["ChallengeCreated", "NeedConverted"]);
 
       // La need original sigue existiendo y accesible (no se elimina).
@@ -595,9 +765,9 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(res.status).toBe(409);
       expect(((await res.json()) as any).error.code).toBe("VT_NEED_ALREADY_CONVERTED");
 
-      const challenges = (await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
+      const challenges = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query("SELECT id FROM challenge WHERE need_id = $1", [convNeedId]),
-      )) as Row[];
+      ));
       expect(challenges).toHaveLength(1); // exactamente el de la primera conversión
     });
 
@@ -638,17 +808,23 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       }
     });
 
-    it("S-008/VT-SEC-IAM-006: el historial de un objeto de OTRA organización es inaccesible → []", async () => {
-      // María (UnACh) pide el historial de la need 52 de Agrícola: RLS → vacío.
+    it("S-008: el historial de un objeto de OTRA organización es inaccesible → 404 indistinguible", async () => {
+      // Ya no cita VT-SEC-IAM-006 como fuente del código de respuesta: ese
+      // requisito obliga a REGISTRAR auditoría suficiente y a que sea
+      // «consultable por actores autorizados», y no fija ningún código HTTP.
+      // La fuente del 404 es el contrato (openapi.yaml:227-246) más B3 §33.
+      // `spec.md:59` dice «inaccesible», palabra que el 404 satisface igual que
+      // una lista vacía, y con menos ambigüedad frente al objeto mismo.
+      // María (UnACh) pide el historial de la need 52 de Agrícola: RLS no la ve.
       const res = await get(`/audit/need/${NEED_MIEL_AGRICOLA}`, SID_MARIA_UNACH);
-      expect(res.status).toBe(200);
-      expect((await res.json()) as unknown[]).toEqual([]);
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as any).error.code).toBe("VT_NOT_FOUND");
 
-      // Y el de una need creada por esta corrida en Agrícola: también vacío.
+      // Y el de una need creada por esta corrida en Agrícola: mismo 404.
       const propia = createdNeeds.find((n) => n.orgId === ORG_AGRICOLA_LAS_VEGAS)!;
       const res2 = await get(`/audit/need/${propia.id}`, SID_MARIA_UNACH);
-      expect(res2.status).toBe(200);
-      expect((await res2.json()) as unknown[]).toEqual([]);
+      expect(res2.status).toBe(404);
+      expect(((await res2.json()) as any).error.code).toBe("VT_NOT_FOUND");
     });
   });
 

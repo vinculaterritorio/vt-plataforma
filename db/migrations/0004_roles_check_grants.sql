@@ -1,6 +1,12 @@
 -- 0004_roles_check_grants.sql
 -- Catálogo de roles como restricción física + formalización de grants (T-07)
 -- Requisitos: VT-IAM-RF-003, VT-IAM-RF-010, VT-SEC-TEN-001.
+-- Y VT-IAM-RF-004, «una persona puede acumular múltiples roles cuando sean
+-- compatibles»: lo permite el UNIQUE (vt_identity_id, organization_id, role) de
+-- 0001, que es por ROL y no por persona. No es teoría: en el corpus sembrado la
+-- identidad …031 tiene dos membresías activas con roles distintos en la MISMA
+-- organización, y de ahí sale la regla de que una comprobación por rol se
+-- esquiva cambiando de contexto (ver policy.guard.ts, M03).
 -- Cierra: T03-F1 (G-T-03) y CB3-3 (G-T-03, iteración CONTRA-bi).
 -- Ejecutar como vt_migrator con ON_ERROR_STOP=1.
 

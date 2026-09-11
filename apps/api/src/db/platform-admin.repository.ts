@@ -7,8 +7,17 @@ import { isUuid } from "./membership.repository";
 
 export async function isPlatformAdmin(vtIdentityId: string): Promise<boolean> {
   if (!isUuid(vtIdentityId)) return false;
+  // La persona deshabilitada NO conserva la capacidad. Deshabilitar es la unica
+  // palanca de revocacion que ofrece el panel, y sin este JOIN no hacia nada:
+  // medido, un administrador de plataforma deshabilitado seguia listando
+  // organizaciones y el directorio completo de personas. claim() ya comprobaba
+  // identity.deactivated (platform-admin.controller.ts:77-85); los dos caminos
+  // por fin dicen lo mismo.
   const res = await getPool().query(
-    `SELECT 1 FROM platform_admin WHERE vt_identity_id = $1`,
+    `SELECT 1 FROM platform_admin pa
+       JOIN vt_identity vi ON vi.id = pa.vt_identity_id
+       JOIN person p ON p.id = vi.person_id
+      WHERE pa.vt_identity_id = $1 AND p.deactivated_at IS NULL`,
     [vtIdentityId],
   );
   return (res.rowCount ?? 0) > 0;
@@ -112,8 +121,8 @@ export async function createOrganization(
   input: { legalName: string; kind: OrgKind },
 ): Promise<OrgOption> {
   const res = await tx.query(
-    `INSERT INTO organization (legal_name, name, kind)
-     VALUES ($1, $1, $2)
+    `INSERT INTO organization (legal_name, kind)
+     VALUES ($1, $2)
      RETURNING id, legal_name, kind`,
     [input.legalName, input.kind],
   );
@@ -126,6 +135,82 @@ export async function createOrganization(
     legalName: String(r.legal_name),
     kind: String(r.kind),
   };
+}
+
+/** Los campos de la ficha que se pueden editar. `undefined` = no se toca. */
+export interface FichaOrganizacion {
+  legalName?: string;
+  kind?: OrgKind;
+  abbreviation?: string | null;
+  region?: string | null;
+  email?: string | null;
+  website?: string | null;
+  description?: string | null;
+}
+
+/**
+ * Actualiza la ficha. Devuelve `null` si esa organización no existe, para que
+ * quien llama responda 404 en vez de inventarse un éxito sobre cero filas.
+ *
+ * El SET se construye con las claves PERMITIDAS, nunca con las que llegan del
+ * cliente: una lista blanca y no una lista negra. Los valores siempre van como
+ * parámetros. `updated_at` lo pone el servidor, no el cliente.
+ */
+export async function updateOrganization(
+  tx: Tx,
+  organizationId: string,
+  ficha: FichaOrganizacion,
+): Promise<{ organizationId: string; legalName: string; kind: string } | null> {
+  if (!isUuid(organizationId)) return null;
+
+  const COLUMNAS: Record<keyof FichaOrganizacion, string> = {
+    legalName: "legal_name",
+    kind: "kind",
+    abbreviation: "abbreviation",
+    region: "region",
+    email: "email",
+    website: "website",
+    description: "description",
+  };
+
+  const asignaciones: string[] = [];
+  const valores: unknown[] = [];
+  for (const clave of Object.keys(COLUMNAS) as (keyof FichaOrganizacion)[]) {
+    const valor = ficha[clave];
+    if (valor === undefined) continue;
+    valores.push(valor);
+    asignaciones.push(`${COLUMNAS[clave]} = $${valores.length}`);
+  }
+
+  // Sin nada que cambiar no se escribe: un UPDATE vacío tocaría `updated_at` y
+  // dejaría en la bitácora un cambio que no ocurrió.
+  if (asignaciones.length === 0) {
+    const res = await tx.query(
+      `SELECT id, legal_name, kind FROM organization WHERE id = $1`,
+      [organizationId],
+    );
+    const r = (Array.isArray(res) ? res : [])[0] as
+      | { id: string; legal_name: string; kind: string }
+      | undefined;
+    return r
+      ? { organizationId: String(r.id), legalName: String(r.legal_name), kind: String(r.kind) }
+      : null;
+  }
+
+  valores.push(organizationId);
+  const res = await tx.query(
+    `UPDATE organization
+        SET ${asignaciones.join(", ")}, updated_at = NOW()
+      WHERE id = $${valores.length}
+      RETURNING id, legal_name, kind`,
+    valores,
+  );
+  const r = (Array.isArray(res) ? res : [])[0] as
+    | { id: string; legal_name: string; kind: string }
+    | undefined;
+  return r
+    ? { organizationId: String(r.id), legalName: String(r.legal_name), kind: String(r.kind) }
+    : null;
 }
 
 export async function organizationExists(tx: Tx, organizationId: string): Promise<boolean> {

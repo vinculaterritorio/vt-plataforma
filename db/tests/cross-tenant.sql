@@ -1,5 +1,9 @@
 -- cross-tenant.sql — Suite de aislamiento multi-tenant
 -- Pruebas VT-TST-VS01-011..015 · Requisitos VT-SEC-TEN-001/004, VT-TST-SEC-TEN-001
+-- Y VT-TST-SEC-TEN-002 (P0), «probar aislamiento cross-tenant en búsqueda»: aquí
+-- toda lectura es una búsqueda bajo RLS, y lo que se comprueba es que la de otra
+-- organización devuelve CERO filas y no un error, que es la forma en que este
+-- aislamiento falla en silencio cuando falla.
 -- Se ejecuta como vt_app_runtime. Cualquier fallo aquí bloquea la liberación.
 
 \set ON_ERROR_STOP on

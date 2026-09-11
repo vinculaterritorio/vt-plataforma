@@ -1,0 +1,238 @@
+/**
+ * InternshipsController — M07.
+ *
+ * El nombre de la postulante SÍ viaja, y es correcto: RLS ya limitó quién puede
+ * ver esa fila a las dos organizaciones que tienen que verla —la que publica,
+ * para poder seleccionar, y la que acompaña—. Ocultarlo a esas dos no protegería
+ * a nadie e impediría el trabajo; ocultárselo a las demás ya lo hace la política.
+ */
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Req,
+  HttpCode,
+} from "@nestjs/common";
+import { Request } from "express";
+import * as practicas from "../modules/internships/internship.service";
+import { enTransaccion } from "../db/pool";
+import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { RequirePolicy } from "../guards/policy.guard";
+
+type Row = Record<string, unknown>;
+
+const comoOportunidad = (f: Row) => ({
+  id: f.id,
+  organizationId: f.organization_id,
+  organizationName: f.legal_name ?? null,
+  kind: f.kind,
+  title: f.title,
+  description: f.description ?? null,
+  vacancies: f.vacancies,
+  startsOn: f.starts_on ?? null,
+  endsOn: f.ends_on ?? null,
+  applicationsCloseOn: f.applications_close_on ?? null,
+  subjectType: f.subject_type ?? null,
+  subjectId: f.subject_id ?? null,
+  status: f.status,
+});
+
+const comoPostulacion = (f: Row) => ({
+  id: f.id,
+  opportunityId: f.opportunity_id,
+  applicantName: f.full_name ?? null,
+  applicantOrganizationName: f.applicant_organization_name ?? null,
+  motivation: f.motivation ?? null,
+  status: f.status,
+  selectedAt: f.selected_at ?? null,
+  rejectedReason: f.rejected_reason ?? null,
+  createdAt: f.created_at,
+});
+
+const comoAsignacion = (f: Row) => ({
+  id: f.id,
+  applicationId: f.application_id,
+  applicantName: f.full_name ?? null,
+  opportunityTitle: f.opportunity_title ?? null,
+  startsOn: f.starts_on,
+  endsOn: f.ends_on ?? null,
+  status: f.status,
+  closingNote: f.closing_note ?? null,
+});
+
+@Controller("internships")
+export class InternshipsController {
+  /** RF-001. */
+  @Post("opportunities")
+  @HttpCode(201)
+  @RequirePolicy("internship.manage")
+  async crear(@Body() body: practicas.OportunidadInput, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoOportunidad(
+      await enTransaccion((tx) => practicas.crearOportunidad(tx, ctx, body ?? {})),
+    );
+  }
+
+  /** Las propias y las publicadas de las demás: lo que la política deja ver. */
+  @Get("opportunities")
+  @RequirePolicy("internship.view")
+  async listar(@Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => practicas.listarOportunidades(tx, ctx));
+    return filas.map(comoOportunidad);
+  }
+
+  @Post("opportunities/:id/actions/publish")
+  @HttpCode(200)
+  @RequirePolicy("internship.manage")
+  async publicar(
+    @Param("id") id: string,
+    @Body() body: { applicationsCloseOn?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoOportunidad(
+      await enTransaccion((tx) => practicas.publicarOportunidad(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  /** RF-005. La registra la institución: hoy no hay rol de estudiante. */
+  @Post("opportunities/:id/applications")
+  @HttpCode(201)
+  @RequirePolicy("internship.apply")
+  async postular(
+    @Param("id") id: string,
+    @Body() body: { applicantPersonId?: string; motivation?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    await enTransaccion((tx) => practicas.registrarPostulacion(tx, ctx, id, body ?? {}));
+    const filas = await enTransaccion((tx) => practicas.listarPostulaciones(tx, ctx, id));
+    return filas.map(comoPostulacion);
+  }
+
+  /** RF-009: RLS ya decidió quién ve esto. */
+  @Get("opportunities/:id/applications")
+  @RequirePolicy("internship.view")
+  async postulaciones(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => practicas.listarPostulaciones(tx, ctx, id));
+    return filas.map(comoPostulacion);
+  }
+
+  /** RF-006. Sólo quien publicó; el servicio lo comprueba. */
+  @Post("applications/:id/actions/select")
+  @HttpCode(200)
+  @RequirePolicy("internship.manage")
+  async seleccionar(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoPostulacion(
+      await enTransaccion((tx) => practicas.seleccionarPostulacion(tx, ctx, id)),
+    );
+  }
+
+  @Post("applications/:id/actions/discard")
+  @HttpCode(200)
+  @RequirePolicy("internship.manage")
+  async descartar(
+    @Param("id") id: string,
+    @Body() body: { reason?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoPostulacion(
+      await enTransaccion((tx) =>
+        practicas.descartarPostulacion(tx, ctx, id, String(body?.reason ?? "")),
+      ),
+    );
+  }
+
+  /** RF-007. */
+  @Post("applications/:id/assignment")
+  @HttpCode(201)
+  @RequirePolicy("internship.manage")
+  async asignar(
+    @Param("id") id: string,
+    @Body() body: { startsOn?: string; endsOn?: string; tutorMembershipId?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoAsignacion(
+      await enTransaccion((tx) => practicas.crearAsignacion(tx, ctx, id, body ?? {})),
+    );
+  }
+
+  @Get("assignments")
+  @RequirePolicy("internship.view")
+  async asignaciones(@Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => practicas.listarAsignaciones(tx, ctx));
+    return filas.map(comoAsignacion);
+  }
+
+  /** RF-008. Append-only: se emite, no se corrige encima. */
+  @Post("assignments/:id/checkpoints")
+  @HttpCode(201)
+  @RequirePolicy("internship.view")
+  async seguimiento(
+    @Param("id") id: string,
+    @Body() body: { occurredOn?: string; kind?: string; summary?: string; score?: number },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const f = await enTransaccion((tx) =>
+      practicas.registrarSeguimiento(tx, ctx, id, body ?? {}),
+    );
+    return { id: f.id, occurredOn: f.occurred_on, kind: f.kind, summary: f.summary, score: f.score };
+  }
+
+  @Get("assignments/:id/checkpoints")
+  @RequirePolicy("internship.view")
+  async listarSeguimiento(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => practicas.listarSeguimiento(tx, ctx, id));
+    return filas.map((f) => ({
+      id: f.id,
+      occurredOn: f.occurred_on,
+      kind: f.kind,
+      summary: f.summary,
+      score: f.score ?? null,
+    }));
+  }
+
+  @Post("assignments/:id/actions/close")
+  @HttpCode(200)
+  @RequirePolicy("internship.manage")
+  async cerrar(
+    @Param("id") id: string,
+    @Body() body: { status?: string; note?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoAsignacion(
+      await enTransaccion((tx) =>
+        practicas.cerrarAsignacion(
+          tx,
+          ctx,
+          id,
+          String(body?.status ?? ""),
+          String(body?.note ?? ""),
+        ),
+      ),
+    );
+  }
+}

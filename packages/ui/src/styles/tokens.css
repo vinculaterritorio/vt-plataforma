@@ -9,7 +9,7 @@
 /* ── CAPA 1 · PRIMITIVOS ─────────────────────────────────────────────
    Rampas generadas en OkLCh a luminosidad perceptual fija por paso.
    Ningún componente los consume directamente. */
---vt-p-neutral-50:#F8F8FA;--vt-p-neutral-100:#EFF0F3;--vt-p-neutral-200:#DEE1E7;--vt-p-neutral-300:#C9CDD6;--vt-p-neutral-400:#ABB0BA;--vt-p-neutral-500:#888E99;--vt-p-neutral-600:#6B707B;--vt-p-neutral-700:#545962;--vt-p-neutral-800:#41444C;--vt-p-neutral-900:#2F3238;--vt-p-neutral-950:#1E2025;--vt-p-neutral-1000:#111316;
+--vt-p-neutral-50:#F8F8FA;--vt-p-neutral-100:#EFF0F3;--vt-p-neutral-200:#DEE1E7;--vt-p-neutral-300:#C9CDD6;--vt-p-neutral-400:#ABB0BA;--vt-p-neutral-500:#888E99;--vt-p-neutral-600:#6B707B;--vt-p-neutral-650:#646974;--vt-p-neutral-700:#545962;--vt-p-neutral-800:#41444C;--vt-p-neutral-900:#2F3238;--vt-p-neutral-950:#1E2025;--vt-p-neutral-1000:#111316;
 --vt-p-brand-50:#F2F9FF;--vt-p-brand-100:#E3F0FF;--vt-p-brand-200:#CAE0FF;--vt-p-brand-300:#ACCCFF;--vt-p-brand-400:#86ACFF;--vt-p-brand-500:#6188EB;--vt-p-brand-600:#4569C9;--vt-p-brand-700:#3352A7;--vt-p-brand-800:#253E86;--vt-p-brand-900:#192D65;--vt-p-brand-950:#0E1D46;
 --vt-p-accent-50:#FFF5EC;--vt-p-accent-100:#FFEADA;--vt-p-accent-200:#FFD6B7;--vt-p-accent-300:#FFBC8F;--vt-p-accent-400:#ED995D;--vt-p-accent-500:#CD732B;--vt-p-accent-600:#AC5500;--vt-p-accent-700:#8D3F00;--vt-p-accent-800:#702F00;--vt-p-accent-900:#532100;--vt-p-accent-950:#391400;
 --vt-p-success-50:#F0FCF3;--vt-p-success-100:#E0F7E7;--vt-p-success-200:#C2EDD0;--vt-p-success-300:#9FDFB4;--vt-p-success-400:#71C590;--vt-p-success-500:#43A46B;--vt-p-success-600:#1B854F;--vt-p-success-700:#006B3B;--vt-p-success-800:#00532B;--vt-p-success-900:#003D1E;--vt-p-success-950:#002912;
@@ -32,7 +32,7 @@
 --vt-sem-bg-scrim:rgba(30,32,37,.52);
 --vt-sem-text-primary:var(--vt-p-neutral-900);
 --vt-sem-text-secondary:var(--vt-p-neutral-700);
---vt-sem-text-tertiary:var(--vt-p-neutral-600);
+--vt-sem-text-tertiary:var(--vt-p-neutral-650);
 --vt-sem-text-disabled:var(--vt-p-neutral-500);
 --vt-sem-text-on-fill:var(--vt-p-white);
 --vt-sem-text-link:var(--vt-tenant-brand-700);

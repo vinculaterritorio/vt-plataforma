@@ -1,0 +1,761 @@
+/**
+ * Ficha de proyecto — M05 RF-003 a RF-010.
+ *
+ * Reúne en una pantalla lo que el flujo pide para un proyecto: en qué estado
+ * está, qué se comprometió (hitos), qué se debe (entregables), qué puede salir
+ * mal (riesgos) y qué ha pasado (historial). Cada bloque habla con su propia
+ * ruta del API y recarga sólo lo suyo.
+ *
+ * Dos cosas que la pantalla no inventa, porque no le tocan:
+ *  - El cierre exige nota; el mínimo lo impone el API y su mensaje se muestra
+ *    tal cual. Duplicar aquí el número «10» crearía dos versiones de la regla.
+ *  - Un proyecto cerrado sólo admite «En evaluación». Se refleja recortando la
+ *    lista de destinos, pero quien decide sigue siendo el servidor.
+ */
+
+'use client';
+
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { Button, Input, Select, Textarea } from '@vt/ui';
+import {
+  getProject,
+  changeProjectStatus,
+  closeProject,
+  listMilestones,
+  createMilestone,
+  meetMilestone,
+  listDeliverables,
+  createDeliverable,
+  deliverDeliverable,
+  listRisks,
+  registerRisk,
+  changeRiskStatus,
+  listMembers,
+  addMember,
+  listOrganizations,
+  addOrganization,
+  listCandidateMembers,
+  type Project,
+  type Milestone,
+  type Deliverable,
+  type Risk,
+  type ProjectMember,
+  type ProjectOrganization,
+  type MemberCandidate,
+} from '@/services/projects';
+import { getAuditLog, type AuditEvent } from '@/services/audit';
+import { getRoleLabel } from '@/services/roles';
+import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
+import { getChallenge, type Challenge } from '@/services/challenges';
+import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
+import { ProjectMeetings } from '@/components/ProjectMeetings';
+import { ProjectFunding } from '@/components/ProjectFunding';
+import {
+  PROJECT_STATUSES,
+  projectStatusLabel,
+  deliverableStatusLabel,
+  riskLevelLabel,
+  riskStatusLabel,
+  auditEventLabel,
+  projectMemberRoleLabel,
+  projectOrgRoleLabel,
+  PROJECT_MEMBER_ROLES,
+  PROJECT_ORG_ROLES,
+} from '@/services/labels';
+import styles from '../../needs/[id]/page.module.css';
+import propio from './page.module.css';
+
+/**
+ * A dónde puede ir un riesgo desde donde está.
+ *
+ * Antes sólo un riesgo `abierto` tenía botones, y con eso DOS de los cuatro
+ * estados que el API acepta no se alcanzaban desde ninguna pantalla:
+ * «cerrado», nunca; «materializado», sólo si el riesgo seguía abierto. Medido
+ * el 05-09-2026: registrar un riesgo, pulsar «Mitigado» y la fila se quedaba
+ * sin ningún control — un riesgo mitigado no se podía cerrar jamás, así que el
+ * registro de riesgos crecía y no se vaciaba nunca.
+ *
+ * El spec congelado no trae grafo de transiciones y el servicio tampoco lo
+ * impone; aquí se recorta a lo que no retrocede —un riesgo que ya ocurrió no
+ * vuelve a ser una posibilidad— para que los cuatro estados sean alcanzables
+ * sin inventar una regla que el servidor no tiene.
+ */
+const DESTINOS_DE_RIESGO: Record<string, string[]> = {
+  abierto: ['mitigado', 'materializado', 'cerrado'],
+  mitigado: ['materializado', 'cerrado'],
+  materializado: ['cerrado'],
+  cerrado: [],
+};
+
+/** El botón dice lo que se hace; la fila, en qué estado queda. */
+const ACCION_DE_RIESGO: Record<string, string> = {
+  mitigado: 'Mitigado',
+  materializado: 'Se materializó',
+  cerrado: 'Cerrar riesgo',
+};
+
+/**
+ * El día de HOY según el reloj de quien pulsa, en `YYYY-MM-DD`.
+ *
+ * Sin esto, «Marcar cumplido» no mandaba fecha y el API caía en el
+ * `CURRENT_DATE` de PostgreSQL, que es la fecha del servidor. Medido el
+ * 05-09-2026 a las 22:57 de Chile contra una base en UTC: el hito quedó
+ * «cumplido el 06-09-2026» —mañana— mientras el historial de ese mismo clic
+ * decía 05-09-2026. Cada noche, entre las 20:00/21:00 y medianoche, la ficha
+ * fechaba en el futuro lo que se acababa de hacer.
+ *
+ * No se usa `toISOString()`: eso vuelve a dar la fecha UTC, que es justo el
+ * error. Se compone a partir de los componentes locales.
+ */
+const hoyDeQuienMira = (): string => {
+  const ahora = new Date();
+  const dos = (n: number) => String(n).padStart(2, '0');
+  return `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}`;
+};
+
+/** Un INSTANTE (timestamptz) leído en el reloj de quien mira. */
+const fecha = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleDateString('es-CL', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    : '—';
+
+/**
+ * Una FECHA DE CALENDARIO (`YYYY-MM-DD`), que no tiene hora ni huso.
+ *
+ * Deliberadamente NO pasa por `new Date`: `new Date('2026-10-15')` se
+ * interpreta como medianoche UTC, y en Chile eso se pinta como 14-10-2026. Un
+ * hito comprometido para el 15 no puede leerse «14» por estar al oeste de
+ * Greenwich. Se parte la cadena y se reordena, que es todo lo que hace falta.
+ */
+const fechaSola = (ymd: string | null) => {
+  if (!ymd) return '—';
+  const [anio, mes, dia] = ymd.slice(0, 10).split('-');
+  return anio && mes && dia ? `${dia}-${mes}-${anio}` : ymd;
+};
+
+export default function ProjectDetailPage() {
+  const params = useParams() as { id: string };
+  const id = params.id;
+
+  const [row, setRow] = useState<Project | null>(null);
+  const [hitos, setHitos] = useState<Milestone[]>([]);
+  const [entregables, setEntregables] = useState<Deliverable[]>([]);
+  const [riesgos, setRiesgos] = useState<Risk[]>([]);
+  const [equipo, setEquipo] = useState<ProjectMember[]>([]);
+  const [organizaciones, setOrganizaciones] = useState<ProjectOrganization[]>([]);
+  const [historial, setHistorial] = useState<AuditEvent[]>([]);
+  // Candidatos para los dos selectores. Se cargan una vez y pueden fallar sin
+  // tumbar la ficha: quien no administre membresías no puede listarlas, y esa
+  // sección se limita a decirlo en vez de reventar.
+  const [candidatos, setCandidatos] = useState<MemberCandidate[]>([]);
+  const [directorio, setDirectorio] = useState<OrganizationOption[]>([]);
+  // El desafío de origen se pide aparte y por su nombre: la fila del proyecto
+  // sólo trae el identificador, y «nace del desafío 8f3a-...» no lo lee nadie.
+  const [desafio, setDesafio] = useState<Challenge | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const [nota, setNota] = useState('');
+  const [hitoTitulo, setHitoTitulo] = useState('');
+  const [hitoFecha, setHitoFecha] = useState('');
+  const [entTitulo, setEntTitulo] = useState('');
+  const [riesgoTexto, setRiesgoTexto] = useState('');
+  const [riesgoProb, setRiesgoProb] = useState('media');
+  const [riesgoImpacto, setRiesgoImpacto] = useState('medio');
+  const [miembroId, setMiembroId] = useState('');
+  const [miembroPapel, setMiembroPapel] = useState('participante');
+  const [orgId, setOrgId] = useState('');
+  const [orgPapel, setOrgPapel] = useState('coejecutora');
+
+  // Vuelve a pedir los datos al cambiar de contexto. El porqué, medido, en
+  // `clave-de-contexto.ts`.
+  const claveDeContexto = useClaveDeContexto();
+
+  const recargar = useCallback(async () => {
+    // En paralelo: son cuatro rutas independientes y encadenarlas sólo suma
+    // latencia. El historial va aparte porque puede fallar sin que la ficha
+    // deje de servir.
+    const [p, h, e, r, eq, orgs, cand] = await Promise.all([
+      getProject(id),
+      listMilestones(id),
+      listDeliverables(id),
+      listRisks(id),
+      listMembers(id),
+      listOrganizations(id),
+      // Se recarga con lo demás a propósito: sumar una co-ejecutora AMPLÍA esta
+      // lista, y un selector que no lo refleja hace que el permiso parezca no
+      // existir.
+      listCandidateMembers(id),
+    ]);
+    setRow(p);
+    setHitos(h);
+    setEntregables(e);
+    setRiesgos(r);
+    setEquipo(eq);
+    setOrganizaciones(orgs);
+    setCandidatos(cand);
+    try {
+      setHistorial(await getAuditLog('project', id));
+    } catch {
+      setHistorial([]);
+    }
+    if (p.challengeId) {
+      // Puede haber dejado de ser visible; el proyecto sigue existiendo igual.
+      try {
+        setDesafio(await getChallenge(p.challengeId));
+      } catch {
+        setDesafio(null);
+      }
+    }
+  }, [id, claveDeContexto]);
+
+  // El directorio no depende del proyecto y se carga una vez, aparte: que falle
+  // no debe impedir ver la ficha.
+  useEffect(() => {
+    void listOrganizationDirectory()
+      .then(setDirectorio)
+      .catch(() => setDirectorio([]));
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        await recargar();
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'No se pudo cargar el proyecto.');
+        setRow(null);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [recargar]);
+
+  /** Ejecuta una acción, refresca y deja el error del API a la vista. */
+  const accion = async (fn: () => Promise<unknown>, exito: string) => {
+    setError(null);
+    setAviso(null);
+    try {
+      await fn();
+      await recargar();
+      setAviso(exito);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
+    }
+  };
+
+  if (loading) return <div className={styles.loading}>Cargando proyecto…</div>;
+
+  if (!row) {
+    return (
+      <div className={styles.error} role="alert">
+        {error ?? 'No encontramos ese proyecto en tu organización activa.'}
+      </div>
+    );
+  }
+
+  const cerrado = row.closedAt !== null;
+  // Cerrado sólo admite evaluación (RF-008). Se recorta la lista, no se oculta
+  // el control: quien mira tiene que ver que el proyecto ya no se reabre.
+  const destinos = cerrado
+    ? ['evaluacion']
+    : PROJECT_STATUSES.filter((s) => s !== row.status && s !== 'cierre');
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <p className={styles.breadcrumb}>
+          <Link href="/projects">Proyectos</Link> · {projectStatusLabel(row.status)}
+        </p>
+        <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
+        {row.summary && <p className={styles.text}>{row.summary}</p>}
+        {row.challengeId && (
+          <p className={styles.caption}>
+            Nace del desafío{' '}
+            <Link href={`/challenges/${row.challengeId}`}>
+              {desafio?.title ?? 'de origen'}
+            </Link>
+          </p>
+        )}
+      </div>
+
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      {aviso && <div className={styles.notice}>{aviso}</div>}
+
+      <div className={styles.content}>
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Estado</h2>
+          <p className={styles.meta}>
+            {projectStatusLabel(row.status)}
+            {cerrado ? ` · cerrado el ${fecha(row.closedAt)}` : ''}
+          </p>
+          {row.closureNote && <p className={styles.text}>{row.closureNote}</p>}
+
+          <div className={propio.estados}>
+            {destinos.map((destino) => (
+              <Button
+                key={destino}
+                variant="secondary"
+                onClick={() =>
+                  accion(
+                    () => changeProjectStatus(id, destino),
+                    `Ahora está en «${projectStatusLabel(destino)}».`,
+                  )
+                }
+              >
+                {projectStatusLabel(destino)}
+              </Button>
+            ))}
+          </div>
+
+          {!cerrado && (
+            <form
+              className={propio.cierre}
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void accion(() => closeProject(id, nota), 'Proyecto cerrado.');
+              }}
+              noValidate
+            >
+              <Textarea
+                id="project-closure"
+                label="Nota de cierre"
+                value={nota}
+                rows={3}
+                onChange={(e) => setNota(e.target.value)}
+              />
+              <p className={styles.caption}>
+                Cómo terminó el proyecto. Queda en el registro y no se puede
+                deshacer: un proyecto cerrado sólo pasa a evaluación.
+              </p>
+              <Button type="submit" variant="secondary">
+                Cerrar proyecto
+              </Button>
+            </form>
+          )}
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Hitos</h2>
+          {hitos.length === 0 ? (
+            <p className={styles.empty}>Todavía no hay hitos comprometidos.</p>
+          ) : (
+            <ul>
+              {hitos.map((h) => (
+                <li key={h.id} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{h.title}</span>
+                    <span className={propio.filaMeta}>
+                      {`Comprometido para el ${fechaSola(h.plannedOn)}`}
+                      {h.metOn ? ` · cumplido el ${fechaSola(h.metOn)}` : ' · pendiente'}
+                    </span>
+                  </span>
+                  {!h.metOn && (
+                    <span className={propio.filaAcciones}>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          accion(
+                            () => meetMilestone(h.id, hoyDeQuienMira()),
+                            'Hito marcado como cumplido.',
+                          )
+                        }
+                      >
+                        Marcar cumplido
+                      </Button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form
+            className={propio.alta}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void accion(async () => {
+                await createMilestone(id, { title: hitoTitulo, plannedOn: hitoFecha });
+                setHitoTitulo('');
+                setHitoFecha('');
+              }, 'Hito añadido.');
+            }}
+            noValidate
+          >
+            <span className={propio.altaCampo}>
+              <Input
+                id="hito-titulo"
+                label="Nuevo hito"
+                value={hitoTitulo}
+                onChange={(e) => setHitoTitulo(e.target.value)}
+              />
+            </span>
+            <span className={propio.altaCampo}>
+              <Input
+                id="hito-fecha"
+                label="Fecha comprometida"
+                type="date"
+                value={hitoFecha}
+                onChange={(e) => setHitoFecha(e.target.value)}
+              />
+            </span>
+            <Button type="submit" variant="secondary">
+              Añadir hito
+            </Button>
+          </form>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Entregables</h2>
+          {entregables.length === 0 ? (
+            <p className={styles.empty}>Todavía no hay entregables definidos.</p>
+          ) : (
+            <ul>
+              {entregables.map((d) => (
+                <li key={d.id} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{d.title}</span>
+                    <span className={propio.filaMeta}>
+                      {deliverableStatusLabel(d.status)}
+                      {d.deliveredAt ? ` · entregado el ${fecha(d.deliveredAt)}` : ''}
+                    </span>
+                  </span>
+                  {d.status !== 'entregado' && (
+                    <span className={propio.filaAcciones}>
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          accion(
+                            () => deliverDeliverable(d.id),
+                            'Entregable marcado como entregado.',
+                          )
+                        }
+                      >
+                        Marcar entregado
+                      </Button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form
+            className={propio.alta}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void accion(async () => {
+                await createDeliverable(id, { title: entTitulo });
+                setEntTitulo('');
+              }, 'Entregable añadido.');
+            }}
+            noValidate
+          >
+            <span className={propio.altaCampo}>
+              <Input
+                id="ent-titulo"
+                label="Nuevo entregable"
+                value={entTitulo}
+                onChange={(e) => setEntTitulo(e.target.value)}
+              />
+            </span>
+            <Button type="submit" variant="secondary">
+              Añadir entregable
+            </Button>
+          </form>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Riesgos</h2>
+          {riesgos.length === 0 ? (
+            <p className={styles.empty}>No hay riesgos registrados.</p>
+          ) : (
+            <ul>
+              {riesgos.map((r) => (
+                <li key={r.id} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{r.description}</span>
+                    <span className={propio.filaMeta}>
+                    {`Probabilidad ${riskLevelLabel(r.likelihood)} · impacto ${riskLevelLabel(
+                      r.impact,
+                    )} · ${riskStatusLabel(r.status)}`}
+                    </span>
+                  </span>
+                  {DESTINOS_DE_RIESGO[r.status]?.length ? (
+                    <span className={propio.filaAcciones}>
+                      {DESTINOS_DE_RIESGO[r.status]!.map((destino) => (
+                        <Button
+                          key={destino}
+                          variant="secondary"
+                          onClick={() =>
+                            accion(
+                              () => changeRiskStatus(r.id, destino),
+                              `Riesgo ${riskStatusLabel(destino).toLowerCase()}.`,
+                            )
+                          }
+                        >
+                          {ACCION_DE_RIESGO[destino]}
+                        </Button>
+                      ))}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form
+            className={propio.alta}
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void accion(async () => {
+                await registerRisk(id, {
+                  description: riesgoTexto,
+                  likelihood: riesgoProb,
+                  impact: riesgoImpacto,
+                });
+                setRiesgoTexto('');
+              }, 'Riesgo registrado.');
+            }}
+            noValidate
+          >
+            <span className={propio.altaAncho}>
+              <Textarea
+                id="riesgo-texto"
+                label="Nuevo riesgo"
+                value={riesgoTexto}
+                rows={2}
+                onChange={(e) => setRiesgoTexto(e.target.value)}
+              />
+            </span>
+            <span className={propio.altaCampo}>
+              <Select
+                id="riesgo-prob"
+                label="Probabilidad"
+                value={riesgoProb}
+                onChange={(e) => setRiesgoProb(e.target.value)}
+                options={['baja', 'media', 'alta'].map((v) => ({
+                  value: v,
+                  label: riskLevelLabel(v),
+                }))}
+              />
+            </span>
+            <span className={propio.altaCampo}>
+              <Select
+                id="riesgo-impacto"
+                label="Impacto"
+                value={riesgoImpacto}
+                onChange={(e) => setRiesgoImpacto(e.target.value)}
+                options={['bajo', 'medio', 'alto'].map((v) => ({
+                  value: v,
+                  label: riskLevelLabel(v),
+                }))}
+              />
+            </span>
+            <Button type="submit" variant="secondary">
+              Registrar riesgo
+            </Button>
+          </form>
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Organizaciones</h2>
+          <p className={styles.caption}>
+            Además de la organización dueña. Sumar una co-ejecutora es lo que
+            permite incorporar a su gente al equipo.
+          </p>
+          {organizaciones.length === 0 ? (
+            <p className={styles.empty}>Sólo participa la organización dueña.</p>
+          ) : (
+            <ul>
+              {organizaciones.map((o) => (
+                <li key={o.organizationId} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{o.organizationName}</span>
+                    <span className={propio.filaMeta}>{projectOrgRoleLabel(o.role)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {directorio.length === 0 ? (
+            <p className={styles.caption}>
+              No se pudo cargar el directorio de organizaciones desde este contexto.
+            </p>
+          ) : (
+            <form
+              className={propio.alta}
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void accion(
+                  () => addOrganization(id, orgId, orgPapel),
+                  'Organización sumada al proyecto.',
+                );
+              }}
+              noValidate
+            >
+              <span className={propio.altaCampo}>
+                <Select
+                  id="org-id"
+                  label="Sumar organización"
+                  value={orgId}
+                  onChange={(e) => setOrgId(e.target.value)}
+                  placeholder="Elige una"
+                  options={directorio.map((o) => ({ value: o.id, label: o.legalName }))}
+                />
+              </span>
+              <span className={propio.altaCampo}>
+                <Select
+                  id="org-papel"
+                  label="En calidad de"
+                  value={orgPapel}
+                  onChange={(e) => setOrgPapel(e.target.value)}
+                  options={PROJECT_ORG_ROLES.map((v) => ({
+                    value: v,
+                    label: projectOrgRoleLabel(v),
+                  }))}
+                />
+              </span>
+              <Button type="submit" variant="secondary" disabled={!orgId}>
+                Sumar organización
+              </Button>
+            </form>
+          )}
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Equipo</h2>
+          {equipo.length === 0 ? (
+            <p className={styles.empty}>Todavía no hay nadie asignado.</p>
+          ) : (
+            <ul>
+              {equipo.map((m) => (
+                <li key={m.membershipId} className={propio.fila}>
+                  <span className={propio.filaTexto}>
+                    <span className={propio.filaTitulo}>{m.fullName}</span>
+                    {/* Igual que en el selector: con dos membresías de la misma
+                        persona en la misma organización, sin el rol de
+                        membresía las dos filas del equipo se leen idénticas. */}
+                    <span className={propio.filaMeta}>
+                      {`${projectMemberRoleLabel(m.role)} · ${getRoleLabel(
+                        m.membershipRole,
+                      )} · ${m.organizationName}`}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {candidatos.length === 0 ? (
+            <p className={styles.caption}>
+              No hay nadie disponible para asignar. Sólo puede entrar al equipo
+              gente de la organización dueña o de una que ya participe: súmala
+              primero arriba.
+            </p>
+          ) : (
+            <form
+              className={propio.alta}
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void accion(
+                  () => addMember(id, miembroId, miembroPapel),
+                  'Persona sumada al equipo.',
+                );
+              }}
+              noValidate
+            >
+              <span className={propio.altaCampo}>
+                <Select
+                  id="miembro-id"
+                  label="Asignar persona"
+                  value={miembroId}
+                  onChange={(e) => setMiembroId(e.target.value)}
+                  placeholder="Elige una"
+                  /*
+                   * El rol de la membresía va en la etiqueta porque una persona
+                   * puede tener VARIAS en la misma organización, y entonces dos
+                   * opciones quedaban con el mismo texto: medido el 05-09-2026,
+                   * María Fuentes salía dos veces como «María Fuentes ·
+                   * Universidad Adventista de Chile» —una por
+                   * `gestor_institucional` y otra por
+                   * `representante_empresarial`—. El API ya distingue las dos
+                   * (`membershipRole`); era la etiqueta la que las juntaba, y
+                   * elegir a ciegas entre dos opciones idénticas no es elegir.
+                   */
+                  options={candidatos
+                    .filter((c) => !equipo.some((m) => m.membershipId === c.membershipId))
+                    .map((c) => ({
+                      value: c.membershipId,
+                      label: `${c.fullName} · ${getRoleLabel(c.membershipRole)} · ${c.organizationName}`,
+                    }))}
+                />
+              </span>
+              <span className={propio.altaCampo}>
+                <Select
+                  id="miembro-papel"
+                  label="Como"
+                  value={miembroPapel}
+                  onChange={(e) => setMiembroPapel(e.target.value)}
+                  options={PROJECT_MEMBER_ROLES.map((v) => ({
+                    value: v,
+                    label: projectMemberRoleLabel(v),
+                  }))}
+                />
+              </span>
+              <Button type="submit" variant="secondary" disabled={!miembroId}>
+                Asignar
+              </Button>
+            </form>
+          )}
+        </section>
+
+        {/* M13 dentro de M05 (RF-011). */}
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Financiamiento</h2>
+          <ProjectFunding projectId={id} />
+        </section>
+
+        {/* M09. Va antes del historial porque una reunion con su acta y sus
+            acuerdos es lo que permite a un proyecto DEMOSTRAR lo que dice que
+            hizo; el historial de eventos es la traza de quien toco que. */}
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Reuniones y acuerdos</h2>
+          <ProjectMeetings projectId={id} />
+        </section>
+
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Historial</h2>
+          {historial.length === 0 ? (
+            <p className={styles.empty}>Sin eventos registrados todavía.</p>
+          ) : (
+            <ul className={styles.timeline}>
+              {historial.map((ev, i) => (
+                <li key={`${ev.occurredAt}-${i}`} className={styles.timelineItem}>
+                  <span className={styles.timelineDate}>{fecha(ev.occurredAt)}</span>
+                  <span className={styles.timelineEvent}>
+                    {auditEventLabel(ev.eventType)}
+                    {ev.actorDisplayName ? ` · ${ev.actorDisplayName}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

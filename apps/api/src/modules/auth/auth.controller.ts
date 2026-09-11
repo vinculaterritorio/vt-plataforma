@@ -14,12 +14,17 @@
 import { Controller, Get, Post, Req, Res, Query, HttpException, HttpStatus, Inject } from "@nestjs/common";
 import { Request, Response } from "express";
 import { randomUUID } from "crypto";
-import { OAuthService, SessionService, DecodedIdToken, readSessionCookie, withTx } from "@vt/auth";
+import { OAuthService, SessionService, DecodedIdToken, readSessionCookie } from "@vt/auth";
 import { oidcIsLocalMock } from "./oidc.config";
 import { isJitProvisioningEnabled, resolveIdentity, resolveOrProvisionIdentity } from "../../db/identity.repository";
 import { findActiveMembership, toContextOption } from "../../db/membership.repository";
 import { findOrganization, isPlatformAdmin } from "../../db/platform-admin.repository";
-import { registrarEventoSesion } from "../audit/audit.service";
+// La emisión de SessionStarted vive FUERA de modules/ a propósito: importar
+// "../audit/audit.service" desde aquí es la arista auth -> audit, que
+// `scripts/check-boundaries.mjs` marca como infracción (ARISTAS_MAXIMAS = 12,
+// las 12 en uso: no se puede publicar una decimotercera sin quitar otra). El
+// porqué completo, y por qué no vale registrarAuthEvent, está en auth.events.ts.
+import { registrarSesionIniciada } from "../../auth/auth.events";
 
 function isInfraDbError(err: unknown): boolean {
   const code = (err as { code?: string } | null)?.code;
@@ -105,7 +110,21 @@ export class AuthController {
         state,
         expiresAt: Date.now() + 10 * 60 * 1000,
       };
-      if (redirectTo?.startsWith("/") && !redirectTo.startsWith("//") && !/[\\\x00-\x20]/.test(redirectTo)) {
+      /*
+       * Mismo criterio, escrito sin caracteres de control dentro de una expresion
+       * regular: `no-control-regex` marcaba la clase original, y una regla que
+       * obliga a mirar dos veces una comprobacion de seguridad esta haciendo su
+       * trabajo. Se acepta solo una ruta propia: empieza por "/", no por "//"
+       * -que seria un destino en otro dominio-, no lleva barra invertida, y no
+       * tiene ningun caracter por debajo del espacio, que es donde viven los de
+       * control con los que se parte una cabecera.
+       */
+      const rutaPropia =
+        redirectTo?.startsWith("/") === true &&
+        !redirectTo.startsWith("//") &&
+        !redirectTo.includes("\\") &&
+        [...redirectTo].every((c) => (c.codePointAt(0) ?? 0) > 0x20);
+      if (rutaPropia) {
         inFlight.redirectTo = redirectTo;
       }
       pkceInFlight.set(state, inFlight);
@@ -265,26 +284,19 @@ export class AuthController {
           sessionTtl,
         );
 
-        // T-02: Registra evento SessionStarted para MAU (M-02: distinct PersonIds con SessionStarted)
-        try {
-          await withTx(async (tx) => {
-            await registrarEventoSesion(
-              tx,
-              identity.vtIdentityId,
-              "SessionStarted",
-              {
-                provider: oidcIsLocalMock() ? "mock" : "google",
-                timestamp: new Date().toISOString(),
-              },
-            );
-          });
-        } catch (auditErr) {
-          // Logging de error de auditoría NO bloquea el login exitoso
-          console.error(
-            "Auditoría SessionStarted falló:",
-            auditErr instanceof Error ? auditErr.message : "unknown",
-          );
-        }
+        // T-02: SessionStarted es lo que hace medible el MAU (M-02: PersonIds
+        // distintos con SessionStarted). La transacción, la resolución del tenant
+        // y el tragarse el fallo —auditar no puede tumbar un login que ya salió
+        // bien— están dentro de registrarSesionIniciada, que no rechaza nunca.
+        //
+        // El merge mandaba aquí también `timestamp: new Date().toISOString()`. Se
+        // quita: `timestamp` no está en CLAVES_DE_DETALLE y el CHECK de la
+        // migración 0040 sólo rechaza valores CON ESPACIOS, así que un ISO-8601
+        // habría pasado sin que nada lo parase —la cuarta puerta de la clase que
+        // cerró 495065f—. La hora la pone el motor en `audit_event.occurred_at`.
+        await registrarSesionIniciada(identity.vtIdentityId, {
+          provider: oidcIsLocalMock() ? "mock" : "google",
+        });
       } catch (err) {
         if (isInfraDbError(err)) {
           throw new HttpException(
@@ -311,16 +323,20 @@ export class AuthController {
         path: "/api/v1/auth",
       });
 
-      const appBase = (process.env.APP_BASE_URL || "http://localhost:3000").replace(
-        /\/+$/,
-        "",
-      );
-      // JIT no otorga membresía (C-16). La landing pública en `/` salta el reclamo.
-      const path =
-        !pkceData.redirectTo || pkceData.redirectTo === "/"
-          ? "/contexto"
-          : pkceData.redirectTo;
-      return res.redirect(new URL(path, appBase).toString());
+      const appBase = process.env.APP_BASE_URL || "http://localhost:3000";
+      /*
+       * El destino por defecto es `/mi-trabajo`, no `/`.
+       *
+       * Desde el merge del 07-09-2026 la raíz es la LANDING PÚBLICA y la home de
+       * trabajo vive en `/mi-trabajo`. Dejar `/` aquí depositaba a quien acababa
+       * de autenticarse en la portada de marketing, que al detectar sesión hace
+       * `router.replace('/mi-trabajo')`: funcionaba, pero por rebote, con un
+       * parpadeo, y dependiendo de que ese efecto de la landing siguiera ahí.
+       */
+      const target = pkceData.redirectTo
+        ? new URL(pkceData.redirectTo, appBase).toString()
+        : `${appBase}/mi-trabajo`;
+      return res.redirect(target);
     } catch (error) {
       console.error("Callback error:", error instanceof Error ? error.message : "unknown");
       if (error instanceof HttpException) {
@@ -339,9 +355,33 @@ export class AuthController {
     return res.status(200).json({ logoutUrl });
   }
 
+  /**
+   * Cerrar sesión SIEMPRE borra la cookie, aunque la base falle.
+   *
+   * Restaurado el 07-09-2026. La versión de HEAD envolvía esto en `try/catch` y
+   * el merge se lo llevó: sin la captura, si `destroySession` lanzaba —basta con
+   * el pool agotado— el `clearCookie` de la línea siguiente NO corría, y quien
+   * pulsaba «Cerrar sesión» recibía un 500 **y se quedaba con la cookie puesta**.
+   * Es el peor de los dos fallos posibles: creer que has salido y no haber
+   * salido. Y en un ordenador compartido eso es exactamente el caso que el botón
+   * existe para cubrir.
+   *
+   * El orden importa y es el que está escrito: primero se intenta revocar en el
+   * servidor —que es lo que corta la sesión de verdad para todos los
+   * dispositivos— y pase lo que pase se borra la cookie de éste. Si la revocación
+   * falló, la sesión sigue viva en la base hasta que caduque, y eso se dice por
+   * consola en vez de esconderlo: es una revocación a medias, no un éxito.
+   */
   private async revokeSession(req: Request, res: Response): Promise<string> {
     const sid = readSessionCookie(req.headers.cookie);
-    if (sid) await this.sessionService.destroySession(sid);
+    try {
+      if (sid) await this.sessionService.destroySession(sid);
+    } catch (error) {
+      console.error(
+        "Logout: la sesión no se pudo revocar en el servidor; se borra la cookie igualmente:",
+        error instanceof Error ? error.message : "unknown",
+      );
+    }
     res.setHeader("cache-control", "no-store");
     res.clearCookie("vt_sid", {
       path: "/", httpOnly: true, sameSite: "lax",

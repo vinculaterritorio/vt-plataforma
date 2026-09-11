@@ -20,10 +20,35 @@ import * as challenges from "../modules/challenges/challenge.service";
 import { seed, makeTx, type MemStore } from "./mem-db";
 
 const PORT = 8787;
-// En CommonJS, __dirname y __filename están disponibles globalmente
-// Por seguridad, usamos una ruta relativa desde process.cwd()
-const REPO_ROOT = resolve(process.cwd(), "../../../.."); // vinculaterritorio-repo (desde apps/api)
-const WORKSPACE = resolve(REPO_ROOT, "..");                     // raíz del repositorio
+// La raíz se BUSCA, no se cuenta con `..`. Hay dos formas documentadas de
+// arrancar esto y cada una deja un `process.cwd()` distinto:
+//
+//   corepack pnpm --dir apps/api exec tsx src/demo/server.ts   → cwd = apps/api
+//   pnpm exec tsx apps/api/src/demo/server.ts                  → cwd = la raíz
+//
+// Con un número fijo de `..` una de las dos sirve 404 en todas las rutas. Se
+// sube hasta encontrar `pnpm-workspace.yaml`, que sólo existe en la raíz.
+//
+// Desde el 08-09-2026 el monorepo ES la raíz del repositorio: `definicion/` y
+// `specs/` son hermanos de `apps/`. Antes colgaba de `vinculaterritorio-repo/` y
+// hacían falta dos rutas distintas; ahora WORKSPACE y REPO_ROOT coinciden y se
+// conservan los dos nombres sólo para no tocar los cinco usos de abajo.
+function buscarRaiz(desde: string): string {
+  let dir = resolve(desde);
+  for (;;) {
+    if (existsSync(join(dir, "pnpm-workspace.yaml"))) return dir;
+    const padre = dirname(dir);
+    if (padre === dir) {
+      throw new Error(
+        `No se encontró pnpm-workspace.yaml subiendo desde ${desde}. ` +
+          `El arnés de demo no sabe dónde está la raíz del repositorio.`,
+      );
+    }
+    dir = padre;
+  }
+}
+const REPO_ROOT = buscarRaiz(process.cwd());
+const WORKSPACE = REPO_ROOT;
 
 const store: MemStore = seed();
 

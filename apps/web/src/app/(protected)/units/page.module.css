@@ -1,0 +1,68 @@
+/*
+ * El árbol de unidades. La sangría la pone `padding-inline-start` sobre listas
+ * anidadas de verdad (`ul` dentro de `li`) y no un margen calculado por nivel:
+ * así la jerarquía la anuncia el HTML —un lector de pantalla dice «lista
+ * anidada, nivel 3»— y no sólo el aspecto.
+ */
+
+.arbol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.arbol .arbol {
+  padding-inline-start: 1.5rem;
+  border-inline-start: 1px solid var(--vt-sem-border-subtle, #d7dae0);
+  margin-inline-start: 0.5rem;
+}
+
+.nodo {
+  padding: 0.5rem 0;
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.nombre {
+  font-weight: 600;
+}
+
+/*
+ * «Desactivada» se dice con palabra y no sólo con color: WCAG 2.2 AA 1.4.1.
+ * El gris es el refuerzo, no el mensaje.
+ */
+.inactiva .nombre {
+  color: var(--vt-sem-text-tertiary, #646974);
+  text-decoration: line-through;
+}
+
+.estado {
+  font-size: 0.8125rem;
+  color: var(--vt-sem-text-tertiary, #646974);
+}
+
+.nivel {
+  font-size: 0.8125rem;
+  color: var(--vt-sem-text-tertiary, #646974);
+}
+
+.formulario {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-block: 1rem;
+}
+
+.campo {
+  min-width: 14rem;
+}
+
+.vacio {
+  color: var(--vt-sem-text-tertiary, #646974);
+}

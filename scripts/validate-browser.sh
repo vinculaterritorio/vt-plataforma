@@ -30,7 +30,7 @@ if timeout 5 curl -s http://localhost:3001/api/v1/session -b "vt_sid=test" > /de
 else
   echo -e "    ${RED}❌ Backend no responde${NC}"
   echo "    Iniciando backend..."
-  cd "$REPO_ROOT/vinculaterritorio-repo"
+  cd "$REPO_ROOT"
   pnpm --dir apps/api dev > /tmp/api.log 2>&1 &
   API_PID=$!
   sleep 15
@@ -49,7 +49,7 @@ if timeout 5 curl -s http://localhost:3000 > /dev/null 2>&1; then
 else
   echo -e "    ${RED}❌ Frontend no responde${NC}"
   echo "    Iniciando frontend..."
-  cd "$REPO_ROOT/vinculaterritorio-repo"
+  cd "$REPO_ROOT"
   pnpm --dir apps/web dev > /tmp/web.log 2>&1 &
   WEB_PID=$!
   sleep 20
@@ -68,7 +68,7 @@ echo ""
 # ═══════════════════════════════════════════════════════════════
 
 echo -e "${BLUE}▶ E2E Tests (Navegador Real — Playwright)${NC}"
-cd "$REPO_ROOT/vinculaterritorio-repo"
+cd "$REPO_ROOT"
 
 # Modulo A
 echo "  Ejecutando: modulo-a-gd1a.spec.ts (Súper Admin C-16)..."

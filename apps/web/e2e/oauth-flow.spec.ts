@@ -36,14 +36,14 @@ test.describe('OAuth2 PKCE Flow — S-001', () => {
     // (would be verified by automated contrast testing)
   });
 
-  test('should initiate OAuth flow on button click', async ({ page, context }) => {
+  test('should initiate OAuth flow on button click', async ({ page, context: _context }) => {
     await page.goto(`${APP_BASE}/login`);
 
     // Capture redirect URL
-    let redirectUrl = '';
+    let _redirectUrl = '';
     page.on('framenavigated', (frame) => {
       if (frame === page.mainFrame()) {
-        redirectUrl = page.url();
+        _redirectUrl = page.url();
       }
     });
 
@@ -142,7 +142,7 @@ test.describe('OAuth2 PKCE Flow — S-001', () => {
 
   test('should render home page after successful login', async ({
     page,
-    context,
+    context: _context,
   }) => {
     // Navigate to login and complete OAuth
     await page.goto(`${APP_BASE}/login`);
@@ -161,7 +161,7 @@ test.describe('OAuth2 PKCE Flow — S-001', () => {
     // If we successfully logged in, home page should render
     if (page.url() === `${APP_BASE}/` || page.url().startsWith(`${APP_BASE}/?`)) {
       // Verify we're on the home page
-      const heading = page.getByRole('heading', { name: /Mi trabajo/i });
+      const _heading = page.getByRole('heading', { name: /Mi trabajo/i });
       // May or may not be present depending on timing; this is ok
     }
   });

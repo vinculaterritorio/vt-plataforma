@@ -4,6 +4,20 @@
  * Dialog — modal overlay para confirmar lo irreversible
  * Accesibilidad: role=dialog, aria-labelledby, aria-describedby,
  * ::backdrop scrim, Esc cierra, focus trap
+ *
+ * ─── Dónde se prueba, y por qué no aquí ─────────────────────────────────────
+ * En `apps/web/e2e/dialogo.spec.ts`, contra el navegador.
+ *
+ * Este directorio tuvo un `dialog.test.tsx` con siete pruebas, y las siete
+ * estaban en `it.skip` desde el commit `7aadfd4`. El motivo, medido al volver a
+ * encenderlas: jsdom no implementa `HTMLDialogElement.showModal` ni `.close`, y
+ * las siete morían con «dialog.showModal is not a function». Un polyfill las
+ * habría puesto verdes midiendo un modal de mentira —el foco que entra, el
+ * fondo inerte, el `::backdrop` y el foco que vuelve al cerrar son justo lo que
+ * jsdom no puede emular—, así que se borró y se midió donde el modal existe.
+ *
+ * Que eso no es teoría: el saboteo de cambiar `showModal()` por `show()` deja
+ * el diálogo idéntico a la vista y pone tres de esas pruebas en rojo.
  */
 
 import {

@@ -5,6 +5,13 @@
 .topBar {
   display: flex;
   align-items: center;
+  /*
+   * Envuelve en pantallas estrechas. Sin esto, el boton de cerrar sesion
+   * terminaba en x=445 sobre una ventana de 390 y empujaba el documento: la
+   * barra no cabe en un telefono con la marca, el contexto, el nombre y la
+   * salida en una sola linea.
+   */
+  flex-wrap: wrap;
   gap: var(--vt-space-md);
   padding: var(--vt-space-md) var(--vt-space-lg);
   background: var(--vt-sem-bg-surface);

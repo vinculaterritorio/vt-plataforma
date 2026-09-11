@@ -24,13 +24,54 @@ export interface ApiError {
   };
 }
 
+/**
+ * Una clave de idempotencia por INTENTO de envío — VT-INT-ARCH-004.
+ *
+ * El mecanismo del servidor se escribió el 06-09 y **se desplegaba apagado**:
+ * ningún cliente mandaba la cabecera, así que el interceptor devolvía el control
+ * sin hacer nada y el requisito P0 estaba entregado sobre el papel. Lo señaló una
+ * revisión adversarial el 07-09.
+ *
+ * La forma es la que admite el CHECK de la migración 0041: de 8 a 200
+ * caracteres y sin espacios. Un uuid la cumple.
+ *
+ * POR INTENTO, y eso tiene consecuencias que conviene decir: protege del doble
+ * clic y del reintento del navegador —dos envíos del mismo clic comparten la
+ * petición, y por tanto la clave—, y NO protege de que alguien pulse otra vez
+ * diez segundos después. Eso son dos intenciones distintas, y el producto no
+ * puede distinguirlas de dos necesidades que se parecen.
+ *
+ * Una clave por FORMULARIO sí cubriría ese caso, pero exige que cada pantalla la
+ * cree al montarse y la mantenga viva, y además una decisión de producto sobre
+ * qué cuenta como «el mismo hecho». Queda anotado, no hecho.
+ */
+function claveDeIdempotencia(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  // Sólo por si alguna prueba corre sin `crypto` global. No es compatibilidad:
+  // los navegadores que este producto soporta lo tienen todos.
+  return 'k' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
 class ApiClient {
   private baseUrl = API_BASE;
 
-  private async request<T>(
+  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    return (await this.pedir<T>(path, options)).cuerpo;
+  }
+
+  /**
+   * Lo mismo que `request`, pero devuelve también la respuesta.
+   *
+   * Se partió en dos el 08-09-2026 para que alguien pueda leer una cabecera sin
+   * repetir el manejo de errores ni la expulsión por 401. Duplicar ese bloque
+   * era la otra opción, y significaba dos sitios donde arreglar el día que la
+   * puerta única cambie.
+   */
+  private async pedir<T>(
     path: string,
     options: RequestInit = {}
-  ): Promise<T> {
+  ): Promise<{ cuerpo: T; respuesta: Response }> {
     const url = `${this.baseUrl}${path}`;
     const response = await fetch(url, {
       ...options,
@@ -61,20 +102,45 @@ class ApiClient {
     }
 
     if (response.status === 204) {
-      return undefined as T;
+      return { cuerpo: undefined as T, respuesta: response };
     }
 
-    return response.json() as Promise<T>;
+    return { cuerpo: (await response.json()) as T, respuesta: response };
   }
 
   async get<T>(path: string): Promise<T> {
     return this.request<T>(path, { method: 'GET' });
   }
 
+  /**
+   * Igual que `get`, pero además devuelve cuántas filas hay EN TOTAL.
+   *
+   * Existe porque `request` hace `response.json()` y tira las cabeceras, y el
+   * API ya calcula el total de los listados que acota: lo manda en
+   * `X-Total-Count` y hasta hoy no lo leía nadie. El dato existía y no llegaba.
+   *
+   * Sin esto, una lista cortada en el tope se lee igual que una lista completa.
+   * Es el mismo defecto que la pantalla de organizaciones ya evita diciendo su
+   * corte; aquí se puede hacer mejor, porque el número verdadero viaja.
+   *
+   * `total` es `null` cuando la cabecera no viene —hoy sólo la emite `/needs`—.
+   * Null NO es cero: significa «no sé cuántas hay», y quien lo consuma no debe
+   * afirmar un número que no tiene.
+   */
+  async getConTotal<T>(path: string): Promise<{ datos: T; total: number | null }> {
+    const { cuerpo, respuesta } = await this.pedir<T>(path, { method: 'GET' });
+    const crudo = respuesta.headers.get('X-Total-Count');
+    if (crudo === null) return { datos: cuerpo, total: null };
+    const total = Number(crudo);
+    // Una cabecera presente pero ilegible es «no sé», no cero.
+    return { datos: cuerpo, total: Number.isFinite(total) ? total : null };
+  }
+
   async post<T>(path: string, body?: unknown): Promise<T> {
     return this.request<T>(path, {
       method: 'POST',
       body: body ? JSON.stringify(body) : undefined,
+      headers: { 'Idempotency-Key': claveDeIdempotencia() },
     });
   }
 
@@ -83,6 +149,7 @@ class ApiClient {
       method: 'POST',
       body: form,
       credentials: 'include',
+      headers: { 'Idempotency-Key': claveDeIdempotencia() },
     });
     if (!response.ok) {
       const errorData = (await response.json()) as ApiError;
@@ -99,6 +166,21 @@ class ApiClient {
       method: 'PATCH',
       body: body ? JSON.stringify(body) : undefined,
     });
+  }
+
+  /**
+   * Era el único verbo que faltaba, y su ausencia se pagó dos veces: tanto
+   * `services/training.ts` como `services/agreements.ts` acabaron con una copia
+   * local de doce líneas repitiendo el envelope de error, la cookie y el 204,
+   * cada una con su comentario diciendo que añadir esto se había pedido aparte.
+   * Dos apaños del mismo hueco es el momento de tapar el hueco.
+   *
+   * El 401 lo maneja `request`, igual que los demás verbos: una sesión caducada
+   * al borrar vuelve a la puerta única en vez de dejar un error suelto que cada
+   * pantalla interprete a su manera.
+   */
+  async delete<T>(path: string): Promise<T> {
+    return this.request<T>(path, { method: 'DELETE' });
   }
 }
 

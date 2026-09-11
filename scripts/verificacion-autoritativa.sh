@@ -1,0 +1,409 @@
+#!/usr/bin/env bash
+#
+# Verificación autoritativa — la etapa 7.
+#
+# Lo que separa esto de `pnpm verify` no es la lista de comprobaciones: es DÓNDE
+# corre. Todo lo que este proyecto declara medido se midió en una máquina con la
+# base ya creada, las dependencias ya instaladas y el esquema arrastrando lo que
+# dejaron corridas anteriores. Eso no prueba que el producto se levante: prueba
+# que se levanta AHÍ.
+#
+# Aquí el esquema se construye desde cero cada vez. La primera vez que se ejecutó
+# encontró cuatro cosas que nadie sabía, y ninguna se veía leyendo:
+#
+#   · el esquema desde cero tiene 57 tablas y 2 vistas; el documento de estado
+#     decía «58 tablas», que no es ninguno de los dos números;
+#   · sembrar los tenants de prueba encima de los datos de desarrollo revienta
+#     por clave única, así que no pueden compartir base;
+#   · el modo que documenta el README para la suite cross-tenant —conectarse como
+#     vt_migrator— no funciona: `need` lleva FORCE ROW LEVEL SECURITY y RLS
+#     aplica también al dueño. Y esa suite es, por la regla 5 del propio README,
+#     condición de merge;
+#   · las nueve suites de módulo no usan los tenants de prueba sino los datos de
+#     desarrollo, así que tampoco corren donde corre cross-tenant.
+#
+#   scripts/verificacion-autoritativa.sh
+#
+# Se parametriza por entorno para que el mismo archivo sirva en GitHub Actions y
+# en una máquina con Docker, que es la única forma de que lo que corre en CI sea
+# lo que se pudo probar antes de subirlo:
+#
+#   PSQL_BIN     cómo invocar psql. En CI: "psql -h localhost -p 5432".
+#                Con Docker:        "docker exec -i vt_ci_pg psql"
+#   BASE         prefijo de las bases que se crean y se destruyen (por defecto vt_ci)
+#   PGPORT_APP   puerto por el que la aplicación alcanza la base (5432 en CI)
+#   SALTAR_APP   =1 comprueba sólo la base, para iterar deprisa
+#
+# Todo el SQL se pasa por `-f -`, es decir por la entrada estándar, y no por `-f
+# archivo`: con `docker exec` el archivo no existe dentro del contenedor, y esa
+# diferencia convertiría el guion en dos guiones que se desincronizarían.
+set -uo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO"
+
+PSQL_BIN="${PSQL_BIN:-psql -h localhost -p 5432}"
+BASE="${BASE:-vt_ci}"
+SUPERUSUARIO="${SUPERUSUARIO:-postgres}"
+CLAVE_APP="${CLAVE_APP:-vt_password_dev}"
+
+# Tres bases porque son tres trabajos con datos incompatibles entre sí. Se migra
+# UNA y las otras dos se clonan con TEMPLATE: migrar tres veces cuesta tres veces
+# y no comprueba nada nuevo.
+BASE_MODULOS="${BASE}_modulos"   # migraciones + datos de desarrollo → suites m*.sql
+BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
+
+# El número es exacto y no un mínimo, a propósito: un mínimo deja pasar una
+# migración que crea una tabla de más sin que nadie lo mire. Si añades una
+# migración que crea tablas, sube este número en el mismo commit.
+#
+# Fue 57 hasta el 05-09-2026. Subió a 58 con `ai_agent` (migración 0024,
+# VT-M12-RF-003), y la puerta se puso roja hasta que alguien lo escribió aquí,
+# que es exactamente para lo que sirve.
+#
+# 59 desde el 06-09-2026: `challenge_taxonomy` (migración 0036, VT-M03-RF-006).
+# Es la tabla N a N que clasifica un desafío con el MISMO vocabulario que una
+# capacidad —reutiliza `capability_taxonomy` de 0013 en vez de plantar un árbol
+# paralelo—, y lleva clave foránea compuesta contra `challenge (id,
+# organization_id)` para que el tenant lo imponga el motor.
+#
+# 60 desde el 06-09-2026: `unit` (migración 0038, VT-M01-RF-002, P0). Las
+# unidades organizacionales jerárquicas llevaban en el backlog congelado desde
+# el principio y no existían; la auditoría F3 lo tenía anotado como F3-07. La
+# tabla trae las cinco reglas de VT-US-0013 impuestas por el motor, no por un
+# servicio: FK compuesta contra `unit (id, organization_id)` para que el padre
+# esté en la misma organización, profundidad calculada por trigger con CHECK
+# 1..5, jerarquía inmóvil, y desactivar que nombra las hijas que lo impiden.
+#
+# 61 desde el 06-09-2026: `membership_substitution` (migración 0039,
+# VT-M01-RF-009, P0, el último de los dieciséis). El motivo del traspaso es
+# texto libre y no cabe en `audit_event.detail`, que admite sólo IDs y códigos
+# a propósito; y dos claves foráneas COMPUESTAS obligan a que las dos
+# membresías estén en la misma organización y con el mismo rol, que es la
+# definición de «el mismo puesto» impuesta por el motor y no por un servicio.
+#
+# 62 desde el 06-09-2026: `idempotency_record` (migración 0041,
+# VT-INT-ARCH-004, P0). Va en la base y no en memoria porque el reintento puede
+# llegar a otro proceso, y porque reservar la clave tiene que ser atómico: dos
+# peticiones simultáneas con la misma clave las resuelve la clave primaria, no
+# un IF. Es la única tabla del repositorio con GRANT de DELETE: no es evidencia,
+# es una reserva con fecha de caducidad.
+#
+# 63 desde el 06-09-2026: `rate_limit_counter` (migración 0042,
+# VT-INT-API-002). Sin RLS y a propósito: una identidad con membresías en tres
+# organizaciones tiene UN límite, no tres, y la petición se cuenta antes de
+# saber en qué organización está actuando. Su `subject` guarda SIEMPRE una
+# identidad y jamás una IP, ni en claro ni resumida.
+#
+# 64 desde el 06-09-2026: `security_incident` (migración 0043, VT-SEC-IR-001,
+# P0). Sin RLS y a propósito: un incidente de seguridad es de la plataforma, no
+# de un tenant —la fuga de una credencial de servicio no pertenece a una
+# organización—. Es la única tabla con texto libre por diseño, y no contradice
+# la 0040: aquella regla existe para que la bitácora automática no arrastre
+# prosa, y un campo de dominio para texto es justo lo que pedía usar en su lugar.
+#
+# 65 desde el 06-09-2026: `field_origin` (migración 0044, VT-M12-RF-010). Una
+# fila por CAMPO y no una columna en `need`: una necesidad la escribe una
+# persona y luego la IA sugiere su descripción, así que la fila es mixta y el
+# requisito pregunta por el dato, no por el registro.
+#
+# Sigue en 65 el 07-09-2026: las migraciones 0045 y 0046 corrigen invariantes de
+# la 0038 y la 0039 —una unidad activa no cuelga de una desactivada, y un puesto
+# se traspasa una vez POR VEZ y no una vez en la vida— sin crear tablas nuevas.
+# Un trigger, un indice parcial y una columna.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-65}"
+VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
+
+fallos=0
+paso() {
+  local nombre="$1"; shift
+  printf '▸ %-40s ' "$nombre"
+  if salida=$("$@" 2>&1); then
+    echo "ok${salida:+  · }${salida##*$'\n'}"
+  else
+    echo "FALLÓ"
+    # 60 y no 20: con 20, turbo llenaba el hueco con el rastro de pila y el
+    # nombre del test que fallo quedaba fuera. Una puerta que no dice que se
+    # rompio obliga a reproducirlo a mano, que es la mitad del coste.
+    echo "$salida" | tail -60 | sed 's/^/    │ /'
+    fallos=$((fallos + 1))
+  fi
+}
+
+admin()   { $PSQL_BIN -U "$SUPERUSUARIO" -d postgres -v ON_ERROR_STOP=1 "$@"; }
+en()      { local db="$1"; shift; $PSQL_BIN -U vt_migrator -d "$db" -v ON_ERROR_STOP=1 "$@"; }
+# Las suites se conectan como superusuario y hacen `SET ROLE vt_app_runtime` en
+# su primera línea. No se pierde rigor: ese rol no es superusuario ni tiene
+# BYPASSRLS, así que lo que miden lo miden con RLS puesto. Conectarse como
+# vt_migrator —lo que dice el README— falla al sembrar por FORCE ROW LEVEL SECURITY.
+como_super() { local db="$1"; shift; $PSQL_BIN -U "$SUPERUSUARIO" -d "$db" "$@"; }
+
+# VT-NFR-DEP-002 (P0): «impedir cambios ordinarios no trazados directamente en
+# producción». El esquema SÓLO cambia por migración numerada, y esta puerta las
+# aplica todas sobre una base vacía en cada corrida: un cambio hecho a mano en
+# una base viva no sobrevive a la siguiente ejecución, porque no está en ningún
+# archivo. Lo que no se puede reproducir desde cero, aquí no existe.
+#
+# VT-TST-GATE-001 (P0): «impedir release por calendario cuando exista bloqueo
+# crítico». Esta puerta ES ese impedimento, y por eso todo lo que puede bloquear
+# se mide aquí y no en la cabeza de nadie: los trinquetes sólo bajan, cada paso
+# se prueba por los dos lados, y ninguno se juzga por el código de salida de una
+# tubería. Un calendario no la mueve porque no sabe cómo.
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. La base, desde cero
+# ─────────────────────────────────────────────────────────────────────────────
+
+crear_base() {
+  # vt_migrator necesita CREATEROLE porque la migración 0003 crea vt_app_runtime.
+  # En producción ese rol lo crea quien administre la base; aquí se concede para
+  # que el entorno sea de un solo comando, igual que en scripts/db-local.sh.
+  admin -tAc "SELECT 1 FROM pg_roles WHERE rolname='vt_migrator'" | grep -q 1 ||
+    admin -qc "CREATE ROLE vt_migrator LOGIN CREATEROLE PASSWORD '$CLAVE_APP'" || return 1
+  # Echar a quien quede colgado antes de borrar: `DROP DATABASE` falla con
+  # «is being accessed by other users», igual que CREATE ... TEMPLATE. Son bases
+  # de usar y tirar que crea este mismo guion.
+  for db in "$BASE" "$BASE_MODULOS" "$BASE_TENANTS"; do
+    admin -qc "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+                WHERE datname = '$db' AND pid <> pg_backend_pid()" >/dev/null 2>&1
+    admin -qc "DROP DATABASE IF EXISTS $db" || return 1
+  done
+  admin -qc "CREATE DATABASE $BASE OWNER vt_migrator"
+}
+
+aplicar_migraciones() {
+  local aplicadas=0
+  # Orden por nombre, que es el contrato: hay pares que comparten número (0004_,
+  # 0005_) y cuál va primero lo decide la ordenación, no el azar del glob.
+  for archivo in $(ls -1 db/migrations/*.sql | sort); do
+    # El bootstrap de roles vive en postgres-init/ y aquí lo hace
+    # `crear_rol_aplicacion`; en db/migrations sólo hay migraciones numeradas.
+    [ -s "$archivo" ] || continue
+    if ! en "$BASE" -q -f - < "$archivo"; then
+      echo "falló $(basename "$archivo")"
+      return 1
+    fi
+    aplicadas=$((aplicadas + 1))
+  done
+  [ "$aplicadas" -ge 20 ] || { echo "sólo $aplicadas migraciones: ¿falta el directorio?"; return 1; }
+  echo "$aplicadas migraciones"
+}
+
+crear_rol_aplicacion() {
+  # vt_app_runtime es NOLOGIN por diseño (ADR-043): nadie se conecta como él. El
+  # rol de login es miembro suyo y el pool hace SET ROLE al abrir la conexión.
+  admin -tAc "SELECT 1 FROM pg_roles WHERE rolname='vt_app'" | grep -q 1 ||
+    admin -qc "CREATE ROLE vt_app LOGIN NOBYPASSRLS PASSWORD '$CLAVE_APP'" || return 1
+  admin -qc "ALTER ROLE vt_app WITH PASSWORD '$CLAVE_APP'" || return 1
+  admin -qc "GRANT vt_app_runtime TO vt_app" || return 1
+  admin -qc "GRANT CONNECT ON DATABASE $BASE TO vt_app"
+}
+
+contar_tablas() {
+  local t v
+  t=$(en "$BASE" -tAc "SELECT count(*) FROM pg_tables WHERE schemaname='public'" | tr -d '[:space:]')
+  v=$(en "$BASE" -tAc "SELECT count(*) FROM pg_views  WHERE schemaname='public'" | tr -d '[:space:]')
+  [ "${t:-0}" = "$TABLAS_ESPERADAS" ] || { echo "$t tablas, esperaba $TABLAS_ESPERADAS"; return 1; }
+  [ "${v:-0}" = "$VISTAS_ESPERADAS" ] || { echo "$v vistas, esperaba $VISTAS_ESPERADAS"; return 1; }
+  echo "$t tablas y $v vistas"
+}
+
+preparar_bases_de_suites() {
+  # Clon ANTES de sembrar: cross-tenant necesita una base sin datos de desarrollo,
+  # porque sus Org A / Org B chocan por clave única con las personas del seed.
+  admin -qc "CREATE DATABASE $BASE_TENANTS TEMPLATE $BASE OWNER vt_migrator" || return 1
+  como_super "$BASE_TENANTS" -v ON_ERROR_STOP=1 -q -f - < db/tests/seed-test-tenants.sql || return 1
+
+  # db/seed-dev.sql, NO db/seeds/dev.sql: el segundo no tiene las identidades
+  # …031/032/033 que usan las pruebas, y sembrar con él deja la suite en rojo por
+  # una razón que no tiene nada que ver con el código.
+  en "$BASE" -q -f - < db/seed-dev.sql || return 1
+
+  # Y el catálogo de indicadores, que vive aparte y NADIE aplicaba.
+  #
+  # Sin él, `db/tests/m10-ambito-y-firma.sql` era vacua de cabo a rabo: sus
+  # INSERT son `INSERT ... SELECT ... FROM indicator_definition WHERE code =
+  # 'M-01'`, y sin definiciones eso es `INSERT 0 0`. Ni un bloque «DEBE FALLAR»
+  # era rechazado —no había fila que rechazar— y el lado que debe pasar tampoco
+  # insertaba nada. La suite que guarda la regla del módulo, «firmar un
+  # indicador es un acto con persona y hora», no medía nada. Se vio al enseñar
+  # al juez a leer la segunda convención de rótulos.
+  #
+  # Las trece entran como PROPUESTAS y ninguna firmada, que es lo que dice el
+  # propio archivo: firmar es un acto de una persona con nombre y fecha.
+  como_super "$BASE" -v ON_ERROR_STOP=1 -q -f - < db/seeds/indicadores-propuestos.sql || return 1
+
+  # Clon DESPUÉS de sembrar: las nueve suites de módulo usan los identificadores
+  # del seed de desarrollo. Va en base aparte para que sus inserciones —que son
+  # ataques deliberados— no queden en la base contra la que corre la suite de la
+  # aplicación.
+  admin -qc "CREATE DATABASE $BASE_MODULOS TEMPLATE $BASE OWNER vt_migrator"
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Las suites SQL, que no se juzgan por el código de salida
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Cada archivo de db/tests imprime líneas PASA y FALLA y lleva `ON_ERROR_STOP
+# off` a propósito: ataca la base esperando que algunas sentencias sean
+# rechazadas. Por eso psql termina en 0 casi siempre y mirar el código de salida
+# no distingue una suite en verde de una que no comprobó nada. Se mira la salida:
+# una sola FALLA es un fallo, y CERO PASA también —un archivo que no imprime nada
+# se leería como aprobado—.
+suites_sql() {
+  local archivos=0 rotas=0
+  for archivo in $(ls -1 db/tests/*.sql | sort); do
+    local nombre db veredicto
+    nombre=$(basename "$archivo")
+    case "$nombre" in seed-test-tenants.sql) continue ;; esac
+    case "$nombre" in
+      cross-tenant.sql) db="$BASE_TENANTS" ;;
+      *)                db="$BASE_MODULOS" ;;
+    esac
+
+    archivos=$((archivos + 1))
+
+    # Base propia, clonada de la plantilla, para CADA suite. No es lujo: corridas
+    # sobre una base compartida se contaminan entre sí y el resultado depende del
+    # orden. Medido: m12 daba «6 de 6» sobre una base recién clonada y «5 de 6»
+    # como quinta de la fila, con el bloque que prueba la regla que define el
+    # módulo entre los que se caían. Un resultado que cambia con el orden no dice
+    # nada del producto.
+    local suya="${BASE}_$(echo "$nombre" | tr -cd 'a-z0-9')"
+    admin -qc "DROP DATABASE IF EXISTS $suya" >/dev/null 2>&1
+    # `CREATE DATABASE ... TEMPLATE` falla si alguien sigue conectado al molde,
+    # y el error es «source database is being accessed by other users». Medido:
+    # con procesos de otros agentes colgando de la base, la puerta se ponia roja
+    # una de cada cuatro veces por un motivo que no tiene nada que ver con el
+    # producto. Un CI que falla uno de cada cuatro ensena a ignorarlo.
+    #
+    # Estas bases son de usar y tirar y las crea este mismo guion, asi que echar
+    # a quien quede colgado no le quita el trabajo a nadie.
+    admin -qc "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+                WHERE datname = '$db' AND pid <> pg_backend_pid()" >/dev/null 2>&1
+    if ! admin -qc "CREATE DATABASE $suya TEMPLATE $db OWNER vt_migrator" >/dev/null 2>&1; then
+      rotas=$((rotas + 1)); echo "   ✗ $nombre: no se pudo clonar $db"; continue
+    fi
+
+    # Las dos salidas de psql van a sitios DISTINTOS, y no juntas por `2>&1`.
+    #
+    # Juntarlas en una tubería las entrelaza, y cuando un trozo de stdout cae
+    # dentro de la línea `psql:<stdin>:64: ERROR: …` el juez deja de reconocer
+    # ese error: reporta que el motor no rechazó lo que sí rechazó. Medido dos
+    # veces el 06-09-2026 —m13 una de cada diez corridas, m01-sustitucion una de
+    # cada ocho—, las dos en verde al correrlas aisladas y las dos con el número
+    # de línea acusado ausente de la lista de errores vistos.
+    #
+    # El archivo va bajo `.suite-stderr/`, ignorado por git, y con el nombre de
+    # la suite: dos suites nunca comparten archivo aunque algo quede colgado.
+    mkdir -p .suite-stderr
+    local errores=".suite-stderr/${nombre%.sql}.err"
+    if veredicto=$(como_super "$suya" -f - < "$archivo" 2> "$errores" |
+                   node scripts/juzgar-suite-sql.mjs "$archivo" "$errores"); then
+      echo "   ✓ $veredicto"
+    else
+      rotas=$((rotas + 1))
+      echo "   ✗ $veredicto" | head -10
+    fi
+    admin -qc "DROP DATABASE IF EXISTS $suya" >/dev/null 2>&1
+  done
+  [ "$rotas" -eq 0 ] || { echo "$rotas de $archivos suites en rojo"; return 1; }
+  echo "$archivos suites, todas en verde"
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. La aplicación, contra esa base recién hecha
+# ─────────────────────────────────────────────────────────────────────────────
+
+HOST_APP="${PGHOST_APP:-127.0.0.1}"
+PUERTO_APP="${PGPORT_APP:-5432}"
+export DATABASE_URL="postgresql://vt_app:${CLAVE_APP}@${HOST_APP}:${PUERTO_APP}/${BASE}"
+export DATABASE_MIGRATION_URL="postgresql://vt_migrator:${CLAVE_APP}@${HOST_APP}:${PUERTO_APP}/${BASE}"
+export DATABASE_RUNTIME_ROLE="vt_app_runtime"
+export PGSSLMODE="disable"
+export NODE_ENV="test"
+export AI_PROVIDER="mock"
+export AUTH_DEV_LOGIN="false"
+
+echo "════ Verificación autoritativa ════"
+echo "  bases  : $BASE · $BASE_MODULOS · $BASE_TENANTS"
+echo "  psql   : $PSQL_BIN"
+echo "  app→db : ${HOST_APP}:${PUERTO_APP}"
+echo
+
+paso "base creada desde cero"         crear_base
+paso "migraciones sobre base vacía"   aplicar_migraciones
+paso "rol de aplicación"              crear_rol_aplicacion
+paso "esquema completo"               contar_tablas
+paso "bases de las suites"            preparar_bases_de_suites
+paso "suites SQL de ataque"           suites_sql
+
+# Que la suite haya corrido contra ESTA base y no contra otra.
+#
+# No es paranoia: pasó. Turborepo 2 filtra el entorno por defecto, así que
+# `turbo run test` no recibía DATABASE_URL, el `.env` de apps/api rellenaba el
+# hueco, y los 547 tests corrían contra la base del desarrollador mientras este
+# guion decía haber medido la de la etapa 7. Todo verde, midiendo otra cosa. En
+# CI, donde no hay `.env`, habría fallado al arrancar y el motivo habría sido
+# «variables faltantes», que no señala a la causa.
+#
+# `audit_event` es append-only por diseño y la suite escribe en ella sin remedio,
+# así que su crecimiento es la huella más barata de que la suite pasó por aquí.
+# Se lee como superusuario porque la tabla lleva RLS.
+huella() { como_super "$BASE" -tAc "SELECT count(*) FROM audit_event" | tr -d '[:space:]'; }
+
+dejo_rastro() {
+  local antes="$1" ahora
+  ahora=$(huella)
+  if [ "${ahora:-0}" -le "${antes:-0}" ]; then
+    echo "audit_event sigue en ${ahora:-?}: la suite no tocó esta base, corrió contra otra"
+    return 1
+  fi
+  echo "$((ahora - antes)) eventos nuevos"
+}
+
+if [ "${SALTAR_APP:-0}" != "1" ]; then
+  ANTES_DE_LA_SUITE=$(huella)
+  paso "fronteras (ADR-001)"          node scripts/check-boundaries.mjs
+  paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
+  # Anadido el 09-09-2026, despues de que un AUTH0_CLIENT_SECRET de produccion
+  # viviera comiteado en dos guias y viajara a origin/main sin que nadie lo
+  # notara en tres dias. Limpiar los archivos no deshace aquello -sigue en el
+  # historial y en el remoto, y solo se repara rotando la credencial-; esto
+  # impide el siguiente.
+  paso "sin credenciales dentro"      node scripts/check-secretos.mjs
+  paso "migraciones selladas"         node scripts/check-migraciones-selladas.mjs
+  paso "trazabilidad de la linea base" node scripts/check-trazabilidad.mjs
+  # No decide la forma de paginacion —eso es del dueno y esta parqueado en
+  # gobernanza/DECISIONES_PARA_CERRAR_2026-09-08.md—. Impide que mientras se
+  # decide nazca una TERCERA: hoy conviven dos incompatibles y el contrato
+  # congelado no declara ninguna.
+  paso "formas de paginacion"         node scripts/check-paginacion.mjs
+  # VT-SEC-VULN-001 (P0): «no liberar V1.0 con vulnerabilidades críticas
+  # conocidas que afecten seguridad o datos». El día que se añadió, la respuesta
+  # era DOS críticas: vitest < 3.2.6, cuyo servidor de UI lee y ejecuta archivos
+  # arbitrarios. `apps/web` ya iba en 3.2.7 y `apps/api` y `packages/ui` se
+  # habían quedado en 2.1.9; unificadas, las 865 pruebas del API y las 138 de
+  # @vt/ui siguen en verde.
+  #
+  # El listón es CRÍTICA porque es lo que dice el requisito. Quedan 20 avisos
+  # —4 bajos, 9 moderados, 7 altos— y ese número se dice aquí para que nadie lea
+  # este paso en verde como «el árbol está limpio».
+  #
+  # Este paso necesita RED, y es el único de la puerta que la necesita. Si no hay
+  # registro, `pnpm audit` sale distinto de cero y la puerta se pone ROJA: no se
+  # salta en silencio. Un control que se desactiva solo cuando no puede
+  # comprobar es peor que no tenerlo.
+  paso "sin vulnerabilidades criticas" pnpm audit --audit-level=critical
+  paso "contraste AA"                 node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
+  paso "tests, tipos y lint"          npx turbo run test typecheck lint --force
+  paso "la suite corrió contra ESTA base" dejo_rastro "$ANTES_DE_LA_SUITE"
+  paso "build del front"              npx turbo run build --filter=@vt/web --force
+fi
+
+echo
+if [ "$fallos" -eq 0 ]; then
+  echo "════ Todo pasa ════"
+else
+  echo "════ $fallos comprobación(es) fallida(s) ════"
+fi
+exit "$fallos"

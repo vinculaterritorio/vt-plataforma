@@ -16,24 +16,70 @@ import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
 // Carga .env manualmente
 import { readFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
-const envPath = resolve(process.cwd(), '../../..', '.env');
+/*
+ * `__dirname` Y NO `process.cwd()`, Y LA DIFERENCIA ERA EL REPOSITORIO ENTERO.
+ *
+ * Esta línea decía `resolve(process.cwd(), '../../..', '.env')`. Arrancando la
+ * API desde `apps/api` —que es como la arranca todo el mundo y como la arranca
+ * `playwright.config.ts`— eso resuelve a `E:\Prueba\.env`: un nivel POR ENCIMA
+ * del repositorio. Medido, no deducido:
+ *
+ *     cwd      E:\Prueba\requerimientos\apps\api
+ *     buscaba  E:\Prueba\.env            (existe: false)
+ *     raíz     E:\Prueba\requerimientos\.env
+ *
+ * Dos cosas se seguían de ahí. La primera: toda la precedencia que documenta el
+ * bloque de abajo —«el .env de la raíz rellena lo ausente y lo presente-pero-
+ * vacío»— NO OCURRÍA NUNCA, porque el archivo que leía no era el de la raíz. La
+ * segunda es peor: cualquier `.env` colocado fuera del repositorio configuraba
+ * esta API en silencio, y ahí no llegan ni el control de versiones ni
+ * `scripts/check-secretos.mjs`.
+ *
+ * Es la quinta víctima de la mudanza del monorepo a la raíz (08-09-2026), del
+ * mismo tipo que las cuatro ya anotadas —el oráculo ANX-01, el contrato en
+ * `verify.sh` y `ci.yml`, y el `../../../../specs/` de las dos pruebas de
+ * contrato—: antes de mover el árbol, `apps/api` colgaba de
+ * `vinculaterritorio-repo/`, y entonces `../../..` desde el directorio actual SÍ
+ * daba la raíz. La mudanza le quitó un nivel y nadie lo notó porque el modo de
+ * fallar es no hacer nada.
+ *
+ * Con `__dirname` deja de depender de desde dónde se arranca, que es el defecto
+ * de fondo —el mismo del que ya avisa `src/env.ts`—: desde `apps/api/src`,
+ * `../../..` es la raíz del repositorio y lo es siempre. `oidc-mock.server.ts:85`
+ * ya lo hacía así.
+ *
+ * LO QUE CUESTA SI ESTUVO MAL: hoy, nada — no hay `.env` en la raíz, sólo
+ * `.env.example`, así que `existsSync` era falso antes y sigue siéndolo. Lo que
+ * cambia es el día que alguien cree ese archivo: a partir de entonces se leerá
+ * de verdad, que es lo que estos comentarios llevan diciendo desde el principio.
+ */
+const envPath = resolve(__dirname, '../../..', '.env');
 if (existsSync(envPath)) {
   try {
     const envContent = readFileSync(envPath, 'utf-8');
     envContent.split('\n').forEach(line => {
       if (line.startsWith('#') || !line.trim()) return;
       const [key, ...valueParts] = line.split('=');
-      // T02-F1: el entorno del proceso GANA — el .env solo rellena lo ausente.
-      // (El .env de la raíz pertenece a otro contexto y no debe pisar la config dev.)
-      // IMPORTANTE: Verificar que el VALOR está vacío, no solo que la clave no existe.
-      // Si apps/api/.env tiene AUTH0_DOMAIN="" (plantilla vacía), necesitamos overridearlo
-      // con el valor real de la raíz. !(key in process.env) sería FALSE porque la clave
-      // existe pero con valor vacío; !process.env[key] es TRUE si el valor es falsy.
+      // T02-F1, CORREGIDO EL 07-09-2026: el entorno del proceso gana SI TRAE
+      // VALOR. El .env de la raíz rellena lo ausente **y lo presente-pero-vacío**.
+      //
+      // Antes la condición era `!(key.trim() in process.env)`, o sea «la clave no
+      // existe». Con `apps/api/.env` de plantilla —`AUTH0_DOMAIN=`— la clave SÍ
+      // existe, con cadena vacía, y el valor real de la raíz no entraba nunca:
+      //   'AUTH0_DOMAIN' in process.env  → true   (no rellenaba)
+      //   !process.env['AUTH0_DOMAIN']   → true   (rellena)
+      // Un valor vacío no es una decisión de nadie: es una plantilla sin llenar.
+      //
+      // LO QUE ESTO CUESTA SI ESTUVO MAL. Quien quiera apagar una variable a
+      // propósito poniéndola vacía ya no puede: el .env raíz se la vuelve a
+      // encender. Para apagar hay que quitarla del .env raíz, no vaciarla en el
+      // entorno. Y ninguna prueba cubre `bootstrap()`, así que este cambio de
+      // precedencia entra SIN medición.
       if (key && key.trim() && !process.env[key.trim()]) {
         process.env[key.trim()] = valueParts.join('=').trim();
       }
     });
-  } catch (err) {
+  } catch {
     // Silencio si falla
   }
 }
@@ -86,6 +132,12 @@ async function bootstrap() {
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    // Sin `exposedHeaders` el navegador NO deja a JavaScript leer estas
+    // cabeceras en una respuesta de otro origen: existen, viajan, y `fetch` las
+    // devuelve vacías. Es el segundo sitio donde se traga el aviso de lista
+    // cortada —el primero era el proxy del front, que las filtraba—, y el
+    // resultado era el mismo: cien filas de ciento tres se leen como todas.
+    exposedHeaders: ['X-Total-Count', 'X-Limit', 'X-Offset'],
   });
 
   // Prefix global para todos los endpoints
@@ -99,6 +151,28 @@ async function bootstrap() {
    * no del filtro, y eso escondía el agujero.
    */
   app.useGlobalFilters(new GlobalExceptionFilter());
+
+  // AQUI NO SE MONTA NINGUNA RUTA DE PRUEBA A NIVEL DE EXPRESS.
+  //
+  // El merge del 07-09-2026 traia `app.use(createTestRoutes())` bajo
+  // `NODE_ENV === "development"`. Se descarta con su archivo
+  // (`src/routes/test-routes.ts`, borrado) por dos motivos medidos:
+  //
+  //   · no compilaba: importaba `VT_SESSION_CONFIG`, que no existe en esta
+  //     rama —`git grep -c VT_SESSION_CONFIG HEAD` da 0—, asi que el
+  //     `typecheck` de la puerta salia rojo;
+  //   · era una puerta trasera mas ancha que la que se conserva: su
+  //     `POST /test/session/register` aceptaba `identityId` Y `role` del
+  //     cuerpo, o sea acunar una sesion con el rol que uno pida, sin OAuth y
+  //     sin identidad previa en la base.
+  //
+  // La acunacion de sesiones para E2E entra por UN solo sitio: el
+  // `TestSessionController` registrado en `app.module.ts`, que resuelve la
+  // identidad contra `authentication_identity` (o sea, no la inventa) y esta
+  // cerrado por secreto compartido en cabecera.
+  //
+  // Ojo con lo que este bloque NO estaba protegiendo: `bootstrap()` no lo
+  // ejerce ninguna prueba. Lo que se escriba aqui no lo mide la puerta.
 
   await app.listen(process.env.PORT || 3000);
   console.log(`✓ VS-01 API running on http://localhost:${process.env.PORT || 3000}/api/v1`);

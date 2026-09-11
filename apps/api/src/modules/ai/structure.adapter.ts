@@ -1,11 +1,30 @@
 /**
  * Adapter de estructuración de necesidad (S-006 / VT-ES-0021).
+ *
+ * Y con ella VT-AI-DAT-001 (P0) —«la IA no debe sobrescribir silenciosamente
+ * datos declarados o validados»— y VT-AI-BPM-001 (P0) —«la IA no ejecutará
+ * transiciones críticas sin la autorización humana definida»—: las dos se
+ * cumplen por la misma línea, «este módulo no persiste». Lo que no escribe no
+ * puede sobrescribir, y lo que no escribe no transiciona nada.
+ *
+ * VT-M12-RF-007 (P0) «exigir confirmación humana en decisiones críticas»: la
+ * última línea de esta cabecera —«este módulo no persiste»— ES el requisito.
+ * Lo que sale de aquí son sugerencias con identificador; escribirlas en la
+ * necesidad es un acto de una persona, nunca de la máquina.
  * Entrada = documento de la need en PG (title, description, original_text,
  * territory). Cero plantillas de dominio en duro.
  *
- * Proveedor: Gemini 2.5 Flash (cuota gratuita de Google AI Studio) cuando hay
- * GEMINI_API_KEY y VT_AI_PROVIDER≠mock. Vitest fuerza el derivador local
- * (aserciones de contenido propio de la need). HITL: este módulo no persiste.
+ * Este módulo SOLO deriva localmente. La llamada a un proveedor externo vive en
+ * gemini.adapter.ts y se elige en ai.registry.ts, que es el único sitio donde se
+ * comprueba el nivel de Gemini y el consentimiento de uso de datos.
+ *
+ * Aquí hubo un segundo camino -structureNeedDocument- que llamaba a
+ * generativelanguage.googleapis.com por su cuenta leyendo GEMINI_API_KEY y
+ * VT_AI_PROVIDER, sin pasar por esa comprobación. Estaba exportado y sin usar:
+ * un import lo habría puesto a mandar título, texto original, descripción y
+ * territorio de necesidades reales al nivel gratuito, donde la documentación de
+ * Google dice que el contenido se usa para mejorar sus productos. Borrado el
+ * 04-09-2026. HITL: este módulo no persiste.
  *
  * No hay DMS separado ni S3: el documento del proyecto en VS-01 ES original_text.
  */
@@ -22,25 +41,12 @@ export interface NeedDocument {
   territory?: string | null;
 }
 
-export class AiUnavailableError extends Error {
-  constructor() {
-    super("ai-unavailable");
-    this.name = "AiUnavailableError";
-  }
-}
-
 const KINDS: { suggestionId: string; kind: string }[] = [
   { suggestionId: "sug-1", kind: "Síntesis del problema" },
   { suggestionId: "sug-2", kind: "Objetivo esperado" },
   { suggestionId: "sug-3", kind: "Antecedente faltante" },
   { suggestionId: "sug-4", kind: "Capacidad potencialmente necesaria" },
 ];
-
-function useLocalDeriver(): boolean {
-  if (process.env.VITEST === "true") return true;
-  if (process.env.VT_AI_PROVIDER === "mock") return true;
-  return false;
-}
 
 export function deriveFromDocument(
   need: NeedDocument,
@@ -85,75 +91,4 @@ export function deriveFromDocument(
       text: "Por precisar con el equipo técnico según la descripción. (No ejecuta matching todavía.)",
     };
   });
-}
-
-export async function structureNeedDocument(need: NeedDocument): Promise<StructureSuggestion[]> {
-  if (useLocalDeriver()) {
-    return deriveFromDocument(need);
-  }
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) {
-    throw new AiUnavailableError();
-  }
-  return callGemini(need, key);
-}
-
-async function callGemini(need: NeedDocument, apiKey: string): Promise<StructureSuggestion[]> {
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const document = {
-    title: String(need.title ?? "").trim(),
-    original_text: String(need.original_text ?? "").trim(),
-    description: String(need.description ?? "").trim(),
-    territory: String(need.territory ?? "").trim(),
-  };
-  const prompt = [
-    "Eres asistencia HITL para estructurar una necesidad territorial (Región de Ñuble).",
-    "Trabaja SOLO con el documento JSON que sigue. No inventes hechos, cifras ni actores que no estén en el texto.",
-    "No menciones a personas por nombre si no aparecen en el documento.",
-    "Devuelve un JSON con forma {\"suggestions\":[...]} exactamente 4 ítems, con suggestionId sug-1..sug-4 y kind exactamente:",
-    KINDS.map((k) => `${k.suggestionId}=${k.kind}`).join("; "),
-    "Cada text: 1-3 oraciones, en español, ancladas al documento.",
-    "Documento:",
-    JSON.stringify(document),
-  ].join("\n");
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
-
-  if (!response.ok) {
-    throw new AiUnavailableError();
-  }
-
-  const body = (await response.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  const raw = body.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!raw) throw new AiUnavailableError();
-
-  let parsed: { suggestions?: StructureSuggestion[] };
-  try {
-    parsed = JSON.parse(raw) as { suggestions?: StructureSuggestion[] };
-  } catch {
-    throw new AiUnavailableError();
-  }
-
-  const items = Array.isArray(parsed.suggestions) ? parsed.suggestions : [];
-  const byId = new Map(items.map((s) => [s.suggestionId, s]));
-  const normalized = KINDS.map((k) => {
-    const got = byId.get(k.suggestionId);
-    const text = String(got?.text ?? "").trim();
-    if (!text) throw new AiUnavailableError();
-    return { suggestionId: k.suggestionId, kind: k.kind, text };
-  });
-  return normalized;
 }

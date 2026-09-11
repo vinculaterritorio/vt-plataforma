@@ -191,7 +191,7 @@ expect(detail).toEqual({ subjectId, organizationId }); // Solo IDs
    Verificado: B-MEM-1 test (representante_empresarial solo)
 
 ✅ RLS silencio (no diff visible/invisible)
-   Verificado: B-RLS-2 (GET /audit/{id} ajena → 200 + [])
+   Verificado: B-RLS-2 (GET /audit/{id} ajena → 404 VT_NOT_FOUND, indistinguible del inexistente; corregido el 04-09-2026 para alinearlo con B-RLS-1 y con openapi.yaml:227-246, que declara 404 desde el 27-08-2026)
 ```
 
 ### B. Métricas de Calidad

@@ -72,6 +72,7 @@ const creada = await (
 
 const rutas = [
   "/",
+  "/mi-trabajo",
   "/needs",
   "/needs/new",
   `/needs/${creada.id}`,
@@ -115,7 +116,16 @@ for (const ruta of rutas) {
 
 // --- enlaces que no llevan a ninguna parte
 console.log("\n── Enlaces de navegación ──");
-await pagina.goto("/");
+/*
+ * Se cosecha desde `/mi-trabajo`, NO desde `/`.
+ *
+ * Desde el merge del 07-09-2026 la raíz es la landing pública, y la landing vive
+ * FUERA de `(protected)/layout.tsx`, que es quien monta el `Shell` y con él el
+ * `SideNav`. Cosechando desde `/`, esta comprobación pasaba de los 16 enlaces del
+ * menú a los 3 de la landing: seguía en verde y había dejado de mirar el menú,
+ * que es justo lo único que caza un enlace que no lleva a ninguna parte.
+ */
+await pagina.goto("/mi-trabajo");
 const enlaces = [...new Set(await pagina.$$eval("a[href^='/']", (as) => as.map((a) => a.getAttribute("href"))))];
 for (const enlace of enlaces) {
   const respuesta = await pagina.request.get(enlace);

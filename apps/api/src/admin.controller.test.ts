@@ -9,8 +9,7 @@
  */
 
 import "reflect-metadata";
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { Pool, QueryResult } from "pg";
+import { describe, it, expect, afterAll } from "vitest";
 import { closePool, withTx } from "@vt/auth";
 import {
   calculatePlatformMetrics,

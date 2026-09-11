@@ -1,6 +1,6 @@
 ---
 description: GUI VS-01 — tokens, Claude Design y previews HTML
-globs: specs/001-vs01-ui/**/*.{html,css,md},vinculaterritorio-repo/packages/ui/**/*.{css,tsx,ts}
+globs: specs/001-vs01-ui/**/*.{html,css,md},packages/ui/**/*.{css,tsx,ts}
 alwaysApply: false
 ---
 

@@ -58,11 +58,25 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host ""
 Write-Host "Validando PostgreSQL..." -ForegroundColor Yellow
-docker compose exec -T postgres pg_isready -U vt_migrator -d vt_dev
-if ($LASTEXITCODE -ne 0) {
-  Write-Host "[ERROR] PostgreSQL no esta listo en el contenedor." -ForegroundColor Red
+# Se ESPERA, no se comprueba una vez. `docker compose up -d` vuelve cuando el
+# contenedor arranca, no cuando PostgreSQL acepta conexiones: entre las dos cosas
+# hay varios segundos, asi que una sola comprobacion aqui fallaba casi siempre y
+# el mensaje culpaba a la base de un problema de tiempos. El bucle de espera
+# estaba en HEAD y el merge del 07-09-2026 se lo llevo; se restaura.
+$maxWait = 30
+$waited = 0
+$listo = $false
+while ($waited -lt $maxWait) {
+  docker compose exec -T postgres pg_isready -U vt_migrator -d vt_dev 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) { $listo = $true; break }
+  Start-Sleep -Seconds 1
+  $waited += 1
+}
+if (-not $listo) {
+  Write-Host "[ERROR] PostgreSQL no esta listo tras $maxWait s en el contenedor." -ForegroundColor Red
   exit 1
 }
+Write-Host "  PostgreSQL listo tras $waited s." -ForegroundColor Green
 docker compose exec -T postgres psql -U vt_app -d vt_dev -c "SELECT 1 AS ok;" | Out-Null
 if ($LASTEXITCODE -ne 0) {
   Write-Host "[ERROR] vt_app no pudo conectar a vt_dev. Revisa bootstrap de roles." -ForegroundColor Red

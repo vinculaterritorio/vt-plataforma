@@ -311,7 +311,7 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
         };
         res.writeHead(200);
         res.end(JSON.stringify(userinfo));
-      } catch (err) {
+      } catch {
         res.writeHead(401);
         res.end(JSON.stringify({ error: "invalid_token" }));
       }

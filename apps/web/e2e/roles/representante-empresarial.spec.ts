@@ -116,7 +116,6 @@ test.describe("REPRESENTANTE EMPRESARIAL — Rodrigo Pérez (Agrícola Las Vegas
     // Encontrar campos del formulario
     const titleInput = page.locator('input[type="text"]').first();
     const descriptionTextarea = page.locator('textarea').first();
-    const territorySelect = page.locator('select, [role="combobox"]').first();
 
     const testNeed = {
       title: `Trazabilidad de origen en miel — ${Date.now()}`,

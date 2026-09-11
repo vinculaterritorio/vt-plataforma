@@ -1,0 +1,145 @@
+/**
+ * El ciclo del desafío — M03.
+ *
+ * Las dos dimensiones de RF-007 viven en bloques SEPARADOS y con encabezado
+ * propio. No comparten fila, no comparten borde y ninguna se pinta dentro de la
+ * otra: la pantalla no puede sugerir que priorizar y admitir sean lo mismo, y
+ * meterlas en la misma tarjeta ya lo sugeriría.
+ */
+
+.bloque {
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md, 8px);
+  padding: var(--vt-space-md);
+  margin-bottom: var(--vt-space-lg);
+}
+
+.encabezado {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  margin: 0 0 4px;
+}
+
+.explicacion {
+  font-size: 13px;
+  color: var(--vt-sem-text-secondary);
+  margin: 0 0 var(--vt-space-md);
+}
+
+.estadoActual {
+  font-size: 13px;
+  color: var(--vt-sem-text-secondary);
+  margin: 0 0 var(--vt-space-md);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+}
+
+/**
+ * Aviso de antecedentes pedidos (RF-005). Borde a la izquierda y no un color de
+ * fondo: el texto tiene que poder leerse entero, y con fondo la gente lo lee
+ * como decoración.
+ */
+.aviso {
+  border-left: 3px solid var(--vt-sem-border-strong, currentColor);
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  margin: 0 0 var(--vt-space-md);
+  font-size: 13px;
+  color: var(--vt-sem-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.avisoTitulo {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.etiquetas {
+  list-style: none;
+  margin: 0 0 var(--vt-space-md);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.etiqueta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vt-space-md);
+  font-size: 13px;
+  color: var(--vt-sem-text-primary);
+}
+
+.codigo {
+  font-size: 12px;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.alta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--vt-space-sm);
+}
+
+.altaCampo {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.linea {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.evento {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  padding: 6px 0;
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  font-size: 13px;
+}
+
+.evento:last-child {
+  border-bottom: none;
+}
+
+.eventoNombre {
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.eventoFecha {
+  color: var(--vt-sem-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* El motivo del cierre y la solicitud de antecedentes se leen enteros: son la
+   sustancia de RF-010 y RF-005, no un detalle. */
+.eventoDetalle {
+  flex-basis: 100%;
+  color: var(--vt-sem-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.vacio {
+  font-size: 13px;
+  color: var(--vt-sem-text-tertiary);
+  margin: 0;
+}
+
+.error {
+  font-size: 13px;
+  color: var(--vt-sem-text-danger, #b3261e);
+  margin: var(--vt-space-sm) 0 0;
+  overflow-wrap: anywhere;
+}

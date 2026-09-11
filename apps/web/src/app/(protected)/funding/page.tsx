@@ -1,0 +1,625 @@
+/**
+ * Financiamiento y fomento — M13. La pantalla del CATÁLOGO.
+ *
+ * ─── Por qué existe ─────────────────────────────────────────────────────────
+ *
+ * RF-004 «Buscar convocatorias» tenía endpoint (`GET /funding/calls`) y función
+ * de servicio (`listCalls`), y no había ninguna pantalla que la llamara ni ruta
+ * `/funding`. El único sitio donde M13 asomaba era dentro de la ficha de un
+ * proyecto, que sirve para «qué pasa con ESTE proyecto» y no para «qué hay
+ * abierto ahora mismo», que es la pregunta de RF-004.
+ *
+ * Y RF-001 «Mantener fuentes de financiamiento» directamente no se podía hacer
+ * por ninguna vía del producto: hasta la migración 0023 las tres tablas del
+ * catálogo sólo tenían GRANT SELECT y no existía ruta de alta.
+ *
+ * ─── Quién mantiene qué ─────────────────────────────────────────────────────
+ *
+ * El catálogo lo ven TODAS las organizaciones —una convocatoria de CORFO no es
+ * información de nadie— y lo mantiene sólo `gestor_regional`: la Secretaría
+ * Técnica, que es regional y no pertenece a ninguna de las organizaciones que
+ * postulan. Si escribiera una cualquiera, estaría cambiando lo que ven todas.
+ *
+ * Que aquí se escondan los formularios NO es el control: el control es el 403
+ * del API (`exigirQuienMantieneElCatalogo` en funding.service.ts, probado por
+ * los dos lados). Esconder un botón sólo evita ofrecer algo que va a fallar.
+ */
+
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ListaCortada } from '@/components/ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
+import Link from 'next/link';
+import { Button, Input, Select } from '@vt/ui';
+import { useSession } from '@/contexts/SessionContext';
+import {
+  listCalls,
+  listSources,
+  listInstruments,
+  createSource,
+  createInstrument,
+  createCall,
+  updateCall,
+  formatDay,
+  FUNDING_SOURCE_KINDS,
+  ROL_QUE_MANTIENE_EL_CATALOGO,
+  type FundingCall,
+  type FundingSource,
+  type FundingInstrument,
+} from '@/services/funding';
+import styles from '../needs/page.module.css';
+import lista from '@/components/NeedsList.module.css';
+import propio from '@/components/ChallengeMatching.module.css';
+import mio from '@/components/ProjectFunding.module.css';
+
+const hoy = () => {
+  const d = new Date();
+  const mes = String(d.getMonth() + 1).padStart(2, '0');
+  return `${d.getFullYear()}-${mes}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const TIPOS = FUNDING_SOURCE_KINDS.map((k) => ({ value: k, label: k }));
+
+export default function FundingPage() {
+  const { session, loading: sessionLoading } = useSession();
+  const rol = session?.activeContext?.role;
+  const mantieneElCatalogo = rol === ROL_QUE_MANTIENE_EL_CATALOGO;
+
+  const [convocatorias, setConvocatorias] = useState<FundingCall[]>([]);
+  const [fuentes, setFuentes] = useState<FundingSource[]>([]);
+  const [instrumentos, setInstrumentos] = useState<FundingInstrument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  // RF-004. `soloAbiertas` arranca en true porque la pregunta habitual es «a qué
+  // puedo postular hoy»; el resto del catálogo sigue a un clic, y hace falta:
+  // una convocatoria cerrada explica a qué se postuló el año pasado.
+  const [busqueda, setBusqueda] = useState('');
+  const [consulta, setConsulta] = useState('');
+  const [soloAbiertas, setSoloAbiertas] = useState(true);
+
+  /** Qué formulario está abierto: 'fuente' | 'instrumento' | `editar:<id>`. */
+  const [abierto, setAbierto] = useState<string | null>(null);
+
+  const [nombre, setNombre] = useState('');
+  const [tipo, setTipo] = useState<string>(FUNDING_SOURCE_KINDS[0]);
+  const [url, setUrl] = useState('');
+  const [verificadaEl, setVerificadaEl] = useState(hoy());
+  const [fuenteElegida, setFuenteElegida] = useState('');
+  const [instrumentoElegido, setInstrumentoElegido] = useState('');
+  const [abre, setAbre] = useState('');
+  const [cierra, setCierra] = useState('');
+  const [monto, setMonto] = useState('');
+
+  const recargar = useCallback(async () => {
+    const [c, f, i] = await Promise.all([
+      listCalls(consulta || undefined, soloAbiertas),
+      listSources(),
+      listInstruments(),
+    ]);
+    setConvocatorias(c);
+    setFuentes(f);
+    setInstrumentos(i);
+  }, [consulta, soloAbiertas]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        await recargar();
+        setError(null);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'No se pudo cargar el catálogo de financiamiento.',
+        );
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [recargar]);
+
+  const accion = async (fn: () => Promise<unknown>, exito: string) => {
+    setError(null);
+    setAviso(null);
+    setGuardando(true);
+    try {
+      await fn();
+      await recargar();
+      setAbierto(null);
+      setAviso(exito);
+    } catch (err) {
+      // El API explica la regla —de quién es el catálogo, por qué no vale una
+      // fecha futura— mejor de lo que puede hacerlo esta pantalla.
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const instrumentosDeLaFuente = useMemo(
+    () => (fuenteElegida ? instrumentos.filter((i) => i.sourceId === fuenteElegida) : instrumentos),
+    [instrumentos, fuenteElegida],
+  );
+
+  if (sessionLoading) return <div className={styles.loading}>Cargando…</div>;
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <p className={styles.breadcrumb}>Financiamiento y fomento</p>
+        <h1 className={styles.title}>Convocatorias</h1>
+        <p className={propio.aviso}>
+          El catálogo es común a todas las organizaciones y lo mantiene la
+          Secretaría Técnica regional. Cada fila lleva la dirección oficial donde
+          se publicó y la fecha en que se comprobó:{' '}
+          <strong>sin eso sería un rumor</strong>.
+        </p>
+      </div>
+
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      {aviso && (
+        <p className={propio.aviso} role="status">
+          {aviso}
+        </p>
+      )}
+
+      {/* RF-004 */}
+      <form
+        className={propio.buscador}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setConsulta(busqueda.trim());
+        }}
+      >
+        <Input
+          id="buscar-convocatoria"
+          label="Buscar por convocatoria o instrumento"
+          type="search"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Capital Semilla, Voucher…"
+        />
+        <Button type="submit">Buscar</Button>
+        <Button
+          type="button"
+          variant="secondary"
+          aria-pressed={soloAbiertas}
+          onClick={() => setSoloAbiertas((v) => !v)}
+        >
+          {soloAbiertas ? 'Viendo sólo abiertas' : 'Viendo todas'}
+        </Button>
+      </form>
+
+      {loading ? (
+        <div className={styles.loading}>Cargando convocatorias…</div>
+      ) : convocatorias.length === 0 ? (
+        <div className={lista.empty}>
+          <p>No hay convocatorias que coincidan</p>
+          <p className={lista.emptyHint}>
+            {soloAbiertas
+              ? 'Puede que las haya cerradas: cambia el filtro a «todas».'
+              : 'El catálogo está vacío o la búsqueda no encuentra nada.'}
+          </p>
+        </div>
+      ) : (
+        <>
+        <ListaCortada mostradas={convocatorias.length} total={null} tope={TOPE_DEL_LISTADO} />
+        <ul className={propio.lista}>
+          {convocatorias.map((c) => (
+            <li key={c.id} className={propio.fila} data-testid={`call-${c.id}`}>
+              <span className={propio.texto}>
+                <span className={propio.titulo}>{c.name}</span>
+                {/* RF-002. Instrumento y fuente, siempre: «Capital Semilla» sin
+                    decir de quién es el dinero no sirve para decidir. */}
+                <span className={propio.meta}>
+                  {c.instrumentName ?? 'Sin instrumento'}
+                  {c.sourceName ? ` · ${c.sourceName}` : ''}
+                  {c.sourceKind ? ` (${c.sourceKind})` : ''}
+                </span>
+                <span className={propio.meta}>
+                  {c.opensOn ? `Abre el ${formatDay(c.opensOn)}` : 'Sin fecha de apertura'}
+                  {' · '}
+                  {c.closesOn ? `cierra el ${formatDay(c.closesOn)}` : 'sin fecha de cierre'}
+                  {c.amountMax
+                    ? ` · hasta ${c.amountMax.toLocaleString('es-CL')} ${c.currency}`
+                    : ''}
+                </span>
+                {/* RF-003 */}
+                <span className={propio.meta}>
+                  <a
+                    href={c.officialUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={lista.titleLink}
+                  >
+                    Bases oficiales
+                  </a>
+                  {` · comprobadas el ${formatDay(c.verifiedOn)}`}
+                </span>
+
+                {mantieneElCatalogo && abierto === `editar:${c.id}` && (
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void accion(
+                        () =>
+                          updateCall(c.id, {
+                            opensOn: abre || null,
+                            closesOn: cierra || null,
+                            verifiedOn: verificadaEl,
+                            officialUrl: url.trim(),
+                          }),
+                        'Convocatoria corregida, con la fecha en que se volvió a mirar.',
+                      );
+                    }}
+                  >
+                    <Input
+                      id={`editar-abre-${c.id}`}
+                      label="Abre el"
+                      type="date"
+                      value={abre}
+                      onChange={(e) => setAbre(e.target.value)}
+                    />
+                    <Input
+                      id={`editar-cierra-${c.id}`}
+                      label="Cierra el"
+                      type="date"
+                      value={cierra}
+                      onChange={(e) => setCierra(e.target.value)}
+                    />
+                    <Input
+                      id={`editar-url-${c.id}`}
+                      label="Bases oficiales"
+                      type="url"
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      required
+                    />
+                    <Input
+                      id={`editar-verificado-${c.id}`}
+                      label="Comprobado el"
+                      type="date"
+                      value={verificadaEl}
+                      onChange={(e) => setVerificadaEl(e.target.value)}
+                      required
+                    />
+                    <div className={propio.acciones}>
+                      <Button type="submit" disabled={guardando}>
+                        Guardar
+                      </Button>
+                      <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                        Cancelar
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </span>
+
+              <span className={propio.acciones}>
+                {mantieneElCatalogo && abierto !== `editar:${c.id}` && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setAbierto(`editar:${c.id}`);
+                      setAbre(c.opensOn ?? '');
+                      setCierra(c.closesOn ?? '');
+                      setUrl(c.officialUrl);
+                      setVerificadaEl(hoy());
+                    }}
+                  >
+                    Corregir
+                  </Button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+        </>
+      )}
+
+      {/* ------------------------------------------------------- RF-001 */}
+      {mantieneElCatalogo ? (
+        <section className={mio.bloqueAccion} aria-label="Mantener el catálogo">
+          <h2 className={styles.title}>Mantener el catálogo</h2>
+          <p className={propio.aviso}>
+            Lo que se dé de alta aquí lo verán todas las organizaciones. Toda fila
+            necesita la dirección oficial y la fecha en que se comprobó; una fecha
+            en el futuro se rechaza, porque nadie comprobó mañana.
+          </p>
+
+          {abierto === 'fuente' ? (
+            <form
+              className={propio.formulario}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void accion(
+                  () =>
+                    createSource({
+                      name: nombre.trim(),
+                      kind: tipo,
+                      officialUrl: url.trim(),
+                      verifiedOn: verificadaEl,
+                    }),
+                  'Fuente dada de alta.',
+                );
+              }}
+            >
+              <Input
+                id="fuente-nombre"
+                label="Nombre de la fuente"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                placeholder="CORFO, ANID, SERCOTEC…"
+                required
+              />
+              <Select
+                id="fuente-tipo"
+                label="Tipo"
+                value={tipo}
+                onChange={(e) => setTipo(e.target.value)}
+                options={TIPOS}
+              />
+              <Input
+                id="fuente-url"
+                label="Página oficial"
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                required
+              />
+              <Input
+                id="fuente-verificada"
+                label="Comprobada el"
+                type="date"
+                value={verificadaEl}
+                onChange={(e) => setVerificadaEl(e.target.value)}
+                required
+              />
+              <div className={propio.acciones}>
+                <Button type="submit" disabled={guardando}>
+                  Añadir fuente
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                  Cancelar
+                </Button>
+              </div>
+            </form>
+          ) : abierto === 'instrumento' ? (
+            <form
+              className={propio.formulario}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void accion(
+                  () =>
+                    createInstrument(fuenteElegida, {
+                      name: nombre.trim(),
+                      officialUrl: url.trim(),
+                      verifiedOn: verificadaEl,
+                    }),
+                  'Instrumento dado de alta.',
+                );
+              }}
+            >
+              {/* RF-002. Un instrumento cuelga de una fuente: «Capital Semilla»
+                  a secas no dice de quién es el dinero. */}
+              <Select
+                id="instrumento-fuente"
+                label="Fuente"
+                value={fuenteElegida}
+                onChange={(e) => setFuenteElegida(e.target.value)}
+                required
+                options={[
+                  { value: '', label: 'Elige la fuente' },
+                  ...fuentes.map((f) => ({ value: f.id, label: f.name })),
+                ]}
+              />
+              <Input
+                id="instrumento-nombre"
+                label="Nombre del instrumento"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                placeholder="Capital Semilla, Voucher de Innovación…"
+                required
+              />
+              <Input
+                id="instrumento-url"
+                label="Página oficial del instrumento"
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                required
+              />
+              <Input
+                id="instrumento-verificada"
+                label="Comprobada el"
+                type="date"
+                value={verificadaEl}
+                onChange={(e) => setVerificadaEl(e.target.value)}
+                required
+              />
+              <div className={propio.acciones}>
+                <Button type="submit" disabled={guardando || !fuenteElegida}>
+                  Añadir instrumento
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                  Cancelar
+                </Button>
+              </div>
+            </form>
+          ) : abierto === 'convocatoria' ? (
+            <form
+              className={propio.formulario}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void accion(
+                  () =>
+                    createCall(instrumentoElegido, {
+                      name: nombre.trim(),
+                      opensOn: abre || null,
+                      closesOn: cierra || null,
+                      amountMax: monto ? Number(monto) : null,
+                      officialUrl: url.trim(),
+                      verifiedOn: verificadaEl,
+                    }),
+                  'Convocatoria dada de alta. Ya se puede postular a ella.',
+                );
+              }}
+            >
+              {/* RF-002. La convocatoria es una APERTURA de un instrumento, no
+                  el instrumento: por eso se elige uno y no se escribe a mano. */}
+              <Select
+                id="convocatoria-instrumento"
+                label="Instrumento"
+                value={instrumentoElegido}
+                onChange={(e) => setInstrumentoElegido(e.target.value)}
+                required
+                options={[
+                  { value: '', label: 'Elige el instrumento' },
+                  ...instrumentosDeLaFuente.map((i) => ({
+                    value: i.id,
+                    label: `${i.name}${i.sourceName ? ` · ${i.sourceName}` : ''}`,
+                  })),
+                ]}
+              />
+              <Input
+                id="convocatoria-nombre"
+                label="Nombre de la apertura"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                placeholder="Capital Semilla 2026, segunda apertura…"
+                required
+              />
+              <Input
+                id="convocatoria-abre"
+                label="Abre el"
+                type="date"
+                value={abre}
+                onChange={(e) => setAbre(e.target.value)}
+              />
+              <Input
+                id="convocatoria-cierra"
+                label="Cierra el"
+                type="date"
+                value={cierra}
+                onChange={(e) => setCierra(e.target.value)}
+              />
+              <Input
+                id="convocatoria-monto"
+                label="Monto máximo (opcional)"
+                type="number"
+                value={monto}
+                onChange={(e) => setMonto(e.target.value)}
+              />
+              <Input
+                id="convocatoria-url"
+                label="Bases oficiales"
+                type="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                required
+              />
+              <Input
+                id="convocatoria-verificadas"
+                label="Comprobadas el"
+                type="date"
+                value={verificadaEl}
+                onChange={(e) => setVerificadaEl(e.target.value)}
+                required
+              />
+              <div className={propio.acciones}>
+                <Button type="submit" disabled={guardando || !instrumentoElegido}>
+                  Añadir convocatoria
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                  Cancelar
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className={propio.acciones}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setAbierto('fuente');
+                  setNombre('');
+                  setUrl('');
+                  setVerificadaEl(hoy());
+                }}
+              >
+                Añadir fuente
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={fuentes.length === 0}
+                onClick={() => {
+                  setAbierto('instrumento');
+                  setNombre('');
+                  setUrl('');
+                  setFuenteElegida('');
+                  setVerificadaEl(hoy());
+                }}
+              >
+                Añadir instrumento
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={instrumentos.length === 0}
+                onClick={() => {
+                  setAbierto('convocatoria');
+                  setNombre('');
+                  setUrl('');
+                  setAbre('');
+                  setCierra('');
+                  setMonto('');
+                  setInstrumentoElegido('');
+                  setVerificadaEl(hoy());
+                }}
+              >
+                Añadir convocatoria
+              </Button>
+            </div>
+          )}
+
+          {/* Las fuentes sin instrumento son trabajo pendiente a la vista: sin
+              instrumento no puede colgar ninguna convocatoria de ellas. */}
+          {fuentes.some((f) => (f.instrumentCount ?? 0) === 0) && (
+            <p className={propio.meta}>
+              Sin ningún instrumento todavía:{' '}
+              {fuentes
+                .filter((f) => (f.instrumentCount ?? 0) === 0)
+                .map((f) => f.name)
+                .join(', ')}
+              . Mientras no lo tengan, no se les puede colgar una convocatoria.
+            </p>
+          )}
+        </section>
+      ) : (
+        <p className={propio.meta}>
+          El catálogo lo mantiene la Secretaría Técnica regional. Si falta una
+          convocatoria, pídesela: escribir aquí desde una organización cambiaría
+          lo que ven todas las demás.
+        </p>
+      )}
+
+      <p className={propio.meta}>
+        Para postular a una de estas convocatorias, entra en el proyecto:{' '}
+        <Link href="/projects" className={lista.titleLink}>
+          Proyectos
+        </Link>
+        .
+      </p>
+    </div>
+  );
+}

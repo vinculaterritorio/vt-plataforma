@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test';
 test.describe('B-04: Auto-activation of last organization context', () => {
   const APP_URL = 'http://localhost:3000';
 
-  test.beforeEach(async ({ page, context }) => {
+  test.beforeEach(async ({ context }) => {
     // Clear all cookies and storage to simulate a fresh session
     await context.clearCookies();
   });
@@ -129,7 +129,7 @@ test.describe('B-04: Auto-activation of last organization context', () => {
     await newPage.close();
   });
 
-  test('should fallback to selector if lastOrganizationId is revoked', async ({ page, context }) => {
+  test('should fallback to selector if lastOrganizationId is revoked', async ({ page }) => {
     test.skip(
       !process.env.RUN_B04_E2E,
       'Skipping B-04 E2E test (requires full auth flow). Run with RUN_B04_E2E=1'

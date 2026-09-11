@@ -1,0 +1,122 @@
+/**
+ * Convenios — M06. Sólo lo que el detalle necesita; la fila sigue usando el
+ * módulo de matching, que ya resolvía «texto a la izquierda, acciones a la
+ * derecha».
+ *
+ * El detalle es una fila más de la lista y no un diálogo: lo que se hace ahí
+ * —ver las partes, ver los proyectos, ver las versiones de un documento— es
+ * comparar, y un modal tapa justamente la lista contra la que se compara.
+ */
+
+.detalle {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--vt-space-lg);
+  margin-top: var(--vt-space-md);
+  padding: var(--vt-space-md);
+  border-radius: 6px;
+  background: var(--vt-sem-surface-sunken, var(--vt-sem-surface-raised));
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  min-width: 0;
+}
+
+.rotulo {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.sublista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.subfila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--vt-space-sm);
+  font-size: 13px;
+  color: var(--vt-sem-text-primary);
+  min-width: 0;
+}
+
+.nombre {
+  overflow-wrap: anywhere;
+}
+
+.apunte {
+  font-size: 12px;
+  color: var(--vt-sem-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* La última carga es la que vale. Sin decirlo, la lista es un montón de
+   archivos con fechas y nadie sabe cuál rige. */
+.vigente {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vt-sem-text-success, var(--vt-sem-text-primary));
+  white-space: nowrap;
+}
+
+.vacio {
+  margin: 0;
+  font-size: 13px;
+  color: var(--vt-sem-text-secondary);
+}
+
+.alta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  margin-top: var(--vt-space-sm);
+  padding-top: var(--vt-space-sm);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.archivo {
+  font-size: 13px;
+  color: var(--vt-sem-text-primary);
+}
+
+.enlace {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--vt-sem-text-link, var(--vt-sem-text-primary));
+  text-decoration: underline;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.nuevo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: flex-end;
+  gap: var(--vt-space-md);
+  margin-top: var(--vt-space-lg);
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.nuevoAncho {
+  grid-column: 1 / -1;
+}

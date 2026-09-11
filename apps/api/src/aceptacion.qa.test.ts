@@ -1,5 +1,10 @@
 /**
  * T-QA — matriz de aceptación por rol (login OIDC real → OpenAPI).
+ *
+ * Y VT-TST-SEC-AUTHZ-001 (P0), «probar default deny en acciones sin política
+ * válida»: aquí está por los dos lados —una membresía revocada da 403
+ * `VT_CONTEXT_INVALID` al activarla, y sin cookie es 401 y no 400—. Denegar por
+ * defecto sólo se sabe probado cuando alguien intenta pasar sin permiso.
  * Contrato: gobernanza/MATRIZ_ACEPTACION_VS01.md. Cero registerFixture.
  */
 import "reflect-metadata";
@@ -7,7 +12,6 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import type { AddressInfo } from "node:net";
-import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
@@ -26,11 +30,29 @@ import {
   MEMBERSHIP_CARLA_UBB,
   NEED_FRAMBUESA_UNACH,
   NEED_MIEL_AGRICOLA,
-  RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 
 const TITLE_FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
 const TITLE_MIEL = "Trazabilidad de origen en miel";
+
+/*
+ * `?limit=10000` en las cuatro llamadas al listado — corregido el 07-09-2026.
+ *
+ * Las cuatro pedían `/needs` a secas y llevaban meses en verde. Una se puso roja
+ * SOLA, sin que nadie la tocara, el día que Agrícola pasó de CIEN necesidades:
+ * el listado tiene tope desde el 06-09, la de la miel es del corpus —o sea la más
+ * vieja, o sea la última con `ORDER BY updated_at DESC`— y se cayó de la primera
+ * página.
+ *
+ * El defecto que eso destapó no era el tope, que está bien, sino que **el tope no
+ * se decía**: cien filas de cien y cien filas de ciento tres se leen igual. Se
+ * arregló con `X-Total-Count` (ver `listado-con-tope-http.test.ts`).
+ *
+ * Aquí lo que se mide es el AISLAMIENTO entre organizaciones, no la paginación,
+ * así que estas cuatro piden todo lo que quepa. Las otras tres se cambian
+ * también aunque hoy pasarían: están a una necesidad de romperse por lo mismo, y
+ * arreglar sólo la que duele es esperar a que duelan las otras.
+ */
 
 function cookieHeader(sid: string): Record<string, string> {
   return { cookie: `vt_sid=${sid}` };
@@ -47,6 +69,29 @@ function extractSid(res: Response): string {
   const m = /vt_sid=([a-f0-9-]+)/i.exec(joined);
   expect(m?.[1]).toBeTruthy();
   return m![1];
+}
+
+/**
+ * Activa un contexto y devuelve el sid NUEVO.
+ *
+ * Cambiar de contexto ROTA el identificador de sesion: un sid capturado antes
+ * del cambio no sirve despues, que es justo lo que cierra la fijacion de
+ * sesion. El endpoint responde con la cookie nueva; quien no la recoja se
+ * queda con una sesion revocada y lee su propio 401 como fallo del producto.
+ * Eso pasaba hasta el 04-09-2026 y costaba siete tests de esta matriz.
+ */
+async function activarContexto(
+  baseUrl: string,
+  sid: string,
+  cuerpo: Record<string, unknown>,
+): Promise<{ res: Response; sidNuevo: string }> {
+  const res = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
+    method: "POST",
+    headers: { ...cookieHeader(sid), "content-type": "application/json" },
+    body: JSON.stringify(cuerpo),
+  });
+  if (res.status !== 200) return { res, sidNuevo: sid };
+  return { res, sidNuevo: extractSid(res) };
 }
 
 async function loginViaOidc(baseUrl: string, loginHint: string): Promise<string> {
@@ -204,15 +249,16 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     });
 
     it("activate UnACh 200; organizationId atacante ignorado; needs = frambuesa", async () => {
-      const res = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({
-          membershipId: MEMBERSHIP_MARIA_UNACH,
-          organizationId: "org-atacante",
-        }),
+      const activacion = await activarContexto(baseUrl, sid, {
+        membershipId: MEMBERSHIP_MARIA_UNACH,
+        organizationId: "org-atacante",
       });
+      const res = activacion.res;
       expect(res.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
       const session = (await res.json()) as {
         displayName: string;
         activeContext: { organizationId: string; role: string };
@@ -221,7 +267,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(session.activeContext.organizationId).toBe(ORG_UNACH);
       expect(session.activeContext.role).toBe("gestor_institucional");
 
-      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
+      const needsRes = await fetch(`${baseUrl}/api/v1/needs?limit=10000`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
       const needs = (await needsRes.json()) as { id: string; title: string; territory: string }[];
       expect(Array.isArray(needs)).toBe(true);
@@ -238,17 +284,18 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     // El intento de CB2-6 es NO-FUGA cross-tenant, no "cero filas": se afirma
     // que las needs del seed de UnACh y Agrícola jamás aparecen bajo ST.
     it("ST Ñuble → GET /needs sin fuga cross-tenant (CB2-6)", async () => {
-      const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_ST_NUBLE }),
-      });
+      const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_MARIA_ST_NUBLE });
+      const act = activacion.res;
       expect(act.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
       const st = (await act.json()) as { activeContext: { organizationId: string; role: string } };
       expect(st.activeContext.organizationId).toBe(ORG_ST_NUBLE);
       expect(st.activeContext.role).toBe("gestor_regional");
 
-      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
+      const needsRes = await fetch(`${baseUrl}/api/v1/needs?limit=10000`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
       const needs = (await needsRes.json()) as { id: string; title: string }[];
       expect(Array.isArray(needs)).toBe(true);
@@ -258,12 +305,13 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     });
 
     it("UnACh: POST /needs 403 — el ingreso es de la industria (C1 Brief L35)", async () => {
-      const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_UNACH }),
-      });
+      const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_MARIA_UNACH });
+      const act = activacion.res;
       expect(act.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
 
       const created = await fetch(`${baseUrl}/api/v1/needs`, {
         method: "POST",
@@ -296,38 +344,6 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
 
     beforeAll(async () => {
       sid = await loginViaOidc(baseUrl, RODRIGO_SUB);
-
-      // Cleanup: eliminar membresías extras creadas en sesiones anteriores
-      // Rodrigo debe tener SOLO MEMBERSHIP_RODRIGO_AGRICOLA
-      const migrator = new Pool({
-        connectionString: process.env.DATABASE_MIGRATION_URL,
-        max: 1,
-      });
-      try {
-        await migrator.query("SELECT pg_advisory_lock(909004)");
-        try {
-          // Solo MEMBERSHIP_RODRIGO_AGRICOLA; extras de C-16/act-as contaminan GET /contexts.
-          const result = await migrator.query(
-            `DELETE FROM membership WHERE vt_identity_id = $1 AND id != $2`,
-            [RODRIGO_VT_IDENTITY, MEMBERSHIP_RODRIGO_AGRICOLA],
-          );
-          console.log(`✓ Cleanup: deleted ${result.rowCount} extra memberships for Rodrigo`);
-        } finally {
-          await migrator.query("SELECT pg_advisory_unlock(909004)");
-        }
-      } finally {
-        await migrator.end();
-      }
-
-      // Activar contexto al inicio para todos los tests
-      const actRes = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA }),
-      });
-      if (actRes.status !== 200) {
-        throw new Error(`Failed to activate context in beforeAll: ${actRes.status}`);
-      }
     });
 
     it("login → displayName seed; 1 contexto Agrícola; needs = miel", async () => {
@@ -335,8 +351,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(sessionRes.status).toBe(200);
       const session = (await sessionRes.json()) as { displayName: string; activeContext: unknown };
       expect(session.displayName).toBe("Rodrigo Pérez");
-      // Contexto ya fue activado en beforeAll, así que no es null
-      expect(session.activeContext).not.toBeNull();
+      expect(session.activeContext).toBeNull();
 
       const ctxRes = await fetch(`${baseUrl}/api/v1/contexts`, { headers: cookieHeader(sid) });
       expect(ctxRes.status).toBe(200);
@@ -345,14 +360,15 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(ctxs[0].membershipId).toBe(MEMBERSHIP_RODRIGO_AGRICOLA);
       expect(ctxs[0].organizationId).toBe(ORG_AGRICOLA_LAS_VEGAS);
 
-      const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA }),
-      });
+      const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_RODRIGO_AGRICOLA, organizationId: ORG_UNACH });
+      const act = activacion.res;
       expect(act.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
 
-      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
+      const needsRes = await fetch(`${baseUrl}/api/v1/needs?limit=10000`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
       const needs = (await needsRes.json()) as { id: string; title: string; territory: string }[];
       expect(needs.some((n) => n.id === NEED_MIEL_AGRICOLA)).toBe(true);
@@ -419,7 +435,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
 
   describe("Carla Muñoz", () => {
     it("login → UBB; GET /needs []; no ve UnACh ni Agrícola", async () => {
-      const sid = await loginViaOidc(baseUrl, CARLA_SUB);
+      let sid = await loginViaOidc(baseUrl, CARLA_SUB);
       const sessionRes = await fetch(`${baseUrl}/api/v1/session`, { headers: cookieHeader(sid) });
       expect(sessionRes.status).toBe(200);
       const session = (await sessionRes.json()) as { displayName: string };
@@ -431,17 +447,34 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(ctxs[0].membershipId).toBe(MEMBERSHIP_CARLA_UBB);
       expect(ctxs[0].organizationId).toBe(ORG_UBB);
 
-      const act = await fetch(`${baseUrl}/api/v1/contexts/actions/activate`, {
-        method: "POST",
-        headers: { ...cookieHeader(sid), "content-type": "application/json" },
-        body: JSON.stringify({ membershipId: MEMBERSHIP_CARLA_UBB }),
-      });
+      const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_CARLA_UBB });
+      const act = activacion.res;
       expect(act.status).toBe(200);
+      // Activar ROTA el sid: el viejo queda revocado y la sesion sigue en el nuevo.
+      const sidViejo = sid;
+      sid = activacion.sidNuevo;
+      expect(sid).not.toBe(sidViejo);
 
-      const needsRes = await fetch(`${baseUrl}/api/v1/needs`, { headers: cookieHeader(sid) });
+      const needsRes = await fetch(`${baseUrl}/api/v1/needs?limit=10000`, { headers: cookieHeader(sid) });
       expect(needsRes.status).toBe(200);
-      const needs = (await needsRes.json()) as { id: string }[];
-      expect(needs).toEqual([]);
+      const needs = (await needsRes.json()) as { id: string; organizationId?: string }[];
+      // El seed no pone ninguna necesidad en la UBB, así que aquí Carla no ve
+      // nada. Si esta línea falla con una lista llena, hay dos causas posibles
+      // y conviene distinguirlas antes de tocar nada: o RLS dejó pasar lo de
+      // otra organización —el defecto grave—, o alguien dejó filas en la base
+      // de desarrollo. El 06-09-2026 fueron 24 necesidades «M12-AUD …», y la
+      // primera explicación —«las dejó un script de auditoría de otra sesión»—
+      // era falsa: las deja `apps/web/e2e/m12-ia.spec.ts` en cada corrida, tres
+      // por vez, y su cabecera lo daba por bueno. Se vio comparando las horas.
+      // Ese spec ya recoge lo suyo. La puerta de verificación, que arranca de
+      // una base vacía, no habría visto nunca ninguna de las dos cosas.
+      const ajenas = needs.filter((n) => n.organizationId && n.organizationId !== ORG_UBB);
+      expect(ajenas, "RLS dejó pasar necesidades de otra organización").toEqual([]);
+      expect(
+        needs,
+        "la UBB no tiene necesidades sembradas: si aparecen, o son de otra organización " +
+          "(defecto) o son restos de una corrida en la base compartida (basura)",
+      ).toEqual([]);
 
       const unach = await fetch(`${baseUrl}/api/v1/needs/${NEED_FRAMBUESA_UNACH}`, {
         headers: cookieHeader(sid),

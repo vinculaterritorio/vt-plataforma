@@ -47,6 +47,11 @@ import { domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
 import {
+  sustituirOperador,
+  listarSustituciones,
+  type SustitucionInput,
+} from "../modules/organizations/substitution.service";
+import {
   listMembershipsOfOrg,
   findMembershipInOrg,
   findByIdentityOrgRole,
@@ -106,13 +111,10 @@ export class AdminMembershipsController {
       });
     }
 
-    // CBR2-1: un gestor con membresía real no se auto-eleva (P-05 intacta).
-    // C-16: quien administra la plataforma en act-as (sin membershipId) sí puede
-    // asignarse un rol de catálogo: el alta de org no inventa membresía (#23) y
-    // need.create sigue exigiendo representante_empresarial.
+    // CBR2-1: sin auto-elevación — un administrador no se otorga membresías a
+    // sí mismo (cuando P-05 asigne poderes por rol, esto sería escalada).
     const actor = await resolveIdentity(ctx.identityId);
-    const bootstrapActAs = Boolean(ctx.platformAdmin) && !ctx.membershipId;
-    if (actor && actor.vtIdentityId === vtIdentityId && !bootstrapActAs) {
+    if (actor && actor.vtIdentityId === vtIdentityId) {
       throw new ConflictException({
         error: {
           code: "VT_CONFLICT",
@@ -196,6 +198,62 @@ export class AdminMembershipsController {
       await setMembershipStatus(tx, ctx.organizationId, m.id, "revoked");
       await this.audit(tx, ctx, "MembershipRevoked", m.id, m.vtIdentityId);
       return this.membershipDto(tx, ctx, m.id);
+    });
+  }
+
+  /**
+   * Sustituir a quien ocupa un puesto — VT-M01-RF-009 (P0), VT-US-0014.
+   *
+   * Va aparte de `revoke` a propósito, y no es una comodidad: **revocar deja el
+   * puesto vacío y sustituir no lo deja nunca**. El requisito pide exactamente
+   * eso —«designar sucesor ANTES de revocar»— y la única forma de garantizarlo
+   * es que las dos cosas ocurran en la misma transacción, que es lo que hace el
+   * servicio. Con dos llamadas separadas, entre una y otra hay un hueco.
+   *
+   * Se PERMITE sustituirse a una misma, al revés que `revoke`, que lo prohíbe.
+   * No es incoherencia: revocarse a sí misma deja a la organización sin nadie en
+   * el puesto, y sustituirse es precisamente la operación que no lo deja. Quien
+   * se va suele ser quien organiza su relevo.
+   */
+  @Post("memberships/:id/actions/replace")
+  @HttpCode(200)
+  @RequirePolicy("membership.manage")
+  async replaceMembership(
+    @Param("id") id: string,
+    @Body() body: SustitucionInput,
+    @Req() req: Request,
+  ) {
+    const ctx = await domainCtx(req);
+    return withTx(async (tx) => {
+      const r = await sustituirOperador(tx, ctx, id, body ?? {});
+      return {
+        substitutionId: r.substitution.id,
+        role: r.substitution.role,
+        reason: r.substitution.reason,
+        performedAt: r.substitution.performed_at,
+        outgoingMembershipId: r.outgoing.id,
+        successorMembershipId: r.successor.id,
+        grantsTransferred: r.grantsTransferred,
+      };
+    });
+  }
+
+  /** El historial de traspasos de la organización del contexto. */
+  @Get("memberships/substitutions")
+  @RequirePolicy("membership.manage")
+  async substitutions(@Req() req: Request) {
+    const ctx = await domainCtx(req);
+    return withTx(async (tx) => {
+      const filas = await listarSustituciones(tx, ctx);
+      return filas.map((f) => ({
+        id: f.id,
+        role: f.role,
+        reason: f.reason,
+        performedAt: f.performed_at,
+        outgoingMembershipId: f.outgoing_membership_id,
+        successorMembershipId: f.successor_membership_id,
+        performedBy: f.performed_by,
+      }));
     });
   }
 

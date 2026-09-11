@@ -11,32 +11,17 @@ export interface PlatformStatus {
   count: number;
 }
 
-export interface OrganizationR3 {
-  id: string;
-  name: string;
+export interface PlatformOrganization {
+  organizationId: string;
+  organizationName: string;
   kind: string;
-  abbreviation: string;
-  region: string;
-  description?: string | null;
-  createdAt: string;
-  updatedAt?: string | null;
-  membersCount?: number | null;
 }
 
-export interface OrganizationsListResponse {
-  organizations: OrganizationR3[];
-  total: number;
-}
-
-/** Alias de listado para pantallas de plataforma / act-as. */
-export type PlatformOrganization = OrganizationR3;
-
-export interface CreateOrganizationInput {
-  name: string;
-  kind: "universidad" | "empresa" | "estado" | "operador";
-  abbreviation: string;
-  region: string;
-  description?: string;
+export interface PlatformPerson {
+  personId: string;
+  vtIdentityId: string;
+  fullName: string;
+  deactivated: boolean;
 }
 
 export function getPlatformStatus(): Promise<PlatformStatus> {
@@ -47,19 +32,15 @@ export function claimPlatform(): Promise<Session> {
   return apiClient.post<Session>("/admin/platform/actions/claim");
 }
 
-export function listOrganizations(): Promise<OrganizationsListResponse> {
-  return apiClient.get<OrganizationsListResponse>("/admin/organizations?take=100");
+export function listOrganizations(): Promise<PlatformOrganization[]> {
+  return apiClient.get<PlatformOrganization[]>("/admin/organizations");
 }
 
-export function createOrganization(input: CreateOrganizationInput): Promise<OrganizationR3> {
-  return apiClient.post<OrganizationR3>("/admin/organizations", input);
-}
-
-export interface PlatformPerson {
-  personId: string;
-  vtIdentityId: string;
-  fullName: string;
-  deactivated: boolean;
+export function createOrganization(input: {
+  legalName: string;
+  kind: "universidad" | "empresa" | "estado" | "operador";
+}): Promise<PlatformOrganization> {
+  return apiClient.post<PlatformOrganization>("/admin/organizations", input);
 }
 
 export function actAsOrganization(organizationId: string): Promise<Session> {

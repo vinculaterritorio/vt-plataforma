@@ -1,0 +1,393 @@
+/**
+ * El ciclo del desafío en pantalla — M03.
+ *
+ * Lo que aquí se mide NO es el grafo de estados: eso lo defiende el motor y ya
+ * está probado contra PostgreSQL por los dos lados. Lo que se mide es lo que
+ * sólo puede fallar en la interfaz:
+ *
+ *  1. RF-007. Que la pantalla no sugiera que priorizar depende de la
+ *     admisibilidad. Es una regla de PRESENTACIÓN y el motor no la puede
+ *     imponer: un `disabled` de más la rompe y ninguna prueba de base de datos
+ *     se entera. Se comprueba con un desafío en borrador —el caso donde la
+ *     tentación de bloquear es máxima— y por el otro lado con uno cerrado, que
+ *     sí debe estar apagado.
+ *  2. RF-004. Que las tres salidas de la revisión estén a la vista a la vez.
+ *     Si «declarar inadmisible» se esconde, revisar se convierte en aprobar.
+ *  3. RF-005 y RF-010. Que lo que se pidió y el motivo del cierre se lean
+ *     enteros en la ficha, no que haya que ir a buscarlos.
+ *  4. Que el historial se lea en palabras. Es la lección de M13: sin mapa de
+ *     etiquetas la pantalla enseña «ChallengeClosed».
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { ChallengeLifecycle } from './ChallengeLifecycle';
+import {
+  listChallengeTaxonomies,
+  setChallengePriority,
+  type Challenge,
+} from '@/services/challenges';
+import { listTaxonomy } from '@/services/capabilities';
+import { getAuditLog } from '@/services/audit';
+
+vi.mock('@/services/capabilities', () => ({ listTaxonomy: vi.fn() }));
+vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn() }));
+
+vi.mock('@/services/challenges', async () => {
+  const real = await vi.importActual<typeof import('@/services/challenges')>(
+    '@/services/challenges',
+  );
+  return {
+    // Las etiquetas y las constantes son las de verdad: si se mockearan, la
+    // prueba del historial legible mediría el mock y no el mapa.
+    ...real,
+    listChallengeTaxonomies: vi.fn(),
+    addChallengeTaxonomy: vi.fn(),
+    removeChallengeTaxonomy: vi.fn(),
+    submitChallenge: vi.fn(),
+    reviewChallenge: vi.fn(),
+    sendChallengeToMatching: vi.fn(),
+    closeChallenge: vi.fn(),
+    setChallengePriority: vi.fn(),
+  };
+});
+
+const desafio = (over: Partial<Challenge> = {}): Challenge => ({
+  id: 'ch-77',
+  needId: null,
+  title: 'Pérdidas de agua en canales de riego',
+  objective: 'Reducir la pérdida en un 30%',
+  scope: 'Comuna de San Carlos',
+  status: 'draft',
+  visibility: 'private',
+  priority: null,
+  infoRequest: null,
+  infoRequestedAt: null,
+  reviewedAt: null,
+  sentToMatchingAt: null,
+  closedAt: null,
+  closureReason: null,
+  createdAt: '2026-09-01T10:00:00.000Z',
+  ...over,
+});
+
+/**
+ * El desplegable de prioridad, por su rol y su nombre exacto. `getByLabelText`
+ * no sirve: la <section> lleva `aria-labelledby` con el mismo texto y devuelve
+ * dos elementos. Ese fallo salió al ejecutar, no al leer.
+ */
+const selectDePrioridad = () =>
+  screen.getByRole('combobox', { name: /^prioridad$/i }) as HTMLSelectElement;
+
+const pintar = async (c: Challenge, canAct = true, canReview = canAct) => {
+  // `canReview` toma por omisión el valor de `canAct` para no reescribir las
+  // pruebas que ya había: describen el ciclo con quien puede todo. Las dos que
+  // separan los permisos lo pasan explícito.
+  render(
+    <ChallengeLifecycle challenge={c} canAct={canAct} canReview={canReview} onChanged={vi.fn()} />,
+  );
+  // El componente arranca con dos llamadas de apoyo; sin esperarlas, cada
+  // aserción correría sobre el primer render y mediría el estado vacío.
+  await waitFor(() => expect(listChallengeTaxonomies).toHaveBeenCalled());
+};
+
+beforeEach(() => {
+  vi.mocked(listChallengeTaxonomies).mockReset().mockResolvedValue([]);
+  vi.mocked(listTaxonomy).mockReset().mockResolvedValue([]);
+  vi.mocked(getAuditLog).mockReset().mockResolvedValue([]);
+  vi.mocked(setChallengePriority).mockReset();
+});
+
+describe('RF-007 · la pantalla no confunde prioridad con admisibilidad', () => {
+  it('un borrador se puede priorizar: el control NO está deshabilitado', async () => {
+    await pintar(desafio({ status: 'draft' }));
+    const select = selectDePrioridad();
+    expect(select.disabled).toBe(false);
+  });
+
+  it('uno enviado a revisión, tampoco', async () => {
+    await pintar(desafio({ status: 'submitted' }));
+    expect((selectDePrioridad()).disabled).toBe(false);
+  });
+
+  it('uno admisible puede seguir «sin priorizar» sin que la pantalla lo corrija', async () => {
+    await pintar(desafio({ status: 'admissible', priority: null }));
+    const select = selectDePrioridad();
+    expect(select.value).toBe('');
+    expect(select.disabled).toBe(false);
+  });
+
+  it('el otro lado: uno cerrado sí está apagado, y por estar cerrado', async () => {
+    await pintar(
+      desafio({ status: 'closed', closedAt: '2026-09-02T10:00:00.000Z', closureReason: 'ya no aplica' }),
+    );
+    expect((selectDePrioridad()).disabled).toBe(true);
+  });
+
+  it('los dos bloques son secciones distintas con su propio encabezado', async () => {
+    // Si vivieran en la misma tarjeta, la pantalla ya estaría sugiriendo que
+    // son la misma escala aunque ningún control lo dijera.
+    await pintar(desafio());
+    expect(screen.getByRole('heading', { name: /admisibilidad y avance/i })).toBeDefined();
+    expect(screen.getByRole('heading', { name: /^prioridad$/i })).toBeDefined();
+  });
+
+  it('el texto lo dice en palabras, que es donde se resuelve la confusión', async () => {
+    await pintar(desafio());
+    expect(screen.getByText(/independiente de la admisibilidad/i)).toBeDefined();
+  });
+});
+
+describe('RF-004 · las tres salidas de la revisión están a la vista', () => {
+  it('un desafío enviado ofrece admisible, antecedentes e inadmisible', async () => {
+    await pintar(desafio({ status: 'submitted' }));
+    expect(screen.getByRole('button', { name: /declarar admisible/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /pedir antecedentes/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /declarar inadmisible/i })).toBeDefined();
+  });
+
+  it('un borrador no ofrece revisión: primero hay que enviarlo', async () => {
+    await pintar(desafio({ status: 'draft' }));
+    expect(screen.queryByRole('button', { name: /declarar admisible/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /enviar a revisión/i })).toBeDefined();
+  });
+
+  it('uno cerrado no ofrece ninguna acción del ciclo', async () => {
+    await pintar(desafio({ status: 'closed', closedAt: 'x', closureReason: 'ya no aplica nada' }));
+    expect(screen.queryByRole('button', { name: /enviar a revisión/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /cerrar desafío/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /enviar a matching/i })).toBeNull();
+  });
+});
+
+describe('RF-005 y RF-010 · lo pedido y lo cerrado se leen en la ficha', () => {
+  it('la solicitud de antecedentes se lee entera', async () => {
+    await pintar(
+      desafio({
+        status: 'draft',
+        infoRequest: 'falta el volumen anual y quién es la contraparte técnica',
+      }),
+    );
+    expect(
+      screen.getByText(/falta el volumen anual y quién es la contraparte técnica/),
+    ).toBeDefined();
+  });
+
+  it('y no se enseña cuando ya se resolvió y volvió a enviarse', async () => {
+    // El otro lado: el aviso cuelga del estado y no sólo de que el campo tenga
+    // texto. Sin esta comprobación quedaría pegado para siempre.
+    await pintar(desafio({ status: 'submitted', infoRequest: 'falta el volumen anual' }));
+    expect(screen.queryByText(/se pidieron antecedentes/i)).toBeNull();
+  });
+
+  it('el motivo del cierre se lee sin abrir el historial', async () => {
+    await pintar(
+      desafio({
+        status: 'closed',
+        closedAt: '2026-09-02T10:00:00.000Z',
+        closureReason: 'la empresa retiró el encargo por cambio de temporada',
+      }),
+    );
+    expect(
+      screen.getByText(/la empresa retiró el encargo por cambio de temporada/),
+    ).toBeDefined();
+  });
+});
+
+describe('el historial se lee en palabras', () => {
+  it('traduce los eventos del ciclo y enseña el motivo', async () => {
+    vi.mocked(getAuditLog).mockResolvedValue([
+      {
+        eventType: 'ChallengeClosed',
+        performedByAi: false,
+        occurredAt: '2026-09-02T10:00:00.000Z',
+        detail: { reason: 'la empresa retiró el encargo' },
+      },
+    ]);
+    await pintar(
+      desafio({ status: 'closed', closedAt: 'x', closureReason: 'la empresa retiró el encargo' }),
+    );
+    // «Cerrado» aparece dos veces a propósito —el aviso de arriba y la línea
+    // del historial— y las dos son deseables: getAllByText y no getByText.
+    await waitFor(() => expect(screen.getAllByText(/^Cerrado/).length).toBeGreaterThan(0));
+    // Y no el identificador crudo: el defecto que M13 pagó una vez.
+    expect(screen.queryByText('ChallengeClosed')).toBeNull();
+    expect(screen.getByText(/Motivo: la empresa retiró el encargo/)).toBeDefined();
+  });
+
+  it('un evento de otro módulo no se queda sin traducir', async () => {
+    // El mapa de M03 delega en `auditEventLabel` para todo lo demás. Sin esa
+    // caída, el historial de un desafío pre-evaluado enseñaría el id crudo.
+    vi.mocked(getAuditLog).mockResolvedValue([
+      {
+        eventType: 'FundingPrescreenRecorded',
+        performedByAi: false,
+        occurredAt: '2026-09-02T10:00:00.000Z',
+        detail: {},
+      },
+    ]);
+    await pintar(desafio());
+    await waitFor(() =>
+      expect(screen.getByText(/Pre-evaluación registrada/i)).toBeDefined(),
+    );
+  });
+
+  it('el evento de prioridad deja escrito que el estado no se movió', async () => {
+    vi.mocked(getAuditLog).mockResolvedValue([
+      {
+        eventType: 'ChallengePrioritized',
+        performedByAi: false,
+        occurredAt: '2026-09-02T10:00:00.000Z',
+        detail: { priority: 'alta', previous: null, status: 'submitted' },
+      },
+    ]);
+    await pintar(desafio({ status: 'submitted', priority: 'alta' }));
+    await waitFor(() =>
+      expect(screen.getByText(/El estado siguió siendo «Enviado»/)).toBeDefined(),
+    );
+  });
+});
+
+describe('RF-006 · la clasificación', () => {
+  it('lista las categorías con su nombre y su código', async () => {
+    vi.mocked(listChallengeTaxonomies).mockResolvedValue([
+      { taxonomyId: 't1', code: 'AGRO', label: 'Agroindustria', addedAt: '2026-09-01T10:00:00.000Z' },
+    ]);
+    await pintar(desafio());
+    await waitFor(() => expect(screen.getByText('AGRO')).toBeDefined());
+    expect(screen.getByText(/Agroindustria/)).toBeDefined();
+  });
+
+  it('un desafío cerrado no ofrece añadir ni quitar', async () => {
+    vi.mocked(listChallengeTaxonomies).mockResolvedValue([
+      { taxonomyId: 't1', code: 'AGRO', label: 'Agroindustria', addedAt: '2026-09-01T10:00:00.000Z' },
+    ]);
+    await pintar(desafio({ status: 'closed', closedAt: 'x', closureReason: 'ya no aplica nada' }));
+    await waitFor(() => expect(screen.getByText('AGRO')).toBeDefined());
+    expect(screen.queryByRole('button', { name: /quitar/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^añadir$/i })).toBeNull();
+  });
+
+  it('se puede clasificar un desafío que no es admisible', async () => {
+    // Las dos dimensiones, otra vez: clasificar no espera a la admisibilidad.
+    vi.mocked(listTaxonomy).mockResolvedValue([
+      { id: 't1', code: 'AGRO', label: 'Agroindustria', parentId: null },
+    ]);
+    await pintar(desafio({ status: 'draft' }));
+    const alta = () =>
+      screen.getByRole('combobox', { name: /añadir categoría/i }) as HTMLSelectElement;
+    await waitFor(() => expect(alta()).toBeDefined());
+    expect(alta().disabled).toBe(false);
+  });
+});
+
+describe('quien sólo consulta ve el estado pero no lo mueve', () => {
+  it('sin permiso de escritura no hay botones del ciclo ni prioridad editable', async () => {
+    await pintar(desafio({ status: 'submitted' }), false);
+    expect(screen.queryByRole('button', { name: /declarar admisible/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /cerrar desafío/i })).toBeNull();
+    expect(selectDePrioridad().disabled).toBe(true);
+    expect(screen.getByText(/corresponde a quien registra o estructura/i)).toBeDefined();
+  });
+
+  it('pero sí ve el estado, el motivo del cierre y el historial', async () => {
+    // El otro lado. Apagar los botones es fácil; apagar de más —esconderle a
+    // quien consulta POR QUÉ se cerró— es el defecto que este test caza.
+    vi.mocked(getAuditLog).mockResolvedValue([
+      {
+        eventType: 'ChallengeClosed',
+        performedByAi: false,
+        occurredAt: '2026-09-02T10:00:00.000Z',
+        detail: { reason: 'la empresa retiró el encargo' },
+      },
+    ]);
+    await pintar(
+      desafio({
+        status: 'closed',
+        closedAt: '2026-09-02T10:00:00.000Z',
+        closureReason: 'la empresa retiró el encargo',
+      }),
+      false,
+    );
+    expect(screen.getAllByText(/la empresa retiró el encargo/).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getAllByText(/^Cerrado/).length).toBeGreaterThan(1));
+  });
+});
+
+/**
+ * El historial, por sus tres lados.
+ *
+ * El primero es el que faltaba: hasta el 08-09-2026, si `getAuditLog` fallaba se
+ * guardaba un array vacío y la pantalla AFIRMABA «aún no hay eventos de negocio
+ * en este desafío». En un producto cuyo propósito es la trazabilidad, eso no es
+ * una ausencia de datos: es una declaración falsa sobre la bitácora.
+ */
+describe('RF-010 · el historial no se inventa un vacío', () => {
+  it('si no se pudo leer, LO DICE en vez de decir que no ha pasado nada', async () => {
+    vi.mocked(getAuditLog).mockRejectedValue(new Error('se cayó la red'));
+    await pintar(desafio({ status: 'draft' }));
+
+    expect(
+      await screen.findByTestId('historial-sin-leer'),
+      'un fallo al leer la bitácora se afirmaba como «aún no hay eventos»',
+    ).toBeDefined();
+    expect(
+      screen.queryByText(/aún no hay eventos/i),
+      'dice a la vez que falló y que no hay nada',
+    ).toBeNull();
+  });
+
+  it('y si de verdad no hay eventos, lo dice como antes', async () => {
+    vi.mocked(getAuditLog).mockResolvedValue([]);
+    await pintar(desafio({ status: 'draft' }));
+
+    expect(await screen.findByText(/aún no hay eventos/i)).toBeDefined();
+    expect(screen.queryByTestId('historial-sin-leer')).toBeNull();
+  });
+});
+
+describe('challenge.review no es challenge.create: la pantalla los separa', () => {
+  /*
+   * Medido el 09-09-2026 comparando el guard del API con la regla de la
+   * interfaz. Los tres botones de revisión salían con `canEditNeedDraft`
+   * —`[representante_empresarial, gestor_institucional]`— y el endpoint pide
+   * `challenge.review` —`[gestor_regional, gestor_institucional]`—. Fallaba por
+   * los dos lados, y aquí se fijan los dos.
+   */
+  const revisar = /declarar admisible/i;
+
+  it('quien registra NO ve los botones de revisión: el API se los rechazaría', async () => {
+    // representante_empresarial: canAct sí, canReview no.
+    await pintar(desafio({ status: 'submitted' }), true, false);
+    expect(
+      screen.queryByRole('button', { name: revisar }),
+      'ofreció una acción que el servidor responde con 403',
+    ).toBeNull();
+  });
+
+  it('quien revisa SÍ los ve, aunque no pueda operar el resto del ciclo', async () => {
+    // gestor_regional: canAct no, canReview sí. Antes se le escondían.
+    await pintar(desafio({ status: 'submitted' }), false, true);
+    expect(
+      screen.getByRole('button', { name: revisar }),
+      'le escondió a quien revisa sus propios botones',
+    ).toBeDefined();
+  });
+
+  it('y a quien revisa NO se le dice que avanzar el desafío es de otros', async () => {
+    // El aviso miraba sólo `canAct`, así que al gestor regional le negaba por
+    // escrito un trabajo que sí es suyo.
+    await pintar(desafio({ status: 'submitted' }), false, true);
+    expect(
+      screen.queryByText(/corresponde a quien registra o estructura/i),
+      'le dijo al revisor que revisar no era suyo',
+    ).toBeNull();
+  });
+
+  it('quien no puede nada sigue viendo el aviso de sólo consulta', async () => {
+    // El lado que tiene que seguir funcionando: sin esto, el arreglo podría ser
+    // «quitar el aviso» y nadie se enteraría.
+    await pintar(desafio({ status: 'submitted' }), false, false);
+    expect(screen.getByText(/puedes consultar este desafío/i)).toBeDefined();
+    expect(screen.queryByRole('button', { name: revisar })).toBeNull();
+  });
+});

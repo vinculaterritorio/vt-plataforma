@@ -22,12 +22,12 @@
 BEGIN;
 
 -- ── Organizaciones (roles.md §3, kind por capa B) ────────────────────────────
-INSERT INTO organization (id, legal_name, name, kind) VALUES
-  ('00000000-0000-4000-8000-000000000001', 'Universidad Adventista de Chile', 'Universidad Adventista de Chile', 'universidad'),
-  ('00000000-0000-4000-8000-000000000002', 'Secretaría Técnica Ñuble',        'Secretaría Técnica Ñuble',        'operador'),
-  ('00000000-0000-4000-8000-000000000003', 'Consultora Andes SpA',            'Consultora Andes SpA',            'empresa'),
-  ('00000000-0000-4000-8000-000000000004', 'Agrícola Las Vegas Ltda.',        'Agrícola Las Vegas Ltda.',        'empresa'),
-  ('00000000-0000-4000-8000-000000000005', 'Universidad del Biobío',          'Universidad del Biobío',          'universidad')
+INSERT INTO organization (id, legal_name, kind) VALUES
+  ('00000000-0000-4000-8000-000000000001', 'Universidad Adventista de Chile', 'universidad'),
+  ('00000000-0000-4000-8000-000000000002', 'Secretaría Técnica Ñuble',        'operador'),
+  ('00000000-0000-4000-8000-000000000003', 'Consultora Andes SpA',            'empresa'),
+  ('00000000-0000-4000-8000-000000000004', 'Agrícola Las Vegas Ltda.',        'empresa'),
+  ('00000000-0000-4000-8000-000000000005', 'Universidad del Biobío',          'universidad')
 ON CONFLICT (id) DO NOTHING;
 
 -- ── Personas + identidad canónica + mecanismo de acceso ──────────────────────
@@ -85,6 +85,68 @@ INSERT INTO need (id, organization_id, created_by, title, description, original_
    'Sólo Agrícola Las Vegas debe verla',
    'Sólo Agrícola Las Vegas debe verla',
    'Quillón', 'draft', 'private')
+ON CONFLICT (id) DO NOTHING;
+
+-- ── Catálogo de financiamiento M13 (VT-M13-RF-001 a RF-004) ──────────────────
+-- Sin esto el módulo no se puede ENSEÑAR: toda pre-evaluación y toda postulación
+-- cuelgan de una convocatoria, y hasta 0023 el catálogo sólo podía nacer dentro
+-- de un archivo de test.
+--
+-- Estas tres tablas NO llevan organization_id ni RLS (0018): son catálogo común.
+-- Por eso este bloque no necesita `set_config('vt.organization_id', ...)`, a
+-- diferencia de las needs de arriba.
+--
+-- LAS URL ESTÁN COMPROBADAS, no copiadas de memoria. Se pidieron el 05-09-2026
+-- siguiendo redirecciones y con User-Agent de navegador, y por eso este bloque
+-- dice `www.corfo.gob.cl` y no `www.corfo.cl`: el segundo redirige al primero.
+-- Dos cosas que enseñó esa comprobación y que conviene no olvidar:
+--   · `https://anid.cl/concursos/fondef-idea/` devuelve HTTP 200 con el título
+--     «Página no encontrada»: un 200 no prueba que la página exista. Se miró el
+--     <title> de cada una.
+--   · `https://www.corfo.gob.cl/sites/cpp/convocatorias` da 404; la buena es
+--     `/sites/cpp/programasyconvocatorias/`.
+--
+-- CORFO y ANID entran como fuente y SIN instrumento a propósito. No es un
+-- descuido: no se verificó una URL propia de ningún instrumento suyo, y RF-003
+-- dice que una fila sin fuente comprobable es un rumor. Darlas de alta es
+-- exactamente el trabajo que la pantalla /funding le deja a la Secretaría
+-- Técnica, así que el seed las deja a medias a la vista.
+
+-- Los nombres van COMPLETOS y no como sigla. Dos razones, y la segunda se
+-- descubrió ejecutando: `funding_source.name` es UNIQUE, y
+-- `db/tests/m13-preevaluacion-no-es-decision.sql` siembra su propia fila
+-- llamada «CORFO». Con la sigla aquí, esa suite aborta en su PRIMER INSERT
+-- —«duplicate key value violates unique constraint funding_source_name_key»— y
+-- se lleva por delante sus doce comprobaciones. El nombre legal también es lo
+-- correcto por sí solo: es lo que aparece en las bases de una convocatoria.
+INSERT INTO funding_source (id, name, kind, official_url, verified_on) VALUES
+  ('00000000-0000-4000-8000-000000000061', 'Corporación de Fomento de la Producción (CORFO)',   'estado', 'https://www.corfo.gob.cl/sites/cpp/', DATE '2026-09-05'),
+  ('00000000-0000-4000-8000-000000000062', 'Agencia Nacional de Investigación y Desarrollo (ANID)', 'estado', 'https://anid.cl/',              DATE '2026-09-05'),
+  ('00000000-0000-4000-8000-000000000063', 'Servicio de Cooperación Técnica (SERCOTEC)',        'estado', 'https://www.sercotec.cl/',            DATE '2026-09-05')
+ON CONFLICT (id) DO NOTHING;
+
+-- RF-002: el INSTRUMENTO es la figura permanente; la convocatoria es una
+-- apertura concreta. «Capital Semilla» es lo primero.
+INSERT INTO funding_instrument (id, source_id, name, description, official_url, verified_on) VALUES
+  ('00000000-0000-4000-8000-000000000071',
+   '00000000-0000-4000-8000-000000000063',
+   'Capital Semilla',
+   'Cofinanciamiento de Sercotec para poner en marcha un negocio. Es la figura permanente: cada apertura va como convocatoria aparte.',
+   'https://www.sercotec.cl/programas/', DATE '2026-09-05')
+ON CONFLICT (id) DO NOTHING;
+
+-- La apertura concreta. `opens_on` y `closes_on` van en NULL A PROPÓSITO: no se
+-- comprobó ninguna de las dos fechas, y una fecha de cierre inventada es
+-- justamente el rumor que RF-003 persigue. Con las dos en NULL la convocatoria
+-- sale igual en `GET /funding/calls?open=true` —la ventana no la excluye—, así
+-- que el módulo se puede enseñar; y la fecha la pone la Secretaría Técnica desde
+-- la pantalla el día que vaya a mirarla, que es lo que RF-001 le pide.
+INSERT INTO funding_call (id, instrument_id, name, opens_on, closes_on, amount_max, currency, official_url, verified_on) VALUES
+  ('00000000-0000-4000-8000-000000000081',
+   '00000000-0000-4000-8000-000000000071',
+   'Capital Semilla Economía Circular FNDR',
+   NULL, NULL, NULL, 'CLP',
+   'https://www.sercotec.cl/convocatoria/capital-semilla-economia-circular-fndr/', DATE '2026-09-05')
 ON CONFLICT (id) DO NOTHING;
 
 COMMIT;

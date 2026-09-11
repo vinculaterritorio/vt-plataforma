@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
+import { IndicatorCatalog } from '@/components/IndicatorCatalog';
 import {
   getIndicatorSnapshot,
   indicatorTitle,
@@ -101,31 +102,46 @@ export default function IndicatorsPage() {
               </tr>
             </thead>
             <tbody>
+              {/* Se descarta la reescritura de celdas del remoto, que para las filas
+                  con `propuesta` pintaba '—' en "n de celda" y 'N/D (propuesta)' en
+                  "Valor". No es un riesgo, es rojo seguro: en snapshot.service.ts el
+                  objeto `base` lleva `propuesta: true as const` (linea 58) y se hace
+                  `...base` en los cinco indicadores (143,154,165,175,186), asi que
+                  TODAS las filas son propuesta. m10-indicadores.spec.ts:59 exige
+                  toHaveText(String(ind.nCelda)). Traia ademas color '#666' y
+                  opacity 0.6 en estilo inline, que ni check-contrast.mjs ni el axe
+                  de /indicators (tope: 0) saben mirar. */}
               {(data?.indicators ?? []).map((row) => (
-                <tr key={row.id} style={row.propuesta ? { opacity: 0.6 } : {}}>
+                <tr key={row.id}>
                   <td data-label="Indicador">
-                    <strong>{row.id}</strong> · {indicatorTitle(row.id)}
-                    {row.propuesta && (
-                      <div style={{ fontSize: '0.85em', color: '#666', marginTop: '0.25rem' }}>
-                        ⚠️ PROPUESTA (aprobación P-03 pendiente)
-                      </div>
-                    )}
+                    {row.id} · {indicatorTitle(row.id)}
+                    {row.propuesta ? ' · Propuesta' : ''}
                   </td>
-                  <td data-label="Valor">
-                    {row.propuesta ? 'N/D (propuesta)' : formatValue(row)}
-                  </td>
-                  <td data-label="n de celda">
-                    {row.propuesta ? '—' : row.nCelda}
-                  </td>
-                  <td data-label="Qué se contó">
-                    {row.propuesta ? row.predicado + ' (no implementado)' : row.predicado}
-                  </td>
+                  <td data-label="Valor">{formatValue(row)}</td>
+                  <td data-label="n de celda">{row.nCelda}</td>
+                  <td data-label="Qué se contó">{row.predicado}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      {/* Catalogo de M10. Va debajo y no en lugar de la tabla de arriba: son
+          cosas distintas. Arriba, la foto de operacion calculada al vuelo;
+          aqui, el catalogo con su estado de firma y las mediciones registradas,
+          que es lo que RF-001 a RF-008 piden. */}
+      <div className={styles.header} style={{ marginTop: '2rem' }}>
+        <h2 className={styles.title}>Catálogo de indicadores</h2>
+        {/* Cuántas están firmadas lo dice `IndicatorCatalog`, que es quien tiene
+            los datos delante. Aquí estaba escrito a mano —«ninguna fórmula está
+            firmada todavía»— y habría seguido diciéndolo después de la primera
+            firma, contradiciendo a las tarjetas de debajo. */}
+        <p className={formStyles.caption}>
+          Las definiciones y lo que se ha medido de cada una.
+        </p>
+      </div>
+      <IndicatorCatalog />
     </div>
   );
 }

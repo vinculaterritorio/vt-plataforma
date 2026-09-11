@@ -3,7 +3,7 @@
  * Native <dialog>: Escape cierra, focus trap del user agent, click en backdrop.
  */
 
-/* eslint-disable no-undef */
+
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -52,8 +52,7 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
         const data = await getContexts();
         setContexts(data);
         if (session?.platformAdmin) {
-          const listed = await listOrganizations();
-          setOrgs(listed.organizations);
+          setOrgs(await listOrganizations());
         }
         setError(null);
       } catch (err) {
@@ -71,13 +70,10 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
       await activateContext(membershipId);
       onClose();
     } catch (err) {
-      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: string }).code) : '';
       setError(
-        code === 'VT_CONTEXT_INVALID'
-          ? 'Ese contexto ya no está disponible para ti. Elige otro.'
-          : err instanceof Error
-            ? err.message
-            : 'No se pudo activar el contexto. Revisa tu conexión e inténtalo de nuevo.',
+        err instanceof Error
+          ? err.message
+          : 'No se pudo activar el contexto. Revisa tu conexión e inténtalo de nuevo.',
       );
     }
   };
@@ -168,22 +164,22 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             </p>
             {orgs.map((org) => (
               <button
-                key={org.id}
+                key={org.organizationId}
                 type="button"
                 className={`${styles.option} ${
-                  session.actingOrganization?.organizationId === org.id
+                  session.actingOrganization?.organizationId === org.organizationId
                     ? styles.active
                     : ''
                 }`}
-                onClick={() => handleActAs(org.id)}
+                onClick={() => handleActAs(org.organizationId)}
                 disabled={loading}
-                aria-label={`${org.name}, administración de plataforma`}
+                aria-label={`${org.organizationName}, administración de plataforma`}
                 aria-pressed={
-                  session.actingOrganization?.organizationId === org.id
+                  session.actingOrganization?.organizationId === org.organizationId
                 }
               >
                 <div className={styles.optionContent}>
-                  <div className={styles.optionName}>{org.name}</div>
+                  <div className={styles.optionName}>{org.organizationName}</div>
                   <div className={styles.optionRole}>Actuar como administración</div>
                 </div>
               </button>

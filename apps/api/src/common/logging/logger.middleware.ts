@@ -17,8 +17,40 @@ export class LoggerMiddleware implements NestMiddleware {
   private readonly logger = new LoggerService();
 
   use(req: Request, res: Response, next: NextFunction) {
-    // Excluir /api/v1/health si es demasiado ruidoso
-    if (req.path === "/health" || req.path === "/api/v1/health") {
+    /*
+     * AQUÍ NO SE PUEDE USAR `req.path`. MEDIDO, 07-09-2026.
+     *
+     * Este middleware se registra con `forRoutes("*")`, y Nest lo monta en
+     * Express como `app.use("/*", mw)`. Para Express eso es un PUNTO DE MONTAJE:
+     * dentro de `use()` la ruta ya está consumida y las propiedades quedan así
+     * —sonda puesta en este mismo sitio, pidiendo /api/v1/health/live—:
+     *
+     *   originalUrl = /api/v1/health/live
+     *   baseUrl     = /api/v1/health/live
+     *   url         = /
+     *   path        = /            ← siempre, para TODAS las peticiones
+     *
+     * O sea que la exclusión de salud que traía el merge —`req.path === "/health"
+     * || req.path === "/api/v1/health"`— no excluía nada: `"/"` no es igual a
+     * ninguna de las dos. Y cambiarlo a `startsWith` tampoco arregla nada, que
+     * es lo que parecía a simple vista: `"/"` empieza por "/" pero no por
+     * "/health". Se comprobó con las cuatro rutas y las cuatro seguían dejando
+     * su línea. El defecto no estaba en el operador, estaba en la propiedad.
+     *
+     * `originalUrl` es la única que sobrevive al montaje. Se le corta la cadena
+     * de consulta porque una sonda con `?probe=1` no deja de ser una sonda —y
+     * porque una consulta puede traer datos que no queremos en el log.
+     *
+     * ESTO NO LO MIDE NINGUNA PRUEBA: `LoggerMiddleware` no aparece en ningún
+     * .test.ts del repositorio (medido con grep sobre apps, packages y scripts).
+     * Entra sin red.
+     */
+    const ruta = (req.originalUrl || req.url || "").split("?")[0] ?? "";
+
+    // Las sondas de salud no se registran: llegan cada pocos segundos y para
+    // siempre, así que ahogarían cualquier otra línea del log. Son TRES rutas y
+    // no una: `/health` (el alias), `/health/live` y `/health/ready`.
+    if (ruta.startsWith("/health") || ruta.startsWith("/api/v1/health")) {
       next();
       return;
     }
@@ -40,7 +72,12 @@ export class LoggerMiddleware implements NestMiddleware {
         organizationId: ctx?.organizationId ?? null,
         userId: ctx?.identityId ?? null,
         method: req.method,
-        endpoint: req.path,
+        // La misma `ruta` de arriba y no `req.path`. Aquí `req.path` SÍ da el
+        // camino completo —para cuando corre este `send`, la petición ya está
+        // dentro del router del controlador—, pero que el filtro y el registro
+        // midieran propiedades distintas es justo lo que dejó pasar el defecto:
+        // el log decía "/api/v1/health/live" mientras el filtro veía "/".
+        endpoint: ruta,
         status,
         latencyMs,
         errorMessage: status >= 400 ? extractErrorMessage(data) : null,

@@ -10,8 +10,16 @@
 import { resolve } from 'path';
 import { readFileSync, existsSync } from 'fs';
 
-// Carga .env manualmente desde la raíz del proyecto (4 niveles arriba de apps/api)
-const envPath = resolve(__dirname, '../../../../.env');
+// Se busca primero junto a la API, que es donde vive el .env que usa el propio
+// proceso al arrancar (process.loadEnvFile lee el del directorio actual, y la
+// API se ejecuta desde apps/api). La raíz del repo de trabajo queda como
+// alternativa porque es donde lo busca docker compose para sustituir ${VAR}.
+// Dos ubicaciones y un solo archivo: tener uno en cada sitio los desincroniza.
+const candidatos = [
+  resolve(__dirname, '../.env'),
+  resolve(__dirname, '../../../../.env'),
+] as const;
+const envPath = candidatos.find(existsSync) ?? candidatos[0];
 if (existsSync(envPath)) {
   const envContent = readFileSync(envPath, 'utf-8');
   envContent.split('\n').forEach(line => {

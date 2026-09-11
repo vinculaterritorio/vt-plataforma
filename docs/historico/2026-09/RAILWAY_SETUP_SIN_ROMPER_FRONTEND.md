@@ -63,13 +63,13 @@ Este documento describe cómo conectar Railway (backend) SIN afectar el frontend
    AUTH0_CLIENT_SECRET=your_google_client_secret
    AUTH0_GOOGLE_CONNECTION=google-oauth2
    AUTH0_SCOPE=openid profile email
-   OIDC_REDIRECT_URI=https://api.vinculaterritorio.cl/api/v1/auth/callback
+   OIDC_REDIRECT_URI=https://vinculaterritorio.cl/api/v1/auth/callback
    
    SESSION_IDLE_TTL_SECONDS=3600
    SESSION_ABSOLUTE_TTL_SECONDS=43200
    LOGIN_TRANSACTION_TTL_SECONDS=600
    
-   VT_AI_PROVIDER=gemini
+   AI_PROVIDER=gemini
    GEMINI_API_KEY=your_gemini_key
    GEMINI_MODEL=gemini-2.5-flash
    ```
@@ -124,10 +124,23 @@ DESPUÉS de que Railway esté funcionando:
 3. Web App OAuth2 → Crear credenciales
 4. Authorized redirect URIs:
    ```
-   https://vinculaterritorio-api-production.up.railway.app/api/v1/auth/callback
+   https://vinculaterritorio.cl/api/v1/auth/callback
+   https://vinculaterritorio.vercel.app/api/v1/auth/callback
    http://localhost:3001/api/v1/auth/callback
    ```
 5. Copiar CLIENT_ID y CLIENT_SECRET
+
+> **El callback va en el origen de la app, no en el de la API.** La cookie de
+> sesión es `HttpOnly`, `SameSite=Lax` y se emite sin atributo `domain`, así que
+> queda ligada al host que respondió el callback. Si el callback responde en
+> `api.vinculaterritorio.cl` o en el host de Railway, la cookie se guarda ahí y
+> la app en `vinculaterritorio.cl` no la ve: el usuario completa el login de
+> Google y vuelve deslogueado, sin ningún error visible.
+>
+> Por eso `apps/web/next.config.js` reescribe `/api/v1/:path*` hacia `API_ORIGIN`:
+> para que la API conteste en el mismo origen público que la aplicación. El
+> `OIDC_REDIRECT_URI` tiene que apuntar a ese origen público.
+
 
 6. Actualizar Railway variables:
    ```

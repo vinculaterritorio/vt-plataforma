@@ -23,7 +23,7 @@ test.describe('Admin Dashboard', () => {
 
   test('debería denegar acceso si no soy platform admin', async ({ page, context }) => {
     // Crear sesión como usuario ordinario (no admin)
-    const sessionCookie = await context.addCookies([
+    await context.addCookies([
       {
         name: 'vt_sid',
         value: 'test-user-session',
@@ -67,11 +67,12 @@ test.describe('Admin Dashboard', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    // Buscar los headings de los cards
-    const headers = await page.locator('h3:has-text("Total")').all();
-
-    // Esperamos: "Total Necesidades", "Total Desafíos", etc.
-    // En E2E real con datos, verificaremos esto correctamente
+    // SIN ASERCIÓN: la consulta que había aquí —los h3 que empiezan por "Total"—
+    // no se comparaba con nada, así que este caso pasaba mirando. Se quita la
+    // variable muerta y se deja dicho lo que falta: comprobar que están los
+    // cuatro títulos ("Total Necesidades", "Total Desafíos", ...) contra datos
+    // sembrados. Este spec está en NO_CORREN hasta que se reescriba sobre
+    // `entrarComo`, y esto es parte de lo que hay que escribir.
   });
 
   test('debería cargar tabla de organizaciones', async ({ page }) => {
@@ -223,10 +224,11 @@ test.describe('Admin Dashboard', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    // Verificar que el layout se adapta
-    const metricsGrid = await page.locator('grid');
-    // En móvil, las cards deben estar en 1 columna
-    // (Esto se verifica con CSS media queries)
+    // SIN ASERCIÓN, y el selector además era imposible: `page.locator('grid')`
+    // busca una etiqueta <grid>, que no existe en HTML. Nunca habría encontrado
+    // nada aunque alguien hubiera escrito la comprobación. Lo que falta es medir
+    // el layout de una columna en móvil, y eso no se ve desde el DOM: se ve
+    // comparando la posición de dos tarjetas.
 
     // Verificar que la tabla es legible (transform a cards en móvil)
     const table = await page.locator('table').first();
@@ -331,10 +333,10 @@ test.describe('Admin Dashboard', () => {
       waitUntil: 'networkidle',
     });
 
-    // Buscar badges
-    const badges = await page.locator('[class*="badge"]').all();
-
-    // Debe haber badges con textos Activo/Revocado
+    // La comprobación de verdad es la de abajo, sobre el texto de la página. La
+    // consulta de los badges no se usaba: buscar por `[class*="badge"]` ata la
+    // prueba al nombre de una clase de CSS, que es justo lo que se renombra sin
+    // avisar.
     const content = await page.textContent('body');
     expect(content).toContain('Activo');
     expect(content).toContain('Revocado');

@@ -268,13 +268,14 @@ Deployments → Latest Build
    AUTH0_POST_LOGIN_PATH=/
    
    # Redirecciones de callback
+   # (ver nota sobre el origen del callback más abajo)
    APP_BASE_URL=https://vinculaterritorio.cl
-   OIDC_REDIRECT_URI=https://api.vinculaterritorio.cl/api/v1/auth/callback
+   OIDC_REDIRECT_URI=https://vinculaterritorio.cl/api/v1/auth/callback
    
    # IA
    GEMINI_API_KEY=YOUR_GEMINI_KEY
    GEMINI_MODEL=gemini-2.5-flash
-   VT_AI_PROVIDER=gemini
+   AI_PROVIDER=gemini
    
    # Sesión
    SESSION_IDLE_TTL_SECONDS=3600
@@ -567,3 +568,17 @@ curl https://api.vinculaterritorio.cl/api/v1/health
 
 **Good luck! 🚀**
 
+---
+
+## Nota sobre el origen del callback OAuth
+
+> **El callback va en el origen de la app, no en el de la API.** La cookie de
+> sesión es `HttpOnly`, `SameSite=Lax` y se emite sin atributo `domain`, así que
+> queda ligada al host que respondió el callback. Si el callback responde en
+> `api.vinculaterritorio.cl` o en el host de Railway, la cookie se guarda ahí y
+> la app en `vinculaterritorio.cl` no la ve: el usuario completa el login de
+> Google y vuelve deslogueado, sin ningún error visible.
+>
+> Por eso `apps/web/next.config.js` reescribe `/api/v1/:path*` hacia `API_ORIGIN`:
+> para que la API conteste en el mismo origen público que la aplicación. El
+> `OIDC_REDIRECT_URI` tiene que apuntar a ese origen público.

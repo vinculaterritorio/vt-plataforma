@@ -72,7 +72,21 @@ cmd_roles() {
 cmd_migrate() {
   cmd_roles
   info "Aplicando migraciones"
-  bash "$REPO/db/migrate.sh" -U vt_migrator -d "$BASE"
+  # Descartado el `bash db/migrate.sh` que traia el remoto. Ese guion aborta con
+  # RAISE EXCEPTION 'Existing database without migration receipts' en cualquier
+  # clúster ya sembrado —el caso normal aquí, porque este script es idempotente y
+  # se vuelve a correr sobre el mismo ~/.vinculaterritorio/pgdata— y ademas hashea
+  # los .sql con sha256sum del disco, que con core.autocrlf=true no coincide entre
+  # Windows y Linux. Lo mide: bash db/migrate.sh contra una base con person y sin
+  # vt_schema_migration. Este bucle aplica los 41 archivos y no inventa historia.
+  for archivo in "$REPO"/db/migrations/*.sql; do
+    printf '  %-38s ' "$(basename "$archivo")"
+    if psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$archivo" > /tmp/vt-migrate.log 2>&1; then
+      echo "ok"
+    else
+      echo "FALLÓ"; sed 's/^/    /' /tmp/vt-migrate.log; exit 1
+    fi
+  done
 
   # vt_app_runtime es NOLOGIN por diseño (ADR-043): nadie se conecta como él. El rol
   # de login es miembro suyo y el pool hace SET ROLE al abrir cada conexión.
@@ -83,8 +97,26 @@ cmd_migrate() {
 }
 
 cmd_seed() {
+  # db/seed-dev.sql, NO db/seeds/dev.sql. Eran dos seeds distintos y este guion
+  # usaba el equivocado: el de db/seeds/ no tiene las identidades …031/032/033
+  # que usan las pruebas, asi que quien montaba su entorno con el comando
+  # documentado se encontraba la suite del API entera en rojo por una razon que
+  # no tiene nada que ver con el codigo. El fork esta borrado.
   info "Sembrando datos de desarrollo (sintéticos)"
   psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seed-dev.sql"
+
+  # Y el catálogo de indicadores, que vive aparte y nadie aplicaba. Sin él,
+  # `db/tests/m10-ambito-y-firma.sql` es vacua de cabo a rabo: sus INSERT son
+  # `INSERT ... SELECT ... FROM indicator_definition WHERE code = 'M-01'` y sin
+  # definiciones eso es `INSERT 0 0`. Ni un bloque «DEBE FALLAR» era rechazado
+  # —no había fila que rechazar— y el lado que debe pasar tampoco insertaba nada.
+  # La puerta de la etapa 7 ya lo aplica; este guion es el otro camino al mismo
+  # entorno y tenía que decir lo mismo.
+  #
+  # Las trece entran como PROPUESTAS y ninguna firmada: firmar es un acto de una
+  # persona con nombre y fecha, y la migración 0015 lo exige por CHECK.
+  info "Sembrando el catálogo de indicadores (propuestas, ninguna firmada)"
+  psql -U vt_migrator -d "$BASE" -v ON_ERROR_STOP=1 -q -f "$REPO/db/seeds/indicadores-propuestos.sql"
 }
 
 cmd_status() {
@@ -93,8 +125,13 @@ cmd_status() {
     echo "  DATABASE_URL=$VT_DATABASE_URL"
     psql -U vt_migrator -d "$BASE" -tAc \
       "SELECT '  tablas: ' || count(*) FROM pg_tables WHERE schemaname='public'" 2>/dev/null || true
+    # El remoto cambio esta consulta a: FROM session WHERE expires_at > now().
+    # Se descarta. La aplicacion acuna en vt_session (apps/api/src/auth/session.store.ts:268)
+    # y la 0004 es la que la crea, con revoked_at. La tabla session de la 0008 sigue
+    # existiendo pero nadie escribe en ella: contar ahi daria 0 SIEMPRE y el
+    # 2>/dev/null || true se traga el error. Seria un cero que miente, no un fallo.
     psql -U vt_migrator -d "$BASE" -tAc \
-      "SELECT '  sesiones vigentes: ' || count(*) FROM session WHERE expires_at > now()" 2>/dev/null || true
+      "SELECT '  sesiones vigentes: ' || count(*) FROM vt_session WHERE revoked_at IS NULL" 2>/dev/null || true
   else
     info "Detenido. Arranca con: ./scripts/db-local.sh start"
   fi
