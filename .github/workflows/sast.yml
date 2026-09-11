@@ -13,13 +13,25 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # pnpm ANTES que setup-node, y no al reves.
+      #
+      # Con setup-node@v4 el orden daba igual. v5 trae `package-manager-cache`
+      # en true por defecto y AUTODETECTA el gestor del candado, asi que con el
+      # orden viejo buscaba un `pnpm` que todavia no estaba en el PATH:
+      #
+      #   Unable to locate executable file: pnpm
+      #
+      # Medido en Actions el 11-09-2026. Es el mismo orden que ya tenian
+      # contrast.yml y verificacion-autoritativa.yml; este era el raro.
+      - name: Install pnpm
+        uses: pnpm/action-setup@v5
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: '22'
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v5
+          # Declarado, no autodetectado: lo que se declara se lee aqui.
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
