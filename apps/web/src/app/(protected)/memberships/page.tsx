@@ -25,7 +25,7 @@ import {
   DialogFooter,
 } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
-import { canManageMemberships, getRoleLabel } from '@/services/roles';
+import { getRoleLabel } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import {
   changeMembershipRole,
@@ -58,7 +58,12 @@ export default function MembershipsPage() {
   const org = workingOrganization(session);
   const role = org?.role;
   const orgName = org?.organizationName ?? 'tu organización';
-  const allowed = canManageMemberships(role, session?.platformAdmin);
+  // Misma compuerta que el guard (`membership.manage` exige gestor en el contexto
+  // activo; act-as de plataforma sin rol responde 403 VT_CONTEXT_INVALID): sin
+  // ella se pedía /admin/memberships para enseñar un aviso, y el 403 quedaba en
+  // la consola como «Failed to load resource».
+  const allowed =
+    Boolean(org) && (ROLES_QUE_ADMINISTRAN as readonly string[]).includes(role ?? '');
 
   // Estado de tabla
   const [rows, setRows] = useState<AdminMembership[]>([]);
@@ -260,7 +265,9 @@ export default function MembershipsPage() {
         <div className={styles.header}>
           <h1 className={styles.title}>Membresías</h1>
           <p className={styles.caption}>
-            Tu rol en {orgName} no permite administrar membresías.
+            {role
+              ? `Tu rol en ${orgName} es ${getRoleLabel(role)}, y no permite administrar membresías.`
+              : `Estás en ${orgName} como administración de la plataforma, sin un rol en esa organización. Administrar membresías es de gestor institucional o gestor regional: elige un contexto con uno de esos roles.`}
           </p>
           {/*
            * Aquí decía «Pídeselo a un gestor de {orgName}», y con la sesión de
