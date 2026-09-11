@@ -183,7 +183,9 @@ export default function AdminDashboardPage() {
                   organizations.map((org) => (
                     <tr key={org.organizationId}>
                       <td data-label="Nombre">
-                        <Link href={`/admin/organizations/${org.organizationId}`}>
+                        {/* No existe page `/admin/organizations/[id]` en main (L-109).
+                            La ficha viva es `/organizations/[id]` (financiamiento / sujeto). */}
+                        <Link href={`/organizations/${org.organizationId}`}>
                           {org.organizationName}
                         </Link>
                       </td>
