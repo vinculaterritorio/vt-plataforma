@@ -146,3 +146,89 @@ Con eso se concluyó primero que los workflows eran renombrados idénticos. Lo
 eran sólo porque la comparación medía dos cadenas vacías. Se arregla con
 `MSYS_NO_PATHCONV=1`, y es una trampa que este repositorio ya conoce en otra
 forma: un comando que responde vacío en vez de fallar.
+
+---
+
+# Producción: se CONSERVAN los datos (decisión del dueño, 11-09-2026)
+
+Preguntado si la base de producción tenía datos que valiera la pena conservar,
+el dueño respondió que lo desconoce y que se guarde todo. Eso descarta
+reconstruirla y obliga al guion de reconciliación.
+
+**No se escribió a ciegas.** Se reprodujo producción en local —contenedor
+`vt_prod_pg`, base vacía, las 11 migraciones de `origin/main`— y se corrió el
+procedimiento entero encima con datos sembrados dentro.
+
+## Los tres estorbos, medidos
+
+| # | qué | se ve |
+|---|-----|-------|
+| 1 | `organization_name_not_empty` | **rompe el alta de organizaciones** |
+| 2 | `organization_abbreviation_length` (2–4) | **rechaza «UnACh»** |
+| 3 | índices duplicados de sigla y región | nada; sólo coste |
+
+El primero es el grave y no se ve hasta que alguien usa la aplicación: el código
+de esta rama inserta `legal_name` y `kind` y nunca escribe `name`, así que el
+CHECK de `origin/main` rebota el INSERT. Medido, contra los dos esquemas:
+
+```
+crear una organización → producción: ERROR organization_name_not_empty
+                         desarrollo: FUNCIONA
+```
+
+El segundo no hace fallar ninguna migración: las dos restricciones CONVIVEN y
+manda la más estrecha. La base queda aceptando el esquema y rechazando un dato
+correcto, que es peor que un fallo porque no avisa.
+
+## Y una migración que se salta
+
+`0048_bloqueo_optimista_y_ultimo_contexto` es la **única** de las 36 que falla:
+
+```
+column "last_organization_id" of relation "membership" already exists
+```
+
+Su `0012_optimistic_lock_and_preferences` ya las añadió. Se comprobó que son las
+mismas y no parecidas —`membership.last_organization_id:uuid`,
+`membership.last_used_at:timestamptz`, `need.version:integer`,
+`challenge.version:integer`, idénticas en ambos esquemas—, así que saltarla deja
+el mismo resultado. **No se edita: está sellada.**
+
+## Procedimiento
+
+```sh
+# 0. RESPALDO. Nada de lo de abajo se toca sin esto.
+pg_dump --format=custom --file=vt-produccion-$(date +%F).dump "$DATABASE_URL"
+pg_restore --list vt-produccion-$(date +%F).dump | head    # que el archivo sirve
+
+# 1. Reconciliar
+psql -v ON_ERROR_STOP=1 -f db/reconciliacion/2026-09-11-produccion-desde-main.sql "$DATABASE_URL"
+
+# 2. Aplicar la línea de esta rama, SALTANDO las diez compartidas y la 0048
+for f in db/migrations/0004_bff_session_google.sql \
+         db/migrations/0005_role_grant_ambitos.sql \
+         db/migrations/00[1-4]*.sql db/migrations/005*.sql; do
+  case "$(basename "$f")" in 0048_*) continue;; esac
+  psql -v ON_ERROR_STOP=1 -f "$f" "$DATABASE_URL" || break
+done
+```
+
+El paso 2 de arriba es orientativo: la lista exacta de saltos son las diez que
+`origin/main` ya aplicó más la `0048`.
+
+## Resultado, verificado
+
+Sobre producción reproducida con dos organizaciones sembradas:
+
+```
+migraciones que fallan                     0
+los 2 registros                            intactos, con name/sigla/región/descripción
+crear una organización                     FUNCIONA   (antes: ERROR)
+sigla de cinco caracteres                  ACEPTADA   (antes: rechazada)
+esquema final                              67 tablas
+el mismo construido desde cero             67 tablas
+única diferencia                           la columna `name`, conservada
+```
+
+`name` se queda **con sus datos**. Este código no la lee, pero borrarla sería
+tirar lo que alguien escribió allá, y la instrucción fue conservarlo todo.
