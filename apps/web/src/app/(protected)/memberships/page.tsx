@@ -13,6 +13,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { ListaCortada } from '@/components/ListaCortada';
 import {
   Button,
   Input,
@@ -33,7 +34,7 @@ import {
   listMemberships,
   reactivateMembership,
   revokeMembership,
-  searchPersons,
+  searchPersons, TOPE_DE_PERSONAS,
   type AdminMembership,
   type PersonOption,
 } from '@/services/memberships';
@@ -74,6 +75,8 @@ export default function MembershipsPage() {
   // Estado de búsqueda y modal
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<PersonOption[]>([]);
+  /** Cuántas casan en total. `null` es «no lo sé», y no es cero. */
+  const [totalPersonas, setTotalPersonas] = useState<number | null>(null);
   const [picked, setPicked] = useState<PersonOption | null>(null);
   const [newRole, setNewRole] = useState('representante_empresarial');
   const [saving, setSaving] = useState(false);
@@ -126,9 +129,10 @@ export default function MembershipsPage() {
     }
 
     try {
-      const results = await searchPersons(trimmed);
-      setHits(results);
-      if (results.length === 0) {
+      const { personas, total } = await searchPersons(trimmed);
+      setHits(personas);
+      setTotalPersonas(total);
+      if (personas.length === 0) {
         setSearchError('No se encontraron personas.');
       }
     } catch (err) {
@@ -400,6 +404,12 @@ export default function MembershipsPage() {
                     </li>
                   ))}
                 </ul>
+                <ListaCortada
+                  mostradas={hits.length}
+                  total={totalPersonas}
+                  tope={TOPE_DE_PERSONAS}
+                  sugerencia="Escribe más letras del nombre para acotar."
+                />
               </div>
             )}
 
