@@ -125,7 +125,10 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
         // El catálogo es común y de lectura para todos. Si esta llamada falla,
         // la sección sigue sirviendo para todo lo demás y sólo se pierde «abrir
         // postulación»: no se tumba la pantalla por eso.
-        setConvocatorias(await listCalls(undefined, true).catch(() => []));
+        setConvocatorias(
+          (await listCalls(undefined, true).catch(() => ({ convocatorias: [], total: null })))
+            .convocatorias,
+        );
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'No se pudo cargar el financiamiento.');

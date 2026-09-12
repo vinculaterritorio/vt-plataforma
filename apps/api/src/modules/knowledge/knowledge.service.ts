@@ -313,35 +313,80 @@ export const actualizarActivo = async (
  * decidió RLS antes de que esta consulta se ejecute—, así que una búsqueda no
  * puede devolver de más aunque el término acierte.
  */
+/*
+ * `| undefined` explicito: con `exactOptionalPropertyTypes` no es lo mismo «la
+ * propiedad no esta» que «esta y vale undefined», y del `@Query` llega lo segundo.
+ */
+type FiltrosDeActivo = {
+  topic?: string | undefined;
+  q?: string | undefined;
+  status?: string | undefined;
+};
+
+/*
+ * El MISMO WHERE para contar y para buscar, construido una sola vez. Si se
+ * separan, el total cuenta otra cosa que la lista y la pantalla afirma filas
+ * escondidas que no existen.
+ */
+const dondeDeActivo = (filtros: FiltrosDeActivo): { donde: string; valores: unknown[] } => {
+  const condiciones: string[] = [];
+  const valores: unknown[] = [];
+
+  if (filtros.topic) {
+    valores.push(String(filtros.topic).trim().toLowerCase());
+    condiciones.push(`a.topics @> ARRAY[$${valores.length}]::text[]`);
+  }
+  if (filtros.q) {
+    valores.push(String(filtros.q).trim());
+    condiciones.push(
+      `to_tsvector('spanish', a.title || ' ' || coalesce(a.summary, ''))
+         @@ plainto_tsquery('spanish', $${valores.length})`,
+    );
+  }
+  if (filtros.status) {
+    valores.push(String(filtros.status));
+    condiciones.push(`a.status = $${valores.length}`);
+  }
+
+  return {
+    donde: condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : "",
+    valores,
+  };
+};
+
+/** Cuantos casan EN TOTAL, con el filtro puesto. */
+export const contarActivos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeActivo,
+): Promise<number> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const { donde, valores } = dondeDeActivo(filtros);
+    const fila = rows(
+      await t.query(
+        `SELECT count(*)::int AS n
+           FROM knowledge_asset a
+           JOIN organization o ON o.id = a.organization_id
+           ${donde}`,
+        valores,
+      ),
+    )[0] as { n?: number } | undefined;
+    return Number(fila?.n ?? 0);
+  });
+
+/*
+ * Tenia `LIMIT 200` FIJO Y MUDO: cortaba y no lo decia. Y el frontend YA mandaba
+ * `limit` via `conTope`, que este endpoint ignoraba: la pantalla creia estar
+ * acotando y no lo estaba.
+ */
 export const buscarActivos = async (
   tx: Tx,
   ctx: RequestContext,
-  // `| undefined` explicito: con `exactOptionalPropertyTypes` no es lo mismo
-  // «la propiedad no esta» que «esta y vale undefined», y del `@Query` llega lo
-  // segundo.
-  filtros: { topic?: string | undefined; q?: string | undefined; status?: string | undefined },
+  filtros: FiltrosDeActivo,
+  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
-    const condiciones: string[] = [];
-    const valores: unknown[] = [];
-
-    if (filtros.topic) {
-      valores.push(String(filtros.topic).trim().toLowerCase());
-      condiciones.push(`a.topics @> ARRAY[$${valores.length}]::text[]`);
-    }
-    if (filtros.q) {
-      valores.push(String(filtros.q).trim());
-      condiciones.push(
-        `to_tsvector('spanish', a.title || ' ' || coalesce(a.summary, ''))
-           @@ plainto_tsquery('spanish', $${valores.length})`,
-      );
-    }
-    if (filtros.status) {
-      valores.push(String(filtros.status));
-      condiciones.push(`a.status = $${valores.length}`);
-    }
-
-    const donde = condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : "";
+    const { donde, valores } = dondeDeActivo(filtros);
     return rows(
       await t.query(
         `SELECT a.*, o.legal_name
@@ -349,8 +394,8 @@ export const buscarActivos = async (
            JOIN organization o ON o.id = a.organization_id
            ${donde}
           ORDER BY a.updated_at DESC
-          LIMIT 200`,
-        valores,
+          LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+        [...valores, opciones.limite, opciones.desplazamiento],
       ),
     );
   });

@@ -51,7 +51,7 @@ describe("CapabilitiesSearch", () => {
     // Sin la marca, alguien intenta validar una capacidad ajena y recibe un 404
     // sin entender por qué. La organización se nombra SIEMPRE, incluida la
     // propia: en una lista mezclada, la ausencia de dato no es una señal.
-    buscar.mockResolvedValue([
+    buscar.mockResolvedValue({ capacidades: [
       cap() as never,
       cap({
         id: "c-2",
@@ -59,7 +59,7 @@ describe("CapabilitiesSearch", () => {
         title: "Packing con cadena de frío",
         ownedByMe: false,
       }) as never,
-    ]);
+    ], total: 1 });
     render(<CapabilitiesSearch />);
 
     const propia = await screen.findByTestId("cap-c-1");
@@ -74,7 +74,7 @@ describe("CapabilitiesSearch", () => {
     // `personName: null` en una fila ajena NO es un dato que falte: es el
     // recorte de privacidad. Pintar «—» o «sin nombre» invitaría a alguien a
     // «arreglarlo».
-    buscar.mockResolvedValue([
+    buscar.mockResolvedValue({ capacidades: [
       cap({
         id: "c-3",
         subjectType: "persona",
@@ -82,7 +82,7 @@ describe("CapabilitiesSearch", () => {
         ownedByMe: false,
         organizationName: "Agrícola Las Vegas Ltda.",
       }) as never,
-    ]);
+    ], total: 1 });
     render(<CapabilitiesSearch />);
 
     const fila = await screen.findByTestId("cap-c-3");
@@ -93,16 +93,16 @@ describe("CapabilitiesSearch", () => {
   it("y sí lo muestra cuando la persona es de la propia organización", async () => {
     // El lado que debe pasar. Sin él, lo anterior se cumpliría no mostrando
     // nunca un nombre.
-    buscar.mockResolvedValue([
+    buscar.mockResolvedValue({ capacidades: [
       cap({ id: "c-4", subjectType: "persona", personName: "María Fuentes" }) as never,
-    ]);
+    ], total: 1 });
     render(<CapabilitiesSearch />);
     const fila = await screen.findByTestId("cap-c-4");
     expect(within(fila).getByText(/María Fuentes/)).toBeDefined();
   });
 
   it("«sólo las mías» se lo pide al API, no filtra lo ya recibido", async () => {
-    buscar.mockResolvedValue([cap() as never]);
+    buscar.mockResolvedValue({ capacidades: [cap() as never], total: 1 });
     render(<CapabilitiesSearch />);
     await screen.findByTestId("cap-c-1");
 
@@ -115,7 +115,7 @@ describe("CapabilitiesSearch", () => {
   });
 
   it("sin resultados con filtro dice otra cosa que sin ninguno", async () => {
-    buscar.mockResolvedValue([]);
+    buscar.mockResolvedValue({ capacidades: [], total: 0 });
     render(<CapabilitiesSearch />);
     await waitFor(() => expect(screen.getByText(/Todavía no hay capacidades/)).toBeDefined());
 
@@ -132,7 +132,7 @@ describe("CapabilitiesSearch", () => {
   });
 
   it("el estado de validación se traduce, no se muestra el id del wire", async () => {
-    buscar.mockResolvedValue([cap({ validationStatus: "en_revision" }) as never]);
+    buscar.mockResolvedValue({ capacidades: [cap({ validationStatus: "en_revision" }) as never], total: 1 });
     render(<CapabilitiesSearch />);
     const fila = await screen.findByTestId("cap-c-1");
     expect(within(fila).getByText("En revisión")).toBeDefined();

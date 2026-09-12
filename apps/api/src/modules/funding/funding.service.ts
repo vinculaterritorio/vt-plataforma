@@ -174,27 +174,64 @@ const noEncontrado = (que: string): never => {
 };
 
 /** RF-004. El catálogo es común: se busca sin filtro de tenant. */
+/*
+ * El MISMO WHERE para contar y para buscar. Si se separan, el total cuenta otra
+ * cosa que la lista y la pantalla afirma convocatorias que no existen.
+ */
+const dondeDeConvocatoria = (filtros: { q?: string | undefined; abiertas?: boolean | undefined }): { donde: string; params: unknown[] } => {
+  const params: unknown[] = [];
+  const condiciones: string[] = [];
+  if (filtros.q) {
+    params.push(`%${filtros.q}%`);
+    condiciones.push(`(c.name ILIKE $${params.length} OR i.name ILIKE $${params.length})`);
+  }
+  if (filtros.abiertas) {
+    // Abierta = hoy cae dentro de la ventana. Se compara en la base, no con el
+    // reloj del proceso.
+    condiciones.push(
+      `(c.opens_on IS NULL OR c.opens_on <= CURRENT_DATE)
+       AND (c.closes_on IS NULL OR c.closes_on >= CURRENT_DATE)`,
+    );
+  }
+  return {
+    donde: condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "",
+    params,
+  };
+};
+
+/** Cuantas casan EN TOTAL, con el filtro puesto. */
+export const contarConvocatorias = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: { q?: string | undefined; abiertas?: boolean | undefined } = {},
+): Promise<number> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const { donde, params } = dondeDeConvocatoria(filtros);
+    const fila = rows(
+      await t.query(
+        `SELECT count(*)::int AS n
+           FROM funding_call c
+           JOIN funding_instrument i ON i.id = c.instrument_id
+           JOIN funding_source s     ON s.id = i.source_id
+         ${donde}`,
+        params,
+      ),
+    )[0] as { n?: number } | undefined;
+    return Number(fila?.n ?? 0);
+  });
+
+/*
+ * Acotado desde el 12-09-2026. El frontend YA mandaba `limit` via `conTope` y
+ * este endpoint lo IGNORABA: la pantalla creia estar acotando y no lo estaba.
+ */
 export const buscarConvocatorias = async (
   tx: Tx,
   ctx: RequestContext,
   filtros: { q?: string | undefined; abiertas?: boolean | undefined } = {},
+  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
-    const params: unknown[] = [];
-    const condiciones: string[] = [];
-    if (filtros.q) {
-      params.push(`%${filtros.q}%`);
-      condiciones.push(`(c.name ILIKE $${params.length} OR i.name ILIKE $${params.length})`);
-    }
-    if (filtros.abiertas) {
-      // Abierta = hoy cae dentro de la ventana. Se compara en la base, no con el
-      // reloj del proceso.
-      condiciones.push(
-        `(c.opens_on IS NULL OR c.opens_on <= CURRENT_DATE)
-         AND (c.closes_on IS NULL OR c.closes_on >= CURRENT_DATE)`,
-      );
-    }
-    const donde = condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "";
+    const { donde, params } = dondeDeConvocatoria(filtros);
     return rows(
       await t.query(
         `SELECT c.*, i.name AS instrument_name, s.name AS source_name, s.kind AS source_kind
@@ -202,8 +239,9 @@ export const buscarConvocatorias = async (
            JOIN funding_instrument i ON i.id = c.instrument_id
            JOIN funding_source s     ON s.id = i.source_id
          ${donde}
-          ORDER BY c.closes_on NULLS LAST, c.name`,
-        params,
+          ORDER BY c.closes_on NULLS LAST, c.name
+          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, opciones.limite, opciones.desplazamiento],
       ),
     );
   });

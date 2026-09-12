@@ -252,11 +252,17 @@ export const crearCapacidad = async (
  * las dos políticas de RLS hacen el filtro, no un `WHERE` que alguien pueda
  * olvidar. `onlyMine` acota a lo propio cuando quien busca administra su casa.
  */
-export const buscarCapacidades = async (
-  tx: Tx,
+/*
+ * El MISMO WHERE para contar y para buscar, construido una sola vez.
+ *
+ * Si se separan, la pantalla dice «se muestran 100 de 400» con un filtro que
+ * solo casa 120, y quien lo lea concluira que hay 280 escondidas que no
+ * existen. Un total que miente es peor que ningun total.
+ */
+const dondeDeCapacidad = (
   ctx: RequestContext,
-  filtros: FiltrosDeCapacidad = {},
-): Promise<CapacidadVisible[]> => {
+  filtros: FiltrosDeCapacidad,
+): { donde: string; params: unknown[] } => {
   const condiciones: string[] = [];
   const params: unknown[] = [];
 
@@ -307,7 +313,46 @@ export const buscarCapacidades = async (
     );
   }
 
-  const donde = condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "";
+  return {
+    donde: condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "",
+    params,
+  };
+};
+
+/** Cuantas casan EN TOTAL, con el filtro puesto. */
+export const contarCapacidades = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeCapacidad = {},
+): Promise<number> => {
+  const { donde, params } = dondeDeCapacidad(ctx, filtros);
+  return withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(
+      await t.query(
+        `SELECT count(*)::int AS n
+           FROM capability c
+           JOIN organization o        ON o.id = c.organization_id
+           LEFT JOIN person p         ON p.id = c.subject_person_id
+           LEFT JOIN capability_taxonomy tx ON tx.id = c.taxonomy_id
+         ${donde}`,
+        params,
+      ),
+    )[0] as { n?: number } | undefined;
+    return Number(fila?.n ?? 0);
+  });
+};
+
+/*
+ * Acotado desde el 12-09-2026. El frontend YA mandaba `limit` via `conTope` y
+ * este endpoint lo IGNORABA: la pantalla creia estar acotando y no lo estaba.
+ */
+export const buscarCapacidades = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeCapacidad = {},
+  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
+): Promise<CapacidadVisible[]> => {
+  const { donde, params } = dondeDeCapacidad(ctx, filtros);
 
   return withTenantContext(tx, ctx, async (t) => {
     const filas = rows(
@@ -318,8 +363,9 @@ export const buscarCapacidades = async (
            LEFT JOIN person p         ON p.id = c.subject_person_id
            LEFT JOIN capability_taxonomy tx ON tx.id = c.taxonomy_id
          ${donde}
-          ORDER BY o.legal_name, c.title`,
-        params,
+          ORDER BY o.legal_name, c.title
+           LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, opciones.limite, opciones.desplazamiento],
       ),
     );
     // El nombre se recorta AQUÍ, después de traerlo: la consulta lo necesita

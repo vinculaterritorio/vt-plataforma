@@ -78,7 +78,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
     setParticipaciones(Object.fromEntries(pares));
     // Para RF-005. Si no se pueden leer, la pantalla sigue sirviendo para lo
     // demás y simplemente no ofrece relacionar.
-    setBrechas(await listGaps().catch(() => []));
+    setBrechas((await listGaps().catch(() => ({ brechas: [], total: null }))).brechas);
   }, [consulta]);
 
   useEffect(() => {

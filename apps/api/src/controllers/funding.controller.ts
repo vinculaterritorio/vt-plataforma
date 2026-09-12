@@ -23,6 +23,7 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Request, Response } from "express";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { frescuraDe } from "../modules/funding/frescura";
 import * as financiamiento from "../modules/funding/funding.service";
@@ -334,18 +335,35 @@ export class FundingController {
   }
 
   /** RF-004. El catálogo es común: se lee desde cualquier organización. */
+  /*
+   * Acotado con la MISMA forma que el resto: `X-Total-Count` mas `limit`/`offset`.
+   * El frontend YA mandaba `limit` via `conTope` y esto lo IGNORABA. El total va
+   * CON el filtro puesto, con el mismo WHERE que la lista.
+   *
+   * `passthrough: true`: sin el, tocar `res` hace que Nest deje de serializar.
+   */
   @Get("calls")
   @RequirePolicy("funding.view")
   async convocatorias(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Query("q") q?: string,
     @Query("open") open?: string,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) =>
-      financiamiento.buscarConvocatorias(tx, ctx, { q, abiertas: open === "true" }),
-    );
+    const filtros = { q, abiertas: open === "true" };
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await financiamiento.buscarConvocatorias(tx, ctx, filtros, { limite, desplazamiento }),
+      total: await financiamiento.contarConvocatorias(tx, ctx, filtros),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoConvocatoria);
   }
 

@@ -87,7 +87,9 @@ const escribir = (campo: HTMLElement, valor: string) =>
 beforeEach(() => {
   listar.mockReset().mockResolvedValue([]);
   criterios.mockReset().mockResolvedValue([]);
-  convocatorias.mockReset().mockResolvedValue([CONVOCATORIA as never]);
+  convocatorias
+      .mockReset()
+      .mockResolvedValue({ convocatorias: [CONVOCATORIA as never], total: 1 });
   crear.mockReset().mockResolvedValue({ id: "pre-nueva", binding: false } as never);
 });
 
@@ -182,7 +184,7 @@ describe("SubjectFundingPrescreens — RF-005 para desafíos y organizaciones", 
   });
 
   it("sin catálogo no hay botón muerto: lo explica", async () => {
-    convocatorias.mockResolvedValue([]);
+    convocatorias.mockResolvedValue({ convocatorias: [], total: 0 });
     render(<SubjectFundingPrescreens subjectType="challenge" subjectId="ch-1" />);
     const boton = await screen.findByRole("button", { name: /registrar pre-evaluación/i });
     expect((boton as HTMLButtonElement).disabled).toBe(true);

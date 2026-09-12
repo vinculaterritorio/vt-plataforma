@@ -138,7 +138,7 @@ beforeEach(() => {
   preeval.mockResolvedValue([]);
   postul.mockResolvedValue([]);
   criterios.mockResolvedValue([]);
-  convocatorias.mockResolvedValue([convocatoria() as never]);
+  convocatorias.mockResolvedValue({ convocatorias: [convocatoria() as never], total: 1 });
   items.mockResolvedValue([]);
   partes.mockResolvedValue([]);
 });
@@ -352,7 +352,7 @@ describe("ProjectFunding — lo que la pantalla tiraba y ahora enseña", () => {
   it("sin catálogo no se ofrece abrir una postulación que iba a fallar", async () => {
     // El otro lado: si el catálogo está vacío —que era el estado del producto
     // hasta este ciclo— el botón no puede llevar a un formulario sin opciones.
-    convocatorias.mockResolvedValue([]);
+    convocatorias.mockResolvedValue({ convocatorias: [], total: 0 });
     render(<ProjectFunding projectId="proj-1" />);
     await waitFor(() => expect(screen.getByText(/Todavía no hay financiamiento/i)).toBeDefined());
     const boton = screen.getByRole("button", { name: /Abrir postulación/i }) as HTMLButtonElement;

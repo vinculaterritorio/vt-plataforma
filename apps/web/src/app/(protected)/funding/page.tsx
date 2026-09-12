@@ -67,6 +67,10 @@ export default function FundingPage() {
   const mantieneElCatalogo = rol === ROL_QUE_MANTIENE_EL_CATALOGO;
 
   const [convocatorias, setConvocatorias] = useState<FundingCall[]>([]);
+
+  /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
+
+  const [totalConvocatorias, setTotalConvocatorias] = useState<number | null>(null);
   const [fuentes, setFuentes] = useState<FundingSource[]>([]);
   const [instrumentos, setInstrumentos] = useState<FundingInstrument[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,7 +104,8 @@ export default function FundingPage() {
       listSources(),
       listInstruments(),
     ]);
-    setConvocatorias(c);
+    setConvocatorias(c.convocatorias);
+    setTotalConvocatorias(c.total);
     setFuentes(f);
     setInstrumentos(i);
   }, [consulta, soloAbiertas]);
@@ -210,7 +215,7 @@ export default function FundingPage() {
         </div>
       ) : (
         <>
-        <ListaCortada mostradas={convocatorias.length} total={null} tope={TOPE_DEL_LISTADO} />
+        <ListaCortada mostradas={convocatorias.length} total={totalConvocatorias} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {convocatorias.map((c) => (
             <li key={c.id} className={propio.fila} data-testid={`call-${c.id}`}>

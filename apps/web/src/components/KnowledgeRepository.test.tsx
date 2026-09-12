@@ -55,7 +55,7 @@ beforeEach(() => {
 
 describe("KnowledgeRepository", () => {
   it("un activo ajeno dice de quién es y no ofrece gobernarlo", async () => {
-    activos.mockResolvedValue([
+    activos.mockResolvedValue({ activos: [
       asset({
         id: "ajeno",
         organizationId: "org-Z",
@@ -64,7 +64,7 @@ describe("KnowledgeRepository", () => {
         visibility: "ecosistema",
         publishedAt: "2026-09-02T00:00:00.000Z",
       }) as never,
-    ]);
+    ], total: 1 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("k-ajeno");
@@ -75,9 +75,9 @@ describe("KnowledgeRepository", () => {
   it("y el propio publicado sí ofrece retirarlo", async () => {
     // El lado que debe pasar: sin él, lo anterior se cumpliría no ofreciendo
     // nunca retirar.
-    activos.mockResolvedValue([
+    activos.mockResolvedValue({ activos: [
       asset({ status: "publicado", visibility: "ecosistema", publishedAt: "2026-09-02T00:00:00.000Z" }) as never,
-    ]);
+    ], total: 1 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("k-k-1");
@@ -85,7 +85,7 @@ describe("KnowledgeRepository", () => {
   });
 
   it("publicar no se ofrece hasta que hay una razón escrita (RF-003)", async () => {
-    activos.mockResolvedValue([asset() as never]);
+    activos.mockResolvedValue({ activos: [asset() as never], total: 1 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("k-k-1");
@@ -106,7 +106,7 @@ describe("KnowledgeRepository", () => {
   });
 
   it("y con una razón de verdad sí se ofrece", async () => {
-    activos.mockResolvedValue([asset() as never]);
+    activos.mockResolvedValue({ activos: [asset() as never], total: 1 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("k-k-1");
@@ -122,14 +122,14 @@ describe("KnowledgeRepository", () => {
 
   it("un activo retirado dice por qué y no ofrece publicar ni retirar", async () => {
     // Quien lo estuviera usando merece saber por qué dejó de estar.
-    activos.mockResolvedValue([
+    activos.mockResolvedValue({ activos: [
       asset({
         status: "retirado",
         publishedAt: "2026-09-02T00:00:00.000Z",
         retiredAt: "2026-09-04T00:00:00.000Z",
         retiredReason: "La agrícola pidió retirarlo mientras revisa el anexo 3.",
       }) as never,
-    ]);
+    ], total: 1 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("k-k-1");
@@ -139,9 +139,9 @@ describe("KnowledgeRepository", () => {
   });
 
   it("dice de dónde salió el activo cuando tiene procedencia (RF-008)", async () => {
-    activos.mockResolvedValue([
+    activos.mockResolvedValue({ activos: [
       asset({ sourceType: "project", sourceId: "p-1" }) as never,
-    ]);
+    ], total: 1 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("k-k-1");
@@ -149,7 +149,7 @@ describe("KnowledgeRepository", () => {
   });
 
   it("buscar por tema le pide al API ese tema (RF-005)", async () => {
-    activos.mockResolvedValue([asset() as never]);
+    activos.mockResolvedValue({ activos: [asset() as never], total: 1 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
     await screen.findByTestId("k-k-1");
 
@@ -164,7 +164,7 @@ describe("KnowledgeRepository", () => {
   });
 
   it("sin activos lo explica", async () => {
-    activos.mockResolvedValue([]);
+    activos.mockResolvedValue({ activos: [], total: 0 });
     render(<KnowledgeRepository organizationId={MI_ORG} />);
     await waitFor(() => expect(screen.getByText(/No hay activos/i)).toBeDefined());
   });

@@ -65,6 +65,8 @@ const señalaATercero = (b: TrainingGap) =>
 
 export function TrainingGaps({ organizationId }: { organizationId: string }) {
   const [brechas, setBrechas] = useState<TrainingGap[]>([]);
+  /** Cuantos hay en total. `null` es «no lo se», y no es cero. */
+  const [totalBrechas, setTotalBrechas] = useState<number | null>(null);
   const [grupos, setGrupos] = useState<TrainingCluster[]>([]);
   const [grupoElegido, setGrupoElegido] = useState('');
   const [miembros, setMiembros] = useState<TrainingGap[]>([]);
@@ -86,7 +88,9 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
   const [nota, setNota] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
-    const [b, g] = await Promise.all([listGaps(), listClusters().catch(() => [])]);
+    const [bs, g] = await Promise.all([listGaps(), listClusters().catch(() => [])]);
+    const b = bs.brechas;
+    setTotalBrechas(bs.total);
     setBrechas(b);
     setGrupos(g);
     setGrupoElegido((actual) => actual || (g[0]?.id ?? ''));
@@ -213,7 +217,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         </div>
       ) : (
         <>
-        <ListaCortada mostradas={brechas.length} total={null} tope={TOPE_DEL_LISTADO} />
+        <ListaCortada mostradas={brechas.length} total={totalBrechas} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {brechas.map((b) => {
             const mia = b.organizationId === organizationId;

@@ -48,14 +48,24 @@ export interface KnowledgeLesson {
 /** El mínimo que exige el API. La pantalla lo usa para no ofrecer lo que rechaza. */
 export const MIN_RAZON = 20;
 
-export function listAssets(filtros: { topic?: string; q?: string } = {}): Promise<
-  KnowledgeAsset[]
-> {
+/**
+ * Desde el 12-09-2026 el API respeta el `limit` que este servicio YA le mandaba
+ * via `conTope` —hasta hoy lo IGNORABA, asi que la pantalla creia estar acotando
+ * y no lo estaba— y ademas dice CUANTOS hay.
+ *
+ * `total` es `null` cuando la cabecera no llega: es «no lo se», y no es cero.
+ */
+export async function listAssets(
+  filtros: { topic?: string; q?: string } = {},
+): Promise<{ activos: KnowledgeAsset[]; total: number | null }> {
   const p = new URLSearchParams();
   if (filtros.topic) p.set("topic", filtros.topic);
   if (filtros.q) p.set("q", filtros.q);
   const cola = p.toString();
-  return apiClient.get<KnowledgeAsset[]>(`/knowledge/assets?${conTope(cola)}`);
+  const { datos, total } = await apiClient.getConTotal<KnowledgeAsset[]>(
+    `/knowledge/assets?${conTope(cola)}`,
+  );
+  return { activos: datos, total };
 }
 
 export function createAsset(input: {

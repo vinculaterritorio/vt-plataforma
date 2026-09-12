@@ -42,6 +42,8 @@ const fecha = (iso: string | null) =>
 
 export function KnowledgeRepository({ organizationId }: { organizationId: string }) {
   const [activos, setActivos] = useState<KnowledgeAsset[]>([]);
+  /** Cuantos hay en total. `null` es «no lo se», y no es cero. */
+  const [totalActivos, setTotalActivos] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tema, setTema] = useState('');
@@ -51,7 +53,8 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
   const [razon, setRazon] = useState('');
 
   const cargar = useCallback(async (topic?: string) => {
-    const lista = await listAssets(topic ? { topic } : {});
+    const { activos: lista, total } = await listAssets(topic ? { topic } : {});
+    setTotalActivos(total);
     setActivos(lista);
   }, []);
 
@@ -130,7 +133,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
         </div>
       ) : (
         <>
-        <ListaCortada mostradas={activos.length} total={null} tope={TOPE_DEL_LISTADO} />
+        <ListaCortada mostradas={activos.length} total={totalActivos} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {activos.map((a) => {
             const esMio = a.organizationId === organizationId;

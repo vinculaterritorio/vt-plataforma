@@ -70,8 +70,21 @@ export interface TrainingEnrollment {
   createdAt: string;
 }
 
-export function listGaps(): Promise<TrainingGap[]> {
-  return apiClient.get<TrainingGap[]>(`/training/gaps?${conTope("")}`);
+/**
+ * Desde el 12-09-2026 el API respeta el `limit` que este servicio YA le mandaba
+ * via `conTope` —hasta hoy lo IGNORABA, asi que la pantalla creia estar acotando
+ * y no lo estaba— y ademas dice CUANTOS hay.
+ *
+ * `total` es `null` cuando la cabecera no llega: es «no lo se», y no es cero.
+ */
+export async function listGaps(): Promise<{
+  brechas: TrainingGap[];
+  total: number | null;
+}> {
+  const { datos, total } = await apiClient.getConTotal<TrainingGap[]>(
+    `/training/gaps?${conTope("")}`,
+  );
+  return { brechas: datos, total };
 }
 
 export function createGap(input: {

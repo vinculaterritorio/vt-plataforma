@@ -70,7 +70,7 @@ beforeEach(() => {
   relacionar.mockReset();
   inscritas.mockResolvedValue([]);
   finalizar.mockResolvedValue({} as never);
-  brechas.mockResolvedValue([]);
+  brechas.mockResolvedValue({ brechas: [], total: 0 });
   relacionar.mockResolvedValue({} as never);
 });
 
@@ -184,7 +184,7 @@ describe("TrainingOffers", () => {
     // Existía en la base y en el API, y no existía aquí: ni función de servicio
     // ni control.
     ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
-    brechas.mockResolvedValue([
+    brechas.mockResolvedValue({ brechas: [
       {
         id: "g-1",
         organizationId: MI_ORG,
@@ -201,7 +201,7 @@ describe("TrainingOffers", () => {
         clusterable: true,
         createdAt: "2026-09-01T00:00:00.000Z",
       } as never,
-    ]);
+    ], total: 1 });
     render(<TrainingOffers organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("offer-o-1");
@@ -216,7 +216,7 @@ describe("TrainingOffers", () => {
   it("sin brechas que ofrecer, relacionar no se ofrece", async () => {
     // Un desplegable vacío con un botón al lado no lleva a ninguna parte.
     ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
-    brechas.mockResolvedValue([]);
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingOffers organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("offer-o-1");

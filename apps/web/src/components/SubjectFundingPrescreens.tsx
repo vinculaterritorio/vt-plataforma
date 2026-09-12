@@ -89,7 +89,10 @@ export function SubjectFundingPrescreens({
         // El catálogo es común y de lectura. Si esta llamada falla se pierde
         // «registrar», no la lista: tumbar la sección entera escondería
         // estimaciones que ya existen y que sí se pudieron leer.
-        setConvocatorias(await listCalls(undefined, true).catch(() => []));
+        setConvocatorias(
+          (await listCalls(undefined, true).catch(() => ({ convocatorias: [], total: null })))
+            .convocatorias,
+        );
         setError(null);
       } catch (err) {
         setError(

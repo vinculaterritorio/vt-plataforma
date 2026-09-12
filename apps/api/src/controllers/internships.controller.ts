@@ -13,9 +13,10 @@ import {
   Body,
   Param,
   Req,
-  HttpCode,
+  HttpCode,  Res,  Query,
 } from "@nestjs/common";
-import { Request } from "express";
+import { Request, Response } from "express";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as practicas from "../modules/internships/internship.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
@@ -77,12 +78,32 @@ export class InternshipsController {
   }
 
   /** Las propias y las publicadas de las demás: lo que la política deja ver. */
+  /*
+   * Acotado con la MISMA forma que el resto: `X-Total-Count` mas `limit`/`offset`.
+   * El frontend YA mandaba `limit` via `conTope` y esto lo IGNORABA: la pantalla
+   * creia estar acotando y no lo estaba.
+   *
+   * `passthrough: true`: sin el, tocar `res` hace que Nest deje de serializar.
+   */
   @Get("opportunities")
   @RequirePolicy("internship.view")
-  async listar(@Req() req: Request) {
+  async listar(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
+  ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) => practicas.listarOportunidades(tx, ctx));
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await practicas.listarOportunidades(tx, ctx, { limite, desplazamiento }),
+      total: await practicas.contarOportunidades(tx, ctx),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoOportunidad);
   }
 

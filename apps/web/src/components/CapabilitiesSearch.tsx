@@ -58,6 +58,8 @@ function sujeto(c: Capability): string {
 
 export function CapabilitiesSearch() {
   const [rows, setRows] = useState<Capability[]>([]);
+  /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
+  const [totalCapacidades, setTotalCapacidades] = useState<number | null>(null);
   const [taxonomia, setTaxonomia] = useState<TaxonomyNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,7 +117,8 @@ export function CapabilitiesSearch() {
         // Una respuesta que llega tarde no pisa a una más nueva: entre dos
         // teclas se disparan dos consultas y no siempre vuelven en orden.
         if (!vigente) return;
-        setRows(filas);
+        setRows(filas.capacidades);
+        setTotalCapacidades(filas.total);
         setError(null);
       } catch (err) {
         if (!vigente) return;
@@ -168,7 +171,7 @@ export function CapabilitiesSearch() {
   } else {
     cuerpo = (
       <>
-      <ListaCortada mostradas={rows.length} total={null} tope={TOPE_DEL_LISTADO} />
+      <ListaCortada mostradas={rows.length} total={totalCapacidades} tope={TOPE_DEL_LISTADO} />
       <table className={styles.table}>
         <thead>
           <tr>
