@@ -578,4 +578,44 @@ describe("M09: reuniones por HTTP", () => {
     const filas = (await res.json()) as Reunion[];
     expect(filas.every((m) => m.title !== "Kickoff con la cooperativa")).toBe(true);
   });
+
+  it("el listado dice CUANTAS reuniones hay, no solo las que caben", async () => {
+    /*
+     * Tercero de la tanda. Misma forma que convenios y proyectos —decision del
+     * dueno del 12-09-2026—: `X-Total-Count` mas `limit`/`offset`.
+     *
+     * Este listado es el mas enredado de los tres: sus parametros son dinamicos
+     * —$1 es siempre la identidad, y el filtro por sujeto anade $2 y $3—, asi que
+     * el LIMIT no puede ir con un numero fijo.
+     */
+    for (const n of ["Paginacion reunion uno", "Paginacion reunion dos", "Paginacion reunion tres"]) {
+      await crearReunion(SID_UNACH, { title: n, heldAt: "2026-09-01T15:00:00.000Z" });
+    }
+
+    const res = await pedir("/meetings?limit=2", SID_UNACH);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as unknown[]).length, "el limite manda sobre el cuerpo").toBe(2);
+    expect(
+      Number(res.headers.get("X-Total-Count")),
+      "sin esta cabecera, una pagina llena y una lista completa se leen igual",
+    ).toBeGreaterThanOrEqual(3);
+    expect(res.headers.get("X-Limit")).toBe("2");
+  });
+
+  it("y un id de sujeto mal formado sigue dando cero, tambien en el total", async () => {
+    /*
+     * La consulta tiene una salida temprana: con un `subjectId` que no es uuid
+     * devuelve [] en vez de dejar que el `=` de PostgreSQL reviente con un 500.
+     * El contador TIENE que respetarla. Si no, la pantalla ensena cero filas y a
+     * la vez dice «de 47», que es afirmar que hay 47 escondidas que no existen.
+     */
+    const res = await pedir("/meetings?subjectType=project&subjectId=no-es-uuid", SID_UNACH);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as unknown[]).length).toBe(0);
+    expect(
+      Number(res.headers.get("X-Total-Count")),
+      "el total ignora la salida temprana: dice que hay filas donde no las hay",
+    ).toBe(0);
+  });
+
 });
