@@ -179,21 +179,3 @@ export const listarExportaciones = async (tx: Tx, ctx: RequestContext): Promise<
     ),
   );
 
-/** Historial de un objeto del tenant activo (RLS USING filtra por organización). */
-export const listarEventos = async (
-  tx: Tx,
-  ctx: RequestContext,
-  subjectType: "need" | "challenge",
-  subjectId: string,
-): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) =>
-    rows(
-      await t.query(
-        `SELECT event_type, performed_by_ai, occurred_at, detail
-           FROM audit_event
-          WHERE subject_type = $1 AND subject_id = $2
-          ORDER BY occurred_at ASC, id ASC`,
-        [subjectType, subjectId],
-      ),
-    ),
-  );
