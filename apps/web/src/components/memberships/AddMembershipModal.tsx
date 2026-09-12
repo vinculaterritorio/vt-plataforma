@@ -6,8 +6,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ListaCortada } from '../ListaCortada';
 import { Dialog, Input, Select, Button } from '@vt/ui';
-import { createMembership, searchPersons, type PersonOption } from '@/services/memberships';
+import { createMembership, searchPersons, TOPE_DE_PERSONAS, type PersonOption } from '@/services/memberships';
 import styles from './AddMembershipModal.module.css';
 
 interface AddMembershipModalProps {
@@ -35,6 +36,8 @@ export function AddMembershipModal({
   const [selectedPersonName, setSelectedPersonName] = useState('');
   const [selectedRole, setSelectedRole] = useState('gestor_institucional');
   const [persons, setPersons] = useState<PersonOption[]>([]);
+  /** Cuántas casan en total. `null` es «no lo sé», y no es cero. */
+  const [totalPersonas, setTotalPersonas] = useState<number | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -57,8 +60,9 @@ export function AddMembershipModal({
       setSearchLoading(true);
       setSearchError(null);
       try {
-        const results = await searchPersons(searchInput);
-        setPersons(results);
+        const { personas, total } = await searchPersons(searchInput);
+        setPersons(personas);
+        setTotalPersonas(total);
         setShowPersonsList(true);
       } catch (err) {
         setSearchError(
@@ -170,24 +174,32 @@ export function AddMembershipModal({
           )}
 
           {showPersonsList && persons.length > 0 && (
-            <ul
-              id="persons-list"
-              className={styles.personsList}
-              role="listbox"
-            >
-              {persons.map((p) => (
-                <li key={p.vtIdentityId} role="option">
-                  <button
-                    type="button"
-                    className={styles.personItem}
-                    onClick={() => handleSelectPerson(p)}
-                    disabled={submitting}
-                  >
-                    <span className={styles.personName}>{p.fullName}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul
+                id="persons-list"
+                className={styles.personsList}
+                role="listbox"
+              >
+                {persons.map((p) => (
+                  <li key={p.vtIdentityId} role="option">
+                    <button
+                      type="button"
+                      className={styles.personItem}
+                      onClick={() => handleSelectPerson(p)}
+                      disabled={submitting}
+                    >
+                      <span className={styles.personName}>{p.fullName}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <ListaCortada
+                mostradas={persons.length}
+                total={totalPersonas}
+                tope={TOPE_DE_PERSONAS}
+                sugerencia="Escribe más letras del nombre para acotar."
+              />
+            </>
           )}
 
           {showPersonsList && persons.length === 0 && searchInput.length >= 2 && !searchLoading && (

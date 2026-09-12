@@ -80,8 +80,8 @@ export default function NeedDetailPage() {
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
   const role = org?.role;
-  const canEdit = canEditNeedDraft(role, session?.platformAdmin);
-  const canStructure = canStructureNeed(role, session?.platformAdmin);
+  const canEdit = canEditNeedDraft(role);
+  const canStructure = canStructureNeed(role);
   const locked = need?.status === 'converted' || need?.status === 'archived';
   const fieldsReadOnly = locked || !canEdit;
 

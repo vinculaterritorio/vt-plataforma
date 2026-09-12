@@ -43,7 +43,7 @@ export default function NewNeedPage() {
   }
 
   const ctx = org;
-  const puedeRegistrar = canRegisterNeed(ctx.role, session?.platformAdmin);
+  const puedeRegistrar = canRegisterNeed(ctx.role);
 
   if (!puedeRegistrar) {
     return (

@@ -20,6 +20,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
 import {
   Button,
   Input,
@@ -33,7 +34,7 @@ import {
 } from '@vt/ui';
 import {
   replaceMembership,
-  searchPersons,
+  searchPersons, TOPE_DE_PERSONAS,
   type AdminMembership,
   type PersonOption,
 } from '@/services/memberships';
@@ -52,6 +53,8 @@ export function SubstituteMembership({
 }) {
   const [busqueda, setBusqueda] = useState('');
   const [personas, setPersonas] = useState<PersonOption[]>([]);
+  /** Cuántas casan en total. `null` es «no lo sé», y no es cero. */
+  const [totalPersonas, setTotalPersonas] = useState<number | null>(null);
   const [sucesora, setSucesora] = useState<PersonOption | null>(null);
   const [motivo, setMotivo] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -67,7 +70,10 @@ export function SubstituteMembership({
     const t = setTimeout(async () => {
       try {
         const r = await searchPersons(texto);
-        if (vigente) setPersonas(r);
+        if (vigente) {
+          setPersonas(r.personas);
+          setTotalPersonas(r.total);
+        }
       } catch {
         if (vigente) setPersonas([]);
       }
@@ -132,23 +138,31 @@ export function SubstituteMembership({
         <p id="sustituta-busqueda-ayuda">Escribe al menos dos letras del nombre.</p>
 
         {personas.length > 0 && !sucesora && (
-          <ul role="listbox" aria-label="Personas encontradas">
-            {personas.map((p) => (
-              <li key={p.vtIdentityId}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={false}
-                  onClick={() => {
-                    setSucesora(p);
-                    setBusqueda(p.fullName);
-                  }}
-                >
-                  {p.fullName}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul role="listbox" aria-label="Personas encontradas">
+              {personas.map((p) => (
+                <li key={p.vtIdentityId}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => {
+                      setSucesora(p);
+                      setBusqueda(p.fullName);
+                    }}
+                  >
+                    {p.fullName}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <ListaCortada
+              mostradas={personas.length}
+              total={totalPersonas}
+              tope={TOPE_DE_PERSONAS}
+              sugerencia="Escribe más letras del nombre para acotar."
+            />
+          </>
         )}
 
         <Textarea

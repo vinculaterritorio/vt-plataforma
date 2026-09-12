@@ -22,10 +22,30 @@ export function listMemberships(): Promise<AdminMembership[]> {
   return apiClient.get<AdminMembership[]>("/admin/memberships");
 }
 
-export function searchPersons(q: string): Promise<PersonOption[]> {
-  return apiClient.get<PersonOption[]>(
-    `/admin/persons?q=${encodeURIComponent(q)}`,
+/**
+ * Cuántas personas caben en una búsqueda. El API tiene el mismo número por
+ * defecto; se manda explícito para que el tope que se ENSEÑA y el que se APLICA
+ * sean el mismo dato y no dos que puedan separarse.
+ */
+export const TOPE_DE_PERSONAS = 10;
+
+/**
+ * Busca personas y dice CUÁNTAS hay, no sólo las que caben.
+ *
+ * Hasta el 12-09-2026 esto devolvía diez y callaba. Medido: «Gest» casaba 21 y
+ * la pantalla enseñaba 10. Quien busca a alguien, no lo ve y concluye que no
+ * está dado de alta, da de alta un DUPLICADO — y como esto es la pantalla de
+ * otorgar membresías, el duplicado viene con permisos.
+ *
+ * `total` es `null` cuando la cabecera no llegó: es «no lo sé», y NO es cero.
+ */
+export async function searchPersons(
+  q: string,
+): Promise<{ personas: PersonOption[]; total: number | null }> {
+  const { datos, total } = await apiClient.getConTotal<PersonOption[]>(
+    `/admin/persons?q=${encodeURIComponent(q)}&limit=${TOPE_DE_PERSONAS}`,
   );
+  return { personas: datos, total };
 }
 
 export function createMembership(

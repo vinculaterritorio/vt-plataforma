@@ -54,7 +54,7 @@ export default function ChallengeDetailPage() {
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
-  const canEdit = canEditNeedDraft(org?.role, session?.platformAdmin);
+  const canEdit = canEditNeedDraft(org?.role);
   // `challenge.review` es otra policy del guard, con otro conjunto de roles.
   // Solo el rol: `policy.guard.ts:364` exige CHALLENGE_REVIEW_ROLES.
   const canReview = canReviewChallenge(org?.role);

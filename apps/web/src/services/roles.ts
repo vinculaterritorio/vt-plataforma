@@ -30,26 +30,17 @@ export function isPlatformActing(
 }
 
 /** C1 Brief L35: la industria registra. Act-as no finge representante (CB-H1). */
-export function canRegisterNeed(
-  role: string | undefined,
-  _platformAdmin?: boolean,
-): boolean {
+export function canRegisterNeed(role: string | undefined): boolean {
   return role === 'representante_empresarial';
 }
 
 /** C1 Brief L36: la universidad estructura (WF-06/07). Act-as no finge gestor. */
-export function canStructureNeed(
-  role: string | undefined,
-  _platformAdmin?: boolean,
-): boolean {
+export function canStructureNeed(role: string | undefined): boolean {
   return role === 'gestor_institucional';
 }
 
-export function canEditNeedDraft(
-  role: string | undefined,
-  platformAdmin?: boolean,
-): boolean {
-  return canRegisterNeed(role, platformAdmin) || canStructureNeed(role, platformAdmin);
+export function canEditNeedDraft(role: string | undefined): boolean {
+  return canRegisterNeed(role) || canStructureNeed(role);
 }
 
 /**

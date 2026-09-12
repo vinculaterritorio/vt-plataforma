@@ -59,8 +59,10 @@ import {
   insertActiveMembership,
   setMembershipStatus,
   searchPersons,
+  contarPersons,
 } from "../db/admin-membership.repository";
 import { updateMembershipRole } from "../db/platform-admin.repository";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 
 /** Catálogo canónico (data/roles.md §1 = CHECK físico 0004). */
 const ROLE_CATALOG = [
@@ -358,9 +360,26 @@ export class AdminMembershipsController {
    * dueño (CB3-2/R-2): directorio GLOBAL de full_name, visible solo bajo
    * membership.manage — ver admin-membership.repository.searchPersons.
    */
+  /*
+   * El tope era 10 y era MUDO: diez de diez y diez de veintiuna se leen igual.
+   * Quien busca a alguien y no lo ve concluye que no está dado de alta, y da de
+   * alta a un duplicado. Mismo defecto y misma cura que `GET /needs` el
+   * 06-09-2026: `X-Total-Count`, y no un `{items, total}` que cambiaría la forma
+   * del cuerpo e inventaría una TERCERA manera de paginar mientras esa decisión
+   * sigue parqueada (`scripts/check-paginacion.mjs`).
+   *
+   * `passthrough: true`: sin él, tocar `res` hace que Nest deje de serializar lo
+   * que devuelve el método y la respuesta sale vacía.
+   */
   @Get("persons")
   @RequirePolicy("membership.manage")
-  async listPersons(@Query("q") q: string | undefined, @Req() req: Request) {
+  async listPersons(
+    @Query("q") q: string | undefined,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
+  ) {
     await domainCtx(req); // identidad canónica exigida igual que el resto
     const query = String(q ?? "").trim();
     if (query.length < 2) {
@@ -372,7 +391,18 @@ export class AdminMembershipsController {
         },
       });
     }
-    return withTx((tx) => searchPersons(tx, query));
+    // Por defecto 10, que es lo que devolvía antes: quien no pide límite recibe
+    // lo mismo, pero ahora además sabe cuántas hay.
+    const limite = acotarLimite(limit, 10);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await withTx(async (tx) => ({
+      filas: await searchPersons(tx, query, limite, desplazamiento),
+      total: await contarPersons(tx, query),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
+    return filas;
   }
 
   // ------------------------------------------------------------- privados

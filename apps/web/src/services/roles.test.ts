@@ -147,8 +147,8 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
      * 11-09-2026 esta función no recibe `platformAdmin`, y eso lo garantiza el
      * compilador, que es más fuerte que una aserción que alguien puede borrar.
      */
-    expect(canRegisterNeed(undefined, true)).toBe(false);
-    expect(canRegisterNeed("gestor_institucional", true)).toBe(false);
-    expect(canStructureNeed(undefined, true)).toBe(false);
+    expect(canRegisterNeed(undefined)).toBe(false);
+    expect(canRegisterNeed("gestor_institucional")).toBe(false);
+    expect(canStructureNeed(undefined)).toBe(false);
   });
 });
