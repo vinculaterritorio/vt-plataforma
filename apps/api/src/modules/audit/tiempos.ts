@@ -74,7 +74,20 @@ const fecha = (valor: unknown): Date | null => {
 };
 
 /**
- * Calcula sobre los eventos YA ordenados por fecha que devuelve `listarEventos`.
+ * Calcula sobre los eventos YA ordenados por fecha que devuelve
+ * `needService.listarAuditoria`, que es quien sirve de verdad esta ruta. Decia
+ * `listarEventos`, que no la llamaba nadie y se borro el 12-09-2026.
+ *
+ * ESA CONSULTA NO PUEDE LLEVAR TOPE, y conviene que quede escrito aqui porque no
+ * se ve desde alla: lo de abajo mide TRAMOS entre transiciones consecutivas. Si
+ * la lista viniera recortada, los tramos se calcularian entre eventos que no son
+ * consecutivos y saldrian numeros MAL QUE PARECEN BIEN, que es peor que una
+ * lista larga. Medido el 12-09-2026: el sujeto con mas historial acumula 362
+ * eventos, asi que el tamano todavia no aprieta.
+ *
+ * El dia que apriete, la salida NO es poner `LIMIT` aqui: es separar los dos
+ * usos —la bitacora que se ENSENA, que si puede paginarse, y la secuencia que se
+ * MIDE, que no— y eso es una decision del dueno, no una optimizacion.
  *
  * Sólo mira los que traen `from` y `to` en su detalle: un evento de creación o
  * una clasificación no son transiciones de estado, y contarlas partiría los
