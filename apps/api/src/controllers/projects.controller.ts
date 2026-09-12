@@ -16,8 +16,10 @@ import {
   Query,
   Req,
   HttpCode,
+  Res,
 } from "@nestjs/common";
-import { Request } from "express";
+import { Request, Response } from "express";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as projectService from "../modules/projects/project.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
@@ -115,18 +117,35 @@ export class ProjectsController {
    * `status` y `q` los valida el servicio. Un estado inexistente es 400, no una
    * lista vacía: la lista vacía esconde la errata de quien llama.
    */
+  /*
+   * Acotado con la MISMA forma que el resto: `X-Total-Count` mas `limit`/`offset`.
+   * El total va CON el filtro puesto —lo garantiza `dondeDeProyecto`, compartido
+   * entre contar y listar—, porque un total que cuenta otra cosa es peor que no
+   * contar: afirma un numero falso en vez de callar.
+   *
+   * `passthrough: true`: sin el, tocar `res` hace que Nest deje de serializar.
+   */
   @Get()
   @RequirePolicy("project.view")
   async listar(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Query("status") status?: string,
     @Query("q") q?: string,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) =>
-      projectService.listarProyectos(tx, ctx, { status, q }),
-    );
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await projectService.listarProyectos(tx, ctx, { status, q }, { limite, desplazamiento }),
+      total: await projectService.contarProyectos(tx, ctx, { status, q }),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoProyecto);
   }
 

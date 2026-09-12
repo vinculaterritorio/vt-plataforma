@@ -72,7 +72,9 @@ export default function ChallengeDetailPage() {
   useEffect(() => {
     // Que falle no debe impedir ver el desafío: es información de apoyo.
     void listProjects()
-      .then((todos) => setDerivados(todos.filter((p) => p.challengeId === params.id)))
+      .then(({ proyectos }) =>
+        setDerivados(proyectos.filter((p) => p.challengeId === params.id)),
+      )
       .catch(() => setDerivados([]));
   }, [params.id]);
 
