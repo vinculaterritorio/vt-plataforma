@@ -122,7 +122,7 @@ describe("AgreementsList", () => {
   it("muestra el estado EFECTIVO, no el guardado", async () => {
     // La base dice `vigente` porque «vencido» no se guarda. La pantalla tiene
     // que decir «Vencido» o estaría afirmando que vale algo que no vale.
-    todos.mockResolvedValue([conv({ status: "vigente", effectiveStatus: "vencido" }) as never]);
+    todos.mockResolvedValue({ convenios: [conv({ status: "vigente", effectiveStatus: "vencido" }) as never], total: 1 });
     render(<AgreementsList />);
 
     const fila = await screen.findByTestId("ag-ag-1");
@@ -133,7 +133,7 @@ describe("AgreementsList", () => {
   it("y cuando coinciden, dice lo mismo", async () => {
     // El lado que debe pasar: sin él, lo anterior se cumpliría no diciendo
     // «Vigente» nunca.
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
     const fila = await screen.findByTestId("ag-ag-1");
     expect(within(fila).getByText(/Vigente/i)).toBeDefined();
@@ -142,7 +142,7 @@ describe("AgreementsList", () => {
   it("distingue un convenio que caducó de uno que alguien terminó", async () => {
     // Los dos han dejado de valer, pero por motivos distintos, y eso importa
     // cuando hay que explicar por qué un proyecto se quedó sin amparo.
-    todos.mockResolvedValue([
+    todos.mockResolvedValue({ convenios: [
       conv({ id: "a", title: "Caducado", status: "vigente", effectiveStatus: "vencido" }) as never,
       conv({
         id: "b",
@@ -151,7 +151,7 @@ describe("AgreementsList", () => {
         effectiveStatus: "terminado",
         terminationNote: "Termino anticipado por acuerdo de las partes.",
       }) as never,
-    ]);
+    ], total: 1 });
     render(<AgreementsList />);
 
     expect(within(await screen.findByTestId("ag-a")).getByText(/Vencido/i)).toBeDefined();
@@ -163,7 +163,7 @@ describe("AgreementsList", () => {
   it("los que vencen pronto salen arriba, sin ir a buscarlos (RF-007)", async () => {
     // Un aviso que hay que ir a buscar no es un aviso.
     porVencer.mockResolvedValue([conv({ id: "x", title: "Cerca del final" }) as never]);
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
 
     const aviso = await screen.findByTestId("avisos");
@@ -178,7 +178,7 @@ describe("AgreementsList", () => {
       conv({ id: "x", title: "Ya paso", effectiveStatus: "vencido", validUntil: "2026-08-15" }) as never,
       conv({ id: "y", title: "Todavia no", effectiveStatus: "vigente", validUntil: "2026-10-20" }) as never,
     ]);
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
 
     const aviso = await screen.findByTestId("avisos");
@@ -189,16 +189,16 @@ describe("AgreementsList", () => {
 
   it("sin vencimientos próximos no se pinta un aviso vacío", async () => {
     porVencer.mockResolvedValue([]);
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
     await screen.findByTestId("ag-ag-1");
     expect(screen.queryByTestId("avisos")).toBeNull();
   });
 
   it("un borrador no promete vigencia", async () => {
-    todos.mockResolvedValue([
+    todos.mockResolvedValue({ convenios: [
       conv({ status: "borrador", effectiveStatus: "borrador", validFrom: null, validUntil: null }) as never,
-    ]);
+    ], total: 1 });
     render(<AgreementsList />);
     const fila = await screen.findByTestId("ag-ag-1");
     expect(within(fila).getByText(/Borrador/i)).toBeDefined();
@@ -213,7 +213,7 @@ describe("AgreementsList", () => {
   });
 
   it("sin convenios lo explica", async () => {
-    todos.mockResolvedValue([]);
+    todos.mockResolvedValue({ convenios: [], total: 0 });
     render(<AgreementsList />);
     await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
   });
@@ -225,7 +225,7 @@ describe("el detalle del convenio", () => {
   it("no pide nada hasta que alguien lo abre", async () => {
     // Con veinte convenios en la lista, cargar las partes, los proyectos y los
     // documentos de todos al entrar son sesenta peticiones para ver ninguna.
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
     await screen.findByTestId("ag-ag-1");
     expect(partes).not.toHaveBeenCalled();
@@ -234,7 +234,7 @@ describe("el detalle del convenio", () => {
   });
 
   it("y al abrirlo pide lo de ESE convenio", async () => {
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
     await abrirDetalle();
     expect(partes).toHaveBeenCalledWith("ag-1");
@@ -247,7 +247,7 @@ describe("partes del convenio (RF-002)", () => {
   it("se VEN, y con su nombre y no con su uuid", async () => {
     // Hasta hoy el API las devolvia y la pantalla no las pedia: un convenio
     // «entre varias organizaciones» en el que no se podia ver cuales.
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     partes.mockResolvedValue([
       { organizationId: "org-agricola", organizationName: "Agricola Las Vegas", role: "firmante" },
     ]);
@@ -263,7 +263,7 @@ describe("partes del convenio (RF-002)", () => {
   });
 
   it("cuando no hay ninguna, lo dice en vez de dejar el hueco en blanco", async () => {
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     partes.mockResolvedValue([]);
     render(<AgreementsList />);
     const detalle = await abrirDetalle();
@@ -274,7 +274,7 @@ describe("partes del convenio (RF-002)", () => {
     // 0017 concedio el DELETE sobre `agreement_organization` por escrito y no
     // habia ni ruta ni boton: sumar la contraparte equivocada dejaba una
     // relacion falsa para siempre. El convenio se sigue sin poder borrar.
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     partes.mockResolvedValue([
       { organizationId: "org-agricola", organizationName: "Agricola Las Vegas", role: "firmante" },
     ]);
@@ -286,7 +286,7 @@ describe("partes del convenio (RF-002)", () => {
   });
 
   it("se suma una parte eligiendo organizacion y papel", async () => {
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
     const detalle = await abrirDetalle();
     await waitFor(() => expect(directorio).toHaveBeenCalled());
@@ -308,7 +308,7 @@ describe("partes del convenio (RF-002)", () => {
   });
 
   it("sin elegir organizacion el boton no hace nada", async () => {
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     directorio.mockResolvedValue([]);
     render(<AgreementsList />);
     const detalle = await abrirDetalle();
@@ -319,7 +319,7 @@ describe("partes del convenio (RF-002)", () => {
 
 describe("proyectos amparados (RF-005)", () => {
   it("se ven con su titulo", async () => {
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     proyectos.mockResolvedValue([
       {
         projectId: "proj-1",
@@ -335,7 +335,7 @@ describe("proyectos amparados (RF-005)", () => {
   });
 
   it("se relaciona uno nuevo", async () => {
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
     const detalle = await abrirDetalle();
     await waitFor(() => expect(todosLosProyectos).toHaveBeenCalled());
@@ -348,7 +348,7 @@ describe("proyectos amparados (RF-005)", () => {
   });
 
   it("y se desliga el que se relaciono por error", async () => {
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     proyectos.mockResolvedValue([
       {
         projectId: "proj-1",
@@ -369,7 +369,7 @@ describe("documentos y versiones (RF-004)", () => {
     // 0017 decidio que no hay columna de version: el orden de carga ES el
     // historial. La pantalla tiene que decir cual es la vigente, o el orden es
     // una lista de archivos sin significado.
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     documentos.mockResolvedValue([
       {
         id: "d1",
@@ -395,7 +395,7 @@ describe("documentos y versiones (RF-004)", () => {
   });
 
   it("adjuntar sube el archivo y vuelve a listar", async () => {
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     render(<AgreementsList />);
     const detalle = await abrirDetalle();
 
@@ -410,7 +410,7 @@ describe("documentos y versiones (RF-004)", () => {
   it("si el API rechaza el archivo, la pantalla ensena su motivo", async () => {
     // El mensaje del API dice QUE formatos valen. Tragarselo y poner «no se
     // pudo» deja a la persona probando extensiones a ciegas.
-    todos.mockResolvedValue([conv() as never]);
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
     adjuntar.mockRejectedValue(new Error("Tipo de archivo no admitido. Usa PDF, texto plano..."));
     render(<AgreementsList />);
     const detalle = await abrirDetalle();
@@ -427,7 +427,7 @@ describe("registrar un convenio (RF-001)", () => {
   it("manda tambien el resumen y la fecha de firma", async () => {
     // El formulario mandaba solo titulo y tipo. Como no hay edicion, un convenio
     // registrado desde la pantalla no podia decir NUNCA cuando se firmo.
-    todos.mockResolvedValue([]);
+    todos.mockResolvedValue({ convenios: [], total: 0 });
     render(<AgreementsList />);
     await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
 
@@ -455,7 +455,7 @@ describe("registrar un convenio (RF-001)", () => {
   it("y omite lo que se dejo en blanco en vez de mandar cadenas vacias", async () => {
     // `signedOn: ""` llega a una columna `date` y revienta. Lo que no se
     // escribio no se manda.
-    todos.mockResolvedValue([]);
+    todos.mockResolvedValue({ convenios: [], total: 0 });
     render(<AgreementsList />);
     await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
     fireEvent.change(screen.getByLabelText(/Nuevo convenio/i), {
@@ -478,7 +478,7 @@ describe("registrar un convenio (RF-001)", () => {
  */
 describe("AgreementsList — los vencimientos no se callan al fallar", () => {
   it("si no se pudieron comprobar, LO DICE", async () => {
-    todos.mockResolvedValue([]);
+    todos.mockResolvedValue({ convenios: [], total: 0 });
     porVencer.mockRejectedValue(new Error("se cayó la red"));
     render(<AgreementsList />);
 
@@ -489,7 +489,7 @@ describe("AgreementsList — los vencimientos no se callan al fallar", () => {
   });
 
   it("y si de verdad no vence ninguno, NO dice nada", async () => {
-    todos.mockResolvedValue([]);
+    todos.mockResolvedValue({ convenios: [], total: 0 });
     porVencer.mockResolvedValue([]);
     render(<AgreementsList />);
 
@@ -500,4 +500,33 @@ describe("AgreementsList — los vencimientos no se callan al fallar", () => {
     ).toBeNull();
     expect(screen.queryByTestId("avisos")).toBeNull();
   });
+
+  it('dice CUÁNTOS convenios hay, no sólo que la lista llegó al tope', async () => {
+    /*
+     * Hasta el 12-09-2026 esta pantalla pasaba `total={null}` siempre, porque el
+     * API no lo decía: `GET /agreements` devolvía TODOS los de la organización.
+     * Medido con 50.000 filas: 277 ms, ordenación EN DISCO y 22 MB de respuesta
+     * —con las columnas de texto vacías—. Eso no es lentitud: es una pantalla
+     * que no carga.
+     */
+    todos.mockResolvedValue({
+      convenios: Array.from({ length: 200 }, (_, i) => conv({ id: `c-${i}`, title: `Convenio ${i}` })) as never,
+      total: 413,
+    });
+    render(<AgreementsList />);
+    await waitFor(() => expect(screen.getByText(/se muestran 200 de 413/i)).toBeDefined());
+  });
+
+  it('y calla cuando están todos: un aviso permanente se ignora', async () => {
+    todos.mockResolvedValue({
+      convenios: [conv({ id: 'c-solo', title: 'El único' })] as never,
+      total: 1,
+    });
+    render(<AgreementsList />);
+    // Se espera a que la carga HAYA ocurrido antes de afirmar una ausencia: una
+    // ausencia comprobada demasiado pronto es cierta por accidente y no mide nada.
+    await waitFor(() => expect(todos).toHaveBeenCalled());
+    expect(screen.queryByText(/se muestran/i)).toBeNull();
+  });
+
 });

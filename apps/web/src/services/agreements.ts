@@ -38,8 +38,21 @@ export interface AgreementParty {
   role: string;
 }
 
-export function listAgreements(): Promise<Agreement[]> {
-  return apiClient.get<Agreement[]>(`/agreements?${conTope("")}`);
+/**
+ * El tope ya se pedia; lo que faltaba era que el API lo respetara y dijera
+ * CUANTOS hay. Hasta el 12-09-2026 devolvia todos —medido: 22 MB y ordenacion
+ * en disco con 50.000 filas— y este `limit` se ignoraba.
+ *
+ * `total` es `null` cuando la cabecera no llega: es «no lo se», y NO es cero.
+ */
+export async function listAgreements(): Promise<{
+  convenios: Agreement[];
+  total: number | null;
+}> {
+  const { datos, total } = await apiClient.getConTotal<Agreement[]>(
+    `/agreements?${conTope("")}`,
+  );
+  return { convenios: datos, total };
 }
 
 /** RF-007. `days` tiene valor por defecto en el servidor. */
