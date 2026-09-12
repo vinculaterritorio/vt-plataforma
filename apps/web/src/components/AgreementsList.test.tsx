@@ -93,10 +93,13 @@ beforeEach(() => {
     { id: "org-agricola", legalName: "Agricola Las Vegas" },
     { id: "org-muni", legalName: "Municipalidad de Chillan" },
   ]);
-  todosLosProyectos.mockResolvedValue([
-    { id: "proj-1", title: "Riego tecnificado" },
-    { id: "proj-2", title: "Huerto escolar" },
-  ] as never);
+  todosLosProyectos.mockResolvedValue({
+    proyectos: [
+      { id: "proj-1", title: "Riego tecnificado" },
+      { id: "proj-2", title: "Huerto escolar" },
+    ] as never,
+    total: 2,
+  });
   crear.mockResolvedValue(conv() as never);
   sumarParte.mockResolvedValue([] as never);
   relacionar.mockResolvedValue({ ok: true });

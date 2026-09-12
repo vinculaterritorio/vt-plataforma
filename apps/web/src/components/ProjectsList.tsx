@@ -27,6 +27,8 @@ const EN_MARCHA = new Set(['ejecucion', 'formulacion', 'aprobacion']);
 
 export function ProjectsList() {
   const [rows, setRows] = useState<Project[]>([]);
+  /** Cuantos hay en total, CON el filtro puesto. `null` es «no lo se». */
+  const [totalProyectos, setTotalProyectos] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -37,11 +39,12 @@ export function ProjectsList() {
     (async () => {
       try {
         setLoading(true);
-        const filas = await listProjects({ status, q });
+        const { proyectos: filas, total } = await listProjects({ status, q });
         // Una respuesta que llega tarde no debe pisar a una más nueva: entre
         // dos teclas se disparan dos consultas y no siempre vuelven en orden.
         if (!vigente) return;
         setRows(filas);
+        setTotalProyectos(total);
         setError(null);
       } catch (err) {
         if (!vigente) return;
@@ -122,7 +125,7 @@ export function ProjectsList() {
   } else {
     cuerpo = (
       <>
-      <ListaCortada mostradas={rows.length} total={null} tope={TOPE_DEL_LISTADO} />
+      <ListaCortada mostradas={rows.length} total={totalProyectos} tope={TOPE_DEL_LISTADO} />
       <table className={styles.table}>
         <thead>
           <tr>

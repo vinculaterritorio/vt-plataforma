@@ -180,8 +180,8 @@ export function AgreementsList() {
         setOrganizaciones(await listOrganizationDirectory().catch(() => []));
       }
       if (proyectosDelSistema.length === 0) {
-        const ps = await listAllProjects().catch(() => []);
-        setProyectosDelSistema(ps.map((p) => ({ id: p.id, title: p.title })));
+        const ps = await listAllProjects().catch(() => ({ proyectos: [], total: null }));
+        setProyectosDelSistema(ps.proyectos.map((p) => ({ id: p.id, title: p.title })));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo cargar el detalle.');

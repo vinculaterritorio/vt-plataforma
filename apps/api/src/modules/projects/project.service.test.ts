@@ -117,7 +117,14 @@ describe("listarProyectos — filtros", () => {
     await listarProyectos(tx, ctx);
     const sel = tx.calls.find((c) => c.sql.includes("FROM project"))!;
     expect(sel.sql).not.toContain("status =");
-    expect(sel.params).toEqual([]);
+    /*
+     * Desde el 12-09-2026 la consulta lleva LIMIT/OFFSET SIEMPRE, asi que sin
+     * filtros quedan dos parametros: el tope por defecto y el desplazamiento.
+     * Se afirman exactos y no con `toHaveLength`, porque lo que esta prueba
+     * defiende es que NO se cuele un filtro, y un conteo no distingue un filtro
+     * de una paginacion.
+     */
+    expect(sel.params).toEqual([100, 0]);
   });
 
   it("un estado válido filtra y viaja como parámetro", async () => {
