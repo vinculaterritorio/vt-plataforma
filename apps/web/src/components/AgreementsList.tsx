@@ -83,6 +83,8 @@ const DETALLE_VACIO: Detalle = { partes: [], proyectos: [], documentos: [] };
 
 export function AgreementsList() {
   const [convenios, setConvenios] = useState<Agreement[]>([]);
+  /** Cuantos hay en total. `null` es «no lo se», y no es cero. */
+  const [totalConvenios, setTotalConvenios] = useState<number | null>(null);
   /**
    * Convenios que requieren atención. `null` NO es lo mismo que lista vacía:
    * vacía es «ninguno vence», `null` es «no se pudo comprobar». Confundirlos
@@ -112,7 +114,9 @@ export function AgreementsList() {
   const [proyectoElegido, setProyectoElegido] = useState('');
 
   const recargar = async () => {
-    setConvenios(await listAgreements());
+    const { convenios: filas, total } = await listAgreements();
+    setConvenios(filas);
+    setTotalConvenios(total);
     // El aviso puede fallar sin que la lista deje de servir, y eso sigue
     // siendo cierto. Lo que cambia es que el fallo se RECUERDA: antes se
     // guardaba una lista vacía y la pantalla decía, sin saberlo, que no había
@@ -250,7 +254,7 @@ export function AgreementsList() {
         </div>
       ) : (
         <>
-        <ListaCortada mostradas={convenios.length} total={null} tope={TOPE_DEL_LISTADO} />
+        <ListaCortada mostradas={convenios.length} total={totalConvenios} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {convenios.map((c) => (
             <li key={c.id} className={propio.fila} data-testid={`ag-${c.id}`}>

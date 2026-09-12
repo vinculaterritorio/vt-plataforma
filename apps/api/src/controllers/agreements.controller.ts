@@ -22,6 +22,7 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Request, Response } from "express";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import * as convenios from "../modules/agreements/agreement.service";
 import * as papeles from "../modules/agreements/agreement-document.service";
@@ -115,12 +116,34 @@ export class AgreementsController {
   }
 
   /** RF-006: la medida sale de `effectiveStatus`, no de un contador guardado. */
+  /*
+   * Acotado con la MISMA forma que `needs`, `organizations` y `admin/persons`:
+   * cabecera `X-Total-Count` mas `limit`/`offset`. No un `{data, meta}`, que
+   * cambiaria la forma del cuerpo y rompería a la vez a todos los clientes; la
+   * cabecera es compatible hacia atras y deja migrar los demas uno a uno.
+   *
+   * `passthrough: true`: sin el, tocar `res` hace que Nest deje de serializar lo
+   * que devuelve el metodo y la respuesta sale vacia.
+   */
   @Get()
   @RequirePolicy("agreement.view")
-  async listar(@Req() req: Request) {
+  async listar(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
+  ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) => convenios.listarConvenios(tx, ctx));
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await convenios.listarConvenios(tx, ctx, { limite, desplazamiento }),
+      total: await convenios.contarConvenios(tx, ctx),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoConvenio);
   }
 
