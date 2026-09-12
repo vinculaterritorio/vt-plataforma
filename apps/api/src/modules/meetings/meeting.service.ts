@@ -512,31 +512,79 @@ export const emitirActa = async (
     return fila!;
   });
 
+/*
+ * El MISMO criterio para contar y para listar, construido una sola vez.
+ *
+ * Devuelve `null` cuando NI UNA fila puede casar —un `subjectId` que no es
+ * uuid—, y los dos usos tienen que respetarlo igual: si el contador se saltara
+ * esa salida, la pantalla ensenaria cero filas y a la vez diria «de 47», que es
+ * afirmar que hay 47 escondidas que no existen.
+ *
+ * $1 es siempre la identidad: el filtro de RF-007 va en TODA la lista, con
+ * sujeto o sin el.
+ */
+const dondeDeReunion = (
+  ctx: RequestContext,
+  filtros: { subjectType?: string | undefined; subjectId?: string | undefined },
+): { donde: string; params: unknown[] } | null => {
+  const params: unknown[] = [ctx.identityId];
+  let donde = "";
+  if (filtros.subjectType && filtros.subjectId) {
+    if (!TABLA_DE_SUJETO[filtros.subjectType]) {
+      validacion(`Tipo de objeto inválido. Válidos: ${TIPOS_DE_SUJETO.join(", ")}.`);
+    }
+    // Un filtro con un id mal formado no es un error del sistema: es una
+    // consulta que no puede casar con nada. Dejarlo llegar al `=` de PostgreSQL
+    // era un 500.
+    if (!isUuid(filtros.subjectId)) return null;
+    params.push(filtros.subjectType, filtros.subjectId);
+    donde = ` AND m.subject_type = $2 AND m.subject_id = $3`;
+  }
+  return { donde, params };
+};
+
+/** Cuantas casan EN TOTAL, con el filtro puesto y respetando la salida temprana. */
+export const contarReuniones = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: { subjectType?: string | undefined; subjectId?: string | undefined } = {},
+): Promise<number> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const criterio = dondeDeReunion(ctx, filtros);
+    if (criterio === null) return 0;
+    const fila = rows(
+      await t.query(
+        `SELECT count(*)::int AS n FROM meeting m WHERE ${alcanzable("m", 1)}${criterio.donde}`,
+        criterio.params,
+      ),
+    )[0] as { n?: number } | undefined;
+    return Number(fila?.n ?? 0);
+  });
+
+/*
+ * Acotado desde el 12-09-2026, con la misma forma que convenios y proyectos.
+ *
+ * El LIMIT no puede ir con un numero fijo: los parametros son DINAMICOS —$1 es
+ * la identidad y el filtro por sujeto anade $2 y $3—, asi que su posicion se
+ * calcula desde la longitud de `params`. Escribirlo a mano seria correcto hoy y
+ * equivocado el dia que se anada otro filtro.
+ */
 export const listarReuniones = async (
   tx: Tx,
   ctx: RequestContext,
   filtros: { subjectType?: string | undefined; subjectId?: string | undefined } = {},
+  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
-    // $1 es siempre la identidad: el filtro de RF-007 va en TODA la lista, con
-    // sujeto o sin él.
-    const params: unknown[] = [ctx.identityId];
-    let donde = "";
-    if (filtros.subjectType && filtros.subjectId) {
-      if (!TABLA_DE_SUJETO[filtros.subjectType]) {
-        validacion(`Tipo de objeto inválido. Válidos: ${TIPOS_DE_SUJETO.join(", ")}.`);
-      }
-      // Un filtro con un id mal formado no es un error del sistema: es una
-      // consulta que no puede casar con nada. Devolver la lista vacía es lo
-      // correcto; dejarlo llegar al `=` de PostgreSQL era un 500.
-      if (!isUuid(filtros.subjectId)) return [];
-      params.push(filtros.subjectType, filtros.subjectId);
-      donde = ` AND m.subject_type = $2 AND m.subject_id = $3`;
-    }
+    const criterio = dondeDeReunion(ctx, filtros);
+    if (criterio === null) return [];
+    const { donde, params } = criterio;
     return rows(
       await t.query(
-        `SELECT m.* FROM meeting m WHERE ${alcanzable("m", 1)}${donde} ORDER BY m.held_at DESC`,
-        params,
+        `SELECT m.* FROM meeting m WHERE ${alcanzable("m", 1)}${donde}
+          ORDER BY m.held_at DESC
+          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, opciones.limite, opciones.desplazamiento],
       ),
     );
   });
