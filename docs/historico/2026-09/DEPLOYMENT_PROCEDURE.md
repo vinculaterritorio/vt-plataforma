@@ -38,7 +38,7 @@ APP_BASE_URL="https://your-app.vercel.app"  # Se generará después del deploy
 OIDC_REDIRECT_URI="https://your-app.vercel.app/api/v1/auth/callback"
 
 # Gemini IA (opcional)
-GEMINI_API_KEY="AQ.Ab8RN6KkvNoV4oVGdZLcBZTI6--G7PWw8SqMxP-iriWqDml12g"
+GEMINI_API_KEY="«REVOCADA-Y-PENDIENTE-DE-ROTAR — el valor real estuvo aquí hasta el 13-09-2026; ver docs/operaciones/SECRETO-FILTRADO.md»"
 GEMINI_MODEL="gemini-2.5-flash"
 VT_AI_PROVIDER="gemini"
 

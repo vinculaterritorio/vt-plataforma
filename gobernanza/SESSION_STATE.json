@@ -4,7 +4,7 @@
   "modulo_en_curso": null,
   "fase_actual": "Validación S-006: Gemini funcional en local (200, 4 sugerencias, audit gemini-3.6-flash); prod sin prueba autenticada",
   "estado_fase": "BD prod: 0052 + 2 otorgamientos pendientes + retiro de triggers legados; respaldos restaurables. API Railway = main@817d60f (deploy 776e6aed SUCCESS). Portada pública reescrita en worktree F:/Code/VT-landing (rama ui/landing-dod, sin commit): axe 0 infracciones claro/oscuro/390, teclado OK, 44 px a 390.",
-  "prompt_rector": "gobernanza/PROMPT_CLAUDE_CODE_CONTINUAR.md",
+  "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
     "id": "G-H010",
     "veredicto": "APPROVE_WITH_FINDINGS",

@@ -12,7 +12,7 @@
 |-----------|------|--------|
 | **Load Test** | `apps/api/src/load-test.ts` | ✅ Ejecutable |
 | **E2E Spec** | `apps/web/e2e/modulo-a-gd1a.spec.ts` | ✅ Ejecutable |
-| **Coverage Doc** | `gobernanza/TESTING_COVERAGE.md` | ✅ Completo |
+| **Coverage Doc** | `gobernanza/testing/TESTING_COVERAGE.md` | ✅ Completo |
 | **Test Script** | `scripts/test-harness.sh` | ✅ Completo |
 
 ### B. Tests Ejecutados

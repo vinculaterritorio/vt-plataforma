@@ -1,8 +1,0 @@
-<claude-code-hint v="1" type="plugin" value="vercel@claude-plugins-official" />
-Vercel CLI 58.9.0 (Node.js 24.19.0)
-Adding domain vinculaterritorio.cl under cherrera0001s-projects
-{
-  "status": "error",
-  "reason": "domain_already_exists",
-  "message": "The domain vinculaterritorio.cl already exists under a different context."
-}

@@ -11,7 +11,7 @@
 ## Cómo lanzarlo
 
 ```
-Lee gobernanza/PROMPT_F1.md completo. No ejecutes nada todavía.
+Lee gobernanza/prompts/PROMPT_F1.md completo. No ejecutes nada todavía.
 Devuélveme: (a) el plan del módulo D1 en pasos concretos, (b) los archivos
 que vas a crear y qué VT-* cita cada uno, (c) las decisiones humanas que
 necesitas antes de escribir el primer artefacto.
