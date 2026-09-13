@@ -1,23 +1,66 @@
 /**
- * SideNav — responsive navigation using token variables
+ * SideNav — navegación del shell autenticado.
+ *
+ * ÚSALO CUANDO haga falta llevar a alguien a otra PANTALLA del producto: son
+ * destinos, no acciones. Cada entrada es un `<a>` real con su dirección, así
+ * que se puede abrir en otra pestaña, copiar y marcar como favorita.
+ *
+ * NO LO USES PARA acciones («Guardar», «Convertir», «Reclamar»), que van en la
+ * pantalla y son `<button>`; ni para filtros de un listado; ni para entradas
+ * que la persona no puede abrir —una puerta que devuelve 403 se OCULTA, no se
+ * deshabilita, y por eso este componente no tiene estado `disabled`—.
+ *
+ * Un destino sin icono no entra: la lista se barre con la vista, y un hueco en
+ * la columna de iconos rompe justamente eso.
  */
-
 .nav {
   display: flex;
   flex-direction: column;
-  gap: var(--vt-space-xs);
-  padding: var(--vt-space-md);
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-md) var(--vt-space-sm) var(--vt-space-2xl);
   background: var(--vt-sem-bg-surface);
   border-right: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   width: 240px;
   min-height: calc(100vh - 60px);
 }
 
+/*
+ * Un grupo es una unidad de barrido: sus entradas se pegan entre si y respiran
+ * frente al siguiente grupo. El aire lo pone el `gap` de `.nav`, no un margen
+ * suelto por entrada, para que anadir un grupo no obligue a tocar espaciados.
+ */
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-hair);
+}
+
+/*
+ * Encabezado de grupo. Es un <h2> real —no un <div> con aspecto de titulo— para
+ * que un lector de pantalla pueda saltar de seccion en seccion; por eso hay que
+ * anular los margenes que el navegador le pone por defecto.
+ *
+ * Va en terciario y en versalitas: tiene que ORDENAR sin competir con los
+ * destinos, que son lo accionable. El contraste de texto terciario sobre
+ * superficie esta verificado por check:contrast.
+ */
+.grupoTitulo {
+  margin: 0 0 var(--vt-space-xs);
+  padding: 0 var(--vt-space-md);
+  font-family: var(--vt-font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vt-sem-text-tertiary);
+}
+
 .link {
   display: flex;
   align-items: center;
-  gap: var(--vt-space-md);
-  padding: var(--vt-space-sm) var(--vt-space-md);
+  gap: var(--vt-space-sm);
+  min-height: var(--vt-density-control);
+  padding: var(--vt-space-xs) var(--vt-space-md);
   color: var(--vt-sem-text-secondary);
   text-decoration: none;
   border-radius: var(--vt-radius-sm);
@@ -72,15 +115,29 @@
   background: var(--vt-sem-int-hover);
 }
 
+/*
+ * El icono acompana al rotulo, no lo sustituye: 18px, `currentColor` y trazo
+ * fino. En reposo va algo apagado para que el texto mande; en hover y en la
+ * entrada activa recupera el color entero. Esa diferencia es de REFUERZO —el
+ * estado ya lo dicen el fondo, la barra lateral y el peso del texto—, nunca el
+ * unico portador.
+ */
 .icon {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.75;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
+  opacity: 0.72;
+  transition: opacity var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.link:hover .icon,
+.link.active .icon {
+  opacity: 1;
 }
 
 .bottom {

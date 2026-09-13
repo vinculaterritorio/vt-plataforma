@@ -292,7 +292,14 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
 
     // Esconder el enlace no es el control: la dirección se puede teclear.
     await page.goto("/admin", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: "Plataforma" })).toBeVisible();
+    // `level: 1` no es adorno. Desde el 13-09-2026 la navegación agrupa sus
+    // destinos bajo encabezados de verdad, y uno de esos grupos se llama
+    // «Plataforma» (`SideNav.tsx`). Sin fijar el nivel, esta consulta encuentra
+    // el <h1> de la pantalla y el <h2> del grupo, y el modo estricto de
+    // Playwright falla por ambigüedad. Hoy pasaría igual —Rodrigo no es
+    // platform_admin y no ve ese grupo—, pero es una trampa armada para el día
+    // que alguien ejercite esta pantalla con una cuenta que sí lo sea.
+    await expect(page.getByRole("heading", { level: 1, name: "Plataforma" })).toBeVisible();
     await expect(
       page.getByText(/Esta pantalla es de quien administra la plataforma/),
     ).toBeVisible();

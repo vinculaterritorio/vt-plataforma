@@ -1,7 +1,16 @@
 /**
- * TopBar — uses only token variables, no literal colors
+ * TopBar — barra superior del shell autenticado.
+ *
+ * ÚSALO CUANDO algo tenga que estar presente en TODAS las pantallas y responda
+ * a «dónde estoy, quién soy, cómo salgo»: la marca, el contexto activo (S-003),
+ * la búsqueda global y el cierre de sesión.
+ *
+ * NO LO USES PARA acciones de una pantalla concreta, ni como sitio donde colgar
+ * un botón porque no cabe abajo: lo que se añade aquí lo paga cada pantalla del
+ * producto en atención y en espacio. El chip de contexto es el objeto más
+ * importante de esta barra —cambiar de contexto recalcula permisos y no otorga
+ * ninguno— y nada debe competir con él.
  */
-
 .topBar {
   display: flex;
   align-items: center;
@@ -86,17 +95,73 @@
   font-size: 12px;
 }
 
+/*
+ * Los tres iconos de esta barra son DECORATIVOS: van con `aria-hidden` y el
+ * nombre accesible sale del texto, que sigue visible al lado. `currentColor`
+ * para que hereden el estado del control y no haya que repintar nada al pasar
+ * por encima. Lucide por CLAUDE.md; la ratificacion del set es P-20 y sigue
+ * abierta (aqui se cita, no se decide).
+ */
+.chipIcon,
+.personaIcon,
+.salirIcon {
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+ * El chevron del chip: 14px y apagado en reposo. Anuncia «esto se abre» sin
+ * pelear con el nombre de la organizacion, que es el dato. Se aviva al pasar
+ * por encima y al enfocar, y ese cambio es de refuerzo: el borde y el fondo del
+ * chip ya cambian solos.
+ */
+.chipIcon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+  margin-left: var(--vt-space-hair);
+  color: var(--vt-sem-text-tertiary);
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.chip:hover .chipIcon,
+.chip:focus-visible .chipIcon {
+  color: var(--vt-sem-text-secondary);
+}
+
 .spacer {
   flex: 1;
 }
 
 .persona {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
   font-size: 12.5px;
   color: var(--vt-sem-text-secondary);
   white-space: nowrap;
 }
 
+.personaIcon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.salirIcon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
 .salir {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
   padding: var(--vt-space-xs) var(--vt-space-md);
   min-height: var(--vt-density-control);
   font-family: var(--vt-font-ui);
