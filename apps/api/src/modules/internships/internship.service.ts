@@ -169,9 +169,24 @@ export const publicarOportunidad = async (
   });
 
 /** Lo que se ve: la propia y las publicadas de las demás (política FOR SELECT). */
+/** Cuantas hay EN TOTAL, que es lo que una pagina llena no dice. */
+export const contarOportunidades = async (tx: Tx, ctx: RequestContext): Promise<number> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(
+      await t.query(`SELECT count(*)::int AS n FROM internship_opportunity`, []),
+    )[0] as { n?: number } | undefined;
+    return Number(fila?.n ?? 0);
+  });
+
+/*
+ * Acotado desde el 12-09-2026. El frontend YA mandaba `limit` —via `conTope`—
+ * y este endpoint lo IGNORABA: la pantalla creia estar acotando y no lo estaba.
+ * Medido sobre los siete servicios que mandan tope: cinco no lo leian.
+ */
 export const listarOportunidades = async (
   tx: Tx,
   ctx: RequestContext,
+  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) =>
     rows(
@@ -179,8 +194,9 @@ export const listarOportunidades = async (
         `SELECT o.*, org.legal_name
            FROM internship_opportunity o
            JOIN organization org ON org.id = o.organization_id
-          ORDER BY o.applications_close_on NULLS LAST, o.title`,
-        [],
+          ORDER BY o.applications_close_on NULLS LAST, o.title
+          LIMIT $1 OFFSET $2`,
+        [opciones.limite, opciones.desplazamiento],
       ),
     ),
   );

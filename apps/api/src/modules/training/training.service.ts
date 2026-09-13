@@ -174,7 +174,26 @@ export const crearBrecha = async (
   });
 
 /** Las propias y las que otras compartieron: lo que la política deja ver. */
-export const listarBrechas = async (tx: Tx, ctx: RequestContext): Promise<Row[]> =>
+/** Cuantas hay EN TOTAL, que es lo que el tope mudo no decia. */
+export const contarBrechas = async (tx: Tx, ctx: RequestContext): Promise<number> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(await t.query(`SELECT count(*)::int AS n FROM training_gap`))[0] as
+      | { n?: number }
+      | undefined;
+    return Number(fila?.n ?? 0);
+  });
+
+/*
+ * Tenia `LIMIT 200` FIJO Y MUDO: cortaba y no lo decia. Doscientas de doscientas
+ * y doscientas de trescientas se leen exactamente igual.
+ *
+ * Y el frontend YA mandaba `limit` via `conTope`, que este endpoint ignoraba.
+ */
+export const listarBrechas = async (
+  tx: Tx,
+  ctx: RequestContext,
+  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
+): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) =>
     rows(
       await t.query(
@@ -182,7 +201,8 @@ export const listarBrechas = async (tx: Tx, ctx: RequestContext): Promise<Row[]>
            FROM training_gap g
            JOIN organization o ON o.id = g.organization_id
           ORDER BY g.created_at DESC
-          LIMIT 200`,
+          LIMIT $1 OFFSET $2`,
+        [opciones.limite, opciones.desplazamiento],
       ),
     ),
   );

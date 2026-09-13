@@ -17,9 +17,10 @@ import {
   Param,
   Query,
   Req,
-  HttpCode,
+  HttpCode,  Res,
 } from "@nestjs/common";
-import { Request } from "express";
+import { Request, Response } from "express";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as capabilityService from "../modules/capabilities/capability.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
@@ -47,27 +48,48 @@ export class CapabilitiesController {
    * RF-003. Devuelve lo propio Y lo que el ecosistema comparte: son las dos
    * políticas de RLS, no un filtro de la aplicación.
    */
+  /*
+   * Acotado con la MISMA forma que el resto: `X-Total-Count` mas `limit`/`offset`.
+   * El frontend YA mandaba `limit` via `conTope` y esto lo IGNORABA. El total va
+   * CON el filtro puesto: `dondeDeCapacidad` es el mismo para contar y buscar.
+   *
+   * `passthrough: true`: sin el, tocar `res` hace que Nest deje de serializar.
+   */
   @Get()
   @RequirePolicy("capability.view")
   async buscar(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Query("q") q?: string,
     @Query("taxonomyId") taxonomyId?: string,
     @Query("validationStatus") validationStatus?: string,
     @Query("subjectType") subjectType?: string,
     @Query("onlyMine") onlyMine?: string,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    return enTransaccion((tx) =>
-      capabilityService.buscarCapacidades(tx, ctx, {
-        q,
-        taxonomyId,
-        validationStatus,
-        subjectType,
-        onlyMine: onlyMine === "true",
+    const filtros = {
+      q,
+      taxonomyId,
+      validationStatus,
+      subjectType,
+      onlyMine: onlyMine === "true",
+    };
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await capabilityService.buscarCapacidades(tx, ctx, filtros, {
+        limite,
+        desplazamiento,
       }),
-    );
+      total: await capabilityService.contarCapacidades(tx, ctx, filtros),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
+    return filas;
   }
 
   @Get(":id")

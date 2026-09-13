@@ -93,9 +93,9 @@ describe("TrainingGaps", () => {
   it("una brecha sin compartir no ofrece agruparla, y dice qué falta", async () => {
     // El API responde 400 explicando que hay que compartirla; enseñarlo aquí
     // evita que alguien lo descubra a base de errores.
-    brechas.mockResolvedValue([
+    brechas.mockResolvedValue({ brechas: [
       gap({ visibility: "institucional", clusterable: false }) as never,
-    ]);
+    ], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -106,7 +106,7 @@ describe("TrainingGaps", () => {
   it("y la compartida sí lo ofrece", async () => {
     // El lado que debe pasar: sin él, lo anterior se cumpliría no ofreciendo
     // agrupar nunca.
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -114,7 +114,7 @@ describe("TrainingGaps", () => {
   });
 
   it("agrupar manda la brecha al grupo elegido", async () => {
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -126,7 +126,7 @@ describe("TrainingGaps", () => {
   it("sin ningún grupo todavía, agrupar no se ofrece", async () => {
     // No hay a dónde: ofrecer el botón para que no haga nada es peor que no
     // ofrecerlo.
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     grupos.mockResolvedValue([]);
     render(<TrainingGaps organizationId={MI_ORG} />);
 
@@ -135,13 +135,13 @@ describe("TrainingGaps", () => {
   });
 
   it("una brecha ajena dice de quién es", async () => {
-    brechas.mockResolvedValue([
+    brechas.mockResolvedValue({ brechas: [
       gap({
         id: "ajena",
         organizationId: "org-Z",
         organizationName: "Agrícola Las Vegas Ltda.",
       }) as never,
-    ]);
+    ], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-ajena");
@@ -149,7 +149,7 @@ describe("TrainingGaps", () => {
   });
 
   it("dice a cuántas personas afecta y de qué ámbito es", async () => {
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -158,7 +158,7 @@ describe("TrainingGaps", () => {
   });
 
   it("sin brechas lo explica", async () => {
-    brechas.mockResolvedValue([]);
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
     await waitFor(() => expect(screen.getByText(/No hay brechas/i)).toBeDefined());
   });
@@ -174,9 +174,9 @@ describe("TrainingGaps", () => {
     // La pantalla lo ordenaba —«hay que marcarla como del ecosistema»— y no
     // existía ni el botón ni el endpoint. Decir qué hacer sin poder hacerlo es
     // peor que callarse.
-    brechas.mockResolvedValue([
+    brechas.mockResolvedValue({ brechas: [
       gap({ visibility: "institucional", clusterable: false }) as never,
-    ]);
+    ], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -188,7 +188,7 @@ describe("TrainingGaps", () => {
   it("pero no si la brecha habla de OTRA organización", async () => {
     // El API la rechaza y la base también: ofrecer el botón sería enseñar un
     // camino que no existe, y encima uno que delata a un tercero.
-    brechas.mockResolvedValue([
+    brechas.mockResolvedValue({ brechas: [
       gap({
         visibility: "institucional",
         clusterable: false,
@@ -196,7 +196,7 @@ describe("TrainingGaps", () => {
         scopeLabel: null,
         scopeOrganizationId: "org-Z",
       }) as never,
-    ]);
+    ], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -207,7 +207,7 @@ describe("TrainingGaps", () => {
   it("y la de la propia empresa sí se puede compartir", async () => {
     // El lado que debe pasar: sin él, lo anterior se cumpliría no ofreciendo
     // compartir ninguna brecha de ámbito empresa.
-    brechas.mockResolvedValue([
+    brechas.mockResolvedValue({ brechas: [
       gap({
         visibility: "institucional",
         clusterable: false,
@@ -215,7 +215,7 @@ describe("TrainingGaps", () => {
         scopeLabel: null,
         scopeOrganizationId: MI_ORG,
       }) as never,
-    ]);
+    ], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -226,7 +226,7 @@ describe("TrainingGaps", () => {
   it("una sola persona se dice en singular", async () => {
     // Decía «1 personas» en todas las brechas, porque además nunca se podía
     // poner otro número.
-    brechas.mockResolvedValue([gap({ headcount: 1 }) as never]);
+    brechas.mockResolvedValue({ brechas: [gap({ headcount: 1 }) as never], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -236,7 +236,7 @@ describe("TrainingGaps", () => {
   it("registrar una brecha manda a cuántas personas afecta", async () => {
     // Antes el formulario no lo preguntaba y el API ponía 1 por defecto: todas
     // las brechas afectaban a una persona.
-    brechas.mockResolvedValue([]);
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingGaps organizationId={MI_ORG} />);
     await waitFor(() => expect(screen.getByText(/No hay brechas/i)).toBeDefined());
 
@@ -256,7 +256,7 @@ describe("TrainingGaps", () => {
   it("el grupo elegido enseña lo que contiene y deja sacar una brecha", async () => {
     // Devolvía un número de miembros y nada más: agrupar mal no tenía vuelta
     // atrás aunque la base concediera el DELETE para eso.
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     miembros.mockResolvedValue([
       gap({ id: "m-1", title: "Cadena de frío en packing" }) as never,
     ]);
@@ -273,7 +273,7 @@ describe("TrainingGaps", () => {
   it("una brecha propia y compartida ofrece retirarla del ecosistema", async () => {
     // Compartir existía y retirar no: una decisión que sólo se puede tomar en un
     // sentido no es una decisión.
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -285,7 +285,7 @@ describe("TrainingGaps", () => {
     // Es la mitad que hace legítimo el botón: sin el aviso, retirar borraría en
     // silencio los grupos que otras organizaciones armaron con esa brecha. De
     // quién eran no se cuenta —esos grupos son suyos— y la pantalla ni los ve.
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     retirar.mockResolvedValue({
       ...gap({ visibility: "institucional", clusterable: false }),
       groupingsUndone: 2,
@@ -304,7 +304,7 @@ describe("TrainingGaps", () => {
   it("y cuando no había ninguna, también lo dice", async () => {
     // El lado que debe pasar en el otro sentido: sin él, «2 agrupaciones» se
     // cumpliría inventando siempre un número.
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -317,9 +317,9 @@ describe("TrainingGaps", () => {
   it("la brecha compartida por OTRA no ofrece retirarla", async () => {
     // Se ve —está en el ecosistema— y el API responde 404: ofrecer el botón
     // sería enseñar un camino que no existe.
-    brechas.mockResolvedValue([
+    brechas.mockResolvedValue({ brechas: [
       gap({ id: "ajena", organizationId: "org-Z", organizationName: "Agrícola" }) as never,
-    ]);
+    ], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-ajena");
@@ -327,9 +327,9 @@ describe("TrainingGaps", () => {
   });
 
   it("y la propia que nunca se compartió tampoco: no hay nada que retirar", async () => {
-    brechas.mockResolvedValue([
+    brechas.mockResolvedValue({ brechas: [
       gap({ visibility: "institucional", clusterable: false }) as never,
-    ]);
+    ], total: 1 });
     render(<TrainingGaps organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("gap-g-1");
@@ -337,7 +337,7 @@ describe("TrainingGaps", () => {
   });
 
   it("un grupo vacío lo dice, en vez de no enseñar nada", async () => {
-    brechas.mockResolvedValue([gap() as never]);
+    brechas.mockResolvedValue({ brechas: [gap() as never], total: 1 });
     miembros.mockResolvedValue([]);
     render(<TrainingGaps organizationId={MI_ORG} />);
     await waitFor(() => expect(screen.getByText(/todavía no tiene brechas/i)).toBeDefined());

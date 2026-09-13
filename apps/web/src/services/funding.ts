@@ -130,12 +130,25 @@ export interface FundingApplication {
   callVerifiedOn: string | null;
 }
 
-export function listCalls(q?: string, open = true): Promise<FundingCall[]> {
+/**
+ * Desde el 12-09-2026 el API respeta el `limit` que este servicio YA le mandaba
+ * via `conTope` —hasta hoy lo IGNORABA, asi que la pantalla creia estar acotando
+ * y no lo estaba— y ademas dice CUANTOS hay.
+ *
+ * `total` es `null` cuando la cabecera no llega: es «no lo se», y no es cero.
+ */
+export async function listCalls(
+  q?: string,
+  open = true,
+): Promise<{ convocatorias: FundingCall[]; total: number | null }> {
   const qs = new URLSearchParams();
   if (q) qs.set("q", q);
   if (open) qs.set("open", "true");
   const cola = qs.toString();
-  return apiClient.get<FundingCall[]>(`/funding/calls?${conTope(cola)}`);
+  const { datos, total } = await apiClient.getConTotal<FundingCall[]>(
+    `/funding/calls?${conTope(cola)}`,
+  );
+  return { convocatorias: datos, total };
 }
 
 export function listPrescreens(

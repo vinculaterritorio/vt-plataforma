@@ -50,7 +50,16 @@ export interface CapabilityFilters {
   onlyMine?: boolean;
 }
 
-export function searchCapabilities(f: CapabilityFilters = {}): Promise<Capability[]> {
+/**
+ * Desde el 12-09-2026 el API respeta el `limit` que este servicio YA le mandaba
+ * via `conTope` —hasta hoy lo IGNORABA, asi que la pantalla creia estar acotando
+ * y no lo estaba— y ademas dice CUANTOS hay.
+ *
+ * `total` es `null` cuando la cabecera no llega: es «no lo se», y no es cero.
+ */
+export async function searchCapabilities(
+  f: CapabilityFilters = {},
+): Promise<{ capacidades: Capability[]; total: number | null }> {
   const qs = new URLSearchParams();
   // Un filtro vacío no se manda: el API responde 400 a un valor que no existe,
   // y "" no existe.
@@ -60,7 +69,10 @@ export function searchCapabilities(f: CapabilityFilters = {}): Promise<Capabilit
   if (f.subjectType) qs.set("subjectType", f.subjectType);
   if (f.onlyMine) qs.set("onlyMine", "true");
   const cola = qs.toString();
-  return apiClient.get<Capability[]>(`/capabilities?${conTope(cola)}`);
+  const { datos, total } = await apiClient.getConTotal<Capability[]>(
+    `/capabilities?${conTope(cola)}`,
+  );
+  return { capacidades: datos, total };
 }
 
 export function getCapability(id: string): Promise<Capability> {

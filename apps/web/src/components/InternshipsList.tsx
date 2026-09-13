@@ -48,6 +48,8 @@ const plazoCerrado = (o: Opportunity): boolean =>
 
 export function InternshipsList({ organizationId }: { organizationId: string }) {
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
+  /** Cuantos hay en total. `null` es «no lo se», y no es cero. */
+  const [totalOportunidades, setTotalOportunidades] = useState<number | null>(null);
   /**
    * Postulaciones por oportunidad. El valor `null` significa «no se pudieron
    * leer», y NO es lo mismo que un array vacío, que significa «nadie postuló».
@@ -63,7 +65,8 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
   const [plazo, setPlazo] = useState('');
 
   const recargar = useCallback(async () => {
-    const lista = await listOpportunities();
+    const { oportunidades: lista, total } = await listOpportunities();
+    setTotalOportunidades(total);
     setOportunidades(lista);
     const pares = await Promise.all(
       // Que no se puedan leer las postulaciones de una no debe esconder el resto,
@@ -120,7 +123,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
         </div>
       ) : (
         <>
-        <ListaCortada mostradas={oportunidades.length} total={null} tope={TOPE_DEL_LISTADO} />
+        <ListaCortada mostradas={oportunidades.length} total={totalOportunidades} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {oportunidades.map((o) => {
             // Quien publicó gobierna. Todo lo demás se deriva de esto.

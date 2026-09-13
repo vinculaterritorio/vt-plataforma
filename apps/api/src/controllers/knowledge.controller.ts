@@ -19,9 +19,10 @@ import {
   Param,
   Query,
   Req,
-  HttpCode,
+  HttpCode,  Res,
 } from "@nestjs/common";
-import { Request } from "express";
+import { Request, Response } from "express";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as conocimiento from "../modules/knowledge/knowledge.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
@@ -74,6 +75,13 @@ export class KnowledgeController {
   }
 
   /** RF-005. Lo que la política deja ver, filtrado por tema o por texto. */
+  /*
+   * Acotado con la MISMA forma que el resto: `X-Total-Count` mas `limit`/`offset`.
+   * El frontend YA mandaba `limit` via `conTope` y esto lo IGNORABA. El total va
+   * CON el filtro puesto, con el mismo WHERE que la lista.
+   *
+   * `passthrough: true`: sin el, tocar `res` hace que Nest deje de serializar.
+   */
   @Get("assets")
   @RequirePolicy("knowledge.view")
   async listar(
@@ -81,12 +89,21 @@ export class KnowledgeController {
     @Query("q") q: string | undefined,
     @Query("status") status: string | undefined,
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) =>
-      conocimiento.buscarActivos(tx, ctx, { topic, q, status }),
-    );
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await conocimiento.buscarActivos(tx, ctx, { topic, q, status }, { limite, desplazamiento }),
+      total: await conocimiento.contarActivos(tx, ctx, { topic, q, status }),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoActivo);
   }
 

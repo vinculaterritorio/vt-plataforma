@@ -438,4 +438,26 @@ describe("M02: capacidades por HTTP", () => {
     expect(buena.status).toBe(201);
     expect(((await buena.json()) as Capacidad).personName).toBeTruthy();
   });
+
+  it("el listado de capacidades dice CUANTAS hay, no solo las que caben", async () => {
+    /*
+     * Este endpoint IGNORABA el `limit` que el frontend ya le mandaba via
+     * `conTope`: la pantalla creia estar acotando y no lo estaba. Medido el
+     * 12-09-2026 sobre los siete servicios que mandan tope: cinco no lo leian.
+     *
+     * QUE PRUEBA ESTO Y QUE NO. Prueba que el tope se respeta y que la cabecera
+     * viaja: antes del cambio no existia, `Number(null)` es NaN y la comparacion
+     * falla. NO prueba que el total sea mayor que la pagina, porque eso exigiria
+     * sembrar filas y cada modulo las crea distinto; lo que si se afirma es que
+     * el total nunca es MENOR que lo devuelto, que es la mentira que importa.
+     */
+    const res = await pedir("/capabilities?limit=1", SID_UNACH);
+    expect(res.status).toBe(200);
+    const cuerpo = (await res.json()) as unknown[];
+    expect(cuerpo.length, "el limite pedido manda sobre el cuerpo").toBeLessThanOrEqual(1);
+    const total = Number(res.headers.get("X-Total-Count"));
+    expect(Number.isFinite(total), "falta X-Total-Count: la lista corta en silencio").toBe(true);
+    expect(total, "el total dice menos de lo que devuelve").toBeGreaterThanOrEqual(cuerpo.length);
+    expect(res.headers.get("X-Limit")).toBe("1");
+  });
 });

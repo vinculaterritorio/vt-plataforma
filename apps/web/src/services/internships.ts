@@ -53,8 +53,21 @@ export interface Assignment {
   closingNote: string | null;
 }
 
-export function listOpportunities(): Promise<Opportunity[]> {
-  return apiClient.get<Opportunity[]>(`/internships/opportunities?${conTope("")}`);
+/**
+ * Desde el 12-09-2026 el API respeta el `limit` que este servicio YA le mandaba
+ * via `conTope` —hasta hoy lo IGNORABA, asi que la pantalla creia estar acotando
+ * y no lo estaba— y ademas dice CUANTOS hay.
+ *
+ * `total` es `null` cuando la cabecera no llega: es «no lo se», y no es cero.
+ */
+export async function listOpportunities(): Promise<{
+  oportunidades: Opportunity[];
+  total: number | null;
+}> {
+  const { datos, total } = await apiClient.getConTotal<Opportunity[]>(
+    `/internships/opportunities?${conTope("")}`,
+  );
+  return { oportunidades: datos, total };
 }
 
 export function createOpportunity(input: {
