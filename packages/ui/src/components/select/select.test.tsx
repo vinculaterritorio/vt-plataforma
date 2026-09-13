@@ -245,3 +245,65 @@ describe('Select', () => {
     });
   });
 });
+
+/**
+ * Lo que se anade el 13-09-2026, y por que.
+ *
+ * El chevron era el caracter U+25BC a 10px: se dibujaba con la fuente, cambiaba
+ * de forma segun la plataforma y no se parecia al chevron Lucide que ya lleva
+ * el selector de contexto de la barra superior. Y el `helpText` se pintaba con
+ * un id que `aria-describedby` NO apuntaba: la frase que explica el campo se
+ * veia en pantalla y no existia para un lector de pantalla.
+ */
+describe("Select — chevron real y ayuda que se anuncia", () => {
+  const opciones = [
+    { value: "a", label: "Universidad" },
+    { value: "b", label: "Empresa" },
+  ];
+
+  it("el chevron es un icono, no el caracter ▼", () => {
+    const { container } = render(<Select id="s1" options={opciones} />);
+    expect(container.textContent).not.toContain("▼");
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("el texto de ayuda SI llega al lector de pantalla", () => {
+    render(
+      <Select
+        id="s2"
+        options={opciones}
+        label="Tipo"
+        helpText="Las capacidades de una persona no se registran aqui."
+      />,
+    );
+    const campo = screen.getByLabelText("Tipo");
+    const descrito = campo.getAttribute("aria-describedby");
+    expect(descrito).toBe("s2-help");
+    expect(document.getElementById("s2-help")!.textContent).toContain(
+      "no se registran aqui",
+    );
+  });
+
+  it("con error, se anuncia el error y la ayuda cede el sitio", () => {
+    render(
+      <Select
+        id="s3"
+        options={opciones}
+        label="Tipo"
+        helpText="ayuda"
+        error="Elige un tipo"
+      />,
+    );
+    const campo = screen.getByLabelText("Tipo");
+    expect(campo.getAttribute("aria-describedby")).toBe("s3-error");
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    expect(document.getElementById("s3-help")).toBeNull();
+  });
+
+  it("sin ayuda ni error no inventa un aria-describedby colgando", () => {
+    render(<Select id="s4" options={opciones} label="Tipo" />);
+    expect(screen.getByLabelText("Tipo")).not.toHaveAttribute("aria-describedby");
+  });
+});

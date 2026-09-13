@@ -110,6 +110,66 @@
   cursor: not-allowed;
 }
 
+/* ── peligro ──
+   Familia de feedback, no relleno solido. El par texto-sobre-superficie de
+   peligro ya lo vigila `scripts/check-contrast.mjs` en los dos temas; el par
+   sobre `--vt-sem-fb-danger-solid` no lo mide nadie, y en oscuro ese token es
+   un rojo CLARO. El porque completo esta en `button.tsx`. */
+
+.variant-danger {
+  background: var(--vt-sem-fb-danger-surface);
+  color: var(--vt-sem-fb-danger-text);
+  border-color: var(--vt-sem-fb-danger-border);
+}
+
+.variant-danger:hover:not(:disabled) {
+  /* El borde se hace solido: el estado no viaja solo en el relleno. */
+  border-color: var(--vt-sem-fb-danger-solid);
+}
+
+.variant-danger:active:not(:disabled) {
+  border-color: var(--vt-sem-fb-danger-solid);
+  background: var(--vt-sem-fb-danger-surface);
+  color: var(--vt-sem-fb-danger-solid);
+}
+
+.variant-danger:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  border-color: var(--vt-sem-int-disabled-border);
+  cursor: not-allowed;
+}
+
+/* ── iconos ──
+   Heredan `currentColor`, asi que cada variante y cada estado los repinta sin
+   una sola regla mas. 16px contra un rotulo de 13px: acompanan, no compiten. */
+
+.icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.size-compact .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Solo icono: cuadrado y sin el relleno lateral que existe para un rotulo que
+   aqui no hay. El alto lo sigue poniendo la densidad, asi que el objetivo
+   tactil no encoge por debajo de lo que manda el token. */
+
+.button.solo-icono {
+  padding-inline: 0;
+  min-width: var(--vt-density-control);
+  aspect-ratio: 1;
+}
+
 /* ── loading: glifo CSS + texto (el color no va solo). TBD: ¿spinner >250ms? ── */
 
 .spinner {

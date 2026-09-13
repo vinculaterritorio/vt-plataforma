@@ -1,4 +1,5 @@
 import React from "react";
+import { ChevronDown } from "lucide-react";
 import styles from "./select.module.css";
 
 type Variant = "primary" | "secondary" | "tertiary";
@@ -124,8 +125,25 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             }
             aria-invalid={hasError}
             aria-readonly={readOnly || undefined}
+            /*
+             * El texto de ayuda TAMBIEN se anuncia, y hasta el 13-09-2026 no se
+             * anunciaba.
+             *
+             * `helpText` se pintaba con `id={props.id}-help` y ese identificador
+             * no lo apuntaba nadie: existia en el DOM, se veia en pantalla y era
+             * invisible para un lector de pantalla. La frase que explica por que
+             * este campo se comporta como se comporta —justo la que hace falta
+             * cuando no puedes ver el formulario— se perdia entera.
+             *
+             * Se resuelve como una lista porque puede haber ayuda Y error a la
+             * vez conceptualmente; hoy la ayuda se oculta cuando hay error
+             * (`helpText && !hasError` mas abajo), asi que solo uno de los dos
+             * id existe en el DOM y se filtra el que no.
+             */
             aria-describedby={
-              hasError ? `${props.id}-error` : undefined
+              [hasError ? `${props.id}-error` : null, helpText && !hasError ? `${props.id}-help` : null]
+                .filter(Boolean)
+                .join(" ") || undefined
             }
             {...props}
           >
@@ -144,9 +162,18 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               </option>
             ))}
           </select>
-          <span className={styles.chevron} aria-hidden="true">
-            ▼
-          </span>
+          {/*
+            * Chevron de verdad, no el caracter ▼.
+            *
+            * Hasta el 13-09-2026 esto era un glifo de texto U+25BC a 10px. Tres
+            * problemas, y ninguno es de gusto: se dibuja con la fuente, asi que
+            * cambia de forma y de peso segun la plataforma; no tiene trazo, asi
+            * que a 10px se ve como una mancha; y no se parece a ningun otro
+            * chevron del producto —el del selector de contexto de la barra
+            * superior ya es Lucide—, de modo que dos controles que hacen lo
+            * mismo se anunciaban distinto.
+            */}
+          <ChevronDown className={styles.chevron} aria-hidden="true" focusable="false" />
         </div>
         {helpText && !hasError && (
           <p className={styles["help-text"]} id={`${props.id}-help`}>

@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { ChevronsUpDown, CircleUser, LogOut } from 'lucide-react';
+import { Button } from '@vt/ui';
 import styles from './TopBar.module.css';
 import { useSession } from '@/contexts/SessionContext';
 import { logout } from '@/services/session';
@@ -115,15 +116,26 @@ export function TopBar({ onContextClick }: TopBarProps) {
         <CircleUser className={styles.personaIcon} aria-hidden="true" focusable="false" />
         {session.displayName}
       </span>
-      <button
-        type="button"
-        className={styles.salir}
+      {/*
+        * El Button de `@vt/ui`, no un boton a mano.
+        *
+        * Hasta el 13-09-2026 esto era `<button className={styles.salir}>` con su
+        * propio padding, su propio borde y su propio `:disabled`: una copia del
+        * boton del sistema que habia que mantener aparte y que se desviaba sola.
+        * Justo el sintoma que hace que un producto se vea hecho a retazos.
+        *
+        * `loading` en vez de `disabled` a secas: el boton ya sabe poner
+        * `aria-busy` y bloquearse solo mientras dura la salida, y el rotulo dice
+        * lo que esta pasando en vez de quedarse mudo y gris.
+        */}
+      <Button
+        variant="secondary"
+        iconStart={LogOut}
         onClick={cerrarSesion}
-        disabled={saliendo}
+        loading={saliendo}
       >
-        <LogOut className={styles.salirIcon} aria-hidden="true" focusable="false" />
         {saliendo ? 'Cerrando…' : 'Cerrar sesión'}
-      </button>
+      </Button>
     </header>
   );
 }

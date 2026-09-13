@@ -5,6 +5,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { describe, it, expect, vi } from "vitest";
+import { Save, Trash2 } from "lucide-react";
 import { Button } from "./button";
 
 const css = readFileSync(resolve(import.meta.dirname, "button.module.css"), "utf8");
@@ -178,5 +179,79 @@ describe("Button", () => {
     const ref = React.createRef<HTMLButtonElement>();
     render(<Button ref={ref}>Ref test</Button>);
     expect(ref.current).toBeInstanceOf(HTMLButtonElement);
+  });
+});
+
+/**
+ * Lo que se anade el 13-09-2026: ranuras de icono y variante de peligro.
+ *
+ * El boton no tenia forma de llevar icono, asi que cada consumidor que queria
+ * uno se construia su propio boton a mano —el «Cerrar sesion» de la barra
+ * superior era uno de esos— y el sistema de diseno se quedaba mirando. Y no
+ * habia lenguaje visual para lo destructivo en un producto que si tiene actos
+ * irreversibles.
+ */
+describe("Button — iconos y peligro", () => {
+  it("el icono es decorativo: el nombre accesible sigue siendo el rotulo", () => {
+    const { container } = render(<Button iconStart={Save}>Guardar</Button>);
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeInTheDocument();
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("admite icono al inicio y al final a la vez", () => {
+    const { container } = render(
+      <Button iconStart={Save} iconEnd={Trash2}>
+        Dos
+      </Button>,
+    );
+    expect(container.querySelectorAll("svg")).toHaveLength(2);
+  });
+
+  it("con loading el icono de inicio cede el sitio al girador", () => {
+    const { container } = render(
+      <Button iconStart={Save} loading>
+        Guardando
+      </Button>,
+    );
+    // Un glifo girando y un icono fijo a la izquierda del mismo rotulo no
+    // significan nada juntos.
+    expect(container.querySelectorAll("svg")).toHaveLength(0);
+    expect(screen.getByRole("button")).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("un boton solo de icono avisa en desarrollo si no trae aria-label", () => {
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(<Button iconStart={Trash2} />);
+    expect(aviso).toHaveBeenCalledOnce();
+    aviso.mockRestore();
+  });
+
+  it("con aria-label no avisa, y ese es su nombre accesible", () => {
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(<Button iconStart={Trash2} aria-label="Eliminar" />);
+    expect(aviso).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Eliminar" })).toBeInTheDocument();
+    aviso.mockRestore();
+  });
+
+  it("la variante danger usa la familia de feedback, no un relleno solido", () => {
+    // El par texto-sobre-superficie de peligro ya lo vigila check-contrast en
+    // los dos temas; `--vt-sem-fb-danger-solid` no lo mide nadie y en oscuro es
+    // un rojo claro. Esta prueba fija la decision para que no se revierta a
+    // «primario pero rojo» sin darse cuenta.
+    expect(css).toContain("--vt-sem-fb-danger-surface");
+    expect(css).toContain("--vt-sem-fb-danger-text");
+    expect(css).not.toMatch(/\.variant-danger\s*\{[^}]*background:\s*var\(--vt-sem-fb-danger-solid\)/);
+  });
+
+  it("danger no rompe axe", async () => {
+    const { container } = render(
+      <Button variant="danger" iconStart={Trash2}>
+        Terminar convenio
+      </Button>,
+    );
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
