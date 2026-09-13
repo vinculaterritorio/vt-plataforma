@@ -1,6 +1,6 @@
 # Prompt único — Gate H-009 / C-03 (histórico)
 
-**Antigravity: no uses este archivo.** Copia `gobernanza/PROMPT_ANTIGRAVITY.md`. Este gate (activate 403 / `setContext` + `rowCount`) ya está en el working tree; el prompt de abajo es demasiado estrecho y mete IDs de arnés como si fueran producto.
+**Antigravity: no uses este archivo.** Copia `gobernanza/prompts/PROMPT_ANTIGRAVITY.md`. Este gate (activate 403 / `setContext` + `rowCount`) ya está en el working tree; el prompt de abajo es demasiado estrecho y mete IDs de arnés como si fueran producto.
 
 ---
 

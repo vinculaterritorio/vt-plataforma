@@ -1,2 +1,21 @@
 # definicion/ es baseline congelado: nunca renormalizar bytes (manifiesto SHA-256)
 definicion/** -text
+
+# Todo lo que ejecuta un intérprete de Linux se saca del repositorio con LF.
+#
+# Por qué: en Windows `core.autocrlf=true` convierte LF→CRLF al sacar el archivo.
+# Un `.sh` con CRLF montado en un contenedor Alpine muere con
+# «/bin/sh^M: bad interpreter: No such file or directory». Medido el 13-09-2026:
+# `postgres-init/10-migraciones.sh` moría así, el init de PostgreSQL se quedaba a
+# medias sin que nadie lo viera —el contenedor arranca y el healthcheck lo da por
+# «healthy»— y la puerta autoritativa fallaba mucho después con «la base vt_ci no
+# existe» y 55 ficheros de prueba en rojo. El síntoma no se parece a la causa.
+#
+# El blob en git siempre estuvo en LF; lo que faltaba era decir que en el disco
+# también. Por eso los sellos de db/migrations/SELLOS.txt no cambian.
+*.sh            text eol=lf
+*.sql           text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+Dockerfile      text eol=lf
+Dockerfile.*    text eol=lf

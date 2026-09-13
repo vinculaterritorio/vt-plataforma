@@ -34,7 +34,7 @@ bash docker-setup.sh               # Linux/Mac/Git Bash
 
 Acceso: http://localhost:3000 · API: http://localhost:3001/api/v1  
 Comandos: `docker-compose logs -f` · `docker-compose down`  
-Guía completa: `DOCKER_SETUP.md`
+Guía completa: `docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md` (`DOCKER_SETUP.md` no existe desde el aplanado; corregido 13-09-2026, L-115)
 
 **Por qué Docker:** Portabilidad, escalabilidad, evita "funciona en mi máquina". A futuro (producción): Vercel (web) + Railway (API) + Cloud SQL (BD).
 

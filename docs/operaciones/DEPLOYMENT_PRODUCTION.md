@@ -39,7 +39,7 @@
    APP_BASE_URL=https://vinculaterritorio.vercel.app
    OIDC_REDIRECT_URI=https://vinculaterritorio.vercel.app/api/v1/auth/callback
    AUTH0_POST_LOGIN_PATH=/
-   GEMINI_API_KEY=AQ.Ab8RN6KkvNoV4oVGdZLcBZTI6--G7PWw8SqMxP-iriWqDml12g
+   GEMINI_API_KEY=«REVOCADA-Y-PENDIENTE-DE-ROTAR — el valor real estuvo aquí hasta el 13-09-2026; ver docs/operaciones/SECRETO-FILTRADO.md»
    GEMINI_MODEL=gemini-2.5-flash
    VT_AI_PROVIDER=gemini
    NODE_ENV=production
