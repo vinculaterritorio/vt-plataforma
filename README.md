@@ -1,80 +1,161 @@
-# VinculaTerritorio — Repositorio de definición y construcción
+# VinculaTerritorio
 
-Plataforma SaaS B2B **multi-tenant** de vinculación universidad–territorio (Ñuble/Biobío, Chile): necesidades y desafíos territoriales, matching asistido por IA con humano en el circuito, e indicadores de impacto para instituciones, GOREs y empresas.
+[![CI](https://github.com/vinculaterritorio/requerimientos/actions/workflows/ci.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/ci.yml)
+[![Tests](https://github.com/vinculaterritorio/requerimientos/actions/workflows/tests.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/tests.yml)
+[![Contraste WCAG AA](https://github.com/vinculaterritorio/requerimientos/actions/workflows/contrast.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/contrast.yml)
 
-**Estado (31-08-2026):** F0–F2 ✅ · CODE-01 ✅ · CODE-02 Button (P-20) ✅ · CODE-03 NestJS **abierto** (ADR-068) · F3 concilio ✅ · `spec.md` entrada ✅ · pantallas hi-fi `design/30..34` ✅ · Gate G0 del programa: sin acta (P-02). Hogar git: `F:\Code\VT`.
+Plataforma **SaaS B2B multi-tenant** para vincular universidad, industria y Estado en Ñuble y Biobío: registrar necesidades territoriales, estructurarlas con asistencia de IA (siempre con una persona en el circuito) y convertirlas en desafíos auditables.
 
-## Mapa del repositorio
+Demo: [web-vt-5419.vercel.app](https://web-vt-5419.vercel.app)
 
-| Ruta | Qué es | Autoridad |
-|---|---|---|
-| [definicion/](definicion/) | Base documental congelada: DMR V1.0, 367 requisitos (MRR), arquitectura B1–B4, 13 anexos con manifiesto SHA-256 (verificado 13/13), ejecución C1/D1/E1, gobernanza y planificación. **Solo lectura.** | Fuente congelada |
-| [definicion/INDICE_DEFINICION.md](definicion/INDICE_DEFINICION.md) | Índice clasificado de los 63 documentos (tipo, tema, rol, estado) | Índice |
-| [vinculaterritorio-repo/](vinculaterritorio-repo/) | **Base final unificada de código y evidencia técnica**: migraciones 0001–0003 con RLS probada, servicios de dominio con tests, tokens de producción, suite cross-tenant, ADR, infra staging (OpenTofu), monorepo pnpm/turbo. Integraciones con criterio de los tres roles y gate. | Código/evidencia |
-| [gobernanza/](gobernanza/) | Proceso SDD: prompt rector, ledger append-only (L-001..), estado de sesión, conciliaciones, preguntas abiertas (P-01..), actas de gates | Proceso |
-| [specs/](specs/) | Specs vigentes `S-###` por slice: [specs/001-vs01/](specs/001-vs01/) (spec, plan, tasks, data-model, **OpenAPI**) y [specs/001-vs01-ui/](specs/001-vs01-ui/) (design system + handoff). Ante conflicto con `definicion/`, manda `specs/` **con la conciliación citada** | Spec vigente |
-| [data/](data/) | Destilado F1: modelo lógico, [roles.md](data/roles.md) (T-00), métricas, preguntas, dimensiones, privacidad | Derivado |
-| [docs/iam/](docs/iam/) | Índice IAM → `data/roles.md` + ADR-026/027/043/045 | Índice |
-| [docs/api/](docs/api/) | Colecciones Postman y guía Burp (movidas de la raíz, T-00) | Operaciones |
-| [docs/operaciones/](docs/operaciones/) | Guía de deploy local | Operaciones |
-| [gobernanza/evidencia/](gobernanza/evidencia/) | Actas CODE-03 / status local **supersedidas por GAPS_VS01** | Evidencia |
-| [AUDITORIA_MULTIROL_2026-08-27.md](AUDITORIA_MULTIROL_2026-08-27.md) | Auditoría multi-rol (UI/BI/BE) sobre el corpus completo — insumo obligatorio del proceso | Auditoría |
-| [STACK_TECNOLOGICO_SAAS.docx](STACK_TECNOLOGICO_SAAS.docx) | **Stack tecnológico SaaS v1.3** (31-08): capas, MER, sesión, Vercel. Espejo Markdown junto al Word. v1.2 en `docs/stack-tecnologico/_archive/`. | Arquitectura |
-| [spec.md](spec.md) | Entrada de producto (el *qué*) | F4 |
-| [MAPA.md](MAPA.md) | Contrato de carpetas documental vs código | Estructura |
-| [CLAUDE.md](CLAUDE.md) | Cómo se trabaja aquí | Reglas |
-| [AGENTS.md](AGENTS.md) | Concilio BE / BI / FE / ui-ux | Roles |
-| [gobernanza/PROMPT_CONCILIO.md](gobernanza/PROMPT_CONCILIO.md) | Prompt experto para Claude Code | Orquestador |
-| [.cursor/mcp.json](.cursor/mcp.json) | MCP Claude Design + Playwright en Cursor | Plugins |
+## Contenido
 
-Los ADR viven en [vinculaterritorio-repo/docs/adr/](vinculaterritorio-repo/docs/adr/) (único hogar; ADR-001..067).
+- [Características](#características)
+- [Requisitos](#requisitos)
+- [Inicio rápido](#inicio-rápido)
+- [Variables de entorno](#variables-de-entorno)
+- [Arquitectura](#arquitectura)
+- [Estructura](#estructura)
+- [Scripts](#scripts)
+- [Documentación](#documentación)
 
-## Stack tecnológico (resumen — detalle en STACK_TECNOLOGICO_SAAS.docx)
+## Características
 
-**Deploy ahora:** Vercel (no GCP). Next.js en `apps/web` encaja; NestJS con sesión en memoria no. Host de Postgres: P-25. Detalle: [STACK_TECNOLOGICO_SAAS.docx](STACK_TECNOLOGICO_SAAS.docx) v1.3.
+| Área | Qué incluye |
+|---|---|
+| Acceso | OAuth 2.0 PKCE con Google. Sesión en cookie `vt_sid` (HttpOnly, SameSite). Los tokens no viajan al navegador. |
+| Contexto | Una persona puede tener varias membresías. Al cambiar de organización se recalculan los permisos en el servidor. |
+| Necesidades | Alta en borrador, adjuntos bajo RLS, edición. Guardar no publica. |
+| IA | Sugerencia de estructuración. El texto original y la sugerencia se distinguen. Nada se aplica sin acción explícita. |
+| Desafíos | Conversión transaccional de necesidad → desafío *draft*, con historial de auditoría. |
+| Aislamiento | PostgreSQL 18 con Row Level Security en las tablas de dominio. El `organizationId` no es autoridad del cliente. |
+| Accesibilidad | Sistema de tokens en CSS; contraste WCAG 2.2 AA comprobado en CI. |
 
-## Sistema de diseño
+Roles de membresía: industria registra (`representante_empresarial`), universidad estructura (`gestor_institucional`), Secretaría Técnica opera como contexto (`gestor_regional`). Detalle: [`data/roles.md`](data/roles.md).
 
-- Fuente única: [vinculaterritorio-repo/packages/ui/src/styles/tokens.css](vinculaterritorio-repo/packages/ui/src/styles/tokens.css) — 3 capas (primitivos OkLCh → tenant → semánticos), claro/oscuro, densidades, movimiento. Espejo de diseño en [specs/001-vs01-ui/design/tokens/](specs/001-vs01-ui/design/tokens/).
-- **Contraste medido, no estimado:** `pnpm run check:contrast` (en `vinculaterritorio-repo/`) → 39/39 pares WCAG 2.2 AA; incluye la corrección del anillo de foco claro (L-022).
-- Previews de los 21 componentes + página del sistema sincronizados al proyecto **Claude Design "VinculaTerritorio VS-01"**; orden de construcción en [specs/001-vs01-ui/handoff/PLAN-DE-CONSTRUCCION.md](specs/001-vs01-ui/handoff/PLAN-DE-CONSTRUCCION.md) (Tandas 0–5). Iconos: Lucide (default por decisión del dueño, ratificación P-20).
+Fuera del slice VS-01: matching, publicación al ecosistema, tablero de impacto (M10) y SSO institucional.
 
-## Verificaciones reproducibles
+## Requisitos
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop) con Compose v2 (camino recomendado), **o**
+- Node.js 22+, [pnpm 9](https://pnpm.io/) (`packageManager` del repo) y PostgreSQL 18 en el puerto `55432`
+
+## Inicio rápido
 
 ```bash
-# Integridad del baseline (13/13)
-cd definicion/02_Baseline_Controlado/Anexos/VinculaTerritorio_DMR_V1_0_Baseline_Annexes
-tr -d '\r' < VinculaTerritorio_Baseline_SHA256_Manifest.txt | sha256sum -c -
+git clone https://github.com/vinculaterritorio/requerimientos.git
+cd requerimientos
 
-# Servicios de dominio (7/7) + tipos + fronteras
-cd vinculaterritorio-repo && corepack pnpm install
-corepack pnpm --dir apps/api test && corepack pnpm --dir apps/api exec tsc --noEmit && corepack pnpm run boundaries
+# Windows
+pwsh docker-setup.ps1
 
-# Contraste WCAG 2.2 AA del sistema de diseño (39/39)
+# Linux / macOS
+bash docker-setup.sh
+```
+
+| Servicio | URL |
+|---|---|
+| Aplicación | http://localhost:3000 |
+| API (`/api/v1`) | http://localhost:3001/api/v1 |
+| Health | http://localhost:3001/api/v1/health |
+| PostgreSQL | `localhost:55432` · base `vt_dev` |
+
+```bash
+docker compose logs -f     # seguir logs
+docker compose down        # detener
+```
+
+Sin Docker: `corepack pnpm install`, configurar la base según [`docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md`](docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md) y levantar `apps/api` y `apps/web`.
+
+## Variables de entorno
+
+Compose lee `.env.docker` en la raíz (no versionar secretos). Mínimo:
+
+| Variable | Uso |
+|---|---|
+| `AUTH0_CLIENT_ID` | Client ID de Google OAuth (el prefijo `AUTH0_*` es el nombre histórico de las variables) |
+| `AUTH0_CLIENT_SECRET` | Client secret de ese cliente |
+| `GEMINI_API_KEY` | Opcional. Sin clave, la IA usa el proveedor `mock` |
+| `VT_AI_PROVIDER` | `gemini` o `mock` |
+
+Plantilla de la API: [`apps/api/.env.example`](apps/api/.env.example). Guía OAuth: [`docs/auth0-google-setup.md`](docs/auth0-google-setup.md).
+
+El redirect URI local debe coincidir con el cliente de Google: `http://localhost:3000/api/v1/auth/callback`. Next reescribe `/api/v1/*` hacia la API para que la cookie viaje en el mismo origen.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  Browser["Navegador"] --> Web["apps/web · Next.js 16 · :3000"]
+  Web --> API["apps/api · NestJS 10 · :3001"]
+  API --> PG[("PostgreSQL 18 + RLS")]
+  API --> Google["Google OIDC"]
+```
+
+| Pieza | Tecnología |
+|---|---|
+| Frontend | Next.js 16, React 19, TypeScript, CSS Modules, `@vt/ui` |
+| Backend | NestJS 10+ |
+| Datos | PostgreSQL 18, RLS `FORCE`, `withTenantContext` |
+| Auth | OIDC (Google), BFF, cookie opaca |
+| IA | Gemini 2.5 Flash si hay clave; `mock` en tests |
+| Tokens visuales | [`packages/ui/src/styles/tokens.css`](packages/ui/src/styles/tokens.css) |
+| Hosting web | Vercel (`vercel.json`) |
+
+Contrato HTTP: [`specs/001-vs01/contracts/openapi.yaml`](specs/001-vs01/contracts/openapi.yaml).
+
+## Estructura
+
+```
+requerimientos/
+├── apps/web              Frontend (App Router)
+├── apps/api              API REST /api/v1
+├── packages/ui           Componentes y tokens CSS
+├── packages/auth         Sesión, RequestContext, RLS
+├── packages/contracts    Tipos espejo del OpenAPI
+├── db/migrations         DDL PostgreSQL
+├── data/                 Modelo, roles, métricas, privacidad
+├── specs/001-vs01        Spec S-001…S-009 + OpenAPI
+├── docs/                 ADR, gobernanza, definición, operaciones
+├── docker-compose.yml
+├── docker-setup.ps1 / .sh
+└── package.json          pnpm + turbo
+```
+
+Índice de carpetas: [`MAPA.md`](MAPA.md). Índice de docs: [`docs/README.md`](docs/README.md).
+
+## Scripts
+
+Desde la raíz, con dependencias instaladas:
+
+```bash
+corepack pnpm install
+corepack pnpm --dir apps/api test
+corepack pnpm --dir apps/web test
+corepack pnpm run typecheck
+corepack pnpm run boundaries
 corepack pnpm run check:contrast
-
-# Contrato API
-npx -y @apidevtools/swagger-cli@4 validate ../specs/001-vs01/contracts/openapi.yaml
+npx -y @apidevtools/swagger-cli@4 validate ./specs/001-vs01/contracts/openapi.yaml
 ```
 
-## Invariantes (texto completo en [gobernanza/PROMPT_ARRANQUE.md](gobernanza/PROMPT_ARRANQUE.md))
+| Script | Efecto |
+|---|---|
+| `pnpm test` | Tests del workspace (turbo) |
+| `pnpm run typecheck` | TypeScript |
+| `pnpm run boundaries` | Fronteras de paquetes |
+| `pnpm run check:contrast` | Contraste WCAG 2.2 AA de tokens |
+| `pnpm --dir apps/web run test:e2e` | Playwright |
 
-1. `definicion/` no se edita: lo que esté mal ahí se concilia en [gobernanza/CONCILIACIONES.md](gobernanza/CONCILIACIONES.md).
-2. Evidencia o silencio: todo se ancla a ruta + sección; lo ausente se marca `[VACÍO: …]`.
-3. Cero dato sintético.
-4. Los IDs `VT-*` (367 del MRR) no se renumeran; las specs `S-###` los citan.
-5. WIP = 1 · BoundedLoop = 3.
-6. Estado en archivo: [gobernanza/SESSION_STATE.json](gobernanza/SESSION_STATE.json) + [gobernanza/LEDGER.md](gobernanza/LEDGER.md).
-7. Las decisiones humanas viven en [gobernanza/PREGUNTAS_ABIERTAS.md](gobernanza/PREGUNTAS_ABIERTAS.md); el agente no las contesta.
+## Documentación
 
-## Reglas no negociables del dominio
+| Documento | Para |
+|---|---|
+| [`spec.md`](spec.md) | Qué cubre VS-01 |
+| [`specs/001-vs01/spec.md`](specs/001-vs01/spec.md) | Criterios S-001…S-009 |
+| [`CLAUDE.md`](CLAUDE.md) | Convenciones de desarrollo |
+| [`docs/adr/`](docs/adr/) | Decisiones de arquitectura |
+| [`ESTADO.md`](ESTADO.md) | Snapshot de estado |
+| [`STACK_TECNOLOGICO_SAAS.docx`](STACK_TECNOLOGICO_SAAS.docx) | Stack (v1.3) |
+| [`docs/operaciones/`](docs/operaciones/) | Deploy local y producción |
 
-Multi-tenancy y RLS en toda tabla · nada de PII en logs ni en `audit_event.detail` · ninguna sugerencia de IA se incorpora sin acción del usuario (y «aplicar» toma el texto editado) · guardar ≠ publicar · umbrales small-N antes de habilitar comparaciones · Ley 21.719 vigente 01-12-2026.
-
-## Cómo retomar el trabajo
-
-```
-Continúa desde gobernanza/SESSION_STATE.json. Fase actual: F<n>/CODE-<nn>. WIP=1.
-```
-
-Una fase o módulo por sesión; gate antes de avanzar (actas en [gobernanza/gates/](gobernanza/gates/)). Cursor: [.cursor/mcp.json](.cursor/mcp.json) y `/design`. Claude Code: [.mcp.json](.mcp.json). Guía: [gobernanza/MCP_SETUP.md](gobernanza/MCP_SETUP.md).
+Este repositorio no publica licencia open source.

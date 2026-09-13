@@ -1,0 +1,212 @@
+/* Checkbox — Custom styled checkbox with accessibility */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+.wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+}
+
+.checkbox {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+}
+
+.checkbox:disabled {
+  cursor: not-allowed;
+}
+
+/* Custom checkmark */
+.checkmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-xs);
+  background: var(--vt-sem-bg-surface);
+  transition: all var(--vt-motion-fast) var(--vt-ease-out);
+  color: var(--vt-sem-int-on-fill);
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1;
+}
+
+/* States: rest */
+.checkbox:not(:disabled) ~ .checkmark {
+  cursor: pointer;
+}
+
+/* States: hover */
+.checkbox:not(:disabled):hover ~ .checkmark {
+  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+/* States: checked */
+.checkbox:checked ~ .checkmark {
+  background: var(--vt-sem-int-rest);
+  border-color: var(--vt-sem-int-rest);
+}
+
+.checkbox:checked ~ .checkmark::before {
+  content: "✓";
+}
+
+/* States: checked + hover */
+.checkbox:not(:disabled):hover:checked ~ .checkmark {
+  background: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-int-hover);
+}
+
+/* States: checked + active */
+.checkbox:active:checked ~ .checkmark {
+  background: var(--vt-sem-int-active);
+  border-color: var(--vt-sem-int-active);
+}
+
+/* States: focus-visible */
+.checkbox:focus-visible ~ .checkmark {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+/* States: disabled */
+.checkbox:disabled ~ .checkmark {
+  background: var(--vt-sem-int-disabled-bg);
+  border-color: var(--vt-sem-int-disabled-border);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.checkbox:disabled:checked ~ .checkmark {
+  color: var(--vt-sem-int-disabled-text);
+}
+
+/* States: indeterminate */
+.checkbox.indeterminate ~ .checkmark {
+  background: var(--vt-sem-int-rest);
+  border-color: var(--vt-sem-int-rest);
+}
+
+.checkbox.indeterminate ~ .checkmark::before {
+  content: "−";
+}
+
+.checkbox:not(:disabled).indeterminate:hover ~ .checkmark {
+  background: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-int-hover);
+}
+
+/* States: error */
+.checkbox.error ~ .checkmark {
+  border-color: var(--vt-sem-fb-danger-solid);
+}
+
+.checkbox:focus-visible.error ~ .checkmark {
+  outline-color: var(--vt-sem-fb-danger-solid);
+}
+
+/* Label text */
+.label {
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--vt-sem-text-primary);
+  user-select: none;
+  cursor: pointer;
+}
+
+.checkbox:disabled ~ .label {
+  color: var(--vt-sem-text-disabled);
+  cursor: not-allowed;
+}
+
+/* Helper and error text */
+.helper-text {
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vt-sem-text-tertiary);
+  margin: 0;
+  padding: 0 0 0 calc(20px + var(--vt-space-sm));
+}
+
+.error-text {
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vt-sem-fb-danger-text);
+  margin: 0;
+  padding: 0 0 0 calc(20px + var(--vt-space-sm));
+}
+
+/* ─────────────────────────────────────── */
+/* Accesibilidad: prefers-reduced-motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .checkmark {
+    transition: none;
+  }
+}
+
+/* ─────────────────────────────────────── */
+/* Móvil: objetivos táctiles ≥44px */
+
+@media (max-width: 768px) {
+  .wrapper {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .checkmark {
+    width: 24px;
+    height: 24px;
+  }
+
+  .checkbox {
+    width: 24px;
+    height: 24px;
+  }
+
+  .label {
+    font-size: 16px;
+  }
+
+  .helper-text,
+  .error-text {
+    padding-left: calc(24px + var(--vt-space-sm));
+  }
+}
+
+/* Size variants */
+.compact .checkbox {
+  width: 18px;
+  height: 18px;
+}
+
+.compact .checkmark {
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+}
+
+.compact .helper-text {
+  padding-left: calc(18px + var(--vt-space-sm));
+}

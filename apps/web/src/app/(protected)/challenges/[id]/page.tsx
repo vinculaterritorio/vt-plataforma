@@ -1,0 +1,322 @@
+/**
+ * Detalle de desafío — GET/PATCH /challenges/{id} y el ciclo de vida de M03.
+ *
+ * Guardar ≠ publicar, y ahora publicar existe: es «enviar a matching», dentro
+ * de <ChallengeLifecycle>. Lo que esta ficha edita sigue siendo sólo el
+ * borrador; el ciclo, la prioridad, la clasificación y el historial viven en
+ * ese componente para que se vean como lo que son —cuatro cosas distintas— y
+ * no como más campos del mismo formulario.
+ */
+
+'use client';
+
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { Button, Input, Textarea } from '@vt/ui';
+import {
+  challengePriorityLabel,
+  getChallenge,
+  updateChallenge,
+  type Challenge,
+} from '@/services/challenges';
+import { createProject, listProjects, type Project } from '@/services/projects';
+import { ChallengeMatching } from '@/components/ChallengeMatching';
+import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
+import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
+import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
+import { useSession } from '@/contexts/SessionContext';
+import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
+import { canEditNeedDraft, canReviewChallenge } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
+import styles from '../../needs/[id]/page.module.css';
+
+export default function ChallengeDetailPage() {
+  const params = useParams() as { id: string };
+  const router = useRouter();
+  const { session } = useSession();
+  // Vuelve a pedir los datos al cambiar de contexto. El porqué, medido, en
+  // `clave-de-contexto.ts`.
+  const claveDeContexto = useClaveDeContexto();
+  const [row, setRow] = useState<Challenge | null>(null);
+  const [title, setTitle] = useState('');
+  const [objective, setObjective] = useState('');
+  const [scope, setScope] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // Proyectos que ya nacieron de este desafío. Se consultan para no ofrecer
+  // «crear» a ciegas: un desafío puede dar más de un proyecto, pero quien mira
+  // tiene que ver los que ya existen antes de decidir.
+  const [derivados, setDerivados] = useState<Project[]>([]);
+  const [creando, setCreando] = useState(false);
+
+  const org = workingOrganization(session);
+  const orgName = org?.organizationName ?? 'tu organización';
+  const canEdit = canEditNeedDraft(org?.role);
+  // `challenge.review` es otra policy del guard, con otro conjunto de roles.
+  // Solo el rol: `policy.guard.ts:364` exige CHALLENGE_REVIEW_ROLES.
+  const canReview = canReviewChallenge(org?.role);
+  const locked = row !== null && row.status !== 'draft';
+  const fieldsReadOnly = locked || !canEdit;
+
+  const reload = useCallback(async () => {
+    const data = await getChallenge(params.id);
+    setRow(data);
+    setTitle(data.title ?? '');
+    setObjective(data.objective ?? '');
+    setScope(data.scope ?? '');
+  }, [params.id, claveDeContexto]);
+
+  useEffect(() => {
+    // Que falle no debe impedir ver el desafío: es información de apoyo.
+    void listProjects()
+      .then(({ proyectos }) =>
+        setDerivados(proyectos.filter((p) => p.challengeId === params.id)),
+      )
+      .catch(() => setDerivados([]));
+  }, [params.id]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setLoading(true);
+        await reload();
+        setError(null);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : 'No se pudo cargar el desafío.',
+        );
+        setRow(null);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [reload]);
+
+  async function onSave(e: FormEvent) {
+    e.preventDefault();
+    if (!row || locked || !canEdit) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await updateChallenge(row.id, {
+        title,
+        objective: objective || null,
+        scope: scope || null,
+      });
+      await reload();
+      setNotice(
+        `Borrador guardado. Sigue siendo ${visibilityLabel(row.visibility).toLowerCase()}. Nadie fuera de ${orgName} lo ve. Guardar no publica.`,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return <div className={styles.loading}>Cargando desafío…</div>;
+  }
+
+  if (error && !row) {
+    return (
+      <div className={styles.error} role="alert">
+        {error}
+      </div>
+    );
+  }
+
+  if (!row) {
+    return (
+      <div className={styles.error} role="alert">
+        El desafío no existe o no está disponible.
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.page}>
+      <p className={styles.breadcrumb}>
+        {orgName} · Desafío {challengeStatusLabel(row.status).toLowerCase()}
+      </p>
+      <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
+      <p className={styles.caption}>
+        Visibilidad: <strong>{visibilityLabel(row.visibility)}</strong>. Guardar no
+        publica.
+      </p>
+      {/* RF-007. La prioridad se nombra aquí en frase aparte y NO pegada al
+          estado del breadcrumb: juntarlas en una sola línea las lee como una
+          escala única, que es la confusión que el requisito prohíbe. */}
+      <p className={styles.caption}>
+        Prioridad: <strong>{challengePriorityLabel(row.priority)}</strong>. No
+        depende de la admisibilidad.
+      </p>
+      {row.needId && (
+        <p className={styles.caption}>
+          Origen:{' '}
+          <Link href={`/needs/${row.needId}`}>necesidad de origen</Link>
+        </p>
+      )}
+
+      {/* M03. El ciclo va ARRIBA del formulario y de M04/M13: es lo que
+          decide si este desafío puede llegar a alguna parte, y leerlo después
+          de tres secciones de apoyo invierte la importancia. */}
+      <ChallengeLifecycle
+        challenge={row}
+        canAct={canEdit}
+        canReview={canReview}
+        onChanged={setRow}
+      />
+
+      {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
+          sentido: «quien puede ayudarme con esto». */}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Quién puede ayudar</h2>
+        <p className={styles.caption}>
+          Capacidades de tu institución y de las que otras han compartido con el
+          ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
+          y ahí queda registrado quién lo decidió.
+        </p>
+        <ChallengeMatching challengeId={params.id} />
+      </section>
+
+      {/* VT-M13-RF-005 «matching con empresas, proyectos o desafios». El API
+          acepta subjectType=challenge desde 0018 y no habia pantalla: un
+          desafio solo se podia pre-evaluar con curl. Va aqui por lo mismo que
+          M04 —«quien puede ayudarme con esto» y «con que se paga esto» son la
+          misma conversacion— y va FUERA del formulario de edicion a proposito:
+          la ficha bloquea sus campos cuando el desafio deja de ser borrador, y
+          un desafio publicado es justamente el que mas se va a pre-evaluar.
+          Colgarla de `locked` habria cumplido el requisito solo mientras nadie
+          publicara nada. */}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Con qué se podría financiar</h2>
+        {/* Encuadre, no el P0: la sección lo dice dos veces por su cuenta —en
+            su cabecera y en cada fila— y decirlo una tercera aquí lo convierte
+            en ruido que se salta al leer. El verbo sí es el del requisito: se
+            REGISTRA. */}
+        <p className={styles.caption}>
+          Convocatorias del catálogo contra las que se ha estimado si esto
+          encaja. Registrar una estimación no pide nada a nadie.
+        </p>
+        <SubjectFundingPrescreens subjectType="challenge" subjectId={params.id} />
+      </section>
+
+      {/* RF-001 de M05: la ruta principal por la que nace un proyecto. El
+          servicio aceptaba `challengeId` desde el primer dia y ninguna pantalla
+          lo ofrecia, asi que la cadena necesidad -> desafio -> proyecto estaba
+          rota para una persona. */}
+      <section className={styles.section}>
+        <h2 className={styles.sectionTitle}>Proyectos</h2>
+        {derivados.length === 0 ? (
+          <p className={styles.caption}>
+            Todavía no hay ningún proyecto formulado a partir de este desafío.
+          </p>
+        ) : (
+          <ul>
+            {derivados.map((p) => (
+              <li key={p.id} className={styles.caption}>
+                <Link href={`/projects/${p.id}`}>{p.title}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={styles.actions}>
+          <Button
+            variant="secondary"
+            loading={creando}
+            onClick={async () => {
+              setCreando(true);
+              setError(null);
+              try {
+                // El titulo del desafio arranca el del proyecto: es lo que la
+                // persona acaba de leer, y renombrarlo despues cuesta un campo.
+                const nuevo = await createProject({
+                  title: row.title || 'Proyecto sin título',
+                  summary: row.objective ?? undefined,
+                  challengeId: row.id,
+                });
+                router.push(`/projects/${nuevo.id}`);
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : 'No se pudo formular el proyecto. Intenta nuevamente.',
+                );
+                setCreando(false);
+              }
+            }}
+          >
+            Formular proyecto desde este desafío
+          </Button>
+        </div>
+      </section>
+
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <p className={styles.notice} role="status">
+          {notice}
+        </p>
+      )}
+
+      <form className={styles.form} onSubmit={onSave} noValidate>
+        <Input
+          id="ch-title"
+          label="Título"
+          value={title}
+          maxLength={300}
+          readOnly={fieldsReadOnly}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <Textarea
+          id="ch-objective"
+          label="Objetivo"
+          value={objective}
+          rows={4}
+          readOnly={fieldsReadOnly}
+          onChange={(e) => setObjective(e.target.value)}
+        />
+        <Textarea
+          id="ch-scope"
+          label="Alcance"
+          value={scope}
+          rows={4}
+          readOnly={fieldsReadOnly}
+          onChange={(e) => setScope(e.target.value)}
+        />
+        {!locked && canEdit && (
+          <div className={styles.actions}>
+            <Button type="submit" variant="secondary" loading={saving}>
+              Guardar borrador
+            </Button>
+          </div>
+        )}
+        {!locked && !canEdit && (
+          <p className={styles.caption}>
+            Puedes consultar este desafío. Editar el borrador corresponde a
+            quien registra o estructura en esta organización.
+          </p>
+        )}
+        {locked && (
+          <p className={styles.caption}>
+            {row.status === 'closed'
+              ? 'Este desafío está cerrado: su contenido, su clasificación y su motivo de cierre quedan como estaban.'
+              : 'Este desafío ya salió de borrador. Vuelve a ser editable si quien lo revisa pide antecedentes.'}
+          </p>
+        )}
+      </form>
+    </div>
+  );
+}

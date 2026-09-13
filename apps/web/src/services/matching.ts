@@ -1,0 +1,131 @@
+/**
+ * Matching — M04.
+ *
+ * Nótese lo que NO hay aquí: ninguna función que ponga un candidato en lista
+ * corta como efecto de otra cosa. RF-004 es el único P0 del módulo —«no
+ * incorporar candidatos automáticamente por una recomendación»— y la pantalla
+ * tiene que reflejarlo: proponer, poner en lista corta e invitar son tres actos
+ * separados, cada uno con su clic.
+ *
+ * El API rechaza invitar a quien no está en lista corta, y la base lo rechaza
+ * también por si el API fallara. La pantalla no puede saltárselo aunque quiera.
+ */
+
+import { apiClient } from "./api";
+
+export interface CompatibleCapability {
+  capabilityId: string;
+  title: string;
+  description: string | null;
+  organizationName: string;
+  taxonomyLabel: string | null;
+  validationStatus: string;
+}
+
+export interface MatchCandidate {
+  id: string;
+  challengeId: string;
+  capabilityId: string;
+  capabilityTitle: string | null;
+  subjectType: string | null;
+  organizationName: string | null;
+  origin: string;
+  rationale: string;
+  score: number | null;
+  status: string;
+  shortlistedAt: string | null;
+  discardedReason: string | null;
+  /**
+   * La ÚLTIMA invitación de este candidato, si hubo alguna. Puede haber varias
+   * —la que venció y la que se envió después, RF-010— y el API se queda con la
+   * última: es la única que sigue significando algo. Sin el id, la pantalla ve
+   * el estado pero no puede actuar: la ruta de respuesta va por identificador.
+   */
+  invitationId: string | null;
+  invitationStatus: string | null;
+  invitationExpiresAt: string | null;
+  createdAt: string;
+}
+
+export interface CollaborationInvitation {
+  id: string;
+  candidateId: string;
+  status: string;
+  message: string | null;
+  sentAt: string;
+  expiresAt: string;
+  respondedAt: string | null;
+  responseNote: string | null;
+}
+
+export function listCompatibleCapabilities(
+  challengeId: string,
+  q?: string,
+): Promise<CompatibleCapability[]> {
+  const cola = q ? `?q=${encodeURIComponent(q)}` : "";
+  return apiClient.get<CompatibleCapability[]>(
+    `/challenges/${challengeId}/compatible-capabilities${cola}`,
+  );
+}
+
+export function listCandidates(challengeId: string): Promise<MatchCandidate[]> {
+  return apiClient.get<MatchCandidate[]>(`/challenges/${challengeId}/candidates`);
+}
+
+/** El fundamento es obligatorio: el API pide 20 caracteres y explica por qué. */
+export function proposeCandidate(
+  challengeId: string,
+  input: { capabilityId: string; origin: string; rationale: string; score?: number },
+): Promise<MatchCandidate> {
+  return apiClient.post<MatchCandidate>(`/challenges/${challengeId}/candidates`, input);
+}
+
+/** RF-004: el acto humano. El API sella quién y cuándo desde la sesión. */
+export function shortlistCandidate(candidateId: string): Promise<MatchCandidate> {
+  return apiClient.post<MatchCandidate>(
+    `/match-candidates/${candidateId}/actions/shortlist`,
+    {},
+  );
+}
+
+export function discardCandidate(
+  candidateId: string,
+  reason: string,
+): Promise<MatchCandidate> {
+  return apiClient.post<MatchCandidate>(`/match-candidates/${candidateId}/actions/discard`, {
+    reason,
+  });
+}
+
+export function inviteCandidate(
+  candidateId: string,
+  input: { message?: string; expiresInDays?: number } = {},
+): Promise<CollaborationInvitation> {
+  return apiClient.post<CollaborationInvitation>(
+    `/match-candidates/${candidateId}/actions/invite`,
+    input,
+  );
+}
+
+export function respondInvitation(
+  invitationId: string,
+  response: string,
+  note?: string,
+): Promise<CollaborationInvitation> {
+  return apiClient.post<CollaborationInvitation>(
+    `/collaboration-invitations/${invitationId}/actions/respond`,
+    { response, note },
+  );
+}
+
+/**
+ * Materializa las invitaciones vencidas. Se llama al abrir la pantalla: no hay
+ * tarea programada en este despliegue, y una expiración que depende de un cron
+ * que nadie montó es una expiración que no ocurre.
+ */
+export function expireOverdueInvitations(): Promise<{ expired: number }> {
+  return apiClient.post<{ expired: number }>(
+    "/collaboration-invitations/actions/expire-overdue",
+    {},
+  );
+}

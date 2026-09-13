@@ -1,0 +1,178 @@
+/**
+ * Lo que se prueba aquí es que la pantalla no ofrezca lo que el API va a
+ * rechazar, y que el P0 del módulo se vea en la interfaz: publicar pide una
+ * razón ANTES de dejar pulsar, no después de un error.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { KnowledgeRepository } from "./KnowledgeRepository";
+import { listAssets } from "@/services/knowledge";
+
+vi.mock("@/services/knowledge", async () => {
+  const real = await vi.importActual<typeof import("@/services/knowledge")>(
+    "@/services/knowledge",
+  );
+  return {
+    MIN_RAZON: real.MIN_RAZON,
+    listAssets: vi.fn(),
+    createAsset: vi.fn(),
+    publishAsset: vi.fn(),
+    retireAsset: vi.fn(),
+    listLessons: vi.fn(),
+    recordLesson: vi.fn(),
+  };
+});
+
+const activos = vi.mocked(listAssets);
+const MI_ORG = "org-A";
+
+const asset = (over: Record<string, unknown> = {}) => ({
+  id: "k-1",
+  organizationId: MI_ORG,
+  organizationName: "Universidad Adventista de Chile",
+  kind: "informe",
+  title: "Cadena de frío en packing",
+  summary: "Medir al recibir, no al despachar.",
+  visibility: "institucional",
+  status: "borrador",
+  topics: ["frio", "packing"],
+  sourceType: null,
+  sourceId: null,
+  sourceNote: null,
+  publishedAt: null,
+  publishedBy: null,
+  publicationRationale: null,
+  retiredAt: null,
+  retiredReason: null,
+  createdAt: "2026-09-01T00:00:00.000Z",
+  updatedAt: "2026-09-01T00:00:00.000Z",
+  ...over,
+});
+
+beforeEach(() => {
+  activos.mockReset();
+});
+
+describe("KnowledgeRepository", () => {
+  it("un activo ajeno dice de quién es y no ofrece gobernarlo", async () => {
+    activos.mockResolvedValue({ activos: [
+      asset({
+        id: "ajeno",
+        organizationId: "org-Z",
+        organizationName: "Agrícola Las Vegas Ltda.",
+        status: "publicado",
+        visibility: "ecosistema",
+        publishedAt: "2026-09-02T00:00:00.000Z",
+      }) as never,
+    ], total: 1 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("k-ajeno");
+    expect(within(fila).getByText(/Agrícola Las Vegas/)).toBeDefined();
+    expect(within(fila).queryByRole("button", { name: /retirar/i })).toBeNull();
+  });
+
+  it("y el propio publicado sí ofrece retirarlo", async () => {
+    // El lado que debe pasar: sin él, lo anterior se cumpliría no ofreciendo
+    // nunca retirar.
+    activos.mockResolvedValue({ activos: [
+      asset({ status: "publicado", visibility: "ecosistema", publishedAt: "2026-09-02T00:00:00.000Z" }) as never,
+    ], total: 1 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("k-k-1");
+    expect(within(fila).getByRole("button", { name: /retirar/i })).toBeDefined();
+  });
+
+  it("publicar no se ofrece hasta que hay una razón escrita (RF-003)", async () => {
+    activos.mockResolvedValue({ activos: [asset() as never], total: 1 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("k-k-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /publicar/i }));
+
+    // `hasAttribute` y no `.disabled`: el tipo global del DOM no esta en el
+    // entorno de lint de este paquete, y el atributo dice lo mismo —React lo
+    // pone cuando es true y lo quita cuando es false—.
+    const boton = await screen.findByRole("button", { name: /publicar este activo/i });
+    expect(boton.hasAttribute("disabled")).toBe(true);
+
+    fireEvent.change(screen.getByLabelText(/por qué se publica/i), {
+      target: { value: "corta" },
+    });
+    expect(
+      screen.getByRole("button", { name: /publicar este activo/i }).hasAttribute("disabled"),
+    ).toBe(true);
+  });
+
+  it("y con una razón de verdad sí se ofrece", async () => {
+    activos.mockResolvedValue({ activos: [asset() as never], total: 1 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("k-k-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /publicar/i }));
+    fireEvent.change(await screen.findByLabelText(/por qué se publica/i), {
+      target: { value: "La agrícola autorizó por correo el 02-09-2026." },
+    });
+
+    expect(
+      screen.getByRole("button", { name: /publicar este activo/i }).hasAttribute("disabled"),
+    ).toBe(false);
+  });
+
+  it("un activo retirado dice por qué y no ofrece publicar ni retirar", async () => {
+    // Quien lo estuviera usando merece saber por qué dejó de estar.
+    activos.mockResolvedValue({ activos: [
+      asset({
+        status: "retirado",
+        publishedAt: "2026-09-02T00:00:00.000Z",
+        retiredAt: "2026-09-04T00:00:00.000Z",
+        retiredReason: "La agrícola pidió retirarlo mientras revisa el anexo 3.",
+      }) as never,
+    ], total: 1 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("k-k-1");
+    expect(within(fila).getByText(/revisa el anexo 3/)).toBeDefined();
+    expect(within(fila).queryByRole("button", { name: /^publicar$/i })).toBeNull();
+    expect(within(fila).queryByRole("button", { name: /retirar/i })).toBeNull();
+  });
+
+  it("dice de dónde salió el activo cuando tiene procedencia (RF-008)", async () => {
+    activos.mockResolvedValue({ activos: [
+      asset({ sourceType: "project", sourceId: "p-1" }) as never,
+    ], total: 1 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("k-k-1");
+    expect(within(fila).getByText(/proyecto/i)).toBeDefined();
+  });
+
+  it("buscar por tema le pide al API ese tema (RF-005)", async () => {
+    activos.mockResolvedValue({ activos: [asset() as never], total: 1 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+    await screen.findByTestId("k-k-1");
+
+    fireEvent.change(screen.getByLabelText(/tema/i), { target: { value: "frio" } });
+    fireEvent.click(screen.getByRole("button", { name: /buscar/i }));
+
+    await waitFor(() => expect(activos).toHaveBeenCalledWith({ topic: "frio" }));
+    // Y una sola vez: el montaje y el clic, no el clic dos veces. La version
+    // anterior recargaba ademas dentro de `accion`, asi que el filtro llegaba
+    // por un segundo camino y el boton podia estar roto sin que se notara.
+    expect(activos).toHaveBeenCalledTimes(2);
+  });
+
+  it("sin activos lo explica", async () => {
+    activos.mockResolvedValue({ activos: [], total: 0 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+    await waitFor(() => expect(screen.getByText(/No hay activos/i)).toBeDefined());
+  });
+
+  it("cuando el API falla lo dice", async () => {
+    activos.mockImplementation(() => Promise.reject(new Error("No se pudo cargar.")));
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain("No se pudo cargar.");
+  });
+});

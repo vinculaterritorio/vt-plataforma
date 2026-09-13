@@ -16,6 +16,12 @@ Documento de **qué** se construye. Máximo operativo. Detalle: `specs/001-vs01/
 
 ## Slices
 
+> **La columna «Estado construcción» describe lo DEFINIDO, no lo medido.**
+> El estado verificado ejecutando está en `gobernanza/historico/2026-09/ESTADO_MEDIDO_2026-09-05.md`:
+> 225 pruebas, 223 en verde, y **8 de los 13 módulos sin una línea de código**.
+> Las tablas anteriores declaraban «act-as ✅ verificado» y «227 tests pass»
+> apoyándose en una suite con ocho archivos excluidos.
+
 | ID | Spec | Estado construcción |
 |---|---|---|
 | [S-001](specs/001-vs01/spec.md#s-001--autenticación-y-sesión) Autenticación | Definida | CODE-05 (Auth0); demo mock |

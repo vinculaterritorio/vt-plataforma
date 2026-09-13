@@ -1,0 +1,395 @@
+/**
+ * ContextController — S-003.
+ * GET /contexts: membresías activas y vigentes de la persona autenticada.
+ * POST /contexts/actions/activate: revalida la membresía y fija el contexto.
+ *
+ * CODE-05 cambió la regla de entrada: activar un contexto exige una sesión abierta.
+ * Antes bastaba con enviar un membershipId y el endpoint emitía una cookie nueva
+ * (hallazgo R-02/C-03), lo que convertía a la lista de membresías en una lista de
+ * llaves. Ahora el contexto se elige *dentro* de una sesión: cambiar de contexto
+ * recalcula permisos ya autorizados, no otorga nuevos (ADR-026).
+ *
+ * ───────────────────────── LO QUE SE DESCARTÓ DEL LADO REMOTO, Y QUÉ LO MIDE
+ *
+ * El remoto reescribía `activateContext` sobre `SessionService.setContext`, que
+ * hace un UPDATE EN SITIO de `vt_session` y **nunca reemite la cookie**. Eso es
+ * fijación de sesión justo en el instante en que cambian los privilegios: un
+ * `vt_sid` capturado antes de activar el contexto sigue valiendo después, y ya
+ * con la organización y el rol nuevos. Ninguna prueba de ninguna de las dos
+ * ramas lo mide —por eso el cambio se veía inocuo—, y lo que HEAD tiene aquí
+ * (`rotarYFijar`: rotar el identificador y sólo entonces fijar) es precisamente
+ * la defensa contra eso. Gana la rotación.
+ *
+ * Se descarta también su `const mutable = ctx as { … }`: escribir sobre el
+ * RequestContext de la petición en curso para que la respuesta salga bonita
+ * miente sobre lo que ya ejecutaron los guards de ESA misma petición. El
+ * contexto nuevo vale a partir de la siguiente, que es cuando el middleware lo
+ * vuelve a leer de la sesión.
+ */
+import { Controller, Get, Post, Body, Req, Res, BadRequestException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { Request, Response } from "express";
+import { sessionStore } from "../auth/session.store";
+import { consultar, hayBaseDeDatos } from "../db/pool";
+import { cookieDeSesion } from "../auth/cookies";
+import { registrarAuthEvent } from "../auth/auth.events";
+import { withTx } from "@vt/auth";
+import type { RequestContext } from "@vt/contracts";
+import { registrarEvento } from "../modules/audit/audit.service";
+import { isPlatformAdmin } from "../db/platform-admin.repository";
+
+/**
+ * Mock de datos — membresías activas por identidad.
+ * En producción: SELECT sobre la vista active_membership del DDL 0001.
+ */
+const MOCK_MEMBERSHIPS = new Map<string, any[]>([
+  [
+    "user-1",
+    [
+      {
+        membershipId: "membership-1",
+        organizationId: "org-1",
+        organizationName: "Organización Ejemplo",
+        role: "member",
+        ecosystemId: null,
+        ecosystemName: null,
+        lastUsed: true,
+        status: "active",
+      },
+    ],
+  ],
+  [
+    "user-2",
+    [
+      {
+        membershipId: "membership-2",
+        organizationId: "org-2",
+        organizationName: "Otra Organización",
+        role: "admin",
+        ecosystemId: null,
+        ecosystemName: null,
+        lastUsed: false,
+        status: "active",
+      },
+      {
+        membershipId: "membership-revoked",
+        organizationId: "org-3",
+        organizationName: "Organización Revocada",
+        role: "member",
+        ecosystemId: null,
+        ecosystemName: null,
+        lastUsed: false,
+        status: "revoked",
+      },
+    ],
+  ],
+]);
+
+/** Sesión de desarrollo sin login: apagada salvo que se pida explícitamente. */
+function loginDeDesarrolloHabilitado(): boolean {
+  return process.env.AUTH_DEV_LOGIN === "true" && process.env.NODE_ENV !== "production";
+}
+
+function exigirSesion(req: Request): { identityId: string; sid: string } {
+  const ctx = (req as any).context;
+  const sid = (req as any).sid;
+  if (!ctx || !sid) {
+    throw new UnauthorizedException({
+      error: {
+        code: "VT_AUTH_REQUIRED",
+        message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
+        correlationId: (req as any).correlationId || "",
+      },
+    });
+  }
+  return { identityId: ctx.identityId, sid };
+}
+
+/**
+ * Membresías utilizables. Con base de datos sale de la vista `active_membership`
+ * (S-003), que por definición no devuelve revocadas ni fuera de vigencia: la regla
+ * vive en el esquema y no se reimplementa aquí. Sin base, el mock.
+ */
+async function membresiasVigentes(identityId: string) {
+  if (!hayBaseDeDatos()) {
+    return (MOCK_MEMBERSHIPS.get(identityId) ?? []).filter((m) => m.status === "active");
+  }
+
+  const filas = await consultar<{
+    membership_id: string;
+    organization_id: string;
+    organization_name: string;
+    role: string;
+  }>(
+    `SELECT m.id AS membership_id, m.organization_id, o.legal_name AS organization_name, m.role
+       FROM active_membership m
+       JOIN organization o ON o.id = m.organization_id
+      WHERE m.vt_identity_id = $1
+      ORDER BY o.legal_name`,
+    [identityId],
+  );
+
+  return filas.map((fila) => ({
+    membershipId: fila.membership_id,
+    organizationId: fila.organization_id,
+    organizationName: fila.organization_name,
+    role: fila.role,
+    ecosystemId: null,
+    ecosystemName: null,
+    lastUsed: false,
+    status: "active",
+  }));
+}
+
+@Controller("contexts")
+export class ContextController {
+  @Get()
+  async listContexts(@Req() req: Request) {
+    const { identityId } = exigirSesion(req);
+    const membresias = await membresiasVigentes(identityId);
+    return membresias.map(({ status, ...contexto }) => contexto);
+  }
+
+  @Post("actions/activate")
+  async activateContext(
+    @Body() body: { membershipId: string },
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const { membershipId } = body ?? {};
+    if (!membershipId) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: "Elige un contexto para continuar.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
+    const ctx = (req as any).context;
+    const sidActual = (req as any).sid as string | null;
+    const correlacion: string = (req as any).correlationId || "";
+    const hayCredencial = Boolean(ctx && sidActual);
+
+    if (!hayCredencial && !loginDeDesarrolloHabilitado()) {
+      throw new UnauthorizedException({
+        error: {
+          code: "VT_AUTH_REQUIRED",
+          message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
+    // La membresía se busca SIEMPRE dentro de la identidad de la sesión: pedir la de
+    // otra persona es indistinguible de pedir una que no existe.
+    const identityId = hayCredencial
+      ? ctx.identityId
+      : await buscarIdentidadDeDesarrollo(membershipId);
+    const membresias = identityId ? await membresiasVigentes(identityId) : [];
+    const membership = membresias.find((m) => m.membershipId === membershipId);
+
+    // No aparecer en la lista de vigentes y estar revocada son lo mismo de cara afuera:
+    // pedir un contexto ajeno no debe distinguirse de pedir uno que ya no vale.
+    if (!membership || membership.status === "revoked") {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_CONTEXT_INVALID",
+          message: "Ese contexto ya no está disponible para ti. Elige otro.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
+    const contexto = {
+      membershipId,
+      organizationId: membership.organizationId,
+      organizationName: membership.organizationName,
+      role: membership.role,
+    };
+
+    // Rotar el identificador al cambiar de contexto cierra la fijación de sesión:
+    // un sid capturado antes del cambio no sirve después.
+    const sesion = hayCredencial
+      ? await rotarYFijar(sidActual!, contexto)
+      : await sessionStore.crear(
+          // El nombre real sale de `person` al leer la sesión; aquí sólo es un
+          // marcador para el almacén en memoria.
+          { identityId: identityId!, displayName: "Usuario", ...contexto },
+          { idleSeconds: 60 * 60, absoluteSeconds: 12 * 60 * 60 },
+        );
+
+    if (!sesion) {
+      throw new UnauthorizedException({
+        error: {
+          code: "VT_AUTH_REQUIRED",
+          message: "Tu sesión expiró. Vuelve a la pantalla de acceso.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
+    // Evidencia de la conmutacion (VT-SEC-AUD-001), DESPUES de que la rotacion
+    // haya tenido exito y ANTES de entregar la cookie nueva.
+    //
+    // POR QUE HACEN FALTA DOS ESCRITURAS Y NO UNA. Mas abajo hay ademas un
+    // `registrarAuthEvent`, y no es un duplicado: escribe en `auth_event`
+    // (auth/auth.events.ts:66-94), que es la bitacora de autenticacion, sin
+    // tenant y con su propio CHECK de siete tipos. `audit_event` es la del
+    // dominio, va por organizacion y bajo RLS, y es la que cita el gate S-003.
+    // Ninguna de las dos sirve por la otra.
+    //
+    // (El comentario que habia aqui decia que `registrarAuthEvent` "NO toca
+    // PostgreSQL, empuja a un array en memoria". Dejo de ser verdad cuando esa
+    // funcion aprendio a escribir en `auth_event`: hoy empuja al array Y hace el
+    // INSERT. Se corrige porque un comentario obsoleto en el camino de la
+    // evidencia es peor que ninguno.)
+    //
+    // POR QUE AQUI Y NO ANTES DE ROTAR. El comentario original decia "la
+    // evidencia va ANTES que el efecto: si el evento no puede registrarse, la
+    // sesion NO se conmuta". Escribiendo antes se cumple esa direccion y se
+    // rompe la contraria, que es la que una auditoria necesita: SI HAY FILA,
+    // HUBO CAMBIO. Medido el 04-09-2026: con dos peticiones simultaneas del
+    // mismo sid -un doble clic- la mitad de las veces una responde 401 y deja
+    // igualmente su fila; con ocho, seis filas de una sola conmutacion real. Y
+    // no se pueden borrar: audit_event es append-only y el DELETE responde
+    // permission denied incluso al rol de la aplicacion. Una tabla de evidencia
+    // que miente es peor que una vacia, porque la compuerta la cita como prueba.
+    //
+    // La direccion que queda abierta -conmutar sin dejar rastro si PostgreSQL
+    // cae justo entre la rotacion y este INSERT- es recuperable: la persona
+    // reintenta y la siguiente activacion si deja la fila.
+    //
+    // ─────────────────────────────── CB3-1: POR QUE SIGUE ABIERTA TRAS EL MERGE
+    //
+    // El lado remoto metia la escritura de la sesion y la de la evidencia en UNA
+    // transaccion (`withTx` + `setContext(…, tx)`), y eso es exactamente lo que
+    // CB3-1 pide. No se toma, y el motivo no es que no se pueda: es que su
+    // version del contexto activo no rota el sid, y entre transaccion y rotacion
+    // gana la rotacion (ver la cabecera de este archivo).
+    //
+    // Lo que dejaba escrito HEAD -«la auditoria va por el pool de
+    // packages/auth/src/db.ts y la sesion por el de apps/api/src/db/pool.ts, y no
+    // comparten transaccion»- describe el reparto de hoy, no un imposible. La
+    // receta, comprobada leyendo el codigo, cabe en tres lineas:
+    //
+    //   · `apps/api/src/db/pool.ts:79` exporta `enTransaccion(fn)`, que entrega
+    //     el MISMO tipo `Tx` de @vt/auth (su `comoTx` ya devuelve filas), asi que
+    //     `registrarEvento(tx, …)` lo acepta tal cual;
+    //   · `PostgresSessionStore` (auth/session.store.ts:261) recibe su ejecutor
+    //     por constructor, de modo que `new PostgresSessionStore(tx.query)`
+    //     dentro de esa transaccion rota y fija sobre la misma conexion.
+    //
+    // NO SE HACE AQUI, y esta es la razon honesta: unir rotacion y auditoria
+    // cambia el orden de efectos que la medicion del 04-09 (commit 6989e0d)
+    // fijo con concurrencia —dentro de una transaccion el UPDATE de `obtener`
+    // toma un bloqueo de fila y la segunda peticion simultanea deja de competir
+    // para pasar a esperar—, y esa medicion hay que REPETIRLA con 2 y con 8
+    // peticiones simultaneas del mismo sid, contando filas. Requiere PostgreSQL
+    // vivo y escribe en `audit_event`, que es append-only y no se puede limpiar:
+    // no es una comprobacion que se pueda hacer «por si acaso». Cambiarlo sin
+    // esa medicion seria firmar de nuevo lo que 6989e0d encontro por ejecutar.
+    //
+    // Solo con credencial real y con base: sin sesion (AUTH_DEV_LOGIN, que es un
+    // agujero de autenticacion reconocido en el propio .env) cualquiera podria
+    // escribir evidencia permanente a nombre de otra persona, sin cookie.
+    if (hayCredencial && hayBaseDeDatos()) {
+      // Se construye a mano y NO se reutiliza `req.context`: en una sesion recien
+      // abierta su organizationId viene vacio y la columna es uuid, asi que el
+      // activate respondería 500 a todo login normal. La organizacion buena es la
+      // de la membresia ya resuelta y validada contra la identidad de la sesion.
+      const ctxAuditoria: RequestContext = {
+        requestId: ctx?.requestId ?? correlacion,
+        correlationId: correlacion,
+        identityId: identityId!,
+        membershipId,
+        organizationId: membership.organizationId,
+        role: membership.role,
+        scope: [],
+      };
+      await withTx((tx) =>
+        registrarEvento(tx, ctxAuditoria, {
+          eventType: "ContextSwitched",
+          subjectType: "membership",
+          subjectId: membershipId,
+        }),
+      );
+    }
+
+    registrarAuthEvent({
+      eventType: "ContextSwitched",
+      vtIdentityId: sesion.identityId,
+      correlationId: (req as any).correlationId || null,
+    });
+
+    res.setHeader(
+      "set-cookie",
+      cookieDeSesion(sesion.sid, {
+        secure: process.env.NODE_ENV === "production",
+        maxAgeSeconds: 12 * 60 * 60,
+      }),
+    );
+    /*
+     * `platformAdmin` VA EN LA RESPUESTA, y su ausencia era un defecto de verdad.
+     *
+     * Encontrado el 07-09-2026 por `openapi-contract-smoke.test.ts`, que valida
+     * cada respuesta contra su esquema: el contrato declara `Session` aquí, y
+     * `Session.required` incluye `platformAdmin`. Esto devolvía tres campos.
+     *
+     * No era papeleo. `apps/web/src/contexts/SessionContext.tsx:58` hace
+     * `setSession(data)` con esta respuesta —la reemplaza entera, no la mezcla—,
+     * así que al cambiar de contexto en la interfaz `session.platformAdmin`
+     * pasaba a `undefined`. Consecuencia medible: quien administra la plataforma
+     * PERDÍA sus entradas de menú y el camino de administración en cuanto
+     * cambiaba de organización, y no volvían hasta recargar la página. El
+     * SideNav decide con `canManageMemberships(role, platformAdmin)`.
+     *
+     * Se resuelve como el middleware: contra la tabla, por identidad. No se
+     * hereda de `req.context` porque en el primer activate de una sesión recién
+     * abierta ese contexto viene a medias — el mismo motivo por el que la
+     * auditoría de aquí abajo se construye a mano.
+     */
+    const platformAdmin = hayBaseDeDatos() ? await isPlatformAdmin(sesion.identityId) : false;
+
+    return res.status(200).json({
+      identityId: sesion.identityId,
+      displayName: sesion.displayName,
+      platformAdmin,
+      activeContext: {
+        membershipId: sesion.membershipId,
+        organizationId: sesion.organizationId,
+        organizationName: membership.organizationName,
+        role: sesion.role,
+      },
+    });
+  }
+}
+
+async function rotarYFijar(sid: string, contexto: { membershipId: string; organizationId: string; role: string }) {
+  const rotada = await sessionStore.rotar(sid, { idleSeconds: 60 * 60, absoluteSeconds: 12 * 60 * 60 });
+  if (!rotada) return null;
+  return sessionStore.fijarContexto(rotada.sid, contexto);
+}
+
+/**
+ * Sólo con AUTH_DEV_LOGIN=true: reproduce el comportamiento previo a CODE-05, para
+ * poder recorrer el portal mientras no hay tenant (bloqueo A6). Averigua de quién es
+ * la membresía y abre sesión como esa persona.
+ */
+async function buscarIdentidadDeDesarrollo(membershipId: string): Promise<string | null> {
+  if (!hayBaseDeDatos()) {
+    for (const [identityId, membresias] of MOCK_MEMBERSHIPS.entries()) {
+      if (membresias.some((m) => m.membershipId === membershipId)) return identityId;
+    }
+    return null;
+  }
+
+  // UUID mal formado: no es un error de servidor, es una membresía que no existe.
+  if (!/^[0-9a-f-]{36}$/i.test(membershipId)) return null;
+
+  const filas = await consultar<{ vt_identity_id: string }>(
+    `SELECT vt_identity_id FROM active_membership WHERE id = $1`,
+    [membershipId],
+  );
+  return filas[0]?.vt_identity_id ?? null;
+}

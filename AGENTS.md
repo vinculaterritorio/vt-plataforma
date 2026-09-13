@@ -28,3 +28,17 @@ Diseño en este IDE: skill `.cursor/skills/claude-design-vt/` · comando `/desig
 Lee gobernanza/PROMPT_NUBLE.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
 WIP=1. No contestes P-01..P-26.
 ```
+
+## Entorno Local (Docker) y Política de Cero Hardcoding
+
+1. **Docker Local Activo:** El entorno de desarrollo y prueba corre localmente sobre Docker (`docker compose`).
+   - Servicios de VinculaTerritorio: `vt_postgres` (PostgreSQL 18), `vt_api` (NestJS backend), `vt_web` (Next.js frontend).
+   - Otros contenedores locales en el host (e.g. `parkcontrol-test-db` u otros) corresponden a entornos externos/ajenos y **no** deben ser intervenidos ni colisionar.
+2. **Cero Datos Hardcodeados:**
+   - **Prohibido** hardcodear puertos, IPs, URLs, credenciales o nombres de contenedores fijos en código fuente o scripts.
+   - **Variables de Entorno:** Toda conexión debe resolverse dinámicamente mediante variables de entorno (`.env`, `.env.local`, `.env.docker`, `process.env`).
+   - **Inter-contenedor vs Host:** 
+     - Dentro de la red Docker (`vt_network`): usar nombres de servicio de compose (`postgres:5432`, `api:3001`).
+     - Desde el host / scripts locales: consumir variables de entorno configuradas (ej. `${POSTGRES_PORT:-55432}`, `${API_PORT:-3001}`, `${WEB_PORT:-3000}`).
+   - **Verificación Dinámica:** Usar `docker compose ps` o `docker ps` para inspección de estado en lugar de asumir estados estáticos.
+

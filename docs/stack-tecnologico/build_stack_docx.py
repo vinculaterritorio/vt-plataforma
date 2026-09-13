@@ -293,8 +293,8 @@ def build() -> None:
             ["Fecha", "31 de agosto de 2026"],
             ["Clasificación", "Uso interno — no es especificación de producto (manda specs/)"],
             ["Alcance del MER", "VS-01: 8 tablas del DDL 0001–0003. No es el modelo V1.0 completo."],
-            ["Hogar de código", r"vinculaterritorio-repo/"],
-            ["Hogar de ADR", r"vinculaterritorio-repo/docs/adr/"],
+            ["Hogar de código", r"apps/ y packages/ en la raíz"],
+            ["Hogar de ADR", r"docs/adr/"],
             ["Candado", "Anexo §12 — cambiar el stack exige ADR y CR-VT"],
             ["Estado NestJS", "Adoptado (ADR-068). Fastify cerrado. Ratificación humana pendiente."],
         ],
@@ -344,7 +344,7 @@ def build() -> None:
         doc,
         "Este archivo es el estándar tecnológico. No sustituye el DDL ni la spec. "
         "Ante conflicto: specs/ manda (con conciliación); el modelo relacional vivo es "
-        "vinculaterritorio-repo/db/migrations/; las decisiones humanas siguen en gobernanza/PREGUNTAS_ABIERTAS.md.",
+        "db/migrations/; las decisiones humanas siguen en gobernanza/PREGUNTAS_ABIERTAS.md.",
         align="justify",
     )
     bullet(doc, "Tres estados, nunca mezclarlos: (1) código en el árbol, (2) DDL/SQL, (3) baseline/ADR sin archivo de código.")
@@ -885,15 +885,15 @@ def build() -> None:
         doc,
         ["Artefacto", "Ruta"],
         [
-            ["DDL", "vinculaterritorio-repo/db/migrations/0001..0003"],
-            ["Suite tenant", "vinculaterritorio-repo/db/tests/cross-tenant.sql"],
+            ["DDL", "db/migrations/0001..0003"],
+            ["Suite tenant", "db/tests/cross-tenant.sql"],
             ["Modelo lógico destilado", "data/modelo-logico.md"],
             ["MER draw.io", "data/DIAGRAMA_MER_VS01.drawio"],
             ["Escalabilidad", "data/ARQUITECTURA_ESCALABILIDAD.md"],
             ["Privacidad / 21.719", "data/privacidad.md"],
             ["Dimensiones", "data/dimensiones.md"],
             ["OpenAPI", "specs/001-vs01/contracts/openapi.yaml"],
-            ["ADR citados", "vinculaterritorio-repo/docs/adr/ADR-001, 003, 026, 027, 042, 043, 045, 063, 068"],
+            ["ADR citados", "docs/adr/ADR-001, 003, 026, 027, 042, 043, 045, 063, 068"],
             ["Figuras de este doc", "docs/stack-tecnologico/figures/"],
             ["Script de regeneración", "docs/stack-tecnologico/build_stack_docx.py"],
             ["Ledger", "gobernanza/LEDGER.md  L-025 (origen) · esta versión 31-08"],

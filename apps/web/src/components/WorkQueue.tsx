@@ -1,0 +1,118 @@
+/**
+ * La bandeja de trabajo, en la pantalla — VT-CORE-RF-001, VT-UX-WQ-001,
+ * VT-UX-NEXT-001, VT-UX-STATE-001.
+ *
+ * Medido antes de escribir esto: «Mi trabajo» no traía ni la palabra
+ * «pendiente», ni «plazo», ni «atraso», y la siguiente acción existía sólo de
+ * forma implícita —qué botones quedaban habilitados—, que obliga a cada persona
+ * a deducir de la interfaz lo que el sistema ya sabe.
+ *
+ * ─────────────────────────────────────────── LA URGENCIA NO SE PINTA SÓLO CON COLOR
+ *
+ * Cada pendiente lleva su urgencia ESCRITA —«Atrasado», «Por vencer»— además del
+ * color. Un semáforo sin palabra deja fuera a quien no distingue rojo de ámbar,
+ * y el contraste de este repositorio se comprueba en la puerta justamente porque
+ * el color no puede ser el único portador de un significado (WCAG 2.2, 1.4.1).
+ *
+ * ──────────────────────────────────────────────── LA LISTA VACÍA DICE ALGO
+ *
+ * «No hay nada pendiente» no es lo mismo que una lista en blanco: lo segundo se
+ * lee como «esto no cargó». Se dice con palabras.
+ */
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  getWorkQueue,
+  rutaDe,
+  tipoLabel,
+  urgenciaLabel,
+  type Bandeja,
+  type Pendiente,
+} from "@/services/bandeja";
+import styles from "./WorkQueue.module.css";
+
+function Fila({ p }: { p: Pendiente }) {
+  const ruta = rutaDe(p);
+  const titulo = ruta ? <Link href={ruta}>{p.titulo}</Link> : <span>{p.titulo}</span>;
+
+  return (
+    <li className={styles.item} data-urgencia={p.urgencia}>
+      <div className={styles.cabecera}>
+        <span className={styles.tipo}>{tipoLabel(p.tipo)}</span>
+        <span className={styles.urgencia} data-urgencia={p.urgencia}>
+          {urgenciaLabel(p.urgencia)}
+        </span>
+        {p.plazo && (
+          <span className={styles.plazo}>
+            Plazo: <time dateTime={p.plazo}>{p.plazo}</time>
+          </span>
+        )}
+      </div>
+      <p className={styles.titulo}>{titulo}</p>
+      {/* VT-UX-NEXT-001: escrita, no deducida de los botones que quedan. */}
+      <p className={styles.siguiente}>
+        <span className={styles.etiquetaSiguiente}>Siguiente acción:</span> {p.siguienteAccion}
+      </p>
+    </li>
+  );
+}
+
+export function WorkQueue() {
+  const [bandeja, setBandeja] = useState<Bandeja | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getWorkQueue()
+      .then((b) => {
+        setBandeja(b);
+        setError(null);
+      })
+      .catch(() =>
+        // Sin inventar una bandeja vacía: «no hay pendientes» y «no se pudo
+        // cargar» son cosas distintas, y confundirlas hace que alguien se vaya
+        // tranquilo con trabajo atrasado encima.
+        setError("No se pudieron cargar los pendientes. Recarga la página."),
+      );
+  }, []);
+
+  if (error) {
+    return (
+      <section className={styles.seccion} aria-labelledby="bandeja-titulo">
+        <h2 id="bandeja-titulo" className={styles.tituloSeccion}>
+          Pendientes
+        </h2>
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      </section>
+    );
+  }
+
+  if (!bandeja) return null;
+
+  const { items, resumen } = bandeja;
+
+  return (
+    <section className={styles.seccion} aria-labelledby="bandeja-titulo">
+      <h2 id="bandeja-titulo" className={styles.tituloSeccion}>
+        Pendientes
+      </h2>
+
+      <p className={styles.resumen}>
+        {resumen.total === 0
+          ? "No hay nada pendiente en esta organización."
+          : `${resumen.total} pendiente(s) · ${resumen.atrasados} atrasado(s) · ${resumen.porVencer} por vencer`}
+      </p>
+
+      {items.length > 0 && (
+        <ul className={styles.lista} aria-label="Pendientes de la organización">
+          {items.map((p) => (
+            <Fila key={`${p.tipo}-${p.id}`} p={p} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

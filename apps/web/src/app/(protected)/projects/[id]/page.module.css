@@ -1,0 +1,98 @@
+/**
+ * Ficha de proyecto — sólo lo que la hoja de `needs/[id]` no cubre.
+ *
+ * Esa hoja se sigue usando para el armazón (página, cabecera, secciones,
+ * avisos): son la misma pantalla con otro contenido, y duplicarla garantizaría
+ * que se separen en cuanto alguien toque una. Aquí viven las piezas propias:
+ * filas con acción a la derecha, y formularios que caben en una línea.
+ */
+
+/* Una fila es texto que crece y acciones que no. En móvil se apila, porque un
+   botón de 44px al lado de un título de tres líneas no cabe en 390. */
+.fila {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-md) 0;
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.fila:last-of-type {
+  border-bottom: none;
+}
+
+.filaTexto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.filaTitulo {
+  font-size: 14px;
+  color: var(--vt-sem-text-primary);
+}
+
+/* Fechas y estados en columna: tabular-nums para que los dígitos no bailen
+   entre filas. */
+.filaMeta {
+  font-size: 12px;
+  color: var(--vt-sem-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.filaAcciones {
+  display: flex;
+  gap: var(--vt-space-sm);
+  flex-shrink: 0;
+}
+
+/* El formulario de añadir va al pie de su sección, separado por una línea:
+   deja claro que no forma parte de la lista de arriba. */
+.alta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--vt-space-md);
+  margin-top: var(--vt-space-xl);
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.altaCampo {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.altaAncho {
+  flex: 1 1 100%;
+}
+
+.cierre {
+  margin-top: var(--vt-space-xl);
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  align-items: flex-start;
+}
+
+.estados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  margin-top: var(--vt-space-md);
+}
+
+@media (max-width: 640px) {
+  .fila {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filaAcciones {
+    justify-content: flex-start;
+  }
+}

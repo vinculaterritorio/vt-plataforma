@@ -1,0 +1,199 @@
+/**
+ * MatchingController — M04.
+ *
+ * Las rutas cuelgan del desafío cuando necesitan el desafío para existir
+ * (buscar compatibles, proponer, listar), y del candidato o de la invitación
+ * cuando el servicio los localiza por su propio identificador. Misma regla que
+ * en M05: una URL que lleva un identificador que nadie contrasta puede mentir.
+ */
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  Req,
+  HttpCode,
+} from "@nestjs/common";
+import { Request } from "express";
+import * as matching from "../modules/matching/match.service";
+import { enTransaccion } from "../db/pool";
+import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { RequirePolicy } from "../guards/policy.guard";
+
+type Row = Record<string, unknown>;
+
+const comoCandidato = (f: Row) => ({
+  id: f.id,
+  challengeId: f.challenge_id,
+  capabilityId: f.capability_id,
+  capabilityTitle: f.capability_title ?? null,
+  // El nombre de la persona NO viaja aunque la capacidad sea de persona: el
+  // recorte de RF-006 no depende de por qué endpoint se pregunte.
+  subjectType: f.subject_type ?? null,
+  organizationName: f.legal_name ?? null,
+  origin: f.origin,
+  rationale: f.rationale,
+  score: f.score ?? null,
+  status: f.status,
+  shortlistedAt: f.shortlisted_at ?? null,
+  discardedReason: f.discarded_reason ?? null,
+  // El id de la invitación viaja porque sin él la pantalla ve el estado pero no
+  // puede actuar sobre él: la ruta de respuesta se dirige por identificador.
+  invitationId: f.invitation_id ?? null,
+  invitationStatus: f.invitation_status ?? null,
+  invitationExpiresAt: f.invitation_expires_at ?? null,
+  createdAt: f.created_at,
+});
+
+const comoInvitacion = (f: Row) => ({
+  id: f.id,
+  candidateId: f.candidate_id,
+  status: f.status,
+  message: f.message ?? null,
+  sentAt: f.sent_at,
+  expiresAt: f.expires_at,
+  respondedAt: f.responded_at ?? null,
+  responseNote: f.response_note ?? null,
+});
+
+@Controller("challenges")
+export class MatchingController {
+  /** RF-001. Búsqueda estructurada; el criterio de compatibilidad no se inventa. */
+  @Get(":id/compatible-capabilities")
+  @RequirePolicy("match.view")
+  async compatibles(@Param("id") id: string, @Req() req: Request, @Query("q") q?: string) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => matching.buscarCompatibles(tx, ctx, id, q));
+    return filas.map((f) => ({
+      capabilityId: f.id,
+      title: f.title,
+      description: f.description ?? null,
+      organizationName: f.legal_name,
+      taxonomyLabel: f.taxonomy_label ?? null,
+      validationStatus: f.validation_status,
+    }));
+  }
+
+  /** RF-002 y RF-003. Nace propuesto: la shortlist es otro acto, de una persona. */
+  @Post(":id/candidates")
+  @HttpCode(201)
+  @RequirePolicy("match.manage")
+  async proponer(
+    @Param("id") id: string,
+    @Body() body: { capabilityId?: string; origin?: string; rationale?: string; score?: number },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const fila = await enTransaccion((tx) =>
+      matching.proponerCandidato(tx, ctx, id, String(body?.capabilityId ?? ""), {
+        origin: body?.origin,
+        rationale: body?.rationale,
+        score: body?.score,
+      }),
+    );
+    return comoCandidato(fila);
+  }
+
+  @Get(":id/candidates")
+  @RequirePolicy("match.view")
+  async listar(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const filas = await enTransaccion((tx) => matching.listarCandidatos(tx, ctx, id));
+    return filas.map(comoCandidato);
+  }
+}
+
+/**
+ * Acciones sobre un candidato o una invitación concretos, fuera del prefijo del
+ * desafío: el servicio los localiza por su propio identificador y RLS los acota.
+ */
+@Controller()
+export class MatchItemsController {
+  /** RF-005 y RF-004: aquí se estampa quién decidió. */
+  @Post("match-candidates/:id/actions/shortlist")
+  @HttpCode(200)
+  @RequirePolicy("match.manage")
+  async shortlist(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCandidato(
+      await enTransaccion((tx) => matching.ponerEnShortlist(tx, ctx, id)),
+    );
+  }
+
+  @Post("match-candidates/:id/actions/discard")
+  @HttpCode(200)
+  @RequirePolicy("match.manage")
+  async descartar(
+    @Param("id") id: string,
+    @Body() body: { reason?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoCandidato(
+      await enTransaccion((tx) =>
+        matching.descartarCandidato(tx, ctx, id, String(body?.reason ?? "")),
+      ),
+    );
+  }
+
+  /** RF-006. */
+  @Post("match-candidates/:id/actions/invite")
+  @HttpCode(201)
+  @RequirePolicy("match.manage")
+  async invitar(
+    @Param("id") id: string,
+    @Body() body: { message?: string; expiresInDays?: number },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoInvitacion(
+      await enTransaccion((tx) =>
+        matching.invitar(tx, ctx, id, {
+          message: body?.message,
+          expiresInDays: body?.expiresInDays,
+        }),
+      ),
+    );
+  }
+
+  /** RF-007. Sólo aceptar o rechazar: la expiración la pone el tiempo. */
+  @Post("collaboration-invitations/:id/actions/respond")
+  @HttpCode(200)
+  @RequirePolicy("match.manage")
+  async responder(
+    @Param("id") id: string,
+    @Body() body: { response?: string; note?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoInvitacion(
+      await enTransaccion((tx) =>
+        matching.responderInvitacion(tx, ctx, id, String(body?.response ?? ""), body?.note),
+      ),
+    );
+  }
+
+  /**
+   * RF-007, tercera salida. Es idempotente y se puede llamar al abrir la
+   * pantalla: no hay tarea programada en este despliegue, y una expiración que
+   * depende de un cron que nadie montó es una expiración que no ocurre.
+   */
+  @Post("collaboration-invitations/actions/expire-overdue")
+  @HttpCode(200)
+  @RequirePolicy("match.manage")
+  async caducar(@Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const cuantas = await enTransaccion((tx) => matching.caducarVencidas(tx, ctx));
+    return { expired: cuantas };
+  }
+}

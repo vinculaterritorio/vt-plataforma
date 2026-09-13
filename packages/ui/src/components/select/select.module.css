@@ -1,0 +1,293 @@
+/* Select — Native select wrapper with custom styling */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+.label {
+  display: block;
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--vt-sem-text-primary);
+}
+
+.wrapper {
+  display: flex;
+  /*
+   * `stretch` y no `center`: con `center`, el <select> se quedaba en su alto
+   * natural —23 px— dentro de un envoltorio de 40, así que el control que SE VE
+   * era más grande que el que SE PUEDE TOCAR. Un dedo en el borde superior o
+   * inferior daba en el envoltorio y no abría nada.
+   *
+   * Medido con Playwright a 390 px en /capabilities/new: SELECT 358x23, por
+   * debajo de los 24x24 que exige WCAG 2.5.8 (AA, nuevo en la 2.2) y por debajo
+   * de los 44 que el propio sistema fija en `--vt-density-control` para móvil.
+   */
+  align-items: stretch;
+  position: relative;
+  background: var(--vt-sem-bg-surface);
+  border-radius: var(--vt-radius-sm);
+  transition: all var(--vt-motion-fast) var(--vt-ease-out);
+}
+
+.select {
+  flex: 1;
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--vt-sem-text-primary);
+  padding: 0 var(--vt-space-md);
+  outline: none;
+  min-width: 0;
+  appearance: none;
+  padding-right: var(--vt-space-xl);
+}
+
+.select::-ms-expand {
+  display: none;
+}
+
+/* Densidad: comfortable (40px) */
+.wrapper.size-comfortable {
+  min-height: 40px;
+}
+
+.wrapper.size-comfortable .select {
+  padding: 0 var(--vt-space-md);
+  padding-right: var(--vt-space-xl);
+  font-size: 14px;
+}
+
+/* Densidad: compact (32px) */
+.wrapper.size-compact {
+  min-height: 32px;
+}
+
+.wrapper.size-compact .select {
+  padding: 0 var(--vt-space-sm);
+  padding-right: var(--vt-space-lg);
+  font-size: 13px;
+}
+
+/* ─────────────────────────────────────── */
+/* Variante: primario (borde brand) */
+
+.variant-primary {
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+}
+
+.wrapper:not(.readonly) .variant-primary:hover:not(:disabled) {
+  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+}
+
+.wrapper:not(.readonly) .variant-primary:focus {
+  border-color: var(--vt-sem-int-rest);
+}
+
+.variant-primary:active:not(:disabled):not(.readonly) {
+  border-color: var(--vt-sem-int-active);
+}
+
+.variant-primary:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+.variant-primary:disabled {
+  background: var(--vt-sem-int-disabled-fill);
+  border-color: var(--vt-sem-int-disabled-border);
+  color: var(--vt-sem-int-disabled-text);
+  cursor: not-allowed;
+}
+
+/* ─────────────────────────────────────── */
+/* Variante: secundario (fondo sutil) */
+
+.variant-secondary {
+  background: var(--vt-sem-int-subtle-rest);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  color: var(--vt-sem-text-primary);
+}
+
+.wrapper:not(.readonly) .variant-secondary:hover:not(:disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+}
+
+.variant-secondary:active:not(:disabled):not(.readonly) {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+.variant-secondary:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+.variant-secondary:disabled {
+  background: var(--vt-sem-bg-sunken);
+  border-color: var(--vt-sem-border-subtle);
+  color: var(--vt-sem-text-tertiary);
+  cursor: not-allowed;
+}
+
+/* ─────────────────────────────────────── */
+/* Variante: terciario (sin borde visible) */
+
+.variant-tertiary {
+  background: transparent;
+  border: var(--vt-border-hair) solid transparent;
+  color: var(--vt-sem-text-primary);
+}
+
+.wrapper:not(.readonly) .variant-tertiary:hover:not(:disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+}
+
+.variant-tertiary:active:not(:disabled):not(.readonly) {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+.variant-tertiary:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+.variant-tertiary:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--vt-sem-text-tertiary);
+  cursor: not-allowed;
+}
+
+/* ─────────────────────────────────────── */
+/* Estado: error */
+
+.select.error {
+  border-color: var(--vt-sem-fb-danger-solid);
+}
+
+.wrapper .select.error:focus-visible {
+  outline: 2px solid var(--vt-sem-fb-danger-solid);
+  outline-offset: 2px;
+}
+
+/* ─────────────────────────────────────── */
+/* Estado: readonly */
+
+.select.readonly {
+  background: var(--vt-sem-bg-sunken);
+  color: var(--vt-sem-text-tertiary);
+  cursor: default;
+  border-color: var(--vt-sem-border-control);
+}
+
+.wrapper .select.readonly:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ─────────────────────────────────────── */
+/* Chevron icon */
+
+.chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  position: absolute;
+  right: var(--vt-space-sm);
+  color: var(--vt-sem-text-tertiary);
+  font-size: 10px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.select:disabled ~ .chevron {
+  color: var(--vt-sem-int-disabled-text);
+  opacity: 0.5;
+}
+
+/* ─────────────────────────────────────── */
+/* Help and error text */
+
+.help-text {
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vt-sem-text-tertiary);
+  margin: 0;
+  padding: 0 0 0 var(--vt-space-xs);
+}
+
+.error-text {
+  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--vt-sem-fb-danger-text);
+  margin: 0;
+  padding: 0 0 0 var(--vt-space-xs);
+}
+
+/* ─────────────────────────────────────── */
+/* Accesibilidad: prefers-reduced-motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapper {
+    transition: none;
+  }
+
+  .select {
+    transition: none;
+  }
+}
+
+/* ─────────────────────────────────────── */
+/* Accesibilidad: focus visible obligatorio */
+
+.select:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* En contenedores con overflow:hidden usar .vt-focus-inset */
+.select.vt-focus-inset:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--vt-ring-offset) var(--vt-sem-bg-surface),
+    0 0 0 calc(var(--vt-ring-offset) + var(--vt-ring-width))
+      var(--vt-sem-focus-ring);
+}
+
+/* ─────────────────────────────────────── */
+/* Móvil: objetivos táctiles ≥44px */
+
+@media (max-width: 768px) {
+  .wrapper {
+    min-height: 44px;
+  }
+
+  /* compact se fuerza a comfortable en móvil */
+  .wrapper.size-compact {
+    min-height: 44px;
+  }
+
+  .label {
+    font-size: 14px;
+  }
+
+  .select {
+    font-size: 16px;
+  }
+
+  .wrapper.size-compact .select {
+    font-size: 16px;
+  }
+}

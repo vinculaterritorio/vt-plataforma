@@ -1,0 +1,495 @@
+/**
+ * El ciclo de vida del desafío — M03 (RF-004, RF-005, RF-006, RF-007, RF-009,
+ * RF-010) sobre la migración 0036.
+ *
+ * ------------------------------------------------------------ POR QUÉ EXISTE
+ *
+ * Hasta hoy un desafío nacía en borrador y no salía nunca: el único UPDATE del
+ * API era el de título, objetivo y alcance. En la ficha se veía el síntoma —el
+ * texto «Este desafío ya no está en borrador» era inalcanzable— y detrás
+ * faltaban seis requisitos P1 enteros.
+ *
+ * ------------------------------------------------- RF-007 EN LA PANTALLA
+ *
+ * «Priorizar sin confundir prioridad con admisibilidad» también es una regla de
+ * interfaz, y aquí se cumple así:
+ *
+ *   · Son DOS bloques con encabezado propio, no dos campos de un formulario.
+ *   · El desplegable de prioridad NO se deshabilita porque el desafío no sea
+ *     admisible. Deshabilitarlo diría, sin decirlo, que hay que admitir antes
+ *     de priorizar; y es al revés: priorizar sirve justamente para ordenar la
+ *     cola de lo que todavía no se ha revisado.
+ *   · Cada bloque lleva escrito que el otro no depende de él, porque la
+ *     confusión que el requisito nombra es de las que se arreglan diciéndolo.
+ *
+ * Lo único que apaga los dos bloques es el cierre, y no por admisibilidad: un
+ * desafío cerrado está congelado entero, y el motor lo rechazaría igual.
+ *
+ * ---------------------------------------------------------------- RF-004/005
+ *
+ * La revisión tiene tres salidas y las tres están a la vista al mismo tiempo:
+ * admisible, pedir antecedentes e inadmisible. Esconder las dos negativas
+ * detrás de un menú convierte «revisar» en «aprobar», que es exactamente lo que
+ * el requisito no dice.
+ *
+ * Quién puede revisar lo decidirá P-05. Mientras tanto el botón se ve para
+ * todos y el motor rechaza la autorrevisión: el mensaje que devuelve explica
+ * qué pasó, en vez de esconder el botón y dejar a la persona sin saber por qué
+ * no está.
+ */
+
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Button, Select, Textarea } from '@vt/ui';
+import {
+  CHALLENGE_PRIORITIES,
+  addChallengeTaxonomy,
+  challengePriorityLabel,
+  closeChallenge,
+  listChallengeTaxonomies,
+  removeChallengeTaxonomy,
+  reviewChallenge,
+  sendChallengeToMatching,
+  setChallengePriority,
+  submitChallenge,
+  type Challenge,
+  type ChallengePriority,
+  type ChallengeTaxonomy,
+} from '@/services/challenges';
+import { listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
+import { getAuditLog, type AuditEvent } from '@/services/audit';
+import { auditEventLabel, challengeStatusLabel } from '@/services/labels';
+import styles from './ChallengeLifecycle.module.css';
+
+interface Props {
+  challenge: Challenge;
+  /**
+   * Si esta membresía puede escribir. Espeja exactamente los roles que el API
+   * exige hoy en `challenge.create`; cuando P-05 separe la revisión habrá dos
+   * banderas y no una. Se pasa desde la ficha en vez de calcularse aquí para
+   * que el componente no tenga que conocer la sesión.
+   *
+   * Lo que apaga es SÓLO lo que escribe. El estado, los avisos, la
+   * clasificación y el historial se siguen viendo: quien consulta un desafío
+   * tiene derecho a saber en qué punto está y por qué se cerró.
+   */
+  canAct: boolean;
+  /**
+   * Quién declara la admisibilidad. SEPARADO de `canAct` porque el servidor los
+   * separa: `challenge.review` es de gestores; el resto del ciclo es de quien
+   * registra o estructura. Ver `canReviewChallenge`.
+   */
+  canReview: boolean;
+  /**
+   * Se llama después de cada acto para que la ficha vuelva a leer la fila.
+   *
+   * El guion bajo no es un descuido: `no-unused-vars` de ESLint es una regla de
+   * JavaScript y denuncia el nombre de un parámetro dentro de un TIPO de
+   * función, que no se ejecuta nunca —es documentación—. La convención del
+   * proyecto para eso es `argsIgnorePattern: '^_'`. Lo limpio sería que lo
+   * comprobara `tsc` con `noUnusedParameters`, pero encenderlo hoy saca 23
+   * errores, casi todos en specs ya declarados muertos.
+   */
+  onChanged: (_actualizado: Challenge) => void;
+}
+
+/** Longitud mínima de un motivo, la misma que exige el motor. */
+const MINIMO_DE_MOTIVO = 10;
+
+/**
+ * Lo que el historial guarda de cada evento y hay que enseñar en claro. Es la
+ * lección de M13: el detalle existe para que se lea, y un `detail` que sólo se
+ * pinta como JSON no lo lee nadie.
+ */
+function detalleLegible(evento: AuditEvent): string | null {
+  const d = evento.detail ?? {};
+  if (typeof d.reason === 'string') return `Motivo: ${d.reason}`;
+  if (typeof d.request === 'string') return `Se pidió: ${d.request}`;
+  if (typeof d.label === 'string') return `Categoría: ${d.label}`;
+  if ('priority' in d) {
+    const valor = challengePriorityLabel((d.priority as string) ?? null);
+    // Se dice el estado porque el evento lo guarda: deja por escrito que
+    // priorizar no movió la admisibilidad.
+    const estado = typeof d.status === 'string' ? challengeStatusLabel(d.status) : null;
+    return estado
+      ? `Prioridad: ${valor}. El estado siguió siendo «${estado}».`
+      : `Prioridad: ${valor}`;
+  }
+  return null;
+}
+
+export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: Props) {
+  const [etiquetas, setEtiquetas] = useState<ChallengeTaxonomy[]>([]);
+  const [catalogo, setCatalogo] = useState<TaxonomyNode[]>([]);
+  /**
+   * El historial. `null` significa «no se pudo leer», y NO es lo mismo que un
+   * array vacío, que significa «no ha pasado nada todavía». En un producto
+   * cuyo propósito es la trazabilidad, confundirlos es afirmar sobre el
+   * registro algo que no se sabe.
+   */
+  const [eventos, setEventos] = useState<AuditEvent[] | null>([]);
+  const [nodoElegido, setNodoElegido] = useState('');
+  const [nota, setNota] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const cerrado = challenge.status === 'closed';
+  /** Se puede operar el ciclo: ni cerrado, ni sin permiso. */
+  const puedeObrar = canAct && !cerrado;
+  /** Revisar es otro permiso, y por eso otra variable. */
+  const puedeRevisar = canReview && !cerrado;
+  const id = challenge.id;
+
+  const recargarApoyo = useCallback(async () => {
+    // Que falle no puede impedir operar el ciclo: son datos de apoyo.
+    await Promise.all([
+      listChallengeTaxonomies(id).then(setEtiquetas).catch(() => setEtiquetas([])),
+      // Que falle no impide operar el ciclo —siguen siendo datos de apoyo— pero
+      // el fallo se RECUERDA: antes se guardaba un array vacío y la pantalla
+      // afirmaba «aún no hay eventos», que es una declaración FALSA sobre la
+      // bitácora, no una ausencia de datos.
+      getAuditLog('challenge', id).then(setEventos).catch(() => setEventos(null)),
+    ]);
+  }, [id]);
+
+  useEffect(() => {
+    void recargarApoyo();
+  }, [recargarApoyo, challenge.status, challenge.priority]);
+
+  useEffect(() => {
+    void listTaxonomy()
+      .then(setCatalogo)
+      .catch(() => setCatalogo([]));
+  }, []);
+
+  /**
+   * Envuelve cada acto: un solo sitio donde se pone el «ocupado», se limpia el
+   * error anterior y se refresca. Sin esto, el mensaje de un fallo anterior se
+   * queda en pantalla al lado de una acción que sí funcionó.
+   */
+  const ejecutar = async (nombre: string, fn: () => Promise<Challenge>) => {
+    setOcupado(nombre);
+    setError(null);
+    try {
+      onChanged(await fn());
+      await recargarApoyo();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo completar la acción. Intenta de nuevo.',
+      );
+    } finally {
+      setOcupado(null);
+    }
+  };
+
+  const opcionesDeCatalogo = catalogo
+    .filter((n) => !etiquetas.some((e) => e.taxonomyId === n.id))
+    .map((n) => ({ value: n.id, label: n.label }));
+
+  return (
+    <>
+      {/* -------------------------------------------------- RF-004/005/009/010 */}
+      <section className={styles.bloque} aria-labelledby="ciclo-titulo">
+        <h3 id="ciclo-titulo" className={styles.encabezado}>
+          Admisibilidad y avance
+        </h3>
+        <p className={styles.explicacion}>
+          Dónde está el desafío en su recorrido. No tiene que ver con su
+          prioridad: un desafío urgente puede estar todavía en borrador.
+        </p>
+        <p className={styles.estadoActual}>
+          Estado: <strong>{challengeStatusLabel(challenge.status)}</strong>
+          {challenge.reviewedAt && (
+            <>
+              {' · '}Revisado el{' '}
+              {new Date(challenge.reviewedAt).toLocaleDateString('es-CL')}
+            </>
+          )}
+        </p>
+
+        {/* RF-005: lo que se pidió, arriba y entero, porque es lo que hay que
+            resolver antes de volver a enviarlo. */}
+        {challenge.infoRequest && challenge.status === 'draft' && (
+          <p className={styles.aviso} role="status">
+            <strong className={styles.avisoTitulo}>Se pidieron antecedentes</strong>
+            {challenge.infoRequest}
+          </p>
+        )}
+
+        {/* RF-010: el motivo del cierre no se esconde en el historial. */}
+        {cerrado && challenge.closureReason && (
+          <p className={styles.aviso} role="status">
+            <strong className={styles.avisoTitulo}>
+              Cerrado
+              {challenge.closedAt &&
+                ` el ${new Date(challenge.closedAt).toLocaleDateString('es-CL')}`}
+            </strong>
+            {challenge.closureReason}
+          </p>
+        )}
+
+        {puedeObrar && challenge.status === 'draft' && (
+          <div className={styles.acciones}>
+            <Button
+              variant="secondary"
+              loading={ocupado === 'submit'}
+              onClick={() => ejecutar('submit', () => submitChallenge(id))}
+            >
+              Enviar a revisión de admisibilidad
+            </Button>
+          </div>
+        )}
+
+        {puedeRevisar && challenge.status === 'submitted' && (
+          <>
+            <Textarea
+              id="ch-nota-revision"
+              label="Qué falta, o por qué no es admisible"
+              helpText={`Obligatorio salvo para declararlo admisible. Mínimo ${MINIMO_DE_MOTIVO} caracteres.`}
+              rows={3}
+              value={nota}
+              onChange={(e) => setNota(e.target.value)}
+            />
+            <div className={styles.acciones}>
+              <Button
+                variant="secondary"
+                loading={ocupado === 'admisible'}
+                onClick={() => ejecutar('admisible', () => reviewChallenge(id, 'admisible'))}
+              >
+                Declarar admisible
+              </Button>
+              <Button
+                variant="secondary"
+                loading={ocupado === 'antecedentes'}
+                onClick={() =>
+                  ejecutar('antecedentes', () => reviewChallenge(id, 'antecedentes', nota))
+                }
+              >
+                Pedir antecedentes
+              </Button>
+              <Button
+                variant="secondary"
+                loading={ocupado === 'inadmisible'}
+                onClick={() =>
+                  ejecutar('inadmisible', () => reviewChallenge(id, 'inadmisible', nota))
+                }
+              >
+                Declarar inadmisible
+              </Button>
+            </div>
+          </>
+        )}
+
+        {puedeObrar && challenge.status === 'admissible' && (
+          <div className={styles.acciones}>
+            <Button
+              variant="secondary"
+              loading={ocupado === 'matching'}
+              onClick={() => ejecutar('matching', () => sendChallengeToMatching(id))}
+            >
+              Enviar a matching
+            </Button>
+          </div>
+        )}
+
+        {puedeObrar && challenge.status === 'admissible' && (
+          <p className={styles.explicacion}>
+            Enviarlo a matching lo hace visible para el ecosistema. Hasta
+            entonces sólo lo ve tu organización.
+          </p>
+        )}
+
+        {puedeObrar && (
+          <>
+            <Textarea
+              id="ch-motivo-cierre"
+              label="Motivo del cierre"
+              helpText={`Queda en el historial. Mínimo ${MINIMO_DE_MOTIVO} caracteres.`}
+              rows={2}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+            />
+            <div className={styles.acciones}>
+              <Button
+                variant="tertiary"
+                loading={ocupado === 'close'}
+                onClick={() => ejecutar('close', () => closeChallenge(id, motivo))}
+              >
+                Cerrar desafío
+              </Button>
+            </div>
+          </>
+        )}
+
+        {/*
+          * El aviso mira los DOS permisos. Antes miraba sólo `canAct`, y a un
+          * gestor regional —que sí revisa— le decía que hacer avanzar el
+          * desafío era de otros, con los botones de revisión escondidos.
+          */}
+        {!canAct && !canReview && !cerrado && (
+          <p className={styles.explicacion}>
+            Puedes consultar este desafío. Hacerlo avanzar corresponde a quien
+            registra o estructura en esta organización.
+          </p>
+        )}
+
+        {/*
+          * Y el caso al revés: puede revisar pero no operar el resto del ciclo.
+          * Sin esto la pantalla se quedaba muda para quien más tiene que hacer.
+          */}
+        {!canAct && canReview && !cerrado && challenge.status !== 'submitted' && (
+          <p className={styles.explicacion}>
+            Te toca revisar la admisibilidad, y este desafío no está esperando
+            revisión ahora mismo.
+          </p>
+        )}
+
+        {error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+
+      {/* -------------------------------------------------------------- RF-007 */}
+      <section className={styles.bloque} aria-labelledby="prioridad-titulo">
+        <h3 id="prioridad-titulo" className={styles.encabezado}>
+          Prioridad
+        </h3>
+        <p className={styles.explicacion}>
+          Cuánto corre. Es independiente de la admisibilidad: se puede priorizar
+          un desafío que todavía no se ha revisado, y uno admisible puede quedar
+          sin priorizar.
+        </p>
+        <Select
+          id="ch-priority"
+          label="Prioridad"
+          value={challenge.priority ?? ''}
+          // Sólo el cierre lo apaga, y no la admisibilidad: ver la cabecera.
+          disabled={!puedeObrar || ocupado === 'priority'}
+          options={[
+            { value: '', label: 'Sin priorizar' },
+            ...CHALLENGE_PRIORITIES.map((p) => ({
+              value: p,
+              label: challengePriorityLabel(p),
+            })),
+          ]}
+          onChange={(e) => {
+            const valor = e.target.value === '' ? null : (e.target.value as ChallengePriority);
+            void ejecutar('priority', () => setChallengePriority(id, valor));
+          }}
+        />
+      </section>
+
+      {/* -------------------------------------------------------------- RF-006 */}
+      <section className={styles.bloque} aria-labelledby="taxonomia-titulo">
+        <h3 id="taxonomia-titulo" className={styles.encabezado}>
+          Clasificación
+        </h3>
+        <p className={styles.explicacion}>
+          Con el mismo vocabulario que clasifica las capacidades, para que el
+          problema y quien sabe resolverlo se puedan comparar. Clasificar no
+          cambia el estado ni la prioridad.
+        </p>
+
+        {etiquetas.length === 0 ? (
+          <p className={styles.vacio}>Todavía sin clasificar.</p>
+        ) : (
+          <ul className={styles.etiquetas}>
+            {etiquetas.map((e) => (
+              <li key={e.taxonomyId} className={styles.etiqueta}>
+                <span>
+                  {e.label} <span className={styles.codigo}>{e.code}</span>
+                </span>
+                {puedeObrar && (
+                  <Button
+                    variant="tertiary"
+                    size="compact"
+                    loading={ocupado === `quitar-${e.taxonomyId}`}
+                    onClick={() =>
+                      ejecutar(`quitar-${e.taxonomyId}`, async () => {
+                        await removeChallengeTaxonomy(id, e.taxonomyId);
+                        return challenge;
+                      })
+                    }
+                  >
+                    Quitar
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {puedeObrar && (
+          <div className={styles.alta}>
+            <div className={styles.altaCampo}>
+              <Select
+                id="ch-taxonomy"
+                label="Añadir categoría"
+                value={nodoElegido}
+                placeholder={
+                  opcionesDeCatalogo.length === 0
+                    ? 'No queda ninguna por añadir'
+                    : 'Elige una categoría'
+                }
+                options={opcionesDeCatalogo}
+                onChange={(e) => setNodoElegido(e.target.value)}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              disabled={!nodoElegido}
+              loading={ocupado === 'clasificar'}
+              onClick={() =>
+                ejecutar('clasificar', async () => {
+                  await addChallengeTaxonomy(id, nodoElegido);
+                  setNodoElegido('');
+                  return challenge;
+                })
+              }
+            >
+              Añadir
+            </Button>
+          </div>
+        )}
+      </section>
+
+      {/* -------------------------------------------- RF-010, la mitad «historial» */}
+      <section className={styles.bloque} aria-labelledby="historial-titulo">
+        <h3 id="historial-titulo" className={styles.encabezado}>
+          Historial
+        </h3>
+        {eventos === null ? (
+          <p className={styles.vacio} role="status" data-testid="historial-sin-leer">
+            No se pudo leer el historial. Vuelve a cargar la página para
+            intentarlo de nuevo.
+          </p>
+        ) : eventos.length === 0 ? (
+          <p className={styles.vacio}>Aún no hay eventos de negocio en este desafío.</p>
+        ) : (
+          <ul className={styles.linea}>
+            {eventos.map((evento, i) => {
+              const detalle = detalleLegible(evento);
+              return (
+                <li key={`${evento.occurredAt}-${i}`} className={styles.evento}>
+                  <span className={styles.eventoNombre}>
+                    {auditEventLabel(evento.eventType)}
+                  </span>
+                  <span className={styles.eventoFecha}>
+                    {new Date(evento.occurredAt).toLocaleString('es-CL')}
+                  </span>
+                  {detalle && <span className={styles.eventoDetalle}>{detalle}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

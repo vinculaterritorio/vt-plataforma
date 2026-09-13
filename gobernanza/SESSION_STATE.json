@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-04 (VS-01 tests 227/227 pasan; Vercel main ▶️)",
-  "modulo_en_curso": "",
-  "fase_actual": "VS-01 entregado; Vercel activo",
-  "estado_fase": "en_deployment",
-  "prompt_rector": "gobernanza/PROMPT_NUBLE.md (en serio, L-068) + gobernanza/PROMPT_ARRANQUE.md (L-012) + gobernanza/PROMPT_CONCILIO.md",
+  "actualizado": "2026-09-11",
+  "modulo_en_curso": null,
+  "fase_actual": "Validación S-006: Gemini funcional en local (200, 4 sugerencias, audit gemini-3.6-flash); prod sin prueba autenticada",
+  "estado_fase": "BD prod: 0052 + 2 otorgamientos pendientes + retiro de triggers legados; respaldos restaurables. API Railway = main@817d60f (deploy 776e6aed SUCCESS). Portada pública reescrita en worktree F:/Code/VT-landing (rama ui/landing-dod, sin commit): axe 0 infracciones claro/oscuro/390, teclado OK, 44 px a 390.",
+  "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "G-GD-1b",
+    "id": "G-H010",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/gates/G-GD-1B.md (L-057)"
+    "acta": "gobernanza/gates/G-H010.md (L-089)"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -25,35 +25,50 @@
     "G-T-01: APPROVE_WITH_FINDINGS (L-053, sesión única real)",
     "G-T-02: APPROVE_WITH_FINDINGS (L-054, contratos + roles catálogo)",
     "G-T-03: APPROVE_WITH_FINDINGS (L-056, Postgres 18.1 :55432 + RLS runtime)",
-    "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)"
+    "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)",
+    "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
+    "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "vercel_main_deployed_2026-09-04",
+  "deployment_status": "WEB: Vercel vt-5419/web Production = main@73af12e. API: Railway vinculaterritorio-api = main@73af12e (railway up desde worktree limpio, deploy 41ad60fe-8759-4f58-b11c-e6e1d35d99db, /health {estado:ok}). BD: Postgres Railway 66 tablas, 47 recibos. Respaldo previo: F:\\Code\\VT-backups\\vt-prod-20260911T113047-premigracion.dump.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "dev",
+  "rama": "fix/memberships-sin-rol (local, con cambios sin commitear de otra sesión); remoto main=73af12e",
   "hogar_repo": "F:\\Code\\VT",
-  "postgres_local": "F:\\tools\\pgsql :55432 vt_dev (DEPLOY_LOCAL.md)",
+  "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Esquema local en línea de dev (11 migraciones), no en la de diseno (46).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "HTTP vitest 401 VT_AUTH_REQUIRED: registerFixture no inyecta sesión en esta corrida",
-    "E2E-F1: no hay MCP de navegador; Google no se clicó",
-    "axe del modal contexto y del stepper no ejecutado",
-    "PATCH desafío sin audit_event",
-    "P-05: visibilidad Secretaría Técnica / X-01",
-    "P-26: GORE/CORFO/SERCOTEC (alta manual; no seed)",
-    "P-27: proveedor/tier Gemini para datos reales",
-    "R1b-F1: universidad no ve needs de empresa (RLS; no se inventa sharing)",
-    "C-17: snapshot operacional PROPUESTA; no es M10"
+    "S-006: prod con la misma config y código que el 200 local, pero sin POST autenticado (falta vt_sid.txt, #67)",
+    "S-006: Railway conserva VT_AI_PROVIDER (no se lee); PR #74 (gemini-3.6-flash como default de código) sigue OPEN",
+    "Entorno local: vt_dev en esquema viejo (12 tablas) bajo vt_api con código de main — no sirve para pruebas autenticadas",
+    "Súper admins: 1 de 3 activo (cuenta del dueño); 2 pendientes hasta su primer login con Google (correo verificado)",
+    "Smoke autenticado pendiente: sin VT_SID (archivo fuera del repo, nunca en chat)",
+    "Tablero GitHub Projects #1 sin sincronizar: falta scope project (gh auth refresh -h github.com -s project)",
+    "Portada / lista en rama ui/landing-dod (worktree F:/Code/VT-landing), pendiente de commit/PR",
+    "L-112: db/migrate.sh (5e864c9) no existe en main; los recibos de prod se escribieron con su misma lógica — falta ejecutor de migraciones versionado",
+    "L-112: Railway API no sigue git; próximo deploy = railway up desde checkout limpio de main",
+    "L-111: conteos L-109 aceptados (30 OK / 105 404); replace en set Burp; link dashboard corregido a /organizations/{id}",
+    "L-111: NO confirmar pérdida GET/DELETE /admin/organizations/{x} (ausentes en 5e864c9 y main)",
+    "L-110: set Burp + MCP burp; sesión de prueba no versionar en repo",
+    "P0: redeploy API Railway tras reconciliación BD 86fa2e1 (web no requiere redeploy)",
+    "Deuda: OpenAPI 40 ops vs ~198 rutas Nest (158 sin contrato) — post-redeploy",
+    "#20 C-04 = P-11 (no cerrar)",
+    "#25 H-04 privilegios migrador PG",
+    "#26 H-05 PII/CORS/small-N",
+    "#27 H-06 artefactos y docs de estado",
+    "MCP: claude-design 403; burp requiere Burp+extensión :9876; 21st rotar key",
+    "Project board: falta scope gh auth -s project"
   ],
   "bloqueos": [
     "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",
     "P-11/P-12: plan GitHub + CI",
     "P-20: ratificación Lucide",
-    "P-25 residual: host PostgreSQL productivo y vt-api en Vercel",
+    "P-25 residual: host PostgreSQL productivo",
     "P-05: visibilidad Secretaría Técnica / X-01",
     "P-26: GORE/CORFO/SERCOTEC como org",
     "P-27: Gemini pago / Vertex para datos reales",
+    "P-03: firma de métricas M-03..M-08",
+    "P-16: umbrales small-N",
     "H-2: rotar secret Google en Cloud Console"
   ],
   "decisiones_humanas_pendientes": [
@@ -64,7 +79,7 @@
     "evidencia_o_silencio": true,
     "cero_dato_sintetico": true,
     "ids_vt_inmutables": true,
-    "hogar_unico_adr": "vinculaterritorio-repo/docs/adr/",
-    "base_final_codigo": "vinculaterritorio-repo/"
+    "hogar_unico_adr": "docs/adr/",
+    "base_final_codigo": "la raíz del repositorio (desde 08-09-2026)"
   }
 }

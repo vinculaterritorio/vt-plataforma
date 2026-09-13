@@ -13,8 +13,15 @@
       "args": ["-y", "@playwright/mcp@latest"]
     },
     "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github@latest"],
+      "env": {
+        "GITHUB_TOKEN": "${GITHUB_TOKEN_CLASIC}"
+      }
+    },
+    "burp": {
       "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/"
+      "url": "http://127.0.0.1:9876/sse"
     }
   }
 }

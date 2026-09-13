@@ -1,0 +1,571 @@
+/**
+ * Mantenedor de membresías — R-2. Org = contexto activo (ADR-026).
+ * WCAG AA · modal para otorgar · validaciones cliente · tabla responsive
+ *
+ * Se descarta la version del remoto (origin/main), que reemplazaba esta pantalla
+ * por un redirect a '/' alegando que @vt/ui ya no exporta Dialog. Es falso en su
+ * propio arbol: `git show origin/main:packages/ui/src/index.ts` sigue exportando
+ * Dialog y sus cinco piezas en las lineas 37-42. Y hay pruebas de navegador que
+ * dependen de esta pantalla: dialogo.spec.ts, m01-sustitucion.spec.ts,
+ * context-switch.spec.ts, accesibilidad.spec.ts y pantallas.spec.ts.
+ */
+
+'use client';
+
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { ListaCortada } from '@/components/ListaCortada';
+import {
+  Button,
+  Input,
+  Select,
+  Dialog,
+  DialogClose,
+  DialogHeader,
+  DialogTitle,
+  DialogContent,
+  DialogFooter,
+} from '@vt/ui';
+import { useSession } from '@/contexts/SessionContext';
+import { getRoleLabel } from '@/services/roles';
+import { workingOrganization } from '@/services/session';
+import {
+  changeMembershipRole,
+  createMembership,
+  listMemberships,
+  reactivateMembership,
+  revokeMembership,
+  searchPersons, TOPE_DE_PERSONAS,
+  type AdminMembership,
+  type PersonOption,
+} from '@/services/memberships';
+import { membershipStatusLabel } from '@/services/labels';
+import { SubstituteMembership } from '@/components/SubstituteMembership';
+import styles from './page.module.css';
+import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
+
+/** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
+const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
+
+const ROLE_OPTIONS = [
+  { value: 'gestor_institucional', label: getRoleLabel('gestor_institucional') },
+  { value: 'gestor_regional', label: getRoleLabel('gestor_regional') },
+  { value: 'representante_empresarial', label: getRoleLabel('representante_empresarial') },
+];
+
+const MIN_SEARCH_LENGTH = 2;
+
+export default function MembershipsPage() {
+  const { session, loading: sessionLoading } = useSession();
+  const org = workingOrganization(session);
+  const role = org?.role;
+  const orgName = org?.organizationName ?? 'tu organización';
+  // Misma compuerta que el guard (`membership.manage` exige gestor en el contexto
+  // activo; act-as de plataforma sin rol responde 403 VT_CONTEXT_INVALID): sin
+  // ella se pedía /admin/memberships para enseñar un aviso, y el 403 quedaba en
+  // la consola como «Failed to load resource».
+  const allowed =
+    Boolean(org) && (ROLES_QUE_ADMINISTRAN as readonly string[]).includes(role ?? '');
+
+  // Estado de tabla
+  const [rows, setRows] = useState<AdminMembership[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Estado de búsqueda y modal
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<PersonOption[]>([]);
+  /** Cuántas casan en total. `null` es «no lo sé», y no es cero. */
+  const [totalPersonas, setTotalPersonas] = useState<number | null>(null);
+  const [picked, setPicked] = useState<PersonOption | null>(null);
+  const [newRole, setNewRole] = useState('representante_empresarial');
+  const [saving, setSaving] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  /** La membresía que se está sustituyendo, si hay alguna. VT-M01-RF-009. */
+  const [sustituyendo, setSustituyendo] = useState<AdminMembership | null>(null);
+
+  // Validación
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const titleId = 'grant-membership-title';
+  const descriptionId = 'grant-membership-description';
+
+  const reload = useCallback(async () => {
+    setRows(await listMemberships());
+  }, []);
+
+  useEffect(() => {
+    if (!allowed) {
+      setLoading(false);
+      return;
+    }
+    (async () => {
+      try {
+        setLoading(true);
+        await reload();
+        setError(null);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudieron cargar las membresías.',
+        );
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [allowed, reload]);
+
+  async function onSearch(e: FormEvent) {
+    e.preventDefault();
+    setSearchError(null);
+    const trimmed = q.trim();
+
+    if (trimmed.length < MIN_SEARCH_LENGTH) {
+      setSearchError(`Escribe al menos ${MIN_SEARCH_LENGTH} caracteres.`);
+      setHits([]);
+      return;
+    }
+
+    try {
+      const { personas, total } = await searchPersons(trimmed);
+      setHits(personas);
+      setTotalPersonas(total);
+      if (personas.length === 0) {
+        setSearchError('No se encontraron personas.');
+      }
+    } catch (err) {
+      setSearchError(
+        err instanceof Error ? err.message : 'No se pudo buscar personas.',
+      );
+      setHits([]);
+    }
+  }
+
+  async function onGrant(e: FormEvent) {
+    e.preventDefault();
+
+    // Validaciones
+    if (!picked) {
+      setError('Busca y elige a la persona antes de otorgar la membresía.');
+      return;
+    }
+
+    if (!newRole) {
+      setError('Selecciona un rol para otorgar.');
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+
+    try {
+      await createMembership(picked.vtIdentityId, newRole);
+      await reload();
+
+      setNotice(
+        `Membresía de ${getRoleLabel(newRole)} otorgada a ${picked.fullName} en ${orgName}. La persona debe elegir ese contexto; no se publican datos.`,
+      );
+
+      // Limpiar modal
+      setPicked(null);
+      setHits([]);
+      setQ('');
+      setNewRole('representante_empresarial');
+      setSearchError(null);
+      setModalOpen(false);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo otorgar la membresía.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openModal() {
+    setModalOpen(true);
+    setError(null);
+    setSearchError(null);
+    setPicked(null);
+    setHits([]);
+    setQ('');
+  }
+
+  function closeModal() {
+    setModalOpen(false);
+    setError(null);
+    setSearchError(null);
+    setPicked(null);
+    setHits([]);
+    setQ('');
+  }
+
+  async function onRevoke(id: string) {
+    setError(null);
+    setNotice(null);
+    try {
+      await revokeMembership(id);
+      await reload();
+      setNotice('Membresía revocada. La persona pierde este contexto.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo revocar.');
+    }
+  }
+
+  async function alSustituir(mensaje: string) {
+    setSustituyendo(null);
+    setError(null);
+    await reload();
+    setNotice(mensaje);
+  }
+
+  async function onChangeRole(id: string, nextRole: string) {
+    setError(null);
+    setNotice(null);
+    try {
+      await changeMembershipRole(id, nextRole);
+      await reload();
+      setNotice('Rol actualizado. El catálogo sigue siendo de tres roles; no se inventan GORE ni CORFO.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar el rol.');
+    }
+  }
+
+  async function onReactivate(id: string) {
+    setError(null);
+    setNotice(null);
+    try {
+      await reactivateMembership(id);
+      await reload();
+      setNotice('Membresía reactivada. La persona puede volver a elegir este contexto.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo reactivar.');
+    }
+  }
+
+  if (sessionLoading) {
+    return <div className={styles.loading}>Cargando…</div>;
+  }
+
+  if (!org) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <h1 className={styles.title}>Membresías</h1>
+          <p className={styles.caption}>
+            Elige un contexto para administrar las membresías de esa organización.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!allowed) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <h1 className={styles.title}>Membresías</h1>
+          <p className={styles.caption}>
+            {role
+              ? `Tu rol en ${orgName} es ${getRoleLabel(role)}, y no permite administrar membresías.`
+              : `Estás en ${orgName} como administración de la plataforma, sin un rol en esa organización. Administrar membresías es de gestor institucional o gestor regional: elige un contexto con uno de esos roles.`}
+          </p>
+          {/*
+           * Aquí decía «Pídeselo a un gestor de {orgName}», y con la sesión de
+           * prueba del 09-09-2026 eso era literalmente mandar a la persona a
+           * pedirse permiso a sí misma: María es gestora institucional de esa
+           * misma universidad, en otra de sus membresías. El aviso averigua si
+           * alguno de sus contextos sirve y, si no, entonces sí dice que no hay
+           * salida — que es cuando esa frase es verdad.
+           */}
+          <OtroContextoLoPermite
+            rolesQuePermiten={ROLES_QUE_ADMINISTRAN}
+            accion="administrar membresías"
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <p className={styles.breadcrumb}>{`${orgName} · Membresías`}</p>
+        <h1 className={styles.title}>Membresías</h1>
+        <p className={styles.caption}>
+          Solo de {orgName}. No puedes otorgarte ni revocarte a ti mismo. GORE,
+          CORFO y SERCOTEC no se dan de alta aquí (P-26).
+        </p>
+      </div>
+
+      {error && (
+        <div className={styles.error} role="alert" aria-live="assertive">
+          {error}
+        </div>
+      )}
+
+      {notice && (
+        <div className={styles.notice} role="status" aria-live="polite">
+          {notice}
+        </div>
+      )}
+
+      <Button
+        variant="primary"
+        onClick={openModal}
+        aria-label="Abrir diálogo para otorgar membresía"
+      >
+        Otorgar membresía
+      </Button>
+
+      {/* Modal para otorgar membresía */}
+      <Dialog
+        ref={dialogRef}
+        open={modalOpen}
+        onClose={closeModal}
+        titleId={titleId}
+        descriptionId={descriptionId}
+        size="tall"
+      >
+        <DialogHeader>
+          <DialogTitle id={titleId}>Otorgar membresía en {orgName}</DialogTitle>
+          <DialogClose onClick={closeModal} />
+        </DialogHeader>
+
+        <DialogContent>
+          <div className={styles.dialogContent}>
+            {/*
+              El diálogo declara `aria-describedby={descriptionId}`. Hasta el
+              06-09-2026 ningún elemento llevaba ese id: el atributo estaba
+              puesto, se veía correcto en el código y un lector de pantalla
+              anunciaba el diálogo sin descripción. axe no lo detecta; lo caza
+              `e2e/dialogo.spec.ts` resolviendo el id contra el documento.
+            */}
+            <p id={descriptionId} className={styles.dialogDescription}>
+              Busca a la persona, elige su rol y confirma. Con la membresía podrá
+              elegir {orgName} como contexto de trabajo y verá lo que ese rol permita.
+            </p>
+            {/* Búsqueda */}
+            <div className={styles.formGroup}>
+              <label htmlFor="person-q" className={styles.label}>
+                Buscar persona
+              </label>
+              <form onSubmit={onSearch} style={{ display: 'flex', gap: 'var(--vt-space-md)' }}>
+                <Input
+                  id="person-q"
+                  placeholder={`Mínimo ${MIN_SEARCH_LENGTH} caracteres del nombre`}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  aria-label="Buscar persona por nombre"
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={q.trim().length === 0}
+                >
+                  Buscar
+                </Button>
+              </form>
+              {searchError && (
+                <div className={styles.errorMessage} role="alert">
+                  {searchError}
+                </div>
+              )}
+              <p className={styles.helpText}>
+                Escribe el nombre completo o parte de él para encontrar la persona.
+              </p>
+            </div>
+
+            {/* Resultados de búsqueda */}
+            {hits.length > 0 && (
+              <div className={styles.formGroup}>
+                <label htmlFor="results">Selecciona una persona:</label>
+                <ul
+                  className={styles.searchResults}
+                  id="results"
+                  role="listbox"
+                  aria-label="Resultados de búsqueda"
+                >
+                  {hits.map((p) => (
+                    <li key={p.vtIdentityId} className={styles.searchResultsItem}>
+                      <button
+                        type="button"
+                        className={styles.searchResultsButton}
+                        onClick={() => setPicked(p)}
+                        aria-pressed={picked?.vtIdentityId === p.vtIdentityId}
+                        role="option"
+                        aria-selected={picked?.vtIdentityId === p.vtIdentityId}
+                      >
+                        {p.fullName}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <ListaCortada
+                  mostradas={hits.length}
+                  total={totalPersonas}
+                  tope={TOPE_DE_PERSONAS}
+                  sugerencia="Escribe más letras del nombre para acotar."
+                />
+              </div>
+            )}
+
+            {/* Selección de rol */}
+            {picked && (
+              <div className={styles.formGroup}>
+                <Select
+                  id="grant-role"
+                  label="Rol a otorgar"
+                  value={newRole}
+                  options={ROLE_OPTIONS}
+                  onChange={(e) => setNewRole(e.target.value)}
+                  aria-label="Selecciona el rol"
+                  aria-describedby="role-help"
+                />
+                <p id="role-help" className={styles.helpText}>
+                  Solo tres roles disponibles. Los permisos se recalculan al cambiar de contexto.
+                </p>
+              </div>
+            )}
+
+            {picked && (
+              <div
+                style={{
+                  padding: 'var(--vt-space-md)',
+                  background: 'var(--vt-sem-int-subtle-hover)',
+                  borderRadius: 'var(--vt-radius-sm)',
+                  fontSize: '14px',
+                  color: 'var(--vt-sem-text-secondary)',
+                }}
+              >
+                Persona seleccionada: <strong>{picked.fullName}</strong>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+
+        <DialogFooter className={styles.dialogFooter}>
+          <Button variant="tertiary" onClick={closeModal}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            type="submit"
+            onClick={onGrant}
+            loading={saving}
+            disabled={!picked || saving}
+            aria-label={
+              picked ? `Otorgar rol de ${getRoleLabel(newRole)} a ${picked.fullName}` : 'Selecciona una persona'
+            }
+          >
+            {saving ? 'Otorgando…' : 'Otorgar membresía'}
+          </Button>
+        </DialogFooter>
+      </Dialog>
+
+      {/* Tabla de membresías */}
+      <div className={styles.tableContainer}>
+        <h2 style={{ marginBottom: 'var(--vt-space-md)', fontSize: '18px', fontWeight: '600' }}>
+          Membresías activas
+        </h2>
+
+        {loading ? (
+          <div className={styles.loading}>Cargando membresías…</div>
+        ) : rows.length === 0 ? (
+          <div className={styles.empty}>
+            <p>No hay membresías en {orgName} aún.</p>
+            <p style={{ marginTop: 'var(--vt-space-md)' }}>
+              <Button variant="secondary" onClick={openModal}>
+                Otorgar la primera
+              </Button>
+            </p>
+          </div>
+        ) : (
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Persona</th>
+                <th scope="col">Rol</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((m) => (
+                <tr key={m.membershipId}>
+                  <td data-label="Persona" className={styles.personName}>
+                    {m.fullName}
+                  </td>
+                  <td data-label="Rol">
+                    <Select
+                      id={`role-${m.membershipId}`}
+                      label="Rol"
+                      size="compact"
+                      value={m.role}
+                      options={ROLE_OPTIONS}
+                      onChange={(e) => onChangeRole(m.membershipId, e.target.value)}
+                      aria-label={`Cambiar rol de ${m.fullName}`}
+                    />
+                  </td>
+                  <td data-label="Estado" className={styles.status}>
+                    {membershipStatusLabel(m.status)}
+                  </td>
+                  <td data-label="Acciones" className={styles.actions}>
+                    {m.status === 'revoked' ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="compact"
+                        onClick={() => onReactivate(m.membershipId)}
+                        aria-label={`Reactivar membresía de ${m.fullName}`}
+                      >
+                        Reactivar
+                      </Button>
+                    ) : (
+                      <>
+                        {/*
+                          Sustituir va ANTES que revocar, y no es cosmético: si
+                          hay a quien pasarle el puesto, dejarlo vacío casi nunca
+                          es lo que se quiere. VT-M01-RF-009.
+                        */}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="compact"
+                          onClick={() => setSustituyendo(m)}
+                          aria-label={`Sustituir a ${m.fullName}`}
+                        >
+                          Sustituir
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="compact"
+                          onClick={() => onRevoke(m.membershipId)}
+                          aria-label={`Revocar membresía de ${m.fullName}`}
+                        >
+                          Revocar
+                        </Button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {sustituyendo && (
+        <SubstituteMembership
+          membership={sustituyendo}
+          onDone={alSustituir}
+          onCancel={() => setSustituyendo(null)}
+        />
+      )}
+    </div>
+  );
+}

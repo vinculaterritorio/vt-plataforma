@@ -1,0 +1,141 @@
+/**
+ * Lo que se prueba aquí es lo que distingue a esta pantalla de las demás: es la
+ * única que mezcla filas propias y ajenas, y la única que recibe un campo en
+ * `null` por un motivo de privacidad y no por falta de dato.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { CapabilitiesSearch } from "./CapabilitiesSearch";
+import { searchCapabilities, listTaxonomy } from "@/services/capabilities";
+
+vi.mock("@/services/capabilities", () => ({
+  searchCapabilities: vi.fn(),
+  listTaxonomy: vi.fn(),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
+const buscar = vi.mocked(searchCapabilities);
+const taxonomia = vi.mocked(listTaxonomy);
+
+const cap = (over: Record<string, unknown> = {}) => ({
+  id: "c-1",
+  organizationId: "org-A",
+  organizationName: "Universidad Adventista de Chile",
+  subjectType: "organizacion",
+  subjectUnit: null,
+  personName: null,
+  title: "Laboratorio de agroindustria",
+  description: null,
+  taxonomyId: null,
+  taxonomyLabel: null,
+  validationStatus: "declarada",
+  visibility: "institucional",
+  availability: null,
+  ownedByMe: true,
+  createdAt: "2026-09-05T00:00:00.000Z",
+  ...over,
+});
+
+beforeEach(() => {
+  buscar.mockReset();
+  taxonomia.mockReset();
+  taxonomia.mockResolvedValue([]);
+});
+
+describe("CapabilitiesSearch", () => {
+  it("distingue a simple vista lo propio de lo de otra institución", async () => {
+    // Sin la marca, alguien intenta validar una capacidad ajena y recibe un 404
+    // sin entender por qué. La organización se nombra SIEMPRE, incluida la
+    // propia: en una lista mezclada, la ausencia de dato no es una señal.
+    buscar.mockResolvedValue({ capacidades: [
+      cap() as never,
+      cap({
+        id: "c-2",
+        organizationName: "Agrícola Las Vegas Ltda.",
+        title: "Packing con cadena de frío",
+        ownedByMe: false,
+      }) as never,
+    ], total: 1 });
+    render(<CapabilitiesSearch />);
+
+    const propia = await screen.findByTestId("cap-c-1");
+    const ajena = screen.getByTestId("cap-c-2");
+    expect(within(propia).getByText(/Universidad Adventista/)).toBeDefined();
+    expect(within(ajena).getByText(/Agrícola Las Vegas/)).toBeDefined();
+    expect(within(propia).queryByText(/De otra institución/i)).toBeNull();
+    expect(within(ajena).getByText(/De otra institución/i)).toBeDefined();
+  });
+
+  it("no muestra un hueco donde iría el nombre de una persona ajena (RF-006)", async () => {
+    // `personName: null` en una fila ajena NO es un dato que falte: es el
+    // recorte de privacidad. Pintar «—» o «sin nombre» invitaría a alguien a
+    // «arreglarlo».
+    buscar.mockResolvedValue({ capacidades: [
+      cap({
+        id: "c-3",
+        subjectType: "persona",
+        personName: null,
+        ownedByMe: false,
+        organizationName: "Agrícola Las Vegas Ltda.",
+      }) as never,
+    ], total: 1 });
+    render(<CapabilitiesSearch />);
+
+    const fila = await screen.findByTestId("cap-c-3");
+    expect(within(fila).queryByText("—")).toBeNull();
+    expect(within(fila).getByText(/Persona de Agrícola Las Vegas/i)).toBeDefined();
+  });
+
+  it("y sí lo muestra cuando la persona es de la propia organización", async () => {
+    // El lado que debe pasar. Sin él, lo anterior se cumpliría no mostrando
+    // nunca un nombre.
+    buscar.mockResolvedValue({ capacidades: [
+      cap({ id: "c-4", subjectType: "persona", personName: "María Fuentes" }) as never,
+    ], total: 1 });
+    render(<CapabilitiesSearch />);
+    const fila = await screen.findByTestId("cap-c-4");
+    expect(within(fila).getByText(/María Fuentes/)).toBeDefined();
+  });
+
+  it("«sólo las mías» se lo pide al API, no filtra lo ya recibido", async () => {
+    buscar.mockResolvedValue({ capacidades: [cap() as never], total: 1 });
+    render(<CapabilitiesSearch />);
+    await screen.findByTestId("cap-c-1");
+
+    fireEvent.click(screen.getByLabelText(/Sólo las de mi organización/i));
+    await waitFor(() =>
+      expect(buscar).toHaveBeenLastCalledWith(
+        expect.objectContaining({ onlyMine: true }),
+      ),
+    );
+  });
+
+  it("sin resultados con filtro dice otra cosa que sin ninguno", async () => {
+    buscar.mockResolvedValue({ capacidades: [], total: 0 });
+    render(<CapabilitiesSearch />);
+    await waitFor(() => expect(screen.getByText(/Todavía no hay capacidades/)).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText(/Buscar/i), { target: { value: "frío" } });
+    await waitFor(() => expect(screen.getByText(/con esa búsqueda/i)).toBeDefined());
+  });
+
+  it("cuando el API falla lo dice, y no finge una lista vacía", async () => {
+    buscar.mockImplementation(() => Promise.reject(new Error("No se pudo consultar.")));
+    render(<CapabilitiesSearch />);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain("No se pudo consultar.");
+    expect(screen.queryByText(/Todavía no hay capacidades/)).toBeNull();
+  });
+
+  it("el estado de validación se traduce, no se muestra el id del wire", async () => {
+    buscar.mockResolvedValue({ capacidades: [cap({ validationStatus: "en_revision" }) as never], total: 1 });
+    render(<CapabilitiesSearch />);
+    const fila = await screen.findByTestId("cap-c-1");
+    expect(within(fila).getByText("En revisión")).toBeDefined();
+    expect(within(fila).queryByText("en_revision")).toBeNull();
+  });
+});

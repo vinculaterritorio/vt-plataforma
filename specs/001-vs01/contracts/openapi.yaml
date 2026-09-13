@@ -54,8 +54,47 @@ paths:
     get:
       tags: [session]
       summary: Inicia el flujo OAuth2 PKCE (S-001) — redirige al proveedor OIDC
+      parameters:
+        # Restaurado el 07-09-2026: el merge borró este parámetro y su regla, y
+        # la aplicación sí lo acepta. Un contrato que calla un parámetro que se
+        # acepta es peor que no tenerlo: quien lo lea creerá que mandarlo no
+        # hace nada.
+        - name: redirect_to
+          in: query
+          required: false
+          schema: {type: string}
+          description: >-
+            A dónde volver después de entrar. Sólo se acepta una ruta que empiece
+            por "/"; cualquier otra cosa —incluida una URL absoluta a otro
+            dominio— se ignora y se usa el destino por defecto. Es lo que impide
+            que un enlace de acceso preparado por un tercero acabe llevando fuera.
       responses:
         "302": {description: Redirect al endpoint /authorize del proveedor OIDC}
+  /auth/login/google:
+    get:
+      tags: [session]
+      summary: Inicia el acceso directamente con Google
+      description: >
+        Igual que /auth/login pero con connection=google-oauth2, de modo que la persona
+        ve la pantalla de Google y no la de seleccion de metodo. La conexion no se acepta
+        por query: hay una ruta por mecanismo.
+        RESTAURADA en el merge del 07-09-2026. La rama remota la borro del contrato sin
+        CR-VT y esta congelada desde el 15-08. Hoy no la sirve nadie: el AuthController
+        registrado es modules/auth/auth.controller.ts, que no la declara, y el de
+        apps/api/src/auth/auth.controller.ts si la tiene pero no esta en app.module.ts.
+        Por eso figura en ROTURAS_CONOCIDAS (apps/api/src/contrato-openapi.test.ts:146),
+        que se pone rojo el dia que alguien la sirva, y entonces se retira la excepcion.
+        El /auth/status que si esta registrado anuncia /api/v1/auth/login a secas
+        (modules/auth/auth.controller.ts:85); el que anuncia esta ruta es el controlador
+        muerto, apps/api/src/auth/auth.controller.ts:78. Servirla es reconectar los dos.
+      parameters:
+        - name: redirect_to
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        "302": {description: Redireccion a Google a traves del tenant}
+        "503": {$ref: "#/components/responses/AuthUnavailable"}
   /auth/callback:
     get:
       tags: [session]
@@ -72,9 +111,28 @@ paths:
   /auth/logout:
     get:
       tags: [session]
-      summary: Destruye la sesión server-side y borra la cookie vt_sid
+      summary: Destruye la sesión server-side y borra la cookie vt_sid (navegación directa)
       responses:
         "302": {description: Redirect a la web app}
+    post:
+      tags: [session]
+      # Restaurado el 07-09-2026. El merge dejó sólo el GET, y el que usa el
+      # producto es el POST: apps/web/src/services/session.ts llama
+      # `apiClient.post<{ logoutUrl: string }>('/auth/logout')` y navega con lo
+      # que recibe. Sin este bloque el contrato no declaraba ni el método ni el
+      # cuerpo que el cliente consume, y no lo cazaba nada: la comprobación de
+      # `contrato-openapi.test.ts` compara RUTAS, no métodos.
+      summary: Destruye la sesión y devuelve a dónde ir (lo que usa la interfaz)
+      responses:
+        "200":
+          description: Sesión destruida; la cookie vt_sid viene borrada en Set-Cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logoutUrl]
+                properties:
+                  logoutUrl: {type: string, description: "Destino al que la interfaz debe navegar"}
   /auth/status:
     get:
       tags: [session]
@@ -429,6 +487,9 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
 components:
   responses:
+    AuthUnavailable:
+      description: El acceso no esta habilitado en este entorno — VT_AUTH_UNAVAILABLE
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Unauthorized:
       description: Sin sesión — VT_AUTH_REQUIRED
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -446,28 +507,46 @@ components:
           properties:
             code:
               type: string
-              description: Estable, no depende del texto (B3 §31)
-              enum: [VT_AUTH_REQUIRED, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND, VT_SERVICE_UNAVAILABLE]
+              description: "Estable, no depende del texto (B3 §31). UNION de los dos enums del merge del 07-09-2026: el remoto habia recortado los seis VT_AUTH_* (UNAVAILABLE, STATE_INVALID, FAILED, LINK_PENDING, NO_MEMBERSHIP, PROVIDER_ERROR) que el BFF sigue emitiendo, y aportaba VT_SERVICE_UNAVAILABLE, que no estaba. Quitar un codigo de aqui es romper el contrato para el cliente que ya lo recibe."
+              enum: [VT_AUTH_REQUIRED, VT_AUTH_UNAVAILABLE, VT_AUTH_STATE_INVALID, VT_AUTH_FAILED, VT_AUTH_LINK_PENDING, VT_AUTH_NO_MEMBERSHIP, VT_AUTH_PROVIDER_ERROR, VT_AUTH_FORBIDDEN, VT_TENANT_ACCESS_DENIED, VT_CONTEXT_INVALID, VT_NEED_ALREADY_CONVERTED, VT_VALIDATION_FAILED, VT_CONFLICT, VT_AI_PROVIDER_UNAVAILABLE, VT_NOT_FOUND, VT_INTERNAL_ERROR, VT_SERVICE_UNAVAILABLE]
             message: {type: string, description: "Sin stack traces, SQL ni rutas internas (B3 §32)"}
             correlationId: {type: string}
             details: {type: array, items: {type: object}}
     HealthResponse:
       type: object
-      required: [status, database, uptime, version, timestamp]
-      description: Estado de la API para monitoreo (sin autenticación)
+      required: [estado, comprobaciones]
+      description: >-
+        Estado de la API para monitoreo (sin autenticación). Corregido el
+        07-09-2026: el merge trajo un esquema {status, database, uptime, version,
+        timestamp} que la aplicación NUNCA ha servido. Medido contra el proceso
+        vivo, GET /api/v1/health/ready responde
+        {"estado":"ok","comprobaciones":[{"nombre":"base-de-datos","estado":"ok","latenciaMs":24},...]}.
+        Un contrato que describe otra cosa no es documentación optimista: es una
+        alerta que se dispara o se calla por el motivo equivocado.
       properties:
-        status: {type: string, enum: [healthy, degraded, unhealthy]}
-        database: {type: string, enum: [connected, error]}
-        uptime: {type: integer, minimum: 0, description: "Segundos desde el inicio del proceso"}
-        version: {type: string, description: "Versión de la API"}
-        timestamp: {type: string, format: date-time}
-        details: {type: string, description: "Información adicional de diagnóstico (opcional)"}
+        estado:
+          type: string
+          enum: [ok, degradado, caido]
+          description: >-
+            'degradado' es 200 y 'caido' es 503. La IA degradada no impide
+            atender —VT-BPM-003, «si cae la IA se sigue guardando»—; lo que
+            impide atender es no tener base de datos.
+        comprobaciones:
+          type: array
+          items:
+            type: object
+            required: [nombre, estado, latenciaMs]
+            properties:
+              nombre: {type: string, description: "base-de-datos | asistencia-ia"}
+              estado: {type: string, enum: [ok, degradado, caido]}
+              latenciaMs: {type: integer, minimum: 0}
     Session:
       type: object
-      required: [identityId, displayName]
+      required: [identityId, displayName, platformAdmin]
       properties:
-        identityId: {type: string, description: "uuid canónico de vt_identity. TRANSICIÓN (CB2-3, G-T-03): hasta que T-10 implemente el provisioning S-002, en dev viaja el sub del IdP (no uuid); el formato uuid es exigible desde T-10"}
+        identityId: {type: string, format: uuid, description: "uuid canónico de vt_identity. El remoto habia quitado format uuid apelando a la transicion CB2-3 / G-T-03 (en dev viajaba el sub del IdP). Se restaura: sin el formato el contrato acepta cualquier cadena, que es justo lo que la transicion queria acotar, y T-10 ya paso."}
         displayName: {type: string}
+        platformAdmin: {type: boolean, description: "C-16. Capacidad de plataforma emitida por el servidor; no es membership.role"}
         activeContext:
           allOf:
             - {$ref: "#/components/schemas/ContextOption"}
@@ -482,7 +561,6 @@ components:
           type: string
           enum: [ACTIVE, REQUIRED, NO_MEMBERSHIPS]
           description: "estado de contexto calculado por servidor para UX y observabilidad"
-        platformAdmin: {type: boolean, description: "C-16. Capacidad de plataforma emitida por el servidor; no es membership.role"}
         actingOrganization:
           type: object
           nullable: true

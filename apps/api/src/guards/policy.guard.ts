@@ -1,0 +1,379 @@
+/**
+ * Guard de política de acceso — ADR-068, T-07.
+ * Especificación: VT-SEC-API-001, VT-IAM-RF-011, VT-ES-0015.
+ *
+ * VT-M01-RF-005 (P0) «aplicar denegación por defecto» es lo que hace este
+ * guard, y por eso está aquí y no en cada servicio: ninguna operación de
+ * dominio llega al servicio sin identidad y sin contexto activo válido. No se
+ * permite salvo que se demuestre; ADR-027 regla 1.
+ *
+ * Evalúa sobre `req.context` (inyectado por RequestContextMiddleware desde la
+ * cookie de sesión — jamás del cliente, ADR-026):
+ *   1. Sin identidad → 401 VT_AUTH_REQUIRED.
+ *   2. Policy de dominio sin contexto activo válido → 403 VT_CONTEXT_INVALID.
+ *
+ * Destil C1 Brief L35–37 / data/roles.md §1 (R-1b):
+ *   need.create  → solo `representante_empresarial` (la industria registra).
+ *   need.update  → industria (edita su borrador) y `gestor_institucional` (estructura).
+ *   need.convert → mismos que update (en SU org; RLS).
+ *   need.view    → cualquier membresía activa del catálogo.
+ * P-05 intacta: no hay visibilidad ST ni bandeja de admisibilidad.
+ * Un contexto con rol fuera de catálogo es inválido (CHECK 0004).
+ *
+ * El aislamiento por organización lo garantiza RLS (0003, ADR-042); este guard
+ * garantiza que ninguna operación de dominio llegue al servicio sin contexto.
+ */
+import {
+  CanActivate,
+  ExecutionContext,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+  ForbiddenException,
+  SetMetadata,
+} from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import type { RequestContext } from "@vt/contracts";
+
+export const REQUIRE_POLICY = "vt:policy";
+
+/** Declara la política exigida por un handler: `@RequirePolicy("need.create")`. */
+export const RequirePolicy = (policy: DomainPolicy) => SetMetadata(REQUIRE_POLICY, policy);
+
+/** Políticas de dominio VS-01: exigen contexto de organización activo. */
+const DOMAIN_POLICIES = [
+  "need.create",
+  "need.view",
+  "need.update",
+  "need.convert",
+  // VT-INT-EXP-001 (P0), «distinguir permiso de visualización de permiso de
+  // exportación masiva». Es una policy aparte y no un parámetro de need.view
+  // justamente porque el requisito pide que se puedan separar: ver una ficha
+  // deja a la persona dentro del sistema, bajar el catálogo entero saca una
+  // copia que ya vive fuera, sin RLS, sin sesión que caduque y sin membresía
+  // que revocar.
+  "need.export",
+  "challenge.view",
+  "challenge.create",
+  "challenge.export",
+  // M03 · P-05. Revisar la admisibilidad no es crear: la hace quien gestiona,
+  // no quien registra el desafío.
+  "challenge.review",
+  // M05. El spec congelado NO define una matriz de roles para proyectos, asi
+  // que aqui no se inventa: caen en el caso general -contexto activo con
+  // membresia real-, igual que need.view y challenge.view. Cuando el dueno
+  // decida quien formula y quien solo consulta, este es el unico punto a tocar.
+  "project.view",
+  "project.create",
+  "project.update",
+  // Directorio de organizaciones: caso general -contexto activo con membresia
+  // real-. No lleva matriz de roles porque el spec congelado no la define.
+  // M11. `publish` va aparte de `manage` a proposito: hoy las tiene la misma
+  // membresia, pero el dia que el dueno decida «publica solo direccion» se toca
+  // un set de roles y no diez rutas.
+  // M08.
+  "training.view",
+  "training.manage",
+  "knowledge.view",
+  "knowledge.manage",
+  "knowledge.publish",
+  "internship.view",
+  "internship.manage",
+  "internship.apply",
+  "funding.view",
+  "funding.manage",
+  "agreement.view",
+  "agreement.manage",
+  "meeting.view",
+  "meeting.manage",
+  "indicator.view",
+  "indicator.record",
+  "match.view",
+  "match.manage",
+  "capability.view",
+  "capability.create",
+  "capability.update",
+  "organization.view",
+  // M01. La estructura interna la LEE cualquiera con contexto —hace falta para
+  // saber a qué unidad pertenece algo—; administrarla es de quien gestiona.
+  "unit.view",
+  "unit.manage",
+  "audit.view",
+  "membership.manage",
+  "platform.admin",
+] as const;
+export type DomainPolicy = (typeof DOMAIN_POLICIES)[number];
+
+/** Operaciones de plataforma: no exigen membresía ni tenant (C-16). */
+const PLATFORM_POLICIES = ["platform.admin"] as const;
+
+/**
+ * PROPUESTA operativa R-2 (gobernanza/OBJETIVO_SAAS.md R-2) — ratificable por
+ * el dueño, primera diferenciación por rol del catálogo. NO es P-05 (no toca
+ * visibilidad ST / admisibilidad / bandejas): decide únicamente QUIÉN
+ * administra membresías de SU propia organización. Regla propuesta: los
+ * gestores (institucional y regional) administran; `representante_empresarial`
+ * no. Si el dueño decide otra matriz, este set es el único punto a tocar.
+ */
+const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+
+/**
+ * Quién puede EXPORTAR — VT-INT-EXP-001 (P0).
+ *
+ * Los gestores sí; «representante_empresarial» no. El requisito pide distinguir
+ * ver de exportar, y una distinción que se la conceda a todos los que ya ven no
+ * distingue nada: sería la misma policy con otro nombre.
+ *
+ * El criterio es el mismo que en membership.manage y sale del mismo sitio: la
+ * industria REGISTRA lo suyo (C1 Brief L35-37, data/roles.md §1), la
+ * universidad ESTRUCTURA el catálogo. Sacar una copia completa del catálogo es
+ * un acto de quien lo administra.
+ *
+ * Es PROPUESTA operativa, ratificable como R-2, y este set es el único punto a
+ * tocar si el dueño decide otra matriz. Lo que NO es negociable en código es
+ * que exista el punto: hoy la exportación tiene dónde restringirse.
+ */
+const EXPORT_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+
+/**
+ * R-1b — DESTIL, no propuesta (C1 Brief WF01-WF10 L35-37; data/roles.md §1;
+ * data/preguntas-negocio.md Q-E1: «la necesidad es de la empresa»):
+ * el INGRESO corresponde a la industria; la universidad ESTRUCTURA (WF-06/07)
+ * pero no origina; la ST (gestor_regional) es contexto/home — admisibilidad
+ * es el siguiente incremento, no una policy inventada aquí.
+ */
+const NEED_CREATE_ROLES = ["representante_empresarial"] as const;
+/** Industria edita su borrador; universidad estructura (C1 Brief L36). */
+const NEED_UPDATE_ROLES = ["representante_empresarial", "gestor_institucional"] as const;
+
+// M03 · P-05, decidido el 06-09-2026. `representante_empresarial` NO, porque
+// sería admitir su propio desafío; los otros dos sí.
+//
+// Sobre `gestor_regional` —la Secretaría Técnica, que en el documento es quien
+// revisa— hay que decir la verdad medida: hoy no puede llegar. `challenge`
+// tiene una sola política de RLS, `organization_id = vt_current_org()`, así que
+// la Secretaría Técnica no ve los desafíos de otra organización ni para
+// leerlos. Este rol está aquí porque es el correcto el día que exista una
+// política que se los enseñe; hoy la revisión real la hace otro
+// `gestor_institucional` de la misma organización.
+//
+// Y de ahí sale un límite que es decisión de producto, no de código: como la
+// regla de no autorrevisión va por IDENTIDAD, una organización con UN SOLO
+// gestor no puede sacar ningún desafío de «enviado a revisión». En el corpus
+// sembrado le pasa a UnACh, donde la única persona es María. Está anotado en
+// DECISIONES_PENDIENTES.
+//
+// Esto NO sustituye al control del motor, lo dobla. Una regla de rol se esquiva
+// cambiando de contexto —la identidad ...031 tiene dos membresías activas con
+// roles distintos en la misma organización, medido—; el CHECK
+// `challenge_revision_no_es_autorrevision` va por IDENTIDAD y no se esquiva.
+const CHALLENGE_REVIEW_ROLES = ["gestor_regional", "gestor_institucional"] as const;
+
+/** Catálogo canónico de membership.role (roles.md §1 = CHECK 0004). */
+const ROLE_CATALOG = [
+  "gestor_institucional",
+  "gestor_regional",
+  "representante_empresarial",
+] as const;
+
+@Injectable()
+export class PolicyGuard implements CanActivate {
+  // @Inject explícito: tsx/esbuild no emite design:paramtypes (igual que
+  // RequestContextMiddleware con SessionService) — sin esto, reflector llega undefined.
+  constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const requiredPolicy = this.reflector.get<string>(REQUIRE_POLICY, context.getHandler());
+    if (!requiredPolicy) return true; // Handler sin policy (auth/session/contexts operan pre-contexto)
+
+    const req = context.switchToHttp().getRequest<{
+      context?: RequestContext;
+      correlationId?: string;
+    }>();
+    const ctx = req.context;
+    const correlationId = req.correlationId || "";
+
+    // 1. Identidad: sin sesión no hay evaluación posible.
+    if (!ctx?.identityId) {
+      throw new UnauthorizedException({
+        error: {
+          code: "VT_AUTH_REQUIRED",
+          message: "Sesión requerida.",
+          correlationId,
+        },
+      });
+    }
+
+    // Fail-closed: una policy que no está en el catálogo es un error de
+    // configuración, no un permiso implícito.
+    if (!(DOMAIN_POLICIES as readonly string[]).includes(requiredPolicy)) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "No tienes permiso para esta acción.",
+          correlationId,
+        },
+      });
+    }
+
+    // C-16: capacidad de plataforma. No se finge un rol del catálogo.
+    if ((PLATFORM_POLICIES as readonly string[]).includes(requiredPolicy)) {
+      if (!ctx.platformAdmin) {
+        throw new ForbiddenException({
+          error: {
+            code: "VT_AUTH_FORBIDDEN",
+            message: "Esta acción es de quien administra la plataforma.",
+            correlationId,
+          },
+        });
+      }
+      return true;
+    }
+
+    // 2. Contexto activo con membresía real: organizationId + membershipId +
+    //    rol del catálogo. Falta cualquiera → el contexto no habilita dominio.
+    const hasActiveContext =
+      Boolean(ctx.organizationId) &&
+      Boolean(ctx.membershipId) &&
+      (ROLE_CATALOG as readonly string[]).includes(ctx.role);
+
+    // Act-as (C-16): org en sesión, sin membresía inventada. Solo lectura de
+    // dominio del tenant observado. No origina ni muta (C-14 / CB-H1):
+    // need.create exigiría representante_empresarial; no se finge ese rol.
+    if (ctx.platformAdmin && ctx.organizationId && !hasActiveContext) {
+      // Consultar lo del tenant observado, sí. LLEVÁRSELO, no: need.export y
+      // challenge.export están deliberadamente FUERA de esta lista. Actuar como
+      // una organización es una capacidad de soporte, y soporte que se descarga
+      // el catálogo completo de un cliente es la fuga que VT-SEC-EXP-001 existe
+      // para poder ver. Aquí ni siquiera llega a la bitácora: no ocurre.
+      //
+      // El merge del 07-09-2026 traía aquí un cuarto elemento, "membership.manage".
+      // Descartado, y no por gusto: este `return true` está ANTES del filtro por
+      // MEMBERSHIP_ADMIN_ROLES de más abajo, y en act-as `ctx.role` viene vacío
+      // —no hay membresía—, así que la comprobación de rol nunca llegaría a
+      // ejecutarse. Admitirlo convertía «consultar lo del tenant observado» en
+      // «reescribir quién tiene acceso a él» sin que ningún rol lo respalde.
+      // Quién lo mide: platform-admin.test.ts, caso (3), que fija el 403 estable
+      // del modo soporte. Coste de descartarlo: cero — ninguna prueba de ninguna
+      // de las dos ramas ejercita esa rama con membership.manage.
+      const actAsRead: readonly string[] = ["need.view", "challenge.view", "audit.view"];
+      if (actAsRead.includes(requiredPolicy)) {
+        return true;
+      }
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "Actuar como una organización permite consultar lo suyo, no registrar ni modificar. El ingreso lo hace un representante empresarial con membresía real.",
+          correlationId,
+        },
+      });
+    }
+
+    if (!hasActiveContext) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_CONTEXT_INVALID",
+          message: "Activa un contexto para continuar.",
+          correlationId,
+        },
+      });
+    }
+
+    // 3. Políticas que miran CUÁL rol es. Mensaje sin PII ni detalles internos.
+    if (
+      requiredPolicy === "membership.manage" &&
+      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol no permite administrar membresías.",
+          correlationId,
+        },
+      });
+    }
+
+    // VT-INT-EXP-001 (P0). Se evalúa junto a las demás policies que miran CUÁL
+    // rol es, y no en el controlador, porque una regla en el controlador se
+    // esquiva llamando al servicio por otra ruta.
+    if (
+      (requiredPolicy === "need.export" || requiredPolicy === "challenge.export") &&
+      !(EXPORT_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol permite consultar el catálogo, no exportarlo completo.",
+          correlationId,
+        },
+      });
+    }
+
+    // Mismo criterio que `membership.manage`, y por el mismo motivo: la
+    // estructura interna de una institución la ordena quien la gestiona, no
+    // quien registra necesidades desde una empresa. Sigue la PROPUESTA R-2, es
+    // ratificable, y este set es el único punto a tocar si el dueño decide otra
+    // matriz.
+    if (
+      requiredPolicy === "unit.manage" &&
+      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol no permite administrar la estructura de la organización.",
+          correlationId,
+        },
+      });
+    }
+
+    if (
+      requiredPolicy === "need.create" &&
+      !(NEED_CREATE_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "El ingreso de necesidades corresponde a la industria (representante empresarial de la empresa). Tu rol estructura las necesidades ya ingresadas.",
+          correlationId,
+        },
+      });
+    }
+
+    if (
+      (requiredPolicy === "need.update" ||
+        requiredPolicy === "need.convert" ||
+        requiredPolicy === "challenge.create") &&
+      !(NEED_UPDATE_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            requiredPolicy === "challenge.create"
+              ? "Tu rol no permite modificar este desafío."
+              : "Tu rol no permite modificar esta necesidad.",
+          correlationId,
+        },
+      });
+    }
+
+    if (
+      requiredPolicy === "challenge.review" &&
+      !(CHALLENGE_REVIEW_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "La revisión de admisibilidad corresponde a quien gestiona, no a quien registra el desafío.",
+          correlationId,
+        },
+      });
+    }
+
+    return true;
+  }
+}

@@ -1,0 +1,626 @@
+/**
+ * Servicio de dominio Challenge — VS-01 (VT-ES-0018).
+ * Specs: S-007 (specs/001-vs01/spec.md). DDL: db/migrations/0002:28-44.
+ * Creación directa permitida (need_id NULL — VT-M03-RF-003). Nace draft+private.
+ *
+ * Publicar SIGUE sin ser un PATCH de `status` (B3 §29): es `enviarAMatching`, que
+ * sube el estado y la visibilidad a la vez porque el motor no deja hacer una sin
+ * la otra. Donde esta cabecera decía «será una acción explícita futura
+ * (VT-SEC-VIS-001)», ese futuro es la migración 0036 y la mitad de abajo de este
+ * archivo.
+ */
+import { validarDetalle } from "../../bitacora/detalle";
+import { TOPE_DEL_LISTADO } from "../../listado/tope";
+import type { RequestContext } from "@vt/contracts";
+import { DomainError, ErrorCodes, type ChallengeDraftInput } from "@vt/contracts";
+import { withTenantContext, type Tx } from "@vt/auth";
+import { ES_UUID } from "../needs/need.service";
+
+/*
+ * VT-AI-02-001 (P0): «el agente de admisibilidad no adopta por sí solo rechazos
+ * institucionales definitivos».
+ *
+ * Aquí no hay agente de admisibilidad, y eso no es lo que lo cumple. Lo que lo
+ * cumple es que la revisión exige una IDENTIDAD humana distinta de quien creó el
+ * desafío —el CHECK `challenge_revision_no_es_autorrevision` de la migración
+ * 0036— y que el rechazo escribe `closed_by` con esa identidad. El día que se
+ * añada el agente, seguirá sin poder rechazar solo: no hay puerta por la que
+ * hacerlo.
+ */
+type Row = Record<string, unknown>;
+const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
+
+/**
+ * Mismo 404, palabra por palabra, para el id malformado y para el ajeno.
+ * `challenge.id` es de tipo `uuid`: sin esta comprobación, «no-es-un-uuid» sale
+ * por PostgreSQL como 22P02 y el filtro global lo convierte en 500. Ver la nota
+ * larga en `need.service.ts`.
+ */
+const noExiste = (): never => {
+  throw new DomainError(ErrorCodes.NOT_FOUND, "El desafío no existe o no está disponible.");
+};
+
+/** ¿Mandó el cliente esta clave? `null` = «déjalo vacío»; ausente = «no lo toques». */
+const mandado = (input: object, clave: string): boolean =>
+  Object.prototype.hasOwnProperty.call(input, clave) &&
+  (input as Record<string, unknown>)[clave] !== undefined;
+
+export const crearDesafio = async (tx: Tx, ctx: RequestContext, input: ChallengeDraftInput): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    if (!input.title) throw new DomainError(ErrorCodes.VALIDATION_FAILED, "El desafío requiere un título.");
+    const res = await t.query(
+      `INSERT INTO challenge (organization_id, need_id, created_by, title, objective, scope)
+       VALUES ($1, NULL, $2, $3, $4, $5) RETURNING *`,
+      [ctx.organizationId, ctx.identityId, input.title, input.objective ?? null, input.scope ?? null],
+    );
+    const challenge = rows(res)[0];
+    if (!challenge) throw new DomainError(ErrorCodes.CONFLICT, "El desafío no pudo crearse.");
+    await t.query(
+      `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
+       VALUES ($1, $2, 'ChallengeCreated', 'challenge', $3, false, $4::jsonb, $5)`,
+      [ctx.organizationId, ctx.identityId, challenge.id, JSON.stringify({ subjectId: challenge.id }), ctx.correlationId],
+    );
+    return challenge;
+  });
+
+/**
+ * Listado con tope — corrección de seguridad del 07-09-2026, la misma que en
+ * `need.service.ts`: sin LIMIT, este listado entregaba el catálogo entero y
+ * anulaba el permiso separado de exportación masiva. El porqué completo está
+ * escrito allí, junto a TOPE_DEL_LISTADO.
+ */
+export const listarDesafios = async (
+  tx: Tx,
+  ctx: RequestContext,
+  opciones: { limite?: number; desplazamiento?: number } = {},
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) =>
+    rows(
+      await t.query(
+        `SELECT * FROM challenge ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`,
+        [opciones.limite ?? TOPE_DEL_LISTADO, opciones.desplazamiento ?? 0],
+      ),
+    ),
+  );
+
+export const obtenerDesafio = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
+    const challenge = rows(await t.query(`SELECT * FROM challenge WHERE id = $1`, [id]))[0];
+    if (!challenge) noExiste();
+    return challenge!;
+  });
+
+export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: ChallengeDraftInput): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
+    const challenge = rows(await t.query(`SELECT * FROM challenge WHERE id = $1`, [id]))[0];
+    if (!challenge) noExiste();
+    if (challenge!.status !== "draft")
+      throw new DomainError(ErrorCodes.CONFLICT, "Sólo un desafío en borrador puede editarse en VS-01.");
+
+    /*
+     * B-06, bloqueo optimista. Llega de `origin/main` y se conserva entero: si
+     * el cliente manda `expectedVersion`, tiene que coincidir con la fila que
+     * acabamos de leer; si no, alguien la cambió entre la lectura y esta
+     * escritura, y se rechaza en vez de pisarla en silencio.
+     *
+     * La columna `version` la crea `0048_bloqueo_optimista_y_ultimo_contexto.sql`,
+     * que es la `0012` de main renumerada al final: aquí las 41 anteriores ya
+     * están selladas y aplicadas, y su número chocaba con `0012_proyectos.sql`.
+     */
+    if (input.expectedVersion !== undefined && input.expectedVersion !== challenge!.version) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.",
+      );
+    }
+
+    /*
+     * Solo lo que el cliente mandó. Con COALESCE, el `objective: null` que la
+     * pantalla envía al vaciar el campo significaba «no lo toques», y el valor
+     * viejo volvía bajo un «Borrador guardado».
+     *
+     * `origin/main` mantenía el COALESCE. De su versión se toma el bloqueo
+     * optimista y el `version = version + 1`; se descarta el COALESCE. Son dos
+     * cosas independientes y sólo una de las dos estaba mal.
+     */
+    const asignaciones: string[] = [];
+    const params: unknown[] = [id];
+    const poner = (columna: string, valor: unknown) => {
+      params.push(valor);
+      asignaciones.push(`${columna} = $${params.length}`);
+    };
+    if (mandado(input, "title")) poner("title", input.title ?? "");
+    if (mandado(input, "objective")) poner("objective", input.objective ?? null);
+    if (mandado(input, "scope")) poner("scope", input.scope ?? null);
+
+    const res = await t.query(
+      `UPDATE challenge SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
+      params,
+    );
+    const updated = rows(res)[0];
+    if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
+    // El merge del 07-09-2026 traía aquí un INSERT crudo a audit_event: una
+    // CUARTA puerta a la bitácora, que se saltaba `validarDetalle` y con ella la
+    // lista de claves y la forma del valor (bitacora/detalle.ts). Se sustituye por
+    // `anotar`, que es la puerta del módulo y la única que comprueba. El detalle
+    // va vacío a propósito: el `subjectId` que el INSERT crudo repetía dentro del
+    // JSON ya vive en la columna `subject_id`, y ninguna de las otras ocho
+    // llamadas a `anotar` de este archivo lo duplica.
+    await anotar(t, ctx, "ChallengeUpdated", id, {});
+    return updated;
+  });
+
+// ===========================================================================
+// El ciclo de vida — migración 0036 (VT-M03-RF-004/005/006/007/009/010).
+//
+// Regla de reparto, y no es negociable: **el motor decide y este archivo
+// traduce**. Ninguna de las funciones de abajo repite el grafo de estados en
+// JavaScript. Si lo repitiera habría dos verdades —la del disparador y la de
+// aquí— y el día que se separaran ganaría la equivocada, porque la de aquí es
+// la que se lee al revisar el código y la del motor es la que se ejecuta.
+//
+// Lo que sí hace este archivo:
+//   · comprobar que el desafío existe y es visible (404 indistinguible),
+//   · poner el actor y la hora, que salen de la sesión y no del cliente,
+//   · escribir el evento de auditoría con texto legible, y
+//   · traducir el error del motor a un envelope sin SQL dentro (B3 §32).
+// ===========================================================================
+
+/** Prioridades de RF-007. Es el mismo conjunto del CHECK `challenge_priority_check`. */
+export const PRIORIDADES = ["alta", "media", "baja"] as const;
+export type Prioridad = (typeof PRIORIDADES)[number];
+
+/** Resultados posibles de una revisión de admisibilidad (RF-004 y RF-005). */
+export const RESULTADOS_DE_REVISION = ["admisible", "antecedentes", "inadmisible"] as const;
+export type ResultadoDeRevision = (typeof RESULTADOS_DE_REVISION)[number];
+
+export interface RevisionInput {
+  outcome?: string;
+  /** Qué antecedentes faltan, o por qué es inadmisible. Obligatorio salvo en 'admisible'. */
+  note?: string | null;
+}
+
+/** Longitud mínima de un motivo, la misma que exigen los CHECK de 0036. */
+const MINIMO_DE_MOTIVO = 10;
+
+/**
+ * Traducción del error del motor al envelope de dominio.
+ *
+ * Los `RAISE EXCEPTION` de 0036 llegan como P0001 con un texto escrito para que
+ * lo lea una persona: ese sí se reenvía tal cual. Los CHECK, en cambio, llegan
+ * como «new row for relation "challenge" violates check constraint …», que es a
+ * la vez ilegible y una fuga del esquema, así que se traducen por nombre.
+ *
+ * Lo que NO se hace es un `catch` que devuelva un mensaje genérico: un conflicto
+ * que no dice qué falta obliga a adivinar, y adivinar contra un motor que sabe
+ * la respuesta es justo el defecto que 0036 vino a cerrar.
+ */
+const POR_RESTRICCION: Record<string, string> = {
+  challenge_cierre_coherente:
+    `Cerrar un desafío exige un motivo de al menos ${MINIMO_DE_MOTIVO} caracteres: es lo que ` +
+    `queda en el historial explicando por qué se cerró.`,
+  challenge_revision_no_es_autorrevision:
+    "La revisión de admisibilidad no la puede hacer quien creó el desafío. Que la haga otra " +
+    "persona de tu organización.",
+  challenge_admisible_lleva_revision:
+    "Un desafío admisible conserva constancia de quién lo revisó y cuándo; esa constancia no " +
+    "se puede borrar.",
+  challenge_antecedentes_coherentes:
+    `La solicitud de antecedentes tiene que decir qué falta, con al menos ${MINIMO_DE_MOTIVO} ` +
+    `caracteres.`,
+  challenge_visibilidad_sigue_al_estado:
+    "La visibilidad de un desafío la fija su estado: privada mientras no se envía a matching, " +
+    "y del ecosistema en cuanto se envía.",
+  challenge_matching_sellado:
+    "La marca de «enviado a matching» sólo existe en un desafío que se envió a matching.",
+  challenge_priority_check: `La prioridad sólo puede ser ${PRIORIDADES.join(", ")}.`,
+  challenge_taxonomy_pkey: "Ese desafío ya está clasificado con esa categoría.",
+  challenge_taxonomy_es_de_su_desafio: "Ese desafío no es de tu organización.",
+};
+
+const traducirDelMotor = (error: unknown): never => {
+  const e = error as { code?: string; constraint?: string; message?: string };
+
+  // P0001: los RAISE EXCEPTION de 0036. El texto ya está escrito para leerse.
+  if (e?.code === "P0001" && e.message) {
+    throw new DomainError(ErrorCodes.CONFLICT, e.message);
+  }
+  // 23514 CHECK, 23505 unicidad, 23503 foránea: el texto crudo NO sale de aquí.
+  const traducido = e?.constraint ? POR_RESTRICCION[e.constraint] : undefined;
+  if (traducido) {
+    throw new DomainError(
+      e?.code === "23514" ? ErrorCodes.VALIDATION_FAILED : ErrorCodes.CONFLICT,
+      traducido,
+    );
+  }
+  throw error;
+};
+
+/** Ejecuta y traduce. Todo cambio de ciclo pasa por aquí. */
+const conTraduccion = async <T>(fn: () => Promise<T>): Promise<T> => {
+  try {
+    return await fn();
+  } catch (error) {
+    if (error instanceof DomainError) throw error;
+    return traducirDelMotor(error);
+  }
+};
+
+/** La fila, o el 404 indistinguible de siempre. */
+const exigirDesafio = async (t: Tx, id: string): Promise<Row> => {
+  if (!ES_UUID.test(id)) noExiste();
+  const fila = rows(await t.query(`SELECT * FROM challenge WHERE id = $1`, [id]))[0];
+  if (!fila) noExiste();
+  return fila!;
+};
+
+/**
+ * Exportada a propósito, y sólo por esto: es una de las TRES puertas a la
+ * bitácora, y una puerta que no se puede llamar desde una prueba es una puerta
+ * cuyo control nadie comprueba. El 07-09-2026 se midió que saboteando la
+ * comprobación aquí la suite entera seguía en verde.
+ */
+export const anotar = (
+  t: Tx,
+  ctx: RequestContext,
+  eventType: string,
+  subjectId: string,
+  detail: Record<string, unknown>,
+) => {
+  // La tercera puerta a la bitácora. Hasta el 07-09-2026 era un INSERT crudo sin
+  // comprobar nada, y por aquí entró todo el ciclo de vida del desafío.
+  validarDetalle(detail);
+  return t.query(
+    `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type,
+                              subject_id, performed_by_ai, detail, correlation_id)
+     VALUES ($1, $2, $3, 'challenge', $4, false, $5::jsonb, $6)`,
+    [
+      ctx.organizationId,
+      ctx.identityId,
+      eventType,
+      subjectId,
+      JSON.stringify(detail),
+      ctx.correlationId,
+    ],
+  );
+};
+
+/**
+ * El ESTADO ANTERIOR — VT-BPM-002 (P0), el quinto de los cinco.
+ *
+ * El requisito pide que una transición crítica registre «actor, fecha, estado
+ * anterior, estado nuevo y motivo». Cuatro estaban: el actor es
+ * `audit_event.actor_identity`, la fecha es `occurred_at`, el estado nuevo va
+ * en el propio tipo de evento —ChallengeAdmitted, ChallengeClosed— y el motivo
+ * vive en la columna del dominio desde la migración 0040.
+ *
+ * El anterior NO estaba. Se DEDUCÍA del evento previo, que no es lo mismo:
+ * deducir exige que la cadena esté completa y que quien lee la reconstruya
+ * entera y en orden. Y hay un caso en el que la deducción falla del todo:
+ * «pedir antecedentes» y «rechazar» salen los dos de `submitted`, pero
+ * `submitted` se alcanza desde `draft` tanto la primera vez como después de
+ * haber devuelto el desafío, así que un historial con idas y venidas no dice
+ * desde dónde se cerró sin recorrerlo entero.
+ *
+ * Dos códigos de estado, sin espacios: el CHECK de la 0040 los admite y el
+ * contrato de privacidad no se toca.
+ */
+const transicion = (antes: Row, despues: Row) => ({
+  from: String(antes.status),
+  to: String(despues.status),
+});
+
+const CONSULTA_CLASIFICACION = `SELECT ct.taxonomy_id, ct.added_at, tx.code, tx.label
+     FROM challenge_taxonomy ct
+     JOIN capability_taxonomy tx ON tx.id = ct.taxonomy_id
+    WHERE ct.challenge_id = $1
+    ORDER BY tx.label`;
+
+/** draft → submitted. El motor exige objetivo y alcance escritos (RF-003). */
+export const enviarARevision = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
+  withTenantContext(tx, ctx, (t) =>
+    conTraduccion(async () => {
+      const antes = await exigirDesafio(t, id);
+      const res = await t.query(
+        `UPDATE challenge SET status = 'submitted', updated_at = now() WHERE id = $1 RETURNING *`,
+        [id],
+      );
+      const fila = rows(res)[0]!;
+      // El título es texto de una persona y NO va a la bitácora: el contrato de
+      // `detail` son ids, códigos y contadores (data/privacidad.md §2), y el
+      // `subjectId` ya dice de qué desafío se habla. La migración 0040 lo impone.
+      await anotar(t, ctx, "ChallengeSubmitted", id, transicion(antes, fila));
+      return fila;
+    }),
+  );
+
+/**
+ * RF-004 y RF-005 por una sola puerta, porque son una sola cosa: el RESULTADO
+ * de la revisión de admisibilidad. Separarlas en dos rutas sugeriría que se
+ * pueden «pedir antecedentes» sin haber revisado, y no es así.
+ *
+ * `reviewed_by` sale de la sesión y nunca del cuerpo: si viniera del cliente,
+ * el CHECK de autorrevisión se esquivaría mandando el id de otra persona.
+ */
+export const registrarRevision = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: RevisionInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, (t) =>
+    conTraduccion(async () => {
+      const outcome = input.outcome as ResultadoDeRevision | undefined;
+      if (!outcome || !(RESULTADOS_DE_REVISION as readonly string[]).includes(outcome)) {
+        throw new DomainError(
+          ErrorCodes.VALIDATION_FAILED,
+          `El resultado de la revisión debe ser uno de: ${RESULTADOS_DE_REVISION.join(", ")}.`,
+        );
+      }
+      const nota = (input.note ?? "").trim();
+      if (outcome !== "admisible" && nota.length < MINIMO_DE_MOTIVO) {
+        // El motor también lo impide; aquí se dice CUÁL de las dos cosas falta,
+        // que desde el CHECK no se distingue.
+        throw new DomainError(
+          ErrorCodes.VALIDATION_FAILED,
+          outcome === "antecedentes"
+            ? "Di qué antecedentes faltan: quien recibe el desafío de vuelta necesita saberlo."
+            : "Declarar inadmisible un desafío exige el motivo, que queda en su historial.",
+        );
+      }
+
+      const antes = await exigirDesafio(t, id);
+
+      if (outcome === "admisible") {
+        const res = await t.query(
+          `UPDATE challenge
+              SET status = 'admissible', reviewed_by = $2, reviewed_at = now(), updated_at = now()
+            WHERE id = $1 RETURNING *`,
+          [id, ctx.identityId],
+        );
+        const fila = rows(res)[0]!;
+        await anotar(t, ctx, "ChallengeAdmitted", id, transicion(antes, fila));
+        return fila;
+      }
+
+      if (outcome === "antecedentes") {
+        const res = await t.query(
+          `UPDATE challenge
+              SET status = 'draft', info_request = $2, info_requested_at = now(),
+                  reviewed_by = $3, reviewed_at = now(), updated_at = now()
+            WHERE id = $1 RETURNING *`,
+          [id, nota, ctx.identityId],
+        );
+        const fila = rows(res)[0]!;
+        // La nota ya quedó arriba, en `info_request`, que es su sitio. Repetirla
+        // aquí la metía en la bitácora, donde el contrato prohíbe texto libre.
+        await anotar(t, ctx, "ChallengeInfoRequested", id, transicion(antes, fila));
+        return fila;
+      }
+
+      // Inadmisible: se cierra, y el motivo del cierre ES el de la revisión.
+      const res = await t.query(
+        `UPDATE challenge
+            SET status = 'closed', closed_at = now(), closed_by = $2, closure_reason = $3,
+                updated_at = now()
+          WHERE id = $1 RETURNING *`,
+        [id, ctx.identityId, nota],
+      );
+      const fila = rows(res)[0]!;
+      // Igual que arriba: el motivo vive en `closure_reason`, no en la bitácora.
+      await anotar(t, ctx, "ChallengeRejected", id, transicion(antes, fila));
+      return fila;
+    }),
+  );
+
+/**
+ * RF-009. Enviar a matching NO es cambiar una etiqueta: sube la visibilidad a
+ * `ecosystem`, y el CHECK `challenge_visibilidad_sigue_al_estado` no deja hacer
+ * una cosa sin la otra. Es el «acto explícito» que VT-SEC-VIS-001 pedía y que
+ * la cabecera de este mismo archivo dejaba anotado como pendiente.
+ */
+export const enviarAMatching = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
+  withTenantContext(tx, ctx, (t) =>
+    conTraduccion(async () => {
+      const antes = await exigirDesafio(t, id);
+      const res = await t.query(
+        `UPDATE challenge
+            SET status = 'published', visibility = 'ecosystem', sent_to_matching_at = now(),
+                updated_at = now()
+          WHERE id = $1 RETURNING *`,
+        [id],
+      );
+      const fila = rows(res)[0]!;
+      await anotar(t, ctx, "ChallengeSentToMatching", id, transicion(antes, fila));
+      return fila;
+    }),
+  );
+
+/** RF-010. Sin motivo no hay cierre, y el motivo va al historial en claro. */
+export const cerrarDesafio = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  motivo: string | null | undefined,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, (t) =>
+    conTraduccion(async () => {
+      const razon = (motivo ?? "").trim();
+      if (razon.length < MINIMO_DE_MOTIVO) {
+        throw new DomainError(
+          ErrorCodes.VALIDATION_FAILED,
+          `Cerrar un desafío exige decir por qué, con al menos ${MINIMO_DE_MOTIVO} caracteres. ` +
+            `Es lo que queda en el historial.`,
+        );
+      }
+      const antes = await exigirDesafio(t, id);
+      const res = await t.query(
+        `UPDATE challenge
+            SET status = 'closed', closed_at = now(), closed_by = $2, closure_reason = $3,
+                updated_at = now()
+          WHERE id = $1 RETURNING *`,
+        [id, ctx.identityId, razon],
+      );
+      const fila = rows(res)[0]!;
+      await anotar(t, ctx, "ChallengeClosed", id, transicion(antes, fila));
+      return fila;
+    }),
+  );
+
+/**
+ * RF-007. Priorizar y NADA MÁS: esta sentencia no toca `status`, y el disparador
+ * de 0036 rechaza cualquiera que toque las dos cosas. Por eso son dos rutas y no
+ * un PATCH genérico con los dos campos: un PATCH que aceptara ambos sería la
+ * forma natural de confundirlos, y el motor lo rechazaría en ejecución.
+ */
+export const fijarPrioridad = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  prioridad: string | null | undefined,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, (t) =>
+    conTraduccion(async () => {
+      const valor =
+        prioridad === undefined || prioridad === null || prioridad === "" ? null : prioridad;
+      if (valor !== null && !(PRIORIDADES as readonly string[]).includes(valor)) {
+        throw new DomainError(
+          ErrorCodes.VALIDATION_FAILED,
+          `La prioridad sólo puede ser ${PRIORIDADES.join(", ")}, o quedar sin definir.`,
+        );
+      }
+      const antes = await exigirDesafio(t, id);
+      const res = await t.query(
+        `UPDATE challenge SET priority = $2, updated_at = now() WHERE id = $1 RETURNING *`,
+        [id, valor],
+      );
+      const fila = rows(res)[0]!;
+      await anotar(t, ctx, "ChallengePrioritized", id, {
+        priority: valor,
+        previous: antes.priority ?? null,
+        // El estado se guarda en el propio evento para dejar por escrito que la
+        // prioridad no lo movió. Quien lea el historial no tiene que deducirlo.
+        status: fila.status,
+      });
+      return fila;
+    }),
+  );
+
+// -------------------------------------------------------------------- RF-006
+export const listarClasificacion = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, async (t) => {
+    await exigirDesafio(t, id);
+    return rows(await t.query(CONSULTA_CLASIFICACION, [id]));
+  });
+
+export const clasificar = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  taxonomyId: string | undefined,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, (t) =>
+    conTraduccion(async () => {
+      if (!taxonomyId || !ES_UUID.test(taxonomyId)) {
+        throw new DomainError(
+          ErrorCodes.VALIDATION_FAILED,
+          "Falta la categoría con la que clasificar el desafío.",
+        );
+      }
+      await exigirDesafio(t, id);
+      // El nodo se lee ANTES de insertar para poder escribir su nombre en el
+      // historial. Es la lección de M13: un evento que sólo guarda el uuid
+      // obliga a quien lee el historial a ir a averiguar qué era.
+      const nodo = rows(
+        await t.query(`SELECT code, label FROM capability_taxonomy WHERE id = $1`, [taxonomyId]),
+      )[0];
+      if (!nodo) {
+        throw new DomainError(ErrorCodes.NOT_FOUND, "Esa categoría no existe en la taxonomía.");
+      }
+      await t.query(
+        `INSERT INTO challenge_taxonomy (challenge_id, taxonomy_id, organization_id, added_by)
+         VALUES ($1, $2, $3, $4)`,
+        [id, taxonomyId, ctx.organizationId, ctx.identityId],
+      );
+      // El código sí es un código; la etiqueta es prosa del catálogo y sobra aquí.
+      await anotar(t, ctx, "ChallengeClassified", id, { code: nodo.code });
+      return rows(await t.query(CONSULTA_CLASIFICACION, [id]));
+    }),
+  );
+
+export const desclasificar = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  taxonomyId: string,
+): Promise<Row[]> =>
+  withTenantContext(tx, ctx, (t) =>
+    conTraduccion(async () => {
+      // Un id malformado y uno que no está puestos responden lo MISMO, por lo
+      // mismo que el 404 de `obtenerDesafio`: distinguirlos cuenta algo.
+      if (!ES_UUID.test(taxonomyId)) {
+        throw new DomainError(ErrorCodes.NOT_FOUND, "Ese desafío no está clasificado así.");
+      }
+      await exigirDesafio(t, id);
+      const nodo = rows(
+        await t.query(
+          `SELECT tx.code, tx.label
+             FROM challenge_taxonomy ct
+             JOIN capability_taxonomy tx ON tx.id = ct.taxonomy_id
+            WHERE ct.challenge_id = $1 AND ct.taxonomy_id = $2`,
+          [id, taxonomyId],
+        ),
+      )[0];
+      if (!nodo) {
+        throw new DomainError(ErrorCodes.NOT_FOUND, "Ese desafío no está clasificado así.");
+      }
+      await t.query(`DELETE FROM challenge_taxonomy WHERE challenge_id = $1 AND taxonomy_id = $2`, [
+        id,
+        taxonomyId,
+      ]);
+      await anotar(t, ctx, "ChallengeUnclassified", id, { code: nodo.code });
+      return rows(await t.query(CONSULTA_CLASIFICACION, [id]));
+    }),
+  );
+
+/**
+ * Lo que falta hacer con un desafío — VT-CORE-RF-001 y VT-UX-NEXT-001.
+ *
+ * Vive aquí y no en la bandeja porque «qué falta» es una pregunta de dominio: la
+ * respuesta sale del ciclo de vida que este módulo impone, y cambia el día que
+ * el ciclo cambie. Un servicio central que lo dedujera sería una copia de estas
+ * reglas, y se quedaría vieja sin avisar.
+ *
+ * Dos situaciones, y ninguna tiene fecha límite en el modelo: el ciclo del
+ * desafío no la tiene. Se dice así —`plazo: null`— en vez de inventarse una a
+ * partir de `updated_at`, que sería un plazo que nadie acordó.
+ */
+export const pendientes = async (tx: Tx, ctx: RequestContext) =>
+  withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `SELECT id, title, status, info_request
+           FROM challenge
+          WHERE status = 'submitted'
+             OR (status = 'draft' AND info_request IS NOT NULL)
+          ORDER BY updated_at ASC`,
+      ),
+    );
+    return filas.map((f) => ({
+      tipo: "challenge",
+      id: String(f.id),
+      titulo: String(f.title),
+      estado: String(f.status),
+      siguienteAccion:
+        f.status === "submitted"
+          ? "Revisar la admisibilidad. La revisa otra persona: quien registró el desafío no puede admitirlo."
+          : "Responder los antecedentes que se pidieron y volver a enviarlo a revisión.",
+      plazo: null,
+    }));
+  });

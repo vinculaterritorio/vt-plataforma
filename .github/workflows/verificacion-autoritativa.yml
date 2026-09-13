@@ -1,0 +1,178 @@
+# Etapa 7 — la verificación que no corre en la máquina de nadie.
+#
+# Todo lo que este proyecto declara medido se midió en un portátil con la base ya
+# creada, las dependencias instaladas y el esquema arrastrando lo que dejaron
+# corridas anteriores. Esto lo repite sobre un checkout limpio y un PostgreSQL
+# recién nacido, que es la diferencia entre «funciona» y «funciona aquí».
+#
+# ─── POR QUÉ ESTE ARCHIVO VIVE EN LA RAÍZ DEL REPOSITORIO ────────────────────
+#
+# Hasta el 06-09-2026 estaba en `vinculaterritorio-repo/.github/workflows/`, y
+# GitHub Actions **sólo lee `.github/workflows/` de la raíz del repositorio**.
+# Es decir: el día que alguien empujara la rama, este trabajo no habría corrido
+# —ni habría fallado, que es peor: no habría existido—. El estado del proyecto
+# decía «diseñado y nunca ejecutado»; la verdad medida era «diseñado y, tal como
+# estaba puesto, inejecutable».
+#
+# Desde el 08-09-2026 el monorepo YA NO cuelga de `vinculaterritorio-repo/`: se
+# subió a la raíz. Por eso los dos trabajos perdieron su bloque `defaults` con
+# `working-directory` — apuntaba a un directorio que ya no existe, y un
+# `working-directory` inexistente falla el paso entero, no lo ignora.
+#
+# Este archivo NO repite los pasos: llama a `scripts/verificacion-autoritativa.sh`,
+# que es el mismo guion que se puede ejecutar en local contra un contenedor. Si
+# la lista de comprobaciones viviera aquí dentro, nadie podría probarla antes de
+# subirla y la primera corrida en verde sería un acto de fe.
+#
+#   En local, exactamente lo mismo que hace este trabajo:
+#     docker run -d --name vt_ci_pg -e POSTGRES_PASSWORD=vt_password_dev -p 55433:5432 postgres:18-alpine
+#     PSQL_BIN="docker exec -i vt_ci_pg psql" PGPORT_APP=55433 bash scripts/verificacion-autoritativa.sh
+name: Verificación autoritativa
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: verificacion-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # No es una credencial: es la contraseña de un PostgreSQL efímero que vive los
+  # minutos que dura el trabajo y no escucha fuera de la red del runner.
+  CLAVE_EFIMERA: vt_password_dev
+
+jobs:
+  verificacion:
+    name: Base desde cero, suites y aplicación
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: vt_password_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          # «defaults.run.working-directory» NO aplica a las acciones, sólo a
+          # los pasos «run:». Sin esta ruta, setup-node busca el candado en la
+          # raíz del repositorio —donde no hay ni package.json ni
+          # pnpm-lock.yaml, porque el monorepo cuelga de un subdirectorio— y
+          # el trabajo muere antes de instalar nada:
+          # «Dependencies lock file is not found».
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Verificación autoritativa
+        env:
+          PSQL_BIN: psql -h localhost -p 5432
+          PGPASSWORD: ${{ env.CLAVE_EFIMERA }}
+          PGPORT_APP: "5432"
+          PGHOST_APP: "127.0.0.1"
+        run: bash scripts/verificacion-autoritativa.sh
+
+  navegador:
+    name: Las pantallas, abiertas de verdad
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: vt_password_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          # «defaults.run.working-directory» NO aplica a las acciones, sólo a
+          # los pasos «run:». Sin esta ruta, setup-node busca el candado en la
+          # raíz del repositorio —donde no hay ni package.json ni
+          # pnpm-lock.yaml, porque el monorepo cuelga de un subdirectorio— y
+          # el trabajo muere antes de instalar nada:
+          # «Dependencies lock file is not found».
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Navegador
+        run: pnpm --dir apps/web exec playwright install --with-deps chromium
+
+      # Sólo la base: la aplicación la comprueba el otro trabajo, y repetirla
+      # aquí duplicaría diez minutos sin añadir una sola comprobación.
+      - name: Base desde cero
+        env:
+          PSQL_BIN: psql -h localhost -p 5432
+          PGPASSWORD: ${{ env.CLAVE_EFIMERA }}
+          SALTAR_APP: "1"
+        run: bash scripts/verificacion-autoritativa.sh
+
+      # `AUTH_DEV_LOGIN` se queda en `false`: la sesión la acuña por fuera
+      # `apps/api/src/tools/acunar-sesion.cli.ts`, que no tiene ruta HTTP. Un CI
+      # que encendiera esa variable estaría probando un producto que no es el que
+      # se despliega.
+      - name: Abrir las pantallas
+        env:
+          DATABASE_URL: postgresql://vt_app:vt_password_dev@127.0.0.1:5432/vt_ci
+          DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_dev@127.0.0.1:5432/vt_ci
+          DATABASE_RUNTIME_ROLE: vt_app_runtime
+          PGSSLMODE: disable
+          NODE_ENV: development
+          AUTH_DEV_LOGIN: "false"
+          AI_PROVIDER: mock
+          API_ORIGIN: http://localhost:3001
+          # `e2e/oraculo.ts` pregunta a PostgreSQL directamente, y como
+          # superusuario a proposito: un oraculo mira la verdad entera, RLS
+          # incluida. En la maquina del dueno el motor es un contenedor con
+          # nombre y se entra con `docker exec`; aqui es un `services:` del job
+          # y no hay a quien entrar, asi que se le pasa la orden completa. Misma
+          # convencion que PSQL_BIN en el guion de la puerta.
+          VT_PSQL: psql postgresql://postgres:vt_password_dev@127.0.0.1:5432/vt_ci
+        run: pnpm --dir apps/web exec playwright test
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rastro-playwright
+          path: apps/web/test-results/
+          retention-days: 7

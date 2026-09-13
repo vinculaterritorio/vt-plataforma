@@ -23,8 +23,12 @@ while ($waited -lt $maxWait) {
     }
 }
 
-# Navegar al proyecto
-cd "F:\Code\VT\vinculaterritorio-repo"
+# Navegar al proyecto.
+# Antes ponía una ruta absoluta a F:\Code\VT\vinculaterritorio-repo. Esa unidad no
+# existe en la máquina y ese directorio ya no existe en el repositorio: el
+# monorepo subió a la raíz el 08-09-2026. $PSScriptRoot es la carpeta del propio
+# guion, así que no caduca al mover el repositorio de sitio.
+Set-Location $PSScriptRoot
 
 # Levantar docker-compose
 if ($waited -lt $maxWait) {

@@ -1,0 +1,279 @@
+/**
+ * C-16 — capacidad de plataforma (no es membership.role).
+ * HTTP real + PG real. Limpia SOLO las filas que este archivo inserta.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
+import { SessionService, closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+import {
+  ORG_UNACH,
+  ORG_AGRICOLA_LAS_VEGAS,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  MARIA_VT_IDENTITY,
+  RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
+} from "./mocks/mock-corpus";
+
+const PERSON_CARLA = "00000000-0000-4000-8000-000000000023";
+
+/**
+ * La limpieza conecta con privilegios. Estaba codificada a mano y SIN
+ * contrasena, asi que moria en "SASL: client password must be a string" en
+ * cuanto el servidor pedia SCRAM -que es lo que hace el Postgres del
+ * docker-compose para conexiones de host-. El fallo salia en el teardown, no en
+ * las aserciones: la suite reportaba el archivo en ROJO con todos sus tests en
+ * verde, y dejaba filas sin limpiar en una base compartida, que es de donde
+ * viene parte de la inestabilidad entre corridas.
+ *
+ * Sale del entorno: test-setup.ts ya exige DATABASE_MIGRATION_URL y aborta sin
+ * ella, asi que la cadena vive en un solo sitio y con la clave que toque.
+ */
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+
+describe("C-16: platform_admin (HTTP real, PG real)", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let sessionService: SessionService;
+  let migrator: Pool;
+
+  const SID_MARIA = "bbbb1111-2222-4333-8444-555555550001";
+  const SID_RODRIGO = "bbbb1111-2222-4333-8444-555555550002";
+  const SID_CARLA = "bbbb1111-2222-4333-8444-555555550003";
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await app.listen(0);
+    const address = app.getHttpServer().address() as { port: number };
+    baseUrl = `http://127.0.0.1:${address.port}`;
+    sessionService = app.get(SessionService);
+
+    await sessionService.registerFixture(SID_MARIA, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+      organizationId: ORG_UNACH,
+      membershipId: "00000000-0000-4000-8000-000000000011",
+      role: "gestor_institucional",
+    });
+    await sessionService.registerFixture(SID_RODRIGO, {
+      identityId: RODRIGO_VT_IDENTITY,
+      displayName: "Rodrigo Pérez",
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+      role: "representante_empresarial",
+    });
+    await sessionService.registerFixture(SID_CARLA, {
+      identityId: CARLA_VT_IDENTITY,
+      displayName: "Carla Muñoz",
+    });
+
+    migrator = new Pool({
+      connectionString: URL_MIGRADOR,
+      max: 1,
+    });
+    /*
+     * Trasplantado de origin/main: es lo que hace el archivo RE-EJECUTABLE.
+     *
+     * Hasta la 0052, `platform_admin` llevaba un indice unico sobre ((true))
+     * —un solo puesto, 0010_organization_create.sql:18-19— y un INSERT con
+     * otra identidad sentada chocaba contra `platform_admin_singleton`. La 0052
+     * lo quita (varias identidades con capacidad de plataforma), pero el
+     * bootstrap sigue necesitando la tabla en un estado CONOCIDO: el caso del
+     * reclamo de primer ingreso depende de que haya exactamente una fila.
+     *
+     * El DELETE incondicional deja la tabla en ese estado antes de sentarse. El
+     * advisory lock evita que dos suites que tocan esta tabla se pisen, porque
+     * vitest corre archivos en paralelo.
+     *
+     * Del remoto se trae SOLO este bootstrap. Su `connectionString:
+     * process.env.DATABASE_MIGRATION_URL` se descarta a favor de URL_MIGRADOR
+     * (ver arriba), y su caso (3) tambien: espera 200 donde HEAD devuelve 403
+     * a proposito.
+     */
+    await migrator.query("SELECT pg_advisory_lock(909001)");
+    try {
+      await migrator.query("DELETE FROM platform_admin");
+      await migrator.query(
+        "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now())",
+        [MARIA_VT_IDENTITY],
+      );
+    } finally {
+      await migrator.query("SELECT pg_advisory_unlock(909001)");
+    }
+  });
+
+  afterAll(async () => {
+    try {
+      await migrator.query(`UPDATE person SET deactivated_at = NULL WHERE id = $1`, [PERSON_CARLA]);
+      await migrator.query(`DELETE FROM platform_admin WHERE vt_identity_id = ANY($1::uuid[])`, [
+        [MARIA_VT_IDENTITY, CARLA_VT_IDENTITY],
+      ]);
+      await migrator.query(
+        `UPDATE membership SET role = 'representante_empresarial'
+          WHERE id = $1 AND organization_id = $2`,
+        [MEMBERSHIP_RODRIGO_AGRICOLA, ORG_AGRICOLA_LAS_VEGAS],
+      );
+    } finally {
+      await migrator.end();
+      await app.close();
+      await closePool();
+    }
+  });
+
+  const get = (path: string, sid: string) =>
+    fetch(`${baseUrl}/api/v1${path}`, { headers: { cookie: `vt_sid=${sid}` } });
+  const post = (path: string, sid: string, body?: unknown) =>
+    fetch(`${baseUrl}/api/v1${path}`, {
+      method: "POST",
+      headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+  it("(1) sin capacidad → GET /admin/organizations 403", async () => {
+    const res = await get("/admin/organizations", SID_RODRIGO);
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("VT_AUTH_FORBIDDEN");
+    expect(JSON.stringify(body)).not.toMatch(/Rodrigo|Pérez|@/i);
+  });
+
+  it("(2) María con grant → session.platformAdmin y lista de orgs", async () => {
+    const session = await (await get("/session", SID_MARIA)).json();
+    expect(session.platformAdmin).toBe(true);
+
+    const res = await get("/admin/organizations", SID_MARIA);
+    expect(res.status).toBe(200);
+    const orgs = (await res.json()) as { organizationId: string; organizationName: string }[];
+    expect(orgs.map((o) => o.organizationId)).toContain(ORG_UNACH);
+    expect(orgs.map((o) => o.organizationId)).toContain(ORG_AGRICOLA_LAS_VEGAS);
+  });
+
+  it("(3) el modo soporte está cerrado a propósito: 403 estable, no un 500", async () => {
+    // Este test pedía 200 y una organización visitada. Nunca fue verdad: hasta el
+    // 04-09-2026 el act-as "funcionaba" escribiendo en la tabla `session` —la que
+    // el middleware NO lee— y calculando la respuesta sobre el contexto mutado en
+    // memoria, así que la sesión real no cambiaba nunca. Sobre eso se firmó
+    // «act-as ✅ verificado» y la rama de act-as del guard jamás se ejerció.
+    //
+    // Al portar las sesiones a vt_session el engaño se volvió visible: 500 con el
+    // SQL de la restricción dentro del mensaje.
+    //
+    // No se abre porque VT-US-0017 exige CINCO condiciones para el acceso de
+    // soporte y dos son imposibles hoy: la aprobación de un segundo responsable
+    // —sólo puede existir UN administrador de plataforma— y la notificación a la
+    // organización afectada. Entregar tres de cinco es recortar un P0 congelado y
+    // exige CR-VT. Decisión del dueño el 05-09-2026: cerrarlo a propósito.
+    //
+    // Cuando se abra, este test se sustituye por la matriz completa del guard.
+    const act = await post(`/admin/organizations/${ORG_AGRICOLA_LAS_VEGAS}/actions/act-as`, SID_MARIA);
+
+    expect(act.status, "el modo soporte debe denegar, no reventar").toBe(403);
+    const cuerpo = (await act.json()) as { error: { code: string; message: string } };
+    expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+    // Ni SQL, ni nombres de tabla o restricción en el MENSAJE: B3 §32.
+    // Se mira el mensaje, no el cuerpo entero: "correlationId" contiene la
+    // subcadena "relation" y ponía roja esta aserción sin que hubiera fuga.
+    expect(cuerpo.error.message).not.toMatch(
+      /\b(violates|constraint|vt_session|relation|select|insert|update)\b/i,
+    );
+
+    // Y la sesión sobrevive intacta: un intento denegado no puede dejarte fuera.
+    const sesion = await get("/session", SID_MARIA);
+    expect(sesion.status).toBe(200);
+    expect(((await sesion.json()) as { platformAdmin: boolean }).platformAdmin).toBe(true);
+
+    // La organización inexistente sigue dando 404 ANTES de la denegación: si diera
+    // 403 también, esta ruta sería un oráculo de qué organizaciones existen.
+    const fantasma = await post(
+      `/admin/organizations/00000000-0000-4000-8000-0000000000ff/actions/act-as`,
+      SID_MARIA,
+    );
+    expect(fantasma.status).toBe(404);
+  });
+
+  it("(4) directorio + deshabilitar/habilitar a UNA persona (Carla)", async () => {
+    const dir = await get("/admin/persons/directory", SID_MARIA);
+    expect(dir.status).toBe(200);
+    const people = (await dir.json()) as { personId: string; fullName: string; deactivated: boolean }[];
+    const carla = people.find((p) => p.personId === PERSON_CARLA);
+    expect(carla?.fullName).toBe("Carla Muñoz");
+    expect(carla?.deactivated).toBe(false);
+
+    const off = await post(`/admin/persons/${PERSON_CARLA}/actions/deactivate`, SID_MARIA);
+    expect(off.status).toBe(200);
+    expect(((await off.json()) as { deactivated: boolean }).deactivated).toBe(true);
+
+    const blocked = await get("/session", SID_CARLA);
+    expect(blocked.status).toBe(401);
+
+    const on = await post(`/admin/persons/${PERSON_CARLA}/actions/reactivate`, SID_MARIA);
+    expect(on.status).toBe(200);
+    expect(((await on.json()) as { deactivated: boolean }).deactivated).toBe(false);
+
+    await sessionService.registerFixture(SID_CARLA, {
+      identityId: CARLA_VT_IDENTITY,
+      displayName: "Carla Muñoz",
+    });
+    const back = await get("/session", SID_CARLA);
+    expect(back.status).toBe(200);
+  });
+
+  it("(5) no puedes deshabilitarte a ti mismo", async () => {
+    const mariaPerson = "00000000-0000-4000-8000-000000000021";
+    const res = await post(`/admin/persons/${mariaPerson}/actions/deactivate`, SID_MARIA);
+    expect(res.status).toBe(409);
+  });
+
+  it("(6) claim: 409 si ya hay admin; 200 solo si la tabla queda vacía", async () => {
+    const status = await (await get("/admin/platform", SID_CARLA)).json();
+    expect(status.claimed).toBe(true);
+    const denied = await post("/admin/platform/actions/claim", SID_CARLA);
+    expect(denied.status).toBe(409);
+  });
+
+  it("(7) alta de organización: 201, aparece en lista, sin membresía inventada", async () => {
+    const denied = await post("/admin/organizations", SID_RODRIGO, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "empresa",
+    });
+    expect(denied.status).toBe(403);
+
+    const bad = await post("/admin/organizations", SID_MARIA, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "gore",
+    });
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(await bad.json())).not.toMatch(/gore|super_admin/i);
+
+    const res = await post("/admin/organizations", SID_MARIA, {
+      legalName: "Cooperativa Ñuble Sur",
+      kind: "empresa",
+    });
+    expect(res.status).toBe(201);
+    const created = (await res.json()) as {
+      organizationId: string;
+      organizationName: string;
+      kind: string;
+    };
+    expect(created.organizationName).toBe("Cooperativa Ñuble Sur");
+    expect(created.kind).toBe("empresa");
+
+    const listed = (await (await get("/admin/organizations", SID_MARIA)).json()) as {
+      organizationId: string;
+    }[];
+    expect(listed.map((o) => o.organizationId)).toContain(created.organizationId);
+
+    await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [
+      created.organizationId,
+    ]);
+    await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [
+      created.organizationId,
+    ]);
+    await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.organizationId]);
+  });
+});

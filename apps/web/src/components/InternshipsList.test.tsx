@@ -1,0 +1,208 @@
+/**
+ * Lo que se prueba aquí es que la pantalla no ofrezca lo que el API va a
+ * rechazar. Descubrir una regla a base de errores es una forma mala de
+ * aprenderla, y en M07 las reglas son sobre quién decide sobre quién.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { InternshipsList } from "./InternshipsList";
+import { listOpportunities, listApplications } from "@/services/internships";
+
+vi.mock("@/services/internships", () => ({
+  listOpportunities: vi.fn(),
+  createOpportunity: vi.fn(),
+  publishOpportunity: vi.fn(),
+  listApplications: vi.fn(),
+  apply: vi.fn(),
+  selectApplication: vi.fn(),
+  discardApplication: vi.fn(),
+  createAssignment: vi.fn(),
+  listAssignments: vi.fn(),
+}));
+
+const oportunidades = vi.mocked(listOpportunities);
+const postulaciones = vi.mocked(listApplications);
+
+const MI_ORG = "org-A";
+
+const op = (over: Record<string, unknown> = {}) => ({
+  id: "op-1",
+  organizationId: MI_ORG,
+  organizationName: "Universidad Adventista de Chile",
+  kind: "practica",
+  title: "Práctica en packing",
+  description: null,
+  vacancies: 1,
+  startsOn: null,
+  endsOn: null,
+  applicationsCloseOn: "2099-12-31",
+  subjectType: null,
+  subjectId: null,
+  status: "publicada",
+  ...over,
+});
+
+const post = (over: Record<string, unknown> = {}) => ({
+  id: "ap-1",
+  opportunityId: "op-1",
+  applicantName: "Ana Soto",
+  applicantOrganizationName: "Universidad del Biobío",
+  motivation: "Quiere trabajar en cadena de frío.",
+  status: "postulada",
+  selectedAt: null,
+  rejectedReason: null,
+  createdAt: "2026-09-01T00:00:00.000Z",
+  ...over,
+});
+
+beforeEach(() => {
+  oportunidades.mockReset();
+  postulaciones.mockReset();
+  postulaciones.mockResolvedValue([]);
+});
+
+describe("InternshipsList", () => {
+  it("la oportunidad de otra institución dice de quién es y no ofrece gobernarla", async () => {
+    // En BORRADOR a proposito. Con la ajena ya publicada este test pasaba solo
+    // porque `status === borrador` bloqueaba el boton, y el gate `esMia` nunca
+    // se evaluaba: verde por la razon equivocada. Hoy la politica no deja ver
+    // un borrador ajeno, pero la pantalla no debe depender de eso.
+    oportunidades.mockResolvedValue({ oportunidades: [
+      op({
+        id: "ajena",
+        organizationId: "org-Z",
+        organizationName: "Agrícola Las Vegas Ltda.",
+        status: "borrador",
+        applicationsCloseOn: null,
+      }) as never,
+    ], total: 1 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-ajena");
+    expect(within(fila).getByText(/Agrícola Las Vegas/)).toBeDefined();
+    expect(
+      within(fila).queryByRole("button", { name: /publicar/i }),
+      "el API responde 404; no se ofrece el boton",
+    ).toBeNull();
+  });
+
+  it("y la propia sí ofrece publicarla cuando es borrador", async () => {
+    // El lado que debe pasar: sin él, lo anterior se cumpliría no ofreciendo
+    // nunca publicar.
+    oportunidades.mockResolvedValue({ oportunidades: [
+      op({ status: "borrador", applicationsCloseOn: null }) as never,
+    ], total: 1 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-op-1");
+    expect(within(fila).getByRole("button", { name: /publicar/i })).toBeDefined();
+  });
+
+  it("una oportunidad con el plazo vencido se ve cerrada y no ofrece postular", async () => {
+    // Aceptar tarde crea una expectativa que nadie va a cumplir; ofrecerlo y
+    // luego rechazarlo es la peor de las dos opciones.
+    oportunidades.mockResolvedValue({ oportunidades: [
+      op({ id: "vieja", organizationId: "org-Z", applicationsCloseOn: "2020-01-01" }) as never,
+    ], total: 1 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-vieja");
+    expect(within(fila).getByText(/plazo cerrado/i)).toBeDefined();
+    expect(within(fila).queryByRole("button", { name: /postular/i })).toBeNull();
+  });
+
+  it("seleccionar sólo se ofrece a quien publicó (RF-006)", async () => {
+    // Quien acompaña a la postulante la VE —eso es RF-009— y no elige por la
+    // empresa. Ofrecer el botón enseñaría lo contrario.
+    oportunidades.mockResolvedValue({ oportunidades: [
+      op({ id: "ajena", organizationId: "org-Z" }) as never,
+    ], total: 1 });
+    postulaciones.mockResolvedValue([post({ opportunityId: "ajena" }) as never]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-ajena");
+    await waitFor(() => expect(within(fila).getByText(/Ana Soto/)).toBeDefined());
+    expect(within(fila).queryByRole("button", { name: /seleccionar/i })).toBeNull();
+  });
+
+  it("y sí a quien publicó", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockResolvedValue([post() as never]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-op-1");
+    await waitFor(() =>
+      expect(within(fila).getByRole("button", { name: /seleccionar/i })).toBeDefined(),
+    );
+  });
+
+  it("una postulación descartada muestra su motivo", async () => {
+    // Sin él, quien postuló no sabe qué mejorar.
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockResolvedValue([
+      post({ status: "descartada", rejectedReason: "Sin cursos de refrigeración aprobados." }) as never,
+    ]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-op-1");
+    await waitFor(() =>
+      expect(within(fila).getByText(/Sin cursos de refrigeración/)).toBeDefined(),
+    );
+  });
+
+  it("dice de qué institución viene quien postula", async () => {
+    // Una práctica multiinstitucional sin eso no se puede coordinar.
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockResolvedValue([post() as never]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-op-1");
+    await waitFor(() => expect(within(fila).getByText(/Universidad del Biobío/)).toBeDefined());
+  });
+
+  it("sin oportunidades lo explica", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+    await waitFor(() => expect(screen.getByText(/No hay oportunidades/i)).toBeDefined());
+  });
+
+  it("cuando el API falla lo dice", async () => {
+    oportunidades.mockImplementation(() => Promise.reject(new Error("No se pudo cargar.")));
+    render(<InternshipsList organizationId={MI_ORG} />);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain("No se pudo cargar.");
+  });
+});
+
+/**
+ * Las postulaciones que no se pudieron leer, por sus dos lados.
+ *
+ * El primero es el que faltaba: hasta el 08-09-2026, si fallaba la consulta de
+ * postulaciones de una oportunidad se guardaba un array VACÍO y esa oportunidad
+ * se veía exactamente igual que una a la que no postuló nadie. Quien la publicó
+ * podía cerrarla creyendo que no interesó.
+ */
+describe("InternshipsList — las postulaciones no se callan al fallar", () => {
+  it("si no se pudieron leer, LO DICE en esa oportunidad", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockRejectedValue(new Error("se cayó la red"));
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    expect(
+      await screen.findByTestId("post-fallo-op-1"),
+      "un fallo al leer postulaciones se veía como «no postuló nadie»",
+    ).toBeDefined();
+  });
+
+  it("y si de verdad no postuló nadie, NO dice nada", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockResolvedValue([]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    await screen.findByText(/Práctica en packing/i);
+    expect(
+      screen.queryByTestId("post-fallo-op-1"),
+      "avisa de un fallo que no hubo",
+    ).toBeNull();
+  });
+});

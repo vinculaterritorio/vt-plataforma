@@ -1,0 +1,26 @@
+/* Admin Memberships Page */
+
+.subtitle {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+  margin: var(--vt-space-md) 0 0 0;
+  max-width: var(--vt-measure-prose);
+}
+
+.actions {
+  display: flex;
+  gap: var(--vt-space-md);
+  margin: var(--vt-space-2xl) 0;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .actions {
+    flex-direction: column;
+  }
+
+  .actions button {
+    width: 100%;
+  }
+}
