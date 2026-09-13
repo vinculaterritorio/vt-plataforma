@@ -96,7 +96,11 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             maxLength={maxLength}
             aria-invalid={hasError}
             aria-describedby={
-              hasError ? `${props.id}-error` : undefined
+              /* Mismo defecto que en Select: el `helpText` se pintaba con un id
+                 que nadie apuntaba, asi que no llegaba al lector de pantalla. */
+              [hasError ? `${props.id}-error` : null, helpText && !hasError ? `${props.id}-help` : null]
+                .filter(Boolean)
+                .join(" ") || undefined
             }
             {...props}
           />

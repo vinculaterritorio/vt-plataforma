@@ -104,13 +104,6 @@
  */
 .chipIcon,
 .personaIcon,
-.salirIcon {
-  flex-shrink: 0;
-  stroke: currentColor;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 
 /*
  * El chevron del chip: 14px y apagado en reposo. Anuncia «esto se abre» sin
@@ -152,43 +145,10 @@
   color: var(--vt-sem-text-tertiary);
 }
 
-.salirIcon {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2;
-}
 
-.salir {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--vt-space-xs);
-  padding: var(--vt-space-xs) var(--vt-space-md);
-  min-height: var(--vt-density-control);
-  font-family: var(--vt-font-ui);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--vt-sem-text-secondary);
-  background: transparent;
-  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
-  border-radius: var(--vt-radius-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard);
-}
 
-.salir:hover:not(:disabled) {
-  background: var(--vt-sem-int-subtle-hover);
-}
 
-.salir:focus-visible {
-  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
-  outline-offset: var(--vt-ring-offset);
-}
 
-.salir:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
 
 /* Responsive: on mobile, brand shrinks */
 @media (max-width: 767px) {
@@ -223,30 +183,12 @@
   }
 }
 
-.logout {
-  margin-left: var(--vt-space-md);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--vt-sem-text-secondary);
-  text-decoration: none;
-  padding: var(--vt-space-xs) var(--vt-space-sm);
-  border-radius: var(--vt-radius-sm);
-}
 
-.logout:hover {
-  color: var(--vt-sem-text-primary);
-  text-decoration: underline;
-}
 
-.logout:focus-visible {
-  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
-  outline-offset: var(--vt-ring-offset);
-}
 
 /* CU4-2: objetivos tactiles >=44px bajo 768px — regla no negociable. */
 @media (max-width: 768px) {
-  .chip,
-  .salir {
+  .chip {
     min-height: var(--vt-density-row);
     display: inline-flex;
     align-items: center;

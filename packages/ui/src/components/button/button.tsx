@@ -1,9 +1,27 @@
 "use client";
 
 import React from "react";
+import type { LucideIcon } from "lucide-react";
 import styles from "./button.module.css";
 
-type Variant = "primary" | "secondary" | "tertiary";
+/**
+ * `danger` no es «primario pero rojo».
+ *
+ * Se dibuja con la familia de feedback —superficie, borde y texto de peligro—
+ * y NO con relleno solido, por dos razones que se sostienen solas:
+ *
+ *  · **Contraste garantizado en los dos temas.** El par
+ *    `--vt-sem-fb-danger-text` sobre `--vt-sem-fb-danger-surface` YA lo vigila
+ *    `scripts/check-contrast.mjs`. Un relleno solido tendria que usar
+ *    `--vt-sem-fb-danger-solid`, que en claro es un rojo oscuro y en oscuro un
+ *    rojo CLARO: el texto encima tendria que cambiar de color con el tema, y
+ *    ese par no lo mide nadie.
+ *  · **Jerarquia.** «Terminar convenio» o «Retirar» no deben ser lo mas
+ *    llamativo de la pantalla. Tienen que ser inconfundibles, que no es lo
+ *    mismo que dominantes. Lo irreversible se confirma en un modal (CLAUDE.md);
+ *    el boton solo tiene que decir de que color es el riesgo antes de pulsarlo.
+ */
+type Variant = "primary" | "secondary" | "tertiary" | "danger";
 type Size = "comfortable" | "compact";
 
 export interface ButtonProps
@@ -11,6 +29,15 @@ export interface ButtonProps
   variant?: Variant;
   size?: Size;
   loading?: boolean;
+  /**
+   * Icono a la izquierda del rotulo. Es el COMPONENTE, no un elemento ya
+   * construido: `iconStart={Save}`, no `iconStart={<Save />}`. Asi el boton
+   * decide el tamano y el `aria-hidden`, y ningun consumidor puede colar un
+   * icono de 32px ni uno que se anuncie al lector de pantalla.
+   */
+  iconStart?: LucideIcon;
+  /** Icono a la derecha. Para «continuar», «abrir en otra pantalla» y poco mas. */
+  iconEnd?: LucideIcon;
   children?: React.ReactNode;
 }
 
@@ -23,16 +50,39 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       disabled = false,
       type = "button",
       className,
+      iconStart: IconStart,
+      iconEnd: IconEnd,
       children,
       ...props
     },
     ref
   ) => {
+    /*
+     * Un boton SOLO de icono no dice nada por si mismo: sin rotulo visible, el
+     * unico nombre accesible posible es `aria-label`. Aqui se avisa en
+     * desarrollo en vez de dejar pasar un control mudo hasta que lo cace axe en
+     * una pantalla cualquiera. No se lanza: romper la pantalla por una etiqueta
+     * que falta es peor que la etiqueta que falta.
+     */
+    const soloIcono = !children && (IconStart || IconEnd);
+    if (
+      process.env.NODE_ENV !== "production" &&
+      soloIcono &&
+      !props["aria-label"] &&
+      !props["aria-labelledby"]
+    ) {
+      console.warn(
+        "Button: un boton solo con icono necesita aria-label; sin el, quien usa " +
+          "lector de pantalla oye «boton» y nada mas.",
+      );
+    }
+
     const classes = [
       styles.button,
       styles[`variant-${variant}`],
       styles[`size-${size}`],
       loading ? styles.loading : "",
+      soloIcono ? styles["solo-icono"] : "",
       className,
     ]
       .filter(Boolean)
@@ -51,7 +101,20 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {loading && (
           <span className={styles.spinner} aria-hidden="true" />
         )}
-        <span className={styles.label}>{children}</span>
+        {/*
+          * Los iconos son decorativos y el rotulo es el nombre accesible. Con
+          * `loading` el de la izquierda cede el sitio al girador: dos glifos a
+          * la vez a la izquierda del texto no significan nada.
+          */}
+        {IconStart && !loading && (
+          <IconStart className={styles.icon} aria-hidden="true" focusable="false" />
+        )}
+        {children != null && children !== "" && (
+          <span className={styles.label}>{children}</span>
+        )}
+        {IconEnd && (
+          <IconEnd className={styles.icon} aria-hidden="true" focusable="false" />
+        )}
       </button>
     );
   }
