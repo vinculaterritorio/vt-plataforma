@@ -523,12 +523,48 @@ export const listarProyectos = async (
     );
   });
 
-export const listarConvenios = async (tx: Tx, ctx: RequestContext): Promise<Row[]> =>
+/** Cuantos hay EN TOTAL, que es lo que una pagina llena no dice. */
+export const contarConvenios = async (tx: Tx, ctx: RequestContext): Promise<number> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(await t.query(`SELECT count(*)::int AS n FROM agreement`, []))[0] as
+      | { n?: number }
+      | undefined;
+    return Number(fila?.n ?? 0);
+  });
+
+/*
+ * Se acota desde el 12-09-2026. Antes devolvia TODOS los convenios de la
+ * organizacion, sin tope y sin decir cuantos eran.
+ *
+ * Medido en una base de laboratorio con 50.000 filas:
+ *
+ *   sin acotar    277 ms   ordenacion EN DISCO (merge externo de 6,7 MB)   22 MB
+ *   LIMIT 5000    101 ms   top-N en memoria (1,8 MB)                       ~2 MB
+ *   LIMIT 100      58 ms   top-N en memoria (50 kB)                        42 kB
+ *
+ * Y esos 22 MB eran con las columnas de texto VACIAS: las filas sinteticas solo
+ * traian `title`. Con `summary` y `termination_note` reales, mas.
+ *
+ * El ORDER BY va sobre un COALESCE, que ningun indice puede servir: por eso
+ * poner indices NO arregla esto y solo acotar lo arregla.
+ *
+ * El `SELECT *` se queda a proposito: la lista del frontend pinta `summary` y
+ * `terminationNote`, asi que recortar columnas exigiria saber cuales necesita
+ * CADA pantalla y arriesga romperlas. La ganancia grande es pasar de 50.000
+ * filas a 100; lo otro es de segundo orden.
+ */
+export const listarConvenios = async (
+  tx: Tx,
+  ctx: RequestContext,
+  opciones: { limite: number; desplazamiento: number },
+): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) =>
     rows(
       await t.query(
-        `SELECT * FROM agreement ORDER BY COALESCE(valid_until, '9999-12-31'), title`,
-        [],
+        `SELECT * FROM agreement
+          ORDER BY COALESCE(valid_until, '9999-12-31'), title
+          LIMIT $1 OFFSET $2`,
+        [opciones.limite, opciones.desplazamiento],
       ),
     ),
   );

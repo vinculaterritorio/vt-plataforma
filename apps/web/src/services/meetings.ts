@@ -11,6 +11,7 @@
  */
 
 import { apiClient } from "./api";
+import { TOPE_DEL_LISTADO } from './listado';
 
 export interface Meeting {
   id: string;
@@ -52,14 +53,27 @@ export interface MeetingMinutes {
   createdAt: string;
 }
 
-export function listMeetings(subjectType?: string, subjectId?: string): Promise<Meeting[]> {
+/**
+ * Desde el 12-09-2026 el API acota este listado —100 por defecto, 200 de tope—
+ * y dice CUANTAS hay. Antes devolvia todas las reuniones alcanzables, sin tope
+ * y sin decirlo.
+ *
+ * `total` es `null` cuando la cabecera no llega: es «no lo se», y no es cero.
+ */
+export async function listMeetings(
+  subjectType?: string,
+  subjectId?: string,
+): Promise<{ reuniones: Meeting[]; total: number | null }> {
   const qs = new URLSearchParams();
   if (subjectType && subjectId) {
     qs.set("subjectType", subjectType);
     qs.set("subjectId", subjectId);
   }
-  const cola = qs.toString();
-  return apiClient.get<Meeting[]>(`/meetings${cola ? `?${cola}` : ""}`);
+  qs.set("limit", String(TOPE_DEL_LISTADO));
+  const { datos, total } = await apiClient.getConTotal<Meeting[]>(
+    `/meetings?${qs.toString()}`,
+  );
+  return { reuniones: datos, total };
 }
 
 export function createMeeting(input: {

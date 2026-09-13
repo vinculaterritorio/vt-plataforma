@@ -84,10 +84,9 @@ function Rama({
 
 export default function UnitsPage() {
   const { session } = useSession();
-  const puedeGestionar = canManageUnits(
-    session?.activeContext?.role,
-    Boolean(session?.platformAdmin),
-  );
+  // Solo el rol, como el guard: `unit.manage` exige MEMBERSHIP_ADMIN_ROLES y no
+  // mira `platformAdmin`. Pasarlo aquí era ofrecer gestión que el API rechaza.
+  const puedeGestionar = canManageUnits(session?.activeContext?.role);
 
   const [filas, setFilas] = useState<Unit[]>([]);
   const [cargando, setCargando] = useState(true);

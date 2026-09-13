@@ -50,6 +50,42 @@ re-verificarlos ejecutando antes de escribir una línea.** Las decisiones, no.
    *Coste de elegir mal:* se rehace el cliente web y las cabeceras de doce
    endpoints. *Coste de no decidir:* nace una tercera variante.
 
+   ### Y ahora, medido: qué cuesta NO decidir (12-09-2026)
+
+   Hasta hoy esta decisión no tenía un solo número. Se midió en una base de
+   laboratorio aparte, construida desde cero con las 47 migraciones y sembrada
+   con **50.000 convenios y 50.000 necesidades de UNA organización**, más 500
+   organizaciones para que la tabla no fuese de un solo inquilino.
+
+   Se comparó la consulta REAL de convenios —`SELECT * FROM agreement ORDER BY
+   COALESCE(valid_until,'9999-12-31'), title`, sin `LIMIT`— contra la de
+   necesidades, que sí pagina:
+
+   | | tiempo | ordenación | lo que viaja |
+   |---|---|---|---|
+   | convenios, sin paginar (50.000) | **277 ms** | **externa, a DISCO** (6,7 MB) | **22 MB** |
+   | necesidades, `LIMIT 100` (de 50.000) | 58 ms | top-N en memoria (50 kB) | 42 kB |
+   | convenios, `LIMIT 5000` | 101 ms | top-N en memoria (1,8 MB) | ~2 MB |
+
+   Tres cosas que ese cuadro dice y que no se veían discutiendo:
+
+   · **22 MB en una respuesta.** No es lentitud: es una pantalla que no carga.
+   · **La ordenación se va a disco.** El `ORDER BY` va sobre un `COALESCE`, que
+     ningún índice puede servir, así que a partir de cierto tamaño Postgres
+     ordena en disco. Poner índices NO lo arregla; sólo paginar lo arregla.
+   · **Con `LIMIT` basta.** Bajar de 50.000 a 5.000 filas ya deja la ordenación
+     en memoria. La forma exacta importa menos que el hecho de acotar.
+
+   **Dónde aprieta primero**, por número de consultas de listado sin acotar:
+   `projects` (20), `training` (16 con 2 topes), `meetings` (13),
+   `internships` (12), `matching` (12 con 5 topes), `capabilities` (5),
+   `knowledge` (4), `agreements` (2), `funding` (2). **Paginan 4 de 27
+   controladores.**
+
+   Y el orden de magnitud para calibrar la urgencia: la tabla de dominio más
+   grande en la base de desarrollo tiene **324 filas**. O sea que esto no está
+   roto hoy — está sin medir para mañana, y ahora ya no.
+
 3. **Si `/organizations` pagina** (difiere si quieres). Corta en 50 en duro y
    **no está bajo RLS a propósito** (ADR-045, plano de identidad global). O
    pagina, o se declara que es un selector con buscador y no un listado — pero

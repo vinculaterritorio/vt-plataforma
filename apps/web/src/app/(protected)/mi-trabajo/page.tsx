@@ -130,8 +130,8 @@ export default function HomePage() {
   }
 
   const role = ctx.role;
-  const registra = canRegisterNeed(role, session.platformAdmin);
-  const estructura = canStructureNeed(role, session.platformAdmin);
+  const registra = canRegisterNeed(role);
+  const estructura = canStructureNeed(role);
   const subtitle = registra
     ? `Registra la necesidad de ${ctx.organizationName}. Solo tu empresa ve el borrador. Guardar no publica.`
     : estructura

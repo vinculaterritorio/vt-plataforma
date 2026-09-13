@@ -658,4 +658,45 @@ describe("M05: proyectos por HTTP", () => {
     expect((await pedir(`/projects/${ajeno.id}/candidate-members`, SID_UNACH)).status).toBe(404);
     expect((await pedir(`/projects/${ajeno.id}/candidate-members`, SID_AGRICOLA)).status).toBe(200);
   });
+
+  it("el listado dice CUANTOS proyectos hay, no solo los que caben", async () => {
+    /*
+     * Mismo defecto y misma cura que `GET /agreements`: devolvia TODOS los
+     * proyectos de la organizacion, sin tope y sin decir cuantos. Cabecera
+     * `X-Total-Count` mas `limit`/`offset`, que es la forma que el dueno eligio
+     * el 12-09-2026 y la que ya usan needs, organizations, admin/persons y
+     * agreements.
+     */
+    await crear(SID_UNACH, { title: "Paginacion proyecto uno" });
+    await crear(SID_UNACH, { title: "Paginacion proyecto dos" });
+    await crear(SID_UNACH, { title: "Paginacion proyecto tres" });
+
+    const res = await pedir("/projects?limit=2", SID_UNACH);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as unknown[]).length, "el limite manda sobre el cuerpo").toBe(2);
+    expect(
+      Number(res.headers.get("X-Total-Count")),
+      "sin esta cabecera, una pagina llena y una lista completa se leen igual",
+    ).toBeGreaterThanOrEqual(3);
+    expect(res.headers.get("X-Limit")).toBe("2");
+  });
+
+  it("y el total respeta el filtro: contar de mas seria peor que no contar", async () => {
+    /*
+     * El contador tiene que usar el MISMO WHERE que la lista. Si se separan, la
+     * pantalla dice «se muestran 2 de 40» cuando el filtro solo casa 3, y quien
+     * lo lea concluira que hay 38 escondidas que no existen. Un total que miente
+     * es peor que ningun total, porque el segundo al menos no afirma nada.
+     */
+    await crear(SID_UNACH, { title: "ZZZ filtro exclusivo de esta prueba" });
+
+    const res = await pedir("/projects?q=ZZZ%20filtro%20exclusivo&limit=1", SID_UNACH);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as unknown[]).length).toBe(1);
+    expect(
+      Number(res.headers.get("X-Total-Count")),
+      "el total cuenta sin el filtro: esta contando otra cosa",
+    ).toBe(1);
+  });
+
 });

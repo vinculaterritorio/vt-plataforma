@@ -54,9 +54,10 @@ export default function ChallengeDetailPage() {
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
-  const canEdit = canEditNeedDraft(org?.role, session?.platformAdmin);
+  const canEdit = canEditNeedDraft(org?.role);
   // `challenge.review` es otra policy del guard, con otro conjunto de roles.
-  const canReview = canReviewChallenge(org?.role, session?.platformAdmin);
+  // Solo el rol: `policy.guard.ts:364` exige CHALLENGE_REVIEW_ROLES.
+  const canReview = canReviewChallenge(org?.role);
   const locked = row !== null && row.status !== 'draft';
   const fieldsReadOnly = locked || !canEdit;
 
@@ -71,7 +72,9 @@ export default function ChallengeDetailPage() {
   useEffect(() => {
     // Que falle no debe impedir ver el desafío: es información de apoyo.
     void listProjects()
-      .then((todos) => setDerivados(todos.filter((p) => p.challengeId === params.id)))
+      .then(({ proyectos }) =>
+        setDerivados(proyectos.filter((p) => p.challengeId === params.id)),
+      )
       .catch(() => setDerivados([]));
   }, [params.id]);
 

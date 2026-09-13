@@ -111,7 +111,15 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # la 0038 y la 0039 —una unidad activa no cuelga de una desactivada, y un puesto
 # se traspasa una vez POR VEZ y no una vez en la vida— sin crear tablas nuevas.
 # Un trigger, un indice parcial y una columna.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-65}"
+#
+# 66 desde el 11-09-2026: `platform_admin_pendiente` (migración 0052, orden del
+# dueño: capacidad de plataforma para varias cuentas). Sin RLS y a propósito,
+# igual que `platform_admin`: se resuelve en el login, antes de cualquier
+# contexto, y no pertenece a un tenant. La escribe operación con el migrador; el
+# runtime solo la lee y marca el consumo.
+# 67 desde el 12-09-2026: `schema_migration` (migracion 0054). Es la tabla que
+# permite preguntarle a una base QUE aplico, que hasta ahora habia que deducir.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-67}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0
@@ -172,6 +180,7 @@ crear_base() {
 
 aplicar_migraciones() {
   local aplicadas=0
+  local aplicadas_nombres=""
   # Orden por nombre, que es el contrato: hay pares que comparten número (0004_,
   # 0005_) y cuál va primero lo decide la ordenación, no el azar del glob.
   for archivo in $(ls -1 db/migrations/*.sql | sort); do
@@ -183,7 +192,24 @@ aplicar_migraciones() {
       return 1
     fi
     aplicadas=$((aplicadas + 1))
+    aplicadas_nombres="$aplicadas_nombres$(basename "$archivo")|"
   done
+
+  # Se registra DESPUES del bucle y no dentro: la tabla la crea la 0054, que va
+  # a mitad de la lista, y un INSERT antes de que exista no compila. Medido: con
+  # el INSERT dentro del bucle sobre una base desde cero se apunta UNA sola
+  # migracion, la propia 0054.
+  #
+  # Se apunta solo lo que SE APLICO, con el sello de SELLOS.txt. Si alguien
+  # anade un archivo sin sellarlo, `check-migraciones-selladas.mjs` lo para antes
+  # de llegar aqui.
+  printf '%s' "$aplicadas_nombres" | tr '|' '
+' | grep . | while read -r nombre; do
+    sello=$(awk -v n="$nombre" '$2==n {print $1}' db/migrations/SELLOS.txt)
+    [ -n "$sello" ] || continue
+    printf "INSERT INTO schema_migration (nombre, sello) VALUES ('%s','%s') ON CONFLICT (nombre) DO NOTHING;
+" "$nombre" "$sello"
+  done | en "$BASE" -q -f - || { echo "no se pudo registrar las migraciones"; return 1; }
   [ "$aplicadas" -ge 20 ] || { echo "sólo $aplicadas migraciones: ¿falta el directorio?"; return 1; }
   echo "$aplicadas migraciones"
 }

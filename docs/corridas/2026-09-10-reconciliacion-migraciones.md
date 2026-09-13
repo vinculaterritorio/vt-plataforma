@@ -216,6 +216,27 @@ done
 El paso 2 de arriba es orientativo: la lista exacta de saltos son las diez que
 `origin/main` ya aplicó más la `0048`.
 
+## Paso 3, nuevo desde el 12-09-2026: APUNTAR lo que se aplicó
+
+La `0054` crea `schema_migration`, y a partir de ella una base SÍ puede decir qué
+tiene. Pero no se rellena sola: la rellena quien aplica. Después de cada archivo
+del paso 2, con el sello que le corresponda en `db/migrations/SELLOS.txt`:
+
+```sh
+n=$(basename "$f")
+sello=$(awk -v x="$n" '$2==x {print $1}' db/migrations/SELLOS.txt)
+psql "$DATABASE_URL" -c "INSERT INTO schema_migration (nombre, sello) VALUES ('$n','$sello') ON CONFLICT (nombre) DO NOTHING"
+```
+
+Y las diez que `origin/main` ya había aplicado hay que apuntarlas también, o la
+tabla dirá que faltan. Ese es el único momento en toda la vida de esa base en que
+se puede escribir su pasado con certeza: después ya no se sabrá.
+
+Si se olvida, la tabla **dice de menos, nunca de más** —está diseñada así—, y la
+verdad sigue estando donde está hoy: en comparar esquemas con
+`scripts/huella-esquema.sh`.
+
+
 ## Resultado, verificado
 
 Sobre producción reproducida con dos organizaciones sembradas:

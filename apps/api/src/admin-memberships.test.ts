@@ -261,4 +261,28 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     const carla = body.find((p) => p.vtIdentityId === CARLA_VT_IDENTITY);
     expect(carla?.fullName).toBe("Carla Muñoz");
   });
+
+  it("(extra) GET /admin/persons dice CUÁNTAS hay, no sólo las que caben", async () => {
+    /*
+     * El tope era 10 y era MUDO. Diez de diez y diez de veintiuna se leen
+     * exactamente igual: quien busca a alguien y no lo ve concluye que no
+     * está dado de alta, y da de alta a un duplicado.
+     *
+     * Es el mismo defecto que `GET /needs` tuvo hasta el 06-09-2026 y la misma
+     * cura —`X-Total-Count`, no un `{items, total}` que cambiaría la forma del
+     * cuerpo—, para no inventar una tercera manera de paginar mientras esa
+     * decisión sigue parqueada.
+     *
+     * `q=ar` casa con «Carla Muñoz» y «María Fuentes»: dos bastan para
+     * distinguir LA PÁGINA del TOTAL sin tener que sembrar once personas.
+     */
+    const res = await get("/admin/persons?q=ar&limit=1", SID_MARIA);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any[];
+    expect(body.length, "el límite pedido manda sobre el cuerpo").toBe(1);
+    expect(
+      Number(res.headers.get("X-Total-Count")),
+      "sin esta cabecera, una página llena y una lista completa se leen igual",
+    ).toBeGreaterThanOrEqual(2);
+  });
 });

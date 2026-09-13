@@ -739,4 +739,46 @@ describe("M06: convenios por HTTP", () => {
     const lista = (await (await pedir("/agreements", SID_AGRICOLA)).json()) as Convenio[];
     expect(lista.every((c) => c.title !== "Convenio marco con la cooperativa")).toBe(true);
   });
+
+  it("el listado dice CUANTOS convenios hay, no solo los que caben", async () => {
+    /*
+     * Hasta el 12-09-2026 `GET /agreements` devolvia TODOS los convenios de la
+     * organizacion, sin tope y sin decir cuantos eran. Medido en una base de
+     * laboratorio con 50.000 filas: 277 ms, la ordenacion se iba a DISCO (6,7 MB
+     * de merge externo) y la respuesta pesaba 22 MB — con las columnas de texto
+     * VACIAS, o sea que con resumenes reales es mas.
+     *
+     * 22 MB no es lentitud: es una pantalla que no carga.
+     *
+     * Se paginan con la forma que ya usaban `needs`, `organizations` y
+     * `admin/persons` —cabecera `X-Total-Count` mas `limit`/`offset`— y no con un
+     * `{data, meta}`, que cambiaria la forma del cuerpo y rompería a la vez a
+     * todos los clientes. La cabecera es compatible hacia atras: quien no la mire
+     * sigue recibiendo un array.
+     */
+    await crear(SID_UNACH, { title: "Paginacion uno" });
+    await crear(SID_UNACH, { title: "Paginacion dos" });
+    await crear(SID_UNACH, { title: "Paginacion tres" });
+
+    const res = await pedir("/agreements?limit=2", SID_UNACH);
+    expect(res.status).toBe(200);
+    const cuerpo = (await res.json()) as unknown[];
+    expect(cuerpo.length, "el limite pedido manda sobre el cuerpo").toBe(2);
+    expect(
+      Number(res.headers.get("X-Total-Count")),
+      "sin esta cabecera, una pagina llena y una lista completa se leen igual",
+    ).toBeGreaterThanOrEqual(3);
+    expect(res.headers.get("X-Limit")).toBe("2");
+    expect(res.headers.get("X-Offset")).toBe("0");
+  });
+
+  it("y sin limit sigue devolviendo un array, como antes", async () => {
+    // La compatibilidad hacia atras no se afirma: se comprueba. Quien no sepa de
+    // paginacion recibe lo mismo que recibia, solo que acotado.
+    const res = await pedir("/agreements", SID_UNACH);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(await res.json())).toBe(true);
+    expect(res.headers.get("X-Limit")).toBe("100");
+  });
+
 });

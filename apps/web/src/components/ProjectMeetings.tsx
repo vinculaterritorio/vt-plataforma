@@ -20,6 +20,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Input, Textarea } from '@vt/ui';
 import {
   listMeetings,
@@ -106,6 +108,8 @@ interface Detalle {
 
 export function ProjectMeetings({ projectId }: { projectId: string }) {
   const [reuniones, setReuniones] = useState<Meeting[]>([]);
+  /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
+  const [totalReuniones, setTotalReuniones] = useState<number | null>(null);
   const [detalle, setDetalle] = useState<Record<string, Detalle>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +121,8 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
   const [textoActa, setTextoActa] = useState('');
 
   const recargar = useCallback(async () => {
-    const lista = await listMeetings('project', projectId);
+    const { reuniones: lista, total } = await listMeetings('project', projectId);
+    setTotalReuniones(total);
     // Por la fecha del HECHO. Ver la cabecera.
     lista.sort((a, b) => new Date(b.heldAt).getTime() - new Date(a.heldAt).getTime());
     setReuniones(lista);
@@ -181,7 +186,8 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
           </p>
         </div>
       ) : (
-        <ul className={propio.lista}>
+        <>
+          <ul className={propio.lista}>
           {reuniones.map((m) => {
             const d = detalle[m.id] ?? { participantes: [], acuerdos: [], actas: [] };
             return (
@@ -297,7 +303,14 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
               </li>
             );
           })}
-        </ul>
+          </ul>
+          <ListaCortada
+            mostradas={reuniones.length}
+            total={totalReuniones}
+            tope={TOPE_DEL_LISTADO}
+            sugerencia="Las mas recientes primero."
+          />
+        </>
       )}
 
       <div className={propio.buscador}>

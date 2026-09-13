@@ -18,7 +18,11 @@ import { OAuthService, SessionService, DecodedIdToken, readSessionCookie } from 
 import { oidcIsLocalMock } from "./oidc.config";
 import { isJitProvisioningEnabled, resolveIdentity, resolveOrProvisionIdentity } from "../../db/identity.repository";
 import { findActiveMembership, toContextOption } from "../../db/membership.repository";
-import { findOrganization, isPlatformAdmin } from "../../db/platform-admin.repository";
+import {
+  concederPlataformaPendiente,
+  findOrganization,
+  isPlatformAdmin,
+} from "../../db/platform-admin.repository";
 // La emisión de SessionStarted vive FUERA de modules/ a propósito: importar
 // "../audit/audit.service" desde aquí es la arista auth -> audit, que
 // `scripts/check-boundaries.mjs` marca como infracción (ARISTAS_MAXIMAS = 12,
@@ -274,6 +278,25 @@ export class AuthController {
         throw new HttpException(
           "Tu cuenta está deshabilitada. Quien administra la plataforma debe volver a habilitarla.",
           HttpStatus.FORBIDDEN,
+        );
+      }
+
+      // 0052: otorgamiento pendiente de capacidad de plataforma. Solo con correo
+      // VERIFICADO por el IdP; los correos los registra operación, no el código.
+      // Va antes de crear la sesión para que este mismo ingreso ya sea de
+      // plataforma (la capacidad se resuelve por petición). Un fallo aquí no
+      // tumba el ingreso: se reintenta en el próximo. Del error sale solo el
+      // código: el mensaje de pg puede traer el valor de la clave (el correo).
+      try {
+        await concederPlataformaPendiente(
+          identity.vtIdentityId,
+          claims.email,
+          claims.emailVerified === true,
+        );
+      } catch (err) {
+        console.error(
+          "[auth] No se pudo aplicar el otorgamiento pendiente de plataforma:",
+          (err as { code?: string } | null)?.code ?? "sin código",
         );
       }
 

@@ -180,18 +180,36 @@ export interface PersonOptionDto {
  * (policy membership.manage). Alternativas si el dueño lo rechaza: buscar por
  * email exacto o flujo de invitación (R-3/T-10).
  */
-export async function searchPersons(tx: Tx, q: string): Promise<PersonOptionDto[]> {
+/** El mismo WHERE para contar y para listar. Si se separan, el total miente. */
+const DONDE_CASA =
+  `FROM person p
+     JOIN vt_identity vi ON vi.person_id = p.id
+    WHERE p.deactivated_at IS NULL
+      AND p.full_name ILIKE '%' || $1 || '%'`;
+
+/** Cuántas casan EN TOTAL, que es lo que el tope de la página no dice. */
+export async function contarPersons(tx: Tx, q: string): Promise<number> {
+  // Escapa comodines de LIKE: la búsqueda es literal, no un patrón del cliente.
+  const literal = q.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const res = await tx.query(`SELECT count(*)::int AS n ${DONDE_CASA}`, [literal]);
+  const fila = rows(res as unknown[])[0] as { n?: number } | undefined;
+  return Number(fila?.n ?? 0);
+}
+
+export async function searchPersons(
+  tx: Tx,
+  q: string,
+  limite: number,
+  desplazamiento: number,
+): Promise<PersonOptionDto[]> {
   // Escapa comodines de LIKE: la búsqueda es literal, no un patrón del cliente.
   const literal = q.replace(/[\\%_]/g, (c) => `\\${c}`);
   const res = await tx.query(
     `SELECT vi.id AS vt_identity_id, p.full_name
-       FROM person p
-       JOIN vt_identity vi ON vi.person_id = p.id
-      WHERE p.deactivated_at IS NULL
-        AND p.full_name ILIKE '%' || $1 || '%'
+       ${DONDE_CASA}
       ORDER BY p.full_name
-      LIMIT 10`,
-    [literal],
+      LIMIT $2 OFFSET $3`,
+    [literal, limite, desplazamiento],
   );
   return rows(res as unknown[]).map((r) => ({
     vtIdentityId: String((r as unknown as { vt_identity_id: string }).vt_identity_id),

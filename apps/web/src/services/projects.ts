@@ -62,14 +62,35 @@ export interface Risk {
   createdAt: string;
 }
 
-export function listProjects(filtros: { status?: string; q?: string } = {}): Promise<Project[]> {
+/**
+ * El tope ya se pedia; faltaba que el API lo respetara y dijera CUANTOS hay.
+ * Medido el 12-09-2026 contra la base de desarrollo: devolvia 53 proyectos en
+ * una sola peticion, sin tope y sin decir cuantos eran.
+ *
+ * `total` viene CON el filtro puesto. `null` es «no lo se», y no es cero.
+ */
+/**
+ * El tope ya se pedia; faltaba que el API lo respetara y dijera CUANTOS hay.
+ * Medido el 12-09-2026 contra la base de desarrollo: devolvia 53 proyectos en una
+ * sola peticion, sin tope y sin decir cuantos eran.
+ *
+ * `total` viene CON el filtro puesto: contarlo sin el diria «2 de 40» cuando el
+ * filtro solo casa 3, y quien lo lea concluiria que hay 38 escondidas que no
+ * existen. `null` es «no lo se», y no es cero.
+ */
+export async function listProjects(
+  filtros: { status?: string; q?: string } = {},
+): Promise<{ proyectos: Project[]; total: number | null }> {
   const qs = new URLSearchParams();
   // Un filtro vacío no se manda: el API responde 400 a un estado que no existe,
   // y "" no existe. Mejor no preguntarlo que provocar el error.
   if (filtros.status) qs.set("status", filtros.status);
   if (filtros.q) qs.set("q", filtros.q);
   const cola = qs.toString();
-  return apiClient.get<Project[]>(`/projects?${conTope(cola)}`);
+  const { datos, total } = await apiClient.getConTotal<Project[]>(
+    `/projects?${conTope(cola)}`,
+  );
+  return { proyectos: datos, total };
 }
 
 export function getProject(id: string): Promise<Project> {

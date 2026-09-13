@@ -30,26 +30,17 @@ export function isPlatformActing(
 }
 
 /** C1 Brief L35: la industria registra. Act-as no finge representante (CB-H1). */
-export function canRegisterNeed(
-  role: string | undefined,
-  _platformAdmin?: boolean,
-): boolean {
+export function canRegisterNeed(role: string | undefined): boolean {
   return role === 'representante_empresarial';
 }
 
 /** C1 Brief L36: la universidad estructura (WF-06/07). Act-as no finge gestor. */
-export function canStructureNeed(
-  role: string | undefined,
-  _platformAdmin?: boolean,
-): boolean {
+export function canStructureNeed(role: string | undefined): boolean {
   return role === 'gestor_institucional';
 }
 
-export function canEditNeedDraft(
-  role: string | undefined,
-  platformAdmin?: boolean,
-): boolean {
-  return canRegisterNeed(role, platformAdmin) || canStructureNeed(role, platformAdmin);
+export function canEditNeedDraft(role: string | undefined): boolean {
+  return canRegisterNeed(role) || canStructureNeed(role);
 }
 
 /**
@@ -87,23 +78,15 @@ export const ROLES_QUE_REVISAN_ADMISIBILIDAD = [
   'gestor_institucional',
 ] as const;
 
-export function canReviewChallenge(
-  role: string | undefined,
-  platformAdmin?: boolean,
-): boolean {
-  // Misma forma que `canManageMemberships`: con rol de catálogo decide el rol,
-  // aunque además administre la plataforma (`isPlatformActing`, C1 Brief L35).
-  if (role) {
-    return (ROLES_QUE_REVISAN_ADMISIBILIDAD as readonly string[]).includes(role);
-  }
-  return Boolean(platformAdmin);
+export function canReviewChallenge(role: string | undefined): boolean {
+  // Decide el rol, y SOLO el rol: `policy.guard.ts:364` exige que `ctx.role`
+  // esté en CHALLENGE_REVIEW_ROLES y no mira `platformAdmin` para nada. Por eso
+  // esta función ya no recibe ese parámetro: uno que se ignora es una trampa.
+  return (ROLES_QUE_REVISAN_ADMISIBILIDAD as readonly string[]).includes(role ?? '');
 }
 
-export function canManageUnits(
-  role: string | undefined,
-  platformAdmin?: boolean,
-): boolean {
-  return canManageMemberships(role, platformAdmin);
+export function canManageUnits(role: string | undefined): boolean {
+  return canManageMemberships(role);
 }
 
 /** Los del catálogo que administran membresías. Mismo conjunto que
@@ -140,20 +123,53 @@ export const ROLES_QUE_ADMINISTRAN_MEMBRESIAS = [
  * no estaba en ninguna prueba: se fijaban «gestor», «representante» y
  * «plataforma sin rol» por separado, nunca las dos a la vez.
  *
- * QUÉ SIGUE SIN CUADRAR, y no se toca aquí: con `platformAdmin` y NINGÚN rol
- * esto devuelve true, y el servidor también responde 403 —«Activa un contexto
- * para continuar»—. Se deja porque ahí la pantalla SÍ guía («elige un
- * contexto») en vez de ofrecer botones muertos, y quitar la entrada del menú
- * dejaría a quien acaba de reclamar el puesto sin camino visible. Es una
- * decisión de producto, no un despiste, y está anotada como tal.
+ * Y EL RESTO, CERRADO EL 11-09-2026.
+ *
+ * Hasta esa fecha, con `platformAdmin` y NINGÚN rol esto devolvía true. La nota
+ * del 09-09 lo dejó a propósito argumentando que el servidor respondía «Activa
+ * un contexto para continuar» y que ahí la pantalla sí guiaba.
+ *
+ * Esa nota miraba UNA de las dos puertas. Con una organización en sesión —modo
+ * soporte— el guard responde ANTES, por la rama act-as de `policy.guard.ts:243`,
+ * que excluye `membership.manage` a propósito, y su mensaje habla de registrar
+ * necesidades y de representante empresarial… en la pantalla de membresías. Eso
+ * no guía a ningún sitio.
+ *
+ * Ahora decide el rol y solo el rol, que es lo que hace el guard. La pregunta
+ * «¿le enseño la entrada del menú?» es OTRA, y `SideNav` la responde por su
+ * cuenta: sigue enseñándola a quien administra la plataforma sin rol, porque esa
+ * pantalla ya explica el caso y esconderla haría el mensaje inalcanzable.
+ *
+ * Si esta decisión estuvo mal: un administrador de plataforma no administra
+ * membresías sin una membresía real. Es exactamente lo que el API ya imponía, o
+ * sea que no empeora nada; lo que cambia es que la interfaz deja de prometerlo.
  */
-export function canManageMemberships(
+export function canManageMemberships(role: string | undefined): boolean {
+  return (ROLES_QUE_ADMINISTRAN_MEMBRESIAS as readonly string[]).includes(role ?? '');
+}
+
+/**
+ * ¿Se le ENSEÑA la entrada de membresías en el menú? Es OTRA pregunta.
+ *
+ * `canManageMemberships` responde si PUEDE, y responde lo mismo que el guard.
+ * Ésta responde si se le ofrece el camino, y a propósito dice que sí en un caso
+ * en el que no puede: quien administra la plataforma y no tiene rol en la
+ * organización activa.
+ *
+ * El motivo es que desde el PR #65 esa pantalla explica justo ese caso y le dice
+ * cómo salir. Esconder la entrada dejaría el mensaje inalcanzable, que es el
+ * mismo defecto que `OtroContextoLoPermite` existe para no repetir: la ausencia
+ * de información se lee como información.
+ *
+ * A un rol de catálogo que no administra NO se le enseña: ya tiene rol, y no hay
+ * salida que explicarle.
+ *
+ * Las dos preguntas vivieron meses en una sola función, y de ahí salió la
+ * pantalla que ofrecía botones que el API rechazaba.
+ */
+export function canSeeMembershipsNav(
   role: string | undefined,
-  platformAdmin?: boolean,
+  platformAdmin: boolean,
 ): boolean {
-  // Con rol de catálogo decide el rol, aunque además administre la plataforma.
-  if (role) {
-    return (ROLES_QUE_ADMINISTRAN_MEMBRESIAS as readonly string[]).includes(role);
-  }
-  return Boolean(platformAdmin);
+  return canManageMemberships(role) || (platformAdmin && !role);
 }

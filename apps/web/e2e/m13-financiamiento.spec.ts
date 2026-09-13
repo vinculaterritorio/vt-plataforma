@@ -793,16 +793,48 @@ test.describe('M13 — RF-005: registrar una pre-evaluación desde la pantalla',
     // tres elementos.
     const criterio = formulario.getByLabel('Criterio 1', { exact: true });
     await criterio.fill('Tamano de empresa');
-    // Se espera a que el valor ESTÉ en el campo antes de enviar. `fill` seguido
-    // de `click` es una carrera con el estado de React: si el click gana, el
-    // criterio viaja vacío y la estimación nace sin él. Pasó en Actions el
-    // 10-09-2026 —«un criterio que nadie comprobó salió como cumplido» falló
-    // con el código intacto—, y aquí nunca, porque esta máquina es más rápida.
+    /*
+     * Se espera a que el valor ESTE en el campo antes de enviar: `fill` seguido
+     * de `click` es una carrera con el estado de React.
+     *
+     * OJO CON LA ATRIBUCION. Esta guarda se anadio el 10-09-2026 creyendo que
+     * explicaba el fallo de Actions «un criterio que nadie comprobo salio como
+     * cumplido». NO era eso: el 11-09 volvio a caer CON la guarda puesta, y la
+     * traza del run 34616159337 muestra el criterio viajando intacto dentro del
+     * POST. La causa real esta mas abajo, en la espera de los criterios, que
+     * llegan en una segunda peticion. Se conserva porque la carrera que describe
+     * es real, pero no es la que tumbaba el test.
+     */
     await expect(criterio).toHaveValue('Tamano de empresa');
     await boton.click();
 
     const nueva = page.getByTestId(/^pre-/).filter({ hasText: fundamento }).first();
     await expect(nueva).toBeVisible({ timeout: 15_000 });
+
+    /*
+     * Los criterios llegan en una SEGUNDA peticion —GET /prescreens/:id/criteria—
+     * POSTERIOR a que la tarjeta ya sea visible. `innerText()` es una foto unica
+     * y no reintenta: en un runner lento la foto sale antes de que lleguen.
+     *
+     * Medido el 11-09-2026 sobre la traza del fallo en Actions (run 34616159337):
+     * el POST devolvio 201 a las 15:33:33.220 SIN criterios en el cuerpo, el GET
+     * de criterios salio a las 15:33:33.325 y quedo en vuelo (status -1) cuando
+     * la asercion ya habia fallado. Reproducido en local retrasando SOLO esa
+     * peticion 2,5 s: mismo mensaje y mismo texto recibido que en Actions.
+     *
+     * Esta espera REINTENTANTE es la que ancla la foto. No es solo estabilidad:
+     * sin ella la negativa de VT-TST-AI-FUND-001 —que la estimacion no use
+     * vocabulario de decision oficial— se evaluaba sobre un texto al que le
+     * faltaban los criterios, y pasaba sin haberlos mirado.
+     */
+    await expect(nueva, 'un criterio que nadie comprobo salio como cumplido').toContainText(
+      'Tamano de empresa: dudoso',
+      // El mismo margen que el toBeVisible de arriba. Es SEGURO, no medido:
+      // el presupuesto del test (30 s por defecto) se agota antes que estos
+      // 15 s, asi que un retraso lo bastante grande para distinguir 5_000 de
+      // 15_000 tumba el test igual. Lo medido es el reintento en si.
+      { timeout: 15_000 },
+    );
 
     const texto = await nueva.innerText();
     expect(texto, 'la estimación recién creada no se declara no vinculante').toMatch(
@@ -812,9 +844,6 @@ test.describe('M13 — RF-005: registrar una pre-evaluación desde la pantalla',
     // hasta la base y volvieron.
     expect(texto).toMatch(/Estimado por una persona/i);
     expect(texto).toMatch(/Requiere revisión/i);
-    expect(texto, 'un criterio que nadie comprobó salió como cumplido').toMatch(
-      /Tamano de empresa: dudoso/,
-    );
     expect(
       texto,
       `la estimación usa vocabulario de decisión oficial: ${JSON.stringify(texto)}`,

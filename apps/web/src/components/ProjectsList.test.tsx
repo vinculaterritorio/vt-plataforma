@@ -43,7 +43,7 @@ beforeEach(() => {
 
 describe("ProjectsList", () => {
   it("muestra el estado traducido, no el id del wire", async () => {
-    mock.mockResolvedValue([proyecto() as never]);
+    mock.mockResolvedValue({ proyectos: [proyecto() as never], total: 1 });
     render(<ProjectsList />);
 
     expect(await screen.findByText("Cadena de frio en Nuble")).toBeDefined();
@@ -58,7 +58,7 @@ describe("ProjectsList", () => {
   it("el titulo es un enlace real a la ficha, no una fila que escucha clics", async () => {
     // Una fila con onClick no se abre con el teclado ni se puede abrir en otra
     // pestana. El enlace real es lo que hace la fila accionable de verdad.
-    mock.mockResolvedValue([proyecto() as never]);
+    mock.mockResolvedValue({ proyectos: [proyecto() as never], total: 1 });
     render(<ProjectsList />);
 
     const enlace = await screen.findByRole("link", { name: /Cadena de frio/ });
@@ -80,7 +80,7 @@ describe("ProjectsList", () => {
   });
 
   it("sin proyectos explica que hacer, sin parecer un error", async () => {
-    mock.mockResolvedValue([]);
+    mock.mockResolvedValue({ proyectos: [], total: 0 });
     render(<ProjectsList />);
 
     await waitFor(() => expect(screen.getByText(/No hay proyectos/)).toBeDefined());
@@ -88,10 +88,10 @@ describe("ProjectsList", () => {
   });
 
   it("un proyecto cerrado se distingue de uno suspendido", async () => {
-    mock.mockResolvedValue([
+    mock.mockResolvedValue({ proyectos: [
       proyecto({ id: "a", title: "Terminado", status: "cierre" }) as never,
       proyecto({ id: "b", title: "En pausa", status: "suspendido" }) as never,
-    ]);
+    ], total: 1 });
     render(<ProjectsList />);
 
     await screen.findByText("Terminado");
@@ -105,7 +105,7 @@ describe("ProjectsList: filtros", () => {
   it("al elegir un estado lo pide al API, no filtra en el navegador", async () => {
     // Filtrar en el cliente mentiría en cuanto la lista pasara de una página:
     // diría «no hay proyectos en ejecución» mostrando sólo los primeros N.
-    mock.mockResolvedValue([proyecto() as never]);
+    mock.mockResolvedValue({ proyectos: [proyecto() as never], total: 1 });
     render(<ProjectsList />);
     await screen.findByText("Cadena de frio en Nuble");
 
@@ -116,7 +116,7 @@ describe("ProjectsList: filtros", () => {
 
   it("«Todos» quita el filtro en vez de mandar una cadena vacia como estado", async () => {
     // El API responde 400 a un estado que no existe, y "" no existe.
-    mock.mockResolvedValue([proyecto() as never]);
+    mock.mockResolvedValue({ proyectos: [proyecto() as never], total: 1 });
     render(<ProjectsList />);
     await screen.findByText("Cadena de frio en Nuble");
 
@@ -131,11 +131,37 @@ describe("ProjectsList: filtros", () => {
   it("sin resultados con filtro puesto lo dice distinto que sin ninguno", async () => {
     // «No hay proyectos» con un filtro activo hace que alguien cree uno que ya
     // existe en otro estado.
-    mock.mockResolvedValue([]);
+    mock.mockResolvedValue({ proyectos: [], total: 0 });
     render(<ProjectsList />);
     await waitFor(() => expect(screen.getByText(/No hay proyectos/)).toBeDefined());
 
     fireEvent.change(screen.getByLabelText(/Estado/i), { target: { value: "cierre" } });
     await waitFor(() => expect(screen.getByText(/con ese filtro/i)).toBeDefined());
   });
+
+  it('dice CUÁNTOS proyectos hay, no sólo que la lista llegó al tope', async () => {
+    /*
+     * Hasta el 12-09-2026 esta pantalla pasaba `total={null}` siempre, porque el
+     * API no lo decía: `GET /projects` devolvía TODOS los de la organización.
+     * Medido contra la base de desarrollo: 53 filas en una sola petición.
+     */
+    mock.mockResolvedValue({
+      proyectos: Array.from({ length: 200 }, (_, i) =>
+        proyecto({ id: `p-${i}`, title: `Proyecto ${i}` }),
+      ) as never,
+      total: 341,
+    });
+    render(<ProjectsList />);
+    await waitFor(() => expect(screen.getByText(/se muestran 200 de 341/i)).toBeDefined());
+  });
+
+  it('y calla cuando están todos: un aviso permanente se ignora', async () => {
+    mock.mockResolvedValue({ proyectos: [proyecto()] as never, total: 1 });
+    render(<ProjectsList />);
+    // Se espera a que la carga HAYA ocurrido antes de afirmar una ausencia: una
+    // ausencia comprobada demasiado pronto es cierta por accidente y no mide nada.
+    await waitFor(() => expect(mock).toHaveBeenCalled());
+    expect(screen.queryByText(/se muestran/i)).toBeNull();
+  });
+
 });

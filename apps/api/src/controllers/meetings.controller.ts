@@ -13,9 +13,10 @@ import {
   Param,
   Query,
   Req,
-  HttpCode,
+  HttpCode,  Res,
 } from "@nestjs/common";
-import { Request } from "express";
+import { Request, Response } from "express";
+import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as reuniones from "../modules/meetings/meeting.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
@@ -102,18 +103,35 @@ export class MeetingsController {
   }
 
   /** Con filtro por objeto: es como se ve el historial de reuniones de un proyecto. */
+  /*
+   * Acotado con la MISMA forma que el resto: `X-Total-Count` mas `limit`/`offset`.
+   * El total va CON el filtro y respeta la salida temprana del `subjectId` mal
+   * formado —lo garantiza `dondeDeReunion`, compartido entre contar y listar—,
+   * porque ensenar cero filas y decir «de 47» afirma 47 que no existen.
+   *
+   * `passthrough: true`: sin el, tocar `res` hace que Nest deje de serializar.
+   */
   @Get()
   @RequirePolicy("meeting.view")
   async listar(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Query("subjectType") subjectType?: string,
     @Query("subjectId") subjectId?: string,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) =>
-      reuniones.listarReuniones(tx, ctx, { subjectType, subjectId }),
-    );
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await reuniones.listarReuniones(tx, ctx, { subjectType, subjectId }, { limite, desplazamiento }),
+      total: await reuniones.contarReuniones(tx, ctx, { subjectType, subjectId }),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoReunion);
   }
 

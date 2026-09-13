@@ -80,15 +80,14 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     /*
      * Trasplantado de origin/main: es lo que hace el archivo RE-EJECUTABLE.
      *
-     * El `ON CONFLICT (vt_identity_id)` que habia aqui no basta.
-     * `platform_admin` lleva un indice unico sobre ((true)) —un solo puesto de
-     * plataforma, 0010_organization_create.sql:18-19—, asi que si la butaca la
-     * ocupa OTRA identidad (una corrida anterior que no llego a su afterAll, o
-     * una fila sembrada), el INSERT choca contra `platform_admin_singleton` y
-     * no contra la PK: el ON CONFLICT no lo captura, el beforeAll revienta y
-     * los 7 tests del archivo salen en rojo sin haberse ejecutado.
+     * Hasta la 0052, `platform_admin` llevaba un indice unico sobre ((true))
+     * —un solo puesto, 0010_organization_create.sql:18-19— y un INSERT con
+     * otra identidad sentada chocaba contra `platform_admin_singleton`. La 0052
+     * lo quita (varias identidades con capacidad de plataforma), pero el
+     * bootstrap sigue necesitando la tabla en un estado CONOCIDO: el caso del
+     * reclamo de primer ingreso depende de que haya exactamente una fila.
      *
-     * El DELETE incondicional deja la butaca libre antes de sentarse. El
+     * El DELETE incondicional deja la tabla en ese estado antes de sentarse. El
      * advisory lock evita que dos suites que tocan esta tabla se pisen, porque
      * vitest corre archivos en paralelo.
      *

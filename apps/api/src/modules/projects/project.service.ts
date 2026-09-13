@@ -134,11 +134,14 @@ export const crearProyecto = async (
   });
 
 /** Listado del tenant con filtros opcionales, validados. */
-export const listarProyectos = async (
-  tx: Tx,
-  ctx: RequestContext,
-  filtros: FiltrosDeProyecto = {},
-): Promise<Row[]> => {
+/*
+ * El MISMO WHERE para contar y para listar, construido una sola vez.
+ *
+ * Si se separan, la pantalla dice «se muestran 2 de 40» cuando el filtro solo
+ * casa 3, y quien lo lea concluira que hay 38 escondidas que no existen. Un
+ * total que miente es PEOR que ningun total: el segundo al menos no afirma.
+ */
+const dondeDeProyecto = (filtros: FiltrosDeProyecto): { donde: string; params: unknown[] } => {
   const condiciones: string[] = [];
   const params: unknown[] = [];
 
@@ -150,10 +153,51 @@ export const listarProyectos = async (
     params.push(`%${filtros.q}%`);
     condiciones.push(`(title ILIKE $${params.length} OR summary ILIKE $${params.length})`);
   }
-  const donde = condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "";
+  return {
+    donde: condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "",
+    params,
+  };
+};
 
+/** Cuantos casan EN TOTAL, con el filtro puesto. */
+export const contarProyectos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeProyecto = {},
+): Promise<number> => {
+  const { donde, params } = dondeDeProyecto(filtros);
+  return withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(
+      await t.query(`SELECT count(*)::int AS n FROM project${donde}`, params),
+    )[0] as { n?: number } | undefined;
+    return Number(fila?.n ?? 0);
+  });
+};
+
+/*
+ * Acotado desde el 12-09-2026. Antes devolvia TODOS los proyectos de la
+ * organizacion: medido contra la base de desarrollo, 53 filas en una sola
+ * peticion, sin tope y sin decir cuantos eran.
+ *
+ * Cabecera `X-Total-Count` mas `limit`/`offset`, la forma que el dueno eligio
+ * el 12-09-2026 y la que ya usan needs, organizations, admin/persons y
+ * agreements. La cabecera es compatible hacia atras: quien no la mire sigue
+ * recibiendo un array.
+ */
+export const listarProyectos = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: FiltrosDeProyecto = {},
+  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
+): Promise<Row[]> => {
+  const { donde, params } = dondeDeProyecto(filtros);
   return withTenantContext(tx, ctx, async (t) =>
-    rows(await t.query(`SELECT * FROM project${donde} ORDER BY updated_at DESC`, params)),
+    rows(
+      await t.query(
+        `SELECT * FROM project${donde} ORDER BY updated_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, opciones.limite, opciones.desplazamiento],
+      ),
+    ),
   );
 };
 

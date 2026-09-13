@@ -51,7 +51,7 @@ const reunion = {
 
 beforeEach(() => {
   for (const m of [reuniones, participantes, acuerdos, actas]) m.mockReset();
-  reuniones.mockResolvedValue([reunion as never]);
+  reuniones.mockResolvedValue({ reuniones: [reunion as never], total: 1 });
   participantes.mockResolvedValue([]);
   acuerdos.mockResolvedValue([]);
   actas.mockResolvedValue([]);
@@ -61,10 +61,13 @@ describe("ProjectMeetings", () => {
   it("ordena por la fecha en que se celebró, no por la de registro", async () => {
     // Una reunión se minuta días después. Ordenar por `createdAt` pondría el
     // acta tardía después de cosas que ocurrieron más tarde.
-    reuniones.mockResolvedValue([
-      { ...reunion, id: "mt-1", title: "Antigua", heldAt: "2026-08-01T10:00:00.000Z", createdAt: "2026-09-10T10:00:00.000Z" } as never,
-      { ...reunion, id: "mt-2", title: "Reciente", heldAt: "2026-09-01T10:00:00.000Z", createdAt: "2026-09-02T10:00:00.000Z" } as never,
-    ]);
+    reuniones.mockResolvedValue({
+      reuniones: [
+        { ...reunion, id: "mt-1", title: "Antigua", heldAt: "2026-08-01T10:00:00.000Z", createdAt: "2026-09-10T10:00:00.000Z" } as never,
+        { ...reunion, id: "mt-2", title: "Reciente", heldAt: "2026-09-01T10:00:00.000Z", createdAt: "2026-09-02T10:00:00.000Z" } as never,
+      ],
+      total: 2,
+    });
     render(<ProjectMeetings projectId="proj-1" />);
 
     const items = await screen.findAllByTestId(/^mt-/);
@@ -214,7 +217,7 @@ describe("ProjectMeetings", () => {
   });
 
   it("sin reuniones lo explica, sin parecer un error", async () => {
-    reuniones.mockResolvedValue([]);
+    reuniones.mockResolvedValue({ reuniones: [], total: 0 });
     render(<ProjectMeetings projectId="proj-1" />);
     await waitFor(() => expect(screen.getByText(/Todavía no hay reuniones/i)).toBeDefined());
     expect(screen.queryByRole("alert")).toBeNull();
@@ -226,4 +229,33 @@ describe("ProjectMeetings", () => {
     const aviso = await screen.findByRole("alert");
     expect(aviso.textContent).toContain("No se pudo cargar.");
   });
+
+  it('dice CUÁNTAS reuniones hay, no sólo las que caben', async () => {
+    /*
+     * Esta pantalla no tenía aviso de lista cortada, y hasta hoy tampoco lo
+     * necesitaba: el API devolvía todas. Desde el 12-09-2026 acota a 100 por
+     * defecto, así que un proyecto con más reuniones se cortaría EN SILENCIO —
+     * justo el defecto que esta tanda existe para quitar—. El aviso entra a la
+     * vez que el tope, no después.
+     */
+    reuniones.mockResolvedValue({
+      reuniones: Array.from({ length: 200 }, (_, i) => ({
+        ...reunion,
+        id: `mt-${i}`,
+        title: `Reunión ${i}`,
+      })) as never,
+      total: 318,
+    });
+    render(<ProjectMeetings projectId="p-1" />);
+    await waitFor(() => expect(screen.getByText(/se muestran 200 de 318/i)).toBeDefined());
+  });
+
+  it('y calla cuando están todas: un aviso permanente se ignora', async () => {
+    reuniones.mockResolvedValue({ reuniones: [reunion as never], total: 1 });
+    render(<ProjectMeetings projectId="p-1" />);
+    // Se espera a que la carga HAYA ocurrido antes de afirmar una ausencia.
+    await waitFor(() => expect(reuniones).toHaveBeenCalled());
+    expect(screen.queryByText(/se muestran/i)).toBeNull();
+  });
+
 });

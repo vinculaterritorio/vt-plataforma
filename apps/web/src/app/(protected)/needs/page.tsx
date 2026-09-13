@@ -50,7 +50,7 @@ export default function NeedsPage() {
         <h1 className={styles.title}>Necesidades</h1>
       </div>
 
-      <NeedsList canRegister={canRegisterNeed(org.role, session.platformAdmin)} />
+      <NeedsList canRegister={canRegisterNeed(org.role)} />
     </div>
   );
 }
