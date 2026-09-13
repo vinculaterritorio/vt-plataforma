@@ -88,6 +88,18 @@ const PAIRS = [
   ['--vt-sem-fb-danger-text',  '--vt-sem-fb-danger-surface',  4.5, 'feedback peligro'],
   ['--vt-sem-fb-info-text',    '--vt-sem-fb-info-surface',    4.5, 'feedback informativo'],
   ['--vt-sem-ai-text',         '--vt-sem-ai-surface',         4.5, 'panel de IA'],
+  // La entrada ACTIVA de la navegacion, anadida el 13-09-2026 con el mismo
+  // razonamiento que los tres de arriba: existia en la hoja de estilos
+  // (`SideNav.module.css`, `.link.active` pinta `--vt-sem-int-rest` sobre
+  // `--vt-sem-int-selected-bg`) y no estaba aqui. Cumplia —4.80 claro, 9.49
+  // oscuro— pero eso solo se sabia midiendolo a mano, que es exactamente lo que
+  // este guion existe para no tener que hacer. Un par que no se comprueba es un
+  // par que no cumple: cumple hoy, por casualidad, hasta que alguien retoque la
+  // rampa de marca.
+  ['--vt-sem-int-rest',       '--vt-sem-int-selected-bg', 4.5, 'entrada activa de la navegacion'],
+  // Y su barra lateral, que es la FORMA que acompana al color para que el
+  // estado no dependa solo del tono. Umbral 3.0 porque es un borde, no texto.
+  ['--vt-sem-int-selected-border', '--vt-sem-int-selected-bg', 3.0, 'barra de la entrada activa'],
 ];
 
 // Contrato de admisión de una rampa de tenant.

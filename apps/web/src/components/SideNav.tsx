@@ -10,17 +10,92 @@
  * se arma con el contexto de la sesión —`hasTenant`, el rol y la capacidad de
  * plataforma— así que nadie ve una puerta que le va a devolver 403. Es cortesía,
  * no control: el control está en el guard del API.
+ *
+ * ─────────────────────────────────── POR QUÉ HAY GRUPOS, Y POR QUÉ HAY ICONOS
+ *
+ * Hasta el 13-09-2026 esto era una lista PLANA de dieciséis rótulos de texto,
+ * todos del mismo peso y sin una sola marca visual. Dos consecuencias medidas
+ * sobre la pantalla real:
+ *
+ *   · No se podía barrer con la vista. Encontrar «Convenios» exigía LEER, en
+ *     orden, los rótulos anteriores. Un icono estable convierte esa lectura en
+ *     un reconocimiento, y es la diferencia entre una herramienta que se usa
+ *     diez veces al día y una que se sufre.
+ *   · Dieciséis destinos sin jerarquía dicen que los dieciséis importan igual, y
+ *     no es cierto: «Mi trabajo» es donde se empieza y «Panel de plataforma» es
+ *     para tres personas en todo Ñuble.
+ *
+ * `SideNav.module.css` ya traía una clase `.icon` completa —20px, `currentColor`,
+ * `stroke-width: 2`— que NINGÚN elemento usaba. El enganche llevaba tiempo
+ * puesto y vacío; esto lo ejerce.
+ *
+ * **Los grupos son una decisión de producto, y se toma aquí a la vista.** La
+ * propia hoja de estilos lo dejó anotado («agrupar o priorizar (…) no la toma
+ * una hoja de estilos»). El criterio es el de VT-UX-PR-001 —tarea, no módulo—:
+ *
+ *   (sin encabezado)  dónde se empieza y con qué identidad
+ *   Territorio        lo que el territorio pide y lo que el ecosistema sabe hacer
+ *   Ejecución         lo que ya está en marcha y con qué se paga
+ *   Gestión           la casa propia: estructura, quién es quién, cómo va
+ *   Plataforma        operar el producto para todos los inquilinos (C-16)
+ *
+ * Es ratificable: si el dueño reordena, se reordena `GRUPOS` y nada más.
+ *
+ * **Iconografía Lucide** por CLAUDE.md. La ratificación del set es P-20 y sigue
+ * abierta: aquí se CITA, no se decide. Si P-20 cierra con otro set, lo que
+ * cambia es el `import` y el campo `icono` de cada entrada.
+ *
+ * El icono es DECORATIVO y va con `aria-hidden`: el nombre accesible del enlace
+ * es su rótulo, que sigue visible. Un icono nunca queda solo — el color y la
+ * forma no son los únicos portadores de significado.
  */
 
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import {
+  Banknote,
+  BookOpen,
+  Building2,
+  ChartColumn,
+  ClipboardList,
+  FileCheck,
+  FolderKanban,
+  Gauge,
+  GraduationCap,
+  LayoutDashboard,
+  Library,
+  Network,
+  Settings,
+  Target,
+  UserCog,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import { useSession } from '@/contexts/SessionContext';
 // Reintroducido a mano: el auto-merge se comio este import junto con la entrada de
 // Membresias. Medido sobre el arbol mezclado: 16 href y CERO /memberships.
 import { canSeeMembershipsNav } from '@/services/roles';
 import styles from './SideNav.module.css';
+
+interface Entrada {
+  href: string;
+  label: string;
+  icono: LucideIcon;
+  match: (_pathname: string) => boolean;
+  // Del remoto. Hoy NINGUN item lo pone: el campo y la clase .linkCta existen y
+  // no los ejerce nada. Se conserva porque es el enganche para destacar una
+  // entrada, pero que conste que entra sin uso y sin prueba.
+  isCta?: boolean;
+}
+
+interface Grupo {
+  /** `null` = sin encabezado. Sólo el primer grupo puede no tenerlo. */
+  titulo: string | null;
+  entradas: Entrada[];
+}
 
 export function SideNav({
   placement = 'side',
@@ -38,161 +113,248 @@ export function SideNav({
     session?.activeContext?.organizationId || session?.actingOrganization?.organizationId,
   );
 
-  const items: {
-    href: string;
-    label: string;
-    match: (_pathname: string) => boolean;
-    // Del remoto. Hoy NINGUN item lo pone: el campo y la clase .linkCta existen y
-    // no los ejerce nada. Se conserva porque es el enganche para destacar una
-    // entrada, pero que conste que entra sin uso y sin prueba.
-    isCta?: boolean;
-  }[] = [
-    // OPCION 1 del merge: '/' es la landing publica que trae el remoto, y la home
-    // de trabajo vive en /mi-trabajo (app/(protected)/mi-trabajo/page.tsx). Antes las
-    // dos resolvian a '/' y la pantalla de trabajo se quedaba sin URL.
-    { href: '/mi-trabajo', label: 'Mi trabajo', match: (p: string) => p === '/mi-trabajo' },
-    ...(!hasTenant
-      ? [
-          {
-            href: '/contexto',
-            label: 'Elegir contexto',
-            match: (p: string) => p.startsWith('/contexto'),
-          },
-        ]
-      : []),
+  const grupos: Grupo[] = [
     {
-      href: '/needs',
-      label: 'Necesidades',
-      match: (p: string) => p.startsWith('/needs'),
+      titulo: null,
+      entradas: [
+        // OPCION 1 del merge: '/' es la landing publica que trae el remoto, y la home
+        // de trabajo vive en /mi-trabajo (app/(protected)/mi-trabajo/page.tsx). Antes las
+        // dos resolvian a '/' y la pantalla de trabajo se quedaba sin URL.
+        {
+          href: '/mi-trabajo',
+          label: 'Mi trabajo',
+          icono: LayoutDashboard,
+          match: (p: string) => p === '/mi-trabajo',
+        },
+        ...(!hasTenant
+          ? [
+              {
+                href: '/contexto',
+                label: 'Elegir contexto',
+                icono: Building2,
+                match: (p: string) => p.startsWith('/contexto'),
+              },
+            ]
+          : []),
+      ],
     },
     {
-      href: '/challenges',
-      label: 'Desafíos',
-      match: (p: string) => p.startsWith('/challenges'),
+      titulo: 'Territorio',
+      entradas: [
+        {
+          href: '/needs',
+          label: 'Necesidades',
+          icono: ClipboardList,
+          match: (p: string) => p.startsWith('/needs'),
+        },
+        {
+          href: '/challenges',
+          label: 'Desafíos',
+          icono: Target,
+          match: (p: string) => p.startsWith('/challenges'),
+        },
+        ...(hasTenant
+          ? [
+              {
+                href: '/capabilities',
+                label: 'Capacidades',
+                icono: Wrench,
+                match: (p: string) => p.startsWith('/capabilities'),
+              },
+              {
+                // El directorio del ecosistema: quien hay y con quien se puede
+                // trabajar. Va aqui, pegado a Capacidades, porque las dos responden
+                // la misma pregunta -quien esta fuera y que sabe hacer-.
+                //
+                // Es ademas la unica puerta al sujeto «organizacion» de la
+                // pre-evaluacion de M13 (RF-005). Sin entrada en el menu solo se
+                // llegaba tecleando la direccion, que para una persona equivale a
+                // que no exista.
+                href: '/organizations',
+                label: 'Organizaciones',
+                icono: Building2,
+                match: (p: string) => p.startsWith('/organizations'),
+              },
+            ]
+          : []),
+      ],
     },
-    ...(hasTenant
-      ? [
-          {
-            href: '/capabilities',
-            label: 'Capacidades',
-            match: (p: string) => p.startsWith('/capabilities'),
-          },
-          {
-            // El directorio del ecosistema: quien hay y con quien se puede
-            // trabajar. Va aqui, pegado a Capacidades, porque las dos responden
-            // la misma pregunta -quien esta fuera y que sabe hacer-.
-            //
-            // Es ademas la unica puerta al sujeto «organizacion» de la
-            // pre-evaluacion de M13 (RF-005). Sin entrada en el menu solo se
-            // llegaba tecleando la direccion, que para una persona equivale a
-            // que no exista.
-            href: '/organizations',
-            label: 'Organizaciones',
-            match: (p: string) => p.startsWith('/organizations'),
-          },
-          {
-            // La estructura interna: facultad, departamento, laboratorio
-            // (VT-M01-RF-002). Va aqui y no bajo Membresias porque VERLA es de
-            // cualquiera con contexto -hace falta para saber a que unidad
-            // pertenece algo-, mientras que Membresias solo aparece a quien
-            // gestiona. Ordenarla sigue siendo de quien gestiona, y de eso se
-            // encarga la propia pantalla.
-            href: '/units',
-            label: 'Estructura',
-            match: (p: string) => p.startsWith('/units'),
-          },
-          {
-            href: '/projects',
-            label: 'Proyectos',
-            match: (p: string) => p.startsWith('/projects'),
-          },
-          {
-            href: '/agreements',
-            label: 'Convenios',
-            match: (p: string) => p.startsWith('/agreements'),
-          },
-          {
-            // El catalogo lo CONSULTAN todas las organizaciones; solo la
-            // Secretaria Tecnica ve los formularios de alta, y eso lo decide la
-            // propia pantalla. Aqui no va condicion de rol, solo contexto.
-            href: '/funding',
-            label: 'Financiamiento',
-            match: (p: string) => p.startsWith('/funding'),
-          },
-          {
-            href: '/internships',
-            label: 'Prácticas y tesis',
-            match: (p: string) => p.startsWith('/internships'),
-          },
-          {
-            href: '/training',
-            label: 'Formación',
-            match: (p: string) => p.startsWith('/training'),
-          },
-          {
-            href: '/knowledge',
-            label: 'Conocimiento',
-            match: (p: string) => p.startsWith('/knowledge'),
-          },
-          {
-            href: '/indicators',
-            label: 'Cifras de operación',
-            match: (p: string) => p.startsWith('/indicators'),
-          },
-        ]
-      : []),
-    // Reintroducido a mano tras el auto-merge, que borro esta entrada en silencio.
-    // Sin ella /memberships no tiene ninguna puerta de menu y ningun control lo
-    // caza: probe-rutas.mjs mira enlaces que apuntan a nada, no entradas que faltan,
-    // y los specs entran a /memberships por URL directa.
-    ...(showMemberships
-      ? [
-          {
-            href: '/memberships',
-            label: 'Membresías',
-            match: (p: string) => p.startsWith('/memberships'),
-          },
-        ]
-      : []),
-    ...(platformAdmin
-      ? [
-          {
-            href: '/admin/users',
-            label: 'Personas',
-            match: (p: string) => p.startsWith('/admin/users'),
-          },
-          {
-            href: '/admin',
-            label: 'Plataforma',
-            match: (p: string) => p === '/admin',
-          },
-          {
-            // 313 lineas que trae el remoto y que hasta aqui no tenian NINGUNA puerta
-            // de menu: solo se llegaba tecleando la direccion. Entra sin prueba -no
-            // hay e2e ni unitaria del panel, ni cita VT-*-, y por eso el enlace es lo
-            // unico que lo hace alcanzable. La pantalla exige PLATFORM_ADMIN, asi que
-            // va dentro de este bloque; el control sigue estando en el guard del API.
-            href: '/admin/dashboard',
-            label: 'Panel de plataforma',
-            match: (p: string) => p.startsWith('/admin/dashboard'),
-          },
-        ]
-      : []),
+    {
+      titulo: 'Ejecución',
+      entradas: hasTenant
+        ? [
+            {
+              href: '/projects',
+              label: 'Proyectos',
+              icono: FolderKanban,
+              match: (p: string) => p.startsWith('/projects'),
+            },
+            {
+              href: '/agreements',
+              label: 'Convenios',
+              icono: FileCheck,
+              match: (p: string) => p.startsWith('/agreements'),
+            },
+            {
+              // El catalogo lo CONSULTAN todas las organizaciones; solo la
+              // Secretaria Tecnica ve los formularios de alta, y eso lo decide la
+              // propia pantalla. Aqui no va condicion de rol, solo contexto.
+              href: '/funding',
+              label: 'Financiamiento',
+              icono: Banknote,
+              match: (p: string) => p.startsWith('/funding'),
+            },
+            {
+              href: '/internships',
+              label: 'Prácticas y tesis',
+              icono: GraduationCap,
+              match: (p: string) => p.startsWith('/internships'),
+            },
+            {
+              href: '/training',
+              label: 'Formación',
+              icono: BookOpen,
+              match: (p: string) => p.startsWith('/training'),
+            },
+            {
+              href: '/knowledge',
+              label: 'Conocimiento',
+              icono: Library,
+              match: (p: string) => p.startsWith('/knowledge'),
+            },
+          ]
+        : [],
+    },
+    {
+      titulo: 'Gestión',
+      entradas: [
+        ...(hasTenant
+          ? [
+              {
+                // La estructura interna: facultad, departamento, laboratorio
+                // (VT-M01-RF-002). Va aqui y no bajo Membresias porque VERLA es de
+                // cualquiera con contexto -hace falta para saber a que unidad
+                // pertenece algo-, mientras que Membresias solo aparece a quien
+                // gestiona. Ordenarla sigue siendo de quien gestiona, y de eso se
+                // encarga la propia pantalla.
+                href: '/units',
+                label: 'Estructura',
+                icono: Network,
+                match: (p: string) => p.startsWith('/units'),
+              },
+            ]
+          : []),
+        // Reintroducido a mano tras el auto-merge, que borro esta entrada en silencio.
+        // Sin ella /memberships no tiene ninguna puerta de menu y ningun control lo
+        // caza: probe-rutas.mjs mira enlaces que apuntan a nada, no entradas que faltan,
+        // y los specs entran a /memberships por URL directa.
+        ...(showMemberships
+          ? [
+              {
+                href: '/memberships',
+                label: 'Membresías',
+                icono: Users,
+                match: (p: string) => p.startsWith('/memberships'),
+              },
+            ]
+          : []),
+        ...(hasTenant
+          ? [
+              {
+                href: '/indicators',
+                label: 'Cifras de operación',
+                icono: ChartColumn,
+                match: (p: string) => p.startsWith('/indicators'),
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      titulo: 'Plataforma',
+      entradas: platformAdmin
+        ? [
+            {
+              href: '/admin/users',
+              label: 'Personas',
+              icono: UserCog,
+              match: (p: string) => p.startsWith('/admin/users'),
+            },
+            {
+              href: '/admin',
+              label: 'Plataforma',
+              icono: Settings,
+              match: (p: string) => p === '/admin',
+            },
+            {
+              // 313 lineas que trae el remoto y que hasta aqui no tenian NINGUNA puerta
+              // de menu: solo se llegaba tecleando la direccion. Entra sin prueba -no
+              // hay e2e ni unitaria del panel, ni cita VT-*-, y por eso el enlace es lo
+              // unico que lo hace alcanzable. La pantalla exige PLATFORM_ADMIN, asi que
+              // va dentro de este bloque; el control sigue estando en el guard del API.
+              href: '/admin/dashboard',
+              label: 'Panel de plataforma',
+              icono: Gauge,
+              match: (p: string) => p.startsWith('/admin/dashboard'),
+            },
+          ]
+        : [],
+    },
   ];
 
+  // Un encabezado de grupo sin entradas debajo es una promesa vacía: quien no
+  // tiene contexto vería «Ejecución» y nada. Se cae el grupo entero, no sólo sus
+  // enlaces.
+  const visibles = grupos.filter((g) => g.entradas.length > 0);
+
+  const enlace = (item: Entrada) => {
+    const Icono = item.icono;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={item.match(pathname) ? 'page' : undefined}
+        className={`${styles.link} ${item.match(pathname) ? styles.active : ''} ${item.isCta ? styles.linkCta : ''}`}
+      >
+        <Icono className={styles.icon} aria-hidden="true" focusable="false" />
+        <span>{item.label}</span>
+      </Link>
+    );
+  };
+
+  /*
+   * En la tira inferior del móvil NO hay encabezados de grupo: son dieciséis
+   * destinos en una barra que se desplaza de lado, y meter títulos ahí añade
+   * paradas que no llevan a ninguna parte. Se aplanan los grupos conservando su
+   * orden, que ya es la priorización.
+   */
+  if (placement === 'bottom') {
+    return (
+      <nav className={styles.bottom} aria-label="Principal móvil">
+        {visibles.flatMap((g) => g.entradas).map(enlace)}
+      </nav>
+    );
+  }
+
   return (
-    <nav
-      className={placement === 'bottom' ? styles.bottom : styles.nav}
-      aria-label={placement === 'bottom' ? 'Principal móvil' : 'Principal'}
-    >
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className={`${styles.link} ${item.match(pathname) ? styles.active : ''} ${item.isCta ? styles.linkCta : ''}`}
+    <nav className={styles.nav} aria-label="Principal">
+      {visibles.map((grupo, i) => (
+        <div
+          key={grupo.titulo ?? '__inicio'}
+          className={styles.grupo}
+          // Un grupo con título es una sección navegable de verdad para quien usa
+          // lector de pantalla: puede saltar de «Territorio» a «Gestión» sin
+          // recorrer los seis enlaces de en medio.
+          role={grupo.titulo ? 'group' : undefined}
+          aria-labelledby={grupo.titulo ? `nav-grupo-${i}` : undefined}
         >
-          <span>{item.label}</span>
-        </Link>
+          {grupo.titulo && (
+            <h2 id={`nav-grupo-${i}`} className={styles.grupoTitulo}>
+              {grupo.titulo}
+            </h2>
+          )}
+          {grupo.entradas.map(enlace)}
+        </div>
       ))}
     </nav>
   );

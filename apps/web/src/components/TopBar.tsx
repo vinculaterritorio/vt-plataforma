@@ -6,6 +6,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ChevronsUpDown, CircleUser, LogOut } from 'lucide-react';
 import styles from './TopBar.module.css';
 import { useSession } from '@/contexts/SessionContext';
 import { logout } from '@/services/session';
@@ -92,6 +93,15 @@ export function TopBar({ onContextClick }: TopBarProps) {
         ) : (
           <span className={styles.helper}>Sin contexto activo</span>
         )}
+        {/*
+          * El chevron NO es adorno: hasta el 13-09-2026 este control se veia
+          * exactamente igual que una etiqueta de solo lectura, asi que nada
+          * decia que se pudiera abrir. `aria-haspopup="dialog"` ya lo contaba a
+          * quien usa lector de pantalla; a quien mira, no se lo contaba nadie.
+          * Doble punta (arriba y abajo) y no una sola: esto conmuta entre
+          * contextos, no despliega una lista hacia abajo.
+          */}
+        <ChevronsUpDown className={styles.chipIcon} aria-hidden="true" focusable="false" />
       </button>
       {/*
         * El buscador va entre el contexto y la persona, y no en una pantalla
@@ -101,13 +111,17 @@ export function TopBar({ onContextClick }: TopBarProps) {
         */}
       <BuscadorGlobal />
       <div className={styles.spacer} />
-      <span className={styles.persona}>{session.displayName}</span>
+      <span className={styles.persona}>
+        <CircleUser className={styles.personaIcon} aria-hidden="true" focusable="false" />
+        {session.displayName}
+      </span>
       <button
         type="button"
         className={styles.salir}
         onClick={cerrarSesion}
         disabled={saliendo}
       >
+        <LogOut className={styles.salirIcon} aria-hidden="true" focusable="false" />
         {saliendo ? 'Cerrando…' : 'Cerrar sesión'}
       </button>
     </header>

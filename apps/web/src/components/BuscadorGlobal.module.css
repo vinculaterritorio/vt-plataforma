@@ -29,9 +29,38 @@
   border: 0;
 }
 
+/*
+ * La lupa vive DENTRO del campo, centrada en vertical y sin recibir puntero:
+ * pulsarla no hace nada distinto de pulsar el campo, asi que no debe robar el
+ * clic ni aparecer en el recorrido de tabulacion.
+ */
+.lupa {
+  position: absolute;
+  left: var(--vt-space-md);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--vt-sem-text-tertiary);
+  pointer-events: none;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.campo:focus-visible ~ .lupa,
+.caja:focus-within .lupa {
+  color: var(--vt-sem-text-secondary);
+}
+
 .campo {
   width: 100%;
-  padding: var(--vt-space-xs) var(--vt-space-md);
+  min-height: var(--vt-density-control);
+  padding: var(--vt-space-xs) var(--vt-space-md) var(--vt-space-xs)
+    calc(var(--vt-space-md) + 16px + var(--vt-space-sm));
   font-family: var(--vt-font-ui);
   font-size: 14px;
   color: var(--vt-sem-text-primary);

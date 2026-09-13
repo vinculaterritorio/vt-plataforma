@@ -32,6 +32,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { etiquetaDeBusqueda } from "@/services/etiqueta-de-busqueda";
 import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
 import { buscar, type ResultadoDeBusqueda } from "@/services/busqueda";
 import styles from "./BuscadorGlobal.module.css";
 
@@ -146,6 +147,17 @@ export function BuscadorGlobal() {
       <label className={styles.etiqueta} htmlFor={idCampo}>
         Buscar en todo
       </label>
+      {/*
+        * La lupa hace visible lo que el rotulo ya decia solo a los lectores de
+        * pantalla: que esto es un buscador. Antes el campo era un rectangulo
+        * redondeado con un texto gris dentro, indistinguible de un campo de
+        * texto cualquiera hasta leer el marcador de posicion.
+        *
+        * Es decorativa (`aria-hidden`) y no clicable: el nombre accesible sigue
+        * saliendo del <label>, que no se toca. No sustituye a la etiqueta
+        * visible que pide CLAUDE.md; esa sigue pendiente y anotada en el gate.
+        */}
+      <Search className={styles.lupa} aria-hidden="true" focusable="false" />
       <input
         id={idCampo}
         type="text"
