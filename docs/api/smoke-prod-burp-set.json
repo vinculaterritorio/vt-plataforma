@@ -1,0 +1,51 @@
+{
+  "$schema_comment": "Set rescatado del Network/Burp de prod 2026-09-11 (sesión autenticada). Sin cookies. Esperado_ahora = API Railway pre-diseño; esperado_tras_redeploy = main@73af12e.",
+  "base": "https://www.vinculaterritorio.cl",
+  "captured_at": "2026-09-11T13:49:00Z",
+  "source": "Burp/Network www.vinculaterritorio.cl (owner); no persistir vt_sid",
+  "core_vs01": [
+    { "method": "GET", "path": "/api/v1/session", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
+    { "method": "GET", "path": "/api/v1/contexts", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
+    { "method": "GET", "path": "/api/v1/needs?limit=200", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
+    { "method": "GET", "path": "/api/v1/challenges?limit=200", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
+    { "method": "GET", "path": "/api/v1/admin/organizations", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/admin/memberships/audit", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/admin/metrics", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/admin/organizations/audit", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/admin/persons/directory", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/indicators/snapshot", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] }
+  ],
+  "diseno_skew_404": [
+    { "method": "GET", "path": "/api/v1/search?q=riego", "esperado_ahora": [404], "esperado_tras_redeploy": [200] },
+    { "method": "GET", "path": "/api/v1/indicators/definitions", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/knowledge/assets?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/training/gaps?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/training/clusters", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/training/offers", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/internships/opportunities?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/funding/instruments", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/funding/calls?open=true&limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/funding/sources", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/agreements?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/projects?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/units", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/organizations?limit=50", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/capability-taxonomy", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/capabilities?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "GET", "path": "/api/v1/work-queue", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
+    { "method": "POST", "path": "/api/v1/admin/memberships/00000000-0000-4000-8000-000000000001/actions/replace", "esperado_ahora": [404], "esperado_tras_redeploy": [400, 401, 403, 409], "nota": "L-109: sustituir membresía; body vacío → no 404 tras redeploy" }
+  ],
+  "hallazgos_l109_aceptados": [
+    "135 rutas literales web → 30 viven en API pre-diseño (401/200), 105 en main sin deploy (404)",
+    "OpenAPI main 40 ops vs ~198 rutas Nest → 158 sin contrato (deuda, no bloquea redeploy)",
+    "Link muerto dashboard /admin/organizations/${id} → corregido a /organizations/${id} (L-111)",
+    "GET/DELETE /admin/organizations/{x} «perdidas»: no aparecen en tip 5e864c9 ni en main; no reabrir como pérdida de merge sin otra evidencia"
+  ],
+  "ruido_corregido_fe": [
+    {
+      "method": "GET",
+      "path": "/api/v1/search?q=",
+      "nota": "Spam por BuscadorGlobal al montar; corregido en L-110 (no llama con q vacío / < minimo)"
+    }
+  ]
+}

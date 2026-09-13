@@ -110,7 +110,7 @@ function construir(provider: string | null, model: string | null): AsistenteDeEs
     if (!apiKey) throw new Error("Falta GEMINI_API_KEY.");
     return new AsistenteGemini({
       apiKey,
-      model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash-lite",
+      model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash",
       tier: process.env.GEMINI_TIER === "paid" ? "paid" : "free",
       aceptoUsoDeDatos: process.env.GEMINI_ACEPTO_USO_DE_DATOS === "true",
       timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 20_000,

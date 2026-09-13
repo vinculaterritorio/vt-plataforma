@@ -66,11 +66,24 @@ export function BuscadorGlobal() {
   const ultima = useRef(0);
 
   useEffect(() => {
+    const limpio = texto.trim();
+    // Sin esto, cada montaje de la barra (toda pantalla con Shell) dispara
+    // GET /search?q= a los 250 ms. En prod se vio en Network/Burp como lluvia
+    // de 404 VT_NOT_FOUND mientras la API Railway no trae el controlador.
+    // El API ya trata «todavía no escribiste bastante» con consulta:null;
+    // no hace falta preguntarle con la caja vacía.
+    if (limpio.length < minimo) {
+      setItems([]);
+      setHuboConsulta(false);
+      setBuscando(false);
+      setResaltado(-1);
+      return;
+    }
     const t = window.setTimeout(async () => {
       const mio = ++ultima.current;
       setBuscando(true);
       try {
-        const r = await buscar(texto);
+        const r = await buscar(limpio);
         if (mio !== ultima.current) return; // llegó tarde: ya hay otra en vuelo
         setItems(r.items);
         setMinimo(r.minimo);
@@ -88,7 +101,7 @@ export function BuscadorGlobal() {
       }
     }, ESPERA_MS);
     return () => window.clearTimeout(t);
-  }, [texto]);
+  }, [texto, minimo]);
 
   // Cerrar al pulsar fuera. Sin esto, la lista se queda encima del contenido y
   // hay que borrar el texto para quitarla.

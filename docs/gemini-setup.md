@@ -48,7 +48,7 @@ En `apps/api/.env`:
 ```bash
 AI_PROVIDER=gemini
 GEMINI_API_KEY=AIza…
-GEMINI_MODEL=gemini-2.5-flash-lite
+GEMINI_MODEL=gemini-3.6-flash
 GEMINI_TIER=free
 GEMINI_ACEPTO_USO_DE_DATOS=true    # sólo con datos sintéticos
 ```

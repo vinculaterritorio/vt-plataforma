@@ -52,6 +52,20 @@ describe("el buscador de la barra", () => {
     vi.useRealTimers();
   });
 
+  it("no pregunta con la caja vacía al montar (ni con una sola letra)", async () => {
+    render(<BuscadorGlobal />);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(pedir).not.toHaveBeenCalled();
+
+    await escribir("a");
+    expect(pedir).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(within(screen.getByRole("listbox")).getByText(/al menos 2 letras/i)).toBeTruthy(),
+    );
+  });
+
   it("EL LADO QUE DEBE PASAR: escribir trae resultados con su tipo escrito", async () => {
     render(<BuscadorGlobal />);
     await escribir("riego");

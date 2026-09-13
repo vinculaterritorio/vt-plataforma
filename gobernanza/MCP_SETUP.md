@@ -17,8 +17,16 @@ Requisito: Node + npx. La primera vez Cursor pide aprobar cada servidor (Setting
 | **playwright** | Auditar previews, recorrer WF, abrir claude.ai/design en el navegador del IDE | Ninguna (baja el browser al primer uso) | Sustituye el “ir a pegar el prompt a mano” cuando el MCP de Design no autentica |
 | **context7** | Docs actuales de Next/Nest/PG/Auth0 al escribir spec o código | Ninguna | |
 | **github** | Issues VS-01, PRs, protección de `main` (P-11) | OAuth GitHub | |
+| **burp** | Rescatar HTTP History de prod/local, Repeater, set de humo | Burp Suite + extensión MCP PortSwigger en `127.0.0.1:9876` | No arranca sin Burp abierto. Set versionado: `docs/api/smoke-prod-burp-set.json` + `node scripts/smoke-prod-burp-set.mjs` (`VT_SID` solo en env). |
 
 **shadcn MCP no se registra en Cursor.** P-15 resolvió tokens propios; el design system es `packages/ui` + `tokens.css`, no shadcn/Tailwind (L-025).
+
+### Burp MCP (una vez por máquina)
+
+1. En Burp Suite: BApp Store → **MCP Server** (PortSwigger) → instalar.
+2. Pestaña **MCP** → Enabled; host `127.0.0.1`, puerto `9876`; aprobar `www.vinculaterritorio.cl` en scope.
+3. Cursor: Settings → MCP → `burp` debe conectar a `http://127.0.0.1:9876/sse` (si tu extensión usa Streamable HTTP, cambia la URL a `…/mcp`).
+4. Tras capturar un recorrido: volcar paths únicos al set JSON (sin cookies) y correr el smoke con `VT_SID` temporal.
 
 ## Plugins Cursor (no MCP)
 
