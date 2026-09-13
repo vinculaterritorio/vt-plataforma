@@ -2,23 +2,29 @@
 
 Referencia ejecutable de todos los hallazgos de la auditoría de seguridad, producto y entrega, identificados como `C-##` (críticos) y `H-##` (higiene). Vinculados a GitHub Issues (#19–#28) y Project board.
 
+> **Corregido el 13-09-2026.** La tabla anterior enrutaba los identificadores a
+> los issues equivocados: daba C-01→#19 cuando #19 es C-03, C-04→#21 cuando #21
+> es C-05, y H-01→#25 cuando #25 es H-04. Un mapa de hallazgos que manda a la
+> ficha equivocada es peor que no tenerlo. Los numeros de arriba estan
+> verificados uno a uno contra `gh issue view`.
+
 ---
 
 ## Mapa rápido
 
 | ID | Categoría | Título | Issue | Prioridad | Estado |
 |---|---|---|---|---|---|
-| **C-01** | Seguridad | Secretos productivos en documentación de despliegue | #19 | P0 | Bloqueado (requiere decisión del dueño) |
-| **C-02** | Seguridad | Bypass de autenticación en controladores de test | #24 | P0 | ✅ TERMINADO (PR #28) |
-| **C-03** | Producto | Activación de contexto retorna falso (rowCount bug) | #20 | P0 | Pendiente |
-| **C-04** | Entrega | Workflows críticos bajo ruta incorrecta | #21 | P0 | Pendiente |
-| **C-05** | Entrega | Arquitectura de despliegue sin callback de éxito | #22 | P0 | Pendiente (decisión de proveedor) |
-| **H-01** | Plataforma | Config de auditoría sin transacción | #25 | P1 | Pendiente |
-| **H-02** | Contrato | Contrato OpenAPI inválido (orgs) | #23 | P1 | Pendiente (validación CI) |
-| **H-03** | Producto | Suite API roja — contaminación entre corridas | #26 | P1 | Pendiente |
-| **H-04** | Plataforma | Migrator con privilegios excesivos | #27 | P1 | Pendiente |
-| **H-05** | Datos | PII, CORS permisivo, métricas sin origen | #28 | P1 | Pendiente |
-| **H-06** | Mantenimiento | Artefactos `.next-live/`, drift de migraciones | (sin issue) | P1 | Pendiente |
+| **C-01** | Seguridad | Secretos productivos en documentación de despliegue | #17 | P0 | Abierto — decisión humana (rotación) |
+| **C-02** | Seguridad | Bypass de autenticación en controladores de test | #28 (PR) | P0 | ✅ Cerrado |
+| **C-03** | Producto | Activación de contexto retorna falso (rowCount vs rows) | #19 | P0 | ✅ Cerrado (H-009, L-087) |
+| **C-04** | Entrega | Workflows críticos bajo ruta incorrecta | #20 | P0 | Abierto — hoy la CI no arranca por facturación, no por ruta |
+| **C-05** | Entrega | Arquitectura de despliegue sin callback de éxito | #21 | P0 | Abierto |
+| **H-01** | Plataforma | Contexto de tenant local a la transacción en auditoría | #22 | P1 | ✅ Cerrado |
+| **H-02** | Contrato | Contrato OpenAPI inválido (organizaciones) | #23 | P1 | ✅ Cerrado |
+| **H-03** | Producto | Suite API roja — contaminación entre corridas | #24 | P1 | ✅ Cerrado |
+| **H-04** | Plataforma | Migrador con privilegios excesivos | #25 | P1 | Abierto |
+| **H-05** | Datos | PII, CORS permisivo, métricas sin small-N | #26 | P1 | Abierto |
+| **H-06** | Mantenimiento | Artefactos, drift de migraciones y docs de estado | #27 | P1 | Abierto |
 
 ---
 
