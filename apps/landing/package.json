@@ -1,0 +1,33 @@
+{
+  "name": "@vt/landing",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint src --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:contrast": "node ../../scripts/check-contrast.mjs ../../packages/ui/src/styles/tokens.css"
+  },
+  "dependencies": {
+    "@vt/ui": "workspace:*",
+    "next": "^16.3.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@testing-library/react": "^16.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@typescript-eslint/parser": "^8.69.0",
+    "eslint": "^10.9.1",
+    "eslint-config-next": "^16.3.4",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}
