@@ -177,45 +177,25 @@
   flex-wrap: wrap;
 }
 
+/*
+ * El grupo ya no apila etiqueta + control a mano: el Select de `@vt/ui` trae su
+ * propia etiqueta y su propio espaciado. Aqui solo queda la anchura minima, que
+ * es decision de ESTA barra y no del componente.
+ */
 .filterGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vt-space-sm);
   flex: 0 1 auto;
-  min-width: 200px;
+  min-width: 220px;
 }
 
-.filterGroup label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--vt-sem-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+/* Bajo el corte estrecho el filtro ocupa la fila entera. Se declara sobre el
+   contenedor y no sobre el control: el ancho es de la barra, no del Select. */
+.filterGroup > * {
+  width: 100%;
 }
 
-.select {
-  padding: var(--vt-space-sm) var(--vt-space-md);
-  border: 1px solid var(--vt-sem-border-default);
-  border-radius: var(--vt-radius-md);
-  background: var(--vt-sem-bg-raised);
-  color: var(--vt-sem-text-primary);
-  font-family: var(--vt-font-ui);
-  font-size: 14px;
-  line-height: 1.5;
-  transition: all var(--vt-motion-base) var(--vt-ease-standard);
-  cursor: pointer;
-}
 
-.select:hover {
-  border-color: var(--vt-sem-border-strong);
-  background: var(--vt-sem-bg-overlay);
-}
 
-.select:focus-visible {
-  outline: 2px solid var(--vt-sem-focus-ring);
-  outline-offset: 2px;
-  border-color: var(--vt-sem-focus-ring);
-}
+
 
 /* ── Table Container ───────────────────────────────────────────────── */
 
@@ -353,9 +333,6 @@
     min-width: 100%;
   }
 
-  .select {
-    width: 100%;
-  }
 }
 
 /* ── Responsive: Mobile (768px) ────────────────────────────────────── */
@@ -462,9 +439,6 @@
     min-width: 100%;
   }
 
-  .select {
-    width: 100%;
-  }
 }
 
 /* ── Responsive: Small Mobile (390px) ──────────────────────────────── */
@@ -522,11 +496,6 @@
     width: 100%;
   }
 
-  .select {
-    width: 100%;
-    font-size: 16px;
-    padding: var(--vt-space-sm);
-  }
 }
 
 /* ── Density: Compact ──────────────────────────────────────────────── */
