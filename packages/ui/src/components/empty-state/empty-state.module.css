@@ -67,56 +67,24 @@
   font-size: 13px;
 }
 
-.action-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--vt-space-xs);
-  box-sizing: border-box;
-  min-height: var(--vt-density-control);
-  padding-block: 0;
-  padding-inline: var(--vt-density-cell-x);
-  font-family: var(--vt-font-ui);
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
-  border-radius: var(--vt-radius-sm);
-  background: var(--vt-sem-int-rest);
-  color: var(--vt-sem-int-on-fill);
-  transition:
-    background-color var(--vt-motion-fast) var(--vt-ease-standard),
-    border-color var(--vt-motion-fast) var(--vt-ease-standard),
-    color var(--vt-motion-fast) var(--vt-ease-standard);
-  text-decoration: none;
-  white-space: nowrap;
-  user-select: none;
-}
 
-.action-button:hover:not(:disabled) {
-  background: var(--vt-sem-int-hover);
-  border-color: var(--vt-sem-int-hover);
-}
 
-.action-button:active:not(:disabled) {
-  background: var(--vt-sem-int-active);
-  border-color: var(--vt-sem-int-active);
-}
 
-.action-button:disabled {
-  background: var(--vt-sem-int-disabled-bg);
-  color: var(--vt-sem-int-disabled-text);
-  border-color: var(--vt-sem-int-disabled-border);
-  cursor: not-allowed;
-}
 
-.action-button:focus-visible {
-  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
-  outline-offset: var(--vt-ring-offset);
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .action-button {
-    transition: none;
-  }
+}
+
+/*
+ * Contenedor de la accion. Sustituye al bloque `.action-button`, que era una
+ * copia del boton del producto con su propio relleno, borde y `:disabled`. Aqui
+ * solo queda la COLOCACION, que si es decision de este componente; el aspecto
+ * lo pone `Button`.
+ */
+.acciones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vt-space-sm);
+  flex-wrap: wrap;
 }

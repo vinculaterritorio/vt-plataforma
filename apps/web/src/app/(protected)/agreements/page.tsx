@@ -5,6 +5,7 @@
 'use client';
 
 import { AgreementsList } from '@/components/AgreementsList';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../capabilities/page.module.css';
@@ -41,15 +42,11 @@ export default function AgreementsPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Convenios`}</p>
-        <h1 className={styles.title}>Convenios</h1>
-        <p className={styles.subtitle}>
-          Lo que ampara formalmente el trabajo con otras instituciones. Un convenio
-          se registra primero y se pone en vigencia después, con sus fechas; a
-          partir de ahí el sistema sabe solo cuándo venció.
-        </p>
-      </div>
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Convenios"
+        bajada="Lo que ampara formalmente el trabajo con otras instituciones. Un convenio se registra primero y se pone en vigencia después, con sus fechas; a partir de ahí el sistema sabe solo cuándo venció."
+      />
       <AgreementsList />
     </div>
   );

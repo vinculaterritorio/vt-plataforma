@@ -118,6 +118,7 @@ import { useSession } from '@/contexts/SessionContext';
 // Reintroducido a mano: el auto-merge se comio este import junto con la entrada de
 // Membresias. Medido sobre el arbol mezclado: 16 href y CERO /memberships.
 import { canRegisterNeed, canSeeMembershipsNav } from '@/services/roles';
+import { EnlaceAccion } from './EnlaceAccion';
 import styles from './SideNav.module.css';
 
 interface Entrada {
@@ -426,10 +427,10 @@ export function SideNav({
   return (
     <nav className={styles.nav} aria-label="Principal">
       {puedeRegistrar && (
-        <Link href="/needs/new" className={styles.accionPrimaria}>
+        <EnlaceAccion href="/needs/new" variante="primario" bloque>
           <Plus className={styles.icon} aria-hidden="true" focusable="false" />
           Registrar necesidad
-        </Link>
+        </EnlaceAccion>
       )}
       {visibles.map((grupo, i) => (
         <div

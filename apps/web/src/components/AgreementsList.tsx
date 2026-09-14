@@ -49,6 +49,7 @@ import {
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
 import { listProjects as listAllProjects } from '@/services/projects';
 import { agreementStatusLabel, agreementKindLabel } from '@/services/labels';
+import { EmptyState } from '@vt/ui';
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
@@ -245,13 +246,10 @@ export function AgreementsList() {
       )}
 
       {convenios.length === 0 ? (
-        <div className={styles.empty}>
-          <p>No hay convenios registrados</p>
-          <p className={styles.emptyHint}>
-            Un convenio ampara lo que un proyecto puede hacer con otra institución.
-            Se registra primero y se pone en vigencia después, con sus fechas.
-          </p>
-        </div>
+        <EmptyState
+          title="No hay convenios registrados"
+          description="Un convenio ampara lo que un proyecto puede hacer con otra institución. Se registra primero y se pone en vigencia después, con sus fechas."
+        />
       ) : (
         <>
         <ListaCortada mostradas={convenios.length} total={totalConvenios} tope={TOPE_DEL_LISTADO} />

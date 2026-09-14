@@ -1,0 +1,88 @@
+/**
+ * Cabecera de pantalla de trabajo — direccion 40.
+ * Solo tokens semanticos. Cero literales de color, cero --vt-p-*.
+ */
+
+.cabecera {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  margin-bottom: var(--vt-space-xl);
+}
+
+/*
+ * El titulo y la accion en la misma linea, con la accion pegada al borde
+ * derecho. `align-items:flex-end` y no `center`: la columna de texto tiene dos
+ * renglones y el boton uno, asi que centrarlos deja el boton flotando a media
+ * altura del titulo en vez de asentado sobre su base.
+ */
+.fila {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--vt-space-lg);
+  flex-wrap: wrap;
+}
+
+.texto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+/*
+ * «UnACh · Nuble». Va en versalitas y en mono: es una etiqueta de SITIO, no
+ * prosa, y el ojo tiene que saltarsela cuando ya sabe donde esta. En terciario,
+ * cuyo contraste sobre superficie vigila check:contrast.
+ */
+.sitio {
+  margin: 0;
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-micro);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--vt-type-h1);
+  line-height: var(--vt-leading-tight);
+  letter-spacing: var(--vt-tracking-tight);
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+}
+
+.accion {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  flex: 0 0 auto;
+}
+
+/*
+ * La bajada se mide en caracteres y no en pixeles: `--vt-measure-prose` es el
+ * ancho al que un parrafo se lee sin perder el renglon, y no cambia porque la
+ * ventana crezca.
+ */
+.bajada {
+  margin: 0;
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+  color: var(--vt-sem-text-secondary);
+}
+
+/* Bajo el corte estrecho la accion baja y ocupa su propia linea: al lado de un
+   titulo de dos renglones no cabe sin apretar ninguno de los dos. */
+@media (max-width: 767px) {
+  .fila {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .titulo {
+    font-size: var(--vt-type-h2);
+  }
+}

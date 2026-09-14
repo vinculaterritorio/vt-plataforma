@@ -100,8 +100,21 @@ describe("EmptyState", () => {
       /#[0-9a-fA-F]{3,8}|rgb\(|hsl\(|--vt-p-|--vt-font-body|--vt-ease-out|--vt-sem-int-disabled-fill|--vt-sem-border-emphasized|--vt-sem-text-link-active/;
     expect(css).not.toMatch(forbidden);
     expect(tsx).not.toMatch(forbidden);
-    expect(css).toMatch(/--vt-sem-int-rest/);
     expect(css).toMatch(/--vt-sem-text-primary/);
+    /*
+     * `--vt-sem-int-rest` YA NO tiene que estar aquí, y su ausencia es el
+     * arreglo, no una pérdida.
+     *
+     * Esta hoja tenía un bloque `.action-button` con su propio relleno, borde,
+     * `:hover`, `:active`, `:disabled` y `:focus-visible`: una copia del botón
+     * del producto que había que mantener aparte y que se desviaba sola. Ahora
+     * la acción la pinta el `Button` del sistema y aquí sólo queda la
+     * colocación, que sí es decisión de este componente.
+     *
+     * Se afirma al revés para que no vuelva: si alguien redefine el relleno
+     * interactivo en esta hoja, está reconstruyendo el botón.
+     */
+    expect(css).not.toMatch(/--vt-sem-int-rest|--vt-sem-int-hover|--vt-sem-int-active/);
   });
 
   it("has no accessibility violations (basic)", async () => {
