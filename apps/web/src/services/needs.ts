@@ -30,6 +30,20 @@ export interface NeedDraftInput {
 /** Los únicos campos de la necesidad donde una sugerencia puede aterrizar. */
 export type CampoDeNecesidad = 'title' | 'description' | 'territory';
 
+/** Los campos del DESAFÍO que se rellenan al convertir (S-007). */
+export type CampoDeDesafio = 'objective' | 'scope';
+
+/**
+ * Dónde va una sugerencia: en qué entidad y en qué campo.
+ *
+ * La entidad importa tanto como el campo. Una sugerencia para el desafío NO se
+ * escribe en la necesidad: viaja al paso de conversión y se guarda cuando la
+ * persona convierte, que es el acto que crea el desafío.
+ */
+export type DestinoDeSugerencia =
+  | { entidad: 'need'; campo: CampoDeNecesidad }
+  | { entidad: 'challenge'; campo: CampoDeDesafio };
+
 export interface AiSuggestion {
   suggestionId: string;
   kind: string; // síntesis | objetivo | antecedente faltante | clasificación preliminar
@@ -46,6 +60,13 @@ export interface AiSuggestion {
    * una mentira de la interfaz.
    */
   field: CampoDeNecesidad | null;
+  /**
+   * Destino completo. Distingue las tres situaciones que la pantalla tiene que
+   * contar de forma distinta: va a un campo de la necesidad (se aplica aquí),
+   * va a un campo del desafío (se usa al convertir), o no va a ninguna parte
+   * (se lee y ya).
+   */
+  destino: DestinoDeSugerencia | null;
 }
 
 export interface AiSuggestions {

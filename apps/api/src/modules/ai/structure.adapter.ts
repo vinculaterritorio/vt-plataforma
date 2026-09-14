@@ -28,14 +28,21 @@
  *
  * No hay DMS separado ni S3: el documento del proyecto en VS-01 ES original_text.
  */
-import { campoDeLaClase, type CampoDeNecesidad } from "./ai.port";
+import {
+  campoDeLaClase,
+  destinoDeLaClase,
+  type CampoDeNecesidad,
+  type DestinoDeSugerencia,
+} from "./ai.port";
 
 export interface StructureSuggestion {
   suggestionId: string;
   kind: string;
   text: string;
-  /** Campo destino, o `null` si es orientativa. Ver `CAMPO_POR_CLASE` en ai.port. */
+  /** Campo de `need`, o `null` si no va a la necesidad. */
   field: CampoDeNecesidad | null;
+  /** Destino completo (entidad + campo). Ver `DESTINO_POR_CLASE` en ai.port. */
+  destino: DestinoDeSugerencia | null;
 }
 
 export interface NeedDocument {
@@ -69,6 +76,7 @@ export function deriveFromDocument(
         kind: k.kind,
         text: territory ? `${firstSentence} (${territory}).` : firstSentence,
         field: campoDeLaClase(k.kind),
+        destino: destinoDeLaClase(k.kind),
       };
     }
     if (i === 1) {
@@ -79,6 +87,7 @@ export function deriveFromDocument(
           ? `Definir un resultado medible para «${title}» y el plazo en que se espera alcanzarlo.`
           : "Definir el resultado medible que se espera alcanzar y en qué plazo.",
         field: campoDeLaClase(k.kind),
+        destino: destinoDeLaClase(k.kind),
       };
     }
     if (i === 2) {
@@ -90,6 +99,7 @@ export function deriveFromDocument(
             ? `Hay ${adjuntosCount} adjunto(s) en la necesidad. Contrastar magnitud (volumen, frecuencia) y población afectada con esos archivos.`
             : "No se indica magnitud (volumen, frecuencia) ni cuántas personas u organizaciones se ven afectadas.",
         field: campoDeLaClase(k.kind),
+        destino: destinoDeLaClase(k.kind),
       };
     }
     return {
@@ -97,6 +107,7 @@ export function deriveFromDocument(
       kind: k.kind,
       text: "Por precisar con el equipo técnico según la descripción. (No ejecuta matching todavía.)",
       field: campoDeLaClase(k.kind),
+      destino: destinoDeLaClase(k.kind),
     };
   });
 }

@@ -48,7 +48,13 @@
 import { withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { ES_UUID } from "../../common/uuid";
-import { campoDeLaClase, type CampoDeNecesidad, type Sugerencia } from "./ai.port";
+import {
+  campoDeLaClase,
+  destinoDeLaClase,
+  type CampoDeNecesidad,
+  type DestinoDeSugerencia,
+  type Sugerencia,
+} from "./ai.port";
 
 export interface SugerenciaGuardada {
   ref: string;
@@ -64,6 +70,13 @@ export interface SugerenciaGuardada {
    * congelada en filas viejas que mandarian sobre la regla nueva.
    */
   field: CampoDeNecesidad | null;
+  /**
+   * Destino completo. Sin esto el controlador no puede distinguir «no va a
+   * ninguna parte» de «va al desafío, no a la necesidad», y las dos merecen
+   * mensajes distintos: la primera es una sugerencia para leer, la segunda es
+   * una que la persona puede usar HOY, en otro sitio.
+   */
+  destino: DestinoDeSugerencia | null;
 }
 
 /**
@@ -140,7 +153,11 @@ export async function sugerenciaGuardada(
     : ((resultado as { rows?: Fila[] })?.rows ?? []);
     const fila = filas[0];
     if (!fila) return null;
-    return { ...fila, field: campoDeLaClase(fila.kind) };
+    return {
+      ...fila,
+      field: campoDeLaClase(fila.kind),
+      destino: destinoDeLaClase(fila.kind),
+    };
   });
 }
 

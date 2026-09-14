@@ -56,6 +56,12 @@ const NOMBRE_DEL_CAMPO: Record<string, string> = {
   territory: 'Territorio',
 };
 
+/** Los del desafío, que se rellenan al convertir (S-007). */
+const NOMBRE_DEL_CAMPO_DESAFIO: Record<string, string> = {
+  objective: 'Objetivo',
+  scope: 'Alcance',
+};
+
 export default function NeedDetailPage() {
   const params = useParams() as { id: string };
   const { session } = useSession();
@@ -71,6 +77,15 @@ export default function NeedDetailPage() {
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [converting, setConverting] = useState(false);
+  /*
+   * Objetivo que la persona decidio llevarse al desafio.
+   *
+   * No se guarda en la necesidad —no hay donde, y meterlo en `description` es
+   * exactamente el defecto que costo una descripcion el 13-09-2026—. Viaja al
+   * paso de conversion, sigue siendo editable alli y se persiste cuando la
+   * persona convierte, que es el acto que crea el desafio (S-007).
+   */
+  const [objetivoParaDesafio, setObjetivoParaDesafio] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [aiDown, setAiDown] = useState(false);
@@ -135,6 +150,7 @@ export default function NeedDetailPage() {
   useEffect(() => {
     setSuggestions([]);
     setEdits({});
+    setObjetivoParaDesafio(null);
   }, [claveDeContexto]);
 
   useEffect(() => {
@@ -390,6 +406,9 @@ export default function NeedDetailPage() {
                * botón — un control que existe para ser rechazado es una trampa.
                */
               const destino = s.field ? NOMBRE_DEL_CAMPO[s.field] : null;
+              // Tres situaciones, no dos: va a la necesidad (se aplica aquí),
+              // va al desafío (se usa al convertir), o no va a ninguna parte.
+              const paraDesafio = s.destino?.entidad === 'challenge';
               return (
                 <article key={s.suggestionId} className={styles.suggestion}>
                   <p className={styles.sugKind}>
@@ -400,6 +419,10 @@ export default function NeedDetailPage() {
                       */}
                     {destino ? (
                       <span className={styles.sugDestino}>→ {destino}</span>
+                    ) : paraDesafio ? (
+                      <span className={styles.sugDestino}>
+                        → Desafío · {NOMBRE_DEL_CAMPO_DESAFIO[s.destino!.campo]}
+                      </span>
                     ) : (
                       <span className={styles.sugOrientativa}>Orientativa</span>
                     )}
@@ -410,10 +433,14 @@ export default function NeedDetailPage() {
                       {original.length > 140 ? '…' : ''}»
                     </p>
                   )}
-                  {destino ? (
+                  {destino || paraDesafio ? (
                     <Textarea
                       id={`edit-${s.suggestionId}`}
-                      label={`Sugerencia para «${destino}» (editable)`}
+                      label={
+                        destino
+                          ? `Sugerencia para «${destino}» (editable)`
+                          : `Sugerencia para el desafío (editable)`
+                      }
                       value={edits[s.suggestionId] ?? s.text}
                       rows={4}
                       className={styles.sugEdit}
@@ -428,6 +455,24 @@ export default function NeedDetailPage() {
                     {destino ? (
                       <Button type="button" onClick={() => onApply(s)}>
                         Aplicar a «{destino}»
+                      </Button>
+                    ) : paraDesafio ? (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          /*
+                           * NO llama al API: no hay nada que guardar todavia. El
+                           * desafio no existe hasta que la persona convierta, y
+                           * escribir esto en la necesidad seria meterlo en el
+                           * campo equivocado, que es el defecto que se arreglo.
+                           */
+                          setObjetivoParaDesafio(edits[s.suggestionId] ?? s.text);
+                          setNotice(
+                            'Objetivo llevado al paso «Convertir en desafío». Todavía no se guarda nada.',
+                          );
+                        }}
+                      >
+                        Usar en el desafío
                       </Button>
                     ) : (
                       <p className={styles.sugAviso}>
@@ -564,6 +609,7 @@ export default function NeedDetailPage() {
               need={need}
               orgName={orgName}
               converting={converting}
+              objetivoPropuesto={objetivoParaDesafio}
               onConvert={async (input) => {
                 setConverting(true);
                 setError(null);
