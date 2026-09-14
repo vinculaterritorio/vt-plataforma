@@ -20,8 +20,11 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 
-if [ ! -f apps/api/.env ]; then
-  echo "Falta apps/api/.env — cópialo de apps/api/.env.example"; exit 1
+# El .env de la raiz es la unica fuente (CLAUDE.md). Este guion exigia
+# `apps/api/.env`, un fichero que la propia regla prohibe: quien la siguiera no
+# podia arrancar el entorno local.
+if [ ! -f .env ]; then
+  echo "Falta .env en la raiz. Es la unica fuente de variables; ver docs/operaciones/VARIABLES-DE-ENTORNO.md"; exit 1
 fi
 
 echo "▸ Base de datos"

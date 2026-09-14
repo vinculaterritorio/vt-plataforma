@@ -24,25 +24,19 @@ fi
 echo "✅ Docker encontrado: $(docker --version)"
 echo ""
 
-# Cargar variables de .env.docker
-if [ -f .env.docker ]; then
-  echo "📁 Cargando variables de .env.docker..."
-  set -a
-  # shellcheck disable=SC1091
-  . ./.env.docker
-  set +a
-  echo "✅ Variables cargadas"
-else
-  echo "⚠️  .env.docker no encontrado. Usando valores por defecto."
+# El .env de la raiz es la unica fuente de verdad (CLAUDE.md, regla permanente).
+# No hay que cargarlo a mano: `docker compose` lee `.env` del directorio del
+# proyecto por si solo. Este script leia `.env.docker` y ademas se lo pasaba con
+# `--env-file`, que es justo lo que la regla prohibe.
+if [ ! -f .env ]; then
+  echo "❌ Falta .env en la raiz. Es la unica fuente de variables."
+  exit 1
 fi
+echo "✅ .env de la raiz presente; docker compose lo lee solo."
 
 echo ""
 echo "🚀 Levantando contenedores..."
-if [ -f .env.docker ]; then
-  docker compose --env-file .env.docker up -d
-else
-  docker compose up -d
-fi
+docker compose up -d
 
 echo ""
 echo "⏳ Esperando a que PostgreSQL esté listo..."

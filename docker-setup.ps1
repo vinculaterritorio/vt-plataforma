@@ -27,30 +27,20 @@ try {
 
 Write-Host ""
 
-if (Test-Path ".env.docker") {
-  Write-Host "Cargando variables de .env.docker..." -ForegroundColor Yellow
-  Get-Content ".env.docker" | ForEach-Object {
-    $line = $_.Trim()
-    if ($line -and -not $line.StartsWith("#") -and $line.Contains("=")) {
-      $parts = $line.Split("=", 2)
-      $name = $parts[0].Trim()
-      $value = $parts[1].Trim()
-      [Environment]::SetEnvironmentVariable($name, $value, "Process")
-      Write-Host "  [VAR] $name" -ForegroundColor Gray
-    }
-  }
-  Write-Host "[OK] Variables cargadas" -ForegroundColor Green
-} else {
-  Write-Host "[WARN] .env.docker no encontrado. Usando valores por defecto." -ForegroundColor Yellow
+# El .env de la raiz es la unica fuente de verdad (CLAUDE.md, regla permanente).
+# No hay que cargarlo a mano: `docker compose` lee `.env` del directorio del
+# proyecto por si solo, y de ahi saca la unica variable que interpola el
+# compose. Este script leia `.env.docker` y ademas se lo pasaba con
+# `--env-file`, que es justo lo que la regla prohibe.
+if (-not (Test-Path ".env")) {
+  Write-Host "[ERROR] Falta .env en la raiz. Es la unica fuente de variables." -ForegroundColor Red
+  exit 1
 }
+Write-Host "[OK] .env de la raiz presente; docker compose lo lee solo." -ForegroundColor Green
 
 Write-Host ""
 Write-Host "Levantando contenedores..." -ForegroundColor Cyan
-if (Test-Path ".env.docker") {
-  docker compose --env-file .env.docker up -d
-} else {
-  docker compose up -d
-}
+docker compose up -d
 if ($LASTEXITCODE -ne 0) {
   Write-Host "[ERROR] No se pudieron levantar los contenedores. Verifica Docker Desktop en ejecucion." -ForegroundColor Red
   exit 1

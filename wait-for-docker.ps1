@@ -30,16 +30,9 @@ if ($dockerReady) {
 
   Write-Host "🚀 Levantando contenedores..." -ForegroundColor Cyan
 
-  # Cargar variables
-  if (Test-Path ".env.docker") {
-    Get-Content .env.docker | ForEach-Object {
-      if ($_ -match '^\s*([^#][^=]*?)=(.*)$') {
-        $name = $matches[1].Trim()
-        $value = $matches[2].Trim()
-        [Environment]::SetEnvironmentVariable($name, $value, "Process")
-      }
-    }
-  }
+  # No hay que cargar nada a mano: `docker compose` lee el `.env` de la raiz,
+  # que es la unica fuente de variables (CLAUDE.md). Este bloque leia
+  # `.env.docker`, un fichero que la regla prohibe.
 
   # Ejecutar docker-compose
   docker-compose up -d

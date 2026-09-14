@@ -9,7 +9,6 @@ definicion/
 specs/
 data/
 docs/
-.env.example
 
 # Don't ignore node_modules or pnpm-lock.yaml
 # Vercel needs them to install dependencies
