@@ -43,6 +43,19 @@ import { workingOrganization } from '@/services/session';
 import { useParams } from 'next/navigation';
 import styles from './page.module.css';
 
+/**
+ * Cómo se llama en pantalla cada campo destino.
+ *
+ * Los rótulos son los MISMOS que llevan los campos del formulario de la
+ * izquierda —«Título», «Descripción (estructura)», «Territorio»— para que
+ * «Aplicar a Descripción» señale sin ambigüedad al recuadro que va a cambiar.
+ */
+const NOMBRE_DEL_CAMPO: Record<string, string> = {
+  title: 'Título',
+  description: 'Descripción (estructura)',
+  territory: 'Territorio',
+};
+
 export default function NeedDetailPage() {
   const params = useParams() as { id: string };
   const { session } = useSession();
@@ -99,6 +112,30 @@ export default function NeedDetailPage() {
       setDocuments([]);
     }
   }, [params.id, claveDeContexto]);
+
+  /*
+   * Conmutar de contexto TIRA las sugerencias que había en pantalla.
+   *
+   * `reload` ya se rehace cuando cambia `claveDeContexto`, pero sólo volvía a
+   * pedir la necesidad y los documentos: las sugerencias y las ediciones a medias
+   * seguían vivas en el estado de React. Quedaban a la vista, con su botón
+   * «Aplicar», sugerencias generadas bajo OTRA membresía.
+   *
+   * El servidor no las habría aplicado —la RLS de `ai_suggestion` (0055) las
+   * busca en la organización del contexto activo y no las encuentra—, así que no
+   * era una fuga de datos: era peor de lo que parece y mejor de lo que asusta.
+   * La persona ve texto que ya no le corresponde y, si pulsa, recibe un error
+   * que no explica nada. Cambiar de contexto recalcula permisos; la pantalla
+   * tiene que comportarse como si acabara de entrar.
+   *
+   * Va en un efecto propio y no dentro de `reload` porque esto NO es recargar:
+   * es olvidar. Si mañana `reload` se llama por otro motivo —guardar, por
+   * ejemplo— no debe llevarse por delante lo que la persona estaba editando.
+   */
+  useEffect(() => {
+    setSuggestions([]);
+    setEdits({});
+  }, [claveDeContexto]);
 
   useEffect(() => {
     (async () => {
@@ -341,35 +378,69 @@ export default function NeedDetailPage() {
                 documento adjunto.
               </p>
             )}
-            {suggestions.map((s) => (
-              <article key={s.suggestionId} className={styles.suggestion}>
-                <p className={styles.sugKind}>{s.kind}</p>
-                {original && (
-                  <p className={styles.sugOrig}>
-                    Original (extracto): «{original.slice(0, 140)}
-                    {original.length > 140 ? '…' : ''}»
+            {suggestions.map((s) => {
+              /*
+               * Una sugerencia sin campo destino es ORIENTATIVA: sirve para
+               * decidir qué escribir, no se escribe sola en ninguna parte.
+               *
+               * Hasta el 13-09-2026 las cuatro traían «Aplicar» y las cuatro
+               * escribían en la descripción, así que pulsar el de «Objetivo
+               * esperado» borraba lo que había escrito la persona. Ahora el
+               * servidor lo rechaza con 400; esta pantalla, además, no ofrece el
+               * botón — un control que existe para ser rechazado es una trampa.
+               */
+              const destino = s.field ? NOMBRE_DEL_CAMPO[s.field] : null;
+              return (
+                <article key={s.suggestionId} className={styles.suggestion}>
+                  <p className={styles.sugKind}>
+                    {s.kind}
+                    {/*
+                      * El destino va escrito, no insinuado: quien lee tiene que
+                      * saber ANTES de pulsar en qué campo va a caer esto.
+                      */}
+                    {destino ? (
+                      <span className={styles.sugDestino}>→ {destino}</span>
+                    ) : (
+                      <span className={styles.sugOrientativa}>Orientativa</span>
+                    )}
                   </p>
-                )}
-                <Textarea
-                  id={`edit-${s.suggestionId}`}
-                  label="Sugerencia (editable)"
-                  value={edits[s.suggestionId] ?? s.text}
-                  rows={4}
-                  className={styles.sugEdit}
-                  onChange={(e) =>
-                    setEdits((prev) => ({ ...prev, [s.suggestionId]: e.target.value }))
-                  }
-                />
-                <div className={styles.sugActions}>
-                  <Button type="button" onClick={() => onApply(s)}>
-                    Aplicar
-                  </Button>
-                  <Button type="button" variant="secondary" onClick={() => onDiscard(s)}>
-                    Descartar
-                  </Button>
-                </div>
-              </article>
-            ))}
+                  {original && (
+                    <p className={styles.sugOrig}>
+                      Original (extracto): «{original.slice(0, 140)}
+                      {original.length > 140 ? '…' : ''}»
+                    </p>
+                  )}
+                  {destino ? (
+                    <Textarea
+                      id={`edit-${s.suggestionId}`}
+                      label={`Sugerencia para «${destino}» (editable)`}
+                      value={edits[s.suggestionId] ?? s.text}
+                      rows={4}
+                      className={styles.sugEdit}
+                      onChange={(e) =>
+                        setEdits((prev) => ({ ...prev, [s.suggestionId]: e.target.value }))
+                      }
+                    />
+                  ) : (
+                    <p className={styles.sugTextoOrientativo}>{s.text}</p>
+                  )}
+                  <div className={styles.sugActions}>
+                    {destino ? (
+                      <Button type="button" onClick={() => onApply(s)}>
+                        Aplicar a «{destino}»
+                      </Button>
+                    ) : (
+                      <p className={styles.sugAviso}>
+                        No se escribe en ningún campo: úsala para decidir qué escribir tú.
+                      </p>
+                    )}
+                    <Button type="button" variant="secondary" onClick={() => onDiscard(s)}>
+                      Descartar
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
           </section>
           )}
 

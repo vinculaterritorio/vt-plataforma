@@ -284,3 +284,48 @@
     grid-template-columns: 1fr;
   }
 }
+
+/*
+ * El destino de una sugerencia, escrito al lado de su clase.
+ *
+ * Va en la misma línea que el `kind` porque son la misma pregunta partida en
+ * dos: qué es esto y dónde cae. Separarlos obligaba a leer dos sitios para
+ * decidir si pulsar.
+ */
+.sugDestino {
+  margin-left: var(--vt-space-sm);
+  font-weight: 600;
+  color: var(--vt-sem-ai-text);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/*
+ * «Orientativa» no es un adorno ni un color: es la palabra que explica por qué
+ * esta tarjeta no tiene botón de aplicar. Sin ella, la ausencia del botón
+ * parecería un fallo de carga.
+ */
+.sugOrientativa {
+  margin-left: var(--vt-space-sm);
+  padding: 0 var(--vt-space-xs);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-xs);
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* El texto de una orientativa se lee, no se edita: no hay dónde aplicarlo. */
+.sugTextoOrientativo {
+  margin: var(--vt-space-sm) 0;
+  color: var(--vt-sem-text-primary);
+  line-height: 1.55;
+}
+
+.sugAviso {
+  margin: 0;
+  flex: 1;
+  color: var(--vt-sem-text-secondary);
+  line-height: 1.45;
+}

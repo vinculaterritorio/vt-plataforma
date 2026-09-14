@@ -27,10 +27,25 @@ export interface NeedDraftInput {
   expectedVersion?: number; // Optimistic locking (B-06)
 }
 
+/** Los únicos campos de la necesidad donde una sugerencia puede aterrizar. */
+export type CampoDeNecesidad = 'title' | 'description' | 'territory';
+
 export interface AiSuggestion {
   suggestionId: string;
   kind: string; // síntesis | objetivo | antecedente faltante | clasificación preliminar
   text: string;
+  /**
+   * Campo donde se escribe si se aplica, o `null` si es ORIENTATIVA y no se
+   * aplica a nada.
+   *
+   * Lo manda el servidor y no se deduce aquí. Antes del 13-09-2026 no existía y
+   * la pantalla ofrecía «Aplicar» en las cuatro sugerencias: pulsar el de
+   * «Objetivo esperado» borraba la descripción escrita por la persona, porque el
+   * API escribía siempre en `description`. Un botón que promete algo que el
+   * servidor va a rechazar —o peor, que va a cumplir en el campo equivocado— es
+   * una mentira de la interfaz.
+   */
+  field: CampoDeNecesidad | null;
 }
 
 export interface AiSuggestions {
@@ -111,6 +126,16 @@ export async function applySuggestion(
   id: string,
   suggestionId: string,
   finalText: string,
+  /**
+   * Sólo `discarded` es una afirmación del cliente, porque descartar es una
+   * INTENCIÓN y nadie más puede saberla.
+   *
+   * `applied` frente a `applied_edited` ya NO lo decide esta pantalla: el
+   * servidor compara el texto con el que propuso el modelo y lo mide. Se sigue
+   * enviando por compatibilidad del contrato, pero para esas dos el servidor
+   * ignora lo que diga — antes le creía, y la bitácora podía afirmar «aplicada
+   * sin editar» sobre un texto que la IA nunca escribió.
+   */
   disposition: 'applied' | 'applied_edited' | 'discarded'
 ): Promise<Need> {
   return apiClient.post<Need>(`/needs/${id}/actions/apply-suggestion`, {

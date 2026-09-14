@@ -164,6 +164,26 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
     const a = (await (await crear(`${MARCA} recurso A`)).json()) as Necesidad;
     const b = (await (await crear(`${MARCA} recurso B`)).json()) as Necesidad;
 
+    /*
+     * Sembrar la sugerencia que la IA habria propuesto, para las DOS.
+     *
+     * Desde el 13-09-2026 `apply-suggestion` busca en `ai_suggestion` lo que el
+     * modelo propuso —para deducir si la persona lo edito en vez de creerle al
+     * cliente— y responde 404 si no hay nada. Esta prueba mide la idempotencia
+     * entre dos recursos, no el asistente, pero necesita que la accion llegue a
+     * ejecutarse: sin sugerencia, las dos llamadas darian 404 y el 404 SI seria
+     * el mismo para las dos, con lo que la prueba pasaria por el motivo
+     * equivocado.
+     */
+    for (const n of [a, b]) {
+      await migrador.query(
+        `INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text)
+         VALUES ($1, $2, 'sug-1', 'Síntesis del problema', 'texto aplicado')
+         ON CONFLICT (need_id, ref) DO NOTHING`,
+        [ORG_UNACH, n.id],
+      );
+    }
+
     const aplicar = (id: string) =>
       fetch(`${baseUrl}/api/v1/needs/${id}/actions/apply-suggestion`, {
         method: "POST",

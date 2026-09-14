@@ -32,6 +32,7 @@ import {
   type EntradaDeEstructuracion,
   type ResultadoDeEstructuracion,
   type Sugerencia,
+  campoDeLaClase,
 } from "./ai.port";
 
 const CLASES = [
@@ -242,13 +243,22 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
 
     const suggestions: Sugerencia[] = (analizado.suggestions ?? [])
       .filter((s) => typeof s?.text === "string" && s.text.trim().length > 0)
-      .map((s, indice) => ({
-        // El identificador lo pone VinculaTerritorio: es la llave con la que la
-        // persona aplica o descarta, y no puede depender de lo que devuelva el modelo.
-        suggestionId: `sug-${indice + 1}`,
-        kind: CLASES.includes(s.kind as (typeof CLASES)[number]) ? s.kind! : "Sugerencia",
-        text: s.text!.trim(),
-      }));
+      .map((s, indice) => {
+        const kind = CLASES.includes(s.kind as (typeof CLASES)[number])
+          ? s.kind!
+          : "Sugerencia";
+        return {
+          // El identificador lo pone VinculaTerritorio: es la llave con la que la
+          // persona aplica o descarta, y no puede depender de lo que devuelva el modelo.
+          suggestionId: `sug-${indice + 1}`,
+          kind,
+          text: s.text!.trim(),
+          // El destino tampoco lo decide el modelo: sale del mapa cerrado de
+          // `ai.port`. Una clase que el modelo se invente cae en `null` y no
+          // aterriza en ningun campo. Ver CAMPO_POR_CLASE.
+          field: campoDeLaClase(kind),
+        };
+      });
 
     if (suggestions.length === 0) throw new AiNoDisponible("el proveedor no devolvió sugerencias");
 
