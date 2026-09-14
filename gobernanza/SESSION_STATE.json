@@ -2,13 +2,13 @@
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-14",
   "modulo_en_curso": null,
-  "fase_actual": "L-122: cuatro issues cerradas de una en una (#46 #98 #97 #72); main@9c2f3b5",
-  "estado_fase": "#46 densidades probadas (el codigo ya estaba, faltaba la prueba). #98 desempate por id en los cinco listados, con prueba que pagina de verdad; su deuda restante pasa a #117. #97 /training/offers deja de cortar mudo. #72 la regla del .env unico deja de estar contradicha, probada de cero con docker-setup.sh. Puerta exit 0 en las cuatro.",
+  "fase_actual": "L-123: mapa corregido sobre medicion, no de memoria; main@66ca585. Sin issue en curso.",
+  "estado_fase": "Correccion de registro, no de producto. SESSION_STATE se habia quedado en main@9c2f3b5 con SEIS commits sustantivos sin entrada de ledger (#123, 250c261, #124, #125, e13b56f, #128). El desfase de despliegue que este mismo fichero declaraba esta RESUELTO: medido sin cookie contra www.vinculaterritorio.cl, 17 de 17 rutas del set dan 401 (desplegadas) y cero 404; control por los dos lados, dos rutas inventadas dan 404, luego el proxy si alcanza al API. Ninguna issue tocada; wip=0.",
   "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "L-122 (4 issues)",
-    "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/LEDGER.md L-122"
+    "id": "L-123 (correccion de registro)",
+    "veredicto": "SIN_VEREDICTO (no es gate de producto)",
+    "acta": "gobernanza/LEDGER.md L-123"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -30,10 +30,10 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "WEB: Vercel vt-5419/web Production = main@9c2f3b5 (auto-deploy tras el merge). API: Railway vinculaterritorio-api = main@698727e — SKEW REAL: #97 y #98 SI tocan apps/api. Requiere redeploy.",
+  "deployment_status": "WEB: Vercel vt-5419/web Production = main. API: Railway vinculaterritorio-api AL DIA. El SKEW que este campo declaraba (main@698727e, #97/#98 sin desplegar) esta RESUELTO: 17/17 rutas del set docs/api/smoke-prod-burp-set.json responden 401 sin cookie (desplegadas), cero en 404, con dos rutas de control inventadas dando 404. Medido el 14-09-2026, sin sesion, desde E:.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main (local = origin/main = 9c2f3b5). 0 PR abiertas.",
+  "rama": "main (local = origin/main = 66ca585). 0 PR abiertas.",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Volumen recreado el 13-09-2026: vt_dev con 69 relaciones, en linea con main. El init moria por CRLF hasta .gitattributes (#80 cerrada).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
@@ -50,12 +50,15 @@
     "#94 P0: ningun job de GitHub Actions arranca por facturacion. Decision humana.",
     "Flake conocido: acunacion-de-pruebas-http agota los 20 s bajo concurrencia en la puerta; aislada pasa en 1,3 s.",
     "#69: schema_migration la creo postgres; vt_migrator no podia escribir su recibo (otorgado). Sigue sin ejecutor versionado.",
-    "#102 escala tipografica y #103 densidad/tema: bloquean los puntos 2 y 7 del DoD en todo componente.",
-    "Tanda 2 UI pendiente (Combobox, Alert, Toast, Card, Skeleton, Empty State).",
-    "#97 /training/offers corta mudo · #98 higiene de paginacion · #99 small-N en /capabilities (P-16).",
+    "#102 CERRADA (escala tipografica publicada como --vt-type-*). #103 sigue abierta y bloquea los puntos 2 y 3 del DoD hasta que el producto ofrezca el interruptor.",
+    "#99 small-N en /capabilities (P-16) sigue abierta. #97 y #98 CERRADAS en L-122; el residuo de #98 (indices, registro huerfano, total en READ COMMITTED) vive en #117.",
     "#96 alta de instituciones: carril documentado, sin implementar (P-05 #8, P-26 #13).",
-    "#72 regla del .env unico · #71 OpenAPI 40 de ~198 rutas · #79 portada en worktree sin PR.",
-    "Entorno: reconstruir vt_api/vt_web antes de auditar o se mide una imagen vieja."
+    "#71 OpenAPI 40 de ~198 rutas sigue abierta. #72 y #79 CERRADAS; el residuo de #72 es #122: apps/api/.env existe, gana sobre el .env de la raiz y viaja horneado en la imagen.",
+    "Entorno: reconstruir vt_api/vt_web antes de auditar o se mide una imagen vieja.",
+    "P-20 (#11, ratificar Lucide) sigue abierta como decision humana BLOQUEADA, y el codigo ya depende de lucide-react en dos package.json con nueve importaciones. La decision esta tomada de hecho; la issue mide algo que el repositorio ya contradice.",
+    "#126 declara #102 y #103 como «prerrequisitos ya cerrados». #102 si (cerrada 14-09 13:44). #103 NO: sigue abierta y su propio comentario deja tres cosas vivas — no hay control en el producto para conmutar tema/densidad, no se respeta prefers-color-scheme (decision: el defecto sigue claro o pasa a ser el del sistema), y no hay prueba que impida perder el cableado otra vez.",
+    "DOS FRENTES SOBRE EL MISMO REPO: hogar_repo dice F:\\Code\\VT y se trabajo tambien desde E:\\Prueba\\requerimientos (que estaba 61 commits por detras). Es el escenario del 09-09: un fetch viejo y un merge que sale «bien» borrando lo que el otro lado movio. Decidir un solo hogar.",
+    "Entorno E:: pnpm local 9.0.0 contra 9.12.0 que fija el repo, asi que todo script de raiz muere con ERR_PNPM_BAD_PM_VERSION y corepack enable pide administrador; la via sin permisos es npx -y pnpm@9.12.0. Docker Desktop apagado: alli no corren la puerta autoritativa, las suites SQL ni Playwright."
   ],
   "bloqueos": [
     "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",
