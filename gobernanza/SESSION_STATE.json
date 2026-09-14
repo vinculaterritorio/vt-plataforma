@@ -2,13 +2,13 @@
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-13",
   "modulo_en_curso": null,
-  "fase_actual": "L-117: Corte A (asistente HITL por campo) cerrado de punta a punta; main@c7eecad = Vercel = Railway = BD",
-  "estado_fase": "La sugerencia declara su campo destino (CAMPO_POR_CLASE) y el servidor MIDE si la persona la edito (migracion 0055 ai_suggestion, RLS forzada). Aplicar «Objetivo esperado» ya no destruye la descripcion; las tres orientativas no tienen boton. Bateria adversarial entre inquilinos verde (probe-asistente-hitl.mjs, 21/21, incluido organizationId falsificado). BD prod migrada ANTES del merge: 71 relaciones, 49 recibos. Vercel web-mnijlsikw Ready + Railway 053ff60b SUCCESS, ambos desde c7eecad. Smoke prod: 117 llamadas, 116x401, 0 HTML.",
+  "fase_actual": "L-118: «Objetivo esperado» va al desafio (S-007), no a la basura; main@698727e = Vercel = Railway",
+  "estado_fase": "DESTINO_POR_CLASE declara entidad y campo: Sintesis->need.description, Objetivo esperado->challenge.objective (se usa al convertir, sin escribir en la necesidad), Antecedente faltante y Capacidad sin destino por naturaleza. El paso de conversion ya no arranca con el objetivo vacio. Probe HITL+adversarial 24/24 reejecutado. Puerta exit 0. Sin migraciones.",
   "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "L-117 (Corte A · asistente HITL por campo)",
+    "id": "L-118 (asistente: destino por entidad)",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/LEDGER.md L-117"
+    "acta": "gobernanza/LEDGER.md L-118"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -30,26 +30,27 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "WEB: Vercel vt-5419/web Production = main@deac5f5 (dpl_481d2rQeEHuC7RKEvvyAG2g6Nbno, Ready). API: Railway vinculaterritorio-api = main@deac5f5 (deploy 4686a9fe-b594-403a-9fef-26d0f3c49dcf SUCCESS). BD: Postgres Railway 70 relaciones, schema_migration=48 (canonica de 0054), vt_schema_migration ad-hoc conservada. Respaldo previo: F:\\Code\\VT-backups\\vt-prod-20260913T191115-pre0053.dump (1238678 B).",
+  "deployment_status": "WEB: Vercel vt-5419/web Production = main@698727e (dpl_4bzzVenq2pXs5Z24HqRqQZepW9TH, Ready). API: Railway vinculaterritorio-api = main@698727e (deploy 7b2a2d93-ef81-40bd-aea2-003360702224 SUCCESS). BD: Postgres Railway 71 relaciones, 49 recibos en schema_migration (0055 incluida). Respaldo previo: F:\\Code\\VT-backups\\vt-prod-20260913T211106-pre0055.dump. Smoke prod anonimo: landing 200, health/ready 200, GET /session 401, structure-with-ai y apply-suggestion 401, cero HTML.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main (local = origin/main = c7eecad). 0 PR abiertas.",
+  "rama": "main (local = origin/main = 698727e). 0 PR abiertas.",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Volumen recreado el 13-09-2026: vt_dev con 69 relaciones, en linea con main. El init moria por CRLF hasta .gitattributes (#80 cerrada).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "PRODUCTO: tres de las cuatro sugerencias del asistente (objetivo, antecedente faltante, capacidad) no tienen campo donde ir. Correcto hoy, pero el modelo propone lo que el dato no puede guardar: o deja de proponerlas o el desafio las recibe en la conversion (S-007).",
-    "#95 P0: GEMINI_API_KEY estuvo en claro en el repositorio y es la MISMA que corre en produccion. Redactada, NO rotada. Decision humana.",
+    "PRODUCTO: dos de las cuatro clases del asistente (Antecedente faltante, Capacidad) siguen sin destino. Decision aplazada, no final: o el prompt deja de pedirlas o M02 les da destino.",
+    "UI: quedan DOS <select> nativos en apps/web/src/app/(protected)/admin/dashboard/page.tsx:216,231. En /needs/[id] 6 de 7 controles ya son @vt/ui (el suelto es input[type=file]).",
+    "#67 P0 de metodo: sin vt_sid no hay NINGUNA prueba autenticada contra produccion. Todo se mide en local.",
+    "#95 P0: GEMINI_API_KEY estuvo en claro en el repositorio y es la misma que corre en prod. Redactada, NO rotada. Decision humana.",
     "#94 P0: ningun job de GitHub Actions arranca por facturacion. Decision humana.",
-    "#67: sin vt_sid no hay prueba AUTENTICADA contra produccion. Todo lo de L-117 se midio en local; en prod solo consta que las rutas existen y el guard corre.",
-    "#69: schema_migration la creo postgres y vt_migrator no podia escribir su recibo (permission denied). Otorgado SELECT/INSERT, pero el ejecutor versionado sigue sin existir.",
-    "#102: tokens.css sin escala tipografica. #103: densidad y tema no conmutables. Bloquean puntos 2 y 7 del DoD.",
+    "Flake conocido: acunacion-de-pruebas-http agota los 20 s bajo concurrencia en la puerta; aislada pasa en 1,3 s.",
+    "#69: schema_migration la creo postgres; vt_migrator no podia escribir su recibo (otorgado). Sigue sin ejecutor versionado.",
+    "#102 escala tipografica y #103 densidad/tema: bloquean los puntos 2 y 7 del DoD en todo componente.",
     "Tanda 2 UI pendiente (Combobox, Alert, Toast, Card, Skeleton, Empty State).",
-    "#97: /training/offers corta en 200 en silencio. #99: total de /capabilities sin umbral small-N (P-16). #98: higiene de paginacion.",
-    "#96: carril del alta de instituciones documentado y NO implementado (P-05 #8, P-26 #13).",
-    "#72: regla del .env unico contradicha. #71: OpenAPI 40 de ~198 rutas. #79: portada en worktree sin PR.",
-    "Entorno: reconstruir vt_api/vt_web antes de auditar o se mide una imagen vieja.",
-    "MCP: claude-design 403; burp requiere :9876; 21st rotar key. Projects #1 sin scope."
+    "#97 /training/offers corta mudo · #98 higiene de paginacion · #99 small-N en /capabilities (P-16).",
+    "#96 alta de instituciones: carril documentado, sin implementar (P-05 #8, P-26 #13).",
+    "#72 regla del .env unico · #71 OpenAPI 40 de ~198 rutas · #79 portada en worktree sin PR.",
+    "Entorno: reconstruir vt_api/vt_web antes de auditar o se mide una imagen vieja."
   ],
   "bloqueos": [
     "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",
