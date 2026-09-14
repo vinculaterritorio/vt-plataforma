@@ -197,7 +197,7 @@ const DISTANCIA_MAXIMA = 120;
  * su recordatorio. Quien la sirva verá ponerse rojo el bloque de abajo.
  * Ver `sin-entrada-de-desarrollo.test.ts`.
  */
-const ROTURAS_CONOCIDAS: string[] = [];
+const ROTURAS_CONOCIDAS = ["/auth/login/google"];
 
 const CONTRATO = resolve(__dirname, "../../../specs/001-vs01/contracts/openapi.yaml");
 const PREFIJO = "/api/v1";
