@@ -2,13 +2,13 @@
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-14",
   "modulo_en_curso": null,
-  "fase_actual": "L-123: mapa corregido sobre medicion, no de memoria; main@66ca585. Sin issue en curso.",
-  "estado_fase": "Correccion de registro, no de producto. SESSION_STATE se habia quedado en main@9c2f3b5 con SEIS commits sustantivos sin entrada de ledger (#123, 250c261, #124, #125, e13b56f, #128). El desfase de despliegue que este mismo fichero declaraba esta RESUELTO: medido sin cookie contra www.vinculaterritorio.cl, 17 de 17 rutas del set dan 401 (desplegadas) y cero 404; control por los dos lados, dos rutas inventadas dan 404, luego el proxy si alcanza al API. Ninguna issue tocada; wip=0.",
+  "fase_actual": "L-126: flujo F1-F8 alineado con la direccion 40; main@e6d61a1",
+  "estado_fase": "8 de 8 pasos con h1 unico de 30px y cabecera 40, barra 56, cero filas fuera de norma. Shell con rejilla 56/256/64/0 y riel de iconos donde no habia nada entre 1024 y 1279. error.tsx y not-found.tsx creados: no existia ninguno en 32 rutas. Retirado el corpus del mockup que la portada pintaba como datos. Tabla y filtro segmentado a la piel del 40 via la hoja compartida. BLOQUEO EXTERNO: produccion sirve codigo de +3h y todos los despliegues de Vercel fallan con \"Unable to find lambda for route: /admin/ai-usage\"; no es regresion de hoy (reproducido sobre ef72d20). Issue #139.",
   "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "L-123 (correccion de registro)",
-    "veredicto": "SIN_VEREDICTO (no es gate de producto)",
-    "acta": "gobernanza/LEDGER.md L-123"
+    "id": "L-126 (flujo 40 F1-F8)",
+    "veredicto": "APPROVE_WITH_FINDINGS",
+    "acta": "gobernanza/LEDGER.md L-126"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -30,14 +30,18 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "WEB: Vercel vt-5419/web Production = main. API: Railway vinculaterritorio-api AL DIA. El SKEW que este campo declaraba (main@698727e, #97/#98 sin desplegar) esta RESUELTO: 17/17 rutas del set docs/api/smoke-prod-burp-set.json responden 401 sin cookie (desplegadas), cero en 404, con dos rutas de control inventadas dando 404. Medido el 14-09-2026, sin sesion, desde E:.",
+  "deployment_status": "WEB: Vercel BLOQUEADO. Todos los despliegues en Error desde ~14:40, produccion y preview. www sirve codigo anterior a 1278bfe. Issue #139 con el diagnostico. API: Railway al dia.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main (local = origin/main = 66ca585). 0 PR abiertas.",
+  "rama": "main = e6d61a1. 0 PR abiertas.",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Volumen recreado el 13-09-2026: vt_dev con 69 relaciones, en linea con main. El init moria por CRLF hasta .gitattributes (#80 cerrada).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
+    "BLOQUEO DE DESPLIEGUE (#139): \"Unable to find lambda for route: /admin/ai-usage\". next build termina bien y la funcion se crea; falla el mapeo ruta-lambda del builder. No es regresion: reproducido sobre ef72d20. Descartados NEXT_DIST_DIR, vercel.json de la raiz, tamano del rastro y prerender.",
+    "vercel.json de la raiz es configuracion muerta (rootDirectory=apps/web) y declara Node 22 cuando el proyecto usa 24.",
+    "Residual de diseno: /agreements conserva su lista en <ul> en vez de la tabla compartida del 40.",
+    "Pendiente del plan 40: verify-ui.mjs sobre las 34 rutas y contact-sheet.png no estan hechos.",
     "Auditar cuales de las issues abiertas ya estan HECHAS y solo les falta una prueba que lo demuestre: #46 llevaba meses abierta con el codigo listo desde el 08-09.",
     "ContextSwitcher sigue siendo un dialogo de opciones, NO un Combobox de @vt/ui. Convertirlo es rediseñar la interaccion de S-003, no cambiar un control: decision de producto pendiente.",
     "Auditar una ruta de SERVIDOR exige reconstruir el contenedor: apps/web/src va montado, pero la ruta viene preconstruida en la imagen y sirve la version vieja.",
