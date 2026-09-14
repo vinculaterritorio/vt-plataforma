@@ -160,9 +160,11 @@ L-123: usa un espacio de nombres de tokens **que no existe** (`--color-*`,
 `--space-4`) y por eso cae a siete literales fijos de modo claro — en tema
 oscuro es una caja blanca sobre lienzo negro.
 
-**Excepción legítima y única:** la «G» de Google en `app/login/page.tsx` usa sus
-cuatro hexadecimales oficiales. Las normas de marca de Google los exigen exactos
-y un token semántico nuestro los cambiaría con el tema.
+**Nota sobre una excepción que todavía NO existe:** cuando el login se rehaga con
+«Continuar con Google», la «G» de la marca llevará sus cuatro hexadecimales
+oficiales —las normas de Google los exigen exactos y un token semántico nuestro
+los cambiaría con el tema—. Será la única excepción legítima del producto. Hoy no
+está: el `page.tsx` del login sigue siendo la tarjeta anterior.
 
 ## Rojo previo en la suite
 
@@ -188,7 +190,7 @@ suite pasan.
 | 8 | DataTable + SegmentedFilter | parcial: filtro segmentado en `/needs`; sin extraer a `@vt/ui` |
 | 9 | AiPanel | existe y consume `--vt-sem-ai-*`; sin extraer a `@vt/ui` |
 | 10 | Error accionable | **hecho (raíz)** — `error.tsx` y `not-found.tsx` creados; falta por segmento |
-| 11 | Migrar rutas | login y `/mi-trabajo` pendientes; 4 listados con plantilla parcial |
+| 11 | Migrar rutas | **login PENDIENTE** (ver nota abajo) · `/mi-trabajo` pendiente · 4 listados con plantilla parcial |
 | 12 | Borrar código muerto | pendiente |
 
 ### Evidencia del paso 6
@@ -231,6 +233,16 @@ para no confirmar que existe (B3 §33); decir «no tienes permiso» aquí deshar
 esa decisión en la última línea del recorrido.
 
 **Pendiente:** `error.tsx` por segmento y `loading.tsx`. Hoy sólo hay raíz.
+
+### Nota sobre el login
+
+El bloque 1 (login split con «Continuar con Google», banda de sesión caducada y
+panel de marca) **se implementó y se verificó** en navegador a 1440 claro, 1440
+oscuro y 390 —split de 582+440, botón de 48px, banda `role="status"`— y después
+**otra sesión de agente que trabajaba el mismo árbol revirtió los dos archivos**
+(`page.tsx` y `page.module.css`) a la versión anterior, a las 12:44:30. No queda
+nada de ese trabajo. Se rehará; se anota aquí para que el estado del paso 11 no
+se lea como «nunca se intentó».
 
 ### Lo que falta medir y no se declara
 
