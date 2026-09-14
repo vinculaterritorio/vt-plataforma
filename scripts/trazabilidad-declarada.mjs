@@ -616,20 +616,31 @@ export const SIN_CITAR = [
    * porque el proveedor lo haría por nosotros sería exactamente el patrón que
    * este control existe para impedir.
    */
-  {
-    id: "VT-SEC-IAM-003",
-    estado: "no es código de esta aplicación",
-    motivo:
-      "Exigir MFA en funciones privilegiadas. La autenticación se delega en OIDC " +
-      "—Auth0 en el despliegue previsto— y el MFA es una política del proveedor de " +
-      "identidad, no del producto: medido, no hay una sola línea de MFA en el código, " +
-      "`auth.service.ts` consume el callback y nada más. Además hace falta decidir QUÉ " +
-      "funciones cuentan como privilegiadas, que es producto.",
-  },
+  /*
+   * VT-SEC-IAM-003 —MFA en funciones privilegiadas— estuvo declarado aquí y ya
+   * no lo está: dejó de ser un hueco silencioso para pasar a ser una respuesta
+   * que la aplicación da. `decidirSegundoFactor` en `platform-admin.controller`
+   * lo nombra y dice, según el emisor configurado, si el segundo factor no es
+   * gestionable desde aquí (Google directo), o no es verificable desde aquí
+   * (proveedor propio), y qué haría falta. Eso es código y está probado, así que
+   * la declaración caducó y el control la rechaza con razón.
+   *
+   * Lo que NO cambió: sigue sin haber MFA. Citado significa «el código nombra el
+   * requisito», no «el requisito está cumplido». El cumplimiento depende del
+   * tenant del proveedor de identidad (ADR-069/070), que es el bloqueo A6 y una
+   * decisión humana. La diferencia entre antes y ahora es que quien administra
+   * la plataforma lo lee en pantalla en vez de que se lo calle el producto.
+   */
   {
     id: "VT-SEC-AUTH-001",
     estado: "no es código de esta aplicación",
-    motivo: "La misma que VT-SEC-IAM-003, escrita dos veces en el registro.",
+    motivo:
+      "Exigir MFA en funciones privilegiadas, escrito dos veces en el registro: " +
+      "esta entrada es el duplicado de VT-SEC-IAM-003. La autenticación se delega " +
+      "en OIDC —Auth0 en el despliegue previsto— y el MFA es una política del " +
+      "proveedor de identidad, no del producto: medido, no hay una sola línea de " +
+      "MFA en el código, `auth.service.ts` consume el callback y nada más. Además " +
+      "hace falta decidir QUÉ funciones cuentan como privilegiadas, que es producto.",
   },
   {
     id: "VT-SEC-IAM-004",

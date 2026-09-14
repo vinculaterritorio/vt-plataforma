@@ -39,18 +39,31 @@ const PASOS = [
   },
 ] as const;
 
-/** Catálogo de roles de membresía (data/roles.md §1). Sin roles inventados. */
+/*
+ * Los tres roles, con la MISMA etiqueta que verá quien entre.
+ *
+ * Esto es copy público y no una fuente de verdad —la autoridad es el CHECK de
+ * `membership.role` (migración 0001) y las etiquetas viven en
+ * `services/roles.ts`—. Pero decía «Gestión institucional» donde el producto
+ * dice «Gestor institucional», y una portada que nombra los roles distinto de
+ * como aparecen dentro es una promesa que se rompe en el primer login.
+ *
+ * No se importa `ROLE_LABELS` a propósito: esta página es un componente de
+ * servidor sin sesión y no debe arrastrar el módulo de roles del área
+ * autenticada. Lo que se garantiza es que las etiquetas COINCIDAN, y de eso se
+ * encarga una prueba (`portada.test.ts`).
+ */
 const ROLES = [
   {
     nombre: 'Representante empresarial',
     texto: 'Registra las necesidades de su empresa.',
   },
   {
-    nombre: 'Gestión institucional',
+    nombre: 'Gestor institucional',
     texto: 'Estructura necesidades y las convierte en desafíos desde su institución.',
   },
   {
-    nombre: 'Gestión regional',
+    nombre: 'Gestor regional',
     texto: 'Trabaja desde el contexto de la organización que coordina el territorio.',
   },
 ] as const;

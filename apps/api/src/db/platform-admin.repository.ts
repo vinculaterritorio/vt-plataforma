@@ -299,3 +299,30 @@ export async function updateMembershipRole(
   );
   return (Array.isArray(res) ? res : []).length > 0;
 }
+
+/**
+ * Cuántas sesiones hay vivas ahora mismo. Para la postura de seguridad
+ * (`GET /admin/security`).
+ *
+ * Es un CONTEO y nunca será un listado. Un listado de sesiones diría quién está
+ * conectado, desde qué organización y con qué sid: las tres cosas juntas son un
+ * mapa de vigilancia sobre las personas y, en el caso del sid, la propia llave
+ * —la cookie es el sid y aquí sólo vive su SHA-256 justamente para que una copia
+ * de la base no permita suplantar a nadie (0004_bff_session_google.sql)—. Quien
+ * necesite investigar una sesión concreta tiene la bitácora `auth_event`, que
+ * guarda identificadores internos y códigos, no personas.
+ *
+ * «Viva» es lo mismo que exige el middleware para aceptar la cookie: no revocada
+ * y dentro de sus dos vencimientos. Contar sólo `revoked_at IS NULL` daría un
+ * número mayor que el de sesiones que de verdad abren una puerta.
+ */
+export async function contarSesionesAbiertas(): Promise<number> {
+  const res = await getPool().query(
+    `SELECT count(*)::int AS n
+       FROM vt_session
+      WHERE revoked_at IS NULL
+        AND idle_expires_at > now()
+        AND absolute_expires_at > now()`,
+  );
+  return Number(res.rows[0]?.n ?? 0);
+}

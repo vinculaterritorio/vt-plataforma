@@ -45,6 +45,23 @@ let pool: Pool | undefined;
 /** Pool compartido del proceso (lazy). */
 export function getPool(): Pool {
   if (!pool) {
+    /*
+     * En produccion no se inventa la base. El valor por defecto de arriba es un
+     * localhost, y un localhost horneado en el codigo es la forma silenciosa de
+     * que un despliegue mal configurado parezca configurado: arranca, sirve la
+     * portada, y solo se cae cuando alguien intenta usar el producto. Se
+     * comprueba aqui y no al evaluar el modulo porque el modulo se evalua antes
+     * de que main.ts cargue el .env raiz -eso es lo que explica la cabecera-, y
+     * porque asi no revienta a quien solo importa un tipo de este archivo.
+     */
+    if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL?.trim()) {
+      throw new Error(
+        "DATABASE_URL no esta definida. Sin ella este pool se conectaria a " +
+          `${DEFAULT_DEV_DATABASE_URL}, que es la base de desarrollo de otra maquina. ` +
+          "Defínela en el entorno del despliegue.",
+      );
+    }
+
     // connectionTimeoutMillis NO es opcional desde que el middleware consulta
     // este pool en cada peticion con sesion. Sin el, `pg` encola la espera SIN
     // limite: con las 10 conexiones ocupadas, una revision adversarial midio que

@@ -1,0 +1,256 @@
+/**
+ * La cuenta propia y la postura de seguridad — las dos puertas que faltaban.
+ *
+ * ──────────────────────────────────────────────────── EL DEFECTO QUE FIJAN
+ *
+ * Medido el 14-09-2026 con las tres personas del corpus sobre el producto en
+ * marcha: Rodrigo veía trece enlaces, María catorce y Carla diecisiete, y
+ * NINGUNO era cuenta, sesión ni seguridad. Quien opera el SaaS no tenía dónde
+ * ver con qué identidad entró ni cuándo caduca lo que tiene abierto.
+ *
+ * ───────────────────────────────── POR QUÉ ESTA SUITE NO SE SALTA NADA NUNCA
+ *
+ * Ni un `test.skip` condicional. Si Carla dejara de ser administradora de
+ * plataforma, el caso que mide la puerta de plataforma FALLA con el motivo
+ * escrito, no se salta: una prueba que se salta sola cuando el fixture cambia es
+ * cobertura que desaparece el día que hace falta. Este repositorio ya se
+ * encontró un `vs01-aceptacion.spec.ts` que era la puerta T-QA entera y hacía
+ * `test.skip(true)` en su segunda línea.
+ *
+ * Entra con `entrarComo`, que acuña una sesión REAL con la herramienta de la
+ * API. No se usa `fixtures/mock-session.ts`: manda una cookie que el almacén
+ * rechaza por forma antes de mirar la tabla, así que responde 401 y el spec cree
+ * estar midiendo la pantalla.
+ */
+import { test, expect, type Page } from "@playwright/test";
+import { entrarComo, SEMILLA } from "./sesion";
+import { analizar, comoTexto } from "./axe";
+
+/** La navegación lateral. La tira del móvil se llama distinto a propósito. */
+const menu = (page: Page) => page.getByRole("navigation", { name: "Principal" });
+
+/**
+ * ¿Qué dice el servidor de esta sesión? Se pregunta al API por la misma cookie
+ * que lleva el navegador, para no deducir del HTML lo que se puede leer del
+ * origen.
+ */
+async function sesionDelServidor(page: Page) {
+  const respuesta = await page.request.get("/api/v1/session");
+  expect(
+    respuesta.ok(),
+    `GET /session respondió ${respuesta.status()}: la sesión acuñada no vale y ` +
+      `todo lo que midiera este caso sería la pantalla de acceso.`,
+  ).toBe(true);
+  return (await respuesta.json()) as {
+    displayName: string;
+    platformAdmin?: boolean;
+    activeContext: { organizationName: string; role: string } | null;
+  };
+}
+
+test.describe("la cuenta propia", () => {
+  test("Rodrigo tiene su cuenta en el menú y no la seguridad de la plataforma", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+    await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+
+    await expect(
+      menu(page).getByRole("link", { name: "Cuenta y sesión" }),
+    ).toBeVisible();
+    await expect(
+      menu(page).getByRole("link", { name: "Seguridad" }),
+    ).toHaveCount(0);
+    // Ni el grupo entero: un encabezado «Plataforma» sin nada debajo sería una
+    // puerta que se ve y no se abre.
+    await expect(
+      menu(page).getByRole("heading", { name: "Plataforma" }),
+    ).toHaveCount(0);
+  });
+
+  test("y si teclea la dirección de Seguridad, no ve la postura: ve de quién es la pantalla", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/admin/seguridad", { waitUntil: "networkidle" });
+
+    // No es un 404 ni una pantalla en blanco: la pantalla existe y explica.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seguridad");
+    await expect(
+      page.getByText("Esta pantalla es de quien administra la plataforma"),
+    ).toBeVisible();
+
+    // Y NADA de la postura: ni un bloque, ni el nombre de una variable.
+    await expect(page.locator("section[aria-labelledby^='seg-']")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Proveedor de identidad" }),
+    ).toHaveCount(0);
+  });
+
+  test("/cuenta de Rodrigo dice su organización y la ETIQUETA del rol, no el id", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/cuenta", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Cuenta y sesión",
+    );
+
+    const servidor = await sesionDelServidor(page);
+    expect(
+      servidor.activeContext?.role,
+      "el corpus cambió: Rodrigo ya no entra como representante empresarial, " +
+        "así que este caso mediría otra cosa",
+    ).toBe("representante_empresarial");
+
+    const donde = page.locator("section[aria-labelledby='cuenta-donde']");
+    await expect(donde).toContainText(servidor.activeContext!.organizationName);
+    await expect(donde).toContainText("Representante empresarial");
+
+    /*
+     * Lo que se LEE, no lo que hay en el DOM: `textContent` de <body> incluye
+     * el contenido de los <script>, y el payload de Next mete ahí cadenas que
+     * nadie ve. Medir eso daría rojos que no le pasan a ninguna persona.
+     */
+    const visible = await page.evaluate(() => document.body.innerText);
+
+    // El id snake_case es lo que se persiste; en pantalla es una fuga del
+    // modelo de datos (data/roles.md §4.4 punto 3).
+    expect(
+      visible,
+      "el rol se está enseñando con su id de catálogo en vez de con su etiqueta",
+    ).not.toContain("representante_empresarial");
+
+    // Y el identificador interno de la identidad no se enseña: no le sirve a
+    // quien mira la pantalla y sí a quien mira por encima del hombro.
+    expect(visible).not.toContain(SEMILLA.rodrigo.identityId);
+  });
+
+  test("el ítem activo del menú se anuncia con aria-current, y /cuenta pasa axe", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/cuenta", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const actual = menu(page).locator("a[aria-current='page']");
+    await expect(actual).toHaveCount(1);
+    await expect(actual).toHaveText("Cuenta y sesión");
+
+    const infracciones = await analizar(page);
+    expect(
+      infracciones.length,
+      comoTexto("/cuenta", infracciones),
+    ).toBe(0);
+  });
+});
+
+test.describe("la postura de seguridad de la plataforma", () => {
+  test("Carla ve «Seguridad», el enlace navega y la pantalla trae la postura real", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "carla");
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+    await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+
+    const servidor = await sesionDelServidor(page);
+    expect(
+      servidor.platformAdmin,
+      `Carla (${SEMILLA.carla.identityId}) no es administradora de plataforma en esta base. ` +
+        `Este caso mide la puerta de plataforma y sin ella no mide nada, así que falla ` +
+        `en vez de saltarse: inserta su identidad en platform_admin o cambia la persona ` +
+        `de este spec a la que lo sea.`,
+    ).toBe(true);
+
+    const enlace = menu(page).getByRole("link", { name: "Seguridad" });
+    await expect(enlace).toBeVisible();
+    await enlace.click();
+    await page.waitForURL("**/admin/seguridad");
+
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seguridad");
+    // La pantalla REAL, no el mensaje de «esto no es tuyo» ni el degradado de
+    // error: los cuatro bloques de postura más el de dónde se opera.
+    await expect(page.locator("section[aria-labelledby='seg-mfa']")).toBeVisible();
+    await expect(page.locator("section[aria-labelledby='seg-idp']")).toBeVisible();
+    await expect(page.locator("section[aria-labelledby='seg-sesion']")).toBeVisible();
+    await expect(page.locator("section[aria-labelledby='seg-dev']")).toBeVisible();
+    /*
+     * Y ningún aviso de error DENTRO del contenido.
+     *
+     * Acotado a `#contenido` y no a la página entera por un motivo medido: Next
+     * pone su propio `role="alert"` —el anunciador de ruta, que dice el título
+     * de la pantalla a quien usa lector de pantalla— y ése aparece siempre. Sin
+     * el acotamiento, este caso fallaba con «Seguridad» como texto del supuesto
+     * error.
+     */
+    await expect(page.locator("#contenido [role='alert']")).toHaveCount(0);
+  });
+
+  test("nadie ve el segundo factor dado por activo", async ({ page, context }) => {
+    await entrarComo(context, "carla");
+    await page.goto("/admin/seguridad", { waitUntil: "networkidle" });
+
+    const mfa = page.locator("section[aria-labelledby='seg-mfa']");
+    // Si el bloque no está, este caso no puede medir nada: falla en vez de
+    // pasar en vacío sobre una pantalla que no llegó a pintarse.
+    await expect(
+      mfa,
+      "no salió el bloque del segundo factor: sin él esta comprobación no mide nada",
+    ).toBeVisible({ timeout: 15_000 });
+
+    /*
+     * 1. El contrato NO tiene un estado que signifique «activo». Los tres
+     *    posibles son no_aplicable, no_gestionable y no_verificable. Se lee del
+     *    atributo y no de la prosa: el titular lo redacta el servidor y puede
+     *    cambiar de palabras sin cambiar de significado.
+     */
+    await expect(mfa).toHaveAttribute(
+      "data-estado",
+      /^(no_aplicable|no_gestionable|no_verificable)$/,
+    );
+
+    /*
+     * 2. Ni un control. Un interruptor de MFA en un panel que no administra el
+     *    MFA es un mando desconectado, y la persona que lo mueva creerá haberlo
+     *    activado.
+     */
+    expect(
+      await mfa.locator("input, button, select, [role='switch'], [role='checkbox']").count(),
+      "el bloque del segundo factor tiene un control: aquí no hay nada que encender",
+    ).toBe(0);
+
+    /*
+     * 3. Ningún elemento de la PÁGINA es una etiqueta afirmativa suelta. Así es
+     *    como un panel miente sin escribir una frase: un badge que pone
+     *    «Activo» al lado del rótulo MFA. Se mira la página entera, no sólo el
+     *    bloque, porque el badge podría estar en la cabecera.
+     */
+     const afirmativos = await page.evaluate(() => {
+      const sospechosas = /^(activo|activa|activado|activada|habilitado|habilitada|s[íi]|on|enabled|ok)$/i;
+      return [...document.querySelectorAll("body *")]
+        .filter((el) => el.children.length === 0)
+        .map((el) => (el.textContent ?? "").trim())
+        .filter((t) => sospechosas.test(t));
+    });
+    expect(
+      afirmativos,
+      "hay una etiqueta afirmativa suelta en la pantalla: eso es cómo se lee «MFA activo»",
+    ).toEqual([]);
+
+    /*
+     * 4. Y la limitación está escrita, no sólo ausente. Callarla dejaría que la
+     *    ausencia se leyera como «no hace falta».
+     */
+    await expect(mfa).toContainText(
+      /no (?:lo )?(?:administra|gestiona|puede|sabe)|proveedor de identidad/i,
+    );
+  });
+});

@@ -37,9 +37,46 @@
  *   Territorio        lo que el territorio pide y lo que el ecosistema sabe hacer
  *   Ejecución         lo que ya está en marcha y con qué se paga
  *   Gestión           la casa propia: estructura, quién es quién, cómo va
+ *   Tu cuenta         la propia persona: quién eres, dónde estás, cómo entras
  *   Plataforma        operar el producto para todos los inquilinos (C-16)
  *
  * Es ratificable: si el dueño reordena, se reordena `GRUPOS` y nada más.
+ *
+ * ───────────────────────── POR QUÉ ENTRA «TU CUENTA», Y POR QUÉ SIN CONDICIÓN
+ *
+ * Medido el 14-09-2026 con las tres personas del corpus sobre el producto en
+ * marcha: Rodrigo veía trece enlaces, María catorce y Carla diecisiete, y
+ * NINGUNO de los diecisiete hablaba de la propia persona. Quien opera el SaaS no
+ * tenía dónde ver con qué identidad entró, en qué organización está actuando ni
+ * cuándo caduca su sesión. Cerrar sesión existía —el botón de la barra
+ * superior—, pero era la única acción sobre uno mismo en todo el producto.
+ *
+ * Va SIN condición de rol y SIN condición de contexto a propósito. Las otras
+ * entradas se esconden porque llevan a un 403; ésta no puede llevar a uno: sólo
+ * enseña lo que el servidor YA contestó a `GET /session`, que es la petición que
+ * hace posible pintar el menú. Y el caso en el que más falta hace es
+ * precisamente el que no tiene contexto: ahí la pantalla dice que no lo hay y por
+ * dónde se elige, en vez de dejar a la persona mirando un menú corto sin saber
+ * por qué.
+ *
+ * No se abre un grupo «Configuración». Lo que iría dentro —Membresías,
+ * Estructura, Cifras— ya vive en «Gestión», y duplicarlo sería el antipatrón de
+ * los módulos bonitos: dos puertas al mismo cuarto obligan a elegir entre dos
+ * caminos que no se distinguen. La configuración de la organización se resuelve
+ * como bloque DENTRO de `/cuenta`, con enlaces a esas mismas pantallas y una
+ * línea que dice qué es cada una.
+ *
+ * ────────────────────────────── POR QUÉ «SEGURIDAD» VA DENTRO DE «PLATAFORMA»
+ *
+ * Porque lo que informa es del despliegue entero, no del inquilino: en qué modo
+ * está el proveedor de identidad, cuánto dura una sesión, si el atajo de acceso
+ * de desarrollo quedó encendido. Eso no lo puede leer un gestor institucional y
+ * el guard del API tampoco se lo va a dar. Va después de «Plataforma» y antes
+ * del panel porque el orden del grupo va de operar (personas, altas) a observar
+ * (postura, cifras).
+ *
+ * `/admin` empareja con `p === '/admin'` y no por prefijo, así que abrir
+ * `/admin/seguridad` no deja dos entradas marcadas como activas.
  *
  * **Iconografía Lucide** por CLAUDE.md. La ratificación del set es P-20 y sigue
  * abierta: aquí se CITA, no se decide. Si P-20 cierra con otro set, lo que
@@ -59,6 +96,7 @@ import {
   BookOpen,
   Building2,
   ChartColumn,
+  CircleUser,
   ClipboardList,
   FileCheck,
   FolderKanban,
@@ -68,6 +106,7 @@ import {
   Library,
   Network,
   Settings,
+  ShieldCheck,
   Target,
   UserCog,
   Users,
@@ -271,6 +310,19 @@ export function SideNav({
       ],
     },
     {
+      titulo: 'Tu cuenta',
+      // Sin condición: `/cuenta` no puede devolver 403 porque no pide nada que la
+      // sesión no traiga ya. El porqué largo está en la cabecera del archivo.
+      entradas: [
+        {
+          href: '/cuenta',
+          label: 'Cuenta y sesión',
+          icono: CircleUser,
+          match: (p: string) => p.startsWith('/cuenta'),
+        },
+      ],
+    },
+    {
       titulo: 'Plataforma',
       entradas: platformAdmin
         ? [
@@ -285,6 +337,18 @@ export function SideNav({
               label: 'Plataforma',
               icono: Settings,
               match: (p: string) => p === '/admin',
+            },
+            {
+              // Postura de acceso del despliegue: modo del proveedor de
+              // identidad, duración de la sesión, propiedades de la cookie y si
+              // el atajo de acceso de desarrollo quedó encendido. No configura
+              // nada; informa. Y dice también lo que NO puede afirmar —el
+              // segundo factor lo administra el proveedor, no esta plataforma—,
+              // que es la mitad que un panel de seguridad suele callarse.
+              href: '/admin/seguridad',
+              label: 'Seguridad',
+              icono: ShieldCheck,
+              match: (p: string) => p.startsWith('/admin/seguridad'),
             },
             {
               // 313 lineas que trae el remoto y que hasta aqui no tenian NINGUNA puerta

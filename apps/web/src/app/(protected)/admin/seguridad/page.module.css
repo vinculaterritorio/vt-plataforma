@@ -1,0 +1,219 @@
+/**
+ * Seguridad — postura de acceso de la plataforma.
+ *
+ * El tono de un bloque se lleva en el BORDE IZQUIERDO, además del icono y del
+ * texto. Tres portadores, y ninguno es sólo el color: quien no distingue el
+ * ámbar del rojo sigue viendo una barra distinta y sigue leyendo la palabra.
+ *
+ * Cero literales y cero `--vt-p-*`: sólo capa semántica.
+ */
+
+.page {
+  width: 100%;
+  max-width: 62rem;
+}
+
+.header {
+  margin-bottom: var(--vt-space-2xl);
+}
+
+.title {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vt-sem-text-primary);
+}
+
+.caption {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-secondary);
+}
+
+.bloques {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xl);
+}
+
+.bloque {
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-left: var(--vt-space-xs) solid var(--vt-sem-border-strong);
+  border-radius: var(--vt-radius-md);
+}
+
+/* Tonos. Cada uno cambia el borde y el color del icono; el texto no cambia de
+   tamaño ni de peso, para que el tono no se convierta en jerarquía. */
+.tonoInfo {
+  border-left-color: var(--vt-sem-fb-info-border);
+}
+
+.tonoAviso {
+  border-left-color: var(--vt-sem-fb-warning-border);
+}
+
+.tonoPeligro {
+  border-left-color: var(--vt-sem-fb-danger-border);
+  background: var(--vt-sem-fb-danger-surface);
+}
+
+.tonoNeutro {
+  border-left-color: var(--vt-sem-border-strong);
+}
+
+.bloqueTitulo {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  margin: 0 0 var(--vt-space-md);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--vt-sem-text-primary);
+}
+
+.bloqueIcono {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke-width: 2;
+}
+
+.iconoInfo {
+  color: var(--vt-sem-fb-info-text);
+}
+
+.iconoAviso {
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.iconoPeligro {
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.iconoNeutro {
+  color: var(--vt-sem-text-tertiary);
+}
+
+.parrafo {
+  margin: 0 0 var(--vt-space-md);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-primary);
+}
+
+.parrafo:last-child {
+  margin-bottom: 0;
+}
+
+.rotulo {
+  margin: var(--vt-space-lg) 0 var(--vt-space-xs);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.nota {
+  margin: var(--vt-space-md) 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-secondary);
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: minmax(11rem, max-content) 1fr;
+  gap: var(--vt-space-sm) var(--vt-space-lg);
+  margin: 0;
+}
+
+.datos dt {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.datos dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--vt-sem-text-primary);
+}
+
+.que {
+  display: block;
+  margin-top: var(--vt-space-hair);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+}
+
+/* Nombres de variable: familia mono para que no se confundan con prosa. */
+.variable {
+  font-family: var(--vt-font-mono);
+  font-size: 13px;
+  color: var(--vt-sem-text-primary);
+}
+
+.faltan {
+  margin: 0;
+  padding-left: var(--vt-space-lg);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--vt-sem-text-primary);
+}
+
+.destinos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.destinoTitulo {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vt-sem-text-link);
+}
+
+.error {
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-md);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.cargando {
+  padding: var(--vt-space-xl) 0;
+  font-size: 14px;
+  color: var(--vt-sem-text-secondary);
+}
+
+@media (max-width: 767px) {
+  .title {
+    font-size: 22px;
+  }
+
+  .datos {
+    grid-template-columns: 1fr;
+    gap: var(--vt-space-xs);
+  }
+
+  .datos dd {
+    margin-bottom: var(--vt-space-sm);
+  }
+}

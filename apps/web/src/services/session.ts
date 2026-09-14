@@ -59,11 +59,26 @@ export interface MecanismoDeAcceso {
   ruta: string;
 }
 
-export async function getAuthStatus(): Promise<{
+/**
+ * Lo que `GET /auth/providers` contesta de verdad.
+ *
+ * `mode` y `jitProvisioning` los emite el controlador desde siempre y este tipo
+ * no los declaraba, así que quien llamaba a `getAuthStatus` no podía verlos sin
+ * un `as any`: la pantalla de acceso acabó pidiendo la ruta a mano con `fetch`
+ * para leer `mode`. Se declaran opcionales porque un despliegue sin proveedor
+ * configurado puede no mandarlos, y afirmar un modo que no vino sería inventarlo.
+ */
+export interface EstadoDeAcceso {
   disponible: boolean;
   mecanismos: MecanismoDeAcceso[];
-}> {
-  return apiClient.get('/auth/providers');
+  /** `google`, `mock`, … tal como lo nombra el servidor. */
+  mode?: string;
+  /** Alta automática de identidad en el primer ingreso. */
+  jitProvisioning?: boolean;
+}
+
+export async function getAuthStatus(): Promise<EstadoDeAcceso> {
+  return apiClient.get<EstadoDeAcceso>('/auth/providers');
 }
 
 /**

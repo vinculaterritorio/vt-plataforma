@@ -21,13 +21,36 @@
  *
  * Y una quinta que es regla de casa: cero emojis como iconografía.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { SideNav } from './SideNav';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/needs' }));
 
-const sesion = {
+/**
+ * La sesión es MUTABLE a propósito.
+ *
+ * Estaba congelada en una constante, así que estas pruebas sólo podían medir una
+ * persona: gestora institucional, con contexto y sin capacidad de plataforma. La
+ * navegación, en cambio, se arma con tres interruptores —`hasTenant`, el rol y
+ * `platformAdmin`— y con una sola sesión no había forma de comprobar ninguno.
+ * El defecto que esto vino a fijar el 14-09-2026 —que ni una de las diecisiete
+ * entradas hablara de la propia cuenta— habría pasado igual con la sesión vieja.
+ *
+ * El mock lee la variable en cada render, no captura su valor: por eso el
+ * `useSession` de abajo devuelve `sesion` y no una copia.
+ */
+interface SesionDePrueba {
+  displayName: string;
+  activeContext: {
+    organizationId: string;
+    organizationName: string;
+    role: string;
+  } | null;
+  platformAdmin: boolean;
+}
+
+const GESTORA: SesionDePrueba = {
   displayName: 'Carla Muñoz',
   activeContext: {
     organizationId: 'org-1',
@@ -37,11 +60,39 @@ const sesion = {
   platformAdmin: false,
 };
 
+const REPRESENTANTE: SesionDePrueba = {
+  displayName: 'Rodrigo Pérez',
+  activeContext: {
+    organizationId: 'org-4',
+    organizationName: 'Agrícola Las Vegas',
+    role: 'representante_empresarial',
+  },
+  platformAdmin: false,
+};
+
+const SIN_CONTEXTO: SesionDePrueba = {
+  displayName: 'Rodrigo Pérez',
+  activeContext: null,
+  platformAdmin: false,
+};
+
+let sesion: SesionDePrueba = GESTORA;
+
 vi.mock('@/contexts/SessionContext', () => ({
   useSession: () => ({ session: sesion, loading: false }),
 }));
 
+beforeEach(() => {
+  sesion = GESTORA;
+});
+
 const nav = () => screen.getByRole('navigation', { name: 'Principal' });
+
+/** Los `href` de la navegación lateral, tal como los ve el navegador. */
+const destinos = () =>
+  within(nav())
+    .getAllByRole('link')
+    .map((a) => a.getAttribute('href'));
 
 describe('la navegación del shell', () => {
   it('cada destino lleva su icono, y el icono no sustituye al rótulo', () => {
@@ -68,6 +119,9 @@ describe('la navegación del shell', () => {
     expect(titulos).toContain('Territorio');
     expect(titulos).toContain('Ejecución');
     expect(titulos).toContain('Gestión');
+    // «Tu cuenta» entra el 14-09-2026 y entra como los demás: un h2 de verdad,
+    // no un div con pinta de título.
+    expect(titulos).toContain('Tu cuenta');
   });
 
   it('no hay grupos vacíos: un encabezado sin destinos debajo es una promesa rota', () => {
@@ -109,5 +163,94 @@ describe('la navegación del shell', () => {
     // Títulos en una barra que se desplaza de lado son paradas que no llevan a
     // ninguna parte.
     expect(within(tira).queryAllByRole('heading')).toHaveLength(0);
+  });
+});
+
+/**
+ * La propia persona tiene puerta, y la postura del despliegue también.
+ *
+ * Medido el 14-09-2026 con Playwright sobre el producto en marcha: Rodrigo veía
+ * trece enlaces, María catorce y Carla diecisiete, y NINGUNO era cuenta, sesión
+ * ni seguridad. Estas cuatro pruebas fijan que no vuelva a perderse, y fijan
+ * también el reparto: la cuenta es de cualquiera, la seguridad no.
+ */
+describe('la cuenta propia y la seguridad de la plataforma', () => {
+  it('quien no administra la plataforma tiene su cuenta y no la postura del despliegue', () => {
+    sesion = REPRESENTANTE;
+    render(<SideNav />);
+
+    expect(destinos()).toContain('/cuenta');
+    expect(
+      screen.getByRole('link', { name: 'Cuenta y sesión' }).getAttribute('href'),
+    ).toBe('/cuenta');
+
+    // Ni la entrada ni el grupo que la contiene: un encabezado «Plataforma» sin
+    // nada debajo sería una puerta que se ve y no se abre.
+    expect(destinos()).not.toContain('/admin/seguridad');
+    expect(
+      within(nav())
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent),
+    ).not.toContain('Plataforma');
+  });
+
+  it('quien administra la plataforma tiene las dos, y «Seguridad» va dentro de Plataforma', () => {
+    sesion = { ...GESTORA, platformAdmin: true };
+    render(<SideNav />);
+
+    expect(destinos()).toContain('/cuenta');
+    expect(destinos()).toContain('/admin/seguridad');
+
+    const encabezado = within(nav())
+      .getAllByRole('heading', { level: 2 })
+      .find((h) => h.textContent === 'Plataforma');
+    expect(encabezado, 'no salió el grupo Plataforma').toBeDefined();
+
+    const grupo = encabezado!.parentElement!;
+    const dentro = [...grupo.querySelectorAll('a')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(dentro).toContain('/admin/seguridad');
+    // El orden es parte de la decisión: operar (personas, altas), después
+    // observar (postura, panel).
+    expect(dentro.indexOf('/admin/seguridad')).toBeGreaterThan(
+      dentro.indexOf('/admin'),
+    );
+    expect(dentro.indexOf('/admin/seguridad')).toBeLessThan(
+      dentro.indexOf('/admin/dashboard'),
+    );
+
+    // Y «Cuenta y sesión» NO está ahí dentro: no es una herramienta de
+    // plataforma, es de cualquiera.
+    expect(dentro).not.toContain('/cuenta');
+  });
+
+  it('sin contexto activo la cuenta sigue estando: no depende de hasTenant', () => {
+    sesion = SIN_CONTEXTO;
+    render(<SideNav />);
+
+    // Es el caso en el que más falta hace: la pantalla explica que no hay
+    // contexto y por dónde se elige.
+    expect(destinos()).toContain('/cuenta');
+    // Comprobación de que el escenario es el que se cree: sin contexto no hay
+    // estructura ni cifras.
+    expect(destinos()).not.toContain('/units');
+    expect(destinos()).not.toContain('/indicators');
+  });
+
+  it('«Tu cuenta» va después de «Gestión» y antes de «Plataforma»', () => {
+    sesion = { ...GESTORA, platformAdmin: true };
+    render(<SideNav />);
+
+    const titulos = within(nav())
+      .getAllByRole('heading', { level: 2 })
+      .map((h) => h.textContent);
+
+    expect(titulos.indexOf('Tu cuenta')).toBeGreaterThan(
+      titulos.indexOf('Gestión'),
+    );
+    expect(titulos.indexOf('Tu cuenta')).toBeLessThan(
+      titulos.indexOf('Plataforma'),
+    );
   });
 });

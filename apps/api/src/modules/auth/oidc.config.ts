@@ -19,7 +19,50 @@ export interface OidcConfig {
 const DEFAULT_DOMAIN = "https://accounts.google.com";
 const DEFAULT_CLIENT_ID = "vt-local-dev";
 const DEFAULT_CLIENT_SECRET = "vt-local-dev-secret";
-const DEFAULT_REDIRECT_URI = "http://localhost:3000/api/v1/auth/callback";
+
+/**
+ * A dónde vuelve el navegador. **Única fuente: `APP_BASE_URL` del `.env` raíz.**
+ *
+ * ─────────────────────────────────────────────── POR QUÉ NO HAY VALOR POR DEFECTO
+ *
+ * Había dos `process.env.APP_BASE_URL || "http://localhost:3000"` sueltos, uno en
+ * el retorno del callback y otro en el cierre de sesión. Con la variable puesta
+ * —y en Railway lo está— no se notan. Sin ella, el despliegue arranca en verde,
+ * responde a todo, y lo único que falla es lo último de cada trayecto: quien
+ * termina de autenticarse desde Chillán aterriza en `localhost:3000`, que en su
+ * máquina no es nada. Un fallo así no aparece en ningún log del servidor porque
+ * el servidor hizo su trabajo; aparece como «la plataforma no me deja entrar».
+ *
+ * Un literal de localhost dentro del código es justamente eso: producción
+ * fingiendo estar configurada. Así que en producción esto revienta al arrancar
+ * con el nombre de la variable puesto, y en desarrollo devuelve el mismo valor
+ * que `.env` documenta, avisando una vez de que lo está deduciendo.
+ */
+const BASE_LOCAL_DE_DESARROLLO = "http://localhost:3000";
+let yaSeAvisoDeLaBase = false;
+
+export function baseDeLaAplicacion(): string {
+  const declarada = process.env.APP_BASE_URL?.trim();
+  if (declarada) return normalizeBaseUrl(declarada);
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "APP_BASE_URL no está definida. Es el origen público al que vuelve el " +
+        "navegador tras autenticarse y tras cerrar sesión; sin ella no hay a dónde " +
+        "volver y no se puede adivinar desde el servidor. Defínela en el entorno " +
+        "del despliegue (por ejemplo https://www.vinculaterritorio.cl).",
+    );
+  }
+
+  if (!yaSeAvisoDeLaBase) {
+    yaSeAvisoDeLaBase = true;
+    console.warn(
+      `APP_BASE_URL no está definida; en desarrollo se asume ${BASE_LOCAL_DE_DESARROLLO}. ` +
+        "Declárala en el .env de la raíz para que no se deduzca.",
+    );
+  }
+  return BASE_LOCAL_DE_DESARROLLO;
+}
 
 function normalizeBaseUrl(baseUrl: string): string {
   const raw = baseUrl.trim();
@@ -32,12 +75,7 @@ function resolveRedirectUri(): string {
   const explicit = process.env.OIDC_REDIRECT_URI?.trim();
   if (explicit) return explicit;
 
-  const appBase = process.env.APP_BASE_URL?.trim();
-  if (appBase) {
-    return `${normalizeBaseUrl(appBase)}/api/v1/auth/callback`;
-  }
-
-  return DEFAULT_REDIRECT_URI;
+  return `${baseDeLaAplicacion()}/api/v1/auth/callback`;
 }
 
 function isLoopbackHost(domain: string): boolean {

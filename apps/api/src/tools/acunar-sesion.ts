@@ -106,7 +106,19 @@ export async function acunarSesion(opciones: OpcionesAcunar): Promise<SesionAcun
     throw new Error("acuñar sesiones no está disponible en producción.");
   }
 
+  /*
+   * Dos plazos y no uno, porque producción tiene dos: una hora de inactividad
+   * —que se empuja con cada petición— y doce horas absolutas, que no. Son los
+   * mismos números que pone `auth/auth.service.ts:211-212` en el login real.
+   *
+   * `ttlSeconds` sigue significando lo que significaba —cuánto dura la sesión
+   * como máximo— y por eso alimenta el plazo ABSOLUTO. Lo que se añade es el de
+   * inactividad, que antes no existía: `registerFixture` metía el mismo valor
+   * en las dos columnas y toda prueba de navegador entraba con una sesión cuya
+   * forma producción no produce.
+   */
   const { identityId, organizationId, ttlSeconds = 12 * 60 * 60 } = opciones;
+  const inactividadSegundos = Math.min(60 * 60, ttlSeconds);
 
   if (!UUID_RE.test(identityId)) {
     throw new Error(`identityId no es un uuid: ${identityId}`);
@@ -154,6 +166,7 @@ export async function acunarSesion(opciones: OpcionesAcunar): Promise<SesionAcun
       organizationId: organizationId ?? undefined,
       membershipId: membershipId ?? undefined,
     },
+    inactividadSegundos,
     ttlSeconds,
   );
 

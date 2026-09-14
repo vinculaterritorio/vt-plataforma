@@ -1,0 +1,177 @@
+/**
+ * Cuenta y sesión.
+ *
+ * Una columna acotada y bloques con borde: esta pantalla se LEE, no se opera.
+ * Ni rejilla de tarjetas ni columnas laterales — repartir cuatro hechos en
+ * cuatro cajas de colores los haría parecer métricas, y no lo son.
+ *
+ * Cero literales y cero `--vt-p-*`: sólo capa semántica.
+ */
+
+.page {
+  width: 100%;
+  max-width: 62rem;
+}
+
+.header {
+  margin-bottom: var(--vt-space-2xl);
+}
+
+.title {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vt-sem-text-primary);
+}
+
+.caption {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-secondary);
+}
+
+.bloques {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xl);
+}
+
+.bloque {
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+}
+
+.bloqueTitulo {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  margin: 0 0 var(--vt-space-md);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-primary);
+}
+
+.bloqueIcono {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--vt-sem-text-tertiary);
+  stroke-width: 2;
+}
+
+/* Pares dato/valor. `dt` es el rótulo y siempre está visible. */
+.datos {
+  display: grid;
+  grid-template-columns: minmax(9rem, max-content) 1fr;
+  gap: var(--vt-space-sm) var(--vt-space-lg);
+  margin: 0;
+}
+
+.datos dt {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.datos dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--vt-sem-text-primary);
+}
+
+.dato {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--vt-sem-text-primary);
+}
+
+.nota {
+  margin: var(--vt-space-md) 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-secondary);
+}
+
+/*
+ * Lo que el servidor NO dijo. Fondo hundido y borde, no gris claro sobre gris:
+ * «no lo sé» tiene que leerse igual de bien que un dato.
+ */
+.ausente {
+  margin: var(--vt-space-md) 0 0;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-sunken);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-left: var(--vt-border-thick) solid var(--vt-sem-border-strong);
+  border-radius: var(--vt-radius-sm);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-secondary);
+}
+
+.aviso {
+  margin: var(--vt-space-md) 0 0;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-sm);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  margin-top: var(--vt-space-lg);
+}
+
+/* Enlaces con su línea de qué son: la lista es de destinos, no de rótulos. */
+.destinos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.destinoTitulo {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vt-sem-text-link);
+}
+
+.destinoQue {
+  display: block;
+  margin-top: var(--vt-space-hair);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+}
+
+@media (max-width: 767px) {
+  .title {
+    font-size: 22px;
+  }
+
+  .datos {
+    grid-template-columns: 1fr;
+    gap: var(--vt-space-xs);
+  }
+
+  .datos dd {
+    margin-bottom: var(--vt-space-sm);
+  }
+}

@@ -322,10 +322,34 @@ export class SessionService {
    * re-ejecutar una suite con el mismo sid resetea la fila, incluido el
    * contexto a NULL si no viene, y revive una sesión revocada.
    */
+  /*
+   * DOS PLAZOS, NO UNO — CORREGIDO EL 14-09-2026.
+   *
+   * Esto tomaba un solo `ttlSeconds` y lo metía en las DOS columnas
+   * (`now() + make_interval(secs => $5)` repetido). Consecuencia medida sobre
+   * `vt_session`: en las sesiones acuñadas para pruebas,
+   * `absolute_expires_at - idle_expires_at` daba `00:00:00` en todas.
+   *
+   * En producción esos dos plazos son distintos y esa diferencia ES el
+   * mecanismo: `auth.service.ts:211-212` pone una hora de inactividad —que se
+   * empuja con cada petición— y doce horas absolutas, que no se empujan. Una
+   * sesión con los dos plazos iguales no puede caducar por inactividad nunca,
+   * porque el instante en que lo haría es el mismo en que muere de todos modos.
+   *
+   * Lo que costaba: TODA prueba de navegador de este repositorio entra con una
+   * sesión acuñada por aquí, así que todas medían una sesión con una forma que
+   * producción no produce, y el aviso de «sesión por caducar» de S-001 no era
+   * ejercitable de punta a punta ni en principio.
+   *
+   * `absoluteTtlSeconds` cae por defecto en `ttlSeconds` para no cambiar lo que
+   * hacen las llamadas de un solo argumento; quien quiera la forma de
+   * producción pasa los dos, como hace `tools/acunar-sesion.ts`.
+   */
   async registerFixture(
     vt_sid: string,
     session: Partial<VTSession> & { identityId: string },
     ttlSeconds: number = 3600,
+    absoluteTtlSeconds: number = ttlSeconds,
   ): Promise<void> {
     if (process.env.NODE_ENV === "production") {
       throw new Error("registerFixture no está disponible en producción.");
@@ -336,7 +360,7 @@ export class SessionService {
           idle_expires_at, absolute_expires_at)
        VALUES ($1, $2, $3, $4,
                now() + make_interval(secs => $5),
-               now() + make_interval(secs => $5))
+               now() + make_interval(secs => $6))
        ON CONFLICT (sid_hash) DO UPDATE SET
          vt_identity_id       = EXCLUDED.vt_identity_id,
          active_membership_id = EXCLUDED.active_membership_id,
@@ -352,6 +376,7 @@ export class SessionService {
         session.membershipId ?? null,
         session.organizationId ?? null,
         ttlSeconds,
+        absoluteTtlSeconds,
       ],
     );
   }
