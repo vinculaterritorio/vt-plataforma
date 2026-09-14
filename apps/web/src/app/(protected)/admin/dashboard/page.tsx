@@ -16,7 +16,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button, Badge } from '@vt/ui';
+import { Button, Badge, Select } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import {
   getMetrics,
@@ -209,38 +209,53 @@ export default function AdminDashboardPage() {
       <div className={styles.section}>
         <h2>Membresías</h2>
 
-        {/* Filters */}
+        {/*
+          * Filtros con el Select de `@vt/ui`, no con dos `<select>` a mano.
+          *
+          * Eran los DOS ULTIMOS controles nativos del producto, y estaban justo
+          * al lado de un `Button` del sistema: la misma barra mezclaba un boton
+          * VT con dos desplegables del navegador. Su CSS local (`.select`)
+          * escribia `border: 1px` y `outline: 2px/2px` en vez de
+          * `--vt-border-hair`, `--vt-ring-width` y `--vt-ring-offset`; no tenia
+          * estado deshabilitado ni de error; no respondia a la densidad —padding
+          * fijo, sin `--vt-density-control`—; no llevaba chevron, asi que la
+          * flecha la dibujaba el navegador y cambiaba de forma en cada sistema
+          * operativo; y animaba con `transition: all`, que incluye la geometria.
+          *
+          * El Select del sistema trae los cinco estados, las dos densidades, el
+          * chevron Lucide y su etiqueta propia. Los rotulos pierden los dos
+          * puntos porque ahora son `label` del componente y no texto suelto.
+          */}
         <div className={styles.filterBar}>
           <div className={styles.filterGroup}>
-            <label htmlFor="filter-role">Rol:</label>
-            <select
+            <Select
               id="filter-role"
+              label="Rol"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className={styles.select}
-            >
-              <option value="">Todos</option>
-              <option value="gestor_institucional">Gestor Institucional</option>
-              <option value="gestor_regional">Gestor Regional</option>
-              <option value="representante_empresarial">Representante Empresarial</option>
-            </select>
+              options={[
+                { value: '', label: 'Todos' },
+                { value: 'gestor_institucional', label: 'Gestor institucional' },
+                { value: 'gestor_regional', label: 'Gestor regional' },
+                { value: 'representante_empresarial', label: 'Representante empresarial' },
+              ]}
+            />
           </div>
 
           <div className={styles.filterGroup}>
-            <label htmlFor="filter-org">Organización:</label>
-            <select
+            <Select
               id="filter-org"
+              label="Organización"
               value={orgFilter}
               onChange={(e) => setOrgFilter(e.target.value)}
-              className={styles.select}
-            >
-              <option value="">Todas</option>
-              {organizations.map((org) => (
-                <option key={org.organizationId} value={org.organizationId}>
-                  {org.organizationName}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: 'Todas' },
+                ...organizations.map((org) => ({
+                  value: org.organizationId,
+                  label: org.organizationName,
+                })),
+              ]}
+            />
           </div>
 
           {(roleFilter || orgFilter) && (
