@@ -239,7 +239,8 @@ export const buscarConvocatorias = async (
            JOIN funding_instrument i ON i.id = c.instrument_id
            JOIN funding_source s     ON s.id = i.source_id
          ${donde}
-          ORDER BY c.closes_on NULLS LAST, c.name
+          -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
+          ORDER BY c.closes_on NULLS LAST, c.name, c.id
           LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, opciones.limite, opciones.desplazamiento],
       ),

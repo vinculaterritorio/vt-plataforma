@@ -200,7 +200,8 @@ export const listarBrechas = async (
         `SELECT g.*, o.legal_name
            FROM training_gap g
            JOIN organization o ON o.id = g.organization_id
-          ORDER BY g.created_at DESC
+          -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
+          ORDER BY g.created_at DESC, g.id
           LIMIT $1 OFFSET $2`,
         [opciones.limite, opciones.desplazamiento],
       ),

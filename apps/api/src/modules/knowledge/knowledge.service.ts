@@ -393,7 +393,8 @@ export const buscarActivos = async (
            FROM knowledge_asset a
            JOIN organization o ON o.id = a.organization_id
            ${donde}
-          ORDER BY a.updated_at DESC
+          -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
+          ORDER BY a.updated_at DESC, a.id
           LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
         [...valores, opciones.limite, opciones.desplazamiento],
       ),
