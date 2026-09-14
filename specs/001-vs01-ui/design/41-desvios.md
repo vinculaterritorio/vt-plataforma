@@ -187,7 +187,7 @@ suite pasan.
 | 7 | PageHeader | parcial: existe y está en 4 pantallas; falta en `/mi-trabajo` y el resto |
 | 8 | DataTable + SegmentedFilter | parcial: filtro segmentado en `/needs`; sin extraer a `@vt/ui` |
 | 9 | AiPanel | existe y consume `--vt-sem-ai-*`; sin extraer a `@vt/ui` |
-| 10 | Error accionable | **no empezado** — no existen `error.tsx` ni `not-found.tsx` |
+| 10 | Error accionable | **hecho (raíz)** — `error.tsx` y `not-found.tsx` creados; falta por segmento |
 | 11 | Migrar rutas | login y `/mi-trabajo` pendientes; 4 listados con plantilla parcial |
 | 12 | Borrar código muerto | pendiente |
 
@@ -209,6 +209,28 @@ Medido en navegador, `/mi-trabajo` con sesión real, cinco configuraciones:
 Pureza del paso: **0** literales de color y **0** `!important` en los cinco
 archivos tocados. 404 pruebas de unidad en verde; 50 de 51 e2e, con el rojo
 previo de `/login` documentado arriba.
+
+### Evidencia del paso 10
+
+No existía **ni un** `error.tsx` en las 32 rutas, así que cualquier excepción la
+pintaba la pantalla por defecto de Next: en desarrollo, mensaje crudo y traza.
+
+`/ruta-que-no-existe-en-absoluto` → **HTTP 404**, una sola región `role="alert"`,
+«Aquí no hay nada» con **Qué pasó** y **Qué hacer**, en claro y en oscuro.
+Capturas `out/p10-404-*.png`.
+
+La prueba no comprueba que se pinte, comprueba que **no filtre**: se le pasa un
+error realista de servidor —`PostgresError`, nombre de la política RLS,
+`need.service.ts:214`, un `organization_id` ajeno y el `digest`— y se afirma que
+ninguna de esas siete cadenas aparece en el texto de la pantalla. Sí va a la
+consola, que es donde la ve quien depura.
+
+`not-found` **no distingue** «no existe» de «no puedes verlo», y hay una prueba
+que lo fija: la API contesta 404 a la necesidad de otra organización justamente
+para no confirmar que existe (B3 §33); decir «no tienes permiso» aquí desharía
+esa decisión en la última línea del recorrido.
+
+**Pendiente:** `error.tsx` por segmento y `loading.tsx`. Hoy sólo hay raíz.
 
 ### Lo que falta medir y no se declara
 
