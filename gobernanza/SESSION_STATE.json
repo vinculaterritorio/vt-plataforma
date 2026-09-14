@@ -2,13 +2,13 @@
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-13",
   "modulo_en_curso": null,
-  "fase_actual": "L-120: #79 cerrada (portada publica con DoD); main@1d493d7; carril git limpio",
-  "estado_fase": "Portada sin cifras inventadas, con los tres roles reales y «Guardar no es publicar». page.tsx 901->170 lineas. axe 0/0, cero objetivos bajo 44px, 377 pruebas web. dev adelantada a main por fast-forward; worktree VT-landing y rama ui/landing-dod retirados; agents/plataforma (733 ficheros) descartada, no mergeable wholesale. 0 PR abiertas.",
+  "fase_actual": "L-121: historial recogido a los 5 ultimos en /needs/[id]; cierre del ContextSwitcher con Button del sistema; main@57b5e85",
+  "estado_fase": "La pantalla de detalle pasa de 7,9 a 2,1 pantallas: el historial ocupaba el 81% y ahora son 5 filas con «Ver historial completo». Tras 3 interacciones queda fijo, ya no crece por usarla. Dos codigos internos (AiAssistanceRequested, ChallengeUpdated) dejan de llegar crudos a pantalla. El cierre del dialogo de contexto ya no es un «×» a mano de 32px. axe 0 con el dialogo abierto.",
   "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "L-120 (#79 portada publica)",
+    "id": "L-121 (UX historial + cierre del dialogo)",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/LEDGER.md L-120"
+    "acta": "gobernanza/LEDGER.md L-121"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -30,14 +30,15 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "WEB: Vercel vt-5419/web Production = main@1d493d7 (dpl_5CQAbhw8Uism2BLfd47eWhbngCak, Ready); / sirve la portada nueva, sin cifras sinteticas. API: Railway vinculaterritorio-api = main@698727e — SKEW DECLARADO y sin efecto: el diff de esta corrida es solo apps/web. BD: Postgres Railway 71 relaciones, 49 recibos; sin migraciones nuevas.",
+  "deployment_status": "WEB: Vercel vt-5419/web Production = main@57b5e85 (auto-deploy tras el merge). API: Railway vinculaterritorio-api = main@698727e — SKEW DECLARADO y sin efecto: esta corrida es solo apps/web. BD: 71 relaciones, 49 recibos; sin migraciones.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main (local = origin/main = 1d493d7). dev = main. 0 PR abiertas.",
+  "rama": "main (local = origin/main = 57b5e85). dev = main hasta 1d493d7. 0 PR abiertas.",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Volumen recreado el 13-09-2026: vt_dev con 69 relaciones, en linea con main. El init moria por CRLF hasta .gitattributes (#80 cerrada).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
+    "ContextSwitcher sigue siendo un dialogo de opciones, NO un Combobox de @vt/ui. Convertirlo es rediseñar la interaccion de S-003, no cambiar un control: decision de producto pendiente.",
     "Auditar una ruta de SERVIDOR exige reconstruir el contenedor: apps/web/src va montado, pero la ruta viene preconstruida en la imagen y sirve la version vieja.",
     "#103: conmutar data-vt-theme en caliente NO repinta de forma fiable todos los componentes; verificar el tema oscuro asi no prueba lo que parece. La verificacion de L-116 era mas debil de lo escrito.",
     "#102/#103 bloquean los puntos 2 y 7 del DoD en TODO componente: la segunda densidad del Select existe por prop y no hay forma de activarla en el producto.",
