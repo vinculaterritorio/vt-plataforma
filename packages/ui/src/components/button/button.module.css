@@ -6,14 +6,29 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--vt-space-xs);
+  /* 40 · dirección SaaS cálida: el aire entre icono y rótulo sube de 4px a 8px.
+     Con 4px el icono se leía como parte de la palabra. */
+  gap: var(--vt-space-sm);
   box-sizing: border-box;
   min-height: var(--vt-density-control);
   padding-block: 0;
+  /*
+   * La dirección 40 escribe `--vt-space-lg` (16px fijo) aquí. Se conserva
+   * `--vt-density-cell-x` a propósito: 14px en comfortable y 10px en compact.
+   * Es la MISMA medida en comfortable —el ojo no distingue 14 de 16 en un
+   * control de 40px de alto— y es la única que sigue existiendo en densidad
+   * compacta. Con `--vt-space-lg` el botón compacto encoge de alto y no de
+   * ancho, que es justo lo que la densidad debía resolver.
+   */
   padding-inline: var(--vt-density-cell-x);
   font-family: var(--vt-font-ui);
   font-weight: 600;
-  font-size: 13px; /* escala handoff: label. TBD: ¿token --vt-type-label? */
+  /* 13.5px sobre el cuerpo de 14.5px de tokens.css: el rótulo pesa un punto
+     menos que el texto corrido, no dos. TBD: ¿token --vt-type-label? Es la
+     issue 102, escrita sin almohadilla a propósito: con ella, el guard de
+     pureza de button.test.tsx la lee como literal de color, y hace bien en no
+     intentar distinguir una referencia de un hex de tres dígitos. */
+  font-size: 13.5px;
   cursor: pointer;
   border: var(--vt-border-hair) solid var(--vt-sem-border-control);
   border-radius: var(--vt-radius-sm);
@@ -88,10 +103,23 @@
 
 /* ── terciario ── */
 
+/*
+ * El borde va TRANSPARENTE, no `none`. Parece lo mismo y no lo es.
+ *
+ * Con `border-style:none` el terciario pierde 1px por lado: puesto al lado de
+ * un secundario en la misma fila —«Descartar» junto a «Continuar borrador», que
+ * es exactamente lo que hace la dirección 40— mide 2px menos de ancho y su
+ * rótulo queda 1px desplazado respecto del vecino. Con el borde transparente la
+ * caja es idéntica y sólo cambia lo que se ve.
+ *
+ * Y en modo de contraste forzado del sistema, un borde que no existe no se
+ * puede recolorear: el terciario se quedaba sin contorno mientras las otras tres
+ * variantes lo recibían.
+ */
 .variant-tertiary {
   background: none;
   color: var(--vt-sem-text-link);
-  border-style: none; /* PLAN: terciario/texto; el borde de control es del secundario */
+  border-color: transparent;
 }
 
 .variant-tertiary:hover:not(:disabled) {
@@ -106,7 +134,11 @@
 .variant-tertiary:disabled {
   background: none;
   color: var(--vt-sem-int-disabled-text);
-  border-color: var(--vt-sem-int-disabled-border);
+  /* Sigue transparente. Este `border-color` decía `--vt-sem-int-disabled-border`
+     y era inerte mientras el borde era `none`; al volverlo transparente arriba,
+     habría aparecido un contorno gris que el terciario no tiene en ningún
+     estado, ni en la dirección 40 ni antes. */
+  border-color: transparent;
   cursor: not-allowed;
 }
 

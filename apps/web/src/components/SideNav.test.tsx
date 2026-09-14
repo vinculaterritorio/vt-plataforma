@@ -174,6 +174,58 @@ describe('la navegación del shell', () => {
  * ni seguridad. Estas cuatro pruebas fijan que no vuelva a perderse, y fijan
  * también el reparto: la cuenta es de cualquiera, la seguridad no.
  */
+describe('la dirección 40 · acción primaria y tarjeta de contexto', () => {
+  it('«Registrar necesidad» sólo lo ve quien PUEDE registrar', () => {
+    /*
+     * La dirección 40 lo describe «siempre visible», y aquí no lo es a
+     * propósito: registrar necesidades es de la industria. Una gestora que
+     * pulsara ese botón llegaría a `/needs/new` para que el API le contestara
+     * `VT_AUTH_FORBIDDEN`, y un llamado a la acción que acaba en 403 es la
+     * pantalla prometiendo lo que el servidor niega.
+     */
+    sesion = REPRESENTANTE;
+    render(<SideNav />);
+    const cta = within(nav()).getByRole('link', { name: /Registrar necesidad/ });
+    expect(cta.getAttribute('href')).toBe('/needs/new');
+  });
+
+  it('la gestora institucional no lo ve, porque no puede registrar', () => {
+    sesion = GESTORA;
+    render(<SideNav />);
+    expect(
+      within(nav()).queryByRole('link', { name: /Registrar necesidad/ }),
+    ).toBeNull();
+  });
+
+  it('la tarjeta del pie nombra la organización y enuncia la regla del contexto', () => {
+    // «Cambiar de contexto recalcula permisos ya autorizados; no otorga nuevos»
+    // vivía sólo en el aria-label del chip: quien mira la pantalla no lo leía.
+    sesion = GESTORA;
+    render(<SideNav />);
+    const pie = within(nav()).getByText(/Estás viendo datos de/);
+    expect(pie.textContent).toContain(GESTORA.activeContext!.organizationName);
+    expect(pie.textContent).toMatch(/recalcula tus permisos/);
+    expect(pie.textContent).toMatch(/no te da ninguno nuevo/);
+  });
+
+  it('sin contexto no se pinta la tarjeta: no hay organización que nombrar', () => {
+    sesion = SIN_CONTEXTO;
+    render(<SideNav />);
+    expect(within(nav()).queryByText(/Estás viendo datos de/)).toBeNull();
+  });
+
+  it('no duplica el punto cuando la razón social ya termina en punto', () => {
+    // «Agrícola Las Vegas Ltda.» + «.» daba «Ltda..». El nombre legal no se
+    // recorta; lo que cambia es la puntuación de la frase, que sí es nuestra.
+    sesion = {
+      ...GESTORA,
+      activeContext: { ...GESTORA.activeContext!, organizationName: 'Agrícola Las Vegas Ltda.' },
+    };
+    render(<SideNav />);
+    expect(within(nav()).getByText(/Estás viendo datos de/).textContent).not.toContain('Ltda..');
+  });
+});
+
 describe('la cuenta propia y la seguridad de la plataforma', () => {
   it('quien no administra la plataforma tiene su cuenta y no la postura del despliegue', () => {
     sesion = REPRESENTANTE;

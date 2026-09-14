@@ -34,6 +34,7 @@ import { etiquetaDeBusqueda } from "@/services/etiqueta-de-busqueda";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { buscar, type ResultadoDeBusqueda } from "@/services/busqueda";
+import { useSession } from "@/contexts/SessionContext";
 import styles from "./BuscadorGlobal.module.css";
 
 /**
@@ -47,6 +48,14 @@ const ESPERA_MS = 250;
 
 export function BuscadorGlobal() {
   const router = useRouter();
+  /*
+   * El nombre de la organización activa sale de la sesión del SERVIDOR, no de
+   * ninguna preferencia del cliente: es el mismo dato que decide qué devuelve
+   * la búsqueda (ADR-026). Si no hay contexto todavía, el rótulo lo dice en
+   * genérico en vez de inventar un nombre.
+   */
+  const { session } = useSession();
+  const organizacion = session?.activeContext?.organizationName ?? null;
   const idCampo = useId();
   const idLista = `${idCampo}-lista`;
 
@@ -144,8 +153,24 @@ export function BuscadorGlobal() {
 
   return (
     <div className={styles.caja} ref={caja}>
+      {/*
+        * EL ALCANCE VA EN LA ETIQUETA, Y ESO CORRIGE UN DEFECTO.
+        *
+        * Decía «Buscar en todo». En un producto multi-inquilino eso se lee como
+        * «en todo el sistema», que es exactamente lo que NO hace: `GET /search`
+        * corre bajo `withTenantContext` y la RLS no deja salir de la
+        * organización activa ni queriendo. El rótulo prometía un alcance que el
+        * servidor niega, y quien no encontrara algo de otra institución
+        * concluiría que no existe en vez de que no lo puede ver.
+        *
+        * La dirección 40 lo resuelve poniendo el alcance en el campo —«Buscar en
+        * UnACh»—, pero lo pone en el `placeholder` con la etiqueta oculta. Aquí
+        * va en la etiqueta VISIBLE: CLAUDE.md prohíbe expresamente que el
+        * marcador de posición haga de etiqueta, y esa regla no la deroga una
+        * dirección visual.
+        */}
       <label className={styles.etiqueta} htmlFor={idCampo}>
-        Buscar en todo
+        {organizacion ? `Buscar en ${organizacion}` : "Buscar en tu organización"}
       </label>
       {/*
         * La lupa hace visible lo que el rotulo ya decia solo a los lectores de
