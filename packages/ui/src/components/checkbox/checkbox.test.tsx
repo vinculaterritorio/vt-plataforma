@@ -179,3 +179,38 @@ describe('Checkbox', () => {
 
 // Need to import React for controlled component test
 import * as React from 'react';
+
+/**
+ * Las dos densidades — H-004, punto 2 del DoD.
+ *
+ * La prop `size` y sus reglas `.compact` existían desde el 08-09-2026 y NADA las
+ * probaba: el hallazgo H-004 se quedó abierto meses después de estar arreglado,
+ * porque nadie podía demostrar que lo estuviera. Un arreglo que no se puede
+ * demostrar cuenta como no hecho, y por eso la issue seguía en el tablero.
+ *
+ * Se prueban las dos cosas que un refactor puede tirar sin romper el tipado: que
+ * la clase se aplique, y que la densidad no se lleve por delante ni la etiqueta
+ * ni la accesibilidad.
+ */
+describe('Checkbox — las dos densidades (H-004)', () => {
+  it('comfortable es el valor por defecto y NO lleva la clase compact', () => {
+    const { container } = render(<Checkbox id="d1" label="Etiqueta" />);
+    expect(container.querySelector('[class*="compact"]')).toBeNull();
+  });
+
+  it('compact aplica su clase', () => {
+    const { container } = render(<Checkbox id="d2" label="Etiqueta" size="compact" />);
+    expect(container.querySelector('[class*="compact"]')).not.toBeNull();
+  });
+
+  it('la densidad no se lleva por delante la etiqueta ni el control', () => {
+    render(<Checkbox id="d3" label="Etiqueta compacta" size="compact" />);
+    // El nombre accesible sigue saliendo del <label>, no del tamaño.
+    expect(screen.getByLabelText('Etiqueta compacta')).toBeInTheDocument();
+  });
+
+  it('compact pasa axe igual que comfortable', async () => {
+    const { container } = render(<Checkbox id="d4" label="Etiqueta" size="compact" />);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

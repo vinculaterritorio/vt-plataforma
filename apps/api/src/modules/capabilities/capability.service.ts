@@ -363,7 +363,12 @@ export const buscarCapacidades = async (
            LEFT JOIN person p         ON p.id = c.subject_person_id
            LEFT JOIN capability_taxonomy tx ON tx.id = c.taxonomy_id
          ${donde}
-          ORDER BY o.legal_name, c.title
+          -- El desempate por id NO es adorno: sin el, un ORDER BY sobre una
+          -- columna con repetidos mas OFFSET puede devolver una fila DOS veces
+          -- en paginas distintas y saltarse otra por completo. PostgreSQL no
+          -- promete un orden estable entre filas empatadas, y empatan a menudo:
+          -- varias creadas en la misma importacion comparten created_at.
+          ORDER BY o.legal_name, c.title, c.id
            LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, opciones.limite, opciones.desplazamiento],
       ),

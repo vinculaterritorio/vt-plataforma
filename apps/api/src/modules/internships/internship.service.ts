@@ -194,7 +194,8 @@ export const listarOportunidades = async (
         `SELECT o.*, org.legal_name
            FROM internship_opportunity o
            JOIN organization org ON org.id = o.organization_id
-          ORDER BY o.applications_close_on NULLS LAST, o.title
+          -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
+          ORDER BY o.applications_close_on NULLS LAST, o.title, o.id
           LIMIT $1 OFFSET $2`,
         [opciones.limite, opciones.desplazamiento],
       ),
