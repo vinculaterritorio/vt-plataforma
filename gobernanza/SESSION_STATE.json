@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-13",
+  "actualizado": "2026-09-14",
   "modulo_en_curso": null,
-  "fase_actual": "L-121: historial recogido a los 5 ultimos en /needs/[id]; cierre del ContextSwitcher con Button del sistema; main@57b5e85",
-  "estado_fase": "La pantalla de detalle pasa de 7,9 a 2,1 pantallas: el historial ocupaba el 81% y ahora son 5 filas con «Ver historial completo». Tras 3 interacciones queda fijo, ya no crece por usarla. Dos codigos internos (AiAssistanceRequested, ChallengeUpdated) dejan de llegar crudos a pantalla. El cierre del dialogo de contexto ya no es un «×» a mano de 32px. axe 0 con el dialogo abierto.",
+  "fase_actual": "L-122: cuatro issues cerradas de una en una (#46 #98 #97 #72); main@9c2f3b5",
+  "estado_fase": "#46 densidades probadas (el codigo ya estaba, faltaba la prueba). #98 desempate por id en los cinco listados, con prueba que pagina de verdad; su deuda restante pasa a #117. #97 /training/offers deja de cortar mudo. #72 la regla del .env unico deja de estar contradicha, probada de cero con docker-setup.sh. Puerta exit 0 en las cuatro.",
   "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "L-121 (UX historial + cierre del dialogo)",
+    "id": "L-122 (4 issues)",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/LEDGER.md L-121"
+    "acta": "gobernanza/LEDGER.md L-122"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -30,14 +30,15 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "WEB: Vercel vt-5419/web Production = main@57b5e85 (auto-deploy tras el merge). API: Railway vinculaterritorio-api = main@698727e — SKEW DECLARADO y sin efecto: esta corrida es solo apps/web. BD: 71 relaciones, 49 recibos; sin migraciones.",
+  "deployment_status": "WEB: Vercel vt-5419/web Production = main@9c2f3b5 (auto-deploy tras el merge). API: Railway vinculaterritorio-api = main@698727e — SKEW REAL: #97 y #98 SI tocan apps/api. Requiere redeploy.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main (local = origin/main = 57b5e85). dev = main hasta 1d493d7. 0 PR abiertas.",
+  "rama": "main (local = origin/main = 9c2f3b5). 0 PR abiertas.",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Volumen recreado el 13-09-2026: vt_dev con 69 relaciones, en linea con main. El init moria por CRLF hasta .gitattributes (#80 cerrada).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
+    "Auditar cuales de las issues abiertas ya estan HECHAS y solo les falta una prueba que lo demuestre: #46 llevaba meses abierta con el codigo listo desde el 08-09.",
     "ContextSwitcher sigue siendo un dialogo de opciones, NO un Combobox de @vt/ui. Convertirlo es rediseñar la interaccion de S-003, no cambiar un control: decision de producto pendiente.",
     "Auditar una ruta de SERVIDOR exige reconstruir el contenedor: apps/web/src va montado, pero la ruta viene preconstruida en la imagen y sirve la version vieja.",
     "#103: conmutar data-vt-theme en caliente NO repinta de forma fiable todos los componentes; verificar el tema oscuro asi no prueba lo que parece. La verificacion de L-116 era mas debil de lo escrito.",
