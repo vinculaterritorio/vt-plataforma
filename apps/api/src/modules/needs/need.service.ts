@@ -32,7 +32,12 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
  * del módulo pasan por estas cinco funciones; puesto arriba, una ruta nueva
  * nace protegida.
  */
-export const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// El hogar es `common/uuid`: «qué forma tiene un identificador» no es un
+// concepto de este módulo. Se reexporta para no romper a quien ya lo importaba
+// de aquí —`modules/challenges`, arista publicada de ADR-001— y para que no
+// existan dos definiciones del mismo patrón, que es como empiezan a diferir.
+import { ES_UUID } from "../../common/uuid";
+export { ES_UUID };
 
 /** El mismo 404 que da RLS, palabra por palabra: no se puede distinguir. */
 const noExiste = (): never => {

@@ -24,6 +24,8 @@ import {
   HttpCode,
   UnauthorizedException,
   ServiceUnavailableException,
+  NotFoundException,
+  BadRequestException,
 } from "@nestjs/common";
 import { Request, Response } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
@@ -149,6 +151,12 @@ const CAMPOS_DE_NECESIDAD = ["title", "description", "territory"] as const;
 /** Los que el cliente mandó de verdad: ausente ≠ vacío (guardado progresivo). */
 const camposMandados = (input: object | undefined | null): string[] =>
   CAMPOS_DE_NECESIDAD.filter((c) => input != null && Object.prototype.hasOwnProperty.call(input, c));
+
+import {
+  guardarSugerencias,
+  sugerenciaGuardada,
+  disposicionMedida,
+} from "../modules/ai/sugerencias.repo";
 
 const EVENTO_POR_DISPOSICION: Record<string, string> = {
   applied: "SuggestionApplied",
@@ -450,13 +458,25 @@ export class NeedsController {
       // sobre el mismo modelo con prompts distintos. La lista blanca existe para
       // que un descuido no deje texto libre en una tabla que no admite UPDATE, y
       // 'AI-01' es un código del catálogo, no texto libre.
-      await enTransaccion((tx) =>
-        needService.auditar(tx, ctx, "AiAssistanceRequested", "need", id, true, {
+      await enTransaccion(async (tx) => {
+        await needService.auditar(tx, ctx, "AiAssistanceRequested", "need", id, true, {
           agentCode: elAgente.code,
           provider: resultado.provider,
           model: resultado.model,
-        }),
-      );
+        });
+        /*
+         * Se guarda lo propuesto, y no por gusto de archivar.
+         *
+         * Sin esto, `apply-suggestion` no tiene contra qué comparar el texto que
+         * le llega, y la unica forma de saber si la persona edito la sugerencia
+         * es preguntarselo al cliente — que es lo que se hacia, y por eso la
+         * bitacora podia decir «aplicada sin editar» sobre un texto que la IA
+         * nunca escribio. Va en la MISMA transaccion que el evento: o consta que
+         * se pidio asistencia y queda lo propuesto, o no consta ninguna de las
+         * dos cosas.
+         */
+        await guardarSugerencias(tx, ctx, id, resultado.suggestions, elAgente.code);
+      });
 
       // RF-004 y RF-005. Que no se pueda anotar el gasto no es razon para
       // negarle la ayuda a quien la pidio: se avisa y se sigue.
@@ -558,27 +578,76 @@ export class NeedsController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
 
-    const disposicion = input?.disposition ?? "applied";
-    const eventType = EVENTO_POR_DISPOSICION[disposicion] ?? "SuggestionApplied";
+    /*
+     * DESCARTAR es lo unico que el cliente decide, porque es una INTENCION y no
+     * hay forma de deducirla: sólo la persona sabe que no quiso esa sugerencia.
+     * Todo lo demas —a que campo va y si la edito— lo decide el servidor.
+     */
+    const descarta = input?.disposition === "discarded";
+    const ref = input?.suggestionId ?? null;
+    const textoFinal = input?.finalText ?? "";
 
     return enTransaccion(async (tx) => {
+      /*
+       * La sugerencia se busca BAJO RLS y por (necesidad, ref). Si no aparece
+       * —porque no existe, o porque es de otra organizacion y la politica no la
+       * devuelve— la respuesta es la misma. Distinguir los dos casos le diria a
+       * quien pregunta que ahi hay algo suyo que no puede ver.
+       */
+      const propuesta = ref ? await sugerenciaGuardada(tx, ctx, id, ref) : null;
+
+      if (!propuesta) {
+        throw new NotFoundException(
+          "Esa sugerencia ya no está disponible. Vuelve a pedir asistencia y aplica sobre las nuevas.",
+        );
+      }
+
+      /*
+       * Una sugerencia orientativa NO SE APLICA A NADA, y el servidor lo impide
+       * en vez de confiar en que la pantalla esconda el boton.
+       *
+       * Hasta el 13-09-2026 aplicar «Objetivo esperado» escribia el objetivo
+       * encima de la descripcion que habia escrito la persona. `need` tiene tres
+       * campos de texto editables y tres de las cuatro clases que devuelve el
+       * modelo no corresponden a ninguno. El porque de cada una esta en
+       * `CAMPO_POR_CLASE` (modules/ai/ai.port.ts).
+       */
+      if (!descarta && propuesta.field === null) {
+        throw new BadRequestException(
+          `«${propuesta.kind}» es orientativa: no se escribe en ningún campo de la necesidad. ` +
+            "Úsala para decidir qué escribir tú, o descártala.",
+        );
+      }
+
+      /*
+       * La disposicion se MIDE, no se acepta. Comparar el texto final con el que
+       * propuso el modelo es la unica forma de que «aplicada con edicion»
+       * signifique algo; antes llegaba en el cuerpo de la peticion y la bitacora
+       * repetia lo que dijera el navegador.
+       */
+      const disposicion = descarta
+        ? "discarded"
+        : disposicionMedida(propuesta.text, textoFinal);
+      const eventType = EVENTO_POR_DISPOSICION[disposicion] ?? "SuggestionApplied";
+      const campo = propuesta.field;
+
       // Descartar no escribe nada en la necesidad; sólo deja constancia.
-      const fila =
-        disposicion === "discarded"
-          ? await needService.obtenerNecesidad(tx, ctx, id)
-          : await needService.guardarBorrador(tx, ctx, id, { description: input?.finalText ?? "" });
+      const fila = descarta
+        ? await needService.obtenerNecesidad(tx, ctx, id)
+        : await needService.guardarBorrador(tx, ctx, id, { [campo!]: textoFinal });
 
       // performed_by_ai distingue lo propuesto por IA de lo hecho por una persona
       // (HITL, DMR §32). En `detail` sólo van identificadores y códigos.
       await needService.auditar(tx, ctx, eventType, "need", id, true, {
-        suggestionId: input?.suggestionId ?? null,
+        suggestionId: ref,
         disposition: disposicion,
       });
 
       // VT-M12-RF-010. Descartar no cambia el dato, así que tampoco su origen:
-      // lo que hubiera antes sigue siendo lo que hay.
+      // lo que hubiera antes sigue siendo lo que hay. Y el origen se marca en el
+      // campo que REALMENTE cambio, no siempre en `description`.
       const origen = ORIGEN_POR_DISPOSICION[disposicion];
-      if (origen) await marcarOrigen(tx, ctx, "need", id, ["description"], origen);
+      if (origen && campo) await marcarOrigen(tx, ctx, "need", id, [campo], origen);
 
       return comoNecesidad(fila);
     });

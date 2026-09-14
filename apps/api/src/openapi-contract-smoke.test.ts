@@ -359,14 +359,45 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       expect(aiBody.suggestions).toBeInstanceOf(Array);
       expect(aiBody.suggestions.length).toBeGreaterThan(0);
     }
-    ok(
-      (await send("POST", `/needs/${createdNeedId}/actions/apply-suggestion`, SID_RODRIGO_ACTIVO, {
-        suggestionId: "sug-1",
-        finalText: "Texto final aplicado por persona",
-        disposition: "applied_edited",
-      })).status,
-      [200],
+    /*
+     * Aplicar exige que la sugerencia EXISTA para ESTA necesidad.
+     *
+     * Antes se pedia asistencia para `NEED_MIEL_AGRICOLA` y se aplicaba «sug-1»
+     * sobre `createdNeedId`, que es otra necesidad. Pasaba porque el servidor se
+     * creia cualquier `suggestionId`: no comprobaba nada y escribia siempre en
+     * `description`. Desde el 13-09-2026 busca lo que el modelo propuso —para
+     * deducir si la persona lo edito— y responde 404 si no hay nada suyo.
+     *
+     * Asi que se pide asistencia para la MISMA necesidad y se aplica una
+     * sugerencia REAL. Si el proveedor no esta disponible no hay sugerencia que
+     * aplicar y el paso se salta: dar por rojo el contrato porque falta una
+     * clave de Gemini seria medir otra cosa.
+     */
+    const aiPropia = await send(
+      "POST",
+      `/needs/${createdNeedId}/actions/structure-with-ai`,
+      SID_RODRIGO_ACTIVO,
     );
+    ok(aiPropia.status, [200, 503]);
+    if (aiPropia.status === 200) {
+      const cuerpo = (await aiPropia.json()) as {
+        suggestions: { suggestionId: string; text: string; field: string | null }[];
+      };
+      // Sólo las que declaran campo destino se pueden aplicar; las orientativas
+      // devuelven 400 a proposito. Ver CAMPO_POR_CLASE en modules/ai/ai.port.ts.
+      const aplicable = cuerpo.suggestions.find((x) => x.field !== null);
+      expect(aplicable, "el contrato promete al menos una sugerencia aplicable").toBeDefined();
+      ok(
+        (await send("POST", `/needs/${createdNeedId}/actions/apply-suggestion`, SID_RODRIGO_ACTIVO, {
+          suggestionId: aplicable!.suggestionId,
+          finalText: `${aplicable!.text} Texto final aplicado por persona.`,
+          disposition: "applied_edited",
+        })).status,
+        [200],
+      );
+    } else {
+      console.warn("BLOQUEO EXTERNO IA: sin sugerencia propia, se salta apply-suggestion");
+    }
 
     const convertRes = await send("POST", `/needs/${createdNeedId}/actions/convert`, SID_RODRIGO_ACTIVO, {
       title: "Desafío de smoke contractual",

@@ -59,6 +59,34 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
     return ((await res.json()) as Necesidad).fieldOrigins ?? {};
   };
 
+  /*
+   * Siembra la sugerencia que la IA habria propuesto.
+   *
+   * Desde el 13-09-2026 `apply-suggestion` NO acepta un `suggestionId` que no
+   * exista: busca en `ai_suggestion` lo que el modelo propuso para comparar el
+   * texto final con el original y DEDUCIR la disposicion. Antes se creia lo que
+   * dijera el cliente, y por eso estas pruebas podian aplicar «sug-1» sin que
+   * nadie hubiera pedido asistencia nunca.
+   *
+   * Se siembra por SQL y no llamando a `structure-with-ai` a proposito: esta
+   * prueba mide el origen del dato, no el proveedor de IA, y colgarla de una
+   * llamada a Gemini la haria fallar por motivos que no tienen nada que ver con
+   * lo que comprueba.
+   */
+  const sembrarSugerencia = async (needId: string, texto: string) => {
+    await migrador.query(
+      `INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text)
+       VALUES ($1, $2, 'sug-1', 'Síntesis del problema', $3)
+       ON CONFLICT (need_id, ref) DO UPDATE SET text = EXCLUDED.text`,
+      [ORG_UNACH, needId, texto],
+    );
+  };
+
+  /**
+   * `disposition` se sigue mandando porque el contrato lo admite, pero para
+   * `applied` y `applied_edited` el servidor lo IGNORA y mide. Lo que decide el
+   * resultado es si `finalText` coincide con lo sembrado.
+   */
   const aplicar = (id: string, disposition: string, finalText: string) =>
     pedir(`/needs/${id}/actions/apply-suggestion`, {
       method: "POST",
@@ -125,12 +153,17 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
 
   it("aplicar una sugerencia tal cual deja «ia»", async () => {
     const n = await crear();
+    await sembrarSugerencia(n.id, "lo que propuso la maquina");
+    // Texto IDENTICO a lo sembrado: el servidor mide «sin editar».
     expect((await aplicar(n.id, "applied", "lo que propuso la maquina")).status).toBe(200);
     expect((await origenes(n.id)).description).toBe("ia");
   });
 
   it("aplicarla con cambios deja «ia_editado», que es el caso honesto", async () => {
     const n = await crear();
+    await sembrarSugerencia(n.id, "lo que propuso la maquina");
+    // Texto DISTINTO de lo sembrado: el servidor mide «con edicion» aunque el
+    // cliente no dijera nada.
     expect((await aplicar(n.id, "applied_edited", "lo que propuso, reescrito")).status).toBe(200);
     // Sin este tercer valor, un texto que la máquina propuso y una persona
     // reescribió entero tendría que contarse como una de las otras dos, y las
@@ -140,12 +173,14 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
 
   it("descartarla no cambia el dato, así que tampoco su origen", async () => {
     const n = await crear();
+    await sembrarSugerencia(n.id, "lo que propuso la maquina");
     expect((await aplicar(n.id, "discarded", "esto no se guarda")).status).toBe(200);
     expect((await origenes(n.id)).description).toBe("manual");
   });
 
   it("y editar a mano lo que vino de la IA lo devuelve a «manual»", async () => {
     const n = await crear();
+    await sembrarSugerencia(n.id, "lo que propuso la maquina");
     await aplicar(n.id, "applied", "lo que propuso la maquina");
     expect((await origenes(n.id)).description).toBe("ia");
 

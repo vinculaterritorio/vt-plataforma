@@ -119,7 +119,12 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # runtime solo la lee y marca el consumo.
 # 67 desde el 12-09-2026: `schema_migration` (migracion 0054). Es la tabla que
 # permite preguntarle a una base QUE aplico, que hasta ahora habia que deducir.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-67}"
+# 68 desde el 13-09-2026: `ai_suggestion` (migración 0055, S-006). Guarda lo que
+# el asistente PROPUSO, que hasta entonces no se guardaba en ninguna parte: el
+# contrato lo devolvía por HTTP y se olvidaba. Sin ese registro el servidor no
+# podía comprobar si la persona había editado la sugerencia antes de aplicarla y
+# escribía en la bitácora lo que afirmara el navegador.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-68}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0
