@@ -64,7 +64,7 @@
   border-radius: var(--vt-radius-md);
   overflow: hidden;
   box-shadow: var(--vt-sem-elev-raised);
-  font-size: 13.5px;
+  font-size: var(--vt-type-ui);
 }
 
 .table thead {
@@ -75,7 +75,7 @@
 .table th {
   text-align: left;
   padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
-  font-size: 11px;
+  font-size: var(--vt-type-caption);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -101,18 +101,31 @@
  * `inline-block` con `min-height` y no `padding` a secas: en una celda de tabla
  * el padding vertical de un elemento en linea no cuenta para el area de toque.
  */
+/*
+ * EL TITULO DE LA FILA VA EN PRIMARIO, NO EN AZUL — direccion 40, seccion 06.
+ *
+ * Estaba en `--vt-sem-text-link` con peso 500, asi que una tabla de veinte
+ * necesidades era veinte lineas azules: el color que deberia marcar «esto lleva
+ * a otro sitio» lo llevaba TODO, y por tanto no marcaba nada. El mockup pone el
+ * titulo en texto primario y 600, y deja el azul para el hover: se sigue viendo
+ * que es un enlace al pasar por encima, y la lista se lee como una lista.
+ *
+ * El subrayado del hover no es decorativo: es lo que sostiene la afordancia
+ * cuando el color deja de llevarla, y CLAUDE.md no admite que el color sea el
+ * unico portador de significado.
+ */
 .titleLink {
   display: inline-block;
   min-height: 24px;
   line-height: 24px;
-  color: var(--vt-sem-text-link);
-  font-weight: 500;
+  color: var(--vt-sem-text-primary);
+  font-weight: 600;
   text-decoration: none;
   transition: color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
 .titleLink:hover {
-  color: var(--vt-sem-int-hover);
+  color: var(--vt-sem-text-link);
   text-decoration: underline;
 }
 
@@ -124,7 +137,7 @@
 
 .date {
   font-family: var(--vt-font-mono);
-  font-size: 12px;
+  font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-tertiary);
 }
 
@@ -234,11 +247,57 @@
   margin-bottom: var(--vt-space-md);
 }
 
+/*
+ * CONTROL SEGMENTADO, no cuatro botones sueltos — direccion 40, seccion 06.
+ *
+ * Eran cuatro botones con un hueco entre ellos: se leen como cuatro acciones
+ * independientes y no como UNA eleccion entre cuatro. Con la caja y sin huecos
+ * se ve que son excluyentes antes de leer los rotulos, que es justo lo que un
+ * control segmentado comunica.
+ *
+ * `overflow:hidden` para que el radio recorte los extremos; por eso los botones
+ * de dentro usan `.vt-focus-inset` —el anillo de foco no se suprime, se dibuja
+ * hacia dentro— tal como manda CLAUDE.md.
+ */
 .grupoEstado {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--vt-space-xs);
-  flex-wrap: wrap;
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  overflow: hidden;
+  background: var(--vt-sem-bg-surface);
+}
+
+/* Separador entre segmentos: una linea fina, no un hueco. */
+.grupoEstado > * + * {
+  border-left: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+/* Los botones de dentro pierden su radio propio: el redondeo es de la caja. */
+.grupoEstado button {
+  border-radius: 0;
+  border-color: transparent;
+  /*
+   * INACTIVO EN SECUNDARIO, NO EN AZUL. Estaba al reves: los tres segmentos sin
+   * elegir salian en color de enlace y el elegido en neutro, asi que el color
+   * senalaba lo que NO estaba aplicado. Con cuatro opciones excluyentes, lo que
+   * tiene que destacar es la que manda.
+   */
+  color: var(--vt-sem-text-secondary);
+  font-weight: 500;
+}
+
+/*
+ * El segmento aplicado: fondo de seleccion, color de enlace, peso 600 y una
+ * barra interior de 2px abajo. La barra no es adorno — es la forma que sostiene
+ * el estado cuando el color no basta, y CLAUDE.md no admite que el color sea el
+ * unico portador de significado.
+ */
+.grupoEstado button[aria-pressed='true'] {
+  background: var(--vt-sem-int-selected-bg);
+  color: var(--vt-sem-text-link);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--vt-sem-int-selected-border);
 }
 
 .recuento {

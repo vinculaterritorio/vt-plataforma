@@ -22,6 +22,7 @@ import { WorkQueue } from '@/components/WorkQueue';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
+import { PageHeader } from '@/components/PageHeader';
 import { claimPlatform, getPlatformStatus } from '@/services/platform';
 import styles from './page.module.css';
 
@@ -140,11 +141,13 @@ export default function HomePage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${ctx.organizationName} · Mi trabajo`}</p>
-        <h1 className={styles.title}>Mi trabajo</h1>
-        <p className={styles.subtitle}>{subtitle}</p>
-      </div>
+      {/* La cabecera del flujo, la misma que el resto. La miga decía
+          «{org} · Mi trabajo» y repetía el título de debajo. */}
+      <PageHeader
+        organizacion={ctx.organizationName}
+        titulo="Mi trabajo"
+        bajada={subtitle}
+      />
 
       {claimBlock}
 
