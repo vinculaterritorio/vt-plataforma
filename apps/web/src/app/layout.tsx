@@ -3,6 +3,7 @@
  */
 
 import type { Metadata, Viewport } from 'next';
+import { AppearanceProvider, APPEARANCE_BOOT_SCRIPT } from '@vt/ui';
 import { SessionProvider } from '@/contexts/SessionContext';
 // Los tokens ANTES de globals.css, que es lo que su propio comentario de
 // cabecera decia que pasaba: «tokens.css se importa en layout.tsx, una sola vez,
@@ -39,14 +40,43 @@ export default function RootLayout({
   // <html> para sus anclas de sección. Sin este atributo Next lo aplica también al
   // cambio de ruta, que es justo lo que las reglas de movimiento prohíben animar.
   // Con él, el scroll suave queda sólo para las anclas.
+  /*
+   * EL TEMA Y LA DENSIDAD NO SE FIJAN AQUÍ A MANO — CORREGIDO EL 14-09-2026.
+   *
+   * Esta etiqueta decía `data-vt-theme="light"`, literal, y no había nada más:
+   * ni `AppearanceProvider` ni el script de arranque. Medido en navegador con
+   * `vt-appearance-theme=dark` puesto en localStorage antes de cargar, el
+   * atributo seguía valiendo «light» y `--vt-sem-bg-canvas` resolvía a #eff0f3.
+   *
+   * O sea: EL TEMA OSCURO NO EXISTÍA EN EL PRODUCTO. No es que se repintara mal
+   * al conmutarlo —que es como lo describe la issue #103—: es que no había forma
+   * de llegar a él. Y `data-vt-density` no se escribía en ninguna parte, así que
+   * la densidad compacta tampoco. `packages/ui` exportaba `AppearanceProvider`,
+   * `APPEARANCE_BOOT_SCRIPT`, `useAppearance`, `applyAppearance` y las dos claves
+   * de almacenamiento, y NADIE las consumía: la máquina entera estaba construida
+   * y desconectada.
+   *
+   * Lo que costaba: los puntos 2 y 3 de la definición de terminado —«las dos
+   * densidades» y «los dos temas, verificados con check:contrast»— no los podía
+   * cumplir NINGÚN componente, porque el producto sólo sabía renderizar uno de
+   * los cuatro cruces. `check:contrast` seguía en verde midiendo el archivo de
+   * tokens, que sí trae los valores oscuros; lo que faltaba era el interruptor.
+   *
+   * El script va en `<head>` y antes del cuerpo a propósito: si la clase se
+   * aplicara al hidratar, la primera pintura saldría en claro y quien tiene el
+   * tema oscuro vería un fogonazo blanco en cada carga.
+   */
   return (
-    <html lang="es" data-vt-theme="light" data-scroll-behavior="smooth">
+    <html lang="es" data-scroll-behavior="smooth">
       <head>
         <meta charSet="utf-8" />
         <link rel="icon" href="/favicon.ico" />
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
       </head>
       <body>
-        <SessionProvider>{children}</SessionProvider>
+        <AppearanceProvider>
+          <SessionProvider>{children}</SessionProvider>
+        </AppearanceProvider>
       </body>
     </html>
   );

@@ -22,7 +22,7 @@ import styles from "./button.module.css";
  *    el boton solo tiene que decir de que color es el riesgo antes de pulsarlo.
  */
 type Variant = "primary" | "secondary" | "tertiary" | "danger";
-type Size = "comfortable" | "compact";
+type Size = "comfortable" | "compact" | "lg";
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
