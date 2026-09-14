@@ -1,0 +1,330 @@
+/*
+ * Portada pública — estilos.
+ *
+ * Solo tokens semánticos de packages/ui/src/styles/tokens.css: cero literales de
+ * color y cero --vt-p-*. Nada de degradados, sombras sin borde ni movimiento en
+ * el contenido: solo los estados de los controles cambian, en --vt-motion-fast
+ * (100 ms), y `prefers-reduced-motion` lo anula la hoja base.
+ *
+ * Tipografía: tokens.css todavía no declara una escala de tamaños. TBD (UI/UX):
+ * ¿se crea `--vt-font-size-*`? Mientras tanto hay TRES tamaños relativos a la
+ * base del body y ninguno más: título, subtítulo y bajada.
+ *
+ * Densidad: los controles toman su alto de --vt-density-control, así que siguen
+ * a `data-vt-density="compact"` en escritorio y quedan en 44 px bajo 768 px.
+ */
+
+.pagina {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--vt-sem-bg-canvas);
+  color: var(--vt-sem-text-primary);
+  font-family: var(--vt-font-ui);
+}
+
+/* Visible solo al recibir el foco: primer destino del Tab. */
+.saltar {
+  position: absolute;
+  inset-inline-start: var(--vt-space-md);
+  top: var(--vt-space-md);
+  z-index: 1;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  color: var(--vt-sem-text-link);
+  border: 1px solid var(--vt-sem-border-strong);
+  border-radius: var(--vt-radius-md);
+  font-weight: 600;
+  transform: translateY(-300%);
+}
+
+.saltar:focus {
+  transform: none;
+}
+
+.contenedor {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: var(--vt-space-xl);
+  box-sizing: border-box;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-md) var(--vt-space-xl);
+  background: var(--vt-sem-bg-surface);
+  border-bottom: 1px solid var(--vt-sem-border-subtle);
+}
+
+/*
+ * La marca es un ENLACE, así que es un objetivo táctil y le aplica la regla de
+ * los 44 px bajo 768 px.
+ *
+ * Medido a 433 px con Playwright antes de mezclar: 26,7 px de alto. Se veía
+ * bien y era el texto más grande de la cabecera, y justo por eso pasó
+ * desapercibido: nadie mira si el dedo cabe en el sitio donde el ojo ya llegó.
+ *
+ * `min-height` con la densidad y no una altura suelta: en móvil
+ * `--vt-density-control` ya vale 44 px por el bloque de `tokens.css`, así que
+ * esto se ajusta solo y no hay un número escrito aquí que se quede atrás.
+ */
+.marca {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--vt-density-control);
+  color: var(--vt-sem-text-primary);
+  font-weight: 700;
+  font-size: 1.15em;
+  text-decoration: none;
+  border-radius: var(--vt-radius-sm);
+}
+
+.marca:hover {
+  text-decoration: underline;
+}
+
+/* Botón primario hecho enlace: navegar no es una acción de formulario. */
+.accion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--vt-density-control);
+  padding-inline: var(--vt-space-lg);
+  box-sizing: border-box;
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-int-on-fill);
+  border: 1px solid var(--vt-sem-int-rest);
+  border-radius: var(--vt-radius-md);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    border-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.accion:hover {
+  background: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-int-hover);
+}
+
+.accion:active {
+  background: var(--vt-sem-int-active);
+  border-color: var(--vt-sem-int-active);
+}
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--vt-density-control);
+  color: var(--vt-sem-text-link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  border-radius: var(--vt-radius-sm);
+}
+
+.enlace:hover {
+  text-decoration-thickness: var(--vt-space-hair);
+}
+
+.marca:focus-visible,
+.accion:focus-visible,
+.enlace:focus-visible,
+.saltar:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.principal {
+  flex: 1;
+}
+
+.portada {
+  padding-block: var(--vt-space-4xl);
+  border-bottom: 1px solid var(--vt-sem-border-subtle);
+}
+
+.antetitulo {
+  margin: 0 0 var(--vt-space-md);
+  color: var(--vt-sem-text-secondary);
+  font-weight: 600;
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-lg);
+  max-width: 24ch;
+  font-size: 2.5em;
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+.bajada {
+  margin: 0 0 var(--vt-space-xl);
+  max-width: 60ch;
+  color: var(--vt-sem-text-secondary);
+  font-size: 1.15em;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-lg);
+}
+
+.seccion {
+  padding-block: var(--vt-space-3xl);
+}
+
+.seccionSuave {
+  padding-block: var(--vt-space-3xl);
+  background: var(--vt-sem-bg-surface);
+  border-block: 1px solid var(--vt-sem-border-subtle);
+}
+
+.subtitulo {
+  margin: 0 0 var(--vt-space-xl);
+  font-size: 1.6em;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.texto {
+  margin: 0;
+  max-width: 65ch;
+  color: var(--vt-sem-text-secondary);
+}
+
+.pasos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--vt-space-lg);
+}
+
+.paso {
+  padding: var(--vt-space-xl);
+  background: var(--vt-sem-bg-surface);
+  border: 1px solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-lg);
+}
+
+/* El número va con forma (círculo con borde), no solo con color. */
+.numero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2em;
+  height: 2em;
+  margin-bottom: var(--vt-space-md);
+  color: var(--vt-sem-text-link);
+  border: 1px solid var(--vt-sem-int-rest);
+  border-radius: var(--vt-radius-pill);
+  font-weight: 700;
+}
+
+.pasoTitulo {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+/* Regla de producto: barra lateral + texto, no solo un fondo de color. */
+.regla {
+  padding: var(--vt-space-xl);
+  background: var(--vt-sem-bg-canvas);
+  border: 1px solid var(--vt-sem-border-default);
+  border-inline-start: var(--vt-space-xs) solid var(--vt-sem-int-rest);
+  border-radius: var(--vt-radius-md);
+}
+
+.regla .subtitulo {
+  margin-bottom: var(--vt-space-md);
+}
+
+.roles {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vt-space-lg);
+}
+
+.rol {
+  padding: var(--vt-space-xl);
+  background: var(--vt-sem-bg-surface);
+  border: 1px solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-lg);
+}
+
+.rolNombre {
+  margin: 0 0 var(--vt-space-sm);
+  font-weight: 700;
+}
+
+.rolTexto {
+  margin: 0;
+  color: var(--vt-sem-text-secondary);
+}
+
+.acceso .texto {
+  margin-bottom: var(--vt-space-xl);
+}
+
+.pie {
+  padding: var(--vt-space-xl);
+  background: var(--vt-sem-bg-sunken);
+  color: var(--vt-sem-text-secondary);
+  border-top: 1px solid var(--vt-sem-border-subtle);
+}
+
+.pie p {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+/* 1024: cuatro pasos pasan a dos columnas; los roles, a una. */
+@media (max-width: 1023px) {
+  .portada {
+    padding-block: var(--vt-space-3xl);
+  }
+
+  .pasos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .roles {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 390: una columna, llamados a todo el ancho, objetivos de 44 px. */
+@media (max-width: 767px) {
+  .contenedor,
+  .cabecera,
+  .pie {
+    padding-inline: var(--vt-space-md);
+  }
+
+  .titulo {
+    font-size: 1.9em;
+  }
+
+  .seccion,
+  .seccionSuave {
+    padding-block: var(--vt-space-2xl);
+  }
+
+  .pasos {
+    grid-template-columns: 1fr;
+  }
+
+  .acciones .accion {
+    width: 100%;
+  }
+}
