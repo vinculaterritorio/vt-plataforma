@@ -21,6 +21,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel } from '@/services/labels';
 import styles from '../../needs/new/page.module.css';
+import { SinContexto } from '@/components/SinContexto';
 
 export default function NewCapabilityPage() {
   const router = useRouter();
@@ -49,15 +50,10 @@ export default function NewCapabilityPage() {
   const org = workingOrganization(session);
   if (!org) {
     return (
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Registrar capacidad</h1>
-          <p className={styles.subtitle}>
-            Elige un contexto con «Elegir contexto»: la capacidad se registra a
-            nombre de esa organización.
-          </p>
-        </div>
-      </div>
+      <SinContexto
+        titulo="Registrar capacidad"
+        descripcion="Una capacidad se registra a nombre de la organización que la tiene. Elige el contexto en el que trabajas antes de darla de alta."
+      />
     );
   }
 

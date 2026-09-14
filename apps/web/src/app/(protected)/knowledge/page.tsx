@@ -8,6 +8,7 @@ import { KnowledgeRepository } from '@/components/KnowledgeRepository';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../capabilities/page.module.css';
+import { SinContexto } from '@/components/SinContexto';
 
 export default function KnowledgePage() {
   const { session, loading } = useSession();
@@ -27,15 +28,10 @@ export default function KnowledgePage() {
   const org = workingOrganization(session);
   if (!org) {
     return (
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Conocimiento</h1>
-          <p className={styles.subtitle}>
-            Elige un contexto con «Elegir contexto»: publicar o retirar un activo
-            depende de qué organización lo tiene.
-          </p>
-        </div>
-      </div>
+      <SinContexto
+        titulo="Conocimiento"
+        descripcion="El repositorio muestra lo que tu organización guarda y lo que el ecosistema publica. Elige el contexto para saber cuál es la tuya."
+      />
     );
   }
 

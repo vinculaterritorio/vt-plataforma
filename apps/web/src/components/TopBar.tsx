@@ -125,7 +125,9 @@ export function TopBar({ onContextClick }: TopBarProps) {
         * todas. Sólo aparece con sesión — sin contexto no hay nada que buscar y
         * el API contestaría 401.
         */}
-      <BuscadorGlobal />
+      <span className={styles.buscadorCaja}>
+        <BuscadorGlobal />
+      </span>
       <div className={styles.spacer} />
       <span className={styles.persona}>
         <CircleUser className={styles.personaIcon} aria-hidden="true" focusable="false" />
@@ -143,14 +145,16 @@ export function TopBar({ onContextClick }: TopBarProps) {
         * `aria-busy` y bloquearse solo mientras dura la salida, y el rotulo dice
         * lo que esta pasando en vez de quedarse mudo y gris.
         */}
-      <Button
-        variant="secondary"
-        iconStart={LogOut}
-        onClick={cerrarSesion}
-        loading={saliendo}
-      >
-        {saliendo ? 'Cerrando…' : 'Cerrar sesión'}
-      </Button>
+      <span className={styles.salirCaja}>
+        <Button
+          variant="secondary"
+          iconStart={LogOut}
+          onClick={cerrarSesion}
+          loading={saliendo}
+        >
+          {saliendo ? 'Cerrando…' : 'Cerrar sesión'}
+        </Button>
+      </span>
     </header>
   );
 }

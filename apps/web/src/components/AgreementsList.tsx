@@ -590,9 +590,31 @@ export function AgreementsList() {
           value={resumen}
           onChange={(e) => setResumen(e.target.value)}
         />
+        {/*
+          * PRIMARIO, Y CON EL MOTIVO ESCRITO — corregido el 14-09-2026.
+          *
+          * Esto era `variant="secondary"` con `disabled={!titulo}` y nada más. En
+          * pantalla: la acción principal de la pantalla, dibujada con el contorno
+          * gris del secundario, apagada desde la primera carga y sin una palabra
+          * que dijera por qué. El dueño lo describió mirando producción como «un
+          * botón gris muerto», que es exactamente lo que era.
+          *
+          * Dos defectos, no uno. El peso estaba mal —la sección 7 de la dirección
+          * 40 reserva el relleno para la acción principal y el borde para la
+          * alternativa, y aquí no hay ninguna acción más importante que ésta—. Y
+          * un control deshabilitado sin explicación incumple el propio criterio
+          * del mockup para los campos apagados: «dice por qué en el texto de
+          * ayuda». Quien no adivina qué falta, no rellena nada: se va.
+          *
+          * Se conserva el `disabled` —mandar la petición sin título sólo compra
+          * un 400— pero deja de ser mudo: el motivo va en texto, atado por
+          * `aria-describedby` para que también lo oiga quien usa lector de
+          * pantalla, y desaparece en cuanto deja de ser cierto.
+          */}
         <Button
-          variant="secondary"
+          variant="primary"
           disabled={!titulo}
+          aria-describedby={!titulo ? 'conv-registrar-motivo' : undefined}
           onClick={() =>
             accion(async () => {
               // Lo que se dejó en blanco NO se manda: `signedOn: ''` llega a una
@@ -611,6 +633,13 @@ export function AgreementsList() {
         >
           Registrar convenio
         </Button>
+        {!titulo && (
+          <p id="conv-registrar-motivo" className={detalleStyles.motivo}>
+            Escribe el nombre del convenio para poder registrarlo. Guardar no
+            publica: queda en borrador y sólo lo ve tu organización hasta que lo
+            pongas en vigencia.
+          </p>
+        )}
       </div>
     </div>
   );

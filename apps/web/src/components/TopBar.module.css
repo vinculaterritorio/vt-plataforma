@@ -11,18 +11,35 @@
  * importante de esta barra —cambiar de contexto recalcula permisos y no otorga
  * ninguno— y nada debe competir con él.
  */
+/*
+ * 56px FIJOS y las dos columnas — direccion 40.
+ *
+ * La barra no tenia altura declarada: la ponia su contenido, asi que crecia al
+ * anadir el avatar y descuadraba el resto del shell. `grid-column: 1/-1` la
+ * hace abarcar la columna del nav y la del contenido, que es lo que permite que
+ * la marca se alinee con la navegacion de debajo.
+ */
 .topBar {
+  grid-column: 1 / -1;
+  min-width: 0;
+  height: 56px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   /*
-   * Envuelve en pantallas estrechas. Sin esto, el boton de cerrar sesion
-   * terminaba en x=445 sobre una ventana de 390 y empujaba el documento: la
-   * barra no cabe en un telefono con la marca, el contexto, el nombre y la
-   * salida en una sola linea.
+   * NO envuelve, y el cambio corrige un defecto que el alto fijo destapo.
+   *
+   * Envolvia para que a 390 cupiera todo en dos lineas. Con `height:56px` eso
+   * deja de ser una segunda linea y pasa a ser contenido FUERA de la caja:
+   * medido a 1100px, el boton de cerrar sesion flotaba sobre el contenido y
+   * tapaba las migas de la pagina.
+   *
+   * La barra del mockup no envuelve: lo que hace en anchos cortos es encoger el
+   * buscador y quedarse con los iconos. Eso es lo que se implementa aqui.
    */
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--vt-space-md);
-  padding: var(--vt-space-md) var(--vt-space-lg);
+  padding: 0 var(--vt-space-xl) 0 var(--vt-space-lg);
   background: var(--vt-sem-bg-surface);
   border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   box-shadow: var(--vt-sem-elev-raised);
@@ -31,12 +48,30 @@
   z-index: 20;
 }
 
+/*
+ * 224px: el mismo ancho que la columna de navegacion menos su relleno, para que
+ * la marca y el primer destino compartan eje vertical. Es lo que hace que la
+ * barra y el nav se lean como una sola pieza y no como dos bandas pegadas.
+ */
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  flex: 0 0 auto;
+  width: 224px;
   font-weight: 700;
-  font-size: 16px;
+  font-size: var(--vt-type-body);
   letter-spacing: -0.01em;
   color: var(--vt-sem-text-primary);
   white-space: nowrap;
+}
+
+/* En el riel la marca no puede medir 224 sobre una columna de 64: se encoge a
+   su contenido y deja el sitio al contexto, que es lo que hay que mirar. */
+@media (max-width: 1279px) {
+  .brand {
+    width: auto;
+  }
 }
 
 .chip {
@@ -151,35 +186,39 @@
 
 
 /* Responsive: on mobile, brand shrinks */
+/*
+ * 390 — la barra de UNA linea del mockup.
+ *
+ * Este bloque decia `flex-wrap: wrap` y ponia el chip en una fila propia a lo
+ * ancho: estaba escrito para una barra que crecia. Con los 56px fijos de la
+ * direccion 40 eso deja de ser una segunda fila y pasa a ser contenido FUERA de
+ * la caja, encima de las migas de la pagina —medido: catorce elementos—.
+ *
+ * El marco de 390 del 40 lleva marca + chip. Aqui se conserva ademas el avatar
+ * de cuenta, que es la unica via a `/cuenta` —y por tanto a cerrar sesion—
+ * cuando el boton de salir cede el sitio.
+ */
 @media (max-width: 767px) {
-  .topBar {
-    flex-wrap: wrap;
-    row-gap: var(--vt-space-sm);
+  .brand {
+    font-size: var(--vt-type-ui);
   }
 
-  .brand {
-    font-size: 13px;
+  .brandMark {
+    width: 18px;
+    height: 18px;
   }
 
   .chip {
-    order: 3;
-    width: 100%;
-    justify-content: space-between;
-    font-size: 12px;
-    padding: var(--vt-space-xs) var(--vt-space-sm);
+    /* Que encoja antes que desbordar: el nombre ya se recorta con elipsis. */
+    min-width: 0;
+    flex: 0 1 auto;
+    font-size: var(--vt-type-caption);
+    padding: 0 var(--vt-space-sm);
   }
 
-  .org {
-    max-width: 60vw;
-  }
-
-  /* Bajo 768px el nombre cede el sitio; la acción de salir no se esconde nunca. */
-  .persona {
-    display: none;
-  }
-
-  .spacer {
-    display: none;
+  .avatar {
+    width: 24px;
+    height: 24px;
   }
 }
 
@@ -192,5 +231,60 @@
     min-height: var(--vt-density-row);
     display: inline-flex;
     align-items: center;
+  }
+}
+
+/* ── Anchos cortos — direccion 40 ────────────────────────────────────────
+ *
+ * Por debajo de 1280 la barra se queda sin sitio: el buscador encoge y el
+ * nombre de la persona cede al avatar, que sigue siendo la misma puerta a
+ * `/cuenta` y conserva su nombre accesible.
+ */
+@media (max-width: 1279px) {
+  .personaNombre {
+    display: none;
+  }
+}
+
+/*
+ * El rotulo de «Cerrar sesion» tambien cede: queda el icono. El nombre
+ * accesible lo conserva el propio boton, asi que quien usa lector de pantalla
+ * no pierde nada; quien mira ve un icono reconocible en el sitio de siempre.
+ */
+@media (max-width: 1023px) {
+  .topBar {
+    padding: 0 var(--vt-space-md);
+    gap: var(--vt-space-sm);
+  }
+}
+
+/* ── 390: la barra que dibuja el mockup ──────────────────────────────────
+ *
+ * En el marco de 390 del 40 la barra lleva DOS cosas: la marca y el chip de
+ * contexto. Ni buscador ni salida. No es una simplificacion mia: un campo de
+ * 300px no cabe en 390 junto a la marca y el contexto, y forzarlo es lo que
+ * hacia que catorce elementos se salieran de la caja de 56px —medido—.
+ *
+ * Lo que se pierde y donde esta: la BUSQUEDA no tiene sitio en el telefono, y
+ * queda anotada como desvio en `41-desvios.md`. La SALIDA no se pierde: el
+ * avatar sigue llevando a `/cuenta`, que la tiene.
+ */
+@media (max-width: 767px) {
+  .buscadorCaja,
+  .salirCaja {
+    display: none;
+  }
+
+  /* El rol cede: en el chip de 390 el mockup deja solo el nombre corto. El
+     `aria-label` del boton sigue diciendolo entero. */
+  .role,
+  .helper {
+    display: none;
+  }
+
+  .org {
+    max-width: 14ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

@@ -6,6 +6,7 @@
 
 import { AgreementsList } from '@/components/AgreementsList';
 import { PageHeader } from '@/components/PageHeader';
+import { SinContexto } from '@/components/SinContexto';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../capabilities/page.module.css';
@@ -28,15 +29,10 @@ export default function AgreementsPage() {
   const org = workingOrganization(session);
   if (!org) {
     return (
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Convenios</h1>
-          <p className={styles.subtitle}>
-            Elige un contexto con «Elegir contexto» para ver los convenios de tu
-            organización.
-          </p>
-        </div>
-      </div>
+      <SinContexto
+        titulo="Convenios"
+        descripcion="Un convenio pertenece a una organización. Elige el contexto en el que trabajas y verás los suyos, con sus fechas y su vigencia."
+      />
     );
   }
 

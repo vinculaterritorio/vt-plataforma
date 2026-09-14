@@ -13,6 +13,7 @@ import { InternshipsList } from '@/components/InternshipsList';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../capabilities/page.module.css';
+import { SinContexto } from '@/components/SinContexto';
 
 export default function InternshipsPage() {
   const { session, loading } = useSession();
@@ -32,15 +33,10 @@ export default function InternshipsPage() {
   const org = workingOrganization(session);
   if (!org) {
     return (
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Prácticas y tesis</h1>
-          <p className={styles.subtitle}>
-            Elige un contexto con «Elegir contexto»: qué se puede hacer con cada
-            oportunidad depende de quién la publicó.
-          </p>
-        </div>
-      </div>
+      <SinContexto
+        titulo="Prácticas y tesis"
+        descripcion="Las prácticas y tesis se publican desde una organización. Elige el contexto para ver las suyas y las que el ecosistema comparte."
+      />
     );
   }
 
