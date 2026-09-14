@@ -7,6 +7,7 @@
 import { ProjectsList } from '@/components/ProjectsList';
 import { EnlaceAccion } from '@/components/EnlaceAccion';
 import { PageHeader } from '@/components/PageHeader';
+import { SinContexto } from '@/components/SinContexto';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
@@ -29,15 +30,10 @@ export default function ProjectsPage() {
   const org = workingOrganization(session);
   if (!org) {
     return (
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Proyectos</h1>
-          <p className={styles.subtitle}>
-            Elige un contexto con «Elegir contexto» para ver los proyectos de tu
-            organización.
-          </p>
-        </div>
-      </div>
+      <SinContexto
+        titulo="Proyectos"
+        descripcion="Un proyecto pertenece a una organización. Elige el contexto en el que trabajas y verás los suyos, con su estado y su última actividad."
+      />
     );
   }
 

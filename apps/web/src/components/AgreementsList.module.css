@@ -120,3 +120,21 @@
 .nuevoAncho {
   grid-column: 1 / -1;
 }
+
+/*
+ * El motivo por el que «Registrar convenio» está apagado.
+ *
+ * Ocupa la fila entera porque `.nuevo` es una rejilla: sin `grid-column` caería
+ * en la celda siguiente al botón, y una explicación que aparece a la derecha del
+ * control que explica se lee como otro campo del formulario.
+ *
+ * Va en color secundario y no en el de peligro: no ha fallado nada todavía. Es
+ * lo que falta para poder continuar, no un error que alguien haya cometido.
+ */
+.motivo {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+  line-height: var(--vt-leading-normal);
+}

@@ -8,6 +8,7 @@ import { ChallengesList } from '@/components/ChallengesList';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
+import { SinContexto } from '@/components/SinContexto';
 
 export default function ChallengesPage() {
   const { session, loading } = useSession();
@@ -27,15 +28,10 @@ export default function ChallengesPage() {
   const org = workingOrganization(session);
   if (!org) {
     return (
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Desafíos</h1>
-          <p className={styles.subtitle}>
-            Elige un contexto con «Elegir contexto» para ver los desafíos de tu
-            organización.
-          </p>
-        </div>
-      </div>
+      <SinContexto
+        titulo="Desafíos"
+        descripcion="Los desafíos nacen de las necesidades de una organización. Elige el contexto y verás los suyos, en el estado en que estén."
+      />
     );
   }
 

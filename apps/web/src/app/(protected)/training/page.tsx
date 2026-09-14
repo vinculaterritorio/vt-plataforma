@@ -14,6 +14,7 @@ import { TrainingOffers } from '@/components/TrainingOffers';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../capabilities/page.module.css';
+import { SinContexto } from '@/components/SinContexto';
 
 export default function TrainingPage() {
   const { session, loading } = useSession();
@@ -33,15 +34,10 @@ export default function TrainingPage() {
   const org = workingOrganization(session);
   if (!org) {
     return (
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Formación continua</h1>
-          <p className={styles.subtitle}>
-            Elige un contexto con «Elegir contexto»: qué se puede agrupar y quién
-            se inscribe dependen de la organización.
-          </p>
-        </div>
-      </div>
+      <SinContexto
+        titulo="Formación continua"
+        descripcion="La formación se organiza por institución: qué brechas hay y qué oferta existe. Elige el contexto para ver la tuya."
+      />
     );
   }
 
