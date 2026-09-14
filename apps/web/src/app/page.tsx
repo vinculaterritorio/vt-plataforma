@@ -80,6 +80,12 @@ export default function LandingPage() {
           VinculaTerritorio
         </Link>
         <nav aria-label="Acceso">
+          {/* La dirección 40 pone «Cómo funciona» en la cabecera. El ancla ya
+              existía en la página y no había forma de llegar a ella sin
+              desplazarse: un índice de una sola entrada no es un índice. */}
+          <a href="#como-funciona" className={styles.enlace}>
+            Cómo funciona
+          </a>
           <Link href="/login" className={styles.accion}>
             Iniciar sesión
           </Link>
@@ -88,7 +94,8 @@ export default function LandingPage() {
 
       <main id="contenido" className={styles.principal}>
         <section className={styles.portada} aria-labelledby="titulo-portada">
-          <div className={styles.contenedor}>
+          <div className={`${styles.contenedor} ${styles.portadaGrid}`}>
+            <div>
             <p className={styles.antetitulo}>Vinculación entre universidad y territorio</p>
             <h1 id="titulo-portada" className={styles.titulo}>
               Las necesidades del territorio, convertidas en desafíos
@@ -105,6 +112,59 @@ export default function LandingPage() {
                 Ver cómo funciona
               </a>
             </div>
+            {/*
+              * Sube aquí desde el pie, y el sitio importa.
+              *
+              * En el pie, «piloto en curso en Ñuble» lo lee quien ya se
+              * desplazó hasta abajo. Junto al título lo lee todo el mundo, que
+              * es donde hace falta: sin esta línea, una portada encabezada por
+              * «las necesidades del territorio» se lee como un producto DE
+              * Ñuble, y el territorio es un contexto del producto, no su marca.
+              */}
+            <p className={styles.matiz}>
+              Plataforma multi-territorio. Piloto en curso: Ñuble.
+            </p>
+            </div>
+          {/*
+            * EL PANEL ILUSTRATIVO, Y DÓNDE PUSE LA RAYA.
+            *
+            * «Cero dato sintético» prohíbe que una PANTALLA DEL PRODUCTO pinte
+            * filas que no salieron del servidor. Esto no es una pantalla del
+            * producto: es la portada pública, el panel es `aria-hidden` —no
+            * existe para lector de pantalla ni para el teclado— y los nombres
+            * son deliberadamente imposibles de confundir con un inquilino real:
+            * «Universidad de ejemplo», «Territorio piloto». No hay cifras, no
+            * hay métricas y no se afirma nada que el producto no haga.
+            *
+            * Si el dueño prefiere que la portada no dibuje producto en absoluto,
+            * se borra este bloque y su CSS y la página sigue completa.
+            */}
+          <div className={styles.vistazo} aria-hidden="true">
+            <div className={styles.vistazoBarra}>
+              <span className={styles.vistazoOrg}>
+                <span className={styles.vistazoOrgNombre}>Universidad de ejemplo</span>
+                <span className={styles.vistazoOrgRol}>Gestor institucional · Territorio piloto</span>
+              </span>
+              <span className={styles.vistazoPagina}>Mi trabajo</span>
+            </div>
+            <div className={styles.vistazoFila}>
+              <span className={styles.vistazoTitulo}>Riego tecnificado en el secano interior</span>
+              <span className={styles.vistazoMeta}>
+                <span className={styles.vistazoEstado}>Borrador</span>
+                Privada · solo tu organización
+              </span>
+            </div>
+            <div className={styles.vistazoFila}>
+              <span className={styles.vistazoTitulo}>Capital humano para pyme forestal</span>
+              <span className={styles.vistazoMeta}>
+                <span className={styles.vistazoEstado}>Estructurada</span>
+                Lista para convertir en desafío
+              </span>
+            </div>
+            <p className={styles.vistazoNota}>
+              Guardar no publica. Entre organizaciones no se comparte nada por defecto.
+            </p>
+          </div>
           </div>
         </section>
 

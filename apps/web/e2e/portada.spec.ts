@@ -22,15 +22,26 @@ test.describe("Portada pública (/)", () => {
   test("el Tab recorre la pantalla en el orden en que se ve", async ({ page }) => {
     await page.goto("/");
     const orden: string[] = [];
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       await page.keyboard.press("Tab");
       orden.push(
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() ?? ""),
       );
     }
+    /*
+     * «Cómo funciona» entra en la cabecera con la dirección 40, y por eso hay
+     * seis paradas y no cinco. El orden importa y se afirma entero: el ancla
+     * `#como-funciona` ya existía en la página y no había manera de llegar a
+     * ella sin desplazarse, que para quien navega con teclado es no existir.
+     *
+     * Las dos «Iniciar sesión» seguidas son la de la cabecera y la del bloque
+     * principal, en ese orden. No se deduplican: son dos puertas reales al mismo
+     * sitio y quien tabula las encuentra las dos.
+     */
     expect(orden).toEqual([
       "Saltar al contenido",
       "VinculaTerritorio",
+      "Cómo funciona",
       "Iniciar sesión",
       "Iniciar sesión",
       "Ver cómo funciona",

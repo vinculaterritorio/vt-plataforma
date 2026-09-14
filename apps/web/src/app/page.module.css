@@ -143,9 +143,143 @@
   flex: 1;
 }
 
+/*
+ * La portada pasa a DOS columnas: el argumento a la izquierda y un vistazo del
+ * producto a la derecha (direccion 40). Debajo de 1024 se apila y el vistazo va
+ * despues, que es el orden correcto: primero se dice que es, luego se ensena.
+ *
+ * `align-items:start` y no `center`: la columna de texto crece con la traduccion
+ * y con el tamano de letra del sistema; centrar haria que el panel flotara.
+ */
 .portada {
   padding-block: var(--vt-space-4xl);
   border-bottom: 1px solid var(--vt-sem-border-subtle);
+}
+
+/*
+ * La rejilla va en el CONTENEDOR y no en la seccion: `.portada` sangra hasta el
+ * borde de la ventana y es `.contenedor` quien pone el ancho maximo y el aire
+ * lateral que comparten todas las secciones. Poner las columnas en la seccion
+ * las estiraria a 1440px mientras el resto de la pagina se queda en 72rem.
+ */
+.portadaGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--vt-space-3xl);
+  align-items: start;
+}
+
+/* Debajo de 1024 se apila y el vistazo queda debajo: primero se dice que es,
+   luego se ensena. El orden del marcado ya es ese, asi que no hace falta tocar
+   `order` —y no tocarlo es lo correcto: `order` desincroniza el recorrido de
+   teclado del orden visual—. */
+@media (max-width: 1023px) {
+  .portadaGrid {
+    grid-template-columns: 1fr;
+    gap: var(--vt-space-2xl);
+  }
+}
+
+/* La linea que impide leer la marca como un producto de una sola region. */
+.matiz {
+  margin: var(--vt-space-lg) 0 0;
+  color: var(--vt-sem-text-tertiary);
+  font-size: 0.875em;
+}
+
+/*
+ * EL VISTAZO. Es una ILUSTRACION: `aria-hidden` en el marcado, nada clicable,
+ * ningun `tabindex`. No se anima al entrar —CLAUDE.md prohibe animar la entrada
+ * de contenido de datos, y aunque esto no sean datos, parecerlo basta—.
+ */
+.vistazo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  padding: var(--vt-space-lg);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-lg);
+  background: var(--vt-sem-bg-surface);
+  /* Sin sombra: `portada.test.ts` prohibe `box-shadow` en toda la portada, y la
+     direccion 40 la usa aqui. Gana la prueba. El panel se separa del fondo por
+     el borde y por el contraste de superficie contra el lienzo hundido, que es
+     ademas lo que pide CLAUDE.md —el antipatron es la sombra difusa SIN borde—.
+     Relajar el guard para que quepa una sombra decorativa seria al reves. */
+}
+
+.vistazoBarra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vt-space-md);
+  padding-bottom: var(--vt-space-md);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.vistazoOrg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-hair);
+  min-width: 0;
+}
+
+.vistazoOrgNombre {
+  font-weight: 600;
+  font-size: 0.875em;
+  color: var(--vt-sem-text-primary);
+}
+
+.vistazoOrgRol {
+  font-size: 0.75em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.vistazoPagina {
+  flex: 0 0 auto;
+  font-size: 0.75em;
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+}
+
+.vistazoFila {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  padding: var(--vt-space-md);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-sunken);
+}
+
+.vistazoTitulo {
+  font-weight: 600;
+  font-size: 0.875em;
+  color: var(--vt-sem-text-primary);
+}
+
+.vistazoMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  font-size: 0.75em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+/* El estado lleva forma ademas de color: borde propio, no solo un tono. */
+.vistazoEstado {
+  padding: 0 var(--vt-space-sm);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-pill);
+  background: var(--vt-sem-bg-surface);
+  color: var(--vt-sem-text-secondary);
+  font-weight: 600;
+}
+
+.vistazoNota {
+  margin: var(--vt-space-xs) 0 0;
+  font-size: 0.75em;
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
 }
 
 .antetitulo {
