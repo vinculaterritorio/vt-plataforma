@@ -51,3 +51,9 @@ apps/web/.next-*/
 
 # Llega del remoto: secretos de desarrollo local fuera del control de versiones.
 .env.local
+
+# Cookies de sesión acuñadas a mano para sondear el producto con el navegador.
+# Son credenciales vivas: un `.sid_*` en el índice es una sesión de otra persona
+# publicada en el repositorio. Se ignoran por forma, no por nombre concreto,
+# porque cada sondeo inventa el suyo.
+.sid_*

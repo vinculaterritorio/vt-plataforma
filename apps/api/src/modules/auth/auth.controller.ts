@@ -15,7 +15,7 @@ import { Controller, Get, Post, Req, Res, Query, HttpException, HttpStatus, Inje
 import { Request, Response } from "express";
 import { randomUUID } from "crypto";
 import { OAuthService, SessionService, DecodedIdToken, readSessionCookie } from "@vt/auth";
-import { oidcIsLocalMock } from "./oidc.config";
+import { baseDeLaAplicacion, oidcIsLocalMock } from "./oidc.config";
 import { isJitProvisioningEnabled, resolveIdentity, resolveOrProvisionIdentity } from "../../db/identity.repository";
 import { findActiveMembership, toContextOption } from "../../db/membership.repository";
 import {
@@ -346,7 +346,7 @@ export class AuthController {
         path: "/api/v1/auth",
       });
 
-      const appBase = process.env.APP_BASE_URL || "http://localhost:3000";
+      const appBase = baseDeLaAplicacion();
       /*
        * El destino por defecto es `/mi-trabajo`, no `/`.
        *
@@ -410,7 +410,7 @@ export class AuthController {
       path: "/", httpOnly: true, sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
     });
-    return `${process.env.APP_BASE_URL || "http://localhost:3000"}/login?message=logged_out`;
+    return `${baseDeLaAplicacion()}/login?message=logged_out`;
   }
 
   @Get("logout")

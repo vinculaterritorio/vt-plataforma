@@ -60,6 +60,17 @@ const PANTALLAS: Pantalla[] = [
   { ruta: "/admin/ai-usage", persona: "maria", tope: 0 },
   { ruta: "/memberships", persona: "maria", tope: 0 },
   { ruta: "/units", persona: "maria", tope: 0 },
+  /*
+   * Las dos que entran el 14-09-2026. El tope 0 está MEDIDO, no supuesto: axe
+   * con las etiquetas AA sobre las dos páginas armadas, a 1440 y con sus datos
+   * cargados, devolvió cero infracciones antes de escribir esta línea.
+   *
+   * `/admin/seguridad` va con Carla y no con María porque sólo Carla administra
+   * la plataforma: con cualquier otra persona se mediría el mensaje de «esta
+   * pantalla es de quien administra», que es otra pantalla y siempre pasaría.
+   */
+  { ruta: "/cuenta", persona: "maria", tope: 0 },
+  { ruta: "/admin/seguridad", persona: "carla", tope: 0 },
 ];
 
 /**

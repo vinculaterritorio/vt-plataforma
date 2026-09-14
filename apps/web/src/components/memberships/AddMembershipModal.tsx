@@ -10,6 +10,7 @@ import { ListaCortada } from '../ListaCortada';
 import { Dialog, Input, Select, Button } from '@vt/ui';
 import { createMembership, searchPersons, TOPE_DE_PERSONAS, type PersonOption } from '@/services/memberships';
 import styles from './AddMembershipModal.module.css';
+import { ROLE_LABELS } from '@/services/roles';
 
 interface AddMembershipModalProps {
   open: boolean;
@@ -18,11 +19,21 @@ interface AddMembershipModalProps {
   onError: (error: string) => void;
 }
 
-const ROLES = [
-  { value: 'gestor_institucional', label: 'Gestor Institucional' },
-  { value: 'gestor_regional', label: 'Gestor Regional' },
-  { value: 'representante_empresarial', label: 'Representante Empresarial' },
-];
+/*
+ * Las opciones salen del ÚNICO mapa de roles, no de una lista propia.
+ *
+ * Aquí había una copia con las etiquetas en Title Case —«Gestor Institucional»—
+ * mientras `services/roles.ts`, que se declara a sí mismo «único mapa permitido
+ * (T-02)», las tiene en mayúscula inicial como `data/roles.md`. Ya habían
+ * divergido: el mismo rol se leía distinto según la pantalla, y esta es
+ * precisamente la que CREA la membresía.
+ *
+ * La autoridad de qué roles existen no es ninguna de las dos listas: es el CHECK
+ * de `membership.role` en la migración 0001, que admite exactamente esos tres
+ * identificadores. El cliente sólo traduce id → etiqueta para enseñarlos; el
+ * valor que viaja es siempre el `snake_case`.
+ */
+const ROLES = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
 
 export function AddMembershipModal({
   open,

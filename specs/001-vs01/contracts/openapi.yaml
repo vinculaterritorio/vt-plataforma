@@ -438,6 +438,58 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Persona habilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
+  /admin/security:
+    get:
+      tags: [admin]
+      summary: "Postura de seguridad del despliegue (platform.admin). NUNCA afirma que el segundo factor esté activo: dice lo que el servidor puede respaldar y lo que no puede saber"
+      description: >-
+        No emite credenciales. Del proveedor sólo sale el HOST del emisor y, cuando falta configuración,
+        los NOMBRES de las variables ausentes: nunca su valor, nunca el clientId, nunca el secreto,
+        nunca la URL completa del redirect. `abiertasAhora` es un conteo de sesiones vivas, no un listado:
+        no identifica a nadie ni a ninguna organización.
+      responses:
+        "200":
+          description: Postura de seguridad
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [proveedorDeIdentidad, segundoFactor, sesion, accesoDeDesarrollo]
+                properties:
+                  proveedorDeIdentidad:
+                    type: object
+                    required: [modo, emisor, conexion, altaAutomatica, faltan]
+                    properties:
+                      modo: {type: string, enum: [mock, oidc, sin_configurar]}
+                      emisor: {type: string, description: "Sólo el host, p.ej. accounts.google.com. Vacío si sin_configurar"}
+                      conexion: {type: string}
+                      altaAutomatica: {type: boolean}
+                      faltan: {type: array, items: {type: string}, description: "Nombres de variables ausentes. Nunca sus valores"}
+                  segundoFactor:
+                    type: object
+                    required: [estado, titular, detalle, queHaceFalta]
+                    properties:
+                      estado: {type: string, enum: [no_aplicable, no_gestionable, no_verificable], description: "No existe un estado «activo»: la plataforma no consulta la API de gestión del proveedor"}
+                      titular: {type: string}
+                      detalle: {type: string}
+                      queHaceFalta: {type: string}
+                  sesion:
+                    type: object
+                    required: [inactividadSegundos, absolutaSegundos, cookieHttpOnly, cookieSameSite, cookieSecure, abiertasAhora]
+                    properties:
+                      inactividadSegundos: {type: integer}
+                      absolutaSegundos: {type: integer}
+                      cookieHttpOnly: {type: boolean, enum: [true]}
+                      cookieSameSite: {type: string, enum: [Lax]}
+                      cookieSecure: {type: boolean}
+                      abiertasAhora: {type: integer, description: "Conteo de sesiones no revocadas y dentro de sus dos vencimientos"}
+                  accesoDeDesarrollo:
+                    type: object
+                    required: [habilitado, variable]
+                    properties:
+                      habilitado: {type: boolean}
+                      variable: {type: string, enum: [AUTH_DEV_LOGIN]}
+        "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /indicators/snapshot:
     get:
       tags: [indicators]

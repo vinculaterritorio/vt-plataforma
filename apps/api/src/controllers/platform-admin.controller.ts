@@ -30,6 +30,7 @@ import { resolveIdentity } from "../db/identity.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
 import {
   claimPlatformAdmin,
+  contarSesionesAbiertas,
   countPlatformAdmins,
   createOrganization,
   updateOrganization,
@@ -42,6 +43,9 @@ import {
   setPersonDeactivated,
 } from "../db/platform-admin.repository";
 import { calculatePlatformMetrics, listOrganizationsAdmin, auditMemberships } from "../modules/admin/admin.service";
+import { loadOidcConfig, OidcConfigError, type OidcConfig } from "../auth/oidc.config";
+import { oidcIsLocalMock } from "../modules/auth/oidc.config";
+import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
 
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
@@ -56,6 +60,92 @@ const cid = (req: Request): string =>
 // lo toma del middleware; un controlador que vuelva a parsear la cabecera
 // `cookie` por su cuenta es una segunda puerta a la sesion, y la sesion tiene
 // una sola.
+/**
+ * ─── POSTURA DE SEGURIDAD ──────────────────────────────────────────────────
+ *
+ * `GET /admin/security` responde lo que el servidor PUEDE respaldar sobre cómo
+ * se entra a este despliegue, y dice en voz alta lo que NO puede saber. Existe
+ * porque la alternativa —una pantalla que afirme «MFA activo» porque alguien lo
+ * escribió en una plantilla— es peor que no tener pantalla: convierte una
+ * suposición en un hecho para quien la lee.
+ *
+ * El segundo factor NUNCA se afirma desde aquí. Esta plataforma no consulta la
+ * API de gestión de ningún proveedor de identidad, así que sobre el segundo
+ * factor sólo caben tres respuestas honestas —no aplica, no lo gestiono, no lo
+ * puedo verificar— y son las que da `decidirSegundoFactor`.
+ */
+
+/** De qué depende el resto de la respuesta. */
+export type ModoDeIdentidad = "mock" | "oidc" | "sin_configurar";
+
+export interface BloqueDeSegundoFactor {
+  estado: "no_aplicable" | "no_gestionable" | "no_verificable";
+  titular: string;
+  detalle: string;
+  queHaceFalta: string;
+}
+
+/**
+ * Función PURA: del modo y del emisor sale el bloque, sin tocar entorno ni base.
+ * Se exporta para poder probar las cuatro ramas sin montar la aplicación ni
+ * reescribir `process.env` a mitad de una suite.
+ *
+ * Los cuatro textos son la entrega, no un adorno. Están redactados para que
+ * quien los lea sepa a quién preguntar; no se resumen ni se «mejoran» sin que
+ * alguien decida qué se está afirmando de más.
+ */
+export function decidirSegundoFactor(
+  modo: ModoDeIdentidad,
+  emisor: string,
+): BloqueDeSegundoFactor {
+  if (modo === "sin_configurar") {
+    return {
+      estado: "no_aplicable",
+      titular: "Sin proveedor de identidad configurado",
+      detalle:
+        "Faltan variables de configuración del proveedor, así que hoy nadie puede entrar por esa puerta. Mientras no las haya, la pregunta por el segundo factor no tiene respuesta que dar.",
+      queHaceFalta:
+        "Configurar las variables que faltan. Sus nombres están arriba; sus valores no se muestran aquí ni se piden por esta pantalla.",
+    };
+  }
+  if (modo === "mock") {
+    return {
+      estado: "no_aplicable",
+      titular: "Sin segundo factor: proveedor de pruebas",
+      detalle:
+        "Este entorno autentica contra un proveedor local de pruebas, no contra el proveedor de identidad real. No hay segundo factor, y no debe haberlo: este modo no existe en producción.",
+      queHaceFalta:
+        "Nada aquí. En producción el emisor es el proveedor de identidad real y este bloque cambia solo.",
+    };
+  }
+  if (emisor === "accounts.google.com") {
+    return {
+      estado: "no_gestionable",
+      titular: "Lo impone la cuenta de Google, no esta plataforma",
+      detalle:
+        "El emisor configurado es Google directo. El segundo factor lo decide cada persona en su cuenta de Google: VinculaTerritorio no puede exigirlo, no puede desactivarlo y no puede comprobar si lo tiene. Esta pantalla no te va a decir que está activo, porque no lo sabe.",
+      queHaceFalta:
+        "Exigir segundo factor a las cuentas privilegiadas (VT-SEC-IAM-003) requiere el tenant del proveedor de identidad, con Google como conexión social (ADR-069). Ese tenant es el bloqueo A6 y es una decisión humana pendiente; no se resuelve desde aquí.",
+    };
+  }
+  return {
+    estado: "no_verificable",
+    titular: "Se configura en el proveedor; aquí no se puede afirmar",
+    detalle:
+      "El segundo factor se activa en el panel del proveedor de identidad. Esta plataforma no consulta su API de gestión, así que no puede afirmar ni negar que esté activo. No te fíes de esta pantalla para esa respuesta: compruébalo en el proveedor.",
+    queHaceFalta:
+      "Comprobarlo en el panel del proveedor, en la política de acceso del tenant. Si quieres que esta pantalla lo afirme, hace falta darle lectura a la API de gestión del proveedor, y eso es una decisión de alcance, no un ajuste.",
+  };
+}
+
+/** Sólo el host: ni esquema, ni ruta, ni barra final. */
+function soloHost(dominio: string): string {
+  return dominio
+    .trim()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "");
+}
+
 @Controller("admin")
 export class PlatformAdminController {
   constructor(@Inject(SessionService) private readonly sessionService: SessionService) {}
@@ -124,6 +214,93 @@ export class PlatformAdminController {
         kind: o.kind,
       }));
     });
+  }
+
+  /**
+   * Postura de seguridad del despliegue — lo que la pantalla `/admin/seguridad`
+   * no tiene que inventarse.
+   *
+   * LO QUE NO SALE DE AQUÍ, Y NO ES NEGOCIABLE: ni `AUTH0_CLIENT_ID`, ni
+   * `AUTH0_CLIENT_SECRET`, ni la URL completa del redirect, ni el valor de
+   * ninguna otra variable de entorno, ni un correo, ni ningún otro dato
+   * personal. Sólo el HOST del emisor y NOMBRES de variables.
+   *
+   * Esto está escrito aquí porque éste es el punto exacto donde, dentro de seis
+   * meses, alguien va a proponer añadir «el clientId, que total es público».
+   * No. Público no significa que esta ruta tenga que repartirlo: el clientId
+   * identifica la aplicación registrada en el proveedor y, junto con el redirect
+   * completo, es media receta para montar una pantalla de consentimiento que
+   * parezca la nuestra. Una pantalla de administración que enumera credenciales
+   * es una pantalla que hay que proteger dos veces. Si alguna vez hace falta
+   * mostrarlo, se decide y se escribe por qué; no se cuela en un campo más.
+   *
+   * `emisor` es HOST y no URL por lo mismo: basta para saber contra qué se
+   * autentica y no arrastra ni ruta ni parámetros.
+   */
+  @Get("security")
+  @RequirePolicy("platform.admin")
+  async security() {
+    let config: OidcConfig | null = null;
+    let faltan: string[] = [];
+    try {
+      config = loadOidcConfig();
+    } catch (err) {
+      // Sólo se traduce la falta de configuración. Cualquier otro error se
+      // propaga: una pantalla de seguridad que se traga excepciones es una
+      // pantalla que informa en verde mientras el defecto pasa.
+      if (!(err instanceof OidcConfigError)) throw err;
+      faltan = err.missing;
+    }
+
+    const modo: ModoDeIdentidad =
+      config === null ? "sin_configurar" : oidcIsLocalMock() ? "mock" : "oidc";
+    const emisor = config === null ? "" : soloHost(config.domain);
+
+    // Los TTL de sesión y `cookieSecure` NO dependen de las variables que faltan,
+    // pero `loadOidcConfig` aborta antes de leerlos. Se vuelve a llamar con
+    // marcadores en las ausentes para leer SÓLO esos tres campos: así los valores
+    // por defecto siguen viviendo en un único sitio en vez de copiarse aquí,
+    // donde se desincronizarían en silencio. Ninguno de los marcadores sale en la
+    // respuesta —los campos que los usarían están más arriba y valen "" o false—.
+    const sesion =
+      config ??
+      loadOidcConfig({
+        ...process.env,
+        AUTH0_DOMAIN: "sin-configurar.invalid",
+        AUTH0_CLIENT_ID: "sin-configurar",
+        AUTH0_CLIENT_SECRET: "sin-configurar",
+        APP_BASE_URL: "https://sin-configurar.invalid",
+      });
+
+    return {
+      proveedorDeIdentidad: {
+        modo,
+        emisor,
+        conexion: config === null ? "" : config.googleConnection,
+        altaAutomatica: config === null ? false : config.allowJitProvisioning,
+        faltan,
+      },
+      segundoFactor: decidirSegundoFactor(modo, emisor),
+      sesion: {
+        inactividadSegundos: sesion.sessionIdleTtlSeconds,
+        absolutaSegundos: sesion.sessionAbsoluteTtlSeconds,
+        // Literales porque `cookies.ts` los pone SIEMPRE, sin condición: la
+        // cookie se construye con "HttpOnly" y "SameSite=Lax" fijos y no hay
+        // rama que los quite. Leerlos de una variable sugeriría que se pueden
+        // apagar desde fuera, y no se puede.
+        cookieHttpOnly: true as const,
+        cookieSameSite: "Lax" as const,
+        cookieSecure: sesion.cookieSecure,
+        abiertasAhora: await contarSesionesAbiertas(),
+      },
+      accesoDeDesarrollo: {
+        // El MISMO predicado que abre la puerta, importado de donde vive. Dos
+        // copias de una condición de seguridad se desincronizan, y este campo
+        // existe justamente para que se vea si esa puerta está abierta.
+        habilitado: entradaDeDesarrolloHabilitada(),
+        variable: "AUTH_DEV_LOGIN" as const,
+      },
+    };
   }
 
   /**

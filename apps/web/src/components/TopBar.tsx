@@ -11,6 +11,7 @@ import { Button } from '@vt/ui';
 import styles from './TopBar.module.css';
 import { useSession } from '@/contexts/SessionContext';
 import { logout } from '@/services/session';
+import { getRoleLabel } from '@/services/roles';
 import { BuscadorGlobal } from './BuscadorGlobal';
 
 interface TopBarProps {
@@ -63,7 +64,21 @@ export function TopBar({ onContextClick }: TopBarProps) {
   // Sesión autenticada sin contexto elegido todavía: el chip invita a elegirlo
   // en vez de mostrar una organización que nadie activó.
   const etiquetaOrg = ctx ? ctx.organizationName : 'Elegir contexto';
-  const etiquetaRol = ctx ? ctx.role : '';
+  /*
+   * La ETIQUETA del catálogo, no el identificador.
+   *
+   * Hasta el 14-09-2026 esto era `ctx.role` a pelo, así que el chip que está en
+   * todas las pantallas del producto —y su `aria-label`, o sea también lo que
+   * oye quien usa lector de pantalla— decía «representante_empresarial». Un
+   * identificador snake_case es lo que se persiste y lo que se manda al
+   * servidor; en pantalla es una fuga de la base de datos, y `data/roles.md`
+   * §4.4 punto 3 lo prohíbe expresamente.
+   *
+   * `getRoleLabel` es el único mapa permitido (T-02) y, si el id no está en el
+   * catálogo, devuelve el id crudo en vez de inventarse una etiqueta: peor es
+   * enseñar un nombre bonito para un rol que nadie definió.
+   */
+  const etiquetaRol = ctx ? getRoleLabel(ctx.role) : '';
 
   const abrirContexto = () => {
     if (onContextClick) {
@@ -84,7 +99,7 @@ export function TopBar({ onContextClick }: TopBarProps) {
         data-empty={sinContexto ? 'true' : 'false'}
         aria-label={
           ctx
-            ? `Contexto activo: ${ctx.organizationName}, ${ctx.role}. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos.`
+            ? `Contexto activo: ${ctx.organizationName}, ${etiquetaRol}. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos.`
             : 'Todavía no has elegido un contexto de trabajo. Elige uno para continuar.'
         }
       >

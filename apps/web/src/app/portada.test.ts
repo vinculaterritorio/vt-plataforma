@@ -11,6 +11,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { ROLE_LABELS } from "@/services/roles";
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 
@@ -64,5 +65,50 @@ describe("portada: tokens y estilos", () => {
   it("sin estilos en línea en la pantalla", () => {
     expect(tsx).not.toMatch(/style=\{\{/);
     expect(tsx).not.toMatch(/<style/);
+  });
+});
+
+/**
+ * Los roles que nombra la portada son los MISMOS que verá quien entre.
+ *
+ * La portada decía «Gestión institucional» donde el producto dice «Gestor
+ * institucional». No es un matiz de estilo: quien lee la portada, entra y ve
+ * otra palabra en su chip de contexto tiene que decidir si es lo mismo.
+ *
+ * Se compara contra `ROLE_LABELS`, que es el único mapa de etiquetas
+ * (`services/roles.ts`, T-02), y contra los tres identificadores que admite el
+ * CHECK de `membership.role` (migración 0001), que es la autoridad de qué roles
+ * EXISTEN. Si mañana alguien añade un rol al DDL, esta prueba no lo detecta
+ * —no lee la base— pero sí detecta que la portada invente uno o cambie el
+ * nombre de los que hay, que es lo que pasó.
+ */
+
+describe('la portada no inventa ni renombra roles', () => {
+  /*
+   * Sin comentarios: la primera versión de esta prueba se puso roja por su
+   * propio archivo. El comentario de `page.tsx` CITA el nombre viejo para
+   * explicar qué se corrigió, y leer el fuente en crudo lo contaba como si el
+   * rol siguiera ahí. Lo que importa es lo que se renderiza, no lo que se narra.
+   */
+  const fuente = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), 'page.tsx'),
+    'utf8',
+  )
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+
+  it('nombra exactamente los tres roles del catálogo, con su etiqueta', () => {
+    const etiquetas = Object.values(ROLE_LABELS);
+    expect(etiquetas).toHaveLength(3);
+    for (const etiqueta of etiquetas) {
+      expect(fuente, `la portada no nombra «${etiqueta}»`).toContain(etiqueta);
+    }
+  });
+
+  it('no cuela un rol que no está en el catálogo', () => {
+    // Los dos renombres que hubo que corregir. Si vuelven, esto se pone rojo.
+    for (const inventado of ['Gestión institucional', 'Gestión regional']) {
+      expect(fuente, `«${inventado}» no es un rol del catálogo`).not.toContain(inventado);
+    }
   });
 });
