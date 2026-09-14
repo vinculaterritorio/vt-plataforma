@@ -59,7 +59,7 @@ Guía completa: `docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md` (`DOCKER_SETUP.md` n
 | **S-004** | ✅ Completado | Needs List con filtros (status, search), mock data (4 needs) |
 | **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
 | **E2E Tests** | ✅ Completado | OAuth, contexto, necesidades, componentes (Playwright) |
-| **Tokens** | ✅ Verificado | 52/52 contraste AA, tokens.css centralizado |
+| **Tokens** | ✅ Verificado | 56/56 contraste AA (medido 14-09-2026; decía 52/52 y el script ya comprobaba 56 pares), tokens.css centralizado. Sin escala tipográfica: #102 |
 | **S-005** | ⏳ Pendiente | Pantalla necesidad con IA (usa Tanda 1) |
 | **Tanda 2** | ⏳ Pendiente | Combobox, Alert, Toast, Card, Skeleton, Empty State |
 | **CODE-03** | ⏳ Pendiente | 14 endpoints HTTP, policy guards, vitest |
@@ -111,7 +111,7 @@ migración **y luego** `--sellar`; al revés, sella el contenido viejo.
 - El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md`. En **Cursor**, Claude Design entra por `.cursor/mcp.json` + skill `claude-design-vt` + comando `/design` (ver `gobernanza/MCP_SETUP.md`). En Claude Code, DesignSync. Los HTML de C1 no son freeze visual; pantallas hi-fi: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.
 - **Stack tecnológico rector:** `STACK_TECNOLOGICO_SAAS.docx` v1.3 — TypeScript; NestJS 10+; MER = DDL. **Deploy ahora: Vercel, no GCP** (P-25). Anexo §12 no se deroga. No FastAPI, Redis, S3, JWT-en-cliente. No afirmar tests HTTP ni Drizzle como si existieran (L-046/L-047).
 - **Backend (vt-api):** **NestJS 10+** (ADR-068, L-033). Middleware RequestContext inyecta tenant desde cookie; Guard evalúa policies (need.create/view); RLS obligatorio (`withTenantContext` en servicios). Sesión BFF Auth0 es CODE-05; CODE-03 usa mock HttpOnly.
-- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm --dir apps/api test` (7/7) · `pnpm run boundaries` · `pnpm run check:contrast` (52/52 AA) · `swagger-cli validate` del OpenAPI. Se ejecutan, no se declaran.
+- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm --dir apps/api test` (7/7) · `pnpm run boundaries` · `pnpm -w run check:contrast` (56/56 AA) · `swagger-cli validate` del OpenAPI. Se ejecutan, no se declaran.
 
 ## Sistema visual
 

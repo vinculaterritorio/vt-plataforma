@@ -57,3 +57,7 @@ apps/web/.next-*/
 # publicada en el repositorio. Se ignoran por forma, no por nombre concreto,
 # porque cada sondeo inventa el suyo.
 .sid_*
+
+# Caché local de permisos de Claude Code: es de esta máquina, no del proyecto.
+# `.claude/agents/` y `.claude/skills/` sí se versionan; esto no.
+.claude/settings.json
