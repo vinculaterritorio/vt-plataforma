@@ -18,6 +18,19 @@ import { buscar } from "@/services/busqueda";
 const empujar = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: empujar }) }));
 vi.mock("@/services/busqueda", () => ({ buscar: vi.fn() }));
+/*
+ * La sesión se simula porque el rótulo del campo lleva el nombre del inquilino
+ * activo, y ese nombre sale de `GET /session`. Se fija aquí para que la prueba
+ * del rótulo tenga un valor concreto que afirmar en vez de comprobar que hay
+ * «algo».
+ */
+const ORGANIZACION = "Universidad Adventista de Chile";
+vi.mock("@/contexts/SessionContext", () => ({
+  useSession: () => ({
+    session: { activeContext: { organizationName: ORGANIZACION } },
+    loading: false,
+  }),
+}));
 
 const pedir = vi.mocked(buscar);
 
@@ -185,6 +198,25 @@ describe("el buscador de la barra", () => {
     // Ni excepción sin capturar ni lista con basura: cero resultados y a seguir.
     await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
     expect(screen.getByRole("combobox")).toBeTruthy();
+  });
+
+  it("el rótulo dice en QUÉ organización busca, y no promete «todo»", () => {
+    /*
+     * Decía «Buscar en todo». `GET /search` corre bajo `withTenantContext` y la
+     * RLS no deja salir de la organización activa, así que «todo» prometía un
+     * alcance que el servidor niega: quien no encontrara algo de otra
+     * institución concluiría que no existe, en vez de que no lo puede ver.
+     *
+     * Se comprueba por el NOMBRE ACCESIBLE del campo, que es lo que oye quien
+     * usa lector de pantalla y lo que ve quien mira la etiqueta —son el mismo
+     * texto, porque CLAUDE.md no admite que el marcador de posición haga de
+     * etiqueta—.
+     */
+    render(<BuscadorGlobal />);
+    expect(
+      screen.getByRole("combobox", { name: `Buscar en ${ORGANIZACION}` }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Buscar en todo")).toBeNull();
   });
 
   it("una respuesta que llega tarde no pisa a la que se pidió después", async () => {

@@ -25,6 +25,77 @@
 }
 
 /*
+ * LA ACCION PRIMARIA — direccion 40.
+ *
+ * Es lo unico del nav que NO es un destino neutro, y tiene que verse. Se dibuja
+ * con la familia interactiva rellena, igual que un Button primario, pero sigue
+ * siendo un <a>: lleva a `/needs/new`, asi que se puede abrir en otra pestana y
+ * marcar como favorita. Un <button> que navega perderia las dos cosas.
+ *
+ * No usa el Button de `@vt/ui` porque ese componente es un <button> por
+ * contrato y no acepta `href`; duplicar aqui SOLO los tokens del relleno es
+ * menos deuda que darle al boton del sistema un modo enlace que nadie mas pide.
+ */
+.accionPrimaria {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  min-height: var(--vt-density-control);
+  padding: 0 var(--vt-space-md);
+  border: var(--vt-border-hair) solid var(--vt-sem-int-rest);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-int-on-fill);
+  font-family: var(--vt-font-ui);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    border-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.accionPrimaria:hover {
+  background: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-int-hover);
+}
+
+.accionPrimaria:active {
+  background: var(--vt-sem-int-active);
+  border-color: var(--vt-sem-int-active);
+}
+
+.accionPrimaria:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/*
+ * LA TARJETA DEL PIE — direccion 40.
+ *
+ * Recuerda de que organizacion son los datos que se estan viendo. Va al final y
+ * en `margin-top:auto` para que quede pegada abajo aunque el nav tenga pocos
+ * destinos: es una nota de estado, no un destino mas de la lista.
+ *
+ * Fondo hundido y no superficie: tiene que leerse como parte del marco y no
+ * como una tarjeta accionable. Nada dentro es clicable.
+ */
+.contextoAlPie {
+  margin: auto 0 0;
+  padding: var(--vt-space-md);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-sunken);
+  color: var(--vt-sem-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.contextoAlPie strong {
+  color: var(--vt-sem-text-primary);
+  font-weight: 600;
+}
+
+/*
  * Un grupo es una unidad de barrido: sus entradas se pegan entre si y respiran
  * frente al siguiente grupo. El aire lo pone el `gap` de `.nav`, no un margen
  * suelto por entrada, para que anadir un grupo no obligue a tocar espaciados.

@@ -105,6 +105,7 @@ import {
   LayoutDashboard,
   Library,
   Network,
+  Plus,
   Settings,
   ShieldCheck,
   Target,
@@ -116,7 +117,7 @@ import {
 import { useSession } from '@/contexts/SessionContext';
 // Reintroducido a mano: el auto-merge se comio este import junto con la entrada de
 // Membresias. Medido sobre el arbol mezclado: 16 href y CERO /memberships.
-import { canSeeMembershipsNav } from '@/services/roles';
+import { canRegisterNeed, canSeeMembershipsNav } from '@/services/roles';
 import styles from './SideNav.module.css';
 
 interface Entrada {
@@ -145,6 +146,12 @@ export function SideNav({
   const { session } = useSession();
   const role = session?.activeContext?.role;
   const platformAdmin = Boolean(session?.platformAdmin);
+  /* El nombre que se enseña al pie: el del contexto activo, o el de la
+     organización en la que se está actuando si hay un act-as en curso. */
+  const nombreDelContexto =
+    session?.actingOrganization?.organizationName ??
+    session?.activeContext?.organizationName ??
+    null;
   // «¿Le enseño la entrada?», que NO es «¿puede gestionar?». El porqué, y el
   // caso en que las dos respuestas difieren, están en `canSeeMembershipsNav`.
   const showMemberships = canSeeMembershipsNav(role, platformAdmin);
@@ -400,8 +407,30 @@ export function SideNav({
     );
   }
 
+  /*
+   * LA ACCIÓN PRIMARIA, Y POR QUÉ VA GATEADA.
+   *
+   * La dirección 40 abre el nav con «Registrar necesidad» como botón primario y
+   * lo describe «siempre visible». Aquí va condicionado a `canRegisterNeed`, y
+   * la diferencia no es cosmética: quien registra necesidades es la industria
+   * (`representante_empresarial`); una gestora institucional que pulsara ese
+   * botón llegaría a `/needs/new` para que el API le contestara
+   * `VT_AUTH_FORBIDDEN`. Un llamado a la acción que termina en un 403 es
+   * exactamente la pantalla que promete lo que el servidor niega.
+   *
+   * El diseño se escribió mirando a la persona de VS-01, que sí puede. Con tres
+   * roles en producción, «siempre» deja de significar lo mismo.
+   */
+  const puedeRegistrar = canRegisterNeed(role);
+
   return (
     <nav className={styles.nav} aria-label="Principal">
+      {puedeRegistrar && (
+        <Link href="/needs/new" className={styles.accionPrimaria}>
+          <Plus className={styles.icon} aria-hidden="true" focusable="false" />
+          Registrar necesidad
+        </Link>
+      )}
       {visibles.map((grupo, i) => (
         <div
           key={grupo.titulo ?? '__inicio'}
@@ -420,6 +449,30 @@ export function SideNav({
           {grupo.entradas.map(enlace)}
         </div>
       ))}
+      {/*
+        * LA TARJETA DEL PIE — de la dirección 40, y sostiene una regla de producto.
+        *
+        * «Cambiar de contexto recalcula permisos ya autorizados; no otorga
+        * nuevos» está en CLAUDE.md y hasta ahora sólo se decía en el
+        * `aria-label` del chip de la barra: quien mira la pantalla no lo leía en
+        * ninguna parte. Con dos y tres membresías por persona, saber de QUÉ
+        * organización son los datos que tienes delante no es un adorno.
+        *
+        * No se pinta sin contexto: sin él no hay organización que nombrar, y
+        * rellenarlo con un genérico sería decir algo que no se sabe.
+        */}
+      {nombreDelContexto && (
+        <p className={styles.contextoAlPie}>
+          {/*
+            * La raya y no un punto: «Agrícola Las Vegas Ltda.» ya termina en
+            * punto, y la primera versión de esta frase pintaba «Ltda..». Recortar
+            * el punto final del nombre no es opción —es la razón social— así que
+            * lo que cambia es la puntuación de la frase, que sí es nuestra.
+            */}
+          Estás viendo datos de <strong>{nombreDelContexto}</strong> — cambiar de
+          contexto recalcula tus permisos; no te da ninguno nuevo.
+        </p>
+      )}
     </nav>
   );
 }
