@@ -2,13 +2,13 @@
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-14",
   "modulo_en_curso": null,
-  "fase_actual": "L-123: acta de madurez visual de la direccion 40 — veredicto PARCIAL. Evaluacion de solo lectura sobre diseno/40-escala-y-tema @ e13b56f.",
+  "fase_actual": "L-124: acta de madurez visual de la direccion 40 — veredicto PARCIAL. Evaluacion de solo lectura sobre diseno/40-escala-y-tema @ e13b56f.",
   "estado_fase": "Concilio de cuatro (ui-ux, frontend, bi, backend), los cuatro con CONTRA. Fundaciones solidas (espaciado por nombre 451/14, cero --vt-p-* fuera de tokens, contraste 57/57); superficie con parches (6 de 15 componentes de @vt/ui con CERO consumidores; --vt-type-* con 3 consumidores, los tres en button.module.css). DoD: puntos 2 y 4 NO se cumplen (densidad 43% con dos mecanismos rivales; responsive 9,5% con seis breakpoints rivales). El riel de 64px a 1024 no existe y deja 275px de nav inalcanzables con raton. Nada de UI nueva integrado.",
   "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "L-123 (acta de madurez visual 40)",
+    "id": "L-124 (acta de madurez visual 40)",
     "veredicto": "PARCIAL",
-    "acta": "gobernanza/LEDGER.md L-123"
+    "acta": "gobernanza/LEDGER.md L-124"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
