@@ -13,7 +13,7 @@
  * una gestora institucional una pantalla que va a rechazarla.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { NeedsList } from "./NeedsList";
 import { listNeeds } from "@/services/needs";
 
@@ -185,5 +185,82 @@ describe("NeedsList — la tabla dice qué lista es", () => {
     render(<NeedsList />);
     await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
     expect(screen.queryByRole("heading")).toBeNull();
+  });
+});
+
+describe("NeedsList — la dirección 40: territorio y filtro de estado", () => {
+  it("pinta el territorio, que ya viajaba en el listado y nadie enseñaba", async () => {
+    /*
+     * `comoNecesidadDeListado` lo devuelve y el tipo `Need` lo declara desde
+     * siempre: era una columna de datos que la tabla no tenía. En un producto
+     * cuyo objeto es la vinculación con el TERRITORIO, enseñarlo sólo al abrir
+     * la ficha es esconder el eje.
+     */
+    mock.mockResolvedValue({ items: [necesidad({ territory: "San Carlos" }) as never], total: 1 });
+    render(<NeedsList />);
+    await waitFor(() => expect(screen.getByText("San Carlos")).toBeTruthy());
+    expect(screen.getByRole("columnheader", { name: "Territorio" })).toBeTruthy();
+  });
+
+  it("sin territorio escribe una raya, no deja la celda en blanco", async () => {
+    // Vacía se lee como «no cargó»; la raya dice «no se indicó», que es lo cierto.
+    mock.mockResolvedValue({ items: [necesidad({ territory: null }) as never], total: 1 });
+    render(<NeedsList />);
+    await waitFor(() => expect(screen.getByText("—")).toBeTruthy());
+  });
+
+  it("el filtro no se pinta si no se pide: «Mi trabajo» no lo quiere", async () => {
+    mock.mockResolvedValue({ items: [necesidad() as never], total: 1 });
+    render(<NeedsList />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Todas" })).toBeNull();
+  });
+
+  it("filtrar vuelve a PREGUNTAR AL SERVIDOR, no recorta lo ya traído", async () => {
+    /*
+     * Con el listado cortado en el tope, un `.filter()` sobre lo ya traído
+     * buscaría sólo dentro de la primera página y diría «no hay» de lo que sí
+     * hay. Por eso se afirma la llamada y no las filas.
+     */
+    mock.mockResolvedValue({ items: [necesidad() as never], total: 1 });
+    const { getByRole } = render(<NeedsList conFiltroDeEstado />);
+    await waitFor(() => expect(mock).toHaveBeenCalledWith(undefined));
+
+    fireEvent.click(getByRole("button", { name: "Estructurada" }));
+    await waitFor(() => expect(mock).toHaveBeenCalledWith("structured"));
+
+    fireEvent.click(getByRole("button", { name: "Todas" }));
+    await waitFor(() => expect(mock).toHaveBeenLastCalledWith(undefined));
+  });
+
+  it("vacío POR FILTRO no dice «no hay necesidades aún», y deja la salida puesta", async () => {
+    /*
+     * El defecto que esto fija, medido al conducirlo: la rama vacía salía antes
+     * que el filtro y se lo llevaba por delante. Para volver a «Todas» había que
+     * recargar, y el mensaje afirmaba que la organización no tenía ninguna
+     * cuando tenía siete, ninguna en ese estado.
+     */
+    mock.mockResolvedValue({ items: [necesidad() as never], total: 1 });
+    const { getByRole } = render(<NeedsList conFiltroDeEstado canRegister />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
+
+    mock.mockResolvedValue({ items: [], total: 0 });
+    fireEvent.click(getByRole("button", { name: "Estructurada" }));
+
+    await waitFor(() => expect(screen.getByText(/Ninguna necesidad en estado/)).toBeTruthy());
+    expect(screen.queryByText("No hay necesidades aún")).toBeNull();
+    // La salida sigue ahí: un filtro que se esconde cuando no encuentra nada es
+    // peor que no tener filtro.
+    expect(screen.getByRole("button", { name: "Todas" })).toBeTruthy();
+  });
+
+  it("el grupo de estados tiene nombre: cuatro botones sueltos no son un control", async () => {
+    mock.mockResolvedValue({ items: [necesidad() as never], total: 1 });
+    render(<NeedsList conFiltroDeEstado />);
+    await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
+    const grupo = screen.getByRole("group", { name: "Filtrar por estado" });
+    expect(grupo).toBeTruthy();
+    // `aria-pressed` dice CUÁL está aplicado sin abrir nada.
+    expect(screen.getByRole("button", { name: "Todas" }).getAttribute("aria-pressed")).toBe("true");
   });
 });

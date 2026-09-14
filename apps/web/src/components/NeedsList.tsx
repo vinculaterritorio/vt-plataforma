@@ -10,6 +10,7 @@ import { useEffect, useId, useState } from 'react';
 import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need } from '@/services/needs';
 import { needStatusLabel, visibilityLabel } from '@/services/labels';
+import { Button } from '@vt/ui';
 import { Badge } from './Badge';
 import { ListaCortada } from './ListaCortada';
 import styles from './NeedsList.module.css';
@@ -32,10 +33,42 @@ interface NeedsListProps {
    * navega con lector de pantalla. axe no lo marca; se entiende mal igual.
    */
   titulo?: string;
+  /**
+   * ¿Esta lista deja filtrar por estado en pantalla? (dirección 40, sección 06)
+   *
+   * Va como opción y no siempre: `NeedsList` también se usa dentro de «Mi
+   * trabajo», donde la lista ya viene acotada por la bandeja y un segundo juego
+   * de filtros al lado del primero invita a combinarlos sin decir cómo se
+   * combinan. En `/needs`, que es «todas las de la organización», el filtro es
+   * justo lo que falta.
+   */
+  conFiltroDeEstado?: boolean;
 }
 
-export function NeedsList({ status, canRegister = false, titulo }: NeedsListProps) {
+/**
+ * Los estados que se pueden filtrar, con el rótulo que ya usa el resto del
+ * producto. `archived` no entra: `needStatusLabel` lo traduce, pero hoy ninguna
+ * pantalla archiva nada, y un filtro que siempre devuelve cero enseña una
+ * función que no existe.
+ */
+const ESTADOS_FILTRABLES = ['draft', 'structured', 'converted'] as const;
+
+export function NeedsList({
+  status,
+  canRegister = false,
+  titulo,
+  conFiltroDeEstado = false,
+}: NeedsListProps) {
   const idTitulo = useId();
+  /**
+   * El estado elegido EN PANTALLA. Arranca en el que venga por prop —así una
+   * pantalla puede abrir ya filtrada— y a partir de ahí manda la persona.
+   *
+   * `undefined` es «todas», no un estado más: es lo que `listNeeds` traduce a no
+   * mandar el parámetro. Un valor centinela tipo 'all' obligaría a acordarse de
+   * convertirlo en cada sitio.
+   */
+  const [estado, setEstado] = useState<NeedsListProps['status']>(status);
   const [needs, setNeeds] = useState<Need[]>([]);
   /**
    * Cuántas hay EN TOTAL, no cuántas se ven. `null` significa «no lo sé» —el API
@@ -49,7 +82,7 @@ export function NeedsList({ status, canRegister = false, titulo }: NeedsListProp
     (async () => {
       try {
         setLoading(true);
-        const { items, total: cuantas } = await listNeeds(status);
+        const { items, total: cuantas } = await listNeeds(estado);
         setNeeds(items);
         setTotal(cuantas);
         setError(null);
@@ -63,7 +96,73 @@ export function NeedsList({ status, canRegister = false, titulo }: NeedsListProp
         setLoading(false);
       }
     })();
-  }, [status]);
+  }, [estado]);
+
+  /*
+   * La barra va en una constante y no escrita en su sitio porque hace falta en
+   * DOS ramas: con filas y sin ellas.
+   *
+   * Medido al conducirlo: al filtrar por «Estructurada» sin ninguna estructurada,
+   * la rama vacía salía ANTES y se llevaba por delante el propio filtro. Quedaba
+   * un callejón sin salida —para volver a «Todas» había que recargar la página—
+   * y el mensaje decía «No hay necesidades aún», que es falso: hay siete, ninguna
+   * en ese estado. Un filtro que se esconde cuando no encuentra nada es peor que
+   * no tener filtro.
+   */
+  const barraDeFiltro = conFiltroDeEstado ? (
+    <>
+      {/*
+        EL FILTRO DE ESTADO — dirección 40, sección 06.
+        El API ya aceptaba `?status=`; lo que no había era por dónde pedirlo. Con
+        una lista de once filas da igual; con doscientas, «¿cuáles me faltan por
+        estructurar?» no se responde leyendo.
+
+        Botones con `aria-pressed` y no un desplegable: son cuatro opciones
+        excluyentes, siempre visibles, y así se ve CUÁL está aplicada sin abrir
+        nada. El grupo lleva nombre, que es lo que convierte cuatro botones
+        sueltos en un control para quien usa lector de pantalla.
+
+        El filtro lo resuelve el SERVIDOR, no un `.filter()` sobre lo ya
+        traído: con el listado cortado en el tope, filtrar en el cliente
+        buscaría sólo dentro de la primera página y diría «no hay» de lo que sí
+        hay.
+      */}
+      <div className={styles.filtros}>
+          <span role="group" aria-label="Filtrar por estado" className={styles.grupoEstado}>
+            <Button
+              variant={estado === undefined ? 'secondary' : 'tertiary'}
+              size="compact"
+              aria-pressed={estado === undefined}
+              onClick={() => setEstado(undefined)}
+            >
+              Todas
+            </Button>
+            {ESTADOS_FILTRABLES.map((e) => (
+              <Button
+                key={e}
+                variant={estado === e ? 'secondary' : 'tertiary'}
+                size="compact"
+                aria-pressed={estado === e}
+                onClick={() => setEstado(e)}
+              >
+                {needStatusLabel(e)}
+              </Button>
+            ))}
+          </span>
+          {/*
+            El recuento sale de `X-Total-Count` cuando el API lo manda, y sólo
+            entonces. Si no llegó, se cuenta lo que hay en pantalla y se dice
+            «visibles», que es lo único cierto en ese caso. `aria-live` porque
+            cambia al filtrar y quien no mira la tabla necesita oírlo.
+          */}
+          <span className={styles.recuento} aria-live="polite">
+            {total !== null
+              ? `${total} ${total === 1 ? 'necesidad' : 'necesidades'}`
+              : `${needs.length} ${needs.length === 1 ? 'necesidad visible' : 'necesidades visibles'}`}
+          </span>
+        </div>
+    </>
+  ) : null;
 
   if (loading) {
     return <div className={styles.loading}>Cargando necesidades…</div>;
@@ -78,18 +177,41 @@ export function NeedsList({ status, canRegister = false, titulo }: NeedsListProp
   }
 
   if (needs.length === 0) {
+    /*
+     * VACÍO POR FILTRO ≠ VACÍO DE VERDAD, y decirlo importa.
+     *
+     * «No hay necesidades aún» con un filtro puesto es falso: puede haber siete
+     * y ninguna en ese estado. Quien lo lea concluye que la organización no ha
+     * registrado nada y se va. El filtro se pinta también aquí, así que la
+     * salida está siempre a un clic.
+     */
+    const porFiltro = estado !== undefined;
     return (
-      <div className={styles.empty}>
-        <p>No hay necesidades aún</p>
-        {canRegister ? (
-          <Link href="/needs/new" className={styles.cta}>
-            Registrar primera necesidad
-          </Link>
-        ) : (
-          <p className={styles.emptyHint}>
-            El ingreso lo hace un representante empresarial de una empresa del territorio.
-          </p>
-        )}
+      <div className={styles.list}>
+        {barraDeFiltro}
+        <div className={styles.empty}>
+          {porFiltro ? (
+            <>
+              <p>{`Ninguna necesidad en estado «${needStatusLabel(estado)}»`}</p>
+              <p className={styles.emptyHint}>
+                Puede haber otras en los demás estados: pulsa «Todas» para verlas.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>No hay necesidades aún</p>
+              {canRegister ? (
+                <Link href="/needs/new" className={styles.cta}>
+                  Registrar primera necesidad
+                </Link>
+              ) : (
+                <p className={styles.emptyHint}>
+                  El ingreso lo hace un representante empresarial de una empresa del territorio.
+                </p>
+              )}
+            </>
+          )}
+        </div>
       </div>
     );
   }
@@ -129,6 +251,7 @@ export function NeedsList({ status, canRegister = false, titulo }: NeedsListProp
          · `total > needs.length` — un aviso permanente se deja de leer, así que
            sólo aparece cuando de verdad falta algo por ver.
       */}
+      {barraDeFiltro}
       <ListaCortada mostradas={needs.length} total={total} tope={TOPE_DEL_LISTADO} />
       {titulo && (
         <h2 id={idTitulo} className={styles.titulo}>
@@ -143,6 +266,12 @@ export function NeedsList({ status, canRegister = false, titulo }: NeedsListProp
           <tr>
             <th scope="col">Título</th>
             <th scope="col">Estado</th>
+            {/* Territorio — lo pide la dirección 40 y el dato ya viajaba:
+                `comoNecesidadDeListado` lo devuelve y el tipo `Need` lo declara.
+                Era una columna de datos que nadie pintaba. En un producto cuyo
+                objeto es la vinculación con el TERRITORIO, ocultarlo en la lista
+                y enseñarlo sólo al abrir la ficha es esconder el eje. */}
+            <th scope="col">Territorio</th>
             <th scope="col">Actualizado</th>
             <th scope="col">Quién puede verlo</th>
           </tr>
@@ -159,6 +288,12 @@ export function NeedsList({ status, canRegister = false, titulo }: NeedsListProp
                 <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
                   {needStatusLabel(need.status)}
                 </Badge>
+              </td>
+              <td data-label="Territorio" className={styles.territorio}>
+                {/* Sin territorio se escribe una raya y no se deja en blanco:
+                    una celda vacía se lee como «no cargó», y esto es «no se
+                    indicó». El campo es opcional en `need`. */}
+                {need.territory?.trim() || '—'}
               </td>
               <td data-label="Actualizado" className={styles.date}>
                 {new Date(need.updatedAt).toLocaleDateString('es-CL', {
