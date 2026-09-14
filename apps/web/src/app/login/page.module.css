@@ -1,145 +1,250 @@
 /**
- * Pantalla de acceso — S-001, WF-01.
- * Cero literales de color y cero primitivos --vt-p-*: todo por la capa semántica.
+ * Pantalla de acceso — direccion 40, seccion 02.
+ *
+ * Es lo PRIMERO que ve alguien de Nuble, y hasta ahora era una tarjeta suelta en
+ * mitad de un lienzo gris: entraba sin saber de que va esto. El 40 la parte en
+ * dos —promesa a la izquierda, puerta a la derecha— y esa division no es
+ * decoracion: el panel izquierdo enuncia la regla que el producto cumple
+ * (privado por defecto, permisos que se recalculan) antes de pedir nada.
+ *
+ * Solo tokens semanticos. La unica excepcion de color del producto vive en el
+ * TSX y es la «G» de Google, cuyos hexadecimales exige su normativa de marca.
  */
 
 .pagina {
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
-  padding: var(--vt-space-lg);
-  background: var(--vt-sem-bg-canvas);
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-2xl) var(--vt-space-lg);
+  background: var(--vt-sem-bg-sunken);
+  color: var(--vt-sem-text-primary);
+  font-family: var(--vt-font-ui);
 }
 
-.tarjeta {
-  width: 100%;
-  max-width: 400px;
-  padding: var(--vt-space-2xl);
-  background: var(--vt-sem-bg-surface);
+/*
+ * EL AVISO, FUERA DE LA TARJETA.
+ *
+ * Antes el motivo sustituia al titulo, asi que la pantalla de entrar dejaba de
+ * decir «Entrar». Aqui es una banda propia: informa y no ocupa el sitio de la
+ * puerta. Ancho igual al del split para que no baile.
+ */
+.avisoBanda {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-sm);
+  width: min(1024px, 100%);
+  margin: 0;
+  box-sizing: border-box;
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-fb-warning-surface);
+  color: var(--vt-sem-fb-warning-text);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+.avisoIcono {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+ * El split. 440px para la columna de acceso y el resto para la promesa: el
+ * formulario tiene un ancho util fijo —un boton y tres lineas— y estirarlo solo
+ * separa la mirada del rotulo del control.
+ */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  width: min(1024px, 100%);
+  min-height: 640px;
   border: var(--vt-border-hair) solid var(--vt-sem-border-default);
-  border-radius: var(--vt-radius-lg);
-  box-shadow: var(--vt-sem-elev-raised);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-canvas);
+  overflow: hidden;
+}
+
+.marcaPanel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--vt-space-2xl);
+  padding: var(--vt-space-3xl);
+  border-right: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
 }
 
 .marca {
-  display: block;
-  margin-bottom: var(--vt-space-2xl);
-  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  font-size: var(--vt-type-lead);
   font-weight: 700;
-  letter-spacing: -0.02em;
-  text-align: center;
   color: var(--vt-sem-text-primary);
+}
+
+/* Marca provisional: un cuadro solido del color interactivo. No hay logotipo
+   licenciado todavia y un glifo inventado seria peor que una forma neutra. */
+.marcaCuadro {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--vt-radius-xs);
+  background: var(--vt-sem-int-rest);
+}
+
+.promesa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+  /* En caracteres, no en pixeles: es el ancho al que un titular se lee de un
+     golpe, y no cambia porque la ventana crezca. */
+  max-width: 44ch;
+}
+
+.promesaTitulo {
+  margin: 0;
+  font-size: 34px;
+  line-height: var(--vt-leading-tight);
+  letter-spacing: var(--vt-tracking-tight);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.promesaTexto {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  line-height: var(--vt-leading-normal);
+  color: var(--vt-sem-text-secondary);
+}
+
+.piloto {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-tertiary);
+}
+
+/* ── La puerta ───────────────────────────────────────────────────────── */
+
+.acceso {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--vt-space-xl);
+  padding: var(--vt-space-3xl);
+  background: var(--vt-sem-bg-surface);
+}
+
+.encabezado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
 }
 
 .titulo {
-  margin: 0 0 var(--vt-space-lg);
-  font-size: 18px;
+  margin: 0;
+  font-size: 24px;
+  line-height: var(--vt-leading-tight);
+  letter-spacing: -0.01em;
   font-weight: 700;
-  line-height: 1.2;
-  color: var(--vt-sem-text-primary);
 }
 
-.ayuda {
-  margin: 0 0 var(--vt-space-2xl);
-  font-size: 12.5px;
-  line-height: 1.4;
+.subtitulo {
+  margin: 0;
+  font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
 }
 
-.estado {
-  margin: 0 0 var(--vt-space-lg);
-  font-size: 12.5px;
-  color: var(--vt-sem-text-secondary);
-}
-
-/* El estado no lo lleva sólo el color: lleva borde propio y texto explícito. */
-.aviso {
-  margin: 0 0 var(--vt-space-lg);
-  padding: var(--vt-space-md);
-  font-size: 12.5px;
-  background: var(--vt-sem-fb-warning-surface);
-  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
-  border-radius: var(--vt-radius-sm);
-  color: var(--vt-sem-fb-warning-text);
-}
-
-.boton {
+/*
+ * 48px de alto, por encima de los 40 de la densidad: es la unica accion de la
+ * pantalla y no compite con nada. Tambien es el unico control que cumple el
+ * objetivo tactil de movil sin depender del corte estrecho.
+ */
+.google {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--vt-space-sm);
-  width: 100%;
-  min-height: var(--vt-density-control);
-  padding: 0 var(--vt-space-lg);
-  font-family: var(--vt-font-ui);
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--vt-sem-int-on-fill);
-  background: var(--vt-sem-int-rest);
-  border: var(--vt-border-hair) solid transparent;
+  min-height: 48px;
+  padding: 0 var(--vt-space-xl);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
   border-radius: var(--vt-radius-sm);
+  background: var(--vt-sem-int-subtle-rest);
+  color: var(--vt-sem-text-primary);
+  font-family: var(--vt-font-ui);
+  font-size: var(--vt-type-body);
+  font-weight: 600;
   text-decoration: none;
-  cursor: pointer;
-  transition: background var(--vt-motion-fast) var(--vt-ease-standard);
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
-.boton:hover {
-  background: var(--vt-sem-int-hover);
+.google:hover {
+  background: var(--vt-sem-int-subtle-hover);
 }
 
-.boton:active {
-  opacity: 0.92;
+.google:active {
+  background: var(--vt-sem-int-subtle-active);
 }
 
-.boton:focus-visible {
+.google:focus-visible {
   outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
   outline-offset: var(--vt-ring-offset);
 }
 
-.boton + .boton {
-  margin-top: var(--vt-space-sm);
-}
-
-.pie {
-  max-width: 400px;
-  margin: var(--vt-space-lg) 0 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  text-align: center;
+.nota {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  line-height: var(--vt-leading-normal);
   color: var(--vt-sem-text-tertiary);
 }
 
-@media (max-width: 767px) {
-  .tarjeta {
-    padding: var(--vt-space-xl);
-  }
+/* Separado por una linea y no por un hueco: es otra cosa que lo de arriba
+   —no explica el acceso, explica que pasa DESPUES— y conviene que se note. */
+.sinMembresia {
+  margin: 0;
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+  color: var(--vt-sem-text-secondary);
 }
 
-/* ---- Puerta de servicio (sólo desarrollo) --------------------------------
-   Separada visualmente del acceso real: borde propio, rótulo y aviso. El
-   estado no lo lleva sólo el color. */
+.sinMembresia strong {
+  color: var(--vt-sem-text-primary);
+  font-weight: 600;
+}
+
+/* ── Puerta de servicio ──────────────────────────────────────────────── */
 
 .desarrollo {
-  margin-top: var(--vt-space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
   padding-top: var(--vt-space-lg);
-  border-top: var(--vt-border-hair) dashed var(--vt-sem-border-default);
+  border-top: var(--vt-border-thick) dashed var(--vt-sem-border-default);
 }
 
 .desarrolloTitulo {
-  margin: 0 0 var(--vt-space-xs);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  margin: 0;
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-micro);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vt-sem-text-tertiary);
 }
 
 .desarrolloAviso {
-  margin: 0 0 var(--vt-space-md);
-  font-size: 11.5px;
-  line-height: 1.4;
+  margin: 0;
+  font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-tertiary);
 }
 
@@ -148,22 +253,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--vt-space-sm);
-  width: 100%;
   min-height: var(--vt-density-control);
-  padding: 0 var(--vt-space-lg);
-  font-family: var(--vt-font-ui);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--vt-sem-text-primary);
-  background: var(--vt-sem-bg-surface);
+  padding: 0 var(--vt-space-md);
   border: var(--vt-border-hair) solid var(--vt-sem-border-control);
   border-radius: var(--vt-radius-sm);
+  background: var(--vt-sem-int-subtle-rest);
+  color: var(--vt-sem-text-primary);
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
   text-decoration: none;
-  transition: background var(--vt-motion-fast) var(--vt-ease-standard);
-}
-
-.botonSecundario + .botonSecundario {
-  margin-top: var(--vt-space-sm);
 }
 
 .botonSecundario:hover {
@@ -176,7 +274,55 @@
 }
 
 .contextos {
-  font-size: 11.5px;
   font-weight: 400;
+  font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-tertiary);
+}
+
+/* ── 1024 y 390 ──────────────────────────────────────────────────────── */
+
+/*
+ * Por debajo de 1024 el split se apila y la promesa queda ARRIBA: primero se
+ * dice que es esto, luego se pide entrar. El orden del marcado ya es ese, asi
+ * que no hace falta tocar `order` —y no tocarlo es lo correcto: desincroniza el
+ * recorrido de teclado del orden visual—.
+ */
+@media (max-width: 1023px) {
+  .split {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .marcaPanel {
+    border-right: none;
+    border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+    padding: var(--vt-space-2xl);
+    gap: var(--vt-space-xl);
+  }
+
+  .acceso {
+    padding: var(--vt-space-2xl);
+  }
+
+  .promesaTitulo {
+    font-size: var(--vt-type-h1);
+  }
+}
+
+@media (max-width: 767px) {
+  .pagina {
+    padding: var(--vt-space-lg) var(--vt-space-md);
+    /* Arriba y no centrado: con el teclado del movil abierto, centrar deja el
+       boton fuera de la pantalla. */
+    justify-content: flex-start;
+  }
+
+  .marcaPanel,
+  .acceso {
+    padding: var(--vt-space-xl);
+  }
+
+  .promesaTitulo {
+    font-size: var(--vt-type-h2);
+  }
 }
