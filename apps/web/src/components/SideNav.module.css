@@ -20,8 +20,21 @@
   padding: var(--vt-space-md) var(--vt-space-sm) var(--vt-space-2xl);
   background: var(--vt-sem-bg-surface);
   border-right: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
-  width: 240px;
-  min-height: calc(100vh - 60px);
+  /*
+   * El ANCHO lo declara la rejilla del shell (256px, o 64px en el riel), no
+   * este archivo: tenerlo en dos sitios es como se llega a 240 aqui y 256 alla,
+   * que es exactamente lo que pasaba. Aqui solo queda que ocupe su celda y que
+   * pueda desplazarse sola cuando los destinos no caben.
+   */
+  grid-column: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* La accion primaria ocupa el ancho de la columna y respira antes del primer
+   destino: es una accion, no un sitio al que ir. */
+.cta {
+  margin-bottom: var(--vt-space-lg);
 }
 
 /*
@@ -205,7 +218,12 @@
    */
   .bottom {
     display: flex;
-    position: sticky;
+    /*
+     * `fixed` y no `sticky`: con la rejilla del shell, `sticky` la convertia en
+     * una fila mas y le robaba alto al contenido. Fija, flota sobre el, y `main`
+     * reserva su hueco con `padding-bottom`.
+     */
+    position: fixed;
     bottom: 0;
     left: 0;
     right: 0;
@@ -224,5 +242,65 @@
     justify-content: center;
     min-height: var(--vt-density-control);
     scroll-snap-align: center;
+  }
+}
+
+/* ── EL RIEL, entre 1024 y 1279 — direccion 40 ───────────────────────────
+ *
+ * La columna baja a 64px y los destinos se quedan TODOS: lo que desaparece es
+ * el rotulo, no la entrada. Antes, a 1023px, la navegacion lateral entera se
+ * apagaba y saltaba a la tira inferior; entre medias no habia nada.
+ *
+ * El nombre accesible NO se pierde: el rotulo se oculta visualmente con la
+ * tecnica de recorte, no con `display:none`, asi que el enlace sigue
+ * anunciandose completo a un lector de pantalla y `aria-current` sigue
+ * diciendo cual es la pagina. Un icono sin nombre es un boton mudo.
+ */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .nav {
+    padding: var(--vt-space-md) var(--vt-space-xs);
+    align-items: center;
+  }
+
+  .link,
+  .cta > a {
+    justify-content: center;
+    padding: 0;
+    width: 48px;
+  }
+
+  /* Recorte, no `display:none`: sigue en el arbol de accesibilidad. */
+  .link > span,
+  .cta > a > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /*
+   * Los encabezados de grupo SI se ocultan del todo: son texto de orientacion,
+   * no destinos, y leerlos recortados en un riel de iconos no orienta a nadie.
+   * Los grupos siguen siendo `role="group"` con su `aria-labelledby`, asi que
+   * la estructura se mantiene para quien navega por secciones.
+   */
+  .grupoTitulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* La nota del pie no cabe y no se recorta: se retira. El mismo dato sigue en
+     el chip de contexto de la barra, que si esta visible en este ancho. */
+  .contextoAlPie {
+    display: none;
   }
 }

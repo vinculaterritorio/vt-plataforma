@@ -61,3 +61,8 @@ apps/web/.next-*/
 # Caché local de permisos de Claude Code: es de esta máquina, no del proyecto.
 # `.claude/agents/` y `.claude/skills/` sí se versionan; esto no.
 .claude/settings.json
+
+# Capturas de la dirección 40: la REFERENCIA del mockup se versiona (es la fuente
+# de verdad contra la que se compara); las SALIDAS de cada corrida no, porque se
+# regeneran y pesan.
+specs/001-vs01-ui/design/out/

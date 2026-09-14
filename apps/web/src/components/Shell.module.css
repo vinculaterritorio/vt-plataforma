@@ -2,37 +2,78 @@
  * Shell layout — responsive grid
  */
 
+/*
+ * REJILLA DEL SHELL — direccion 40, seccion 03.
+ *
+ * Era `flex column` con un contenedor `flex row` y `overflow:hidden`. Dos
+ * consecuencias medidas: la barra superior no tenia altura fija —crecia con su
+ * contenido— y, a 1024x768, el `overflow:hidden` dejaba 275px de navegacion
+ * inalcanzables con raton porque la columna no podia desplazarse.
+ *
+ * Ahora son filas y columnas declaradas:
+ *
+ *   56px                        la barra, fija, como el mockup
+ *   256px  en >= 1280           navegacion completa
+ *    64px  en 1024-1279         riel de iconos
+ *   sin columna en < 768        tira inferior fija
+ */
 .shell {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
   height: 100vh;
   background: var(--vt-sem-bg-canvas);
   color: var(--vt-sem-text-primary);
 }
 
+/*
+ * `display:contents` y no un contenedor propio: asi la barra, el nav y el main
+ * son celdas de LA MISMA rejilla y sus anchos los declara el shell en un sitio.
+ * Con un contenedor intermedio harian falta dos rejillas anidadas que hay que
+ * mantener de acuerdo entre si.
+ */
 .container {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
+  display: contents;
 }
 
+/*
+ * `minmax(0,1fr)` y no `1fr` en la fila: sin el minimo en cero, una tabla ancha
+ * estira la fila y el desplazamiento se va al documento entero en vez de
+ * quedarse dentro de `main`. Con el, la barra y el nav no se mueven.
+ */
 .main {
-  flex: 1;
+  grid-column: 2;
+  min-width: 0;
   overflow-y: auto;
-  padding: var(--vt-space-2xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xl);
+  padding: var(--vt-space-2xl) var(--vt-space-3xl);
   background: var(--vt-sem-bg-canvas);
 }
 
-/* Mobile: side nav hidden, full width main */
-@media (max-width: 1023px) {
+/* Riel: entre 1024 y 1279 la navegacion se reduce a iconos con su nombre
+   accesible intacto. No desaparece ningun destino. */
+@media (max-width: 1279px) {
+  .shell {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
   .main {
-    padding: var(--vt-space-xl);
+    padding: var(--vt-space-xl) var(--vt-space-2xl);
   }
 }
 
+/* Bajo 768 no hay columna de navegacion: va en la tira inferior, que es
+   `position:fixed`, asi que el contenido reserva su alto con padding. */
 @media (max-width: 767px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .main {
-    padding: var(--vt-space-lg);
+    grid-column: 1;
+    padding: var(--vt-space-lg) var(--vt-space-lg) var(--vt-space-4xl);
   }
 }
 

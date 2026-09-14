@@ -427,10 +427,14 @@ export function SideNav({
   return (
     <nav className={styles.nav} aria-label="Principal">
       {puedeRegistrar && (
-        <EnlaceAccion href="/needs/new" variante="primario" bloque>
-          <Plus className={styles.icon} aria-hidden="true" focusable="false" />
-          Registrar necesidad
-        </EnlaceAccion>
+        <div className={styles.cta}>
+          <EnlaceAccion href="/needs/new" variante="primario" bloque>
+            <Plus className={styles.icon} aria-hidden="true" focusable="false" />
+            {/* En `<span>` y no suelto: en el riel de 64px el rótulo se recorta
+                visualmente y el nodo de texto no se puede seleccionar con CSS. */}
+            <span>Registrar necesidad</span>
+          </EnlaceAccion>
+        </div>
       )}
       {visibles.map((grupo, i) => (
         <div
