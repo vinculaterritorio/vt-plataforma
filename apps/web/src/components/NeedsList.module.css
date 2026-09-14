@@ -218,3 +218,44 @@
   font-weight: 600;
   color: var(--vt-sem-text-primary);
 }
+
+/*
+ * BARRA DE FILTRO — direccion 40, seccion 06.
+ *
+ * El recuento se separa del grupo de botones con `margin-left:auto` y no con un
+ * hueco fijo: asi queda pegado al borde derecho de la tabla a cualquier ancho, y
+ * al apilarse en movil vuelve a su sitio sin una regla mas.
+ */
+.filtros {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-md);
+  flex-wrap: wrap;
+  margin-bottom: var(--vt-space-md);
+}
+
+.grupoEstado {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  flex-wrap: wrap;
+}
+
+.recuento {
+  margin-left: auto;
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* El territorio es un nombre propio corto; no se parte en dos lineas. */
+.territorio {
+  white-space: nowrap;
+  color: var(--vt-sem-text-secondary);
+}
+
+@media (max-width: 767px) {
+  .recuento {
+    margin-left: 0;
+  }
+}

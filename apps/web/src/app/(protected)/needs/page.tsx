@@ -48,9 +48,19 @@ export default function NeedsPage() {
           {`${org.organizationName} · Necesidades`}
         </p>
         <h1 className={styles.title}>Necesidades</h1>
+        {/*
+          QUIÉN PUEDE VER ESTO, dicho en la pantalla y no sólo en el modelo.
+          CLAUDE.md lo exige: «toda pantalla que guarde algo enuncia en texto
+          quién puede verlo». La dirección 40 lo escribe en la bajada de la lista
+          y tiene razón en ponerlo aquí: es donde alguien decide si registra algo
+          delicado. El nombre sale del contexto activo, del servidor.
+        */}
+        <p className={styles.subtitle}>
+          {`Todas las de ${org.organizationName}, en cualquier estado. Ninguna se ve fuera de la organización.`}
+        </p>
       </div>
 
-      <NeedsList canRegister={canRegisterNeed(org.role)} />
+      <NeedsList canRegister={canRegisterNeed(org.role)} conFiltroDeEstado />
     </div>
   );
 }
