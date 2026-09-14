@@ -190,7 +190,7 @@ suite pasan.
 | 8 | DataTable + SegmentedFilter | parcial: filtro segmentado en `/needs`; sin extraer a `@vt/ui` |
 | 9 | AiPanel | existe y consume `--vt-sem-ai-*`; sin extraer a `@vt/ui` |
 | 10 | Error accionable | **hecho (raíz)** — `error.tsx` y `not-found.tsx` creados; falta por segmento |
-| 11 | Migrar rutas | **login PENDIENTE** (ver nota abajo) · `/mi-trabajo` pendiente · 4 listados con plantilla parcial |
+| 11 | Migrar rutas | **login hecho** · `/mi-trabajo` pendiente · 4 listados con plantilla parcial · resto pendiente |
 | 12 | Borrar código muerto | pendiente |
 
 ### Evidencia del paso 6
@@ -234,15 +234,35 @@ esa decisión en la última línea del recorrido.
 
 **Pendiente:** `error.tsx` por segmento y `loading.tsx`. Hoy sólo hay raíz.
 
-### Nota sobre el login
+### Evidencia del bloque 1 · login
 
-El bloque 1 (login split con «Continuar con Google», banda de sesión caducada y
-panel de marca) **se implementó y se verificó** en navegador a 1440 claro, 1440
-oscuro y 390 —split de 582+440, botón de 48px, banda `role="status"`— y después
-**otra sesión de agente que trabajaba el mismo árbol revirtió los dos archivos**
-(`page.tsx` y `page.module.css`) a la versión anterior, a las 12:44:30. No queda
-nada de ese trabajo. Se rehará; se anota aquí para que el estado del paso 11 no
-se lea como «nunca se intentó».
+Se implementó una primera vez a las 12:43 y **otra sesión de agente que trabajaba
+el mismo árbol revirtió los dos archivos a las 12:44:30**, antes de que llegara a
+confirmarse. Rehecho y ya en el repositorio.
+
+Medido, cuatro configuraciones sobre `/login?reason=expirada`:
+
+```
+1440 claro   columnas=582px 440px  google=48px  role=status=1  desborde-h=no
+1440 oscuro  columnas=582px 440px  google=48px  role=status=1  desborde-h=no
+ 390 claro   columnas=364px        google=48px  role=status=1  desborde-h=no
+ 390 oscuro  columnas=364px        google=48px  role=status=1  desborde-h=no
+```
+
+El mockup pide `minmax(0,1fr) 440px`: 582+440 sobre un contenedor de 1024 es
+exactamente eso. Capturas en `out/p1-*.png`; comparar con `ref/s2-login.png`.
+
+Lo que cambia respecto de la pantalla anterior, y por qué:
+
+  · Era **una tarjeta centrada de 400px** con un botón que decía «Entrar». Ahora
+    es el split del 40, y el botón dice **con qué** se entra: quien llega
+    necesita saber qué cuenta le van a pedir antes de pulsar.
+  · El motivo («tu sesión caducó») **sustituía al título**, así que la pantalla
+    de entrar dejaba de decir «Entrar» y pasaba a decir lo que había fallado.
+    Ahora es una banda propia con `role="status"` —caducar una sesión es
+    información, no un error de la persona—.
+  · Se añade «¿Sin membresía?». Evita el desconcierto más caro del primer día:
+    entrar bien y no ver nada. Sin esa línea parece que el acceso falló.
 
 ### Lo que falta medir y no se declara
 
