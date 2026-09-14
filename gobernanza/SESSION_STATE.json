@@ -2,13 +2,13 @@
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-13",
   "modulo_en_curso": null,
-  "fase_actual": "L-119 (I1): cero <select> nativos en el producto; main@0e47216",
-  "estado_fase": "Los dos ultimos controles nativos (filtros de membresias del panel de plataforma) pasan a @vt/ui Select: chevron Lucide, label asociada, 40px de densidad, anillo de foco del sistema, teclado verificado, axe 0 en claro y en oscuro. Sin cambios en API ni BD. Corregido: conmutar data-vt-theme en caliente no repinta de forma fiable, asi que la verificacion de tema oscuro de L-116 era mas debil de lo escrito (anotado en #103).",
+  "fase_actual": "L-120: #79 cerrada (portada publica con DoD); main@1d493d7; carril git limpio",
+  "estado_fase": "Portada sin cifras inventadas, con los tres roles reales y «Guardar no es publicar». page.tsx 901->170 lineas. axe 0/0, cero objetivos bajo 44px, 377 pruebas web. dev adelantada a main por fast-forward; worktree VT-landing y rama ui/landing-dod retirados; agents/plataforma (733 ficheros) descartada, no mergeable wholesale. 0 PR abiertas.",
   "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "L-119 (I1 · Select en filtros de plataforma)",
+    "id": "L-120 (#79 portada publica)",
     "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/LEDGER.md L-119"
+    "acta": "gobernanza/LEDGER.md L-120"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -30,14 +30,15 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "WEB: Vercel vt-5419/web Production = main@0e47216 (auto-deploy tras el merge). API: Railway vinculaterritorio-api = main@698727e — SIN cambios de API en esta corrida, no requiere redeploy. BD: Postgres Railway 71 relaciones, 49 recibos (0055 incluida). Skew web/API declarado y sin efecto: el diff es solo apps/web.",
+  "deployment_status": "WEB: Vercel vt-5419/web Production = main@1d493d7 (dpl_5CQAbhw8Uism2BLfd47eWhbngCak, Ready); / sirve la portada nueva, sin cifras sinteticas. API: Railway vinculaterritorio-api = main@698727e — SKEW DECLARADO y sin efecto: el diff de esta corrida es solo apps/web. BD: Postgres Railway 71 relaciones, 49 recibos; sin migraciones nuevas.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main (local = origin/main = 0e47216). 0 PR abiertas.",
+  "rama": "main (local = origin/main = 1d493d7). dev = main. 0 PR abiertas.",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Volumen recreado el 13-09-2026: vt_dev con 69 relaciones, en linea con main. El init moria por CRLF hasta .gitattributes (#80 cerrada).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
+    "Auditar una ruta de SERVIDOR exige reconstruir el contenedor: apps/web/src va montado, pero la ruta viene preconstruida en la imagen y sirve la version vieja.",
     "#103: conmutar data-vt-theme en caliente NO repinta de forma fiable todos los componentes; verificar el tema oscuro asi no prueba lo que parece. La verificacion de L-116 era mas debil de lo escrito.",
     "#102/#103 bloquean los puntos 2 y 7 del DoD en TODO componente: la segunda densidad del Select existe por prop y no hay forma de activarla en el producto.",
     "PRODUCTO: dos de las cuatro clases del asistente (Antecedente faltante, Capacidad) siguen sin destino. Decision aplazada, no final: o el prompt deja de pedirlas o M02 les da destino.",
