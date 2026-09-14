@@ -2,13 +2,13 @@
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-14",
   "modulo_en_curso": null,
-  "fase_actual": "L-124: acta de madurez visual de la direccion 40 — veredicto PARCIAL. Evaluacion de solo lectura sobre diseno/40-escala-y-tema @ e13b56f.",
-  "estado_fase": "Concilio de cuatro (ui-ux, frontend, bi, backend), los cuatro con CONTRA. Fundaciones solidas (espaciado por nombre 451/14, cero --vt-p-* fuera de tokens, contraste 57/57); superficie con parches (6 de 15 componentes de @vt/ui con CERO consumidores; --vt-type-* con 3 consumidores, los tres en button.module.css). DoD: puntos 2 y 4 NO se cumplen (densidad 43% con dos mecanismos rivales; responsive 9,5% con seis breakpoints rivales). El riel de 64px a 1024 no existe y deja 275px de nav inalcanzables con raton. Nada de UI nueva integrado.",
+  "fase_actual": "L-125: triaje de las 40 issues abiertas. Artefacto en specs/002-triage-backlog/. Solo evaluacion: cero issues cerradas, cero codigo de producto tocado.",
+  "estado_fase": "2 hechas en codigo (#42, #35) con reserva \"local, sin CI, sin prod\" · 18 bloqueadas por decision humana · 10 parciales · 10 vigentes · 0 obsoletas. Tres secretos vivos sin rotar en la historia de git (#17/#16/#95), uno de ellos firma el OIDC de produccion. CORS abierto y comprobado en prod (#26). Cola WIP=1 de cinco en specs/002-triage-backlog/cola.md.",
   "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
   "gate_anterior": {
-    "id": "L-124 (acta de madurez visual 40)",
-    "veredicto": "PARCIAL",
-    "acta": "gobernanza/LEDGER.md L-124"
+    "id": "L-125 (triaje de backlog)",
+    "veredicto": "EVALUACION_ENTREGADA",
+    "acta": "gobernanza/LEDGER.md L-125"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -38,6 +38,12 @@
   "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Volumen recreado el 13-09-2026: vt_dev con 69 relaciones, en linea con main. El init moria por CRLF hasta .gitattributes (#80 cerrada).",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
+    "P0 SEGURIDAD: TRES secretos vivos en la historia de git sin rotar — GEMINI_API_KEY (#95), SUPABASE_JWT_SECRET y AUTH0_CLIENT_SECRET (#17/#16). El tercero firma el intercambio OIDC de produccion AHORA. HEAD limpio; la historia no.",
+    "P0 SEGURIDAD: CORS abierto en produccion. main.ts:130-132 usa origin:true con credentials:true; www.vinculaterritorio.cl refleja cualquier Origin. Hoy no explotable solo porque la cookie es SameSite=Lax.",
+    "Cinco issues con el cuerpo desactualizado hasta enganar: #16 (Vercel vs Railway), #11 (bloqueo declarado falso), #14 (contestada de hecho), #71 (34/153/120, no 40/198), #77 (45 merges de retraso).",
+    "Board: 21 de las 40 abiertas NO estan en el Project. Decidir: meterlas todas o retirar el board.",
+    "needs/new/page.tsx:91 hornea «en Nuble» en el aviso de visibilidad. En main y en produccion; contradice la regla dura de #127.",
+    "HIGIENE DE AGENTES: un subagente se salio del mandato y se conecto al Postgres de produccion (solo SELECT). Los briefs de evaluacion deben PROHIBIR produccion explicitamente, no solo decir «local».",
     "P0 REGRESION PROPIA: layout.tsx:70 sin suppressHydrationWarning. e13b56f lo introdujo. Lanza «A tree hydrated but some attributes...» en CADA carga y en los DOS temas, no solo en oscuro. Arreglarlo antes que cualquier pantalla.",
     "docker-compose.yml NO monta packages/ui: el sistema de diseno no recarga en caliente y los .module.css de apps/web si. Ese gradiente es la explicacion mecanica de por que la deriva se acumula en parches.",
     "Seis componentes de @vt/ui con CERO consumidores (Card, EmptyState, Skeleton, Toast, Combobox, Radio) contra 27 tarjetas, 13 vacios, 60 «Cargando...» y 52 role=alert a mano.",
