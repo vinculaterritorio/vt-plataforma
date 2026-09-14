@@ -231,13 +231,34 @@ export class TrainingController {
     );
   }
 
-  /** RF-004. */
+  /**
+   * RF-004.
+   *
+   * Emite `X-Total-Count` como los otros cinco listados: era el ultimo de la
+   * familia que cortaba en 200 sin decirlo, y sin la cabecera la pantalla no
+   * tiene con que avisar de que la lista esta recortada.
+   */
   @Get("offers")
   @RequirePolicy("training.view")
-  async buscarOfertas(@Query("q") q: string | undefined, @Req() req: Request) {
+  async buscarOfertas(
+    @Query("q") q: string | undefined,
+    @Query("limit") limit: string | undefined,
+    @Query("offset") offset: string | undefined,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) => formacion.buscarOfertas(tx, ctx, { q }));
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await formacion.buscarOfertas(tx, ctx, { q }, { limite, desplazamiento }),
+      // El MISMO filtro que la pagina: `dondeDeOferta` lo escribe una sola vez.
+      total: await formacion.contarOfertas(tx, ctx, { q }),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoOferta);
   }
 

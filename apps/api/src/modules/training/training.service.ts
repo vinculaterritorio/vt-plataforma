@@ -590,29 +590,72 @@ export const publicarOferta = async (
     return fila;
   });
 
-/** RF-004. Lo que la política deja ver: las propias y las vigentes ajenas. */
+/**
+ * El WHERE de las ofertas, en un solo sitio.
+ *
+ * Existe para que el conteo y la pagina no puedan divergir: si el filtro se
+ * escribiera dos veces, el dia que alguien lo cambie en una sola de las dos, el
+ * total dejaria de corresponder a lo que se ve y nadie lo notaria.
+ */
+const dondeDeOferta = (q: string | undefined, valores: unknown[]): string => {
+  if (!q) return "";
+  valores.push(String(q).trim());
+  return `WHERE to_tsvector('spanish', f.title || ' ' || coalesce(f.description, ''))
+             @@ plainto_tsquery('spanish', $${valores.length})`;
+};
+
+/** Cuantas ofertas hay EN TOTAL con este filtro, que es lo que el tope mudo no decia. */
+export const contarOfertas = async (
+  tx: Tx,
+  ctx: RequestContext,
+  filtros: { q?: string | undefined } = {},
+): Promise<number> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const valores: unknown[] = [];
+    const donde = dondeDeOferta(filtros.q, valores);
+    const fila = rows(
+      await t.query(
+        `SELECT count(*)::int AS n
+           FROM training_offer f
+           JOIN organization o ON o.id = f.organization_id
+           ${donde}`,
+        valores,
+      ),
+    )[0] as { n?: number } | undefined;
+    return Number(fila?.n ?? 0);
+  });
+
+/*
+ * RF-004. Lo que la política deja ver: las propias y las vigentes ajenas.
+ *
+ * Tenia `LIMIT 200` FIJO Y MUDO — el mismo defecto que ya se cerro en brechas y
+ * en los otros cuatro listados, y el unico de la familia que quedaba: cortaba y
+ * no lo decia. Doscientas de doscientas y doscientas de trescientas se leen
+ * exactamente igual, asi que la oferta 201 no existia para quien miraba la
+ * pantalla y nada se lo advertia.
+ *
+ * No es cosmetico: con el catalogo lleno, un gestor concluye «no hay oferta para
+ * esta brecha» y decide con eso.
+ */
 export const buscarOfertas = async (
   tx: Tx,
   ctx: RequestContext,
   filtros: { q?: string | undefined },
+  opciones: { limite: number; desplazamiento: number } = { limite: 100, desplazamiento: 0 },
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
     const valores: unknown[] = [];
-    let donde = "";
-    if (filtros.q) {
-      valores.push(String(filtros.q).trim());
-      donde = `WHERE to_tsvector('spanish', f.title || ' ' || coalesce(f.description, ''))
-                 @@ plainto_tsquery('spanish', $1)`;
-    }
+    const donde = dondeDeOferta(filtros.q, valores);
     return rows(
       await t.query(
         `SELECT f.*, o.legal_name
            FROM training_offer f
            JOIN organization o ON o.id = f.organization_id
            ${donde}
-          ORDER BY f.updated_at DESC
-          LIMIT 200`,
-        valores,
+          -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
+          ORDER BY f.updated_at DESC, f.id
+          LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+        [...valores, opciones.limite, opciones.desplazamiento],
       ),
     );
   });

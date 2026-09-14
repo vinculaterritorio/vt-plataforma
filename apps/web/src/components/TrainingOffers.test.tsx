@@ -76,13 +76,13 @@ beforeEach(() => {
 
 describe("TrainingOffers", () => {
   it("una oferta ajena dice de quién es y no ofrece publicarla", async () => {
-    ofertas.mockResolvedValue([
+    ofertas.mockResolvedValue({ ofertas: [
       offer({
         id: "ajena",
         organizationId: "org-Z",
         organizationName: "Agrícola Las Vegas Ltda.",
       }) as never,
-    ]);
+    ], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("offer-ajena");
@@ -91,7 +91,7 @@ describe("TrainingOffers", () => {
   });
 
   it("y la propia en borrador sí lo ofrece", async () => {
-    ofertas.mockResolvedValue([offer() as never]);
+    ofertas.mockResolvedValue({ ofertas: [offer() as never], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
 
     const fila = await screen.findByTestId("offer-o-1");
@@ -99,7 +99,7 @@ describe("TrainingOffers", () => {
   });
 
   it("finalizar no se ofrece sin elegir un resultado (RF-008)", async () => {
-    ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
+    ofertas.mockResolvedValue({ ofertas: [offer({ status: "vigente" }) as never], total: null } as never);
     inscritas.mockResolvedValue([enrollment() as never]);
     render(<TrainingOffers organizationId={MI_ORG} />);
 
@@ -110,7 +110,7 @@ describe("TrainingOffers", () => {
   it("y con un resultado elegido sí, y lo manda", async () => {
     // El lado que debe pasar: sin él, lo anterior se cumpliría no dejando
     // finalizar nunca.
-    ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
+    ofertas.mockResolvedValue({ ofertas: [offer({ status: "vigente" }) as never], total: null } as never);
     inscritas.mockResolvedValue([enrollment() as never]);
     render(<TrainingOffers organizationId={MI_ORG} />);
 
@@ -125,7 +125,7 @@ describe("TrainingOffers", () => {
   });
 
   it("una participación ya finalizada muestra su resultado y no se vuelve a finalizar", async () => {
-    ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
+    ofertas.mockResolvedValue({ ofertas: [offer({ status: "vigente" }) as never], total: null } as never);
     inscritas.mockResolvedValue([
       enrollment({ status: "finalizada", result: "aprobada", completedOn: "2026-09-03" }) as never,
     ]);
@@ -137,7 +137,7 @@ describe("TrainingOffers", () => {
   });
 
   it("sin ofertas lo explica", async () => {
-    ofertas.mockResolvedValue([]);
+    ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
     await waitFor(() => expect(screen.getByText(/No hay oferta formativa/i)).toBeDefined());
   });
@@ -153,7 +153,7 @@ describe("TrainingOffers", () => {
     // El API buscaba en español con to_tsvector desde 0021 y la pantalla no
     // tenía caja de búsqueda ni mandaba `q` nunca: media función construida y
     // cero forma de usarla.
-    ofertas.mockResolvedValue([offer() as never]);
+    ofertas.mockResolvedValue({ ofertas: [offer() as never], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
     await screen.findByTestId("offer-o-1");
 
@@ -166,7 +166,7 @@ describe("TrainingOffers", () => {
   it("y vaciar la caja vuelve a pedir la lista entera", async () => {
     // El lado que debe pasar: sin él, esto se cumpliría dejando el filtro
     // pegado para siempre.
-    ofertas.mockResolvedValue([offer() as never]);
+    ofertas.mockResolvedValue({ ofertas: [offer() as never], total: null } as never);
     render(<TrainingOffers organizationId={MI_ORG} />);
     await screen.findByTestId("offer-o-1");
 
@@ -183,7 +183,7 @@ describe("TrainingOffers", () => {
   it("relacionar la oferta con la brecha que atiende (RF-005)", async () => {
     // Existía en la base y en el API, y no existía aquí: ni función de servicio
     // ni control.
-    ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
+    ofertas.mockResolvedValue({ ofertas: [offer({ status: "vigente" }) as never], total: null } as never);
     brechas.mockResolvedValue({ brechas: [
       {
         id: "g-1",
@@ -215,7 +215,7 @@ describe("TrainingOffers", () => {
 
   it("sin brechas que ofrecer, relacionar no se ofrece", async () => {
     // Un desplegable vacío con un botón al lado no lleva a ninguna parte.
-    ofertas.mockResolvedValue([offer({ status: "vigente" }) as never]);
+    ofertas.mockResolvedValue({ ofertas: [offer({ status: "vigente" }) as never], total: null } as never);
     brechas.mockResolvedValue({ brechas: [], total: 0 });
     render(<TrainingOffers organizationId={MI_ORG} />);
 
