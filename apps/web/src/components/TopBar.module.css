@@ -132,18 +132,26 @@
 .persona {
   display: inline-flex;
   align-items: center;
-  gap: var(--vt-space-xs);
-  font-size: 12.5px;
+  gap: var(--vt-space-sm);
+  min-height: var(--vt-density-control);
+  padding: 0 var(--vt-space-sm);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-secondary);
+  text-decoration: none;
   white-space: nowrap;
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
-.personaIcon {
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.75;
-  color: var(--vt-sem-text-tertiary);
+.persona:hover {
+  background: var(--vt-sem-int-subtle-hover);
 }
+
+.persona:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
 
 
 
@@ -192,5 +200,84 @@
     min-height: var(--vt-density-row);
     display: inline-flex;
     align-items: center;
+  }
+}
+
+/* ── Direccion 40 ────────────────────────────────────────────────────── */
+
+/*
+ * Marca provisional: un cuadro solido del color interactivo, el mismo que en la
+ * pantalla de acceso. No hay logotipo licenciado y un glifo inventado seria peor
+ * que una forma neutra; cuando lo haya, se cambia en dos sitios.
+ */
+.brandMark {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: var(--vt-radius-xs);
+  background: var(--vt-sem-int-rest);
+}
+
+/*
+ * Las iniciales de la organizacion activa. Fondo y borde de «seleccionado»
+ * porque eso es literalmente lo que representa: cual de tus contextos esta
+ * puesto.
+ */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: var(--vt-radius-xs);
+  border: var(--vt-border-hair) solid var(--vt-sem-int-selected-border);
+  background: var(--vt-sem-int-selected-bg);
+  color: var(--vt-sem-text-primary);
+  font-size: var(--vt-type-micro);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* Dos renglones: la organizacion arriba y el rol debajo. Antes iban en linea y
+   con el mismo peso, asi que «UnACh» y «Gestor institucional» se leian como una
+   sola frase. */
+.chipTexto {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+  text-align: left;
+}
+
+/* La persona es un enlace a su cuenta, no una etiqueta muerta. */
+.personaAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: var(--vt-radius-pill);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  background: var(--vt-sem-int-subtle-rest);
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-micro);
+  font-weight: 700;
+}
+
+.personaNombre {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Bajo el corte estrecho la barra va apretada: el nombre se cae y quedan las
+   iniciales, que siguen siendo un objetivo tactil de 28px dentro de un enlace
+   que la regla de 44px cubre por su padding. */
+@media (max-width: 767px) {
+  .personaNombre {
+    display: none;
   }
 }
