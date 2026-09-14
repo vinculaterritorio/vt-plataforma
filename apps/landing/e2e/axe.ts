@@ -41,6 +41,20 @@ let guardado: string | null = null;
 function fuenteDeAxe(): string {
   if (guardado) return guardado;
   const almacen = resolve(__dirname, "../../../node_modules/.pnpm");
+  /*
+   * Los dos avisos de `security/detect-non-literal-fs-filename` de esta función
+   * se silencian aquí, uno a uno y con su motivo, en vez de darle a esta
+   * aplicación un presupuesto de avisos. Un tope de dos deja entrar gratis los
+   * DOS siguientes, vengan de donde vengan: es la misma trampa del techo con
+   * holgura que el trinquete de rutas del contrato ya corrigió pasando de `<=` a
+   * igualdad.
+   *
+   * Por qué es seguro: la ruta no viene de fuera. Se compone desde `__dirname` y
+   * de los nombres de directorio que el propio almacén de pnpm contiene. No hay
+   * entrada de usuario en ningún punto del camino, así que el riesgo que la
+   * regla vigila —recorrer el disco con algo que llegó por la red— no se da.
+   */
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   const candidatos = readdirSync(almacen)
     .filter((d) => d.startsWith("axe-core@"))
     .sort()
@@ -48,6 +62,7 @@ function fuenteDeAxe(): string {
   for (const dir of candidatos) {
     const ruta = join(almacen, dir, "node_modules", "axe-core", "axe.min.js");
     try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       guardado = readFileSync(ruta, "utf8");
       return guardado;
     } catch {
