@@ -19,8 +19,6 @@ coverage/
 # Entornos y secretos
 .env
 .env.*
-!.env.example
-!.env.docker.example
 *.tfstate
 *.tfstate.*
 .terraform/

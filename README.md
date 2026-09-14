@@ -69,7 +69,7 @@ Sin Docker: `corepack pnpm install`, configurar la base según [`docs/operacione
 
 ## Variables de entorno
 
-Compose lee `.env.docker` en la raíz (no versionar secretos). Mínimo:
+Compose lee el `.env` de la raíz por su cuenta —única fuente de variables, regla permanente de `CLAUDE.md`—. Mínimo:
 
 | Variable | Uso |
 |---|---|
@@ -78,7 +78,7 @@ Compose lee `.env.docker` en la raíz (no versionar secretos). Mínimo:
 | `GEMINI_API_KEY` | Opcional. Sin clave, la IA usa el proveedor `mock` |
 | `VT_AI_PROVIDER` | `gemini` o `mock` |
 
-Plantilla de la API: [`apps/api/.env.example`](apps/api/.env.example). Guía OAuth: [`docs/auth0-google-setup.md`](docs/auth0-google-setup.md).
+Qué variables existen y para qué: [`docs/operaciones/VARIABLES-DE-ENTORNO.md`](docs/operaciones/VARIABLES-DE-ENTORNO.md) — es documentación, no una plantilla para copiar. Guía OAuth: [`docs/auth0-google-setup.md`](docs/auth0-google-setup.md).
 
 El redirect URI local debe coincidir con el cliente de Google: `http://localhost:3000/api/v1/auth/callback`. Next reescribe `/api/v1/*` hacia la API para que la cookie viaje en el mismo origen.
 

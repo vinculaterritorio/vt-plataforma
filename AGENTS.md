@@ -36,7 +36,7 @@ WIP=1. No contestes P-01..P-26.
    - Otros contenedores locales en el host (e.g. `parkcontrol-test-db` u otros) corresponden a entornos externos/ajenos y **no** deben ser intervenidos ni colisionar.
 2. **Cero Datos Hardcodeados:**
    - **Prohibido** hardcodear puertos, IPs, URLs, credenciales o nombres de contenedores fijos en código fuente o scripts.
-   - **Variables de Entorno:** Toda conexión debe resolverse dinámicamente mediante variables de entorno (`.env`, `.env.local`, `.env.docker`, `process.env`).
+   - **Variables de Entorno:** Toda conexión debe resolverse dinámicamente mediante variables de entorno. **Una sola fuente: el `.env` de la raíz** (`CLAUDE.md`); en ejecución, `process.env`. No existen `.env.local` ni `.env.docker`.
    - **Inter-contenedor vs Host:** 
      - Dentro de la red Docker (`vt_network`): usar nombres de servicio de compose (`postgres:5432`, `api:3001`).
      - Desde el host / scripts locales: consumir variables de entorno configuradas (ej. `${POSTGRES_PORT:-55432}`, `${API_PORT:-3001}`, `${WEB_PORT:-3000}`).

@@ -2,7 +2,8 @@
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env    # sólo la primera vez
+# Las variables van en el .env de la RAÍZ, y sólo ahí (regla permanente de CLAUDE.md).
+# Qué variables existen: docs/operaciones/VARIABLES-DE-ENTORNO.md
 pnpm dev
 ```
 

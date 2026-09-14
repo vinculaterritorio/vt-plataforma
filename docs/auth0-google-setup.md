@@ -301,8 +301,9 @@ no en VinculaTerritorio.
 ## Parte 3 — Variables de entorno
 
 Todas las variables del backend —servidor, base de datos, autenticación y sesión—
-viven en un solo archivo, `apps/api/.env`, con la plantilla en `apps/api/.env.example`
-(`cp .env.example .env`). `apps/api/src/main.ts` lo carga con `process.loadEnvFile()`,
+viven en un solo archivo: el `.env` de la **raíz** (regla permanente de
+`CLAUDE.md`). No hay plantilla que copiar; la lista de variables está en
+`docs/operaciones/VARIABLES-DE-ENTORNO.md`. `apps/api/src/main.ts` lo carga con `process.loadEnvFile()`,
 que es de Node y **no pisa** lo que ya venga del entorno real: en Vercel mandan las
 Environment Variables del proyecto y el archivo ni siquiera existe. El `.env` está en
 `.gitignore`; la plantilla, no.

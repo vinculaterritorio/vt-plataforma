@@ -78,11 +78,10 @@ pnpm --dir apps/api run test:watch
 
 ## Variables de entorno
 
-Ver `.env.example`:
-```bash
-cp .env.example .env
-# Editar según necesidad (puerto, DB, log level, etc.)
-```
+Las variables viven en el `.env` de la **raíz del repositorio**, y sólo ahí
+(regla permanente de `CLAUDE.md`). No hay plantilla que copiar: qué variables
+existen y para qué sirve cada una está en
+[`docs/operaciones/VARIABLES-DE-ENTORNO.md`](../../docs/operaciones/VARIABLES-DE-ENTORNO.md).
 
 ## Notas de VS-01
 

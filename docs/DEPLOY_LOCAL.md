@@ -40,7 +40,7 @@ Migraciones aplicadas **tal cual**: `db/migrations/0001..0003` como `vt_migrator
 
 - `DATABASE_URL` → default `postgresql://vt_app@127.0.0.1:55432/vt_dev` (`packages/auth/src/db.ts`; el entorno del proceso gana).
 - `OIDC_REDIRECT_URI` → default `http://localhost:3001/api/v1/auth/callback` · `APP_BASE_URL` → default `http://localhost:3000`.
-- Referencia completa: `apps/api/.env.example`. **No** usar `F:\Code\VT\.env` (contiene credenciales ajenas al dev local; H-2 pendiente de rotación por el dueño).
+- Referencia completa: `docs/operaciones/VARIABLES-DE-ENTORNO.md`. El `.env` de la raíz es la única fuente (`CLAUDE.md`); sigue pendiente la rotación de credenciales del dueño (H-2, #16).
 
 ## Usuarios de prueba (seed = corpus C1 Ñuble/Biobío)
 

@@ -1,8 +1,38 @@
+# Variables de entorno de VinculaTerritorio
+
+> **Regla permanente (`CLAUDE.md`): la única fuente de verdad es `F:\Code\VT\.env`,
+> en la raíz.** No existen `.env.local`, `.env.docker`, `.env.example`,
+> `.env.production`, `apps/api/.env` ni `apps/web/.env`. Este documento **no es una
+> plantilla**: es la lista de qué variables existen y para qué sirve cada una. No
+> se copia a ninguna parte.
+
+**Cómo se cargan.** `apps/api/src/main.ts` lee el `.env` de la raíz al arrancar,
+resolviendo la ruta desde `__dirname` para que no dependa de dónde se lanzó el
+proceso. `docker compose` lee ese mismo `.env` por su cuenta —es el
+comportamiento por defecto de Compose— y de ahí saca la única variable que
+interpola el `docker-compose.yml`.
+
+**Precedencia.** Entorno real del proceso (si trae valor) > `.env` de la raíz >
+valor por defecto en el código. Un valor vacío en el entorno **no** apaga nada:
+el `.env` de la raíz lo rellena, porque una plantilla sin llenar no es la
+decisión de nadie. Para apagar una variable hay que quitarla del `.env`, no
+vaciarla.
+
+**En Vercel y Railway** no existe este archivo: las variables se configuran en el
+proyecto.
+
+Este documento nació de `apps/api/.env.example` el 14-09-2026 (#72). El fichero
+se retiró porque su sola existencia contradecía la regla: una plantilla junto a
+la instrucción de copiarla es una segunda fuente esperando a divergir.
+
+---
+
+```dotenv
 # =============================================================================
 # vt-api — configuración del servidor backend
 # =============================================================================
 #
-# PLANTILLA. Cópiala a .env y rellena lo que falte:  cp .env.example .env
+# Referencia de variables.
 # El .env real NO se versiona (está en .gitignore); esta plantilla sí.
 # Mantén las dos en paralelo: si agregas una variable aquí, agrégala allá.
 #
@@ -226,3 +256,4 @@ GEMINI_ACEPTO_USO_DE_DATOS=false
 # next.config.js reescribe /api/v1/* hacia ahí. Sin eso, se accede bien pero
 # GET /session responde 401 porque la cookie no se envía.
 # =============================================================================
+```
