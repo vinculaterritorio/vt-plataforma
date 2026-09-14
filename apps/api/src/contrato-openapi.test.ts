@@ -181,6 +181,21 @@ const DISTANCIA_MAXIMA = 120;
  * congelada exige un CR-VT —regla 6 del README—. Quitarla es una decisión de
  * producto; lo que sí es trabajo de este test es que no se olvide y que no
  * aparezca una segunda.
+ *
+ * 14-09-2026 · LA SITUACIÓN SE SIMPLIFICÓ, y la descripción del contrato quedó
+ * desfasada a propósito —no se toca el papel congelado—. Decía que la ruta «la
+ * tiene `apps/api/src/auth/auth.controller.ts` pero no está en app.module.ts»,
+ * de modo que servirla era «reconectar los dos». Ese controlador huérfano SE
+ * BORRÓ: eran 206 líneas que nadie importaba y que además declaraban
+ * `@Get("dev/login")`, la entrada de desarrollo que concede sesión a la
+ * identidad que pidas con sólo `AUTH_DEV_LOGIN=true`. Lo único que la mantenía
+ * fuera del router era que nadie hubiera registrado el módulo, que es un
+ * accidente de cableado y no un control.
+ *
+ * Así que hoy servir `/auth/login/google` ya no es reconectar nada: es
+ * implementarla. La decisión sigue siendo del dueño y esta entrada sigue siendo
+ * su recordatorio. Quien la sirva verá ponerse rojo el bloque de abajo.
+ * Ver `sin-entrada-de-desarrollo.test.ts`.
  */
 const ROTURAS_CONOCIDAS = ["/auth/login/google"];
 
