@@ -13,6 +13,8 @@ import type { ContextOption } from '@/services/session';
 import { getRoleLabel } from '@/services/roles';
 import { listOrganizations, type PlatformOrganization } from '@/services/platform';
 import styles from './ContextSwitcher.module.css';
+import { X } from 'lucide-react';
+import { Button } from '@vt/ui';
 
 interface ContextSwitcherProps {
   onClose: () => void;
@@ -102,15 +104,29 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
         <h2 id="context-title" className={styles.title}>
           Cambiar contexto
         </h2>
-        <button
+        {/*
+          * El Button del sistema, no un botón a mano con una «×» dentro.
+          *
+          * Tres cosas se arreglan de una: el glifo era el signo de
+          * multiplicación U+00D7 —dibujado por la fuente, distinto en cada
+          * plataforma, el mismo defecto que el «▼» del Select—; medía 32 px,
+          * por debajo de los 44 px que la regla exige bajo 768 px; y repetía a
+          * mano el hover, el foco y la transición que el sistema ya define.
+          *
+          * Es un botón SÓLO de icono, así que `aria-label` no es opcional: sin
+          * él, quien usa lector de pantalla oye «botón» y nada más. El propio
+          * Button avisa en desarrollo si falta.
+          *
+          * `ref` sigue llegando: Button lo reenvía, y de ese ref depende que el
+          * foco entre al diálogo al abrirlo.
+          */}
+        <Button
           ref={closeBtnRef}
-          type="button"
-          className={styles.closeBtn}
+          variant="tertiary"
+          iconStart={X}
           onClick={onClose}
           aria-label="Cerrar"
-        >
-          ×
-        </button>
+        />
       </div>
 
       {error && (

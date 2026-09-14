@@ -99,6 +99,16 @@ const AUDIT_LABEL: Record<string, string> = {
   FundingInstrumentUpdated: "Instrumento corregido",
   FundingCallRegistered: "Convocatoria dada de alta",
   FundingCallUpdated: "Convocatoria corregida",
+  // S-006 y S-007. Faltaban las dos, y el historial de una necesidad enseñaba
+  // «AiAssistanceRequested» en crudo entre «Borrador guardado» y «Sugerencia
+  // aplicada». CLAUDE.md lo prohíbe sin matices: nunca identificadores internos
+  // ni códigos sin traducción.
+  //
+  // «Se pidió asistencia» y no «IA ejecutada»: el verbo importa. La persona
+  // PIDE, la máquina propone y la persona decide (HITL, ADR-006). Un historial
+  // que dijera «la IA hizo» contaría otra cosa de la que pasó.
+  AiAssistanceRequested: "Se pidió asistencia de estructuración",
+  ChallengeUpdated: "Desafío actualizado",
 };
 
 export function auditEventLabel(eventType: string): string {
