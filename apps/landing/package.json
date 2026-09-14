@@ -6,12 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint src --max-warnings 0",
+    "lint": "eslint src e2e --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:contrast": "node ../../scripts/check-contrast.mjs ../../packages/ui/src/styles/tokens.css"
+    "check:contrast": "node ../../scripts/check-contrast.mjs ../../packages/ui/src/styles/tokens.css",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@vt/contracts": "workspace:*",
     "@vt/ui": "workspace:*",
     "next": "^16.3.4",
     "react": "^19.0.0",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.62.1",
     "@testing-library/react": "^16.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",

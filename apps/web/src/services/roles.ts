@@ -2,13 +2,19 @@
  * Etiquetas UI de roles de membresía — data/roles.md §1 y §4.3
  * El valor persistido/enviado es SIEMPRE el id snake_case del catálogo;
  * este mapa es solo presentación. Único mapa permitido (T-02).
+ *
+ * EL MAPA SUBIÓ A `@vt/contracts` y aquí se reexporta, así que ningún consumidor
+ * de este archivo cambia. Se movió porque la prueba de la portada pública lo
+ * necesita —comprueba que la cara pública no invente ni renombre roles, y ya
+ * pasó dos veces— y la portada se separa a su propia aplicación: un catálogo
+ * copiado es un catálogo que se desincroniza.
+ *
+ * Las reglas de permiso de más abajo NO se movieron, a propósito: responden a
+ * los guards del API, la portada no las necesita, y llevarlas a un paquete que
+ * consume código público sería mudar de sitio decisiones de autorización.
  */
-
-export const ROLE_LABELS: Record<string, string> = {
-  gestor_institucional: 'Gestor institucional',
-  gestor_regional: 'Gestor regional',
-  representante_empresarial: 'Representante empresarial',
-};
+export { ROLE_LABELS } from '@vt/contracts';
+import { ROLE_LABELS } from '@vt/contracts';
 
 /**
  * Etiqueta UI del rol. Si el id no está en el catálogo,

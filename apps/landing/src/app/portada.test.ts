@@ -11,7 +11,11 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { ROLE_LABELS } from "@/services/roles";
+// Del paquete de contratos, no de `@/services/roles` de la plataforma: esta
+// prueba viaja con la portada a su propio repositorio y el catálogo tiene que
+// seguir siendo UNO. Copiar aquí los tres nombres la haría pasar siempre, que es
+// lo mismo que borrarla.
+import { ROLE_LABELS } from "@vt/contracts";
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 

@@ -66,3 +66,7 @@ apps/web/.next-*/
 # de verdad contra la que se compara); las SALIDAS de cada corrida no, porque se
 # regeneran y pesan.
 specs/001-vs01-ui/design/out/
+
+# Artefactos de Playwright por aplicacion
+apps/*/test-results/
+apps/*/playwright-report/

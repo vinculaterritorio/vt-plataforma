@@ -14,6 +14,7 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "@vt/contracts": "workspace:*",
     "@vt/ui": "workspace:*",
     "lucide-react": "^1.45.0",
     "next": "^16.3.4",

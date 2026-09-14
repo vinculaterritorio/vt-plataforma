@@ -58,7 +58,6 @@ export default defineConfig({
     "**/bandeja.spec.ts",
     "**/busqueda.spec.ts",
     "**/contexto-y-fichas.spec.ts",
-    "**/portada.spec.ts",
     "**/cuenta-y-seguridad.spec.ts",
     "**/apariencia-sin-fogonazo.spec.ts",
   ],
