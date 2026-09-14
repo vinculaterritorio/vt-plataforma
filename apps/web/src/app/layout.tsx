@@ -66,8 +66,35 @@ export default function RootLayout({
    * aplicara al hidratar, la primera pintura saldría en claro y quien tiene el
    * tema oscuro vería un fogonazo blanco en cada carga.
    */
+  /*
+   * `suppressHydrationWarning` va aquí y sólo aquí, y no es un silenciador.
+   *
+   * El script de arranque de arriba escribe `data-vt-theme` y `data-vt-density`
+   * en `<html>` ANTES de que React hidrate. El servidor no puede rendirlos —no
+   * sabe qué guardó esta persona en su navegador— así que React encuentra dos
+   * atributos que él no puso y avisa: «A tree hydrated but some attributes of
+   * the server rendered HTML didn't match the client properties».
+   *
+   * MEDIDO el 14-09-2026 en navegador, cuatro casos:
+   *
+   *   visita nueva, sin preferencia guardada .......... 0 avisos
+   *   con tema oscuro guardado ........................ 1 aviso por carga
+   *   con tema CLARO guardado explícitamente .......... 1 aviso por carga
+   *   con densidad compacta guardada .................. 1 aviso por carga
+   *
+   * O sea: no le pasa a quien llega por primera vez, y sí le pasa en CADA carga
+   * a quien alguna vez tocó el tema o la densidad —justo las personas para las
+   * que se construyó el interruptor—. Y ocurre también con el tema claro
+   * explícito, porque lo que descuadra es la PRESENCIA del atributo, no su
+   * valor.
+   *
+   * La discrepancia es deliberada y es la única forma de evitar el fogonazo
+   * blanco. El atributo se limita a `<html>`: puesto más abajo taparía
+   * diferencias reales de contenido, que es lo que este aviso existe para
+   * cazar.
+   */
   return (
-    <html lang="es" data-scroll-behavior="smooth">
+    <html lang="es" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <link rel="icon" href="/favicon.ico" />
