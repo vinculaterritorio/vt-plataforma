@@ -613,8 +613,21 @@ export class NeedsController {
        * `CAMPO_POR_CLASE` (modules/ai/ai.port.ts).
        */
       if (!descarta && propuesta.field === null) {
+        /*
+         * Dos negativas distintas, y decirlas igual seria mentir por omision.
+         *
+         * Una sugerencia para el DESAFIO no es inaplicable: tiene destino y la
+         * persona puede usarla hoy, en el paso de conversion (S-007). Responder
+         * «no se escribe en ningun campo» la mandaria a la basura.
+         */
+        if (propuesta.destino?.entidad === "challenge") {
+          throw new BadRequestException(
+            `«${propuesta.kind}» no va en la necesidad: va en el desafío, al convertirla. ` +
+              "Úsala desde el paso de conversión.",
+          );
+        }
         throw new BadRequestException(
-          `«${propuesta.kind}» es orientativa: no se escribe en ningún campo de la necesidad. ` +
+          `«${propuesta.kind}» es orientativa: no se escribe en ningún campo. ` +
             "Úsala para decidir qué escribir tú, o descártala.",
         );
       }

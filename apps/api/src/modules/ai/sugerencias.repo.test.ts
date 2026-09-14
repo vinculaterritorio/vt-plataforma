@@ -22,7 +22,7 @@
  * tenerla.
  */
 import { describe, it, expect } from "vitest";
-import { campoDeLaClase, CAMPO_POR_CLASE } from "./ai.port";
+import { campoDeLaClase, destinoDeLaClase, DESTINO_POR_CLASE } from "./ai.port";
 import { disposicionMedida, normalizar } from "./sugerencias.repo";
 
 describe("a qué campo va cada clase de sugerencia", () => {
@@ -30,13 +30,25 @@ describe("a qué campo va cada clase de sugerencia", () => {
     expect(campoDeLaClase("Síntesis del problema")).toBe("description");
   });
 
-  it("las tres orientativas no van a ningún campo", () => {
-    // No es una limitación temporal: un antecedente FALTANTE no se pega en un
-    // campo, y objetivo y capacidad pertenecen al desafío (S-007), no al
-    // borrador de la necesidad.
+  it("«Objetivo esperado» NO va a la necesidad, pero SÍ tiene destino: el desafío", () => {
+    // Cerrado el 13-09-2026 (segunda pasada). El primer arreglo la dejó huérfana
+    // porque `need` no tiene dónde ponerla, y eso era cierto pero incompleto:
+    // `challenge.objective` existe desde la migración 0002. La sugerencia no era
+    // inaplicable, estaba mirando a la entidad equivocada.
     expect(campoDeLaClase("Objetivo esperado")).toBeNull();
-    expect(campoDeLaClase("Antecedente faltante")).toBeNull();
-    expect(campoDeLaClase("Capacidad potencialmente necesaria")).toBeNull();
+    expect(destinoDeLaClase("Objetivo esperado")).toEqual({
+      entidad: "challenge",
+      campo: "objective",
+    });
+  });
+
+  it("las dos que siguen sin destino no lo tienen por naturaleza, no por espera", () => {
+    // «Antecedente faltante» dice lo que NO está: pegarlo en un campo sería
+    // escribir «falta el volumen» donde debería ir el volumen. Y una capacidad
+    // necesaria no es el `scope` del desafío —el alcance es hasta dónde llega el
+    // trabajo, no qué se sabe hacer—; forzarla ahí repetiría el defecto.
+    expect(destinoDeLaClase("Antecedente faltante")).toBeNull();
+    expect(destinoDeLaClase("Capacidad potencialmente necesaria")).toBeNull();
   });
 
   it("una clase que el modelo se invente NO aterriza en ningún campo", () => {
@@ -47,17 +59,37 @@ describe("a qué campo va cada clase de sugerencia", () => {
     expect(campoDeLaClase("")).toBeNull();
   });
 
-  it("ninguna clase apunta a un campo que no exista en `need`", () => {
-    const editables = ["title", "description", "territory", null];
-    for (const [clase, campo] of Object.entries(CAMPO_POR_CLASE)) {
-      expect(editables, `«${clase}» apunta a un campo inexistente`).toContain(campo);
+  it("ninguna clase apunta a un campo que no exista en su entidad", () => {
+    const columnas: Record<string, string[]> = {
+      need: ["title", "description", "territory"],
+      challenge: ["objective", "scope"],
+    };
+    for (const [clase, destino] of Object.entries(DESTINO_POR_CLASE)) {
+      if (!destino) continue;
+      expect(
+        columnas[destino.entidad],
+        `«${clase}» apunta a ${destino.entidad}.${destino.campo}, que no existe`,
+      ).toContain(destino.campo);
     }
   });
 
   it("nunca apunta a `original_text`, que la IA no sobrescribe jamás", () => {
     // VT-AI-01-001. La pantalla lo rotula «Inmutable. La IA no lo sobrescribe»,
     // y aquí se impide que una clase nueva convierta esa frase en mentira.
-    expect(Object.values(CAMPO_POR_CLASE)).not.toContain("original_text");
+    const campos = Object.values(DESTINO_POR_CLASE).map((d) => d?.campo);
+    expect(campos).not.toContain("original_text");
+  });
+
+  it("`campoDeLaClase` sólo devuelve campos de la NECESIDAD", () => {
+    // Es lo que consulta `apply-suggestion`, que sólo sabe escribir ahí. Si un
+    // destino de desafío se colara por aquí, aplicar un objetivo volvería a
+    // escribir en la necesidad — el defecto original, por la puerta de atrás.
+    for (const clase of Object.keys(DESTINO_POR_CLASE)) {
+      const campo = campoDeLaClase(clase);
+      if (campo !== null) {
+        expect(DESTINO_POR_CLASE[clase]!.entidad).toBe("need");
+      }
+    }
   });
 });
 

@@ -110,9 +110,30 @@ linea(
 );
 
 const aplicable = sugerencias.find((s) => s.field !== null);
-const orientativa = sugerencias.find((s) => s.field === null);
-linea(Boolean(aplicable), `hay al menos una aplicable (${aplicable?.kind ?? "ninguna"} → ${aplicable?.field})`);
-linea(Boolean(orientativa), `hay al menos una orientativa (${orientativa?.kind ?? "ninguna"} → null)`);
+const paraDesafio = sugerencias.find((s) => s.destino?.entidad === "challenge");
+const orientativa = sugerencias.find((s) => s.destino === null);
+linea(Boolean(aplicable), `hay al menos una aplicable a la necesidad (${aplicable?.kind ?? "ninguna"} → ${aplicable?.field})`);
+linea(
+  Boolean(paraDesafio),
+  `hay al menos una con destino en el DESAFÍO (${paraDesafio?.kind ?? "ninguna"} → challenge.${paraDesafio?.destino?.campo})`,
+);
+linea(Boolean(orientativa), `hay al menos una sin destino de verdad (${orientativa?.kind ?? "ninguna"})`);
+
+// A0 · una del desafío NO se puede aplicar a la necesidad, y el error lo DICE
+if (paraDesafio) {
+  const r = await pedir(SID_A, "POST", `/needs/${NEED}/actions/apply-suggestion`, {
+    suggestionId: paraDesafio.suggestionId,
+    finalText: paraDesafio.text,
+    disposition: "applied",
+  });
+  const despues = await campos(SID_A);
+  linea(r.status === 400, `aplicar «${paraDesafio.kind}» a la necesidad → ${r.status} (se espera 400)`);
+  linea(
+    (r.json?.error?.message ?? "").includes("desafío"),
+    "   y el mensaje dice DÓNDE va, en vez de mandarla a la basura",
+  );
+  linea(iguales(before, despues), "   y NINGÚN campo de la necesidad cambió");
+}
 
 // A1 · la orientativa NO se puede aplicar
 if (orientativa) {

@@ -33,6 +33,7 @@ import {
   type ResultadoDeEstructuracion,
   type Sugerencia,
   campoDeLaClase,
+  destinoDeLaClase,
 } from "./ai.port";
 
 const CLASES = [
@@ -255,8 +256,9 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
           text: s.text!.trim(),
           // El destino tampoco lo decide el modelo: sale del mapa cerrado de
           // `ai.port`. Una clase que el modelo se invente cae en `null` y no
-          // aterriza en ningun campo. Ver CAMPO_POR_CLASE.
+          // aterriza en ningun sitio. Ver DESTINO_POR_CLASE.
           field: campoDeLaClase(kind),
+          destino: destinoDeLaClase(kind),
         };
       });
 

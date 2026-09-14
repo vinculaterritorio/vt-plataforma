@@ -6,7 +6,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Input, Textarea } from '@vt/ui';
 import type { Need } from '@/services/needs';
 import styles from './ConvertStepper.module.css';
@@ -26,17 +26,42 @@ export function ConvertStepper({
   orgName,
   converting,
   onConvert,
+  objetivoPropuesto,
 }: {
   need: Need;
   orgName: string;
   converting: boolean;
   onConvert: (_data: { title: string; objective: string; scope: string }) => Promise<void>;
+  /**
+   * Objetivo que la asistencia propuso, si la persona pulsó «Usar en el desafío».
+   *
+   * Este paso arrancaba con el objetivo VACÍO y le pedía a la persona que lo
+   * escribiera desde cero, mientras el modelo ya lo había propuesto dos paneles
+   * más allá y la interfaz lo tiraba. La sugerencia «Objetivo esperado» no era
+   * inaplicable: estaba mirando a la entidad equivocada — `challenge.objective`
+   * existe desde la migración 0002.
+   *
+   * Llega como propuesta y NO como valor fijo: sigue siendo editable, y no se
+   * guarda nada hasta que la persona convierte. HITL, igual que en el panel.
+   */
+  objetivoPropuesto?: string | null;
 }) {
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState(need.title || '');
   const [objective, setObjective] = useState('');
   const [scope, setScope] = useState(need.description || '');
   const [confirming, setConfirming] = useState(false);
+
+  /*
+   * Cuando llega una propuesta nueva se adopta, pero NUNCA pisa lo que la
+   * persona haya escrito ya: `objective` sólo se rellena si está vacío. Quien
+   * escribió su objetivo a mano y luego pulsa «Usar en el desafío» esperaría un
+   * reemplazo; quien escribió y no pulsó nada no esperaría perderlo. Sólo el
+   * segundo caso ocurre sin una acción explícita, y es el que se protege.
+   */
+  useEffect(() => {
+    if (objetivoPropuesto) setObjective(objetivoPropuesto);
+  }, [objetivoPropuesto]);
 
   const last = step === STEPS.length - 1;
 

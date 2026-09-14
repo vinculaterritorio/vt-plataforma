@@ -49,17 +49,27 @@ export interface AdjuntoDeEstructuracion {
   inlineBase64?: string;
 }
 
-/**
- * Los ÚNICOS campos de `need` donde una sugerencia puede aterrizar.
- *
- * La tabla tiene tres columnas de texto que una persona edita —`title`,
- * `description`, `territory`— y una que NO se toca nunca (`original_text`,
- * VT-AI-01-001). No hay más sitios donde poner nada.
- */
+/** Los únicos campos de `need` que una persona edita. */
 export type CampoDeNecesidad = "title" | "description" | "territory";
 
+/** Los campos del DESAFÍO que se rellenan al convertir (S-007). */
+export type CampoDeDesafio = "objective" | "scope";
+
 /**
- * A qué campo va cada clase de sugerencia. `null` = A NINGUNO.
+ * Dónde aterriza una sugerencia: en qué ENTIDAD y en qué campo.
+ *
+ * La entidad importa tanto como el campo. Una sugerencia para el desafío no se
+ * escribe en la necesidad ni siquiera «provisionalmente»: viaja al formulario de
+ * conversión y se guarda cuando la persona convierte, que es el acto que crea el
+ * desafío (S-007). Confundir las dos entidades es la version elegante del mismo
+ * defecto que ya costó una descripción.
+ */
+export type DestinoDeSugerencia =
+  | { entidad: "need"; campo: CampoDeNecesidad }
+  | { entidad: "challenge"; campo: CampoDeDesafio };
+
+/**
+ * A dónde va cada clase de sugerencia. `null` = A NINGUNA PARTE.
  *
  * ─────────────────────────────────────────── EL DEFECTO QUE ESTO CIERRA
  *
@@ -72,50 +82,76 @@ export type CampoDeNecesidad = "title" | "description" | "territory";
  *   after   description = «Reducir la perdida de frambuesas mediante mejoras…»
  *
  * La descripción que había escrito la persona desapareció y en su lugar quedó un
- * OBJETIVO. Sin confirmación, sin aviso y sin vuelta atrás. Y no era un caso
- * raro: de las cuatro clases que el modelo devuelve, TRES no tienen campo donde
- * ir, así que tres de cada cuatro botones «Aplicar» destruían la descripción.
+ * OBJETIVO.
  *
- * ──────────────────────────────────────── POR QUÉ TRES VAN A `null`
+ * ────────────────────────────── POR QUÉ «OBJETIVO ESPERADO» YA NO ES HUÉRFANA
  *
- * No es una limitación temporal a la espera de columnas nuevas. Son cosas de
- * naturaleza distinta:
+ * El primer arreglo la dejó en `null` porque `need` no tiene dónde ponerla, y eso
+ * era cierto pero incompleto: **`challenge.objective` existe desde la migración
+ * 0002**. La sugerencia no era inaplicable, estaba mirando a la entidad
+ * equivocada.
  *
- *  · «Antecedente faltante» dice lo que NO está. Pegarlo en un campo seria
- *    escribir «falta el volumen de fruta perdida» donde deberia ir el volumen.
- *  · «Objetivo esperado» y «Capacidad potencialmente necesaria» pertenecen al
- *    desafío, que es la conversión de S-007, no a la necesidad en borrador.
+ * Y el desperdicio era visible: el paso de conversión (`ConvertStepper`) arranca
+ * con `objective` VACÍO y le pide a la persona que lo escriba desde cero,
+ * mientras el modelo ya lo había propuesto dos paneles más allá y la interfaz lo
+ * tiraba.
  *
- * Se le enseñan a la persona porque le sirven para pensar. Lo que no se le da es
- * un botón que finja que hay dónde ponerlas.
+ * ────────────────────────────────────── POR QUÉ LAS OTRAS DOS SIGUEN EN `null`
+ *
+ *  · «Antecedente faltante» dice lo que NO está. Pegarlo en un campo sería
+ *    escribir «falta el volumen de fruta perdida» donde debería ir el volumen.
+ *    No es una espera: no tiene destino y no lo va a tener.
+ *  · «Capacidad potencialmente necesaria» no es el `scope` del desafío —el
+ *    alcance es hasta dónde llega el trabajo, no qué se sabe hacer— y forzarla
+ *    ahí sería repetir el defecto con otro campo. Se queda sin destino hasta que
+ *    exista uno de verdad, que probablemente sea M02 (capacidades) y no S-007.
  *
  * ──────────────────────────────────────── POR QUÉ LO DESCONOCIDO VA A `null`
  *
- * Si mañana el modelo devuelve una clase que no está aquí, no aterriza en
- * ningún campo. Equivocarse hacia «no hago nada» cuesta una sugerencia que no se
- * puede aplicar; equivocarse hacia «lo meto en description» cuesta el texto que
- * habia escrito una persona.
+ * Si mañana el modelo devuelve una clase que no está aquí, no aterriza en ningún
+ * sitio. Equivocarse hacia «no hago nada» cuesta una sugerencia que no se puede
+ * aplicar; equivocarse hacia «lo meto en algún campo» cuesta el texto que había
+ * escrito una persona.
  */
-export const CAMPO_POR_CLASE: Readonly<Record<string, CampoDeNecesidad | null>> = {
-  "Síntesis del problema": "description",
-  "Objetivo esperado": null,
+export const DESTINO_POR_CLASE: Readonly<Record<string, DestinoDeSugerencia | null>> = {
+  "Síntesis del problema": { entidad: "need", campo: "description" },
+  "Objetivo esperado": { entidad: "challenge", campo: "objective" },
   "Antecedente faltante": null,
   "Capacidad potencialmente necesaria": null,
 };
 
-export const campoDeLaClase = (kind: string): CampoDeNecesidad | null =>
-  CAMPO_POR_CLASE[kind] ?? null;
+export const destinoDeLaClase = (kind: string): DestinoDeSugerencia | null =>
+  DESTINO_POR_CLASE[kind] ?? null;
+
+/**
+ * El campo de `need`, o `null` si la sugerencia no va a la necesidad.
+ *
+ * Se conserva con este nombre porque es lo que consulta `apply-suggestion`, que
+ * sólo sabe escribir en la necesidad: una sugerencia para el desafío no es
+ * «aplicable» ahí, y esta función devolviendo `null` es justo lo que lo impide.
+ */
+export const campoDeLaClase = (kind: string): CampoDeNecesidad | null => {
+  const destino = destinoDeLaClase(kind);
+  return destino?.entidad === "need" ? destino.campo : null;
+};
 
 export interface Sugerencia {
   suggestionId: string;
   kind: string;
   text: string;
   /**
-   * Campo de `need` donde aterriza si la persona la aplica, o `null` si es
-   * orientativa y no se aplica a nada. Lo decide `CAMPO_POR_CLASE`, no el
-   * modelo: una clase nueva no puede inventarse un destino.
+   * Campo de `need` donde aterriza si la persona la aplica, o `null` si no va a
+   * la necesidad. Es lo que mira `apply-suggestion`.
    */
   field: CampoDeNecesidad | null;
+  /**
+   * Destino completo: entidad y campo. Lo decide `DESTINO_POR_CLASE`, no el
+   * modelo — una clase nueva no puede inventarse dónde aterrizar.
+   *
+   * `null` significa orientativa de verdad: no hay dónde ponerla, ni en la
+   * necesidad ni en el desafío.
+   */
+  destino: DestinoDeSugerencia | null;
 }
 
 /**
