@@ -23,6 +23,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ListaCortada } from './ListaCortada';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Input, Select } from '@vt/ui';
 import {
   listOffers,
@@ -50,6 +52,8 @@ const RESULTADOS = ['aprobada', 'reprobada', 'sin_evaluacion'];
 
 export function TrainingOffers({ organizationId }: { organizationId: string }) {
   const [ofertas, setOfertas] = useState<TrainingOffer[]>([]);
+  /** Cuántas hay en total. `null` = la cabecera no llegó, que no es cero. */
+  const [totalOfertas, setTotalOfertas] = useState<number | null>(null);
   const [participaciones, setParticipaciones] = useState<
     Record<string, TrainingEnrollment[]>
   >({});
@@ -68,8 +72,9 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
 
   const recargar = useCallback(async () => {
     // RF-004: `q` vacío es «tráelas todas», no «busca la cadena vacía».
-    const lista = await listOffers(consulta === '' ? undefined : consulta);
+    const { ofertas: lista, total } = await listOffers(consulta === '' ? undefined : consulta);
     setOfertas(lista);
+    setTotalOfertas(total);
     const pares = await Promise.all(
       // Que no se puedan leer las de una no debe esconder el resto: la lista de
       // participantes es privada de quien inscribió.
@@ -90,6 +95,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
       } catch (err) {
         setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
         setOfertas([]);
+        setTotalOfertas(null);
       } finally {
         setLoading(false);
       }
@@ -140,6 +146,14 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           </p>
         </div>
       ) : (
+        <>
+        {/*
+          * El aviso de corte, que aqui faltaba y en las otras cinco listas ya
+          * estaba. Sin el, doscientas de doscientas y doscientas de trescientas
+          * se ven igual, y quien busca una oferta para su brecha concluye que no
+          * existe.
+          */}
+        <ListaCortada mostradas={ofertas.length} total={totalOfertas} tope={TOPE_DEL_LISTADO} />
         <ul className={propio.lista}>
           {ofertas.map((o) => {
             const mia = o.organizationId === organizationId;
@@ -275,6 +289,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
             );
           })}
         </ul>
+        </>
       )}
 
       <div className={propio.buscador}>

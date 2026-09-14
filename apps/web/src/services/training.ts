@@ -145,10 +145,25 @@ export function removeFromCluster(clusterId: string, gapId: string): Promise<unk
   return apiClient.delete<unknown>(`/training/clusters/${clusterId}/members/${gapId}`);
 }
 
-export function listOffers(q?: string): Promise<TrainingOffer[]> {
-  return apiClient.get<TrainingOffer[]>(
-    `/training/offers${q ? `?q=${encodeURIComponent(q)}` : ""}`,
+/**
+ * Las ofertas, y CUÁNTAS hay en total.
+ *
+ * Era la única de la familia que pedía la lista sin tope y sin total: el API
+ * cortaba en 200 en silencio y la pantalla la enseñaba como completa. Ahora pide
+ * el tope explícito, igual que `listGaps`, y devuelve el total para que
+ * `ListaCortada` pueda decir «se muestran 200 de 213».
+ *
+ * `total` es `null` cuando la cabecera no llega: es «no lo sé», y no es cero.
+ */
+export async function listOffers(q?: string): Promise<{
+  ofertas: TrainingOffer[];
+  total: number | null;
+}> {
+  const cola = conTope(q ? `q=${encodeURIComponent(q)}` : "");
+  const { datos, total } = await apiClient.getConTotal<TrainingOffer[]>(
+    `/training/offers?${cola}`,
   );
+  return { ofertas: datos, total };
 }
 
 export function createOffer(input: {
