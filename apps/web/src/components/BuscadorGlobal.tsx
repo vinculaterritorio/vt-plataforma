@@ -34,7 +34,6 @@ import { etiquetaDeBusqueda } from "@/services/etiqueta-de-busqueda";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { buscar, type ResultadoDeBusqueda } from "@/services/busqueda";
-import { useSession } from "@/contexts/SessionContext";
 import styles from "./BuscadorGlobal.module.css";
 
 /**
@@ -48,14 +47,6 @@ const ESPERA_MS = 250;
 
 export function BuscadorGlobal() {
   const router = useRouter();
-  /*
-   * El nombre de la organización activa sale de la sesión del SERVIDOR, no de
-   * ninguna preferencia del cliente: es el mismo dato que decide qué devuelve
-   * la búsqueda (ADR-026). Si no hay contexto todavía, el rótulo lo dice en
-   * genérico en vez de inventar un nombre.
-   */
-  const { session } = useSession();
-  const organizacion = session?.activeContext?.organizationName ?? null;
   const idCampo = useId();
   const idLista = `${idCampo}-lista`;
 
@@ -154,23 +145,29 @@ export function BuscadorGlobal() {
   return (
     <div className={styles.caja} ref={caja}>
       {/*
-        * EL ALCANCE VA EN LA ETIQUETA, Y ESO CORRIGE UN DEFECTO.
+        * EL RÓTULO NO PROMETE UN ALCANCE, Y ES LA SEGUNDA VEZ QUE SE CORRIGE.
         *
-        * Decía «Buscar en todo». En un producto multi-inquilino eso se lee como
-        * «en todo el sistema», que es exactamente lo que NO hace: `GET /search`
-        * corre bajo `withTenantContext` y la RLS no deja salir de la
-        * organización activa ni queriendo. El rótulo prometía un alcance que el
-        * servidor niega, y quien no encontrara algo de otra institución
-        * concluiría que no existe en vez de que no lo puede ver.
+        * Decía «Buscar en todo»: falso, porque `need` y `challenge` están
+        * aislados por inquilino y nunca se ve lo de otra organización.
         *
-        * La dirección 40 lo resuelve poniendo el alcance en el campo —«Buscar en
-        * UnACh»—, pero lo pone en el `placeholder` con la etiqueta oculta. Aquí
-        * va en la etiqueta VISIBLE: CLAUDE.md prohíbe expresamente que el
-        * marcador de posición haga de etiqueta, y esa regla no la deroga una
-        * dirección visual.
+        * Se cambió a «Buscar en {organización}» el 14-09-2026, y también era
+        * falso, en la dirección contraria. Medido sobre las políticas: hay
+        * `capability_ecosistema_lectura` y `training_offer_vigente_lectura`, que
+        * SÍ dejan ver capacidades compartidas y ofertas publicadas de OTRAS
+        * organizaciones, y `organization` no tiene RLS en absoluto, así que el
+        * buscador encuentra instituciones del ecosistema entero. Son cuatro
+        * políticas escritas a propósito: el alcance es correcto y lo que estaba
+        * mal era la etiqueta.
+        *
+        * De las nueve fuentes que busca `RUTA_DEL_TIPO`, unas están aisladas y
+        * otras son del ecosistema. Ninguna frase corta dice eso sin mentir en
+        * algún caso, así que el rótulo no lo intenta: dice qué hace el control y
+        * el marcador de posición dice qué tipos alcanza. Lo que se puede o no
+        * ver lo decide la RLS, y cada resultado llega ya con su etiqueta de tipo
+        * y su organización.
         */}
       <label className={styles.etiqueta} htmlFor={idCampo}>
-        {organizacion ? `Buscar en ${organizacion}` : "Buscar en tu organización"}
+        Buscar
       </label>
       {/*
         * La lupa hace visible lo que el rotulo ya decia solo a los lectores de
@@ -188,7 +185,7 @@ export function BuscadorGlobal() {
         type="text"
         className={styles.campo}
         value={texto}
-        placeholder="Buscar necesidades, desafíos, convenios…"
+        placeholder="Necesidades, desafíos, organizaciones, capacidades…"
         autoComplete="off"
         role="combobox"
         aria-expanded={desplegado}

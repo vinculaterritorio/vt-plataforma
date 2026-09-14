@@ -200,26 +200,28 @@ describe("el buscador de la barra", () => {
     expect(screen.getByRole("combobox")).toBeTruthy();
   });
 
-  it("el rótulo dice en QUÉ organización busca, y no promete «todo»", () => {
+  it("el rótulo no promete un alcance que la RLS no cumple", () => {
     /*
-     * Decía «Buscar en todo». `GET /search` corre bajo `withTenantContext` y la
-     * RLS no deja salir de la organización activa, así que «todo» prometía un
-     * alcance que el servidor niega: quien no encontrara algo de otra
-     * institución concluiría que no existe, en vez de que no lo puede ver.
+     * Dos etiquetas falsas seguidas, y las dos en direcciones opuestas:
      *
-     * Se comprueba por el NOMBRE ACCESIBLE del campo, que es lo que oye quien
-     * usa lector de pantalla y lo que ve quien mira la etiqueta —son el mismo
-     * texto, porque CLAUDE.md no admite que el marcador de posición haga de
-     * etiqueta—.
+     *   «Buscar en todo»            prometía de más: `need` y `challenge` están
+     *                               aislados por inquilino.
+     *   «Buscar en {organización}»  prometía de menos: hay cuatro políticas de
+     *                               ecosistema —capacidades compartidas, ofertas
+     *                               publicadas— y `organization` no tiene RLS,
+     *                               así que sí se encuentran instituciones y
+     *                               recursos de otras organizaciones.
+     *
+     * Ninguna frase corta describe las nueve fuentes sin mentir en alguna, así
+     * que el rótulo no lo intenta. Esta prueba fija justamente eso: que no
+     * vuelva a aparecer una promesa de alcance en el nombre accesible.
      */
     render(<BuscadorGlobal />);
-    expect(
-      screen.getByRole("combobox", { name: `Buscar en ${ORGANIZACION}` }),
-    ).toBeTruthy();
+    const campo = screen.getByRole("combobox", { name: "Buscar" });
+    expect(campo).toBeTruthy();
     expect(screen.queryByText("Buscar en todo")).toBeNull();
-  });
-
-  it("una respuesta que llega tarde no pisa a la que se pidió después", async () => {
+    expect(screen.queryByText(new RegExp(`Buscar en ${ORGANIZACION}`))).toBeNull();
+  });  it("una respuesta que llega tarde no pisa a la que se pidió después", async () => {
     // «ri» tarda y «riego» contesta antes. Sin el número de petición, la lista se
     // quedaría con los resultados de lo que ya no está escrito.
     let soltarLenta: (v: unknown) => void = () => {};

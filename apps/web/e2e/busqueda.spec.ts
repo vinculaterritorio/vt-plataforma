@@ -46,7 +46,7 @@ test("desde otra pantalla, encuentra un proyecto y lleva a su ficha", async ({
   // funcionara en su propia pantalla no sería global.
   await page.goto("/needs");
 
-  const campo = page.getByRole("combobox", { name: /^Buscar en / });
+  const campo = page.getByRole("combobox", { name: "Buscar" });
   await expect(campo).toBeVisible();
 
   await campo.fill(MARCA);
@@ -101,7 +101,7 @@ test("el resultado dice el estado en castellano, no el valor de la base", async 
   await entrarComo(context, "maria");
   await page.goto("/mi-trabajo");
 
-  await page.getByRole("combobox", { name: /^Buscar en / }).fill(MARCA);
+  await page.getByRole("combobox", { name: "Buscar" }).fill(MARCA);
   const fila = page
     .getByRole("listbox", { name: "Resultados" })
     .getByRole("option")
@@ -125,7 +125,7 @@ test("«nuble» sin eñe encuentra «Ñuble», que es la región del producto", 
   // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
   await page.goto("/mi-trabajo");
 
-  await page.getByRole("combobox", { name: /^Buscar en / }).fill(`${MARCA} nuble`);
+  await page.getByRole("combobox", { name: "Buscar" }).fill(`${MARCA} nuble`);
   await expect(
     page.getByRole("listbox", { name: "Resultados" }).getByRole("option").filter({
       hasText: PROYECTO,
@@ -138,7 +138,7 @@ test("se llega y se elige sólo con el teclado", async ({ page, context }) => {
   // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
   await page.goto("/mi-trabajo");
 
-  const campo = page.getByRole("combobox", { name: /^Buscar en / });
+  const campo = page.getByRole("combobox", { name: "Buscar" });
   await campo.focus();
   await campo.fill(MARCA);
   await expect(
