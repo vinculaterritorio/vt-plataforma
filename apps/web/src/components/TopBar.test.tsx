@@ -17,7 +17,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { TopBar } from './TopBar';
+import { TopBar, inicialesDe } from './TopBar';
 
 interface CtxDePrueba {
   membershipId: string;
@@ -105,5 +105,29 @@ describe('el chip de contexto', () => {
 
     expect(screen.getByText('Elegir contexto')).toBeTruthy();
     expect(screen.getByText('Sin contexto activo')).toBeTruthy();
+  });
+});
+
+describe('las iniciales del chip y de la cuenta', () => {
+  it('toma dos letras y descarta las partículas', () => {
+    /*
+     * «Universidad de Chile» daría «UD» si se cogieran las dos primeras
+     * palabras, y lo que la gente reconoce es «UC». Las partículas no se
+     * abrevian en ningún idioma en que esto se vaya a usar.
+     */
+    expect(inicialesDe('Universidad Adventista de Chile')).toBe('UA');
+    expect(inicialesDe('Universidad de Chile')).toBe('UC');
+    expect(inicialesDe('Secretaría Técnica de Vinculación Ñuble')).toBe('ST');
+    expect(inicialesDe('María Fuentes')).toBe('MF');
+  });
+
+  it('con una sola palabra sale una letra, no un relleno', () => {
+    expect(inicialesDe('Cibersecurity')).toBe('C');
+  });
+
+  it('sin nada utilizable no dibuja un signo raro: dibuja nada', () => {
+    // Un «?» o un «—» dentro del avatar se lee como un error del sistema.
+    expect(inicialesDe('   ')).toBe('');
+    expect(inicialesDe('de la')).toBe('');
   });
 });
