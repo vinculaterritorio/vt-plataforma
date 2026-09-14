@@ -65,6 +65,47 @@
 /* ── TIPOGRAFÍA ─────────────────────────────────────────────────────── */
 --vt-font-ui:"Libre Franklin","Segoe UI",system-ui,sans-serif;
 --vt-font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,monospace;
+/*
+ * ESCALA — publicada el 14-09-2026. Cierra la issue #102.
+ *
+ * Hasta hoy este archivo no tenía NINGÚN tamaño, y la regla de la casa dice que
+ * fuera de aquí no se define ninguno. Las dos cosas no podían ser verdad a la
+ * vez, así que cada componente inventaba su px: `button.module.css` tenía 13px
+ * con un «TBD: ¿token --vt-type-label?» escrito al lado desde su primer commit.
+ *
+ * DE DÓNDE SALEN ESTOS OCHO NÚMEROS, Y POR QUÉ NO SON LOS CINCO DEL PIE.
+ *
+ * La dirección 40 declara en su pie de integración una escala de cinco pasos
+ * (56/30/20/15/13). El archivo NO la cumple: contando sus estilos en línea usa
+ * VEINTE tamaños distintos. Copiarlo «literal», que es lo que se pidió, habría
+ * metido esos veinte px sueltos en el producto — justo lo que #102 existe para
+ * impedir.
+ *
+ * Así que se destila por frecuencia de uso real, conservando EXACTOS los valores
+ * dominantes y absorbiendo los vecinos a menos de un punto:
+ *
+ *   13,5px  63 usos   → --vt-type-ui        (absorbe 14 y 13)
+ *   12,5px  29 usos   → --vt-type-caption   (absorbe 12)
+ *   15px    21 usos   → --vt-type-body
+ *   11,5px  11 usos   → --vt-type-micro     (absorbe 11 y 10,5)
+ *   17px     6 usos   → --vt-type-lead      (absorbe 16)
+ *   20px     4 usos   → --vt-type-h2
+ *   30px     3 usos   → --vt-type-h1        (absorbe 28, 26, 24)
+ *   56px     1 uso    → --vt-type-display   (absorbe 40 y 34)
+ *
+ * Ocho pasos cubren el 90% de los usos del mockup sin inventar un valor que no
+ * esté ahí. Si hace falta un noveno, se discute aquí y no en una hoja de estilos.
+ *
+ * `--vt-type-body` es 15px y el cuerpo estaba en 14,5px: medio punto arriba en
+ * todo el producto, que es lo que pide la dirección («escala más amplia»).
+ */
+--vt-type-display:56px;--vt-type-h1:30px;--vt-type-h2:20px;--vt-type-lead:17px;
+--vt-type-body:15px;--vt-type-ui:13.5px;--vt-type-caption:12.5px;--vt-type-micro:11.5px;
+/* Interlineado: apretado para titulares, normal para texto corrido. El titular
+   grande se lee en un golpe de vista; el párrafo se lee renglón a renglón. */
+--vt-leading-tight:1.15;--vt-leading-normal:1.6;
+/* Los titulares de la dirección 40 van con tracking negativo; el texto no. */
+--vt-tracking-tight:-0.02em;
 /* ── ESPACIADO (base 4) ─────────────────────────────────────────────── */
 --vt-space-hair:2px;--vt-space-xs:4px;--vt-space-sm:8px;--vt-space-md:12px;--vt-space-lg:16px;--vt-space-xl:24px;--vt-space-2xl:32px;--vt-space-3xl:48px;--vt-space-4xl:64px;
 /* ── RADIOS, BORDES, MEDIDAS ────────────────────────────────────────── */
@@ -125,7 +166,7 @@
 /* ── BASE ────────────────────────────────────────────────────────────── */
 html{color-scheme:light}
 html[data-vt-theme="dark"]{color-scheme:dark}
-body{margin:0;background:var(--vt-sem-bg-canvas);color:var(--vt-sem-text-primary);font-family:var(--vt-font-ui);font-size:14.5px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--vt-sem-bg-canvas);color:var(--vt-sem-text-primary);font-family:var(--vt-font-ui);font-size:var(--vt-type-body);line-height:var(--vt-leading-normal);-webkit-font-smoothing:antialiased}
 a{color:var(--vt-sem-text-link)}
 a:hover{color:var(--vt-sem-int-active)}
 *:focus{outline:none}

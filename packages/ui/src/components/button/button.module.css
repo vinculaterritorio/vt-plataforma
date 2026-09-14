@@ -23,12 +23,10 @@
   padding-inline: var(--vt-density-cell-x);
   font-family: var(--vt-font-ui);
   font-weight: 600;
-  /* 13.5px sobre el cuerpo de 14.5px de tokens.css: el rótulo pesa un punto
-     menos que el texto corrido, no dos. TBD: ¿token --vt-type-label? Es la
-     issue 102, escrita sin almohadilla a propósito: con ella, el guard de
-     pureza de button.test.tsx la lee como literal de color, y hace bien en no
-     intentar distinguir una referencia de un hex de tres dígitos. */
-  font-size: 13.5px;
+  /* El rótulo pesa un punto menos que el texto corrido, no dos. El TBD que
+     estuvo aquí desde el primer commit —«¿token --vt-type-label?»— ya tiene
+     respuesta: la escala vive en tokens.css desde el 14-09-2026. */
+  font-size: var(--vt-type-ui);
   cursor: pointer;
   border: var(--vt-border-hair) solid var(--vt-sem-border-control);
   border-radius: var(--vt-radius-sm);
@@ -43,7 +41,27 @@
 }
 
 .button.size-compact {
-  font-size: 12.5px; /* escala handoff: caption. TBD: ¿token --vt-type-caption? */
+  font-size: var(--vt-type-caption);
+}
+
+/*
+ * `lg` — 48px. Lo pide la dirección 40 para los CTA de portada y para móvil.
+ *
+ * No es «el mismo botón más grande»: es el único que cumple el objetivo táctil
+ * de 44px de WCAG 2.2 sin depender de la densidad. `comfortable` mide
+ * `--vt-density-control` (40px), que basta con ratón y se queda corto con el
+ * pulgar; por eso CLAUDE.md exige ≥44px bajo 768px. Con `lg` esa exigencia deja
+ * de resolverse a mano en cada pantalla.
+ *
+ * El alto va en `min-height` y no en `height` para que un rótulo que se parta en
+ * dos líneas crezca en vez de desbordar. El tamaño de letra sube un paso de la
+ * escala —de `ui` a `body`— porque un control de 48px con letra de 13,5 se ve
+ * hueco: el aire tiene que crecer con el texto, no en vez de él.
+ */
+.button.size-lg {
+  min-height: 48px;
+  padding-inline: var(--vt-space-xl);
+  font-size: var(--vt-type-body);
 }
 
 .button:focus-visible {
