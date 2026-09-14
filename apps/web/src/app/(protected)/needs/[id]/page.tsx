@@ -56,6 +56,16 @@ const NOMBRE_DEL_CAMPO: Record<string, string> = {
   territory: 'Territorio',
 };
 
+/**
+ * Cuántos movimientos se ven sin desplegar.
+ *
+ * Cinco porque es lo que cabe sin empujar lo siguiente fuera de la pantalla y
+ * porque cubre lo que alguien acaba de hacer: pedir asistencia, aplicar, guardar.
+ * Más allá de eso ya no es «qué pasó recién», es consulta, y para eso está el
+ * historial completo.
+ */
+const ULTIMOS_DEL_HISTORIAL = 5;
+
 /** Los del desafío, que se rellenan al convertir (S-007). */
 const NOMBRE_DEL_CAMPO_DESAFIO: Record<string, string> = {
   objective: 'Objetivo',
@@ -86,6 +96,20 @@ export default function NeedDetailPage() {
    * persona convierte, que es el acto que crea el desafio (S-007).
    */
   const [objetivoParaDesafio, setObjetivoParaDesafio] = useState<string | null>(null);
+  /*
+   * El historial arranca RECOGIDO, y no es una preferencia estetica.
+   *
+   * Medido el 13-09-2026 sobre esta misma pantalla con una necesidad de trabajo
+   * normal: el contenedor que desplaza medía 7.432 px —7,9 pantallas— y el
+   * historial se llevaba 6.035 de ellos, el 81 %, con 75 filas. Cada vez que
+   * alguien pide asistencia o aplica una sugerencia se añaden filas, asi que la
+   * pantalla de EDITAR una necesidad crecia sin tope por usarla.
+   *
+   * S-008 exige trazabilidad, no una pagina interminable: el historial completo
+   * sigue estando entero a un clic, y los ultimos movimientos —que son los que
+   * alguien mira mientras trabaja— siguen a la vista sin desplegar nada.
+   */
+  const [historialCompleto, setHistorialCompleto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [aiDown, setAiDown] = useState(false);
@@ -151,6 +175,7 @@ export default function NeedDetailPage() {
     setSuggestions([]);
     setEdits({});
     setObjetivoParaDesafio(null);
+    setHistorialCompleto(false);
   }, [claveDeContexto]);
 
   useEffect(() => {
@@ -586,21 +611,47 @@ export default function NeedDetailPage() {
                 Aún no hay eventos de negocio en esta necesidad.
               </p>
             ) : (
-              <ul className={styles.timeline}>
-                {events.map((event, idx) => (
-                  <li key={`${event.occurredAt}-${idx}`} className={styles.timelineItem}>
-                    <span className={styles.timelineEvent}>
-                      {auditEventLabel(event.eventType)}
-                    </span>
-                    <span className={styles.timelineDate}>
-                      {new Date(event.occurredAt).toLocaleString('es-CL')}
-                    </span>
-                    {event.performedByAi && (
-                      <span className={styles.aiMarker}>Aplicada con IA</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className={styles.timeline}>
+                  {/*
+                    * Los MÁS RECIENTES primero y sólo los últimos cinco. Quien
+                    * está editando quiere saber qué acaba de pasar, no leer la
+                    * biografía de la necesidad; y el orden inverso evita que
+                    * abrir el historial completo mueva de sitio lo que ya estaba
+                    * leyendo.
+                    */}
+                  {[...events]
+                    .reverse()
+                    .slice(0, historialCompleto ? undefined : ULTIMOS_DEL_HISTORIAL)
+                    .map((event, idx) => (
+                      <li key={`${event.occurredAt}-${idx}`} className={styles.timelineItem}>
+                        <span className={styles.timelineEvent}>
+                          {auditEventLabel(event.eventType)}
+                        </span>
+                        <span className={styles.timelineDate}>
+                          {new Date(event.occurredAt).toLocaleString('es-CL')}
+                        </span>
+                        {event.performedByAi && (
+                          <span className={styles.aiMarker}>Aplicada con IA</span>
+                        )}
+                      </li>
+                    ))}
+                </ul>
+                {events.length > ULTIMOS_DEL_HISTORIAL && (
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    size="compact"
+                    aria-expanded={historialCompleto}
+                    aria-controls="hist-title"
+                    onClick={() => setHistorialCompleto((v) => !v)}
+                  >
+                    {historialCompleto
+                      ? `Ver sólo los ${ULTIMOS_DEL_HISTORIAL} últimos`
+                      : `Ver historial completo (${events.length} movimientos)`}
+                  </Button>
+                )}
+              </>
             )}
           </section>
 
