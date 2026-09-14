@@ -35,6 +35,7 @@ import {
 } from '@/services/documents';
 import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/labels';
 import { Badge } from '@/components/Badge';
+import { PageHeader } from '@/components/PageHeader';
 import { ConvertStepper } from '@/components/ConvertStepper';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
@@ -312,20 +313,30 @@ export default function NeedDetailPage() {
         </div>
       )}
 
-      <p className={styles.breadcrumb}>
-        {orgName} · Necesidad {needStatusLabel(need.status).toLowerCase()}
-      </p>
-      <h1 className={styles.title}>{need.title || 'Sin título'}</h1>
-      <p className={styles.caption}>
-        Visibilidad: <strong>{visibilityLabel(need.visibility)}</strong>. Guardar no
-        publica.
-      </p>
-
-      <div className={styles.meta}>
-        <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
-          {needStatusLabel(need.status)}
-        </Badge>
-      </div>
+      {/*
+        * La cabecera del flujo, también aquí. Tenía su propio `<h1>` de 28px y
+        * su propia miga: al recorrer login → shell → necesidades → detalle, el
+        * titular cambiaba de tamaño en el último paso.
+        *
+        * El estado va en la ACCIÓN de la cabecera y no suelto debajo: el mockup
+        * lo pone a la derecha del título porque es lo que califica a la
+        * necesidad, no un dato más del cuerpo.
+        */}
+      <PageHeader
+        organizacion={orgName}
+        titulo={need.title || 'Sin título'}
+        bajada={
+          <>
+            Visibilidad: <strong>{visibilityLabel(need.visibility)}</strong>.{' '}
+            <strong>Guardar no publica.</strong>
+          </>
+        }
+        accion={
+          <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
+            {needStatusLabel(need.status)}
+          </Badge>
+        }
+      />
 
       {error && (
         <div className={styles.error} role="alert">

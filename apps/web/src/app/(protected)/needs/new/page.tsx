@@ -12,6 +12,7 @@ import { createNeed } from '@/services/needs';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
+import { PageHeader } from '@/components/PageHeader';
 import styles from './page.module.css';
 
 export default function NewNeedPage() {
@@ -48,15 +49,17 @@ export default function NewNeedPage() {
   if (!puedeRegistrar) {
     return (
       <div className={styles.page}>
-        <div className={styles.header}>
-          <p className={styles.breadcrumb}>{`${ctx.organizationName} · Registrar necesidad`}</p>
-          <h1 className={styles.title}>Registrar necesidad</h1>
-          <p className={styles.subtitle}>
-            Las necesidades territoriales las registra un representante empresarial
-            de su empresa. Desde este contexto puedes estructurar lo ya ingresado,
-            no originar el ingreso.
-          </p>
-        </div>
+        {/*
+          * Misma cabecera que el resto del flujo, también aquí. Antes esta
+          * pantalla tenía su propio `<h1>` de 28px y su propia miga: al recorrer
+          * login → shell → necesidades → registrar, el titular cambiaba de
+          * tamaño a mitad del camino y se leía como otro producto.
+          */}
+        <PageHeader
+          organizacion={ctx.organizationName}
+          titulo="Registrar necesidad"
+          bajada="Las necesidades territoriales las registra un representante empresarial de su empresa. Desde este contexto puedes estructurar lo ya ingresado, no originar el ingreso."
+        />
       </div>
     );
   }
@@ -84,14 +87,11 @@ export default function NewNeedPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${ctx.organizationName} · Registrar necesidad`}</p>
-        <h1 className={styles.title}>Registrar necesidad</h1>
-        <p className={styles.subtitle}>
-          Se guarda como borrador privado de {ctx.organizationName} en Ñuble.
-          Guardar no publica.
-        </p>
-      </div>
+      <PageHeader
+        organizacion={ctx.organizationName}
+        titulo="Registrar necesidad"
+        bajada={`Se guarda como borrador privado de ${ctx.organizationName}. Guardar no publica.`}
+      />
 
       {error && (
         <div className={styles.error} role="alert">

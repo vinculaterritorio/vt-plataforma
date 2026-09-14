@@ -126,45 +126,19 @@ export default function LandingPage() {
             </p>
             </div>
           {/*
-            * EL PANEL ILUSTRATIVO, Y DÓNDE PUSE LA RAYA.
+            * AQUÍ HABÍA UN PANEL QUE DIBUJABA EL PRODUCTO, y se retira.
             *
-            * «Cero dato sintético» prohíbe que una PANTALLA DEL PRODUCTO pinte
-            * filas que no salieron del servidor. Esto no es una pantalla del
-            * producto: es la portada pública, el panel es `aria-hidden` —no
-            * existe para lector de pantalla ni para el teclado— y los nombres
-            * son deliberadamente imposibles de confundir con un inquilino real:
-            * «Universidad de ejemplo», «Territorio piloto». No hay cifras, no
-            * hay métricas y no se afirma nada que el producto no haga.
+            * Enseñaba dos filas con «Riego tecnificado en el secano interior» y
+            * «Capital humano para pyme forestal»: son títulos DEL MOCKUP, o sea
+            * corpus de diseño pintado en la portada como si fueran necesidades
+            * reales. Iba `aria-hidden` y con nombres genéricos de organización,
+            * y aun así es exactamente lo que la regla prohíbe — datos de dominio
+            * escritos en el TSX.
             *
-            * Si el dueño prefiere que la portada no dibuje producto en absoluto,
-            * se borra este bloque y su CSS y la página sigue completa.
+            * No se sustituye por otro ejemplo: cualquier título que se escriba
+            * aquí sería igual de inventado. La portada explica el producto con
+            * palabras, que es lo que sabe hacer sin mentir.
             */}
-          <div className={styles.vistazo} aria-hidden="true">
-            <div className={styles.vistazoBarra}>
-              <span className={styles.vistazoOrg}>
-                <span className={styles.vistazoOrgNombre}>Universidad de ejemplo</span>
-                <span className={styles.vistazoOrgRol}>Gestor institucional · Territorio piloto</span>
-              </span>
-              <span className={styles.vistazoPagina}>Mi trabajo</span>
-            </div>
-            <div className={styles.vistazoFila}>
-              <span className={styles.vistazoTitulo}>Riego tecnificado en el secano interior</span>
-              <span className={styles.vistazoMeta}>
-                <span className={styles.vistazoEstado}>Borrador</span>
-                Privada · solo tu organización
-              </span>
-            </div>
-            <div className={styles.vistazoFila}>
-              <span className={styles.vistazoTitulo}>Capital humano para pyme forestal</span>
-              <span className={styles.vistazoMeta}>
-                <span className={styles.vistazoEstado}>Estructurada</span>
-                Lista para convertir en desafío
-              </span>
-            </div>
-            <p className={styles.vistazoNota}>
-              Guardar no publica. Entre organizaciones no se comparte nada por defecto.
-            </p>
-          </div>
           </div>
         </section>
 

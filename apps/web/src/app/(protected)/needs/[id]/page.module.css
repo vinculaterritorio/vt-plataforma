@@ -78,10 +78,30 @@
   color: var(--vt-sem-text-tertiary);
 }
 
+/*
+ * 420px para el panel de asistencia, no 320 — direccion 40, seccion 06.
+ *
+ * Con 320 la sugerencia de la IA se lee en columna estrecha justo al lado del
+ * campo ancho que va a reemplazar, y comparar los dos textos obliga a saltar de
+ * medida. 420 es el ancho al que la sugerencia y la descripcion se leen igual,
+ * que es lo unico que hace util tenerlas a la vista a la vez.
+ *
+ * `minmax(0,1fr)` y no `1fr`: sin el minimo en cero, un texto largo sin espacios
+ * en el formulario estira la columna y empuja el panel fuera de la pantalla.
+ */
 .grid {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: minmax(0, 1fr) 420px;
   gap: var(--vt-space-2xl);
+}
+
+/* Bajo el riel el panel no cabe al lado: baja y ocupa el ancho. Va DESPUES del
+   formulario en el marcado, asi que el orden visual y el de teclado coinciden
+   sin tocar `order`. */
+@media (max-width: 1279px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .content {

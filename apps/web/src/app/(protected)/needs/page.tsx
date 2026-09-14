@@ -6,6 +6,7 @@
 'use client';
 
 import { NeedsList } from '@/components/NeedsList';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
@@ -43,22 +44,20 @@ export default function NeedsPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>
-          {`${org.organizationName} · Necesidades`}
-        </p>
-        <h1 className={styles.title}>Necesidades</h1>
-        {/*
-          QUIÉN PUEDE VER ESTO, dicho en la pantalla y no sólo en el modelo.
-          CLAUDE.md lo exige: «toda pantalla que guarde algo enuncia en texto
-          quién puede verlo». La dirección 40 lo escribe en la bajada de la lista
-          y tiene razón en ponerlo aquí: es donde alguien decide si registra algo
-          delicado. El nombre sale del contexto activo, del servidor.
+      {/*
+        * La cabecera del flujo. Tenía la suya, con `<h1>` de 28px y una miga que
+        * repetía el título: al recorrer login → shell → necesidades, el titular
+        * cambiaba de tamaño de una pantalla a otra y se leía como otro producto.
+        *
+        * La bajada dice QUIÉN PUEDE VERLO, que CLAUDE.md exige de toda pantalla
+        * que guarde algo: es donde alguien decide si registra algo delicado. El
+        * nombre sale del contexto activo, del servidor.
         */}
-        <p className={styles.subtitle}>
-          {`Todas las de ${org.organizationName}, en cualquier estado. Ninguna se ve fuera de la organización.`}
-        </p>
-      </div>
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Necesidades"
+        bajada={`Todas las de ${org.organizationName}, en cualquier estado. Ninguna se ve fuera de la organización.`}
+      />
 
       <NeedsList canRegister={canRegisterNeed(org.role)} conFiltroDeEstado />
     </div>
