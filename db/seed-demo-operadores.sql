@@ -345,11 +345,152 @@ SELECT c.id, org.id, autor.id,
   ) AS autor
 ON CONFLICT (id) DO NOTHING;
 
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 7 · Capacidades, convenios y proyectos — las tres pantallas que salían vacías
+--
+-- Medido en producción el 14-09-2026 con el rol de la aplicación: `capability`,
+-- `project` y `agreement` estaban a CERO en las tres organizaciones. Son justo
+-- las pantallas que el dueño fotografió como precarias, y una pantalla vacía no
+-- se puede juzgar: no se distingue «el diseño es pobre» de «no hay nada que
+-- enseñar».
+--
+-- Las tres tablas tienen RLS FORZADA, así que cada bloque fija su contexto.
+--
+-- LAS CAPACIDADES VAN EN `ecosistema` A PROPÓSITO. `capability_ecosistema_lectura`
+-- deja ver las de OTRAS organizaciones cuando están compartidas, y es la única
+-- forma de que la demostración enseñe lo que el producto existe para hacer: que
+-- una empresa encuentre lo que una universidad sabe hacer. Con todo en
+-- `institucional`, cada quien ve sólo lo suyo y no hay vinculación que mostrar.
+-- ─────────────────────────────────────────────────────────────────────────────
+SELECT set_config('vt.organization_id', 'de300000-0000-4000-8000-000000000001', true);
+
+INSERT INTO capability (id, organization_id, subject_type, title, description, visibility, validation_status, created_by)
+SELECT c.id, 'de300000-0000-4000-8000-000000000001'::uuid, 'organizacion',
+       c.titulo, c.descripcion, c.visib, c.validacion, autor.id
+  FROM (VALUES
+    ('de300000-0000-4000-8000-000000000301'::uuid,
+     'Diseño hídrico y riego tecnificado',
+     'Dimensionamiento de sistemas de riego para predios medianos, con levantamiento en terreno y memoria de cálculo.',
+     'ecosistema', 'en_revision'),
+    ('de300000-0000-4000-8000-000000000302'::uuid,
+     'Laboratorio de análisis de suelos',
+     'Caracterización física y química de suelos agrícolas. Capacidad instalada disponible para terceros del ecosistema.',
+     'ecosistema', 'declarada'),
+    ('de300000-0000-4000-8000-000000000303'::uuid,
+     'Formación en trazabilidad digital para cadenas agroalimentarias',
+     'Diseño e impartición de programas cortos para equipos técnicos de empresas del territorio.',
+     'institucional', 'en_revision')
+  ) AS c(id, titulo, descripcion, visib, validacion)
+  CROSS JOIN LATERAL (
+    SELECT vi.id FROM authentication_identity ai
+      JOIN vt_identity vi ON vi.id = ai.vt_identity_id
+     WHERE lower(btrim(ai.email)) = lower(btrim(:'correo_a')) AND ai.email_verified LIMIT 1
+  ) AS autor
+ON CONFLICT (id) DO NOTHING;
+
+/*
+ * `validated_at` y `validated_by` NO se escriben arriba: el CHECK
+ * `capability_validacion_coherente` exige que existan EXACTAMENTE cuando el
+ * estado es «validada» o «rechazada». Se completan aquí, en una sentencia
+ * aparte, y por quien NO es el autor — validar lo propio no es validar.
+ *
+ * Y por eso la capacidad NACE en «en_revision», no en «validada»: el CHECK se
+ * evalúa en el INSERT, así que una fila «validada» sin sello ni siquiera llega
+ * a escribirse. El estado y el sello suben JUNTOS en esta sentencia. Si la
+ * segunda persona todavía no ha entrado, la capacidad se queda en revisión
+ * —que es la verdad— y la siguiente pasada la valida.
+ */
+UPDATE capability c
+   SET validation_status = 'validada',
+       validated_at = now(),
+       validated_by = (SELECT vi.id FROM authentication_identity ai
+                         JOIN vt_identity vi ON vi.id = ai.vt_identity_id
+                        WHERE lower(btrim(ai.email)) = lower(btrim(:'correo_b'))
+                          AND ai.email_verified LIMIT 1)
+ WHERE c.id = 'de300000-0000-4000-8000-000000000301'
+   AND c.validated_at IS NULL
+   AND EXISTS (SELECT 1 FROM authentication_identity ai
+                WHERE lower(btrim(ai.email)) = lower(btrim(:'correo_b')) AND ai.email_verified);
+
+-- Un convenio vigente y uno en borrador. El vigente OBLIGA a llevar las dos
+-- fechas (`agreement_vigente_con_fechas`); el borrador no, y así se ve en
+-- pantalla la diferencia entre lo firmado y lo que aún se negocia.
+INSERT INTO agreement (id, organization_id, title, kind, summary, status, signed_on, valid_from, valid_until, created_by)
+SELECT a.id, 'de300000-0000-4000-8000-000000000001'::uuid,
+       a.titulo, a.tipo, a.resumen, a.estado, a.firmado, a.desde, a.hasta, autor.id
+  FROM (VALUES
+    ('de300000-0000-4000-8000-000000000401'::uuid,
+     'Convenio marco de vinculación con el sector agroindustrial de Ñuble',
+     'marco',
+     'Marco de colaboración para prácticas, tesis y asistencia técnica con empresas del territorio.',
+     'vigente', DATE '2026-03-02', DATE '2026-03-02', DATE '2029-03-01'),
+    ('de300000-0000-4000-8000-000000000402'::uuid,
+     'Convenio específico de asistencia técnica en gestión hídrica',
+     'especifico',
+     'Alcance acotado a diagnóstico hídrico predial. En negociación: falta definir contraparte técnica y plazos.',
+     'borrador', NULL, NULL, NULL)
+  ) AS a(id, titulo, tipo, resumen, estado, firmado, desde, hasta)
+  CROSS JOIN LATERAL (
+    SELECT vi.id FROM authentication_identity ai
+      JOIN vt_identity vi ON vi.id = ai.vt_identity_id
+     WHERE lower(btrim(ai.email)) = lower(btrim(:'correo_a')) AND ai.email_verified LIMIT 1
+  ) AS autor
+ON CONFLICT (id) DO NOTHING;
+
+-- Un proyecto en ejecución colgando del desafío que sembró el bloque 4: así la
+-- cadena necesidad → desafío → proyecto se recorre entera en la demostración,
+-- que es el argumento del producto. Y otro en formulación SIN desafío, porque
+-- esa también es una situación real y la pantalla tiene que saber pintarla.
+INSERT INTO project (id, organization_id, challenge_id, created_by, title, summary, status, started_on, deadline)
+SELECT p.id, 'de300000-0000-4000-8000-000000000001'::uuid, p.desafio, autor.id,
+       p.titulo, p.resumen, p.estado, p.inicio, p.plazo
+  FROM (VALUES
+    ('de300000-0000-4000-8000-000000000501'::uuid,
+     'de300000-0000-4000-8000-000000000201'::uuid,
+     'Instrumentación hídrica en seis predios piloto',
+     'Instalación de medición y levantamiento de línea base en predios del secano interior.',
+     'ejecucion', DATE '2026-08-04', DATE '2026-12-19'),
+    ('de300000-0000-4000-8000-000000000502'::uuid,
+     NULL,
+     'Diagnóstico de brechas digitales en pymes forestales',
+     'Formulación en curso. Aún sin desafío asociado: nace de una necesidad todavía estructurándose.',
+     'formulacion', NULL, DATE '2027-03-31')
+  ) AS p(id, desafio, titulo, resumen, estado, inicio, plazo)
+  CROSS JOIN LATERAL (
+    SELECT vi.id FROM authentication_identity ai
+      JOIN vt_identity vi ON vi.id = ai.vt_identity_id
+     WHERE lower(btrim(ai.email)) = lower(btrim(:'correo_a')) AND ai.email_verified LIMIT 1
+  ) AS autor
+ON CONFLICT (id) DO NOTHING;
+
+-- La empresa declara lo suyo, compartido al ecosistema: sin esto la vinculación
+-- que la demostración quiere enseñar iría en una sola dirección.
+SELECT set_config('vt.organization_id', :'org_empresa', true);
+
+INSERT INTO capability (id, organization_id, subject_type, title, description, visibility, validation_status, created_by)
+SELECT c.id, org.id, 'organizacion', c.titulo, c.descripcion, 'ecosistema', 'declarada', autor.id
+  FROM (VALUES
+    ('de300000-0000-4000-8000-000000000311'::uuid,
+     'Evaluación de postura de seguridad para organizaciones pequeñas',
+     'Revisión de configuración, exposición y respuesta ante incidentes, dimensionada para equipos sin área de seguridad.'),
+    ('de300000-0000-4000-8000-000000000312'::uuid,
+     'Formación en desarrollo seguro para equipos internos',
+     'Programa corto orientado a equipos que mantienen sistemas propios.')
+  ) AS c(id, titulo, descripcion)
+  JOIN organization org ON org.id = :'org_empresa'::uuid
+  CROSS JOIN LATERAL (
+    SELECT vi.id FROM authentication_identity ai
+      JOIN vt_identity vi ON vi.id = ai.vt_identity_id
+     WHERE lower(btrim(ai.email)) = lower(btrim(:'correo_a')) AND ai.email_verified LIMIT 1
+  ) AS autor
+ON CONFLICT (id) DO NOTHING;
+
 COMMIT;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 7 · Qué quedó — se imprime siempre, para no declarar sin mirar
+-- 8 · Qué quedó — se imprime siempre, para no declarar sin mirar
 -- ─────────────────────────────────────────────────────────────────────────────
 \echo ''
 \echo '── Cuentas: identidad, capacidad y contextos ──'
@@ -380,7 +521,7 @@ SELECT c.correo,
 DO $verificacion$
 DECLARE
   org   record;
-  bor   int; est int; con int; des int;
+  bor   int; est int; con int; des int; cap int; pro int; con2 int;
 BEGIN
   FOR org IN SELECT id, legal_name, kind FROM organization ORDER BY legal_name LOOP
     PERFORM set_config('vt.organization_id', org.id::text, true);
@@ -389,9 +530,13 @@ BEGIN
            count(*) FILTER (WHERE status = 'converted')
       INTO bor, est, con
       FROM need WHERE organization_id = org.id;
-    SELECT count(*) INTO des FROM challenge WHERE organization_id = org.id;
-    RAISE NOTICE '% (%) → % borrador · % estructurada · % convertida · % desafios',
-      rpad(org.legal_name, 42), org.kind, bor, est, con, des;
+    SELECT count(*) INTO des FROM challenge   WHERE organization_id = org.id;
+    SELECT count(*) INTO cap FROM capability  WHERE organization_id = org.id;
+    SELECT count(*) INTO pro FROM project     WHERE organization_id = org.id;
+    SELECT count(*) INTO con2 FROM agreement  WHERE organization_id = org.id;
+    RAISE NOTICE '% (%)', rpad(org.legal_name, 42), org.kind;
+    RAISE NOTICE '    necesidades: % borrador · % estructurada · % convertida', bor, est, con;
+    RAISE NOTICE '    desafios: % · capacidades: % · proyectos: % · convenios: %', des, cap, pro, con2;
   END LOOP;
 END
 $verificacion$;

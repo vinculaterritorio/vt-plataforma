@@ -6,8 +6,9 @@
 
 'use client';
 
-import Link from 'next/link';
 import { CapabilitiesSearch } from '@/components/CapabilitiesSearch';
+import { EnlaceAccion } from '@/components/EnlaceAccion';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
@@ -43,16 +44,26 @@ export default function CapabilitiesPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Capacidades`}</p>
-        <h1 className={styles.title}>Capacidades</h1>
-        <p className={styles.subtitle}>
-          Lo que cada institución sabe hacer. Aquí se ven las tuyas y las que otras
-          han compartido con el ecosistema; el nombre de una persona de otra
-          institución no se muestra.{' '}
-          <Link href="/capabilities/new">Registrar una capacidad</Link>
-        </p>
-      </div>
+      {/*
+        * La miga decía «UnACh · Capacidades» y repetía el `<h1>` de debajo, o sea
+        * gastaba la única línea disponible en algo que ya está a la vista. Y el
+        * enlace de registrar vivía DENTRO del párrafo explicativo: quien navega
+        * con teclado lo encontraba sólo después de leer la explicación entera.
+        *
+        * `territorio` no se pasa: `GET /session` no lo serializa y `GET /contexts`
+        * lo emite en `null` —brecha B-01, anotada en `membership.repository`—.
+        * `PageHeader` omite lo que no tiene dato en vez de inventarlo.
+        */}
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Capacidades"
+        bajada="Lo que cada institución sabe hacer. Aquí se ven las tuyas y las que otras han compartido con el ecosistema; el nombre de una persona de otra institución no se muestra."
+        accion={
+          <EnlaceAccion href="/capabilities/new" variante="secundario">
+            Registrar una capacidad
+          </EnlaceAccion>
+        }
+      />
       <CapabilitiesSearch />
     </div>
   );

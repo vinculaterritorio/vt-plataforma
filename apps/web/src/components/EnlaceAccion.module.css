@@ -1,0 +1,81 @@
+/**
+ * Enlace con el lenguaje visual del boton. Mismos tokens que
+ * `packages/ui/src/components/button/button.module.css`, a proposito: si la
+ * marca cambia, cambian los dos a la vez.
+ *
+ * Solo tokens semanticos. Cero literales de color, cero --vt-p-*.
+ */
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vt-space-sm);
+  box-sizing: border-box;
+  min-height: var(--vt-density-control);
+  padding-block: 0;
+  /* Densidad, no medida fija: es lo mismo que hace `Button`, y por el mismo
+     motivo —en compacto el control tiene que encoger tambien de ancho—. */
+  padding-inline: var(--vt-density-cell-x);
+  border: var(--vt-border-hair) solid transparent;
+  border-radius: var(--vt-radius-sm);
+  font-family: var(--vt-font-ui);
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    border-color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.enlace:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/* Ocupa la columna. Lo pide el menu lateral, donde el ancho lo manda el nav. */
+.bloque {
+  display: flex;
+  width: 100%;
+}
+
+/* ── primario ── */
+
+.primario {
+  background: var(--vt-sem-int-rest);
+  border-color: var(--vt-sem-int-rest);
+  color: var(--vt-sem-int-on-fill);
+}
+
+.primario:hover {
+  background: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-int-hover);
+}
+
+.primario:active {
+  background: var(--vt-sem-int-active);
+  border-color: var(--vt-sem-int-active);
+}
+
+/* ── secundario ── */
+
+.secundario {
+  background: var(--vt-sem-int-subtle-rest);
+  border-color: var(--vt-sem-border-control);
+  color: var(--vt-sem-text-primary);
+}
+
+.secundario:hover {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.secundario:active {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enlace {
+    transition: none;
+  }
+}

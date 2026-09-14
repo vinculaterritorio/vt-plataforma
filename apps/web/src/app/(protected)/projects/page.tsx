@@ -4,8 +4,9 @@
 
 'use client';
 
-import Link from 'next/link';
 import { ProjectsList } from '@/components/ProjectsList';
+import { EnlaceAccion } from '@/components/EnlaceAccion';
+import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
@@ -42,15 +43,16 @@ export default function ProjectsPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Proyectos`}</p>
-        <h1 className={styles.title}>Proyectos</h1>
-        <p className={styles.subtitle}>
-          Nacen de un desafío o se crean directos. Empiezan en revisión y avanzan
-          hasta el cierre, que pide una nota de cómo terminó.{' '}
-          <Link href="/projects/new">Crear un proyecto</Link>
-        </p>
-      </div>
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Proyectos"
+        bajada="Nacen de un desafío o se crean directos. Empiezan en revisión y avanzan hasta el cierre, que pide una nota de cómo terminó."
+        accion={
+          <EnlaceAccion href="/projects/new" variante="secundario">
+            Crear un proyecto
+          </EnlaceAccion>
+        }
+      />
       <ProjectsList />
     </div>
   );

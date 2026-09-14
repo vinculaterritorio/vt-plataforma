@@ -20,6 +20,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/PageHeader';
 import { ListaCortada } from '@/components/ListaCortada';
 import Link from 'next/link';
 import { Button, Input } from '@vt/ui';
@@ -69,13 +70,16 @@ export default function OrganizationsDirectoryPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Organizaciones</h1>
-        <p className={formStyles.caption}>
-          Quién participa en el ecosistema. Nombre legal y nada más: lo que cada
-          organización tiene dentro sigue siendo suyo.
-        </p>
-      </div>
+      {/*
+        * Sin línea de sitio, y es deliberado: este directorio NO pertenece a una
+        * organización —es la única pantalla del producto que mira el ecosistema
+        * entero—. Escribir «UnACh · Organizaciones» prometería un alcance que la
+        * pantalla no tiene.
+        */}
+      <PageHeader
+        titulo="Organizaciones"
+        bajada="Quién participa en el ecosistema. Nombre legal y nada más: lo que cada organización tiene dentro sigue siendo suyo."
+      />
 
       <form
         className={propio.buscador}

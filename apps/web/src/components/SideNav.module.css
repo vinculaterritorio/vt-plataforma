@@ -25,49 +25,13 @@
 }
 
 /*
- * LA ACCION PRIMARIA — direccion 40.
- *
- * Es lo unico del nav que NO es un destino neutro, y tiene que verse. Se dibuja
- * con la familia interactiva rellena, igual que un Button primario, pero sigue
- * siendo un <a>: lleva a `/needs/new`, asi que se puede abrir en otra pestana y
- * marcar como favorita. Un <button> que navega perderia las dos cosas.
- *
- * No usa el Button de `@vt/ui` porque ese componente es un <button> por
- * contrato y no acepta `href`; duplicar aqui SOLO los tokens del relleno es
- * menos deuda que darle al boton del sistema un modo enlace que nadie mas pide.
+ * La accion primaria del nav ya NO vive aqui. Tenia su propio relleno, borde,
+ * radio, tipografia y tres estados: una copia del boton del producto. Al llegar
+ * las cuatro pantallas de la direccion 40 habrian sido seis copias, asi que se
+ * extrajo a `EnlaceAccion`, que es un <a> de verdad con el lenguaje del boton.
+ * Lo unico que se conserva aqui es el ancho de columna, y eso lo pide el propio
+ * componente con `bloque`.
  */
-.accionPrimaria {
-  display: flex;
-  align-items: center;
-  gap: var(--vt-space-sm);
-  min-height: var(--vt-density-control);
-  padding: 0 var(--vt-space-md);
-  border: var(--vt-border-hair) solid var(--vt-sem-int-rest);
-  border-radius: var(--vt-radius-sm);
-  background: var(--vt-sem-int-rest);
-  color: var(--vt-sem-int-on-fill);
-  font-family: var(--vt-font-ui);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
-    border-color var(--vt-motion-fast) var(--vt-ease-standard);
-}
-
-.accionPrimaria:hover {
-  background: var(--vt-sem-int-hover);
-  border-color: var(--vt-sem-int-hover);
-}
-
-.accionPrimaria:active {
-  background: var(--vt-sem-int-active);
-  border-color: var(--vt-sem-int-active);
-}
-
-.accionPrimaria:focus-visible {
-  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
-  outline-offset: var(--vt-ring-offset);
-}
 
 /*
  * LA TARJETA DEL PIE — direccion 40.

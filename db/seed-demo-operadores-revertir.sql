@@ -57,9 +57,13 @@ DECLARE
 BEGIN
   FOR org IN SELECT id FROM organization LOOP
     PERFORM set_config('vt.organization_id', org.id::text, true);
-    -- Los desafíos primero: `challenge.need_id` apunta a `need`.
-    DELETE FROM challenge WHERE id::text LIKE 'de300000%';
-    DELETE FROM need      WHERE id::text LIKE 'de300000%';
+    -- El orden lo manda el grafo de claves foráneas: `project.challenge_id`
+    -- apunta a `challenge`, y `challenge.need_id` a `need`.
+    DELETE FROM project    WHERE id::text LIKE 'de300000%';
+    DELETE FROM agreement  WHERE id::text LIKE 'de300000%';
+    DELETE FROM capability WHERE id::text LIKE 'de300000%';
+    DELETE FROM challenge  WHERE id::text LIKE 'de300000%';
+    DELETE FROM need       WHERE id::text LIKE 'de300000%';
   END LOOP;
 END
 $limpieza$;
@@ -86,6 +90,10 @@ COMMIT;
 
 \echo ''
 \echo '── Lo que quedó del prefijo de demostración (debe ser 0, 0, 0) ──'
+-- `need`, `challenge`, `capability`, `project` y `agreement` no se cuentan aquí:
+-- con RLS forzada y sin contexto devuelven 0 siempre, y un 0 que no significa
+-- nada es peor que no mirar. Lo que queda de ellas se comprueba volviendo a
+-- correr el bloque de arriba: si borró algo, es que quedaba.
 SELECT (SELECT count(*) FROM organization WHERE id::text LIKE 'de300000%') AS organizaciones,
        (SELECT count(*) FROM membership
          WHERE organization_id::text LIKE 'de300000%')                     AS membresias,

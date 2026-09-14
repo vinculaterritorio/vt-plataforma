@@ -19,6 +19,8 @@ import { useEffect, useState } from 'react';
 import { Input, Select } from '@vt/ui';
 import { listProjects, type Project } from '@/services/projects';
 import { PROJECT_STATUSES, projectStatusLabel } from '@/services/labels';
+import { EmptyState } from '@vt/ui';
+import { EnlaceAccion } from './EnlaceAccion';
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
 
@@ -106,21 +108,27 @@ export function ProjectsList() {
   } else if (rows.length === 0) {
     // Con filtro puesto se dice otra cosa: «no hay proyectos» a secas hace que
     // alguien cree uno que ya existe en otro estado.
+    /*
+     * El `EmptyState` de `@vt/ui`, que estaba construido y con CERO consumidores
+     * mientras trece pantallas escribían su propio vacío a mano. Trae `role="status"`
+     * —que este bloque no tenía, así que el cambio no se anunciaba a quien usa
+     * lector de pantalla— y la jerarquía correcta: el motivo es un encabezado,
+     * no un párrafo suelto en negrita.
+     */
     cuerpo = filtrando ? (
-      <div className={styles.empty}>
-        <p>Ningún proyecto coincide con ese filtro</p>
-        <p className={styles.emptyHint}>
-          Prueba con «Todos» en Estado, o borra el texto de búsqueda.
-        </p>
-      </div>
+      <EmptyState
+        title="Ningún proyecto coincide con ese filtro"
+        description="Prueba con «Todos» en Estado, o borra el texto de búsqueda."
+      />
     ) : (
-      <div className={styles.empty}>
-        <p>No hay proyectos en esta organización</p>
-        <p className={styles.emptyHint}>
-          Un proyecto nace de un desafío o se crea directamente. Empieza en
-          revisión y avanza por el flujo hasta el cierre.
-        </p>
-      </div>
+      <EmptyState
+        title="No hay proyectos en esta organización"
+        description="Un proyecto nace de un desafío o se crea directamente. Empieza en revisión y avanza por el flujo hasta el cierre."
+      >
+        <EnlaceAccion href="/projects/new" variante="secundario">
+          Crear un proyecto
+        </EnlaceAccion>
+      </EmptyState>
     );
   } else {
     cuerpo = (

@@ -112,6 +112,17 @@ services:
       # existen en disco pero no en el navegador). Next lo lee sólo al arrancar, así
       # que tras tocarlo hace falta `docker compose restart web`.
       - ./apps/web/next.config.js:/app/apps/web/next.config.js
+      # EL SISTEMA DE DISENO TAMBIEN SE MONTA, y su ausencia costaba caro.
+      #
+      # Sin esta linea, `packages/ui` quedaba horneado en la imagen: los
+      # `.module.css` de `apps/web` recargaban en caliente y los de `@vt/ui` no.
+      # El resultado no es «una molestia»: es un gradiente que empuja a resolver
+      # cada pantalla con un parche local en vez de arreglar el componente
+      # compartido, porque el parche se ve al instante y el arreglo bueno exige
+      # reconstruir la imagen. Medido el 14-09-2026 al cablear `EmptyState`: el
+      # navegador seguia pintando la version vieja del componente mientras las
+      # pruebas de `packages/ui` pasaban con la nueva.
+      - ./packages/ui/src:/app/packages/ui/src
     networks:
       - vt_network
     command: pnpm --dir apps/web dev
