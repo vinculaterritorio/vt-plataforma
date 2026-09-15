@@ -1,8 +1,26 @@
 # VinculaTerritorio
 
-[![CI](https://github.com/vinculaterritorio/requerimientos/actions/workflows/ci.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/ci.yml)
-[![Tests](https://github.com/vinculaterritorio/requerimientos/actions/workflows/tests.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/tests.yml)
-[![Contraste WCAG AA](https://github.com/vinculaterritorio/requerimientos/actions/workflows/contrast.yml/badge.svg)](https://github.com/vinculaterritorio/requerimientos/actions/workflows/contrast.yml)
+> **CI/CD STATUS: LOCAL-FIRST — GitHub Actions deshabilitado** (15-09-2026)
+>
+> GitHub se usa **solo** para versionar: ramas, commits, pull requests e issues. No hay
+> workflows: ni un push, ni un PR, ni una tarea programada arrancan un *runner*, porque la
+> cuota mensual de Actions se agoto y cada ejecucion generaba cargo.
+>
+> **Ningun control se ha eliminado**; todos corren en local:
+>
+> ```bash
+> pnpm verify:quick   # mientras se trabaja: lint, tipos, fronteras, contraste, tests sin base
+> pnpm verify         # antes de empujar: lo anterior + OpenAPI, audit, tests de API y builds
+> pnpm gate           # la puerta profunda: base desde cero y suites SQL (necesita Docker)
+> pnpm e2e            # Playwright (necesita Docker)
+> pnpm vigilar        # produccion responde y esta al dia (era un cron de Actions)
+> ```
+>
+> Detalle, equivalencias workflow por workflow y lo que se pierde:
+> [`docs/operaciones/CI-LOCAL.md`](docs/operaciones/CI-LOCAL.md).
+>
+> Las tres insignias que habia aqui se retiraron: dos apuntaban a `ci.yml` y `tests.yml`,
+> workflows que **nunca existieron** en este repositorio.
 
 Plataforma **SaaS B2B multi-tenant** para vincular universidad, industria y Estado en Ñuble y Biobío: registrar necesidades territoriales, estructurarlas con asistencia de IA (siempre con una persona en el circuito) y convertirlas en desafíos auditables.
 
@@ -29,7 +47,7 @@ Demo: [web-vt-5419.vercel.app](https://web-vt-5419.vercel.app)
 | IA | Sugerencia de estructuración. El texto original y la sugerencia se distinguen. Nada se aplica sin acción explícita. |
 | Desafíos | Conversión transaccional de necesidad → desafío *draft*, con historial de auditoría. |
 | Aislamiento | PostgreSQL 18 con Row Level Security en las tablas de dominio. El `organizationId` no es autoridad del cliente. |
-| Accesibilidad | Sistema de tokens en CSS; contraste WCAG 2.2 AA comprobado en CI. |
+| Accesibilidad | Sistema de tokens en CSS; contraste WCAG 2.2 AA comprobado con `pnpm verify`. |
 
 Roles de membresía: industria registra (`representante_empresarial`), universidad estructura (`gestor_institucional`), Secretaría Técnica opera como contexto (`gestor_regional`). Detalle: [`data/roles.md`](data/roles.md).
 
@@ -138,13 +156,21 @@ corepack pnpm run check:contrast
 npx -y @apidevtools/swagger-cli@4 validate ./specs/001-vs01/contracts/openapi.yaml
 ```
 
-| Script | Efecto |
-|---|---|
-| `pnpm test` | Tests del workspace (turbo) |
-| `pnpm run typecheck` | TypeScript |
-| `pnpm run boundaries` | Fronteras de paquetes |
-| `pnpm run check:contrast` | Contraste WCAG 2.2 AA de tokens |
-| `pnpm --dir apps/web run test:e2e` | Playwright |
+| Script | Efecto | Cuando |
+|---|---|---|
+| `pnpm verify:quick` | Lint, tipos, fronteras, contraste y tests que no piden base | Mientras se programa |
+| `pnpm verify` | Lo anterior + contrato OpenAPI, `pnpm audit`, tests de la API y los dos builds. Se detiene en el primer fallo | Antes de commit y push |
+| `pnpm gate` | Base desde cero, suites SQL de `db/tests`, aplicacion. **Necesita Docker** | Antes de dar algo por terminado |
+| `pnpm e2e` | Playwright. **Necesita Docker** | Antes de una entrega |
+| `pnpm vigilar` | Produccion responde y `main` esta desplegado | Despues de cada merge a `main` |
+| `pnpm hooks:instalar` | Activa el pre-push opcional (corre `verify:quick`) | Una vez |
+| `pnpm test` / `typecheck` / `boundaries` / `check:contrast` | Las piezas sueltas, via turbo | Puntualmente |
+
+El flujo recomendado, sin gancho de por medio:
+
+```bash
+pnpm verify && git push
+```
 
 ## Documentación
 
@@ -155,6 +181,7 @@ npx -y @apidevtools/swagger-cli@4 validate ./specs/001-vs01/contracts/openapi.ya
 | [`CLAUDE.md`](CLAUDE.md) | Convenciones de desarrollo |
 | [`docs/adr/`](docs/adr/) | Decisiones de arquitectura |
 | [`ESTADO.md`](ESTADO.md) | Snapshot de estado |
+| [`docs/operaciones/CI-LOCAL.md`](docs/operaciones/CI-LOCAL.md) | Por que no hay CI y donde corre ahora cada control |
 | [`STACK_TECNOLOGICO_SAAS.docx`](STACK_TECNOLOGICO_SAAS.docx) | Stack (v1.3) |
 | [`docs/operaciones/`](docs/operaciones/) | Deploy local y producción |
 

@@ -90,10 +90,11 @@ Lo que hay que saber antes de tocar:
   `apps/web/src/app/api/v1/auth/*` de main no son un proxy: son una segunda
   implementación OIDC con su propio PKCE y su propia cookie. Están fuera a
   propósito.
-- **`AUTH_DEV_LOGIN` va en `"false"` en los tres sitios** donde aparece
-  (`docker-compose.yml`, `ci.yml`, `verificacion-autoritativa.yml`). En `main`
-  vale `true` y allí es inofensivo porque ningún código suyo la lee; aquí sí la
-  lee `auth/dev-login.ts`, y enciende activar contexto sin autenticarse.
+- **`AUTH_DEV_LOGIN` va en `"false"`** donde aparece. Hoy eso es un solo sitio:
+  `docker-compose.yml:75`. Los workflows que también la fijaban se retiraron el
+  15-09-2026, y `ci.yml` nunca existió. La lee `auth/dev-login.ts`, que además
+  exige `NODE_ENV != production`: encender la variable permite activar contexto
+  sin autenticarse.
 - **Ningún paso de CI lleva `continue-on-error`.** Si vuelve a aparecer, se
   retira: un paso que no puede fallar informa en verde mientras el defecto pasa.
 
@@ -105,13 +106,14 @@ migración **y luego** `--sellar`; al revés, sella el contenido viejo.
 
 - `definicion/` es baseline congelado: **no se edita jamás**; discrepancias → `gobernanza/CONCILIACIONES.md`.
 - El código y la evidencia viven **en la raíz** (L-004). Los ADR están en `docs/adr/`. Hasta el 08-09-2026 todo esto colgaba de `vinculaterritorio-repo/`; ese directorio ya no existe. Se subió a la raíz porque **GitHub Actions solo lee `.github/workflows/` de la raíz** y los cinco workflows de dentro no se ejecutaron nunca.
-- **La puerta de verificación es `scripts/verificacion-autoritativa.sh`, no `pnpm verify`**: la segunda no corre el lint, ni el build del front, ni las suites SQL, ni comprueba que las migraciones apliquen sobre una base vacía. El arnés de demo (`apps/api/src/demo`) no es producción.
+- **La puerta de verificación es `scripts/verificacion-autoritativa.sh` (`pnpm gate`), no `pnpm verify`**: la segunda no corre las suites SQL ni comprueba que las migraciones apliquen sobre una base vacía. Desde el 15-09-2026 `pnpm verify` **sí** corre el lint, el `pnpm audit` y el build del front, que antes sólo existían en Actions. El arnés de demo (`apps/api/src/demo`) no es producción.
+- **CI/CD: LOCAL-FIRST desde el 15-09-2026.** `.github/workflows/` **no existe**: los cinco workflows se retiraron al agotarse la cuota de Actions (L-129). GitHub queda como repositorio —ramas, commits, PR, issues— y ningún push, PR ni `schedule` arranca un *runner*. Todo lo que comprobaban corre en local: `pnpm verify:quick` mientras se trabaja, `pnpm verify` antes de empujar, `pnpm gate` y `pnpm e2e` antes de dar algo por terminado, `pnpm vigilar` tras cada merge a `main`. Equivalencias workflow por workflow y lo que se pierde: `docs/operaciones/CI-LOCAL.md`. **No se crean workflows nuevos ni runners propios sin decisión del dueño.**
 - Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`); las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
 - Specs vigentes: `specs/` (S-### citan VT-*). Modelo de datos destilado: `data/`. Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
 - El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md`. En **Cursor**, Claude Design entra por `.cursor/mcp.json` + skill `claude-design-vt` + comando `/design` (ver `gobernanza/MCP_SETUP.md`). En Claude Code, DesignSync. Los HTML de C1 no son freeze visual; pantallas hi-fi: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.
 - **Stack tecnológico rector:** `STACK_TECNOLOGICO_SAAS.docx` v1.3 — TypeScript; NestJS 10+; MER = DDL. **Deploy ahora: Vercel, no GCP** (P-25). Anexo §12 no se deroga. No FastAPI, Redis, S3, JWT-en-cliente. No afirmar tests HTTP ni Drizzle como si existieran (L-046/L-047).
 - **Backend (vt-api):** **NestJS 10+** (ADR-068, L-033). Middleware RequestContext inyecta tenant desde cookie; Guard evalúa policies (need.create/view); RLS obligatorio (`withTenantContext` en servicios). Sesión BFF Auth0 es CODE-05; CODE-03 usa mock HttpOnly.
-- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm --dir apps/api test` (7/7) · `pnpm run boundaries` · `pnpm -w run check:contrast` (56/56 AA) · `swagger-cli validate` del OpenAPI. Se ejecutan, no se declaran.
+- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm verify` entero —lint, tipos, fronteras, contraste, contrato OpenAPI, `pnpm audit`, pruebas de api y web, y los dos builds— y, para algo que se declare terminado de verdad, `pnpm gate`. Se ejecutan, no se declaran. La suite de la API son **1171 pruebas en 91 ficheros** y necesita PostgreSQL en `:55432`; sin base, `pnpm verify` marca el paso **NO MEDIDO** y falla, que es lo correcto.
 
 ## Sistema visual
 
