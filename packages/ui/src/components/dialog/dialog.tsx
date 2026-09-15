@@ -213,14 +213,26 @@ export const DialogTitle = ({
 
 /**
  * DialogContent — cuerpo principal
+ *
+ * Acepta `id` por lo mismo que `DialogTitle`: el `descriptionId` del Dialog
+ * pone `aria-describedby` apuntando a un elemento, y ese elemento es el cuerpo.
+ * Sin un `id` que casara, el `aria-describedby` señalaba a la nada. Lo destapó
+ * el typecheck de `@vt/ui` al conectarse (15-09-2026): el test de accesibilidad
+ * pasaba `id="desc"` y no compilaba.
  */
 export const DialogContent = ({
+  id,
   children,
   className = '',
 }: {
+  id?: string;
   children: ReactNode;
   className?: string;
-}) => <div className={`${styles.content} ${className}`}>{children}</div>;
+}) => (
+  <div id={id} className={`${styles.content} ${className}`}>
+    {children}
+  </div>
+);
 
 /**
  * DialogFooter — pie con acciones

@@ -36,6 +36,10 @@ packages/*/src/**/*.js
 packages/*/src/**/*.js.map
 packages/*/src/**/*.d.ts
 packages/*/src/**/*.d.ts.map
+# Excepción: este .d.ts es FUENTE escrita a mano (declara los CSS modules para
+# el typecheck de @vt/ui), no un artefacto de compilación como los de arriba.
+# Sin versionarlo, un checkout limpio no compila. Ver packages/ui/tsconfig.json.
+!packages/ui/src/tipos-ambiente.d.ts
 # T-12 (FE-A12): basura de builds/corridas que llegó trackeada en 9e60c4d
 apps/web/playwright-report/
 apps/web/test-results/

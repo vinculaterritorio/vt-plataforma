@@ -12,7 +12,8 @@
   "scripts": {
     "test": "vitest run",
     "check:contrast": "node ../../scripts/check-contrast.mjs src/styles/tokens.css",
-    "lint": "eslint src --max-warnings 0"
+    "lint": "eslint src --max-warnings 0",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "lucide-react": "^1.45.0",

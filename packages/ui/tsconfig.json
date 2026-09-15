@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "//": "vitest.setup.ts entra a propósito: importa @testing-library/jest-dom/vitest, que extiende los matchers de expect. Sin verlo, tsc da 214 «toBeInTheDocument no existe» en los .test.tsx —ruido que taparía un error real—. Y los tests SÍ se comprueban: no se excluye lo que se ejecuta.",
+  "include": ["src", "vitest.setup.ts"]
+}
