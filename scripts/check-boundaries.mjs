@@ -29,21 +29,84 @@
  * el guion dijo que no había cruces y sí lo había. No lo reportó nadie; lo dejó
  * pasar en silencio, que es lo que hace un control roto.
  *
- * Ahora se miran las tres formas. Y como quince aristas no se deshacen en una
- * noche, hay una lista explícita de las que existen, cada una con su motivo, y
- * un trinquete: sólo puede bajar.
+ * Desde entonces hay una lista explícita de las aristas que existen, cada una
+ * con su motivo, y un trinquete: sólo puede bajar.
+ *
+ * ─────────────────────── EL SEGUNDO AGUJERO DE LA MISMA FAMILIA, 14-09-2026
+ *
+ * El arreglo del 07-09 cambió una regex por tres, y tres regex siguen midiendo
+ * la ORTOGRAFÍA del import, no a dónde lleva. Tres formas de escribir lo mismo
+ * seguían pasando en silencio, probadas plantando fugas reales en el árbol:
+ *
+ *   · `../../audit/audit.service` — desde un SUBDIRECTORIO dentro del módulo.
+ *     La tercera regex exigía exactamente un `../`. Hoy los 68 archivos viven
+ *     en la raíz de su módulo y por eso no había explotación; el día que
+ *     alguien ordene un módulo en carpetas, la ceguera se estrenaba sola.
+ *   · `../audit` — el barril del vecino, sin barra final. Las regex exigían
+ *     la barra.
+ *   · `@/modules/audit` — el alias, también sin barra.
+ *
+ * Por eso la detección ya no es una ortografía: se RESUELVE la ruta como la
+ *resolvería Node —contra el directorio del archivo que importa, con
+ * `path.posix`, que se comporta igual en Windows y en Linux; T03-F2 ya enseñó
+ * que este guion corría a ciegas en win32 por una diferencia de plataforma— y
+ * se pregunta dónde aterriza. Da igual con cuántos `../` o con qué alias se
+ * escriba: si aterriza en `modules/<otro>`, es una arista.
+ *
+ * El detector es una función pura y exportada, y sus casos —los tres agujeros
+ * incluidos— viven en `scripts/pruebas/check-boundaries.test.mjs`. Sobre el
+ * árbol real, el cambio es neutro y está medido: las mismas 12 aristas, cero
+ * nuevas, cero falsos positivos, y `ARISTAS_MAXIMAS` no se toca — ese número
+ * sólo baja, y bajarlo es del dueño.
  *
  * Se ejecuta en el job `lint` de cada Pull Request.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, dirname } from "node:path";
+import { join, relative, dirname, basename, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // T03-F2: URL.pathname en win32 produce "/F:/..." y el check pasaba en vacío
 // (0 módulos revisados). fileURLToPath resuelve la ruta real en ambos SO.
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
-const MODULOS = join(RAIZ, "apps/api/src/modules");
+const SRC = join(RAIZ, "apps/api/src");
+const MODULOS = join(SRC, "modules");
 const IMPORT_RE = /(?:import|from|require\()\s*['"]([^'"]+)['"]/g;
+
+/**
+ * A qué módulo ajeno lleva un import, o null si no cruza ninguna frontera.
+ *
+ * `archivo` es la ruta del archivo que importa, relativa a `apps/api/src` y en
+ * cualquier separador (se normaliza aquí: en win32 `relative()` devuelve
+ * barras invertidas, y ésa es exactamente la clase de diferencia que ya dejó a
+ * este guion ciego una vez). `spec` es el texto del import tal como está
+ * escrito. `conocidos` es el conjunto de módulos reales: sin él, `../db/pool`
+ * parecería un cruce hacia un módulo llamado «db».
+ *
+ * Pura a propósito: no toca el disco, así que sus casos se prueban con rutas
+ * sintéticas sin plantar fugas en el árbol de trabajo.
+ */
+export function moduloDestino(archivo, spec, conocidos) {
+  const ruta = archivo.replace(/\\/g, "/");
+  const propio = /^modules\/([^/]+)\//.exec(ruta)?.[1] ?? null;
+
+  let objetivo;
+  if (spec.startsWith("@/")) {
+    // El alias apunta a la raíz de src, que es contra lo que ya es relativa `ruta`.
+    objetivo = spec.slice(2);
+  } else if (spec.startsWith(".")) {
+    objetivo = posix.join(posix.dirname(ruta), spec);
+  } else {
+    // Paquete (@vt/contracts, nestjs, node:*): no es una frontera nuestra.
+    return null;
+  }
+
+  // `(?:\/|$)`: el barril del vecino («../audit», sin barra) también es cruzar.
+  const m = /^modules\/([^/]+)(?:\/|$)/.exec(posix.normalize(objetivo));
+  if (!m) return null;
+  const destino = m[1];
+  if (destino === propio || !conocidos.has(destino)) return null;
+  return destino;
+}
 
 function archivos(dir) {
   let out = [];
@@ -101,62 +164,67 @@ const PUBLICADAS = new Map([
  */
 const ARISTAS_MAXIMAS = 12;
 
-const usadas = new Set();
-const infracciones = [];
-let modulos = [];
-try { modulos = readdirSync(MODULOS).filter(m => statSync(join(MODULOS, m)).isDirectory()); } catch {}
+function principal() {
+  const usadas = new Set();
+  const infracciones = [];
+  let modulos = [];
+  try { modulos = readdirSync(MODULOS).filter(m => statSync(join(MODULOS, m)).isDirectory()); } catch {}
 
-/** Qué nombres son módulos de verdad: sin esto, «../db/pool» parecería uno. */
-const MODULOS_CONOCIDOS = new Set(modulos);
+  /** Qué nombres son módulos de verdad: sin esto, «../db/pool» parecería uno. */
+  const MODULOS_CONOCIDOS = new Set(modulos);
 
-for (const modulo of modulos) {
-  for (const archivo of archivos(join(MODULOS, modulo))) {
-    const src = readFileSync(archivo, "utf8");
-    for (const [, spec] of src.matchAll(IMPORT_RE)) {
-      // Tres formas de escribir lo mismo:
-      //   ../../modules/otro/x  y  @/modules/otro/x   (desde fuera de modules/)
-      //   ../otro/x                                   (desde DENTRO de modules/)
-      // La tercera es la que se escapaba, y es justo la que un módulo usa.
-      const m =
-        spec.match(/(?:\.\.\/)+modules\/([a-z0-9-]+)\//i) ||
-        spec.match(/^@\/modules\/([a-z0-9-]+)\//i) ||
-        spec.match(/^\.\.\/([a-z0-9-]+)\//i);
-      if (m && m[1] !== modulo && MODULOS_CONOCIDOS.has(m[1])) {
-        const arista = `${modulo} -> ${m[1]}`;
+  for (const modulo of modulos) {
+    for (const archivo of archivos(join(MODULOS, modulo))) {
+      const rel = relative(SRC, archivo);
+      const src = readFileSync(archivo, "utf8");
+      for (const [, spec] of src.matchAll(IMPORT_RE)) {
+        const destino = moduloDestino(rel, spec, MODULOS_CONOCIDOS);
+        if (!destino) continue;
+        const arista = `${modulo} -> ${destino}`;
         if (PUBLICADAS.has(arista)) {
           usadas.add(arista);
         } else {
-          infracciones.push(`${relative(RAIZ, archivo)} → importa el interior de "${m[1]}" (${spec})`);
+          infracciones.push(`${relative(RAIZ, archivo)} → importa el interior de "${destino}" (${spec})`);
         }
       }
     }
   }
-}
 
-if (PUBLICADAS.size > ARISTAS_MAXIMAS) {
-  console.error(
-    `La lista de aristas publicadas tiene ${PUBLICADAS.size} y el tope es ${ARISTAS_MAXIMAS}. ` +
-      "Ese número sólo baja: si hace falta una arista nueva, primero se quita otra.",
+  if (PUBLICADAS.size > ARISTAS_MAXIMAS) {
+    console.error(
+      `La lista de aristas publicadas tiene ${PUBLICADAS.size} y el tope es ${ARISTAS_MAXIMAS}. ` +
+        "Ese número sólo baja: si hace falta una arista nueva, primero se quita otra.",
+    );
+    process.exit(1);
+  }
+
+  if (infracciones.length) {
+    console.error("ADR-001: los módulos sólo pueden comunicarse por @vt/contracts.\n");
+    for (const i of infracciones) console.error("  ✗ " + i);
+    console.error(`\n${infracciones.length} infracción(es) de frontera.`);
+    process.exit(1);
+  }
+  const muertas = [...PUBLICADAS.keys()].filter((a) => !usadas.has(a));
+  if (muertas.length) {
+    console.error("Estas aristas estan declaradas y ya no existen.");
+    console.error("Quitalas de PUBLICADAS y baja ARISTAS_MAXIMAS: una lista que no");
+    console.error("encoge deja de significar nada.");
+    for (const a of muertas) console.error("  · " + a);
+    process.exit(1);
+  }
+
+  console.log(
+    `ADR-001 verificado: ${modulos.length} módulo(s) revisado(s), sin cruces nuevos ` +
+      `(${usadas.size} aristas publicadas en uso, tope ${ARISTAS_MAXIMAS}).`,
   );
-  process.exit(1);
 }
 
-if (infracciones.length) {
-  console.error("ADR-001: los módulos sólo pueden comunicarse por @vt/contracts.\n");
-  for (const i of infracciones) console.error("  ✗ " + i);
-  console.error(`\n${infracciones.length} infracción(es) de frontera.`);
-  process.exit(1);
+/*
+ * Corre como guion y calla como módulo: las pruebas importan `moduloDestino`
+ * sin disparar el barrido. Se decide por el nombre del ejecutable y no
+ * comparando URLs de archivo, que en win32 tropieza con la mayúscula de la
+ * unidad — la clase de diferencia de plataforma que T03-F2 ya cobró una vez.
+ */
+if (basename(process.argv[1] ?? "") === "check-boundaries.mjs") {
+  principal();
 }
-const muertas = [...PUBLICADAS.keys()].filter((a) => !usadas.has(a));
-if (muertas.length) {
-  console.error("Estas aristas estan declaradas y ya no existen.");
-  console.error("Quitalas de PUBLICADAS y baja ARISTAS_MAXIMAS: una lista que no");
-  console.error("encoge deja de significar nada.");
-  for (const a of muertas) console.error("  · " + a);
-  process.exit(1);
-}
-
-console.log(
-  `ADR-001 verificado: ${modulos.length} módulo(s) revisado(s), sin cruces nuevos ` +
-    `(${usadas.size} aristas publicadas en uso, tope ${ARISTAS_MAXIMAS}).`,
-);

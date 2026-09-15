@@ -406,6 +406,12 @@ dejo_rastro() {
 if [ "${SALTAR_APP:-0}" != "1" ]; then
   ANTES_DE_LA_SUITE=$(huella)
   paso "fronteras (ADR-001)"          node scripts/check-boundaries.mjs
+  # Los guiones de la puerta también tienen pruebas, y hasta el 14-09-2026 no
+  # las ejecutaba nadie: scripts/pruebas/ existía —check-secretos.test.mjs
+  # llevaba dentro nueve casos— y la puerta nunca corría node --test. Un
+  # control cuyas pruebas no corren puede romperse y se ve igual. El glob va
+  # entre comillas a propósito: node --test <directorio> no funciona en Node 22.
+  paso "pruebas de los guiones"       node --test "scripts/pruebas/**/*.test.mjs"
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
   # Anadido el 09-09-2026, despues de que un AUTH0_CLIENT_SECRET de produccion
   # viviera comiteado en dos guias y viajara a origin/main sin que nadie lo
