@@ -474,9 +474,12 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # habían quedado en 2.1.9; unificadas, las 865 pruebas del API y las 138 de
   # @vt/ui siguen en verde.
   #
-  # El listón es CRÍTICA porque es lo que dice el requisito. Quedan 20 avisos
-  # —4 bajos, 9 moderados, 7 altos— y ese número se dice aquí para que nadie lea
-  # este paso en verde como «el árbol está limpio».
+  # El listón es CRÍTICA porque es lo que dice el requisito. Quedan avisos por
+  # debajo de ese listón, y el número exacto NO se clava aquí —el comentario
+  # decía «20: 4/9/7» y la realidad ya era otra— porque la propia línea de
+  # `pnpm audit` imprime su desglose (Severity: N low | M moderate…) en cada
+  # corrida. Que este paso salga verde no significa «el árbol está limpio»: sólo
+  # «ninguna crítica». Léelo en la salida, no en este comentario.
   #
   # Este paso necesita RED, y es el único de la puerta que la necesita. Si no hay
   # registro, `pnpm audit` sale distinto de cero y la puerta se pone ROJA: no se
