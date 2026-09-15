@@ -44,6 +44,19 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
+    /*
+     * 15 s en vez del default de 5 s, y es por CONTENCIÓN, no por lentitud del
+     * producto. La puerta corre `turbo run test` con los cuatro paquetes a la
+     * vez (api, web, ui, contracts), cada uno con sus propios workers de vitest
+     * peleándose la CPU. Medido el 15-09-2026: la prueba que renderiza 200
+     * convenios en jsdom tarda ~310 ms aislada —tres corridas seguidas: 311,
+     * 323, 309— y pasa de 5 000 ms bajo esa contención, tumbando la puerta dos
+     * veces seguidas por un timeout que no dice nada del código. El default de
+     * vitest asume ejecución sin vecinos; aquí sí los hay. Un cuelgue real sigue
+     * fallando, sólo que a los 15 s en vez de a los 5. Mismo criterio que el
+     * proyecto ya aceptó para `acunacion-de-pruebas-http` en el API.
+     */
+    testTimeout: 15000,
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     coverage: {
       provider: 'v8',
