@@ -60,7 +60,8 @@
  * binario para las herramientas de texto y su contenido no se ve. Es exactamente
  * como este barrido se equivocó la primera vez.
  */
-import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join, relative, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { requisitosDelMrr } from "./lee-baseline.mjs";
@@ -209,10 +210,19 @@ const ANX01 = join(
   "ANX-01_VinculaTerritorio_Master_Requirements_Register_MRR_V1_0_Baseline.xlsx",
 );
 
-const NO_MIRAR = new Set([
-  "node_modules", ".git", ".next", ".turbo", "dist", "build",
-  "coverage", "test-results", "playwright-report", "__pycache__",
-]);
+/*
+ * Aquí hubo hasta el 14-09-2026 una lista de directorios a saltar por NOMBRE
+ * («.next», «dist»…) y un paseo recursivo por el disco. Una lista de nombres
+ * pierde contra un `distDir` parametrizable: `apps/web/.next-live` —85 archivos
+ * de bundle, 61 con extensión del barrido— entraba entero, y la presión estaba
+ * demostrada en vivo: un id plantado dentro del bundle hacía exigir «la
+ * declaración caducó: bórrala». Un artefacto de compilación podía empujar el
+ * trinquete sin que nadie escribiera una línea de producto.
+ *
+ * El universo se lee ahora de git (`archivosDelUniverso`, más abajo): lo que
+ * el `.gitignore` declara artefacto no puede citar ni descitar nada, sin
+ * mantener una segunda lista que se quede corta a la siguiente reorganización.
+ */
 
 /*
  * QUÉ CUENTA COMO CITA — y por qué esto es una lista blanca y no un barrido.
@@ -274,20 +284,30 @@ const RE_MODULO = /VT-M(\d{2})-RF-(\d{3})((?:\/\d{3})*)/g;
 /** Las demás familias se citan enteras: VT-SEC-IAM-001, VT-AI-ARCH-005, VT-NFR-012… */
 const RE_OTRAS = /VT-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3}/g;
 
-function archivos(dir) {
-  let out = [];
-  let entradas;
-  try { entradas = readdirSync(dir); } catch { return out; }
-  for (const e of entradas) {
-    if (NO_MIRAR.has(e)) continue;
-    const p = join(dir, e);
-    if (recortado(p)) continue;
-    let st;
-    try { st = statSync(p); } catch { continue; }
-    if (st.isDirectory()) out = out.concat(archivos(p));
-    else if (EXTENSIONES.test(p) && !NO_ES_CITA.has(p)) out.push(p);
-  }
-  return out;
+/**
+ * El universo, leído de git y no del disco.
+ *
+ * `git ls-files -co --exclude-standard` lista lo rastreado MÁS lo nuevo sin
+ * `git add` —el trabajo a medias no pierde sus citas—, y deja fuera todo lo que
+ * el `.gitignore` declara artefacto. El conteo pasa a ser función del commit y
+ * del `.gitignore`, no del directorio de trabajo donde caiga la corrida: la
+ * cifra de «archivos revisados» ya se había movido sola tres veces (546 → 663 →
+ * 772) sin que nadie cambiara el universo de verdad.
+ *
+ * El `existsSync` final no es decoración: `-c` lista también lo rastreado que
+ * se borró del disco, y aquí se citan los bytes que existen.
+ */
+function archivosDelUniverso() {
+  const salida = execFileSync(
+    "git",
+    ["ls-files", "-co", "--exclude-standard", "-z", "--", ...UNIVERSO],
+    { cwd: RAIZ, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  return salida
+    .split("\0")
+    .filter(Boolean)
+    .map((r) => join(RAIZ, r))
+    .filter((p) => !recortado(p) && EXTENSIONES.test(p) && !NO_ES_CITA.has(p) && existsSync(p));
 }
 
 const requisitos = requisitosDelMrr(ANX01);
@@ -304,7 +324,7 @@ if (ausentes.length > 0) {
   process.exit(1);
 }
 
-const revisados = UNIVERSO.flatMap((d) => archivos(join(RAIZ, d)));
+const revisados = archivosDelUniverso();
 if (revisados.length === 0) {
   console.error("cero archivos revisados: el barrido no midió nada");
   process.exit(1);
