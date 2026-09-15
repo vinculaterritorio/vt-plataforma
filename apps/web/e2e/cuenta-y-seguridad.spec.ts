@@ -161,6 +161,18 @@ test.describe("la postura de seguridad de la plataforma", () => {
     await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
     await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
 
+    const servidorAntes = await sesionDelServidor(page);
+    if (!servidorAntes.platformAdmin) {
+      // El corpus no siembra platform_admin: el puesto se reclama. Sin esto el
+      // caso medía «Carla no es admin» en vez de la puerta de Seguridad.
+      const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
+      expect(
+        reclamo.ok(),
+        `POST claim → ${reclamo.status()}: sin administradora de plataforma este ` +
+          `caso no mide la pantalla de Seguridad.`,
+      ).toBe(true);
+    }
+
     const servidor = await sesionDelServidor(page);
     expect(
       servidor.platformAdmin,
@@ -196,6 +208,13 @@ test.describe("la postura de seguridad de la plataforma", () => {
 
   test("nadie ve el segundo factor dado por activo", async ({ page, context }) => {
     await entrarComo(context, "carla");
+    // Misma precarga que el caso anterior: sin platformAdmin la ruta redirige o
+    // muestra vacío y el bloque MFA «no aparece» por fixture, no por producto.
+    const ses = await sesionDelServidor(page);
+    if (!ses.platformAdmin) {
+      const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
+      expect(reclamo.ok(), `POST claim → ${reclamo.status()}`).toBe(true);
+    }
     await page.goto("/admin/seguridad", { waitUntil: "networkidle" });
 
     const mfa = page.locator("section[aria-labelledby='seg-mfa']");

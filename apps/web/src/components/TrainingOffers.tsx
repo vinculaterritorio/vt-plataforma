@@ -25,7 +25,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { BookOpenCheck } from 'lucide-react';
 import {
   listOffers,
   createOffer,
@@ -45,6 +46,8 @@ import {
   trainingResultLabel,
 } from '@/services/labels';
 import { Badge } from './Badge';
+import { ListFilters } from './ListFilters';
+import { BloqueAlta } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -124,27 +127,42 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
 
       {/* RF-004. Se busca al pulsar y no a cada tecla: cada búsqueda es una
           consulta de texto completo sobre la tabla entera. */}
-      <div className={propio.buscador}>
+      <ListFilters
+        etiqueta="Filtros de la oferta formativa"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setConsulta(busqueda.trim());
+        }}
+        acciones={
+          <Button type="submit" variant="secondary">
+            Buscar
+          </Button>
+        }
+      >
         <Input
           id="offer-buscar"
           label="Buscar en la oferta"
+          type="search"
           size="compact"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
-        <Button variant="tertiary" onClick={() => setConsulta(busqueda.trim())}>
-          Buscar
-        </Button>
-      </div>
+      </ListFilters>
 
       {ofertas.length === 0 ? (
-        <div className={styles.empty}>
-          <p>No hay oferta formativa</p>
-          <p className={styles.emptyHint}>
-            Una oferta nace en borrador y sólo la ven las demás instituciones
-            cuando se publica.
-          </p>
-        </div>
+        <EmptyState
+          icon={<BookOpenCheck aria-hidden="true" focusable="false" />}
+          title={
+            consulta
+              ? 'Ninguna oferta coincide con esa búsqueda'
+              : 'No hay oferta formativa'
+          }
+          description={
+            consulta
+              ? `Nada en la oferta menciona «${consulta}». Vacía el campo para ver todo lo que hay.`
+              : 'Una oferta nace en borrador y sólo la ven las demás instituciones cuando se publica. Se crea en el bloque de abajo.'
+          }
+        />
       ) : (
         <>
         {/*
@@ -292,18 +310,43 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
         </>
       )}
 
-      <div className={propio.buscador}>
+      <BloqueAlta
+        titulo="Nueva oferta formativa"
+        descripcion="Nace en borrador: sólo la ve tu institución. Publicarla es el paso que la pone a la vista del resto del ecosistema."
+        onSubmit={(e) => {
+          e.preventDefault();
+          void accion(async () => {
+            await createOffer({ title: titulo.trim(), modality: modalidad });
+            setTitulo('');
+          });
+        }}
+        nota={
+          !titulo.trim() && (
+            <p id="offer-crear-motivo">
+              Escribe cómo se llama la oferta para poder guardarla.
+            </p>
+          )
+        }
+        acciones={
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!titulo.trim()}
+            aria-describedby={!titulo.trim() ? 'offer-crear-motivo' : undefined}
+          >
+            Guardar oferta
+          </Button>
+        }
+      >
         <Input
           id="offer-titulo"
-          label="Nueva oferta"
-          size="compact"
+          label="Nombre de la oferta"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />
         <Select
           id="offer-modalidad"
           label="Modalidad"
-          size="compact"
           value={modalidad}
           onChange={(e) => setModalidad(e.target.value)}
           options={['presencial', 'online', 'mixta'].map((k) => ({
@@ -311,19 +354,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
             label: trainingModalityLabel(k),
           }))}
         />
-        <Button
-          variant="secondary"
-          disabled={!titulo}
-          onClick={() =>
-            accion(async () => {
-              await createOffer({ title: titulo, modality: modalidad });
-              setTitulo('');
-            })
-          }
-        >
-          Crear
-        </Button>
-      </div>
+      </BloqueAlta>
     </div>
   );
 }

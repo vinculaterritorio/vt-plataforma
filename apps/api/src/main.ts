@@ -126,9 +126,40 @@ async function bootstrap() {
     xssFilter: true,
   }));
 
-  // CORS (después de helmet)
+  // CORS (después de helmet). Allowlist — nunca origin:true + credentials
+  // (reflejaría cualquier Origin). Orígenes: APP_BASE_URL, CORS_ALLOWED_ORIGINS
+  // (lista separada por comas) y, fuera de production, localhost de desarrollo.
+  const origenesCors = new Set<string>();
+  const sumarOrigen = (raw: string | undefined) => {
+    const t = raw?.trim();
+    if (!t) return;
+    try {
+      origenesCors.add(new URL(t.includes("://") ? t : `https://${t}`).origin);
+    } catch {
+      /* valor mal formado: se ignora, no se abre el CORS */
+    }
+  };
+  sumarOrigen(process.env.APP_BASE_URL);
+  for (const pieza of (process.env.CORS_ALLOWED_ORIGINS ?? "").split(",")) {
+    sumarOrigen(pieza);
+  }
+  if (process.env.NODE_ENV !== "production") {
+    sumarOrigen("http://localhost:3000");
+    sumarOrigen("http://127.0.0.1:3000");
+  }
   app.enableCors({
-    origin: true,
+    origin: (origin, callback) => {
+      // Peticiones same-origin / herramientas sin cabecera Origin (curl, SSR).
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (origenesCors.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS: origen no permitido: ${origin}`), false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],

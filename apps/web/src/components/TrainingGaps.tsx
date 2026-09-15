@@ -33,7 +33,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { GraduationCap } from 'lucide-react';
 import {
   listGaps,
   createGap,
@@ -49,6 +50,8 @@ import {
 } from '@/services/training';
 import { gapScopeLabel } from '@/services/labels';
 import { Badge } from './Badge';
+import { ListFilters } from './ListFilters';
+import { BloqueAlta } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -146,6 +149,17 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
 
   if (loading) return <div className={styles.loading}>Cargando brechas…</div>;
 
+  /*
+   * Qué falta para poder registrar. Se calcula una vez y lo usan el `disabled`
+   * del botón y el texto que dice por qué: escribirlo dos veces es cómo se
+   * llega a un botón apagado cuya explicación ya no es cierta.
+   */
+  const brechaLista =
+    titulo.trim() !== '' &&
+    (ambito === 'empresa' || etiqueta.trim() !== '') &&
+    Number.isInteger(Number(cuantas)) &&
+    Number(cuantas) >= 1;
+
   return (
     <div>
       {error && (
@@ -161,7 +175,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
       )}
 
       {grupos.length > 0 && (
-        <div className={propio.buscador}>
+        <ListFilters etiqueta="Grupo de brechas en el que se trabaja">
           <Select
             id="grupo-destino"
             label="Agrupar en"
@@ -173,7 +187,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
               label: `${g.title} (${g.members})`,
             }))}
           />
-        </div>
+        </ListFilters>
       )}
 
       {/* Qué contiene el grupo. Sin esto sólo se veía el número de miembros y
@@ -207,14 +221,11 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         ))}
 
       {brechas.length === 0 ? (
-        <div className={styles.empty}>
-          <p>No hay brechas formativas</p>
-          <p className={styles.emptyHint}>
-            Una brecha dice qué no se sabe hacer y a cuántas personas afecta.
-            Compartirla con el ecosistema permite agruparla con las de otras
-            instituciones; sin compartirla, se queda dentro.
-          </p>
-        </div>
+        <EmptyState
+          icon={<GraduationCap aria-hidden="true" focusable="false" />}
+          title="No hay brechas formativas"
+          description="Una brecha dice qué no se sabe hacer y a cuántas personas afecta. Compartirla con el ecosistema permite agruparla con las de otras instituciones; sin compartirla, se queda dentro. Se registra en el bloque de abajo."
+        />
       ) : (
         <>
         <ListaCortada mostradas={brechas.length} total={totalBrechas} tope={TOPE_DEL_LISTADO} />
@@ -294,18 +305,55 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         </>
       )}
 
-      <div className={propio.buscador}>
+      <BloqueAlta
+        titulo="Nueva brecha formativa"
+        descripcion="Queda dentro de tu institución salvo que la compartas con el ecosistema. Compartirla es lo que permite que otras la agrupen con las suyas."
+        onSubmit={(e) => {
+          e.preventDefault();
+          void accion(async () => {
+            await createGap({
+              title: titulo.trim(),
+              scopeType: ambito,
+              headcount: Number(cuantas),
+              visibility: compartir,
+              ...(ambito === 'empresa'
+                ? { scopeOrganizationId: organizationId }
+                : { scopeLabel: etiqueta.trim() }),
+            });
+            setTitulo('');
+            setEtiqueta('');
+            setCuantas('1');
+          });
+        }}
+        nota={
+          !brechaLista && (
+            <p id="gap-registrar-motivo">
+              Falta por rellenar: el título de la brecha
+              {ambito !== 'empresa' ? ', a qué sector o territorio se refiere' : ''} y
+              a cuántas personas afecta (un número entero, uno o más).
+            </p>
+          )
+        }
+        acciones={
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!brechaLista}
+            aria-describedby={!brechaLista ? 'gap-registrar-motivo' : undefined}
+          >
+            Registrar brecha
+          </Button>
+        }
+      >
         <Input
           id="gap-titulo"
-          label="Nueva brecha"
-          size="compact"
+          label="Qué no se sabe hacer"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />
         <Select
           id="gap-ambito"
           label="Ámbito"
-          size="compact"
           value={ambito}
           onChange={(e) => setAmbito(e.target.value)}
           options={['sector', 'territorio', 'empresa'].map((k) => ({
@@ -318,8 +366,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         {ambito !== 'empresa' && (
           <Input
             id="gap-etiqueta"
-            label="Cuál"
-            size="compact"
+            label={ambito === 'sector' ? 'Qué sector' : 'Qué territorio'}
             value={etiqueta}
             onChange={(e) => setEtiqueta(e.target.value)}
           />
@@ -330,7 +377,6 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         <Input
           id="gap-headcount"
           label="A cuántas personas afecta"
-          size="compact"
           type="number"
           min={1}
           value={cuantas}
@@ -339,7 +385,6 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         <Select
           id="gap-compartir"
           label="Visibilidad"
-          size="compact"
           value={compartir}
           onChange={(e) => setCompartir(e.target.value)}
           options={[
@@ -347,56 +392,43 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
             { value: 'ecosistema', label: 'Compartida con el ecosistema' },
           ]}
         />
-        <Button
-          variant="secondary"
-          disabled={
-            !titulo ||
-            (ambito !== 'empresa' && !etiqueta) ||
-            !Number.isInteger(Number(cuantas)) ||
-            Number(cuantas) < 1
-          }
-          onClick={() =>
-            accion(async () => {
-              await createGap({
-                title: titulo,
-                scopeType: ambito,
-                headcount: Number(cuantas),
-                visibility: compartir,
-                ...(ambito === 'empresa'
-                  ? { scopeOrganizationId: organizationId }
-                  : { scopeLabel: etiqueta }),
-              });
-              setTitulo('');
-              setEtiqueta('');
-              setCuantas('1');
-            })
-          }
-        >
-          Registrar brecha
-        </Button>
-      </div>
+      </BloqueAlta>
 
-      <div className={propio.buscador}>
+      <BloqueAlta
+        titulo="Nuevo grupo de brechas"
+        descripcion="Un grupo junta brechas parecidas de varias instituciones para que una misma oferta formativa las atienda. Sólo entran las que sus dueñas compartieron."
+        onSubmit={(e) => {
+          e.preventDefault();
+          void accion(async () => {
+            await createCluster(tituloGrupo.trim());
+            setTituloGrupo('');
+          });
+        }}
+        nota={
+          !tituloGrupo.trim() && (
+            <p id="grupo-crear-motivo">
+              Escribe cómo se llama el grupo para poder crearlo.
+            </p>
+          )
+        }
+        acciones={
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={!tituloGrupo.trim()}
+            aria-describedby={!tituloGrupo.trim() ? 'grupo-crear-motivo' : undefined}
+          >
+            Crear grupo
+          </Button>
+        }
+      >
         <Input
           id="grupo-titulo"
-          label="Nuevo grupo de brechas"
-          size="compact"
+          label="Nombre del grupo"
           value={tituloGrupo}
           onChange={(e) => setTituloGrupo(e.target.value)}
         />
-        <Button
-          variant="secondary"
-          disabled={!tituloGrupo}
-          onClick={() =>
-            accion(async () => {
-              await createCluster(tituloGrupo);
-              setTituloGrupo('');
-            })
-          }
-        >
-          Crear grupo
-        </Button>
-      </div>
+      </BloqueAlta>
     </div>
   );
 }

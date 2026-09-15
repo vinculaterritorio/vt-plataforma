@@ -54,6 +54,21 @@ const nextConfig = {
    */
 
   /**
+   * #139 — `vercel build` mapea mal la lambda de `/admin/ai-usage` (función
+   * creada, ruta no asociada). El consumo vive en `/admin#consumo-ia`; esta
+   * redirect evita la página que tumba prod/preview.
+   */
+  async redirects() {
+    return [
+      {
+        source: '/admin/ai-usage',
+        destination: '/admin#consumo-ia',
+        permanent: false,
+      },
+    ];
+  },
+
+  /**
    * La cookie de sesión es HttpOnly y SameSite=Lax: sólo viaja si la API responde en
    * el mismo origen que la aplicación. Con la API en otro host, se reescribe aquí.
    * Sin API_ORIGIN no hay reescritura y /api/v1 lo sirve quien esté delante.

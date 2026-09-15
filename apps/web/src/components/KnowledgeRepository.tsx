@@ -23,7 +23,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { BookOpen } from 'lucide-react';
 import {
   listAssets,
   createAsset,
@@ -34,6 +35,8 @@ import {
 } from '@/services/knowledge';
 import { knowledgeKindLabel, knowledgeStatusLabel, provenanceLabel } from '@/services/labels';
 import { Badge } from './Badge';
+import { ListFilters } from './ListFilters';
+import { BloqueAlta } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -51,6 +54,15 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
   const [tipo, setTipo] = useState('informe');
   const [publicando, setPublicando] = useState<string | null>(null);
   const [razon, setRazon] = useState('');
+  /*
+   * Retirar pedía su motivo por `window.prompt`: un cuadro gris del sistema
+   * operativo encima de la aplicación, sin tokens, sin foco gobernado y sin
+   * forma de decir cuántos caracteres hacen falta. El mínimo del API se
+   * descubría por un 400. Ahora se pide en la propia fila, igual que el motivo
+   * de publicar, que ya se pedía así desde el principio.
+   */
+  const [retirando, setRetirando] = useState<string | null>(null);
+  const [motivoRetiro, setMotivoRetiro] = useState('');
 
   const cargar = useCallback(async (topic?: string) => {
     const { activos: lista, total } = await listAssets(topic ? { topic } : {});
@@ -110,7 +122,18 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
         </div>
       )}
 
-      <div className={propio.buscador}>
+      <ListFilters
+        etiqueta="Filtros del repositorio"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void buscar();
+        }}
+        acciones={
+          <Button type="submit" variant="secondary">
+            Buscar
+          </Button>
+        }
+      >
         <Input
           id="k-tema"
           label="Tema"
@@ -118,19 +141,29 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
           value={tema}
           onChange={(e) => setTema(e.target.value)}
         />
-        <Button variant="secondary" onClick={() => void buscar()}>
-          Buscar
-        </Button>
-      </div>
+      </ListFilters>
 
       {activos.length === 0 ? (
-        <div className={styles.empty}>
-          <p>No hay activos de conocimiento</p>
-          <p className={styles.emptyHint}>
-            Un activo nace en borrador. Publicarlo es una decisión aparte, y pide
-            decir quién autorizó y qué se revisó antes.
-          </p>
-        </div>
+        /*
+         * El `EmptyState` del sistema, no un `div` con dos párrafos. Trae
+         * `role="status"` —así el cambio se anuncia a quien usa lector de
+         * pantalla— y pone el motivo como encabezado y no como texto suelto.
+         * No lleva botón: el alta está más abajo, en su bloque, y duplicar el
+         * llamado deja dos acciones primarias para lo mismo.
+         */
+        <EmptyState
+          icon={<BookOpen aria-hidden="true" focusable="false" />}
+          title={
+            tema
+              ? 'Ningún activo coincide con ese tema'
+              : 'No hay activos de conocimiento'
+          }
+          description={
+            tema
+              ? `Ningún activo lleva el tema «${tema}». Prueba con una palabra suelta, o vacía el campo para verlos todos.`
+              : 'Un activo nace en borrador. Publicarlo es una decisión aparte, y pide decir quién autorizó y qué se revisó antes.'
+          }
+        />
       ) : (
         <>
         <ListaCortada mostradas={activos.length} total={totalActivos} tope={TOPE_DEL_LISTADO} />
@@ -175,12 +208,8 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                     <Button
                       variant="tertiary"
                       onClick={() => {
-                        const motivo = window.prompt(
-                          'Por qué se retira. Quien lo estuviera usando merece saberlo.',
-                        );
-                        if (motivo && motivo.trim().length >= MIN_RAZON) {
-                          void accion(() => retireAsset(a.id, motivo));
-                        }
+                        setRetirando(a.id);
+                        setMotivoRetiro('');
                       }}
                     >
                       Retirar
@@ -218,6 +247,40 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                     </Button>
                   </span>
                 )}
+
+                {retirando === a.id && (
+                  <span className={propio.formulario}>
+                    <Input
+                      id={`retiro-${a.id}`}
+                      label="Por qué se retira"
+                      size="compact"
+                      value={motivoRetiro}
+                      onChange={(e) => setMotivoRetiro(e.target.value)}
+                    />
+                    <Button
+                      variant="secondary"
+                      disabled={motivoRetiro.trim().length < MIN_RAZON}
+                      onClick={() =>
+                        accion(async () => {
+                          await retireAsset(a.id, motivoRetiro.trim());
+                          setRetirando(null);
+                          setMotivoRetiro('');
+                        })
+                      }
+                    >
+                      Retirar este activo
+                    </Button>
+                    <Button
+                      variant="tertiary"
+                      onClick={() => {
+                        setRetirando(null);
+                        setMotivoRetiro('');
+                      }}
+                    >
+                      Dejarlo publicado
+                    </Button>
+                  </span>
+                )}
               </li>
             );
           })}
@@ -225,37 +288,50 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
         </>
       )}
 
-      <div className={propio.buscador}>
+      <BloqueAlta
+        titulo="Nuevo activo de conocimiento"
+        descripcion="Nace en borrador y sólo lo ve tu organización. Publicarlo es un paso aparte que pide decir quién autorizó y qué se revisó."
+        onSubmit={(e) => {
+          e.preventDefault();
+          void accion(async () => {
+            await createAsset({ kind: tipo, title: titulo.trim() });
+            setTitulo('');
+          });
+        }}
+        nota={
+          !titulo.trim() && (
+            <p id="k-crear-motivo">
+              Escribe el título del activo para poder guardarlo.
+            </p>
+          )
+        }
+        acciones={
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!titulo.trim()}
+            aria-describedby={!titulo.trim() ? 'k-crear-motivo' : undefined}
+          >
+            Guardar activo
+          </Button>
+        }
+      >
         <Input
           id="k-titulo"
-          label="Nuevo activo"
-          size="compact"
+          label="Título"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />
         <Select
           id="k-tipo"
           label="Tipo"
-          size="compact"
           value={tipo}
           onChange={(e) => setTipo(e.target.value)}
           options={['informe', 'metodologia', 'dato', 'leccion', 'publicacion', 'otro'].map(
             (k) => ({ value: k, label: knowledgeKindLabel(k) }),
           )}
         />
-        <Button
-          variant="secondary"
-          disabled={!titulo}
-          onClick={() =>
-            accion(async () => {
-              await createAsset({ kind: tipo, title: titulo });
-              setTitulo('');
-            })
-          }
-        >
-          Crear
-        </Button>
-      </div>
+      </BloqueAlta>
     </div>
   );
 }

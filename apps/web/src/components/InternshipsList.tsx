@@ -18,7 +18,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { Briefcase } from 'lucide-react';
 import {
   listOpportunities,
   createOpportunity,
@@ -35,6 +36,7 @@ import {
   applicationStatusM07Label,
 } from '@/services/labels';
 import { Badge } from './Badge';
+import { BloqueAlta } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -62,6 +64,15 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
   const [titulo, setTitulo] = useState('');
   const [tipo, setTipo] = useState('practica');
   const [publicando, setPublicando] = useState<string | null>(null);
+  /*
+   * El motivo por el que se descarta una postulación se pedía con
+   * `window.prompt`: un cuadro del sistema operativo, sin tokens ni foco
+   * gobernado, que además aceptaba una cadena vacía —«Descartar» sin motivo es
+   * justo lo que la frase del cuadro decía que no debía pasar—. Se pide ahora
+   * en la propia fila, como el plazo de publicación.
+   */
+  const [descartando, setDescartando] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState('');
   const [plazo, setPlazo] = useState('');
 
   const recargar = useCallback(async () => {
@@ -114,13 +125,11 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
       )}
 
       {oportunidades.length === 0 ? (
-        <div className={styles.empty}>
-          <p>No hay oportunidades de práctica ni tesis</p>
-          <p className={styles.emptyHint}>
-            Se publican con un plazo para postular. Aquí se ven las tuyas y las que
-            otras instituciones han publicado.
-          </p>
-        </div>
+        <EmptyState
+          icon={<Briefcase aria-hidden="true" focusable="false" />}
+          title="No hay oportunidades de práctica ni tesis"
+          description="Se publican con un plazo para postular. Aquí se ven las tuyas y las que otras instituciones han publicado. La primera se crea en el bloque de abajo."
+        />
       ) : (
         <>
         <ListaCortada mostradas={oportunidades.length} total={totalOportunidades} tope={TOPE_DEL_LISTADO} />
@@ -179,15 +188,46 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                           <Button
                             variant="tertiary"
                             onClick={() => {
-                              const motivo = window.prompt(
-                                'Por qué se descarta. Sin motivo, quien postuló no sabe qué mejorar.',
-                              );
-                              if (motivo) void accion(() => discardApplication(p.id, motivo));
+                              setDescartando(p.id);
+                              setMotivo('');
                             }}
                           >
                             Descartar
                           </Button>
                         </>
+                      )}
+                      {descartando === p.id && (
+                        <span className={propio.formulario}>
+                          <Input
+                            id={`descarte-${p.id}`}
+                            label="Por qué se descarta"
+                            size="compact"
+                            value={motivo}
+                            onChange={(e) => setMotivo(e.target.value)}
+                          />
+                          <Button
+                            variant="secondary"
+                            disabled={motivo.trim().length < 3}
+                            onClick={() =>
+                              accion(async () => {
+                                await discardApplication(p.id, motivo.trim());
+                                setDescartando(null);
+                                setMotivo('');
+                              })
+                            }
+                          >
+                            Descartar esta postulación
+                          </Button>
+                          <Button
+                            variant="tertiary"
+                            onClick={() => {
+                              setDescartando(null);
+                              setMotivo('');
+                            }}
+                          >
+                            Dejarla como está
+                          </Button>
+                        </span>
                       )}
                     </span>
                   ))}
@@ -236,18 +276,43 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
         </>
       )}
 
-      <div className={propio.buscador}>
+      <BloqueAlta
+        titulo="Nueva oportunidad de práctica o tesis"
+        descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila."
+        onSubmit={(e) => {
+          e.preventDefault();
+          void accion(async () => {
+            await createOpportunity({ kind: tipo, title: titulo.trim() });
+            setTitulo('');
+          });
+        }}
+        nota={
+          !titulo.trim() && (
+            <p id="op-crear-motivo">
+              Escribe cómo se llama la oportunidad para poder guardarla.
+            </p>
+          )
+        }
+        acciones={
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!titulo.trim()}
+            aria-describedby={!titulo.trim() ? 'op-crear-motivo' : undefined}
+          >
+            Guardar oportunidad
+          </Button>
+        }
+      >
         <Input
           id="op-titulo"
-          label="Nueva oportunidad"
-          size="compact"
+          label="Nombre de la oportunidad"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />
         <Select
           id="op-tipo"
           label="Tipo"
-          size="compact"
           value={tipo}
           onChange={(e) => setTipo(e.target.value)}
           options={['practica', 'tesis', 'memoria', 'pasantia'].map((k) => ({
@@ -255,19 +320,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
             label: internshipKindLabel(k),
           }))}
         />
-        <Button
-          variant="secondary"
-          disabled={!titulo}
-          onClick={() =>
-            accion(async () => {
-              await createOpportunity({ kind: tipo, title: titulo });
-              setTitulo('');
-            })
-          }
-        >
-          Crear
-        </Button>
-      </div>
+      </BloqueAlta>
     </div>
   );
 }

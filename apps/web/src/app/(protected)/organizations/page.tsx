@@ -41,6 +41,7 @@
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { ListaCortada } from '@/components/ListaCortada';
+import { ListFilters } from '@/components/ListFilters';
 import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 import { Button, EmptyState, Input } from '@vt/ui';
@@ -98,23 +99,33 @@ export default function OrganizationsDirectoryPage() {
         bajada="Quién participa en el ecosistema. Nombre legal y nada más: lo que cada organización tiene dentro sigue siendo suyo."
       />
 
-      <form
-        className={lista.filtros}
+      {/*
+        * La barra de filtros compartida. Antes era `lista.filtros`, que alinea
+        * al CENTRO: el campo lleva su etiqueta encima y el botón no, así que
+        * «Buscar» quedaba a media altura del campo en vez de sobre su misma
+        * línea. Es literalmente lo que el dueño señaló mirando producción.
+        */}
+      <ListFilters
+        etiqueta="Buscar en el directorio"
         onSubmit={(e) => {
           e.preventDefault();
           setConsulta(texto.trim());
         }}
+        acciones={
+          <Button type="submit" variant="secondary">
+            Buscar
+          </Button>
+        }
       >
         <Input
           id="org-buscar"
           label="Buscar por nombre"
+          type="search"
+          size="compact"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
         />
-        <Button type="submit" variant="secondary">
-          Buscar
-        </Button>
-      </form>
+      </ListFilters>
 
       {error && (
         <div className={lista.error} role="alert">

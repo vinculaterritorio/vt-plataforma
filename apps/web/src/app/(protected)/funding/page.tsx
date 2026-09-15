@@ -31,7 +31,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ListaCortada } from '@/components/ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import Link from 'next/link';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { Megaphone } from 'lucide-react';
 import { useSession } from '@/contexts/SessionContext';
 import {
   listCalls,
@@ -48,6 +49,8 @@ import {
   type FundingSource,
   type FundingInstrument,
 } from '@/services/funding';
+import { ListFilters } from '@/components/ListFilters';
+import { PageHeader } from '@/components/PageHeader';
 import styles from '../needs/page.module.css';
 import lista from '@/components/NeedsList.module.css';
 import propio from '@/components/ChallengeMatching.module.css';
@@ -153,16 +156,23 @@ export default function FundingPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>Financiamiento y fomento</p>
-        <h1 className={styles.title}>Convocatorias</h1>
-        <p className={propio.aviso}>
-          El catálogo es común a todas las organizaciones y lo mantiene la
-          Secretaría Técnica regional. Cada fila lleva la dirección oficial donde
-          se publicó y la fecha en que se comprobó:{' '}
-          <strong>sin eso sería un rumor</strong>.
-        </p>
-      </div>
+      {/*
+        * Sin línea de sitio: el catálogo es común a todas las organizaciones
+        * —lo dice la propia bajada— así que escribir el nombre de una arriba
+        * prometería un alcance que la pantalla no tiene. Es el mismo criterio
+        * que en el directorio de organizaciones.
+        */}
+      <PageHeader
+        titulo="Convocatorias"
+        bajada={
+          <>
+            El catálogo es común a todas las organizaciones y lo mantiene la
+            Secretaría Técnica regional. Cada fila lleva la dirección oficial donde
+            se publicó y la fecha en que se comprobó:{' '}
+            <strong>sin eso sería un rumor</strong>.
+          </>
+        }
+      />
 
       {error && (
         <div className={styles.error} role="alert">
@@ -176,43 +186,51 @@ export default function FundingPage() {
       )}
 
       {/* RF-004 */}
-      <form
-        className={propio.buscador}
+      <ListFilters
+        etiqueta="Filtros del catálogo de convocatorias"
         onSubmit={(e) => {
           e.preventDefault();
           setConsulta(busqueda.trim());
         }}
+        acciones={
+          <>
+            <Button type="submit" variant="secondary">
+              Buscar
+            </Button>
+            <Button
+              type="button"
+              variant="tertiary"
+              aria-pressed={soloAbiertas}
+              onClick={() => setSoloAbiertas((v) => !v)}
+            >
+              {soloAbiertas ? 'Viendo sólo abiertas' : 'Viendo todas'}
+            </Button>
+          </>
+        }
       >
         <Input
           id="buscar-convocatoria"
           label="Buscar por convocatoria o instrumento"
           type="search"
+          size="compact"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
           placeholder="Capital Semilla, Voucher…"
         />
-        <Button type="submit">Buscar</Button>
-        <Button
-          type="button"
-          variant="secondary"
-          aria-pressed={soloAbiertas}
-          onClick={() => setSoloAbiertas((v) => !v)}
-        >
-          {soloAbiertas ? 'Viendo sólo abiertas' : 'Viendo todas'}
-        </Button>
-      </form>
+      </ListFilters>
 
       {loading ? (
         <div className={styles.loading}>Cargando convocatorias…</div>
       ) : convocatorias.length === 0 ? (
-        <div className={lista.empty}>
-          <p>No hay convocatorias que coincidan</p>
-          <p className={lista.emptyHint}>
-            {soloAbiertas
-              ? 'Puede que las haya cerradas: cambia el filtro a «todas».'
-              : 'El catálogo está vacío o la búsqueda no encuentra nada.'}
-          </p>
-        </div>
+        <EmptyState
+          icon={<Megaphone aria-hidden="true" focusable="false" />}
+          title="No hay convocatorias que coincidan"
+          description={
+            soloAbiertas
+              ? 'Puede que las haya cerradas: pulsa «Viendo sólo abiertas» para ver también las que ya cerraron.'
+              : 'El catálogo está vacío o la búsqueda no encuentra nada. Prueba con una palabra suelta.'
+          }
+        />
       ) : (
         <>
         <ListaCortada mostradas={convocatorias.length} total={totalConvocatorias} tope={TOPE_DEL_LISTADO} />

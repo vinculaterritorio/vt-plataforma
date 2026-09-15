@@ -240,10 +240,17 @@ describe("TrainingGaps", () => {
     render(<TrainingGaps organizationId={MI_ORG} />);
     await waitFor(() => expect(screen.getByText(/No hay brechas/i)).toBeDefined());
 
-    fireEvent.change(screen.getByLabelText(/nueva brecha/i), {
+    // Los rótulos cambiaron con el bloque de alta del 15-09-2026: el título del
+    // bloque es «Nueva brecha formativa» y los campos dicen lo que piden. Antes
+    // el primer campo se llamaba «Nueva brecha», o sea el nombre del formulario
+    // pegado al nombre del campo, y `getByLabelText(/nueva brecha/i)` casaba con
+    // la sección entera.
+    fireEvent.change(screen.getByLabelText(/qué no se sabe hacer/i), {
       target: { value: "Trazabilidad" },
     });
-    fireEvent.change(screen.getByLabelText(/cuál/i), { target: { value: "Agroindustria" } });
+    fireEvent.change(screen.getByLabelText(/qué sector/i), {
+      target: { value: "Agroindustria" },
+    });
     fireEvent.change(screen.getByLabelText(/cuántas personas/i), { target: { value: "12" } });
     fireEvent.click(screen.getByRole("button", { name: /registrar brecha/i }));
 

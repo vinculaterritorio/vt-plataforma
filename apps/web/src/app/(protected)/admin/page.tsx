@@ -13,6 +13,7 @@ import {
   listOrganizations,
   type PlatformOrganization,
 } from '@/services/platform';
+import { AiUsagePanel } from '@/components/AiUsagePanel';
 import styles from '../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../needs/[id]/page.module.css';
@@ -78,18 +79,27 @@ export default function PlatformAdminPage() {
         {' · '}
         <Link href="/memberships">Membresías del contexto activo</Link>
         {' · '}
-        {/* VT-M12-RF-005. El endpoint del consumo existía y no lo llamaba
-            ninguna pantalla: el gasto en IA sólo se veía con psql. La protege
-            `audit.view`, no `platform.admin`, así que el enlace está aquí
-            porque es donde cabía —SideNav.tsx es compartido y no se toca en
-            este frente—, no porque sea sólo de plataforma. */}
-        <Link href="/admin/ai-usage">Consumo de IA</Link>
+        {/* VT-M12-RF-005: el panel vive en esta misma página (#139 eliminó
+            /admin/ai-usage porque tumba el mapeo lambda de Vercel). */}
+        <a href="#consumo-ia">Consumo de IA</a>
         {' · '}
         {/* VT-M13-RF-005. «Matching con empresas» necesita una ruta hasta la
             ficha de una empresa; hasta ahora el único listado de organizaciones
             exigía `platform.admin`. */}
         <Link href="/organizations">Directorio de organizaciones</Link>
       </p>
+
+      <section id="consumo-ia" aria-labelledby="titulo-consumo-ia" className={formStyles.form}>
+        <h2 id="titulo-consumo-ia" className={styles.title}>
+          Consumo de IA
+        </h2>
+        <p className={formStyles.caption}>
+          Lo que ha gastado esta organización, por agente. Sale del registro de
+          interacciones (sólo lectura). Los tokens no informados no se pintan como
+          cero.
+        </p>
+        <AiUsagePanel />
+      </section>
 
       {error && (
         <div className={listStyles.error} role="alert">

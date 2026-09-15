@@ -276,14 +276,17 @@ test("el ciclo de la pantalla: registrar, poner en vigencia y terminar", async (
   // «Terminar» sólo se dibuja cuando `c.status === 'vigente'`, y ese estado
   // llega de releer la lista DESPUÉS de que la activación resolviera. Si el
   // botón está, el servidor ya lo guardó.
-  await expect(li.getByRole("button", { name: "Terminar" })).toBeVisible();
+  await expect(li.getByRole("button", { name: "Terminar", exact: true })).toBeVisible();
   expect(estadoGuardado(id)).toBe("vigente");
 
   // --- terminar: el lado que DEBE fallar -----------------------------------
   // Un motivo de cinco letras no explica nada, y el API lo rechaza con la
   // razón dentro. La pantalla tiene que enseñarla, no tragársela.
-  page.once("dialog", (d) => void d.accept("corto"));
-  await li.getByRole("button", { name: "Terminar" }).click();
+  // El motivo se escribe en la propia fila desde el 15-09-2026: `window.prompt`
+  // era un cuadro del sistema operativo dentro de una pantalla con tokens.
+  await li.getByRole("button", { name: "Terminar", exact: true }).click();
+  await li.getByRole("textbox", { name: /por qu[ée] se termina/i }).fill("corto");
+  await li.getByRole("button", { name: "Terminar este convenio" }).click();
   // `getByRole("alert")` a secas casa DOS elementos: el error de la pantalla y
   // el anunciador de rutas de Next, que está vacío. Se filtra por el texto.
   await expect(
@@ -293,8 +296,10 @@ test("el ciclo de la pantalla: registrar, poner en vigencia y terminar", async (
   expect(estadoGuardado(id)).toBe("vigente");
 
   // --- terminar: el lado que DEBE pasar ------------------------------------
-  page.once("dialog", (d) => void d.accept("Termino anticipado por acuerdo de las partes."));
-  await li.getByRole("button", { name: "Terminar" }).click();
+  await li
+    .getByRole("textbox", { name: /por qu[ée] se termina/i })
+    .fill("Termino anticipado por acuerdo de las partes.");
+  await li.getByRole("button", { name: "Terminar este convenio" }).click();
   await expect(li).toContainText("Terminado");
   expect(estadoGuardado(id)).toBe("terminado");
 

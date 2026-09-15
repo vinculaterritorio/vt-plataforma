@@ -177,7 +177,7 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
     const titulo = `${m} oferta`;
     await page.locator("#offer-titulo").fill(titulo);
     await page.locator("#offer-modalidad").selectOption("mixta");
-    await page.getByRole("button", { name: "Crear", exact: true }).click();
+    await page.getByRole("button", { name: "Guardar oferta" }).click();
 
     const fila = page.locator('li[data-testid^="offer-"]').filter({ hasText: titulo });
     await expect(fila).toHaveCount(1);
@@ -331,7 +331,7 @@ test.describe("M08 · agrupar una brecha es decisión de quien la registró", ()
 
     const titulo = `${m} oferta buscable`;
     await page.locator("#offer-titulo").fill(titulo);
-    await page.getByRole("button", { name: "Crear", exact: true }).click();
+    await page.getByRole("button", { name: "Guardar oferta" }).click();
     const fila = page.locator('li[data-testid^="offer-"]').filter({ hasText: titulo });
     await expect(fila).toHaveCount(1);
 
