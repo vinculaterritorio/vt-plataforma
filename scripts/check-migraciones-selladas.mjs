@@ -28,6 +28,25 @@
  * `git ls-files -s` devuelve el SHA del blob en el ÍNDICE, que git normaliza. Es
  * el mismo número en las dos plataformas y en CI.
  *
+ * ──────────────────────────── Y LA OTRA MITAD, QUE FALTÓ HASTA EL 14-09-2026
+ *
+ * El sello vive en el índice, pero la puerta aplica lo que hay EN DISCO
+ * (`ls -1 db/migrations/*.sql`, y `-f -` con esos bytes). Mirando sólo el
+ * índice, tres cosas pasaban en silencio, y la primera está demostrada en
+ * vivo: una migración sellada **modificada sin `git add`** seguía dando «49
+ * migraciones selladas y sin cambios» con exit 0 mientras la puerta aplicaba
+ * los bytes modificados; una migración **nueva sin `git add`** no aparecía en
+ * «sin sellar» —esa lista recorre el índice— y la puerta sí la aplicaría; y el
+ * recibo que la puerta inserta en `schema_migration` tomaba el sello del
+ * índice para bytes que salieron del disco.
+ *
+ * Por eso ahora también se compara el disco contra el índice — con
+ * `git hash-object`, que normaliza con los filtros del `.gitattributes` de la
+ * ruta, y NO con un hash crudo del disco, que es la trampa CRLF que el bloque
+ * de arriba existe para evitar. Con el árbol limpio es un no-op exacto: cero
+ * divergencias y el mensaje de siempre. Es la regla de la casa aplicada a este
+ * guion: la verificación son DOS comprobaciones, índice *y* árbol de trabajo.
+ *
  * ────────────────────────────────────────────────────────── QUÉ HACE FALTA HACER
  *
  * Al añadir una migración, sellarla en el mismo commit:
@@ -40,7 +59,7 @@
  * se explica en el commit por qué ninguna base tenía la versión vieja.
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -96,10 +115,66 @@ function escribirSellos(indice) {
   writeFileSync(SELLOS, cabecera + filas + "\n");
 }
 
+/**
+ * Lo que hay EN DISCO, con el hash que git le daría al añadirlo: `git
+ * hash-object` aplica los filtros del `.gitattributes` según la ruta (aquí
+ * `*.sql text eol=lf`), así que el número es el mismo en Windows y en Linux.
+ * No es un sha256 del disco —ésa es la trampa que la cabecera prohíbe—: es el
+ * mismo normalizador del índice, aplicado a los bytes que la puerta ejecuta.
+ */
+function delDisco() {
+  const archivos = readdirSync(join(RAIZ, "db", "migrations"))
+    .filter((a) => a.endsWith(".sql"))
+    .sort();
+  if (archivos.length === 0) return new Map();
+  const salida = execFileSync(
+    "git",
+    ["hash-object", "--", ...archivos.map((a) => `db/migrations/${a}`)],
+    { cwd: RAIZ, encoding: "utf8" },
+  );
+  const shas = salida.trim().split("\n");
+  const mapa = new Map();
+  archivos.forEach((a, i) => mapa.set(a, shas[i]));
+  return mapa;
+}
+
 const indice = delIndice();
 
 if (indice.size === 0) {
   console.error("No hay migraciones en el índice de git. ¿Se corrió fuera del repositorio?");
+  process.exit(1);
+}
+
+/*
+ * Índice contra disco, ANTES de sellar y antes de juzgar: la puerta aplica el
+ * disco, así que una divergencia aquí significa que el sello y la ejecución
+ * hablan de bytes distintos. Y corre también en `--sellar` a propósito: sellar
+ * con el árbol sucio bendeciría el índice mientras la puerta ejecuta otra cosa
+ * — que es exactamente la trampa del re-sellado que ya mordió una vez.
+ */
+const disco = delDisco();
+const divergencias = [];
+for (const [archivo, shaDisco] of disco) {
+  if (!indice.has(archivo)) {
+    divergencias.push(
+      `${archivo} — existe en disco y NO en el índice. La puerta aplica el disco: esta migración correría sin sello. \`git add\` primero.`,
+    );
+  } else if (indice.get(archivo) !== shaDisco) {
+    divergencias.push(
+      `${archivo} — el disco no coincide con el índice (cambios sin \`git add\`). El sello bendice el índice y la puerta ejecuta el disco: dos verdades a la vez. \`git add\` el cambio, o descártalo.`,
+    );
+  }
+}
+for (const archivo of indice.keys()) {
+  if (!disco.has(archivo)) {
+    divergencias.push(
+      `${archivo} — está en el índice y NO en disco. La puerta no la aplicaría aunque el sello diga que existe.`,
+    );
+  }
+}
+if (divergencias.length > 0) {
+  console.error("El índice y el disco no cuentan lo mismo en db/migrations:\n");
+  for (const d of divergencias) console.error(`  · ${d}`);
   process.exit(1);
 }
 
