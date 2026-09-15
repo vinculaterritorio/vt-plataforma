@@ -337,6 +337,17 @@ suites_sql() {
     fi
     admin -qc "DROP DATABASE IF EXISTS $suya" >/dev/null 2>&1
   done
+  # Cero suites también es rojo. `archivos` y `rotas` nacen en 0, y con el glob
+  # sin coincidencias el bucle no corre ni una vez: «0 de 0 en rojo» pasaba el
+  # corte y esto imprimía «0 suites, todas en verde» — demostrado en vivo el
+  # 14-09-2026 con las 14 suites apartadas y el seed en su sitio: exit 0. El
+  # comentario de cabecera ya sabía que «CERO PASA también» para UNA suite muda,
+  # y el juez lo aplica por archivo; lo que nadie miraba era el conjunto. El
+  # modo de fallo real no es el directorio borrado —eso revienta antes, al
+  # sembrar los tenants— sino perder las suites CONSERVANDO el seed. Mismo
+  # guardarraíl que el de las migraciones: un conteo que puede valer cero no
+  # protege nada.
+  [ "$archivos" -ge 1 ] || { echo "cero suites en db/tests: ¿se movieron los archivos?"; return 1; }
   [ "$rotas" -eq 0 ] || { echo "$rotas de $archivos suites en rojo"; return 1; }
   echo "$archivos suites, todas en verde"
 }
