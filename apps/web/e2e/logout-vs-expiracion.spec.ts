@@ -135,4 +135,69 @@ test.describe("logout voluntario vs expiración", () => {
     expect(url).not.toMatch(/reason=expirada/);
     await expect(page.getByText(/Has cerrado la sesi[oó]n/i)).toBeVisible();
   });
+
+  /*
+   * Los dos casos que faltaban de la lista, y que son de navegador o no son.
+   * Una sesión «cerrada» que se recupera pulsando Atrás no está cerrada: está
+   * escondida.
+   */
+  test("Back del navegador no devuelve contenido protegido, y recargar tampoco", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Cerrar sesi[oó]n/i }).click();
+    await page.waitForURL(/\/login\?reason=cerrada/, { timeout: 15_000 });
+
+    // Atrás: el historial puede tener la entrada, pero el contenido no vuelve.
+    await page.goBack();
+    await page.waitForLoadState("networkidle");
+    expect(
+      page.url(),
+      "Atrás devolvió a la ruta protegida con la sesión ya cerrada",
+    ).not.toMatch(/\/mi-trabajo$/);
+    await expect(page.getByRole("button", { name: /Cerrar sesi[oó]n/i })).toHaveCount(0);
+
+    // Y recargar la protegida a pelo tampoco la restituye.
+    await page.goto("/mi-trabajo");
+    await page.waitForLoadState("networkidle");
+    expect(page.url()).not.toMatch(/\/mi-trabajo$/);
+
+    // El servidor sigue diciendo que no, que es lo único que de verdad cuenta.
+    const probe = await context.request.get("/api/v1/session");
+    expect(probe.status(), "la sesión revivió tras Back/refresh").toBe(401);
+  });
+
+  test("la puerta de Google sigue en pie: /login sin motivo arranca el flujo OIDC", async ({
+    page,
+    context,
+  }) => {
+    /*
+     * El arreglo apaga la redirección automática SÓLO cuando hay un motivo que
+     * contar («cerrada», «expirada»). Sin motivo, entrar sigue siendo entrar: si
+     * esto se rompiera, nadie podría iniciar sesión y los otros casos seguirían
+     * en verde, porque todos parten de una sesión ya acuñada.
+     */
+    await context.clearCookies();
+    const respuesta = await context.request.get("/api/v1/auth/login", {
+      maxRedirects: 0,
+    });
+    // 302 hacia el proveedor, o 503 si este entorno no tiene OIDC configurado.
+    // Lo que NO puede pasar es un 404: esa ruta tiene que existir.
+    expect([302, 307, 503]).toContain(respuesta.status());
+
+    await page.goto("/login");
+    await page.waitForLoadState("domcontentloaded");
+    // O el navegador acabó en el proveedor, o la pantalla explica por qué no.
+    const url = page.url();
+    const cuerpo = await page.locator("body").innerText();
+    expect(
+      /accounts\.google|\/auth\/login/.test(url) ||
+        /acceso|entrar|habilitado/i.test(cuerpo),
+      `la puerta de acceso no responde: ${url}`,
+    ).toBe(true);
+    // Y sin motivo NO se inventa un aviso de caducidad.
+    expect(cuerpo).not.toContain("Tu sesión caducó");
+  });
 });
