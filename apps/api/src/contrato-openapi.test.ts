@@ -170,8 +170,20 @@ import { AppModule } from "./app.module";
  *         EL NÚMERO ESTÁ MEDIDO: el mensaje de fallo dijo 120 y aquí va 120. No
  *         se escribió 120 porque «118 más dos» — el trinquete se comprueba con
  *         IGUALDAD justo para que nadie deje holgura donde entre la siguiente.
+ *
+ *         14-09-2026 · 120 -> 156. Y el salto NO es que se sirvieran 36 rutas
+ *         nuevas: es que CAMBIÓ LA UNIDAD. El trinquete medía rutas y ahora mide
+ *         OPERACIONES (verbo + ruta), porque un `@Delete()` sobre una ruta que
+ *         ya servía un `@Get()` entraba gratis —el contrato no lo veía—. Re-anclar
+ *         al cambiar de unidad es exactamente la operación que este trinquete
+ *         existe para hacer deliberada y con su motivo escrito, no para dejar
+ *         pasar en silencio. MEDIDO ejecutando, no calculado: 196 operaciones
+ *         servidas, 40 de ellas declaradas en el contrato (la 41ª declarada,
+ *         `GET /auth/login/google`, no se sirve y es la rotura conocida), 156 sin
+ *         declarar. Sigue siendo la MISMA deuda —el contrato congelado se quedó
+ *         atrás—, contada con el grano más fino que la vigila de verdad.
  */
-const DISTANCIA_MAXIMA = 120;
+const DISTANCIA_MAXIMA = 156;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.
@@ -197,26 +209,46 @@ const DISTANCIA_MAXIMA = 120;
  * su recordatorio. Quien la sirva verá ponerse rojo el bloque de abajo.
  * Ver `sin-entrada-de-desarrollo.test.ts`.
  */
-const ROTURAS_CONOCIDAS = ["/auth/login/google"];
+const ROTURAS_CONOCIDAS = ["GET /auth/login/google"];
 
 const CONTRATO = resolve(__dirname, "../../../specs/001-vs01/contracts/openapi.yaml");
 const PREFIJO = "/api/v1";
 
-/** Las rutas del contrato: líneas `  /algo:` bajo `paths:`. */
-function rutasDelContrato(): Set<string> {
+/** Los cinco verbos que el contrato declara. HEAD/OPTIONS los añade Express por
+ * su cuenta y el papel no los reconoce, así que no cuentan como operación. */
+const VERBOS_REALES = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * Las OPERACIONES del contrato: `VERBO /ruta`, no sólo la ruta.
+ *
+ * ─── POR QUÉ VERBO+RUTA Y NO SÓLO RUTA, 14-09-2026 ──────────────────────────
+ * Hasta hoy esto medía rutas. Un `@Delete()` nuevo sobre una ruta que ya servía
+ * un `@Get()` no cambiaba el conteo de rutas, así que un verbo nuevo entraba al
+ * router sin que el contrato lo viera —el mismo agujero de holgura que el `<=`
+ * tenía, una dimensión más abajo—. Ahora la unidad es la operación: bajo cada
+ * `  /ruta:` (dos espacios) van sus `    verbo:` (cuatro), y cada par cuenta.
+ */
+function operacionesDelContrato(): Set<string> {
   const texto = readFileSync(CONTRATO, "utf8");
-  const rutas = new Set<string>();
+  const ops = new Set<string>();
   let dentroDePaths = false;
+  let ruta = "";
   for (const linea of texto.split(/\r?\n/)) {
     if (/^paths:\s*$/.test(linea)) {
       dentroDePaths = true;
       continue;
     }
-    if (dentroDePaths && /^\S/.test(linea)) break; // otra sección de primer nivel
-    const m = /^ {2}(\/\S*):\s*$/.exec(linea);
-    if (dentroDePaths && m) rutas.add(normalizar(m[1]!));
+    if (!dentroDePaths) continue;
+    if (/^\S/.test(linea)) break; // otra sección de primer nivel
+    const mRuta = /^ {2}(\/\S*):\s*$/.exec(linea);
+    if (mRuta) {
+      ruta = normalizar(mRuta[1]!);
+      continue;
+    }
+    const mVerbo = /^ {4}(get|post|put|patch|delete):\s*$/.exec(linea);
+    if (mVerbo && ruta) ops.add(`${mVerbo[1]!.toUpperCase()} ${ruta}`);
   }
-  return rutas;
+  return ops;
 }
 
 /** `/needs/{id}` y `/needs/:id` son la misma ruta con dos vestidos. */
@@ -243,15 +275,23 @@ describe("contrato OpenAPI · la distancia con el código no crece", () => {
     // «'app.router' is deprecated!» en vez de devolver nada.
     const servidor = app.getHttpAdapter().getInstance();
     const pila = (servidor._router?.stack ?? servidor.router?.stack ?? []) as Array<{
-      route?: { path: string };
+      route?: { path: string; methods: Record<string, boolean> };
     }>;
 
-    servidas = new Set(
-      pila
-        .filter((c) => c.route?.path?.startsWith(PREFIJO))
-        .map((c) => normalizar(c.route!.path)),
-    );
-    declaradas = rutasDelContrato();
+    // Un par `VERBO /ruta` por cada método que Express registra en la ruta,
+    // filtrado a los cinco que el contrato reconoce: `route.methods` trae `head`
+    // (que Express añade a cada GET) y a veces `_all`, y contarlos inflaría la
+    // distancia con operaciones que el papel nunca va a declarar.
+    servidas = new Set<string>();
+    for (const c of pila) {
+      const ruta = c.route?.path;
+      if (!ruta?.startsWith(PREFIJO)) continue;
+      for (const metodo of Object.keys(c.route!.methods)) {
+        const verbo = metodo.toUpperCase();
+        if (VERBOS_REALES.has(verbo)) servidas.add(`${verbo} ${normalizar(ruta)}`);
+      }
+    }
+    declaradas = operacionesDelContrato();
   });
 
   afterAll(async () => {
@@ -259,37 +299,37 @@ describe("contrato OpenAPI · la distancia con el código no crece", () => {
     await closePool();
   });
 
-  it("se leyeron rutas de los dos lados: si no, lo de abajo no mide nada", () => {
+  it("se leyeron operaciones de los dos lados: si no, lo de abajo no mide nada", () => {
     // Sin esto, un cambio en Express o un `paths:` que no case dejaría los dos
     // conjuntos vacíos y la distancia saldría cero, que se lee como «al día».
-    expect(servidas.size, "el router no devolvió rutas").toBeGreaterThan(25);
-    expect(declaradas.size, "no se leyó ninguna ruta del contrato").toBeGreaterThan(5);
+    expect(servidas.size, "el router no devolvió operaciones").toBeGreaterThan(25);
+    expect(declaradas.size, "no se leyó ninguna operación del contrato").toBeGreaterThan(5);
   });
 
-  it("no aparece una segunda ruta prometida y no servida", () => {
+  it("no aparece una segunda operación prometida y no servida", () => {
     // Este lado no es un trinquete abierto: que el contrato prometa algo que ya
     // no se sirve es una rotura, no una deuda, y la única que hay está escrita
     // arriba con su motivo.
     const desaparecidas = [...declaradas]
-      .filter((r) => !servidas.has(r) && !ROTURAS_CONOCIDAS.includes(r))
+      .filter((op) => !servidas.has(op) && !ROTURAS_CONOCIDAS.includes(op))
       .sort();
 
-    expect(desaparecidas, "el contrato declara rutas que la aplicación ya no sirve").toEqual([]);
+    expect(desaparecidas, "el contrato declara operaciones que la aplicación ya no sirve").toEqual([]);
   });
 
   it("la rotura conocida sigue siendo exactamente la que se anotó", () => {
-    // Si alguien restaura `/auth/login/google`, este test se pone rojo y la
+    // Si alguien restaura `GET /auth/login/google`, este test se pone rojo y la
     // excepción se retira. Una lista de excepciones que sobrevive a su motivo se
     // convierte en permiso permanente.
-    const rotas = ROTURAS_CONOCIDAS.filter((r) => !servidas.has(r));
+    const rotas = ROTURAS_CONOCIDAS.filter((op) => !servidas.has(op));
     expect(
       rotas,
       "una rotura anotada ya no lo es: quita la entrada de ROTURAS_CONOCIDAS",
     ).toEqual(ROTURAS_CONOCIDAS);
   });
 
-  it("la distancia no crece: rutas servidas que el contrato no declara", () => {
-    const sinDeclarar = [...servidas].filter((r) => !declaradas.has(r)).sort();
+  it("la distancia no crece: operaciones servidas que el contrato no declara", () => {
+    const sinDeclarar = [...servidas].filter((op) => !declaradas.has(op)).sort();
 
     expect(
       sinDeclarar.length,
