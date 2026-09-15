@@ -28,6 +28,9 @@ vi.mock("@/services/matching", () => ({
   inviteCandidate: vi.fn(),
   respondInvitation: vi.fn(),
   expireOverdueInvitations: vi.fn(),
+  // El tope REAL del servicio, no un número de test: si el servicio lo cambia y
+  // esta copia no, el aviso de borde deja de casar y estos casos se ponen rojos.
+  TOPE_DE_COMPATIBLES: 50,
 }));
 
 const candidatos = vi.mocked(listCandidates);
@@ -250,5 +253,53 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     render(<ChallengeMatching challengeId="ch-1" />);
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).queryByRole("button", { name: /aceptó/i })).toBeNull();
+  });
+});
+
+describe("ChallengeMatching — la lista de compatibles no corta en silencio", () => {
+  // El API topa la búsqueda de compatibles en 50 (match.service.ts) y no manda
+  // un total. Antes del 14-09-2026 la pantalla pintaba las 50 y callaba:
+  // cincuenta de cincuenta y cincuenta de doscientas se leen igual, y un gestor
+  // concluye que no hay más capacidad para su desafío. Es la familia del corte
+  // mudo, y esta pantalla era la que faltaba de la tanda.
+  const compat = (i: number) => ({
+    capabilityId: `cap-${i}`,
+    title: `Capacidad ${i}`,
+    organizationName: "Agrícola Las Vegas Ltda.",
+    description: null,
+    validationStatus: "validada",
+  });
+
+  it("al llegar al tope de 50 avisa de que puede haber más", async () => {
+    candidatos.mockResolvedValue([]);
+    compatibles.mockResolvedValue(
+      Array.from({ length: 50 }, (_, i) => compat(i)) as never,
+    );
+    render(<ChallengeMatching challengeId="ch-1" />);
+
+    // Las compatibles se cargan al buscar, no al montar.
+    fireEvent.click(await screen.findByRole("button", { name: /^buscar$/i }));
+
+    // El aviso de ListaCortada con total desconocido: «Se muestran las primeras 50».
+    expect(await screen.findByText(/se muestran las primeras 50/i)).toBeDefined();
+  });
+
+  it("por debajo del tope NO avisa: decir «puede faltar» cuando están todas es ruido", async () => {
+    candidatos.mockResolvedValue([]);
+    compatibles.mockResolvedValue(
+      Array.from({ length: 49 }, (_, i) => compat(i)) as never,
+    );
+    render(<ChallengeMatching challengeId="ch-1" />);
+
+    // Las compatibles se cargan al buscar, no al montar.
+    fireEvent.click(await screen.findByRole("button", { name: /^buscar$/i }));
+
+    // Señal de que la lista está pintada: 49 botones «Proponer como candidata»,
+    // uno por fila. Más robusta que buscar el título, que va troceado en varios
+    // nodos de texto dentro del mismo span. Sin esta espera, la ausencia del
+    // aviso se afirmaría antes de que la búsqueda termine y pasaría por accidente.
+    const filas = await screen.findAllByRole("button", { name: /proponer como candidata/i });
+    expect(filas).toHaveLength(49);
+    expect(screen.queryByText(/se muestran las primeras/i)).toBeNull();
   });
 });

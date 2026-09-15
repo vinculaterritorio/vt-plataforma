@@ -58,6 +58,15 @@ export interface CollaborationInvitation {
   responseNote: string | null;
 }
 
+/**
+ * Cuántas capacidades compatibles devuelve el API como mucho — el `LIMIT 50` de
+ * `buscarCompatibles` en `apps/api/src/modules/matching/match.service.ts`. Vive
+ * aquí para que la pantalla sepa cuándo la lista llegó al borde y lo diga
+ * (`ListaCortada`), en vez de pintar cincuenta y callar. Las dos copias se
+ * citan entre sí: si una cambia, la otra deja de decir la verdad.
+ */
+export const TOPE_DE_COMPATIBLES = 50;
+
 export function listCompatibleCapabilities(
   challengeId: string,
   q?: string,

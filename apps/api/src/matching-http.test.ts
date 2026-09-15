@@ -233,6 +233,27 @@ describe("M04: matching por HTTP", () => {
     );
   });
 
+  it("el orden es estable entre dos búsquedas idénticas (desempate por id)", async () => {
+    /*
+     * Las cuatro capacidades de Agrícola con «frio» empatan en
+     * validation_status y legal_name —la misma organización—, así que el orden
+     * lo decidía sólo `c.title`; dos con títulos que además empataran quedaban
+     * a merced del plan de PostgreSQL, que no promete orden entre filas
+     * iguales. `c.id` cierra el orden. Se pide dos veces y se exige la misma
+     * secuencia: sin el desempate, este test es inestable, que es justo la
+     * señal de que el orden no era estable.
+     */
+    const leer = async () => {
+      const res = await pedir(`/challenges/${desafio}/compatible-capabilities?q=frio`, SID_UNACH);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { capabilityId: string }[]).map((f) => f.capabilityId);
+    };
+    const primera = await leer();
+    const segunda = await leer();
+    expect(primera.length).toBeGreaterThan(1);
+    expect(segunda, "dos búsquedas idénticas, el mismo orden").toEqual(primera);
+  });
+
   it("una capacidad que no se ve no se puede proponer (la FK la aceptaria)", async () => {
     // La capacidad EXISTE: si se usara un uuid inventado, el 404 vendría de que
     // no existe y el test pasaría sin probar nada.

@@ -53,6 +53,15 @@ export const DIAS_DE_VIGENCIA_POR_DEFECTO = 14;
  */
 const MIN_FUNDAMENTO = 20;
 
+/**
+ * Cuántas capacidades compatibles se devuelven como mucho. Es un TOP-N de
+ * sugerencias, no un listado navegable: la persona afina el texto, no pagina.
+ * El front tiene su copia (`TOPE_DE_COMPATIBLES` en services/matching.ts) para
+ * avisar cuando la lista llega a este borde en vez de pintar el tope y callar;
+ * las dos se citan, y si una cambia sin la otra, el aviso deja de casar.
+ */
+const TOPE_DE_COMPATIBLES = 50;
+
 export interface CandidatoInput {
   origin?: string | undefined;
   rationale?: string | undefined;
@@ -149,8 +158,15 @@ export const buscarCompatibles = async (
                   SELECT 1 FROM match_candidate mc
                    WHERE mc.challenge_id = $1 AND mc.capability_id = c.id)
                 ${filtro}
-          ORDER BY c.validation_status DESC, o.legal_name, c.title
-          LIMIT 50`,
+          -- c.id cierra el orden: validation_status, legal_name y title empatan
+          -- a menudo —dos capacidades de la misma organización con el mismo
+          -- estado—, y sin desempate PostgreSQL no promete un orden estable
+          -- entre filas iguales, así que dos búsquedas idénticas podían devolver
+          -- los 50 en distinto orden. El tope va nombrado desde
+          -- TOPE_DE_COMPATIBLES; su gemelo en el front (services/matching.ts) es
+          -- quien avisa cuando la lista llega a este borde.
+          ORDER BY c.validation_status DESC, o.legal_name, c.title, c.id
+          LIMIT ${TOPE_DE_COMPATIBLES}`,
         params,
       ),
     );

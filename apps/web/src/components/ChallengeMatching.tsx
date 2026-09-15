@@ -27,6 +27,7 @@ import {
   inviteCandidate,
   respondInvitation,
   expireOverdueInvitations,
+  TOPE_DE_COMPATIBLES,
   type MatchCandidate,
   type CompatibleCapability,
 } from '@/services/matching';
@@ -36,6 +37,7 @@ import {
   invitationStatusLabel,
 } from '@/services/labels';
 import { Badge } from './Badge';
+import { ListaCortada } from './ListaCortada';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -345,6 +347,24 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {/*
+        * El API topa la búsqueda en 50 y no manda un total. Sin este aviso, la
+        * pantalla pintaba las 50 y callaba: cincuenta de cincuenta y cincuenta
+        * de doscientas se leen igual, y un gestor concluye que no hay más
+        * capacidad para su desafío. `total={null}` porque no se sabe cuántas
+        * hay —no se inventa una cifra—; cuando la lista llega al tope,
+        * `ListaCortada` dice «se muestran las primeras 50», que es cierto
+        * pase lo que pase, y sugiere afinar la búsqueda.
+        */}
+      {compatibles.length > 0 && (
+        <ListaCortada
+          mostradas={compatibles.length}
+          total={null}
+          tope={TOPE_DE_COMPATIBLES}
+          sugerencia="Afina el texto para acercar lo que buscas."
+        />
       )}
     </div>
   );
