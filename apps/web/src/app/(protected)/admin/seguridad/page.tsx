@@ -446,7 +446,7 @@ export default function SeguridadPage() {
                 </span>
               </li>
               <li>
-                <Link href="/admin/ai-usage" className={styles.destinoTitulo}>
+                <Link href="/admin#consumo-ia" className={styles.destinoTitulo}>
                   Consumo de IA
                 </Link>
                 <span className={styles.que}>

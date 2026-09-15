@@ -77,7 +77,7 @@ const PANTALLAS: Pantalla[] = [
   { ruta: "/knowledge", titulo: /conocimiento/i },
   { ruta: "/indicators", titulo: /cifras|indicadores/i },
   { ruta: "/organizations", titulo: /organizaciones/i },
-  { ruta: "/admin/ai-usage", titulo: /.+/, admite403: true },
+  { ruta: "/admin", titulo: /Plataforma|Consumo/, admite403: true },
   { ruta: "/memberships", titulo: /membres/i },
   { ruta: "/admin", titulo: /.+/, admite403: true },
   { ruta: "/admin/users", titulo: /.+/, admite403: true },
