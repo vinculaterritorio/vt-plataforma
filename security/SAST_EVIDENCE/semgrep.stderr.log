@@ -1,0 +1,41 @@
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 966 files tracked by git with 1146 Code rules:
+                                                                                                                        
+  Language      Rules   Files          Origin      Rules                                                                
+ ─────────────────────────────        ───────────────────                                                               
+  <multilang>      64     966          Community    1146                                                                
+  ts              164     457                                                                                           
+  js              154      32                                                                                           
+  json              4      25                                                                                           
+  html              1      25                                                                                           
+  bash              4      14                                                                                           
+  yaml             42       7                                                                                           
+  python          273       2                                                                                           
+  terraform       114       2                                                                                           
+  dockerfile        7       1                                                                                           
+                                                                                                                        
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 33 (33 blocking)
+ • Rules run: 668
+ • Targets scanned: 966
+ • Parsed lines: ~99.9%
+ • Scan skipped: 
+   ◦ Matching --exclude patterns: 78
+   ◦ Files matching .semgrepignore patterns: 15
+ • Scan was limited to files tracked by git
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 668 rules on 966 files: 33 findings.
+
+A new version of Semgrep is available. See https://semgrep.dev/docs/upgrading
+
+📢 Too many findings? Try Semgrep Pro for more powerful queries and less noise.
+   See https://sg.run/false-positives.
