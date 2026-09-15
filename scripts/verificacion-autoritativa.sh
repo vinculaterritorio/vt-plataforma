@@ -167,11 +167,22 @@ como_super() { local db="$1"; shift; $PSQL_BIN -U "$SUPERUSUARIO" -d "$db" "$@";
 # ─────────────────────────────────────────────────────────────────────────────
 
 crear_base() {
-  # vt_migrator necesita CREATEROLE porque la migración 0003 crea vt_app_runtime.
-  # En producción ese rol lo crea quien administre la base; aquí se concede para
-  # que el entorno sea de un solo comando, igual que en scripts/db-local.sh.
+  # `vt_app_runtime` se precrea AQUÍ para que vt_migrator no necesite CREATEROLE
+  # (#25): un migrador con CREATEROLE puede fabricarse roles con los atributos
+  # que quiera, y el dueño del esquema no reparte poder. La 0003 —sellada— lo
+  # tolera: su CREATE ROLE va en `DO $$ IF NOT EXISTS`, medido aplicando las 49
+  # sobre base vacía con el rol ya existente.
+  admin -tAc "SELECT 1 FROM pg_roles WHERE rolname='vt_app_runtime'" | grep -q 1 ||
+    admin -qc "CREATE ROLE vt_app_runtime NOLOGIN NOBYPASSRLS" || return 1
   admin -tAc "SELECT 1 FROM pg_roles WHERE rolname='vt_migrator'" | grep -q 1 ||
-    admin -qc "CREATE ROLE vt_migrator LOGIN CREATEROLE PASSWORD '$CLAVE_APP'" || return 1
+    admin -qc "CREATE ROLE vt_migrator LOGIN PASSWORD '$CLAVE_APP'" || return 1
+  # Y se COMPRUEBA, no sólo se deja de conceder: un rol heredado de un entorno
+  # viejo, o un guion que vuelva a concederlo, saldría verde para siempre. La
+  # puerta mide y no arregla; el que arregla es `db-local.sh roles`.
+  local con_createrole
+  con_createrole=$(admin -tAc "SELECT rolcreaterole FROM pg_roles WHERE rolname='vt_migrator'" | tr -d '[:space:]')
+  [ "$con_createrole" = "f" ] ||
+    { echo "vt_migrator tiene CREATEROLE y ya no lo necesita (#25): ALTER ROLE vt_migrator NOCREATEROLE"; return 1; }
   # Echar a quien quede colgado antes de borrar: `DROP DATABASE` falla con
   # «is being accessed by other users», igual que CREATE ... TEMPLATE. Son bases
   # de usar y tirar que crea este mismo guion.

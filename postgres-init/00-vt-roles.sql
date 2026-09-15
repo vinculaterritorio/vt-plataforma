@@ -38,7 +38,15 @@
 -- vt_migrator sin superusuario y sin bypassrls; y una consulta suya sobre
 -- `need` devuelve 0 filas sin tenant y 1 con el tenant puesto.
 
-CREATE ROLE vt_migrator LOGIN CREATEROLE PASSWORD 'vt_password_dev';
+-- `vt_app_runtime` se precrea AQUÍ para que vt_migrator no necesite CREATEROLE
+-- (#25): un migrador con CREATEROLE puede fabricarse roles con los atributos
+-- que quiera, y el dueño del esquema no reparte poder. La 0003 —sellada— lo
+-- tolera: su CREATE ROLE va dentro de `DO $$ IF NOT EXISTS`, medido. En
+-- producción los roles los crea quien administre la base, no una migración;
+-- esto deja el arranque local con la misma forma.
+CREATE ROLE vt_app_runtime NOLOGIN NOBYPASSRLS;
+
+CREATE ROLE vt_migrator LOGIN PASSWORD 'vt_password_dev';
 
 ALTER DATABASE vt_dev OWNER TO vt_migrator;
 

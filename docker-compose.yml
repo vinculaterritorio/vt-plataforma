@@ -17,7 +17,12 @@ services:
       POSTGRES_INITDB_ARGS: "--auth=trust"
       PGDATA: /var/lib/postgresql/18/docker
     ports:
-      - "55432:5432"
+      # Sólo el loopback, y no es un matiz (#25): sin el prefijo, Docker publica
+      # en 0.0.0.0 —todas las interfaces, la Wi-Fi incluida— y este initdb corre
+      # con `--auth=trust`: cualquiera en la misma red entraba como `postgres`
+      # sin contraseña. Con 127.0.0.1 la base sólo escucha a esta máquina; trust
+      # deja de ser una puerta y vuelve a ser una comodidad local.
+      - "127.0.0.1:55432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
       # El arranque es postgres-init/ entero, y las migraciones van APARTE, en

@@ -22,6 +22,21 @@
 --
 -- apps/api/src/roles-adr043.test.ts lo comprueba en cada corrida.
 
+-- ─── SET ROLE postgres, y por qué va primero (14-09-2026, #25) ──────────────
+-- `00-vt-roles.sql` deja `ALTER ROLE postgres SET role = vt_migrator`, así que
+-- esta sesión NUEVA del entrypoint llega aquí degradada a vt_migrator. Mientras
+-- vt_migrator tuvo CREATEROLE, eso pasaba desapercibido; al quitárselo (#25),
+-- el CREATE ROLE de abajo moría con «permission denied to create role» y el
+-- init entero abortaba — medido en un contenedor desde cero.
+--
+-- Es `SET ROLE postgres` y NO `RESET ROLE`, y la diferencia costó la corrida:
+-- `RESET ROLE` vuelve al DEFAULT de la sesión, que es precisamente el
+-- `role = vt_migrator` que fijó aquel ALTER — no recupera nada. `SET ROLE
+-- postgres` sube al superusuario de sesión explícitamente. Administrar roles es
+-- del administrador; esto no crea ni una tabla (lo que debe ser de vt_migrator
+-- ya lo hizo 10-migraciones.sh bajo su identidad).
+SET ROLE postgres;
+
 -- 1. El rol con el que se conecta la aplicación.
 DO $$
 BEGIN

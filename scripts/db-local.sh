@@ -57,12 +57,21 @@ cmd_stop() {
 }
 
 cmd_roles() {
-  # vt_migrator es dueño del esquema; necesita CREATEROLE porque 0003 crea
-  # vt_app_runtime. En producción ese rol lo crea quien administre la base, no una
-  # migración: aquí se concede para que el entorno local sea de un solo comando.
+  # `vt_app_runtime` se precrea aquí para que vt_migrator NO necesite CREATEROLE
+  # (#25): un migrador con CREATEROLE puede fabricarse roles a medida, y el
+  # dueño del esquema no reparte poder. La 0003 —sellada— tolera el rol ya
+  # creado: su CREATE ROLE va en `DO $$ IF NOT EXISTS`, medido. En producción
+  # los roles los crea quien administre la base, no una migración.
+  psql -U postgres -d postgres -tAc \
+    "SELECT 1 FROM pg_roles WHERE rolname='vt_app_runtime'" | grep -q 1 || \
+    psql -U postgres -d postgres -qc "CREATE ROLE vt_app_runtime NOLOGIN NOBYPASSRLS"
+
   psql -U postgres -d postgres -tAc \
     "SELECT 1 FROM pg_roles WHERE rolname='vt_migrator'" | grep -q 1 || \
-    psql -U postgres -d postgres -qc "CREATE ROLE vt_migrator LOGIN CREATEROLE"
+    psql -U postgres -d postgres -qc "CREATE ROLE vt_migrator LOGIN"
+  # Converge un entorno viejo: el rol pudo nacer con CREATEROLE. Esto es un
+  # comando de puesta a punto, así que arregla; la puerta, en cambio, MIDE.
+  psql -U postgres -d postgres -qc "ALTER ROLE vt_migrator NOCREATEROLE"
 
   psql -U postgres -d postgres -tAc \
     "SELECT 1 FROM pg_database WHERE datname='$BASE'" | grep -q 1 || \
