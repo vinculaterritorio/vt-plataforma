@@ -3,7 +3,7 @@
  * Cookie-based BFF authentication; organizationId never travels from client
  */
 
-import { apiClient } from './api';
+import { apiClient, marcarCierreVoluntario } from './api';
 
 export interface ContextOption {
   membershipId: string;
@@ -83,8 +83,13 @@ export async function getAuthStatus(): Promise<EstadoDeAcceso> {
 
 /**
  * Cierra la sesión del BFF y devuelve la URL de regreso al acceso (S-001).
+ *
+ * Antes del POST se marca cierre voluntario: los 401 de peticiones concurrentes
+ * no deben pintarse como «sesión caducó» ni arrastrar `redirect_to` a la ruta
+ * de la que la persona acaba de salir.
  */
 export async function logout(): Promise<{ logoutUrl: string }> {
+  marcarCierreVoluntario();
   return apiClient.post<{ logoutUrl: string }>('/auth/logout');
 }
 
