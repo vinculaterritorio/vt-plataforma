@@ -437,6 +437,13 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # decide nazca una TERCERA: hoy conviven dos incompatibles y el contrato
   # congelado no declara ninguna.
   paso "formas de paginacion"         node scripts/check-paginacion.mjs
+  # El contrato es OpenAPI válido — no sólo texto que existe. El smoke y el
+  # trinquete de operaciones comprueban qué rutas declara, pero no que el YAML
+  # esté bien formado: un `$ref` colgante, un `info.version` borrado o un tipo
+  # inválido pasarían de largo hasta que un generador de cliente reventara
+  # aguas abajo. `swagger-cli` lo valida en un paso. Con `npx -y`, sin tocar el
+  # lockfile: es el mismo comando que el prompt rector ya usaba a mano.
+  paso "contrato OpenAPI valido"      npx -y @apidevtools/swagger-cli@4 validate specs/001-vs01/contracts/openapi.yaml
   # VT-SEC-VULN-001 (P0): «no liberar V1.0 con vulnerabilidades críticas
   # conocidas que afecten seguridad o datos». El día que se añadió, la respuesta
   # era DOS críticas: vitest < 3.2.6, cuyo servidor de UI lee y ejecuta archivos
