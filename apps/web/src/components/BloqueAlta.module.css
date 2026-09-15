@@ -1,0 +1,95 @@
+/**
+ * Bloque de alta — rejilla de una o dos columnas, acciones al pie.
+ *
+ * Cero literales: todo sale de `tokens.css`.
+ */
+
+.bloque {
+  margin-top: var(--vt-space-2xl);
+  padding-top: var(--vt-space-lg);
+  /* La línea separa el alta de la lista. Sin ella, el formulario se lee como la
+     última fila de la tabla que tiene encima. */
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-xs);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.descripcion {
+  margin: 0 0 var(--vt-space-lg);
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+/*
+ * Una columna, y dos a partir de 768 px. Nunca tres: a partir de la tercera, la
+ * etiqueta de un campo ya no se puede leer en línea con su vecina y el
+ * formulario se convierte en una franja.
+ */
+.campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--vt-space-md);
+  align-items: start;
+  /*
+   * El alta no se estira con la ventana. A 1440 px, dos columnas sin tope dan
+   * campos de casi 700 px para escribir «Marco» o una fecha: el ojo pierde el
+   * principio de la línea y el formulario deja de leerse como un formulario.
+   * Es la misma medida que `/needs/new`, que es la pantalla de alta de
+   * referencia.
+   */
+  max-width: var(--vt-measure-prose);
+}
+
+@media (min-width: 768px) {
+  .campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* El campo que ocupa las dos columnas: el texto largo. */
+.ancho {
+  grid-column: 1 / -1;
+}
+
+/*
+ * Red de seguridad: un `Textarea` puesto en la rejilla sin envolver en
+ * `BLOQUE_ANCHO` también se lleva la fila entera. Redactar en media columna no
+ * es redactar, y el olvido no debe costar una revisión visual para detectarse.
+ */
+.campos > *:has(textarea) {
+  grid-column: 1 / -1;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  margin-top: var(--vt-space-lg);
+}
+
+/*
+ * Lo que falta para poder guardar. Color secundario y no el de peligro: no ha
+ * fallado nada todavía; es lo que queda por escribir, no un error cometido.
+ */
+.nota {
+  margin-top: var(--vt-space-md);
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.nota p {
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .acciones > * {
+    width: 100%;
+  }
+}

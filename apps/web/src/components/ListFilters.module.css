@@ -1,0 +1,107 @@
+/**
+ * Barra de filtros — una sola regla de alineación para todos los listados.
+ *
+ * Cero literales: color, espacio, radio y densidad salen de `tokens.css`.
+ */
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  /* El borde inferior es la línea que comparten un campo con etiqueta encima y
+     un botón sin ella. Centrar deja el botón a media altura del campo. */
+  align-items: flex-end;
+  gap: var(--vt-space-md);
+  margin: 0 0 var(--vt-space-lg);
+}
+
+/* El nombre de la región, para quien navega por regiones con lector de
+   pantalla. No se pinta: la barra ya se ve. */
+.rotulo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.campos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--vt-space-md);
+  /*
+   * Los campos ocupan lo suyo y no estiran la barra: con `flex: 1` el botón
+   * «Buscar» se iba al borde derecho de la pantalla, a un palmo del campo al
+   * que aplica. Va pegado a los campos, que es donde se busca.
+   */
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/*
+ * Todos los campos miden igual: crecen desde 200 px y no pasan de 320.
+ * Antes el primero se llevaba 420 px y los demás quedaban estrechos —«Ámbito»
+ * y «Cuál» eran dos cajas de cuarenta píxeles—.
+ */
+.campos > * {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+/* El campo que se lleva la fila entera. */
+.ancho {
+  flex: 1 1 100%;
+  max-width: none;
+}
+
+/*
+ * El checkbox o el conmutador de la fila de filtros.
+ *
+ * No lleva etiqueta encima, así que alinear su borde inferior con el de los
+ * campos lo dejaría colgando bajo la línea de los controles. Ocupa la banda del
+ * control —la misma altura que un `Input`— y se centra dentro.
+ */
+.enBanda {
+  display: flex;
+  align-items: center;
+  min-height: var(--vt-density-control);
+  flex: 0 1 auto;
+  max-width: none;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--vt-space-sm);
+  flex: 0 0 auto;
+}
+
+/*
+ * Bajo 768 px se apila. Un filtro de 200 px al lado de otro en un teléfono deja
+ * dos cajas en las que no se lee lo que se escribe, y `--vt-density-control` ya
+ * vale 44 px ahí: los objetivos táctiles salen solos.
+ */
+@media (max-width: 767px) {
+  .barra,
+  .campos,
+  .acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .campos > *,
+  .enBanda {
+    max-width: none;
+    flex: 1 1 auto;
+  }
+
+  .acciones > * {
+    width: 100%;
+  }
+}

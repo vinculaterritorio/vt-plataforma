@@ -36,6 +36,7 @@ import {
   invitationStatusLabel,
 } from '@/services/labels';
 import { Badge } from './Badge';
+import { ListFilters } from './ListFilters';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -59,6 +60,17 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
   const [busqueda, setBusqueda] = useState('');
   const [proponiendo, setProponiendo] = useState<string | null>(null);
   const [fundamento, setFundamento] = useState('');
+  /*
+   * El motivo del descarte y la nota del rechazo se pedian con `window.prompt`:
+   * un cuadro del sistema operativo encima de la pantalla, sin los tokens del
+   * producto, sin foco gobernado y sin sitio donde decir que se espera que se
+   * escriba. Se piden ahora en la propia fila, con la misma forma que el
+   * fundamento de una propuesta, que ya se pedia asi.
+   */
+  const [descartando, setDescartando] = useState<string | null>(null);
+  const [motivoDescarte, setMotivoDescarte] = useState('');
+  const [rechazando, setRechazando] = useState<string | null>(null);
+  const [notaRechazo, setNotaRechazo] = useState('');
   // Hay una acción en vuelo. Sin esto, un DOBLE CLIC en «Invitar a colaborar»
   // mandaba dos invitaciones —medido en el navegador el 05-09-2026, dos filas
   // con 16 ms de diferencia— y el candidato salía duplicado en la lista. El API
@@ -186,10 +198,8 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                       variant="tertiary"
                       disabled={enVuelo}
                       onClick={() => {
-                        const motivo = window.prompt(
-                          'Por qué se descarta. Queda en el registro y permite revisarlo después.',
-                        );
-                        if (motivo) void accion(() => discardCandidate(c.id, motivo), 'Descartado.');
+                        setDescartando(c.id);
+                        setMotivoDescarte('');
                       }}
                     >
                       Descartar
@@ -236,16 +246,8 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                       variant="tertiary"
                       disabled={enVuelo}
                       onClick={() => {
-                        const nota = window.prompt(
-                          'Qué dijeron al rechazar. Es opcional, y es lo que permite ' +
-                            'entender después por qué no salió.',
-                        );
-                        // Cancelar es cancelar; dejarla vacía es rechazar sin nota.
-                        if (nota === null) return;
-                        void accion(
-                          () => respondInvitation(c.invitationId!, 'rechazada', nota || undefined),
-                          'Registrado el rechazo.',
-                        );
+                        setRechazando(c.id);
+                        setNotaRechazo('');
                       }}
                     >
                       Registrar que rechazó
@@ -270,12 +272,98 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                     </Button>
                   )}
               </span>
+
+              {descartando === c.id && (
+                <span className={propio.formulario}>
+                  <Input
+                    id={`descarte-${c.id}`}
+                    label="Por qué se descarta"
+                    size="compact"
+                    value={motivoDescarte}
+                    onChange={(e) => setMotivoDescarte(e.target.value)}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={enVuelo || motivoDescarte.trim().length < 3}
+                    onClick={() =>
+                      accion(async () => {
+                        await discardCandidate(c.id, motivoDescarte.trim());
+                        setDescartando(null);
+                        setMotivoDescarte('');
+                      }, 'Descartado.')
+                    }
+                  >
+                    Descartar este candidato
+                  </Button>
+                  <Button
+                    variant="tertiary"
+                    onClick={() => {
+                      setDescartando(null);
+                      setMotivoDescarte('');
+                    }}
+                  >
+                    Dejarlo como está
+                  </Button>
+                </span>
+              )}
+
+              {rechazando === c.id && (
+                <span className={propio.formulario}>
+                  {/* La nota es opcional —así lo dice el API— y aquí se dice
+                      también: un campo que se puede dejar vacío tiene que
+                      anunciarlo, o se lee como obligatorio y frena. */}
+                  <Input
+                    id={`rechazo-${c.id}`}
+                    label="Qué dijeron al rechazar (opcional)"
+                    size="compact"
+                    value={notaRechazo}
+                    onChange={(e) => setNotaRechazo(e.target.value)}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={enVuelo}
+                    onClick={() =>
+                      accion(async () => {
+                        await respondInvitation(
+                          c.invitationId!,
+                          'rechazada',
+                          notaRechazo.trim() || undefined,
+                        );
+                        setRechazando(null);
+                        setNotaRechazo('');
+                      }, 'Registrado el rechazo.')
+                    }
+                  >
+                    Registrar el rechazo
+                  </Button>
+                  <Button
+                    variant="tertiary"
+                    onClick={() => {
+                      setRechazando(null);
+                      setNotaRechazo('');
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                </span>
+              )}
             </li>
           ))}
         </ul>
       )}
 
-      <div className={propio.buscador}>
+      <ListFilters
+        etiqueta="Buscar capacidades para este desafío"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void buscar();
+        }}
+        acciones={
+          <Button type="submit" variant="secondary">
+            Buscar
+          </Button>
+        }
+      >
         <Input
           id="match-buscar"
           label="Buscar capacidades para este desafío"
@@ -284,10 +372,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
-        <Button variant="secondary" onClick={() => void buscar()}>
-          Buscar
-        </Button>
-      </div>
+      </ListFilters>
 
       {compatibles.length > 0 && (
         <ul className={propio.lista}>

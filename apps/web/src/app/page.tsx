@@ -79,7 +79,7 @@ export default function LandingPage() {
         <Link href="/" className={styles.marca}>
           VinculaTerritorio
         </Link>
-        <nav aria-label="Acceso">
+        <nav aria-label="Acceso" className={styles.navegacion}>
           {/* La dirección 40 pone «Cómo funciona» en la cabecera. El ancla ya
               existía en la página y no había forma de llegar a ella sin
               desplazarse: un índice de una sola entrada no es un índice. */}

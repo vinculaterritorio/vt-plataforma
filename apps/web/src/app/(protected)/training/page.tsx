@@ -13,7 +13,9 @@ import { TrainingGaps } from '@/components/TrainingGaps';
 import { TrainingOffers } from '@/components/TrainingOffers';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
+import { PageHeader } from '@/components/PageHeader';
 import styles from '../capabilities/page.module.css';
+import lista from '@/components/NeedsList.module.css';
 import { SinContexto } from '@/components/SinContexto';
 
 export default function TrainingPage() {
@@ -43,24 +45,27 @@ export default function TrainingPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Formación continua`}</p>
-        <h1 className={styles.title}>Formación continua</h1>
-        <p className={styles.subtitle}>
-          Qué no se sabe hacer, y qué se está enseñando. Una brecha se agrupa con
-          las de otras instituciones sólo si su dueña la compartió: agrupar es
-          decir en voz alta que existe.
-        </p>
-      </div>
+      {/*
+        * La cabecera de la casa. Era una copia escrita a mano cuya miga decía
+        * «UnACh · Formación continua» y repetía el `<h1>` de debajo, el mismo
+        * defecto que `PageHeader` vino a retirar en las otras cuatro pantallas.
+        */}
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Formación continua"
+        bajada="Qué no se sabe hacer, y qué se está enseñando. Una brecha se agrupa con las de otras instituciones sólo si su dueña la compartió: agrupar es decir en voz alta que existe."
+      />
 
-      <h2 className={styles.title} style={{ fontSize: '1.15rem' }}>
-        Brechas formativas
-      </h2>
+      {/*
+        * Los rótulos de sección iban con `style={{ fontSize: '1.15rem' }}`: un
+        * literal de tamaño escrito en el JSX, que es justo lo que `tokens.css`
+        * existe para que no haga falta. `lista.titulo` es el mismo rótulo de
+        * sección que usa «Mi trabajo».
+        */}
+      <h2 className={lista.titulo}>Brechas formativas</h2>
       <TrainingGaps organizationId={org.organizationId} />
 
-      <h2 className={styles.title} style={{ fontSize: '1.15rem' }}>
-        Oferta formativa
-      </h2>
+      <h2 className={lista.titulo}>Oferta formativa</h2>
       <TrainingOffers organizationId={org.organizationId} />
     </div>
   );

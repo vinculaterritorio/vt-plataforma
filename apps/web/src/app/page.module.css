@@ -54,10 +54,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Envuelve: a 390 px la marca y el grupo de acceso no caben en una línea, y
+     sin esto el navegador los encoge hasta que se tocan. */
+  flex-wrap: wrap;
   gap: var(--vt-space-lg);
   padding: var(--vt-space-md) var(--vt-space-xl);
   background: var(--vt-sem-bg-surface);
   border-bottom: 1px solid var(--vt-sem-border-subtle);
+}
+
+/*
+ * EL GRUPO DE ACCESO, QUE NO TENÍA DISPOSICIÓN NINGUNA.
+ *
+ * El `<nav>` era una caja de bloque con dos hijos `inline-flex` dentro: «Cómo
+ * funciona», subrayado, y «Iniciar sesión», con relleno de botón. Entre dos
+ * elementos en línea sólo hay el espacio en blanco del marcado —y el salto de
+ * línea del JSX ni siquiera lo garantiza—, así que el borde del botón quedaba
+ * pegado a la última letra del enlace: eso es lo que el dueño vio como un
+ * solape en producción.
+ *
+ * Es flex con hueco propio, y envuelve: por debajo de 390 px el botón baja
+ * entero en vez de comerse al enlace.
+ */
+.navegacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-lg);
 }
 
 /*

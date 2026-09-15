@@ -120,7 +120,11 @@ export function SubstituteMembership({
         </p>
 
         {error && (
-          <p role="alert" style={{ color: 'var(--vt-sem-text-danger, #b3261e)' }}>
+          /* `--vt-sem-text-danger` no existe en `tokens.css`, así que esto caía
+             SIEMPRE en el literal de reserva: un rojo escrito a mano en el JSX,
+             fuera del sistema y sin comprobar en `check:contrast`. El token de
+             verdad se llama `--vt-sem-fb-danger-text`. */
+          <p role="alert" style={{ color: 'var(--vt-sem-fb-danger-text)' }}>
             {error}
           </p>
         )}
