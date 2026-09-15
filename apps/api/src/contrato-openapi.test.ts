@@ -182,8 +182,14 @@ import { AppModule } from "./app.module";
  *         `GET /auth/login/google`, no se sirve y es la rotura conocida), 156 sin
  *         declarar. Sigue siendo la MISMA deuda —el contrato congelado se quedó
  *         atrás—, contada con el grano más fino que la vigila de verdad.
+ *
+ *         15-09-2026 · 156 -> 157. +1 con `GET /network`, la red de vínculos del
+ *         contexto (grafo + coropleta). Es una ruta nueva que el contrato
+ *         congelado no declara, así que sube este número en vez de aparecer en
+ *         el papel —mismo criterio que /units, /exports, /search y las demás—.
+ *         MEDIDO: el mensaje de fallo dijo 157 y aquí va 157.
  */
-const DISTANCIA_MAXIMA = 156;
+const DISTANCIA_MAXIMA = 157;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.
