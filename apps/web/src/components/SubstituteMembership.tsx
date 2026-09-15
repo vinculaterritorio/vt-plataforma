@@ -120,7 +120,7 @@ export function SubstituteMembership({
         </p>
 
         {error && (
-          <p role="alert" style={{ color: 'var(--vt-sem-text-danger, #b3261e)' }}>
+          <p role="alert" style={{ color: 'var(--vt-sem-fb-danger-text)' }}>
             {error}
           </p>
         )}

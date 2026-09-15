@@ -64,3 +64,11 @@ test("los custom properties ajenos al sistema (--otra-cosa) no son asunto de est
   const css = `.x { width: var(--ancho-local, 10px); }`;
   assert.equal(referenciasHuerfanas(css, definidosEn(TOKENS)).length, 0);
 });
+
+test("un prefijo de familia en prosa (var(--vt-sem-*)) no es una referencia huérfana", () => {
+  // Apareció en un comentario de oidc-mock.server.ts al extender el control a
+  // .tsx: `var(--vt-sem-*)` captura `--vt-sem-`, que acaba en guión y es un
+  // prefijo, no un token. Un token real nunca acaba en guión.
+  const css = `/* la página usa var(--vt-sem-*) reales */ a { color: var(--vt-sem-text-primary); }`;
+  assert.equal(referenciasHuerfanas(css, definidosEn(TOKENS)).length, 0);
+});

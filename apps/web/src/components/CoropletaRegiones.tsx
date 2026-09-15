@@ -69,7 +69,7 @@ export function CoropletaRegiones({
   const relleno = (total: number) =>
     total === 0
       ? 'var(--vt-sem-bg-sunken)'
-      : `color-mix(in srgb, var(--vt-sem-int-primary) ${20 + (total / max) * 70}%, var(--vt-sem-bg-surface))`;
+      : `color-mix(in srgb, var(--vt-sem-int-rest) ${20 + (total / max) * 70}%, var(--vt-sem-bg-surface))`;
 
   const CELDA_H = 34;
   const ANCHO = 220;

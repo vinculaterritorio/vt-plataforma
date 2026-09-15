@@ -57,6 +57,10 @@ export function referenciasHuerfanas(css, definidos) {
   for (let i = 0; i < lineas.length; i++) {
     for (const m of lineas[i].matchAll(RE_CONSUME)) {
       const token = m[1];
+      // Un token real nunca acaba en guión: `--vt-sem-` así es un PREFIJO, no un
+      // token —aparece en prosa como `var(--vt-sem-*)` para nombrar la familia—.
+      // Descartarlo evita el falso positivo sin tener que parsear comentarios.
+      if (token.endsWith("-")) continue;
       if (!definidos.has(token) && !locales.has(token)) {
         fuera.push({ linea: i + 1, token });
       }
@@ -72,9 +76,17 @@ function principal() {
     process.exit(1);
   }
 
+  // .css Y .tsx/.ts: un `var(--vt-…)` en un estilo inline (fill de un SVG, un
+  // `style={{}}`) queda igual de fuera del sistema que en una hoja, y el barrido
+  // sólo-CSS no lo veía. Lo demostraron `--vt-sem-int-primary` (coropleta) y
+  // `--vt-sem-text-danger` (SubstituteMembership), dos tokens inexistentes que
+  // pasaron los tests —jsdom no computa color— y esta puerta, por vivir en TSX.
   const salida = execFileSync(
     "git",
-    ["ls-files", "-co", "--exclude-standard", "-z", "--", "apps/*/src/**/*.css", "packages/*/src/**/*.css"],
+    ["ls-files", "-co", "--exclude-standard", "-z", "--",
+      "apps/*/src/**/*.css", "packages/*/src/**/*.css",
+      "apps/*/src/**/*.tsx", "apps/*/src/**/*.ts",
+      "packages/*/src/**/*.tsx", "packages/*/src/**/*.ts"],
     { cwd: RAIZ, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   const archivos = salida.split("\0").filter(Boolean).filter((r) => existsSync(join(RAIZ, r)));
