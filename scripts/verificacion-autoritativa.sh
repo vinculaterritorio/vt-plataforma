@@ -249,6 +249,28 @@ contar_tablas() {
   echo "$t tablas y $v vistas"
 }
 
+# La postura RLS de cada tabla, no sólo cuántas hay. `contar_tablas` ve que hay
+# 68; no ve que una tabla nueva con datos de inquilino se olvidó de FORCE ROW
+# LEVEL SECURITY —una fuga cross-tenant— porque para el conteo suma igual que
+# una tabla global legítima. Esto compara la huella actual contra `db/huella-rls.txt`,
+# congelada: una tabla nueva, o RLS/FORCE quitado a una que ya lo tenía, rompe el
+# diff y hay que regenerar la huella a conciencia (como el sello de migraciones),
+# que es el momento en que alguien decide si la nueva necesita RLS.
+huella_rls() {
+  local esperada actual
+  esperada=$(grep -vE '^\s*#|^\s*$' db/huella-rls.txt | sed 's/\r$//' | sort)
+  actual=$(en "$BASE" -tAF'|' -c "SELECT relname, relrowsecurity::int, relforcerowsecurity::int
+             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname='public' AND c.relkind='r' ORDER BY relname" | sed 's/[[:space:]]*$//' | grep . | sort)
+  if [ "$esperada" != "$actual" ]; then
+    echo "la huella RLS del esquema cambió frente a db/huella-rls.txt:"
+    diff <(printf '%s\n' "$esperada") <(printf '%s\n' "$actual") | grep -E '^[<>]' | head -20
+    echo "Si el cambio es legítimo, regenera la huella EN EL MISMO COMMIT y di por qué (una tabla nueva de inquilino necesita FORCE RLS)."
+    return 1
+  fi
+  echo "$(printf '%s\n' "$actual" | wc -l | tr -d ' ') tablas, huella RLS sin cambios"
+}
+
 preparar_bases_de_suites() {
   # Clon ANTES de sembrar: cross-tenant necesita una base sin datos de desarrollo,
   # porque sus Org A / Org B chocan por clave única con las personas del seed.
@@ -387,6 +409,7 @@ paso "base creada desde cero"         crear_base
 paso "migraciones sobre base vacía"   aplicar_migraciones
 paso "rol de aplicación"              crear_rol_aplicacion
 paso "esquema completo"               contar_tablas
+paso "huella RLS del esquema"         huella_rls
 paso "bases de las suites"            preparar_bases_de_suites
 paso "suites SQL de ataque"           suites_sql
 
