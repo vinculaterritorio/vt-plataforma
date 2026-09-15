@@ -12,3 +12,24 @@ docs/
 
 # Don't ignore node_modules or pnpm-lock.yaml
 # Vercel needs them to install dependencies
+
+# Cache y salidas de construccion. Anadido el 15-09-2026: sin esto, `vercel
+# deploy` desde la CLI intentaba subir 5,4 GB —la cache local de turbo— y el
+# envio moria con «Upload aborted» antes de que empezara la construccion.
+# El despliegue por integracion git no los ve porque no estan versionados;
+# esto es para que la CLI tampoco.
+.turbo/
+**/.turbo/
+.next/
+**/.next/
+.next-live/
+**/.next-live/
+.vercel/output/
+test-results/
+**/test-results/
+playwright-report/
+**/playwright-report/
+.suite-stderr/
+.tmp/
+dist/
+security/SAST_EVIDENCE/
