@@ -113,27 +113,173 @@ export function isOrgKind(value: string): value is OrgKind {
   return (ORG_KINDS as readonly string[]).includes(value);
 }
 
+/** Una membresia vigente de la persona, con la organizacion resuelta. */
+export interface PlatformPersonMembership {
+  membershipId: string;
+  organizationId: string;
+  organizationName: string;
+  /** 'universidad' | 'empresa' | 'estado' | 'operador'. El TIPO, no la organizacion. */
+  organizationKind: string;
+  role: string;
+}
+
 export interface PlatformPerson {
   personId: string;
   vtIdentityId: string;
   fullName: string;
   deactivated: boolean;
+  /**
+   * El correo con el que entra, tal como lo entrego el proveedor.
+   *
+   * NO es un campo nuevo: vive en `authentication_identity.email` desde la
+   * migracion 0001, lo escribe el intercambio OIDC y hasta hoy no lo leia
+   * ninguna pantalla. No se duplica en `person`: la persona puede vincular
+   * varios mecanismos de acceso y el correo pertenece a cada mecanismo, no a
+   * ella.
+   *
+   * `null` cuando el proveedor no lo entrego. No se inventa un marcador.
+   *
+   * Se muestra para DISTINGUIR a una persona de otra con nombre parecido.
+   * Nunca se usa para autorizar: la autoridad es `vt_identity.id` (VT-DAT-014).
+   */
+  email: string | null;
+  /** Vacio = «sin organizacion», que es un estado valido y transitorio. */
+  memberships: PlatformPersonMembership[];
 }
 
 export async function listPersonsAll(tx: Tx): Promise<PlatformPerson[]> {
   const res = await tx.query(
-    `SELECT p.id AS person_id, vi.id AS vt_identity_id, p.full_name, p.deactivated_at
+    /*
+     * El correo sale de un LATERAL y no de un JOIN a secas: una identidad puede
+     * tener varios mecanismos vinculados (Google hoy, SAML institucional
+     * manana) y un JOIN multiplicaria las filas de personas. Se prefiere el
+     * verificado y, entre iguales, el vinculado mas recientemente.
+     */
+    `SELECT p.id AS person_id,
+            vi.id AS vt_identity_id,
+            p.full_name,
+            p.deactivated_at,
+            ai.email
        FROM person p
        JOIN vt_identity vi ON vi.person_id = p.id
+       LEFT JOIN LATERAL (
+         SELECT a.email
+           FROM authentication_identity a
+          WHERE a.vt_identity_id = vi.id
+            AND a.email IS NOT NULL
+          ORDER BY a.email_verified DESC, a.linked_at DESC
+          LIMIT 1
+       ) ai ON true
       ORDER BY p.full_name, p.id`,
     [],
   );
-  return (Array.isArray(res) ? res : []).map((r) => ({
+  const personas = (Array.isArray(res) ? res : []).map((r) => ({
     personId: String(r.person_id),
     vtIdentityId: String(r.vt_identity_id),
     fullName: String(r.full_name),
     deactivated: r.deactivated_at != null,
+    email: r.email == null ? null : String(r.email),
+    memberships: [] as PlatformPersonMembership[],
   }));
+
+  if (personas.length === 0) return personas;
+
+  /*
+   * Las membresias en UNA consulta y no una por persona: con doscientas
+   * personas eso serian doscientas idas y vueltas para pintar una tabla.
+   * `active_membership` es la vista que ya filtra vigencia (migracion 0001);
+   * usarla aqui evita repetir su logica y que las dos se separen.
+   */
+  const mem = await tx.query(
+    `SELECT m.id, m.vt_identity_id, m.organization_id, m.role,
+            o.legal_name, o.kind
+       FROM active_membership m
+       JOIN organization o ON o.id = m.organization_id
+      WHERE m.vt_identity_id = ANY($1::uuid[])
+      ORDER BY o.legal_name, m.role`,
+    [personas.map((p) => p.vtIdentityId)],
+  );
+  const porIdentidad = new Map<string, PlatformPersonMembership[]>();
+  for (const r of Array.isArray(mem) ? mem : []) {
+    const lista = porIdentidad.get(String(r.vt_identity_id)) ?? [];
+    lista.push({
+      membershipId: String(r.id),
+      organizationId: String(r.organization_id),
+      organizationName: String(r.legal_name),
+      organizationKind: String(r.kind),
+      role: String(r.role),
+    });
+    porIdentidad.set(String(r.vt_identity_id), lista);
+  }
+  for (const p of personas) {
+    p.memberships = porIdentidad.get(p.vtIdentityId) ?? [];
+  }
+  return personas;
+}
+
+/** La identidad canonica de una persona, o `null` si la persona no existe. */
+export async function identidadDePersona(
+  tx: Tx,
+  personId: string,
+): Promise<string | null> {
+  if (!isUuid(personId)) return null;
+  const res = await tx.query(
+    `SELECT vi.id FROM vt_identity vi WHERE vi.person_id = $1`,
+    [personId],
+  );
+  const filas = Array.isArray(res) ? res : [];
+  return filas.length > 0 ? String(filas[0].id) : null;
+}
+
+export type ResultadoAsignacion = "creada" | "reactivada" | "ya_existia";
+
+/**
+ * Da a una persona una membresia en una organizacion existente.
+ *
+ * NO toca ninguna otra membresia: el dominio admite varias por persona
+ * —`membership_unique (vt_identity_id, organization_id, role)`— y asignar una
+ * organizacion nueva no es mudarse de casa, es tener dos llaves.
+ *
+ * Idempotente por construccion, apoyandose en esa MISMA restriccion y no en un
+ * mecanismo paralelo: dos clics seguidos, o dos pestanas, devuelven
+ * `ya_existia` en vez de plantar una fila gemela. Una revocada del mismo trio
+ * se REACTIVA —misma fila— porque borrar y volver a crear perderia que estuvo
+ * revocada, que es justo lo que alguien querria auditar despues.
+ */
+export async function asignarMembresia(
+  tx: Tx,
+  vtIdentityId: string,
+  organizationId: string,
+  role: string,
+): Promise<{ membershipId: string; resultado: ResultadoAsignacion }> {
+  const existente = await tx.query(
+    `SELECT id, status FROM membership
+      WHERE vt_identity_id = $1 AND organization_id = $2 AND role = $3`,
+    [vtIdentityId, organizationId, role],
+  );
+  const filas = Array.isArray(existente) ? existente : [];
+  if (filas.length > 0) {
+    const id = String(filas[0].id);
+    if (String(filas[0].status) === "active") {
+      return { membershipId: id, resultado: "ya_existia" };
+    }
+    await tx.query(
+      `UPDATE membership
+          SET status = 'active', valid_from = now(), valid_until = NULL
+        WHERE id = $1`,
+      [id],
+    );
+    return { membershipId: id, resultado: "reactivada" };
+  }
+
+  const creada = await tx.query(
+    `INSERT INTO membership (vt_identity_id, organization_id, role, status, valid_from)
+     VALUES ($1, $2, $3, 'active', now())
+     RETURNING id`,
+    [vtIdentityId, organizationId, role],
+  );
+  const nuevas = Array.isArray(creada) ? creada : [];
+  return { membershipId: String(nuevas[0].id), resultado: "creada" };
 }
 
 export async function setPersonDeactivated(

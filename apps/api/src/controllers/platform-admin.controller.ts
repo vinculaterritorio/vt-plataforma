@@ -41,11 +41,21 @@ import {
   listPersonsAll,
   organizationExists,
   setPersonDeactivated,
+  asignarMembresia,
+  identidadDePersona,
+  findOrganization,
 } from "../db/platform-admin.repository";
 import { calculatePlatformMetrics, listOrganizationsAdmin, auditMemberships } from "../modules/admin/admin.service";
 import { loadOidcConfig, OidcConfigError, type OidcConfig } from "../auth/oidc.config";
 import { oidcIsLocalMock } from "../modules/auth/oidc.config";
 import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
+
+/** Catalogo canonico (data/roles.md §1 = CHECK fisico de la migracion 0001). */
+const ROLE_CATALOG = [
+  "gestor_institucional",
+  "gestor_regional",
+  "representante_empresarial",
+] as const;
 
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
@@ -516,6 +526,134 @@ export class PlatformAdminController {
   @RequirePolicy("platform.admin")
   async directory() {
     return withTx((tx) => listPersonsAll(tx));
+  }
+
+  /**
+   * Dar a una persona una membresia en una organizacion existente.
+   *
+   * ─────────────────────────────────────────────── POR QUE ESTA RUTA EXISTE
+   *
+   * Una persona entra con Google, se crea su identidad y se queda SIN
+   * organizacion. Eso es valido —es el estado transitorio entre registrarse y
+   * que alguien la ubique— pero hasta hoy era un callejon: la pantalla de
+   * personas la veia y no habia forma de asignarla. La otra ruta que crea
+   * membresias, `POST /admin/memberships`, no sirve para esto: trabaja SOBRE
+   * LA ORGANIZACION DEL CONTEXTO ACTIVO bajo `membership.manage`, o sea que
+   * quien gestiona una universidad puede dar de alta en la suya y en ninguna
+   * mas. Aqui hace falta lo contrario: plataforma colocando a alguien en
+   * CUALQUIER organizacion. Por eso vive bajo `platform.admin` y por eso no se
+   * amplia la otra: ampliarla habria dado a cada gestor institucional la
+   * capacidad de repartir membresias en casas ajenas.
+   *
+   * ORGANIZACION NO ES ROL. La organizacion contesta «a que entidad
+   * pertenece»; el rol, «que puede hacer». Se piden las dos porque el modelo
+   * las exige juntas —`membership.role` es NOT NULL con CHECK fisico desde la
+   * migracion 0001—, pero el rol NO se inventa aqui: lo elige quien
+   * administra, del catalogo de `data/roles.md`. Poner un rol por defecto
+   * seria inventar una politica de producto que nadie ha decidido; la
+   * diferenciacion de poderes por rol es P-05 y sigue abierta.
+   *
+   * NO DESTRUYE NADA. Si la persona ya tenia membresias, siguen donde estaban:
+   * el dominio admite varias y esta ruta solo suma. La idempotencia se apoya en
+   * `membership_unique (vt_identity_id, organization_id, role)`, que ya existia,
+   * no en un mecanismo nuevo.
+   */
+  @Post("persons/:id/actions/assign-organization")
+  @HttpCode(200)
+  @RequirePolicy("platform.admin")
+  async assignOrganization(
+    @Param("id") personId: string,
+    @Body() body: { organizationId?: string; role?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = await domainCtx(req);
+    const organizationId = String(body?.organizationId ?? "");
+    const role = String(body?.role ?? "");
+
+    if (!(ROLE_CATALOG as readonly string[]).includes(role)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "Elige el rol con el que entra: gestor institucional, gestor regional o representante empresarial.",
+          correlationId: cid(req),
+        },
+      });
+    }
+
+    return withTx(async (tx) => {
+      // La identidad se resuelve DESDE el id de persona de la ruta. El cliente
+      // no manda `vtIdentityId`: si lo mandara, seria autoridad del navegador
+      // sobre a quien se esta tocando (ADR-026).
+      const vtIdentityId = await identidadDePersona(tx, personId);
+      if (!vtIdentityId) {
+        throw new NotFoundException({
+          error: {
+            code: "VT_NOT_FOUND",
+            message: "Esa persona no existe.",
+            correlationId: cid(req),
+          },
+        });
+      }
+
+      if (!(await organizationExists(tx, organizationId))) {
+        throw new NotFoundException({
+          error: {
+            code: "VT_NOT_FOUND",
+            message:
+              "Esa organizacion no existe. Elige una del listado en vez de escribir el identificador.",
+            correlationId: cid(req),
+          },
+        });
+      }
+
+      const { membershipId, resultado } = await asignarMembresia(
+        tx,
+        vtIdentityId,
+        organizationId,
+        role,
+      );
+
+      // Se audita en la organizacion AFECTADA, no en la del administrador: lo
+      // que hay que poder revisar despues es quien entro en esa casa. El
+      // detalle no lleva correo ni nombre (privacidad.md §2): lleva los
+      // identificadores con los que se puede reconstruir el hecho.
+      if (resultado !== "ya_existia") {
+        await registrarEvento(
+          tx,
+          { ...ctx, organizationId },
+          {
+            eventType:
+              resultado === "creada" ? "MembershipCreated" : "MembershipReactivated",
+            subjectType: "membership",
+            subjectId: membershipId,
+            // Las claves salen de CLAVES_DE_DETALLE (bitacora/detalle.ts). Se
+            // usa `targetIdentityId`, que existe justo para «a quien se le
+            // hizo», y no `personId` ni `vtIdentityId`, que la lista blanca
+            // rechaza a proposito: el contrato de la bitacora no se amplia de
+            // paso mientras se implementa otra cosa.
+            detail: {
+              organizationId,
+              role,
+              membershipId,
+              targetIdentityId: vtIdentityId,
+              origin: "platform.assign-organization",
+            },
+          },
+        );
+      }
+
+      const org = await findOrganization(organizationId);
+      return {
+        membershipId,
+        resultado,
+        personId,
+        organizationId,
+        organizationName: org?.legalName ?? null,
+        organizationKind: org?.kind ?? null,
+        role,
+      };
+    });
   }
 
   @Post("persons/:id/actions/deactivate")

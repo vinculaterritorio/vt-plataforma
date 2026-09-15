@@ -422,7 +422,21 @@ paths:
       tags: [admin]
       summary: Directorio de personas (incl. deshabilitadas) — platform.admin
       responses:
-        "200": {description: "Lista personId fullName deactivated", content: {application/json: {schema: {type: array, items: {type: object, required: [personId, vtIdentityId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, vtIdentityId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}}
+        "200": {description: "Persona con su correo (de authentication_identity, nunca duplicado en person) y sus membresias vigentes. memberships vacio = sin organizacion, que es un estado valido", content: {application/json: {schema: {type: array, items: {type: object, required: [personId, vtIdentityId, fullName, deactivated, email, memberships], properties: {personId: {type: string, format: uuid}, vtIdentityId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}, email: {type: string, nullable: true, description: "El del proveedor OIDC. Se muestra para distinguir personas; jamas autoriza"}, memberships: {type: array, items: {type: object, required: [membershipId, organizationId, organizationName, organizationKind, role], properties: {membershipId: {type: string, format: uuid}, organizationId: {type: string, format: uuid}, organizationName: {type: string}, organizationKind: {type: string, enum: [universidad, empresa, estado, operador]}, role: {type: string}}}}}}}}}}
+  /admin/persons/{id}/actions/assign-organization:
+    post:
+      tags: [admin]
+      summary: "Da a una persona una membresia en una organizacion existente — platform.admin. SUMA: no toca las membresias que ya tuviera"
+      description: "La identidad se resuelve desde el id de persona de la ruta; el cliente no manda vtIdentityId (ADR-026). El rol es obligatorio y lo elige quien administra: el modelo lo exige y no hay valor por defecto (P-05 abierta). Idempotente por membership_unique: repetir devuelve ya_existia sin duplicar. Una revocada del mismo trio se reactiva en vez de crearse de nuevo."
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [organizationId, role], properties: {organizationId: {type: string, format: uuid}, role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
+      responses:
+        "200": {description: "Asignada. resultado dice que paso de verdad", content: {application/json: {schema: {type: object, required: [membershipId, resultado, personId, organizationId, role], properties: {membershipId: {type: string, format: uuid}, resultado: {type: string, enum: [creada, reactivada, ya_existia]}, personId: {type: string, format: uuid}, organizationId: {type: string, format: uuid}, organizationName: {type: string, nullable: true}, organizationKind: {type: string, nullable: true}, role: {type: string}}}}}}
+        "400": {description: "Rol fuera del catalogo — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: "La persona o la organizacion no existen — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /admin/persons/{id}/actions/deactivate:
     post:
       tags: [admin]
