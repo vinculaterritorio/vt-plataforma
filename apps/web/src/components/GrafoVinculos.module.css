@@ -1,0 +1,48 @@
+.figura {
+  margin: 0;
+}
+.lienzo {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  display: block;
+}
+.vacio {
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-body);
+  padding: var(--vt-space-lg);
+  text-align: center;
+}
+.etiqueta {
+  font-size: 11px;
+  fill: var(--vt-sem-text-primary);
+}
+.aristaConvenio {
+  stroke: var(--vt-sem-border-strong);
+  stroke-width: 2;
+}
+.aristaProyecto {
+  stroke: var(--vt-sem-border-default);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-md);
+  margin-top: var(--vt-space-sm);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+.leyendaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+}
+.leyendaColor {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--vt-sem-border-strong);
+  display: inline-block;
+}

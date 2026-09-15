@@ -1,0 +1,48 @@
+/**
+ * Red de vínculos — VT-M05/M06 vistos como mapa, no como listado.
+ *
+ * Dos vistas de la misma red que el contexto puede ver (RLS): el grafo de
+ * convenios y proyectos entre organizaciones, y la coropleta de dónde están.
+ * No es la red nacional —esa cruza tenants y espera el umbral small-N (#99)—;
+ * es la del ecosistema de quien mira.
+ *
+ * El Shell lo provee `(protected)/layout.tsx`. La carga vive en `RedContexto`,
+ * separada para poder probarla sin sesión ni Shell.
+ */
+'use client';
+
+import { PageHeader } from '@/components/PageHeader';
+import { RedContexto } from '@/components/RedContexto';
+import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
+
+export default function RedPage() {
+  const { session, loading } = useSession();
+
+  if (loading) return <div>Cargando…</div>;
+  if (!session) {
+    return (
+      <div role="alert">No se pudo iniciar sesión.</div>
+    );
+  }
+
+  const org = workingOrganization(session);
+
+  return (
+    <div>
+      <PageHeader
+        organizacion={org?.organizationName}
+        titulo="Red de vínculos"
+        bajada={
+          <>
+            Las organizaciones con las que{' '}
+            <strong>{org?.organizationName ?? 'tu organización'}</strong> comparte
+            convenios y proyectos, y en qué región están. Sólo se ve lo que tu
+            contexto puede ver.
+          </>
+        }
+      />
+      <RedContexto />
+    </div>
+  );
+}

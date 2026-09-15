@@ -1,0 +1,23 @@
+.figura {
+  margin: 0;
+}
+.lienzo {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  display: block;
+}
+.nombre {
+  font-size: 12px;
+  fill: var(--vt-sem-text-primary);
+}
+.total {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--vt-sem-text-primary);
+}
+.sinUbicar {
+  margin-top: var(--vt-space-sm);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}

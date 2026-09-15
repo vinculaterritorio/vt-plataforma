@@ -231,6 +231,12 @@ export function SideNav({
       entradas: hasTenant
         ? [
             {
+              href: '/red',
+              label: 'Red de vínculos',
+              icono: Network,
+              match: (p: string) => p.startsWith('/red'),
+            },
+            {
               href: '/projects',
               label: 'Proyectos',
               icono: FolderKanban,
