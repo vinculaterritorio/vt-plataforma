@@ -38,7 +38,11 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await expect(page.getByRole("table")).toBeVisible();
     expect(await page.getByRole("row").count()).toBeGreaterThan(1);
 
-    const registrar = page.locator('a[href="/needs/new"]');
+    // El rail (SideNav) también enlaza /needs/new (dirección 40). Esta prueba
+    // mide la puerta DENTRO del listado —la que faltaba con la lista llena—, no
+    // el CTA global. Contar todos los `a[href="/needs/new"]` de la página
+    // fallaría con 2 aunque el producto esté bien.
+    const registrar = page.locator("main a[href='/needs/new']");
     await expect(registrar, "la lista llena se quedaba sin puerta a /needs/new").toHaveCount(1);
     await registrar.click();
     // `waitForURL`, no `toHaveURL`: en `next dev` la primera entrada a una ruta
@@ -53,6 +57,7 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await page.goto("/needs");
 
     await expect(page.locator("main")).toContainText("Necesidades");
+    // Ni en el listado ni en el rail: quien no puede registrar no ve la puerta.
     await expect(page.locator('a[href="/needs/new"]')).toHaveCount(0);
   });
 

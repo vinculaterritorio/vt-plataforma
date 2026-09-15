@@ -434,7 +434,7 @@ describe("registrar un convenio (RF-001)", () => {
     render(<AgreementsList />);
     await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
 
-    fireEvent.change(screen.getByLabelText(/Nuevo convenio/i), {
+    fireEvent.change(screen.getByLabelText(/Nombre del convenio/i), {
       target: { value: "Convenio marco con la cooperativa" },
     });
     fireEvent.change(screen.getByLabelText(/Resumen/i), {
@@ -461,7 +461,7 @@ describe("registrar un convenio (RF-001)", () => {
     todos.mockResolvedValue({ convenios: [], total: 0 });
     render(<AgreementsList />);
     await waitFor(() => expect(screen.getByText(/No hay convenios/i)).toBeDefined());
-    fireEvent.change(screen.getByLabelText(/Nuevo convenio/i), {
+    fireEvent.change(screen.getByLabelText(/Nombre del convenio/i), {
       target: { value: "Solo el titulo" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Registrar convenio/i }));

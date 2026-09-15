@@ -33,8 +33,8 @@ async function abrirConocimiento(page: Page) {
 }
 
 async function crearActivo(page: Page, titulo: string) {
-  await page.getByRole("textbox", { name: "Nuevo activo" }).fill(titulo);
-  await page.getByRole("button", { name: "Crear" }).click();
+  await page.getByRole("textbox", { name: "Título", exact: true }).fill(titulo);
+  await page.getByRole("button", { name: "Guardar activo" }).click();
   const fila = page.getByRole("listitem").filter({ hasText: titulo });
   await expect(fila, "el activo no apareció en la lista").toBeVisible();
   return fila;
