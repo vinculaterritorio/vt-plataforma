@@ -12,6 +12,7 @@ import helmet from "helmet";
 import { getPool } from "@vt/auth";
 import { AppModule, GlobalExceptionFilter } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
+import { opcionesCors } from "./http/cors";
 
 // Carga .env manualmente
 import { readFileSync, existsSync } from 'fs';
@@ -126,19 +127,16 @@ async function bootstrap() {
     xssFilter: true,
   }));
 
-  // CORS (después de helmet)
-  app.enableCors({
-    origin: true,
-    credentials: true,
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    // Sin `exposedHeaders` el navegador NO deja a JavaScript leer estas
-    // cabeceras en una respuesta de otro origen: existen, viajan, y `fetch` las
-    // devuelve vacías. Es el segundo sitio donde se traga el aviso de lista
-    // cortada —el primero era el proxy del front, que las filtraba—, y el
-    // resultado era el mismo: cien filas de ciento tres se leen como todas.
-    exposedHeaders: ['X-Total-Count', 'X-Limit', 'X-Offset'],
-  });
+  /*
+   * CORS (después de helmet). Aquí hubo `origin: true` con `credentials: true`
+   * hasta el 14-09-2026: el API reflejaba CUALQUIER origen, credenciales
+   * incluidas, y lo único que impedía explotarlo era que `vt_sid` es
+   * `SameSite=Lax` — una muralla ajena a esta configuración. La política vive
+   * ahora en `http/cors.ts`, que es lo que `cors.test.ts` mide de verdad: la
+   * lista sale de APP_BASE_URL (obligatoria por oidc.config) y sin ella queda
+   * VACÍA, fallando cerrado. Issue #26.
+   */
+  app.enableCors(opcionesCors(process.env.APP_BASE_URL));
 
   // Prefix global para todos los endpoints
   app.setGlobalPrefix("api/v1");
