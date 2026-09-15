@@ -40,7 +40,7 @@ function norm(s: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '') // marcas diacríticas combinantes (tildes, la ñ)
-    .replace(/\bregion(\s+de(l)?)?\b/g, '')
+    .replace(/\b(?:region(?:es)?|del?)\b/g, '') // «región», «de», «del»: sin backtracking anidado (ReDoS)
     .replace(/[^a-z0-9]/g, '');
 }
 
