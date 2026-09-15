@@ -23,9 +23,12 @@ export const SIN_CITAR = [
    *
    * Media familia son NÚMEROS DE SERVICIO —disponibilidad mensual, percentiles
    * de latencia, RPO, RTO— y un número de servicio no se cumple escribiendo
-   * código: se cumple midiéndolo sobre algo desplegado, durante un tiempo. Este
-   * proyecto no tiene despliegue, así que ninguno está medido, y decir lo
-   * contrario sería inventar la cifra más fácil de inventar que existe.
+   * código: se cumple midiéndolo sobre algo desplegado, durante un tiempo. Hay
+   * despliegue (WEB en Vercel, API en Railway), pero ninguno de estos números
+   * se ha MEDIDO sobre él: medirlos exige acceso autenticado a producción —la
+   * cookie que no tenemos, #67— y una ventana de tiempo. Declararlos «hechos»
+   * porque exista el despliegue sería inventar la cifra más fácil de inventar
+   * que existe.
    *
    * Lo que sí se puede decir hoy es qué hace falta para medir cada uno, y está
    * escrito en cada motivo.
@@ -223,9 +226,9 @@ export const SIN_CITAR = [
   },
   {
     id: "VT-AI-GOV-005",
-    estado: "es proceso, y hoy no hay producción (P0)",
+    estado: "es proceso (P0)",
     motivo:
-      "«Impedir cambios críticos de agentes directamente a producción sin pruebas y aprobación». La puerta impide liberar con algo roto, y el catálogo de agentes está bajo migración, así que cambiarlo deja rastro. Lo que no existe es la producción: la rama va 98 commits por delante y GitHub Actions no ha corrido nunca.",
+      "«Impedir cambios críticos de agentes directamente a producción sin pruebas y aprobación». La puerta impide liberar con algo roto, y el catálogo de agentes está bajo migración, así que cambiarlo deja rastro. Lo que falta es el otro lado del proceso: GitHub Actions corre pero está bloqueado por facturación (#94), así que la puerta no se ejecuta en cada cambio de forma automática — hoy la corre una persona a mano.",
   },
   {
     id: "VT-AI-EVAL-001",
@@ -610,11 +613,11 @@ export const SIN_CITAR = [
    * ─── Seguridad de operación (familia SEC) ────────────────────────────────
    *
    * Casi todas piden algo que NO es código de esta aplicación: una política del
-   * proveedor de identidad, una opción del alojamiento, o un proceso. Y el
-   * proyecto no tiene despliegue: la rama va 86 commits por delante de
-   * `origin/main` y GitHub Actions no ha corrido nunca. Declararlas «hechas»
-   * porque el proveedor lo haría por nosotros sería exactamente el patrón que
-   * este control existe para impedir.
+   * proveedor de identidad, una opción del alojamiento, o un proceso. Hay
+   * despliegue (Vercel/Railway), pero ninguna se ha VERIFICADO sobre él —eso
+   * exige acceso autenticado a producción, #67—. Declararlas «hechas» porque el
+   * proveedor lo haría por nosotros, sin medirlo, sería exactamente el patrón
+   * que este control existe para impedir.
    */
   /*
    * VT-SEC-IAM-003 —MFA en funciones privilegiadas— estuvo declarado aquí y ya
@@ -673,7 +676,8 @@ export const SIN_CITAR = [
     id: "VT-SEC-CRYPT-001",
     estado: "no es código de esta aplicación",
     motivo:
-      "Cifrar en tránsito. Lo termina la plataforma de alojamiento, y no hay despliegue. " +
+      "Cifrar en tránsito. Lo termina la plataforma de alojamiento (Vercel/Railway), no el " +
+      "código de esta aplicación, y no se ha verificado sobre el despliegue (#67). " +
       "Medido en el repositorio: el entorno local corre con `PGSSLMODE=disable` y no hay " +
       "terminación TLS en ninguna parte del código.",
   },
