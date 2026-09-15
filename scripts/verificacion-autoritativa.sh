@@ -443,6 +443,11 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # comprobar es peor que no tenerlo.
   paso "sin vulnerabilidades criticas" pnpm audit --audit-level=critical
   paso "contraste AA"                 node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
+  # El contraste mide tokens.css; esto mide a sus CONSUMIDORES: un var(--vt-…)
+  # que no existe no da error, cae al respaldo o a initial, y ese trozo de
+  # interfaz queda fuera del sistema —el tema oscuro no lo alcanza— con el
+  # disfraz de un verde. El día que se escribió había 44.
+  paso "tokens consumidos existen"    node scripts/check-tokens.mjs
   paso "tests, tipos y lint"          npx turbo run test typecheck lint --force
   paso "la suite corrió contra ESTA base" dejo_rastro "$ANTES_DE_LA_SUITE"
   paso "build del front"              npx turbo run build --filter=@vt/web --force

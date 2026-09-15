@@ -16,7 +16,7 @@
   margin-top: var(--vt-space-md);
   padding: var(--vt-space-md);
   border-radius: 6px;
-  background: var(--vt-sem-surface-sunken, var(--vt-sem-surface-raised));
+  background: var(--vt-sem-bg-sunken);
   border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
 }
 
@@ -71,7 +71,7 @@
 .vigente {
   font-size: 11px;
   font-weight: 600;
-  color: var(--vt-sem-text-success, var(--vt-sem-text-primary));
+  color: var(--vt-sem-fb-success-text);
   white-space: nowrap;
 }
 

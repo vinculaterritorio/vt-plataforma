@@ -40,7 +40,7 @@
   border: var(--vt-border-hair) solid var(--vt-sem-border-control);
   border-radius: var(--vt-radius-xs);
   background: var(--vt-sem-bg-surface);
-  transition: all var(--vt-motion-fast) var(--vt-ease-out);
+  transition: all var(--vt-motion-fast) var(--vt-ease-standard);
   color: var(--vt-sem-int-on-fill);
   font-size: 12px;
   font-weight: bold;
@@ -54,7 +54,7 @@
 
 /* States: hover */
 .checkbox:not(:disabled):hover ~ .checkmark {
-  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+  border-color: var(--vt-sem-int-hover);
   background: var(--vt-sem-int-subtle-hover);
 }
 
@@ -124,7 +124,7 @@
 
 /* Label text */
 .label {
-  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-family: var(--vt-font-ui);
   font-weight: 400;
   font-size: 14px;
   line-height: 1.5;
@@ -140,7 +140,7 @@
 
 /* Helper and error text */
 .helper-text {
-  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-family: var(--vt-font-ui);
   font-size: 12px;
   line-height: 1.4;
   color: var(--vt-sem-text-tertiary);
@@ -149,7 +149,7 @@
 }
 
 .error-text {
-  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-family: var(--vt-font-ui);
   font-size: 12px;
   line-height: 1.4;
   color: var(--vt-sem-fb-danger-text);
