@@ -55,6 +55,8 @@ describe("M04: matching por HTTP", () => {
   // pruebas necesitan candidatos que no arrastren el estado de las anteriores.
   let capacidadSegunda = "";
   let capacidadTercera = "";
+  // Con un «%» LITERAL en el título, para el caso del escape de comodines.
+  let capacidadConPorcentaje = "";
   // `org` es de quién son las filas: sin él, el DELETE de limpieza de las
   // capacidades no alcanzaría ninguna fila y dejaría basura de otra corrida.
   const limpiar: { tabla: string; org: string; ids: string[] }[] = [];
@@ -162,14 +164,26 @@ describe("M04: matching por HTTP", () => {
         [ORG_AGRICOLA_LAS_VEGAS],
       )
     ).rows[0] as { id: string };
+    // El «%» del título es un carácter del nombre, no un comodín: existe para
+    // el caso del escape. Antes del 14-09-2026 el filtro entraba crudo al
+    // ILIKE, y con eso `?q=%` devolvía el catálogo visible entero.
+    const conPorcentaje = (
+      await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', 'Riego al 50% en secano', 'ecosistema') RETURNING id`,
+        [ORG_AGRICOLA_LAS_VEGAS],
+      )
+    ).rows[0] as { id: string };
     capacidadCompartida = compartida.id;
     capacidadReservada = reservada.id;
     capacidadSegunda = segunda.id;
     capacidadTercera = tercera.id;
+    capacidadConPorcentaje = conPorcentaje.id;
     limpiar.push({
       tabla: "capability",
       org: ORG_AGRICOLA_LAS_VEGAS,
-      ids: [compartida.id, reservada.id, segunda.id, tercera.id],
+      ids: [compartida.id, reservada.id, segunda.id, tercera.id, conPorcentaje.id],
     });
   });
 
@@ -196,6 +210,26 @@ describe("M04: matching por HTTP", () => {
     expect(ids).toContain(capacidadCompartida);
     expect(ids, "lo institucional de otra organizacion no entra").not.toContain(
       capacidadReservada,
+    );
+  });
+
+  it("«%» en el texto es un carácter, no un comodín", async () => {
+    /*
+     * Antes del 14-09-2026 el texto entraba crudo al ILIKE: `?q=%` armaba el
+     * patrón `%%%` y devolvía el catálogo visible ENTERO — el filtro decía
+     * estar filtrando y no filtraba nada. El escape es el del gemelo de
+     * capabilities (`capability.service.ts`), el precedente ya firmado: con
+     * él, «%» sólo casa títulos que llevan un «%» de verdad.
+     */
+    const res = await pedir(
+      `/challenges/${desafio}/compatible-capabilities?q=%25`,
+      SID_UNACH,
+    );
+    expect(res.status).toBe(200);
+    const ids = ((await res.json()) as { capabilityId: string }[]).map((f) => f.capabilityId);
+    expect(ids).toContain(capacidadConPorcentaje);
+    expect(ids, "con «%» como comodín volvería el catálogo entero").not.toContain(
+      capacidadCompartida,
     );
   });
 

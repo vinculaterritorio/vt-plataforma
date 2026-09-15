@@ -126,8 +126,14 @@ export const buscarCompatibles = async (
     const params: unknown[] = [challengeId];
     let filtro = "";
     if (texto) {
-      params.push(`%${texto}%`);
-      filtro = ` AND (c.title ILIKE $${params.length} OR c.description ILIKE $${params.length})`;
+      // El mismo escape que el buscador de capacidades (`capability.service.ts`,
+      // el gemelo ya firmado el 05-09): sin él, «%» y «_» del usuario son
+      // comodines, y `?q=%` devolvía el catálogo visible ENTERO — un filtro que
+      // dice filtrar y no filtra. Medido en el test HTTP: 7 filas donde el
+      // título pedía una.
+      const literal = texto.replace(/[\\%_]/g, (c) => `\\${c}`);
+      params.push(`%${literal}%`);
+      filtro = ` AND (c.title ILIKE $${params.length} ESCAPE '\\' OR c.description ILIKE $${params.length} ESCAPE '\\')`;
     }
 
     // Se excluyen las ya propuestas: volver a ofrecer lo que ya está en la lista
