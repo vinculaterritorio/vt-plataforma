@@ -32,11 +32,13 @@ export function TopBar({ onContextClick }: TopBarProps) {
     setSaliendo(true);
     try {
       const { logoutUrl } = await logout();
-      window.location.assign(logoutUrl);
+      // replace: misma pestaña y sin dejar /mi-trabajo en el historial para un Back
+      // que reabra contenido protegido con la cookie ya muerta.
+      window.location.replace(logoutUrl);
     } catch {
       // Si el proveedor no responde, al menos la sesión del portal ya no sirve.
       setSaliendo(false);
-      window.location.assign('/login');
+      window.location.replace('/login?reason=cerrada');
     }
   };
 

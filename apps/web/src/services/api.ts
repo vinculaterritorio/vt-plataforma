@@ -5,8 +5,41 @@
 
 const API_BASE = '/api/v1';
 
-/** Manda a /login con el motivo y el destino, sin apilar redirecciones. */
+/**
+ * Cierre voluntario en curso.
+ *
+ * Tras POST /auth/logout la cookie ya no vale; las peticiones que todavía
+ * volaban desde la pantalla (lista, chip, buscador…) reciben 401. Sin este
+ * candado, cada 401 llamaba a `redirigirAPuertaUnica` con `reason=expirada` y
+ * `redirect_to` de la ruta actual — y esa navegación ganaba la carrera al
+ * `logoutUrl` del botón «Cerrar sesión». El usuario veía «Tu sesión caducó»
+ * aunque acabara de salir a propósito.
+ *
+ * Se arma antes del POST y se queda hasta que el documento navega: no hace falta
+ * apagarlo a mano.
+ */
+let cierreVoluntarioEnCurso = false;
+
+/** Activa el candado: los 401 dejan de interpretarse como expiración. */
+export function marcarCierreVoluntario(): void {
+  cierreVoluntarioEnCurso = true;
+}
+
+/** Sólo para pruebas: resetea el candado entre casos. */
+export function _resetCierreVoluntarioParaPruebas(): void {
+  cierreVoluntarioEnCurso = false;
+}
+
+export function hayCierreVoluntarioEnCurso(): boolean {
+  return cierreVoluntarioEnCurso;
+}
+
+/**
+ * Manda a /login con el motivo de expiración y el destino, sin apilar
+ * redirecciones. No se usa en logout voluntario.
+ */
 function redirigirAPuertaUnica(): void {
+  if (cierreVoluntarioEnCurso) return;
   const actual = `${window.location.pathname}${window.location.search}`;
   if (window.location.pathname === '/login') return;
   const destino = new URL('/login', window.location.origin);
@@ -94,7 +127,13 @@ class ApiClient {
       // lo que pide S-001 («expiración dirige a WF-01 con mensaje de sesión
       // expirada»). GET /session queda fuera: es la llamada que *pregunta* si hay
       // sesión, y responder 401 es una respuesta válida, no una expulsión.
-      if (response.status === 401 && typeof window !== 'undefined' && path !== '/session') {
+      // Logout voluntario también queda fuera: ver `marcarCierreVoluntario`.
+      if (
+        response.status === 401 &&
+        typeof window !== 'undefined' &&
+        path !== '/session' &&
+        !cierreVoluntarioEnCurso
+      ) {
         redirigirAPuertaUnica();
       }
 

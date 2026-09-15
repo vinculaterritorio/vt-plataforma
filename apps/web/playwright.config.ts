@@ -61,6 +61,7 @@ export default defineConfig({
     "**/portada.spec.ts",
     "**/cuenta-y-seguridad.spec.ts",
     "**/apariencia-sin-fogonazo.spec.ts",
+    "**/logout-vs-expiracion.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

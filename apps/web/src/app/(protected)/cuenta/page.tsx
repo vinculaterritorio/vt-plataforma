@@ -103,10 +103,10 @@ export default function CuentaPage() {
     setSaliendo(true);
     try {
       const { logoutUrl } = await logout();
-      window.location.assign(logoutUrl);
+      window.location.replace(logoutUrl);
     } catch {
       setSaliendo(false);
-      window.location.assign('/login');
+      window.location.replace('/login?reason=cerrada');
     }
   };
 

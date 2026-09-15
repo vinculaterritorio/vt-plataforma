@@ -42,6 +42,14 @@ function MarcaGoogle() {
 
 /** Espejo de los códigos del BFF. Qué pasó y qué hacer, sin nombrar servicios. */
 const MOTIVOS: Record<string, { titulo: string; mensaje: string }> = {
+  /**
+   * Cierre voluntario (POST /auth/logout). Distinto de `expirada`: la persona
+   * pulsó «Cerrar sesión»; no se le dice que la sesión «caducó».
+   */
+  cerrada: {
+    titulo: 'Has cerrado la sesión',
+    mensaje: 'Puedes volver a entrar cuando quieras.',
+  },
   expirada: {
     titulo: 'Tu sesión caducó',
     mensaje:
@@ -150,8 +158,10 @@ export default async function LoginPage({
     return Array.isArray(valor) ? valor[0] : valor;
   };
 
-  const destino = rutaInterna(leer('redirect_to'));
   const motivo = leer('reason');
+  // Logout voluntario: nunca reanudar la ruta protegida de la que se salió.
+  const destino =
+    motivo === 'cerrada' ? null : rutaInterna(leer('redirect_to'));
   const { disponible, desarrollo } = await estadoDeAcceso();
 
   if (disponible && !motivo) {

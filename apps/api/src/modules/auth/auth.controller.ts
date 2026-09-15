@@ -410,7 +410,9 @@ export class AuthController {
       path: "/", httpOnly: true, sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
     });
-    return `${baseDeLaAplicacion()}/login?message=logged_out`;
+    // reason=cerrada (no expirada): el cierre fue voluntario. Sin redirect_to:
+    // volver a la ruta protegida de la que se acaba de salir sería un bucle.
+    return `${baseDeLaAplicacion()}/login?reason=cerrada`;
   }
 
   @Get("logout")
