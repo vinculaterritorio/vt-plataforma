@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-14",
+  "actualizado": "2026-09-15 (L-127 plan cierre V1.0 F0–F8; NO-GO)",
   "modulo_en_curso": null,
-  "fase_actual": "L-126: flujo F1-F8 alineado con la direccion 40; main@e6d61a1",
-  "estado_fase": "8 de 8 pasos con h1 unico de 30px y cabecera 40, barra 56, cero filas fuera de norma. Shell con rejilla 56/256/64/0 y riel de iconos donde no habia nada entre 1024 y 1279. error.tsx y not-found.tsx creados: no existia ninguno en 32 rutas. Retirado el corpus del mockup que la portada pintaba como datos. Tabla y filtro segmentado a la piel del 40 via la hoja compartida. BLOQUEO EXTERNO: produccion sirve codigo de +3h y todos los despliegues de Vercel fallan con \"Unable to find lambda for route: /admin/ai-usage\"; no es regresion de hoy (reproducido sobre ef72d20). Issue #139.",
-  "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_CONTINUAR.md",
+  "fase_actual": "cierre V1.0 post-auditoría (congelar alcance)",
+  "estado_fase": "Acta G-V1.0-READINESS NO-GO. Eng: CORS allowlist, /admin/ai-usage retirada (#139), fixtures E2E, flex convenios. Bloqueos humanos: #94 #95 P-11 A6. Siguiente: deploy Vercel para validar #139 + dueño rota secretos.",
+  "prompt_rector": "gobernanza/PROMPT_AUDIT_V1_READINESS.md + plan cierre V1.0",
   "gate_anterior": {
-    "id": "L-126 (flujo 40 F1-F8)",
-    "veredicto": "APPROVE_WITH_FINDINGS",
-    "acta": "gobernanza/LEDGER.md L-126"
+    "id": "G-V1.0-READINESS",
+    "veredicto": "NO-GO",
+    "acta": "gobernanza/gates/G-V1.0-READINESS.md"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -30,54 +30,35 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "WEB: Vercel BLOQUEADO. Todos los despliegues en Error desde ~14:40, produccion y preview. www sirve codigo anterior a 1278bfe. Issue #139 con el diagnostico. API: Railway al dia.",
+  "deployment_status": "WEB: fix #139 en árbol (ruta ai-usage eliminada); falta deploy Ready para confirmar. API: CORS allowlist pendiente redeploy Railway. Actions: #94.",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main = e6d61a1. 0 PR abiertas.",
+  "rama": "main (working tree con L-127; sin commit pedido)",
   "hogar_repo": "F:\\Code\\VT",
-  "postgres_local": "docker vt_postgres :55432 (VinculaTerritorio; prefijo vt_ = este proyecto); no interpolar POSTGRES_* de Vercel. Volumen recreado el 13-09-2026: vt_dev con 69 relaciones, en linea con main. El init moria por CRLF hasta .gitattributes (#80 cerrada).",
+  "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "BLOQUEO DE DESPLIEGUE (#139): \"Unable to find lambda for route: /admin/ai-usage\". next build termina bien y la funcion se crea; falla el mapeo ruta-lambda del builder. No es regresion: reproducido sobre ef72d20. Descartados NEXT_DIST_DIR, vercel.json de la raiz, tamano del rastro y prerender.",
-    "vercel.json de la raiz es configuracion muerta (rootDirectory=apps/web) y declara Node 22 cuando el proyecto usa 24.",
-    "Residual de diseno: /agreements conserva su lista en <ul> en vez de la tabla compartida del 40.",
-    "Pendiente del plan 40: verify-ui.mjs sobre las 34 rutas y contact-sheet.png no estan hechos.",
-    "Auditar cuales de las issues abiertas ya estan HECHAS y solo les falta una prueba que lo demuestre: #46 llevaba meses abierta con el codigo listo desde el 08-09.",
-    "ContextSwitcher sigue siendo un dialogo de opciones, NO un Combobox de @vt/ui. Convertirlo es rediseñar la interaccion de S-003, no cambiar un control: decision de producto pendiente.",
-    "Auditar una ruta de SERVIDOR exige reconstruir el contenedor: apps/web/src va montado, pero la ruta viene preconstruida en la imagen y sirve la version vieja.",
-    "#103: conmutar data-vt-theme en caliente NO repinta de forma fiable todos los componentes; verificar el tema oscuro asi no prueba lo que parece. La verificacion de L-116 era mas debil de lo escrito.",
-    "#102/#103 bloquean los puntos 2 y 7 del DoD en TODO componente: la segunda densidad del Select existe por prop y no hay forma de activarla en el producto.",
-    "PRODUCTO: dos de las cuatro clases del asistente (Antecedente faltante, Capacidad) siguen sin destino. Decision aplazada, no final: o el prompt deja de pedirlas o M02 les da destino.",
-    "UI: quedan DOS <select> nativos en apps/web/src/app/(protected)/admin/dashboard/page.tsx:216,231. En /needs/[id] 6 de 7 controles ya son @vt/ui (el suelto es input[type=file]).",
-    "#67 P0 de metodo: sin vt_sid no hay NINGUNA prueba autenticada contra produccion. Todo se mide en local.",
-    "#95 P0: GEMINI_API_KEY estuvo en claro en el repositorio y es la misma que corre en prod. Redactada, NO rotada. Decision humana.",
-    "#94 P0: ningun job de GitHub Actions arranca por facturacion. Decision humana.",
-    "Flake conocido: acunacion-de-pruebas-http agota los 20 s bajo concurrencia en la puerta; aislada pasa en 1,3 s.",
-    "#69: schema_migration la creo postgres; vt_migrator no podia escribir su recibo (otorgado). Sigue sin ejecutor versionado.",
-    "#102 CERRADA (escala tipografica publicada como --vt-type-*). #103 sigue abierta y bloquea los puntos 2 y 3 del DoD hasta que el producto ofrezca el interruptor.",
-    "#99 small-N en /capabilities (P-16) sigue abierta. #97 y #98 CERRADAS en L-122; el residuo de #98 (indices, registro huerfano, total en READ COMMITTED) vive en #117.",
-    "#96 alta de instituciones: carril documentado, sin implementar (P-05 #8, P-26 #13).",
-    "#71 OpenAPI 40 de ~198 rutas sigue abierta. #72 y #79 CERRADAS; el residuo de #72 es #122: apps/api/.env existe, gana sobre el .env de la raiz y viaja horneado en la imagen.",
-    "Entorno: reconstruir vt_api/vt_web antes de auditar o se mide una imagen vieja.",
-    "P-20 (#11, ratificar Lucide) sigue abierta como decision humana BLOQUEADA, y el codigo ya depende de lucide-react en dos package.json con nueve importaciones. La decision esta tomada de hecho; la issue mide algo que el repositorio ya contradice.",
-    "#126 declara #102 y #103 como «prerrequisitos ya cerrados». #102 si (cerrada 14-09 13:44). #103 NO: sigue abierta y su propio comentario deja tres cosas vivas — no hay control en el producto para conmutar tema/densidad, no se respeta prefers-color-scheme (decision: el defecto sigue claro o pasa a ser el del sistema), y no hay prueba que impida perder el cableado otra vez.",
-    "DOS FRENTES SOBRE EL MISMO REPO: hogar_repo dice F:\\Code\\VT y se trabajo tambien desde E:\\Prueba\\requerimientos (que estaba 61 commits por detras). Es el escenario del 09-09: un fetch viejo y un merge que sale «bien» borrando lo que el otro lado movio. Decidir un solo hogar.",
-    "Entorno E:: pnpm local 9.0.0 contra 9.12.0 que fija el repo, asi que todo script de raiz muere con ERR_PNPM_BAD_PM_VERSION y corepack enable pide administrador; la via sin permisos es npx -y pnpm@9.12.0. Docker Desktop apagado: alli no corren la puerta autoritativa, las suites SQL ni Playwright."
+    "#94 Actions facturación",
+    "#95 rotación secretos NO ACREDITADA",
+    "#139 pendiente confirmación deploy tras quitar /admin/ai-usage",
+    "#71 OpenAPI 34 paths vs Nest (~198)",
+    "#67 smoke auth prod",
+    "P-11 branch protection",
+    "A6 Auth0/MFA",
+    "P-05 P-26 P-03 P-16"
   ],
   "bloqueos": [
-    "A6: Auth0 tenant real (Google cubre el ingreso; Auth0 sigue humano)",
+    "A6: Auth0 tenant real",
     "P-11/P-12: plan GitHub + CI",
-    "P-20: ratificación Lucide",
-    "P-25 residual: host PostgreSQL productivo",
-    "P-05: visibilidad Secretaría Técnica / X-01",
-    "P-26: GORE/CORFO/SERCOTEC como org",
-    "P-27: Gemini pago / Vertex para datos reales",
-    "P-03: firma de métricas M-03..M-08",
-    "P-16: umbrales small-N",
-    "H-2: rotar secret Google en Cloud Console"
+    "#94: facturación Actions",
+    "#95: rotación secretos",
+    "P-05: visibilidad ST",
+    "P-26: GORE/CORFO/SERCOTEC",
+    "P-27: Gemini pago / Vertex",
+    "H-2: rotar secret Google si aplica"
   ],
   "decisiones_humanas_pendientes": [
-    "P-01..P-12, P-14 residual, P-16..P-27 (P-13 y P-15 sustantivo cerrados); H-2 rotación secret Google"
+    "P-01..P-12, P-14 residual, P-16..P-27; H-2; #94 #95"
   ],
   "invariantes": {
     "definicion_solo_lectura": true,
@@ -85,6 +66,6 @@
     "cero_dato_sintetico": true,
     "ids_vt_inmutables": true,
     "hogar_unico_adr": "docs/adr/",
-    "base_final_codigo": "la raíz del repositorio (desde 08-09-2026)"
+    "base_final_codigo": "apps/ + packages/"
   }
 }
