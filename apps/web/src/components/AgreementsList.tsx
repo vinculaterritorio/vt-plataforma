@@ -51,6 +51,7 @@ import { listProjects as listAllProjects } from '@/services/projects';
 import { agreementStatusLabel, agreementKindLabel } from '@/services/labels';
 import { EmptyState } from '@vt/ui';
 import { Badge } from './Badge';
+import { BloqueAlta, BLOQUE_ANCHO } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import detalleStyles from './AgreementsList.module.css';
@@ -99,6 +100,8 @@ export function AgreementsList() {
   const [resumen, setResumen] = useState('');
   const [firmadoEl, setFirmadoEl] = useState('');
   const [activando, setActivando] = useState<string | null>(null);
+  const [terminando, setTerminando] = useState<string | null>(null);
+  const [motivoTermino, setMotivoTermino] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
 
@@ -296,10 +299,8 @@ export function AgreementsList() {
                   <Button
                     variant="tertiary"
                     onClick={() => {
-                      const motivo = window.prompt(
-                        'Por qué se termina. Queda en el registro y explica por qué dejó de valer.',
-                      );
-                      if (motivo) void accion(() => terminateAgreement(c.id, motivo));
+                      setTerminando(c.id);
+                      setMotivoTermino('');
                     }}
                   >
                     Terminar
@@ -338,6 +339,48 @@ export function AgreementsList() {
                     }
                   >
                     Confirmar vigencia
+                  </Button>
+                </span>
+              )}
+
+              {/*
+                * El motivo del término se pedía por `window.prompt`. Ese cuadro
+                * es del sistema operativo: no lleva los tokens del producto, no
+                * se puede decir en él qué hace falta escribir, y aceptaba
+                * cualquier cosa —incluido un espacio— para algo que queda en el
+                * registro del convenio. Se pide aquí, con la misma forma que la
+                * puesta en vigencia que tiene justo encima.
+                */}
+              {terminando === c.id && (
+                <span className={propio.formulario}>
+                  <Input
+                    id={`termino-${c.id}`}
+                    label="Por qué se termina"
+                    size="compact"
+                    value={motivoTermino}
+                    onChange={(e) => setMotivoTermino(e.target.value)}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={motivoTermino.trim().length < 3}
+                    onClick={() =>
+                      accion(async () => {
+                        await terminateAgreement(c.id, motivoTermino.trim());
+                        setTerminando(null);
+                        setMotivoTermino('');
+                      })
+                    }
+                  >
+                    Terminar este convenio
+                  </Button>
+                  <Button
+                    variant="tertiary"
+                    onClick={() => {
+                      setTerminando(null);
+                      setMotivoTermino('');
+                    }}
+                  >
+                    Dejarlo vigente
                   </Button>
                 </span>
               )}
@@ -520,11 +563,26 @@ export function AgreementsList() {
                     )}
 
                     <div className={detalleStyles.alta}>
-                      <label className={detalleStyles.archivo} htmlFor={`adjuntar-${c.id}`}>
-                        Adjuntar documento
-                      </label>
+                      {/*
+                        * El selector de archivo del navegador, que hasta aquí se
+                        * veía tal cual: la caja gris con «Elegir archivo / Sin
+                        * archivos seleccionados» dibujada por el sistema
+                        * operativo, dentro de un panel que por lo demás usa los
+                        * tokens del producto. Es el único control que no se
+                        * puede sustituir —abrir el diálogo de archivos exige un
+                        * `<input type="file">` de verdad— así que se hace lo
+                        * único correcto: el input queda accesible pero fuera de
+                        * la vista, y quien manda es su `<label>`, que sí se
+                        * dibuja con los tokens.
+                        *
+                        * El input va ANTES del rótulo para que
+                        * `:focus-visible + label` pueda pintar el anillo de foco:
+                        * el foco sigue estando en el input, que es lo que abre el
+                        * diálogo con la barra espaciadora.
+                        */}
                       <input
                         id={`adjuntar-${c.id}`}
+                        className={detalleStyles.entradaArchivo}
                         type="file"
                         accept="application/pdf,text/plain,text/markdown,image/png,image/jpeg"
                         onChange={(e) => {
@@ -537,6 +595,9 @@ export function AgreementsList() {
                           void accionDetalle(c.id, () => attachDocument(c.id, archivo));
                         }}
                       />
+                      <label className={detalleStyles.archivo} htmlFor={`adjuntar-${c.id}`}>
+                        Adjuntar documento
+                      </label>
                       <p className={detalleStyles.vacio}>
                         Cada carga se conserva y no reemplaza a la anterior. La última
                         es la que rige.
@@ -551,18 +612,65 @@ export function AgreementsList() {
         </>
       )}
 
-      <div className={detalleStyles.nuevo}>
+      {/*
+        * El alta, que era una franja horizontal.
+        *
+        * `detalleStyles.nuevo` era una rejilla de `auto-fit` con el resumen
+        * marcado a ancho completo... por `className` sobre el `Textarea`. En
+        * `@vt/ui` ese `className` aterriza en el `<textarea>`, no en el `div`
+        * que es hijo de la rejilla, así que `grid-column: 1 / -1` no se aplicaba
+        * a nada: el resumen seguía compartiendo fila con dos campos de una línea
+        * y el botón se estiraba a su altura. `BloqueAlta` lo coloca por
+        * envoltorio, que es lo único que la rejilla mira.
+        */}
+      <BloqueAlta
+        titulo="Nuevo convenio"
+        descripcion="Se registra en borrador: hasta que no lo pongas en vigencia, sólo lo ve tu organización. La fecha de firma y el resumen se piden aquí porque después no hay edición."
+        onSubmit={(e) => {
+          e.preventDefault();
+          void accion(async () => {
+            // Lo que se dejó en blanco NO se manda: `signedOn: ''` llega a una
+            // columna `date` y revienta con un error de PostgreSQL.
+            await createAgreement({
+              title: titulo.trim(),
+              kind: tipo,
+              ...(resumen.trim() ? { summary: resumen.trim() } : {}),
+              ...(firmadoEl ? { signedOn: firmadoEl } : {}),
+            });
+            setTitulo('');
+            setResumen('');
+            setFirmadoEl('');
+          });
+        }}
+        nota={
+          !titulo.trim() && (
+            <p id="conv-registrar-motivo">
+              Escribe el nombre del convenio para poder registrarlo. Guardar no
+              publica: queda en borrador y sólo lo ve tu organización hasta que lo
+              pongas en vigencia.
+            </p>
+          )
+        }
+        acciones={
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!titulo.trim()}
+            aria-describedby={!titulo.trim() ? 'conv-registrar-motivo' : undefined}
+          >
+            Registrar convenio
+          </Button>
+        }
+      >
         <Input
           id="conv-titulo"
-          label="Nuevo convenio"
-          size="compact"
+          label="Nombre del convenio"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />
         <Select
           id="conv-tipo"
           label="Tipo"
-          size="compact"
           value={tipo}
           onChange={(e) => setTipo(e.target.value)}
           options={['marco', 'especifico', 'carta_intencion', 'memorandum'].map((k) => ({
@@ -577,70 +685,19 @@ export function AgreementsList() {
           id="conv-firma"
           label="Fecha de firma"
           type="date"
-          size="compact"
           value={firmadoEl}
           onChange={(e) => setFirmadoEl(e.target.value)}
         />
-        <Textarea
-          id="conv-resumen"
-          label="Resumen"
-          size="compact"
-          rows={2}
-          className={detalleStyles.nuevoAncho}
-          value={resumen}
-          onChange={(e) => setResumen(e.target.value)}
-        />
-        {/*
-          * PRIMARIO, Y CON EL MOTIVO ESCRITO — corregido el 14-09-2026.
-          *
-          * Esto era `variant="secondary"` con `disabled={!titulo}` y nada más. En
-          * pantalla: la acción principal de la pantalla, dibujada con el contorno
-          * gris del secundario, apagada desde la primera carga y sin una palabra
-          * que dijera por qué. El dueño lo describió mirando producción como «un
-          * botón gris muerto», que es exactamente lo que era.
-          *
-          * Dos defectos, no uno. El peso estaba mal —la sección 7 de la dirección
-          * 40 reserva el relleno para la acción principal y el borde para la
-          * alternativa, y aquí no hay ninguna acción más importante que ésta—. Y
-          * un control deshabilitado sin explicación incumple el propio criterio
-          * del mockup para los campos apagados: «dice por qué en el texto de
-          * ayuda». Quien no adivina qué falta, no rellena nada: se va.
-          *
-          * Se conserva el `disabled` —mandar la petición sin título sólo compra
-          * un 400— pero deja de ser mudo: el motivo va en texto, atado por
-          * `aria-describedby` para que también lo oiga quien usa lector de
-          * pantalla, y desaparece en cuanto deja de ser cierto.
-          */}
-        <Button
-          variant="primary"
-          disabled={!titulo}
-          aria-describedby={!titulo ? 'conv-registrar-motivo' : undefined}
-          onClick={() =>
-            accion(async () => {
-              // Lo que se dejó en blanco NO se manda: `signedOn: ''` llega a una
-              // columna `date` y revienta con un error de PostgreSQL.
-              await createAgreement({
-                title: titulo,
-                kind: tipo,
-                ...(resumen.trim() ? { summary: resumen.trim() } : {}),
-                ...(firmadoEl ? { signedOn: firmadoEl } : {}),
-              });
-              setTitulo('');
-              setResumen('');
-              setFirmadoEl('');
-            })
-          }
-        >
-          Registrar convenio
-        </Button>
-        {!titulo && (
-          <p id="conv-registrar-motivo" className={detalleStyles.motivo}>
-            Escribe el nombre del convenio para poder registrarlo. Guardar no
-            publica: queda en borrador y sólo lo ve tu organización hasta que lo
-            pongas en vigencia.
-          </p>
-        )}
-      </div>
+        <div className={BLOQUE_ANCHO}>
+          <Textarea
+            id="conv-resumen"
+            label="Resumen"
+            rows={3}
+            value={resumen}
+            onChange={(e) => setResumen(e.target.value)}
+          />
+        </div>
+      </BloqueAlta>
     </div>
   );
 }

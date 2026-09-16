@@ -53,7 +53,45 @@ const pkceInFlight = new Map<
 
 const PKCE_COOKIE = "vt_login";
 
-function parsePkceCookie(cookieHeader: string | undefined): { state: string; codeVerifier: string } | null {
+/**
+ * Una ruta de vuelta aceptable: propia, no un destino en otro dominio.
+ *
+ * Empieza por "/", no por "//" —que seria otro host—, no lleva barra invertida,
+ * y no tiene ningun caracter por debajo del espacio, que es donde viven los de
+ * control con los que se parte una cabecera.
+ *
+ * Estaba escrito en linea dentro de `login`. Se extrae porque ahora hay DOS
+ * sitios que reciben un `redirectTo` de fuera —la query y la cookie de
+ * contingencia— y una comprobacion de seguridad duplicada es una comprobacion
+ * que se va a desincronizar. Lo que vuelve en la cookie se valida otra vez: que
+ * lo hayamos escrito nosotros no lo convierte en confiable.
+ */
+function esRutaPropia(destino: string | undefined): destino is string {
+  return (
+    destino?.startsWith("/") === true &&
+    !destino.startsWith("//") &&
+    !destino.includes("\\") &&
+    [...destino].every((c) => (c.codePointAt(0) ?? 0) > 0x20)
+  );
+}
+
+/**
+ * Serializa el PKCE en flight para la cookie de contingencia.
+ *
+ * El destino va en base64url y no en claro: el separador es ".", y una ruta
+ * puede traer cualquier cosa. base64url no produce puntos ni signos de
+ * porcentaje, asi que no se pelea ni con el separador ni con la codificacion que
+ * Express aplica al valor de la cookie.
+ */
+export function serializePkceCookie(state: string, codeVerifier: string, redirectTo?: string): string {
+  const base = `${state}.${codeVerifier}`;
+  if (!redirectTo) return base;
+  return `${base}.${Buffer.from(redirectTo, "utf8").toString("base64url")}`;
+}
+
+export function parsePkceCookie(
+  cookieHeader: string | undefined,
+): { state: string; codeVerifier: string; redirectTo?: string } | null {
   if (!cookieHeader) return null;
   const part = cookieHeader
     .split(";")
@@ -61,8 +99,22 @@ function parsePkceCookie(cookieHeader: string | undefined): { state: string; cod
     .find((v) => v.startsWith(`${PKCE_COOKIE}=`));
   if (!part) return null;
   const raw = decodeURIComponent(part.slice(PKCE_COOKIE.length + 1));
-  const [state, codeVerifier] = raw.split(".", 2);
+  const [state, codeVerifier, destinoCodificado] = raw.split(".", 3);
   if (!state || !codeVerifier) return null;
+  if (!destinoCodificado) return { state, codeVerifier };
+
+  /*
+   * Se descodifica dentro de un try y se REVALIDA: esta cookie la escribimos
+   * nosotros, pero llega del navegador y alli ha podido cambiar. Si no sale una
+   * ruta propia se ignora el destino y se sigue con el ingreso — perder la ruta
+   * de vuelta es un incordio, rechazar el login entero es una regresion.
+   */
+  try {
+    const destino = Buffer.from(destinoCodificado, "base64url").toString("utf8");
+    if (esRutaPropia(destino)) return { state, codeVerifier, redirectTo: destino };
+  } catch {
+    /* cookie manipulada: se ignora el destino, no el ingreso */
+  }
   return { state, codeVerifier };
 }
 
@@ -114,21 +166,7 @@ export class AuthController {
         state,
         expiresAt: Date.now() + 10 * 60 * 1000,
       };
-      /*
-       * Mismo criterio, escrito sin caracteres de control dentro de una expresion
-       * regular: `no-control-regex` marcaba la clase original, y una regla que
-       * obliga a mirar dos veces una comprobacion de seguridad esta haciendo su
-       * trabajo. Se acepta solo una ruta propia: empieza por "/", no por "//"
-       * -que seria un destino en otro dominio-, no lleva barra invertida, y no
-       * tiene ningun caracter por debajo del espacio, que es donde viven los de
-       * control con los que se parte una cabecera.
-       */
-      const rutaPropia =
-        redirectTo?.startsWith("/") === true &&
-        !redirectTo.startsWith("//") &&
-        !redirectTo.includes("\\") &&
-        [...redirectTo].every((c) => (c.codePointAt(0) ?? 0) > 0x20);
-      if (rutaPropia) {
+      if (esRutaPropia(redirectTo)) {
         inFlight.redirectTo = redirectTo;
       }
       pkceInFlight.set(state, inFlight);
@@ -140,7 +178,24 @@ export class AuthController {
       if (oidcIsLocalMock() && loginHint) authParams.loginHint = loginHint;
       const authUrl = await this.oauthService.buildAuthorizeUrl(authParams);
 
-      res.cookie(PKCE_COOKIE, `${state}.${pkce.codeVerifier}`, {
+      /*
+       * El destino viaja TAMBIEN en la cookie, no solo en `pkceInFlight`.
+       *
+       * `pkceInFlight` es un Map en memoria del proceso. En local se pierde cada
+       * vez que la API se reinicia, y en desarrollo eso pasa con cada recarga en
+       * caliente — justo mientras la persona esta en la pantalla de Google, que
+       * es cuando mas tiempo pasa fuera. Al volver, el `state` se recuperaba de
+       * esta cookie (por eso el ingreso funcionaba) pero el destino no estaba en
+       * ella, asi que se caia al `/mi-trabajo` por defecto.
+       *
+       * Ese es el sintoma de «el sistema no respeta redirect_to»: no es que el
+       * parametro no llegue, es que se evapora con el proceso. Ahora sobrevive
+       * al reinicio porque vive donde vive el resto del intento.
+       *
+       * Sigue siendo HttpOnly y acotada a /api/v1/auth: no es un dato que el
+       * navegador deba leer ni mandar a ninguna otra ruta.
+       */
+      res.cookie(PKCE_COOKIE, serializePkceCookie(state, pkce.codeVerifier, inFlight.redirectTo), {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
@@ -198,6 +253,8 @@ export class AuthController {
             codeVerifier: cookiePkce.codeVerifier,
             expiresAt: Date.now() + 5 * 60 * 1000,
           };
+          // Sin esto, recuperarse del reinicio costaba la ruta de vuelta.
+          if (cookiePkce.redirectTo) pkceData.redirectTo = cookiePkce.redirectTo;
         }
       }
       if (!pkceData) {
@@ -333,6 +390,15 @@ export class AuthController {
       pkceInFlight.delete(state);
 
       res.cookie("vt_sid", vt_sid, {
+        /*
+         * Express ya pone "/" por defecto (`express/lib/response.js`: si
+         * `opts.path == null`, `opts.path = "/"`), asi que esto NO cambia la
+         * cabecera que sale hoy — comprobado emitiendola: `Path=/`. Se escribe
+         * porque `clearCookie` de mas abajo declara `path: "/"` y tiene que
+         * coincidir EXACTAMENTE para borrarla: con el par escrito en un solo
+         * sitio, cambiar uno sin el otro deja un cierre de sesion que no cierra.
+         */
+        path: "/",
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
@@ -410,7 +476,9 @@ export class AuthController {
       path: "/", httpOnly: true, sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
     });
-    return `${baseDeLaAplicacion()}/login?message=logged_out`;
+    // reason=cerrada (no expirada): el cierre fue voluntario. Sin redirect_to:
+    // volver a la ruta protegida de la que se acaba de salir sería un bucle.
+    return `${baseDeLaAplicacion()}/login?reason=cerrada`;
   }
 
   @Get("logout")

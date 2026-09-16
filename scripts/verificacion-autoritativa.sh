@@ -29,7 +29,8 @@
 # lo que se pudo probar antes de subirlo:
 #
 #   PSQL_BIN     cómo invocar psql. En CI: "psql -h localhost -p 5432".
-#                Con Docker:        "docker exec -i vt_ci_pg psql"
+#                Con Docker no hace falta ponerla: si no hay psql en el PATH
+#                se resuelve sola contra el contenedor `postgres` de compose.
 #   BASE         prefijo de las bases que se crean y se destruyen (por defecto vt_ci)
 #   PGPORT_APP   puerto por el que la aplicación alcanza la base (5432 en CI)
 #   SALTAR_APP   =1 comprueba sólo la base, para iterar deprisa
@@ -42,7 +43,61 @@ set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 
-PSQL_BIN="${PSQL_BIN:-psql -h localhost -p 5432}"
+# ───────────────────────────── Cómo se alcanza PostgreSQL en ESTA máquina (#155)
+#
+# El valor por defecto era `psql -h localhost -p 5432`, que asume un cliente de
+# PostgreSQL instalado en el host. En la máquina del dueño no lo hay —la base
+# vive solo dentro de Docker, que es como la deja `docker-setup.ps1` y como
+# CLAUDE.md dice que se trabaja—, así que la puerta moría con
+# `psql: command not found` repetido catorce veces: catorce rojos con pinta de
+# defecto del producto que en realidad eran un binario ausente. Y no se había
+# notado nunca porque hasta el 16-09-2026 `pnpm gate` ni siquiera arrancaba en
+# Windows (#146).
+#
+# Ahora se resuelve en este orden, y se dice cuál salió:
+#   1. PSQL_BIN del entorno, si alguien lo puso a mano. Manda siempre.
+#   2. El psql del PATH, que es el caso de CI.
+#   3. El del contenedor, vía `docker compose ps -q postgres`. Se pregunta a
+#      compose por el id en vez de escribir `vt_postgres` a pelo: el nombre
+#      depende del proyecto y ya hay un comentario en este archivo que nombra un
+#      `vt_ci_pg` que no existe.
+#   4. Ninguno: se para diciendo qué falta, en vez de fallar catorce veces.
+#
+# Todo el SQL se pasa por `-f -` justamente para que el caso 3 funcione: con
+# `docker exec` el archivo no existe dentro del contenedor.
+MODO_PSQL="entorno"
+if [ -z "${PSQL_BIN:-}" ]; then
+  if command -v psql >/dev/null 2>&1; then
+    PSQL_BIN="psql -h localhost -p 5432"
+    MODO_PSQL="psql del PATH"
+  else
+    CONTENEDOR_PG="$(docker compose ps -q postgres 2>/dev/null | head -1)"
+    if [ -n "${CONTENEDOR_PG:-}" ]; then
+      PSQL_BIN="docker exec -i ${CONTENEDOR_PG} psql"
+      MODO_PSQL="psql dentro del contenedor"
+      # La aplicación NO entra por el contenedor: entra desde el host, por el
+      # puerto publicado. Se le pregunta a compose en vez de suponer 5432, que
+      # es el de dentro; fuera, docker-compose.yml publica el 55432.
+      PUERTO_PUBLICADO="$(docker compose port postgres 5432 2>/dev/null | sed 's/.*://' | tr -d '[:space:]')"
+      if [ -n "${PUERTO_PUBLICADO:-}" ]; then
+        PGPORT_APP="${PGPORT_APP:-$PUERTO_PUBLICADO}"
+      fi
+    else
+      echo "✗ No hay forma de hablar con PostgreSQL."
+      echo
+      echo "  No existe un cliente \`psql\` en el PATH y tampoco está en marcha el"
+      echo "  contenedor de la base. Haz una de estas tres:"
+      echo
+      echo "    · docker compose up -d postgres        (lo normal aquí)"
+      echo "    · instala el cliente de PostgreSQL     (lo que hace CI)"
+      echo "    · PSQL_BIN='...' pnpm gate             (si sabes lo que haces)"
+      echo
+      echo "  Sin esto no se pueden crear las bases vt_ci_*, así que ni las"
+      echo "  migraciones ni las 14 suites SQL ni la suite de la API miden nada."
+      exit 2
+    fi
+  fi
+fi
 BASE="${BASE:-vt_ci}"
 SUPERUSUARIO="${SUPERUSUARIO:-postgres}"
 CLAVE_APP="${CLAVE_APP:-vt_password_dev}"
@@ -401,7 +456,7 @@ export AUTH_DEV_LOGIN="false"
 
 echo "════ Verificación autoritativa ════"
 echo "  bases  : $BASE · $BASE_MODULOS · $BASE_TENANTS"
-echo "  psql   : $PSQL_BIN"
+echo "  psql   : $PSQL_BIN  ($MODO_PSQL)"
 echo "  app→db : ${HOST_APP}:${PUERTO_APP}"
 echo
 

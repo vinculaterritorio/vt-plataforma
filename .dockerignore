@@ -8,3 +8,12 @@ dist
 **/.pnpm-store
 .git
 .gitignore
+
+# El .env vive SOLO en la raiz (CLAUDE.md, #122). Hasta el 16-09-2026,
+# apps/api/.env viajaba horneado dentro de la imagen —medido: /app/apps/api/.env,
+# 10375 bytes, root— fuera del alcance de check-secretos.mjs. Hoy sus AUTH0_* y
+# GEMINI_API_KEY estaban vacias y no filtro nada; cualquier valor que se le
+# pusiera manana, si.
+**/.env
+**/.env.*
+!**/.env.example

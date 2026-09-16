@@ -14,14 +14,36 @@ services:
       # `postgres` y sólo existe como salida de emergencia; `vt_migrator` lo crea
       # `00-vt-roles.sql` como rol normal. Ver ese archivo.
       POSTGRES_PASSWORD: vt_password_dev
-      POSTGRES_INITDB_ARGS: "--auth=trust"
+      # SIN `POSTGRES_INITDB_ARGS: "--auth=trust"` (#25), que es lo que habia.
+      #
+      # MEDIDO ANTES DE QUITARLO, porque la sospecha era peor que el hecho: se
+      # levanto un postgres:18 de control SIN esa opcion y su `pg_hba.conf` sale
+      # IDENTICO, linea por linea, al de `vt_postgres`:
+      #
+      #   local all all                    trust
+      #   host  all all 127.0.0.1/32       trust     <- loopback DE DENTRO
+      #   host  all all ::1/128            trust
+      #   host  all all all                scram-sha-256
+      #
+      # Esa ultima linea la anade el entrypoint de la imagen cuando hay
+      # POSTGRES_PASSWORD, y gana para todo lo que no sea el loopback interno.
+      # Comprobado tambien por el otro lado: conectar desde el host sin
+      # contrasena es RECHAZADO hoy, con --auth=trust puesto.
+      #
+      # Asi que la opcion no abria nada: era redundante y decia en voz alta algo
+      # que no era verdad. Se quita porque un ajuste que promete `trust` y no lo
+      # hace es peor que no tenerlo —el dia que cambien los valores por defecto
+      # de la imagen, pasaria a ser verdad sin que nadie lo decidiera—, no
+      # porque estuviera explotandose.
       PGDATA: /var/lib/postgresql/18/docker
     ports:
-      # Sólo el loopback, y no es un matiz (#25): sin el prefijo, Docker publica
-      # en 0.0.0.0 —todas las interfaces, la Wi-Fi incluida— y este initdb corre
-      # con `--auth=trust`: cualquiera en la misma red entraba como `postgres`
-      # sin contraseña. Con 127.0.0.1 la base sólo escucha a esta máquina; trust
-      # deja de ser una puerta y vuelve a ser una comodidad local.
+      # 127.0.0.1 y no 0.0.0.0, que es lo que hace Docker cuando no se le dice
+      # nada. Con `- "55432:5432"` la base escuchaba en TODAS las interfaces:
+      # cualquier maquina de la misma red podia intentar entrar. No era una base
+      # sin contrasena —pg_hba exige scram por TCP, medido— pero la contrasena es
+      # `vt_password_dev` y esta escrita en este mismo archivo, en el repositorio
+      # y en la guia de despliegue. Una credencial publicada en un puerto abierto
+      # no es una credencial. Ahora solo la alcanza esta maquina (#25).
       - "127.0.0.1:55432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
@@ -58,7 +80,11 @@ services:
       NODE_ENV: development
       PORT: 3001
       DATABASE_URL: postgresql://vt_app:vt_password_dev@postgres:5432/vt_dev
-      DATABASE_MIGRATION_URL: postgresql://vt_migrator:vt_password_dev@postgres:5432/vt_dev
+      # SIN DATABASE_MIGRATION_URL, a proposito (#25). El codigo de la API no la
+      # lee nunca: sus unicos usuarios son `pruebas/migrador-con-tenant.ts` y
+      # `test-setup.ts`, que corren en el host, no aqui. Tenerla en el entorno
+      # del proceso que atiende trafico ponia la credencial del rol que crea y
+      # altera tablas al alcance de cualquier fallo que vuelque `process.env`.
       DATABASE_RUNTIME_ROLE: vt_app_runtime
       PGSSLMODE: disable
       DATABASE_POOL_MAX: 10

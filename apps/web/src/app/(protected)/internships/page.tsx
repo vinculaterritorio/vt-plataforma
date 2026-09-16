@@ -12,6 +12,7 @@
 import { InternshipsList } from '@/components/InternshipsList';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
+import { PageHeader } from '@/components/PageHeader';
 import styles from '../capabilities/page.module.css';
 import { SinContexto } from '@/components/SinContexto';
 
@@ -42,15 +43,11 @@ export default function InternshipsPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Prácticas y tesis`}</p>
-        <h1 className={styles.title}>Prácticas y tesis</h1>
-        <p className={styles.subtitle}>
-          Las oportunidades que publica tu organización y las que publicaron las
-          demás. Publicar exige un plazo; después de esa fecha ya no se postula.
-          Seleccionar es de quien publicó, verla es también de quien acompaña.
-        </p>
-      </div>
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Prácticas y tesis"
+        bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo; después de esa fecha ya no se postula. Seleccionar es de quien publicó, verla es también de quien acompaña."
+      />
       <InternshipsList organizationId={org.organizationId} />
     </div>
   );

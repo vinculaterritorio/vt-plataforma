@@ -17,11 +17,41 @@ export interface PlatformOrganization {
   kind: string;
 }
 
+/** Una membresia vigente, con la organizacion y su TIPO ya resueltos. */
+export interface PlatformPersonMembership {
+  membershipId: string;
+  organizationId: string;
+  organizationName: string;
+  /** 'universidad' | 'empresa' | 'estado' | 'operador' — el tipo, no la organizacion. */
+  organizationKind: string;
+  role: string;
+}
+
 export interface PlatformPerson {
   personId: string;
   vtIdentityId: string;
   fullName: string;
   deactivated: boolean;
+  /**
+   * El correo con el que entra. Viene de `authentication_identity.email`, que
+   * es donde lo deja el intercambio OIDC; `null` si el proveedor no lo dio.
+   * Sirve para distinguir dos personas con el mismo nombre, y para nada mas:
+   * la autoridad es `vtIdentityId`.
+   */
+  email: string | null;
+  /** Vacio = sin organizacion. Es un estado valido, no un error. */
+  memberships: PlatformPersonMembership[];
+}
+
+export interface ResultadoAsignacion {
+  membershipId: string;
+  /** 'creada' | 'reactivada' | 'ya_existia' — el servidor decide cual fue. */
+  resultado: string;
+  personId: string;
+  organizationId: string;
+  organizationName: string | null;
+  organizationKind: string | null;
+  role: string;
 }
 
 export function getPlatformStatus(): Promise<PlatformStatus> {
@@ -62,6 +92,24 @@ export function deactivatePerson(personId: string): Promise<PlatformPerson> {
 export function reactivatePerson(personId: string): Promise<PlatformPerson> {
   return apiClient.post<PlatformPerson>(
     `/admin/persons/${personId}/actions/reactivate`,
+  );
+}
+
+/**
+ * Da a una persona una membresia en una organizacion existente.
+ *
+ * El `personId` va en la ruta y la identidad la resuelve el servidor: el
+ * navegador no manda a quien se toca (ADR-026). El rol viaja porque el modelo
+ * lo exige y lo elige quien administra; no hay rol por defecto.
+ */
+export function assignPersonToOrganization(
+  personId: string,
+  organizationId: string,
+  role: string,
+): Promise<ResultadoAsignacion> {
+  return apiClient.post<ResultadoAsignacion>(
+    `/admin/persons/${personId}/actions/assign-organization`,
+    { organizationId, role },
   );
 }
 

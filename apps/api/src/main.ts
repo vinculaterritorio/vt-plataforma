@@ -49,10 +49,22 @@ import { resolve } from 'path';
  * `../../..` es la raíz del repositorio y lo es siempre. `oidc-mock.server.ts:85`
  * ya lo hacía así.
  *
- * LO QUE CUESTA SI ESTUVO MAL: hoy, nada — no hay `.env` en la raíz, sólo
- * `.env.example`, así que `existsSync` era falso antes y sigue siéndolo. Lo que
- * cambia es el día que alguien cree ese archivo: a partir de entonces se leerá
- * de verdad, que es lo que estos comentarios llevan diciendo desde el principio.
+ * ACTUALIZADO EL 16-09-2026 (#122). Este párrafo decía «hoy, nada — no hay
+ * `.env` en la raíz, sólo `.env.example`, así que `existsSync` era falso antes y
+ * sigue siéndolo». Dejó de ser cierto con #72: la raíz tiene `.env` desde
+ * entonces, y esta rama de precedencia lleva viva desde ese día sin que el
+ * comentario se enterara.
+ *
+ * Lo que este bloque hace hoy es rellenar lo ausente **y lo presente-pero-vacío**
+ * después de que `src/env.ts` haya cargado ya ese mismo fichero. `env.ts` usa
+ * `process.loadEnvFile`, que no pisa nada; este bucle sí rellena los vacíos. Son
+ * complementarios, no redundantes: quitar uno cambia el comportamiento.
+ *
+ * `env.ts` ya no resuelve la raíz con `../../..` sino subiendo hasta
+ * `pnpm-workspace.yaml`, porque `../../..` se queda un nivel corto desde `dist/`.
+ * Aquí se mantiene el camino relativo porque este fichero sólo se evalúa en
+ * `src/` y en `dist/apps/api/src/`, donde sí coincide — pero si esto se mueve,
+ * cópiale la resolución a `env.ts` en vez de contar niveles.
  */
 const envPath = resolve(__dirname, '../../..', '.env');
 if (existsSync(envPath)) {

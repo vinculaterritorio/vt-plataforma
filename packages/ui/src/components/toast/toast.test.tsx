@@ -275,4 +275,29 @@ describe("Toast", () => {
     render(<Toast ref={ref} id="test-1" title="Test" onDismiss={onDismiss} />);
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
   });
+
+  describe("iconografia — Lucide, no glifos de la fuente del sistema", () => {
+    it("el icono de variante es un SVG y no un caracter de texto", () => {
+      const onDismiss = vi.fn();
+      const { container } = render(
+        <Toast id="t" variant="success" title="Listo" onDismiss={onDismiss} />,
+      );
+      expect(container.querySelector("svg.icon")).toBeInTheDocument();
+      expect(container.textContent).not.toMatch(/[✓⚠✕ℹ]/);
+    });
+
+    it("ya no existe la hoja del boton propio", () => {
+      expect(css).not.toContain(".action-button");
+      expect(css).not.toContain(".close-button");
+    });
+
+    it("el boton de cerrar conserva su nombre accesible", async () => {
+      const onDismiss = vi.fn();
+      render(<Toast id="t" title="T" duration={0} onDismiss={onDismiss} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Cerrar notificación" }),
+      );
+      expect(onDismiss).toHaveBeenCalledWith("t");
+    });
+  });
 });

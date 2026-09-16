@@ -7,7 +7,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge } from '@vt/ui';
+import { Badge, Button } from '@vt/ui';
 import type { AdminMembership } from '@/services/memberships';
 import styles from './MembershipsTable.module.css';
 
@@ -130,33 +130,42 @@ export function MembershipsTable({
                 {formatDate(m.validFrom)}
               </td>
               <td data-label="Acciones" className={styles.actions}>
+                {/*
+                  * Las dos acciones eran el MISMO `.actionBtn`, y esa copia
+                  * local tenía un defecto que el sistema no tiene: al pasar el
+                  * ratón se ponía roja de peligro en los dos casos. Revocar lo
+                  * es; reactivar a alguien no destruye nada. Aquí cada una toma
+                  * su variante y el color vuelve a significar algo.
+                  */}
                 {m.status === 'active' && (
-                  <button
-                    className={styles.actionBtn}
+                  <Button
+                    variant="danger"
+                    size="compact"
                     onClick={() => {
                       setRevoking(m.membershipId);
                       onRevoke(m.membershipId, m.fullName);
                       setRevoking(null);
                     }}
-                    disabled={revoking === m.membershipId}
+                    loading={revoking === m.membershipId}
                     aria-label={`Revocar membresía de ${m.fullName}`}
                   >
                     {revoking === m.membershipId ? 'Revocando…' : 'Revocar'}
-                  </button>
+                  </Button>
                 )}
                 {m.status === 'revoked' && (
-                  <button
-                    className={styles.actionBtn}
+                  <Button
+                    variant="secondary"
+                    size="compact"
                     onClick={() => {
                       setReactivating(m.membershipId);
                       onReactivate(m.membershipId, m.fullName);
                       setReactivating(null);
                     }}
-                    disabled={reactivating === m.membershipId}
+                    loading={reactivating === m.membershipId}
                     aria-label={`Reactivar membresía de ${m.fullName}`}
                   >
                     {reactivating === m.membershipId ? 'Reactivando…' : 'Reactivar'}
-                  </button>
+                  </Button>
                 )}
                 {m.status === 'suspended' && (
                   <span className={styles.noAction}>—</span>

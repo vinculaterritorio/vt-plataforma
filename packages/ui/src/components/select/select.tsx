@@ -87,7 +87,15 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
             {label}
           </label>
         )}
-        <div className={wrapperClasses}>
+        {/* `data-vt-density` re-declara `--vt-density-control` en este
+            envoltorio, que es el mismo mecanismo que usa `Button`. Antes la
+            densidad de este control la fijaba una clase con el alto escrito a
+            mano, y por eso un campo compacto y un boton comodo podian acabar en
+            la misma fila midiendo distinto. */}
+        <div
+          className={wrapperClasses}
+          data-vt-density={size === "compact" ? "compact" : undefined}
+        >
           <select
             ref={ref}
             className={[baseClass, variantClass, stateClasses, className]

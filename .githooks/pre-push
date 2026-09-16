@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#
+# Gancho de pre-push — OPCIONAL, y no se instala solo.
+#
+#   pnpm hooks:instalar     lo activa (git config core.hooksPath .githooks)
+#   git config --unset core.hooksPath    lo desactiva
+#
+# Corre la verificación RÁPIDA, no la puerta entera. Es deliberado: la puerta
+# completa pide Docker y varios minutos, y un gancho que tarda cinco minutos se
+# salta con `--no-verify` a la segunda semana. Este tarda lo que tarda el lint
+# más los tipos más las pruebas que no piden base, con caché de turbo por medio.
+#
+# Lo que NO comprueba —tests de la API, builds, suites SQL, navegador— sigue
+# siendo cosa de `pnpm verify` y `pnpm gate` antes de dar algo por terminado.
+# El gancho es una red, no la puerta.
+#
+# Para saltárselo una vez, con motivo:  git push --no-verify
+set -uo pipefail
+
+REPO="$(git rev-parse --show-toplevel)"
+cd "$REPO"
+
+echo "▸ pre-push: verificación rápida (pnpm verify:quick)"
+if ! ./scripts/verify.sh --rapido; then
+  echo
+  echo "✗ El push se detiene aquí: la verificación rápida no pasa."
+  echo "  Arréglalo, o empuja con «git push --no-verify» si sabes lo que haces."
+  exit 1
+fi
+
+echo "✓ pre-push: en verde. Recuerda que la puerta entera es «pnpm verify»."
+exit 0

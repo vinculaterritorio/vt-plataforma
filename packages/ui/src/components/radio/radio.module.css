@@ -51,7 +51,7 @@
 
 /* States: hover */
 .radio:not(:disabled):hover ~ .radio_dot {
-  border-color: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-border-strong);
   background: var(--vt-sem-int-subtle-hover);
 }
 

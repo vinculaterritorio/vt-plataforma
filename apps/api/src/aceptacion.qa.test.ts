@@ -127,7 +127,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       method: "POST", headers: cookieHeader(sid), redirect: "manual",
     });
     expect(response.status).toBe(200);
-    expect((await response.json()).logoutUrl).toContain("/login");
+    expect((await response.json()).logoutUrl).toMatch(/\/login\?reason=cerrada/);
     expect(response.headers.get("set-cookie")).toMatch(/vt_sid=;/);
     expect(response.headers.get("set-cookie")).toMatch(/Expires=Thu, 01 Jan 1970/i);
     const after = await fetch(baseUrl + "/api/v1/session", { headers: cookieHeader(sid) });

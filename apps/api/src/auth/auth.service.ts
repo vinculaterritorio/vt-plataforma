@@ -7,6 +7,21 @@
  *
  * La clase no toca HTTP ni cookies; eso es del controlador. Aquí sólo está la
  * secuencia, que es lo que hay que poder probar.
+ *
+ * NO TIENE CONSUMIDOR EN PRODUCCIÓN, y es a propósito (#145). El controlador que
+ * la usaba —`auth/auth.controller.ts`— se retiró el 16-09-2026: nunca estuvo en
+ * el array `controllers` de ningún módulo, así que ninguna ruta lo alcanzaba,
+ * pero seguía siendo una clase `@Controller` a un `import` de distancia de
+ * revivir. Las rutas vivas de `/api/v1/auth` son las de `modules/auth`, sobre
+ * `OAuthService` y `SessionService` de `@vt/auth`.
+ *
+ * Se queda porque sus pruebas son la única cobertura viva de dos invariantes que
+ * no se prueban en otro sitio: que `auth_event` no lleva PII (`data/privacidad.md`
+ * §2) y que ningún mensaje de fallo nombra al proveedor. Lo que sí se fue con el
+ * controlador es `cerrarSesion()`, que construía la URL `/v2/logout` de Auth0: el
+ * cierre de sesión vive hoy en `modules/auth` y termina en `?reason=cerrada`
+ * (#143). Tener aquí una segunda versión, verde en la suite, era una prueba
+ * defendiendo el comportamiento que #143 vino a quitar.
  */
 import { Injectable } from "@nestjs/common";
 import type { OidcConfig } from "./oidc.config";
@@ -220,25 +235,6 @@ export class AuthService {
     });
 
     return { ok: true, sesion, redirectTo: destino };
-  }
-
-  /** Paso 3: revoca la sesión local y devuelve la URL de cierre del proveedor. */
-  async cerrarSesion(sid: string | null): Promise<string> {
-    const { config } = this.deps;
-    if (sid) {
-      const sesion = await this.deps.sesiones.obtener(sid);
-      await this.deps.sesiones.revocar(sid, "logout");
-      registrarAuthEvent({
-        eventType: "SessionRevoked",
-        vtIdentityId: sesion?.identityId ?? null,
-        outcomeCode: "logout",
-      });
-    }
-    const parametros = new URLSearchParams({
-      client_id: config.clientId,
-      returnTo: config.postLogoutUrl,
-    });
-    return `https://${config.domain}/v2/logout?${parametros.toString()}`;
   }
 
   private fallo(

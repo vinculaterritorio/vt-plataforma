@@ -22,7 +22,8 @@
 import { useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Checkbox, Input, Select } from '@vt/ui';
+import { Button, Checkbox, EmptyState, Input, Select } from '@vt/ui';
+import { Wrench } from 'lucide-react';
 import {
   searchCapabilities,
   listTaxonomy,
@@ -39,6 +40,7 @@ import {
   capabilityVisibilityLabel,
 } from '@/services/labels';
 import { Badge } from './Badge';
+import { ListFilters, CAMPO_EN_BANDA } from './ListFilters';
 import styles from './NeedsList.module.css';
 
 /** Cómo se nombra el sujeto de una capacidad, con el recorte de RF-006 dentro. */
@@ -151,22 +153,24 @@ export function CapabilitiesSearch() {
       </div>
     );
   } else if (rows.length === 0) {
+    /*
+     * El `EmptyState` del sistema, y SIN botón: «Registrar una capacidad» ya
+     * está en la cabecera de la pantalla. Repetirlo aquí deja dos acciones
+     * primarias para lo mismo, que es el defecto que el dueño señaló en
+     * Proyectos.
+     */
     cuerpo = filtrando ? (
-      <div className={styles.empty}>
-        <p>Ninguna capacidad coincide con esa búsqueda</p>
-        <p className={styles.emptyHint}>
-          Sólo se ven las de tu organización y las que otras han compartido con el
-          ecosistema.
-        </p>
-      </div>
+      <EmptyState
+        icon={<Wrench aria-hidden="true" focusable="false" />}
+        title="Ninguna capacidad coincide con esa búsqueda"
+        description="Sólo se ven las de tu organización y las que otras han compartido con el ecosistema. Prueba a quitar algún filtro."
+      />
     ) : (
-      <div className={styles.empty}>
-        <p>Todavía no hay capacidades registradas</p>
-        <p className={styles.emptyHint}>
-          Registra lo que tu institución sabe hacer. Nace visible sólo para ti;
-          compartirla con el ecosistema es un paso aparte.
-        </p>
-      </div>
+      <EmptyState
+        icon={<Wrench aria-hidden="true" focusable="false" />}
+        title="Todavía no hay capacidades registradas"
+        description="Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte."
+      />
     );
   } else {
     cuerpo = (
@@ -261,7 +265,7 @@ export function CapabilitiesSearch() {
 
   return (
     <div className={styles.list}>
-      <div className={styles.filters}>
+      <ListFilters etiqueta="Filtros de capacidades">
         <Input
           id="cap-q"
           label="Buscar"
@@ -311,13 +315,18 @@ export function CapabilitiesSearch() {
             ]}
           />
         )}
-        <Checkbox
-          id="cap-solo-mias"
-          label="Sólo las de mi organización"
-          checked={onlyMine}
-          onChange={(e) => setOnlyMine(e.target.checked)}
-        />
-      </div>
+        {/* El checkbox no lleva etiqueta encima, así que su borde inferior no
+            cae donde el de los campos: se sienta en la banda del control para
+            quedar en la misma línea que los desplegables. */}
+        <div className={CAMPO_EN_BANDA}>
+          <Checkbox
+            id="cap-solo-mias"
+            label="Sólo las de mi organización"
+            checked={onlyMine}
+            onChange={(e) => setOnlyMine(e.target.checked)}
+          />
+        </div>
+      </ListFilters>
       {errorAccion && (
         <div className={styles.error} role="alert">
           {errorAccion}

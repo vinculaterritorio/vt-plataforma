@@ -7,10 +7,15 @@
  * las cabeceras que salen; si esto volviera a `origin: true`, dos de sus casos
  * se ponen rojos.
  *
- * La lista de orígenes es UNA entrada y sale de `APP_BASE_URL`, que ya es
- * configuración obligatoria (oidc.config la exige): no hay una segunda lista
- * que mantener. El producto, además, casi no usa CORS: el front llama al API
- * por el rewrite del mismo origen, así que esto protege sin estorbar.
+ * La lista sale de `APP_BASE_URL` (obligatoria, oidc.config la exige), de
+ * `CORS_ALLOWED_ORIGINS` (lista por comas, para orígenes extra) y —FUERA de
+ * producción— del localhost del front en desarrollo. Sin ninguna queda VACÍA y
+ * falla cerrado. El localhost de dev no es un capricho: sin él, un `fetch`
+ * directo al API desde `http://localhost:3000` (o `127.0.0.1`) durante el
+ * ingreso se quedaba sin `access-control-allow-origin` — parte del bucle de
+ * ingreso en local que main arregló. En producción no se añade nada de esto.
+ * El producto, además, casi no usa CORS: el front llama al API por el rewrite
+ * del mismo origen, así que esto protege sin estorbar.
  *
  * `origin` es la forma de lista y no un callback: con una lista, el paquete
  * `cors` compara, emite `Vary: Origin` y calla ante desconocidos. Un origen
@@ -24,15 +29,23 @@ import type { CorsOptions } from "@nestjs/common/interfaces/external/cors-option
 const sinBarraFinal = (u: string) => u.replace(/\/+$/, "");
 
 export function opcionesCors(appBaseUrl: string | undefined): CorsOptions {
-  const base = sinBarraFinal((appBaseUrl ?? "").trim());
+  // Sin ninguna entrada la lista queda VACÍA y ningún origen recibe permiso:
+  // fallar cerrado a propósito. El arranque real ya exige APP_BASE_URL por otra
+  // vía (oidc.config), así que aquí no se inventa un default que en producción
+  // sería una puerta.
+  const permitidos = new Set<string>();
+  const sumar = (raw: string | undefined) => {
+    const u = sinBarraFinal((raw ?? "").trim());
+    if (u) permitidos.add(u);
+  };
+  sumar(appBaseUrl);
+  for (const pieza of (process.env.CORS_ALLOWED_ORIGINS ?? "").split(",")) sumar(pieza);
+  if (process.env.NODE_ENV !== "production") {
+    sumar("http://localhost:3000");
+    sumar("http://127.0.0.1:3000");
+  }
   return {
-    /*
-     * Sin APP_BASE_URL la lista queda VACÍA y ningún origen recibe permiso.
-     * Fallar cerrado a propósito: el arranque real ya exige la variable por
-     * otra vía (oidc.config), así que aquí no se inventa un valor por defecto
-     * que en producción sería una puerta.
-     */
-    origin: base ? [base] : [],
+    origin: [...permitidos],
     credentials: true,
     methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],

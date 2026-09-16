@@ -1,8 +1,18 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { describe, it, expect, vi } from 'vitest';
 import { Select } from './select';
+
+/* La hoja se lee para poder afirmar sobre sus declaraciones: hay decisiones
+   —el alto por token, el punto de ruptura— que no se ven en el DOM de jsdom,
+   porque jsdom no aplica CSS Modules. */
+const css = readFileSync(
+  resolve(import.meta.dirname, "select.module.css"),
+  "utf8",
+);
 
 expect.extend(toHaveNoViolations);
 
@@ -305,5 +315,46 @@ describe("Select — chevron real y ayuda que se anuncia", () => {
   it("sin ayuda ni error no inventa un aria-describedby colgando", () => {
     render(<Select id="s4" options={opciones} label="Tipo" />);
     expect(screen.getByLabelText("Tipo")).not.toHaveAttribute("aria-describedby");
+  });
+
+  describe("densidad — un solo mecanismo, el mismo que Button", () => {
+    /*
+     * Se afirma sobre las DECLARACIONES, no sobre el archivo entero: la
+     * cabecera de la hoja explica el defecto citando `min-height:40px` y
+     * `@media (max-width:768px)`, y una asercion que lea el texto plano se
+     * dispara con la explicacion del arreglo en vez de con el arreglo. Me paso
+     * al escribir estas pruebas.
+     */
+    const reglas = css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+    it("el alto sale del token, no de un numero escrito a mano", () => {
+      // Esto decia `min-height:40px` y `min-height:32px`. Button siempre uso
+      // `var(--vt-density-control)`. Dos mecanismos rivales para la misma
+      // decision: al conmutar a compact los botones encogian y los campos no.
+      expect(reglas).toMatch(/min-height:\s*var\(--vt-density-control\)/);
+      expect(reglas).not.toMatch(/min-height:\s*40px/);
+      expect(reglas).not.toMatch(/min-height:\s*32px/);
+    });
+
+    it("size=compact re-declara el token en el envoltorio, como Button", () => {
+      const { container } = render(<Select size="compact" options={[{ value: "a", label: "A" }]} />);
+      const env = container.querySelector("[data-vt-density]");
+      expect(env).not.toBeNull();
+      expect(env?.getAttribute("data-vt-density")).toBe("compact");
+    });
+
+    it("sin size, el control hereda la densidad del documento", () => {
+      // Es lo que permite que una fila de filtros mida lo mismo de punta a
+      // punta: nadie fija su alto, lo fija el documento.
+      const { container } = render(<Select options={[{ value: "a", label: "A" }]} />);
+      const env = container.querySelector("[data-vt-density]");
+      expect(env).toBeNull();
+    });
+
+    it("el objetivo tactil movil lo pone el token, no una regla a mano", () => {
+      // El bloque movil cortaba en 768px y el token corta en 767px: a 768
+      // exactos se aplicaban los dos. Uno de los puntos de ruptura rivales.
+      expect(reglas).not.toMatch(/max-width:\s*768px/);
+    });
   });
 });

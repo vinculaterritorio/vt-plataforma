@@ -109,4 +109,24 @@ describe("CORS: sólo el origen de la aplicación", () => {
     const r = await pide({ Origin: ORIGEN_PROPIO });
     expect((r.headers.get("access-control-expose-headers") ?? "")).toContain("X-Total-Count");
   });
+
+  it("en desarrollo suma el localhost del front; en producción no (arreglo del bucle de ingreso)", () => {
+    // Por los dos lados: fuera de producción el front local entra; en producción
+    // NO se añade nada. Es lo que main sumó para cerrar el bucle de ingreso, y
+    // sin este control volvería a caer en silencio.
+    const prev = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = "development";
+      const dev = opcionesCors("https://vinculaterritorio.cl").origin as string[];
+      expect(dev).toContain("http://localhost:3000");
+      expect(dev).toContain("http://127.0.0.1:3000");
+
+      process.env.NODE_ENV = "production";
+      const prod = opcionesCors("https://vinculaterritorio.cl").origin as string[];
+      expect(prod).not.toContain("http://localhost:3000");
+      expect(prod).toContain("https://vinculaterritorio.cl");
+    } finally {
+      process.env.NODE_ENV = prev;
+    }
+  });
 });

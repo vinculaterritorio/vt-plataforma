@@ -34,8 +34,8 @@ async function abrirPracticas(page: Page) {
 
 /** Crea una oportunidad y devuelve su fila en la lista. */
 async function crearOportunidad(page: Page, titulo: string) {
-  await page.getByRole("textbox", { name: "Nueva oportunidad" }).fill(titulo);
-  await page.getByRole("button", { name: "Crear" }).click();
+  await page.getByRole("textbox", { name: "Nombre de la oportunidad" }).fill(titulo);
+  await page.getByRole("button", { name: "Guardar oportunidad" }).click();
   const fila = page.getByRole("listitem").filter({ hasText: titulo });
   await expect(fila, "la oportunidad no apareció en la lista").toBeVisible();
   return fila;

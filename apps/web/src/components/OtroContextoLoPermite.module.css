@@ -1,11 +1,34 @@
-/* Mismo tono que `ListaCortada`: informa, no alarma. No es un error. */
+/*
+ * Mismo tono que `ListaCortada`: informa, no alarma. No es un error.
+ *
+ * ───────────────────────────────────── POR QUE SE REESCRIBIO ENTERA
+ *
+ * Cada `var()` de este archivo apuntaba a un espacio de nombres que NO EXISTE
+ * en `tokens.css`: `--space-4`, `--color-border`, `--color-surface-subtle`,
+ * `--color-text`, `--radius-sm`, `--color-danger`. Ninguno resuelve, asi que
+ * las trece declaraciones caian sistematicamente a su valor de reserva — y esos
+ * valores eran siete literales de MODO CLARO escritos a mano (`#fff`,
+ * `#f7f8fa`, `#101828`…).
+ *
+ * El efecto no se veia en tema claro, que es donde se escribio: en tema OSCURO
+ * este aviso era una caja blanca con texto casi negro sobre el lienzo oscuro del
+ * producto. No es que desentonara: es que era la unica pieza de la pantalla que
+ * no habia cambiado de tema.
+ *
+ * Y no lo cazaba nada. `check:contrast` mide `tokens.css`, no las hojas de los
+ * componentes; un `var()` que no resuelve es CSS perfectamente valido. Por eso
+ * la regla de CLAUDE.md —cero literales de color fuera de tokens— no es
+ * cosmetica: es lo unico que separa esto de pasar desapercibido.
+ */
+
 .aviso {
-  margin: var(--space-4, 1rem) 0 0;
-  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
-  border-left: 3px solid var(--color-border, #d0d5dd);
-  background: var(--color-surface-subtle, #f7f8fa);
-  color: var(--color-text-secondary, #475467);
-  font-size: 0.9375rem;
+  margin: var(--vt-space-lg) 0 0;
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  border-left: var(--vt-border-thick) solid var(--vt-sem-border-default);
+  background: var(--vt-sem-bg-sunken);
+  color: var(--vt-sem-text-secondary);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-ui);
   line-height: 1.5;
 }
 
@@ -14,34 +37,21 @@
 }
 
 .lista {
-  margin: var(--space-2, 0.5rem) 0 0;
+  margin: var(--vt-space-sm) 0 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--vt-space-sm);
 }
 
-.ir {
-  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-  border: 1px solid var(--color-border, #d0d5dd);
-  border-radius: var(--radius-sm, 4px);
-  background: var(--color-surface, #fff);
-  color: var(--color-text, #101828);
-  font: inherit;
-  cursor: pointer;
-}
-
-.ir:hover:not(:disabled) {
-  background: var(--color-surface-hover, #f2f4f7);
-}
-
-.ir:disabled {
-  cursor: progress;
-  opacity: 0.6;
-}
+/*
+ * `.ir` era un boton entero escrito aqui —relleno, borde, radio, `:hover`,
+ * `:disabled`— y sin `:focus-visible`, o sea que el anillo lo ponia el
+ * navegador. Ahora es el `Button` del sistema y esta hoja no opina sobre el.
+ */
 
 .fallo {
-  margin: var(--space-2, 0.5rem) 0 0;
-  color: var(--color-danger, #b42318);
+  margin: var(--vt-space-sm) 0 0;
+  color: var(--vt-sem-fb-danger-text);
 }

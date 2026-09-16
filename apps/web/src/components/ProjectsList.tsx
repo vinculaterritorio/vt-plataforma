@@ -20,7 +20,7 @@ import { Input, Select } from '@vt/ui';
 import { listProjects, type Project } from '@/services/projects';
 import { PROJECT_STATUSES, projectStatusLabel } from '@/services/labels';
 import { EmptyState } from '@vt/ui';
-import { EnlaceAccion } from './EnlaceAccion';
+import { ListFilters } from './ListFilters';
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
 
@@ -70,7 +70,7 @@ export function ProjectsList() {
   const filtrando = status !== '' || q !== '';
 
   const filtros = (
-    <div className={styles.filters}>
+    <ListFilters etiqueta="Filtros de proyectos">
       <Select
         id="filtro-estado"
         label="Estado"
@@ -92,7 +92,7 @@ export function ProjectsList() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-    </div>
+    </ListFilters>
   );
 
   let cuerpo: React.ReactNode;
@@ -121,14 +121,20 @@ export function ProjectsList() {
         description="Prueba con «Todos» en Estado, o borra el texto de búsqueda."
       />
     ) : (
+      /*
+       * SIN BOTÓN, y ésa es la corrección del 15-09-2026.
+       *
+       * «Crear un proyecto» ya vive en la cabecera de la pantalla
+       * (`projects/page.tsx`). Con el listado vacío salían los DOS, uno encima
+       * del otro, para la misma acción y con el mismo rótulo: quien mira no
+       * puede saber si hacen lo mismo, y el ojo tiene que decidir dos veces lo
+       * que ya estaba decidido. El vacío dice dónde está la acción; no la
+       * duplica.
+       */
       <EmptyState
         title="No hay proyectos en esta organización"
-        description="Un proyecto nace de un desafío o se crea directamente. Empieza en revisión y avanza por el flujo hasta el cierre."
-      >
-        <EnlaceAccion href="/projects/new" variante="secundario">
-          Crear un proyecto
-        </EnlaceAccion>
-      </EmptyState>
+        description="Un proyecto nace de un desafío o se crea directamente con «Crear un proyecto», arriba. Empieza en revisión y avanza por el flujo hasta el cierre."
+      />
     );
   } else {
     cuerpo = (

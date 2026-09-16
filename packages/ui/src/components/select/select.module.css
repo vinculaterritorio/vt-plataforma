@@ -56,8 +56,31 @@
 }
 
 /* Densidad: comfortable (40px) */
-.wrapper.size-comfortable {
-  min-height: 40px;
+/*
+ * ─────────────────────────────────── DENSIDAD: UN SOLO MECANISMO
+ *
+ * Esto decia `min-height:40px` y `min-height:32px` con los numeros escritos a
+ * mano. `Button`, en cambio, siempre uso `var(--vt-density-control)`. Dos
+ * mecanismos rivales para la misma decision, y el resultado se veia:
+ *
+ *   · Al conmutar el producto a COMPACT, los botones encogian a 32px y los
+ *     campos se quedaban clavados en 40px. La barra de filtros quedaba dentada.
+ *   · En los 51 sitios que escribian `size="compact"` a fuego pasaba lo
+ *     contrario: el campo media 32px junto a un boton de 40px en la MISMA linea
+ *     —medido en `/memberships` (L-124)—, y ademas ese campo ignoraba para
+ *     siempre la densidad que la persona hubiera elegido.
+ *
+ * Ahora el alto sale del token y `size="compact"` re-declara el token en el
+ * propio envoltorio con `data-vt-density`, exactamente como hace `Button`. Un
+ * mecanismo, una fuente, y los controles de una fila vuelven a medir lo mismo.
+ *
+ * El recorte movil tambien sale gratis: `tokens.css` ya redefine
+ * `--vt-density-control` a 44px bajo 767px para las DOS densidades, asi que el
+ * objetivo tactil deja de mantenerse a mano en cada hoja.
+ */
+.wrapper.size-comfortable,
+.wrapper.size-compact {
+  min-height: var(--vt-density-control);
 }
 
 .wrapper.size-comfortable .select {
@@ -67,9 +90,6 @@
 }
 
 /* Densidad: compact (32px) */
-.wrapper.size-compact {
-  min-height: 32px;
-}
 
 .wrapper.size-compact .select {
   padding: 0 var(--vt-space-sm);
@@ -85,7 +105,7 @@
 }
 
 .wrapper:not(.readonly) .variant-primary:hover:not(:disabled) {
-  border-color: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-border-strong);
 }
 
 .wrapper:not(.readonly) .variant-primary:focus {
@@ -119,7 +139,7 @@
 
 .wrapper:not(.readonly) .variant-secondary:hover:not(:disabled) {
   background: var(--vt-sem-int-subtle-hover);
-  border-color: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-border-strong);
 }
 
 .variant-secondary:active:not(:disabled):not(.readonly) {
@@ -149,7 +169,7 @@
 
 .wrapper:not(.readonly) .variant-tertiary:hover:not(:disabled) {
   background: var(--vt-sem-int-subtle-hover);
-  border-color: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-border-strong);
 }
 
 .variant-tertiary:active:not(:disabled):not(.readonly) {
@@ -285,17 +305,18 @@
 }
 
 /* ─────────────────────────────────────── */
-/* Móvil: objetivos táctiles ≥44px */
+/* Móvil
+ *
+ * Aqui habia dos reglas de `min-height:44px` —una por densidad— dentro de un
+ * `@media (max-width:768px)`. Sobran por dos razones, y la segunda era un
+ * defecto: `tokens.css` ya lleva `--vt-density-control` a 44px bajo 767px para
+ * las DOS densidades, asi que el objetivo tactil lo pone el token; y este
+ * bloque cortaba en 768 mientras el token corta en 767, de modo que a 768px
+ * exactos se aplicaban los dos a la vez. Es uno de los puntos de ruptura
+ * rivales que L-124 conto. Lo que queda aqui es solo lo que el token no sabe.
+ */
 
-@media (max-width: 768px) {
-  .wrapper {
-    min-height: 44px;
-  }
-
-  /* compact se fuerza a comfortable en móvil */
-  .wrapper.size-compact {
-    min-height: 44px;
-  }
+@media (max-width: 767px) {
 
   .label {
     font-size: 14px;

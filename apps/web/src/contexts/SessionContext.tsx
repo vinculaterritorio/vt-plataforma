@@ -10,6 +10,7 @@ import {
   useContext,
   ReactNode,
   useCallback,
+  useRef,
   useState,
   useEffect,
 } from 'react';
@@ -21,6 +22,7 @@ import {
   activateContext as activateContextApi,
 } from '@/services/session';
 import { actAsOrganization as actAsOrganizationApi } from '@/services/platform';
+import { marcarRotacionDeSesion } from '@/services/api';
 import { esRutaPublica } from '@/rutas-publicas';
 
 interface SessionContextType {
@@ -41,6 +43,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
+  /*
+   * Candado de la auto-activacion — el bucle de ingreso en local salia de aqui.
+   *
+   * `next.config.js` tiene `reactStrictMode: true`, asi que EN DESARROLLO React
+   * invoca cada efecto DOS veces a proposito. Las dos invocaciones veian el
+   * mismo `session.activeContext` nulo -el estado no ha cambiado todavia- y las
+   * dos mandaban `POST /contexts/actions/activate` con el MISMO sid.
+   *
+   * Activar rota el identificador, que es la defensa contra fijacion de sesion.
+   * La primera llamada rotaba; la segunda llegaba con un sid ya muerto y
+   * recibia 401; el `apiClient` traduce cualquier 401 a «tu sesion caduco» y te
+   * manda a /login. Es decir: ENTRAR TE EXPULSABA, y solo en local, porque en
+   * produccion StrictMode no duplica nada.
+   *
+   * Medido en el log de la API el 16-09-2026:
+   *   13:45:19.460  sesion creada (la rotacion salio bien)
+   *   13:45:19.485  POST /contexts/actions/activate -> 401  (25 ms despues)
+   *
+   * Un `useRef` y no un `useState`: tiene que ser sincrono. Con estado, las dos
+   * invocaciones leen el valor viejo antes del re-render y el candado no cierra.
+   *
+   * La cabecera de `context.controller.ts` ya habia medido esta carrera con dos
+   * peticiones simultaneas del mismo sid y la atribuyo a un doble clic. No hacia
+   * falta doble clic: la mandaba el front solo.
+   */
+  const autoActivacionIntentada = useRef(false);
+
   const refreshSession = useCallback(async () => {
     try {
       setLoading(true);
@@ -59,6 +88,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const activateContext = useCallback(
     async (membershipId: string) => {
+      // Activar rota el sid: las peticiones que ya volaban con la cookie
+      // anterior van a recibir 401, y ese 401 no es una sesion caducada.
+      const cerrarVentana = marcarRotacionDeSesion();
       try {
         setLoading(true);
         const data = await activateContextApi(membershipId);
@@ -69,6 +101,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw err;
       } finally {
         setLoading(false);
+        cerrarVentana();
       }
     },
     []
@@ -146,6 +179,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (pathname?.startsWith('/contexto')) return;
+    // El candado se cierra ANTES de cualquier await: entre el `return` de
+    // arriba y la primera peticion no puede colarse la segunda invocacion.
+    if (autoActivacionIntentada.current) return;
+    autoActivacionIntentada.current = true;
 
     const autoActivate = async () => {
       if (!session.lastOrganizationId || !session.availableContexts || session.availableContexts === 0) {

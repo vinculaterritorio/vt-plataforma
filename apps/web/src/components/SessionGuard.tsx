@@ -1,13 +1,19 @@
 /**
- * SessionGuard — protects routes that require authentication (S-001)
- * If not authenticated, redirects to /login
+ * SessionGuard — protege rutas que exigen sesión (S-001).
+ *
+ * Si no hay sesión, manda a la puerta única. Distingue cierre voluntario
+ * (candado de `marcarCierreVoluntario`) de ausencia real: sin el candado, un
+ * `router.push('/login')` pelado competía con el logoutUrl y con el 401 del
+ * apiClient, y el usuario veía «Tu sesión caducó» o un /login sin motivo que
+ * rebotaba a Google.
  */
 
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
+import { hayCierreVoluntarioEnCurso } from '@/services/api';
 import styles from './SessionGuard.module.css';
 
 interface SessionGuardProps {
@@ -15,17 +21,21 @@ interface SessionGuardProps {
 }
 
 export function SessionGuard({ children }: SessionGuardProps) {
-  const router = useRouter();
+  const pathname = usePathname();
   const { session, loading, error } = useSession();
 
   useEffect(() => {
-    if (loading) {
-      return;
+    if (loading || session) return;
+    if (hayCierreVoluntarioEnCurso()) return;
+
+    const destino = new URL('/login', window.location.origin);
+    destino.searchParams.set('reason', 'expirada');
+    const ruta = `${pathname ?? ''}${window.location.search ?? ''}`;
+    if (ruta && ruta !== '/login') {
+      destino.searchParams.set('redirect_to', ruta);
     }
-    if (!session && !loading) {
-      router.push('/login');
-    }
-  }, [session, loading, router]);
+    window.location.replace(destino.toString());
+  }, [session, loading, pathname]);
 
   // Sólo la PRIMERA carga tapa la pantalla. Cada mutación que pasa por
   // SessionContext —«actuar aquí», activar contexto— vuelve a poner `loading`

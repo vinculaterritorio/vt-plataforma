@@ -57,7 +57,7 @@ const PANTALLAS: Pantalla[] = [
   { ruta: "/funding", persona: "rodrigo", tope: 0 },
   { ruta: "/indicators", persona: "maria", tope: 0 },
   { ruta: "/organizations", persona: "maria", tope: 0 },
-  { ruta: "/admin/ai-usage", persona: "maria", tope: 0 },
+  { ruta: "/admin", persona: "maria", tope: 0 },
   { ruta: "/memberships", persona: "maria", tope: 0 },
   { ruta: "/units", persona: "maria", tope: 0 },
   /*

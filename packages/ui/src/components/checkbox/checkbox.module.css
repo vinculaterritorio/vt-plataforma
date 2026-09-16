@@ -54,7 +54,7 @@
 
 /* States: hover */
 .checkbox:not(:disabled):hover ~ .checkmark {
-  border-color: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-border-strong);
   background: var(--vt-sem-int-subtle-hover);
 }
 
