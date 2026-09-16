@@ -25,6 +25,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -51,7 +52,13 @@ describe("C-16: la capacidad de plataforma se resuelve por petición", () => {
        ON CONFLICT (vt_identity_id) DO NOTHING`,
       [MARIA_VT_IDENTITY],
     );
+  // Borra la tabla entera, y puede porque el fichero la tiene AISLADA: el
+  // ayudante guardo lo que hubiera y lo repone en afterAll. Sin ese
+  // aislamiento esto revocaba la capacidad de quien la tuviera en la base de
+  // desarrollo, sin candado y sin reponer nada (#149).
   const revocar = () => migrador.query(`DELETE FROM platform_admin`);
+  /** Repone `platform_admin` y suelta el candado; se llama en afterAll. */
+  let restaurarAdmins: () => Promise<void>;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -70,11 +77,13 @@ describe("C-16: la capacidad de plataforma se resuelve por petición", () => {
     await svc.registerFixture(SID_LLANO, { identityId: RODRIGO_VT_IDENTITY });
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
-    await revocar();
+    // Aisla la tabla: guarda lo que hubiera, la deja vacia para que `conceder()`
+    // y `revocar()` manden dentro del fichero, y devuelve como reponerla.
+    restaurarAdmins = await aislarPlatformAdmin(migrador, []);
   });
 
   afterAll(async () => {
-    await revocar();
+    await restaurarAdmins();
     await migrador.query(`UPDATE person SET deactivated_at = NULL`);
     await migrador.end();
     await app.close();

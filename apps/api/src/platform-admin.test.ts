@@ -9,6 +9,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
@@ -39,6 +40,8 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
   let baseUrl: string;
   let sessionService: SessionService;
   let migrator: Pool;
+  /** Repone `platform_admin` y suelta el candado; se llama en afterAll (#149). */
+  let restaurarAdmins: () => Promise<void>;
 
   const SID_MARIA = "bbbb1111-2222-4333-8444-555555550001";
   const SID_RODRIGO = "bbbb1111-2222-4333-8444-555555550002";
@@ -96,24 +99,19 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
      * (ver arriba), y su caso (3) tambien: espera 200 donde HEAD devuelve 403
      * a proposito.
      */
-    await migrator.query("SELECT pg_advisory_lock(909001)");
-    try {
-      await migrator.query("DELETE FROM platform_admin");
-      await migrator.query(
-        "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now())",
-        [MARIA_VT_IDENTITY],
-      );
-    } finally {
-      await migrator.query("SELECT pg_advisory_unlock(909001)");
-    }
+    /*
+     * ANTES: `DELETE FROM platform_admin` entero en beforeAll y NUNCA se reponia
+     * —el afterAll solo borraba a Maria y Carla—. Contra la base de desarrollo
+     * compartida eso revocaba la capacidad de quien la tuviera, en silencio y
+     * con la suite en verde. Medido el 16-09-2026: la fila real desaparecia en
+     * cada corrida (#149).
+     */
+    restaurarAdmins = await aislarPlatformAdmin(migrator, [MARIA_VT_IDENTITY]);
   });
 
   afterAll(async () => {
     try {
-      await migrator.query(`UPDATE person SET deactivated_at = NULL WHERE id = $1`, [PERSON_CARLA]);
-      await migrator.query(`DELETE FROM platform_admin WHERE vt_identity_id = ANY($1::uuid[])`, [
-        [MARIA_VT_IDENTITY, CARLA_VT_IDENTITY],
-      ]);
+      await restaurarAdmins();
       await migrator.query(
         `UPDATE membership SET role = 'representante_empresarial'
           WHERE id = $1 AND organization_id = $2`,

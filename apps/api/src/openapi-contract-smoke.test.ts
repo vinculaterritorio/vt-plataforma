@@ -8,6 +8,7 @@ import { resolve } from "node:path";
 import { parse } from "yaml";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   CARLA_VT_IDENTITY,
   MARIA_VT_IDENTITY,
@@ -28,7 +29,8 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
   let baseUrl: string;
   let sessionService: SessionService;
   let migrator: Pool;
-  let previosPlatformAdmin: { vt_identity_id: string; granted_at: Date }[] = [];
+  /** Repone `platform_admin` y suelta el candado; se llama en afterAll (#149). */
+  let restaurarAdmins: () => Promise<void>;
 
   const SID_MARIA = "cccc1111-2222-4333-8444-555555550001";
   const SID_RODRIGO = "cccc1111-2222-4333-8444-555555550002";
@@ -78,33 +80,15 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       connectionString: process.env.DATABASE_MIGRATION_URL,
       max: 1,
     });
-    await migrator.query("SELECT pg_advisory_lock(909001)");
-    try {
-      /*
-       * Se GUARDA lo que había antes de pisarlo, y se repone en `afterAll`.
-       *
-       * Tal como llegó del merge, este bloque hacía a María administradora de
-       * plataforma y no lo deshacía nunca. `platform_admin` es una tabla de una
-       * sola fila y es global: toda suite que corriera después veía una
-       * administradora que no debería existir. Medido en la puerta del
-       * 07-09-2026 — `indicadores-m10-http.test.ts` > «quien no administra la
-       * plataforma no firma» esperaba 403 y recibía 200.
-       *
-       * Ese es el peor fallo posible en una prueba de autorización: no es que se
-       * ponga roja, es que OTRA se pone verde por el desorden que deja ésta, y
-       * quien la lea concluirá que el permiso se comprueba cuando no.
-       */
-      previosPlatformAdmin = (
-        await migrator.query("SELECT vt_identity_id, granted_at FROM platform_admin")
-      ).rows as { vt_identity_id: string; granted_at: Date }[];
-      await migrator.query("DELETE FROM platform_admin");
-      await migrator.query(
-        "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, now())",
-        [MARIA_VT_IDENTITY],
-      );
-    } finally {
-      await migrator.query("SELECT pg_advisory_unlock(909001)");
-    }
+    /*
+     * El candado se toma aqui y NO se suelta hasta `afterAll` (#149b). Antes se
+     * soltaba al acabar este bloque y se volvia a tomar para reponer: en la
+     * ventana de en medio, otro fichero de la suite capturaba el estado
+     * INTERMEDIO —Maria administradora— y lo reponia despues encima del real.
+     * Medido: correr la suite contra `vt_dev` dejaba `platform_admin` en cero
+     * pese a que los cuatro ficheros guardan y reponen.
+     */
+    restaurarAdmins = await aislarPlatformAdmin(migrator, [MARIA_VT_IDENTITY]);
   });
 
   afterAll(async () => {
@@ -122,20 +106,10 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       }
       await migrator.query("UPDATE person SET deactivated_at = NULL WHERE id = $1", [PERSON_CARLA]);
 
-      // Se repone `platform_admin` como estaba. Sin esto, esta suite decide quién
-      // administra la plataforma para todas las que corran después.
-      await migrator.query("SELECT pg_advisory_lock(909001)");
-      try {
-        await migrator.query("DELETE FROM platform_admin");
-        for (const fila of previosPlatformAdmin) {
-          await migrator.query(
-            "INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, $2)",
-            [fila.vt_identity_id, fila.granted_at],
-          );
-        }
-      } finally {
-        await migrator.query("SELECT pg_advisory_unlock(909001)");
-      }
+      // Repone `platform_admin` como estaba y suelta el candado tomado en
+      // `beforeAll`. Sin esto, esta suite decide quien administra la plataforma
+      // para todas las que corran despues.
+      await restaurarAdmins();
     } finally {
       await migrator?.end();
       await app?.close();
