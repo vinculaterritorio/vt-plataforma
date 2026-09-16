@@ -44,6 +44,12 @@ echo "▸ vt-api  → http://localhost:3001/api/v1"
 pnpm --dir apps/api dev & pids+=($!)
 
 echo "▸ vt-web  → http://localhost:3000"
+# `next dev` NO lee el .env de la raiz: Next solo mira apps/web/.env*, que esta
+# prohibido (CLAUDE.md, #72, #122). Sin API_ORIGIN no hay reescritura y /api/v1
+# lo sirve Next con un 404, que es como se veia este fallo. Se lee de la fuente
+# unica y se exporta al hijo; el entorno real sigue mandando sobre el fichero.
+export API_ORIGIN="${API_ORIGIN:-$(node -e "process.loadEnvFile('.env');process.stdout.write(process.env.API_ORIGIN||'http://localhost:3001')")}"
+echo "  API_ORIGIN=$API_ORIGIN"
 pnpm --dir apps/web dev & pids+=($!)
 
 echo
