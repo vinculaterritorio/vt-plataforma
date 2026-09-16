@@ -97,7 +97,15 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             {label}
           </label>
         )}
-        <div className={wrapperClasses}>
+        {/* `data-vt-density` re-declara `--vt-density-control` en este
+            envoltorio, que es el mismo mecanismo que usa `Button`. Antes la
+            densidad de este control la fijaba una clase con el alto escrito a
+            mano, y por eso un campo compacto y un boton comodo podian acabar en
+            la misma fila midiendo distinto. */}
+        <div
+          className={wrapperClasses}
+          data-vt-density={size === "compact" ? "compact" : undefined}
+        >
           {icon && <span className={styles.icon}>{icon}</span>}
           <input
             ref={ref}
