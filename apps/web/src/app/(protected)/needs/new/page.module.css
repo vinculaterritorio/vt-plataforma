@@ -17,15 +17,6 @@
   margin-bottom: var(--vt-space-2xl);
 }
 
-.breadcrumb {
-  margin: 0 0 var(--vt-space-lg);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--vt-sem-text-tertiary);
-}
-
 .title {
   margin: 0 0 var(--vt-space-sm);
   font-size: 28px;
@@ -55,93 +46,13 @@
   gap: var(--vt-space-xl);
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vt-space-xs);
-}
-
-.label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--vt-sem-text-primary);
-}
-
-.optional {
-  font-weight: 400;
-  color: var(--vt-sem-text-tertiary);
-}
-
 .hint {
   margin: 0;
   font-size: 12px;
   color: var(--vt-sem-text-tertiary);
 }
 
-.input,
-.textarea {
-  font: inherit;
-  font-size: 14px;
-  color: var(--vt-sem-text-primary);
-  background: var(--vt-sem-bg-surface);
-  border: var(--vt-border-hair) solid var(--vt-sem-border-strong);
-  border-radius: var(--vt-radius-md);
-  padding: var(--vt-space-sm) var(--vt-space-md);
-  min-height: var(--vt-density-control);
-}
-
-.textarea {
-  resize: vertical;
-}
-
-.input:focus-visible,
-.textarea:focus-visible {
-  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
-  outline-offset: var(--vt-ring-offset);
-}
-
 .actions {
   display: flex;
   gap: var(--vt-space-md);
-}
-
-.submit {
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  min-height: var(--vt-density-control);
-  padding: var(--vt-space-sm) var(--vt-space-xl);
-  border-radius: var(--vt-radius-md);
-  border: var(--vt-border-hair) solid transparent;
-  background: var(--vt-sem-int-rest);
-  color: var(--vt-sem-text-on-fill);
-  cursor: pointer;
-}
-
-.submit:hover {
-  background: var(--vt-sem-int-hover);
-}
-
-.submit:active {
-  background: var(--vt-sem-int-active);
-}
-
-.submit:focus-visible {
-  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
-  outline-offset: var(--vt-ring-offset);
-}
-
-.submit:disabled {
-  background: var(--vt-sem-int-disabled-bg);
-  color: var(--vt-sem-int-disabled-text);
-  border-color: var(--vt-sem-int-disabled-border);
-  cursor: not-allowed;
-}
-
-@media (max-width: 768px) {
-  .input,
-  .textarea,
-  .submit {
-    min-height: var(--vt-density-row);
-  }
 }

@@ -90,41 +90,6 @@
   text-align: right;
 }
 
-.actionBtn {
-  padding: var(--vt-space-xs) var(--vt-space-sm);
-  border: 1px solid var(--vt-sem-int-disabled-border);
-  background-color: var(--vt-sem-bg-surface);
-  color: var(--vt-sem-text-primary);
-  border-radius: var(--vt-radius-sm);
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition:
-    background-color var(--vt-motion-fast) var(--vt-ease-standard),
-    border-color var(--vt-motion-fast) var(--vt-ease-standard),
-    color var(--vt-motion-fast) var(--vt-ease-standard);
-}
-
-.actionBtn:hover:not(:disabled) {
-  background-color: var(--vt-sem-fb-danger-surface);
-  border-color: var(--vt-sem-fb-danger-border);
-  color: var(--vt-sem-fb-danger-text);
-}
-
-.actionBtn:active:not(:disabled) {
-  background-color: var(--vt-sem-fb-danger-border);
-  color: var(--vt-sem-text-on-fill);
-}
-
-.actionBtn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.actionBtn:focus-visible {
-  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
-  outline-offset: var(--vt-ring-offset);
-}
-
 .noAction {
   color: var(--vt-sem-text-tertiary);
   font-size: 0.875rem;
@@ -166,10 +131,5 @@
 
   .actions {
     width: 100px;
-  }
-
-  .actionBtn {
-    padding: var(--vt-space-xs) var(--vt-space-xs);
-    font-size: 0.75rem;
   }
 }

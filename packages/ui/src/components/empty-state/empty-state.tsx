@@ -26,6 +26,26 @@ export interface EmptyStateProps {
    */
   children?: React.ReactNode;
   size?: "comfortable" | "compact";
+  /**
+   * Nivel del encabezado. Por defecto 3.
+   *
+   * Estaba clavado en `<h3>`, y eso no es una decision del componente sino del
+   * documento donde cae. Un vacio que va justo debajo del `<h1>` de la pagina
+   * —el caso de `/mi-trabajo` sin contexto— producia h1 → h3: un salto de nivel
+   * que axe marca como `heading-order` y que, para quien navega por
+   * encabezados, anuncia un nivel de anidamiento que no existe.
+   */
+  headingLevel?: 2 | 3 | 4;
+  /**
+   * Linea de cierre en tono terciario, debajo de la accion.
+   *
+   * Existe para una regla de producto, no para decorar: «Guardar ≠ publicar»
+   * obliga a que toda pantalla enuncie en texto quien puede ver lo que hay
+   * (CLAUDE.md § Reglas de producto). Esa frase no es la descripcion del vacio
+   * —son dos afirmaciones distintas— y fundirlas en un solo parrafo le quitaba
+   * al aviso de visibilidad su jerarquia propia.
+   */
+  nota?: React.ReactNode;
 }
 
 export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
@@ -37,9 +57,13 @@ export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
       action,
       children,
       size = "comfortable",
+      headingLevel = 3,
+      nota,
     },
     ref
   ) => {
+    const Titulo = `h${headingLevel}` as "h2" | "h3" | "h4";
+
     return (
       <div
         ref={ref}
@@ -53,7 +77,7 @@ export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
           </div>
         )}
         <div className={styles.content}>
-          <h3 className={styles.title}>{title}</h3>
+          <Titulo className={styles.title}>{title}</Titulo>
           {description && (
             <p className={styles.description}>{description}</p>
           )}
@@ -76,6 +100,7 @@ export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
             {children}
           </div>
         )}
+        {nota && <p className={styles.nota}>{nota}</p>}
       </div>
     );
   }

@@ -45,35 +45,28 @@
 .title {
   margin: 0;
   font-family: var(--vt-font-ui);
-  font-size: 18px;
+  font-size: var(--vt-type-lead);
   font-weight: 600;
   line-height: 1.4;
   color: var(--vt-sem-text-primary);
 }
 
 .empty-state.size-compact .title {
-  font-size: 16px;
+  font-size: var(--vt-type-h2);
 }
 
 .description {
   margin: 0;
   font-family: var(--vt-font-ui);
-  font-size: 14.5px;
+  font-size: var(--vt-type-body);
   line-height: 1.6;
   color: var(--vt-sem-text-secondary);
 }
 
 .empty-state.size-compact .description {
-  font-size: 13px;
+  font-size: var(--vt-type-ui);
 }
 
-
-
-
-
-
-@media (prefers-reduced-motion: reduce) {
-}
 
 /*
  * Contenedor de la accion. Sustituye al bloque `.action-button`, que era una
@@ -87,4 +80,17 @@
   justify-content: center;
   gap: var(--vt-space-sm);
   flex-wrap: wrap;
+}
+
+/*
+ * La nota de visibilidad. Terciaria y un paso por debajo de la descripcion: es
+ * el aviso de «quien puede ver esto», no parte del mensaje del vacio.
+ */
+.nota {
+  margin: 0;
+  max-width: 56ch;
+  font-family: var(--vt-font-ui);
+  font-size: var(--vt-type-caption);
+  line-height: 1.5;
+  color: var(--vt-sem-text-tertiary);
 }

@@ -83,16 +83,17 @@
   color: var(--vt-sem-fb-info-text);
 }
 
+/* El icono es un SVG de Lucide, no un glifo tipografico: ya no lleva
+   `font-size` ni `font-weight`, y hereda el color de `.variant-* .icon`.
+   `margin-block-start` lo alinea con la primera linea del titulo en vez de con
+   el borde de la caja, que es donde lo dejaba `align-items:flex-start`. */
 .icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--vt-space-lg);
   width: var(--vt-space-lg);
   height: var(--vt-space-lg);
-  font-size: 18px;
-  font-weight: 700;
+  min-width: var(--vt-space-lg);
   flex-shrink: 0;
+  margin-block-start: 1px;
+  stroke-width: 2;
 }
 
 .content {
@@ -105,7 +106,7 @@
 .title {
   margin: 0;
   font-family: var(--vt-font-ui);
-  font-size: 14px;
+  font-size: var(--vt-type-ui);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -113,7 +114,7 @@
 .description {
   margin: 0;
   font-family: var(--vt-font-ui);
-  font-size: 13px;
+  font-size: var(--vt-type-caption);
   line-height: 1.5;
   opacity: 0.9;
 }
@@ -123,59 +124,4 @@
   gap: var(--vt-space-xs);
   align-items: center;
   flex-shrink: 0;
-}
-
-.action-button,
-.dismiss-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--vt-space-xs) var(--vt-space-sm);
-  border: none;
-  border-radius: var(--vt-radius-xs);
-  background: transparent;
-  cursor: pointer;
-  font-family: var(--vt-font-ui);
-  font-size: 13px;
-  font-weight: 600;
-  transition:
-    background-color var(--vt-motion-fast) var(--vt-ease-standard),
-    color var(--vt-motion-fast) var(--vt-ease-standard);
-  min-height: 32px;
-}
-
-.action-button {
-  color: var(--vt-sem-int-rest);
-}
-
-.action-button:hover {
-  background: var(--vt-sem-int-subtle-hover);
-}
-
-.action-button:active {
-  background: var(--vt-sem-int-subtle-active);
-}
-
-.dismiss-button {
-  color: currentColor;
-  font-size: 14px;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  opacity: 0.6;
-}
-
-.dismiss-button:hover {
-  opacity: 1;
-}
-
-.dismiss-button:active {
-  background: var(--vt-sem-int-subtle-hover);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .action-button,
-  .dismiss-button {
-    transition: none;
-  }
 }

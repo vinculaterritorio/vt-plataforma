@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { CircleCheck, CircleX, Info, TriangleAlert, X } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Button } from "../button/button";
 import styles from "./toast.module.css";
 
 type Variant = "success" | "warning" | "danger" | "info";
@@ -17,6 +20,16 @@ export interface ToastProps {
   };
   onDismiss: (id: string) => void;
 }
+
+/* Mismo cambio que en Alert y por la misma razon: los glifos «✓ ⚠ ✕ ℹ» los
+   dibujaba la fuente del sistema, no el sistema de diseno, y CLAUDE.md fija
+   Lucide. Ver la cabecera de `alert.tsx` para el porque completo. */
+const ICONO: Record<Variant, LucideIcon> = {
+  success: CircleCheck,
+  warning: TriangleAlert,
+  danger: CircleX,
+  info: Info,
+};
 
 export const Toast = React.forwardRef<HTMLDivElement, ToastProps>(
   (
@@ -40,14 +53,7 @@ export const Toast = React.forwardRef<HTMLDivElement, ToastProps>(
       }
     }, [id, duration, onDismiss]);
 
-    const iconMap: Record<Variant, string> = {
-      success: "✓",
-      warning: "⚠",
-      danger: "✕",
-      info: "ℹ",
-    };
-
-    const icon = iconMap[variant];
+    const Icono = ICONO[variant];
 
     return (
       <div
@@ -57,32 +63,28 @@ export const Toast = React.forwardRef<HTMLDivElement, ToastProps>(
         aria-live="polite"
         aria-atomic="true"
       >
-        <div className={styles.icon} aria-hidden="true">
-          {icon}
-        </div>
+        <Icono className={styles.icon} aria-hidden="true" focusable="false" />
         <div className={styles.content}>
           <div className={styles.title}>{title}</div>
           {description && (
             <div className={styles.description}>{description}</div>
           )}
         </div>
+        {/* El Button del sistema. El `<button>` local que habia aqui no
+            declaraba `:focus-visible` —el anillo lo ponia el navegador, no
+            `--vt-sem-focus-ring`— y media 32px de alto, por debajo del objetivo
+            tactil de 44px que CLAUDE.md exige bajo 768px. */}
         {action && (
-          <button
-            type="button"
-            className={styles["action-button"]}
-            onClick={action.onClick}
-          >
+          <Button variant="tertiary" onClick={action.onClick}>
             {action.label}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className={styles["close-button"]}
+        <Button
+          variant="tertiary"
           onClick={() => onDismiss(id)}
+          iconStart={X}
           aria-label="Cerrar notificación"
-        >
-          ✕
-        </button>
+        />
       </div>
     );
   }
