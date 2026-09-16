@@ -16,7 +16,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button } from '@vt/ui';
+import { Building2 } from 'lucide-react';
+import { Alert, Button, EmptyState, buttonLinkProps } from '@vt/ui';
 import { NeedsList } from '@/components/NeedsList';
 import { WorkQueue } from '@/components/WorkQueue';
 import { useSession } from '@/contexts/SessionContext';
@@ -82,14 +83,18 @@ export default function HomePage() {
         </p>
       )}
       {statusError && (
-        <p className={styles.error} role="alert">
-          {statusError}
-        </p>
+        <Alert
+          variant="warning"
+          title="No se pudo comprobar el puesto de administración"
+          description={statusError}
+        />
       )}
       {claimError && (
-        <p className={styles.error} role="alert">
-          {claimError}
-        </p>
+        <Alert
+          variant="danger"
+          title="No se pudo reclamar el puesto"
+          description={claimError}
+        />
       )}
       {canClaim && (
         <Button type="button" loading={claiming} onClick={onClaim}>
@@ -103,28 +108,33 @@ export default function HomePage() {
   if (!ctx) {
     return (
       <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Mi trabajo</h1>
-          <p className={styles.subtitle}>
-            {session.platformAdmin
+        {/* Sin `organizacion`: no hay contexto, y PageHeader omite la linea
+            de sitio en vez de inventar un alcance que la pantalla no tiene. */}
+        <PageHeader
+          titulo="Mi trabajo"
+          bajada={
+            session.platformAdmin
               ? 'Elige una organización con «Elegir contexto». Actuar no inventa un rol de membresía.'
-              : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, un gestor debe asignarte una membresía.'}
-          </p>
-        </div>
-        <section className={styles.emptyState} aria-live="polite" aria-label="Sin contexto activo">
-          <h2 className={styles.emptyTitle}>Aún no tienes un contexto activo</h2>
-          <p className={styles.emptyText}>
-            Elegir contexto define con qué organización trabajas ahora. Desde ahí se recalculan permisos ya autorizados.
-          </p>
-          <div className={styles.emptyActions}>
-            <Link href="/contexto" className={`${styles.btn} ${styles.btnPrimary}`}>
-              Elegir contexto
-            </Link>
-          </div>
-          <p className={styles.emptyMeta}>
-            Guardar no publica. Verás solo datos de la organización que elijas.
-          </p>
-        </section>
+              : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, un gestor debe asignarte una membresía.'
+          }
+        />
+        <EmptyState
+          icon={<Building2 aria-hidden="true" focusable="false" />}
+          headingLevel={2}
+          title="Aún no tienes un contexto activo"
+          description="Elegir contexto define con qué organización trabajas ahora. Desde ahí se recalculan permisos ya autorizados."
+          nota="Guardar no publica. Verás solo datos de la organización que elijas."
+        >
+          {/*
+            * Enlace, no boton: «Elegir contexto» NAVEGA a /contexto. Antes se
+            * pintaba con `.btn`+`.btnPrimary`, una copia de la hoja del boton
+            * que vivia en el CSS de esta pagina. `buttonLinkProps` da el mismo
+            * aspecto sin duplicar la hoja y sin convertir el enlace en boton.
+            */}
+          <Link href="/contexto" {...buttonLinkProps()}>
+            Elegir contexto
+          </Link>
+        </EmptyState>
         {claimBlock}
       </div>
     );
@@ -147,17 +157,16 @@ export default function HomePage() {
         organizacion={ctx.organizationName}
         titulo="Mi trabajo"
         bajada={subtitle}
+        accion={
+          registra && (
+            <Link href="/needs/new" {...buttonLinkProps()}>
+              Registrar necesidad
+            </Link>
+          )
+        }
       />
 
       {claimBlock}
-
-      {registra && (
-        <div className={styles.actions}>
-          <Link href="/needs/new" className={`${styles.btn} ${styles.btnPrimary}`}>
-            Registrar necesidad
-          </Link>
-        </div>
-      )}
 
       {/*
         * VT-CORE-RF-001 y VT-UX-WQ-001: la bandeja va ARRIBA de los borradores.

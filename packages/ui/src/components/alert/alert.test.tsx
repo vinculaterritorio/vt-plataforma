@@ -231,4 +231,60 @@ describe("Alert", () => {
     render(<Alert ref={ref} title="Test" />);
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
   });
+
+  describe("iconografia — Lucide, no glifos de la fuente del sistema", () => {
+    it("el icono de variante es un SVG y no un caracter de texto", () => {
+      // Esto eran «✓ ⚠ ✕ ℹ» renderizados por la fuente del sistema.
+      // CLAUDE.md fija Lucide; ademas los cuatro tenian cajas opticas distintas
+      // entre si y «⚠» sale a color en Windows.
+      const { container } = render(<Alert variant="warning" title="Aviso" />);
+      const svg = container.querySelector("svg.icon");
+      expect(svg).toBeInTheDocument();
+      expect(container.textContent).not.toMatch(/[✓⚠✕ℹ]/);
+    });
+
+    it("las cuatro variantes traen icono, y el de peligro no es el de cerrar", () => {
+      // «✕» servia a la vez de «peligro» y de «cerrar»: el mismo caracter con
+      // dos significados en la misma caja. Ahora son CircleX y X.
+      for (const v of ["success", "warning", "danger", "info"] as const) {
+        const { container, unmount } = render(<Alert variant={v} title="T" />);
+        expect(container.querySelector("svg.icon")).toBeInTheDocument();
+        unmount();
+      }
+      const { container } = render(
+        <Alert variant="danger" title="T" dismissible onDismiss={() => {}} />,
+      );
+      const svgs = container.querySelectorAll("svg");
+      expect(svgs.length).toBe(2);
+      expect(svgs[0].innerHTML).not.toBe(svgs[1].innerHTML);
+    });
+
+    it("el icono no se dibuja con tipografia", () => {
+      expect(css).not.toMatch(/\.icon\s*\{[^}]*font-size/);
+      expect(css).not.toMatch(/\.icon\s*\{[^}]*font-weight/);
+    });
+  });
+
+  describe("acciones — el Button del sistema, no una copia local", () => {
+    it("ya no existe la hoja del boton propio", () => {
+      // Se habia desviado en dos puntos medibles: sin `:focus-visible` (el
+      // anillo lo ponia el navegador, no --vt-sem-focus-ring) y con
+      // min-height:32px, bajo el objetivo tactil de 44px que pide CLAUDE.md.
+      expect(css).not.toContain(".action-button");
+      expect(css).not.toContain(".dismiss-button");
+    });
+
+    it("el boton de cerrar conserva su nombre accesible", async () => {
+      const onDismiss = vi.fn();
+      render(<Alert title="T" dismissible onDismiss={onDismiss} />);
+      const cerrar = screen.getByRole("button", { name: "Cerrar alerta" });
+      await userEvent.click(cerrar);
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("la tipografia sale de la escala, no de literales", () => {
+      expect(css).toContain("--vt-type-");
+      expect(css).not.toMatch(/font-size:\s*1[0-9]px/);
+    });
+  });
 });

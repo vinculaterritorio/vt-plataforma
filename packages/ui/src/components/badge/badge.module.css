@@ -7,7 +7,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--vt-space-xs);
-  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-family: var(--vt-font-ui);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;

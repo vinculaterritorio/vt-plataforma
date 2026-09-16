@@ -120,9 +120,23 @@
   color: var(--vt-sem-text-secondary);
 }
 
+/*
+ * `.actions` viste un `<td>` (page.tsx:516), y llevaba `display:flex`.
+ *
+ * Eso saca a la celda del algoritmo de tabla: deja de ser `table-cell`, no
+ * participa del reparto de ancho ni del alineado vertical de la fila, y el
+ * resto de celdas se desplazan respecto de ella. L-124 lo midio en 22px de
+ * desalineo. Es la causa de que la tabla de personas se vea torcida.
+ *
+ * El contenedor flexible va DENTRO de la celda, no en la celda.
+ */
 .actions {
-  display: flex;
-  gap: var(--vt-space-sm);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.actions > * + * {
+  margin-left: var(--vt-space-sm);
 }
 
 /* ─ Modal – Dialog ─────────────────────────────────── */

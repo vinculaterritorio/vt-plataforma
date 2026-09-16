@@ -81,16 +81,15 @@
   color: var(--vt-sem-fb-info-text);
 }
 
+/* SVG de Lucide, no glifo tipografico: sin `font-size` ni `font-weight`.
+   El color lo sigue poniendo `.variant-* .icon`. */
 .icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--vt-space-lg);
   width: var(--vt-space-lg);
   height: var(--vt-space-lg);
-  font-size: 18px;
-  font-weight: 700;
+  min-width: var(--vt-space-lg);
   flex-shrink: 0;
+  margin-block-start: 1px;
+  stroke-width: 2;
 }
 
 .content {
@@ -103,7 +102,7 @@
 .title {
   margin: 0;
   font-family: var(--vt-font-ui);
-  font-size: 14px;
+  font-size: var(--vt-type-ui);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -111,77 +110,13 @@
 .description {
   margin: 0;
   font-family: var(--vt-font-ui);
-  font-size: 13px;
+  font-size: var(--vt-type-caption);
   line-height: 1.5;
   opacity: 0.9;
-}
-
-.action-button,
-.close-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--vt-space-xs) var(--vt-space-sm);
-  border: none;
-  border-radius: var(--vt-radius-xs);
-  background: transparent;
-  cursor: pointer;
-  font-family: var(--vt-font-ui);
-  font-size: 13px;
-  font-weight: 600;
-  transition:
-    background-color var(--vt-motion-fast) var(--vt-ease-standard),
-    color var(--vt-motion-fast) var(--vt-ease-standard);
-  flex-shrink: 0;
-}
-
-.action-button {
-  color: var(--vt-sem-int-rest);
-}
-
-.action-button:hover {
-  background: var(--vt-sem-int-subtle-hover);
-}
-
-.action-button:active {
-  background: var(--vt-sem-int-subtle-active);
-}
-
-.close-button {
-  color: currentColor;
-  font-size: 14px;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  opacity: 0.6;
-}
-
-.close-button:hover {
-  opacity: 1;
-}
-
-.close-button:active {
-  background: var(--vt-sem-int-subtle-hover);
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .toast {
     animation: none;
-  }
-
-  .action-button,
-  .close-button {
-    transition: none;
   }
 }

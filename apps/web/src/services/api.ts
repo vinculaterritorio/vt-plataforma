@@ -20,6 +20,77 @@ const API_BASE = '/api/v1';
  */
 let cierreVoluntarioEnCurso = false;
 
+/**
+ * Rotacion de sid en curso.
+ *
+ * Activar contexto ROTA el identificador de sesion —defensa contra fijacion de
+ * sesion, `context.controller.ts`—. El sid viejo muere en ese instante, y toda
+ * peticion que ya volaba con la cookie anterior recibe 401.
+ *
+ * En `/mi-trabajo` eso son tres a la vez: `/admin/platform`, `/needs` y
+ * `/work-queue`. Medido en el log de la API el 16-09-2026:
+ *
+ *   13:45:19.460  sesion creada (la rotacion salio bien)
+ *   13:45:19.468  GET /admin/platform -> 401   (8 ms despues)
+ *
+ * Sin este candado, ese 401 se leia como «tu sesion caduco» y expulsaba a
+ * /login a alguien cuya sesion acababa de renovarse. Es el mismo mecanismo que
+ * ya resolvio `cierreVoluntarioEnCurso`, y por la misma razon: un 401 no
+ * significa siempre lo mismo, y traducirlos todos a «caducada» convierte una
+ * carrera interna en una expulsion.
+ *
+ * NO se silencia el 401: la peticion sigue fallando y quien la hizo se entera.
+ * Lo unico que deja de ocurrir es la navegacion a la puerta de acceso.
+ */
+let rotacionesAbiertas = 0;
+let rotacionTerminada: Promise<void> | null = null;
+let resolverRotacion: (() => void) | null = null;
+
+/**
+ * Abre la ventana de rotacion. Devuelve la funcion que la cierra.
+ *
+ * Es un CONTADOR y no un booleano por el caso de dos rotaciones solapadas —el
+ * doble clic, o dos pestanas—: si la primera en terminar cerrara la ventana, la
+ * segunda dejaria sus peticiones sin proteccion, que es el defecto original con
+ * otro disfraz. La promesa se resuelve cuando se cierra la ULTIMA.
+ */
+export function marcarRotacionDeSesion(): () => void {
+  rotacionesAbiertas += 1;
+  if (!rotacionTerminada) {
+    rotacionTerminada = new Promise<void>((resolver) => {
+      resolverRotacion = resolver;
+    });
+  }
+  let cerrado = false;
+  return () => {
+    if (cerrado) return;
+    cerrado = true;
+    rotacionesAbiertas = Math.max(0, rotacionesAbiertas - 1);
+    if (rotacionesAbiertas === 0) {
+      resolverRotacion?.();
+      rotacionTerminada = null;
+      resolverRotacion = null;
+    }
+  };
+}
+
+/** La promesa de la rotacion en curso, o null si no hay ninguna. */
+function esperaDeRotacion(): Promise<void> | null {
+  return rotacionesAbiertas > 0 ? rotacionTerminada : null;
+}
+
+export function hayRotacionEnCurso(): boolean {
+  return rotacionesAbiertas > 0;
+}
+
+/** Solo para pruebas: resetea el contador entre casos. */
+export function _resetRotacionParaPruebas(): void {
+  rotacionesAbiertas = 0;
+  resolverRotacion?.();
+  rotacionTerminada = null;
+  resolverRotacion = null;
+}
+
 /** Activa el candado: los 401 dejan de interpretarse como expiración. */
 export function marcarCierreVoluntario(): void {
   cierreVoluntarioEnCurso = true;
@@ -35,11 +106,41 @@ export function hayCierreVoluntarioEnCurso(): boolean {
 }
 
 /**
+ * ¿Sigue habiendo sesión? Se pregunta a la única autoridad: el servidor.
+ *
+ * EN VUELO UNICO a proposito. En `/mi-trabajo` hay tres peticiones en paralelo
+ * —`/admin/platform`, `/needs`, `/work-queue`— y si la rotacion las pilla a
+ * todas, las tres preguntarian a la vez. Con el vuelo unico se pregunta una vez
+ * y las tres esperan la misma respuesta.
+ *
+ * `credentials: 'include'` y `cache: 'no-store'`: esta pregunta no se cachea
+ * nunca; una respuesta guardada diria que hay sesion cuando ya no la hay.
+ */
+let comprobacionDeSesion: Promise<boolean> | null = null;
+
+async function laSesionSigueViva(): Promise<boolean> {
+  if (!comprobacionDeSesion) {
+    comprobacionDeSesion = fetch(`${API_BASE}/session`, {
+      credentials: 'include',
+      cache: 'no-store',
+    })
+      .then((r) => r.ok)
+      .catch(() => false)
+      .finally(() => {
+        comprobacionDeSesion = null;
+      });
+  }
+  return comprobacionDeSesion;
+}
+
+/**
  * Manda a /login con el motivo de expiración y el destino, sin apilar
  * redirecciones. No se usa en logout voluntario.
  */
 function redirigirAPuertaUnica(): void {
   if (cierreVoluntarioEnCurso) return;
+  // Un 401 durante la rotacion es una carrera interna, no una sesion caducada.
+  if (rotacionesAbiertas > 0) return;
   const actual = `${window.location.pathname}${window.location.search}`;
   if (window.location.pathname === '/login') return;
   const destino = new URL('/login', window.location.origin);
@@ -103,7 +204,8 @@ class ApiClient {
    */
   private async pedir<T>(
     path: string,
-    options: RequestInit = {}
+    options: RequestInit = {},
+    yaReintentada = false,
   ): Promise<{ cuerpo: T; respuesta: Response }> {
     const url = `${this.baseUrl}${path}`;
     const response = await fetch(url, {
@@ -128,6 +230,63 @@ class ApiClient {
       // expirada»). GET /session queda fuera: es la llamada que *pregunta* si hay
       // sesión, y responder 401 es una respuesta válida, no una expulsión.
       // Logout voluntario también queda fuera: ver `marcarCierreVoluntario`.
+      /*
+       * ANTES DE EXPULSAR, COMPROBAR SI LA SESION MURIO DE VERDAD.
+       *
+       * Activar contexto ROTA el sid. Las peticiones que ya volaban con la
+       * cookie anterior reciben 401 — y no basta con protegerlas mientras dura
+       * la rotacion, porque el 401 puede LLEGAR DESPUES de que la rotacion haya
+       * terminado. Medido con el DAST el 16-09-2026:
+       *
+       *   POST /contexts/actions/activate -> 200   (la ventana se cierra aqui)
+       *   GET  /admin/platform            -> 401   (llega despues, sin proteger)
+       *
+       * Una ventana temporal nunca cubre eso: la peticion sale antes de rotar y
+       * responde despues. Asi que no se mide el tiempo, se pregunta el hecho: se
+       * consulta `GET /session`, que es la unica autoridad sobre si hay sesion.
+       *
+       *   · Si HAY sesion, el 401 era de la carrera. Se repite la peticion con
+       *     la cookie nueva y quien llamo recibe su dato, no un error. Hace
+       *     falta porque `WorkQueue` monta con `useEffect(..., [])` y
+       *     `NeedsList` con `[estado]`: ninguno depende de la sesion, asi que no
+       *     vuelven a pedir nunca y el error se queda pintado.
+       *   · Si NO hay sesion, caduco de verdad y entonces si se expulsa.
+       *
+       * UNA sola vez (`yaReintentada`): si el segundo intento tambien da 401 con
+       * sesion viva, el problema es otro y esconderlo tras una rueda girando
+       * seria peor.
+       */
+      if (
+        response.status === 401 &&
+        !yaReintentada &&
+        typeof window !== 'undefined' &&
+        path !== '/session' &&
+        !cierreVoluntarioEnCurso
+      ) {
+        /*
+         * PRIMERO esperar la rotacion, DESPUES preguntar.
+         *
+         * Sin esta espera la comprobacion tambien corre la carrera. Medido con
+         * el DAST el 16-09-2026:
+         *
+         *   GET  /admin/platform -> 401   (el sid viejo ya murio)
+         *   POST activate        -> 200   (la cookie NUEVA se aplica aqui)
+         *   GET  /session        -> 401   (se pregunto antes, con la vieja)
+         *
+         * El 401 de la peticion en vuelo llega mientras `activate` todavia no ha
+         * respondido, asi que el navegador aun tiene la cookie anterior y
+         * `/session` contesta que no hay sesion. Preguntar entonces es preguntar
+         * al vacio: hay que dejar que la rotacion acabe y que el Set-Cookie se
+         * aplique.
+         */
+        const rotacion = esperaDeRotacion();
+        if (rotacion) await rotacion;
+
+        if (await laSesionSigueViva()) {
+          return this.pedir<T>(path, options, true);
+        }
+      }
+
       if (
         response.status === 401 &&
         typeof window !== 'undefined' &&

@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { describe, it, expect, vi } from "vitest";
 import { Save, Trash2 } from "lucide-react";
-import { Button } from "./button";
+import { Button, buttonLinkProps } from "./button";
 
 const css = readFileSync(resolve(import.meta.dirname, "button.module.css"), "utf8");
 const tsx = readFileSync(resolve(import.meta.dirname, "button.tsx"), "utf8");
@@ -253,5 +253,51 @@ describe("Button — iconos y peligro", () => {
       </Button>,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  describe("buttonLinkProps — apariencia de boton sobre un enlace real", () => {
+    it("un enlace con la apariencia sigue siendo un enlace, no un boton", () => {
+      // Esta es la razon de existir del helper. `apps/web` pintaba los CTA de
+      // navegacion con `.btn`/`.btnPrimary` copiados en la hoja de la pagina;
+      // la alternativa facil habria sido <Button onClick={router.push}>, que
+      // se ve igual y le cambia el rol a quien usa lector de pantalla.
+      render(
+        <a href="/needs/new" {...buttonLinkProps()}>
+          Registrar necesidad
+        </a>,
+      );
+      const enlace = screen.getByRole("link", { name: "Registrar necesidad" });
+      expect(enlace).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("devuelve exactamente las clases del boton del sistema", () => {
+      const { className } = buttonLinkProps({ variant: "secondary" });
+      expect(className.split(" ")).toContain("button");
+      expect(className.split(" ")).toContain("variant-secondary");
+      expect(className.split(" ")).toContain("size-comfortable");
+    });
+
+    it("compact viaja tambien por el atributo de densidad, como en Button", () => {
+      // Sin esto el enlace compacto encogeria de letra pero no de caja: la
+      // densidad de este sistema se resuelve con `data-vt-density`, no solo
+      // con la clase.
+      const props = buttonLinkProps({ size: "compact" });
+      expect(props["data-vt-density"]).toBe("compact");
+      expect(buttonLinkProps()["data-vt-density"]).toBeUndefined();
+    });
+
+    it("no ofrece `disabled`: un enlace no se deshabilita", () => {
+      expect(tsx).not.toMatch(/ButtonLinkAppearance[\s\S]*?disabled/);
+    });
+
+    it("un enlace con apariencia de boton no rompe axe", async () => {
+      const { container } = render(
+        <a href="/contexto" {...buttonLinkProps()}>
+          Elegir contexto
+        </a>,
+      );
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 });

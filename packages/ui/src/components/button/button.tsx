@@ -121,3 +121,53 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 
 Button.displayName = "Button";
+
+/**
+ * Apariencia de boton para un elemento que NO es un boton.
+ *
+ * Existe por un caso concreto y repetido: «Registrar necesidad» y «Elegir
+ * contexto» NAVEGAN. Navegar es un enlace, no un boton — se abre en otra
+ * pestana, se copia, se marca como favorito y el lector de pantalla lo anuncia
+ * como «enlace», que es lo que es. Envolverlo en `<Button onClick={push}>` para
+ * que se vea bien seria cambiar la semantica por la pintura.
+ *
+ * Lo que hacia `apps/web` en su lugar era peor: copiar la hoja del boton en un
+ * `.module.css` de pagina —`.btn`, `.btnPrimary`, `.btnSecondary`— y dejarla
+ * desviarse sola. Esa copia no tenia `size`, no tenia `tertiary` ni `danger`, y
+ * su `:focus-visible` se mantenia a mano.
+ *
+ * Devuelve props para esparcir sobre el `<Link>`/`<a>` del router del
+ * consumidor, no un componente: `packages/ui` no conoce Next y no debe.
+ *
+ *   <Link href="/needs/new" {...buttonLinkProps()}>Registrar necesidad</Link>
+ *
+ * No incluye `disabled`: un enlace no se deshabilita. Si la accion puede estar
+ * vetada, el control correcto es un `<Button disabled>` — o directamente no
+ * dibujar el enlace, que es lo que hace `mi-trabajo` con `canRegisterNeed`.
+ */
+export interface ButtonLinkAppearance {
+  variant?: Variant;
+  size?: Size;
+  className?: string;
+}
+
+export function buttonLinkProps({
+  variant = "primary",
+  size = "comfortable",
+  className,
+}: ButtonLinkAppearance = {}): {
+  className: string;
+  "data-vt-density": "compact" | undefined;
+} {
+  return {
+    className: [
+      styles.button,
+      styles[`variant-${variant}`],
+      styles[`size-${size}`],
+      className,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    "data-vt-density": size === "compact" ? "compact" : undefined,
+  };
+}

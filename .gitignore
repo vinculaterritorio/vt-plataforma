@@ -66,3 +66,10 @@ apps/web/.next-*/
 # de verdad contra la que se compara); las SALIDAS de cada corrida no, porque se
 # regeneran y pesan.
 specs/001-vs01-ui/design/out/
+.chrome-diagnostico/
+
+# Salidas de los diagnósticos de ingreso. Se regeneran en cada corrida y
+# contienen trazas de la máquina de quien las lanzó; el valor está en el script
+# que las produce (scripts/dast-ingreso.mjs), no en la foto de una corrida.
+reports/dast-ingreso.md
+reports/diagnostico-401.md

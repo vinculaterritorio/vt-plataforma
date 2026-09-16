@@ -139,7 +139,7 @@
 
 .error {
   font-size: 13px;
-  color: var(--vt-sem-text-danger, #b3261e);
+  color: var(--vt-sem-fb-danger-text);
   margin: var(--vt-space-sm) 0 0;
   overflow-wrap: anywhere;
 }

@@ -41,7 +41,7 @@
   border: var(--vt-border-hair) solid var(--vt-sem-border-control);
   border-radius: 50%;
   background: var(--vt-sem-bg-surface);
-  transition: all var(--vt-motion-fast) var(--vt-ease-out);
+  transition: all var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
 /* States: rest */
@@ -51,7 +51,7 @@
 
 /* States: hover */
 .radio:not(:disabled):hover ~ .radio_dot {
-  border-color: var(--vt-sem-border-emphasized, var(--vt-sem-int-hover));
+  border-color: var(--vt-sem-border-strong);
   background: var(--vt-sem-int-subtle-hover);
 }
 
@@ -108,7 +108,7 @@
 
 /* Label text */
 .label {
-  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-family: var(--vt-font-ui);
   font-weight: 400;
   font-size: 14px;
   line-height: 1.5;
@@ -124,7 +124,7 @@
 
 /* Helper and error text */
 .helper-text {
-  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-family: var(--vt-font-ui);
   font-size: 12px;
   line-height: 1.4;
   color: var(--vt-sem-text-tertiary);
@@ -133,7 +133,7 @@
 }
 
 .error-text {
-  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-family: var(--vt-font-ui);
   font-size: 12px;
   line-height: 1.4;
   color: var(--vt-sem-fb-danger-text);
@@ -154,7 +154,7 @@
 }
 
 .legend {
-  font-family: var(--vt-font-body, var(--vt-font-ui));
+  font-family: var(--vt-font-ui);
   font-weight: 600;
   font-size: 13.5px;
   line-height: 1.4;
