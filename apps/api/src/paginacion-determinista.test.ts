@@ -99,13 +99,36 @@ describe("#98 · paginar no repite ni pierde filas", () => {
       .map((c) => c.id);
     expect(universo.length, "el seed no llegó").toBe(CUANTAS);
 
+    /*
+     * Se recorre el listado ENTERO hasta agotarlo, no los primeros `CUANTAS`
+     * registros. La cota anterior —`offset < universo.length + POR_PAGINA`— daba
+     * por hecho que la tabla contenía solo la semilla de esta prueba, y con
+     * páginas de 2 eso son los diez primeros registros y nada más.
+     *
+     * Pero `/capabilities` cruza el inquilino a propósito: el listado trae las
+     * capacidades de todas las instituciones, ordenadas por `o.legal_name`.
+     * Medido el 16-09-2026: 53 filas, 51 de «Universidad Adventista de Chile»,
+     * que ordena ANTES que la institución de la semilla. Las siete filas PAG98
+     * caían más allá del offset 53, el bucle no llegaba, y la prueba las
+     * declaraba «perdidas» — un rojo que no era del producto (#151).
+     *
+     * La cota nunca fue correcta: solo era invisible mientras la base de
+     * desarrollo tenía poco más que esta semilla.
+     */
     const recogidas: string[] = [];
-    for (let offset = 0; offset < universo.length + POR_PAGINA; offset += POR_PAGINA) {
+    /** Cinturón: si el listado no se agotara, esto falla diciendo por qué. */
+    const TOPE_DE_PAGINAS = 1_000;
+    let paginas = 0;
+    for (let offset = 0; ; offset += POR_PAGINA) {
       const r = await pedir(`/capabilities?limit=${POR_PAGINA}&offset=${offset}`);
       expect(r.status).toBe(200);
       const pagina = (await r.json()) as { id: string; title: string }[];
       recogidas.push(...pagina.filter((c) => c.title?.startsWith(MARCA)).map((c) => c.id));
       if (pagina.length < POR_PAGINA) break;
+      paginas += 1;
+      expect(paginas, `el listado no se agota tras ${TOPE_DE_PAGINAS} páginas`).toBeLessThan(
+        TOPE_DE_PAGINAS,
+      );
     }
 
     const repetidas = recogidas.filter((id, i) => recogidas.indexOf(id) !== i);
