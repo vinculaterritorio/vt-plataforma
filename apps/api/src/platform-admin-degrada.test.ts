@@ -32,6 +32,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import { MARIA_VT_IDENTITY, MEMBERSHIP_MARIA_UNACH, ORG_UNACH } from "./mocks/mock-corpus";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
@@ -41,6 +42,8 @@ describe("C-16: cuando la capacidad no se puede resolver", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: Pool;
+  /** Repone `platform_admin` como estaba; se llama en afterAll (#149). */
+  let restaurarAdmins: () => Promise<void>;
 
   const pedir = (ruta: string) =>
     fetch(`${baseUrl}/api/v1${ruta}`, { headers: { cookie: `vt_sid=${SID}` } });
@@ -62,15 +65,11 @@ describe("C-16: cuando la capacidad no se puede resolver", () => {
     // La fila existe: si la capacidad se resolviera, esto daría 200. Que dé 403
     // es lo que prueba que el fallo deniega en vez de conceder.
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
-    await migrador.query(
-      `INSERT INTO platform_admin (vt_identity_id) VALUES ($1)
-       ON CONFLICT (vt_identity_id) DO NOTHING`,
-      [MARIA_VT_IDENTITY],
-    );
+    restaurarAdmins = await aislarPlatformAdmin(migrador, [MARIA_VT_IDENTITY]);
   });
 
   afterAll(async () => {
-    await migrador.query(`DELETE FROM platform_admin`);
+    await restaurarAdmins();
     await migrador.end();
     await app.close();
     await closePool();

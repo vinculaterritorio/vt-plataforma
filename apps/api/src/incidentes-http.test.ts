@@ -16,6 +16,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   MARIA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
@@ -49,6 +50,8 @@ describe("VT-SEC-IR-001 · registro de incidentes de seguridad", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: Pool;
+  /** Repone `platform_admin` como estaba; se llama en afterAll (#149). */
+  let restaurarAdmins: () => Promise<void>;
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -68,11 +71,7 @@ describe("VT-SEC-IR-001 · registro de incidentes de seguridad", () => {
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
-    await migrador.query(`DELETE FROM platform_admin`);
-    await migrador.query(
-      `INSERT INTO platform_admin (vt_identity_id) VALUES ($1) ON CONFLICT DO NOTHING`,
-      [MARIA_VT_IDENTITY],
-    );
+    restaurarAdmins = await aislarPlatformAdmin(migrador, [MARIA_VT_IDENTITY]);
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_PLATAFORMA, {
@@ -91,7 +90,7 @@ describe("VT-SEC-IR-001 · registro de incidentes de seguridad", () => {
 
   afterAll(async () => {
     await migrador.query(`DELETE FROM security_incident WHERE title LIKE $1`, [`${MARCA}%`]);
-    await migrador.query(`DELETE FROM platform_admin`);
+    await restaurarAdmins();
     await migrador.end();
     await app.close();
     await closePool();
