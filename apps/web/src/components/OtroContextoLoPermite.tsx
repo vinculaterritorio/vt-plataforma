@@ -50,6 +50,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '@/contexts/SessionContext';
 import { getContexts, type ContextOption } from '@/services/session';
 import { getRoleLabel } from '@/services/roles';
+import { Button } from '@vt/ui';
 import styles from './OtroContextoLoPermite.module.css';
 
 interface OtroContextoLoPermiteProps {
@@ -113,9 +114,10 @@ export function OtroContextoLoPermite({
       <ul className={styles.lista}>
         {sirven.map((c) => (
           <li key={c.membershipId}>
-            <button
-              type="button"
-              className={styles.ir}
+            <Button
+              variant="secondary"
+              size="compact"
+              loading={yendoA === c.membershipId}
               disabled={yendoA !== null}
               onClick={async () => {
                 setFallo(null);
@@ -133,7 +135,7 @@ export function OtroContextoLoPermite({
               }}
             >
               {getRoleLabel(c.role)} en {c.organizationName}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

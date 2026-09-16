@@ -101,6 +101,10 @@ paso "tipos (api·web)"        pnpm run typecheck
 paso "fronteras (ADR-001)"    node scripts/check-boundaries.mjs
 paso "un solo .env"           node scripts/check-env-unico.mjs
 paso "contraste AA"           node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
+# Un var() que apunta a un token inexistente es CSS valido: cae a su reserva y
+# solo se nota en el otro tema. `check-contrast` no puede verlo porque mide
+# tokens.css, no las hojas de los componentes. Ver la cabecera del script.
+paso "tokens existen"         node scripts/check-tokens-existen.mjs
 
 # ─────────────────────────────────────────────────── 2. pruebas que no piden base
 paso "tests · web"            pnpm --dir apps/web test
