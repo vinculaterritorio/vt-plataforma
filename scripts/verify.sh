@@ -63,7 +63,7 @@ paso() {
     fallos=$((fallos + 1))
     if [ "$SEGUIR" -eq 0 ]; then
       echo
-      echo "════ Detenido en «$nombre». Arréglalo y vuelve a correr. ════"
+      echo "════ Detenido en «${nombre}». Arréglalo y vuelve a correr. ════"
       echo "     («pnpm verify --seguir» si prefieres ver todos los fallos de una vez)"
       exit 1
     fi
