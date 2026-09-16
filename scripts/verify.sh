@@ -99,6 +99,7 @@ echo
 paso "lint (api·web·ui)"      pnpm run lint
 paso "tipos (api·web)"        pnpm run typecheck
 paso "fronteras (ADR-001)"    node scripts/check-boundaries.mjs
+paso "un solo .env"           node scripts/check-env-unico.mjs
 paso "contraste AA"           node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
 
 # ─────────────────────────────────────────────────── 2. pruebas que no piden base
