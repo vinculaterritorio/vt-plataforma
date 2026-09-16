@@ -77,6 +77,28 @@ const MOTIVOS: Record<string, { titulo: string; mensaje: string }> = {
     mensaje:
       'Tu cuenta es válida, pero nadie te ha dado acceso aún. Pídeselo a quien administra tu institución.',
   },
+  /**
+   * Los dos de abajo entraron el 16-09-2026, cuando los fallos del callback
+   * dejaron de salir como envelope JSON y pasaron a volver aquí (ADR-070).
+   * Antes, quien tenía la cuenta deshabilitada o pillaba la base caída leía
+   * `{"error":{"code":"VT_VALIDATION_FAILED",...,"correlationId":"…"}}` en la
+   * pestaña del navegador.
+   */
+  VT_AUTH_CUENTA_DESHABILITADA: {
+    titulo: 'Tu cuenta está deshabilitada',
+    mensaje:
+      'No es un error de credenciales. Quien administra la plataforma tiene que volver a habilitarla.',
+  },
+  VT_AUTH_SERVICIO_NO_DISPONIBLE: {
+    titulo: 'No pudimos completar el ingreso',
+    mensaje:
+      'El servicio no está disponible en este momento. Vuelve a intentarlo en unos minutos; no es culpa de tu cuenta.',
+  },
+  VT_AUTH_ERROR_INESPERADO: {
+    titulo: 'El acceso no se completó',
+    mensaje:
+      'Vuelve a intentarlo. Si sigue ocurriendo, avisa a quien administra tu institución.',
+  },
 };
 
 /** Sólo rutas internas: un parámetro de la URL no es autoridad de nada. */
