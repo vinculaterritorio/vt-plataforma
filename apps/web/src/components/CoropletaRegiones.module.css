@@ -1,20 +1,128 @@
 .figura {
   margin: 0;
 }
-.lienzo {
-  width: 100%;
-  max-width: 260px;
+
+/* Silueta a la izquierda, barras de nombre+conteo a la derecha; envuelve si no cabe. */
+.panel {
+  display: flex;
+  gap: var(--vt-space-md);
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.silueta {
+  width: 96px;
+  flex: 0 0 auto;
   height: auto;
   display: block;
+  overflow: visible;
 }
-.nombre {
-  font-size: 12px;
-  fill: var(--vt-sem-text-primary);
+.celda {
+  cursor: pointer;
+  transition:
+    opacity 0.14s ease,
+    filter 0.14s ease;
 }
-.total {
-  font-size: 12px;
+.celda:hover {
+  filter: brightness(1.1) saturate(1.06);
+}
+.atenuada {
+  opacity: 0.36;
+}
+.contorno {
+  fill: none;
+  stroke: var(--vt-sem-border-default);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* Cada región: nombre, una barra proporcional y el conteo, en columnas alineadas. */
+.barras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 150px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px auto;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  width: 100%;
+  padding: 3px 5px;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--vt-sem-text-primary);
+  font: inherit;
+  transition: background 0.12s ease;
+}
+.fila:hover,
+.filaHover {
+  background: var(--vt-sem-bg-sunken);
+}
+.fila:focus-visible {
+  outline: 2px solid var(--vt-sem-int-rest);
+  outline-offset: 1px;
+}
+.filaSel {
+  background: color-mix(in srgb, var(--vt-sem-int-rest) 16%, transparent);
+}
+.filaNombre {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--vt-sem-bg-sunken);
+  overflow: hidden;
+}
+.barra {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+.filaTotal {
+  font-size: 11px;
   font-weight: 600;
-  fill: var(--vt-sem-text-primary);
+  font-variant-numeric: tabular-nums;
+  color: var(--vt-sem-text-primary);
+  min-width: 12px;
+  text-align: right;
+}
+
+/* Escala de color: qué tono es cuánto. */
+.escala {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  margin-top: var(--vt-space-sm);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.escalaBar {
+  flex: 1 1 auto;
+  height: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--vt-sem-border-subtle);
+}
+
+.aviso {
+  margin-top: var(--vt-space-sm);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
 }
 .sinUbicar {
   margin-top: var(--vt-space-sm);

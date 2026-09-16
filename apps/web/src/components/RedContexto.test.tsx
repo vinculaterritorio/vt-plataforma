@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { RedContexto } from "./RedContexto";
 import { getNetwork } from "@/services/network";
 
@@ -58,5 +58,39 @@ describe("RedContexto", () => {
     await waitFor(() => expect(screen.getByText(/todav[íi]a no hay v[íi]nculos/i)).toBeDefined());
     // La coropleta sí se pinta (las 16 regiones en cero es información).
     expect(screen.getAllByRole("img").length).toBe(1);
+  });
+
+  it("cruza grafo↔coropleta: el cursor sobre un nodo resalta su región en el mapa", async () => {
+    // Esto ejerce el CABLEADO real (setRegionActiva), donde un vi.fn() no llega:
+    // fue aquí donde vivió el «setState en render» que sólo se vio en el navegador.
+    red.mockResolvedValue({
+      nodes: [
+        { id: "a", nombre: "U Adventista", kind: "universidad", region: "Ñuble" },
+        { id: "b", nombre: "U del Biobío", kind: "universidad", region: "Biobío" },
+      ],
+      edges: [{ desde: "a", hasta: "b", tipo: "convenio" }],
+      byRegion: [
+        { region: "Ñuble", total: 1 },
+        { region: "Biobío", total: 1 },
+      ],
+    });
+    render(<RedContexto />);
+    await waitFor(() => expect(screen.getAllByRole("img").length).toBe(2));
+    const [grafo, coropleta] = screen.getAllByRole("img");
+
+    // Cursor sobre el nodo 'b' (Biobío) → la celda Biobío del mapa se resalta.
+    fireEvent.mouseEnter(grafo!.querySelector('[data-id="b"]')!);
+    expect(
+      coropleta!.querySelector('path[data-region="Biobío"]')?.getAttribute("data-hover"),
+    ).toBe("true");
+    expect(
+      coropleta!.querySelector('path[data-region="Ñuble"]')?.getAttribute("data-hover"),
+    ).toBeNull();
+
+    // Al salir, se apaga (y este camino es el que disparaba el error de render).
+    fireEvent.mouseLeave(grafo!.querySelector('[data-id="b"]')!);
+    expect(
+      coropleta!.querySelector('path[data-region="Biobío"]')?.getAttribute("data-hover"),
+    ).toBeNull();
   });
 });

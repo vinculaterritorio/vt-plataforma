@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { GrafoVinculos } from "./GrafoVinculos";
 import type { NodoRed, AristaRed } from "@/services/network";
 
@@ -19,10 +19,19 @@ describe("GrafoVinculos", () => {
     // Cada nodo se etiqueta con su nombre.
     expect(screen.getByText("Universidad Adventista")).toBeDefined();
     expect(screen.getByText("Agrícola Las Vegas")).toBeDefined();
-    // Las aristas son <line data-arista>: dos, una por vínculo.
+    // Las aristas son <path data-arista> (curvas): dos, una por vínculo.
     const svg = screen.getByRole("img");
-    const lineas = svg.querySelectorAll('line[data-arista]');
+    const lineas = svg.querySelectorAll('path[data-arista]');
     expect(lineas.length).toBe(2);
+  });
+
+  it("pone la organización que registra los vínculos en el centro del lienzo", () => {
+    // 'a' es origen de las dos aristas → es la propia, va al centro (280,280).
+    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    const svg = screen.getByRole("img");
+    const propia = svg.querySelector('[data-kind="universidad"]');
+    expect(propia?.getAttribute("cx")).toBe("280");
+    expect(propia?.getAttribute("cy")).toBe("280");
   });
 
   it("distingue el tipo de organización por color de nodo (data-kind)", () => {
@@ -36,8 +45,8 @@ describe("GrafoVinculos", () => {
   it("distingue convenio de proyecto en la arista (data-tipo)", () => {
     render(<GrafoVinculos nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
-    expect(svg.querySelector('line[data-tipo="convenio"]')).not.toBeNull();
-    expect(svg.querySelector('line[data-tipo="proyecto"]')).not.toBeNull();
+    expect(svg.querySelector('path[data-tipo="convenio"]')).not.toBeNull();
+    expect(svg.querySelector('path[data-tipo="proyecto"]')).not.toBeNull();
   });
 
   it("tiene nombre accesible: no es un dibujo mudo", () => {
@@ -64,5 +73,69 @@ describe("GrafoVinculos", () => {
       (n) => `${n.getAttribute("cx")},${n.getAttribute("cy")}`,
     );
     expect(pos2).toEqual(pos1);
+  });
+
+  // ─── Foco compartido con la coropleta: resaltar atenúa el resto ───
+
+  it("enfocar un nodo lo resalta y atenúa los que no son vecinos", () => {
+    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    const svg = screen.getByRole("img");
+    fireEvent.mouseEnter(svg.querySelector('[data-id="b"]')!);
+    expect(svg.querySelector('[data-id="b"]')?.getAttribute("data-focus")).toBe("true");
+    // 'c' solo comparte a 'a' con 'b' → no es vecino de 'b' → atenuado
+    expect(svg.querySelector('[data-id="c"]')?.getAttribute("data-dim")).toBe("true");
+    // 'a' sí es vecino de 'b' → no atenuado
+    expect(svg.querySelector('[data-id="a"]')?.getAttribute("data-dim")).toBeNull();
+    // la arista a–c (proyecto) no incide en 'b' → atenuada
+    expect(svg.querySelector('path[data-tipo="proyecto"]')?.getAttribute("data-dim")).toBe("true");
+    fireEvent.mouseLeave(svg.querySelector('[data-id="b"]')!);
+    expect(svg.querySelector('[data-id="b"]')?.getAttribute("data-focus")).toBeNull();
+  });
+
+  it("clic en un nodo lo selecciona y lo avisa por callback", () => {
+    const onSelect = vi.fn();
+    render(<GrafoVinculos nodes={nodes} edges={edges} onSelectNode={onSelect} />);
+    const svg = screen.getByRole("img");
+    fireEvent.click(svg.querySelector('[data-id="a"]')!);
+    expect(onSelect).toHaveBeenCalledWith("a");
+    expect(svg.querySelector('[data-id="a"]')?.getAttribute("data-selected")).toBe("true");
+  });
+
+  it("un aviso accesible nombra el nodo en foco y cuántos vínculos tiene", () => {
+    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    const svg = screen.getByRole("img");
+    fireEvent.mouseEnter(svg.querySelector('[data-id="a"]')!);
+    const aviso = screen.getByRole("status");
+    expect(aviso.textContent ?? "").toMatch(/Universidad Adventista/);
+    expect(aviso.textContent ?? "").toMatch(/2/); // 'a' tiene grado 2
+  });
+
+  // ─── Cruce con la coropleta: región externa ↔ nodos ───
+
+  it("resalta por región externa: ilumina los nodos de esa región y atenúa el resto", () => {
+    const ns: NodoRed[] = [
+      { id: "a", nombre: "U Uno", kind: "universidad", region: "Ñuble" },
+      { id: "b", nombre: "Empresa Dos", kind: "empresa", region: "Biobío" },
+      { id: "c", nombre: "Estado Tres", kind: "estado", region: "Ñuble" },
+    ];
+    const es: AristaRed[] = [
+      { desde: "a", hasta: "b", tipo: "convenio" },
+      { desde: "a", hasta: "c", tipo: "proyecto" },
+    ];
+    render(<GrafoVinculos nodes={ns} edges={es} regionExterna="Ñuble" />);
+    const svg = screen.getByRole("img");
+    expect(svg.querySelector('[data-id="b"]')?.getAttribute("data-dim")).toBe("true"); // Biobío
+    expect(svg.querySelector('[data-id="a"]')?.getAttribute("data-dim")).toBeNull(); // Ñuble
+    expect(svg.querySelector('[data-id="c"]')?.getAttribute("data-dim")).toBeNull(); // Ñuble
+  });
+
+  it("al enfocar un nodo, avisa su región hacia afuera (onRegionHover)", () => {
+    const onRegion = vi.fn();
+    render(<GrafoVinculos nodes={nodes} edges={edges} onRegionHover={onRegion} />);
+    const svg = screen.getByRole("img");
+    fireEvent.mouseEnter(svg.querySelector('[data-id="a"]')!);
+    expect(onRegion).toHaveBeenCalledWith("Ñuble"); // region de 'a' canoniza a Ñuble
+    fireEvent.mouseLeave(svg.querySelector('[data-id="a"]')!);
+    expect(onRegion).toHaveBeenLastCalledWith(null);
   });
 });

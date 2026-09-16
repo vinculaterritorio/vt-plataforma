@@ -20,6 +20,9 @@ import styles from './RedContexto.module.css';
 export function RedContexto() {
   const [red, setRed] = useState<Red | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // El puente entre grafo y coropleta: la región que se está señalando en
+  // cualquiera de los dos. Vive aquí porque ninguno es dueño del otro.
+  const [regionActiva, setRegionActiva] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -54,13 +57,22 @@ export function RedContexto() {
         <h2 id="red-grafo-titulo" className={styles.subtitulo}>
           Vínculos
         </h2>
-        <GrafoVinculos nodes={red.nodes} edges={red.edges} />
+        <GrafoVinculos
+          nodes={red.nodes}
+          edges={red.edges}
+          regionExterna={regionActiva}
+          onRegionHover={setRegionActiva}
+        />
       </section>
       <section className={styles.panel} aria-labelledby="red-mapa-titulo">
         <h2 id="red-mapa-titulo" className={styles.subtitulo}>
           Por región
         </h2>
-        <CoropletaRegiones byRegion={red.byRegion} />
+        <CoropletaRegiones
+          byRegion={red.byRegion}
+          regionExterna={regionActiva}
+          onRegionHover={setRegionActiva}
+        />
       </section>
     </div>
   );

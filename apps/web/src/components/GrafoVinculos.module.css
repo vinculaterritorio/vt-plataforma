@@ -1,48 +1,89 @@
-.figura {
-  margin: 0;
-}
-.lienzo {
-  width: 100%;
-  max-width: 560px;
-  height: auto;
-  display: block;
-}
+.figura { margin: 0; }
+.lienzo { width: 100%; max-width: 620px; height: auto; display: block; }
 .vacio {
   color: var(--vt-sem-text-secondary);
   font-size: var(--vt-type-body);
-  padding: var(--vt-space-lg);
+  padding: var(--vt-space-3xl) var(--vt-space-lg);
   text-align: center;
 }
-.etiqueta {
-  font-size: 11px;
-  fill: var(--vt-sem-text-primary);
-}
-.aristaConvenio {
-  stroke: var(--vt-sem-border-strong);
+
+/* Aristas: se dibujan solas al entrar (stroke-dashoffset). */
+.arista {
   stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
 }
-.aristaProyecto {
-  stroke: var(--vt-sem-border-default);
-  stroke-width: 2;
-  stroke-dasharray: 4 3;
+.aristaConvenio { stroke: var(--vt-sem-int-rest); }
+.aristaProyecto { stroke: var(--vt-sem-border-strong); }
+/* Mismo gesto que la coropleta: al enfocar, lo que no incide se atenúa. */
+.arista[data-dim="true"] { opacity: 0.1; }
+
+.nodo { cursor: pointer; }
+/* La atenuación va en los HIJOS (círculo y textos): así no pelea con la
+   animación de entrada, que anima la opacidad del propio grupo. */
+.nodo circle,
+.nodo text {
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
+  transform-box: fill-box;
+  transform-origin: center;
 }
-.leyenda {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--vt-space-md);
+.nodo[data-dim="true"] circle,
+.nodo[data-dim="true"] text { opacity: 0.18; }
+.nodo[data-focus="true"] circle { transform: scale(1.12); }
+/* Anillo de acento en el foco/selección — el mismo acento que la coropleta. */
+.anillo { fill: none; stroke: var(--vt-sem-int-rest); stroke-width: 2; pointer-events: none; }
+
+.aviso {
   margin-top: var(--vt-space-sm);
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-secondary);
 }
-.leyendaItem {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--vt-space-xs);
+
+.inicial {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--vt-sem-text-primary);
+  pointer-events: none;
 }
+.etiqueta {
+  font-size: var(--vt-type-caption);
+  fill: var(--vt-sem-text-secondary);
+  pointer-events: none;
+}
+.etiquetaCentro {
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  fill: var(--vt-sem-text-primary);
+  pointer-events: none;
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-lg);
+  margin-top: var(--vt-space-md);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+.leyendaItem { display: inline-flex; align-items: center; gap: var(--vt-space-xs); }
 .leyendaColor {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1px solid var(--vt-sem-border-strong);
+  width: 13px; height: 13px; border-radius: 50%;
+  border: 1.5px solid var(--vt-sem-border-strong);
   display: inline-block;
+}
+.trazoConvenio { width: 18px; height: 0; border-top: 2px solid var(--vt-sem-int-rest); display: inline-block; }
+.trazoProyecto { width: 18px; height: 0; border-top: 2px dashed var(--vt-sem-border-strong); display: inline-block; }
+
+/* Entrada: los nodos aparecen escalonados, las aristas se dibujan. */
+@keyframes vt-nodo-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes vt-arista-in { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.nodo { opacity: 0; animation: vt-nodo-in var(--vt-motion-slow) var(--vt-ease-enter) forwards; transform-box: fill-box; transform-origin: center; }
+.arista { pathLength: 1; stroke-dasharray: 1; animation: vt-arista-in var(--vt-motion-slow) var(--vt-ease-standard) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nodo { opacity: 1; animation: none; }
+  .arista { animation: none; stroke-dashoffset: 0; }
 }

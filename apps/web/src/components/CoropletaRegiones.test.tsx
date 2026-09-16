@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { CoropletaRegiones } from "./CoropletaRegiones";
 
 describe("CoropletaRegiones", () => {
@@ -47,5 +47,95 @@ describe("CoropletaRegiones", () => {
     render(<CoropletaRegiones byRegion={byRegion} />);
     const svg = screen.getByRole("img");
     expect(svg.getAttribute("aria-label") ?? "").toMatch(/regi[óo]n|Chile/i);
+  });
+
+  // ─── Chile de verdad: silueta geográfica, no una grilla de rectángulos ───
+
+  it("cada región es una celda con forma geográfica (un path), no un rectángulo", () => {
+    render(<CoropletaRegiones byRegion={byRegion} />);
+    const svg = screen.getByRole("img");
+    expect(svg.querySelectorAll('path[data-region]').length).toBe(16);
+    // Una silueta, no tiles: ninguna región se dibuja como <rect>.
+    expect(svg.querySelector('rect[data-region]')).toBeNull();
+  });
+
+  it("las celdas van de norte a sur: Arica queda por encima de Magallanes", () => {
+    render(<CoropletaRegiones byRegion={byRegion} />);
+    const svg = screen.getByRole("img");
+    const yDe = (r: string): number => {
+      const d = svg.querySelector(`path[data-region="${r}"]`)?.getAttribute("d") ?? "";
+      const m = d.match(/M\s*[-\d.]+[ ,]+([-\d.]+)/); // la y del primer moveTo
+      return m ? parseFloat(m[1]!) : NaN;
+    };
+    expect(yDe("Arica y Parinacota")).toBeLessThan(yDe("Magallanes"));
+  });
+
+  it("las regiones no tienen todas el mismo ancho: la silueta se estrecha y se ensancha", () => {
+    // El centro (Metropolitana) es angosto; el extremo sur (Magallanes) es ancho.
+    render(<CoropletaRegiones byRegion={byRegion} />);
+    const svg = screen.getByRole("img");
+    const anchoDe = (r: string): number => {
+      const d = svg.querySelector(`path[data-region="${r}"]`)?.getAttribute("d") ?? "";
+      const xs = [...d.matchAll(/[ML]\s*([-\d.]+)[ ,]/g)].map((m) => parseFloat(m[1]!));
+      return xs.length ? Math.max(...xs) - Math.min(...xs) : NaN;
+    };
+    expect(anchoDe("Magallanes")).toBeGreaterThan(anchoDe("Metropolitana"));
+  });
+
+  it("clic en una región la selecciona y lo avisa por callback", () => {
+    const onSelect = vi.fn();
+    render(<CoropletaRegiones byRegion={byRegion} onSelectRegion={onSelect} />);
+    const svg = screen.getByRole("img");
+    const nuble = svg.querySelector('path[data-region="Ñuble"]')!;
+    fireEvent.click(nuble);
+    expect(onSelect).toHaveBeenCalledWith("Ñuble");
+    expect(
+      svg.querySelector('path[data-region="Ñuble"]')?.getAttribute("data-selected"),
+    ).toBe("true");
+  });
+
+  it("al seleccionar, un aviso accesible nombra la región y su total", () => {
+    render(<CoropletaRegiones byRegion={byRegion} />);
+    const svg = screen.getByRole("img");
+    fireEvent.click(svg.querySelector('path[data-region="Ñuble"]')!);
+    const aviso = screen.getByRole("status");
+    expect(aviso.textContent ?? "").toMatch(/Ñuble/);
+    expect(aviso.textContent ?? "").toMatch(/2/);
+  });
+
+  // ─── Resaltado cruzado: mapa ↔ lista se iluminan entre sí ───
+
+  it("pasar el cursor por una fila de la lista ilumina su región en el mapa", () => {
+    render(<CoropletaRegiones byRegion={byRegion} />);
+    const svg = screen.getByRole("img");
+    const filaNuble = screen.getByRole("button", { name: /Ñuble/ });
+    fireEvent.mouseEnter(filaNuble);
+    expect(svg.querySelector('path[data-region="Ñuble"]')?.getAttribute("data-hover")).toBe("true");
+    fireEvent.mouseLeave(filaNuble);
+    expect(svg.querySelector('path[data-region="Ñuble"]')?.getAttribute("data-hover")).toBeNull();
+  });
+
+  it("pasar el cursor por una región del mapa ilumina su fila en la lista", () => {
+    render(<CoropletaRegiones byRegion={byRegion} />);
+    const svg = screen.getByRole("img");
+    fireEvent.mouseEnter(svg.querySelector('path[data-region="Biobío"]')!);
+    const filaBiobio = screen.getByRole("button", { name: /Biobío/ });
+    expect(filaBiobio.getAttribute("data-hover")).toBe("true");
+  });
+
+  // ─── Cruce con el grafo: región externa ↔ celda ───
+
+  it("una región externa (del grafo) se resalta como si pasaran el cursor", () => {
+    render(<CoropletaRegiones byRegion={byRegion} regionExterna="Ñuble" />);
+    const svg = screen.getByRole("img");
+    expect(svg.querySelector('path[data-region="Ñuble"]')?.getAttribute("data-hover")).toBe("true");
+  });
+
+  it("al pasar el cursor por una región, lo avisa hacia afuera (onRegionHover)", () => {
+    const onRegion = vi.fn();
+    render(<CoropletaRegiones byRegion={byRegion} onRegionHover={onRegion} />);
+    const svg = screen.getByRole("img");
+    fireEvent.mouseEnter(svg.querySelector('path[data-region="Ñuble"]')!);
+    expect(onRegion).toHaveBeenCalledWith("Ñuble");
   });
 });

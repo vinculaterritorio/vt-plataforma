@@ -1,61 +1,154 @@
 /**
- * CoropletaRegiones — organizaciones por región de Chile, como mapa de celdas.
+ * CoropletaRegiones — organizaciones por región de Chile, sobre una silueta.
  *
- * NO es un mapa geográfico: el esquema no guarda latitud ni longitud, sólo el
- * nombre de la región (`organization.region`, texto). Inventar polígonos sería
- * inventar dato. Un tile-grid —las 16 regiones como celdas ordenadas de norte a
- * sur, que es como Chile se lee— muestra la distribución sin fingir geografía.
- * Un mapa de pines exigiría georreferenciar, que es dato nuevo y decisión del
- * dueño.
+ * El dato SIGUE siendo el nombre de la región (`organization.region`, texto): no
+ * hay latitud ni longitud por organización y no se inventa ninguna. Lo que la
+ * silueta añade no es dato nuevo, es la FORMA conocida de cada región —geografía
+ * pública, no coordenadas fabricadas—, para que la distribución se lea de un
+ * vistazo como el país que es. Es un cartograma ESTILIZADO: las 16 celdas
+ * teselan de norte a sur con un perfil de ancho por región, no cartografía
+ * oficial. La lista al lado lleva el nombre completo y el conteo, y es el
+ * control accesible por teclado; la silueta es la lectura de un golpe y el clic
+ * de ratón.
  *
  * Las 16 se pintan SIEMPRE, tengan datos o no: una región en cero es
  * información («aquí no hay»), no una ausencia que esconder.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { REGIONES, canonRegion } from '@/lib/regionesChile';
 import styles from './CoropletaRegiones.module.css';
 
-/** Las 16 regiones, de norte a sur — el orden en que Chile se recorre. */
-const REGIONES = [
-  'Arica y Parinacota',
-  'Tarapacá',
-  'Antofagasta',
-  'Atacama',
-  'Coquimbo',
-  'Valparaíso',
-  'Metropolitana',
-  "O'Higgins",
-  'Maule',
-  'Ñuble',
-  'Biobío',
-  'La Araucanía',
-  'Los Ríos',
-  'Los Lagos',
-  'Aysén',
-  'Magallanes',
-] as const;
+/**
+ * Metadatos por región: sigla para la celda y el perfil de la silueta —`wf` el
+ * ancho relativo (Chile se estrecha en el centro y se ensancha en el sur), `hw`
+ * el alto relativo de su franja de latitud—.
+ */
+type MetaRegion = { ab: string; wf: number; hw: number };
+const META: Record<(typeof REGIONES)[number], MetaRegion> = {
+  'Arica y Parinacota': { ab: 'AP', wf: 0.58, hw: 0.8 },
+  Tarapacá: { ab: 'TA', wf: 0.66, hw: 0.9 },
+  Antofagasta: { ab: 'AN', wf: 0.8, hw: 1.15 },
+  Atacama: { ab: 'AT', wf: 0.7, hw: 1.05 },
+  Coquimbo: { ab: 'CO', wf: 0.56, hw: 0.95 },
+  Valparaíso: { ab: 'VA', wf: 0.5, hw: 0.72 },
+  Metropolitana: { ab: 'RM', wf: 0.4, hw: 0.56 },
+  "O'Higgins": { ab: 'LI', wf: 0.46, hw: 0.7 },
+  Maule: { ab: 'ML', wf: 0.52, hw: 0.86 },
+  Ñuble: { ab: 'NB', wf: 0.42, hw: 0.56 },
+  Biobío: { ab: 'BI', wf: 0.54, hw: 0.82 },
+  'La Araucanía': { ab: 'AR', wf: 0.56, hw: 0.86 },
+  'Los Ríos': { ab: 'LR', wf: 0.52, hw: 0.7 },
+  'Los Lagos': { ab: 'LL', wf: 0.78, hw: 1.05 },
+  Aysén: { ab: 'AI', wf: 0.86, hw: 1.15 },
+  Magallanes: { ab: 'MA', wf: 0.98, hw: 1.3 },
+};
 
-/** Normaliza para casar texto libre: sin tildes, minúsculas, sin «región de». */
-function norm(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // marcas diacríticas combinantes (tildes, la ñ)
-    .replace(/\b(?:region(?:es)?|del?)\b/g, '') // «región», «de», «del»: sin backtracking anidado (ReDoS)
-    .replace(/[^a-z0-9]/g, '');
+const MAPW = 120;
+const MAPH = 560;
+const PAD_T = 10;
+const PAD_B = 12;
+const USABLE = MAPH - PAD_T - PAD_B;
+const TOTAL_HW = REGIONES.reduce((s, r) => s + META[r].hw, 0);
+
+/** Franjas de latitud: cada región ocupa una banda proporcional a su `hw`. */
+type Banda = {
+  region: (typeof REGIONES)[number];
+  yTop: number;
+  yBot: number;
+  yMid: number;
+  ct: number;
+};
+const GEO: Banda[] = (() => {
+  let y = PAD_T;
+  const arr: Banda[] = REGIONES.map((region) => {
+    const h = USABLE * (META[region].hw / TOTAL_HW);
+    const banda: Banda = { region, yTop: y, yBot: y + h, yMid: y + h / 2, ct: 0 };
+    y += h;
+    return banda;
+  });
+  for (const b of arr) b.ct = (b.yMid - PAD_T) / USABLE;
+  return arr;
+})();
+
+/** Ancho de la silueta a la altura `t` (0 norte, 1 sur), interpolando por región. */
+function widthAt(t: number): number {
+  const tt = Math.max(0, Math.min(1, t));
+  let lo = GEO[0]!;
+  let hi = GEO[GEO.length - 1]!;
+  for (let j = 0; j < GEO.length - 1; j++) {
+    if (tt >= GEO[j]!.ct && tt <= GEO[j + 1]!.ct) {
+      lo = GEO[j]!;
+      hi = GEO[j + 1]!;
+      break;
+    }
+  }
+  if (tt <= GEO[0]!.ct) lo = hi = GEO[0]!;
+  if (tt >= GEO[GEO.length - 1]!.ct) lo = hi = GEO[GEO.length - 1]!;
+  const span = hi.ct - lo.ct || 1;
+  const lin = lo === hi ? 0 : (tt - lo.ct) / span;
+  const f = lin * lin * (3 - 2 * lin); // smoothstep: pendiente 0 en cada centro → sin quiebres
+  const wf = META[lo.region].wf + (META[hi.region].wf - META[lo.region].wf) * f;
+  return wf * (MAPW - 22) + 12;
+}
+const tOf = (y: number): number => (y - PAD_T) / USABLE;
+const cxAt = (t: number): number =>
+  MAPW / 2 + MAPW * 0.055 * (t - 0.5) + MAPW * 0.03 * Math.sin(t * Math.PI);
+/** Costa del Pacífico: ondulada. */
+const leftAt = (t: number): number => cxAt(t) - widthAt(t) / 2 + MAPW * 0.03 * Math.sin(t * 23 + 1.3);
+/** Borde andino: casi recto. */
+const rightAt = (t: number): number => cxAt(t) + widthAt(t) / 2 + MAPW * 0.012 * Math.sin(t * 9 + 0.4);
+
+/** Contorno de una región: baja por la costa y sube por el borde andino. */
+function cellPath(b: Banda): string {
+  const K = 8;
+  const pts: string[] = [];
+  for (let s = 0; s <= K; s++) {
+    const y = b.yTop + ((b.yBot - b.yTop) * s) / K;
+    pts.push(`${leftAt(tOf(y)).toFixed(2)} ${y.toFixed(2)}`);
+  }
+  for (let s = K; s >= 0; s--) {
+    const y = b.yTop + ((b.yBot - b.yTop) * s) / K;
+    pts.push(`${rightAt(tOf(y)).toFixed(2)} ${y.toFixed(2)}`);
+  }
+  return `M${pts.join(' L')} Z`;
 }
 
-const CANON = new Map(REGIONES.map((r) => [norm(r), r]));
+/** Contorno único del país: unifica las celdas con un borde limpio y continuo. */
+const OUTLINE: string = (() => {
+  const K = 130;
+  const izq: string[] = [];
+  const der: string[] = [];
+  for (let s = 0; s <= K; s++) {
+    const y = PAD_T + (USABLE * s) / K;
+    const t = tOf(y);
+    izq.push(`${leftAt(t).toFixed(2)} ${y.toFixed(2)}`);
+    der.push(`${rightAt(t).toFixed(2)} ${y.toFixed(2)}`);
+  }
+  der.reverse();
+  return `M${izq.join(' L')} L${der.join(' L')} Z`;
+})();
 
 export function CoropletaRegiones({
   byRegion,
+  onSelectRegion,
+  regionExterna,
+  onRegionHover,
 }: {
   byRegion: { region: string | null; total: number }[];
+  onSelectRegion?: (region: string) => void;
+  /** Región resaltada desde fuera (el grafo): se ilumina como si pasaran el cursor. */
+  regionExterna?: string | null;
+  /** Avisa hacia fuera qué región se está señalando (o null al salir). */
+  onRegionHover?: (region: string | null) => void;
 }) {
+  const [seleccion, setSeleccion] = useState<string | null>(null);
+  const [resaltada, setResaltada] = useState<string | null>(null);
+
   const { totales, sinUbicar } = useMemo(() => {
     const totales = new Map<string, number>(REGIONES.map((r) => [r, 0]));
     let sinUbicar = 0;
     for (const { region, total } of byRegion) {
-      const canon = region ? CANON.get(norm(region)) : undefined;
+      const canon = canonRegion(region);
       if (canon) totales.set(canon, (totales.get(canon) ?? 0) + total);
       else sinUbicar += total; // null o un nombre que no casa ninguna de las 16
     }
@@ -64,54 +157,124 @@ export function CoropletaRegiones({
 
   const max = Math.max(1, ...totales.values());
 
-  // Intensidad por total, con tokens: 0 = fondo hundido; >0 interpola opacidad
-  // sobre el color de acento. No hay literales de color.
+  // Intensidad por total, con tokens: 0 = fondo hundido; >0 interpola el acento
+  // sobre la superficie. Arranca en 30% para que un solo vínculo ya se vea. No
+  // hay literales de color.
   const relleno = (total: number) =>
     total === 0
       ? 'var(--vt-sem-bg-sunken)'
-      : `color-mix(in srgb, var(--vt-sem-int-rest) ${20 + (total / max) * 70}%, var(--vt-sem-bg-surface))`;
+      : `color-mix(in srgb, var(--vt-sem-int-rest) ${30 + (total / max) * 60}%, var(--vt-sem-bg-surface))`;
 
-  const CELDA_H = 34;
-  const ANCHO = 220;
+  const elegir = (region: string) => {
+    setSeleccion((s) => (s === region ? null : region));
+    onSelectRegion?.(region);
+  };
+  const entra = (region: string) => {
+    setResaltada(region);
+    onRegionHover?.(region);
+  };
+  const sale = (region: string) => {
+    setResaltada((r) => (r === region ? null : r));
+    onRegionHover?.(null);
+  };
+
+  // El hover propio manda; si no hay, el que llegue del grafo (ya canónico).
+  const externaCanon = canonRegion(regionExterna ?? null);
+  const resaltadaEfectiva = resaltada ?? externaCanon;
+
+  const plural = (n: number) => (n === 1 ? 'organización' : 'organizaciones');
+  // El foco (lo que se nombra y resalta) es el resaltado efectivo, si no la selección.
+  const foco = resaltadaEfectiva ?? seleccion;
+  const focoTotal = foco ? (totales.get(foco) ?? 0) : 0;
 
   return (
     <figure className={styles.figura}>
-      <svg
-        role="img"
-        aria-label={`Organizaciones por región de Chile, de norte a sur, en ${REGIONES.length} regiones.`}
-        viewBox={`0 0 ${ANCHO} ${REGIONES.length * CELDA_H}`}
-        className={styles.lienzo}
-      >
-        {REGIONES.map((region, i) => {
-          const total = totales.get(region) ?? 0;
-          const y = i * CELDA_H;
-          return (
-            <g key={region} data-region={region} data-total={String(total)}>
-              <rect
-                x={0}
-                y={y + 1}
-                width={ANCHO}
-                height={CELDA_H - 2}
+      <div className={styles.panel}>
+        <svg
+          role="img"
+          aria-label={`Organizaciones por región de Chile, de norte a sur, en ${REGIONES.length} regiones.`}
+          viewBox={`0 0 ${MAPW} ${MAPH}`}
+          className={styles.silueta}
+        >
+          {GEO.map((b) => {
+            const total = totales.get(b.region) ?? 0;
+            const sel = seleccion === b.region;
+            const hov = resaltadaEfectiva === b.region;
+            const atenuada = resaltadaEfectiva != null && !hov;
+            return (
+              <path
+                key={b.region}
+                data-region={b.region}
+                data-total={String(total)}
+                data-selected={sel ? 'true' : undefined}
+                data-hover={hov ? 'true' : undefined}
+                d={cellPath(b)}
                 fill={relleno(total)}
-                stroke="var(--vt-sem-border-subtle)"
-                strokeWidth={1}
-                rx={3}
+                stroke={sel ? 'var(--vt-sem-int-rest)' : 'var(--vt-sem-border-subtle)'}
+                strokeWidth={sel ? 1.8 : 0.6}
+                className={atenuada ? `${styles.celda} ${styles.atenuada}` : styles.celda}
+                onClick={() => elegir(b.region)}
+                onMouseEnter={() => entra(b.region)}
+                onMouseLeave={() => sale(b.region)}
               />
-              <text x={10} y={y + CELDA_H / 2 + 4} className={styles.nombre}>
-                {region}
-              </text>
-              <text
-                x={ANCHO - 12}
-                y={y + CELDA_H / 2 + 4}
-                textAnchor="end"
-                className={styles.total}
-              >
-                {total}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+            );
+          })}
+          {/* Borde único del país por encima de las celdas: da una forma limpia. */}
+          <path d={OUTLINE} className={styles.contorno} aria-hidden="true" />
+        </svg>
+
+        <ol className={styles.barras}>
+          {GEO.map((b) => {
+            const total = totales.get(b.region) ?? 0;
+            const sel = seleccion === b.region;
+            const hov = resaltadaEfectiva === b.region;
+            const pct = Math.round((total / max) * 100);
+            const clase = [styles.fila, sel ? styles.filaSel : '', hov ? styles.filaHover : '']
+              .filter(Boolean)
+              .join(' ');
+            return (
+              <li key={b.region}>
+                <button
+                  type="button"
+                  className={clase}
+                  aria-pressed={sel}
+                  data-hover={hov ? 'true' : undefined}
+                  onClick={() => elegir(b.region)}
+                  onMouseEnter={() => entra(b.region)}
+                  onMouseLeave={() => sale(b.region)}
+                  onFocus={() => entra(b.region)}
+                  onBlur={() => sale(b.region)}
+                >
+                  <span className={styles.filaNombre}>{b.region}</span>
+                  <span className={styles.track} aria-hidden="true">
+                    <span
+                      className={styles.barra}
+                      style={{ width: `${pct}%`, background: relleno(total) }}
+                    />
+                  </span>
+                  <span className={styles.filaTotal}>{total}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <div className={styles.escala} aria-hidden="true">
+        <span>0</span>
+        <span
+          className={styles.escalaBar}
+          style={{ background: `linear-gradient(90deg, var(--vt-sem-bg-sunken), ${relleno(max)})` }}
+        />
+        <span>{max}</span>
+      </div>
+
+      <figcaption role="status" aria-live="polite" className={styles.aviso}>
+        {foco
+          ? `${foco}: ${focoTotal} ${plural(focoTotal)}.`
+          : 'Pasa el cursor o elige una región.'}
+      </figcaption>
+
       {sinUbicar > 0 && (
         <p className={styles.sinUbicar}>
           {sinUbicar}{' '}
