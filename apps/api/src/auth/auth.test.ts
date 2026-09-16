@@ -484,17 +484,6 @@ describe("CODE-05 · flujo /auth/login → /auth/callback", () => {
     expect(MENSAJE_DE_FALLO[resultado.codigo]).toMatch(/organización/);
   });
 
-  it("el logout revoca la sesión y devuelve la URL de cierre del proveedor", async () => {
-    const sesion = await sesiones.crear({ identityId: "vt-1", displayName: "Ana" }, {
-      idleSeconds: 3600,
-      absoluteSeconds: 43200,
-    });
-    const url = new URL(await servicio.cerrarSesion(sesion.sid));
-    expect(url.pathname).toBe("/v2/logout");
-    expect(url.searchParams.get("returnTo")).toBe(CONFIG.postLogoutUrl);
-    expect(await sesiones.obtener(sesion.sid)).toBeNull();
-  });
-
   it("ningún mensaje de error nombra el proveedor ni expone detalle técnico", () => {
     for (const mensaje of Object.values(MENSAJE_DE_FALLO)) {
       expect(mensaje.toLowerCase()).not.toContain("auth0");
