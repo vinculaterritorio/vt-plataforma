@@ -141,6 +141,10 @@ export class AgreementsController {
       filas: await convenios.listarConvenios(tx, ctx, { limite, desplazamiento }),
       total: await convenios.contarConvenios(tx, ctx),
     }));
+    // El total es EXACTO sin escritura concurrente y APROXIMADO con ella: en READ
+    // COMMITTED el conteo y la pagina son dos instantaneas distintas. Aceptado por
+    // escrito en ADR-074 (#117, B-04) en vez de subir a REPEATABLE READ, que
+    // cambiaria un desajuste de una fila por un error de serializacion visible.
     res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
