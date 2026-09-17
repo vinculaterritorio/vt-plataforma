@@ -36,7 +36,9 @@
   background: var(--vt-sem-bg-surface);
   border-radius: var(--vt-radius-sm);
   transition: all var(--vt-motion-fast) var(--vt-ease-standard);
-  padding: var(--vt-space-sm);
+  /* Sin padding: el borde lo lleva el <textarea>, y el relleno del envoltorio
+     dibujaba un marco blanco alrededor. El respiro va dentro del campo. */
+  padding: 0;
 }
 
 .textarea {
@@ -52,8 +54,9 @@
   outline: none;
   min-width: 0;
   resize: vertical;
-  padding: 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
   margin: 0;
+  border-radius: inherit;
 }
 
 .textarea::placeholder {
@@ -289,7 +292,6 @@
 @media (max-width: 768px) {
   .wrapper {
     min-height: auto;
-    padding: var(--vt-space-sm);
   }
 
   .label {

@@ -49,6 +49,7 @@
   min-width: 0;
   appearance: none;
   padding-right: var(--vt-space-xl);
+  border-radius: inherit;
 }
 
 .select::-ms-expand {

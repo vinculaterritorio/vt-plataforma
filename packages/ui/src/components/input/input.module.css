@@ -17,7 +17,13 @@
 
 .wrapper {
   display: flex;
-  align-items: center;
+  /*
+   * `stretch` y no `center`, igual que `Select`: con `center` el <input> —que es
+   * quien lleva el borde— se quedaba en su alto natural dentro de un envoltorio
+   * blanco de 40px, y el fondo del envoltorio asomaba arriba y abajo como un
+   * segundo marco alrededor del campo.
+   */
+  align-items: stretch;
   position: relative;
   background: var(--vt-sem-bg-surface);
   border-radius: var(--vt-radius-sm);
@@ -37,6 +43,7 @@
   padding: 0 var(--vt-space-md);
   outline: none;
   min-width: 0;
+  border-radius: inherit;
 }
 
 .input::placeholder {
