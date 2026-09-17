@@ -1,5 +1,24 @@
-.figura { margin: 0; }
-.lienzo { width: 100%; max-width: 620px; height: auto; display: block; }
+.figura {
+  margin: 0;
+  padding: var(--vt-space-md);
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: 14px;
+  /* Escenario con una luz de acento muy tenue donde va el centro. */
+  background: radial-gradient(
+    56% 50% at 50% 45%,
+    color-mix(in srgb, var(--vt-sem-int-rest) 6%, var(--vt-sem-bg-sunken)),
+    var(--vt-sem-bg-sunken)
+  );
+}
+.lienzo {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  /* El arrastre usa punteros: sin esto, el toque haría scroll en vez de mover. */
+  touch-action: none;
+}
 .vacio {
   color: var(--vt-sem-text-secondary);
   font-size: var(--vt-type-body);
@@ -7,34 +26,203 @@
   text-align: center;
 }
 
-/* Aristas: se dibujan solas al entrar (stroke-dashoffset). */
-.arista {
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
+/* Conmutador de vista: una pastilla segmentada, alineada a la derecha sobre el
+   lienzo. Distingue el segmento activo por relleno de acento, no por brillo. */
+.vistas {
+  display: inline-flex;
+  gap: 2px;
+  margin: 0 0 var(--vt-space-sm) auto;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: 999px;
+  background: var(--vt-sem-bg-surface);
 }
-.aristaConvenio { stroke: var(--vt-sem-int-rest); }
-.aristaProyecto { stroke: var(--vt-sem-border-strong); }
-/* Mismo gesto que la coropleta: al enfocar, lo que no incide se atenúa. */
-.arista[data-dim="true"] { opacity: 0.1; }
+.vistaBtn {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: var(--vt-space-xs) var(--vt-space-md);
+  font-size: var(--vt-type-caption);
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+.vistaBtn:hover {
+  color: var(--vt-sem-text-primary);
+  background: color-mix(in srgb, var(--vt-sem-int-rest) 10%, transparent);
+}
+.vistaOn,
+.vistaOn:hover {
+  color: var(--vt-sem-text-on-fill);
+  background: var(--vt-sem-int-rest);
+}
 
-.nodo { cursor: pointer; }
-/* La atenuación va en los HIJOS (círculo y textos): así no pelea con la
-   animación de entrada, que anima la opacidad del propio grupo. */
+/* Título de columna en la vista por tipo. */
+.columnaTitulo {
+  font-size: var(--vt-type-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  fill: var(--vt-sem-text-secondary);
+  pointer-events: none;
+}
+
+/* Órbita tenue. */
+.orbita {
+  fill: none;
+  stroke: var(--vt-sem-border-subtle);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 9;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Aristas: gruesas y redondeadas. SIN brillo en reposo. Convenio sólido de
+   acento; proyecto neutro y punteado fino. */
+.arista {
+  stroke-linecap: round;
+  fill: none;
+  transition: opacity var(--vt-motion-base) var(--vt-ease-standard);
+}
+.aristaConvenio {
+  stroke: var(--vt-sem-int-rest);
+  stroke-width: 3.5;
+}
+.aristaProyecto {
+  stroke: var(--vt-sem-border-strong);
+  stroke-width: 2.5;
+  stroke-dasharray: 1 7;
+}
+/* Mismo gesto que la coropleta: al enfocar, lo que no incide se atenúa. */
+.arista[data-dim='true'] {
+  opacity: 0.12;
+}
+/* El brillo vive SÓLO en el foco. */
+.arista[data-focus='true'] {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--vt-sem-int-rest) 45%, transparent));
+}
+
+/* Etiqueta del tipo sobre la arista: invisible en reposo, aparece al enfocar. */
+.etqTipo {
+  font-size: var(--vt-type-caption);
+  font-weight: 600;
+  fill: var(--vt-sem-text-secondary);
+  opacity: 0;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--vt-sem-bg-sunken);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  transition: opacity var(--vt-motion-base) var(--vt-ease-standard);
+}
+.etqTipo[data-focus='true'] {
+  opacity: 1;
+}
+
+.nodo {
+  cursor: grab;
+}
+.nodo:active {
+  cursor: grabbing;
+}
+/* La atenuación va en los HIJOS: así no pelea con la animación de entrada, que
+   anima la opacidad del propio grupo. */
 .nodo circle,
 .nodo text {
   transition:
-    opacity 0.14s ease,
-    transform 0.14s ease;
+    opacity var(--vt-motion-base) var(--vt-ease-standard),
+    transform var(--vt-motion-base) var(--vt-ease-standard);
   transform-box: fill-box;
   transform-origin: center;
 }
-.nodo[data-dim="true"] circle,
-.nodo[data-dim="true"] text { opacity: 0.18; }
-.nodo[data-focus="true"] circle { transform: scale(1.12); }
-/* Anillo de acento en el foco/selección — el mismo acento que la coropleta. */
-.anillo { fill: none; stroke: var(--vt-sem-int-rest); stroke-width: 2; pointer-events: none; }
+.nodo[data-dim='true'] circle,
+.nodo[data-dim='true'] text {
+  opacity: 0.28;
+}
+/* Al atenuar, el detalle calla. */
+.nodo[data-dim='true'] .badge,
+.nodo[data-dim='true'] .subregion {
+  opacity: 0;
+}
+.nodo[data-focus='true'] .cuerpo {
+  transform: scale(1.06);
+}
+
+/* Cuerpo del nodo: una sola sombra suave da volumen (no se apilan). */
+.cuerpo {
+  filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--vt-sem-border-strong) 38%, transparent));
+}
+/* Disco de superficie bajo cada nodo: las aristas se meten por debajo. */
+.discoFondo {
+  fill: var(--vt-sem-bg-surface);
+  pointer-events: none;
+}
+/* Anillo estático del hub: lo distingue por tamaño + aro, no por brillo. */
+.anilloHub {
+  fill: none;
+  stroke: color-mix(in srgb, var(--vt-sem-int-rest) 35%, transparent);
+  stroke-width: 2;
+  pointer-events: none;
+}
+/* Anillo de acento en foco / selección / región cruzada. */
+.anillo {
+  fill: none;
+  stroke: var(--vt-sem-int-rest);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+.inicial {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--vt-sem-text-primary);
+  pointer-events: none;
+}
+.inicialCentro {
+  font-size: 16px;
+}
+
+/* Badge del nº de vínculos. */
+.badge {
+  pointer-events: none;
+}
+.badgeFondo {
+  fill: var(--vt-sem-bg-surface);
+  stroke: var(--vt-sem-border-strong);
+  stroke-width: 1;
+}
+.badgeTexto {
+  font-size: var(--vt-type-caption);
+  font-weight: 700;
+  fill: var(--vt-sem-text-primary);
+}
+
+/* Sin contorno en las etiquetas de nodo: cualquier `paint-order:stroke` rellena el
+   hueco de la tilde de la ñ y «Ñuble» se lee «Nuble». Viven sobre el escenario
+   (encima de los nodos), donde se leen sin contorno. El contorno se conserva solo
+   en la etiqueta de tipo de arista (`.etqTipo`), que no lleva ñ y va sobre la línea. */
+.etiqueta,
+.etiquetaCentro,
+.subregion {
+  pointer-events: none;
+}
+.etiqueta {
+  font-size: var(--vt-type-caption);
+  fill: var(--vt-sem-text-primary);
+}
+.etiquetaCentro {
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  fill: var(--vt-sem-text-primary);
+}
+.subregion {
+  font-size: var(--vt-type-caption);
+  fill: var(--vt-sem-text-secondary);
+}
 
 .aviso {
   margin-top: var(--vt-space-sm);
@@ -42,48 +230,69 @@
   color: var(--vt-sem-text-secondary);
 }
 
-.inicial {
-  font-size: 11px;
-  font-weight: 700;
-  fill: var(--vt-sem-text-primary);
-  pointer-events: none;
-}
-.etiqueta {
-  font-size: var(--vt-type-caption);
-  fill: var(--vt-sem-text-secondary);
-  pointer-events: none;
-}
-.etiquetaCentro {
-  font-size: var(--vt-type-ui);
-  font-weight: 600;
-  fill: var(--vt-sem-text-primary);
-  pointer-events: none;
-}
-
 .leyenda {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--vt-space-lg);
-  margin-top: var(--vt-space-md);
+  align-items: center;
+  gap: var(--vt-space-sm) var(--vt-space-lg);
+  margin-top: var(--vt-space-sm);
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-secondary);
 }
-.leyendaItem { display: inline-flex; align-items: center; gap: var(--vt-space-xs); }
+.leyendaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+}
 .leyendaColor {
-  width: 13px; height: 13px; border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
   border: 1.5px solid var(--vt-sem-border-strong);
   display: inline-block;
 }
-.trazoConvenio { width: 18px; height: 0; border-top: 2px solid var(--vt-sem-int-rest); display: inline-block; }
-.trazoProyecto { width: 18px; height: 0; border-top: 2px dashed var(--vt-sem-border-strong); display: inline-block; }
+.trazoConvenio {
+  width: 18px;
+  height: 0;
+  border-top: 3px solid var(--vt-sem-int-rest);
+  display: inline-block;
+}
+.trazoProyecto {
+  width: 18px;
+  height: 0;
+  border-top: 3px dotted var(--vt-sem-border-strong);
+  display: inline-block;
+}
+/* Resumen: qué hay en la red, en una línea propia. */
+.resumen {
+  flex-basis: 100%;
+  margin-top: 2px;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
 
-/* Entrada: los nodos aparecen escalonados, las aristas se dibujan. */
-@keyframes vt-nodo-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
-@keyframes vt-arista-in { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.nodo { opacity: 0; animation: vt-nodo-in var(--vt-motion-slow) var(--vt-ease-enter) forwards; transform-box: fill-box; transform-origin: center; }
-.arista { pathLength: 1; stroke-dasharray: 1; animation: vt-arista-in var(--vt-motion-slow) var(--vt-ease-standard) forwards; }
+/* Entrada: los nodos se FUNDEN mientras la simulación de fuerzas los asienta.
+   Sólo opacidad (nada de scale del grupo): el movimiento lo pone la física, y la
+   atenuación va en los hijos para no pelear con esta opacidad del propio grupo. */
+@keyframes vt-nodo-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.nodo {
+  opacity: 0;
+  animation: vt-nodo-in var(--vt-motion-slow) var(--vt-ease-standard) forwards;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .nodo { opacity: 1; animation: none; }
-  .arista { animation: none; stroke-dashoffset: 0; }
+  .nodo {
+    opacity: 1;
+    animation: none;
+  }
+  .nodo[data-focus='true'] .cuerpo {
+    transform: none;
+  }
 }
