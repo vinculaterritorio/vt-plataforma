@@ -503,7 +503,7 @@ export class AuthController {
       const vt_sid = sidMatch?.[1];
 
       if (!vt_sid) {
-        throw new HttpException("No has iniciado sesión. Ingresa para continuar.", HttpStatus.UNAUTHORIZED);
+        throw new HttpException("Tu sesión no está activa. Vuelve a la pantalla de acceso.", HttpStatus.UNAUTHORIZED);
       }
 
       const session = await this.sessionService.getSession(vt_sid);

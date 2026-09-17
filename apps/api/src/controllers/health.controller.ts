@@ -39,6 +39,7 @@
 import { Controller, Get, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { consultar, hayBaseDeDatos } from "../db/pool";
+import { TABLAS_MINIMAS, evaluarEsquema } from "../esquema-minimo";
 import { killSwitchActivo } from "../modules/ai/ai.registry";
 
 /** Segundos que vale una respuesta de `ready`. Ver «LA CACHÉ». */
@@ -140,18 +141,49 @@ export class HealthController {
       return { nombre: "base-de-datos", estado: "caido", latenciaMs: 0 };
     }
     try {
-      // La consulta más barata que prueba de verdad el camino entero: pool,
-      // conexión, rol y red. Sin tocar ninguna tabla, así que no depende de RLS
-      // ni de que haya datos.
-      //
-      // Y se comprueba la RESPUESTA, no sólo que no reventara. Medido: con la
-      // primera versión —que sólo miraba si había excepción— quitar la consulta
-      // entera dejaba la suite en 7 de 7. Una comprobación de salud que pasa sin
-      // haber comprobado nada es peor que no tenerla: dice que sí en el momento
-      // exacto en que alguien confía en ella.
-      const filas = await consultar<{ uno: number }>(`SELECT 1 AS uno`);
-      if (Number(filas[0]?.uno) !== 1) {
-        return { nombre: "base-de-datos", estado: "caido", latenciaMs: Date.now() - desde };
+      /*
+       * Se comprueba la RESPUESTA, no sólo que no reventara. Medido en su día:
+       * con la primera versión —que sólo miraba si había excepción— quitar la
+       * consulta entera dejaba la suite en 7 de 7. Una comprobación de salud que
+       * pasa sin haber comprobado nada es peor que no tenerla: dice que sí en el
+       * momento exacto en que alguien confía en ella.
+       *
+       * Y AFIRMA EL ESQUEMA, no sólo la conexión — #175.
+       *
+       * Esto era `SELECT 1 AS uno`. Probaba el camino entero —pool, conexión,
+       * rol, red— y **una base vacía lo pasaba igual**. El 17-09-2026 eso costó
+       * una auditoría: la consola de Railway decía «You have no tables» y
+       * `/health` decía `ok`, y las dos cosas podían ser ciertas a la vez porque
+       * miraban bases distintas. La respuesta salió de consultar por SSH.
+       *
+       * Ahora la misma consulta contesta las dos preguntas: si vuelve con filas,
+       * la conexión funciona; si vuelven las siete, la base es la migrada.
+       * Sigue sin tocar datos de negocio, así que no depende de RLS ni de que
+       * haya nada dentro.
+       */
+      const presentes = await consultar<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+          WHERE table_schema = 'public' AND table_name = ANY($1::text[])`,
+        [[...TABLAS_MINIMAS]],
+      );
+
+      // La respuesta llegó: la conexión está viva pase lo que pase con el
+      // esquema. `caido` se reserva para «no contestó».
+      const veredicto = evaluarEsquema(presentes.map((f) => f.table_name));
+      if (!veredicto.completo) {
+        // Qué falta va al log, no a la respuesta: `/health` es público y no dice
+        // nombres de tabla. Lo que el cliente ve es que no puede atender.
+        console.error(
+          `[salud] la base contesta pero NO tiene el esquema del producto. ` +
+            `Faltan: ${veredicto.faltan.join(", ")}. ` +
+            `Revisa que DATABASE_URL apunte a la base migrada y que las migraciones se hayan aplicado.`,
+        );
+        return {
+          nombre: "base-de-datos",
+          estado: "caido",
+          latenciaMs: Date.now() - desde,
+          nota: "esquema incompleto",
+        };
       }
       return { nombre: "base-de-datos", estado: "ok", latenciaMs: Date.now() - desde };
     } catch {

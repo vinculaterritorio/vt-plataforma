@@ -33,12 +33,28 @@ const SID = "a".repeat(64);
 
 function peticion() {
   const req = { headers: { cookie: `vt_sid=${SID}` } } as any;
-  const res = {} as any;
+  /*
+   * El doble era `{}` a secas, y eso dejó de valer el 17-09-2026: el middleware
+   * escribe `X-Correlation-Id` en la respuesta (#176), y una `Response` de
+   * Express siempre tiene `setHeader`. Un doble que no se parece a lo que el
+   * código recibe de verdad no prueba lo que dice probar — aquí reventaba con
+   * «setHeader is not a function», que es el propio doble fallando, no el
+   * middleware.
+   *
+   * Se recogen las cabeceras para poder mirarlas, que es lo que permite la
+   * comprobación del final.
+   */
+  const cabeceras: Record<string, string> = {};
+  const res = {
+    setHeader(nombre: string, valor: string) {
+      cabeceras[nombre.toLowerCase()] = valor;
+    },
+  } as any;
   let llamado = false;
   const next = () => {
     llamado = true;
   };
-  return { req, res, next, siguio: () => llamado };
+  return { req, res, next, cabeceras, siguio: () => llamado };
 }
 
 describe("una sesión ilegible no se disfraza de sesión caducada", () => {
@@ -125,5 +141,17 @@ describe("una sesión ilegible no se disfraza de sesión caducada", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("y aun asi la respuesta lleva el identificador de correlacion", async () => {
+    // El caso mas dificil: la base no contesta. Justo entonces hace mas falta
+    // poder cruzar esta peticion con el log del servidor, porque el cliente ve
+    // un 401 identico al de una sesion caducada (#176, y la razon es #H-03).
+    vi.spyOn(sessionStore, "obtener").mockRejectedValue(new Error("la base no contesta"));
+    const { req, res, next, cabeceras } = peticion();
+    await new RequestContextMiddleware().use(req, res, next);
+
+    expect(cabeceras["x-correlation-id"]).toBeTruthy();
+    expect(cabeceras["x-correlation-id"]).toBe(req.correlationId);
   });
 });
