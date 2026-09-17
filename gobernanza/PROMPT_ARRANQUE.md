@@ -57,7 +57,7 @@ Sesiones siguientes: `Continúa desde SESSION_STATE.json. Fase actual: F<n>. WIP
 **Antes de mover un solo archivo**, resuelve la compuerta:
 
 - **BE-02 (bloqueante).** Las migraciones 0001–0003, la suite cross-tenant 8/8, los 10 ADR y los workflows viven en `~/Desktop/vinculaterritorio-repo/` en una máquina macOS. Sustentan 5 condiciones 🟡 del checklist. **Pregunta al humano:** ¿se importa ese repo ahora, se reconstruye desde cero, o F1 arranca declarando esa evidencia ausente? No decidas tú. Registra la respuesta en el ledger antes de continuar.
-- **X-05.** Convertir este repo en raíz de código intensifica el conflicto con E1-WP01 (`vinculaterritorio/requerimientos` no está en la Org `dv-cl`). Escribe la decisión pendiente en `PREGUNTAS_ABIERTAS.md`; no migres nada por tu cuenta.
+- **X-05.** Convertir este repo en raíz de código intensifica el conflicto con E1-WP01 (`vinculaterritorio/vt-plataforma` no está en la Org `dv-cl`). Escribe la decisión pendiente en `PREGUNTAS_ABIERTAS.md`; no migres nada por tu cuenta.
 
 **Estructura destino:**
 
