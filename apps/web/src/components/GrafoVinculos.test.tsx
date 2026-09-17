@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { GrafoVinculos } from "./GrafoVinculos";
 import type { NodoRed, AristaRed } from "@/services/network";
+import { SIN_REGION } from "@/lib/regionesChile";
 
 const nodes: NodoRed[] = [
   { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
@@ -137,5 +138,37 @@ describe("GrafoVinculos", () => {
     expect(onRegion).toHaveBeenCalledWith("Ñuble"); // region de 'a' canoniza a Ñuble
     fireEvent.mouseLeave(svg.querySelector('[data-id="a"]')!);
     expect(onRegion).toHaveBeenLastCalledWith(null);
+  });
+
+  // ─── «Sin ubicar»: los nodos sin región también se cruzan con la coropleta ───
+
+  it("con SIN_REGION externo, ilumina los nodos sin región y atenúa los ubicados", () => {
+    const ns: NodoRed[] = [
+      { id: "a", nombre: "U Uno", kind: "universidad", region: "Ñuble" },
+      { id: "b", nombre: "Empresa Dos", kind: "empresa", region: null },
+      { id: "c", nombre: "Estado Tres", kind: "estado", region: null },
+    ];
+    const es: AristaRed[] = [
+      { desde: "a", hasta: "b", tipo: "convenio" },
+      { desde: "a", hasta: "c", tipo: "proyecto" },
+    ];
+    render(<GrafoVinculos nodes={ns} edges={es} regionExterna={SIN_REGION} />);
+    const svg = screen.getByRole("img");
+    expect(svg.querySelector('[data-id="a"]')?.getAttribute("data-dim")).toBe("true"); // Ñuble: ubicada
+    expect(svg.querySelector('[data-id="b"]')?.getAttribute("data-dim")).toBeNull(); // sin región
+    expect(svg.querySelector('[data-id="c"]')?.getAttribute("data-dim")).toBeNull(); // sin región
+  });
+
+  it("al enfocar un nodo sin región, avisa SIN_REGION hacia afuera", () => {
+    const ns: NodoRed[] = [
+      { id: "a", nombre: "U Uno", kind: "universidad", region: "Ñuble" },
+      { id: "b", nombre: "Empresa Sin Región", kind: "empresa", region: null },
+    ];
+    const es: AristaRed[] = [{ desde: "a", hasta: "b", tipo: "convenio" }];
+    const onRegion = vi.fn();
+    render(<GrafoVinculos nodes={ns} edges={es} onRegionHover={onRegion} />);
+    const svg = screen.getByRole("img");
+    fireEvent.mouseEnter(svg.querySelector('[data-id="b"]')!);
+    expect(onRegion).toHaveBeenCalledWith(SIN_REGION);
   });
 });

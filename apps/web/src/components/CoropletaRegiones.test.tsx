@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { CoropletaRegiones } from "./CoropletaRegiones";
+import { SIN_REGION } from "@/lib/regionesChile";
 
 describe("CoropletaRegiones", () => {
   const byRegion = [
@@ -137,5 +138,36 @@ describe("CoropletaRegiones", () => {
     const svg = screen.getByRole("img");
     fireEvent.mouseEnter(svg.querySelector('path[data-region="Ñuble"]')!);
     expect(onRegion).toHaveBeenCalledWith("Ñuble");
+  });
+
+  // ─── «Sin ubicar» es un vínculo vivo, no un pie de página muerto ───
+
+  it("la línea de «sin ubicar» avisa hacia afuera con SIN_REGION al pasar el cursor", () => {
+    const onRegion = vi.fn();
+    render(
+      <CoropletaRegiones
+        byRegion={[{ region: null, total: 2 }, ...byRegion]}
+        onRegionHover={onRegion}
+      />,
+    );
+    const sinUbic = screen.getByRole("button", { name: /sin ubicar/i });
+    fireEvent.mouseEnter(sinUbic);
+    expect(onRegion).toHaveBeenCalledWith(SIN_REGION);
+    fireEvent.mouseLeave(sinUbic);
+    expect(onRegion).toHaveBeenLastCalledWith(null);
+  });
+
+  it("SIN_REGION desde fuera (el grafo) resalta la línea de «sin ubicar» y la anuncia", () => {
+    render(
+      <CoropletaRegiones
+        byRegion={[{ region: null, total: 2 }, ...byRegion]}
+        regionExterna={SIN_REGION}
+      />,
+    );
+    const sinUbic = screen.getByRole("button", { name: /sin ubicar/i });
+    expect(sinUbic.getAttribute("data-hover")).toBe("true");
+    const aviso = screen.getByRole("status");
+    expect(aviso.textContent ?? "").toMatch(/sin ubicar/i);
+    expect(aviso.textContent ?? "").toMatch(/2/);
   });
 });

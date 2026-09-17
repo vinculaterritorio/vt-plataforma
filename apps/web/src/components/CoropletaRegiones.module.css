@@ -124,8 +124,35 @@
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-secondary);
 }
+/*
+ * «Sin ubicar» es un botón, no un párrafo: se enfoca por teclado y cruza con el
+ * grafo. Reinicia la piel de botón y conserva el aspecto de pie de nota, con su
+ * estado señalado en token (nunca solo color: también el borde lateral) y su
+ * anillo de foco intacto.
+ */
 .sinUbicar {
+  display: block;
+  width: 100%;
   margin-top: var(--vt-space-sm);
+  padding: 3px 6px;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
   font-size: var(--vt-type-caption);
   color: var(--vt-sem-text-secondary);
+  transition: background 0.12s ease;
+}
+.sinUbicar:hover,
+.sinUbicarActiva {
+  background: var(--vt-sem-bg-sunken);
+  border-left-color: var(--vt-sem-int-rest);
+  color: var(--vt-sem-text-primary);
+}
+.sinUbicar:focus-visible {
+  outline: 2px solid var(--vt-sem-int-rest);
+  outline-offset: 1px;
 }

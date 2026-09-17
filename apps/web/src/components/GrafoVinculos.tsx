@@ -17,7 +17,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NodoRed, AristaRed } from '@/services/network';
-import { canonRegion } from '@/lib/regionesChile';
+import { canonRegion, SIN_REGION } from '@/lib/regionesChile';
 import styles from './GrafoVinculos.module.css';
 
 const C = 280; // el ancla va SIEMPRE aquí (una prueba lo fija).
@@ -369,7 +369,11 @@ export function GrafoVinculos({
   } y ${edges.length} ${edges.length === 1 ? 'vínculo' : 'vínculos'}.`;
 
   const focoNodo = resaltado ?? seleccionado;
-  const regionCruce = canonRegion(regionExterna ?? null);
+  // `SIN_REGION` cruza los nodos SIN región —los que la coropleta cuenta como
+  // «sin ubicar»—; se compara ANTES de canonizar porque no casa ninguna región.
+  const cruceSinUbicar = regionExterna === SIN_REGION;
+  const regionCruce = cruceSinUbicar ? null : canonRegion(regionExterna ?? null);
+  const hayCruce = cruceSinUbicar || regionCruce != null;
 
   const clienteASvg = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
@@ -387,7 +391,7 @@ export function GrafoVinculos({
     if (vista !== 'fuerza') return; // en 'tipo' no se arrastra; clic/hover bastan
     arrastreRef.current = { id, movido: false };
     setResaltado(id);
-    onRegionHover?.(regionCanonDe.get(id) ?? null);
+    onRegionHover?.(regionCanonDe.get(id) ?? SIN_REGION);
     svgRef.current?.setPointerCapture?.(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -429,7 +433,7 @@ export function GrafoVinculos({
   const entra = (id: string) => {
     if (arrastreRef.current) return;
     setResaltado(id);
-    onRegionHover?.(regionCanonDe.get(id) ?? null);
+    onRegionHover?.(regionCanonDe.get(id) ?? SIN_REGION);
   };
   const sale = (id: string) => {
     if (arrastreRef.current) return;
@@ -525,12 +529,15 @@ export function GrafoVinculos({
           const tocaFoco = focoNodo != null && (e.desde === focoNodo || e.hasta === focoNodo);
           let incidente: boolean;
           if (focoNodo != null) incidente = tocaFoco;
+          else if (cruceSinUbicar)
+            incidente =
+              regionCanonDe.get(e.desde) == null || regionCanonDe.get(e.hasta) == null;
           else if (regionCruce != null)
             incidente =
               regionCanonDe.get(e.desde) === regionCruce ||
               regionCanonDe.get(e.hasta) === regionCruce;
           else incidente = true;
-          const atenuada = (focoNodo != null || regionCruce != null) && !incidente;
+          const atenuada = (focoNodo != null || hayCruce) && !incidente;
           return (
             <g key={`e${i}`}>
               <path
@@ -564,12 +571,14 @@ export function GrafoVinculos({
           const r = radioDe.get(nodo.id) ?? 20;
           const esFoco = focoNodo === nodo.id;
           const esSel = seleccionado === nodo.id;
-          const enRegion = regionCruce != null && regionCanonDe.get(nodo.id) === regionCruce;
+          const enRegion = cruceSinUbicar
+            ? regionCanonDe.get(nodo.id) == null
+            : regionCruce != null && regionCanonDe.get(nodo.id) === regionCruce;
           let activo: boolean;
           if (focoNodo != null) activo = esFoco || (adj.get(focoNodo)?.has(nodo.id) ?? false);
-          else if (regionCruce != null) activo = enRegion;
+          else if (hayCruce) activo = enRegion;
           else activo = true;
-          const atenuado = (focoNodo != null || regionCruce != null) && !activo;
+          const atenuado = (focoNodo != null || hayCruce) && !activo;
           const v = incid.get(nodo.id) ?? 0;
           const reg = regionCanonDe.get(nodo.id);
           const bx = p.x + r * 0.72;

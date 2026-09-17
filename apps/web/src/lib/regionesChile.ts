@@ -60,3 +60,14 @@ export function canonRegion(texto: string | null | undefined): RegionChile | nul
   if (!texto) return null;
   return CANON.get(norm(texto)) ?? null;
 }
+
+/**
+ * Sentinela para «sin ubicar»: las organizaciones cuya `region` es NULL o no
+ * casa ninguna de las 16. Viaja por el MISMO canal `onRegionHover` que las
+ * regiones, para que el cruce grafo↔coropleta las trate como una más sin que
+ * sean una región de verdad. `canonRegion(SIN_REGION)` es `null` a propósito:
+ * no es una región, es su ausencia hecha visible; por eso quien la use debe
+ * compararla ANTES de canonizar. El `\u0000` inicial garantiza que ningún
+ * texto de región real —que `norm` deja en `[a-z0-9]`— pueda igualarla.
+ */
+export const SIN_REGION = '\u0000sin-region';

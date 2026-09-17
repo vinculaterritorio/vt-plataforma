@@ -15,7 +15,7 @@
  * información («aquí no hay»), no una ausencia que esconder.
  */
 import { useMemo, useState } from 'react';
-import { REGIONES, canonRegion } from '@/lib/regionesChile';
+import { REGIONES, canonRegion, SIN_REGION } from '@/lib/regionesChile';
 import styles from './CoropletaRegiones.module.css';
 
 /**
@@ -178,14 +178,18 @@ export function CoropletaRegiones({
     onRegionHover?.(null);
   };
 
-  // El hover propio manda; si no hay, el que llegue del grafo (ya canónico).
-  const externaCanon = canonRegion(regionExterna ?? null);
-  const resaltadaEfectiva = resaltada ?? externaCanon;
+  // El hover propio manda; si no hay, el que llegue del grafo. `SIN_REGION` viaja
+  // por el mismo canal que las regiones —es la ausencia de región hecha foco—, y
+  // se compara ANTES de canonizar porque no casa ninguna de las 16.
+  const externaEsSinUbicar = regionExterna === SIN_REGION;
+  const externaCanon = externaEsSinUbicar ? null : canonRegion(regionExterna ?? null);
+  const resaltadaEfectiva = resaltada ?? (externaEsSinUbicar ? SIN_REGION : externaCanon);
 
   const plural = (n: number) => (n === 1 ? 'organización' : 'organizaciones');
   // El foco (lo que se nombra y resalta) es el resaltado efectivo, si no la selección.
   const foco = resaltadaEfectiva ?? seleccion;
-  const focoTotal = foco ? (totales.get(foco) ?? 0) : 0;
+  const focoEsSinUbicar = foco === SIN_REGION;
+  const focoTotal = focoEsSinUbicar ? sinUbicar : foco ? (totales.get(foco) ?? 0) : 0;
 
   return (
     <figure className={styles.figura}>
@@ -271,16 +275,39 @@ export function CoropletaRegiones({
 
       <figcaption role="status" aria-live="polite" className={styles.aviso}>
         {foco
-          ? `${foco}: ${focoTotal} ${plural(focoTotal)}.`
+          ? focoEsSinUbicar
+            ? `Sin ubicar: ${sinUbicar} ${plural(sinUbicar)}.`
+            : `${foco}: ${focoTotal} ${plural(focoTotal)}.`
           : 'Pasa el cursor o elige una región.'}
       </figcaption>
 
       {sinUbicar > 0 && (
-        <p className={styles.sinUbicar}>
+        /*
+         * «Sin ubicar» es un vínculo vivo, no un pie de página: se puede enfocar
+         * con teclado y al señalarlo cruza con el grafo —ilumina allí los nodos
+         * cuya región no se conoce— por el mismo canal que las regiones. La
+         * ausencia de región deja de ser una nota al pie para ser algo que se
+         * puede mirar.
+         */
+        <button
+          type="button"
+          className={
+            resaltadaEfectiva === SIN_REGION
+              ? `${styles.sinUbicar} ${styles.sinUbicarActiva}`
+              : styles.sinUbicar
+          }
+          aria-pressed={seleccion === SIN_REGION}
+          data-hover={resaltadaEfectiva === SIN_REGION ? 'true' : undefined}
+          onClick={() => elegir(SIN_REGION)}
+          onMouseEnter={() => entra(SIN_REGION)}
+          onMouseLeave={() => sale(SIN_REGION)}
+          onFocus={() => entra(SIN_REGION)}
+          onBlur={() => sale(SIN_REGION)}
+        >
           {sinUbicar}{' '}
           {sinUbicar === 1 ? 'organización' : 'organizaciones'} sin ubicar: su
           región no coincide con ninguna de las dieciséis (o está sin declarar).
-        </p>
+        </button>
       )}
     </figure>
   );
