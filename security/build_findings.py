@@ -5,9 +5,9 @@ import datetime
 
 BASELINE = {
     "repository": "F:/Code/VT",
-    "remote": "https://github.com/vinculaterritorio/requerimientos.git",
+    "remote": "https://github.com/vinculaterritorio/vt-plataforma.git",
     "visibility": "PRIVATE",
-    "visibility_verified_with": "gh repo view vinculaterritorio/requerimientos --json visibility",
+    "visibility_verified_with": "gh repo view vinculaterritorio/vt-plataforma --json visibility",
     "commit": "ad9390ae517d2bd2e25cb5fc968e2e77116334bf",
     "branch": "main",
     "commit_date": "2026-09-15T11:13:52-03:00",

@@ -32,7 +32,7 @@ const ejecutar = promisify(execFile);
 
 const PORTADA = 'https://plataforma.vinculaterritorio.cl/';
 const SESION = 'https://plataforma.vinculaterritorio.cl/api/v1/session';
-const REPO = 'vinculaterritorio/requerimientos';
+const REPO = 'vinculaterritorio/vt-plataforma';
 
 let fallos = 0;
 
