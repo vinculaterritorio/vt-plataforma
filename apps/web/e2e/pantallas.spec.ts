@@ -62,7 +62,16 @@ interface Pantalla {
  * la respuesta correcta para quien llega sin cookie.
  */
 const PANTALLAS: Pantalla[] = [
-  { ruta: "/", titulo: /conecta territorio/i, sinSesion: true, admite401: true },
+  // El `h1` de la portada es el de `app/page.tsx:100-102`. Decia
+  // /conecta territorio/i, que era el titulo ANTERIOR a `6c8a313` (#79): la
+  // espera se quedo vieja y nadie lo vio porque desde `82a2618` esta suite no
+  // coleccionaba. Se toma del arbol, no de memoria.
+  {
+    ruta: "/",
+    titulo: /necesidades del territorio, convertidas en desaf/i,
+    sinSesion: true,
+    admite401: true,
+  },
   { ruta: "/mi-trabajo", titulo: /mi trabajo|trabajo/i },
   { ruta: "/needs", titulo: /necesidades/i },
   { ruta: "/needs/new", titulo: /necesidad/i },
@@ -79,9 +88,34 @@ const PANTALLAS: Pantalla[] = [
   { ruta: "/organizations", titulo: /organizaciones/i },
   { ruta: "/admin", titulo: /Plataforma|Consumo/, admite403: true },
   { ruta: "/memberships", titulo: /membres/i },
-  { ruta: "/admin", titulo: /.+/, admite403: true },
   { ruta: "/admin/users", titulo: /.+/, admite403: true },
 ];
+
+/*
+ * Dos entradas con la misma `ruta` generan dos `test()` con el MISMO titulo, y
+ * Playwright no avisa: aborta la coleccion entera. Es decir, `pnpm e2e` deja de
+ * correr las 34 especificaciones y falla con un mensaje que habla de titulos
+ * duplicados, no de rutas.
+ *
+ * Paso de verdad el 15-09-2026: `82a2618` cambio `/admin/ai-usage` por `/admin`
+ * al retirar esa ruta (#139) y choco con el `/admin` que ya estaba doce lineas
+ * mas arriba. Desde ese commit `pnpm e2e` no corrio ni una prueba, y nada lo
+ * dijo, porque una puerta que no arranca no informa de lo que no midio.
+ *
+ * Esta comprobacion no evita el choque: lo traduce. Un error que nombra la ruta
+ * repetida se arregla en diez segundos; uno que habla de titulos duplicados,
+ * no.
+ */
+const repetidas = PANTALLAS.map((p) => p.ruta).filter(
+  (ruta, i, todas) => todas.indexOf(ruta) !== i,
+);
+if (repetidas.length > 0) {
+  throw new Error(
+    `PANTALLAS tiene rutas repetidas: ${[...new Set(repetidas)].join(", ")}. ` +
+      "Cada ruta va una sola vez: dos entradas iguales generan dos pruebas con " +
+      "el mismo titulo y Playwright aborta la coleccion entera.",
+  );
+}
 
 /** Ruido conocido del entorno de desarrollo, ajeno a la pantalla que se mide. */
 const RUIDO = [/favicon\.ico/i, /React DevTools/i, /\[HMR\]/i, /Fast Refresh/i];
