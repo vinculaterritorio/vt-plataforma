@@ -25,10 +25,11 @@
  * dice, en vez de fingir que comprobó.
  */
 
-import { execFile } from 'node:child_process';
+import { execFile, exec } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const ejecutar = promisify(execFile);
+const ejecutarOrden = promisify(exec);
 
 const PORTADA = 'https://plataforma.vinculaterritorio.cl/';
 const SESION = 'https://plataforma.vinculaterritorio.cl/api/v1/session';
@@ -99,6 +100,74 @@ try {
   linea('~', `no se pudo preguntar por el despliegue: ${err instanceof Error ? err.message.split('\n')[0] : err}`);
   console.log('  Hace falta `gh` autenticado. NO se cuenta como comprobado ni como fallo:');
   console.log('  se cuenta como no medido, que es lo que es.');
+}
+
+// ── 3. ¿y el API? Vercel sirve la web; el API va aparte ─────────────────────
+/*
+ * ESTE BLOQUE FALTABA, Y COSTÓ VEINTE HORAS.
+ *
+ * Los dos controles de arriba miran Vercel. El API vive en Railway y **no se
+ * despliega desde git** (#70): mezclar a `main` actualiza la web y deja el API
+ * donde estaba. El 17-09-2026 este vigía dio verde con el API veinte horas por
+ * detrás y ocho merges sin desplegar, uno de ellos un arreglo de datos.
+ *
+ * Se lee de los logs de Railway y no de una ruta pública a propósito: el commit
+ * desplegado es información de operación, no de producto, y
+ * `health.controller.ts` tiene escrito que no publica versiones.
+ *
+ * Si `railway` no está o no hay sesión, esto es NO MEDIDO — no un fallo. Un
+ * vigía que se pone rojo porque le falta una herramienta enseña a ignorarlo.
+ */
+try {
+  /*
+   * `exec` con una orden en texto, y no `execFile` con argumentos.
+   *
+   * El CLI de Railway se instala en Windows como shim `.cmd`. `execFile` no lo
+   * resuelve por nombre —`spawn railway ENOENT`— y nombrarlo `railway.cmd` da
+   * `spawn EINVAL`, porque Node 22 se niega a ejecutar un `.cmd` sin shell desde
+   * el arreglo de CVE-2024-27980. Con `shell: true` y argumentos separados Node
+   * avisa, con razón, de que se concatenan sin escapar.
+   *
+   * `exec` existe justamente para esto: una orden completa, que aquí es una
+   * constante sin nada interpolado. En Linux y macOS funciona igual.
+   *
+   * Sin esto la comprobación nacía NO MEDIDA en la máquina del dueño, que es
+   * justo donde tiene que funcionar.
+   */
+  const { stdout: logs } = await ejecutarOrden(
+    'railway logs --service vinculaterritorio-api --lines 500',
+    { maxBuffer: 20 * 1024 * 1024 },
+  );
+
+  const marcas = [...logs.matchAll(/\[build\] commit=([0-9a-f]{7,40}|desconocido)/g)];
+  const desplegado = marcas.length > 0 ? marcas[marcas.length - 1][1] : null;
+
+  if (!desplegado) {
+    linea('~', 'el API no anuncia su commit al arrancar: NO MEDIDO');
+    console.log('  La imagen se construyó sin `--build-arg VT_COMMIT`, o es anterior a #173.');
+    console.log('  Despliega con `bash scripts/desplegar-api.sh` y esto empezará a medirse.');
+  } else if (desplegado === 'desconocido') {
+    linea('✗', 'el API corre una imagen SIN identidad de commit');
+    console.log('  Se construyó sin `--build-arg VT_COMMIT`. No hay forma de saber qué');
+    console.log('  código está sirviendo. Vuelve a desplegar con scripts/desplegar-api.sh.');
+    fallos += 1;
+  } else {
+    const { stdout: shaMain } = await ejecutar('gh', ['api', `repos/${REPO}/commits/main`, '--jq', '.sha']);
+    const cabeza = shaMain.trim();
+    console.log(`api=${desplegado.slice(0, 8)}  main=${cabeza.slice(0, 8)}`);
+    if (!cabeza.startsWith(desplegado) && !desplegado.startsWith(cabeza.slice(0, desplegado.length))) {
+      linea('✗', `el API corre ${desplegado.slice(0, 8)} y main va por ${cabeza.slice(0, 8)}`);
+      console.log('  Mezclar a main NO despliega el API (#70). Corre:');
+      console.log('    bash scripts/desplegar-api.sh');
+      fallos += 1;
+    } else {
+      linea('✓', 'el API corre el HEAD de main');
+    }
+  }
+} catch (err) {
+  const motivo = err instanceof Error ? err.message.split('\n')[0] : String(err);
+  linea('~', `no se pudo leer el commit del API: ${motivo}`);
+  console.log('  Hace falta `railway` autenticado. NO MEDIDO, que es lo que es.');
 }
 
 console.log('');
