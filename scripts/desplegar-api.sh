@@ -69,9 +69,28 @@ railway deployment list --service "$SERVICIO" --json 2>/dev/null \
   | head -c 400 | grep -oE '"id": "[^"]+"|"createdAt": "[^"]+"' | head -2 | sed 's/^/    /' \
   || echo "    (no se pudo leer; anótalo a mano antes de seguir)"
 
-# ── 5 · Subir, con la identidad dentro ───────────────────────────────────────
+# ── 5 · Fijar la identidad, y luego subir ────────────────────────────────────
+#
+# `railway up` NO admite `--build-arg` (medido con el CLI 5.35: «unexpected
+# argument '--build-arg' found»), así que el commit no puede entrar como
+# argumento de construcción por esta vía. Entra como variable del servicio, que
+# el proceso lee en `main.ts`.
+#
+# `--skip-deploys` para que fijar la variable no dispare un despliegue por su
+# cuenta: el que vale es el de la línea siguiente, que además sube el código.
+#
+# LO QUE ESTO NO GARANTIZA, y hay que saberlo: la identidad vive en la
+# configuración del servicio, no dentro de la imagen. Este guion las fija juntas,
+# así que un despliegue hecho por aquí siempre dice la verdad. Pero **una vuelta
+# atrás desde el panel de Railway dejaría la variable apuntando al commit nuevo
+# mientras corre la imagen vieja** — y entonces el anuncio mentiría, que es peor
+# que no tenerlo. Si se revierte desde el panel, hay que fijar la variable a mano
+# al commit que corresponda. Queda anotado en #173.
+echo "▸ fijando la identidad del artefacto…"
+railway variables --service "$SERVICIO" --set "VT_COMMIT=${COMMIT}" --skip-deploys >/dev/null
+
 echo "▸ desplegando ${CORTO} a ${SERVICIO}…"
-railway up --service "$SERVICIO" --ci --build-arg "VT_COMMIT=${COMMIT}"
+railway up --service "$SERVICIO" --ci
 
 echo
 echo "▸ desplegado. Comprueba que llegó:"
