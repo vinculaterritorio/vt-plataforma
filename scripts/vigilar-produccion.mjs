@@ -155,13 +155,61 @@ try {
     const { stdout: shaMain } = await ejecutar('gh', ['api', `repos/${REPO}/commits/main`, '--jq', '.sha']);
     const cabeza = shaMain.trim();
     console.log(`api=${desplegado.slice(0, 8)}  main=${cabeza.slice(0, 8)}`);
-    if (!cabeza.startsWith(desplegado) && !desplegado.startsWith(cabeza.slice(0, desplegado.length))) {
-      linea('✗', `el API corre ${desplegado.slice(0, 8)} y main va por ${cabeza.slice(0, 8)}`);
-      console.log('  Mezclar a main NO despliega el API (#70). Corre:');
-      console.log('    bash scripts/desplegar-api.sh');
-      fallos += 1;
-    } else {
+
+    if (cabeza.startsWith(desplegado) || desplegado.startsWith(cabeza.slice(0, desplegado.length))) {
       linea('✓', 'el API corre el HEAD de main');
+    } else {
+      /*
+       * NO BASTA CON QUE LOS COMMITS DIFIERAN.
+       *
+       * La primera versión comparaba los SHA a secas y se ponía roja en cuanto
+       * `main` avanzaba — incluso por un cambio de documentación. Medido a los
+       * diez minutos de escribirla: un merge que sólo tocaba `CLAUDE.md` la
+       * dejaba en rojo pidiendo un despliegue del API.
+       *
+       * Un vigía que se pone rojo por un no-problema es un vigía que se deja de
+       * leer, y entonces el día que avise de algo real nadie lo mirará. Es el
+       * mismo defecto que esta corrida lleva persiguiendo: una puerta que grita
+       * por nada enseña a ignorar la puerta.
+       *
+       * Lo que importa no es que los commits difieran, sino que haya **código
+       * del API sin desplegar**. La imagen la construye el `Dockerfile` con
+       * estas rutas y nada más; si entre lo desplegado y `main` no cambió
+       * ninguna, el API está al día aunque el SHA no coincida.
+       */
+      const RUTAS_DE_LA_IMAGEN = [
+        'apps/api', 'packages', 'Dockerfile',
+        'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json',
+      ];
+      let cambiados = null;
+      try {
+        const { stdout } = await ejecutar('git', [
+          'diff', '--name-only', `${desplegado}..${cabeza}`, '--', ...RUTAS_DE_LA_IMAGEN,
+        ]);
+        cambiados = stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+      } catch {
+        // El commit desplegado no está en el historial local (se desplegó desde
+        // otra máquina, o la rama se borró). No se puede decidir: se avisa y se
+        // trata como divergencia, que es el lado seguro.
+        cambiados = null;
+      }
+
+      if (cambiados === null) {
+        linea('✗', `el API corre ${desplegado.slice(0, 8)}, que no está en el historial local`);
+        console.log('  No se puede saber si hay código del API sin desplegar. Haz `git fetch`');
+        console.log('  y vuelve a mirar; si sigue, despliega para dejarlo en un punto conocido.');
+        fallos += 1;
+      } else if (cambiados.length === 0) {
+        linea('✓', 'el API está al día: entre lo desplegado y main no cambió código suyo');
+        console.log(`  (main avanzó a ${cabeza.slice(0, 8)}, pero sólo fuera de la imagen del API)`);
+      } else {
+        linea('✗', `hay ${cambiados.length} fichero(s) del API sin desplegar`);
+        for (const f of cambiados.slice(0, 5)) console.log(`    ${f}`);
+        if (cambiados.length > 5) console.log(`    … y ${cambiados.length - 5} más`);
+        console.log('  Mezclar a main NO despliega el API (#70). Corre:');
+        console.log('    bash scripts/desplegar-api.sh');
+        fallos += 1;
+      }
     }
   }
 } catch (err) {
