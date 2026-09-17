@@ -36,7 +36,83 @@ Acceso: http://localhost:3000 · API: http://localhost:3001/api/v1
 Comandos: `docker-compose logs -f` · `docker-compose down`  
 Guía completa: `docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md` (`DOCKER_SETUP.md` no existe desde el aplanado; corregido 13-09-2026, L-115)
 
-**Por qué Docker:** Portabilidad, escalabilidad, evita "funciona en mi máquina". A futuro (producción): Vercel (web) + Railway (API) + Cloud SQL (BD).
+**Por qué Docker:** Portabilidad, escalabilidad, evita "funciona en mi máquina".
+
+## Producción — léelo antes de tocar nada de allá
+
+**Repositorio: `vinculaterritorio/vt-plataforma`** (renombrado el 17-09-2026 desde
+`requerimientos`; el nombre viejo redirige). El hermano es `vt-landing`.
+
+```
+navegador → plataforma.vinculaterritorio.cl     Vercel · proyecto `web` · equipo vt-5419
+          → rewrite /api/v1/*                   mismo origen; cookie vt_sid HttpOnly host-only
+          → vinculaterritorio-api               Railway us-west2 · 1 réplica
+          → PostgreSQL 18.6 · base `vt`         69 tablas + 2 vistas · 46 con RLS FORCE
+```
+
+`vinculaterritorio.cl` y `www` son **sólo marketing** (proyecto `vt-landing`).
+
+### Tres trampas que ya costaron caro
+
+1. **La instancia de Postgres tiene TRES bases: `postgres`, `railway` y `vt`.** El
+   producto vive en **`vt`**. El Data UI de Railway se conecta a `railway`, que
+   está **vacía de verdad** — por eso la consola dice «You have no tables» y su
+   consulta de métricas falla con `pg_stat_statements does not exist`. **Es
+   correcto y es benigno.** Descubrirlo costó una auditoría entera el 17-09-2026.
+   Para consultar la de verdad: `ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" …'`.
+2. **El servicio enlazado al directorio es `Postgres`, no el API.** `railway logs`
+   sin `--service vinculaterritorio-api` lee los logs de la base y parece que el
+   API no registra nada.
+3. **Mezclar a `main` NO despliega el API.** Actualiza Vercel (la web) y deja
+   Railway donde estaba (#70). El 17-09 eso dejó producción **veinte horas** con
+   ocho merges sin desplegar, uno de ellos un arreglo de datos.
+
+### Desplegar el API
+
+```bash
+bash scripts/desplegar-api.sh          # despliega el HEAD de main
+bash scripts/desplegar-api.sh --forzar # aunque el árbol esté sucio o no sea main
+```
+
+Se niega con el árbol sucio —el commit anunciado sería el de git y el código
+subido otro; **una identidad falsa es peor que ninguna**— y fuera de `main`.
+Imprime el punto de retorno antes de subir. Fija `VT_COMMIT` como variable del
+servicio y luego sube: el CLI de Railway **no admite `--build-arg`**.
+
+**Limitación escrita, no tapada:** la identidad vive en la configuración del
+servicio, no dentro de la imagen. Una **vuelta atrás desde el panel de Railway**
+dejaría `VT_COMMIT` apuntando al commit nuevo con la imagen vieja corriendo. Si
+se revierte desde el panel, hay que fijar la variable a mano.
+
+### Comprobar que llegó
+
+```bash
+node scripts/vigilar-produccion.mjs    # pnpm vigilar
+```
+
+Mira cuatro cosas: portada, que el proxy resuelva el API (`/api/v1/session` → 401,
+un **404 ahí** es la firma de que el proxy no resuelve), que Vercel tenga el
+`HEAD` de `main`, y —desde #173— **que el commit que el API anuncia al arrancar
+coincida con `main`**:
+
+```
+api=a6989b7e  main=a6989b7e
+✓ el API corre el HEAD de main
+```
+
+El API escribe `[build] commit=… entorno=… arrancado=…` al arrancar. Va **al log
+y no a `/health`**: ese controlador no publica versiones a propósito —es público
+y sin sesión— y el log de Railway es privado.
+
+### Qué significa que `/health` diga `ok`
+
+Desde #175, `base-de-datos: ok` significa **que las siete tablas mínimas están**,
+no sólo que la conexión responde. Antes hacía `SELECT 1` y una base vacía lo
+pasaba igual. Si falta esquema: `caido` + `nota: "esquema incompleto"` + **503**,
+y los nombres de tabla al log, nunca a la respuesta.
+
+`asistencia-ia: ok` con **0 ms** no prueba Gemini real (#75): mide el interruptor
+propio, no llama al proveedor.
 
 ## Variables de Entorno — REGLA CRÍTICA
 
@@ -68,13 +144,29 @@ Guía completa: `docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md` (`DOCKER_SETUP.md` n
 | **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
 | **Tanda 2 UI** | ✅ Completado | Combobox, Alert, Toast, Card, Skeleton, Empty State — los seis en `packages/ui/src/components/` |
 | **CODE-03** | ✅ Completado | 29 controladores en `apps/api/src/controllers/`, `policy.guard.ts`, 1192 pruebas en 93 ficheros. Gate G-CODE-03 cerrado (L-051) |
-| **E2E Tests** | ✅ Completado | OAuth, contexto, necesidades, componentes (Playwright) |
+| **E2E Tests** | ⚠️ Corre, con 6 en rojo | `pnpm e2e` volvió a **coleccionar** el 17-09 tras dos días abortando por un título duplicado (#167). 181 pasan, **6 fallan** y están en **#168** — previas, no tuyas: no las tapes ni las cuentes como regresión propia |
 | **Tokens** | ✅ Verificado | 56/56 contraste AA (medido 14-09-2026), `tokens.css` centralizado. Escala tipográfica `--vt-type-*` publicada (#102); tema y densidad conmutables (#103, cerrada 17-09) |
+| **Producción** | ✅ Persistencia demostrada | Auditoría del 17-09: cadena escritura → fila → lectura → auditoría acreditada en PostgreSQL **y** en el log del API; RLS verificada bajo `vt_app_runtime` (sin tenant → 0 filas). Acta: `gobernanza/evidencia/AUDITORIA_PERSISTENCIA_PRODUCCION_2026-09-17.md` |
 
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
-**Próximo:** la cadena del triaje del tablero, publicada en #77 — hoy #126 (siete
-componentes de la Dirección 40), y detrás #69 y #27.
+
+### Por dónde seguir (17-09-2026, fin de jornada)
+
+El orden vive en **#77** (triaje del tablero, con puntuación y muro humano). Al
+cerrar la jornada:
+
+| Siguiente | Por qué ahí |
+|---|---|
+| **#168** — 6 pruebas e2e rojas | Dos familias: el puesto de `platform_admin` queda ocupado en `vt_dev` entre corridas (`POST …/claim` → 409, tres pruebas) y un localizador que casa con tres encabezados desde que la pantalla ganó su `h1` (tres pruebas). **Correrlas una vez no demuestra nada**: el defecto es que la segunda vez no pasan |
+| **#126** — 6 de 7 componentes | ErrorPanel cerrado (#171). Quedan SegmentedFilter, NavItem, PageHeader, ContextChip, AiPanel y AppShell, en ese orden: los tres primeros son promoción o extracción de algo que ya funciona. **La deuda de `ButtonLink` que la issue presupuesta YA está cerrada**: existe `buttonLinkProps()` |
+| **#69** — ejecutor de migraciones con recibos | Medido: producción tiene 48 recibos, le faltan cuatro migraciones **que sí están aplicadas** y le sobran dos que no existen en el repositorio. El esquema está bien; la contabilidad no se puede creer |
+| **#27** — reconciliar estado | Esta tabla se corrigió el 17-09; queda el resto |
+
+**Muro humano, sin tocar** (los 12 de #77, más los de la auditoría): #179
+(`AUTH-OAUTH` — Google rechaza el navegador automatizado; **no se intenta
+evadir**), #70 (conectar Railway a GitHub desde la consola), #95 y #16 (rotar
+secretos), #13 y #8 (P-26 y P-05, que bloquean #96 entera).
 
 ### Estado del árbol a 08-09-2026 — léelo antes de mezclar nada
 
@@ -116,13 +208,13 @@ migración **y luego** `--sellar`; al revés, sella el contenido viejo.
 - `definicion/` es baseline congelado: **no se edita jamás**; discrepancias → `gobernanza/CONCILIACIONES.md`.
 - El código y la evidencia viven **en la raíz** (L-004). Los ADR están en `docs/adr/`. Hasta el 08-09-2026 todo esto colgaba de `vinculaterritorio-repo/`; ese directorio ya no existe. Se subió a la raíz porque **GitHub Actions solo lee `.github/workflows/` de la raíz** y los cinco workflows de dentro no se ejecutaron nunca.
 - **La puerta de verificación es `scripts/verificacion-autoritativa.sh` (`pnpm gate`), no `pnpm verify`**: la segunda no corre las suites SQL ni comprueba que las migraciones apliquen sobre una base vacía. Desde el 15-09-2026 `pnpm verify` **sí** corre el lint, el `pnpm audit` y el build del front, que antes sólo existían en Actions. El arnés de demo (`apps/api/src/demo`) no es producción.
-- **CI/CD: LOCAL-FIRST desde el 15-09-2026.** `.github/workflows/` **no existe**: los cinco workflows se retiraron al agotarse la cuota de Actions (L-129). GitHub queda como repositorio —ramas, commits, PR, issues— y ningún push, PR ni `schedule` arranca un *runner*. Todo lo que comprobaban corre en local: `pnpm verify:quick` mientras se trabaja, `pnpm verify` antes de empujar, `pnpm gate` y `pnpm e2e` antes de dar algo por terminado, `pnpm vigilar` tras cada merge a `main`. Equivalencias workflow por workflow y lo que se pierde: `docs/operaciones/CI-LOCAL.md`. **No se crean workflows nuevos ni runners propios sin decisión del dueño.**
+- **CI/CD: LOCAL-FIRST desde el 15-09-2026.** `.github/workflows/` **no existe**: los cinco workflows se retiraron al agotarse la cuota de Actions (L-129). GitHub queda como repositorio —ramas, commits, PR, issues— y ningún push, PR ni `schedule` arranca un *runner*. Todo lo que comprobaban corre en local: `pnpm verify:quick` mientras se trabaja, `pnpm verify` antes de empujar, `pnpm gate` y `pnpm e2e` antes de dar algo por terminado, `pnpm vigilar` tras cada merge a `main`. **Cuidado con `pnpm e2e`:** hoy trae 6 fallos previos documentados en #168, y estuvo dos días **sin coleccionar** —abortaba entera por un título duplicado y no corría ni una prueba— sin que nada lo dijera. Una puerta que no arranca no informa de lo que no midió: comprueba siempre cuántas corrieron, no sólo el color. Equivalencias workflow por workflow y lo que se pierde: `docs/operaciones/CI-LOCAL.md`. **No se crean workflows nuevos ni runners propios sin decisión del dueño.**
 - Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`); las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
 - Specs vigentes: `specs/` (S-### citan VT-*). Modelo de datos destilado: `data/`. Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
 - El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md`. En **Cursor**, Claude Design entra por `.cursor/mcp.json` + skill `claude-design-vt` + comando `/design` (ver `gobernanza/MCP_SETUP.md`). En Claude Code, DesignSync. Los HTML de C1 no son freeze visual; pantallas hi-fi: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.
 - **Stack tecnológico rector:** `STACK_TECNOLOGICO_SAAS.docx` v1.3 — TypeScript; NestJS 10+; MER = DDL. **Deploy ahora: Vercel, no GCP** (P-25). Anexo §12 no se deroga. No FastAPI, Redis, S3, JWT-en-cliente. No afirmar tests HTTP ni Drizzle como si existieran (L-046/L-047).
 - **Backend (vt-api):** **NestJS 10+** (ADR-068, L-033). Middleware RequestContext inyecta tenant desde cookie; Guard evalúa policies (need.create/view); RLS obligatorio (`withTenantContext` en servicios). Sesión BFF Auth0 es CODE-05; CODE-03 usa mock HttpOnly.
-- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm verify` entero —lint, tipos, fronteras, contraste, contrato OpenAPI, `pnpm audit`, pruebas de api y web, y los dos builds— y, para algo que se declare terminado de verdad, `pnpm gate`. Se ejecutan, no se declaran. La suite de la API son **1171 pruebas en 91 ficheros** y necesita PostgreSQL en `:55432`; sin base, `pnpm verify` marca el paso **NO MEDIDO** y falla, que es lo correcto.
+- **Verificaciones que deben pasar antes de declarar terminado:** `pnpm verify` entero —lint, tipos, fronteras, contraste, contrato OpenAPI, `pnpm audit`, pruebas de api y web, y los dos builds— y, para algo que se declare terminado de verdad, `pnpm gate`. Se ejecutan, no se declaran. La suite de la API son **1215 pruebas en 95 ficheros** (17-09-2026) y necesita PostgreSQL en `:55432`; sin base, `pnpm verify` marca el paso **NO MEDIDO** y falla, que es lo correcto. Y **tras tocar producción, `pnpm vigilar`**: desde #173 también compara el commit que el API anuncia contra `main`.
 
 ## Sistema visual
 

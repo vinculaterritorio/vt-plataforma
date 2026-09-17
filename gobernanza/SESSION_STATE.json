@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-17 (L-138 renombre a vt-plataforma + e2e no coleccionaba + ErrorPanel)",
+  "actualizado": "2026-09-17 (L-139 auditoria de persistencia en produccion + identidad del despliegue)",
   "modulo_en_curso": null,
-  "fase_actual": "cadena del triaje del tablero (#77): ErrorPanel cerrado, quedan 6 de #126",
-  "estado_fase": "Repositorio renombrado a vt-plataforma (#169). pnpm e2e volvio a coleccionar tras dos dias muerto (#167): 181 pasan, 6 fallan y estan en #168. #126 avanza 1 de 7: ErrorPanel promovido a packages/ui con DoD completo (#171). Siguiente de la cadena: SegmentedFilter, NavItem y PageHeader (los tres son promocion o extraccion de algo que ya funciona). Bloqueos humanos sin tocar: los 12 de #77. PR #170 abierta por el dueño en paralelo, no se toca.",
-  "prompt_rector": "gobernanza/PROMPT_TRIAJE_TABLERO.md",
+  "fase_actual": "post-auditoria de produccion: persistencia demostrada, identidad del despliegue resuelta",
+  "estado_fase": "Auditoria de persistencia cerrada con veredicto PERSISTENCIA DEMOSTRADA. La alarma de «no hay tablas» era el Data UI mirando la base `railway` (vacia); el producto vive en `vt`. Hallazgo real: la API llevaba 20 horas desplegada sin poder ligarse a un commit (#173, cerrada). Cerradas #173 #174 #175 #176 #177. Siguiente: #168 (6 pruebas e2e rojas, dos familias), #126 (6 de 7 componentes), #69, #27. Muro humano: #179 AUTH-OAUTH, #70 Railway desde git, #95/#16 rotar secretos, #13/#8 que bloquean #96.",
+  "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_PERSISTENCIA_PRODUCCION.md",
   "gate_anterior": {
-    "id": "G-PURGA-IDEMPOTENCIA",
+    "id": "G-API-DICE-LA-VERDAD",
     "veredicto": "PASA",
-    "acta": "PR #165 · pnpm gate «Todo pasa» exit 0"
+    "acta": "PR #180 · pnpm gate «Todo pasa» exit 0"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -30,7 +30,7 @@
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
   "wip": 0,
-  "deployment_status": "WEB: plataforma.vinculaterritorio.cl al dia; el vigia ya lee del repo renombrado. API: Railway sin despliegue desde git (#70, consola del dueno).",
+  "deployment_status": "WEB: plataforma.vinculaterritorio.cl al dia. API: desplegada con identidad de commit (a6989b7, deployment a75d1868, 17-09 15:34Z); el vigia compara api vs main. Mezclar a main NO despliega el API: correr `bash scripts/desplegar-api.sh` (#70 sigue abierta).",
   "iteracion": 1,
   "bounded_loop_max": 3,
   "rama": "main",
@@ -39,15 +39,15 @@
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
     "#168 seis pruebas e2e rojas: puesto platform_admin ocupado y localizador ambiguo",
-    "#95 rotacion secretos NO ACREDITADA",
     "#126 seis componentes de la Direccion 40 pendientes",
-    "#71 OpenAPI 35 paths vs Nest (~198)",
-    "#67 smoke auth prod (necesita cookie del dueno)",
-    "#70 Railway no despliega desde git",
-    "#69 ejecutor de migraciones con recibos",
+    "#178 higiene de produccion: Data UI en base vacia, PGSSLMODE=disable",
+    "#179 AUTH-OAUTH: Google rechaza el navegador automatizado (decision humana)",
+    "#69 ejecutor de migraciones con recibos (48 recibos vs 50 migraciones, en los dos sentidos)",
+    "#70 Railway no despliega desde git (consola del dueno)",
+    "#95 rotacion secretos NO ACREDITADA",
+    "#71 OpenAPI 35 rutas vs Nest (~198)",
     "#99 total de /capabilities sin umbral small-N (P-16)",
     "#27 documentacion de estado (CLAUDE.md corregido; resto abierto)",
-    "DEPLOYMENT_PRODUCTION.md:27 apunta a un panel de Vercel que no existe (real: vt-5419/web)",
     "P-11 branch protection",
     "A6 Auth0/MFA",
     "P-05 P-26 P-03 P-16"
