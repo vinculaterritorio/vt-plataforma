@@ -279,11 +279,27 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
         "SELECT (SELECT count(*)::int FROM person) AS p, (SELECT count(*)::int FROM vt_identity) AS vi",
       );
 
+      // 302 y no 401: el callback es una NAVEGACIÓN, no una llamada de API. Un
+      // envelope JSON aquí lo lee una persona en la pestaña del navegador, con
+      // código interno y correlationId incluidos. Vuelve a `/login` con el
+      // motivo, que es donde se comunica un acceso fallido (ADR-070).
       const cb = await get(`/auth/callback?code=codigo-falso&state=${RUN}-state-inexistente`);
-      expect(cb.status).toBe(401); // Invalid or expired state (CSRF)
+      expect(cb.status).toBe(302); // state inválido o caducado (CSRF)
+      expect(cb.headers.get("location")).toContain("reason=VT_AUTH_STATE_INVALID");
+      expect(cb.headers.get("location")).toContain("/login");
 
       const cbSinParams = await get("/auth/callback");
-      expect(cbSinParams.status).toBe(400); // Missing code or state
+      expect(cbSinParams.status).toBe(302); // faltan code o state
+      expect(cbSinParams.headers.get("location")).toContain("reason=VT_AUTH_PROVIDER_ERROR");
+
+      // Guarda del caso reportado el 16-09-2026: entrar a esta URL enseñaba
+      //   {"error":{"code":"VT_VALIDATION_FAILED","message":"Falta información
+      //    del proveedor de identidad...","correlationId":"dc2c17c9-…"}}
+      // en la pestaña del navegador. Ni el código interno ni el correlationId
+      // son para una persona (CLAUDE.md). El cuerpo tiene que venir vacío.
+      const cuerpoSinParams = await cbSinParams.text();
+      expect(cuerpoSinParams).not.toContain("VT_VALIDATION_FAILED");
+      expect(cuerpoSinParams).not.toContain("correlationId");
 
       const after = await getPool().query(
         "SELECT (SELECT count(*)::int FROM person) AS p, (SELECT count(*)::int FROM vt_identity) AS vi",

@@ -143,15 +143,21 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).not.toContain("outside.invalid");
     await app.get(SessionService).destroySession(extractSid(response));
+    // Reutilizar el callback ya consumido NO puede devolver un envelope JSON:
+    // es una navegación. Vuelve a `/login` diciendo que el enlace caducó.
     const replay = await fetch(callback, { redirect: "manual" });
-    expect(replay.status).toBe(401);
+    expect(replay.status).toBe(302);
+    expect(replay.headers.get("location")).toContain("reason=VT_AUTH_STATE_INVALID");
     const secondLogin = await fetch(baseUrl + "/api/v1/auth/login", { redirect: "manual" });
     const state = new URL(secondLogin.headers.get("location")!).searchParams.get("state");
     const badCallback = baseUrl + "/api/v1/auth/callback?code=invalid&state=" + state;
-    expect((await fetch(badCallback)).status).toBe(401);
-    const retry = await fetch(badCallback);
-    expect(retry.status).toBe(401);
-    expect((await retry.json()).error.message).toContain("ya expir");
+    const primero = await fetch(badCallback, { redirect: "manual" });
+    expect(primero.status).toBe(302);
+    // El state se consume al primer intento: el segundo ya no lo encuentra y
+    // sale por el mismo sitio, sin filtrar por qué falló exactamente.
+    const retry = await fetch(badCallback, { redirect: "manual" });
+    expect(retry.status).toBe(302);
+    expect(retry.headers.get("location")).toContain("reason=VT_AUTH_STATE_INVALID");
   });
 
   beforeAll(async () => {

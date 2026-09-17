@@ -103,11 +103,20 @@ paths:
         - {name: code, in: query, schema: {type: string}}
         - {name: state, in: query, schema: {type: string}}
       responses:
+        # 302 SIEMPRE, salga bien o mal, y por eso no hay 4xx aquí. Este endpoint
+        # es el destino al que el proveedor devuelve el NAVEGADOR: sólo se alcanza
+        # como navegación de nivel superior. Un envelope JSON de error lo acabaría
+        # leyendo una persona en la pestaña, con código interno y correlationId
+        # dentro; CLAUDE.md lo prohíbe y ADR-070 dice que un acceso fallido se
+        # comunica en `/login`. Desde el 16-09-2026 el fallo vuelve ahí con
+        # `?reason=VT_AUTH_*`, y el porqué técnico se queda en el log del servidor.
         "302":
-          description: Redirect a la web app; Set-Cookie vt_sid (HttpOnly; SameSite=Lax)
+          description: >-
+            Redirect a la web app. Si el ingreso salió bien, al destino pedido
+            (o /mi-trabajo) con Set-Cookie vt_sid. Si falló, a /login?reason=VT_AUTH_*
+            con el motivo que esa pantalla sabe traducir.
           headers:
-            Set-Cookie: {schema: {type: string}, description: "vt_sid=<uuid>; HttpOnly; SameSite=Lax"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
+            Set-Cookie: {schema: {type: string}, description: "vt_sid=<uuid>; HttpOnly; SameSite=Lax (sólo en el caso de éxito)"}
   /auth/logout:
     get:
       tags: [session]

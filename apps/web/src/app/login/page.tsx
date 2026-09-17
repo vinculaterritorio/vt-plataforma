@@ -18,6 +18,7 @@ import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { TriangleAlert } from 'lucide-react';
 import styles from './page.module.css';
+import { avisoDe } from './motivos';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,44 +41,6 @@ function MarcaGoogle() {
   );
 }
 
-/** Espejo de los códigos del BFF. Qué pasó y qué hacer, sin nombrar servicios. */
-const MOTIVOS: Record<string, { titulo: string; mensaje: string }> = {
-  /**
-   * Cierre voluntario (POST /auth/logout). Distinto de `expirada`: la persona
-   * pulsó «Cerrar sesión»; no se le dice que la sesión «caducó».
-   */
-  cerrada: {
-    titulo: 'Has cerrado la sesión',
-    mensaje: 'Puedes volver a entrar cuando quieras.',
-  },
-  expirada: {
-    titulo: 'Tu sesión caducó',
-    mensaje:
-      'Vuelve a entrar; tu trabajo en borrador no se perdió.',
-  },
-  VT_AUTH_STATE_INVALID: {
-    titulo: 'El enlace de acceso caducó',
-    mensaje: 'Se usó una sola vez o pasó demasiado tiempo. Vuelve a intentarlo.',
-  },
-  VT_AUTH_FAILED: {
-    titulo: 'No pudimos verificar tus credenciales',
-    mensaje: 'Vuelve a intentarlo con la cuenta de tu institución.',
-  },
-  VT_AUTH_PROVIDER_ERROR: {
-    titulo: 'El acceso no se completó',
-    mensaje: 'Vuelve a intentarlo.',
-  },
-  VT_AUTH_LINK_PENDING: {
-    titulo: 'Tu cuenta necesita revisión',
-    mensaje:
-      'Coincide con una identidad que ya existe. Escribe a quien administra tu institución para completar la vinculación.',
-  },
-  VT_AUTH_NO_MEMBERSHIP: {
-    titulo: 'Todavía no perteneces a ninguna organización',
-    mensaje:
-      'Tu cuenta es válida, pero nadie te ha dado acceso aún. Pídeselo a quien administra tu institución.',
-  },
-};
 
 /** Sólo rutas internas: un parámetro de la URL no es autoridad de nada. */
 function rutaInterna(destino: string | undefined): string | null {
@@ -169,7 +132,7 @@ export default async function LoginPage({
     redirect(rutaDeAcceso(destino));
   }
 
-  const aviso = motivo ? MOTIVOS[motivo] : undefined;
+  const aviso = avisoDe(motivo);
 
   return (
     <main className={styles.pagina}>
