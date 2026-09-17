@@ -19,10 +19,15 @@ COPY apps/api ./apps/api
 # produccion corrio veinte horas un codigo que nadie podia nombrar, incluido un
 # defecto de datos ya arreglado en `main`.
 #
-# El commit entra COMO ARGUMENTO DE CONSTRUCCION y se queda dentro de la imagen.
-# A partir de ahi el proceso lo anuncia al arrancar, y el vigia lo lee de los
-# logs de Railway. No sale al publico: `health.controller.ts` tiene escrito desde
-# su primer dia que no publica versiones, y eso no se toca aqui.
+# El proceso anuncia el commit al arrancar y el vigia lo lee de los logs de
+# Railway. No sale al publico: `health.controller.ts` tiene escrito desde su
+# primer dia que no publica versiones, y eso no se toca aqui.
+#
+# EN RAILWAY la identidad NO entra por aqui: su CLI no admite `--build-arg`
+# (medido con la version 5.35), asi que `scripts/desplegar-api.sh` la fija como
+# variable del servicio antes de subir. Este `ARG` sirve para una construccion
+# local —`docker build --build-arg VT_COMMIT=$(git rev-parse HEAD)`— y para que
+# la imagen tenga un valor por defecto honesto si nadie la fija.
 #
 # `desconocido` por defecto a proposito: una imagen construida sin pasar el
 # argumento lo DICE, en vez de mentir con un valor plausible.
