@@ -379,6 +379,27 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
 
     it("y el borrado está acotado: una petición no arrastra la tabla entera", async () => {
       const sobrantes = 3;
+
+      /*
+       * Esta prueba encontró un defecto de verdad el 17-09-2026 —el tope no
+       * topaba bajo RLS— y tardó en encontrarlo porque medía DOS cosas a la
+       * vez: el tope, y qué lugar ocupaban sus filas en la cola de caducadas.
+       *
+       * La purga se lleva las `PURGA_POR_RESERVA` más antiguas de la
+       * organización, no las de esta prueba. Si otro archivo dejó caducadas de
+       * UnACh —o si la corrida anterior dejó las suyas, porque `MARCA` cambia
+       * en cada arranque y las sobrantes se quedan—, esas van primero y aquí
+       * sobrevivirían más de `sobrantes`. Verde en aislado, roja en conjunto,
+       * y roja según en qué orden se hubieran ejecutado los otros archivos: el
+       * peor modo de fallo posible, porque invita a volver a correr hasta que
+       * pase.
+       *
+       * Se vacía la cola antes de sembrar. A partir de ahí las únicas
+       * caducadas visibles para esta organización son las 53 de abajo, y lo
+       * que quede mide el tope y nada más.
+       */
+      await migrador.query(`DELETE FROM idempotency_record WHERE expires_at < now()`);
+
       await migrador.query(
         `INSERT INTO idempotency_record
            (organization_id, key, endpoint, request_hash, created_at, expires_at,
@@ -402,9 +423,18 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
 
       expect((await crear(`${MARCA} purga lote`, `${MARCA}-purga-lote`)).status).toBe(201);
 
-      // Exactamente el tope, ni una más: sin `LIMIT` quedarían cero, y el
-      // borrado entero habría corrido dentro de la petición de alguien.
+      // Exactamente el tope, ni una más. Las dos direcciones importan y por eso
+      // esto es `toBe` y no una desigualdad: por debajo, el borrado entero
+      // habría corrido dentro de la petición de alguien —que es lo que hacía
+      // antes del arreglo del 17-09-2026, 53 de 53—; por encima, la purga habría
+      // dejado de purgar.
       expect(await quedan()).toBe(sobrantes);
+
+      // Y no se deja la cola envenenada para quien venga después: lo que esta
+      // prueba sembró, esta prueba lo recoge.
+      await migrador.query(`DELETE FROM idempotency_record WHERE key LIKE $1`, [
+        `${MARCA}-lote-%`,
+      ]);
     });
   });
 });

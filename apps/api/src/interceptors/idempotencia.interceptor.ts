@@ -100,6 +100,38 @@ export const PURGA_POR_RESERVA = 50;
  *   dos y no se pierde nada —lo que no puede pasar es que se borre y la reserva
  *   no llegue a existir—.
  *
+ * ─── Por qué un CTE MATERIALIZED y no `WHERE ctid IN (SELECT … LIMIT n)` ─────
+ * Porque eso último **no acotaba nada bajo RLS**, que es como corre en
+ * producción. Medido el 17-09-2026 con una sola petición sobre 53 filas
+ * caducadas: borró las 53. El plan lo explica:
+ *
+ *   como superusuario  →  Hash Semi Join    → la subconsulta corre UNA vez → 50
+ *   como vt_app_runtime→  Nested Loop Semi Join → se REEJECUTA por cada fila
+ *                                                 externa, y el tope se evalúa
+ *                                                 dentro de cada ejecución → 53
+ *
+ * El predicado que RLS añade cambia el coste estimado y con él la forma del
+ * plan. O sea: el tope existía o no según qué eligiera el planificador ese día
+ * —por eso la prueba que lo vigila salía verde una corrida y roja la siguiente
+ * sin que nadie tocara el código—, y en producción estaba del lado en que no
+ * existe. Justo el fallo que el `LIMIT` estaba puesto para impedir.
+ *
+ * Lo que arregla el defecto es el **`USING`**: la selección deja de ser un
+ * subplan que el planificador puede colgar del lado interno de un bucle y pasa
+ * a ser una relación del árbol de join, que se evalúa una vez. Con el mismo
+ * corpus, el plan bajo `vt_app_runtime` es ahora `CTE Scan` + `Hash Join` y el
+ * borrado son 50 exactas.
+ *
+ * `AS MATERIALIZED` se escribe además, y conviene decir lo que NO es: **hoy no
+ * es lo que sostiene el tope**. Medido quitándolo — mismo corpus, mismo rol,
+ * mismo resultado de 50 — porque `FOR UPDATE` ya impide que PostgreSQL 12+
+ * incruste el CTE. Está puesto para que el día que esa cláusula desaparezca o
+ * cambie, el tope no se vaya con ella sin que nadie lo note, que es exactamente
+ * lo que acaba de pasar una vez.
+ *
+ * Se une por la clave primaria `(organization_id, endpoint, key)` y no por
+ * `ctid`, que es una dirección física y no un identificador.
+ *
  * Y una limitación que NO resuelve: RLS acota esto a la organización que está
  * llamando, así que cada una purga la suya. Una que deje de usar el sistema se
  * queda con sus filas hasta que vuelva. No crecen —dejaron de entrar—, pero ahí
@@ -107,13 +139,18 @@ export const PURGA_POR_RESERVA = 50;
  */
 const purgarCaducadas = async (t: { query: (sql: string, params?: unknown[]) => Promise<unknown> }) => {
   await t.query(
-    `DELETE FROM idempotency_record
-      WHERE ctid IN (
-        SELECT ctid FROM idempotency_record
-         WHERE expires_at < now()
-         ORDER BY expires_at
-         FOR UPDATE SKIP LOCKED
-         LIMIT $1)`,
+    `WITH caducadas AS MATERIALIZED (
+       SELECT organization_id, endpoint, key
+         FROM idempotency_record
+        WHERE expires_at < now()
+        ORDER BY expires_at
+        FOR UPDATE SKIP LOCKED
+        LIMIT $1)
+     DELETE FROM idempotency_record r
+      USING caducadas c
+      WHERE r.organization_id = c.organization_id
+        AND r.endpoint = c.endpoint
+        AND r.key = c.key`,
     [PURGA_POR_RESERVA],
   );
 };
