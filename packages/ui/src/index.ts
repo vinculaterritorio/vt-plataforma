@@ -15,6 +15,9 @@ export {
 export { Button, buttonLinkProps } from "./components/button/button";
 export type { ButtonProps, ButtonLinkAppearance } from "./components/button/button";
 
+export { ErrorPanel } from "./components/error-panel/error-panel";
+export type { ErrorPanelProps } from "./components/error-panel/error-panel";
+
 export { Input } from "./components/input/input";
 export type { InputProps } from "./components/input/input";
 
