@@ -30,8 +30,8 @@ import { promisify } from 'node:util';
 
 const ejecutar = promisify(execFile);
 
-const PORTADA = 'https://www.vinculaterritorio.cl/';
-const SESION = 'https://www.vinculaterritorio.cl/api/v1/session';
+const PORTADA = 'https://plataforma.vinculaterritorio.cl/';
+const SESION = 'https://plataforma.vinculaterritorio.cl/api/v1/session';
 const REPO = 'vinculaterritorio/requerimientos';
 
 let fallos = 0;
