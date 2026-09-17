@@ -226,6 +226,41 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT || 3000);
   console.log(`✓ VS-01 API running on http://localhost:${process.env.PORT || 3000}/api/v1`);
+
+  /*
+   * QUÉ CÓDIGO ES ÉSTE — #173.
+   *
+   * El despliegue de Railway no declara commit: se sube por CLI y lo único que
+   * queda es el digest de la imagen. El 17-09-2026 eso significó que producción
+   * corrió **veinte horas** un código que nadie podía nombrar, con ocho merges
+   * sin desplegar detrás —uno de ellos un arreglo de datos—, y sólo se descubrió
+   * sondeando el servicio desde fuera y reconociendo por su forma una respuesta
+   * que ya se había corregido en `main`.
+   *
+   * El commit entra en la imagen como argumento de construcción y se anuncia
+   * aquí. A partir de ahora la pregunta «¿qué está desplegado?» se contesta
+   * leyendo una línea de log, no adivinando por huellas.
+   *
+   * VA AL LOG Y NO A `/health`, y es deliberado: `health.controller.ts` tiene
+   * escrito desde su primer día que no publica versiones —es un endpoint sin
+   * sesión que cualquiera en Internet puede leer— y esa decisión no se voltea de
+   * paso. El log de Railway es privado; el `/health`, no.
+   *
+   * `desconocido` cuando falta, en vez de un valor plausible: una imagen sin
+   * identidad tiene que decirlo.
+   */
+  const commit = process.env.VT_COMMIT?.trim() || "desconocido";
+  console.log(
+    `[build] commit=${commit} entorno=${process.env.NODE_ENV ?? "sin-declarar"} ` +
+      `arrancado=${new Date().toISOString()}`,
+  );
+  if (commit === "desconocido") {
+    console.warn(
+      "[build] esta imagen NO declara de qué commit salió. Se construyó sin " +
+        "`--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. " +
+        "Ver scripts/desplegar-api.sh.",
+    );
+  }
 }
 
 bootstrap().catch((err) => {
