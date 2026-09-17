@@ -115,7 +115,7 @@ describe("ErrorPanel", () => {
       const { container } = render(<ErrorPanel {...CONTEXTO_REVOCADO} />);
       const reloj = container.querySelector("time");
       expect(reloj).toBeInTheDocument();
-      expect(reloj.textContent).toMatch(/^\d{1,2}:\d{2}$/);
+      expect(reloj?.textContent).toMatch(/^\d{1,2}:\d{2}$/);
     });
   });
 
