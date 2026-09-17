@@ -198,7 +198,9 @@ export class PolicyGuard implements CanActivate {
       throw new UnauthorizedException({
         error: {
           code: "VT_AUTH_REQUIRED",
-          message: "Sesión requerida.",
+          // Un solo texto para VT_AUTH_REQUIRED (#177): decia que paso y no
+        // decia que hacer, y era el que recibia la mayor parte de la superficie.
+        message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
           correlationId,
         },
       });

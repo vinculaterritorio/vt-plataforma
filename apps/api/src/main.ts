@@ -9,6 +9,7 @@ import "./env";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import helmet from "helmet";
+import { construirOrigenesPermitidos, decidirOrigen } from "./cors";
 import { getPool } from "@vt/auth";
 import { AppModule, GlobalExceptionFilter } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
@@ -129,6 +130,18 @@ async function bootstrap() {
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'"],
         imgSrc: ["'self'", 'data:', 'https:'],
+        /*
+         * `'none'`, para que CSP diga lo mismo que `X-Frame-Options`.
+         *
+         * `frameguard: {action:'deny'}` de abajo manda `X-Frame-Options: DENY`,
+         * pero al no declarar esta directiva salía el valor por defecto de
+         * helmet, `frame-ancestors 'self'`. Los navegadores modernos prefieren
+         * CSP, así que el efecto neto era `'self'` — **más laxo que el DENY que
+         * la otra cabecera declara** (#178). En un API que sólo devuelve JSON el
+         * impacto es bajo; dos cabeceras de la misma respuesta diciendo cosas
+         * distintas, no.
+         */
+        frameAncestors: ["'none'"],
       },
     },
     hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
@@ -138,49 +151,43 @@ async function bootstrap() {
     xssFilter: true,
   }));
 
-  // CORS (después de helmet). Allowlist — nunca origin:true + credentials
-  // (reflejaría cualquier Origin). Orígenes: APP_BASE_URL, CORS_ALLOWED_ORIGINS
-  // (lista separada por comas) y, fuera de production, localhost de desarrollo.
-  const origenesCors = new Set<string>();
-  const sumarOrigen = (raw: string | undefined) => {
-    const t = raw?.trim();
-    if (!t) return;
-    try {
-      origenesCors.add(new URL(t.includes("://") ? t : `https://${t}`).origin);
-    } catch {
-      /* valor mal formado: se ignora, no se abre el CORS */
-    }
-  };
-  sumarOrigen(process.env.APP_BASE_URL);
-  for (const pieza of (process.env.CORS_ALLOWED_ORIGINS ?? "").split(",")) {
-    sumarOrigen(pieza);
-  }
-  if (process.env.NODE_ENV !== "production") {
-    sumarOrigen("http://localhost:3000");
-    sumarOrigen("http://127.0.0.1:3000");
-  }
+  /*
+   * CORS. La decisión vive en `./cors`, no aquí: `main.ts` no lo ejecuta ninguna
+   * prueba —`AppModule` se compila sin pasar por este bootstrap—, y por ese
+   * hueco llegó a producción un rechazo que devolvía 500 (#174). Lo que es
+   * lógica se prueba; aquí se queda el cableado.
+   */
+  const origenesCors = construirOrigenesPermitidos();
+
   app.enableCors({
     origin: (origin, callback) => {
-      // Peticiones same-origin / herramientas sin cabecera Origin (curl, SSR).
-      if (!origin) {
-        callback(null, true);
+      const decision = decidirOrigen(origin, origenesCors);
+      if (!decision.permitido) {
+        // `callback(null, false)` y NO `callback(new Error(...), false)`: con el
+        // Error, el rechazo salía por el filtro global como excepción no
+        // controlada y el cliente recibía 500 — incluso en `/health`, que es
+        // público (#174). Sin `Access-Control-Allow-Origin` el navegador bloquea
+        // igual: la protección es idéntica y el 500 desaparece.
+        console.warn(`[cors] origen no permitido: ${origin}`);
+        callback(null, false);
         return;
       }
-      if (origenesCors.has(origin)) {
-        callback(null, true);
-        return;
-      }
-      callback(new Error(`CORS: origen no permitido: ${origin}`), false);
+      callback(null, true);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    // `X-Correlation-Id` entra también en los permitidos: el proxy del front lo
+    // reenvía cuando el cliente lo manda, y sin esto el preflight lo rechazaría.
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id'],
     // Sin `exposedHeaders` el navegador NO deja a JavaScript leer estas
     // cabeceras en una respuesta de otro origen: existen, viajan, y `fetch` las
     // devuelve vacías. Es el segundo sitio donde se traga el aviso de lista
     // cortada —el primero era el proxy del front, que las filtraba—, y el
     // resultado era el mismo: cien filas de ciento tres se leen como todas.
-    exposedHeaders: ['X-Total-Count', 'X-Limit', 'X-Offset'],
+    // `X-Correlation-Id` se expone por lo mismo: si el navegador no puede
+    // leerla, el identificador viaja y `fetch` lo devuelve vacío — que es
+    // exactamente el defecto que ya costó las tres de paginación.
+    exposedHeaders: ['X-Total-Count', 'X-Limit', 'X-Offset', 'X-Correlation-Id'],
   });
 
   // Prefix global para todos los endpoints
