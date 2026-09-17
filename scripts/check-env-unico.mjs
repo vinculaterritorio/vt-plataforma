@@ -54,6 +54,23 @@ for (const fichero of readdirSync(RAIZ)) {
   intrusos.push(fichero);
 }
 
+/**
+ * `.vercel/` lo escribe la CLI, no una persona, y ahí apareció uno de los cuatro
+ * intrusos del 16-09-2026: `.vercel/.env.production.local`, que `vercel env pull`
+ * deja sin preguntar. El barrido de la raíz de arriba no lo veía —`.vercel` no
+ * tiene forma de `.env`, así que no entra por `esConfiguracion`— de modo que el
+ * agujero por el que entró ese fichero seguía abierto después de retirarlo.
+ */
+for (const herramienta of [".vercel"]) {
+  const base = join(RAIZ, herramienta);
+  if (!existsSync(base)) continue;
+  for (const fichero of readdirSync(base)) {
+    const ruta = join(base, fichero);
+    if (!esConfiguracion(fichero) || statSync(ruta).isDirectory()) continue;
+    intrusos.push(relative(RAIZ, ruta));
+  }
+}
+
 for (const contenedor of CONTENEDORES) {
   const base = join(RAIZ, contenedor);
   if (!existsSync(base)) continue;
