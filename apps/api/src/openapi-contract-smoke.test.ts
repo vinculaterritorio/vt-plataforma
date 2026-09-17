@@ -275,7 +275,9 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     expect(cuerpo.comprobaciones.find((c) => c.nombre === "base-de-datos")?.estado).toBe("ok");
     ok((await send("GET", "/auth/providers")).status, [200]);
     ok((await send("GET", "/auth/login")).status, [302]);
-    ok((await send("GET", "/auth/callback")).status, [400]);
+    // 302 y no 400: sin code ni state vuelve a /login con el motivo, porque es
+    // una navegación y no una llamada de API. Ver ADR-070 y `ingresoFallido`.
+    ok((await send("GET", "/auth/callback")).status, [302]);
     ok((await send("GET", "/auth/logout")).status, [302]);
     ok((await send("GET", "/auth/status", SID_RODRIGO)).status, [200]);
     ok((await send("GET", "/session", SID_RODRIGO)).status, [200]);

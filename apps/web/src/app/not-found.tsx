@@ -8,16 +8,16 @@
  * desharía esa decisión en la última línea del recorrido.
  */
 import { EnlaceAccion } from '@/components/EnlaceAccion';
-import { ErrorAccionable } from '@/components/ErrorAccionable';
+import { ErrorPanel } from '@vt/ui';
 
 export default function NoEncontrado() {
   return (
-    <ErrorAccionable
-      titulo="Aquí no hay nada"
-      tranquilizador="La dirección es correcta como dirección; lo que no hay es contenido que mostrarte en ella."
-      quePaso="O la página no existe, o lo que pides pertenece a otra organización. La plataforma responde igual en los dos casos a propósito: decirte cuál de los dos es confirmaría lo que hay dentro de organizaciones que no son la tuya."
-      queHacer="Comprueba el enlace. Si venías siguiendo algo de tu organización, cambia al contexto correcto desde la barra superior y vuelve a entrar."
-      acciones={
+    <ErrorPanel
+      title="Aquí no hay nada"
+      reassurance="La dirección es correcta como dirección; lo que no hay es contenido que mostrarte en ella."
+      whatHappened="O la página no existe, o lo que pides pertenece a otra organización. La plataforma responde igual en los dos casos a propósito: decirte cuál de los dos es confirmaría lo que hay dentro de organizaciones que no son la tuya."
+      whatToDo="Comprueba el enlace. Si venías siguiendo algo de tu organización, cambia al contexto correcto desde la barra superior y vuelve a entrar."
+      actions={
         <EnlaceAccion href="/mi-trabajo" variante="primario">
           Ir a Mi trabajo
         </EnlaceAccion>

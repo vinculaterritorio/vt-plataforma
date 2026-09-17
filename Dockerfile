@@ -13,6 +13,27 @@ RUN pnpm install --frozen-lockfile --filter @vt/api...
 
 COPY apps/api ./apps/api
 
+# ── Identidad del artefacto — #173 ────────────────────────────────────────────
+# El despliegue de Railway NO declara commit: se sube por CLI y lo unico que
+# queda es el digest de la imagen. Medido el 17-09-2026, y con consecuencias:
+# produccion corrio veinte horas un codigo que nadie podia nombrar, incluido un
+# defecto de datos ya arreglado en `main`.
+#
+# El proceso anuncia el commit al arrancar y el vigia lo lee de los logs de
+# Railway. No sale al publico: `health.controller.ts` tiene escrito desde su
+# primer dia que no publica versiones, y eso no se toca aqui.
+#
+# EN RAILWAY la identidad NO entra por aqui: su CLI no admite `--build-arg`
+# (medido con la version 5.35), asi que `scripts/desplegar-api.sh` la fija como
+# variable del servicio antes de subir. Este `ARG` sirve para una construccion
+# local —`docker build --build-arg VT_COMMIT=$(git rev-parse HEAD)`— y para que
+# la imagen tenga un valor por defecto honesto si nadie la fija.
+#
+# `desconocido` por defecto a proposito: una imagen construida sin pasar el
+# argumento lo DICE, en vez de mentir con un valor plausible.
+ARG VT_COMMIT=desconocido
+ENV VT_COMMIT=$VT_COMMIT
+
 ENV NODE_ENV=production
 WORKDIR /app/apps/api
 EXPOSE 3001

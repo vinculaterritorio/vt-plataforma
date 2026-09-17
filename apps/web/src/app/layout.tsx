@@ -20,7 +20,7 @@ import '@/styles/fonts.css';
 import '@/styles/globals.css';
 
 export const metadata: Metadata = {
-  title: 'VinculaTerritorio — Gestión de necesidades y desafíos',
+  title: 'Vincula Territorio',
   description: 'Plataforma de vinculación universidad-territorio',
 };
 

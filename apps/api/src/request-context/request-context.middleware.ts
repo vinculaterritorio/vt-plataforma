@@ -114,7 +114,36 @@ export function reiniciarAvisoDeSesion(): void {
 @Injectable()
 export class RequestContextMiddleware implements NestMiddleware {
   async use(req: Request, res: Response, next: NextFunction) {
-    const correlationId = randomUUID();
+    /*
+     * Se respeta el identificador que trae el cliente, si lo trae.
+     *
+     * `apps/web/src/app/api/v1/[...path]/route.ts:54-55` ya reenvía
+     * `x-correlation-id` cuando llega, y hasta hoy nadie lo leía: el API
+     * generaba otro y la traza se partía justo en el salto que más importa.
+     *
+     * Se acota la forma a propósito. El valor viene de fuera, acaba en el log
+     * del servidor y en `audit_event.correlation_id`, así que una cadena larga
+     * o con saltos de línea sería inyección en el registro. Lo que no encaja
+     * se descarta en silencio y se genera uno propio: un identificador de
+     * traza no es autoridad de nada, y rechazar la petición por él sería peor.
+     */
+    const entrante = req.headers["x-correlation-id"];
+    const propuesto = Array.isArray(entrante) ? entrante[0] : entrante;
+    const correlationId =
+      propuesto && /^[A-Za-z0-9_.:-]{8,64}$/.test(propuesto) ? propuesto : randomUUID();
+
+    /*
+     * Y sale en cabecera SIEMPRE, no sólo cuando algo falla.
+     *
+     * Hasta hoy vivía únicamente dentro del envelope de error, así que sólo era
+     * cruzable lo que fallaba: una escritura correcta —un 201 al registrar una
+     * necesidad, que es justo lo que hay que citar en una auditoría— no dejaba
+     * ningún identificador de aplicación que poner en un informe (#176).
+     *
+     * Va aquí, antes de `next()`, porque después la respuesta puede haberse
+     * enviado ya y `setHeader` no tendría efecto.
+     */
+    res.setHeader("X-Correlation-Id", correlationId);
 
     // `readSessionCookie` (@vt/auth) en lugar del `leerSid` de auth/cookies.ts.
     // Lo único que cambia es el caso de la cabecera con DOS `vt_sid=`: `leerSid`

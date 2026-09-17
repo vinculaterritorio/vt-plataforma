@@ -41,6 +41,7 @@ export default defineConfig({
     "**/accesibilidad.spec.ts",
     "**/vs01-aceptacion.spec.ts",
     "**/pantallas.spec.ts",
+    "**/error-y-404.spec.ts",
     "**/m02-capacidades.spec.ts",
     "**/m03-necesidades.spec.ts",
     "**/m06-convenios.spec.ts",

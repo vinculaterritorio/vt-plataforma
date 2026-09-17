@@ -9,10 +9,10 @@ import "./env";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import helmet from "helmet";
+import { construirOrigenesPermitidos, decidirOrigen } from "./cors";
 import { getPool } from "@vt/auth";
 import { AppModule, GlobalExceptionFilter } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
-import { opcionesCors } from "./http/cors";
 
 // Carga .env manualmente
 import { readFileSync, existsSync } from 'fs';
@@ -130,6 +130,18 @@ async function bootstrap() {
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'"],
         imgSrc: ["'self'", 'data:', 'https:'],
+        /*
+         * `'none'`, para que CSP diga lo mismo que `X-Frame-Options`.
+         *
+         * `frameguard: {action:'deny'}` de abajo manda `X-Frame-Options: DENY`,
+         * pero al no declarar esta directiva salía el valor por defecto de
+         * helmet, `frame-ancestors 'self'`. Los navegadores modernos prefieren
+         * CSP, así que el efecto neto era `'self'` — **más laxo que el DENY que
+         * la otra cabecera declara** (#178). En un API que sólo devuelve JSON el
+         * impacto es bajo; dos cabeceras de la misma respuesta diciendo cosas
+         * distintas, no.
+         */
+        frameAncestors: ["'none'"],
       },
     },
     hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
@@ -140,15 +152,43 @@ async function bootstrap() {
   }));
 
   /*
-   * CORS (después de helmet). Aquí hubo `origin: true` con `credentials: true`
-   * hasta el 14-09-2026: el API reflejaba CUALQUIER origen, credenciales
-   * incluidas, y lo único que impedía explotarlo era que `vt_sid` es
-   * `SameSite=Lax` — una muralla ajena a esta configuración. La política vive
-   * ahora en `http/cors.ts`, que es lo que `cors.test.ts` mide de verdad: la
-   * lista sale de APP_BASE_URL (obligatoria por oidc.config) y sin ella queda
-   * VACÍA, fallando cerrado. Issue #26.
+   * CORS. La decisión vive en `./cors`, no aquí: `main.ts` no lo ejecuta ninguna
+   * prueba —`AppModule` se compila sin pasar por este bootstrap—, y por ese
+   * hueco llegó a producción un rechazo que devolvía 500 (#174). Lo que es
+   * lógica se prueba; aquí se queda el cableado.
    */
-  app.enableCors(opcionesCors(process.env.APP_BASE_URL));
+  const origenesCors = construirOrigenesPermitidos();
+
+  app.enableCors({
+    origin: (origin, callback) => {
+      const decision = decidirOrigen(origin, origenesCors);
+      if (!decision.permitido) {
+        // `callback(null, false)` y NO `callback(new Error(...), false)`: con el
+        // Error, el rechazo salía por el filtro global como excepción no
+        // controlada y el cliente recibía 500 — incluso en `/health`, que es
+        // público (#174). Sin `Access-Control-Allow-Origin` el navegador bloquea
+        // igual: la protección es idéntica y el 500 desaparece.
+        console.warn(`[cors] origen no permitido: ${origin}`);
+        callback(null, false);
+        return;
+      }
+      callback(null, true);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    // `X-Correlation-Id` entra también en los permitidos: el proxy del front lo
+    // reenvía cuando el cliente lo manda, y sin esto el preflight lo rechazaría.
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id'],
+    // Sin `exposedHeaders` el navegador NO deja a JavaScript leer estas
+    // cabeceras en una respuesta de otro origen: existen, viajan, y `fetch` las
+    // devuelve vacías. Es el segundo sitio donde se traga el aviso de lista
+    // cortada —el primero era el proxy del front, que las filtraba—, y el
+    // resultado era el mismo: cien filas de ciento tres se leen como todas.
+    // `X-Correlation-Id` se expone por lo mismo: si el navegador no puede
+    // leerla, el identificador viaja y `fetch` lo devuelve vacío — que es
+    // exactamente el defecto que ya costó las tres de paginación.
+    exposedHeaders: ['X-Total-Count', 'X-Limit', 'X-Offset', 'X-Correlation-Id'],
+  });
 
   // Prefix global para todos los endpoints
   app.setGlobalPrefix("api/v1");
@@ -186,6 +226,41 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT || 3000);
   console.log(`✓ VS-01 API running on http://localhost:${process.env.PORT || 3000}/api/v1`);
+
+  /*
+   * QUÉ CÓDIGO ES ÉSTE — #173.
+   *
+   * El despliegue de Railway no declara commit: se sube por CLI y lo único que
+   * queda es el digest de la imagen. El 17-09-2026 eso significó que producción
+   * corrió **veinte horas** un código que nadie podía nombrar, con ocho merges
+   * sin desplegar detrás —uno de ellos un arreglo de datos—, y sólo se descubrió
+   * sondeando el servicio desde fuera y reconociendo por su forma una respuesta
+   * que ya se había corregido en `main`.
+   *
+   * El commit entra en la imagen como argumento de construcción y se anuncia
+   * aquí. A partir de ahora la pregunta «¿qué está desplegado?» se contesta
+   * leyendo una línea de log, no adivinando por huellas.
+   *
+   * VA AL LOG Y NO A `/health`, y es deliberado: `health.controller.ts` tiene
+   * escrito desde su primer día que no publica versiones —es un endpoint sin
+   * sesión que cualquiera en Internet puede leer— y esa decisión no se voltea de
+   * paso. El log de Railway es privado; el `/health`, no.
+   *
+   * `desconocido` cuando falta, en vez de un valor plausible: una imagen sin
+   * identidad tiene que decirlo.
+   */
+  const commit = process.env.VT_COMMIT?.trim() || "desconocido";
+  console.log(
+    `[build] commit=${commit} entorno=${process.env.NODE_ENV ?? "sin-declarar"} ` +
+      `arrancado=${new Date().toISOString()}`,
+  );
+  if (commit === "desconocido") {
+    console.warn(
+      "[build] esta imagen NO declara de qué commit salió. Se construyó sin " +
+        "`--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. " +
+        "Ver scripts/desplegar-api.sh.",
+    );
+  }
 }
 
 bootstrap().catch((err) => {

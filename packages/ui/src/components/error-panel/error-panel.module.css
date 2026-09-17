@@ -1,0 +1,156 @@
+/* ErrorPanel — Dirección 40, sección 8 (#126).
+   Sólo --vt-sem-*, --vt-space-*, --vt-radius-*, --vt-type-*, --vt-font-*,
+   --vt-border-*, --vt-density-*, --vt-measure-*, --vt-leading-*.
+   Cero literales de color, cero --vt-p-*, cero tamaño fuera de --vt-type-*. */
+
+.panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--vt-measure-help);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+  padding: var(--vt-space-2xl);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-lg);
+
+  /* El estado NO lo porta sólo el color (CLAUDE.md § Accesibilidad): la barra
+     lateral es forma, y sobrevive al monocromo y al daltonismo. */
+  border-left: var(--vt-border-thick) solid var(--vt-sem-fb-danger-solid);
+}
+
+.panel.size-compact {
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-lg);
+}
+
+/* ── Cabecera ─────────────────────────────────────────────────────────── */
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-md);
+}
+
+.badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Cuadrado, y del tamaño del control de la densidad activa: así el panel
+     respira igual que los botones que lleva debajo en cada densidad. */
+  width: var(--vt-density-control);
+  height: var(--vt-density-control);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+/* El icono es un SVG de Lucide: lo dimensiona `width`/`height`, nunca
+   `font-size` ni `font-weight`. Un glifo tipográfico lo dibujaría la fuente del
+   sistema y no el sistema de diseño. */
+.icon {
+  width: var(--vt-space-lg);
+  height: var(--vt-space-lg);
+}
+
+.headText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  font-size: var(--vt-type-h2);
+  font-weight: 700;
+  line-height: var(--vt-leading-tight);
+  letter-spacing: var(--vt-tracking-tight);
+  color: var(--vt-sem-text-primary);
+}
+
+.reassurance {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+  color: var(--vt-sem-text-secondary);
+}
+
+/* ── Qué pasó / Qué hacer ─────────────────────────────────────────────── */
+
+.filas {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--vt-space-sm) var(--vt-space-lg);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+.etiqueta {
+  font-weight: 600;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.texto {
+  margin: 0;
+  color: var(--vt-sem-text-primary);
+}
+
+/* ── Acciones ─────────────────────────────────────────────────────────── */
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-sm);
+}
+
+.hora {
+  margin: 0;
+  margin-left: auto;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-tertiary);
+}
+
+/* La hora en monoespaciada: es un dato que alguien va a copiar o dictar, y la
+   cifra tabular evita leer «14:32» como si fuera prosa. */
+.horaValor {
+  font-family: var(--vt-font-mono);
+}
+
+/* ── 390 ──────────────────────────────────────────────────────────────────
+   Las dos filas bajan a una columna: a 390 la rejilla de dos deja al texto una
+   tira de pocos caracteres, y la etiqueta encima es lo único que se lee. Las
+   acciones pasan a ancho completo y la hora deja de ir al final de esa fila,
+   donde quedaría colgando sola. Los objetivos táctiles de ≥44px los pone
+   `Button` vía `--vt-density-control`, que en tokens.css ya sube a 44px bajo
+   767px incluso con `compact`: la densidad compact no existe en móvil. */
+@media (max-width: 767px) {
+  .panel,
+  .panel.size-compact {
+    padding: var(--vt-space-lg);
+  }
+
+  .filas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--vt-space-xs);
+  }
+
+  .etiqueta:not(:first-of-type) {
+    margin-top: var(--vt-space-sm);
+  }
+
+  .acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hora {
+    margin-left: 0;
+  }
+}

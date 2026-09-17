@@ -61,7 +61,7 @@ Fuera del slice VS-01: matching, publicación al ecosistema, tablero de impacto 
 ## Inicio rápido
 
 ```bash
-git clone https://github.com/vinculaterritorio/requerimientos.git
+git clone https://github.com/vinculaterritorio/vt-plataforma.git
 cd requerimientos
 
 # Windows

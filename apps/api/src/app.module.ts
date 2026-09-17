@@ -133,6 +133,23 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       );
     }
 
+    /*
+     * El «Cannot GET /api/v1/…» de Express no es un mensaje para una persona.
+     *
+     * Una ruta que no existe llega aquí como `NotFoundException` con el texto
+     * por defecto de Express: `Cannot GET /api/v1/admin/users`. `STATUS_TO_CODE`
+     * le pone el código correcto y deja el mensaje tal cual, así que salía a
+     * producción en inglés y repitiendo la ruta cruda (#177). CLAUDE.md prohíbe
+     * expresamente los mensajes y códigos sin traducción.
+     *
+     * Se sustituye SÓLO esa forma exacta. Un 404 de dominio —«esa necesidad no
+     * existe»— ya trae su texto escrito y no se toca: lo que se reemplaza es el
+     * relleno del framework, no el del producto.
+     */
+    if (status === 404 && /^Cannot [A-Z]+ \//.test(message)) {
+      message = "Esa dirección no existe en el API. Revisa la ruta y vuelve a intentarlo.";
+    }
+
     const correlationId = request.correlationId || randomUUID();
 
     /*

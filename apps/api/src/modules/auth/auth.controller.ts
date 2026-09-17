@@ -43,6 +43,46 @@ function isInfraDbError(err: unknown): boolean {
 }
 
 /**
+ * Motivos que `/login` sabe pintar en castellano (MOTIVOS en login/page.tsx).
+ * El código viaja en la URL, pero quien lo lee es la pantalla, no la persona.
+ */
+type MotivoDeIngreso =
+  | "VT_AUTH_PROVIDER_ERROR"
+  | "VT_AUTH_STATE_INVALID"
+  | "VT_AUTH_FAILED"
+  | "VT_AUTH_NO_MEMBERSHIP"
+  | "VT_AUTH_CUENTA_DESHABILITADA"
+  | "VT_AUTH_SERVICIO_NO_DISPONIBLE"
+  | "VT_AUTH_ERROR_INESPERADO";
+
+/**
+ * Un ingreso que falla NO es una respuesta de API: es una NAVEGACIÓN.
+ *
+ * `/auth/login` y `/auth/callback` sólo se alcanzan como navegación de nivel
+ * superior —la segunda es el destino al que el proveedor devuelve el navegador—.
+ * Cuando ahí se lanzaba una HttpException, el filtro global la convertía en el
+ * envelope JSON, y la persona terminaba leyendo esto en la pestaña:
+ *
+ *     {"error":{"code":"VT_VALIDATION_FAILED","message":"Falta información del
+ *      proveedor de identidad...","correlationId":"dc2c17c9-…","details":[]}}
+ *
+ * El mensaje estaba bien escrito y aun así la pantalla estaba mal: CLAUDE.md
+ * prohíbe enseñar identificadores internos y códigos sin traducir, y ADR-070
+ * dice que el sitio donde se comunica un acceso fallido es `/login`. El envelope
+ * sigue siendo lo correcto para quien llama al API de verdad; para estas dos
+ * rutas, no.
+ *
+ * El destino sólo se conserva si es una ruta propia: un parámetro de la URL no
+ * es autoridad y aquí no se abre un redirect a otro sitio (ADR-026).
+ */
+function ingresoFallido(res: Response, motivo: MotivoDeIngreso, destino?: string): void {
+  const url = new URL(`${baseDeLaAplicacion()}/login`);
+  url.searchParams.set("reason", motivo);
+  if (esRutaPropia(destino)) url.searchParams.set("redirect_to", destino!);
+  res.redirect(url.toString());
+}
+
+/**
  * Almacenamiento de PKCE en flight (state → verifier).
  * In-process: válido en dev local; en serverless requiere store durable (P-25).
  */
@@ -206,10 +246,7 @@ export class AuthController {
       return res.redirect(authUrl);
     } catch (error) {
       console.error("Login error:", error instanceof Error ? error.message : "unknown");
-      throw new HttpException(
-        "No se pudo iniciar el ingreso. Intenta nuevamente.",
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      return ingresoFallido(res, "VT_AUTH_ERROR_INESPERADO", redirectTo);
     }
   }
 
@@ -227,19 +264,15 @@ export class AuthController {
     try {
       if (error) {
         console.error("OIDC provider error:", error);
-        throw new HttpException(
-          "No se pudo completar el ingreso. Intenta nuevamente.",
-          HttpStatus.BAD_REQUEST,
-        );
+        return ingresoFallido(res, "VT_AUTH_PROVIDER_ERROR");
       }
 
-      // QA2-01: los fallos del callback hablan español y salen por el filtro
-      // global como envelope VT_* — jamás el detalle técnico del proveedor.
+      // QA2-01: los fallos del callback hablan español y jamás enseñan el detalle
+      // técnico del proveedor. Desde el 16-09-2026 tampoco salen como envelope
+      // JSON: vuelven a `/login` con un motivo, que es donde se comunican
+      // (ADR-070). Ver `ingresoFallido`.
       if (!code || !state) {
-        throw new HttpException(
-          "Falta información del proveedor de identidad. Vuelve a intentar el ingreso.",
-          HttpStatus.BAD_REQUEST,
-        );
+        return ingresoFallido(res, "VT_AUTH_PROVIDER_ERROR");
       }
 
       let pkceData = pkceInFlight.get(state);
@@ -265,10 +298,7 @@ export class AuthController {
           maxAge: 0,
           path: "/api/v1/auth",
         });
-        throw new HttpException(
-          "El intento de ingreso no es válido o ya expiró. Vuelve a intentarlo.",
-          HttpStatus.UNAUTHORIZED,
-        );
+        return ingresoFallido(res, "VT_AUTH_STATE_INVALID");
       }
 
       if (pkceData.expiresAt < Date.now()) {
@@ -280,10 +310,7 @@ export class AuthController {
           maxAge: 0,
           path: "/api/v1/auth",
         });
-        throw new HttpException(
-          "El intento de ingreso expiró. Vuelve a intentarlo.",
-          HttpStatus.UNAUTHORIZED,
-        );
+        return ingresoFallido(res, "VT_AUTH_STATE_INVALID");
       }
 
       // R-4/CB-4: intercambio + verificación REAL de firma (JWKS). Un token
@@ -300,10 +327,7 @@ export class AuthController {
           "OIDC token exchange/verify failed:",
           err instanceof Error ? err.message : "unknown",
         );
-        throw new HttpException(
-          "No pudimos validar tu identidad con el proveedor. Vuelve a intentar el ingreso.",
-          HttpStatus.UNAUTHORIZED,
-        );
+        return ingresoFallido(res, "VT_AUTH_FAILED", pkceData.redirectTo);
       }
 
       const claims: { email?: string; name?: string; emailVerified?: boolean } = {};
@@ -316,26 +340,17 @@ export class AuthController {
         identity = await resolveOrProvisionIdentity(idToken.sub, claims);
       } catch (err) {
         if (isInfraDbError(err)) {
-          throw new HttpException(
-            "No se pudo completar el ingreso porque la base de datos no está disponible.",
-            HttpStatus.SERVICE_UNAVAILABLE,
-          );
+          return ingresoFallido(res, "VT_AUTH_SERVICIO_NO_DISPONIBLE", pkceData.redirectTo);
         }
         throw err;
       }
 
       if (!identity) {
-        throw new HttpException(
-          "Tu cuenta no tiene acceso a VinculaTerritorio. Un gestor de tu organización debe asignarte una membresía.",
-          HttpStatus.FORBIDDEN,
-        );
+        return ingresoFallido(res, "VT_AUTH_NO_MEMBERSHIP");
       }
 
       if (identity.deactivated) {
-        throw new HttpException(
-          "Tu cuenta está deshabilitada. Quien administra la plataforma debe volver a habilitarla.",
-          HttpStatus.FORBIDDEN,
-        );
+        return ingresoFallido(res, "VT_AUTH_CUENTA_DESHABILITADA");
       }
 
       // 0052: otorgamiento pendiente de capacidad de plataforma. Solo con correo
@@ -379,10 +394,7 @@ export class AuthController {
         });
       } catch (err) {
         if (isInfraDbError(err)) {
-          throw new HttpException(
-            "No se pudo iniciar sesión porque la base de datos no está disponible.",
-            HttpStatus.SERVICE_UNAVAILABLE,
-          );
+          return ingresoFallido(res, "VT_AUTH_SERVICIO_NO_DISPONIBLE", pkceData.redirectTo);
         }
         throw err;
       }
@@ -428,13 +440,10 @@ export class AuthController {
       return res.redirect(target);
     } catch (error) {
       console.error("Callback error:", error instanceof Error ? error.message : "unknown");
-      if (error instanceof HttpException) {
-        throw error;
-      }
-      throw new HttpException(
-        "No se pudo completar el ingreso. Intenta nuevamente.",
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      // Nada sale de aquí como JSON: esto es una navegación, y lo único que la
+      // persona debe ver es la pantalla de acceso diciendo qué pasó. El porqué
+      // técnico queda en el log del servidor, que es donde sirve.
+      return ingresoFallido(res, "VT_AUTH_ERROR_INESPERADO");
     }
   }
 
@@ -494,7 +503,7 @@ export class AuthController {
       const vt_sid = sidMatch?.[1];
 
       if (!vt_sid) {
-        throw new HttpException("No has iniciado sesión. Ingresa para continuar.", HttpStatus.UNAUTHORIZED);
+        throw new HttpException("Tu sesión no está activa. Vuelve a la pantalla de acceso.", HttpStatus.UNAUTHORIZED);
       }
 
       const session = await this.sessionService.getSession(vt_sid);

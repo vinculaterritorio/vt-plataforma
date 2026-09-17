@@ -14,7 +14,7 @@
 
 import { useEffect } from 'react';
 import { Button } from '@vt/ui';
-import { ErrorAccionable } from '@/components/ErrorAccionable';
+import { ErrorPanel } from '@vt/ui';
 import { EnlaceAccion } from '@/components/EnlaceAccion';
 
 export default function ErrorDeRuta({
@@ -30,12 +30,12 @@ export default function ErrorDeRuta({
   }, [error]);
 
   return (
-    <ErrorAccionable
-      titulo="No pudimos cargar esta pantalla"
-      tranquilizador="Lo que hubieras guardado sigue guardado: esto falló al mostrar, no al escribir."
-      quePaso="La pantalla pidió datos al servidor y la respuesta no llegó o no se pudo leer. Puede ser la conexión o un problema puntual del servicio."
-      queHacer="Vuelve a intentarlo. Si sigue igual, entra a «Mi trabajo» y prueba desde ahí; tu sesión no se ha cerrado."
-      acciones={
+    <ErrorPanel
+      title="No pudimos cargar esta pantalla"
+      reassurance="Lo que hubieras guardado sigue guardado: esto falló al mostrar, no al escribir."
+      whatHappened="La pantalla pidió datos al servidor y la respuesta no llegó o no se pudo leer. Puede ser la conexión o un problema puntual del servicio."
+      whatToDo="Vuelve a intentarlo. Si sigue igual, entra a «Mi trabajo» y prueba desde ahí; tu sesión no se ha cerrado."
+      actions={
         <>
           <Button variant="primary" onClick={reset}>
             Reintentar
