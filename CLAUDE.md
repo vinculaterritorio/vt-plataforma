@@ -50,22 +50,31 @@ Guía completa: `docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md` (`DOCKER_SETUP.md` n
 
 **Instancia crítica:** El usuario ha insistido múltiples veces. Esta es una regla PERMANENTE.
 
-## Estado actual (rama `dev`, commit 9e60c4d)
+## Estado actual (rama `main`, reconciliado contra el árbol el 17-09-2026)
+
+> Esta tabla declaraba pendientes tres cosas que estaban hechas —S-005, Tanda 2 y
+> CODE-03— y apuntaba a una rama `dev` que dejó de ser el tronco. Como es lo
+> primero que lee cada sesión, arrancaba con datos falsos. Corregido comprobando
+> fichero a fichero (avance parcial de #27; la issue sigue abierta por el resto).
 
 | Spec | Estado | Detalle |
 |------|--------|---------|
 | **S-001** | ✅ Completado | OAuth2 PKCE + mock OIDC (1.865ms), HttpOnly SameSite cookies |
+| **S-002** | ✅ Completado | Identidad canónica: `UNIQUE (provider, subject)` en `0001_identity_core.sql:44`, JIT en `auth.controller.ts:316`, cero merge por email (#35, cerrada 17-09) |
 | **S-003** | ✅ Completado | Context Switching modal, ADR-026 server-side validation, RLS |
-| **S-004** | ✅ Completado | Needs List con filtros (status, search), mock data (4 needs) |
+| **S-004** | ✅ Completado | Needs List con filtros (status, search) |
+| **S-005** | ✅ Completado | `apps/web/src/app/(protected)/needs/[id]/page.tsx` con panel de IA; `structure-with-ai` consumido desde `services/needs.ts` |
+| **S-009** | ✅ Completado | Aislamiento multi-tenant: `vt_app_runtime NOLOGIN NOBYPASSRLS`, need ajena → 404 indistinguible, `db/tests/cross-tenant.sql` (#42, cerrada 17-09) |
 | **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
+| **Tanda 2 UI** | ✅ Completado | Combobox, Alert, Toast, Card, Skeleton, Empty State — los seis en `packages/ui/src/components/` |
+| **CODE-03** | ✅ Completado | 29 controladores en `apps/api/src/controllers/`, `policy.guard.ts`, 1192 pruebas en 93 ficheros. Gate G-CODE-03 cerrado (L-051) |
 | **E2E Tests** | ✅ Completado | OAuth, contexto, necesidades, componentes (Playwright) |
-| **Tokens** | ✅ Verificado | 56/56 contraste AA (medido 14-09-2026; decía 52/52 y el script ya comprobaba 56 pares), tokens.css centralizado. Sin escala tipográfica: #102 |
-| **S-005** | ⏳ Pendiente | Pantalla necesidad con IA (usa Tanda 1) |
-| **Tanda 2** | ⏳ Pendiente | Combobox, Alert, Toast, Card, Skeleton, Empty State |
-| **CODE-03** | ⏳ Pendiente | 14 endpoints HTTP, policy guards, vitest |
+| **Tokens** | ✅ Verificado | 56/56 contraste AA (medido 14-09-2026), `tokens.css` centralizado. Escala tipográfica `--vt-type-*` publicada (#102); tema y densidad conmutables (#103, cerrada 17-09) |
 
-**Rama:** `dev` (GitHub) — protege `main` del trabajo en progreso.
-**Próximo:** S-005 (necesidad + IA) o CODE-03 (endpoints REST).
+**Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
+no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
+**Próximo:** la cadena del triaje del tablero, publicada en #77 — hoy #126 (siete
+componentes de la Dirección 40), y detrás #69 y #27.
 
 ### Estado del árbol a 08-09-2026 — léelo antes de mezclar nada
 

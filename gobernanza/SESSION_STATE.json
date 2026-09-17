@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-15 (L-127 plan cierre V1.0 F0–F8; NO-GO)",
-  "modulo_en_curso": null,
-  "fase_actual": "cierre V1.0 post-auditoría (congelar alcance)",
-  "estado_fase": "Acta G-V1.0-READINESS NO-GO. Eng: CORS allowlist, /admin/ai-usage retirada (#139), fixtures E2E, flex convenios. Bloqueos humanos: #94 #95 P-11 A6. Siguiente: deploy Vercel para validar #139 + dueño rota secretos.",
-  "prompt_rector": "gobernanza/PROMPT_AUDIT_V1_READINESS.md + plan cierre V1.0",
+  "actualizado": "2026-09-17 (L-137 triaje del tablero + #164 purga sin tope)",
+  "modulo_en_curso": "#126 — siete componentes de la Direccion 40 en packages/ui",
+  "fase_actual": "cadena del triaje del tablero (#77): cabeza tomada, #162/#163/#165 mezclados",
+  "estado_fase": "Tablero triajado: 38 -> 30 issues abiertas, 0 PR abiertas, Priority/Size 38/38. Cerradas por ya-hechas #139 #103 #35 #42. Defecto de produccion encontrado y cerrado: #164/#165, el tope de la purga de idempotencia no topaba bajo RLS (borraba 53 de 53). Siguiente de la cadena: #126, y detras #69 y #27. Bloqueos humanos sin tocar: los 12 de #77.",
+  "prompt_rector": "gobernanza/PROMPT_TRIAJE_TABLERO.md",
   "gate_anterior": {
-    "id": "G-V1.0-READINESS",
-    "veredicto": "NO-GO",
-    "acta": "gobernanza/gates/G-V1.0-READINESS.md"
+    "id": "G-PURGA-IDEMPOTENCIA",
+    "veredicto": "PASA",
+    "acta": "PR #165 · pnpm gate «Todo pasa» exit 0"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -29,20 +29,22 @@
     "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
-  "wip": 0,
-  "deployment_status": "WEB: fix #139 en árbol (ruta ai-usage eliminada); falta deploy Ready para confirmar. API: CORS allowlist pendiente redeploy Railway. Actions: #94.",
+  "wip": 1,
+  "deployment_status": "WEB: 9018875 y ee4e430 desplegados con exito en plataforma.vinculaterritorio.cl; 38a4948 en construccion. El vigia ya mira el host correcto (#162): portada=200 sesion=401. API: Railway sin despliegue desde git (#70, consola del dueno).",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main (working tree con L-127; sin commit pedido)",
+  "rama": "main",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
-    "#94 Actions facturación",
-    "#95 rotación secretos NO ACREDITADA",
-    "#139 pendiente confirmación deploy tras quitar /admin/ai-usage",
-    "#71 OpenAPI 34 paths vs Nest (~198)",
-    "#67 smoke auth prod",
+    "#95 rotacion secretos NO ACREDITADA",
+    "#71 OpenAPI 35 paths vs Nest (~198)",
+    "#67 smoke auth prod (necesita cookie del dueno)",
+    "#70 Railway no despliega desde git",
+    "#69 ejecutor de migraciones con recibos",
+    "#99 total de /capabilities sin umbral small-N (P-16)",
+    "#27 documentacion de estado desalineada (CLAUDE.md:63-64 declara pendiente lo hecho)",
     "P-11 branch protection",
     "A6 Auth0/MFA",
     "P-05 P-26 P-03 P-16"
