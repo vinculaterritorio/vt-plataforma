@@ -25,7 +25,7 @@
  * Un valor de reserva NO exime: `var(--x, #fff)` con `--x` inexistente sigue
  * siendo un color literal fuera de tokens, que es lo que CLAUDE.md prohibe.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { globSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
@@ -47,6 +47,16 @@ const ficheros = execSync('git ls-files "*.css"', { encoding: 'utf8' })
 
 let rotos = 0;
 for (const f of ficheros) {
+  /*
+   * `git ls-files` lista lo VERSIONADO, y eso incluye un fichero borrado en el
+   * arbol de trabajo cuyo borrado todavia no se ha preparado. Sin esta linea el
+   * guion moria con un `ENOENT` y una traza de Node en mitad de la puerta: un
+   * mensaje que no dice ni que se estaba comprobando ni que hay que hacer, que
+   * es justo lo que este repositorio no acepta de un error.
+   *
+   * Un fichero que ya no esta no tiene `var()` que revisar. Se salta.
+   */
+  if (!existsSync(`${RAIZ}/${f}`)) continue;
   const css = readFileSync(`${RAIZ}/${f}`, 'utf8');
   const locales = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]));
   const usados = [...css.matchAll(/var\(\s*(--[a-z0-9-]+)/gi)];
