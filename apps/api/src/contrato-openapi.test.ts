@@ -188,8 +188,15 @@ import { AppModule } from "./app.module";
  *         congelado no declara, así que sube este número en vez de aparecer en
  *         el papel —mismo criterio que /units, /exports, /search y las demás—.
  *         MEDIDO: el mensaje de fallo dijo 157 y aquí va 157.
+ *
+ *         18-09-2026 · 157 -> 159. +2 con el catálogo territorial del Estado:
+ *         `GET /territorio/regiones` y `GET /territorio/comunas`. Dos rutas y no
+ *         una con un parámetro, porque son dos preguntas con tamaños distintos
+ *         —16 y 346— y quien pinta un mapa pide la primera sin querer la
+ *         segunda. El contrato congelado no las declara, así que suben aquí.
+ *         MEDIDO: el mensaje de fallo dijo 159 y aquí va 159.
  */
-const DISTANCIA_MAXIMA = 157;
+const DISTANCIA_MAXIMA = 159;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

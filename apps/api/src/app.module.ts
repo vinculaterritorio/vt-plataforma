@@ -19,6 +19,7 @@ import { NeedsController } from "./controllers/needs.controller";
 import { ChallengesController } from "./controllers/challenges.controller";
 import { ProjectsController, ProjectItemsController } from "./controllers/projects.controller";
 import { OrganizationsController } from "./controllers/organizations.controller";
+import { TerritorioController } from "./controllers/territorio.controller";
 import { UnitsController } from "./controllers/units.controller";
 import { ExportsController } from "./controllers/exports.controller";
 import { IncidentsController } from "./controllers/incidents.controller";
@@ -198,6 +199,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 @Module({
   imports: [AuthModule],
   controllers: [
+    TerritorioController,
     SessionController,
     ContextController,
     NeedsController,

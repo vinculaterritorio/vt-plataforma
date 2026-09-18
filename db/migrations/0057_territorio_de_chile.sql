@@ -492,4 +492,19 @@ ALTER TABLE organization ADD COLUMN IF NOT EXISTS comuna_cut text REFERENCES com
 CREATE INDEX IF NOT EXISTS organization_comuna_idx ON organization (comuna_cut);
 COMMENT ON COLUMN organization.comuna_cut IS 'Comuna oficial (CUT). Convive con `region`, que es texto libre heredado; migrar aquellas es decisión con datos reales de por medio.';
 
+/*
+ * Y el permiso, que es la mitad que se olvida.
+ *
+ * Crear la tabla no la hace legible: el rol de la aplicación (`vt_app_runtime`)
+ * no hereda nada de quien migra. Sin esto el catálogo existe, la migración pasa,
+ * la puerta pasa —porque cuenta tablas, no permisos— y el API devuelve 500
+ * «permission denied for table region» la primera vez que alguien lo pide.
+ * Medido: así salió, ejecutando.
+ *
+ * SÓLO lectura. El territorio de Chile no lo escribe este producto: lo publica el
+ * Estado y aquí entra por migración, que es donde se puede revisar en un diff.
+ */
+GRANT SELECT ON region TO vt_app_runtime;
+GRANT SELECT ON comuna TO vt_app_runtime;
+
 COMMIT;
