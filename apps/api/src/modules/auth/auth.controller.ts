@@ -85,11 +85,83 @@ function ingresoFallido(res: Response, motivo: MotivoDeIngreso, destino?: string
 /**
  * Almacenamiento de PKCE en flight (state → verifier).
  * In-process: válido en dev local; en serverless requiere store durable (P-25).
+ *
+ * ────────────────────────── POR QUÉ SE PURGA Y POR QUÉ TIENE TOPE (18-09-2026)
+ *
+ * `GET /api/v1/auth/login` es una ruta PÚBLICA y mete aquí una entrada con su
+ * `codeVerifier`. Sólo se borraba cuando volvía el callback, y nada purgaba lo
+ * caducado: cada ingreso que no termina —la pestaña que se cierra, el proveedor
+ * que no vuelve, un rastreador que toca la ruta— dejaba un secreto en memoria
+ * para siempre. En una demo no se nota; a escala nacional son una fuga
+ * proporcional a los ingresos abandonados y una superficie que se empuja desde
+ * fuera sin autenticarse, porque para crecer el mapa basta con pedir login.
+ *
+ * Dos mitades, y hacen falta las dos: se purga lo vencido en cada escritura, y
+ * hay un TOPE que no se puede pasar ni aunque todo siga vigente —diez mil logins
+ * en el mismo minuto están todos vivos y la purga no tendría nada que tirar—.
+ * Al desalojar se va el que caduca ANTES.
+ *
+ * Esto NO sustituye al store durable de P-25: sigue siendo memoria del proceso,
+ * y lo que hace que el ingreso sobreviva a otra instancia es la cookie de
+ * contingencia de más abajo. Lo que cierra es el crecimiento sin freno.
  */
-const pkceInFlight = new Map<
-  string,
-  { codeVerifier: string; state: string; expiresAt: number; redirectTo?: string }
->();
+type PkceEnVuelo = { codeVerifier: string; state: string; expiresAt: number; redirectTo?: string };
+
+const pkceInFlight = new Map<string, PkceEnVuelo>();
+
+/**
+ * Cuántas transacciones de login caben a la vez.
+ *
+ * Diez mil entradas son unos dos megabytes. Es holgado para los ingresos
+ * simultáneos reales de una plataforma nacional —que se cuentan por centenares—
+ * y acotado frente a quien pida la ruta en bucle.
+ */
+export const TOPE_PKCE_EN_VUELO = 10_000;
+
+/** Guarda una transacción, purgando lo vencido y respetando el tope. */
+export function recordarPkce(state: string, dato: PkceEnVuelo, ahora: number = Date.now()): void {
+  for (const [clave, fila] of pkceInFlight) {
+    if (fila.expiresAt <= ahora) pkceInFlight.delete(clave);
+  }
+  // Aunque no hubiera nada que purgar: el tope es lo que cierra el empujón.
+  while (pkceInFlight.size >= TOPE_PKCE_EN_VUELO) {
+    let victima: string | null = null;
+    let menor = Infinity;
+    for (const [clave, fila] of pkceInFlight) {
+      if (fila.expiresAt < menor) {
+        menor = fila.expiresAt;
+        victima = clave;
+      }
+    }
+    if (victima === null) break;
+    pkceInFlight.delete(victima);
+  }
+  pkceInFlight.set(state, dato);
+}
+
+/**
+ * Devuelve la transacción y la borra. UNA sola vez: un callback repetido no la
+ * reusa. Devuelve también la CADUCADA —quien decide qué hacer con ella es el
+ * callback, que distingue «no está» (cae a la cookie) de «venció» (rechaza)—.
+ */
+export function tomarPkce(state: string): PkceEnVuelo | null {
+  const dato = pkceInFlight.get(state) ?? null;
+  pkceInFlight.delete(state);
+  return dato;
+}
+
+/** Borra sin devolver. No falla si no estaba. */
+export function olvidarPkce(state: string): void {
+  pkceInFlight.delete(state);
+}
+
+/** Sólo para pruebas: cuántas hay y vaciarlas. */
+export function cuantosPkceEnVuelo(): number {
+  return pkceInFlight.size;
+}
+export function vaciarPkceEnVuelo(): void {
+  pkceInFlight.clear();
+}
 
 const PKCE_COOKIE = "vt_login";
 
@@ -209,7 +281,7 @@ export class AuthController {
       if (esRutaPropia(redirectTo)) {
         inFlight.redirectTo = redirectTo;
       }
-      pkceInFlight.set(state, inFlight);
+      recordarPkce(state, inFlight);
 
       const authParams: { state: string; codeChallenge: string; loginHint?: string } = {
         state,
@@ -275,9 +347,9 @@ export class AuthController {
         return ingresoFallido(res, "VT_AUTH_PROVIDER_ERROR");
       }
 
-      let pkceData = pkceInFlight.get(state);
-      // Consume before any await: retries and concurrent callbacks cannot reuse it.
-      pkceInFlight.delete(state);
+      // Se consume ANTES de cualquier await: ni un reintento ni dos callbacks a
+      // la vez pueden reusarla.
+      let pkceData = tomarPkce(state);
       if (!pkceData) {
         const cookiePkce = parsePkceCookie(req.headers.cookie);
         if (cookiePkce?.state === state) {
@@ -302,7 +374,7 @@ export class AuthController {
       }
 
       if (pkceData.expiresAt < Date.now()) {
-        pkceInFlight.delete(state);
+        olvidarPkce(state);
         res.cookie(PKCE_COOKIE, "", {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
@@ -399,7 +471,7 @@ export class AuthController {
         throw err;
       }
 
-      pkceInFlight.delete(state);
+      olvidarPkce(state);
 
       res.cookie("vt_sid", vt_sid, {
         /*
