@@ -10,6 +10,7 @@
  */
 import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
+import { aConsulta } from "../../busqueda/consulta";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -192,9 +193,16 @@ export interface FiltrosDeListado {
  *
  * `q` viaja SIEMPRE como parámetro. Interpolarlo le daría a cualquiera con
  * sesión un SELECT arbitrario dentro de su propio tenant, y RLS no protege de
- * un OR añadido al WHERE: filtra filas, no repara consultas. El `%` y el `_`
- * del usuario actúan como comodines de ILIKE; es la semántica de búsqueda
- * habitual y no se escapa a propósito.
+ * un OR añadido al WHERE: filtra filas, no repara consultas.
+ *
+ * La búsqueda va por el índice GIN `need.busqueda` (0047: to_tsvector de
+ * title+description), NO por `title ILIKE '%q%'`: aquel hacía scan secuencial
+ * —insostenible a escala nacional, donde una organización grande tiene miles de
+ * necesidades— y no usaba el índice que ya existía. `aConsulta` es el mismo
+ * conversor del buscador global: normaliza la eñe, pone prefijo en la última
+ * palabra («riego arand» encuentra «riego para arándanos») y deja fuera todo lo
+ * que no sea letra o dígito —el `%`, el `_` y las comillas del ataque no llegan
+ * a existir como consulta, en vez de escaparse a mano—.
  */
 /**
  * El WHERE del listado, en un solo sitio: lo usan la consulta que trae la página
@@ -217,8 +225,11 @@ const condicionesDeListado = (filtros: FiltrosDeListado) => {
   }
 
   if (filtros.q !== undefined && filtros.q !== "") {
-    params.push(`%${filtros.q}%`);
-    condiciones.push(`(title ILIKE $${params.length} OR description ILIKE $${params.length})`);
+    // `aConsulta` puede devolver null (texto demasiado corto o sólo símbolos):
+    // `to_tsquery('spanish', NULL)` es NULL y `busqueda @@ NULL` no trae filas,
+    // que es la respuesta correcta a «no hay bastante que buscar».
+    params.push(aConsulta(filtros.q));
+    condiciones.push(`busqueda @@ to_tsquery('spanish', $${params.length})`);
   }
 
   return { donde: condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "", params };
