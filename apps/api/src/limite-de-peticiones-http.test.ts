@@ -195,11 +195,26 @@ describe("VT-INT-API-002 · límite de peticiones", () => {
    * de otras identidades— también pasa.
    */
   it("al abrirse la ventana nueva, la vieja de esa identidad se borra", async () => {
-    const dosVentanasAtras = ventanaActual() - VENTANA_SEGUNDOS * 2;
+    /*
+     * La ventana se captura UNA vez y se compara contra las dos que pudieron
+     * estar vivas — la de antes de la petición y la de después—, porque
+     * `ventanaActual()` sale de `Date.now()` y el minuto cambia solo.
+     *
+     * Medido el 18-09-2026: esta prueba salió ROJA en la puerta con «expected
+     * 1789770900 to be 1789770960», sesenta segundos exactos, que es el tamaño
+     * de la ventana. El servidor abrió la suya y el minuto pasó antes de que la
+     * prueba recalculara la que esperaba. Sola volvía a pasar, que es como se
+     * ven los flakes de reloj: nunca cuando los buscas.
+     *
+     * Aceptar las DOS no afloja nada: las dos sembradas abajo son ventanas
+     * viejas y siguen teniendo que desaparecer.
+     */
+    const ventanaAlSembrar = ventanaActual();
+    const dosVentanasAtras = ventanaAlSembrar - VENTANA_SEGUNDOS * 2;
     await migrador.query(
       `INSERT INTO rate_limit_counter (bucket, subject, window_start, hits)
        VALUES ('api', $1, to_timestamp($2), 7), ('api', $1, to_timestamp($3), 9)`,
-      [MARIA_VT_IDENTITY, dosVentanasAtras, ventanaActual() - VENTANA_SEGUNDOS],
+      [MARIA_VT_IDENTITY, dosVentanasAtras, ventanaAlSembrar - VENTANA_SEGUNDOS],
     );
 
     const suyas = async () =>
@@ -213,12 +228,16 @@ describe("VT-INT-API-002 · límite de peticiones", () => {
 
     expect(await suyas()).toHaveLength(2);
 
+    const ventanaAntes = ventanaActual();
     expect((await pedir("/needs")).status).toBe(200);
+    const ventanaDespues = ventanaActual();
 
-    // Queda UNA: la de ahora, estrenada por esta petición.
+    // Queda UNA: la de ahora, estrenada por esta petición. «Ahora» es la ventana
+    // en la que cayó la petición, y eso son dos candidatas si el minuto cambió
+    // mientras iba y venía.
     const despues = await suyas();
     expect(despues).toHaveLength(1);
-    expect(Number(despues[0]!.inicio)).toBe(ventanaActual());
+    expect([ventanaAntes, ventanaDespues]).toContain(Number(despues[0]!.inicio));
     expect(Number(despues[0]!.hits)).toBe(1);
   });
 
