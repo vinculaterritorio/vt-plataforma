@@ -57,12 +57,26 @@ import lista from '@/components/NeedsList.module.css';
 /** El mismo tope que impone el API. Repetirlo aquí es para poder AVISAR. */
 const TOPE_DEL_API = 50;
 
+/*
+ * Lo más corto que se acepta buscar aquí, y por qué existe esta constante.
+ *
+ * Desde que el directorio busca por índice GIN, un texto más corto no acota a
+ * «todo» sino a NADA: el API responde `WHERE false`. Preguntar igual y enseñar
+ * el cero le hacía decir a la pantalla «no hay ninguna que contenga «u»» cuando
+ * hay cuatro y nadie había buscado. Así que por debajo de esto NO se pregunta:
+ * se dice qué falta. Es el mismo mínimo del buscador global y la misma frase que
+ * usa el selector de persona sustituta.
+ */
+const MINIMO_DEL_BUSCADOR = 2;
+
 export default function OrganizationsDirectoryPage() {
   const [filas, setFilas] = useState<OrganizationOption[]>([]);
   // `null` = no consta. No es cero, y no se pinta como si lo fuera.
   const [total, setTotal] = useState<number | null>(null);
   const [texto, setTexto] = useState('');
   const [consulta, setConsulta] = useState('');
+  // Texto escrito pero demasiado corto para buscar: no se pregunta, se explica.
+  const [muyCorto, setMuyCorto] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -109,7 +123,13 @@ export default function OrganizationsDirectoryPage() {
         etiqueta="Buscar en el directorio"
         onSubmit={(e) => {
           e.preventDefault();
-          setConsulta(texto.trim());
+          const limpio = texto.trim();
+          if (limpio.length > 0 && limpio.length < MINIMO_DEL_BUSCADOR) {
+            setMuyCorto(true);
+            return; // no se pregunta: el API respondería cero y la pantalla mentiría
+          }
+          setMuyCorto(false);
+          setConsulta(limpio);
         }}
         acciones={
           <Button type="submit" variant="secondary">
@@ -126,6 +146,12 @@ export default function OrganizationsDirectoryPage() {
           onChange={(e) => setTexto(e.target.value)}
         />
       </ListFilters>
+
+      {muyCorto && (
+        <p role="status" className={lista.recuento}>
+          Escribe al menos dos letras del nombre para buscar.
+        </p>
+      )}
 
       {error && (
         <div className={lista.error} role="alert">
@@ -153,7 +179,7 @@ export default function OrganizationsDirectoryPage() {
           }
           description={
             consulta
-              ? `No hay ninguna organización cuyo nombre legal contenga «${consulta}». Prueba con una palabra suelta: el buscador no exige el nombre completo.`
+              ? `Ninguna organización tiene «${consulta}» entre las palabras de su nombre legal, ni empieza por ahí. El buscador va por palabras completas o por su comienzo, no por trozos sueltos dentro de una palabra: prueba con otra palabra del nombre.`
               : 'Todavía no hay ninguna organización dada de alta. Las da de alta quien administra la plataforma; en cuanto exista la primera, aparecerá aquí.'
           }
         >

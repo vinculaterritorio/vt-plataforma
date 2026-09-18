@@ -99,3 +99,43 @@ describe('Directorio de organizaciones', () => {
     expect(await screen.findByRole('alert')).toBeDefined();
   });
 });
+
+/*
+ * ──────────────────── BUSCAR CON UNA LETRA NO ES BUSCAR (18-09-2026)
+ *
+ * Desde que el directorio busca por índice GIN (17-09), un texto de menos de dos
+ * letras no acota a «todo» —ese era el viejo agujero del `%`— sino a NADA: el
+ * API responde `WHERE false`. Correcto por dentro, y una MENTIRA en pantalla: se
+ * leía «No hay ninguna organización cuyo nombre legal contenga «u»» cuando hay
+ * cuatro que la contienen y el API ni siquiera había buscado.
+ *
+ * Dos arreglos, y los dos se prueban aquí: no se pregunta por debajo del mínimo,
+ * y el vacío deja de prometer una semántica —«contenga»— que el buscador ya no
+ * tiene: encuentra por palabra y por prefijo, no por trozo dentro de la palabra.
+ */
+describe('Directorio · el buscador no miente', () => {
+  it('con una sola letra no pregunta al API y dice qué falta', async () => {
+    render(<OrganizationsDirectoryPage />);
+    await screen.findByRole('link', { name: /Agrícola Las Vegas/ });
+    const llamadasAntes = directorio.mock.calls.length;
+
+    fireEvent.change(screen.getByLabelText(/Buscar por nombre/i), { target: { value: 'u' } });
+    fireEvent.submit(screen.getByRole('button', { name: /^Buscar$/ }).closest('form')!);
+
+    await screen.findByText(/al menos dos letras/i);
+    // Y sobre todo: NO se preguntó. Preguntar y enseñar el cero es la mentira.
+    expect(directorio.mock.calls.length).toBe(llamadasAntes);
+  });
+
+  it('el vacío con búsqueda no promete que busca por trozos de palabra', async () => {
+    directorio.mockResolvedValue({ total: 0, filas: [] });
+    render(<OrganizationsDirectoryPage />);
+    fireEvent.change(screen.getByLabelText(/Buscar por nombre/i), { target: { value: 'zzzz' } });
+    fireEvent.submit(screen.getByRole('button', { name: /^Buscar$/ }).closest('form')!);
+
+    const vacio = await screen.findByText(/entre las palabras de su nombre/i);
+    // Ni «contenga» ni «contiene»: el buscador no busca trozos dentro de una
+    // palabra, y prometerlo manda a la gente a probar lo que nunca va a salir.
+    expect(vacio.textContent ?? '').not.toMatch(/conten/i);
+  });
+});
