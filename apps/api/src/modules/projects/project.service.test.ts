@@ -150,13 +150,14 @@ describe("listarProyectos — filtros", () => {
     }
   });
 
-  it("q busca en título y resumen, parametrizado", async () => {
+  it("q busca por el índice GIN (busqueda = título+resumen), parametrizado", async () => {
     const tx = fakeTx(conProyecto());
     await listarProyectos(tx, ctx, { q: "frambuesa" });
     const sel = tx.calls.find((c) => c.sql.includes("FROM project"))!;
-    expect(sel.sql).toContain("title");
-    expect(sel.sql).toContain("summary");
-    expect(sel.params).toContain("%frambuesa%");
+    // `project.busqueda` (0047) indexa title+summary; el filtro va por su índice
+    // GIN con to_tsquery, no por ILIKE (scan secuencial a escala nacional).
+    expect(sel.sql).toContain("busqueda @@ to_tsquery");
+    expect(sel.params).toContain("frambuesa:*");
   });
 
   it("un q con comillas no sale del parámetro", async () => {
@@ -165,7 +166,9 @@ describe("listarProyectos — filtros", () => {
     await listarProyectos(tx, ctx, { q: ataque });
     const sel = tx.calls.find((c) => c.sql.includes("FROM project"))!;
     expect(sel.sql).not.toContain("OR 1=1");
-    expect(sel.params).toContain(`%${ataque}%`);
+    // `aConsulta` sólo deja tokens de letras/dígitos: el ataque no viaja ni como
+    // parámetro literal ni como SQL, sino convertido a un tsquery inofensivo.
+    expect(sel.params.some((p) => typeof p === "string" && p.includes("OR 1=1"))).toBe(false);
   });
 });
 

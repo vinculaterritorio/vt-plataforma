@@ -20,6 +20,7 @@
  *    permitido es variable. Vive aquí, con prueba propia por los dos lados.
  */
 import { comoDia } from "../../bandeja/pendiente";
+import { aConsulta } from "../../busqueda/consulta";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -150,8 +151,12 @@ const dondeDeProyecto = (filtros: FiltrosDeProyecto): { donde: string; params: u
     condiciones.push(`status = $${params.length}`);
   }
   if (filtros.q !== undefined && filtros.q !== "") {
-    params.push(`%${filtros.q}%`);
-    condiciones.push(`(title ILIKE $${params.length} OR summary ILIKE $${params.length})`);
+    // Índice GIN `project.busqueda` (0047: to_tsvector de title+summary) en vez de
+    // `ILIKE '%q%'` (scan secuencial a escala nacional). `aConsulta` es el mismo
+    // conversor del buscador global: eñe, prefijo en la última palabra, y sólo
+    // tokens de letras/dígitos (el `%`, el `_` y las comillas no llegan a existir).
+    params.push(aConsulta(filtros.q));
+    condiciones.push(`busqueda @@ to_tsquery('spanish', $${params.length})`);
   }
   return {
     donde: condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "",
