@@ -502,6 +502,7 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # entre comillas a propósito: node --test <directorio> no funciona en Node 22.
   paso "pruebas de los guiones"       node --test "scripts/pruebas/**/*.test.mjs"
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
+  paso "imagenes sin root"            node scripts/check-dockerfiles.mjs
   # Anadido el 09-09-2026, despues de que un AUTH0_CLIENT_SECRET de produccion
   # viviera comiteado en dos guias y viajara a origin/main sin que nadie lo
   # notara en tres dias. Limpiar los archivos no deshace aquello -sigue en el
