@@ -20,6 +20,21 @@ import type { NodoRed, AristaRed } from '@/services/network';
 import { canonRegion, SIN_REGION } from '@/lib/regionesChile';
 import styles from './GrafoVinculos.module.css';
 
+/*
+ * A partir de aquí la red NO se anima: se asienta de una y se pinta una sola vez.
+ *
+ * Medido el 18-09-2026 con 131 organizaciones y 500 vínculos: el bucle de
+ * animación repintaba 631 elementos SVG en cada cuadro y la pantalla daba
+ * CUATRO cuadros por segundo; pasar el cursor por una región tardaba 4,5
+ * SEGUNDOS en responder. La animación de entrada es un lujo que sólo se paga
+ * cuando la red es pequeña; con la malla llena, lo que hace es impedir usarla.
+ *
+ * Es el mismo camino que ya existía para `prefers-reduced-motion`: asentar en
+ * 240 pasos síncronos y pintar el resultado. Reusarlo en vez de escribir otro
+ * evita que haya dos definiciones de «dónde acaba cada nodo».
+ */
+const RED_DENSA = 40;
+
 /** Cuántos nombres se escriben como mucho, además del ancla. */
 const TOPE_DE_NOMBRES = 5;
 
@@ -265,7 +280,9 @@ export function GrafoVinculos({
     const reduce =
       typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const ids = nodes.map((n) => n.id);
-    if (reduce) {
+    // Sin animación: por preferencia de la persona, o porque la red es densa y
+    // animarla la vuelve inusable (ver `RED_DENSA`).
+    if (reduce || nodes.length > RED_DENSA) {
       for (let i = 0; i < 240; i++) {
         alphaRef.current = paso(simRef.current, ids, edges, alphaRef.current, null);
       }
@@ -475,6 +492,7 @@ export function GrafoVinculos({
         role="img"
         aria-label={resumen}
         viewBox={viewBox}
+        data-denso={nodes.length > RED_DENSA ? 'true' : undefined}
         className={styles.lienzo}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

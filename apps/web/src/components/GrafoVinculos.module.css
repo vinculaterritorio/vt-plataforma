@@ -255,3 +255,24 @@
   outline: 2px solid var(--vt-sem-focus-ring);
   outline-offset: 2px;
 }
+
+/*
+ * Red densa: se apaga lo caro de pintar.
+ *
+ * Cada nodo lleva un `drop-shadow` —su halo— y cada uno es una pasada de
+ * composición. Con once nodos no se nota; con ciento treinta, el halo y el bucle
+ * de animación juntos daban CUATRO cuadros por segundo (medido el 18-09-2026).
+ * El color y el tamaño siguen diciendo lo mismo; lo que se pierde es el brillo,
+ * que es adorno.
+ */
+.lienzo[data-denso='true'] .cuerpo,
+.lienzo[data-denso='true'] .arista[data-focus='true'] {
+  filter: none;
+}
+/* Y las transiciones por elemento: 631 transiciones simultáneas al atenuar son
+   631 animaciones que el compositor tiene que seguir. */
+.lienzo[data-denso='true'] .nodo circle,
+.lienzo[data-denso='true'] .nodo text,
+.lienzo[data-denso='true'] .arista {
+  transition: none;
+}
