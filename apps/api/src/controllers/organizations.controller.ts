@@ -35,6 +35,7 @@ import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { isUuid } from "../db/membership.repository";
+import { aConsulta } from "../busqueda/consulta";
 
 /** El identificador de correlación que el middleware deja en la petición. */
 const cid = (req: Request): string =>
@@ -87,9 +88,22 @@ export class OrganizationsController {
 
     const { filas, total } = await enTransaccion((tx) =>
       withTenantContext(tx, ctx, async (t) => {
-        const donde = filtro ? "WHERE legal_name ILIKE $3" : "";
-        const parametros = filtro
-          ? [limite, desplazamiento, `%${filtro}%`]
+        // La búsqueda va por el `tsvector` con índice GIN (`organization.busqueda`,
+        // migración 0047), NO por `legal_name ILIKE '%q%'`: aquel hacía scan
+        // secuencial —insostenible a escala nacional— y era ciego a la eñe
+        // («Ñuble» no casa «%nuble%»). `aConsulta` es el MISMO conversor del
+        // buscador global: normaliza la eñe igual que la columna indexada y pone
+        // prefijo en la última palabra. Un texto demasiado corto o sólo de
+        // símbolos NO acota a «todo» —ese era el viejo agujero del `%`—: acota a
+        // nada, con `WHERE false`.
+        const consulta = filtro ? aConsulta(filtro) : null;
+        const donde = filtro
+          ? consulta
+            ? "WHERE busqueda @@ to_tsquery('spanish', $3)"
+            : "WHERE false"
+          : "";
+        const parametros = consulta
+          ? [limite, desplazamiento, consulta]
           : [limite, desplazamiento];
         // SOLO id y nombre, y no es un descuido: el directorio sirve para
         // elegir una contraparte, no para inspeccionar el ecosistema. Cada
@@ -106,9 +120,14 @@ export class OrganizationsController {
         // El total se cuenta con el MISMO filtro y sin tope: es la cifra que
         // permite saber si lo devuelto son todas. Contar otra cosa sería peor
         // que no contar, porque parecería una respuesta.
+        const dondeCuenta = filtro
+          ? consulta
+            ? "WHERE busqueda @@ to_tsquery('spanish', $1)"
+            : "WHERE false"
+          : "";
         const cuenta = (await t.query(
-          `SELECT COUNT(*)::int AS n FROM organization ${filtro ? "WHERE legal_name ILIKE $1" : ""}`,
-          filtro ? [`%${filtro}%`] : [],
+          `SELECT COUNT(*)::int AS n FROM organization ${dondeCuenta}`,
+          consulta ? [consulta] : [],
         )) as Fila[];
         return { filas, total: Number(cuenta[0]?.n ?? 0) };
       }),

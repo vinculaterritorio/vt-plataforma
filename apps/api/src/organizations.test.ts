@@ -90,6 +90,16 @@ describe("GET /organizations", () => {
     expect((await res.json()) as unknown[]).toEqual([]);
   });
 
+  it("encuentra pese a la ene: buscar 'nuble' halla 'Secretaria Tecnica Nuble'", async () => {
+    // Un `legal_name ILIKE '%nuble%'` NO lo encuentra —la Ñ no es 'n'— y a
+    // escala nacional ademas hace scan secuencial. El tsvector con indice GIN
+    // (columna `busqueda`, misma normalizacion de la eñe que indexa) si.
+    const filas = (await (await pedir("/organizations?q=nuble", SID)).json()) as {
+      legalName: string;
+    }[];
+    expect(filas.some((o) => /Ñuble/.test(o.legalName))).toBe(true);
+  });
+
   it("sin contexto activo el guard deniega", async () => {
     // El directorio no es publico: hace falta una membresia vigente y un
     // contexto elegido, igual que el resto del dominio (ADR-027).
