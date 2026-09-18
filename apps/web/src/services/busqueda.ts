@@ -27,6 +27,9 @@ export interface Busqueda {
    */
   consulta: string | null;
   minimo: number;
+  /** true si el API recortó por tope (por tipo o total): hay más de lo que
+   *  cabe. Opcional por compatibilidad; ausente se trata como «no hay más». */
+  hayMas?: boolean;
 }
 
 export function buscar(texto: string): Promise<Busqueda> {

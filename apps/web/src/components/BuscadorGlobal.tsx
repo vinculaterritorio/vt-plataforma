@@ -57,6 +57,9 @@ export function BuscadorGlobal() {
   const [buscando, setBuscando] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [resaltado, setResaltado] = useState(-1);
+  // El API recorta por tope y lo declara; la lista lo dice en vez de enseñar una
+  // parte como si fuera todo (el mismo «corte mudo» que el producto evita).
+  const [hayMas, setHayMas] = useState(false);
 
   const caja = useRef<HTMLDivElement>(null);
   /**
@@ -78,6 +81,7 @@ export function BuscadorGlobal() {
       setHuboConsulta(false);
       setBuscando(false);
       setResaltado(-1);
+      setHayMas(false);
       return;
     }
     const t = window.setTimeout(async () => {
@@ -90,12 +94,14 @@ export function BuscadorGlobal() {
         setMinimo(r.minimo);
         setHuboConsulta(r.consulta !== null);
         setResaltado(-1);
+        setHayMas(r.hayMas === true);
       } catch {
         // Un buscador que no responde no puede romper la pantalla en la que
         // está: se queda sin resultados y quien busca sigue trabajando.
         if (mio === ultima.current) {
           setItems([]);
           setHuboConsulta(false);
+          setHayMas(false);
         }
       } finally {
         if (mio === ultima.current) setBuscando(false);
@@ -208,7 +214,9 @@ export function BuscadorGlobal() {
       <span className={styles.soloLectores} aria-live="polite">
         {desplegado && !buscando
           ? huboConsulta
-            ? `${items.length} ${items.length === 1 ? "resultado" : "resultados"}`
+            ? `${items.length} ${items.length === 1 ? "resultado" : "resultados"}${
+                hayMas ? ", y hay más: afina la búsqueda" : ""
+              }`
             : `Escribe al menos ${minimo} letras`
           : ""}
       </span>
@@ -253,6 +261,9 @@ export function BuscadorGlobal() {
               )}
             </li>
           ))}
+          {hayMas && items.length > 0 && (
+            <li className={styles.aviso}>Hay más resultados. Afina la búsqueda.</li>
+          )}
         </ul>
       )}
     </div>

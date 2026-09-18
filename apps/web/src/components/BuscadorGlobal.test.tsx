@@ -89,6 +89,24 @@ describe("el buscador de la barra", () => {
     expect(opcion.textContent).toContain("Riego tecnificado para arándanos");
   });
 
+  it("cuando el API dice que hay más, la lista lo avisa (no corte mudo)", async () => {
+    // El API recorta a 10 por tipo y 40 en total, y ahora lo declara (`hayMas`).
+    // La pantalla no puede enseñar esos 40 como si fueran todos.
+    pedir.mockResolvedValue({ items: [item()], consulta: "riego:*", minimo: 2, hayMas: true });
+    render(<BuscadorGlobal />);
+    await escribir("riego");
+    await waitFor(() => expect(screen.getByRole("option")).toBeTruthy());
+    expect(within(screen.getByRole("listbox")).getByText(/hay m[áa]s|afina/i)).toBeTruthy();
+  });
+
+  it("cuando no hay más, no inventa el aviso", async () => {
+    pedir.mockResolvedValue({ items: [item()], consulta: "riego:*", minimo: 2, hayMas: false });
+    render(<BuscadorGlobal />);
+    await escribir("riego");
+    await waitFor(() => expect(screen.getByRole("option")).toBeTruthy());
+    expect(within(screen.getByRole("listbox")).queryByText(/hay m[áa]s|afina/i)).toBeNull();
+  });
+
   it("no pregunta en cada tecla: espera a que pares de escribir", async () => {
     render(<BuscadorGlobal />);
     const campo = screen.getByRole("combobox");
