@@ -44,6 +44,8 @@ interface Red {
   nodes: Nodo[];
   edges: Arista[];
   byRegion: { region: string | null; total: number }[];
+  totalVinculos: number;
+  truncado: boolean;
 }
 
 describe("GET /network: la red de vínculos del contexto", () => {
@@ -159,6 +161,36 @@ describe("GET /network: la red de vínculos del contexto", () => {
     // UnACh y Andes en Ñuble, UBB en Biobío.
     expect(porRegion["Ñuble"]).toBe(2);
     expect(porRegion["Biobío"]).toBe(1);
+  });
+
+  it("el tope recorta los vínculos pero DICE cuántos hay (truncado), sin corte mudo", async () => {
+    // Sin tope, la red se devolvía entera y una respuesta llegó a 22 MB. Este
+    // archivo siembra 2 vínculos para UnACh; con el tope en 1, uno se recorta,
+    // pero la respuesta declara el total real y que recortó: nada en silencio.
+    const antes = process.env.VT_RED_MAX_VINCULOS;
+    process.env.VT_RED_MAX_VINCULOS = "1";
+    try {
+      const red = (await (await pedir(SID_UNACH)).json()) as Red;
+      expect(red.totalVinculos).toBeGreaterThanOrEqual(2);
+      expect(red.edges.length).toBe(1);
+      expect(red.truncado).toBe(true);
+    } finally {
+      if (antes === undefined) delete process.env.VT_RED_MAX_VINCULOS;
+      else process.env.VT_RED_MAX_VINCULOS = antes;
+    }
+  });
+
+  it("con tope holgado no recorta y lo declara (truncado=false, edges=total)", async () => {
+    const antes = process.env.VT_RED_MAX_VINCULOS;
+    process.env.VT_RED_MAX_VINCULOS = "1000";
+    try {
+      const red = (await (await pedir(SID_UNACH)).json()) as Red;
+      expect(red.truncado).toBe(false);
+      expect(red.edges.length).toBe(red.totalVinculos);
+    } finally {
+      if (antes === undefined) delete process.env.VT_RED_MAX_VINCULOS;
+      else process.env.VT_RED_MAX_VINCULOS = antes;
+    }
   });
 
   it("RLS aísla: otra organización sin vínculos no ve la red de UnACh", async () => {
