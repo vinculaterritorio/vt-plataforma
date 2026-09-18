@@ -20,6 +20,9 @@ import type { NodoRed, AristaRed } from '@/services/network';
 import { canonRegion, SIN_REGION } from '@/lib/regionesChile';
 import styles from './GrafoVinculos.module.css';
 
+/** Cuántos nombres se escriben como mucho, además del ancla. */
+const TOPE_DE_NOMBRES = 5;
+
 const C = 280; // el ancla va SIEMPRE aquí (una prueba lo fija).
 const MIN = 88;
 const MAX = 472; // caja donde se mueven los nodos, con aire para las etiquetas.
@@ -315,6 +318,23 @@ export function GrafoVinculos({
     nodes.length === 1 ? 'organización' : 'organizaciones'
   } y ${edges.length} ${edges.length === 1 ? 'vínculo' : 'vínculos'}.`;
 
+  /*
+   * Quién lleva NOMBRE escrito. En la referencia se nombra a un puñado de
+   * concentradores y el resto son puntos: con cuarenta nombres el dibujo es una
+   * mancha. Aquí: el ancla, y los de MAYOR grado hasta un tope —más lo que se
+   * esté señalando, que se añade abajo—. El tope es lo que impide que en una red
+   * densa, donde casi todos pasan de dos vínculos, vuelvan a salir todos.
+   */
+  const conNombre = useMemo(() => {
+    const orden = [...nodes]
+      .map((n) => ({ id: n.id, g: incid.get(n.id) ?? 0 }))
+      .filter((x) => x.g >= 2)
+      .sort((a, b) => b.g - a.g || (a.id < b.id ? -1 : 1))
+      .slice(0, TOPE_DE_NOMBRES)
+      .map((x) => x.id);
+    return new Set([centro, ...orden]);
+  }, [nodes, incid, centro]);
+
   const focoNodo = resaltado ?? seleccionado;
   // `SIN_REGION` cruza los nodos SIN región —los que la coropleta cuenta como
   // «sin ubicar»—; se compara ANTES de canonizar porque no casa ninguna región.
@@ -473,7 +493,6 @@ export function GrafoVinculos({
           else if (hayCruce) activo = enRegion;
           else activo = true;
           const atenuado = (focoNodo != null || hayCruce) && !activo;
-          const v = incid.get(nodo.id) ?? 0;
           return (
             <g
               key={nodo.id}
@@ -511,7 +530,7 @@ export function GrafoVinculos({
                * `<title>` y el aviso de abajo, así que nada se pierde para quien
                * no ve el dibujo—.
                */}
-              {(esCentro || v >= 2 || esFoco || esSel) && (
+              {(conNombre.has(nodo.id) || esFoco || esSel) && (
                 <text
                   data-etiqueta={nodo.id}
                   x={p.x}

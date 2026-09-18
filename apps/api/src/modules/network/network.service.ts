@@ -68,16 +68,43 @@ const maxVinculos = (): number => {
  * sola vez y se reutiliza para contar y para traer la página: contar una cosa y
  * pintar otra sería el defecto que este endpoint evita.
  */
-const UNION_VINCULOS = `
-  SELECT DISTINCT a.organization_id AS desde, ao.organization_id AS hasta, 'convenio' AS tipo
-    FROM agreement a
-    JOIN agreement_organization ao ON ao.agreement_id = a.id
-   WHERE ao.organization_id <> a.organization_id
+const PARTICIPANTES = `
+  SELECT a.id AS vinculo, 'convenio'::text AS tipo, a.organization_id AS org FROM agreement a
   UNION
-  SELECT DISTINCT p.organization_id AS desde, po.organization_id AS hasta, 'proyecto' AS tipo
-    FROM project p
-    JOIN project_organization po ON po.project_id = p.id
-   WHERE po.organization_id <> p.organization_id`;
+  SELECT ao.agreement_id, 'convenio'::text, ao.organization_id FROM agreement_organization ao
+  UNION
+  SELECT p.id, 'proyecto'::text, p.organization_id FROM project p
+  UNION
+  SELECT po.project_id, 'proyecto'::text, po.organization_id FROM project_organization po`;
+
+/*
+ * Una arista por CADA PAREJA de participantes del mismo convenio o proyecto, no
+ * sólo «dueño → parte» — decisión del dueño, 18-09-2026.
+ *
+ * Antes la red de un contexto salía SIEMPRE en estrella: las contrapartes no se
+ * tocaban entre sí aunque hubieran firmado el mismo convenio. Y es falso: si tres
+ * organizaciones firman un convenio, las tres están vinculadas.
+ *
+ * NO abre datos: las tres ya salían como nodos, y el convenio que las une es uno
+ * que este contexto ya podía ver —lo filtra la RLS de `agreement`/`project`, que
+ * aquí no se toca; los participantes se leen a través de ella—. Lo que cambia es
+ * el SIGNIFICADO de la línea, y con él las cifras de la pantalla: un convenio de
+ * tres pasa de dos líneas a tres.
+ *
+ * `y.org > x.org` hace dos cosas de una: da cada pareja UNA vez —da igual el
+ * orden— y descarta la pareja de una organización consigo misma. Por eso
+ * `desde`/`hasta` ya no significan «dueño» y «parte»: son los dos extremos, en
+ * orden canónico.
+ *
+ * El precio, dicho en voz alta: esto es un auto-join, y un convenio con N partes
+ * da N·(N-1)/2 aristas. El tope de abajo sigue acotando lo que se devuelve, pero
+ * el `count(*)` no tiene tope y crece con el cuadrado del convenio más grande.
+ */
+const UNION_VINCULOS = `
+  SELECT DISTINCT x.org AS desde, y.org AS hasta, x.tipo AS tipo
+    FROM (${PARTICIPANTES}) x
+    JOIN (${PARTICIPANTES}) y
+      ON y.vinculo = x.vinculo AND y.tipo = x.tipo AND y.org > x.org`;
 
 export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> =>
   withTenantContext(tx, ctx, async (t) => {
@@ -95,13 +122,20 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
       )[0]?.n ?? 0,
     );
 
-    // La página de vínculos, recortada EN SQL al tope. `ORDER BY` estable para que
-    // el recorte sea determinista y no una muestra distinta en cada llamada.
+    /*
+     * La página de vínculos, recortada EN SQL al tope. `ORDER BY` estable para que
+     * el recorte sea determinista y no una muestra distinta en cada llamada.
+     *
+     * Y NO encabezado por `tipo`: ordenar por la categoría no recorta la lista,
+     * BORRA categorías enteras —medido el 18-09-2026: con el tope alcanzado
+     * salían los convenios y CERO proyectos, y el aviso «2 de 3» se leía como
+     * «faltan algunos» en vez de «falta un tipo entero»—.
+     */
     const max = maxVinculos();
     const aristas = filas<AristaRed>(
       await t.query(
         `SELECT desde, hasta, tipo FROM (${UNION_VINCULOS}) v
-          ORDER BY tipo, desde, hasta
+          ORDER BY desde, hasta, tipo
           LIMIT $1`,
         [max],
       ),

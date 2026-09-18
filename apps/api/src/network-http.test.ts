@@ -207,4 +207,48 @@ describe("GET /network: la red de vínculos del contexto", () => {
       "sin vínculos sembrados, Agrícola no tiene aristas",
     ).toBe(0);
   });
+
+  /*
+   * ───────────────── LOS CO-FIRMANTES TAMBIÉN ESTÁN VINCULADOS (18-09-2026)
+   *
+   * Hasta hoy una arista era «dueño → parte», así que la red de un contexto salía
+   * SIEMPRE en estrella: las contrapartes nunca se tocaban entre sí aunque
+   * compartieran el mismo convenio. Decisión del dueño: si dos organizaciones
+   * firman el mismo convenio, están vinculadas, y eso se dibuja.
+   *
+   * No abre nada: las dos ya salían en la respuesta como nodos, y el convenio que
+   * las une es uno que este contexto YA puede ver —lo filtra su RLS, que no se
+   * toca—. Lo que cambia es el significado de la línea, y con él las cifras.
+   */
+  it("dos co-firmantes del MISMO convenio quedan unidos entre sí", async () => {
+    const conv = (
+      await migrador.query(
+        `INSERT INTO agreement (organization_id, title, created_by)
+         VALUES ($1, 'Convenio a tres bandas', $2) RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY],
+      )
+    ).rows[0] as { id: string };
+    await migrador.query(
+      `INSERT INTO agreement_organization (agreement_id, organization_id, role)
+       VALUES ($1, $2, 'firmante'), ($1, $3, 'adherente')`,
+      [conv.id, ORG_ANDES_SPA, ORG_UBB],
+    );
+    limpiar.push({ tabla: "agreement", org: ORG_UNACH, ids: [conv.id] });
+
+    const red = (await (await pedir(SID_UNACH)).json()) as Red;
+    const par = (a: string, b: string) =>
+      red.edges.some(
+        (e) => (e.desde === a && e.hasta === b) || (e.desde === b && e.hasta === a),
+      );
+    // Las tres parejas del convenio, no sólo las dos que salen del dueño.
+    expect(par(ORG_UNACH, ORG_ANDES_SPA), "dueño con la primera parte").toBe(true);
+    expect(par(ORG_UNACH, ORG_UBB), "dueño con la segunda parte").toBe(true);
+    expect(par(ORG_ANDES_SPA, ORG_UBB), "las dos partes ENTRE SÍ").toBe(true);
+  });
+
+  it("la misma pareja no se dibuja dos veces por el mismo convenio", async () => {
+    const red = (await (await pedir(SID_UNACH)).json()) as Red;
+    const claves = red.edges.map((e) => [e.desde, e.hasta].sort().join("|") + "·" + e.tipo);
+    expect(new Set(claves).size, "aristas duplicadas").toBe(claves.length);
+  });
 });
