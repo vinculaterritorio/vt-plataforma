@@ -32,10 +32,13 @@ export class BusquedaController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
 
-    const { items, consulta } = await enTransaccion((tx) => buscar(tx, ctx, String(q ?? "")));
+    const { items, consulta, hayMas } = await enTransaccion((tx) => buscar(tx, ctx, String(q ?? "")));
 
     return {
       items,
+      // true si algún tipo o el total pasó su tope: la pantalla dice «hay más,
+      // afina» en vez de enseñar una parte como si fuera todo (corte mudo).
+      hayMas,
       // `consulta` es null cuando no había nada que buscar. La pantalla lo usa
       // para decir «escribe al menos dos letras» en vez de «sin resultados», que
       // son dos mensajes distintos y el segundo desanima.

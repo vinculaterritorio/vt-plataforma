@@ -102,3 +102,43 @@ export const enlaceDe = (tipo: string, id: string): string | null => {
   if (!d) return null;
   return d.ficha ? `${d.ruta}/${id}` : d.ruta;
 };
+
+/**
+ * Recorta los resultados a los topes y DICE si sobró algo (`hayMas`).
+ *
+ * Dos topes, y ninguno puede ser mudo: `porTipo` evita que un tipo ruidoso tape
+ * a los demás, y `tope` acota la respuesta entera. Se asume `filas` ya ordenada
+ * por relevancia (cada rama trae su top por rango). Si de un tipo llegan más de
+ * `porTipo`, o en total más de `tope`, se recorta y `hayMas` queda en true: la
+ * pantalla puede decir «hay más, afina» en vez de enseñar una parte como el todo.
+ *
+ * Pura y sin base de datos a propósito —es donde vive la decisión del recorte—,
+ * con sus pruebas al lado. El SQL trae UNO de más por tipo para que este recorte
+ * pueda detectar el desborde sin una segunda consulta de conteo.
+ */
+export function recortarResultados<T extends { tipo: string }>(
+  filas: T[],
+  porTipo: number,
+  tope: number,
+): { items: T[]; hayMas: boolean } {
+  const cuenta = new Map<string, number>();
+  let hayMas = false;
+  const items: T[] = [];
+  // Una pasada, preservando el orden de relevancia que trae `filas`.
+  for (const f of filas) {
+    const n = (cuenta.get(f.tipo) ?? 0) + 1;
+    cuenta.set(f.tipo, n);
+    // El (porTipo+1)-ésimo de su tipo: hay más de ese tipo, y no entra.
+    if (n > porTipo) {
+      hayMas = true;
+      continue;
+    }
+    items.push(f);
+  }
+  // Y el tope global, aunque ningún tipo por separado lo pase.
+  if (items.length > tope) {
+    hayMas = true;
+    items.length = tope;
+  }
+  return { items, hayMas };
+}

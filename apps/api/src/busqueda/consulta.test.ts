@@ -14,6 +14,7 @@ import {
   RUTA_DEL_TIPO,
   NOMBRE_DEL_TIPO,
   MINIMO_DE_LA_BUSQUEDA,
+  recortarResultados,
 } from "./consulta";
 
 describe("de lo escrito a la consulta", () => {
@@ -107,5 +108,33 @@ describe("dónde lleva cada resultado", () => {
 
   it("un tipo que no existe no inventa una ruta", () => {
     expect(enlaceDe("inventado", "abc")).toBeNull();
+  });
+});
+
+describe("recortarResultados: los topes no son mudos", () => {
+  const fila = (tipo: string, id: number) => ({ tipo, id, rango: 1 });
+
+  it("con más de POR_TIPO de un mismo tipo, recorta a POR_TIPO y avisa hayMas", () => {
+    const filas = Array.from({ length: 11 }, (_, i) => fila("need", i));
+    const { items, hayMas } = recortarResultados(filas, 10, 40);
+    expect(items.filter((f) => f.tipo === "need").length).toBe(10);
+    expect(hayMas).toBe(true);
+  });
+
+  it("dentro de los dos topes, no recorta ni avisa", () => {
+    const filas = [fila("need", 1), fila("project", 2), fila("organization", 3)];
+    const { items, hayMas } = recortarResultados(filas, 10, 40);
+    expect(items.length).toBe(3);
+    expect(hayMas).toBe(false);
+  });
+
+  it("con más del tope global, recorta al tope y avisa aunque ningún tipo lo pase", () => {
+    // 5 tipos × 9 = 45 > 40, y 9 < POR_TIPO: el desborde es global, no por tipo.
+    const filas = ["a", "b", "c", "d", "e"].flatMap((t) =>
+      Array.from({ length: 9 }, (_, i) => fila(t, i)),
+    );
+    const { items, hayMas } = recortarResultados(filas, 10, 40);
+    expect(items.length).toBe(40);
+    expect(hayMas).toBe(true);
   });
 });

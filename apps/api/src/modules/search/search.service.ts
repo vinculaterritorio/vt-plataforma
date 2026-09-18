@@ -41,6 +41,7 @@ import {
   TOPE_DE_LA_BUSQUEDA,
   enlaceDe,
   NOMBRE_DEL_TIPO,
+  recortarResultados,
 } from "../../busqueda/consulta";
 
 export interface Resultado {
@@ -81,22 +82,25 @@ const SENTENCIA = RAMAS.map(
        FROM (${sql}) AS t, to_tsquery('spanish', $1) AS consulta
       WHERE busqueda @@ consulta
       ORDER BY rango DESC, titulo
-      LIMIT ${POR_TIPO})`,
+      LIMIT ${POR_TIPO + 1})`,
 ).join("\n   UNION ALL\n");
 
 export const buscar = async (
   tx: Tx,
   ctx: RequestContext,
   texto: string,
-): Promise<{ items: Resultado[]; consulta: string | null }> => {
+): Promise<{ items: Resultado[]; consulta: string | null; hayMas: boolean }> => {
   const consulta = aConsulta(texto);
   // Sin nada que buscar no se toca la base. Cero es la respuesta correcta a «no
   // has escrito nada», no un error: la caja se monta vacía en cada pantalla.
-  if (consulta === null) return { items: [], consulta: null };
+  if (consulta === null) return { items: [], consulta: null, hayMas: false };
 
   const filas = await withTenantContext(tx, ctx, async (t) => {
+    // Sin `LIMIT` global aquí: cada rama trae POR_TIPO+1 (a lo sumo 9×11 filas,
+    // nada), y el recorte —con su aviso de que sobró— lo hace `recortarResultados`
+    // en memoria, que es donde se puede DECIR «hay más» sin una segunda consulta.
     const r = await t.query(
-      `${SENTENCIA}\n ORDER BY rango DESC, titulo\n LIMIT ${TOPE_DE_LA_BUSQUEDA}`,
+      `${SENTENCIA}\n ORDER BY rango DESC, titulo`,
       [consulta],
     );
     return (Array.isArray(r) ? r : (r as { rows: unknown[] }).rows) as {
@@ -108,16 +112,19 @@ export const buscar = async (
     }[];
   });
 
-  return {
-    consulta,
-    items: filas.map((f) => ({
-      tipo: f.tipo,
-      etiqueta: NOMBRE_DEL_TIPO[f.tipo] ?? f.tipo,
-      id: f.id,
-      titulo: f.titulo,
-      contexto: f.contexto,
-      enlace: enlaceDe(f.tipo, f.id),
-      rango: Number(f.rango),
-    })),
-  };
+  const resultados: Resultado[] = filas.map((f) => ({
+    tipo: f.tipo,
+    etiqueta: NOMBRE_DEL_TIPO[f.tipo] ?? f.tipo,
+    id: f.id,
+    titulo: f.titulo,
+    contexto: f.contexto,
+    enlace: enlaceDe(f.tipo, f.id),
+    rango: Number(f.rango),
+  }));
+
+  // Los dos topes, y ninguno mudo: POR_TIPO para que un tipo no tape a los demás,
+  // TOPE_DE_LA_BUSQUEDA para la respuesta entera. `hayMas` deja que la pantalla
+  // diga «afina la búsqueda» en vez de enseñar una parte como si fuera el todo.
+  const { items, hayMas } = recortarResultados(resultados, POR_TIPO, TOPE_DE_LA_BUSQUEDA);
+  return { consulta, items, hayMas };
 };
