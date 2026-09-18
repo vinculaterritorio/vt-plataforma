@@ -51,8 +51,19 @@ export function RedContexto() {
     return <div className={styles.cargando}>Cargando la red de vínculos…</div>;
   }
 
+  // A escala nacional el backend recorta la red y lo declara (`truncado`). La
+  // pantalla lo dice en vez de enseñar «una parte» como si fuera el todo.
+  const recortada = red.truncado === true;
+
   return (
-    <div className={styles.contenedor}>
+    <>
+      {recortada && (
+        <p role="status" className={styles.avisoTope}>
+          Se muestran {red.edges.length} de {red.totalVinculos} vínculos. Afina el
+          contexto para ver el resto.
+        </p>
+      )}
+      <div className={styles.contenedor}>
       <section className={styles.panel} aria-labelledby="red-grafo-titulo">
         <h2 id="red-grafo-titulo" className={styles.subtitulo}>
           Vínculos
@@ -74,6 +85,7 @@ export function RedContexto() {
           onRegionHover={setRegionActiva}
         />
       </section>
-    </div>
+      </div>
+    </>
   );
 }

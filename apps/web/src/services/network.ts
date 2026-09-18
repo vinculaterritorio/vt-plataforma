@@ -24,6 +24,11 @@ export interface Red {
   nodes: NodoRed[];
   edges: AristaRed[];
   byRegion: { region: string | null; total: number }[];
+  /** Total real de vínculos bajo RLS, antes del tope de /network. Opcional por
+   *  compatibilidad; ausente se trata como «no recortada». */
+  totalVinculos?: number;
+  /** true si `edges` viene recortado al tope y no son todos. */
+  truncado?: boolean;
 }
 
 export function getNetwork(): Promise<Red> {

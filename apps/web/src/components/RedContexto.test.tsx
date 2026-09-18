@@ -60,6 +60,39 @@ describe("RedContexto", () => {
     expect(screen.getAllByRole("img").length).toBe(1);
   });
 
+  it("si la red viene recortada por el tope, lo DICE: cuántos de cuántos", async () => {
+    // El backend recorta a escala nacional (VT_RED_MAX_VINCULOS) y declara el
+    // total y `truncado`. La pantalla no puede tragarse eso: enseñar 1 de 250 sin
+    // decirlo es el «corte mudo» que el producto evita.
+    red.mockResolvedValue({
+      nodes: [
+        { id: "a", nombre: "U Adventista", kind: "universidad", region: "Ñuble" },
+        { id: "b", nombre: "Agrícola", kind: "empresa", region: "Ñuble" },
+      ],
+      edges: [{ desde: "a", hasta: "b", tipo: "convenio" }],
+      byRegion: [{ region: "Ñuble", total: 2 }],
+      totalVinculos: 250,
+      truncado: true,
+    });
+    render(<RedContexto />);
+    const aviso = await screen.findByText(/se muestran/i);
+    expect(aviso.textContent ?? "").toMatch(/250/); // el total real
+    expect(aviso.textContent ?? "").toMatch(/\b1\b/); // los mostrados (edges = 1)
+  });
+
+  it("si NO viene recortada, no inventa un aviso de tope", async () => {
+    red.mockResolvedValue({
+      nodes: [{ id: "a", nombre: "U", kind: "universidad", region: "Ñuble" }],
+      edges: [],
+      byRegion: [],
+      totalVinculos: 0,
+      truncado: false,
+    });
+    render(<RedContexto />);
+    await waitFor(() => expect(screen.queryByText(/cargando/i)).toBeNull());
+    expect(screen.queryByText(/se muestran/i)).toBeNull();
+  });
+
   it("cruza grafo↔coropleta: el cursor sobre un nodo resalta su región en el mapa", async () => {
     // Esto ejerce el CABLEADO real (setRegionActiva), donde un vi.fn() no llega:
     // fue aquí donde vivió el «setState en render» que sólo se vio en el navegador.

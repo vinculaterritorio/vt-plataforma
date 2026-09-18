@@ -27,3 +27,15 @@
   background: var(--vt-sem-fb-danger-surface);
   border-radius: 6px;
 }
+
+/* Aviso de recorte del tope de /network: la red viene truncada y se dice, en vez
+   de enseñar una parte como si fuera el todo. */
+.avisoTope {
+  margin: 0 0 var(--vt-space-md);
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+  background: var(--vt-sem-bg-sunken);
+  border-left: 3px solid var(--vt-sem-int-rest);
+  border-radius: var(--vt-radius-sm);
+}
