@@ -1,14 +1,29 @@
+/*
+ * El escenario. Desde el 18-09-2026 vive DENTRO de la tarjeta del panel, así que
+ * no lleva borde propio —dos bordes concéntricos se leen como un error— y gana
+ * la retícula tenue de «Chile Vinculado»: da escala al vacío cuando hay pocos
+ * nodos, que era justo el problema que el rediseño venía a resolver.
+ */
 .figura {
   margin: 0;
   padding: var(--vt-space-md);
-  border: 1px solid var(--vt-sem-border-subtle);
-  border-radius: 14px;
-  /* Escenario con una luz de acento muy tenue donde va el centro. */
-  background: radial-gradient(
-    56% 50% at 50% 45%,
-    color-mix(in srgb, var(--vt-sem-int-rest) 6%, var(--vt-sem-bg-sunken)),
-    var(--vt-sem-bg-sunken)
-  );
+  border-radius: var(--vt-radius-md);
+  background:
+    radial-gradient(
+      56% 50% at 50% 45%,
+      color-mix(in srgb, var(--vt-sem-int-rest) 7%, var(--vt-sem-bg-sunken)),
+      var(--vt-sem-bg-sunken)
+    ),
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--vt-sem-border-subtle) 55%, transparent) 0 1px,
+      transparent 1px 28px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--vt-sem-border-subtle) 55%, transparent) 0 1px,
+      transparent 1px 28px
+    );
 }
 .lienzo {
   width: 100%;
@@ -93,9 +108,9 @@
   stroke-width: 3.5;
 }
 .aristaProyecto {
-  stroke: var(--vt-sem-border-strong);
+  stroke: var(--vt-sem-fb-warning-solid);
   stroke-width: 2.5;
-  stroke-dasharray: 1 7;
+  stroke-dasharray: 6 5;
 }
 /* Mismo gesto que la coropleta: al enfocar, lo que no incide se atenúa. */
 .arista[data-dim='true'] {
@@ -260,7 +275,7 @@
 .trazoProyecto {
   width: 18px;
   height: 0;
-  border-top: 3px dotted var(--vt-sem-border-strong);
+  border-top: 3px dashed var(--vt-sem-fb-warning-solid);
   display: inline-block;
 }
 /* Resumen: qué hay en la red, en una línea propia. */
@@ -295,4 +310,23 @@
   .nodo[data-focus='true'] .cuerpo {
     transform: none;
   }
+}
+
+
+/*
+ * El halo de la referencia: cada nodo deja un resplandor de su propio color.
+ * Es reposo, no foco —el foco sigue siendo la escala y el aro—, y por eso la
+ * opacidad es baja: a 18% da cuerpo sin convertir el grafo en una feria.
+ */
+.cuerpo[data-kind='universidad'] {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vt-sem-fb-info-solid) 38%, transparent));
+}
+.cuerpo[data-kind='empresa'] {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vt-sem-fb-success-solid) 38%, transparent));
+}
+.cuerpo[data-kind='estado'] {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vt-sem-fb-warning-solid) 38%, transparent));
+}
+.cuerpo[data-kind='operador'] {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vt-sem-text-secondary) 30%, transparent));
 }

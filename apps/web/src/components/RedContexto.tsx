@@ -8,14 +8,63 @@
  * El grafo desaparece cuando no hay vínculos —no hay nada que dibujar—, pero la
  * coropleta se queda: el país en cero también es información, y esconderla sería
  * el mismo defecto de «ausencia leída como dato» que el resto del producto evita.
+ *
+ * ──────────────────────────── LA COMPOSICIÓN, Y POR QUÉ SE PARECE A LA DEMO
+ *
+ * El 18-09-2026 el dueño pidió que esta pantalla se lea como «Chile Vinculado»,
+ * la demo libre: las cifras arriba, EL TERRITORIO a la izquierda y LA RED a la
+ * derecha en dos tarjetas, y abajo cuatro cifras que resumen lo que se mira. Se
+ * replica la composición, la densidad y el orden de lectura; lo que NO se
+ * replica es su paleta escrita a mano: aquí todo el color sale de tokens, y por
+ * eso esta pantalla funciona igual en claro y en oscuro —cosa que la demo, con
+ * su tema propio, no hacía—.
+ *
+ * Las cifras se CALCULAN de la misma `Red` que se pinta, nunca llegan aparte:
+ * una cifra que no cuadra con el dibujo que tiene al lado es peor que no
+ * ponerla, porque las dos se leen como la misma verdad.
  */
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getNetwork, type Red } from '@/services/network';
 import { GrafoVinculos } from './GrafoVinculos';
 import { CoropletaRegiones } from './CoropletaRegiones';
+import { canonRegion } from '@/lib/regionesChile';
 import styles from './RedContexto.module.css';
+
+/** Una cifra de cabecera: número grande y etiqueta corta. */
+function Cifra({ valor, etiqueta }: { valor: string; etiqueta: string }) {
+  return (
+    <li className={styles.cifra}>
+      <span className={styles.cifraValor}>{valor}</span>
+      <span className={styles.cifraEtq}>{etiqueta}</span>
+    </li>
+  );
+}
+
+/** Una tarjeta del pie: etiqueta, dato y una línea que lo explica. */
+function Lectura({
+  etiqueta,
+  dato,
+  sufijo,
+  pie,
+}: {
+  etiqueta: string;
+  dato: string;
+  sufijo?: string;
+  pie: string;
+}) {
+  return (
+    <li className={styles.lectura}>
+      <p className={styles.lecturaEtq}>{etiqueta}</p>
+      <p className={styles.lecturaDato}>
+        <strong className={styles.lecturaFuerte}>{dato}</strong>
+        {sufijo ? <span className={styles.lecturaSufijo}>{sufijo}</span> : null}
+      </p>
+      <p className={styles.lecturaPie}>{pie}</p>
+    </li>
+  );
+}
 
 export function RedContexto() {
   const [red, setRed] = useState<Red | null>(null);
@@ -39,6 +88,53 @@ export function RedContexto() {
     };
   }, []);
 
+  /*
+   * Las cifras, derivadas de lo mismo que se dibuja.
+   *
+   * `regionesConRed` cuenta regiones que CANONIZAN y tienen al menos una
+   * organización: las que no casan ninguna de las dieciséis no son una región
+   * más, son «sin ubicar», y la coropleta ya las cuenta aparte.
+   *
+   * `densidad` es vínculos por organización, con un decimal. Con cero nodos no
+   * se divide: se dice que no hay red, que es distinto de «densidad 0».
+   */
+  const cifras = useMemo(() => {
+    if (!red) return null;
+    const nConv = red.edges.filter((e) => e.tipo === 'convenio').length;
+    const nProy = red.edges.length - nConv;
+
+    const regionesConRed = new Set(
+      red.byRegion
+        .filter((r) => r.total > 0)
+        .map((r) => canonRegion(r.region))
+        .filter((r): r is NonNullable<ReturnType<typeof canonRegion>> => r != null),
+    ).size;
+
+    // La más conectada: grado por nodo, contando las dos puntas de cada arista.
+    const grado = new Map<string, number>(red.nodes.map((n) => [n.id, 0]));
+    for (const e of red.edges) {
+      grado.set(e.desde, (grado.get(e.desde) ?? 0) + 1);
+      grado.set(e.hasta, (grado.get(e.hasta) ?? 0) + 1);
+    }
+    let masConectada: { nombre: string; grado: number } | null = null;
+    for (const n of red.nodes) {
+      const g = grado.get(n.id) ?? 0;
+      if (g > 0 && (masConectada === null || g > masConectada.grado)) {
+        masConectada = { nombre: n.nombre, grado: g };
+      }
+    }
+
+    return {
+      nOrgs: red.nodes.length,
+      nVinculos: red.edges.length,
+      nConv,
+      nProy,
+      regionesConRed,
+      masConectada,
+      densidad: red.nodes.length > 0 ? red.edges.length / red.nodes.length : null,
+    };
+  }, [red]);
+
   if (error) {
     return (
       <div className={styles.error} role="alert">
@@ -47,7 +143,7 @@ export function RedContexto() {
     );
   }
 
-  if (!red) {
+  if (!red || !cifras) {
     return <div className={styles.cargando}>Cargando la red de vínculos…</div>;
   }
 
@@ -57,35 +153,82 @@ export function RedContexto() {
 
   return (
     <>
+      <ul className={styles.cifras} aria-label="Cifras de la red">
+        <Cifra valor={String(cifras.nOrgs)} etiqueta="ORGANIZACIONES" />
+        <Cifra valor={String(cifras.nVinculos)} etiqueta="VÍNCULOS" />
+        <Cifra valor={String(cifras.regionesConRed)} etiqueta="REGIONES" />
+      </ul>
+
       {recortada && (
         <p role="status" className={styles.avisoTope}>
           Se muestran {red.edges.length} de {red.totalVinculos} vínculos. Afina el
           contexto para ver el resto.
         </p>
       )}
+
       <div className={styles.contenedor}>
-      <section className={styles.panel} aria-labelledby="red-grafo-titulo">
-        <h2 id="red-grafo-titulo" className={styles.subtitulo}>
-          Vínculos
-        </h2>
-        <GrafoVinculos
-          nodes={red.nodes}
-          edges={red.edges}
-          regionExterna={regionActiva}
-          onRegionHover={setRegionActiva}
-        />
-      </section>
-      <section className={styles.panel} aria-labelledby="red-mapa-titulo">
-        <h2 id="red-mapa-titulo" className={styles.subtitulo}>
-          Por región
-        </h2>
-        <CoropletaRegiones
-          byRegion={red.byRegion}
-          regionExterna={regionActiva}
-          onRegionHover={setRegionActiva}
-        />
-      </section>
+        <section className={styles.panel} aria-labelledby="red-mapa-titulo">
+          <header className={styles.panelCab}>
+            <h2 id="red-mapa-titulo" className={styles.subtitulo}>
+              El territorio
+            </h2>
+            <p className={styles.pista}>clic en una región</p>
+          </header>
+          <CoropletaRegiones
+            byRegion={red.byRegion}
+            regionExterna={regionActiva}
+            onRegionHover={setRegionActiva}
+          />
+        </section>
+        <section className={styles.panel} aria-labelledby="red-grafo-titulo">
+          <header className={styles.panelCab}>
+            <h2 id="red-grafo-titulo" className={styles.subtitulo}>
+              La red
+            </h2>
+            <p className={styles.pista}>pasa el cursor · arrastra los nodos</p>
+          </header>
+          <GrafoVinculos
+            nodes={red.nodes}
+            edges={red.edges}
+            regionExterna={regionActiva}
+            onRegionHover={setRegionActiva}
+          />
+        </section>
       </div>
+
+      <ul className={styles.lecturas} aria-label="Lectura de la red">
+        <Lectura
+          etiqueta="REGIONES CON RED"
+          dato={String(cifras.regionesConRed)}
+          sufijo="/ 16"
+          pie="de Arica a Magallanes"
+        />
+        <Lectura
+          etiqueta="CONVENIOS Y PROYECTOS"
+          dato={String(cifras.nConv)}
+          sufijo={`· ${cifras.nProy}`}
+          pie="acuerdos formales y trabajos activos"
+        />
+        <Lectura
+          etiqueta="ORGANIZACIÓN MÁS CONECTADA"
+          dato={cifras.masConectada?.nombre ?? '—'}
+          pie={
+            cifras.masConectada
+              ? `${cifras.masConectada.grado} ${
+                  cifras.masConectada.grado === 1 ? 'vínculo' : 'vínculos'
+                }`
+              : 'sin vínculos que contar'
+          }
+        />
+        <Lectura
+          etiqueta="DENSIDAD DE LA RED"
+          dato={cifras.densidad === null ? '—' : cifras.densidad.toFixed(1)}
+          sufijo={cifras.densidad === null ? undefined : 'vínc/org'}
+          pie={`${cifras.nVinculos} ${
+            cifras.nVinculos === 1 ? 'vínculo' : 'vínculos'
+          } entre ${cifras.nOrgs} ${cifras.nOrgs === 1 ? 'organización' : 'organizaciones'}`}
+        />
+      </ul>
     </>
   );
 }

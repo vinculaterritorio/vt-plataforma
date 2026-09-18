@@ -15,9 +15,11 @@ describe("CoropletaRegiones", () => {
     expect(screen.getByText(/Arica y Parinacota/i)).toBeDefined();
     expect(screen.getByText(/Magallanes/i)).toBeDefined();
     expect(screen.getByText("Ñuble")).toBeDefined();
-    // Cada región es una celda con data-region.
+    // Cada región es una CELDA (un path) con data-region. Se acota a `path`
+    // porque desde el 18-09 la sigla, los puntos y el conteo de cada celda
+    // también llevan `data-region`: sin acotar, esto contaría marcas.
     const svg = screen.getByRole("img");
-    expect(svg.querySelectorAll("[data-region]").length).toBe(16);
+    expect(svg.querySelectorAll("path[data-region]").length).toBe(16);
   });
 
   it("una región con más organizaciones se pinta más intensa (data-total)", () => {
@@ -169,5 +171,55 @@ describe("CoropletaRegiones", () => {
     const aviso = screen.getByRole("status");
     expect(aviso.textContent ?? "").toMatch(/sin ubicar/i);
     expect(aviso.textContent ?? "").toMatch(/2/);
+  });
+});
+
+/*
+ * ───────────────────────── LA CELDA DICE QUÉ REGIÓN ES Y CUÁNTAS HAY (18-09-2026)
+ *
+ * El dueño pidió que el mapa se lea como la demo «Chile Vinculado»: cada celda
+ * con su sigla y las organizaciones como puntos dentro. El 15-09 se había
+ * decidido lo contrario (sin siglas, el nombre vive en la lista); se revierte a
+ * propósito, porque la referencia las lleva y sin ellas la silueta sola no se
+ * puede leer sin recorrer la lista.
+ *
+ * Los puntos son un CONTEO, no un adorno, y por eso tienen tope: pasado el tope
+ * la celda pone el número en vez de una cantidad de puntos que ya no cuadra.
+ * Un dibujo que parece contar y no cuenta es la misma mentira que un listado
+ * cortado en silencio.
+ */
+describe("CoropletaRegiones · la celda se lee sola", () => {
+  const byRegion = [
+    { region: "Ñuble", total: 2 },
+    { region: "Biobío", total: 1 },
+  ];
+
+  it("cada una de las 16 celdas lleva la sigla de su región", () => {
+    render(<CoropletaRegiones byRegion={byRegion} />);
+    const svg = screen.getByRole("img");
+    const siglas = [...svg.querySelectorAll("[data-sigla]")].map((e) =>
+      e.getAttribute("data-sigla"),
+    );
+    expect(siglas.length).toBe(16);
+    expect(siglas).toContain("NB"); // Ñuble
+    expect(siglas).toContain("MA"); // Magallanes
+  });
+
+  it("cada organización de una región es un punto dentro de su celda", () => {
+    render(<CoropletaRegiones byRegion={byRegion} />);
+    const svg = screen.getByRole("img");
+    expect(svg.querySelectorAll('[data-punto][data-region="Ñuble"]').length).toBe(2);
+    expect(svg.querySelectorAll('[data-punto][data-region="Biobío"]').length).toBe(1);
+    // Una región en cero no lleva ni un punto: cero es cero, no un punto pálido.
+    expect(svg.querySelectorAll('[data-punto][data-region="Aysén"]').length).toBe(0);
+  });
+
+  it("pasado el tope de puntos pone el número, en vez de contar mal", () => {
+    render(<CoropletaRegiones byRegion={[{ region: "Biobío", total: 40 }]} />);
+    const svg = screen.getByRole("img");
+    // Ni un punto: cuarenta no caben y dibujar nueve diría «nueve».
+    expect(svg.querySelectorAll('[data-punto][data-region="Biobío"]').length).toBe(0);
+    const conteo = svg.querySelector('[data-conteo][data-region="Biobío"]');
+    expect(conteo?.textContent).toBe("40");
   });
 });

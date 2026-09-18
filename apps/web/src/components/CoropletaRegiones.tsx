@@ -113,7 +113,54 @@ function cellPath(b: Banda): string {
   return `M${pts.join(' L')} Z`;
 }
 
-/** Contorno único del país: unifica las celdas con un borde limpio y continuo. */
+/*
+ * ───────────────────────────── LOS PUNTOS DE LA CELDA, Y POR QUÉ TIENEN TOPE
+ *
+ * Cada organización de la región es un punto dentro de su celda: es lo que hace
+ * que la silueta se lea de un golpe («aquí hay tres») sin recorrer la lista, y
+ * es el gesto que la demo «Chile Vinculado» usaba.
+ *
+ * Los puntos CUENTAN, así que tienen tope: en una celda de 40 px de alto no
+ * caben cuarenta, y dibujar doce diría «doce». Pasado `MAX_PUNTOS` la celda pone
+ * el NÚMERO en vez de los puntos. Un dibujo que parece contar y no cuenta es la
+ * misma mentira que un listado cortado en silencio.
+ *
+ * El reparto es determinista —dos filas fijas, repartidas por el ancho de la
+ * celda a esa altura— para que la suite vea siempre lo mismo y para que la
+ * imagen no baile entre renders.
+ */
+const MAX_PUNTOS = 12;
+const R_PUNTO = 1.7;
+
+function puntosDe(b: Banda, n: number): { x: number; y: number }[] {
+  if (n <= 0 || n > MAX_PUNTOS) return [];
+  const alto = b.yBot - b.yTop;
+  // Filas a 0.28 y 0.76 del alto: la sigla vive en el centro y no se pisan.
+  const filas = n <= 6 ? [0.74] : [0.26, 0.76];
+  const porFila = Math.ceil(n / filas.length);
+  const pts: { x: number; y: number }[] = [];
+  let k = 0;
+  for (const fr of filas) {
+    if (k >= n) break;
+    const y = b.yTop + alto * fr;
+    const t = tOf(y);
+    const x0 = leftAt(t);
+    const x1 = rightAt(t);
+    const margen = Math.min(5, (x1 - x0) * 0.18);
+    const enEsta = Math.min(porFila, n - k);
+    for (let i = 0; i < enEsta; i++, k++) {
+      pts.push({ x: x0 + margen + ((x1 - x0 - 2 * margen) * (i + 1)) / (enEsta + 1), y });
+    }
+  }
+  return pts;
+}
+
+/** Contorno único del país: unifica las celdas con un borde limpio y continuo. *//** Dónde va el número cuando hay demasiadas para puntos: justo bajo la sigla. */
+function alturaConteo(b: Banda): number {
+  return Math.min(11, (b.yBot - b.yTop) * 0.33) + 2;
+}
+
+
 const OUTLINE: string = (() => {
   const K = 130;
   const izq: string[] = [];
@@ -221,6 +268,58 @@ export function CoropletaRegiones({
                 onMouseEnter={() => entra(b.region)}
                 onMouseLeave={() => sale(b.region)}
               />
+            );
+          })}
+          {/*
+           * La sigla y los puntos van DESPUÉS de las celdas y ANTES del contorno:
+           * encima del relleno, debajo del borde del país. `pointer-events:none`
+           * en el CSS para que el clic siga siendo de la celda y no de su letra.
+           */}
+          {GEO.map((b) => {
+            const total = totales.get(b.region) ?? 0;
+            const pts = puntosDe(b, total);
+            const atenuada = resaltadaEfectiva != null && resaltadaEfectiva !== b.region;
+            return (
+              <g
+                key={`m${b.region}`}
+                aria-hidden="true"
+                data-dim={atenuada ? 'true' : undefined}
+                className={styles.marcas}
+              >
+                <text
+                  data-sigla={META[b.region].ab}
+                  data-region={b.region}
+                  x={cxAt(b.ct)}
+                  y={b.yMid + 2.2}
+                  textAnchor="middle"
+                  className={styles.sigla}
+                >
+                  {META[b.region].ab}
+                </text>
+                {pts.map((p, i) => (
+                  <circle
+                    key={`p${i}`}
+                    data-punto=""
+                    data-region={b.region}
+                    cx={p.x}
+                    cy={p.y}
+                    r={R_PUNTO}
+                    className={styles.punto}
+                  />
+                ))}
+                {total > MAX_PUNTOS && (
+                  <text
+                    data-conteo=""
+                    data-region={b.region}
+                    x={cxAt(b.ct)}
+                    y={b.yMid + alturaConteo(b)}
+                    textAnchor="middle"
+                    className={styles.conteo}
+                  >
+                    {total}
+                  </text>
+                )}
+              </g>
             );
           })}
           {/* Borde único del país por encima de las celdas: da una forma limpia. */}

@@ -1,8 +1,53 @@
+/*
+ * La pantalla de la red, compuesta como «Chile Vinculado» (18-09-2026).
+ *
+ * Tres bandas: cifras arriba, los dos paneles en tarjetas, y la lectura abajo.
+ * Todo por tokens —cero literales de color— para que el tema oscuro alcance a
+ * esta pantalla igual que al resto; la demo que inspira esto tenía su propia
+ * paleta fija y por eso no servía tal cual dentro del producto.
+ */
+
+/* ── Cifras de cabecera ───────────────────────────────────────────────────── */
+.cifras {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--vt-space-sm);
+  list-style: none;
+  margin: 0 0 var(--vt-space-lg);
+  padding: 0;
+}
+.cifra {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 108px;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+}
+.cifraValor {
+  font-size: var(--vt-type-h1);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--vt-sem-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.cifraEtq {
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-micro);
+  letter-spacing: 0.08em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+/* ── Los dos paneles ──────────────────────────────────────────────────────── */
 .contenedor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--vt-space-xl);
-  align-items: start;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: var(--vt-space-lg);
+  align-items: stretch;
 }
 @media (max-width: 900px) {
   .contenedor {
@@ -11,12 +56,83 @@
 }
 .panel {
   min-width: 0;
+  padding: var(--vt-space-md) var(--vt-space-lg) var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-lg);
+}
+.panelCab {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--vt-space-md);
+  margin-bottom: var(--vt-space-md);
+  padding-bottom: var(--vt-space-sm);
+  border-bottom: 1px solid var(--vt-sem-border-subtle);
 }
 .subtitulo {
   font-size: var(--vt-type-h2);
-  margin: 0 0 var(--vt-space-md);
+  margin: 0;
   color: var(--vt-sem-text-primary);
 }
+/* La pista dice qué se puede hacer aquí. En mono, como en la demo: se lee como
+   instrucción de la interfaz y no compite con el título. */
+.pista {
+  margin: 0;
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-micro);
+  color: var(--vt-sem-text-tertiary);
+}
+
+/* ── Lectura de la red (el pie) ───────────────────────────────────────────── */
+.lecturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--vt-space-md);
+  list-style: none;
+  margin: var(--vt-space-lg) 0 0;
+  padding: 0;
+}
+.lectura {
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+}
+.lecturaEtq {
+  margin: 0 0 var(--vt-space-xs);
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-micro);
+  letter-spacing: 0.08em;
+  color: var(--vt-sem-text-tertiary);
+}
+.lecturaDato {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vt-space-xs);
+  margin: 0 0 2px;
+  min-width: 0;
+}
+.lecturaFuerte {
+  font-size: var(--vt-type-h2);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--vt-sem-text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.lecturaSufijo {
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+.lecturaPie {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+/* ── Estados ──────────────────────────────────────────────────────────────── */
 .cargando {
   padding: var(--vt-space-xl);
   color: var(--vt-sem-text-secondary);

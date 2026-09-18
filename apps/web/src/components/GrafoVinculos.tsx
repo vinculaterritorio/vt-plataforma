@@ -205,6 +205,9 @@ function EsferaGrad({ id, base }: { id: string; base: string }) {
   );
 }
 
+/** Aire entre el nodo más extremo y el borde del marco: cabe su etiqueta. */
+const MARGEN_MARCO = 50;
+
 export function GrafoVinculos({
   nodes,
   edges,
@@ -360,9 +363,26 @@ export function GrafoVinculos({
   const sim = simRef.current;
   const P = (id: string): { x: number; y: number } =>
     vista === 'tipo' ? (tipo.pos.get(id) ?? { x: C, y: C }) : (sim.get(id) ?? { x: C, y: C });
-  // La vista por tipo se recorta al contenido (menos vacío); la de fuerza deja sitio
-  // para que los nodos deambulen.
-  const viewBox = vista === 'tipo' ? '8 132 544 316' : '0 0 560 560';
+  /*
+   * El marco de la vista «por tipo» SE CALCULA del contenido; la de fuerza deja
+   * sitio fijo para que los nodos deambulen.
+   *
+   * Estaba escrito a mano (`8 132 544 316`) y con once nodos los de los extremos
+   * quedaban cortados por el borde de la tarjeta: las columnas crecen con el
+   * número de contrapartes y el marco no crecía con ellas. Se vio en el
+   * NAVEGADOR, no en la suite —con tres o cuatro nodos el recorte no llega—, y
+   * ahora hay una prueba que lo fija para 4, 11 y 20.
+   *
+   * El margen superior deja sitio al título de la columna (`headY`) y el
+   * inferior a la etiqueta del último nodo.
+   */
+  const ys = [...tipo.pos.values()].map((p) => p.y);
+  const yArriba = Math.min(...ys, tipo.headY) - MARGEN_MARCO;
+  const yAbajo = Math.max(...ys) + MARGEN_MARCO;
+  const viewBox =
+    vista === 'tipo'
+      ? `8 ${yArriba.toFixed(0)} 544 ${(yAbajo - yArriba).toFixed(0)}`
+      : '0 0 560 560';
 
   const resumen = `Red de ${nodes.length} ${
     nodes.length === 1 ? 'organización' : 'organizaciones'

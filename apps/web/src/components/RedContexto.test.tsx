@@ -1,10 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { RedContexto } from "./RedContexto";
 import { getNetwork } from "@/services/network";
 
 vi.mock("@/services/network", () => ({ getNetwork: vi.fn() }));
 const red = vi.mocked(getNetwork);
+
+/*
+ * Los dos lienzos se buscan por su NOMBRE accesible, nunca por su posición en
+ * `getAllByRole("img")`. El 18-09-2026 los paneles cambiaron de orden —el
+ * territorio pasó a la izquierda— y dos pruebas se pusieron rojas sin que nada
+ * de lo que probaban hubiera cambiado. Una prueba atada al orden mide el orden.
+ */
+const elGrafo = () => screen.getByRole("img", { name: /^Red de / });
+const laCoropleta = () => screen.getByRole("img", { name: /por región de Chile/i });
 
 beforeEach(() => red.mockReset());
 
@@ -22,8 +31,13 @@ describe("RedContexto", () => {
 
     // El grafo (role=img con resumen) y la coropleta (16 regiones) aparecen.
     await waitFor(() => expect(screen.getAllByRole("img").length).toBe(2));
-    expect(screen.getByText("Universidad Adventista")).toBeDefined();
-    expect(screen.getByText(/Magallanes/i)).toBeDefined(); // la coropleta pinta las 16
+    // Dentro del GRAFO: el nombre también sale en la cifra «más conectada» del
+    // pie, así que sin acotar el ámbito la búsqueda es ambigua.
+    expect(within(elGrafo()).getByText("Universidad Adventista")).toBeDefined();
+    // Dentro de la COROPLETA: «Magallanes» también aparece en el pie («de Arica
+    // a Magallanes»), así que el ámbito es parte de lo que se afirma.
+    expect(within(laCoropleta().closest("figure")!).getAllByText(/Magallanes/i).length)
+      .toBeGreaterThan(0); // la coropleta pinta las 16
   });
 
   it("mientras carga, lo dice; no pinta un lienzo a medias", async () => {
@@ -109,7 +123,8 @@ describe("RedContexto", () => {
     });
     render(<RedContexto />);
     await waitFor(() => expect(screen.getAllByRole("img").length).toBe(2));
-    const [grafo, coropleta] = screen.getAllByRole("img");
+    const grafo = elGrafo();
+    const coropleta = laCoropleta();
 
     // Cursor sobre el nodo 'b' (Biobío) → la celda Biobío del mapa se resalta.
     fireEvent.mouseEnter(grafo!.querySelector('[data-id="b"]')!);
@@ -125,5 +140,68 @@ describe("RedContexto", () => {
     expect(
       coropleta!.querySelector('path[data-region="Biobío"]')?.getAttribute("data-hover"),
     ).toBeNull();
+  });
+});
+
+/*
+ * ─────────────────────────────── LA PANTALLA COMO «CHILE VINCULADO» (18-09-2026)
+ *
+ * El dueño pidió que `/red` se lea como la demo: cifras arriba, el territorio y
+ * la red en dos tarjetas, y las cifras derivadas abajo. Lo que se prueba aquí no
+ * es el aspecto —eso se mira en el navegador— sino que **cada número que la
+ * pantalla enseña salga del dato y no de un adorno**: una cifra decorativa que
+ * no cuadra con la red es peor que no ponerla.
+ */
+describe("RedContexto · las cifras de la pantalla salen del dato", () => {
+  const redDeTres = {
+    nodes: [
+      { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
+      { id: "b", nombre: "Agrícola Las Vegas", kind: "empresa", region: "Ñuble" },
+      { id: "c", nombre: "Consultora Andes", kind: "empresa", region: "Biobío" },
+    ],
+    edges: [
+      { desde: "a", hasta: "b", tipo: "convenio" as const },
+      { desde: "a", hasta: "c", tipo: "proyecto" as const },
+    ],
+    byRegion: [
+      { region: "Ñuble", total: 2 },
+      { region: "Biobío", total: 1 },
+    ],
+  };
+
+  it("la cabecera cuenta organizaciones, vínculos y regiones con red", async () => {
+    red.mockResolvedValue(redDeTres);
+    render(<RedContexto />);
+
+    const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
+    const texto = cifras.textContent ?? "";
+    expect(texto).toMatch(/3\s*ORGANIZACIONES/i);
+    expect(texto).toMatch(/2\s*VÍNCULOS/i);
+    // Dos regiones tienen red; las otras catorce están en cero y no cuentan.
+    expect(texto).toMatch(/2\s*REGIONES/i);
+  });
+
+  it("el pie reparte los vínculos por tipo y nombra al más conectado", async () => {
+    red.mockResolvedValue(redDeTres);
+    render(<RedContexto />);
+
+    const pie = await screen.findByRole("list", { name: /lectura de la red/i });
+    const texto = pie.textContent ?? "";
+    // Un convenio y un proyecto, cada uno por su lado: el reparto es el dato.
+    expect(texto).toMatch(/1.+1/);
+    expect(texto).toMatch(/CONVENIOS Y PROYECTOS/i);
+    // El más conectado es «a», con dos aristas.
+    expect(texto).toMatch(/Universidad Adventista/);
+    expect(texto).toMatch(/2 vínculos/);
+    // Densidad: 2 aristas entre 3 nodos.
+    expect(texto).toMatch(/0\.7/);
+  });
+
+  it("sin vínculos no inventa un «más conectado»", async () => {
+    red.mockResolvedValue({ nodes: [], edges: [], byRegion: [] });
+    render(<RedContexto />);
+
+    const pie = await screen.findByRole("list", { name: /lectura de la red/i });
+    expect(pie.textContent ?? "").toMatch(/sin vínculos|—/i);
   });
 });

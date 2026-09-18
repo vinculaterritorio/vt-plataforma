@@ -11,7 +11,7 @@
 }
 
 .silueta {
-  width: 96px;
+  width: 118px;
   flex: 0 0 auto;
   height: auto;
   display: block;
@@ -155,4 +155,36 @@
 .sinUbicar:focus-visible {
   outline: 2px solid var(--vt-sem-int-rest);
   outline-offset: 1px;
+}
+
+/*
+ * Sigla, puntos y conteo dentro de la celda (18-09-2026).
+ *
+ * Van encima del relleno y NO reciben el puntero: el clic y el hover son de la
+ * celda, y una letra que se comiera el evento rompería el cruce con el grafo.
+ */
+.marcas {
+  pointer-events: none;
+  transition: opacity var(--vt-motion-base) var(--vt-ease-standard);
+}
+.marcas[data-dim='true'] {
+  opacity: 0.25;
+}
+.sigla {
+  font-family: var(--vt-font-mono);
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  fill: var(--vt-sem-text-secondary);
+}
+.punto {
+  fill: var(--vt-sem-int-rest);
+  stroke: var(--vt-sem-bg-surface);
+  stroke-width: 0.5;
+}
+.conteo {
+  font-family: var(--vt-font-mono);
+  font-size: 7px;
+  font-weight: 700;
+  fill: var(--vt-sem-text-primary);
 }

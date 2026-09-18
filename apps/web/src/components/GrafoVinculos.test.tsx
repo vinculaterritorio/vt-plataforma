@@ -172,3 +172,55 @@ describe("GrafoVinculos", () => {
     expect(onRegion).toHaveBeenCalledWith(SIN_REGION);
   });
 });
+
+/*
+ * ─────────────────────── EL MARCO TIENE QUE CONTENER LO QUE DIBUJA (18-09-2026)
+ *
+ * Visto EN EL NAVEGADOR con once nodos: la vista «por tipo» reparte las
+ * contrapartes en dos columnas y el `viewBox` estaba escrito a mano
+ * (`8 132 544 316`), así que a partir de cierto número de nodos los de arriba y
+ * los de abajo quedaban CORTADOS por el borde de la tarjeta. La suite no podía
+ * verlo: con tres o cuatro nodos el recorte no llega, y ningún test miraba la
+ * relación entre las posiciones y el marco.
+ *
+ * Esto lo fija: sea cual sea el número de nodos, todos caen dentro del `viewBox`.
+ */
+describe("GrafoVinculos · el marco contiene el dibujo", () => {
+  const conNodos = (n: number) => {
+    const nodes = Array.from({ length: n }, (_, i) => ({
+      id: `n${i}`,
+      nombre: `Organización ${i}`,
+      kind: i % 2 === 0 ? "universidad" : "empresa",
+      region: "Ñuble",
+    }));
+    // Todas cuelgan de la primera: es el caso que abre las columnas al máximo.
+    const edges = nodes.slice(1).map((n, i) => ({
+      desde: "n0",
+      hasta: n.id,
+      tipo: (i % 2 === 0 ? "convenio" : "proyecto") as "convenio" | "proyecto",
+    }));
+    return { nodes, edges };
+  };
+
+  it.each([4, 11, 20])("con %i nodos ninguno queda fuera del marco", (n) => {
+    const { nodes, edges } = conNodos(n);
+    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    const svg = screen.getByRole("img");
+    const [vx, vy, vw, vh] = (svg.getAttribute("viewBox") ?? "")
+      .split(/\s+/)
+      .map(Number) as [number, number, number, number];
+
+    const cuerpos = [...svg.querySelectorAll("circle[data-kind]")];
+    expect(cuerpos.length).toBe(n);
+    for (const c of cuerpos) {
+      const cx = Number(c.getAttribute("cx"));
+      const cy = Number(c.getAttribute("cy"));
+      const r = Number(c.getAttribute("r"));
+      expect(cx - r, `${c.getAttribute("data-kind")} se sale por la izquierda`)
+        .toBeGreaterThanOrEqual(vx);
+      expect(cx + r, "se sale por la derecha").toBeLessThanOrEqual(vx + vw);
+      expect(cy - r, "se sale por ARRIBA").toBeGreaterThanOrEqual(vy);
+      expect(cy + r, "se sale por ABAJO").toBeLessThanOrEqual(vy + vh);
+    }
+  });
+});
