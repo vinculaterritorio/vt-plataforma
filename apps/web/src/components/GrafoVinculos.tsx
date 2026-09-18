@@ -24,12 +24,6 @@ const C = 280; // el ancla va SIEMPRE aquí (una prueba lo fija).
 const MIN = 88;
 const MAX = 472; // caja donde se mueven los nodos, con aire para las etiquetas.
 
-const KIND_GRAD: Record<string, string> = {
-  universidad: 'url(#esfera-info)',
-  empresa: 'url(#esfera-success)',
-  estado: 'url(#esfera-warning)',
-  operador: 'url(#esfera-operador)',
-};
 /** El color sólido y saturado de cada kind: el cuerpo del disco. */
 const KIND_BASE: Record<string, string> = {
   universidad: 'var(--vt-sem-fb-info-solid)',
@@ -38,12 +32,6 @@ const KIND_BASE: Record<string, string> = {
   operador: 'var(--vt-sem-text-secondary)',
 };
 /** Iniciales sobre relleno sólido: el token que voltea con el tema (blanco en claro). */
-const KIND_TEXT: Record<string, string> = {
-  universidad: 'var(--vt-sem-text-on-fill)',
-  empresa: 'var(--vt-sem-text-on-fill)',
-  estado: 'var(--vt-sem-text-on-fill)',
-  operador: 'var(--vt-sem-text-on-fill)',
-};
 const KIND_LABEL: Record<string, string> = {
   universidad: 'Universidad',
   empresa: 'Empresa',
@@ -76,16 +64,6 @@ function centroDe(nodes: NodoRed[], edges: AristaRed[]): string {
     }
   }
   return mejor;
-}
-
-function iniciales(nombre: string): string {
-  return nombre
-    .replace(/^(U\.|Universidad)\s*/i, '')
-    .split(/\s+/)
-    .filter((p) => /[A-Za-zÁÉÍÓÚÑ]/.test(p))
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join('');
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -195,18 +173,6 @@ function paso(
 }
 
 /** Perla sólida y con brillo: reflejo claro arriba-izquierda que baja al color pleno. */
-function EsferaGrad({ id, base }: { id: string; base: string }) {
-  return (
-    <radialGradient id={id} cx="50%" cy="50%" r="64%" fx="33%" fy="25%">
-      <stop offset="0%" style={{ stopColor: `color-mix(in srgb, var(--vt-sem-bg-surface) 52%, ${base})` }} />
-      <stop offset="46%" style={{ stopColor: `color-mix(in srgb, var(--vt-sem-bg-surface) 12%, ${base})` }} />
-      <stop offset="100%" style={{ stopColor: base }} />
-    </radialGradient>
-  );
-}
-
-/** Aire entre el nodo más extremo y el borde del marco: cabe su etiqueta. */
-const MARGEN_MARCO = 50;
 
 export function GrafoVinculos({
   nodes,
@@ -225,7 +191,6 @@ export function GrafoVinculos({
 }) {
   const [resaltado, setResaltado] = useState<string | null>(null);
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
-  const [vista, setVista] = useState<'tipo' | 'fuerza'>('tipo');
   const [, setTick] = useState(0);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -247,11 +212,14 @@ export function GrafoVinculos({
       incid.set(e.hasta, (incid.get(e.hasta) ?? 0) + 1);
     }
     const centro = centroDe(nodes, edges);
+    /*
+     * El radio CUENTA los vínculos: un punto pequeño para quien tiene uno, un
+     * disco grande para el concentrador. Son las proporciones de la referencia
+     * —dieciséis veces más área entre la hoja y el hub—, y es lo que hace que la
+     * red se lea sin una sola etiqueta.
+     */
     const radioDe = new Map<string, number>(
-      nodes.map((n) => [
-        n.id,
-        n.id === centro ? 32 : 22 + Math.min((incid.get(n.id) ?? 1) - 1, 3) * 2,
-      ]),
+      nodes.map((n) => [n.id, 4.5 + Math.min(incid.get(n.id) ?? 0, 10) * 1.15]),
     );
     return {
       adj,
@@ -264,32 +232,6 @@ export function GrafoVinculos({
     };
   }, [nodes, edges]);
 
-  // Vista POR TIPO: la dueña al centro, sus convenios en la columna izquierda y sus
-  // proyectos en la derecha. Determinista (sin física), útil para leer «con quién
-  // tengo qué». Una contraparte con convenio Y proyecto va a la izquierda (convenio
-  // manda) y conserva sus dos aristas.
-  const tipo = useMemo(() => {
-    const pos = new Map<string, { x: number; y: number }>();
-    pos.set(centro, { x: C, y: C });
-    const conConvenio = new Set<string>();
-    for (const e of edges) {
-      if (e.tipo === 'convenio') conConvenio.add(e.desde === centro ? e.hasta : e.desde);
-    }
-    const partes = nodes.filter((n) => n.id !== centro);
-    const izq = partes.filter((n) => conConvenio.has(n.id));
-    const der = partes.filter((n) => !conConvenio.has(n.id));
-    const gap = 96;
-    const columna = (lista: NodoRed[], x: number) => {
-      const alto = (lista.length - 1) * gap;
-      lista.forEach((n, i) => pos.set(n.id, { x, y: C - alto / 2 + i * gap }));
-    };
-    columna(izq, C - 172);
-    columna(der, C + 172);
-    const maxCol = Math.max(izq.length, der.length, 1);
-    const headY = C - ((maxCol - 1) * gap) / 2 - 56;
-    return { pos, nIzq: izq.length, nDer: der.length, headY };
-  }, [nodes, edges, centro]);
-
   // (Re)sembrar durante el render cuando cambian los datos: así hay posiciones ya
   // en el PRIMER render (y en la suite, antes de cualquier rAF).
   const clave = `${nodes.map((n) => n.id).join(',')}|${edges.length}`;
@@ -299,9 +241,8 @@ export function GrafoVinculos({
     alphaRef.current = 1;
   }
 
-  // Bucle de animación en el navegador (sólo en vista 'fuerza'; no en jsdom / sin datos).
+  // Bucle de animación en el navegador (no corre en jsdom ni sin datos).
   useEffect(() => {
-    if (vista !== 'fuerza') return;
     if (nodes.length === 0) return;
     if (typeof requestAnimationFrame === 'undefined') return;
     const reduce =
@@ -334,8 +275,8 @@ export function GrafoVinculos({
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       rafRef.current = 0;
     };
-    // Depende de `clave` (los datos) y de la vista: reinicia el bucle al cambiar.
-  }, [clave, vista]);
+    // Depende de `clave` (los datos): reinicia el bucle cuando cambian.
+  }, [clave]);
 
   const recalienta = () => {
     alphaRef.current = Math.max(alphaRef.current, 0.5);
@@ -361,28 +302,14 @@ export function GrafoVinculos({
   }
 
   const sim = simRef.current;
-  const P = (id: string): { x: number; y: number } =>
-    vista === 'tipo' ? (tipo.pos.get(id) ?? { x: C, y: C }) : (sim.get(id) ?? { x: C, y: C });
+  const P = (id: string): { x: number; y: number } => sim.get(id) ?? { x: C, y: C };
   /*
-   * El marco de la vista «por tipo» SE CALCULA del contenido; la de fuerza deja
-   * sitio fijo para que los nodos deambulen.
-   *
-   * Estaba escrito a mano (`8 132 544 316`) y con once nodos los de los extremos
-   * quedaban cortados por el borde de la tarjeta: las columnas crecen con el
-   * número de contrapartes y el marco no crecía con ellas. Se vio en el
-   * NAVEGADOR, no en la suite —con tres o cuatro nodos el recorte no llega—, y
-   * ahora hay una prueba que lo fija para 4, 11 y 20.
-   *
-   * El margen superior deja sitio al título de la columna (`headY`) y el
-   * inferior a la etiqueta del último nodo.
+   * El marco es fijo y la simulación siembra DENTRO de él: el anillo inicial cae
+   * a 150-178 del centro (280,280), así que con cualquier número de nodos todos
+   * entran. Hay prueba que lo fija para 4, 11 y 20 —antes el marco se escribía a
+   * mano y con once nodos cortaba los de los extremos—.
    */
-  const ys = [...tipo.pos.values()].map((p) => p.y);
-  const yArriba = Math.min(...ys, tipo.headY) - MARGEN_MARCO;
-  const yAbajo = Math.max(...ys) + MARGEN_MARCO;
-  const viewBox =
-    vista === 'tipo'
-      ? `8 ${yArriba.toFixed(0)} 544 ${(yAbajo - yArriba).toFixed(0)}`
-      : '0 0 560 560';
+  const viewBox = '0 0 560 560';
 
   const resumen = `Red de ${nodes.length} ${
     nodes.length === 1 ? 'organización' : 'organizaciones'
@@ -408,7 +335,6 @@ export function GrafoVinculos({
   };
 
   const onPointerDown = (id: string) => (e: React.PointerEvent) => {
-    if (vista !== 'fuerza') return; // en 'tipo' no se arrastra; clic/hover bastan
     arrastreRef.current = { id, movido: false };
     setResaltado(id);
     onRegionHover?.(regionCanonDe.get(id) ?? SIN_REGION);
@@ -473,33 +399,13 @@ export function GrafoVinculos({
       ? `${regionCruce}: ${nEnRegion} ${
           nEnRegion === 1 ? 'organización' : 'organizaciones'
         } en la red.`
-      : vista === 'fuerza'
-        ? 'Pasa el cursor, arrastra o elige una organización.'
-        : 'Pasa el cursor o elige una organización.';
+      : 'Pasa el cursor, arrastra o elige una organización.';
 
   const nConv = edges.filter((e) => e.tipo === 'convenio').length;
   const nProy = edges.length - nConv;
 
   return (
     <figure className={styles.figura}>
-      <div className={styles.vistas} role="group" aria-label="Vista del grafo">
-        <button
-          type="button"
-          className={vista === 'tipo' ? `${styles.vistaBtn} ${styles.vistaOn}` : styles.vistaBtn}
-          aria-pressed={vista === 'tipo'}
-          onClick={() => setVista('tipo')}
-        >
-          Por tipo
-        </button>
-        <button
-          type="button"
-          className={vista === 'fuerza' ? `${styles.vistaBtn} ${styles.vistaOn}` : styles.vistaBtn}
-          aria-pressed={vista === 'fuerza'}
-          onClick={() => setVista('fuerza')}
-        >
-          Fuerza
-        </button>
-      </div>
       <svg
         ref={svgRef}
         role="img"
@@ -511,38 +417,6 @@ export function GrafoVinculos({
         onPointerLeave={onPointerUp}
       >
         <title>{resumen}</title>
-        <defs>
-          <EsferaGrad id="esfera-info" base="var(--vt-sem-fb-info-solid)" />
-          <EsferaGrad id="esfera-success" base="var(--vt-sem-fb-success-solid)" />
-          <EsferaGrad id="esfera-warning" base="var(--vt-sem-fb-warning-solid)" />
-          <EsferaGrad id="esfera-operador" base="var(--vt-sem-text-secondary)" />
-        </defs>
-
-        {vista === 'tipo' && (
-          <g aria-hidden="true">
-            {tipo.nIzq > 0 && (
-              <text
-                x={C - 172}
-                y={tipo.headY}
-                textAnchor="middle"
-                className={styles.columnaTitulo}
-              >
-                CONVENIOS
-              </text>
-            )}
-            {tipo.nDer > 0 && (
-              <text
-                x={C + 172}
-                y={tipo.headY}
-                textAnchor="middle"
-                className={styles.columnaTitulo}
-              >
-                PROYECTOS
-              </text>
-            )}
-          </g>
-        )}
-
         {edges.map((e, i) => {
           const a = P(e.desde);
           const b = P(e.hasta);
@@ -600,9 +474,6 @@ export function GrafoVinculos({
           else activo = true;
           const atenuado = (focoNodo != null || hayCruce) && !activo;
           const v = incid.get(nodo.id) ?? 0;
-          const reg = regionCanonDe.get(nodo.id);
-          const bx = p.x + r * 0.72;
-          const by = p.y - r * 0.72;
           return (
             <g
               key={nodo.id}
@@ -616,52 +487,39 @@ export function GrafoVinculos({
               onMouseEnter={() => entra(nodo.id)}
               onMouseLeave={() => sale(nodo.id)}
             >
-              {esCentro && (
-                <circle cx={p.x} cy={p.y} r={r + 6} className={styles.anilloHub} aria-hidden="true" />
-              )}
               {(esFoco || esSel || enRegion) && (
-                <circle cx={p.x} cy={p.y} r={r + 7} className={styles.anillo} aria-hidden="true" />
+                <circle cx={p.x} cy={p.y} r={r + 5} className={styles.anillo} aria-hidden="true" />
               )}
-              <circle cx={p.x} cy={p.y} r={r + 3} className={styles.discoFondo} aria-hidden="true" />
+              {/* Disco del fondo: las aristas se meten por debajo del punto. */}
+              <circle cx={p.x} cy={p.y} r={r + 1.6} className={styles.discoFondo} aria-hidden="true" />
               <circle
                 data-kind={nodo.kind}
                 cx={p.x}
                 cy={p.y}
                 r={r}
-                fill={KIND_GRAD[nodo.kind] ?? 'var(--vt-sem-bg-sunken)'}
+                fill={KIND_BASE[nodo.kind] ?? 'var(--vt-sem-text-secondary)'}
                 stroke="none"
                 className={styles.cuerpo}
               >
                 <title>{`${nodo.nombre} · ${KIND_LABEL[nodo.kind] ?? nodo.kind}`}</title>
               </circle>
-              <text
-                x={p.x}
-                y={p.y + (esCentro ? 6 : 5)}
-                textAnchor="middle"
-                className={esCentro ? `${styles.inicial} ${styles.inicialCentro}` : styles.inicial}
-                style={{ fill: KIND_TEXT[nodo.kind] ?? 'var(--vt-sem-text-primary)' }}
-              >
-                {iniciales(nodo.nombre)}
-              </text>
-              {v >= 2 && (
-                <g className={styles.badge} aria-hidden="true">
-                  <circle cx={bx} cy={by} r={9} className={styles.badgeFondo} />
-                  <text x={bx} y={by + 3.5} textAnchor="middle" className={styles.badgeTexto}>
-                    {v}
-                  </text>
-                </g>
-              )}
-              <text
-                x={p.x}
-                y={p.y - r - (reg ? 25 : 12)}
-                textAnchor="middle"
-                className={esCentro ? styles.etiquetaCentro : styles.etiqueta}
-              >
-                {nodo.nombre}
-              </text>
-              {reg && (
-                <text x={p.x} y={p.y - r - 12} textAnchor="middle" className={styles.subregion}>
-                  {reg}
+              {/*
+               * El nombre NO va en cada punto: cuarenta nombres son una mancha,
+               * no un mapa, y por eso la referencia sólo nombra a sus
+               * concentradores. Aquí se nombra a quien tiene dos vínculos o más,
+               * al ancla, y a lo que se esté señalando —el resto lo dice el
+               * `<title>` y el aviso de abajo, así que nada se pierde para quien
+               * no ve el dibujo—.
+               */}
+              {(esCentro || v >= 2 || esFoco || esSel) && (
+                <text
+                  data-etiqueta={nodo.id}
+                  x={p.x}
+                  y={p.y - r - 7}
+                  textAnchor="middle"
+                  className={esCentro ? styles.etiquetaCentro : styles.etiqueta}
+                >
+                  {nodo.nombre}
                 </text>
               )}
             </g>

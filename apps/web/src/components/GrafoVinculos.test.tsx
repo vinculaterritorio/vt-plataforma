@@ -17,11 +17,21 @@ const edges: AristaRed[] = [
 describe("GrafoVinculos", () => {
   it("pinta un nodo por organización y una arista por vínculo", () => {
     render(<GrafoVinculos nodes={nodes} edges={edges} />);
-    // Cada nodo se etiqueta con su nombre.
-    expect(screen.getByText("Universidad Adventista")).toBeDefined();
-    expect(screen.getByText("Agrícola Las Vegas")).toBeDefined();
-    // Las aristas son <path data-arista> (curvas): dos, una por vínculo.
     const svg = screen.getByRole("img");
+    /*
+     * Un punto por organización, y su nombre SIEMPRE disponible en el `<title>`.
+     * Se dejó de comprobar con `getByText` el 18-09-2026: desde que el grafo se
+     * dibuja como la referencia, el nombre visible es sólo el de los
+     * concentradores. Eso es una decisión visual; el nombre accesible no se
+     * pierde, y esta prueba es de «hay un nodo por organización», no de
+     * tipografía.
+     */
+    const puntos = [...svg.querySelectorAll("circle[data-kind]")];
+    expect(puntos.length).toBe(nodes.length);
+    const nombres = [...svg.querySelectorAll("title")].map((t) => t.textContent);
+    expect(nombres.some((n) => n?.includes("Universidad Adventista"))).toBe(true);
+    expect(nombres.some((n) => n?.includes("Agrícola Las Vegas"))).toBe(true);
+    // Las aristas son <path data-arista> (curvas): dos, una por vínculo.
     const lineas = svg.querySelectorAll('path[data-arista]');
     expect(lineas.length).toBe(2);
   });
@@ -222,5 +232,80 @@ describe("GrafoVinculos · el marco contiene el dibujo", () => {
       expect(cy - r, "se sale por ARRIBA").toBeGreaterThanOrEqual(vy);
       expect(cy + r, "se sale por ABAJO").toBeLessThanOrEqual(vy + vh);
     }
+  });
+});
+
+/*
+ * ────────────────── EL GRAFO ES LA RED DE «CHILE VINCULADO» (18-09-2026, tarde)
+ *
+ * El dueño miró la pantalla y dijo que los nodos no se parecían a la referencia:
+ * allí son PUNTOS con halo, dispersos por una simulación de fuerzas, con el
+ * tamaño contando los vínculos y el nombre sólo en los concentradores. Aquí eran
+ * esferas grandes con iniciales dentro, en dos columnas, y con el nombre y la
+ * región de CADA una. Autorizó quitar la vista «por tipo» para conseguirlo.
+ *
+ * Lo que estas pruebas fijan no es el aspecto —eso se mira en el navegador— sino
+ * las tres decisiones que lo sostienen y que un refactor puede deshacer sin
+ * querer: no hay dos vistas, el radio CUENTA vínculos, y el nombre no se escribe
+ * en todos porque cuarenta nombres son una mancha, no un mapa.
+ */
+describe("GrafoVinculos · la red como la referencia", () => {
+  const red = (n: number, extra: { desde: string; hasta: string }[] = []) => {
+    const nodes = Array.from({ length: n }, (_, i) => ({
+      id: `n${i}`,
+      nombre: `Organización ${i}`,
+      kind: "empresa",
+      region: "Ñuble",
+    }));
+    const edges = [
+      ...nodes.slice(1).map((x) => ({ desde: "n0", hasta: x.id, tipo: "convenio" as const })),
+      ...extra.map((e) => ({ ...e, tipo: "proyecto" as const })),
+    ];
+    return { nodes, edges };
+  };
+
+  it("no hay dos vistas que elegir: la red es una sola", () => {
+    const { nodes, edges } = red(6);
+    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    expect(screen.queryByRole("button", { name: /por tipo/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^fuerza$/i })).toBeNull();
+  });
+
+  it("el radio del nodo cuenta sus vínculos: el concentrador es MAYOR que una hoja", () => {
+    const { nodes, edges } = red(6);
+    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    const svg = screen.getByRole("img");
+    const radio = (id: string) =>
+      Number(svg.querySelector(`[data-id="${id}"] circle[data-kind]`)?.getAttribute("r"));
+    // n0 tiene cinco vínculos; n1 tiene uno.
+    expect(radio("n0")).toBeGreaterThan(radio("n1"));
+  });
+
+  it("el nombre se escribe en los concentradores, no en cada punto", () => {
+    // n0 es el ancla (5 vínculos) y n1 tiene DOS (uno extra): los dos llevan
+    // nombre. n2..n5 tienen uno solo y se quedan en punto, como en la referencia.
+    const { nodes, edges } = red(6, [{ desde: "n1", hasta: "n2" }]);
+    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    const svg = screen.getByRole("img");
+    const conNombre = [...svg.querySelectorAll("[data-etiqueta]")].map((e) =>
+      e.getAttribute("data-etiqueta"),
+    );
+    expect(conNombre).toContain("n0");
+    expect(conNombre).toContain("n1");
+    expect(conNombre).not.toContain("n3");
+    // Pero el nombre SIGUE estando para quien no ve el dibujo: cada punto lleva
+    // su <title>. Quitar la etiqueta es una decisión visual, no de accesibilidad.
+    expect(svg.querySelector('[data-id="n3"] title')?.textContent).toMatch(/Organización 3/);
+  });
+
+  it("al señalar un punto sin nombre, aparece el suyo", () => {
+    const { nodes, edges } = red(6);
+    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    const svg = screen.getByRole("img");
+    fireEvent.mouseEnter(svg.querySelector('[data-id="n3"]')!);
+    const conNombre = [...svg.querySelectorAll("[data-etiqueta]")].map((e) =>
+      e.getAttribute("data-etiqueta"),
+    );
+    expect(conNombre).toContain("n3");
   });
 });

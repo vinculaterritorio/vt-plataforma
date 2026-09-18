@@ -41,63 +41,9 @@
   text-align: center;
 }
 
-/* Conmutador de vista: una pastilla segmentada, alineada a la derecha sobre el
-   lienzo. Distingue el segmento activo por relleno de acento, no por brillo. */
-.vistas {
-  display: inline-flex;
-  gap: 2px;
-  margin: 0 0 var(--vt-space-sm) auto;
-  width: fit-content;
-  padding: 3px;
-  border: 1px solid var(--vt-sem-border-subtle);
-  border-radius: 999px;
-  background: var(--vt-sem-bg-surface);
-}
-.vistaBtn {
-  appearance: none;
-  border: 0;
-  border-radius: 999px;
-  padding: var(--vt-space-xs) var(--vt-space-md);
-  font-size: var(--vt-type-caption);
-  font-weight: 600;
-  color: var(--vt-sem-text-secondary);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    background var(--vt-motion-fast) var(--vt-ease-standard),
-    color var(--vt-motion-fast) var(--vt-ease-standard);
-}
-.vistaBtn:hover {
-  color: var(--vt-sem-text-primary);
-  background: color-mix(in srgb, var(--vt-sem-int-rest) 10%, transparent);
-}
-.vistaOn,
-.vistaOn:hover {
-  color: var(--vt-sem-text-on-fill);
-  background: var(--vt-sem-int-rest);
-}
-
-/* Título de columna en la vista por tipo. */
-.columnaTitulo {
-  font-size: var(--vt-type-caption);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  fill: var(--vt-sem-text-secondary);
-  pointer-events: none;
-}
-
-/* Órbita tenue. */
-.orbita {
-  fill: none;
-  stroke: var(--vt-sem-border-subtle);
-  stroke-width: 1.5;
-  stroke-dasharray: 2 9;
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-/* Aristas: gruesas y redondeadas. SIN brillo en reposo. Convenio sólido de
-   acento; proyecto neutro y punteado fino. */
+/* Aristas FINAS, como en la referencia: el peso visual lo llevan los puntos, no
+   las líneas. Convenio sólido de acento; proyecto discontinuo y naranja, para que
+   el tipo se distinga por color Y por trazo. Sin brillo en reposo. */
 .arista {
   stroke-linecap: round;
   fill: none;
@@ -105,12 +51,12 @@
 }
 .aristaConvenio {
   stroke: var(--vt-sem-int-rest);
-  stroke-width: 3.5;
+  stroke-width: 1.4;
 }
 .aristaProyecto {
   stroke: var(--vt-sem-fb-warning-solid);
-  stroke-width: 2.5;
-  stroke-dasharray: 6 5;
+  stroke-width: 1.3;
+  stroke-dasharray: 5 4;
 }
 /* Mismo gesto que la coropleta: al enfocar, lo que no incide se atenúa. */
 .arista[data-dim='true'] {
@@ -159,10 +105,6 @@
   opacity: 0.28;
 }
 /* Al atenuar, el detalle calla. */
-.nodo[data-dim='true'] .badge,
-.nodo[data-dim='true'] .subregion {
-  opacity: 0;
-}
 .nodo[data-focus='true'] .cuerpo {
   transform: scale(1.06);
 }
@@ -177,66 +119,34 @@
   pointer-events: none;
 }
 /* Anillo estático del hub: lo distingue por tamaño + aro, no por brillo. */
-.anilloHub {
-  fill: none;
-  stroke: color-mix(in srgb, var(--vt-sem-int-rest) 35%, transparent);
-  stroke-width: 2;
-  pointer-events: none;
-}
 /* Anillo de acento en foco / selección / región cruzada. */
 .anillo {
   fill: none;
   stroke: var(--vt-sem-int-rest);
-  stroke-width: 2.5;
+  stroke-width: 1.6;
   pointer-events: none;
 }
 
-.inicial {
-  font-size: 13px;
-  font-weight: 700;
-  fill: var(--vt-sem-text-primary);
-  pointer-events: none;
-}
-.inicialCentro {
-  font-size: 16px;
-}
-
-/* Badge del nº de vínculos. */
-.badge {
-  pointer-events: none;
-}
-.badgeFondo {
-  fill: var(--vt-sem-bg-surface);
-  stroke: var(--vt-sem-border-strong);
-  stroke-width: 1;
-}
-.badgeTexto {
-  font-size: var(--vt-type-caption);
-  font-weight: 700;
-  fill: var(--vt-sem-text-primary);
-}
-
-/* Sin contorno en las etiquetas de nodo: cualquier `paint-order:stroke` rellena el
-   hueco de la tilde de la ñ y «Ñuble» se lee «Nuble». Viven sobre el escenario
-   (encima de los nodos), donde se leen sin contorno. El contorno se conserva solo
-   en la etiqueta de tipo de arista (`.etqTipo`), que no lleva ñ y va sobre la línea. */
+/*
+ * El nombre de un concentrador, en mono como la referencia.
+ *
+ * Sin contorno: cualquier `paint-order:stroke` rellena el hueco de la tilde de la
+ * ñ y «Ñuble» se lee «Nuble». Se conserva sólo en `.etqTipo`, que no lleva ñ y va
+ * encima de la línea.
+ */
 .etiqueta,
-.etiquetaCentro,
-.subregion {
+.etiquetaCentro {
+  font-family: var(--vt-font-mono);
+  fill: var(--vt-sem-text-primary);
   pointer-events: none;
 }
 .etiqueta {
-  font-size: var(--vt-type-caption);
-  fill: var(--vt-sem-text-primary);
+  font-size: 9px;
+  letter-spacing: 0.01em;
 }
 .etiquetaCentro {
-  font-size: var(--vt-type-ui);
-  font-weight: 600;
-  fill: var(--vt-sem-text-primary);
-}
-.subregion {
-  font-size: var(--vt-type-caption);
-  fill: var(--vt-sem-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
 }
 
 .aviso {
@@ -319,14 +229,14 @@
  * opacidad es baja: a 18% da cuerpo sin convertir el grafo en una feria.
  */
 .cuerpo[data-kind='universidad'] {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vt-sem-fb-info-solid) 38%, transparent));
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--vt-sem-fb-info-solid) 62%, transparent));
 }
 .cuerpo[data-kind='empresa'] {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vt-sem-fb-success-solid) 38%, transparent));
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--vt-sem-fb-success-solid) 62%, transparent));
 }
 .cuerpo[data-kind='estado'] {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vt-sem-fb-warning-solid) 38%, transparent));
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--vt-sem-fb-warning-solid) 62%, transparent));
 }
 .cuerpo[data-kind='operador'] {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vt-sem-text-secondary) 30%, transparent));
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--vt-sem-text-secondary) 55%, transparent));
 }
