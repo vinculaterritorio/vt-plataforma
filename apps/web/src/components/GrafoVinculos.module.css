@@ -67,22 +67,6 @@
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--vt-sem-int-rest) 45%, transparent));
 }
 
-/* Etiqueta del tipo sobre la arista: invisible en reposo, aparece al enfocar. */
-.etqTipo {
-  font-size: var(--vt-type-caption);
-  font-weight: 600;
-  fill: var(--vt-sem-text-secondary);
-  opacity: 0;
-  pointer-events: none;
-  paint-order: stroke;
-  stroke: var(--vt-sem-bg-sunken);
-  stroke-width: 2.5px;
-  stroke-linejoin: round;
-  transition: opacity var(--vt-motion-base) var(--vt-ease-standard);
-}
-.etqTipo[data-focus='true'] {
-  opacity: 1;
-}
 
 .nodo {
   cursor: grab;
@@ -100,9 +84,13 @@
   transform-box: fill-box;
   transform-origin: center;
 }
-.nodo[data-dim='true'] circle,
-.nodo[data-dim='true'] text {
+.nodo[data-dim='true'] circle {
   opacity: 0.28;
+}
+/* El NOMBRE de lo apagado se va del todo: media docena de nombres flotando sobre
+   lo que se quiso apartar es justo el ruido que el filtro venía a quitar. */
+.nodo[data-dim='true'] text {
+  opacity: 0;
 }
 /* Al atenuar, el detalle calla. */
 .nodo[data-focus='true'] .cuerpo {
@@ -131,8 +119,7 @@
  * El nombre de un concentrador, en mono como la referencia.
  *
  * Sin contorno: cualquier `paint-order:stroke` rellena el hueco de la tilde de la
- * ñ y «Ñuble» se lee «Nuble». Se conserva sólo en `.etqTipo`, que no lleva ñ y va
- * encima de la línea.
+ * ñ y «Ñuble» se lee «Nuble».
  */
 .etiqueta,
 .etiquetaCentro {
@@ -239,4 +226,32 @@
 }
 .cuerpo[data-kind='operador'] {
   filter: drop-shadow(0 0 7px color-mix(in srgb, var(--vt-sem-text-secondary) 55%, transparent));
+}
+
+/*
+ * «Reordenar»: suelta los nodos que se fijaron arrastrando y vuelve a repartir.
+ * Va arriba a la derecha del lienzo, discreta, como el «re-simular» de la demo.
+ */
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: calc(-1 * var(--vt-space-md));
+}
+.reordenar {
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-micro);
+  color: var(--vt-sem-text-secondary);
+  background: var(--vt-sem-bg-surface);
+  border: 1px solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-sm);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.reordenar:hover {
+  color: var(--vt-sem-text-primary);
+  border-color: var(--vt-sem-border-default);
+}
+.reordenar:focus-visible {
+  outline: 2px solid var(--vt-sem-focus-ring);
+  outline-offset: 2px;
 }

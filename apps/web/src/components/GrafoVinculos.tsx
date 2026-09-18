@@ -69,6 +69,20 @@ function centroDe(nodes: NodoRed[], edges: AristaRed[]): string {
   return mejor;
 }
 
+/*
+ * Una arista es una curva suave, no un segmento: es lo que hace legible una malla
+ * donde dos nodos pueden estar unidos por un convenio Y un proyecto —dos rectas
+ * se superpondrían y parecerían una—. La curvatura es perpendicular al segmento y
+ * proporcional a su largo, así que las cortas casi no se curvan.
+ */
+const curva = (a: { x: number; y: number }, b: { x: number; y: number }): string => {
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const cx = mx - (b.y - a.y) * 0.11;
+  const cy = my + (b.x - a.x) * 0.11;
+  return `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
+};
+
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 interface Cuerpo {
@@ -378,8 +392,33 @@ export function GrafoVinculos({
   const onPointerUp = (e: React.PointerEvent) => {
     const arr = arrastreRef.current;
     movidoRef.current = arr?.movido ?? false;
+    /*
+     * Al soltar, el nodo SE QUEDA DONDE LO DEJARON.
+     *
+     * Medido en el navegador el 18-09-2026: se arrastraba 120 px, el nodo seguía
+     * al cursor mientras se arrastraba (95 px) y a los 1,2 s los resortes lo
+     * devolvían a 53. O sea, la pista que dice «arrastra los nodos» prometía algo
+     * que no pasaba: al soltar, el dibujo se deshacía solo. jsdom no puede verlo
+     * —no hay `getScreenCTM` ni puntero—, así que esto se comprueba en el guion
+     * de navegador, no en la suite.
+     *
+     * Fijarlo es también lo que hace útil el arrastre: sirve para ORDENAR la red a
+     * mano. El botón «Reordenar» suelta todos y vuelve a repartir.
+     */
+    if (arr?.movido) {
+      const cuerpo = sim.get(arr.id);
+      if (cuerpo) cuerpo.fija = true;
+    }
     svgRef.current?.releasePointerCapture?.(e.pointerId);
     arrastreRef.current = null;
+    recalienta();
+  };
+
+  /** Suelta los nodos fijados a mano y vuelve a repartir desde la semilla. */
+  const reordenar = () => {
+    simRef.current = sembrar(nodes, centro);
+    alphaRef.current = 1;
+    setTick((t) => t + 1);
     recalienta();
   };
   const elegir = (id: string) => {
@@ -426,6 +465,11 @@ export function GrafoVinculos({
 
   return (
     <figure className={styles.figura}>
+      <div className={styles.acciones}>
+        <button type="button" className={styles.reordenar} onClick={reordenar}>
+          ↻ Reordenar
+        </button>
+      </div>
       <svg
         ref={svgRef}
         role="img"
@@ -459,22 +503,12 @@ export function GrafoVinculos({
                 data-tipo={e.tipo}
                 data-dim={atenuada ? 'true' : undefined}
                 data-focus={tocaFoco ? 'true' : undefined}
-                d={`M ${a.x} ${a.y} L ${b.x} ${b.y}`}
+                d={curva(a, b)}
                 fill="none"
                 className={`${styles.arista} ${
                   e.tipo === 'convenio' ? styles.aristaConvenio : styles.aristaProyecto
                 }`}
               />
-              <text
-                x={(a.x + b.x) / 2}
-                y={(a.y + b.y) / 2 + 3}
-                textAnchor="middle"
-                data-focus={tocaFoco ? 'true' : undefined}
-                className={styles.etqTipo}
-                aria-hidden="true"
-              >
-                {e.tipo === 'convenio' ? 'Convenio' : 'Proyecto'}
-              </text>
             </g>
           );
         })}
