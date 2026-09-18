@@ -73,6 +73,40 @@ const nextConfig = {
    * el mismo origen que la aplicación. Con la API en otro host, se reescribe aquí.
    * Sin API_ORIGIN no hay reescritura y /api/v1 lo sirve quien esté delante.
    */
+  /**
+   * Cabeceras de seguridad para TODO el portal. La API ya las pone con helmet;
+   * `apps/web` servía el HTML sin ninguna, así que un portal público nacional
+   * viajaba sin HSTS —el primer salto podía ir en claro—, sin defensa de
+   * clickjacking y dejando que el navegador adivinara tipos. Se replica la
+   * postura del API: HSTS de un año con subdominios y preload, marco DENEGADO,
+   * no-sniff, referrer que no se filtra en claro, y sin permisos de hardware.
+   *
+   * NO se añade aún una Content-Security-Policy estricta: Next hidrata con
+   * scripts en línea y una CSP sin `nonce` rompería la aplicación. La CSP va en
+   * su propia tanda, con nonce por middleware, para que niegue de verdad sin
+   * apagar la página.
+   */
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000; includeSubDomains; preload',
+          },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=()',
+          },
+        ],
+      },
+    ];
+  },
+
   async rewrites() {
     const fromPublic = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').trim();
     const derivedFromPublic = fromPublic
