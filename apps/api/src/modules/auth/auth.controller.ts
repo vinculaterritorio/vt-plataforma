@@ -15,6 +15,11 @@ import { Controller, Get, Post, Req, Res, Query, HttpException, HttpStatus, Inje
 import { Request, Response } from "express";
 import { randomUUID } from "crypto";
 import { OAuthService, SessionService, DecodedIdToken, readSessionCookie } from "@vt/auth";
+import { createHash } from "node:crypto";
+import {
+  guardarTransaccionLogin,
+  consumirTransaccionLogin,
+} from "../../db/auth-transaction.repository";
 import { baseDeLaAplicacion, oidcIsLocalMock } from "./oidc.config";
 import { isJitProvisioningEnabled, resolveIdentity, resolveOrProvisionIdentity } from "../../db/identity.repository";
 import { findActiveMembership, toContextOption } from "../../db/membership.repository";
@@ -105,7 +110,14 @@ function ingresoFallido(res: Response, motivo: MotivoDeIngreso, destino?: string
  * y lo que hace que el ingreso sobreviva a otra instancia es la cookie de
  * contingencia de más abajo. Lo que cierra es el crecimiento sin freno.
  */
-type PkceEnVuelo = { codeVerifier: string; state: string; expiresAt: number; redirectTo?: string };
+type PkceEnVuelo = {
+  codeVerifier: string;
+  state: string;
+  expiresAt: number;
+  redirectTo?: string;
+  /** Hash del nonce enviado en /authorize; nunca el nonce en claro. */
+  nonceHash?: string;
+};
 
 const pkceInFlight = new Map<string, PkceEnVuelo>();
 
@@ -195,15 +207,24 @@ function esRutaPropia(destino: string | undefined): destino is string {
  * porcentaje, asi que no se pelea ni con el separador ni con la codificacion que
  * Express aplica al valor de la cookie.
  */
-export function serializePkceCookie(state: string, codeVerifier: string, redirectTo?: string): string {
+export function serializePkceCookie(
+  state: string,
+  codeVerifier: string,
+  redirectTo?: string,
+  nonceHash?: string,
+): string {
   const base = `${state}.${codeVerifier}`;
-  if (!redirectTo) return base;
-  return `${base}.${Buffer.from(redirectTo, "utf8").toString("base64url")}`;
+  if (!redirectTo && !nonceHash) return base;
+  // El destino puede faltar y el hash del nonce estar: el hueco se deja VACÍO en
+  // vez de correr los campos, que es como se desincronizan los formatos.
+  const destino = redirectTo ? Buffer.from(redirectTo, "utf8").toString("base64url") : "";
+  if (!nonceHash) return `${base}.${destino}`;
+  return `${base}.${destino}.${nonceHash}`;
 }
 
 export function parsePkceCookie(
   cookieHeader: string | undefined,
-): { state: string; codeVerifier: string; redirectTo?: string } | null {
+): { state: string; codeVerifier: string; redirectTo?: string; nonceHash?: string } | null {
   if (!cookieHeader) return null;
   const part = cookieHeader
     .split(";")
@@ -211,9 +232,16 @@ export function parsePkceCookie(
     .find((v) => v.startsWith(`${PKCE_COOKIE}=`));
   if (!part) return null;
   const raw = decodeURIComponent(part.slice(PKCE_COOKIE.length + 1));
-  const [state, codeVerifier, destinoCodificado] = raw.split(".", 3);
+  const [state, codeVerifier, destinoCodificado, nonceHash] = raw.split(".", 4);
   if (!state || !codeVerifier) return null;
-  if (!destinoCodificado) return { state, codeVerifier };
+  /*
+   * Una cookie de DOS campos es de antes del nonce (18-09-2026): sigue sirviendo
+   * para recuperar el ingreso, sólo que sin nonce que comprobar. Vale la pena
+   * aceptarla: si no, todo el que estuviera en la pantalla de Google durante el
+   * despliegue se quedaría fuera.
+   */
+  if (!destinoCodificado && !nonceHash) return { state, codeVerifier };
+  if (!destinoCodificado) return { state, codeVerifier, ...(nonceHash ? { nonceHash } : {}) };
 
   /*
    * Se descodifica dentro de un try y se REVALIDA: esta cookie la escribimos
@@ -223,11 +251,13 @@ export function parsePkceCookie(
    */
   try {
     const destino = Buffer.from(destinoCodificado, "base64url").toString("utf8");
-    if (esRutaPropia(destino)) return { state, codeVerifier, redirectTo: destino };
+    if (esRutaPropia(destino)) {
+      return { state, codeVerifier, redirectTo: destino, ...(nonceHash ? { nonceHash } : {}) };
+    }
   } catch {
     /* cookie manipulada: se ignora el destino, no el ingreso */
   }
-  return { state, codeVerifier };
+  return { state, codeVerifier, ...(nonceHash ? { nonceHash } : {}) };
 }
 
 @Controller("auth")
@@ -268,23 +298,45 @@ export class AuthController {
     try {
       const pkce = this.oauthService.generatePKCE();
       const state = this.generateState();
-      const inFlight: {
-        codeVerifier: string;
-        state: string;
-        expiresAt: number;
-        redirectTo?: string;
-      } = {
+      /*
+       * El `nonce` ata el id_token a ESTA petición: el proveedor lo devuelve
+       * dentro del token y el callback comprueba que es el mismo. Hasta hoy no se
+       * enviaba ninguno, así que un id_token válido conseguido en otra parte no
+       * se distinguía del nuestro. Se guarda HASHEADO en los tres sitios donde
+       * puede sobrevivir —memoria, base y cookie—: lo que está en reposo no sirve
+       * para fabricar una petición.
+       */
+      const nonce = this.generateState();
+      const nonceHash = createHash("sha256").update(nonce).digest("hex");
+      const inFlight: PkceEnVuelo = {
         codeVerifier: pkce.codeVerifier,
         state,
         expiresAt: Date.now() + 10 * 60 * 1000,
+        nonceHash,
       };
       if (esRutaPropia(redirectTo)) {
         inFlight.redirectTo = redirectTo;
       }
       recordarPkce(state, inFlight);
 
-      const authParams: { state: string; codeChallenge: string; loginHint?: string } = {
+      /*
+       * Y en la BASE, que es lo que hace que el ingreso sobreviva a OTRA
+       * instancia: con un balanceador delante, el callback puede caer en la que
+       * no atendió el login, y el `Map` de arriba es de este proceso. Es el
+       * bloqueo P-25; la tabla estaba diseñada desde el DDL 0004 y no la escribía
+       * nadie.
+       */
+      await guardarTransaccionLogin(state, {
+        codeVerifier: pkce.codeVerifier,
+        nonceHash,
+        connection: null,
+        redirectTo: inFlight.redirectTo ?? null,
+        expiresAt: inFlight.expiresAt,
+      });
+
+      const authParams: { state: string; codeChallenge: string; loginHint?: string; nonce: string } = {
         state,
+        nonce,
         codeChallenge: pkce.codeChallenge,
       };
       if (oidcIsLocalMock() && loginHint) authParams.loginHint = loginHint;
@@ -307,7 +359,7 @@ export class AuthController {
        * Sigue siendo HttpOnly y acotada a /api/v1/auth: no es un dato que el
        * navegador deba leer ni mandar a ninguna otra ruta.
        */
-      res.cookie(PKCE_COOKIE, serializePkceCookie(state, pkce.codeVerifier, inFlight.redirectTo), {
+      res.cookie(PKCE_COOKIE, serializePkceCookie(state, pkce.codeVerifier, inFlight.redirectTo, nonceHash), {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
@@ -347,9 +399,31 @@ export class AuthController {
         return ingresoFallido(res, "VT_AUTH_PROVIDER_ERROR");
       }
 
-      // Se consume ANTES de cualquier await: ni un reintento ni dos callbacks a
-      // la vez pueden reusarla.
-      let pkceData = tomarPkce(state);
+      /*
+       * Se consumen LOS DOS almacenes, siempre, y antes de nada.
+       *
+       * El de memoria primero y en síncrono: entre leerlo y borrarlo no cabe otro
+       * callback. El de la base después, con un UPDATE atómico.
+       *
+       * Consumir sólo el que responde NO vale, y lo cazó la suite de aceptación
+       * al primer intento: el primer callback tomaba la fila del `Map` y dejaba la
+       * de la base sin consumir, así que un callback REPETIDO la encontraba y
+       * llegaba hasta el canje —donde fallaba por otro motivo, con otro mensaje—.
+       * Dos almacenes y un solo consumo es un state que ya no es de un solo uso.
+       */
+      const enMemoria = tomarPkce(state);
+      const enBase = await consumirTransaccionLogin(state);
+      let pkceData: PkceEnVuelo | null =
+        enMemoria ??
+        (enBase
+          ? {
+              state,
+              codeVerifier: enBase.codeVerifier,
+              expiresAt: enBase.expiresAt,
+              ...(enBase.redirectTo ? { redirectTo: enBase.redirectTo } : {}),
+              nonceHash: enBase.nonceHash,
+            }
+          : null);
       if (!pkceData) {
         const cookiePkce = parsePkceCookie(req.headers.cookie);
         if (cookiePkce?.state === state) {
@@ -360,6 +434,7 @@ export class AuthController {
           };
           // Sin esto, recuperarse del reinicio costaba la ruta de vuelta.
           if (cookiePkce.redirectTo) pkceData.redirectTo = cookiePkce.redirectTo;
+          if (cookiePkce.nonceHash) pkceData.nonceHash = cookiePkce.nonceHash;
         }
       }
       if (!pkceData) {
@@ -392,7 +467,12 @@ export class AuthController {
       let sessionTtl: number;
       try {
         const tokens = await this.oauthService.exchangeCodeForToken(code, pkceData.codeVerifier);
-        idToken = await this.oauthService.verifyIdToken(tokens.id_token);
+        idToken = await this.oauthService.verifyIdToken(tokens.id_token, {
+          // Sólo si la transacción trae hash: una cookie de antes del nonce no lo
+          // tiene, y rechazar ahí dejaría fuera a quien estuviera ingresando
+          // durante el despliegue.
+          ...(pkceData.nonceHash ? { nonceHashEsperado: pkceData.nonceHash } : {}),
+        });
         sessionTtl = tokens.expires_in;
       } catch (err) {
         console.error(

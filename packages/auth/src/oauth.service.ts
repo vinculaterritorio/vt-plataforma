@@ -121,6 +121,13 @@ export class OAuthService {
     state: string;
     codeChallenge: string;
     loginHint?: string;
+    /**
+     * Ata el id_token a ESTA petición. El proveedor lo devuelve dentro del token
+     * y el callback comprueba que es el mismo: sin él, un id_token conseguido en
+     * otra parte se puede presentar aquí y no hay nada que lo distinga del
+     * nuestro. OIDC lo exige en implícito y lo recomienda en código.
+     */
+    nonce?: string;
   }): Promise<string> {
     const d = await this.getDiscovery();
     const authUrl = new URL(d.authorization_endpoint);
@@ -131,6 +138,9 @@ export class OAuthService {
     authUrl.searchParams.set("code_challenge", params.codeChallenge);
     authUrl.searchParams.set("code_challenge_method", "S256");
     authUrl.searchParams.set("state", params.state);
+    if (params.nonce) {
+      authUrl.searchParams.set("nonce", params.nonce);
+    }
     if (params.loginHint) {
       authUrl.searchParams.set("login_hint", params.loginHint);
     }
@@ -169,7 +179,22 @@ export class OAuthService {
    * 3. jwt.verify RS256: firma + exp; iss = issuer del discovery; aud = client_id.
    * Cualquier fallo lanza — el caller responde 401 sin filtrar el detalle.
    */
-  async verifyIdToken(idToken: string): Promise<DecodedIdToken> {
+  async verifyIdToken(
+    idToken: string,
+    opciones?: {
+      /**
+       * El HASH del nonce que se mandó en /authorize. Si se pasa, el token tiene
+       * que traer un nonce que hashee a lo mismo: no basta con que el token sea
+       * válido y del emisor correcto, tiene que ser el de ESTA petición.
+       *
+       * Se compara por hash y no en claro porque el nonce se guarda hasheado —en
+       * `auth_transaction.nonce_hash` y en la cookie de contingencia—, igual que
+       * el `state` y que el identificador de sesión. Lo que está en reposo no
+       * sirve para fabricar una petición.
+       */
+      nonceHashEsperado?: string;
+    },
+  ): Promise<DecodedIdToken> {
     const d = await this.getDiscovery();
 
     const complete = jwt.decode(idToken, { complete: true });
@@ -190,6 +215,13 @@ export class OAuthService {
 
     const sub = String(payload.sub ?? "");
     if (!sub) throw new Error("id_token sin sub");
+    if (opciones?.nonceHashEsperado !== undefined) {
+      const traido = typeof payload.nonce === "string" ? payload.nonce : "";
+      const hashTraido = createHash("sha256").update(traido).digest("hex");
+      if (!traido || hashTraido !== opciones.nonceHashEsperado) {
+        throw new Error("id_token con un nonce que no corresponde a la petición");
+      }
+    }
     const decoded: DecodedIdToken = {
       sub,
       email: String(payload.email ?? ""),

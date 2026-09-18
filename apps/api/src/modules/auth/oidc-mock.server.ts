@@ -26,11 +26,19 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import * as jwt from "jsonwebtoken";
 
-/** Par RS256 del proceso (efímero por diseño: reiniciar rota la clave). */
+/**
+ * Par RS256 del proceso (efímero por diseño: reiniciar rota la clave).
+ *
+ * La privada se EXPORTA para las pruebas: firmar a mano un id_token bien formado
+ * pero con el nonce equivocado es la única manera de comprobar que el callback lo
+ * rechaza, y hacerlo así evita meter un interruptor de «rompe esto» en el camino
+ * del producto. Es una clave que nace y muere con el proceso del mock.
+ */
 const { publicKey: MOCK_PUBLIC_KEY, privateKey: MOCK_PRIVATE_KEY } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
 });
-const MOCK_KID = "vt-mock-rs256-1";
+export { MOCK_PRIVATE_KEY };
+export const MOCK_KID = "vt-mock-rs256-1";
 
 interface TokenPayload {
   sub: string;
@@ -72,7 +80,13 @@ const CORPUS_PICKER: { sub: string; name: string; detail: string }[] = [
 /** `provider|subject` — cualquier cuenta con esa forma entra (camino JIT S-002). */
 const SUB_SHAPE = /^[a-z0-9][a-z0-9._-]*\|.+$/i;
 
-const authorizationCodes = new Map<string, { sub: string; exp: number }>();
+/*
+ * El `nonce` viaja con el código: el proveedor lo recibe en /authorize y lo
+ * devuelve DENTRO del id_token, que es lo que permite atar ese token a esta
+ * petición. Un mock que no lo devuelve hace pasar por verde un cliente que no lo
+ * comprueba, así que aquí se comporta como el proveedor real.
+ */
+const authorizationCodes = new Map<string, { sub: string; exp: number; nonce?: string }>();
 const pkceStore = new Map<string, { challenge: string; exp: number }>();
 
 /**
@@ -205,9 +219,11 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
       }
 
       const code = randomUUID();
+      const nonceRecibido = typeof query.nonce === "string" ? query.nonce : undefined;
       authorizationCodes.set(code, {
         sub: hint,
         exp: Date.now() + 10 * 60 * 1000, // 10 min
+        ...(nonceRecibido ? { nonce: nonceRecibido } : {}),
       });
 
       if (codeChallenge) {
@@ -269,6 +285,7 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
           iss: issuer,
           iat: Math.floor(Date.now() / 1000),
           exp: Math.floor(Date.now() / 1000) + 3600,
+          ...(codeData.nonce ? { nonce: codeData.nonce } : {}),
         };
 
         // RS256 con kid — verificable SOLO vía el JWKS publicado.
