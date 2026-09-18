@@ -205,3 +205,44 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
     expect(pie.textContent ?? "").toMatch(/sin vínculos|—/i);
   });
 });
+
+/*
+ * ───────── EL AVISO DE RECORTE NO DEPENDE DE UN SOLO CAMPO (18-09-2026)
+ *
+ * `truncado` viaja OPCIONAL en la interfaz del front, y «ausente» se trataba como
+ * «no recortada». Eso convierte un campo que falte —una versión desplegada antes
+ * que la otra, un serializador que lo pierda— en un corte mudo, que es justo el
+ * defecto que este aviso existe para evitar. Ahora también se deduce: si el total
+ * que declara la respuesta es mayor que las aristas que trae, vino recortada,
+ * diga lo que diga la bandera.
+ */
+describe('RedContexto · el recorte se deduce, no se cree', () => {
+  it('sin bandera pero con total mayor que las aristas, avisa igual', async () => {
+    red.mockResolvedValue({
+      nodes: [
+        { id: 'a', nombre: 'Una', kind: 'universidad', region: 'Ñuble' },
+        { id: 'b', nombre: 'Otra', kind: 'empresa', region: 'Ñuble' },
+      ],
+      edges: [{ desde: 'a', hasta: 'b', tipo: 'convenio' as const }],
+      byRegion: [{ region: 'Ñuble', total: 2 }],
+      totalVinculos: 9, // el API dice que hay nueve y manda una
+    });
+    render(<RedContexto />);
+    expect(await screen.findByText(/Se muestran 1 de 9/)).toBeDefined();
+  });
+
+  it('con total igual a las aristas no inventa un aviso', async () => {
+    red.mockResolvedValue({
+      nodes: [
+        { id: 'a', nombre: 'Una', kind: 'universidad', region: 'Ñuble' },
+        { id: 'b', nombre: 'Otra', kind: 'empresa', region: 'Ñuble' },
+      ],
+      edges: [{ desde: 'a', hasta: 'b', tipo: 'convenio' as const }],
+      byRegion: [{ region: 'Ñuble', total: 2 }],
+      totalVinculos: 1,
+    });
+    render(<RedContexto />);
+    await screen.findByRole('list', { name: /cifras de la red/i });
+    expect(screen.queryByText(/Se muestran/)).toBeNull();
+  });
+});

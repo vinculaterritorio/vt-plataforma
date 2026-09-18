@@ -147,9 +147,18 @@ export function RedContexto() {
     return <div className={styles.cargando}>Cargando la red de vínculos…</div>;
   }
 
-  // A escala nacional el backend recorta la red y lo declara (`truncado`). La
-  // pantalla lo dice en vez de enseñar «una parte» como si fuera el todo.
-  const recortada = red.truncado === true;
+  /*
+   * ¿Vino recortada? Se DEDUCE, no se cree a un solo campo.
+   *
+   * `truncado` viaja opcional, y tratar «ausente» como «no recortada» convierte
+   * cualquier campo que falte —una versión desplegada antes que la otra, un
+   * serializador que lo pierda— en un corte mudo, que es justo lo que este aviso
+   * existe para evitar. Así que también cuenta: si el total declarado es mayor
+   * que las aristas que llegaron, faltan, diga lo que diga la bandera.
+   */
+  const recortada =
+    red.truncado === true ||
+    (typeof red.totalVinculos === 'number' && red.totalVinculos > red.edges.length);
 
   return (
     <>
