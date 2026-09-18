@@ -14,11 +14,12 @@
 # alguien lo vea. Se regenera a proposito, como el sello de las migraciones:
 #   docker exec vt_ci_pg psql -U postgres -d vt_ci -tAF"|" -c "SELECT relname, relrowsecurity::int, relforcerowsecurity::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=|public| AND c.relkind=|r| ORDER BY relname"
 #
-# Hoy: 68 tablas, 46 con FORCE RLS, 22 sin (identidad, catalogos y sesiones,
-# que son globales por diseno).
-agreement|1|1
+# Hoy: 70 tablas, 46 con FORCE RLS, 24 sin (identidad, catalogos y sesiones,
+# que son globales por diseno). Las dos nuevas son `region` y `comuna`, el
+# catalogo territorial del Estado (migracion 0057): publico, sin dueno, sin RLS.
 agreement_organization|1|1
 agreement_project|1|1
+agreement|1|1
 ai_agent|0|0
 ai_interaction|1|1
 ai_suggestion|1|1
@@ -26,21 +27,22 @@ audit_event|1|1
 auth_event|0|0
 auth_transaction|0|0
 authentication_identity|0|0
-capability|1|1
 capability_taxonomy|0|0
-challenge|1|1
+capability|1|1
 challenge_taxonomy|1|1
+challenge|1|1
 collaboration_invitation|1|1
+comuna|0|0
 deliverable|1|1
 field_origin|1|1
 file_asset|1|1
-funding_application|1|1
 funding_application_item|1|1
 funding_application_party|1|1
+funding_application|1|1
 funding_call|0|0
 funding_instrument|0|0
-funding_prescreen|1|1
 funding_prescreen_criterion|1|1
+funding_prescreen|1|1
 funding_source|0|0
 idempotency_record|1|1
 identity_link_request|0|0
@@ -54,33 +56,34 @@ internship_requirement|1|1
 knowledge_asset|1|1
 knowledge_lesson|1|1
 match_candidate|1|1
-meeting|1|1
 meeting_agreement|1|1
 meeting_minutes|1|1
 meeting_participant|1|1
-membership|0|0
+meeting|1|1
 membership_substitution|1|1
+membership|0|0
 milestone|1|1
 need|1|1
 organization|0|0
 person|0|0
-platform_admin|0|0
 platform_admin_pendiente|0|0
-project|1|1
+platform_admin|0|0
 project_member|1|1
 project_organization|1|1
 project_risk|1|1
+project|1|1
 rate_limit_counter|0|0
+region|0|0
 role_grant|0|0
 schema_migration|0|0
 security_incident|0|0
 session|0|0
 training_enrollment|1|1
-training_gap|1|1
-training_gap_cluster|1|1
 training_gap_cluster_member|1|1
-training_offer|1|1
+training_gap_cluster|1|1
+training_gap|1|1
 training_offer_gap|1|1
+training_offer|1|1
 unit|1|1
 vt_identity|0|0
 vt_session|0|0

@@ -179,7 +179,13 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # contrato lo devolvía por HTTP y se olvidaba. Sin ese registro el servidor no
 # podía comprobar si la persona había editado la sugerencia antes de aplicarla y
 # escribía en la bitácora lo que afirmara el navegador.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-68}"
+# 70 desde el 18-09-2026 (eran 68): la migración 0057 añade `region` y `comuna`,
+# el catálogo territorial del Estado —16 y 346, con su Código Único Territorial—.
+# Son catálogo público, sin RLS, y por eso suben también en `db/huella-rls.txt`
+# con 0|0. Hasta hoy las regiones vivían hardcodeadas en el frontend y las
+# comunas no existían en ninguna parte, que es lo que impedía usar esto a nivel
+# nacional.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-70}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0
@@ -503,6 +509,7 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   paso "pruebas de los guiones"       node --test "scripts/pruebas/**/*.test.mjs"
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
   paso "imagenes sin root"            node scripts/check-dockerfiles.mjs
+  paso "catalogo territorial"         node scripts/check-territorio.mjs
   # Anadido el 09-09-2026, despues de que un AUTH0_CLIENT_SECRET de produccion
   # viviera comiteado en dos guias y viajara a origin/main sin que nadie lo
   # notara en tres dias. Limpiar los archivos no deshace aquello -sigue en el
