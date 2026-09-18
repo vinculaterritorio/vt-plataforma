@@ -35,6 +35,16 @@ ARG VT_COMMIT=desconocido
 ENV VT_COMMIT=$VT_COMMIT
 
 ENV NODE_ENV=production
+
+# ── No correr como root ───────────────────────────────────────────────────────
+# La imagen base `node` ya trae el usuario `node` (uid 1000). Root dentro del
+# contenedor es root fuera si hay un escape, y un API nacional no tiene por qué
+# correr con ese privilegio: no escribe en disco (los logs van a stdout) ni abre
+# puertos < 1024. Se le da a `node` la propiedad de /app para que `pnpm exec` y
+# `tsx` puedan leer el árbol y escribir su caché bajo /home/node.
+RUN chown -R node:node /app
+USER node
+
 WORKDIR /app/apps/api
 EXPOSE 3001
 CMD ["pnpm", "exec", "tsx", "src/main.ts"]

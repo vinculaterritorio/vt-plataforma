@@ -30,6 +30,11 @@ RUN npm install -g pnpm@8
 # Copiar node_modules del builder
 COPY --from=builder /app ./
 
+# No correr como root: la base `node` trae el usuario `node` (uid 1000). Se le da
+# la propiedad de /app para que el watch de dev pueda escribir.
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 3001
 
 CMD ["pnpm", "--dir", "apps/api", "dev"]
