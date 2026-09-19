@@ -94,8 +94,49 @@ export async function resolveOrProvisionIdentity(
 ): Promise<ResolvedIdentity | null> {
   const existing = await resolveIdentity(sub);
   if (existing) return existing;
-  if (!isJitProvisioningEnabled()) return null;
+  if (!isJitProvisioningEnabled() && !(await preautorizada(claims))) return null;
   return provisionIdentity(sub, claims);
+}
+
+/**
+ * ¿Alguien le abrió la puerta a este correo antes de que entrara por primera vez?
+ *
+ * ───────────────────────────────────────── EL DEFECTO QUE ESTO CIERRA
+ *
+ * `isJitProvisioningEnabled()` es FALSE POR DEFECTO EN PRODUCCIÓN, y las dos
+ * tablas de preautorización --`membership_pendiente` (0060) y
+ * `platform_admin_pendiente` (0052)-- existen para invitar a gente QUE TODAVÍA NO
+ * TIENE IDENTIDAD. Sin esto, las dos nacían muertas justo donde importan: en
+ * desarrollo NODE_ENV no es production, el JIT está encendido, la invitación se
+ * materializa y todo parece funcionar; en producción la persona invitada no tiene
+ * identidad, no se le crea, y el ingreso la rebota con VT_AUTH_NO_MEMBERSHIP
+ * antes siquiera de mirar su invitación.
+ *
+ * Invitar a alguien y que no pueda entrar no es una restricción de seguridad: es
+ * una función que no existe.
+ *
+ * ───────────────────────────────────────── POR QUÉ NO DEBILITA EL INTERRUPTOR
+ *
+ * El JIT apagado dice «no le abras la puerta a cualquiera que traiga un token
+ * válido». Esto no lo contradice: pide que ALGUIEN DE DENTRO haya escrito ese
+ * correo antes, y exige que el proveedor lo haya VERIFICADO --la misma regla que
+ * gobierna la concesión misma: un correo sin verificar no prueba que la persona
+ * controle esa dirección--. Sin invitación viva, se sigue devolviendo null.
+ */
+async function preautorizada(claims: IdTokenClaims): Promise<boolean> {
+  if (claims.emailVerified !== true) return false;
+  const correo = claims.email?.trim().toLowerCase();
+  if (!correo) return false;
+  const res = await getPool().query(
+    `SELECT 1 FROM membership_pendiente
+      WHERE lower(email) = $1 AND concedida_a IS NULL
+      UNION ALL
+     SELECT 1 FROM platform_admin_pendiente
+      WHERE lower(email) = $1 AND concedida_a IS NULL
+      LIMIT 1`,
+    [correo],
+  );
+  return (res.rowCount ?? 0) > 0;
 }
 
 async function provisionIdentity(sub: string, claims: IdTokenClaims): Promise<ResolvedIdentity> {

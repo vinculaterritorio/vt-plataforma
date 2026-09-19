@@ -185,7 +185,7 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # con 0|0. Hasta hoy las regiones vivían hardcodeadas en el frontend y las
 # comunas no existían en ninguna parte, que es lo que impedía usar esto a nivel
 # nacional.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-71}"
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-72}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0

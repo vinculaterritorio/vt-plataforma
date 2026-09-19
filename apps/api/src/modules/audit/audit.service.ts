@@ -154,6 +154,63 @@ export const registrarEventoSesion = async (
 };
 
 /**
+ * Un evento en una organización CONCRETA, fuera de una petición.
+ *
+ * ─────────────────────────────────────────────────────── POR QUÉ NO BASTA EL DE ARRIBA
+ *
+ * `registrarEventoSesion` elige la organización sola: la primera membresía activa
+ * por `valid_from`. Para «empezó una sesión» da igual cuál sea. Para «a esta
+ * persona se le concedió una membresía EN ESTA organización» no da igual en
+ * absoluto: quien lee la bitácora de su institución tiene que ver ahí el acceso
+ * que se dio ahí, y con el otro escritor el evento podría aterrizar en una
+ * organización distinta de la que lo provocó --justo en el caso en que alguien
+ * pertenece a varias, que es cuando importa--.
+ *
+ * Nunca inventa el inquilino: se lo dan. Y pasa por `validarDetalle` y por
+ * `withTenantContext` igual que todo lo demás, porque `audit_event` lleva FORCE
+ * ROW LEVEL SECURITY y sin contexto la fila no entra.
+ */
+export const registrarEventoDeOrganizacion = async (
+  tx: Tx,
+  organizationId: string,
+  identityId: string,
+  eventType: string,
+  subjectType: string | null,
+  subjectId: string | null,
+  detail?: Record<string, unknown>,
+): Promise<void> => {
+  validarDetalle({ ...(subjectId ? { subjectId } : {}), ...(detail ?? {}) });
+  await withTenantContext(
+    tx,
+    // Igual que arriba: sólo se lee `organizationId`; el resto va vacío a
+    // propósito para que nadie confunda esto con un contexto de petición.
+    {
+      requestId: "",
+      correlationId: "",
+      identityId,
+      membershipId: "",
+      organizationId,
+      role: "",
+      scope: [],
+    },
+    async (t) => {
+      await t.query(
+        `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, NULL)`,
+        [
+          organizationId,
+          identityId,
+          eventType,
+          subjectType,
+          subjectId,
+          JSON.stringify({ ...(subjectId ? { subjectId } : {}), ...(detail ?? {}) }),
+        ],
+      );
+    },
+  );
+};
+
+/**
  * Las exportaciones masivas de la organización activa — VT-SEC-EXP-001.
  *
  * La bitácora de exportaciones se escribía desde el 06-09 y **no la podía leer
