@@ -38,7 +38,7 @@ import {
 import styles from './ImportarOrganizaciones.module.css';
 
 /** Lo que se enseña cuando aún no se ha elegido archivo. */
-const PLANTILLA = 'nombre_legal,tipo,cut';
+const PLANTILLA = 'nombre_legal,tipo,comuna';
 
 export function ImportarOrganizaciones({
   alAplicar,
@@ -87,8 +87,20 @@ export function ImportarOrganizaciones({
       </h2>
       <p className={styles.explica}>
         Un archivo CSV con una organización por línea. La primera línea son las
-        cabeceras: <code>{PLANTILLA}</code>. El código de comuna es opcional, pero
-        sin él la organización no aparece en el mapa.
+        cabeceras: <code>{PLANTILLA}</code>. La comuna es opcional, pero sin ella la
+        organización no aparece en el mapa.
+      </p>
+      {/*
+        Esto NO sobra. La columna aceptaba sólo el código de 5 dígitos, y nadie se
+        sabe los 346: quien no lo supiera daba por imposible la carga con territorio
+        o subía el archivo sin comuna. Decir que vale el nombre es la mitad de la
+        función; la otra mitad es que se cumpla, y se cumple.
+      */}
+      <p className={styles.explica}>
+        En la columna <code>comuna</code> puedes escribir el <strong>nombre</strong>
+        {' '}—«Chillán», «los angeles»: dan igual las tildes y las mayúsculas— o su
+        código de 5 dígitos. Lo que no se hace es adivinar: si un nombre no está en
+        el catálogo del Estado, esa fila se rechaza y se dice cuál era.
       </p>
 
       <label className={styles.archivo}>
