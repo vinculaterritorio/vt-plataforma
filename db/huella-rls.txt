@@ -68,6 +68,12 @@ organization|0|0
 person|0|0
 platform_admin_pendiente|0|0
 platform_admin|0|0
+# privacy_request (0058): SIN RLS por organizacion A PROPOSITO, y no por olvido.
+# Es el registro de solicitudes de derechos del titular (Ley 21.719): no es dato
+# de inquilino, y darle RLS por organizacion habria dejado que los administradores
+# de una institucion cualquiera leyeran que una persona ejercio un derecho. Por eso
+# tampoco vive en audit_event, que si lleva FORCE RLS.
+privacy_request|0|0
 project_member|1|1
 project_organization|1|1
 project_risk|1|1

@@ -185,7 +185,7 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # con 0|0. Hasta hoy las regiones vivían hardcodeadas en el frontend y las
 # comunas no existían en ninguna parte, que es lo que impedía usar esto a nivel
 # nacional.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-70}"
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-71}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0
@@ -510,6 +510,14 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
   paso "imagenes sin root"            node scripts/check-dockerfiles.mjs
   paso "catalogo territorial"         node scripts/check-territorio.mjs
+  # Ley 21.719 (vigencia 01-12-2026). Este control NO juzga cumplimiento legal:
+  # confronta el inventario de datos personales contra el esquema VIVO, asi que
+  # una migracion que anada una columna con datos de una persona y no la
+  # clasifique pone la puerta roja. Va aqui, y no entre los pasos de SQL, porque
+  # necesita la base YA migrada; y con `env` porque PSQL_BIN/BASE/SUPERUSUARIO se
+  # fijan sin `export` mas arriba. En una sola linea a proposito: una
+  # continuacion escrita por un guion llega mutilada mas veces de las que deberia.
+  paso "inventario personal" env PSQL_BIN="$PSQL_BIN" BASE="$BASE" SUPERUSUARIO="$SUPERUSUARIO" node scripts/check-inventario-personal.mjs
   # Anadido el 09-09-2026, despues de que un AUTH0_CLIENT_SECRET de produccion
   # viviera comiteado en dos guias y viajara a origin/main sin que nadie lo
   # notara en tres dias. Limpiar los archivos no deshace aquello -sigue en el
