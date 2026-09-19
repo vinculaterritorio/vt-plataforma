@@ -20,6 +20,7 @@ import { ChallengesController } from "./controllers/challenges.controller";
 import { ProjectsController, ProjectItemsController } from "./controllers/projects.controller";
 import { OrganizationsController } from "./controllers/organizations.controller";
 import { TerritorioController } from "./controllers/territorio.controller";
+import { DatosPersonalesController } from "./controllers/datos-personales.controller";
 import { UnitsController } from "./controllers/units.controller";
 import { ExportsController } from "./controllers/exports.controller";
 import { IncidentsController } from "./controllers/incidents.controller";
@@ -200,6 +201,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   imports: [AuthModule],
   controllers: [
     TerritorioController,
+    DatosPersonalesController,
     SessionController,
     ContextController,
     NeedsController,

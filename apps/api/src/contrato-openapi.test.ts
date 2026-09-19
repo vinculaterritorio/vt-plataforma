@@ -195,8 +195,14 @@ import { AppModule } from "./app.module";
  *         —16 y 346— y quien pinta un mapa pide la primera sin querer la
  *         segunda. El contrato congelado no las declara, así que suben aquí.
  *         MEDIDO: el mensaje de fallo dijo 159 y aquí va 159.
+ *
+ *         19-09-2026 · 159 -> 160. +1 con el derecho de acceso de la Ley 21.719:
+ *         `GET /mis-datos-personales`. El contrato congelado no lo declara —se
+ *         escribio antes de que la ley existiera— asi que sube aqui. Es la unica
+ *         ruta del producto que exige identidad y NO contexto de organizacion.
+ *         MEDIDO: el mensaje de fallo dijo 160 y aqui va 160.
  */
-const DISTANCIA_MAXIMA = 159;
+const DISTANCIA_MAXIMA = 160;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

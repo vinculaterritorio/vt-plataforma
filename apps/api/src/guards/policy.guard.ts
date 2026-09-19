@@ -102,7 +102,32 @@ const DOMAIN_POLICIES = [
   "membership.manage",
   "platform.admin",
 ] as const;
-export type DomainPolicy = (typeof DOMAIN_POLICIES)[number];
+/**
+ * Politicas SOBRE UNO MISMO: exigen identidad y NADA MAS.
+ *
+ * Son la tercera clase, y hacen falta porque las otras dos no sirven para esto.
+ * `DOMAIN_POLICIES` exige contexto activo con membresia real; `PLATFORM_POLICIES`
+ * exige administrar la plataforma. El derecho de una persona a sus propios datos
+ * (Ley 21.719, ARCOP) no depende de ninguna de las dos cosas:
+ *
+ *   · Alguien que entro y todavia no eligio organizacion tiene el derecho.
+ *   · Alguien a quien le REVOCARON la membresia sigue teniendolo —y es justo
+ *     entonces cuando es mas probable que lo ejerza—.
+ *
+ * Exigir contexto activo habria convertido un derecho en un privilegio de quien
+ * esta dentro de una institucion. Y no llevarlas a ninguna clase tampoco era
+ * opcion: `canActivate` empieza con `if (!requiredPolicy) return true`, asi que
+ * un handler SIN policy queda abierto del todo, ni siquiera pide sesion.
+ *
+ * Lo que NO habilitan: mirar los datos de OTRA persona. Eso no se resuelve con
+ * una policy sino en el controlador, que toma la identidad de la sesion y nunca
+ * de un parametro.
+ */
+const SELF_POLICIES = ["self.data.view"] as const;
+
+export type DomainPolicy =
+  | (typeof DOMAIN_POLICIES)[number]
+  | (typeof SELF_POLICIES)[number];
 
 /** Operaciones de plataforma: no exigen membresía ni tenant (C-16). */
 const PLATFORM_POLICIES = ["platform.admin"] as const;
@@ -206,9 +231,26 @@ export class PolicyGuard implements CanActivate {
       });
     }
 
-    // Fail-closed: una policy que no está en el catálogo es un error de
-    // configuración, no un permiso implícito.
-    if (!(DOMAIN_POLICIES as readonly string[]).includes(requiredPolicy)) {
+    /*
+     * VT-SEC-IAM-001 (P0) — «aplicar default deny a las acciones no expresamente
+     * autorizadas». Fail-closed: una policy que no está en el catálogo es un error
+     * de configuración, no un permiso implícito.
+     *
+     * Y la cita lleva su letra pequeña, porque esta línea sola NO es default deny:
+     * `canActivate` empieza con `if (!requiredPolicy) return true`, así que un
+     * handler al que se le olvide `@RequirePolicy` queda abierto. La otra mitad del
+     * requisito la sostiene `politicas-cableadas.test.ts`, que lee el metadato del
+     * router REAL y exige que toda ruta declare la suya o esté en una lista de
+     * excepciones con su motivo escrito. Las dos juntas son el default deny; una
+     * sola, no.
+     *
+     * Hasta el 19-09-2026 este requisito P0 constaba como citado sin estarlo:
+     * aparecía como ejemplo de formato en un comentario de `check-trazabilidad.mjs`.
+     */
+    if (
+      !(DOMAIN_POLICIES as readonly string[]).includes(requiredPolicy) &&
+      !(SELF_POLICIES as readonly string[]).includes(requiredPolicy)
+    ) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
@@ -229,6 +271,17 @@ export class PolicyGuard implements CanActivate {
           },
         });
       }
+      return true;
+    }
+
+    /*
+     * Sobre uno mismo: la identidad ya se comprobo en el paso 1 y no hace falta
+     * nada mas. Va DESPUES de plataforma y ANTES del contexto activo a
+     * proposito: si fuera despues, una persona sin organizacion elegida —o a
+     * quien acaban de revocar la membresia— recibiria VT_CONTEXT_INVALID al
+     * pedir sus propios datos, y eso convierte un derecho en un privilegio.
+     */
+    if ((SELF_POLICIES as readonly string[]).includes(requiredPolicy)) {
       return true;
     }
 

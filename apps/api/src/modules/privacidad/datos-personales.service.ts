@@ -4,8 +4,8 @@
  * ───────────────────────────────────────────────────────────────── POR QUÉ EXISTE
  *
  * La Ley 21.719 reconoce a cada persona el derecho de acceder a sus datos y de
- * obtenerlos en un formato estructurado (lo que se suele llamar ARCOP, y en
- * `ANX-01` está anotado como VT-PRIV-PORT-001). Antes de este archivo el producto
+ * obtenerlos en un formato estructurado (lo que se suele llamar ARCOP). Antes de
+ * este archivo el producto
  * tenía DOS exportaciones —`/exports/needs.csv` y `/exports/challenges.csv`— y
  * las dos son del catálogo de una ORGANIZACIÓN. Ninguna respondía «¿qué tienes
  * sobre mí?». Medido: `grep -r "arcop|portabilid|retenc|derecho.*titular"` sobre
@@ -34,8 +34,8 @@
  *
  * · **El contenido de las organizaciones.** Que esta persona creara una
  *   necesidad es un dato sobre ella; el texto de la necesidad es de la
- *   institución. VT-PRIV-PORT-001 lo dice sin ambigüedad: «scope por cliente,
- *   jamás datos de otras organizaciones». Así que las columnas de autoría se
+ *   institución. `data/privacidad.md` §2, regla 4 lo dice sin ambigüedad: «scope
+ *   por cliente, jamás datos de otras organizaciones». Así que las columnas de autoría se
  *   NOMBRAN en `pendientes` y no se vuelcan. Si deben volcarse, y con qué
  *   alcance, es P-04 y es de un abogado.
  *
@@ -370,7 +370,7 @@ export async function reunirDatosPersonales(tx: Tx, identidad: string): Promise<
       columnasDeAutoria: [...COLUMNAS_DE_AUTORIA],
       sinIdentidadQueLasAlcance: sinIdentidad.map((e) => `${e.tabla}.${e.columna}`),
       porque:
-        "Donde figuras como autora, el contenido es de la organización (VT-PRIV-PORT-001: " +
+        "Donde figuras como autora, el contenido es de la organización (privacidad.md §2.4: " +
         "jamás datos de otras organizaciones). Y las columnas sin identidad guardan " +
         "nombres o correos en texto libre que ninguna consulta por identidad alcanza. " +
         "Qué hacer con ambas es una decisión con validación legal pendiente (P-04).",
