@@ -19,6 +19,19 @@ const filas = (r: unknown): Fila[] => (Array.isArray(r) ? (r as Fila[]) : []);
 export const SEVERIDADES = ["baja", "media", "alta", "critica"] as const;
 export const ESTADOS = ["abierto", "contenido", "cerrado"] as const;
 
+/**
+ * Qué se decidió sobre notificar el incidente (Ley 21.719, migración 0059).
+ *
+ * El sistema NO decide si hay que notificar --depende de si hubo datos personales,
+ * de cuántos, de qué categoría y del riesgo para las personas, y es juicio
+ * jurídico: P-04--. Sólo registra la decisión de alguien, y hace cumplir una cosa
+ * que no necesita abogado: que no se pueda CERRAR sin haberla tomado.
+ */
+export const DECISIONES = ["pendiente", "no_corresponde", "notificada"] as const;
+
+/** El mismo listón que la nota de cierre: un motivo de tres palabras no es un motivo. */
+const MINIMO_MOTIVO = 20;
+
 /** El mismo mínimo que el CHECK de la 0043, para poder decir cuál falta. */
 const MINIMO = 8;
 const MINIMO_CIERRE = 20;
@@ -51,12 +64,35 @@ const texto = (valor: unknown) => String(valor ?? "").trim();
  * la 0043 usa `ERRCODE = 'check_violation'`, o sea 23514 y no P0001, así que
  * mirar sólo el código no bastaba.
  */
+/**
+ * Los CHECK con NOMBRE, traducidos a algo que se pueda arreglar.
+ *
+ * El traductor de abajo sólo cubría errores SIN `constraint`, así que un CHECK
+ * nombrado salía como «Error interno del servidor». Medido al añadir los de la
+ * migración 0059: cerrar un incidente sin decidir la notificación devolvía 500, y
+ * desde una pantalla eso se lee como «el producto está roto» en vez de «te falta
+ * un paso».
+ *
+ * La regla la impone el MOTOR y estos mensajes no la repiten: la explican. Si
+ * alguien llama por otra puerta, el CHECK sigue ahí.
+ */
+const MENSAJE_POR_CHECK: Record<string, string> = {
+  incidente_notificacion_resuelta:
+    "No se puede cerrar un incidente sin decidir antes si había que notificarlo a la Agencia. Se puede decidir que no corresponde —queda anotado con su motivo—, pero no se puede cerrar sin mirarlo.",
+  incidente_decision_con_respaldo:
+    "La decisión necesita respaldo: si se notificó, la fecha en que se avisó; si no corresponde, el motivo.",
+  incidente_decision_conocida:
+    "Esa decisión no está en el catálogo: pendiente, no_corresponde o notificada.",
+};
+
 const conTraduccion = async <T>(fn: () => Promise<T>): Promise<T> => {
   try {
     return await fn();
   } catch (error) {
     if (error instanceof DomainError) throw error;
     const e = error as { code?: string; message?: string; constraint?: string };
+    const explicado = e?.constraint ? MENSAJE_POR_CHECK[e.constraint] : undefined;
+    if (explicado) throw new DomainError(ErrorCodes.VALIDATION_FAILED, explicado);
     if (!e?.constraint && e?.message && (e.code === "P0001" || e.code === "23514")) {
       throw new DomainError(ErrorCodes.CONFLICT, e.message);
     }
@@ -143,6 +179,62 @@ export const listarIncidentes = async (tx: Tx): Promise<Fila[]> =>
  * trigger, y este servicio no lo repite —repetirlo daría a entender que la
  * regla vive aquí, y quien la esquive llamando por otra puerta se la salta—.
  */
+/**
+ * Registra qué se decidió sobre notificar, y con qué respaldo.
+ *
+ * Los tres controles los impone el MOTOR (migración 0059) y aquí se traducen a
+ * mensajes que dicen cuál falta: un CHECK violado llega como «error interno del
+ * servidor» y quien rellena el formulario concluye que el producto está roto en
+ * vez de que le falta el motivo.
+ *
+ * No se repite la regla de «cerrado no se toca»: eso lo impide el trigger, y
+ * repetirlo aquí daría a entender que la regla vive en este servicio --y quien la
+ * esquive llamando por otra puerta se la saltaría--.
+ */
+export const decidirNotificacion = async (
+  tx: Tx,
+  id: string,
+  decision: string,
+  motivo: string,
+  notificadaEn: string | null,
+): Promise<Fila> => {
+  if (!(DECISIONES as readonly string[]).includes(decision)) {
+    validacion(`La decisión debe ser una de: ${DECISIONES.join(", ")}.`);
+  }
+  const limpio = texto(motivo);
+  if (decision === "no_corresponde" && limpio.length < MINIMO_MOTIVO) {
+    validacion(
+      `Decir que no corresponde notificar exige un motivo de al menos ${MINIMO_MOTIVO} ` +
+        `caracteres: «no corresponde» sin motivo es indistinguible de «nadie lo miró».`,
+    );
+  }
+  if (decision === "notificada" && !notificadaEn) {
+    validacion(
+      "Decir que se notificó exige la fecha en que se avisó a la Agencia: sin ella no " +
+        "se puede demostrar nada.",
+    );
+  }
+
+  const resultado = filas(
+    await conTraduccion(() =>
+      tx.query(
+        `UPDATE security_incident
+            SET decision_de_notificar  = $2,
+                motivo_de_la_decision  = CASE WHEN $3 = '' THEN NULL ELSE $3 END,
+                notificada_agencia_en  = $4::timestamptz
+          WHERE id = $1
+        RETURNING *`,
+        [id, decision, limpio, notificadaEn],
+      ),
+    ),
+  )[0];
+
+  if (!resultado) {
+    throw new DomainError(ErrorCodes.NOT_FOUND, "Ese incidente no existe.");
+  }
+  return resultado;
+};
+
 export const cambiarEstado = async (
   tx: Tx,
   id: string,

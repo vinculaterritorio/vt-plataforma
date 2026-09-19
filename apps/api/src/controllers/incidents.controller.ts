@@ -32,6 +32,17 @@ const comoIncidente = (f: Fila) => ({
   status: f.status,
   closedAt: f.closed_at ?? null,
   closureNote: f.closure_note ?? null,
+  /*
+   * La notificación regulatoria (migración 0059). Viaja SIEMPRE, aunque esté sin
+   * decidir: `pendiente` es información --alguien tiene que mirarlo-- y omitir el
+   * campo lo haría indistinguible de «esta pantalla no lo sabe».
+   */
+  notificationDecision: f.decision_de_notificar ?? "pendiente",
+  notifiedAgencyAt: f.notificada_agencia_en ?? null,
+  notifiedSubjectsAt: f.notificados_titulares_en ?? null,
+  /* Vacío a propósito: el plazo legal es una cifra sin decidir (P-04). */
+  notifyBefore: f.notificar_antes_de ?? null,
+  decisionReason: f.motivo_de_la_decision ?? null,
   createdAt: f.created_at,
 });
 
@@ -60,6 +71,37 @@ export class IncidentsController {
    * Va como acción y no como PATCH por lo mismo que cerrar un proyecto: cambiar
    * el estado de un incidente no es editar un campo.
    */
+  /**
+   * Registrar qué se decidió sobre notificar el incidente — Ley 21.719.
+   *
+   * Es una acción APARTE de `set-status` y no un campo más suyo: cerrar un
+   * incidente y decidir si se notifica son dos actos distintos, los hace a menudo
+   * gente distinta, y mezclarlos permitiría cerrar «de paso», que es exactamente lo
+   * que la migración 0059 impide.
+   */
+  @Post(":id/actions/decide-notification")
+  @HttpCode(200)
+  @RequirePolicy("platform.admin")
+  async decidirNotificacion(
+    @Param("id") id: string,
+    @Body() body: { decision?: string; reason?: string; notifiedAgencyAt?: string },
+    @Req() req: Request,
+  ) {
+    exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return comoIncidente(
+      await enTransaccion((tx) =>
+        incidentes.decidirNotificacion(
+          tx,
+          id,
+          String(body?.decision ?? ""),
+          String(body?.reason ?? ""),
+          body?.notifiedAgencyAt ? String(body.notifiedAgencyAt) : null,
+        ),
+      ),
+    );
+  }
+
   @Post(":id/actions/set-status")
   @HttpCode(200)
   @RequirePolicy("platform.admin")

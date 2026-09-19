@@ -206,8 +206,14 @@ import { AppModule } from "./app.module";
  *         `POST /admin/organizations/import`. Es la misma alta que ya declara el
  *         contrato, repetida sobre un listado, pero como ruta es nueva y el
  *         contrato congelado no la tiene. MEDIDO: el mensaje de fallo dijo 161.
+ *
+ *         19-09-2026 · 161 -> 162. +1 con la notificación regulatoria de la Ley
+ *         21.719: `POST /admin/incidents/:id/actions/decide-notification`. Va
+ *         aparte de `set-status` porque cerrar un incidente y decidir si se
+ *         notifica son dos actos distintos, y mezclarlos permitiría cerrar «de
+ *         paso». MEDIDO: el mensaje de fallo dijo 162.
  */
-const DISTANCIA_MAXIMA = 161;
+const DISTANCIA_MAXIMA = 162;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

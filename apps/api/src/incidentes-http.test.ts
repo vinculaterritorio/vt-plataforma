@@ -44,6 +44,10 @@ interface Incidente {
   status: string;
   closureNote: string | null;
   closedAt: string | null;
+  notificationDecision: string;
+  notifiedAgencyAt: string | null;
+  notifyBefore: string | null;
+  decisionReason: string | null;
 }
 
 describe("VT-SEC-IR-001 · registro de incidentes de seguridad", () => {
@@ -57,6 +61,23 @@ describe("VT-SEC-IR-001 · registro de incidentes de seguridad", () => {
     fetch(`${baseUrl}/api/v1${ruta}`, {
       ...init,
       headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json", ...(init.headers ?? {}) },
+    });
+
+  /**
+   * Decide la notificación, que desde la migración 0059 es PASO PREVIO al cierre.
+   *
+   * Se añade a las pruebas que ya existían porque el contrato cambió a propósito:
+   * un incidente no se cierra sin haber mirado si había que notificarlo. No es
+   * ajustar una prueba para que pase: es que el flujo tiene un paso más, y ése es
+   * justamente el agujero que `data/privacidad.md` §4 señalaba.
+   */
+  const decidirNoCorresponde = (id: string) =>
+    pedir(`/admin/incidents/${id}/actions/decide-notification`, SID_PLATAFORMA, {
+      method: "POST",
+      body: JSON.stringify({
+        decision: "no_corresponde",
+        reason: "sin datos personales involucrados, verificado contra el inventario",
+      }),
     });
 
   const registrar = (over: Record<string, unknown> = {}, sid = SID_PLATAFORMA) =>
@@ -110,6 +131,95 @@ describe("VT-SEC-IR-001 · registro de incidentes de seguridad", () => {
     expect(lista.some((i) => i.id === inc.id)).toBe(true);
   });
 
+  // ──────────── Notificación regulatoria (Ley 21.719, migración 0059)
+
+  it("un incidente nace SIN decidir si hay que notificarlo, y lo dice", async () => {
+    /*
+     * `data/privacidad.md` §4 señalaba el hueco: «el runbook de incidente NO
+     * incluye paso de notificación regulatoria». La tabla guardaba qué pasó y qué
+     * se hizo, y nada sobre si se avisó a la Agencia. Un incidente con datos
+     * personales dentro se podía cerrar y archivar sin que nadie decidiera nunca.
+     */
+    const i = (await (await registrar()).json()) as Incidente;
+    expect(i.notificationDecision).toBe("pendiente");
+    expect(i.notifiedAgencyAt).toBeNull();
+    /*
+     * Y el plazo sale VACÍO, que es lo correcto: la cifra es jurídica y está sin
+     * decidir (P-04). El día que alguien le ponga un default, esta línea se pondrá
+     * roja y sabrá que acaba de tomar una decisión legal.
+     */
+    expect(i.notifyBefore).toBeNull();
+  });
+
+  it("NO se puede cerrar un incidente con la decisión pendiente", async () => {
+    // Es lo único que el sistema hace cumplir sin abogado: se puede decidir que no
+    // corresponde, pero no se puede cerrar sin haberlo mirado.
+    const i = (await (await registrar()).json()) as Incidente;
+    const res = await pedir(`/admin/incidents/${i.id}/actions/set-status`, SID_PLATAFORMA, {
+      method: "POST",
+      body: JSON.stringify({ status: "cerrado", closureNote: "se contuvo y se revisaron los accesos" }),
+    });
+    expect(res.status).toBe(400);
+
+    const lista = (await (await pedir("/admin/incidents", SID_PLATAFORMA)).json()) as Incidente[];
+    const sigue = lista.find((x) => x.id === i.id)!;
+    expect(sigue.status, "se cerró pese al rechazo").not.toBe("cerrado");
+  });
+
+  it("decir que no corresponde EXIGE un motivo: sin él es «nadie lo miró»", async () => {
+    const i = (await (await registrar()).json()) as Incidente;
+    const res = await pedir(`/admin/incidents/${i.id}/actions/decide-notification`, SID_PLATAFORMA, {
+      method: "POST",
+      body: JSON.stringify({ decision: "no_corresponde", reason: "no" }),
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/motivo/i);
+  });
+
+  it("decir que se notificó EXIGE la fecha: sin ella no se demuestra nada", async () => {
+    const i = (await (await registrar()).json()) as Incidente;
+    const res = await pedir(`/admin/incidents/${i.id}/actions/decide-notification`, SID_PLATAFORMA, {
+      method: "POST",
+      body: JSON.stringify({ decision: "notificada" }),
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/fecha/i);
+  });
+
+  it("con la decisión tomada, el incidente SÍ se cierra", async () => {
+    // El lado que debe pasar. Sin él, el control podría estar rechazándolo todo.
+    const i = (await (await registrar()).json()) as Incidente;
+    const decidido = await pedir(
+      `/admin/incidents/${i.id}/actions/decide-notification`,
+      SID_PLATAFORMA,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          decision: "no_corresponde",
+          reason: "sin datos personales involucrados, verificado contra el inventario",
+        }),
+      },
+    );
+    expect(decidido.status).toBe(200);
+    expect(((await decidido.json()) as Incidente).notificationDecision).toBe("no_corresponde");
+
+    const cerrado = await pedir(`/admin/incidents/${i.id}/actions/set-status`, SID_PLATAFORMA, {
+      method: "POST",
+      body: JSON.stringify({ status: "cerrado", closureNote: "se contuvo y se revisaron los accesos" }),
+    });
+    expect(cerrado.status).toBe(200);
+    expect(((await cerrado.json()) as Incidente).status).toBe("cerrado");
+  });
+
+  it("y una decisión inventada no entra", async () => {
+    const i = (await (await registrar()).json()) as Incidente;
+    const res = await pedir(`/admin/incidents/${i.id}/actions/decide-notification`, SID_PLATAFORMA, {
+      method: "POST",
+      body: JSON.stringify({ decision: "ya_veremos" }),
+    });
+    expect(res.status).toBe(400);
+  });
+
   it("una membresía normal no registra incidentes ni los ve", async () => {
     expect((await registrar({}, SID_CUALQUIERA)).status).toBe(403);
     expect((await pedir("/admin/incidents", SID_CUALQUIERA)).status).toBe(403);
@@ -154,8 +264,10 @@ describe("VT-SEC-IR-001 · registro de incidentes de seguridad", () => {
     expect(lista.find((i) => i.id === inc.id)?.status).toBe("abierto");
   });
 
-  it("EL LADO QUE DEBE PASAR: con nota, cierra y queda la fecha", async () => {
+  it("EL LADO QUE DEBE PASAR: decidida la notificación, cierra y queda la fecha", async () => {
     const inc = (await (await registrar()).json()) as Incidente;
+    // Paso previo desde la 0059: ver `decidirNoCorresponde`.
+    expect((await decidirNoCorresponde(inc.id)).status).toBe(200);
     const res = await pedir(`/admin/incidents/${inc.id}/actions/set-status`, SID_PLATAFORMA, {
       method: "POST",
       body: JSON.stringify({
@@ -172,6 +284,8 @@ describe("VT-SEC-IR-001 · registro de incidentes de seguridad", () => {
 
   it("un incidente cerrado NO se reescribe, y lo impide el motor", async () => {
     const inc = (await (await registrar()).json()) as Incidente;
+    // Decidir primero: sin eso no llega a cerrarse y el caso mediría otra cosa.
+    await decidirNoCorresponde(inc.id);
     await pedir(`/admin/incidents/${inc.id}/actions/set-status`, SID_PLATAFORMA, {
       method: "POST",
       body: JSON.stringify({ status: "cerrado", closureNote: "contenido y cerrado sin impacto" }),
