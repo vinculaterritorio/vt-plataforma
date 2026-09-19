@@ -1,0 +1,301 @@
+/**
+ * Ingesta masiva de organizaciones — leer un listado y decir qué pasaría.
+ *
+ * ───────────────────────────────────────────────────────────────── POR QUÉ EXISTE
+ *
+ * Es el último hueco estructural para que esto se use a nivel nacional. Medido el
+ * 19-09-2026: hay UNA sola ruta que crea organizaciones —`POST /admin/organizations`,
+ * de una en una, escribiendo el nombre a mano— y lo único con CSV en el producto es
+ * la EXPORTACIÓN. Abrir Chile así significa teclear cientos de instituciones.
+ *
+ * Y cierra un segundo hueco de paso: el modelo territorial (migración 0057) está
+ * cableado de punta a punta —`network.service.ts` ya resuelve la región por el
+ * catálogo oficial— y **no tiene un solo dato**. De las organizaciones del corpus,
+ * CERO tienen comuna. Cargar el país es lo que puebla el territorio.
+ *
+ * ──────────────────────────────────────────────── ESTE ARCHIVO NO TOCA LA BASE
+ *
+ * Aquí sólo se lee el texto y se decide qué es cada fila. Sin `pg`, sin `Tx`, sin
+ * red. Eso no es purismo: es lo que permite probar los casos que de verdad
+ * aparecen —el punto y coma de Excel, la marca de orden de bytes, el nombre
+ * entrecomillado con una coma dentro— sin levantar una base para cada uno.
+ *
+ * ────────────────────────────── LAS TRAMPAS DEL MUNDO REAL, UNA POR UNA
+ *
+ * · **El separador.** Excel en español guarda CSV con `;`, no con `,`. Un
+ *   funcionario que exporta su planilla y la sube recibiría «falta la columna
+ *   nombre_legal» sin entender por qué. Se detecta mirando la cabecera.
+ *
+ * · **La marca de orden de bytes (BOM).** Excel escribe UTF-8 con BOM, así que la
+ *   primera cabecera llega como `\uFEFFnombre_legal` y no coincide con nada. Se
+ *   quita antes de mirar.
+ *
+ * · **Las comillas.** «Universidad de Chile, Sede Norte» lleva una coma dentro. Un
+ *   `split(",")` la parte en dos y corrompe el listado en silencio, que es peor que
+ *   fallar.
+ *
+ * · **Los finales de línea.** Windows manda `\r\n`; sin quitarlo, el último campo
+ *   de cada fila termina en un retorno de carro invisible y ningún CUT valida.
+ */
+
+/** Los cuatro tipos que la base admite (CHECK `organization_kind_check`). */
+export const TIPOS = ["universidad", "empresa", "estado", "operador"] as const;
+export type TipoOrganizacion = (typeof TIPOS)[number];
+
+/** Tope de filas por envío. Declarado, y nunca se recorta en silencio. */
+export const FILAS_MAXIMAS = 2000;
+
+export interface FilaLeida {
+  /** 1 = la primera fila de datos. La cabecera no cuenta: así se lee en Excel. */
+  numero: number;
+  nombreLegal: string;
+  tipo: string;
+  cut: string;
+}
+
+export type Veredicto =
+  /** Se crearía. */
+  | { estado: "nueva"; fila: FilaLeida }
+  /** Ya hay una organización con ese nombre: no se toca nada. */
+  | { estado: "ya-existe"; fila: FilaLeida; organizationId: string }
+  /** No se puede procesar, y se dice por qué en castellano. */
+  | { estado: "rechazada"; fila: FilaLeida; motivo: string };
+
+export interface LecturaDelListado {
+  filas: FilaLeida[];
+  /** Problemas del ARCHIVO, no de una fila: cabecera mala, vacío, demasiado grande. */
+  problemas: string[];
+  /** Con qué separador se leyó. Viaja en la respuesta para que no haya misterio. */
+  separador: string;
+}
+
+/**
+ * Normaliza un nombre para compararlo.
+ *
+ * Minúsculas, espacios colapsados y sin acentos. Lo de los acentos NO es cosmético:
+ * «Universidad de Concepción» y «Universidad de Concepcion» son la misma
+ * institución tecleada por dos personas distintas, y sin esto la segunda carga
+ * crearía un duplicado que nadie vería hasta que los convenios estuvieran repartidos
+ * entre las dos fichas.
+ */
+export function normalizarNombre(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Parte una línea de CSV respetando las comillas.
+ *
+ * Se escribe aquí y no se trae una dependencia porque el formato que hay que
+ * soportar es exactamente éste: campos simples, comillas dobles para envolver, y
+ * comillas dobladas (`""`) para una comilla literal. Traer un paquete para esto es
+ * más superficie que código.
+ */
+export function partirLinea(linea: string, separador: string): string[] {
+  const campos: string[] = [];
+  let actual = "";
+  let entreComillas = false;
+  for (let i = 0; i < linea.length; i++) {
+    const c = linea[i];
+    if (entreComillas) {
+      if (c === '"') {
+        if (linea[i + 1] === '"') {
+          actual += '"';
+          i++;
+        } else {
+          entreComillas = false;
+        }
+      } else {
+        actual += c;
+      }
+    } else if (c === '"') {
+      entreComillas = true;
+    } else if (c === separador) {
+      campos.push(actual);
+      actual = "";
+    } else {
+      actual += c;
+    }
+  }
+  campos.push(actual);
+  return campos.map((c) => c.trim());
+}
+
+/**
+ * Qué separador usa este archivo.
+ *
+ * Se decide con la CABECERA y no con el cuerpo: es la línea que sabemos cómo tiene
+ * que ser. Gana el que produzca más columnas reconocibles; a igualdad, la coma,
+ * que es el estándar. Un archivo de una sola columna no tiene separador que
+ * detectar y da lo mismo cuál se elija.
+ */
+export function detectarSeparador(cabecera: string): string {
+  const candidatos = [",", ";", "\t"];
+  let mejor = ",";
+  let mejorCuenta = -1;
+  for (const s of candidatos) {
+    const cuenta = partirLinea(cabecera, s).length;
+    if (cuenta > mejorCuenta) {
+      mejor = s;
+      mejorCuenta = cuenta;
+    }
+  }
+  return mejor;
+}
+
+/** Cabeceras aceptadas por columna. En castellano, que es el idioma del producto. */
+const CABECERAS = {
+  nombreLegal: ["nombre_legal", "nombre legal", "nombre", "legal_name"],
+  tipo: ["tipo", "kind"],
+  cut: ["cut", "comuna_cut", "codigo_comuna", "comuna"],
+};
+
+/** Lee el texto completo. No decide si una fila es válida: sólo la extrae. */
+export function leerListado(texto: string): LecturaDelListado {
+  const problemas: string[] = [];
+  // La marca de orden de bytes de Excel, fuera antes de mirar nada.
+  const limpio = texto.replace(/^\uFEFF/, "");
+  const lineas = limpio.split(/\r?\n/).filter((l) => l.trim().length > 0);
+
+  if (lineas.length === 0) {
+    return { filas: [], problemas: ["El archivo está vacío."], separador: "," };
+  }
+
+  const separador = detectarSeparador(lineas[0]!);
+  const cabecera = partirLinea(lineas[0]!, separador).map((c) => normalizarNombre(c));
+
+  const indiceDe = (alias: string[]) =>
+    cabecera.findIndex((c) => alias.some((a) => normalizarNombre(a) === c));
+
+  const iNombre = indiceDe(CABECERAS.nombreLegal);
+  const iTipo = indiceDe(CABECERAS.tipo);
+  const iCut = indiceDe(CABECERAS.cut);
+
+  if (iNombre === -1) {
+    problemas.push(
+      `Falta la columna del nombre legal. Se aceptan: ${CABECERAS.nombreLegal.join(", ")}. ` +
+        `La cabecera leída fue: ${cabecera.join(" | ")} (separador «${separador}»).`,
+    );
+  }
+  if (iTipo === -1) {
+    problemas.push(
+      `Falta la columna del tipo. Se aceptan: ${CABECERAS.tipo.join(", ")}. ` +
+        `Los valores válidos son ${TIPOS.join(", ")}.`,
+    );
+  }
+  /*
+   * La columna del CUT NO es obligatoria, y es deliberado: un listado sin comunas
+   * sigue sirviendo para dar de alta las instituciones. Exigirla dejaría fuera el
+   * caso más probable de la primera carga, que es una lista de nombres.
+   *
+   * Pero se dice en voz alta cuántas filas se quedan sin territorio, porque una
+   * organización sin comuna no aparece en el mapa y eso no puede descubrirse mirando
+   * un mapa vacío.
+   */
+
+  if (problemas.length > 0) return { filas: [], problemas, separador };
+
+  const cuerpo = lineas.slice(1);
+  if (cuerpo.length > FILAS_MAXIMAS) {
+    problemas.push(
+      `El archivo trae ${cuerpo.length} filas y el tope por envío es ${FILAS_MAXIMAS}. ` +
+        `NO se ha procesado ninguna: pártelo, en vez de cargar una parte sin saber cuál.`,
+    );
+    return { filas: [], problemas, separador };
+  }
+
+  const filas: FilaLeida[] = cuerpo.map((linea, i) => {
+    const campos = partirLinea(linea, separador);
+    return {
+      numero: i + 1,
+      nombreLegal: campos[iNombre] ?? "",
+      tipo: (campos[iTipo] ?? "").toLowerCase(),
+      cut: iCut === -1 ? "" : (campos[iCut] ?? ""),
+    };
+  });
+
+  return { filas, problemas, separador };
+}
+
+/**
+ * Juzga una fila SIN mirar la base: forma, nada más.
+ *
+ * Devuelve el motivo en castellano y con el número de fila, porque quien corrige el
+ * archivo lo tiene abierto en una hoja de cálculo y necesita saber a qué línea ir.
+ * `null` = la forma está bien y ahora toca preguntarle a la base.
+ */
+export function motivoDeRechazo(fila: FilaLeida): string | null {
+  const nombre = fila.nombreLegal.trim();
+  if (nombre.length < 2 || nombre.length > 200) {
+    return "El nombre legal tiene que medir entre 2 y 200 caracteres.";
+  }
+  if (!(TIPOS as readonly string[]).includes(fila.tipo)) {
+    return `«${fila.tipo || "(vacío)"}» no es un tipo. Los válidos son: ${TIPOS.join(", ")}.`;
+  }
+  if (fila.cut !== "" && !/^\d{5}$/.test(fila.cut)) {
+    return `«${fila.cut}» no tiene forma de código territorial: son 5 dígitos (CUT).`;
+  }
+  return null;
+}
+
+/**
+ * Los duplicados DENTRO del propio archivo.
+ *
+ * Es un caso distinto del duplicado contra la base y hay que separarlo: una planilla
+ * que trae dos veces la misma institución no es un error de quien la sube contra lo
+ * que ya existe, es un error de la planilla. Si no se mirara, la primera se crearía
+ * y la segunda diría «ya existe» —creada por ella misma tres filas antes—, y el
+ * informe parecería correcto.
+ */
+export function repetidasEnElArchivo(filas: FilaLeida[]): Map<number, number> {
+  const primeraVez = new Map<string, number>();
+  const repetidas = new Map<number, number>();
+  for (const fila of filas) {
+    const clave = normalizarNombre(fila.nombreLegal);
+    if (clave === "") continue;
+    const anterior = primeraVez.get(clave);
+    if (anterior !== undefined) repetidas.set(fila.numero, anterior);
+    else primeraVez.set(clave, fila.numero);
+  }
+  return repetidas;
+}
+
+export interface Informe {
+  separador: string;
+  /** Problemas del archivo entero. Si trae alguno, no se ha leído ni una fila. */
+  problemas: string[];
+  leidas: number;
+  nuevas: number;
+  yaExistian: number;
+  rechazadas: number;
+  /** Cuántas de las nuevas se quedarían SIN comuna, o sea, fuera del mapa. */
+  sinTerritorio: number;
+  /** Si se escribió de verdad. `false` = ensayo. */
+  aplicado: boolean;
+  veredictos: Veredicto[];
+}
+
+/** Cuenta el informe a partir de los veredictos. Una sola definición de las cifras. */
+export function resumir(
+  veredictos: Veredicto[],
+  separador: string,
+  problemas: string[],
+  aplicado: boolean,
+): Informe {
+  const nuevas = veredictos.filter((v) => v.estado === "nueva");
+  return {
+    separador,
+    problemas,
+    leidas: veredictos.length,
+    nuevas: nuevas.length,
+    yaExistian: veredictos.filter((v) => v.estado === "ya-existe").length,
+    rechazadas: veredictos.filter((v) => v.estado === "rechazada").length,
+    sinTerritorio: nuevas.filter((v) => v.fila.cut === "").length,
+    aplicado,
+    veredictos,
+  };
+}
