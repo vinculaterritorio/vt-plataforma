@@ -27,9 +27,11 @@ import {
   getAggregate,
   type IndicatorDefinition,
   type Aggregate,
+  registrarMedicion,
 } from '@/services/indicator-catalog';
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
+import { Button, Input, Select } from '@vt/ui';
 import propio from './IndicatorCatalog.module.css';
 
 /** Formatea según la unidad. Una tasa sin su denominador no se puede juzgar. */
@@ -57,6 +59,23 @@ export function IndicatorCatalog() {
   const [agregados, setAgregados] = useState<Record<string, Aggregate>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  /*
+   * EL FORMULARIO DE MEDICIÓN — M10 RF-002/RF-003.
+   *
+   * `POST /indicators/measurements` existía desde M10 y NINGUNA pantalla lo
+   * alcanzaba: este catálogo ENSEÑABA los indicadores y no había manera de
+   * alimentarlos. Un tablero que sólo se rellena con `curl` es un tablero que se
+   * queda vacío, y entonces las cifras que enseña son todas «sin datos».
+   */
+  const [codigo, setCodigo] = useState('');
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
+  const [valor, setValor] = useState('');
+  const [fuente, setFuente] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -111,6 +130,10 @@ export function IndicatorCatalog() {
   }
 
   const firmadas = defs.filter((d) => d.status === 'firmada').length;
+
+  /** Los que admiten una medición desde una sesión con contexto. */
+
+  const alimentables = defs.filter((d) => d.status !== 'retirada' && d.scopeLevel !== 'plataforma');
 
   return (
     <>
@@ -175,6 +198,111 @@ export function IndicatorCatalog() {
         );
       })}
       </ul>
+
+      {/*
+        SÓLO LOS QUE SE PUEDEN ALIMENTAR DE VERDAD.
+
+        Un indicador `retirada` no admite mediciones nuevas, y uno de nivel
+        `plataforma` lo calcula un proceso por lotes: publicarlo desde una sesión
+        con contexto dejaría que cualquier institución pusiera una cifra a nombre de
+        todas. Las dos cosas las rechaza el servidor con su motivo; ofrecerlas aquí
+        sería un desplegable lleno de opciones que van a fallar.
+      */}
+      {alimentables.length > 0 ? (
+        <form
+          className={propio.medicion}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setGuardando(true);
+            setAviso(null);
+            setFallo(null);
+            try {
+              await registrarMedicion({
+                code: codigo,
+                periodStart: desde,
+                periodEnd: hasta,
+                value: Number(valor),
+                source: fuente,
+              });
+              setAviso(`Medición de ${codigo} registrada. La cifra del tablero se recalcula al recargar.`);
+              setValor('');
+              setFuente('');
+            } catch (err) {
+              setFallo(err instanceof Error ? err.message : 'No se pudo registrar la medición.');
+            } finally {
+              setGuardando(false);
+            }
+          }}
+        >
+          <h3 className={propio.nombre}>Registrar una medición</h3>
+
+          <Select
+            id="med-codigo"
+            label="Indicador"
+            value={codigo}
+            onChange={(e) => setCodigo(e.target.value)}
+            options={alimentables.map((d) => ({ value: d.code, label: `${d.code} · ${d.name}` }))}
+            required
+          />
+          <Input
+            id="med-desde"
+            label="Desde"
+            type="date"
+            value={desde}
+            onChange={(e) => setDesde(e.target.value)}
+            required
+          />
+          <Input
+            id="med-hasta"
+            label="Hasta"
+            type="date"
+            value={hasta}
+            onChange={(e) => setHasta(e.target.value)}
+            required
+          />
+          <Input
+            id="med-valor"
+            label="Valor"
+            type="number"
+            step="any"
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
+            required
+          />
+          {/*
+            La fuente es OBLIGATORIA y el servidor la exige con su motivo: «una
+            cifra sin fuente no se puede auditar ni rehacer». Se dice aquí para que
+            no parezca burocracia cuando el servidor la rechace.
+          */}
+          <Input
+            id="med-fuente"
+            label="De dónde sale"
+            value={fuente}
+            onChange={(e) => setFuente(e.target.value)}
+            required
+            minLength={3}
+          />
+          <p className={propio.pie}>
+            Una cifra sin decir de dónde sale no se puede auditar ni rehacer, así que
+            no se guarda sin ello.
+          </p>
+
+          {fallo && (
+            <p className={propio.motivo} role="alert">
+              {fallo}
+            </p>
+          )}
+          {aviso && (
+            <p className={propio.pie} role="status">
+              {aviso}
+            </p>
+          )}
+
+          <Button type="submit" loading={guardando}>
+            Registrar medición
+          </Button>
+        </form>
+      ) : null}
     </>
   );
 }

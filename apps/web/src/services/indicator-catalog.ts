@@ -71,6 +71,39 @@ export interface Comparison {
   threshold: number;
 }
 
+/** Lo que hay que decir para registrar una medición (M10, RF-002/RF-003). */
+export interface MedicionNueva {
+  code: string;
+  periodStart: string;
+  periodEnd: string;
+  value: number;
+  denominator?: number | null;
+  sampleSize?: number | null;
+  /**
+   * De dónde sale la cifra. OBLIGATORIA y el servidor la exige: «una cifra sin
+   * fuente no se puede auditar ni rehacer». No es un campo de adorno.
+   */
+  source: string;
+}
+
+export interface MedicionRegistrada {
+  code: string;
+  periodStart: string;
+  periodEnd: string;
+  value: number;
+}
+
+/**
+ * Registra una medición — `POST /indicators/measurements`.
+ *
+ * La ruta existía desde M10 y NINGUNA pantalla la alcanzaba: el catálogo enseñaba
+ * los indicadores y no había manera de alimentarlos. Un tablero que sólo se puede
+ * rellenar con `curl` es un tablero que se queda vacío.
+ */
+export function registrarMedicion(m: MedicionNueva): Promise<MedicionRegistrada> {
+  return apiClient.post<MedicionRegistrada>("/indicators/measurements", m);
+}
+
 export function listDefinitions(): Promise<IndicatorDefinition[]> {
   return apiClient.get<IndicatorDefinition[]>("/indicators/definitions");
 }

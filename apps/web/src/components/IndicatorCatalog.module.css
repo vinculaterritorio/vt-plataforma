@@ -95,3 +95,20 @@
   color: var(--vt-sem-text-tertiary);
   overflow-wrap: anywhere;
 }
+
+/*
+ * El formulario de medición (M10 RF-002/RF-003). Va DEBAJO del tablero y no
+ * encima: lo primero que alguien viene a hacer aquí es mirar las cifras, no
+ * escribir una.
+ */
+.medicion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  margin-top: var(--vt-space-xl);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+  max-width: 40rem;
+}

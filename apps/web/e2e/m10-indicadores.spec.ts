@@ -17,6 +17,7 @@
  */
 import { test, expect } from "@playwright/test";
 import { entrarComo } from "./sesion";
+import { consultar, valor, lit } from "./oraculo";
 
 interface IndicadorApi {
   id: string;
@@ -79,6 +80,66 @@ test.describe("M10 · /indicators", () => {
       ),
       JSON.stringify(cuerpo.indicators.map((i) => i.ambito)),
     ).toBe(true);
+  });
+
+  test("el tablero se puede ALIMENTAR: registrar una medición llega a la base", async ({
+    context,
+    page,
+  }) => {
+    /*
+     * `POST /indicators/measurements` existía desde M10 (RF-002/RF-003) y NINGUNA
+     * pantalla lo alcanzaba: el catálogo enseñaba los indicadores y no había manera
+     * de alimentarlos, así que sus cifras eran «sin datos» POR CONSTRUCCIÓN.
+     */
+    await entrarComo(context, "maria");
+    await page.goto("/indicators", { waitUntil: "networkidle" });
+
+    const formulario = page.locator("form").filter({ hasText: "Registrar una medición" });
+    await expect(formulario, "el formulario de medición no llegó a la pantalla").toBeVisible();
+
+    /*
+     * Y NO ofrece los de plataforma. Su cifra la calcula un proceso por lotes, y
+     * publicarla desde una sesión con contexto dejaría que cualquier institución
+     * pusiera un número a nombre de todas: el servidor lo rechaza con ese motivo,
+     * así que ofrecerlo sería un desplegable lleno de opciones que van a fallar.
+     */
+    const opciones = await formulario.getByLabel("Indicador").locator("option").allTextContents();
+    expect(opciones.join(" "), "ofrece un indicador de plataforma").not.toMatch(/^M-01|·\s*M-01/);
+
+    const codigo = "M-03";
+    const antes = Number(
+      valor(
+        `select count(*)::text from indicator_measurement m
+           join indicator_definition d on d.id = m.definition_id
+          where d.code = ${lit(codigo)}`,
+      ),
+    );
+
+    await formulario.getByLabel("Indicador").selectOption(codigo);
+    await formulario.getByLabel("Desde").fill("2026-01-01");
+    await formulario.getByLabel("Hasta").fill("2026-01-31");
+    await formulario.getByLabel("Valor").fill("7");
+    await formulario.getByLabel("De dónde sale").fill("planilla de la prueba de navegador");
+    await formulario.getByRole("button", { name: "Registrar medición" }).click();
+
+    await expect(formulario).toContainText(/registrada/i);
+
+    // El oráculo: la cifra está en la base, no sólo en el aviso de la pantalla.
+    const despues = Number(
+      valor(
+        `select count(*)::text from indicator_measurement m
+           join indicator_definition d on d.id = m.definition_id
+          where d.code = ${lit(codigo)}`,
+      ),
+    );
+    expect(despues, "la pantalla dijo que registró y la base no la tiene").toBe(antes + 1);
+
+    // La limpieza va por la FUENTE, que es lo único que identifica a esta fila como
+    // de la prueba: borrar por indicador se llevaría mediciones reales.
+    consultar(
+      `delete from indicator_measurement
+        where source = ${lit('planilla de la prueba de navegador')}`,
+    );
   });
 
   test("el catálogo de M10 no queda mudo: o hay definiciones o dice por qué no", async ({

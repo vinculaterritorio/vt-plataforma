@@ -78,10 +78,14 @@ export const SIN_PANTALLA = new Map([
  *        Se deja escrito porque es la lección: un control que señala código sano
  *        enseña a ignorarlo, y eso lo inutiliza más rápido que no tenerlo.
  *
- * Lo que queda es deuda REAL: la bitácora de exportaciones, registrar una medición
- * de indicador (M10) y las sustituciones de membresía.
+ *    2 · 19-09-2026: el formulario de medición en el catálogo de indicadores. El
+ *        tablero enseñaba los indicadores y no había manera de alimentarlos, así
+ *        que sus cifras eran todas «sin datos» por construcción.
+ *
+ * Lo que queda es deuda REAL y son dos: la bitácora de exportaciones --«quién se ha
+ * llevado el catálogo»-- y las sustituciones de membresía.
  */
-export const HUERFANAS_MAXIMO = 3;
+export const HUERFANAS_MAXIMO = 2;
 
 /**
  * Las rutas que sirve el API, leídas de los decoradores.
