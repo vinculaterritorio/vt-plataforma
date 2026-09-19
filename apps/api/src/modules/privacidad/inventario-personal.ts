@@ -90,6 +90,7 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   "created_by",
   "decided_by",
   "granted_by",
+  "invitada_por",
   "performed_by",
   "published_by",
   "recorded_by",
@@ -265,6 +266,17 @@ export const INVENTARIO: readonly EntradaInventario[] = [
       "NOMBRE EN TEXTO LIBRE de quien asiste a una reunión sin ser miembro. El " +
       "CHECK `meeting_participant_identificado` GARANTIZA que existe: exige " +
       "`external_label` cuando no hay `membership_id`. No aparece en §1.",
+  },
+  {
+    tabla: "membership_pendiente",
+    columna: "email",
+    clase: "titular",
+    alcance: "sin-identidad",
+    porque:
+      "Correo de la persona a la que una organización invita y que todavía no ha " +
+      "entrado: dato personal guardado ANTES de que exista su fila en `person`, y " +
+      "escrito por un tercero. Se borra al retirar la invitación; la ya concedida " +
+      "queda como constancia de quién dio el acceso. No aparece en §1.",
   },
   {
     tabla: "platform_admin_pendiente",

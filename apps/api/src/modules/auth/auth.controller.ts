@@ -28,12 +28,16 @@ import {
   findOrganization,
   isPlatformAdmin,
 } from "../../db/platform-admin.repository";
+import { concederMembresiasPendientes } from "../../db/membresia-pendiente.repository";
 // La emisión de SessionStarted vive FUERA de modules/ a propósito: importar
 // "../audit/audit.service" desde aquí es la arista auth -> audit, que
 // `scripts/check-boundaries.mjs` marca como infracción (ARISTAS_MAXIMAS = 12,
 // las 12 en uso: no se puede publicar una decimotercera sin quitar otra). El
 // porqué completo, y por qué no vale registrarAuthEvent, está en auth.events.ts.
-import { registrarSesionIniciada } from "../../auth/auth.events";
+import {
+  registrarSesionIniciada,
+  registrarMembresiasPorInvitacion,
+} from "../../auth/auth.events";
 
 function isInfraDbError(err: unknown): boolean {
   const code = (err as { code?: string } | null)?.code;
@@ -520,6 +524,31 @@ export class AuthController {
       } catch (err) {
         console.error(
           "[auth] No se pudo aplicar el otorgamiento pendiente de plataforma:",
+          (err as { code?: string } | null)?.code ?? "sin código",
+        );
+      }
+
+      /*
+       * 0060: las invitaciones a organizaciones de esta persona. Mismas
+       * condiciones que la de arriba --sólo correo VERIFICADO-- y mismo trato al
+       * fallo: no tumba el ingreso, se reintenta en el próximo.
+       *
+       * Va aquí, ANTES de crear la sesión, porque si fuera después la persona
+       * entraría una vez a un producto vacío y tendría que recargar. Que es
+       * exactamente el paseo que esta función existe para quitar.
+       */
+      try {
+        const concedidas = await concederMembresiasPendientes(
+          identity.vtIdentityId,
+          claims.email,
+          claims.emailVerified === true,
+        );
+        // La constancia va APARTE de la concesión y no puede tumbarla: si la
+        // bitácora falla, la persona ya tiene su membresía y eso no se deshace.
+        await registrarMembresiasPorInvitacion(identity.vtIdentityId, concedidas);
+      } catch (err) {
+        console.error(
+          "[auth] No se pudieron aplicar las invitaciones pendientes:",
           (err as { code?: string } | null)?.code ?? "sin código",
         );
       }

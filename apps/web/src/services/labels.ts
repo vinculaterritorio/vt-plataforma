@@ -70,6 +70,11 @@ const AUDIT_LABEL: Record<string, string> = {
   MembershipRevoked: "Membresía revocada",
   MembershipReactivated: "Membresía reactivada",
   MembershipRoleChanged: "Rol de membresía cambiado",
+  // VT-M01-RF-007. La concedida por invitación va aparte de `MembershipCreated`
+  // a propósito: la otorgó una invitación escrita antes, no alguien en ese momento.
+  MembershipInvited: "Invitación enviada",
+  MembershipInvitationWithdrawn: "Invitación retirada",
+  MembershipGrantedByInvitation: "Membresía por invitación",
   DocumentAttached: "Documento adjunto",
   OrganizationCreated: "Organización dada de alta",
   // M05. Un test lee los eventType de project.service.ts y exige etiqueta para

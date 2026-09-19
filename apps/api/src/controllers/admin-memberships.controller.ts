@@ -29,6 +29,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -37,6 +38,7 @@ import {
   HttpCode,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
 import { Request, Response } from "express";
@@ -45,6 +47,12 @@ import { withTx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
+import {
+  invitar,
+  listarPendientes,
+  retirar,
+  correosDeIdentidad,
+} from "../db/membresia-pendiente.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
 import {
   sustituirOperador,
@@ -241,6 +249,168 @@ export class AdminMembershipsController {
   }
 
   /** El historial de traspasos de la organización del contexto. */
+  /**
+   * Invitar por CORREO a alguien que todavía no ha entrado — VT-M01-RF-007.
+   *
+   * Hasta aquí sólo se podía dar una membresía a una identidad que YA existiera, y
+   * una identidad sólo existe cuando esa persona entró por el proveedor. El orden
+   * que eso impone es el contrario al que hace falta para abrir un país.
+   *
+   * La invitación se materializa en el ingreso y SÓLO con correo verificado por el
+   * proveedor, igual que la capacidad de plataforma desde la 0052.
+   */
+  @Post("memberships/invitations")
+  @HttpCode(201)
+  @RequirePolicy("membership.manage")
+  async invitar(
+    @Body() body: { email?: string; role?: string },
+    @Req() req: Request,
+  ) {
+    const ctx = await domainCtx(req);
+    const email = String(body?.email ?? "").trim().toLowerCase();
+    const role = String(body?.role ?? "");
+
+    if (!(ROLE_CATALOG as readonly string[]).includes(role)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "role debe ser gestor_institucional, gestor_regional o representante_empresarial.",
+          correlationId: cid(req),
+        },
+      });
+    }
+
+    /*
+     * La forma del correo se comprueba aquí ADEMÁS del CHECK físico, por el mismo
+     * motivo que el rol: un constraint de PostgreSQL no le dice a quien rellena el
+     * formulario qué escribir.
+     */
+    if (!/^[^@\s]+@[^@\s]+$/.test(email) || email.length > 254) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: "Escribe el correo de la persona a la que invitas.",
+          correlationId: cid(req),
+        },
+      });
+    }
+
+    /*
+     * NADIE SE INVITA A SÍ MISMO, y esto la base no lo puede impedir: necesita
+     * saber quién está pidiéndolo.
+     *
+     * Sin este corte, la regla de «no puedes otorgarte membresías a ti mismo» --que
+     * el alta directa sí impone-- se esquivaría por la puerta de al lado: bastaría
+     * invitarse al propio correo y volver a entrar. Una regla que se cumple en una
+     * ruta y no en la otra no es una regla.
+     */
+    const actor = await resolveIdentity(ctx.identityId);
+    /*
+     * Sin identidad no se invita. No es defensa contra nada exotico: es que
+     * `invitada_por` es NOT NULL --toda invitacion tiene que poder responder a
+     * «quien le dio acceso?»-- y sobre todo que el corte de abajo compara CONTRA
+     * SUS CORREOS. Con un actor nulo la lista sale vacia, la comparacion nunca
+     * coincide, y la regla de no auto-invitarse se apagaria en silencio.
+     */
+    if (!actor?.vtIdentityId) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_FORBIDDEN",
+          message: "No se pudo identificar a quien invita.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    const suyos = await correosDeIdentidad(actor.vtIdentityId);
+    if (suyos.includes(email)) {
+      throw new ConflictException({
+        error: {
+          code: "VT_CONFLICT",
+          message:
+            "No puedes invitarte a ti mismo. Pídeselo a otra persona que administre membresías.",
+          correlationId: cid(req),
+        },
+      });
+    }
+
+    return withTx(async (tx) => {
+      try {
+        const creada = await invitar(tx, {
+          organizationId: ctx.organizationId,
+          email,
+          role,
+          invitadaPor: actor.vtIdentityId,
+        });
+        /*
+         * Evidencia en la MISMA transacción, como el resto del controlador: si no
+         * entra la constancia, no entra la invitación. El correo NO va en el
+         * detalle --es un dato personal y la bitácora sólo lleva ids y códigos
+         * (privacidad.md §2.2)--; vive en su columna, que es donde se puede
+         * borrar cuando toque.
+         */
+        await this.auditInvitacion(tx, ctx, "MembershipInvited", creada.id, role);
+        return creada;
+      } catch (e) {
+        // El índice único parcial: ya hay una invitación viva igual.
+        if ((e as { code?: string })?.code === "23505") {
+          throw new ConflictException({
+            error: {
+              code: "VT_CONFLICT",
+              message:
+                "Ya hay una invitación pendiente para ese correo con ese rol en esta organización.",
+              correlationId: cid(req),
+            },
+          });
+        }
+        throw e;
+      }
+    });
+  }
+
+  /** Las invitaciones que siguen sin usarse en esta organización. */
+  @Get("memberships/invitations")
+  @RequirePolicy("membership.manage")
+  async invitaciones(@Req() req: Request) {
+    const ctx = await domainCtx(req);
+    return withTx((tx) => listarPendientes(tx, ctx.organizationId));
+  }
+
+  /**
+   * Retirar una invitación sin usar.
+   *
+   * 404 cuando no hay nada que retirar, y es el MISMO 404 que cuando la invitación
+   * es de otra organización: distinguirlos le diría a quien pregunta que ahí hay
+   * algo suyo que no puede tocar.
+   */
+  @Delete("memberships/invitations/:id")
+  @HttpCode(200)
+  @RequirePolicy("membership.manage")
+  async retirarInvitacion(@Param("id") id: string, @Req() req: Request) {
+    const ctx = await domainCtx(req);
+    /*
+     * El retiro se audita DENTRO de la misma transacción que borra: retirar una
+     * invitación quita un acceso que alguien ya prometió, y es el único de los
+     * tres actos cuya huella desaparece de `membership_pendiente` --la fila se
+     * borra--. Sin esta línea, sería el movimiento sin rastro de la pantalla.
+     */
+    const retirada = await withTx(async (tx) => {
+      const ok = await retirar(tx, ctx.organizationId, id);
+      if (ok) await this.auditInvitacion(tx, ctx, "MembershipInvitationWithdrawn", id);
+      return ok;
+    });
+    if (!retirada) {
+      throw new NotFoundException({
+        error: {
+          code: "VT_NOT_FOUND",
+          message: "Esa invitación no existe o ya se usó.",
+          correlationId: cid(req),
+        },
+      });
+    }
+    return { retirada: true };
+  }
+
   @Get("memberships/substitutions")
   @RequirePolicy("membership.manage")
   async substitutions(@Req() req: Request) {
@@ -454,6 +624,25 @@ export class AdminMembershipsController {
         membershipId,
         organizationId: ctx.organizationId,
         targetIdentityId,
+        ...(role ? { role } : {}),
+      },
+    });
+  }
+
+  /** La invitación como sujeto: su id, nunca el correo. */
+  private auditInvitacion(
+    tx: Parameters<typeof registrarEvento>[0],
+    ctx: RequestContext,
+    eventType: "MembershipInvited" | "MembershipInvitationWithdrawn",
+    invitacionId: string,
+    role?: string,
+  ) {
+    return registrarEvento(tx, ctx, {
+      eventType,
+      subjectType: "membership_pendiente",
+      subjectId: invitacionId,
+      detail: {
+        organizationId: ctx.organizationId,
         ...(role ? { role } : {}),
       },
     });
