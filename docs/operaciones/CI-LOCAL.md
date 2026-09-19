@@ -135,7 +135,7 @@ Vercel en los cinco archivos era el vigía *leyendo* el estado del despliegue.
 |---|---|---|
 | Front (`apps/web`) | Integración Git nativa de Vercel: Vercel escucha los push a `main` por su cuenta | **No.** Sigue igual, para bien y para mal —hoy está roto por la issue #139— |
 | API (`apps/api`) | Railway, por CLI del dueño (issue #70: no despliega desde git) | **No** |
-| Base de datos | Migraciones a mano vía `ssh vt-pg` | **No** |
+| Base de datos | `node scripts/migrar.mjs` (desde el 19-09-2026; antes, a mano vía `ssh vt-pg`) | **No** |
 
 > Vercel tiene su **propia** cuota, independiente de los minutos de Actions. Retirar los
 > workflows no reduce ni aumenta el consumo de Vercel.

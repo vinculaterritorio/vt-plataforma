@@ -98,6 +98,37 @@ obligatoria) y sigue abierto.
 No hay automatismo. El despliegue del front se lanza desde Vercel (o con su CLI)
 y el del API está pendiente de decisión (#70: hoy Railway sólo por CLI a mano).
 
+## Las migraciones, con `scripts/migrar.mjs` (desde el 19-09-2026)
+
+Hasta esa fecha las 52 migraciones se aplicaban **a mano por `ssh vt-pg`**, que
+falla de tres formas que nadie ve hasta que es tarde: se salta una, se aplica dos
+veces, o se aplica una versión del archivo distinta de la que se revisó.
+
+```bash
+# 1. ENSAYO. No escribe nada: dice qué faltaría y se va.
+DATABASE_MIGRATION_URL='postgres://…' node scripts/migrar.mjs
+
+# 2. Y sólo entonces, de verdad:
+DATABASE_MIGRATION_URL='postgres://…' node scripts/migrar.mjs --aplicar
+```
+
+**Se niega a aplicar nada** si un archivo no tiene sello, si el que hay en disco no
+es el sellado, o si una migración YA APLICADA cambió después: eso último significa
+que esa base y este repositorio dejaron de contar la misma historia, y aplicar lo
+que falte encima sólo entierra la divergencia.
+
+La contraseña viaja por `PGPASSWORD` al proceso hijo y **nunca como argumento**: en
+Linux la lista de procesos la puede leer cualquiera desde `/proc`.
+
+Verificado ejecutando contra PostgreSQL el 19-09-2026: sobre una base vacía aplica
+las 52 y deja **71 tablas** —el mismo número que exige la puerta— con 52 registradas;
+la segunda corrida no hace nada; con el registro de dos migraciones borrado detecta
+exactamente esas dos; y con un sello alterado sale **exit 1 sin tocar la base**.
+
+> **Esto NO sustituye a la puerta.** `pnpm gate` comprueba que el esquema se puede
+> construir desde CERO; el runner comprueba que una base con datos se puede poner al
+> día. Son dos preguntas distintas y hacen falta las dos.
+
 **Antes de desplegar, la puerta:**
 
 ```bash
