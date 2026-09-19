@@ -105,7 +105,16 @@ export class ExportsController {
    * territorial chileno.
    */
   private servir(res: Response, csv: string, nombre: string): void {
-    const cuerpo = Buffer.from("﻿" + csv, "utf8");
+    /*
+   * `\uFEFF` DELETREADO, no el carácter dentro de la cadena.
+   *
+   * Hasta el 19-09-2026 aquí vivía el BOM literal, y esta línea se leía como
+   * `Buffer.from("" + csv, "utf8")`: una concatenación con una cadena VACÍA, que
+   * cualquiera simplificaría sin pensarlo y dejaría la exportación abriéndose mal en
+   * Excel. El comentario de arriba explicaba el BOM; el código no lo enseñaba.
+   * Mismos bytes, misma salida, y ahora se ve.
+   */
+  const cuerpo = Buffer.from("\uFEFF" + csv, "utf8");
     res
       .status(200)
       .setHeader("Content-Type", "text/csv; charset=utf-8")
