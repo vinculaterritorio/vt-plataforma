@@ -21,6 +21,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import type { AddressInfo } from "node:net";
+import { Pool } from "pg";
 import { getPool, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { acunarSesion } from "./tools/acunar-sesion";
@@ -34,6 +35,15 @@ describe("una organización declara su comuna", () => {
   let baseUrl: string;
   let sid: string;
   const creadas: string[] = [];
+  /*
+   * Un pool de MIGRADOR sólo para limpiar, y no es un capricho.
+   *
+   * `getPool()` asume `vt_app_runtime`, y ese rol NO tiene DELETE ni sobre
+   * `organization` ni sobre `audit_event` —comprobado en
+   * `information_schema.role_table_grants`: sólo SELECT, INSERT y UPDATE—. O sea
+   * que la limpieza de esta suite NUNCA pudo funcionar.
+   */
+  let migrador: Pool;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -55,14 +65,55 @@ describe("una organización declara su comuna", () => {
       ttlSeconds: 600,
     });
     sid = s.sid;
+    migrador = new Pool({ connectionString: process.env.DATABASE_MIGRATION_URL!, max: 1 });
   });
 
+  /*
+   * LA LIMPIEZA NO SE TRAGA SUS FALLOS — corregido el 19-09-2026.
+   *
+   * Era `getPool().query('DELETE FROM organization…').catch(() => undefined)`, y
+   * fallaba SIEMPRE por dos motivos a la vez: el rol de la aplicación no tiene
+   * DELETE, y aunque lo tuviera, `audit_event` referencia la organización con una
+   * clave foránea. El `.catch` convertía las dos cosas en silencio.
+   *
+   * Resultado medido: TRES organizaciones de prueba vivían en la base de
+   * desarrollo —«Cooperativa de prueba territorial», «Vivero del Itata de prueba»,
+   * «Sin territorio declarado»— y salían en el mapa de /red como si fueran del
+   * ecosistema. Se encontraron contando filas, no leyendo: la suite llevaba
+   * corriendo en verde desde que existe.
+   *
+   * El contexto de inquilino se fija por cada una porque `audit_event` lleva FORCE
+   * ROW LEVEL SECURITY y eso le aplica también a `vt_migrator` (ADR-043): sin él,
+   * el DELETE borra cero filas y vuelve a fallar en silencio.
+   */
   afterAll(async () => {
-    for (const id of creadas) {
-      await getPool().query(`DELETE FROM organization WHERE id = $1`, [id]).catch(() => undefined);
+    const c = await migrador.connect();
+    try {
+      for (const id of creadas) {
+        await c.query(`SELECT set_config('vt.organization_id', $1, false)`, [id]);
+        await c.query(`DELETE FROM audit_event WHERE organization_id = $1`, [id]);
+        await c.query(`DELETE FROM organization WHERE id = $1`, [id]);
+      }
+      /*
+       * Y se COMPRUEBA. Una limpieza que no verifica es lo que dejó aquí tres filas
+       * durante semanas: si algo queda, esto tiene que ponerse rojo, no callar.
+       */
+      const r = await c.query<{ n: string }>(
+        `SELECT count(*)::text AS n FROM organization WHERE id = ANY($1::uuid[])`,
+        [creadas],
+      );
+      if (r.rows[0] && r.rows[0].n !== "0") {
+        throw new Error(
+          `la limpieza dejó ${r.rows[0].n} organización(es) de prueba en la base. ` +
+            "Revisa los permisos del rol o las filas que la referencian.",
+        );
+      }
+    } finally {
+      c.release();
+      await migrador.end();
+      await app.close();
+      await closePool();
     }
-    await app.close();
-    await closePool();
   });
 
   const crear = (body: unknown) =>

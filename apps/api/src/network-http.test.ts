@@ -51,6 +51,8 @@ interface Red {
 describe("GET /network: la red de vínculos del contexto", () => {
   let app: INestApplication;
   let baseUrl: string;
+  /** Lo que el seed tenía, para devolverlo tal cual y no dejar el corpus movido. */
+  let comunasOriginales: { id: string; cut: string | null }[] = [];
   let migrador: MigradorConTenant;
   const limpiar: { tabla: string; org: string; ids: string[] }[] = [];
 
@@ -82,9 +84,35 @@ describe("GET /network: la red de vínculos del contexto", () => {
     // Región a las tres organizaciones que entran en la red (organization NO
     // lleva RLS: se leen sus nombres y regiones aunque sean de otro tenant, que
     // es legítimo —son las partes de MI convenio, sé con quién lo firmé—).
-    await migrador.comoOrg(ORG_UNACH, `UPDATE organization SET region = 'Ñuble' WHERE id = $1`, [ORG_UNACH]);
-    await migrador.comoOrg(ORG_UNACH, `UPDATE organization SET region = 'Biobío' WHERE id = $1`, [ORG_UBB]);
-    await migrador.comoOrg(ORG_UNACH, `UPDATE organization SET region = 'Ñuble' WHERE id = $1`, [ORG_ANDES_SPA]);
+    /*
+     * EL FIXTURE VA POR COMUNA, NO POR TEXTO LIBRE — corregido el 19-09-2026.
+     *
+     * Ponía `region = 'Ñuble'` a mano, y desde que el corpus tiene comunas eso
+     * DEJÓ DE HACER NADA: `network.service.ts` resuelve con
+     * `COALESCE(r.nombre_corto, o.region)`, así que el catálogo gana al texto y el
+     * fixture quedaba ignorado en silencio. Se vio al dar comunas al seed: este
+     * caso pasó a esperar 2 en Ñuble y recibir 1.
+     *
+     * Y el cambio hace el test MÁS fuerte, no sólo verde: UnACh y Andes quedan en
+     * comunas DISTINTAS de la MISMA región —Chillán y Chillán Viejo—, así que
+     * comprobar que Ñuble suma 2 prueba que agrupa por REGIÓN. Con el texto libre
+     * idéntico en las dos, «agrupa por región» y «agrupa por la cadena» eran
+     * indistinguibles.
+     *
+     * Que el catálogo mande sobre el texto lo prueba `organizacion-con-comuna.test.ts`;
+     * aquí se mide la AGRUPACIÓN, que es otra cosa.
+     */
+    // `comoOrg` devuelve el QueryResult de `pg`, no las filas: van en `.rows`.
+    const antes = await migrador.comoOrg<{ id: string; comuna_cut: string | null }>(
+      ORG_UNACH,
+      `SELECT id, comuna_cut FROM organization WHERE id = ANY($1)`,
+      [[ORG_UNACH, ORG_UBB, ORG_ANDES_SPA]],
+    );
+    comunasOriginales = antes.rows.map((r) => ({ id: String(r.id), cut: r.comuna_cut }));
+
+    await migrador.comoOrg(ORG_UNACH, `UPDATE organization SET comuna_cut = '16101' WHERE id = $1`, [ORG_UNACH]);
+    await migrador.comoOrg(ORG_UNACH, `UPDATE organization SET comuna_cut = '08101' WHERE id = $1`, [ORG_UBB]);
+    await migrador.comoOrg(ORG_UNACH, `UPDATE organization SET comuna_cut = '16103' WHERE id = $1`, [ORG_ANDES_SPA]);
 
     // Convenio de UnACh con Andes como adherente → arista UNACH↔ANDES.
     const conv = (
@@ -123,9 +151,16 @@ describe("GET /network: la red de vínculos del contexto", () => {
         await migrador.comoOrg(org, `DELETE FROM ${tabla} WHERE id = $1`, [id]).catch(() => undefined);
       }
     }
-    await migrador.comoOrg(ORG_UNACH, `UPDATE organization SET region = NULL WHERE id = ANY($1)`, [
-      [ORG_UNACH, ORG_UBB, ORG_ANDES_SPA],
-    ]).catch(() => undefined);
+    /*
+     * Se devuelve lo que HABÍA, no un NULL: el corpus trae comunas desde el
+     * 19-09-2026 y dejarlas vacías movería el mapa para toda suite que corra
+     * después. Un `afterAll` que 'limpia' poniendo NULL no restaura: rompe.
+     */
+    for (const o of comunasOriginales) {
+      await migrador
+        .comoOrg(ORG_UNACH, `UPDATE organization SET comuna_cut = $2 WHERE id = $1`, [o.id, o.cut])
+        .catch(() => undefined);
+    }
     await app.close();
     await closePool();
   });
@@ -158,7 +193,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
     const res = await pedir(SID_UNACH);
     const red = (await res.json()) as Red;
     const porRegion = Object.fromEntries(red.byRegion.map((r) => [r.region, r.total]));
-    // UnACh y Andes en Ñuble, UBB en Biobío.
+    // UnACh en Chillán y Andes en Chillán Viejo: comunas DISTINTAS, misma región.
     expect(porRegion["Ñuble"]).toBe(2);
     expect(porRegion["Biobío"]).toBe(1);
   });

@@ -22,13 +22,28 @@
 BEGIN;
 
 -- ── Organizaciones (roles.md §3, kind por capa B) ────────────────────────────
-INSERT INTO organization (id, legal_name, kind) VALUES
-  ('00000000-0000-4000-8000-000000000001', 'Universidad Adventista de Chile', 'universidad'),
-  ('00000000-0000-4000-8000-000000000002', 'Secretaría Técnica Ñuble',        'operador'),
-  ('00000000-0000-4000-8000-000000000003', 'Consultora Andes SpA',            'empresa'),
-  ('00000000-0000-4000-8000-000000000004', 'Agrícola Las Vegas Ltda.',        'empresa'),
-  ('00000000-0000-4000-8000-000000000005', 'Universidad del Biobío',          'universidad')
-ON CONFLICT (id) DO NOTHING;
+-- ── Organizaciones, UBICADAS ────────────────────────────────────────────────
+--
+-- El `comuna_cut` se añadió el 19-09-2026, y hasta entonces estas cinco filas
+-- nacían sin territorio. Consecuencia que no se ve leyendo: el catálogo de la
+-- migración 0057 —16 regiones y 346 comunas con el código oficial del Estado—
+-- existía, `network.service.ts` ya resolvía la región por él, y el mapa de /red
+-- salía ENTERO en «sin ubicar» para cualquiera que levantara el proyecto. Un
+-- producto cuya pantalla más grande aparece vacía en el primer arranque se juzga
+-- por eso, no por la consulta que hay detrás.
+--
+-- SON DATOS DE PRUEBA, no un registro. Las comunas se eligieron para que el mapa
+-- enseñe algo de un país —cinco puntos en una sola región no dicen nada de un
+-- producto nacional— y NADIE las ha contrastado contra ningún registro oficial de
+-- domicilios. Los CUT sí están verificados contra la tabla `comuna`, que es lo
+-- único que esta línea puede prometer.
+INSERT INTO organization (id, legal_name, kind, comuna_cut) VALUES
+  ('00000000-0000-4000-8000-000000000001', 'Universidad Adventista de Chile', 'universidad', '16101'),
+  ('00000000-0000-4000-8000-000000000002', 'Secretaría Técnica Ñuble',        'operador',    '16101'),
+  ('00000000-0000-4000-8000-000000000003', 'Consultora Andes SpA',            'empresa',     '13101'),
+  ('00000000-0000-4000-8000-000000000004', 'Agrícola Las Vegas Ltda.',        'empresa',     '06110'),
+  ('00000000-0000-4000-8000-000000000005', 'Universidad del Biobío',          'universidad', '08101')
+ON CONFLICT (id) DO UPDATE SET comuna_cut = EXCLUDED.comuna_cut;
 
 -- ── Personas + identidad canónica + mecanismo de acceso ──────────────────────
 INSERT INTO person (id, full_name) VALUES
