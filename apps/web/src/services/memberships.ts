@@ -18,6 +18,28 @@ export interface PersonOption {
   fullName: string;
 }
 
+/**
+ * Una sustitución ya hecha: quién salió, quién entró y por qué.
+ *
+ * `GET /admin/memberships/substitutions` existía desde M01 y ninguna pantalla lo
+ * alcanzaba, con el efecto más incómodo posible: la pantalla SABE sustituir --usa
+ * `replaceMembership`-- y no sabe enseñar lo que sustituyó. El movimiento que más
+ * conviene poder auditar era el único sin rastro visible.
+ */
+export interface Sustitucion {
+  id: string;
+  role: string;
+  reason: string | null;
+  performedAt: string;
+  outgoingMembershipId: string;
+  successorMembershipId: string;
+  performedBy: string;
+}
+
+export function listSubstitutions(): Promise<Sustitucion[]> {
+  return apiClient.get<Sustitucion[]>("/admin/memberships/substitutions");
+}
+
 export function listMemberships(): Promise<AdminMembership[]> {
   return apiClient.get<AdminMembership[]>("/admin/memberships");
 }

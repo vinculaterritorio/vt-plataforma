@@ -114,6 +114,39 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
           WHERE outgoing_membership_id = '${saliente.membresia}'`,
       ),
     ).toContain("sector privado");
+
+    /*
+     * Y AHORA SE VE. `GET /admin/memberships/substitutions` existía desde M01 y
+     * ninguna pantalla lo alcanzaba, con el efecto más incómodo posible: esta
+     * pantalla SABÍA sustituir --lo acaba de hacer tres líneas arriba-- y no sabía
+     * enseñar lo que sustituyó. El movimiento que más conviene poder auditar era el
+     * único sin rastro visible.
+     */
+    await page.reload({ waitUntil: "networkidle" });
+    const historial = page.locator("main").getByRole("heading", { name: "Sustituciones" });
+    await expect(historial, "el historial de sustituciones no llegó a la pantalla").toBeVisible();
+    await expect(page.locator("main")).toContainText("sector privado");
+  });
+
+  test("y la pantalla dice quién se ha llevado el catálogo", async ({ page, context }) => {
+    /*
+     * `GET /audit/exports` existía con su política y la pregunta --«¿quién se ha
+     * llevado el catálogo?»-- no se podía hacer desde ninguna pantalla. Es el par
+     * que le faltaba al botón de descargar: un permiso de exportación sin manera de
+     * ver quién lo ha usado es media auditoría.
+     */
+    await entrarComo(context, "maria");
+
+    // Se exporta de verdad, por la misma puerta que usa el botón de la pantalla.
+    const descarga = await page.request.get("/api/v1/exports/needs.csv");
+    expect(descarga.status(), await descarga.text()).toBe(200);
+
+    await page.goto("/memberships", { waitUntil: "networkidle" });
+    const bloque = page.locator("main").getByRole("heading", { name: "Descargas del catálogo" });
+    await expect(bloque, "el bloque de descargas no llegó a la pantalla").toBeVisible();
+
+    // Lo que responde «se llevaron mucho o poco», que es para lo que se mira.
+    await expect(page.locator("main")).toContainText(/filas/);
   });
 
   test("y el puesto ya traspasado no ofrece sustituir al saliente otra vez", async ({

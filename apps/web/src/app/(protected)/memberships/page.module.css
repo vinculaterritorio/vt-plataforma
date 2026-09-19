@@ -349,3 +349,21 @@
     font-weight: 600;
   }
 }
+
+/*
+ * El historial de sustituciones. Va en su propio bloque y DESPUÉS de la tabla:
+ * quien abre esta pantalla viene a ver quién pertenece hoy, no qué pasó antes.
+ */
+.historial {
+  margin-top: var(--vt-space-xl);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.historialTitulo {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: var(--vt-type-h2);
+  color: var(--vt-sem-text-primary);
+}

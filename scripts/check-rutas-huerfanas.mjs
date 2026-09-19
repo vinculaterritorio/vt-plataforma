@@ -82,10 +82,21 @@ export const SIN_PANTALLA = new Map([
  *        tablero enseñaba los indicadores y no había manera de alimentarlos, así
  *        que sus cifras eran todas «sin datos» por construcción.
  *
- * Lo que queda es deuda REAL y son dos: la bitácora de exportaciones --«quién se ha
- * llevado el catálogo»-- y las sustituciones de membresía.
+ *    0 · 19-09-2026: el historial de sustituciones y las descargas del catálogo, los
+ *        dos en la pantalla de membresías, que es la de gobierno de la organización.
+ *
+ * CERO, y eso NO significa que el producto esté completo: significa que toda ruta
+ * que el API sirve tiene al menos una pantalla que la nombra. Lo que este control
+ * mide es que no haya funcionalidad construida y escondida; si algo falta, faltará
+ * en los dos lados a la vez, que es como se ve.
+ *
+ * Y el tope en cero tiene un efecto que conviene entender antes de tocarlo: a
+ * partir de ahora, CUALQUIER ruta nueva sin pantalla pone la puerta roja el mismo
+ * día. Esa es la idea. Si hace falta una que de verdad no lleva pantalla, se
+ * declara en SIN_PANTALLA con su motivo; subir el tope es admitir que se construyó
+ * algo que nadie puede usar.
  */
-export const HUERFANAS_MAXIMO = 2;
+export const HUERFANAS_MAXIMO = 0;
 
 /**
  * Las rutas que sirve el API, leídas de los decoradores.

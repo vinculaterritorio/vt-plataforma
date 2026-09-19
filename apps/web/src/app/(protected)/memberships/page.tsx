@@ -37,7 +37,10 @@ import {
   searchPersons, TOPE_DE_PERSONAS,
   type AdminMembership,
   type PersonOption,
+  listSubstitutions,
+  type Sustitucion,
 } from '@/services/memberships';
+import { listarExportaciones, type Exportacion } from '@/services/audit';
 import { membershipStatusLabel } from '@/services/labels';
 import { SubstituteMembership } from '@/components/SubstituteMembership';
 import styles from './page.module.css';
@@ -95,11 +98,28 @@ export default function MembershipsPage() {
     setRows(await listMemberships());
   }, []);
 
+  /** `null` = no se pudo preguntar; `[]` = no ha habido ninguna. */
+  const [sustituciones, setSustituciones] = useState<Sustitucion[] | null>(null);
+  /** Ídem: `null` es «no se pudo preguntar», no «nadie descargó». */
+  const [exportaciones, setExportaciones] = useState<Exportacion[] | null>(null);
+
   useEffect(() => {
     if (!allowed) {
       setLoading(false);
       return;
     }
+    /*
+     * El historial va APARTE y es tolerante: que no se puedan leer las
+     * sustituciones no puede dejar sin membresías la pantalla entera. Son dos
+     * preguntas distintas y fallan por separado.
+     */
+    void listSubstitutions()
+      .then(setSustituciones)
+      .catch(() => setSustituciones(null));
+    void listarExportaciones()
+      .then(setExportaciones)
+      .catch(() => setExportaciones(null));
+
     (async () => {
       try {
         setLoading(true);
@@ -556,6 +576,71 @@ export default function MembershipsPage() {
               ))}
             </tbody>
           </table>
+        )}
+      </div>
+
+      {/*
+        LAS SUSTITUCIONES YA HECHAS.
+
+        Esta pantalla sabe SUSTITUIR desde M01 y no sabía enseñar lo sustituido: el
+        movimiento que más conviene poder auditar --alguien sale de un cargo y otro
+        entra en su sitio-- era el único sin rastro visible.
+
+        `null` es «no se pudo preguntar» y `[]` es «no ha habido ninguna». La
+        diferencia importa: una lista vacía por un fallo diría que nunca se sustituyó
+        a nadie.
+      */}
+      {/*
+        QUIÉN SE HA LLEVADO EL CATÁLOGO.
+
+        Va aquí, junto a las sustituciones, porque esta pantalla es la de gobierno
+        de la organización y las dos preguntas son de la misma familia: quién ha
+        movido algo que importa. Es el par que le faltaba al botón de descargar --un
+        permiso de exportación sin manera de ver quién lo ha usado es media
+        auditoría--.
+
+        Del `detail` se enseña sólo el recuento de filas: es lo que responde «se
+        llevaron mucho o poco», y lo demás son ids que no dicen nada a quien mira.
+      */}
+      <div className={styles.historial}>
+        <h2 className={styles.historialTitulo}>Descargas del catálogo</h2>
+        {exportaciones === null ? (
+          <p className={styles.caption}>
+            No se pudo consultar quién se ha llevado el catálogo. Que no se vea no
+            significa que nadie lo haya hecho.
+          </p>
+        ) : exportaciones.length === 0 ? (
+          <p className={styles.caption}>Nadie lo ha descargado todavía.</p>
+        ) : (
+          <ul className={styles.caption}>
+            {exportaciones.slice(0, 10).map((e) => (
+              <li key={`${e.eventType}-${e.occurredAt}`}>
+                {`${new Date(e.occurredAt).toLocaleString('es-CL')} · ${e.eventType}`}
+                {typeof e.detail?.rowCount === 'number' ? ` · ${e.detail.rowCount} filas` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className={styles.historial}>
+        <h2 className={styles.historialTitulo}>Sustituciones</h2>
+        {sustituciones === null ? (
+          <p className={styles.caption}>
+            No se pudo consultar el historial de sustituciones. Que no se vea no
+            significa que no haya habido.
+          </p>
+        ) : sustituciones.length === 0 ? (
+          <p className={styles.caption}>Ninguna todavía en esta organización.</p>
+        ) : (
+          <ul className={styles.caption}>
+            {sustituciones.map((s) => (
+              <li key={s.id}>
+                {`${getRoleLabel(s.role)} · ${new Date(s.performedAt).toLocaleDateString('es-CL')}`}
+                {s.reason ? ` · ${s.reason}` : ''}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
