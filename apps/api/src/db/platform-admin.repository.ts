@@ -330,6 +330,24 @@ export async function existeComuna(tx: Tx, cut: string): Promise<boolean> {
 }
 
 /**
+ * El catálogo territorial entero: 346 filas que no cambian.
+ *
+ * Existe para la carga masiva, que necesita las dos cosas que `existeComuna` no
+ * puede dar: resolver un NOMBRE a su código, y saber si ese nombre es ambiguo.
+ * Y de paso deja de hacer una consulta por fila para leer una tabla diminuta.
+ */
+export async function todasLasComunas(
+  tx: Tx,
+): Promise<{ cut: string; nombre: string }[]> {
+  const res = await tx.query(`SELECT cut, nombre FROM comuna ORDER BY cut`);
+  const filas = (Array.isArray(res) ? res : ((res as { rows?: unknown[] }).rows ?? [])) as {
+    cut: string;
+    nombre: string;
+  }[];
+  return filas.map((f) => ({ cut: String(f.cut), nombre: String(f.nombre) }));
+}
+
+/**
  * Todos los nombres legales que ya existen, con su identificador.
  *
  * Se traen ENTEROS y se normalizan en JavaScript con la MISMA función que usa la

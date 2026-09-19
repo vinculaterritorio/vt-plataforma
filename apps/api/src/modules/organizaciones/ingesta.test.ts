@@ -12,6 +12,9 @@ import { describe, it, expect } from "vitest";
 import {
   leerListado,
   motivoDeRechazo,
+  catalogoDe,
+  resolverComuna,
+  ALIAS_DE_COMUNA,
   repetidasEnElArchivo,
   normalizarNombre,
   partirLinea,
@@ -153,9 +156,18 @@ describe("juzgar la forma de una fila", () => {
     expect(motivoDeRechazo(fila({ nombreLegal: "U".repeat(200) }))).toBeNull();
   });
 
-  it("un CUT con forma equivocada se rechaza ANTES de preguntarle a la base", () => {
+  it("un código de dígitos que no mide 5 se rechaza sin preguntarle a la base", () => {
     expect(motivoDeRechazo(fila({ cut: "1610" }))).toMatch(/5 dígitos/);
-    expect(motivoDeRechazo(fila({ cut: "ñuble" }))).toMatch(/5 dígitos/);
+    expect(motivoDeRechazo(fila({ cut: "161011" }))).toMatch(/5 dígitos/);
+  });
+
+  it("un NOMBRE de comuna ya no se rechaza por la forma: se resuelve contra el catálogo", () => {
+    /*
+     * Esto cambió a propósito. Antes «ñuble» salía rechazado por «no tiene forma de
+     * código», y esa regla obligaba a que cada planilla del país trajera los 346
+     * códigos. Ahora la forma calla y decide el catálogo, que es quien sabe.
+     */
+    expect(motivoDeRechazo(fila({ cut: "Chillán" }))).toBeNull();
   });
 });
 
@@ -233,5 +245,73 @@ describe("el informe cuenta lo que hay", () => {
     );
     expect(r.sinTerritorio).toBe(0);
     expect(r.aplicado).toBe(true);
+  });
+});
+
+describe("resolver la comuna: por código o por nombre", () => {
+  const catalogo = catalogoDe([
+    { cut: "16101", nombre: "Chillán" },
+    { cut: "16103", nombre: "Chillán Viejo" },
+    { cut: "06204", nombre: "Marchihue" },
+    { cut: "16207", nombre: "Treguaco" },
+  ]);
+
+  it("una columna vacía no es un error: hay organizaciones sin territorio", () => {
+    expect(resolverComuna("", catalogo)).toEqual({ cut: null });
+    expect(resolverComuna("   ", catalogo)).toEqual({ cut: null });
+  });
+
+  it("un código que existe pasa, y uno que no existe dice cuál era", () => {
+    expect(resolverComuna("16101", catalogo)).toEqual({ cut: "16101" });
+    const m = resolverComuna("99999", catalogo);
+    expect("motivo" in m && m.motivo).toMatch(/99999/);
+  });
+
+  it("el nombre resuelve al código, ignorando tildes, mayúsculas y espacios de más", () => {
+    expect(resolverComuna("Chillán", catalogo)).toEqual({ cut: "16101" });
+    expect(resolverComuna("  chillan  ", catalogo)).toEqual({ cut: "16101" });
+    expect(resolverComuna("CHILLÁN VIEJO", catalogo)).toEqual({ cut: "16103" });
+  });
+
+  it("un nombre que no está NO se adivina: se rechaza diciendo qué hacer", () => {
+    /*
+     * «Chillan Nuevo» se parece muchísimo a dos comunas reales. Adivinar pondría la
+     * institución en el mapa equivocado y nadie lo vería nunca: aquí no hay
+     * coincidencia aproximada de ninguna clase.
+     */
+    const m = resolverComuna("Chillan Nuevo", catalogo);
+    expect("motivo" in m && m.motivo).toMatch(/No reconozco la comuna/);
+  });
+
+  it("si dos comunas compartieran nombre, se rechaza y se dicen sus códigos", () => {
+    /*
+     * Hoy los 346 nombres son únicos --medido sobre la planilla oficial--, pero una
+     * propiedad del mundo que se cumple hoy no es una garantía. Si deja de cumplirse,
+     * el silencio metería una institución en la comuna de otra.
+     */
+    const ambiguo = catalogoDe([
+      { cut: "16101", nombre: "San Pedro" },
+      { cut: "13505", nombre: "San Pedro" },
+    ]);
+    const m = resolverComuna("san pedro", ambiguo);
+    expect("motivo" in m && m.motivo).toMatch(/2 comunas/);
+    expect("motivo" in m && m.motivo).toMatch(/16101/);
+    expect("motivo" in m && m.motivo).toMatch(/13505/);
+  });
+
+  it("las dos grafías en circulación resuelven, y apuntan a comunas que existen", () => {
+    expect(resolverComuna("Marchigüe", catalogo)).toEqual({ cut: "06204" });
+    expect(resolverComuna("Trehuaco", catalogo)).toEqual({ cut: "16207" });
+
+    // Y el alias NO puede apuntar a un código que no está en el catálogo.
+    for (const [grafia, cut] of ALIAS_DE_COMUNA) {
+      expect(catalogo.porCut.has(cut), `el alias «${grafia}» apunta a ${cut}`).toBe(true);
+    }
+  });
+
+  it("un alias que apunta a un código inexistente no se usa en silencio", () => {
+    const sinEsaComuna = catalogoDe([{ cut: "16101", nombre: "Chillán" }]);
+    const m = resolverComuna("Marchigüe", sinEsaComuna);
+    expect("motivo" in m && m.motivo).toMatch(/No reconozco la comuna/);
   });
 });
