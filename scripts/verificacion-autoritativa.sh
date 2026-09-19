@@ -553,6 +553,11 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # decide nazca una TERCERA: hoy conviven dos incompatibles y el contrato
   # congelado no declara ninguna.
   paso "formas de paginacion"         node scripts/check-paginacion.mjs
+  # «Demo o producto» hecho numero: cuantas rutas del API no alcanza NINGUNA
+  # pantalla. La primera medicion dio 20 de 198, y entre ellas un requisito P0 --la
+  # exportacion masiva-- y el registro de incidentes, que es la obligacion de
+  # notificacion de la Ley 21.719. El tope solo puede bajar.
+  paso "rutas sin pantalla"            node scripts/check-rutas-huerfanas.mjs
   # El contrato es OpenAPI válido — no sólo texto que existe. El smoke y el
   # trinquete de operaciones comprueban qué rutas declara, pero no que el YAML
   # esté bien formado: un `$ref` colgante, un `info.version` borrado o un tipo

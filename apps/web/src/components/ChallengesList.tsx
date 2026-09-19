@@ -12,6 +12,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
+import { EnlaceAccion } from './EnlaceAccion';
 import { ListaCortada } from './ListaCortada';
 import {
   challengePriorityLabel,
@@ -37,7 +39,11 @@ const TONO_POR_ESTADO: Record<string, 'draft' | 'structured' | 'converted' | 'ar
   closed: 'archived',
 };
 
-export function ChallengesList() {
+/**
+ * @param canExport ¿Se le ofrece llevarse el catálogo entero? Lo decide quien monta
+ * la lista con `canExportCatalogue`, espejo de `EXPORT_ROLES` del guard del API.
+ */
+export function ChallengesList({ canExport = false }: { canExport?: boolean }) {
   const [rows, setRows] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +96,23 @@ export function ChallengesList() {
       {/* El corte se dice. Sin `X-Total-Count` no se puede afirmar cuantos hay,
           asi que solo se avisa cuando la lista llego JUSTO al tope. */}
       <ListaCortada mostradas={rows.length} total={null} tope={TOPE_DEL_LISTADO} />
+      {/*
+        `GET /exports/challenges.csv` existía con su política, su bitácora y su tope
+        y NINGUNA pantalla la alcanzaba. Se le puso botón a necesidades y no a
+        desafíos, que es la mitad del requisito: VT-INT-EXP-001 habla del catálogo,
+        y el catálogo son los dos.
+
+        Sin filtro de estado que llevarse: esta lista no lo tiene todavía, así que
+        el archivo trae lo mismo que la pantalla.
+      */}
+      {canExport ? (
+        <div className={styles.acciones}>
+          <EnlaceAccion href="/api/v1/exports/challenges.csv" descarga>
+            <Download aria-hidden="true" focusable="false" />
+            Descargar CSV
+          </EnlaceAccion>
+        </div>
+      ) : null}
       <table className={styles.table}>
         <thead>
           <tr>

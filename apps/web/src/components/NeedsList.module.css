@@ -318,3 +318,14 @@
     margin-left: 0;
   }
 }
+
+/*
+ * La fila de acciones de la lista de desafíos, que no tiene barra de filtro
+ * donde colgar la descarga. En necesidades el enlace vive dentro de `.filtros`,
+ * junto al recuento, porque ahí es donde está el filtro que se lleva.
+ */
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--vt-space-md);
+}
