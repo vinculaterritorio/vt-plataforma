@@ -5,6 +5,22 @@
  * decide qué hacer con él. Mezcladas, un fallo de lectura y uno de escritura se
  * parecen, y hay que reproducir la petición entera para saber cuál fue.
  *
+ * ───────────────────────────────────── VT-INT-IMP-001 (P0), LAS CUATRO CONDICIONES
+ *
+ * «Las importaciones deben validar, previsualizar, reportar errores y requerir
+ * confirmación». El registro lo daba por no hecho --«no hay importaciones de ningún
+ * tipo; cuando las haya, las cuatro condiciones van con ellas»-- y aquí están las
+ * cuatro, cada una en su sitio:
+ *
+ *   · VALIDAR ......... `motivoDeRechazo` para la forma, y el catálogo territorial
+ *                       para la comuna, ANTES de insertar nada.
+ *   · PREVISUALIZAR ... el ensayo es el modo POR DEFECTO: devuelve el informe
+ *                       entero sin escribir una fila.
+ *   · REPORTAR ....... cada rechazo lleva su NÚMERO DE FILA y su motivo en
+ *                       castellano, porque quien corrige tiene la planilla abierta.
+ *   · CONFIRMAR ...... `?aplicar=1` explícito, y fail-closed: cualquier otro valor
+ *                       se queda en ensayo.
+ *
  * ──────────────────────────────────────────────── ENSAYO POR DEFECTO, Y NO AL REVÉS
  *
  * `aplicar` hay que pedirlo. Sin él, esto lee, juzga, informa y NO escribe nada.

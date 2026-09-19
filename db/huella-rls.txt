@@ -14,9 +14,8 @@
 # alguien lo vea. Se regenera a proposito, como el sello de las migraciones:
 #   docker exec vt_ci_pg psql -U postgres -d vt_ci -tAF"|" -c "SELECT relname, relrowsecurity::int, relforcerowsecurity::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=|public| AND c.relkind=|r| ORDER BY relname"
 #
-# Hoy: 70 tablas, 46 con FORCE RLS, 24 sin (identidad, catalogos y sesiones,
-# que son globales por diseno). Las dos nuevas son `region` y `comuna`, el
-# catalogo territorial del Estado (migracion 0057): publico, sin dueno, sin RLS.
+# Hoy: 72 tablas, 46 con FORCE RLS, 26 sin (identidad, catalogos y sesiones,
+# que son globales por diseno).
 agreement_organization|1|1
 agreement_project|1|1
 agreement|1|1
@@ -32,6 +31,9 @@ capability|1|1
 challenge_taxonomy|1|1
 challenge|1|1
 collaboration_invitation|1|1
+#
+# comuna y region (0057): el catalogo territorial del Estado. Publico, sin
+# dueno y el mismo para todos, asi que sin RLS.
 comuna|0|0
 deliverable|1|1
 field_origin|1|1
@@ -60,6 +62,14 @@ meeting_agreement|1|1
 meeting_minutes|1|1
 meeting_participant|1|1
 meeting|1|1
+#
+# membership_pendiente (0060): SIN RLS, y es deliberado. Misma postura que
+# membership y que platform_admin_pendiente --las tres en 0|0-- porque cada
+# consulta lleva su WHERE organization_id y esa es la segunda barrera. Y sobre
+# todo porque la concesion en el ingreso TIENE que cruzar organizaciones: busca
+# por correo las invitaciones de TODAS, y ocurre antes de que exista un
+# inquilino. Con RLS no podria hacer lo unico que hace.
+membership_pendiente|0|0
 membership_substitution|1|1
 membership|0|0
 milestone|1|1

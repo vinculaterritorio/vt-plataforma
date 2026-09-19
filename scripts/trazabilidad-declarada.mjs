@@ -283,12 +283,17 @@ export const SIN_CITAR = [
     motivo:
       "«Modelo académico canónico desacoplado de proveedores». No hay integración académica ni modelo académico: las prácticas y la formación se registran a mano.",
   },
-  {
-    id: "VT-INT-IMP-001",
-    estado: "no está",
-    motivo:
-      "«Las importaciones deben validar, previsualizar, reportar errores y requerir confirmación». No hay importaciones de ningún tipo. Cuando las haya, las cuatro condiciones van con ellas.",
-  },
+  /*
+   * VT-INT-IMP-001 estaba aquí hasta el 19-09-2026, y su motivo decía «no hay
+   * importaciones de ningún tipo; cuando las haya, las cuatro condiciones van con
+   * ellas». Las hay --`POST /admin/organizations/import`-- y van las cuatro:
+   * validar antes de insertar, previsualizar con el ensayo por defecto, reportar
+   * cada error con su número de fila, y exigir confirmación explícita.
+   *
+   * La declaración se borra porque el requisito ya se cita en el código. El propio
+   * `check-trazabilidad.mjs` se pondría rojo si se dejara: una declaración de algo
+   * que sí aparece es una mentira que envejece sola.
+   */
   {
     id: "VT-INT-STO-001",
     estado: "a medias (P0)",
@@ -730,15 +735,6 @@ export const SIN_CITAR = [
       "sería teatro; el día que haya índice, el filtro va DELANTE.",
   },
 
-  {
-    id: "VT-M01-RF-007",
-    estado: "a medias",
-    motivo:
-      "La vigencia existe: `membership` tiene `valid_from` y `valid_until`. Lo que no " +
-      "existe es la INVITACIÓN: hoy un administrador crea la membresía directamente " +
-      "(`POST memberships`, con revocar y reactivar). `collaboration_invitation` no " +
-      "sirve aquí, es de VT-M04-RF-006 y va entre organizaciones, no a un usuario.",
-  },
   {
     id: "VT-M01-RF-008",
     estado: "parado en una decisión",

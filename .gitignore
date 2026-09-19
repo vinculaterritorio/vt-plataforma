@@ -81,3 +81,4 @@ apps/*/playwright-report/
 # que las produce (scripts/dast-ingreso.mjs), no en la foto de una corrida.
 reports/dast-ingreso.md
 reports/diagnostico-401.md
+dev-cookie.ps1

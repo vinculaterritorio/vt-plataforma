@@ -39,6 +39,10 @@ import {
   type PersonOption,
   listSubstitutions,
   type Sustitucion,
+  listInvitations,
+  inviteByEmail,
+  withdrawInvitation,
+  type InvitacionPendiente,
 } from '@/services/memberships';
 import { listarExportaciones, type Exportacion } from '@/services/audit';
 import { membershipStatusLabel } from '@/services/labels';
@@ -103,6 +107,19 @@ export default function MembershipsPage() {
   /** Ídem: `null` es «no se pudo preguntar», no «nadie descargó». */
   const [exportaciones, setExportaciones] = useState<Exportacion[] | null>(null);
 
+  /*
+   * Invitaciones por correo. `null` es «no se pudo preguntar» y NO es «no hay
+   * ninguna»: la misma regla que arriba. Una lista vacía por un fallo de red
+   * diría que nadie tiene el acceso prometido, y alguien volvería a invitar a
+   * quien ya estaba invitado.
+   */
+  const [invitaciones, setInvitaciones] = useState<InvitacionPendiente[] | null>(null);
+  const [correoInvitado, setCorreoInvitado] = useState('');
+  const [rolInvitado, setRolInvitado] = useState('representante_empresarial');
+  const [invitando, setInvitando] = useState(false);
+  /* Aparte del error de la tabla: que falle invitar no borra lo que ya se sabía. */
+  const [errorInvitacion, setErrorInvitacion] = useState<string | null>(null);
+
   useEffect(() => {
     if (!allowed) {
       setLoading(false);
@@ -119,6 +136,9 @@ export default function MembershipsPage() {
     void listarExportaciones()
       .then(setExportaciones)
       .catch(() => setExportaciones(null));
+    void listInvitations()
+      .then(setInvitaciones)
+      .catch(() => setInvitaciones(null));
 
     (async () => {
       try {
@@ -263,6 +283,46 @@ export default function MembershipsPage() {
       setNotice('Membresía reactivada. La persona puede volver a elegir este contexto.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo reactivar.');
+    }
+  }
+
+  /*
+   * Invitar por correo. La lista se recarga del servidor en vez de añadir la fila
+   * a mano: si otra persona invitó a alguien mientras esta pantalla estaba abierta,
+   * una lista construida en el cliente se lo callaría.
+   */
+  async function onInvitar(e: FormEvent) {
+    e.preventDefault();
+    setErrorInvitacion(null);
+    setNotice(null);
+    setInvitando(true);
+    try {
+      await inviteByEmail(correoInvitado.trim().toLowerCase(), rolInvitado);
+      setCorreoInvitado('');
+      setInvitaciones(await listInvitations());
+      setNotice(
+        'Invitación creada. Avísale tú: la membresía aparecerá sola la primera vez que entre con ese correo, pero nadie le manda un aviso.',
+      );
+    } catch (err) {
+      setErrorInvitacion(
+        err instanceof Error ? err.message : 'No se pudo crear la invitación.',
+      );
+    } finally {
+      setInvitando(false);
+    }
+  }
+
+  async function onRetirar(id: string) {
+    setErrorInvitacion(null);
+    setNotice(null);
+    try {
+      await withdrawInvitation(id);
+      setInvitaciones(await listInvitations());
+      setNotice('Invitación retirada. Ese correo ya no dará acceso.');
+    } catch (err) {
+      setErrorInvitacion(
+        err instanceof Error ? err.message : 'No se pudo retirar la invitación.',
+      );
     }
   }
 
@@ -602,6 +662,95 @@ export default function MembershipsPage() {
         Del `detail` se enseña sólo el recuento de filas: es lo que responde «se
         llevaron mucho o poco», y lo demás son ids que no dicen nada a quien mira.
       */}
+      {/*
+        Invitar por correo — VT-M01-RF-007.
+
+        La tabla de arriba sólo sabe otorgar a QUIEN YA ENTRÓ alguna vez: busca sobre
+        identidades existentes, y una identidad sólo existe tras el primer ingreso.
+        El orden que eso impone es el contrario al que necesita una institución que
+        se incorpora: la persona entra, no ve nada, avisa, la añaden, y recarga.
+
+        Aquí se pre-autoriza por correo y la membresía se materializa sola. Lo que NO
+        se promete: que baste escribir un correo. Sólo cuenta si el proveedor lo da
+        por verificado --un correo sin verificar no prueba que esa persona controle
+        esa dirección--, y eso se dice en la pantalla para que nadie lo descubra el
+        día que su invitada no entra.
+      */}
+      <div className={styles.historial}>
+        <h2 className={styles.historialTitulo}>Invitaciones por correo</h2>
+        <p className={styles.caption}>
+          Para quien todavía no ha entrado nunca. La membresía se crea sola la primera
+          vez que esa persona entre con ese correo, y sólo si su proveedor lo da por
+          verificado.
+        </p>
+        {/*
+          Esto NO sobra, y es lo más importante del bloque: VinculaTerritorio no
+          manda correos --no hay envío en ninguna parte del producto, medido--. Sin
+          esta línea, quien invita se queda esperando a que el sistema avise, la
+          persona invitada nunca se entera, y los dos creen que le toca al otro.
+        */}
+        <p className={styles.caption}>
+          <strong>Avísale tú.</strong> El sistema no envía ningún correo: la
+          invitación queda esperando aquí hasta que esa persona entre por su cuenta.
+        </p>
+        <form onSubmit={onInvitar} className={styles.formGroup}>
+          <Input
+            id="correo-invitado"
+            label="Correo de la persona"
+            type="email"
+            required
+            value={correoInvitado}
+            onChange={(e) => setCorreoInvitado(e.target.value)}
+            placeholder="persona@institucion.cl"
+          />
+          <Select
+            id="rol-invitado"
+            label="Rol"
+            value={rolInvitado}
+            options={ROLE_OPTIONS}
+            onChange={(e) => setRolInvitado(e.target.value)}
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={invitando || correoInvitado.trim().length === 0}
+          >
+            {invitando ? 'Invitando…' : 'Invitar'}
+          </Button>
+        </form>
+        {errorInvitacion && (
+          <p className={styles.errorMessage} role="alert">
+            {errorInvitacion}
+          </p>
+        )}
+        {invitaciones === null ? (
+          <p className={styles.caption}>
+            No se pudieron consultar las invitaciones. Que no se vean no significa que
+            no haya ninguna.
+          </p>
+        ) : invitaciones.length === 0 ? (
+          <p className={styles.caption}>Ninguna pendiente en esta organización.</p>
+        ) : (
+          <ul className={styles.caption}>
+            {invitaciones.map((i) => (
+              <li key={i.id}>
+                {`${i.email} · ${getRoleLabel(i.role)} · ${new Date(
+                  i.creadaEn,
+                ).toLocaleDateString('es-CL')}`}{' '}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="compact"
+                  onClick={() => onRetirar(i.id)}
+                  aria-label={`Retirar la invitación de ${i.email}`}
+                >
+                  Retirar
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div className={styles.historial}>
         <h2 className={styles.historialTitulo}>Descargas del catálogo</h2>
         {exportaciones === null ? (

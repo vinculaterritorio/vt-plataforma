@@ -25,7 +25,11 @@ import { withTx } from "@vt/auth";
 // archivo vive fuera. Es además la convención ya establecida —cinco controladores
 // de `src/controllers/` importan este mismo servicio— y el motivo de que esta
 // función exista. Ver el comentario de `registrarSesionIniciada`.
-import { registrarEventoSesion } from "../modules/audit/audit.service";
+import {
+  registrarEventoSesion,
+  registrarEventoDeOrganizacion,
+} from "../modules/audit/audit.service";
+import type { MembresiaConcedida } from "../db/membresia-pendiente.repository";
 
 export interface AuthEvent {
   eventType:
@@ -150,6 +154,59 @@ export async function registrarSesionIniciada(
       "[auth] No se pudo escribir SessionStarted en audit_event: " +
         `${(error as Error)?.message ?? "motivo desconocido"}`,
     );
+  }
+}
+
+/**
+ * Las membresías que una invitación materializó al entrar — VT-M01-RF-007.
+ *
+ * ───────────────────────────────────────────────── POR QUÉ HACE FALTA ESCRIBIRLAS
+ *
+ * Sin esto, una membresía APARECE en una organización y su bitácora no dice de
+ * dónde salió. El alta a mano deja `MembershipCreated`; la que nace de una
+ * invitación no dejaba nada, y quien administra vería un miembro nuevo que nunca
+ * otorgó. La fila de `membership_pendiente` guarda quién invitó --y se queda para
+ * siempre, porque retirar sólo borra las que nadie usó--, pero eso es una tabla
+ * que hay que saber mirar; la bitácora es donde se mira.
+ *
+ * Una por organización y con la organización EXPLÍCITA: a quien pertenece a
+ * varias, el evento tiene que caer en la que le dio el acceso.
+ *
+ * ──────────────────────────────────────────────────────────── LO QUE NO HACE
+ *
+ * **Nunca rechaza**, igual que las otras dos de este archivo: una escritura de
+ * auditoría que tumba el ingreso acaba quitándose, y entonces no queda ni el
+ * ingreso ni la auditoría. Si falla, el motivo sale por consola --y sólo el
+ * motivo: el detalle lleva identificadores de personas--.
+ */
+export async function registrarMembresiasPorInvitacion(
+  vtIdentityId: string,
+  concedidas: readonly MembresiaConcedida[],
+): Promise<void> {
+  for (const c of concedidas) {
+    try {
+      await withTx(async (tx) => {
+        await registrarEventoDeOrganizacion(
+          tx,
+          c.organizationId,
+          vtIdentityId,
+          "MembershipGrantedByInvitation",
+          "membership",
+          c.membershipId,
+          {
+            membershipId: c.membershipId,
+            organizationId: c.organizationId,
+            targetIdentityId: vtIdentityId,
+            role: c.role,
+          },
+        );
+      });
+    } catch (error) {
+      console.error(
+        "[auth] No se pudo registrar MembershipGrantedByInvitation: " +
+          `${(error as Error)?.message ?? "motivo desconocido"}`,
+      );
+    }
   }
 }
 

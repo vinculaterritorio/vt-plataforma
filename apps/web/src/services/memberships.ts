@@ -126,3 +126,42 @@ export function changeMembershipRole(
     role,
   });
 }
+
+/**
+ * Una invitación por correo a alguien que puede no tener cuenta — VT-M01-RF-007.
+ *
+ * Existe porque una membresía sólo se le puede dar a una identidad QUE YA EXISTE,
+ * y una identidad sólo existe cuando esa persona ya entró. El orden que eso impone
+ * es el contrario al que hace falta: la persona entra, no ve nada, avisa, la añaden,
+ * y recarga. Aquí se pre-autoriza por correo y la membresía se materializa sola en
+ * su primer ingreso.
+ */
+export interface InvitacionPendiente {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: string;
+  invitadaPor: string;
+  creadaEn: string;
+}
+
+export function listInvitations(): Promise<InvitacionPendiente[]> {
+  return apiClient.get<InvitacionPendiente[]>("/admin/memberships/invitations");
+}
+
+export function inviteByEmail(
+  email: string,
+  role: string,
+): Promise<InvitacionPendiente> {
+  return apiClient.post<InvitacionPendiente>("/admin/memberships/invitations", {
+    email,
+    role,
+  });
+}
+
+/** Retirar una invitación que todavía nadie usó. */
+export function withdrawInvitation(id: string): Promise<{ retirada: boolean }> {
+  return apiClient.delete<{ retirada: boolean }>(
+    `/admin/memberships/invitations/${encodeURIComponent(id)}`,
+  );
+}

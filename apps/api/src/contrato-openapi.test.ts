@@ -212,8 +212,18 @@ import { AppModule } from "./app.module";
  *         aparte de `set-status` porque cerrar un incidente y decidir si se
  *         notifica son dos actos distintos, y mezclarlos permitiría cerrar «de
  *         paso». MEDIDO: el mensaje de fallo dijo 162.
+ *
+ *         19-09-2026 · 162 -> 165. +3 con las invitaciones por correo
+ *         (VT-M01-RF-007, migración 0060): POST y GET
+ *         `/admin/memberships/invitations` y DELETE de una de ellas. Son tres y
+ *         no una porque crear, listar y retirar una promesa de acceso son tres
+ *         actos con distinta consecuencia: el que se retira es el único que
+ *         quita un permiso que alguien ya prometió. El contrato congelado no las
+ *         tiene —se escribió cuando sólo se podía dar membresía a quien ya había
+ *         entrado—. MEDIDO: 165 operaciones sin declarar, contadas de la propia
+ *         lista del fallo.
  */
-const DISTANCIA_MAXIMA = 162;
+const DISTANCIA_MAXIMA = 165;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.
