@@ -189,6 +189,20 @@ TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-71}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
 
 fallos=0
+# Donde se guarda la salida COMPLETA de cada paso que falla.
+#
+# POR QUE EXISTE: `paso` imprime `tail -60` cuando algo se rompe, y con
+# `npx turbo run test typecheck lint` eso no alcanza: turbo entrelaza la salida de
+# dos paquetes, asi que las 60 ultimas lineas pueden ser todas de UNO y el fallo del
+# otro queda fuera. Paso tres veces el 19-09-2026, y la ultima fue la cara: el front
+# salio rojo, el detalle no estaba en el log, y hubo que reproducir la corrida entera
+# --nueve minutos-- para descubrir que no se reproducia.
+#
+# Un control que dice QUE fallo pero no DONDE obliga a repetir el trabajo que acaba
+# de hacer. Ahora la salida entera queda en un archivo y la puerta dice la ruta.
+DIR_SALIDAS="${TMPDIR:-/tmp}/vt-puerta-$$"
+mkdir -p "$DIR_SALIDAS"
+
 paso() {
   local nombre="$1"; shift
   printf '▸ %-40s ' "$nombre"
@@ -200,6 +214,14 @@ paso() {
     # nombre del test que fallo quedaba fuera. Una puerta que no dice que se
     # rompio obliga a reproducirlo a mano, que es la mitad del coste.
     echo "$salida" | tail -60 | sed 's/^/    │ /'
+    # La salida ENTERA, con el nombre del paso convertido en nombre de archivo.
+    local archivo
+    # printf y no echo: el salto de linea de echo tambien lo convierte tr, y el
+    # archivo acababa en un guion suelto.
+    archivo="$DIR_SALIDAS/$(printf "%s" "$nombre" | tr -c "[:alnum:]" "-").log"
+    printf '%s
+' "$salida" > "$archivo"
+    echo "    └ salida completa: $archivo"
     fallos=$((fallos + 1))
   fi
 }
