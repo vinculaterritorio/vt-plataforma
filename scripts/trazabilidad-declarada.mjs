@@ -583,7 +583,14 @@ export const SIN_CITAR = [
       "catálogos —necesidades y desafíos— con su permiso y su registro, pero " +
       "portabilidad es «los datos del cliente», y el cliente tiene además convenios, " +
       "proyectos, indicadores, documentos y bitácora. Dos de once no es portabilidad; " +
-      "lo que sí hay ya es el mecanismo donde colgarla.",
+      "lo que sí hay ya es el mecanismo donde colgarla. " +
+      "19-09-2026: NO lo cierra `GET /mis-datos-personales`, y la distinción es la que " +
+      "importa. Ese endpoint sirve el derecho de UNA PERSONA sobre SUS datos (Ley " +
+      "21.719, acceso y portabilidad del titular). Esto otro es el derecho de la " +
+      "ORGANIZACIÓN a llevarse lo suyo si se va de la plataforma. Confundirlos daría por " +
+      "cumplido un requisito que sigue sin una sola línea, que es exactamente la falsa " +
+      "seguridad contra la que avisa data/privacidad.md. Lo que el titular SÍ tiene ya " +
+      "vive en apps/api/src/modules/privacidad/.",
   },
 
   /* ─── Transversales (familia CORE) ────────────────────────────────────── */

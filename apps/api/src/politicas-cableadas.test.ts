@@ -2,6 +2,10 @@
  * Toda ruta de dominio declara su política. Sobre el router real, no sobre una
  * lista escrita a mano.
  *
+ * Es la MITAD de VT-SEC-IAM-001 (P0) —«aplicar default deny a las acciones no
+ * expresamente autorizadas»—. La otra mitad es el catálogo fail-closed de
+ * `policy.guard.ts`; ninguna de las dos basta sola, y el motivo está justo debajo.
+ *
  * POR QUÉ EXISTE: `PolicyGuard.canActivate` devuelve `true` sin evaluar nada
  * cuando el handler no trae metadato de política. Un handler al que se le olvida
  * `@RequirePolicy` no falla: se abre. Ya pasó con `GET /audit`, que fue la única

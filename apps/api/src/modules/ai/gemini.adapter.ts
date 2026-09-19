@@ -235,6 +235,21 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
     const crudo = cuerpo.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!crudo) throw new AiNoDisponible("el proveedor respondió sin contenido");
 
+    /*
+     * VT-AI-ARCH-005 (P0) — «validar outputs estructurados antes de persistirlos».
+     *
+     * La cita va aquí porque es aquí donde ocurre, y hasta el 19-09-2026 el
+     * requisito constaba como CITADO sin estarlo: aparecía como ejemplo de formato
+     * en un comentario de `check-trazabilidad.mjs`, y el barrido se lo creía. Tres
+     * líneas de validación reales sin trazar, y cobertura regalada por un comentario.
+     *
+     * Lo que valida, en orden: que el cuerpo sea JSON, que el texto sea una cadena no
+     * vacía, que `kind` esté en la lista CERRADA de clases —una clase inventada cae
+     * en «Sugerencia» y su destino en `null`, así que no aterriza en ningún campo—, y
+     * que el identificador lo ponga esta plataforma y no el modelo. Nada de esto se
+     * persiste aquí: lo guarda `sugerencias.repo.ts`, y por eso la validación tiene
+     * que estar ANTES, en el borde por donde entra lo que dijo el proveedor.
+     */
     let analizado: { suggestions?: { kind?: string; text?: string }[] };
     try {
       analizado = JSON.parse(crudo);

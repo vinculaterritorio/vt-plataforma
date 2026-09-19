@@ -273,15 +273,58 @@ const UNIVERSO = [
  * Un informe archivado es lo contrario de una cita: dice lo que se creía
  * entonces, no lo que el código sostiene hoy. Contarlo deja pasar requisitos que
  * nadie implementó porque alguien los nombró una vez en una auditoría vieja.
+ *
+ * `docs/corridas/` sale por el MISMO motivo, y se añadió el 19-09-2026 cuando el
+ * propio guion lo enseñó. Un informe de corrida es un informe de estado escrito
+ * por el agente —la misma categoría que `gobernanza/`, que ya está fuera del
+ * universo con este argumento escrito unas líneas más arriba— y sólo se distingue
+ * de `docs/historico/` en que todavía no lo han archivado.
+ *
+ * CÓMO SE VIO: al escribir la bitácora del derecho de acceso hubo que explicar por
+ * qué el requisito de portabilidad del cliente (PRIV, PORT-001) **sigue sin implementar** —es la portabilidad de los datos
+ * del CLIENTE, no el derecho del titular— y nombrarlo en esa frase puso la puerta
+ * roja: «declarado como no citado, pero está citado». O sea, con la lista sin este
+ * recorte, **documentar por qué un requisito no está lo cuenta como hecho**. Eso es
+ * un falso VERDE silencioso, que es el error que esta lista existe para evitar, y
+ * además desincentiva escribir el hueco.
+ *
+ * MEDIDO antes de tocar nada: en TODO `docs/corridas/` aparece UN solo
+ * identificador de requisito, y es ése. Así que el recorte no rebaja ninguna
+ * cobertura existente: cero requisitos dependían de una bitácora para contar como
+ * citados. Y comprobado por los dos lados: un ID inventado escrito en una bitácora
+ * NO pasa a citado, y el mismo ID en `apps/` sí.
  */
-const RECORTES = ["docs/historico"].map((p) => join(RAIZ, ...p.split("/")));
+const RECORTES = ["docs/historico", "docs/corridas"].map((p) => join(RAIZ, ...p.split("/")));
 const recortado = (ruta) => RECORTES.some((r) => ruta === r || ruta.startsWith(r + sep));
 const EXTENSIONES = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|sql|json|md|css|yml|yaml|sh|html|txt)$/i;
+/*
+ * El archivo de DECLARACIONES no cuenta como cita: si contara, declarar taparía.
+ *
+ * Y este guion SÍ cuenta, aunque el 19-09-2026 estuvo un rato fuera y fue un error:
+ * su cabecera cita de verdad los tres requisitos de gobierno del registro que
+ * ESTE control implementa —VT-REQ-GOV-003, VT-REQ-GOV-007 y VT-REQ-BLD-001—, así
+ * que excluirlo habría dejado sin trazar precisamente lo que sostiene. Lo que no
+ * puede contar son los IDs de EJEMPLO de los comentarios, y ésos se arreglaron
+ * donde estaban: escritos con `nnn` en vez de tres dígitos, para que la expresión
+ * regular no los reconozca. Ver la nota junto a RE_OTRAS.
+ */
 const NO_ES_CITA = new Set([join(RAIZ, "scripts", "trazabilidad-declarada.mjs")]);
 
-/** Acepta la forma abreviada "VT-M10-RF-007/008", que sí es una cita de las dos. */
+/** Acepta la forma abreviada "VT-Mnn-RF-007/008", que sí es una cita de las dos. */
 const RE_MODULO = /VT-M(\d{2})-RF-(\d{3})((?:\/\d{3})*)/g;
-/** Las demás familias se citan enteras: VT-SEC-IAM-001, VT-AI-ARCH-005, VT-NFR-012… */
+/*
+ * Las demás familias se citan enteras: VT-SEC-IAM-nnn, VT-AI-ARCH-nnn, VT-NFR-nnn…
+ *
+ * LOS EJEMPLOS VAN CON `nnn` Y NO CON DÍGITOS, y no es estilo. Escritos con tres
+ * dígitos —como estuvieron hasta el 19-09-2026— esta línea se los cita a sí misma:
+ * el barrido incluye `scripts/`, así que el «default deny» de la familia SEC
+ * (IAM-001, P0), la validación de outputs estructurados antes de persistirlos de la
+ * familia AI (ARCH-005, P0) y uno de NFR constaban como CITADOS sin una línea de
+ * código detrás. Tres
+ * requisitos de cobertura regalada por un comentario que sólo quería enseñar el
+ * formato. Se vio al excluir este archivo entero por otro motivo y ver aparecer
+ * cinco «sin citar» de golpe.
+ */
 const RE_OTRAS = /VT-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d{3}/g;
 
 /**
