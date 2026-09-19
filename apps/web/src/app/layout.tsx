@@ -97,7 +97,14 @@ export default function RootLayout({
     <html lang="es" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
-        <link rel="icon" href="/favicon.ico" />
+        {/*
+          Apuntaba a `/favicon.ico`, que NO existía en el repositorio: cada carga
+          de cada página pedía un recurso inexistente y el navegador escribía un
+          404 en la consola. Lo cazó `red.spec.ts` al exigir la consola limpia —el
+          ruido constante enseña a no mirarla, y entonces el error que sí importa
+          pasa desapercibido—.
+        */}
+        <link rel="icon" type="image/svg+xml" href="/icono.svg" />
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
       </head>
       <body>

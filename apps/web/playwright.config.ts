@@ -58,6 +58,7 @@ export default defineConfig({
     "**/m01-sustitucion.spec.ts",
     "**/bandeja.spec.ts",
     "**/busqueda.spec.ts",
+    "**/red.spec.ts",
     "**/contexto-y-fichas.spec.ts",
     "**/cuenta-y-seguridad.spec.ts",
     "**/apariencia-sin-fogonazo.spec.ts",

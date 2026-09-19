@@ -13,6 +13,8 @@
  * renombre la deje coja sin que nadie se entere.
  */
 
+import { apiClient } from './api';
+
 export interface RegionDelCatalogo {
   /** Código oficial de dos dígitos (CUT). La clave estable. */
   codigo: string;
@@ -30,29 +32,28 @@ export interface ComunaDelCatalogo {
   region: string;
 }
 
-const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? '/api/v1';
-
-async function pedir<T>(ruta: string): Promise<T> {
-  const res = await fetch(`${base}${ruta}`, { credentials: 'include' });
-  if (!res.ok) {
-    /*
-     * Se lanza con el código dentro. Quien llama decide qué enseñar, pero nadie
-     * puede confundir «no pude preguntar» con «no hay regiones»: un catálogo
-     * vacío pintaría un país sin territorio y eso no es un estado de Chile.
-     */
-    throw new Error(`El catálogo territorial no respondió (HTTP ${res.status}).`);
-  }
-  return (await res.json()) as T;
-}
+/*
+ * Se pide con `apiClient`, como TODO lo demás, y no con un `fetch` a mano.
+ *
+ * La primera versión de este archivo traía su propio `fetch` y su propia base
+ * (`process.env.NEXT_PUBLIC_API_BASE_URL ?? '/api/v1'`). En jsdom no se notaba
+ * —ahí este módulo está doblado— y en un navegador de verdad devolvía 404: la
+ * pantalla entera se quedaba sin catálogo y sin grafo. Lo cazó `red.spec.ts` en
+ * su PRIMERA corrida, que es exactamente para lo que se escribió.
+ *
+ * `apiClient` no es sólo la base: también lleva las credenciales, el manejo del
+ * sobre de error y la detección de sesión caducada. Una segunda forma de hablar
+ * con el API es una segunda forma de equivocarse.
+ */
 
 /** Las 16 regiones, ya ordenadas de norte a sur por el API. */
 export function getRegiones(): Promise<RegionDelCatalogo[]> {
-  return pedir<RegionDelCatalogo[]>('/territorio/regiones');
+  return apiClient.get<RegionDelCatalogo[]>('/territorio/regiones');
 }
 
 /** Las comunas, todas o las de una región. */
 export function getComunas(region?: string): Promise<ComunaDelCatalogo[]> {
-  return pedir<ComunaDelCatalogo[]>(
+  return apiClient.get<ComunaDelCatalogo[]>(
     region ? `/territorio/comunas?region=${encodeURIComponent(region)}` : '/territorio/comunas',
   );
 }
