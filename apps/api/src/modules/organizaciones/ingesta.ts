@@ -42,8 +42,38 @@
 export const TIPOS = ["universidad", "empresa", "estado", "operador"] as const;
 export type TipoOrganizacion = (typeof TIPOS)[number];
 
-/** Tope de filas por envío. Declarado, y nunca se recorta en silencio. */
-export const FILAS_MAXIMAS = 2000;
+/**
+ * Tope de filas por envío. Declarado, y nunca se recorta en silencio.
+ *
+ * ─────────────────────────────── DE DÓNDE SALE 400, QUE NO ES UN NÚMERO REDONDO
+ *
+ * No lo decide el dominio: lo decide el TRANSPORTE, y por eso se escribe aquí en vez
+ * de quedar como una casualidad. El cuerpo JSON de esta plataforma admite 100 KB
+ * (el valor por defecto de Express, sin configurar). Una fila en el peor caso mide
+ * el nombre legal máximo que admite el esquema —200 caracteres— más el tipo y el
+ * CUT: unos 219 bytes.
+ *
+ *      400 filas x 219 bytes = 87.622 bytes   CABE
+ *      500 filas x 219 bytes = 109.522 bytes  NO CABE
+ *
+ * El primer intento puso 2000 porque sonaba razonable, y fue MENTIRA: medido, 2000
+ * filas con nombres de largo realista pesan 180 KB, y el servidor respondía
+ * «request entity too large»… como un **500**. O sea, el producto decía «error
+ * interno del servidor» cuando el problema era que el archivo pasaba de tamaño, y
+ * el tope declarado aquí no se podía alcanzar nunca.
+ *
+ * El tope se fija por el PEOR caso y no por el habitual —un nombre real ronda los
+ * 55 caracteres— porque un tope que sólo se cumple con datos amables no es un tope.
+ *
+ * Y alcanza de sobra para lo que esto es: las 346 comunas de Chile entran en un solo
+ * envío, y también las universidades del país. Una carga mayor se parte, que es
+ * justo lo que el informe por envío permite hacer sin perder la cuenta.
+ *
+ * SI ALGÚN DÍA HACE FALTA MÁS: hay que subir el límite del cuerpo, y no basta con
+ * tocar este número. `ingesta-organizaciones-http.test.ts` manda el tope con
+ * nombres del largo máximo, así que se pondrá rojo aquí y no en producción.
+ */
+export const FILAS_MAXIMAS = 400;
 
 export interface FilaLeida {
   /** 1 = la primera fila de datos. La cabecera no cuenta: así se lee en Excel. */
@@ -54,8 +84,12 @@ export interface FilaLeida {
 }
 
 export type Veredicto =
-  /** Se crearía. */
-  | { estado: "nueva"; fila: FilaLeida }
+  /**
+   * Se crearía. `organizationId` viaja SÓLO cuando se aplicó de verdad: en un
+   * ensayo no existe todavía, y rellenarlo con algo inventado haría que el informe
+   * del ensayo y el de la aplicación se parecieran más de lo que son.
+   */
+  | { estado: "nueva"; fila: FilaLeida; organizationId?: string }
   /** Ya hay una organización con ese nombre: no se toca nada. */
   | { estado: "ya-existe"; fila: FilaLeida; organizationId: string }
   /** No se puede procesar, y se dice por qué en castellano. */

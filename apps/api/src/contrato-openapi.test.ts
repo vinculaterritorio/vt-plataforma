@@ -201,8 +201,13 @@ import { AppModule } from "./app.module";
  *         escribio antes de que la ley existiera— asi que sube aqui. Es la unica
  *         ruta del producto que exige identidad y NO contexto de organizacion.
  *         MEDIDO: el mensaje de fallo dijo 160 y aqui va 160.
+ *
+ *         19-09-2026 · 160 -> 161. +1 con la ingesta masiva de organizaciones:
+ *         `POST /admin/organizations/import`. Es la misma alta que ya declara el
+ *         contrato, repetida sobre un listado, pero como ruta es nueva y el
+ *         contrato congelado no la tiene. MEDIDO: el mensaje de fallo dijo 161.
  */
-const DISTANCIA_MAXIMA = 160;
+const DISTANCIA_MAXIMA = 161;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

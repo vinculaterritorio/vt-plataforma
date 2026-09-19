@@ -329,6 +329,28 @@ export async function existeComuna(tx: Tx, cut: string): Promise<boolean> {
   return (Array.isArray(res) ? res : ((res as { rows?: unknown[] }).rows ?? [])).length > 0;
 }
 
+/**
+ * Todos los nombres legales que ya existen, con su identificador.
+ *
+ * Se traen ENTEROS y se normalizan en JavaScript con la MISMA función que usa la
+ * ingesta, en vez de normalizar en SQL. Dos normalizaciones —una en la base y otra
+ * en el código— se desincronizan, y el día que lo hagan la carga creará duplicados
+ * que el informe jurará que no existen.
+ *
+ * Cuesta una consulta que devuelve una fila por organización. Es aceptable porque
+ * esto corre en una importación, no en una pantalla: la alternativa —una consulta
+ * por cada fila del archivo— son mil viajes a la base para cargar mil filas.
+ */
+export async function nombresDeOrganizaciones(
+  tx: Tx,
+): Promise<{ organizationId: string; legalName: string }[]> {
+  const res = await tx.query(`SELECT id, legal_name FROM organization`, []);
+  return (Array.isArray(res) ? res : []).map((r) => ({
+    organizationId: String(r.id),
+    legalName: String(r.legal_name),
+  }));
+}
+
 export async function createOrganization(
   tx: Tx,
   input: { legalName: string; kind: OrgKind; comunaCut?: string | null },

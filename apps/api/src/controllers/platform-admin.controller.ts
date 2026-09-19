@@ -21,6 +21,7 @@ import {
   ConflictException,
   BadRequestException,
   Patch,
+  Query,
 } from "@nestjs/common";
 import { Request } from "express";
 import { SessionService, withTx } from "@vt/auth";
@@ -50,6 +51,7 @@ import { calculatePlatformMetrics, listOrganizationsAdmin, auditMemberships } fr
 import { loadOidcConfig, OidcConfigError, type OidcConfig } from "../auth/oidc.config";
 import { oidcIsLocalMock } from "../modules/auth/oidc.config";
 import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
+import { importarOrganizaciones } from "../modules/organizaciones/ingesta.service";
 
 /** Catalogo canonico (data/roles.md §1 = CHECK fisico de la migracion 0001). */
 const ROLE_CATALOG = [
@@ -398,6 +400,93 @@ export class PlatformAdminController {
         kind: org.kind,
         comunaCut: org.comunaCut ?? null,
       };
+    });
+  }
+
+  /**
+   * `POST /admin/organizations/import` — dar de alta un listado entero.
+   *
+   * Vive junto al alta de una porque es la MISMA operación repetida: usa
+   * `createOrganization` y `existeComuna`, las mismas del alta individual, para que
+   * no haya dos definiciones de qué es una organización válida. El día que el alta
+   * pida un campo más, la importación lo pedirá sola.
+   *
+   * ENSAYO POR DEFECTO. Sin `?aplicar=1` no escribe nada: lee, juzga e informa. El
+   * motivo está en `ingesta.service.ts` y se resume en que aplicar por accidente
+   * deja cientos de organizaciones que hay que borrar a mano.
+   *
+   * 200 y no 201 a propósito, incluso cuando crea: la respuesta es un INFORME, y
+   * puede describir cero creaciones. Un 201 con «se crearon 0» es una contradicción
+   * que quien automatice esto tendría que desenredar mirando el cuerpo.
+   */
+  @Post("organizations/import")
+  @HttpCode(200)
+  @RequirePolicy("platform.admin")
+  async importarOrgs(
+    @Body() body: { csv?: unknown },
+    @Query("aplicar") aplicar: string | undefined,
+    @Req() req: Request,
+  ) {
+    const csv = typeof body?.csv === "string" ? body.csv : null;
+    if (csv === null) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "Manda el listado en el campo `csv`, como texto. La primera línea son " +
+            "las cabeceras: nombre_legal, tipo y, si la sabes, cut.",
+          correlationId: cid(req),
+        },
+      });
+    }
+
+    /*
+     * Sólo `1` y `true` aplican. Cualquier otra cosa —incluido `?aplicar=0` y
+     * `?aplicar=false`— se queda en ensayo. Es fail-closed: ante una duda sobre lo
+     * que quiso decir quien llamó, la respuesta correcta es no escribir.
+     */
+    const escribir = aplicar === "1" || aplicar === "true";
+
+    const ctx = await domainCtx(req);
+    return withTx(async (tx) => {
+      const informe = await importarOrganizaciones(tx, csv, escribir);
+      /*
+       * La bitácora se escribe AQUÍ y no dentro del servicio, y no es preferencia:
+       * ADR-001 prohíbe que un módulo importe el interior de otro, y la puerta
+       * rechazó la primera versión por `../audit/audit.service`. La lista de aristas
+       * publicadas lleva trinquete —sólo puede bajar—, así que añadir una habría
+       * gastado el presupuesto de acoplamiento del proyecto en una comodidad.
+       *
+       * Sigue siendo atómico: es la MISMA transacción que creó las organizaciones.
+       * Y va un apunte POR organización, como en el alta de una en una: un solo
+       * evento «se importaron 400» no responde «¿quién creó ésta y cuándo?», que es
+       * la pregunta que se hace cuando algo va mal con una.
+       */
+      for (const v of informe.veredictos) {
+        if (v.estado !== "nueva" || !v.organizationId) continue;
+        await registrarEvento(
+          tx,
+          { ...ctx, organizationId: v.organizationId },
+          {
+            eventType: "OrganizationCreated",
+            subjectType: "organization",
+            subjectId: v.organizationId,
+            /*
+             * `origin` y no una clave nueva: `bitacora/detalle.ts` lleva lista blanca
+             * y el primer intento metió `viaImportacion`, que rechazó con su motivo
+             * —«lo que no se puede es colar un campo que nadie previó»—. `origin` ya
+             * existe para esto, con la misma forma punteada que
+             * `platform.assign-organization`.
+             */
+            detail: {
+              organizationId: v.organizationId,
+              kind: v.fila.tipo,
+              origin: "platform.import-organizations",
+            },
+          },
+        );
+      }
+      return informe;
     });
   }
 
