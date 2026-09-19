@@ -7,7 +7,15 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { problemas, comunasDe, regionesDe } from "../check-territorio.mjs";
+import {
+  problemas,
+  comunasDe,
+  regionesDe,
+  correccionesDe,
+  catalogoFinal,
+  contrastar,
+  LA_PLANILLA_SE_EQUIVOCA,
+} from "../check-territorio.mjs";
 
 /** Un SQL con las regiones y comunas que se le pidan, con el formato real. */
 function sqlCon(regiones, comunas) {
@@ -109,4 +117,94 @@ test("una región sin nombre corto, rojo", () => {
     p.some((x) => /no tiene nombre corto/.test(x)),
     p.join(" | "),
   );
+});
+
+/* ───────────────── El contraste contra la planilla, por los dos lados ───────── */
+
+const NL = String.fromCharCode(10);
+
+/**
+ * Un par SQL/CSV minimo que YA contiene las diferencias declaradas.
+ *
+ * Sin ellas, `contrastar` grita --con razon-- que hay entradas declaradas que no
+ * existen en el catalogo, y esa queja taparia lo que cada prueba quiere medir.
+ * Cada prueba anade encima su propia fila.
+ */
+function par(filas = []) {
+  const todas = [
+    ...LA_PLANILLA_SE_EQUIVOCA.map((d) => ({
+      cut: d.cut,
+      base: d.decreto,
+      planilla: d.planilla,
+      region: d.cut.slice(0, 2),
+    })),
+    ...filas,
+  ];
+  const sql =
+    "INSERT INTO comuna (cut, nombre, region_codigo) VALUES" +
+    todas.map((f) => ` ('${f.cut}', '${f.base}', '${f.cut.slice(0, 2)}')`).join(",") +
+    ";";
+  const csv =
+    "cut,nombre,region" +
+    NL +
+    todas.map((f) => `${f.cut},${f.planilla},${f.region}`).join(NL) +
+    NL;
+  return { sql, csv };
+}
+
+test("el par de control, sin tocar nada, no tiene nada que decir", () => {
+  const { sql, csv } = par();
+  assert.deepEqual(contrastar(catalogoFinal([sql]), csv), []);
+});
+
+test("una correccion posterior se lee, y gana sobre el INSERT sellado", () => {
+  const sql =
+    "INSERT INTO comuna (cut, nombre, region_codigo) VALUES ('06204', 'Marchigüe', '06');";
+  const correccion = "UPDATE comuna SET nombre = 'Marchihue' WHERE cut = '06204';";
+
+  assert.deepEqual(correccionesDe(correccion), [{ cut: "06204", nombre: "Marchihue" }]);
+  assert.equal(comunasDe(sql)[0].nombre, "Marchigüe", "el INSERT sigue diciendo lo viejo");
+  assert.equal(
+    catalogoFinal([sql, correccion])[0].nombre,
+    "Marchihue",
+    "el catalogo FINAL tiene que reflejar la correccion, no el primer acto",
+  );
+});
+
+test("sin la correccion, el mismo caso sale rojo", () => {
+  const { sql, csv } = par([
+    { cut: "06204", base: "Marchigüe", planilla: "Marchihue", region: "06" },
+  ]);
+  const fallos = contrastar(catalogoFinal([sql]), csv);
+  assert.equal(fallos.length, 1);
+  assert.match(fallos[0], /Marchigüe.*Marchihue/);
+});
+
+test("dos comunas intercambiadas de region: rojo aunque los nombres cuadren", () => {
+  // El nombre coincide; lo unico distinto es la region que declara la planilla.
+  const { sql, csv } = par([
+    { cut: "16206", base: "Ranquil", planilla: "Ranquil", region: "08" },
+  ]);
+  const fallos = contrastar(catalogoFinal([sql]), csv);
+  assert.equal(fallos.length, 1);
+  assert.match(fallos[0], /región 16 y la planilla en la 08/);
+});
+
+test("una diferencia declarada deja de cubrir si la planilla dice OTRA cosa", () => {
+  const d = LA_PLANILLA_SE_EQUIVOCA[0];
+  const { sql, csv } = par();
+  const torcido = csv.replace(`${d.cut},${d.planilla},`, `${d.cut},Cualquier Otro Nombre,`);
+  const fallos = contrastar(catalogoFinal([sql]), torcido);
+  assert.equal(fallos.length, 1);
+  assert.match(fallos[0], /Cualquier Otro Nombre/);
+});
+
+test("si la planilla se corrige, la declaracion CADUCA y pone rojo", () => {
+  const d = LA_PLANILLA_SE_EQUIVOCA[0];
+  const { sql, csv } = par();
+  // La planilla ya escribe el nombre bien: no queda nada que declarar.
+  const corregido = csv.replace(`${d.cut},${d.planilla},`, `${d.cut},${d.decreto},`);
+  const fallos = contrastar(catalogoFinal([sql]), corregido);
+  assert.equal(fallos.length, 1);
+  assert.match(fallos[0], /Borra la entrada de LA_PLANILLA_SE_EQUIVOCA/);
 });
