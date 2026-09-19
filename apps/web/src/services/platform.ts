@@ -69,8 +69,56 @@ export function listOrganizations(): Promise<PlatformOrganization[]> {
 export function createOrganization(input: {
   legalName: string;
   kind: "universidad" | "empresa" | "estado" | "operador";
+  /**
+   * Comuna oficial (CUT). OPCIONAL, y hasta el 19-09-2026 no estaba.
+   *
+   * El API la acepta desde la migración 0057 y esta función nunca la mandó, así
+   * que no había MANERA de que una organización naciera ubicada: ni por aquí ni
+   * por ninguna pantalla. Medido en la base: cero organizaciones con comuna, y el
+   * mapa entero en «sin ubicar» sobre un catálogo de 346 comunas que sí existía.
+   */
+  comunaCut?: string | null;
 }): Promise<PlatformOrganization> {
   return apiClient.post<PlatformOrganization>("/admin/organizations", input);
+}
+
+/** El veredicto de una fila del listado. Lo decide el servidor, no la pantalla. */
+export interface VeredictoDeFila {
+  estado: "nueva" | "ya-existe" | "rechazada";
+  fila: { numero: number; nombreLegal: string; tipo: string; cut: string };
+  motivo?: string;
+  organizationId?: string;
+}
+
+/** Lo que responde la importación. Es un INFORME: puede describir cero creaciones. */
+export interface InformeDeImportacion {
+  separador: string;
+  problemas: string[];
+  leidas: number;
+  nuevas: number;
+  yaExistian: number;
+  rechazadas: number;
+  sinTerritorio: number;
+  aplicado: boolean;
+  veredictos: VeredictoDeFila[];
+}
+
+/**
+ * Carga un listado de organizaciones.
+ *
+ * `aplicar` es explícito y por defecto NO: el servidor sólo escribe si se le pide,
+ * y esta función no lo pide sola. Que el parámetro se vea en la llamada es parte
+ * del diseño —quien lea este código tiene que poder distinguir el ensayo de la
+ * carga sin abrir el servidor—.
+ */
+export function importarOrganizaciones(
+  csv: string,
+  aplicar: boolean,
+): Promise<InformeDeImportacion> {
+  return apiClient.post<InformeDeImportacion>(
+    `/admin/organizations/import${aplicar ? "?aplicar=1" : ""}`,
+    { csv },
+  );
 }
 
 export function actAsOrganization(organizationId: string): Promise<Session> {

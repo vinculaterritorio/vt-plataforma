@@ -6,14 +6,16 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, Combobox, Input, Select } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import {
   createOrganization,
   listOrganizations,
   type PlatformOrganization,
 } from '@/services/platform';
+import { getComunas, getRegiones } from '@/services/territorio';
 import { AiUsagePanel } from '@/components/AiUsagePanel';
+import { ImportarOrganizaciones } from '@/components/ImportarOrganizaciones';
 import styles from '../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../needs/[id]/page.module.css';
@@ -27,9 +29,44 @@ export default function PlatformAdminPage() {
   const [legalName, setLegalName] = useState('');
   const [kind, setKind] = useState<'universidad' | 'empresa' | 'estado' | 'operador'>('empresa');
   const [creating, setCreating] = useState(false);
+  /*
+   * El catálogo territorial del Estado, para que una organización pueda nacer
+   * UBICADA.
+   *
+   * Hasta el 19-09-2026 este formulario mandaba sólo nombre y tipo. El API acepta
+   * la comuna desde la migración 0057 y ninguna pantalla la ofrecía, así que el
+   * modelo territorial —16 regiones y 346 comunas, con su código oficial— no era
+   * alcanzable por una persona. Medido en la base: CERO organizaciones con comuna,
+   * y por tanto el mapa de /red con todo en «sin ubicar».
+   *
+   * Es un `Combobox` y no un `Select`: 346 opciones en un desplegable se recorren
+   * a ciegas, y aquí se escribe «Chillán» y aparece.
+   */
+  const [comunas, setComunas] = useState<{ value: string; label: string }[]>([]);
+  const [comunaCut, setComunaCut] = useState('');
 
   useEffect(() => {
     if (!session?.platformAdmin) return;
+    /*
+     * Las dos listas juntas para poder escribir «Chillán · Ñuble». Ningún nombre de
+     * comuna se repite en Chile —comprobado contra el catálogo— así que la región no
+     * hace falta para desambiguar; va porque orienta, que no es lo mismo.
+     *
+     * Un fallo aquí NO rompe el alta: se queda sin comuna y se dice. Bloquear el
+     * alta de una organización porque no cargó un catálogo opcional sería cambiar
+     * un campo que falta por una pantalla que no funciona.
+     */
+    Promise.all([getRegiones(), getComunas()])
+      .then(([regiones, todas]) => {
+        const nombreDeRegion = new Map(regiones.map((r) => [r.codigo, r.nombreCorto]));
+        setComunas(
+          todas.map((c) => ({
+            value: c.cut,
+            label: `${c.nombre} · ${nombreDeRegion.get(c.region) ?? c.region}`,
+          })),
+        );
+      })
+      .catch(() => setComunas([]));
     listOrganizations()
       .then((rows) => {
         setOrgs(rows);
@@ -120,13 +157,18 @@ export default function PlatformAdminPage() {
           setError(null);
           setNotice(null);
           try {
-            const created = await createOrganization({ legalName, kind });
+            const created = await createOrganization({
+              legalName,
+              kind,
+              comunaCut: comunaCut || null,
+            });
             setOrgs((prev) =>
               [...prev, created].sort((a, b) =>
                 a.organizationName.localeCompare(b.organizationName, 'es'),
               ),
             );
             setLegalName('');
+            setComunaCut('');
             setNotice(
               `${created.organizationName} quedó dada de alta. Actúa en ella y asigna membresías. No se publica nada.`,
             );
@@ -163,12 +205,47 @@ export default function PlatformAdminPage() {
             { value: 'operador', label: 'Operador' },
           ]}
         />
+        {comunas.length > 0 ? (
+          <Combobox
+            id="org-comuna"
+            label="Comuna (opcional)"
+            placeholder="Escribe el nombre de la comuna"
+            options={comunas}
+            value={comunaCut}
+            onValueChange={setComunaCut}
+            clearable
+          />
+        ) : (
+          /*
+           * Se DICE que no se pudo cargar en vez de enseñar un campo vacío. Un
+           * desplegable sin opciones se lee como «no hay comunas», que no es lo que
+           * pasó.
+           */
+          <p className={styles.subtitle}>
+            No se pudo cargar el catálogo de comunas. Puedes dar de alta la
+            organización igual; quedará sin ubicar en el mapa hasta que se le asigne
+            una.
+          </p>
+        )}
         <div className={formStyles.actions}>
           <Button type="submit" loading={creating}>
             Dar de alta organización
           </Button>
         </div>
       </form>
+
+      {/*
+        * La carga masiva va JUNTO al alta de una y no en otra pantalla: es la misma
+        * operación repetida, y quien acaba de teclear la tercera organización a mano
+        * es exactamente quien necesita enterarse de que existe.
+        */}
+      <ImportarOrganizaciones
+        alAplicar={() => {
+          // La tabla de abajo ya no es la misma lista: se vuelve a pedir en vez de
+          // adivinarla, que es lo que haría falta para no perder ninguna.
+          listOrganizations().then(setOrgs).catch(() => undefined);
+        }}
+      />
 
       {orgs.length === 0 ? (
         <p className={styles.subtitle}>

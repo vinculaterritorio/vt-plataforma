@@ -1,0 +1,171 @@
+/*
+ * La carga de un listado. Sólo tokens semánticos: `check-tokens.mjs` comprueba
+ * que cada `var(--vt-…)` que se consume existe de verdad, y `check-contrast.mjs`
+ * mide los pares de `tokens.css`.
+ */
+
+.bloque {
+  margin-top: var(--vt-space-xl);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: var(--vt-type-h2);
+  color: var(--vt-sem-text-primary);
+}
+
+.explica {
+  margin: 0 0 var(--vt-space-md);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-secondary);
+}
+
+/*
+ * El `<input type="file">` nativo no se puede pintar, así que va oculto dentro de
+ * su `<label>`: el label ES el control y sigue siendo accesible —clic y teclado
+ * llegan al input de verdad—, que es lo que se pierde con un `<div onClick>`.
+ */
+.archivo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border: var(--vt-border-hair) dashed var(--vt-sem-border-strong);
+  border-radius: var(--vt-radius-sm);
+  background: var(--vt-sem-bg-sunken);
+  color: var(--vt-sem-text-primary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.archivo:focus-within {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+.archivoTexto {
+  font-weight: 600;
+}
+
+.archivoInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.informe {
+  margin-top: var(--vt-space-lg);
+}
+
+.resumen {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-primary);
+}
+
+.problema {
+  margin: var(--vt-space-md) 0 var(--vt-space-sm);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.aviso {
+  margin: var(--vt-space-sm) 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-sm);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.hecho {
+  margin: var(--vt-space-md) 0 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  background: var(--vt-sem-fb-success-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-success-border);
+  border-radius: var(--vt-radius-sm);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-fb-success-text);
+}
+
+.error {
+  margin: var(--vt-space-md) 0 0;
+  font-size: 13px;
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.motivos {
+  margin: 0;
+  padding-left: var(--vt-space-lg);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vt-sem-text-secondary);
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tabla th,
+.tabla td {
+  padding: var(--vt-space-sm);
+  text-align: left;
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  color: var(--vt-sem-text-primary);
+}
+
+.tabla th {
+  color: var(--vt-sem-text-secondary);
+  font-weight: 600;
+}
+
+.acciones {
+  margin-top: var(--vt-space-lg);
+}
+
+/*
+ * En pantalla estrecha la tabla se vuelve fichas: una tabla de tres columnas con
+ * un motivo largo dentro obliga a desplazarse en horizontal, y el motivo es justo
+ * lo que hay que leer para arreglar la fila.
+ */
+@media (max-width: 640px) {
+  .tabla thead {
+    display: none;
+  }
+
+  .tabla tr {
+    display: block;
+    padding: var(--vt-space-sm) 0;
+    border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  }
+
+  .tabla td {
+    display: block;
+    border: 0;
+    padding: var(--vt-space-hair) 0;
+  }
+
+  .tabla td::before {
+    content: attr(data-label) ': ';
+    color: var(--vt-sem-text-secondary);
+    font-weight: 600;
+  }
+}

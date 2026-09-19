@@ -70,7 +70,14 @@ const ORG_FANTASMA = "00000000-0000-4000-8000-0000000000ff";
 
 /** Lo que este archivo tocó y tiene que deshacer. Se rellena al hacerlo. */
 let reclamoDeCarla = false;
-let organizacionCreada: string | null = null;
+/*
+ * UNA LISTA y no una variable. Era `let organizacionCreada: string | null`, y el
+ * `afterAll` limpiaba UNA: en cuanto un segundo test daba de alta otra organización,
+ * la primera se quedaba en la base para siempre y nadie se enteraba —la suite sigue
+ * verde, y la basura sólo se ve contando filas—. Se vio al añadir el caso de la
+ * comuna, que es el segundo que crea.
+ */
+const organizacionesCreadas: string[] = [];
 let documentoAdjuntado: string | null = null;
 
 /** person.id de cada persona del seed; el oráculo mira `person`, no `vt_identity`. */
@@ -143,10 +150,10 @@ test.afterAll(() => {
     consultar(`delete from file_asset where id = ${lit(documentoAdjuntado)}`);
   }
 
-  if (organizacionCreada) {
+  for (const orgId of organizacionesCreadas) {
     // La auditoría primero: audit_event referencia organization_id.
-    consultar(`delete from audit_event where organization_id = ${lit(organizacionCreada)}`);
-    consultar(`delete from organization where id = ${lit(organizacionCreada)}`);
+    consultar(`delete from audit_event where organization_id = ${lit(orgId)}`);
+    consultar(`delete from organization where id = ${lit(orgId)}`);
   }
 
   if (reclamoDeCarla) {
@@ -408,14 +415,14 @@ test.describe("Módulo A · alta de organización", () => {
     await expect(avisoDeExito(page)).toContainText("quedó dada de alta");
     await expect(page.getByRole("row").filter({ hasText: nombre })).toBeVisible();
 
-    organizacionCreada = valor(
+    const creada = valor(
       `select id::text from organization where legal_name = ${lit(nombre)}`,
     );
-    expect(organizacionCreada, "la pantalla la listó y la base no la tiene").toMatch(
-      /^[0-9a-f-]{36}$/,
-    );
+    // Apuntada antes de juzgarla: ver el motivo en el caso de la comuna.
+    if (/^[0-9a-f-]{36}$/.test(creada)) organizacionesCreadas.push(creada);
+    expect(creada, "la pantalla la listó y la base no la tiene").toMatch(/^[0-9a-f-]{36}$/);
     expect(
-      valor(`select kind from organization where id = ${lit(organizacionCreada)}`),
+      valor(`select kind from organization where id = ${lit(creada)}`),
       "el tipo elegido no llegó a la base",
     ).toBe("operador");
 
@@ -424,10 +431,157 @@ test.describe("Módulo A · alta de organización", () => {
       valor(
         `select count(*)::text from audit_event
           where event_type = 'OrganizationCreated'
-            and subject_id = ${lit(organizacionCreada)}`,
+            and subject_id = ${lit(creada)}`,
       ),
       "el alta de un tenant no dejó rastro en auditoría",
     ).toBe("1");
+  });
+
+  test("y con su comuna queda UBICADA: el catálogo le pone la región", async ({
+    page,
+    context,
+  }) => {
+    /*
+     * LA PRUEBA QUE DICE POR QUÉ ESTO IMPORTA.
+     *
+     * El modelo territorial existe desde la migración 0057 —16 regiones y 346
+     * comunas con el código oficial del Estado— y `network.service.ts` ya resuelve
+     * la región por el catálogo. Pero hasta el 19-09-2026 este formulario mandaba
+     * sólo nombre y tipo, así que NINGUNA organización podía nacer ubicada: medido
+     * en la base, cero con comuna, y el mapa de /red entero en «sin ubicar».
+     *
+     * Es en navegador y no por HTTP a propósito: el API aceptaba `comunaCut` desde
+     * el primer día. Lo que faltaba era el único camino por el que una persona
+     * llega a él, y eso sólo se ve abriéndolo.
+     */
+    await entrarComo(context, "carla");
+    await page.goto("/admin", { waitUntil: "networkidle" });
+
+    const nombre = `VTQA-ADM Ubicada ${Date.now().toString(36)}`;
+    await page.getByLabel("Nombre legal").fill(nombre);
+    await page.getByLabel("Tipo").selectOption("universidad");
+
+    // El catálogo se pide al cargar; sin él el campo no se pinta y la pantalla lo
+    // dice. Que esté aquí es parte de lo que se mide.
+    const comuna = page.getByLabel("Comuna (opcional)");
+    await expect(comuna, "el catálogo de comunas no llegó a la pantalla").toBeVisible();
+    await comuna.fill("Chillán");
+    await page.getByRole("option", { name: /^Chillán ·/ }).click();
+
+    await page.getByRole("button", { name: "Dar de alta organización" }).click();
+    await expect(avisoDeExito(page)).toContainText("quedó dada de alta");
+
+    const id = valor(`select id::text from organization where legal_name = ${lit(nombre)}`);
+    /*
+     * Se apunta para limpiar ANTES de juzgar nada, y no al final.
+     *
+     * Estaba al final y se vio en el acto: una corrida con el campo saboteado falló
+     * en la aserción de la comuna, el `push` no llegó a ejecutarse y la organización
+     * se quedó en la base. O sea que el test dejaba basura EXACTAMENTE cuando algo
+     * iba mal, que es cuando más se repite una corrida.
+     */
+    if (/^[0-9a-f-]{36}$/.test(id)) organizacionesCreadas.push(id);
+    expect(id, "la pantalla la listó y la base no la tiene").toMatch(/^[0-9a-f-]{36}$/);
+
+    // El CUT oficial de Chillán, y la región que el catálogo le da. No se comprueba
+    // el texto que se tecleó: se comprueba que quedó atada al territorio del Estado.
+    expect(
+      valor(`select comuna_cut from organization where id = ${lit(id)}`),
+      "quedó sin comuna: el campo no llegó al servidor",
+    ).toBe("16101");
+    expect(
+      valor(
+        `select r.nombre_corto from organization o
+           join comuna c on c.cut = o.comuna_cut
+           join region r on r.codigo = c.region_codigo
+          where o.id = ${lit(id)}`,
+      ),
+      "el catálogo no resolvió la región de esa comuna",
+    ).toBe("Ñuble");
+
+  });
+
+  test("un listado con una fila mala no carga NINGUNA, y dice qué fila es", async ({
+    page,
+    context,
+  }) => {
+    /*
+     * `POST /admin/organizations/import` existía desde antes que esta pantalla, y
+     * hasta entonces sólo se podía usar con `curl`. Una ruta a la que nadie llega
+     * desde el producto es lo que significa «demo», así que lo que se mide aquí es
+     * el camino de una persona: elegir archivo, leer el informe, decidir.
+     */
+    await entrarComo(context, "carla");
+    await page.goto("/admin", { waitUntil: "networkidle" });
+
+    const marca = `VTQA-IMP ${Date.now().toString(36)}`;
+    await page.setInputFiles("input[type=file]", {
+      name: "listado.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        `nombre_legal,tipo,cut\n${marca} Buena,universidad,16101\n${marca} Mala,fundacion,16101\n`,
+      ),
+    });
+
+    // El ensayo sale SOLO al elegir el archivo: es el paso que dice qué pasaría.
+    const bloque = page.locator("section[aria-labelledby='importar-titulo']");
+    await expect(bloque).toContainText("1 con errores");
+    await expect(bloque).toContainText("fundacion");
+    // Con el número de fila, porque quien corrige tiene la planilla abierta.
+    await expect(bloque.getByRole("row").filter({ hasText: "Mala" })).toContainText("2");
+
+    // Y NO se ofrece cargar: el servidor rechazaría la carga entera, así que un
+    // botón aquí sería un botón que va a fallar.
+    await expect(bloque.getByRole("button", { name: /^Cargar las/ })).toHaveCount(0);
+
+    expect(
+      valor(`select count(*)::text from organization where legal_name like ${lit(marca + "%")}`),
+      "el ensayo escribió en la base",
+    ).toBe("0");
+  });
+
+  test("y un listado limpio se carga desde la pantalla, ubicado", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "carla");
+    await page.goto("/admin", { waitUntil: "networkidle" });
+
+    const marca = `VTQA-IMP ${Date.now().toString(36)}`;
+    await page.setInputFiles("input[type=file]", {
+      name: "listado.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        `nombre_legal,tipo,cut\n${marca} Una,universidad,16101\n${marca} Dos,empresa,13101\n`,
+      ),
+    });
+
+    const bloque = page.locator("section[aria-labelledby='importar-titulo']");
+    await expect(bloque).toContainText("Se cargarían");
+    await bloque.getByRole("button", { name: "Cargar las 2" }).click();
+    await expect(bloque).toContainText("Hecho");
+
+    for (const [sufijo, cut, region] of [["Una", "16101", "Ñuble"], ["Dos", "13101", "Metropolitana"]]) {
+      const id = valor(
+        `select id::text from organization where legal_name = ${lit(`${marca} ${sufijo}`)}`,
+      );
+      if (/^[0-9a-f-]{36}$/.test(id)) organizacionesCreadas.push(id);
+      expect(id, `la pantalla dijo que cargó y ${sufijo} no está en la base`).toMatch(
+        /^[0-9a-f-]{36}$/,
+      );
+      expect(valor(`select comuna_cut from organization where id = ${lit(id)}`)).toBe(cut);
+      expect(
+        valor(
+          `select r.nombre_corto from organization o
+             join comuna c on c.cut = o.comuna_cut
+             join region r on r.codigo = c.region_codigo
+            where o.id = ${lit(id)}`,
+        ),
+      ).toBe(region);
+    }
+
+    // Y la tabla de arriba se enteró: se vuelve a pedir, no se adivina.
+    await expect(page.getByRole("row").filter({ hasText: `${marca} Una` })).toBeVisible();
   });
 
   test("un nombre legal de un carácter lo rechaza el servidor, y no se crea nada", async ({
