@@ -15,7 +15,8 @@
  * información («aquí no hay»), no una ausencia que esconder.
  */
 import { useMemo, useState } from 'react';
-import { REGIONES, canonRegion, SIN_REGION } from '@/lib/regionesChile';
+import { SIN_REGION, crearCanon } from '@/lib/regionesChile';
+import type { RegionDelCatalogo } from '@/services/territorio';
 import styles from './CoropletaRegiones.module.css';
 
 /**
@@ -24,135 +25,187 @@ import styles from './CoropletaRegiones.module.css';
  * el alto relativo de su franja de latitud—.
  */
 type MetaRegion = { ab: string; wf: number; hw: number };
-const META: Record<(typeof REGIONES)[number], MetaRegion> = {
-  'Arica y Parinacota': { ab: 'AP', wf: 0.58, hw: 0.8 },
-  Tarapacá: { ab: 'TA', wf: 0.66, hw: 0.9 },
-  Antofagasta: { ab: 'AN', wf: 0.8, hw: 1.15 },
-  Atacama: { ab: 'AT', wf: 0.7, hw: 1.05 },
-  Coquimbo: { ab: 'CO', wf: 0.56, hw: 0.95 },
-  Valparaíso: { ab: 'VA', wf: 0.5, hw: 0.72 },
-  Metropolitana: { ab: 'RM', wf: 0.4, hw: 0.56 },
-  "O'Higgins": { ab: 'LI', wf: 0.46, hw: 0.7 },
-  Maule: { ab: 'ML', wf: 0.52, hw: 0.86 },
-  Ñuble: { ab: 'NB', wf: 0.42, hw: 0.56 },
-  Biobío: { ab: 'BI', wf: 0.54, hw: 0.82 },
-  'La Araucanía': { ab: 'AR', wf: 0.56, hw: 0.86 },
-  'Los Ríos': { ab: 'LR', wf: 0.52, hw: 0.7 },
-  'Los Lagos': { ab: 'LL', wf: 0.78, hw: 1.05 },
-  Aysén: { ab: 'AI', wf: 0.86, hw: 1.15 },
-  Magallanes: { ab: 'MA', wf: 0.98, hw: 1.3 },
+/*
+ * La silueta va por CÓDIGO oficial, no por nombre.
+ *
+ * Esto es lo único del territorio que se queda en el frontend, y se queda porque
+ * NO es dato del Estado: es un dibujo. El ancho y el alto de cada franja son
+ * decisiones de cartograma, no cifras que SUBDERE publique.
+ *
+ * Indexarlo por el código y no por el nombre es lo que impide que un renombre
+ * —«Aysén» pasa a llamarse de otra forma— deje una región sin forma sin que
+ * nadie se entere. Y si el catálogo trae una región que esto no conoce, NO
+ * desaparece: la lista de abajo la sigue enseñando y se dice que al mapa le
+ * falta su forma. La ausencia no se disfraza de cero.
+ */
+const META: Record<string, MetaRegion> = {
+  '15': { ab: 'AP', wf: 0.58, hw: 0.8 },
+  '01': { ab: 'TA', wf: 0.66, hw: 0.9 },
+  '02': { ab: 'AN', wf: 0.8, hw: 1.15 },
+  '03': { ab: 'AT', wf: 0.7, hw: 1.05 },
+  '04': { ab: 'CO', wf: 0.56, hw: 0.95 },
+  '05': { ab: 'VA', wf: 0.5, hw: 0.72 },
+  '13': { ab: 'RM', wf: 0.4, hw: 0.56 },
+  '06': { ab: 'LI', wf: 0.46, hw: 0.7 },
+  '07': { ab: 'ML', wf: 0.52, hw: 0.86 },
+  '16': { ab: 'NB', wf: 0.42, hw: 0.56 },
+  '08': { ab: 'BI', wf: 0.54, hw: 0.82 },
+  '09': { ab: 'AR', wf: 0.56, hw: 0.86 },
+  '14': { ab: 'LR', wf: 0.52, hw: 0.7 },
+  '10': { ab: 'LL', wf: 0.78, hw: 1.05 },
+  '11': { ab: 'AI', wf: 0.86, hw: 1.15 },
+  '12': { ab: 'MA', wf: 0.98, hw: 1.3 },
 };
+
+/*
+ * Los puntos de la celda CUENTAN, así que tienen tope: en una celda de 40 px de
+ * alto no caben cuarenta, y dibujar doce diría «doce». Pasado el tope, la celda
+ * pone el número. Un dibujo que parece contar y no cuenta es la misma mentira
+ * que un listado cortado en silencio.
+ */
+const MAX_PUNTOS = 12;
+const R_PUNTO = 1.7;
 
 const MAPW = 120;
 const MAPH = 560;
 const PAD_T = 10;
 const PAD_B = 12;
 const USABLE = MAPH - PAD_T - PAD_B;
-const TOTAL_HW = REGIONES.reduce((s, r) => s + META[r].hw, 0);
-
-/** Franjas de latitud: cada región ocupa una banda proporcional a su `hw`. */
-type Banda = {
-  region: (typeof REGIONES)[number];
+/**
+ * La geometría de la silueta, CALCULADA del catálogo que llega.
+ *
+ * Antes era una constante de módulo, porque las dieciséis regiones también lo
+ * eran. Ahora las regiones vienen del API y su orden lo decide el catálogo
+ * (`orden`, de norte a sur), así que la silueta se arma cuando se sabe qué país
+ * hay que dibujar. Se devuelve todo junto —bandas, celdas y contorno— para que
+ * nadie pueda dibujar el contorno de un país y las celdas de otro.
+ *
+ * Las regiones del catálogo SIN forma conocida se quedan fuera del dibujo y se
+ * devuelven aparte: la lista las sigue enseñando y la pantalla lo dice. Una
+ * región que existe y no se ve sería exactamente el defecto que esta pantalla
+ * vino a arreglar.
+ */
+export type Banda = {
+  codigo: string;
+  nombre: string;
   yTop: number;
   yBot: number;
   yMid: number;
   ct: number;
 };
-const GEO: Banda[] = (() => {
+
+export function crearGeometria(regiones: readonly RegionDelCatalogo[]) {
+  const dibujables = regiones.filter((r) => META[r.codigo]);
+  const sinForma = regiones.filter((r) => !META[r.codigo]);
+  const totalHw = dibujables.reduce((acc, r) => acc + META[r.codigo]!.hw, 0) || 1;
+
   let y = PAD_T;
-  const arr: Banda[] = REGIONES.map((region) => {
-    const h = USABLE * (META[region].hw / TOTAL_HW);
-    const banda: Banda = { region, yTop: y, yBot: y + h, yMid: y + h / 2, ct: 0 };
+  const bandas: Banda[] = dibujables.map((r) => {
+    const h = USABLE * (META[r.codigo]!.hw / totalHw);
+    const banda: Banda = {
+      codigo: r.codigo,
+      nombre: r.nombreCorto,
+      yTop: y,
+      yBot: y + h,
+      yMid: y + h / 2,
+      ct: 0,
+    };
     y += h;
     return banda;
   });
-  for (const b of arr) b.ct = (b.yMid - PAD_T) / USABLE;
-  return arr;
-})();
+  for (const b of bandas) b.ct = (b.yMid - PAD_T) / USABLE;
 
-/** Ancho de la silueta a la altura `t` (0 norte, 1 sur), interpolando por región. */
-function widthAt(t: number): number {
-  const tt = Math.max(0, Math.min(1, t));
-  let lo = GEO[0]!;
-  let hi = GEO[GEO.length - 1]!;
-  for (let j = 0; j < GEO.length - 1; j++) {
-    if (tt >= GEO[j]!.ct && tt <= GEO[j + 1]!.ct) {
-      lo = GEO[j]!;
-      hi = GEO[j + 1]!;
-      break;
+  /** Ancho de la silueta a la altura `t` (0 norte, 1 sur), interpolando por región. */
+  function widthAt(t: number): number {
+    if (bandas.length === 0) return 12;
+    const tt = Math.max(0, Math.min(1, t));
+    let lo = bandas[0]!;
+    let hi = bandas[bandas.length - 1]!;
+    for (let j = 0; j < bandas.length - 1; j++) {
+      if (tt >= bandas[j]!.ct && tt <= bandas[j + 1]!.ct) {
+        lo = bandas[j]!;
+        hi = bandas[j + 1]!;
+        break;
+      }
     }
+    if (tt <= bandas[0]!.ct) lo = hi = bandas[0]!;
+    if (tt >= bandas[bandas.length - 1]!.ct) lo = hi = bandas[bandas.length - 1]!;
+    const span = hi.ct - lo.ct || 1;
+    const lin = lo === hi ? 0 : (tt - lo.ct) / span;
+    const f = lin * lin * (3 - 2 * lin); // smoothstep: pendiente 0 en cada centro → sin quiebres
+    const wf = META[lo.codigo]!.wf + (META[hi.codigo]!.wf - META[lo.codigo]!.wf) * f;
+    return wf * (MAPW - 22) + 12;
   }
-  if (tt <= GEO[0]!.ct) lo = hi = GEO[0]!;
-  if (tt >= GEO[GEO.length - 1]!.ct) lo = hi = GEO[GEO.length - 1]!;
-  const span = hi.ct - lo.ct || 1;
-  const lin = lo === hi ? 0 : (tt - lo.ct) / span;
-  const f = lin * lin * (3 - 2 * lin); // smoothstep: pendiente 0 en cada centro → sin quiebres
-  const wf = META[lo.region].wf + (META[hi.region].wf - META[lo.region].wf) * f;
-  return wf * (MAPW - 22) + 12;
-}
-const tOf = (y: number): number => (y - PAD_T) / USABLE;
-const cxAt = (t: number): number =>
-  MAPW / 2 + MAPW * 0.055 * (t - 0.5) + MAPW * 0.03 * Math.sin(t * Math.PI);
-/** Costa del Pacífico: ondulada. */
-const leftAt = (t: number): number => cxAt(t) - widthAt(t) / 2 + MAPW * 0.03 * Math.sin(t * 23 + 1.3);
-/** Borde andino: casi recto. */
-const rightAt = (t: number): number => cxAt(t) + widthAt(t) / 2 + MAPW * 0.012 * Math.sin(t * 9 + 0.4);
+  const tOf = (yy: number): number => (yy - PAD_T) / USABLE;
+  const cxAt = (t: number): number =>
+    MAPW / 2 + MAPW * 0.055 * (t - 0.5) + MAPW * 0.03 * Math.sin(t * Math.PI);
+  /** Costa del Pacífico: ondulada. */
+  const leftAt = (t: number): number =>
+    cxAt(t) - widthAt(t) / 2 + MAPW * 0.03 * Math.sin(t * 23 + 1.3);
+  /** Borde andino: casi recto. */
+  const rightAt = (t: number): number =>
+    cxAt(t) + widthAt(t) / 2 + MAPW * 0.012 * Math.sin(t * 9 + 0.4);
 
-/** Contorno de una región: baja por la costa y sube por el borde andino. */
-function cellPath(b: Banda): string {
-  const K = 8;
-  const pts: string[] = [];
-  for (let s = 0; s <= K; s++) {
-    const y = b.yTop + ((b.yBot - b.yTop) * s) / K;
-    pts.push(`${leftAt(tOf(y)).toFixed(2)} ${y.toFixed(2)}`);
-  }
-  for (let s = K; s >= 0; s--) {
-    const y = b.yTop + ((b.yBot - b.yTop) * s) / K;
-    pts.push(`${rightAt(tOf(y)).toFixed(2)} ${y.toFixed(2)}`);
-  }
-  return `M${pts.join(' L')} Z`;
-}
-
-/*
- * ───────────────────────────── LOS PUNTOS DE LA CELDA, Y POR QUÉ TIENEN TOPE
- *
- * Cada organización de la región es un punto dentro de su celda: es lo que hace
- * que la silueta se lea de un golpe («aquí hay tres») sin recorrer la lista, y
- * es el gesto que la demo «Chile Vinculado» usaba.
- *
- * Los puntos CUENTAN, así que tienen tope: en una celda de 40 px de alto no
- * caben cuarenta, y dibujar doce diría «doce». Pasado `MAX_PUNTOS` la celda pone
- * el NÚMERO en vez de los puntos. Un dibujo que parece contar y no cuenta es la
- * misma mentira que un listado cortado en silencio.
- *
- * El reparto es determinista —dos filas fijas, repartidas por el ancho de la
- * celda a esa altura— para que la suite vea siempre lo mismo y para que la
- * imagen no baile entre renders.
- */
-const MAX_PUNTOS = 12;
-const R_PUNTO = 1.7;
-
-function puntosDe(b: Banda, n: number): { x: number; y: number }[] {
-  if (n <= 0 || n > MAX_PUNTOS) return [];
-  const alto = b.yBot - b.yTop;
-  // Filas a 0.28 y 0.76 del alto: la sigla vive en el centro y no se pisan.
-  const filas = n <= 6 ? [0.74] : [0.26, 0.76];
-  const porFila = Math.ceil(n / filas.length);
-  const pts: { x: number; y: number }[] = [];
-  let k = 0;
-  for (const fr of filas) {
-    if (k >= n) break;
-    const y = b.yTop + alto * fr;
-    const t = tOf(y);
-    const x0 = leftAt(t);
-    const x1 = rightAt(t);
-    const margen = Math.min(5, (x1 - x0) * 0.18);
-    const enEsta = Math.min(porFila, n - k);
-    for (let i = 0; i < enEsta; i++, k++) {
-      pts.push({ x: x0 + margen + ((x1 - x0 - 2 * margen) * (i + 1)) / (enEsta + 1), y });
+  /** Contorno de una región: baja por la costa y sube por el borde andino. */
+  function cellPath(b: Banda): string {
+    const K = 8;
+    const pts: string[] = [];
+    for (let k = 0; k <= K; k++) {
+      const yy = b.yTop + ((b.yBot - b.yTop) * k) / K;
+      pts.push(`${leftAt(tOf(yy)).toFixed(2)} ${yy.toFixed(2)}`);
     }
+    for (let k = K; k >= 0; k--) {
+      const yy = b.yTop + ((b.yBot - b.yTop) * k) / K;
+      pts.push(`${rightAt(tOf(yy)).toFixed(2)} ${yy.toFixed(2)}`);
+    }
+    return `M${pts.join(' L')} Z`;
   }
-  return pts;
+
+  /** Contorno único del país: unifica las celdas con un borde limpio y continuo. */
+  const outline = (() => {
+    if (bandas.length === 0) return '';
+    const K = 130;
+    const izq: string[] = [];
+    const der: string[] = [];
+    for (let k = 0; k <= K; k++) {
+      const yy = PAD_T + (USABLE * k) / K;
+      const t = tOf(yy);
+      izq.push(`${leftAt(t).toFixed(2)} ${yy.toFixed(2)}`);
+      der.push(`${rightAt(t).toFixed(2)} ${yy.toFixed(2)}`);
+    }
+    der.reverse();
+    return `M${izq.join(' L')} L${der.join(' L')} Z`;
+  })();
+
+  /**
+   * Puntos dentro de una celda: reparto determinista en dos filas fijas, por el
+   * ancho de la celda a esa altura. Determinista para que la suite vea siempre
+   * lo mismo y para que la imagen no baile entre renders.
+   */
+  function puntosDe(b: Banda, n: number): { x: number; y: number }[] {
+    if (n <= 0 || n > MAX_PUNTOS) return [];
+    const alto = b.yBot - b.yTop;
+    // Filas a 0.26 y 0.76 del alto: la sigla vive en el centro y no se pisan.
+    const filas = n <= 6 ? [0.74] : [0.26, 0.76];
+    const porFila = Math.ceil(n / filas.length);
+    const pts: { x: number; y: number }[] = [];
+    let k = 0;
+    for (const fr of filas) {
+      if (k >= n) break;
+      const yy = b.yTop + alto * fr;
+      const t = tOf(yy);
+      const x0 = leftAt(t);
+      const x1 = rightAt(t);
+      const margen = Math.min(5, (x1 - x0) * 0.18);
+      const enEsta = Math.min(porFila, n - k);
+      for (let i = 0; i < enEsta; i++, k++) {
+        pts.push({ x: x0 + margen + ((x1 - x0 - 2 * margen) * (i + 1)) / (enEsta + 1), y: yy });
+      }
+    }
+    return pts;
+  }
+
+  return { bandas, sinForma, cellPath, cxAt, outline, puntosDe };
 }
 
 /** Contorno único del país: unifica las celdas con un borde limpio y continuo. *//** Dónde va el número cuando hay demasiadas para puntos: justo bajo la sigla. */
@@ -161,27 +214,21 @@ function alturaConteo(b: Banda): number {
 }
 
 
-const OUTLINE: string = (() => {
-  const K = 130;
-  const izq: string[] = [];
-  const der: string[] = [];
-  for (let s = 0; s <= K; s++) {
-    const y = PAD_T + (USABLE * s) / K;
-    const t = tOf(y);
-    izq.push(`${leftAt(t).toFixed(2)} ${y.toFixed(2)}`);
-    der.push(`${rightAt(t).toFixed(2)} ${y.toFixed(2)}`);
-  }
-  der.reverse();
-  return `M${izq.join(' L')} L${der.join(' L')} Z`;
-})();
 
 export function CoropletaRegiones({
   byRegion,
+  regiones,
   onSelectRegion,
   regionExterna,
   onRegionHover,
 }: {
   byRegion: { region: string | null; total: number }[];
+  /**
+   * El catálogo del Estado, tal como lo sirve el API. Llega por props y no se
+   * pide aquí: quien pinta el mapa y quien pinta el grafo tienen que canonizar
+   * contra EL MISMO catálogo, y dos peticiones distintas pueden traer dos.
+   */
+  regiones: readonly RegionDelCatalogo[];
   onSelectRegion?: (region: string) => void;
   /** Región resaltada desde fuera (el grafo): se ilumina como si pasaran el cursor. */
   regionExterna?: string | null;
@@ -191,16 +238,19 @@ export function CoropletaRegiones({
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [resaltada, setResaltada] = useState<string | null>(null);
 
+  const geo = useMemo(() => crearGeometria(regiones), [regiones]);
+  const canonRegion = useMemo(() => crearCanon(regiones), [regiones]);
+
   const { totales, sinUbicar } = useMemo(() => {
-    const totales = new Map<string, number>(REGIONES.map((r) => [r, 0]));
+    const totales = new Map<string, number>(regiones.map((r) => [r.nombreCorto, 0]));
     let sinUbicar = 0;
     for (const { region, total } of byRegion) {
       const canon = canonRegion(region);
       if (canon) totales.set(canon, (totales.get(canon) ?? 0) + total);
-      else sinUbicar += total; // null o un nombre que no casa ninguna de las 16
+      else sinUbicar += total; // null o un nombre que no casa ninguna del catálogo
     }
     return { totales, sinUbicar };
-  }, [byRegion]);
+  }, [byRegion, regiones, canonRegion]);
 
   const max = Math.max(1, ...totales.values());
 
@@ -243,30 +293,30 @@ export function CoropletaRegiones({
       <div className={styles.panel}>
         <svg
           role="img"
-          aria-label={`Organizaciones por región de Chile, de norte a sur, en ${REGIONES.length} regiones.`}
+          aria-label={`Organizaciones por región de Chile, de norte a sur, en ${geo.bandas.length} regiones.`}
           viewBox={`0 0 ${MAPW} ${MAPH}`}
           className={styles.silueta}
         >
-          {GEO.map((b) => {
-            const total = totales.get(b.region) ?? 0;
-            const sel = seleccion === b.region;
-            const hov = resaltadaEfectiva === b.region;
+          {geo.bandas.map((b) => {
+            const total = totales.get(b.nombre) ?? 0;
+            const sel = seleccion === b.nombre;
+            const hov = resaltadaEfectiva === b.nombre;
             const atenuada = resaltadaEfectiva != null && !hov;
             return (
               <path
-                key={b.region}
-                data-region={b.region}
+                key={b.nombre}
+                data-region={b.nombre}
                 data-total={String(total)}
                 data-selected={sel ? 'true' : undefined}
                 data-hover={hov ? 'true' : undefined}
-                d={cellPath(b)}
+                d={geo.cellPath(b)}
                 fill={relleno(total)}
                 stroke={sel ? 'var(--vt-sem-int-rest)' : 'var(--vt-sem-border-subtle)'}
                 strokeWidth={sel ? 1.8 : 0.6}
                 className={atenuada ? `${styles.celda} ${styles.atenuada}` : styles.celda}
-                onClick={() => elegir(b.region)}
-                onMouseEnter={() => entra(b.region)}
-                onMouseLeave={() => sale(b.region)}
+                onClick={() => elegir(b.nombre)}
+                onMouseEnter={() => entra(b.nombre)}
+                onMouseLeave={() => sale(b.nombre)}
               />
             );
           })}
@@ -275,32 +325,32 @@ export function CoropletaRegiones({
            * encima del relleno, debajo del borde del país. `pointer-events:none`
            * en el CSS para que el clic siga siendo de la celda y no de su letra.
            */}
-          {GEO.map((b) => {
-            const total = totales.get(b.region) ?? 0;
-            const pts = puntosDe(b, total);
-            const atenuada = resaltadaEfectiva != null && resaltadaEfectiva !== b.region;
+          {geo.bandas.map((b) => {
+            const total = totales.get(b.nombre) ?? 0;
+            const pts = geo.puntosDe(b, total);
+            const atenuada = resaltadaEfectiva != null && resaltadaEfectiva !== b.nombre;
             return (
               <g
-                key={`m${b.region}`}
+                key={`m${b.nombre}`}
                 aria-hidden="true"
                 data-dim={atenuada ? 'true' : undefined}
                 className={styles.marcas}
               >
                 <text
-                  data-sigla={META[b.region].ab}
-                  data-region={b.region}
-                  x={cxAt(b.ct)}
+                  data-sigla={META[b.codigo]!.ab}
+                  data-region={b.nombre}
+                  x={geo.cxAt(b.ct)}
                   y={b.yMid + 2.2}
                   textAnchor="middle"
                   className={styles.sigla}
                 >
-                  {META[b.region].ab}
+                  {META[b.codigo]!.ab}
                 </text>
-                {pts.map((p, i) => (
+                {pts.map((p: { x: number; y: number }, i: number) => (
                   <circle
                     key={`p${i}`}
                     data-punto=""
-                    data-region={b.region}
+                    data-region={b.nombre}
                     cx={p.x}
                     cy={p.y}
                     r={R_PUNTO}
@@ -310,8 +360,8 @@ export function CoropletaRegiones({
                 {total > MAX_PUNTOS && (
                   <text
                     data-conteo=""
-                    data-region={b.region}
-                    x={cxAt(b.ct)}
+                    data-region={b.nombre}
+                    x={geo.cxAt(b.ct)}
                     y={b.yMid + alturaConteo(b)}
                     textAnchor="middle"
                     className={styles.conteo}
@@ -323,32 +373,32 @@ export function CoropletaRegiones({
             );
           })}
           {/* Borde único del país por encima de las celdas: da una forma limpia. */}
-          <path d={OUTLINE} className={styles.contorno} aria-hidden="true" />
+          <path d={geo.outline} className={styles.contorno} aria-hidden="true" />
         </svg>
 
         <ol className={styles.barras}>
-          {GEO.map((b) => {
-            const total = totales.get(b.region) ?? 0;
-            const sel = seleccion === b.region;
-            const hov = resaltadaEfectiva === b.region;
+          {geo.bandas.map((b) => {
+            const total = totales.get(b.nombre) ?? 0;
+            const sel = seleccion === b.nombre;
+            const hov = resaltadaEfectiva === b.nombre;
             const pct = Math.round((total / max) * 100);
             const clase = [styles.fila, sel ? styles.filaSel : '', hov ? styles.filaHover : '']
               .filter(Boolean)
               .join(' ');
             return (
-              <li key={b.region}>
+              <li key={b.nombre}>
                 <button
                   type="button"
                   className={clase}
                   aria-pressed={sel}
                   data-hover={hov ? 'true' : undefined}
-                  onClick={() => elegir(b.region)}
-                  onMouseEnter={() => entra(b.region)}
-                  onMouseLeave={() => sale(b.region)}
-                  onFocus={() => entra(b.region)}
-                  onBlur={() => sale(b.region)}
+                  onClick={() => elegir(b.nombre)}
+                  onMouseEnter={() => entra(b.nombre)}
+                  onMouseLeave={() => sale(b.nombre)}
+                  onFocus={() => entra(b.nombre)}
+                  onBlur={() => sale(b.nombre)}
                 >
-                  <span className={styles.filaNombre}>{b.region}</span>
+                  <span className={styles.filaNombre}>{b.nombre}</span>
                   <span className={styles.track} aria-hidden="true">
                     <span
                       className={styles.barra}

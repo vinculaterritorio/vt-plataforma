@@ -17,7 +17,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NodoRed, AristaRed } from '@/services/network';
-import { canonRegion, SIN_REGION } from '@/lib/regionesChile';
+import { SIN_REGION } from '@/lib/regionesChile';
 import styles from './GrafoVinculos.module.css';
 
 /*
@@ -209,12 +209,19 @@ function paso(
 export function GrafoVinculos({
   nodes,
   edges,
+  canonRegion,
   onSelectNode,
   regionExterna,
   onRegionHover,
 }: {
   nodes: NodoRed[];
   edges: AristaRed[];
+  /**
+   * Canoniza el texto libre de región contra el catálogo del Estado. Llega por
+   * props y no se construye aquí: el grafo y la coropleta tienen que canonizar
+   * contra EL MISMO catálogo o el cruce entre los dos dejaría de casar.
+   */
+  canonRegion: (texto: string | null | undefined) => string | null;
   onSelectNode?: (id: string) => void;
   /** Región resaltada desde fuera (la coropleta): ilumina los nodos de esa región. */
   regionExterna?: string | null;

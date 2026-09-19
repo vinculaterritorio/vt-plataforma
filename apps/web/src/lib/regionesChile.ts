@@ -1,34 +1,31 @@
 /**
- * Las regiones de Chile y cómo casar el texto libre del backend con ellas.
+ * Cómo casar el texto libre del backend con el CATÁLOGO del Estado.
  *
- * Vive aquí, y no dentro de un componente, porque DOS lo necesitan y con el
- * mismo criterio: la coropleta (que agrupa `organization.region` por región) y
- * el grafo (que, al cruzarse con la coropleta, tiene que decir en qué región
- * canónica cae la región cruda de un nodo). Repetir `norm` en los dos abriría
- * la puerta a que diverjan y a que «Ñuble» y «nuble» dejen de ser la misma.
+ * ──────────────────────────────────────── QUÉ DEJÓ DE VIVIR AQUÍ (18-09-2026)
+ *
+ * Aquí estaban escritas a mano las dieciséis regiones de Chile. Era una segunda
+ * copia de algo que ahora existe donde tiene que existir —la tabla `region`,
+ * migración 0057, con el Código Único Territorial del Estado— y las segundas
+ * copias se desincronizan: Chile ha creado regiones dos veces en veinte años, y
+ * el día que cree la decimoséptima nadie se acordaría de este archivo.
+ *
+ * Lo que queda es lo que NO es dato: cómo se normaliza un texto para compararlo.
+ * Eso sí es del frontend, porque el problema es del frontend —el backend guarda
+ * «Región del Biobío» y alguien escribió «biobio»— y porque los dos componentes
+ * que lo necesitan tienen que coincidir o «Ñuble» y «nuble» dejarían de ser la
+ * misma región.
+ *
+ * El catálogo se le PASA: `crearCanon(regiones)` devuelve el canonizador ya
+ * cerrado sobre él. Así nadie puede canonizar contra una lista distinta de la
+ * que está pintando, que es como se desincronizan dos copias.
  */
 
-/** Las 16 regiones, de norte a sur — el orden en que Chile se recorre. */
-export const REGIONES = [
-  'Arica y Parinacota',
-  'Tarapacá',
-  'Antofagasta',
-  'Atacama',
-  'Coquimbo',
-  'Valparaíso',
-  'Metropolitana',
-  "O'Higgins",
-  'Maule',
-  'Ñuble',
-  'Biobío',
-  'La Araucanía',
-  'Los Ríos',
-  'Los Lagos',
-  'Aysén',
-  'Magallanes',
-] as const;
-
-export type RegionChile = (typeof REGIONES)[number];
+/** Lo mínimo que hace falta de una región para poder canonizar contra ella. */
+export interface RegionCanonizable {
+  codigo: string;
+  /** El que se lee y con el que casa el texto libre: «Ñuble», «Metropolitana». */
+  nombreCorto: string;
+}
 
 /**
  * Normaliza para casar texto libre: sin tildes, minúsculas, sin «región de».
@@ -50,24 +47,36 @@ function norm(s: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
-const CANON = new Map<string, RegionChile>(REGIONES.map((r) => [norm(r), r]));
-
 /**
- * La región canónica que corresponde a un texto —o `null` si no casa ninguna de
- * las 16 (o el texto es nulo). Es la única puerta: nadie normaliza a mano.
+ * El canonizador, cerrado sobre el catálogo que se está pintando.
+ *
+ * Devuelve el NOMBRE CORTO —que es la identidad que usa el resto de la pantalla:
+ * `byRegion` del API viene por nombre, el cruce grafo↔coropleta viaja por nombre
+ * y las pruebas lo leen por nombre—. El código oficial se acepta también como
+ * entrada, porque una organización puede traerlo ya resuelto.
  */
-export function canonRegion(texto: string | null | undefined): RegionChile | null {
-  if (!texto) return null;
-  return CANON.get(norm(texto)) ?? null;
+export function crearCanon(
+  regiones: readonly RegionCanonizable[],
+): (texto: string | null | undefined) => string | null {
+  const porNombre = new Map<string, string>();
+  const porCodigo = new Map<string, string>();
+  for (const r of regiones) {
+    porNombre.set(norm(r.nombreCorto), r.nombreCorto);
+    porCodigo.set(r.codigo, r.nombreCorto);
+  }
+  return (texto) => {
+    if (!texto) return null;
+    return porCodigo.get(texto) ?? porNombre.get(norm(texto)) ?? null;
+  };
 }
 
 /**
  * Sentinela para «sin ubicar»: las organizaciones cuya `region` es NULL o no
- * casa ninguna de las 16. Viaja por el MISMO canal `onRegionHover` que las
+ * casa ninguna del catálogo. Viaja por el MISMO canal `onRegionHover` que las
  * regiones, para que el cruce grafo↔coropleta las trate como una más sin que
- * sean una región de verdad. `canonRegion(SIN_REGION)` es `null` a propósito:
- * no es una región, es su ausencia hecha visible; por eso quien la use debe
- * compararla ANTES de canonizar. El `\u0000` inicial garantiza que ningún
- * texto de región real —que `norm` deja en `[a-z0-9]`— pueda igualarla.
+ * sean una región de verdad. Canonizarla da `null` a propósito: no es una
+ * región, es su ausencia hecha visible; por eso quien la use debe compararla
+ * ANTES de canonizar. El `\u0000` inicial garantiza que ningún texto de región
+ * real —que `norm` deja en `[a-z0-9]`— pueda igualarla.
  */
 export const SIN_REGION = '\u0000sin-region';

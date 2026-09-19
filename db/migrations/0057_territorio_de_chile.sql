@@ -56,6 +56,15 @@ BEGIN;
 CREATE TABLE IF NOT EXISTS region (
   codigo  text PRIMARY KEY CHECK (codigo ~ '^[0-9]{2}$'),
   nombre  text NOT NULL UNIQUE,
+  /*
+   * El nombre CORTO, que es el que usa cualquier interfaz chilena y el único que
+   * la gente reconoce. El Estado llama a la 13 «Metropolitana de Santiago» y a la
+   * 11 «Aysén del General Carlos Ibáñez del Campo»; ningún desplegable escribe
+   * eso. Se guardan LOS DOS porque son dos cosas distintas: el oficial identifica
+   * y el corto se lee. Derivar uno del otro con un recorte sería inventar una
+   * regla que el Estado no tiene.
+   */
+  nombre_corto text NOT NULL UNIQUE,
   -- De norte a sur, que es como se lee Chile y como lo pinta la coropleta. El
   -- código NO sirve para ordenar: Arica y Parinacota es la 15 y va primera.
   orden   smallint NOT NULL UNIQUE CHECK (orden BETWEEN 1 AND 16)
@@ -72,23 +81,23 @@ CREATE INDEX IF NOT EXISTS comuna_region_idx ON comuna (region_codigo);
 COMMENT ON TABLE region IS 'Las 16 regiones de Chile. Catálogo del Estado (CUT, SUBDERE): no lleva RLS porque no es dato de ningún inquilino.';
 COMMENT ON TABLE comuna IS 'Las 346 comunas de Chile con su Código Único Territorial. Catálogo del Estado: sin RLS.';
 
-INSERT INTO region (codigo, nombre, orden) VALUES
-  ('15', 'Arica y Parinacota', 1),
-  ('01', 'Tarapacá', 2),
-  ('02', 'Antofagasta', 3),
-  ('03', 'Atacama', 4),
-  ('04', 'Coquimbo', 5),
-  ('05', 'Valparaíso', 6),
-  ('13', 'Metropolitana de Santiago', 7),
-  ('06', 'Libertador General Bernardo O''Higgins', 8),
-  ('07', 'Maule', 9),
-  ('16', 'Ñuble', 10),
-  ('08', 'Biobío', 11),
-  ('09', 'La Araucanía', 12),
-  ('14', 'Los Ríos', 13),
-  ('10', 'Los Lagos', 14),
-  ('11', 'Aysén del General Carlos Ibáñez del Campo', 15),
-  ('12', 'Magallanes y de la Antártica Chilena', 16)
+INSERT INTO region (codigo, nombre, nombre_corto, orden) VALUES
+  ('15', 'Arica y Parinacota', 'Arica y Parinacota', 1),
+  ('01', 'Tarapacá', 'Tarapacá', 2),
+  ('02', 'Antofagasta', 'Antofagasta', 3),
+  ('03', 'Atacama', 'Atacama', 4),
+  ('04', 'Coquimbo', 'Coquimbo', 5),
+  ('05', 'Valparaíso', 'Valparaíso', 6),
+  ('13', 'Metropolitana de Santiago', 'Metropolitana', 7),
+  ('06', 'Libertador General Bernardo O''Higgins', 'O''Higgins', 8),
+  ('07', 'Maule', 'Maule', 9),
+  ('16', 'Ñuble', 'Ñuble', 10),
+  ('08', 'Biobío', 'Biobío', 11),
+  ('09', 'La Araucanía', 'La Araucanía', 12),
+  ('14', 'Los Ríos', 'Los Ríos', 13),
+  ('10', 'Los Lagos', 'Los Lagos', 14),
+  ('11', 'Aysén del General Carlos Ibáñez del Campo', 'Aysén', 15),
+  ('12', 'Magallanes y de la Antártica Chilena', 'Magallanes', 16)
 ON CONFLICT (codigo) DO NOTHING;
 
 INSERT INTO comuna (cut, nombre, region_codigo) VALUES

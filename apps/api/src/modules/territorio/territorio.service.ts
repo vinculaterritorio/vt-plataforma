@@ -38,7 +38,10 @@ import type { Tx } from "@vt/auth";
 
 export interface Region {
   codigo: string;
+  /** El oficial del Estado: «Metropolitana de Santiago». Identifica. */
   nombre: string;
+  /** El que se lee: «Metropolitana». Es el que va en un desplegable. */
+  nombreCorto: string;
   orden: number;
 }
 
@@ -54,13 +57,16 @@ const filas = <T>(r: unknown): T[] =>
 /** Las 16 regiones, de norte a sur. */
 export const listarRegiones = async (tx: Tx): Promise<Region[]> => {
   const r = await tx.query(
-    `SELECT codigo, nombre, orden FROM region ORDER BY orden`,
+    `SELECT codigo, nombre, nombre_corto, orden FROM region ORDER BY orden`,
   );
-  return filas<{ codigo: string; nombre: string; orden: number }>(r).map((f) => ({
-    codigo: f.codigo,
-    nombre: f.nombre,
-    orden: Number(f.orden),
-  }));
+  return filas<{ codigo: string; nombre: string; nombre_corto: string; orden: number }>(r).map(
+    (f) => ({
+      codigo: f.codigo,
+      nombre: f.nombre,
+      nombreCorto: f.nombre_corto,
+      orden: Number(f.orden),
+    }),
+  );
 };
 
 /**

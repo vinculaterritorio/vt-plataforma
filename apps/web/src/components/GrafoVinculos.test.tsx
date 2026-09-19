@@ -4,6 +4,12 @@ import { GrafoVinculos } from "./GrafoVinculos";
 import type { NodoRed, AristaRed } from "@/services/network";
 import { SIN_REGION } from "@/lib/regionesChile";
 
+import { CATALOGO_REGIONES } from "@/mocks/catalogo-territorial";
+import { crearCanon } from "@/lib/regionesChile";
+
+/** El mismo canonizador que arma la pantalla, contra el catálogo de prueba. */
+const canon = crearCanon(CATALOGO_REGIONES);
+
 const nodes: NodoRed[] = [
   { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
   { id: "b", nombre: "Agrícola Las Vegas", kind: "empresa", region: "Ñuble" },
@@ -16,7 +22,7 @@ const edges: AristaRed[] = [
 
 describe("GrafoVinculos", () => {
   it("pinta un nodo por organización y una arista por vínculo", () => {
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     /*
      * Un punto por organización, y su nombre SIEMPRE disponible en el `<title>`.
@@ -38,7 +44,7 @@ describe("GrafoVinculos", () => {
 
   it("pone la organización que registra los vínculos en el centro del lienzo", () => {
     // 'a' es origen de las dos aristas → es la propia, va al centro (280,280).
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     const propia = svg.querySelector('[data-kind="universidad"]');
     expect(propia?.getAttribute("cx")).toBe("280");
@@ -46,7 +52,7 @@ describe("GrafoVinculos", () => {
   });
 
   it("distingue el tipo de organización por color de nodo (data-kind)", () => {
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     expect(svg.querySelector('[data-kind="universidad"]')).not.toBeNull();
     expect(svg.querySelector('[data-kind="empresa"]')).not.toBeNull();
@@ -54,32 +60,32 @@ describe("GrafoVinculos", () => {
   });
 
   it("distingue convenio de proyecto en la arista (data-tipo)", () => {
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     expect(svg.querySelector('path[data-tipo="convenio"]')).not.toBeNull();
     expect(svg.querySelector('path[data-tipo="proyecto"]')).not.toBeNull();
   });
 
   it("tiene nombre accesible: no es un dibujo mudo", () => {
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     // role=img con aria-label que resume la red (3 organizaciones, 2 vínculos).
     const svg = screen.getByRole("img");
     expect(svg.getAttribute("aria-label") ?? "").toMatch(/3.*organiza.*2.*v[íi]nculo/i);
   });
 
   it("sin datos, dice que no hay red en vez de pintar un lienzo vacío", () => {
-    render(<GrafoVinculos nodes={[]} edges={[]} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={[]} edges={[]} />);
     expect(screen.getByText(/sin v[íi]nculos|no hay red|todav[íi]a/i)).toBeDefined();
     expect(screen.queryByRole("img")).toBeNull();
   });
 
   it("el layout es determinista: dos renders dan las mismas posiciones", () => {
-    const { unmount } = render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    const { unmount } = render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const pos1 = [...screen.getByRole("img").querySelectorAll("[data-kind]")].map(
       (n) => `${n.getAttribute("cx")},${n.getAttribute("cy")}`,
     );
     unmount();
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const pos2 = [...screen.getByRole("img").querySelectorAll("[data-kind]")].map(
       (n) => `${n.getAttribute("cx")},${n.getAttribute("cy")}`,
     );
@@ -89,7 +95,7 @@ describe("GrafoVinculos", () => {
   // ─── Foco compartido con la coropleta: resaltar atenúa el resto ───
 
   it("enfocar un nodo lo resalta y atenúa los que no son vecinos", () => {
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     fireEvent.mouseEnter(svg.querySelector('[data-id="b"]')!);
     expect(svg.querySelector('[data-id="b"]')?.getAttribute("data-focus")).toBe("true");
@@ -105,7 +111,7 @@ describe("GrafoVinculos", () => {
 
   it("clic en un nodo lo selecciona y lo avisa por callback", () => {
     const onSelect = vi.fn();
-    render(<GrafoVinculos nodes={nodes} edges={edges} onSelectNode={onSelect} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} onSelectNode={onSelect} />);
     const svg = screen.getByRole("img");
     fireEvent.click(svg.querySelector('[data-id="a"]')!);
     expect(onSelect).toHaveBeenCalledWith("a");
@@ -113,7 +119,7 @@ describe("GrafoVinculos", () => {
   });
 
   it("un aviso accesible nombra el nodo en foco y cuántos vínculos tiene", () => {
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     fireEvent.mouseEnter(svg.querySelector('[data-id="a"]')!);
     const aviso = screen.getByRole("status");
@@ -133,7 +139,7 @@ describe("GrafoVinculos", () => {
       { desde: "a", hasta: "b", tipo: "convenio" },
       { desde: "a", hasta: "c", tipo: "proyecto" },
     ];
-    render(<GrafoVinculos nodes={ns} edges={es} regionExterna="Ñuble" />);
+    render(<GrafoVinculos canonRegion={canon} nodes={ns} edges={es} regionExterna="Ñuble" />);
     const svg = screen.getByRole("img");
     expect(svg.querySelector('[data-id="b"]')?.getAttribute("data-dim")).toBe("true"); // Biobío
     expect(svg.querySelector('[data-id="a"]')?.getAttribute("data-dim")).toBeNull(); // Ñuble
@@ -142,7 +148,7 @@ describe("GrafoVinculos", () => {
 
   it("al enfocar un nodo, avisa su región hacia afuera (onRegionHover)", () => {
     const onRegion = vi.fn();
-    render(<GrafoVinculos nodes={nodes} edges={edges} onRegionHover={onRegion} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} onRegionHover={onRegion} />);
     const svg = screen.getByRole("img");
     fireEvent.mouseEnter(svg.querySelector('[data-id="a"]')!);
     expect(onRegion).toHaveBeenCalledWith("Ñuble"); // region de 'a' canoniza a Ñuble
@@ -162,7 +168,7 @@ describe("GrafoVinculos", () => {
       { desde: "a", hasta: "b", tipo: "convenio" },
       { desde: "a", hasta: "c", tipo: "proyecto" },
     ];
-    render(<GrafoVinculos nodes={ns} edges={es} regionExterna={SIN_REGION} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={ns} edges={es} regionExterna={SIN_REGION} />);
     const svg = screen.getByRole("img");
     expect(svg.querySelector('[data-id="a"]')?.getAttribute("data-dim")).toBe("true"); // Ñuble: ubicada
     expect(svg.querySelector('[data-id="b"]')?.getAttribute("data-dim")).toBeNull(); // sin región
@@ -176,7 +182,7 @@ describe("GrafoVinculos", () => {
     ];
     const es: AristaRed[] = [{ desde: "a", hasta: "b", tipo: "convenio" }];
     const onRegion = vi.fn();
-    render(<GrafoVinculos nodes={ns} edges={es} onRegionHover={onRegion} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={ns} edges={es} onRegionHover={onRegion} />);
     const svg = screen.getByRole("img");
     fireEvent.mouseEnter(svg.querySelector('[data-id="b"]')!);
     expect(onRegion).toHaveBeenCalledWith(SIN_REGION);
@@ -214,7 +220,7 @@ describe("GrafoVinculos · el marco contiene el dibujo", () => {
 
   it.each([4, 11, 20])("con %i nodos ninguno queda fuera del marco", (n) => {
     const { nodes, edges } = conNodos(n);
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     const [vx, vy, vw, vh] = (svg.getAttribute("viewBox") ?? "")
       .split(/\s+/)
@@ -266,14 +272,14 @@ describe("GrafoVinculos · la red como la referencia", () => {
 
   it("no hay dos vistas que elegir: la red es una sola", () => {
     const { nodes, edges } = red(6);
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     expect(screen.queryByRole("button", { name: /por tipo/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^fuerza$/i })).toBeNull();
   });
 
   it("el radio del nodo cuenta sus vínculos: el concentrador es MAYOR que una hoja", () => {
     const { nodes, edges } = red(6);
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     const radio = (id: string) =>
       Number(svg.querySelector(`[data-id="${id}"] circle[data-kind]`)?.getAttribute("r"));
@@ -285,7 +291,7 @@ describe("GrafoVinculos · la red como la referencia", () => {
     // n0 es el ancla (5 vínculos) y n1 tiene DOS (uno extra): los dos llevan
     // nombre. n2..n5 tienen uno solo y se quedan en punto, como en la referencia.
     const { nodes, edges } = red(6, [{ desde: "n1", hasta: "n2" }]);
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     const conNombre = [...svg.querySelectorAll("[data-etiqueta]")].map((e) =>
       e.getAttribute("data-etiqueta"),
@@ -300,7 +306,7 @@ describe("GrafoVinculos · la red como la referencia", () => {
 
   it("al señalar un punto sin nombre, aparece el suyo", () => {
     const { nodes, edges } = red(6);
-    render(<GrafoVinculos nodes={nodes} edges={edges} />);
+    render(<GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} />);
     const svg = screen.getByRole("img");
     fireEvent.mouseEnter(svg.querySelector('[data-id="n3"]')!);
     const conNombre = [...svg.querySelectorAll("[data-etiqueta]")].map((e) =>

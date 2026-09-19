@@ -12,8 +12,8 @@ import { problemas, comunasDe, regionesDe } from "../check-territorio.mjs";
 /** Un SQL con las regiones y comunas que se le pidan, con el formato real. */
 function sqlCon(regiones, comunas) {
   return (
-    "INSERT INTO region (codigo, nombre, orden) VALUES\n" +
-    regiones.map((r, i) => `  ('${r}', 'Región ${r}', ${i + 1})`).join(",\n") +
+    "INSERT INTO region (codigo, nombre, nombre_corto, orden) VALUES\n" +
+    regiones.map((r, i) => `  ('${r}', 'Región ${r}', 'R${r}', ${i + 1})`).join(",\n") +
     ";\n\nINSERT INTO comuna (cut, nombre, region_codigo) VALUES\n" +
     comunas.map(([cut, nombre]) => `  ('${cut}', '${nombre}', '${cut.slice(0, 2)}')`).join(",\n") +
     ";\n"
@@ -93,5 +93,20 @@ test("los nombres con apóstrofo se leen enteros, no truncados", () => {
 
 test("lee las regiones con su código y su nombre", () => {
   const sql = sqlCon(["16"], []);
-  assert.deepEqual(regionesDe(sql), [{ codigo: "16", nombre: "Región 16" }]);
+  assert.deepEqual(regionesDe(sql), [
+    { codigo: "16", nombre: "Región 16", nombreCorto: "R16" },
+  ]);
+});
+
+test("una región sin nombre corto, rojo", () => {
+  // El corto es lo que ve la gente y lo que el frontend canoniza EXACTO: que
+  // falte no es cosmético, deja a esa región fuera del mapa.
+  // Se parte del catálogo bueno y se le vacía el nombre corto a una región: así
+  // lo único que cambia entre verde y rojo es lo que esta prueba mide.
+  const sql = sqlCon(["16"], [["16101", "Chillán"]]).replace("'R16'", "''");
+  const p = problemas(sql);
+  assert.ok(
+    p.some((x) => /no tiene nombre corto/.test(x)),
+    p.join(" | "),
+  );
 });

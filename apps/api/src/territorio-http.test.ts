@@ -47,7 +47,12 @@ describe("GET /territorio", () => {
   it("las 16 regiones, de NORTE A SUR y no por código", async () => {
     const res = await pedir("/territorio/regiones");
     expect(res.status).toBe(200);
-    const regiones = (await res.json()) as { codigo: string; nombre: string; orden: number }[];
+    const regiones = (await res.json()) as {
+      codigo: string;
+      nombre: string;
+      nombreCorto: string;
+      orden: number;
+    }[];
     expect(regiones).toHaveLength(16);
 
     // La primera es Arica y Parinacota, cuyo código es 15: ordenar por código
@@ -57,6 +62,19 @@ describe("GET /territorio", () => {
     expect(regiones.at(-1)!.codigo).toBe("12");
     expect(regiones.at(-1)!.nombre).toMatch(/Magallanes/);
     expect(regiones.map((r) => r.orden)).toEqual([...Array(16)].map((_, i) => i + 1));
+
+    /*
+     * El oficial y el corto son DOS cosas y las dos salen. El Estado llama a la
+     * 13 «Metropolitana de Santiago»; ningún desplegable escribe eso, y la
+     * canonización del frontend compara exacto contra «Metropolitana». Mandar
+     * sólo el oficial convertiría en «sin ubicar» a quien sí declaró su comuna.
+     */
+    const rm = regiones.find((r) => r.codigo === "13")!;
+    expect(rm.nombre).toBe("Metropolitana de Santiago");
+    expect(rm.nombreCorto).toBe("Metropolitana");
+    const aysen = regiones.find((r) => r.codigo === "11")!;
+    expect(aysen.nombre).toMatch(/Ibáñez/);
+    expect(aysen.nombreCorto).toBe("Aysén");
   });
 
   it("las 346 comunas del país", async () => {

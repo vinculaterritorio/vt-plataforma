@@ -301,6 +301,8 @@ export interface OrgOption {
   organizationId: string;
   legalName: string;
   kind: string;
+  /** Comuna oficial (CUT), si la declaró. `null` mientras no se sepa. */
+  comunaCut?: string | null;
 }
 
 export async function listOrganizations(tx: Tx): Promise<OrgOption[]> {
@@ -315,24 +317,37 @@ export async function listOrganizations(tx: Tx): Promise<OrgOption[]> {
   }));
 }
 
+/**
+ * ¿Existe esa comuna? Se pregunta ANTES de insertar.
+ *
+ * La clave foránea la cazaría igual, pero saldría como «Error interno del
+ * servidor», que le dice a quien rellena el formulario que el producto está roto
+ * en vez de que se equivocó de código.
+ */
+export async function existeComuna(tx: Tx, cut: string): Promise<boolean> {
+  const res = await tx.query(`SELECT 1 FROM comuna WHERE cut = $1`, [cut]);
+  return (Array.isArray(res) ? res : ((res as { rows?: unknown[] }).rows ?? [])).length > 0;
+}
+
 export async function createOrganization(
   tx: Tx,
-  input: { legalName: string; kind: OrgKind },
+  input: { legalName: string; kind: OrgKind; comunaCut?: string | null },
 ): Promise<OrgOption> {
   const res = await tx.query(
-    `INSERT INTO organization (legal_name, kind)
-     VALUES ($1, $2)
-     RETURNING id, legal_name, kind`,
-    [input.legalName, input.kind],
+    `INSERT INTO organization (legal_name, kind, comuna_cut)
+     VALUES ($1, $2, $3)
+     RETURNING id, legal_name, kind, comuna_cut`,
+    [input.legalName, input.kind, input.comunaCut ?? null],
   );
   const r = (Array.isArray(res) ? res : [])[0] as
-    | { id: string; legal_name: string; kind: string }
+    | { id: string; legal_name: string; kind: string; comuna_cut: string | null }
     | undefined;
   if (!r) throw new Error("organization INSERT vacío");
   return {
     organizationId: String(r.id),
     legalName: String(r.legal_name),
     kind: String(r.kind),
+    comunaCut: r.comuna_cut ?? null,
   };
 }
 

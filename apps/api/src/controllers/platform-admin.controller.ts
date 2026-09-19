@@ -33,6 +33,7 @@ import {
   contarSesionesAbiertas,
   countPlatformAdmins,
   createOrganization,
+  existeComuna,
   updateOrganization,
   type FichaOrganizacion,
   isOrgKind,
@@ -321,7 +322,7 @@ export class PlatformAdminController {
   @HttpCode(201)
   @RequirePolicy("platform.admin")
   async createOrg(
-    @Body() body: { legalName?: string; kind?: string },
+    @Body() body: { legalName?: string; kind?: string; comunaCut?: string },
     @Req() req: Request,
   ) {
     const legalName = String(body?.legalName ?? "").trim();
@@ -345,9 +346,45 @@ export class PlatformAdminController {
         },
       });
     }
+    /*
+     * La comuna es OPCIONAL y viene del catálogo del Estado (migración 0057).
+     *
+     * Opcional porque las organizaciones que ya existen no la tienen y obligar
+     * aquí dejaría el alta rota para quien todavía no la sabe. Pero si viene,
+     * tiene que ser una de las 346: se comprueba la forma aquí y la existencia
+     * contra la tabla, para devolver un 400 que se entiende en vez del 500 que
+     * daría la clave foránea —que también la cazaría, y le diría a quien rellena
+     * el formulario que el producto está roto en vez de que se equivocó—.
+     */
+    const comunaCut = body?.comunaCut == null ? null : String(body.comunaCut).trim();
+    if (comunaCut !== null && comunaCut !== "" && !/^\d{5}$/.test(comunaCut)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: "La comuna se identifica con su código territorial de 5 dígitos (CUT).",
+          correlationId: cid(req),
+        },
+      });
+    }
+
     const ctx = await domainCtx(req);
     return withTx(async (tx) => {
-      const org = await createOrganization(tx, { legalName, kind });
+      if (comunaCut) {
+        if (!(await existeComuna(tx, comunaCut))) {
+          throw new BadRequestException({
+            error: {
+              code: "VT_VALIDATION_FAILED",
+              message: `No existe ninguna comuna con el código ${comunaCut}. Consulta /territorio/comunas.`,
+              correlationId: cid(req),
+            },
+          });
+        }
+      }
+      const org = await createOrganization(tx, {
+        legalName,
+        kind,
+        comunaCut: comunaCut || null,
+      });
       const auditCtx = { ...ctx, organizationId: org.organizationId };
       await registrarEvento(tx, auditCtx, {
         eventType: "OrganizationCreated",
@@ -359,6 +396,7 @@ export class PlatformAdminController {
         organizationId: org.organizationId,
         organizationName: org.legalName,
         kind: org.kind,
+        comunaCut: org.comunaCut ?? null,
       };
     });
   }

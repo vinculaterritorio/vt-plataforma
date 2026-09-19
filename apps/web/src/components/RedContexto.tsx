@@ -29,7 +29,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { getNetwork, type Red } from '@/services/network';
 import { GrafoVinculos } from './GrafoVinculos';
 import { CoropletaRegiones } from './CoropletaRegiones';
-import { canonRegion } from '@/lib/regionesChile';
+import { crearCanon } from '@/lib/regionesChile';
+import { getRegiones, type RegionDelCatalogo } from '@/services/territorio';
 import styles from './RedContexto.module.css';
 
 /** Una cifra de cabecera: número grande y etiqueta corta. */
@@ -68,6 +69,13 @@ function Lectura({
 
 export function RedContexto() {
   const [red, setRed] = useState<Red | null>(null);
+  /*
+   * El catálogo del Estado, pedido al API. Las dieciséis regiones estaban
+   * escritas a mano en el frontend y eran una segunda copia de la tabla
+   * `region`; las segundas copias se desincronizan, y Chile ha creado regiones
+   * dos veces en veinte años.
+   */
+  const [regiones, setRegiones] = useState<RegionDelCatalogo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // El puente entre grafo y coropleta: la región que se está señalando en
   // cualquiera de los dos. Vive aquí porque ninguno es dueño del otro.
@@ -77,8 +85,12 @@ export function RedContexto() {
     let vivo = true;
     (async () => {
       try {
-        const r = await getNetwork();
-        if (vivo) setRed(r);
+        // Las dos a la vez: la pantalla no sirve sin ninguna de ellas.
+        const [r, cat] = await Promise.all([getNetwork(), getRegiones()]);
+        if (vivo) {
+          setRed(r);
+          setRegiones(cat);
+        }
       } catch (e: unknown) {
         if (vivo) setError(e instanceof Error ? e.message : 'No se pudo cargar la red.');
       }
@@ -98,6 +110,9 @@ export function RedContexto() {
    * `densidad` es vínculos por organización, con un decimal. Con cero nodos no
    * se divide: se dice que no hay red, que es distinto de «densidad 0».
    */
+  /** Un solo canonizador para toda la pantalla: dos serían dos verdades. */
+  const canonRegion = useMemo(() => crearCanon(regiones ?? []), [regiones]);
+
   const cifras = useMemo(() => {
     if (!red) return null;
     const nConv = red.edges.filter((e) => e.tipo === 'convenio').length;
@@ -107,7 +122,7 @@ export function RedContexto() {
       red.byRegion
         .filter((r) => r.total > 0)
         .map((r) => canonRegion(r.region))
-        .filter((r): r is NonNullable<ReturnType<typeof canonRegion>> => r != null),
+        .filter((r): r is string => r != null),
     ).size;
 
     // La más conectada: grado por nodo, contando las dos puntas de cada arista.
@@ -133,7 +148,7 @@ export function RedContexto() {
       masConectada,
       densidad: red.nodes.length > 0 ? red.edges.length / red.nodes.length : null,
     };
-  }, [red]);
+  }, [red, canonRegion]);
 
   if (error) {
     return (
@@ -143,7 +158,7 @@ export function RedContexto() {
     );
   }
 
-  if (!red || !cifras) {
+  if (!red || !cifras || !regiones) {
     return <div className={styles.cargando}>Cargando la red de vínculos…</div>;
   }
 
@@ -185,6 +200,7 @@ export function RedContexto() {
           </header>
           <CoropletaRegiones
             byRegion={red.byRegion}
+            regiones={regiones}
             regionExterna={regionActiva}
             onRegionHover={setRegionActiva}
           />
@@ -199,6 +215,7 @@ export function RedContexto() {
           <GrafoVinculos
             nodes={red.nodes}
             edges={red.edges}
+            canonRegion={canonRegion}
             regionExterna={regionActiva}
             onRegionHover={setRegionActiva}
           />

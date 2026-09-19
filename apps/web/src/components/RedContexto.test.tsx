@@ -2,9 +2,20 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { RedContexto } from "./RedContexto";
 import { getNetwork } from "@/services/network";
+import { CATALOGO_REGIONES } from "@/mocks/catalogo-territorial";
 
 vi.mock("@/services/network", () => ({ getNetwork: vi.fn() }));
 const red = vi.mocked(getNetwork);
+
+/*
+ * El catálogo territorial ahora se PIDE (antes estaba escrito a mano en el
+ * frontend). Se dobla con el de prueba: lo que estas pruebas miden es la
+ * pantalla, no el catálogo —de ése responden `check-territorio.mjs` y las
+ * pruebas HTTP del API—.
+ */
+vi.mock("@/services/territorio", () => ({
+  getRegiones: vi.fn(async () => CATALOGO_REGIONES),
+}));
 
 /*
  * Los dos lienzos se buscan por su NOMBRE accesible, nunca por su posición en

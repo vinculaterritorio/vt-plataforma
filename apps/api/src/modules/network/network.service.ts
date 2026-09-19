@@ -154,10 +154,23 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
 
     const nodes = filas<NodoRed>(
       await t.query(
-        `SELECT id, legal_name AS nombre, kind, region
-           FROM organization
-          WHERE id = ANY($1)
-          ORDER BY legal_name`,
+        /*
+         * La región sale de la COMUNA declarada, y sólo si no hay comuna se cae
+         * al texto libre —herencia de cuando el territorio era una cadena—.
+         *
+         * Se devuelve el nombre CORTO a propósito: es el que la pantalla conoce.
+         * El oficial es «Metropolitana de Santiago» y la canonización del
+         * frontend compara EXACTO contra «Metropolitana», así que mandarle el
+         * oficial convertiría en «sin ubicar» justo a las que sí declararon su
+         * comuna. Medido antes de escribirlo, no después.
+         */
+        `SELECT o.id, o.legal_name AS nombre, o.kind,
+                COALESCE(r.nombre_corto, o.region) AS region
+           FROM organization o
+           LEFT JOIN comuna c ON c.cut = o.comuna_cut
+           LEFT JOIN region r ON r.codigo = c.region_codigo
+          WHERE o.id = ANY($1)
+          ORDER BY o.legal_name COLLATE "es-CL-x-icu"`,
         [ids],
       ),
     );

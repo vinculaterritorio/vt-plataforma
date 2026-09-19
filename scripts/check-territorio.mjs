@@ -62,9 +62,15 @@ export function comunasDe(sql) {
 export function regionesDe(sql) {
   const bloque = /INSERT INTO region[\s\S]*?;/.exec(sql);
   if (!bloque) return [];
-  return [...bloque[0].matchAll(/\('(\d{2})',\s*'((?:[^']|'')*)',\s*(\d+)\)/g)].map((m) => ({
+  // Cuatro campos: código, nombre oficial, nombre corto y orden. El corto existe
+  // porque el oficial no cabe en un desplegable («Metropolitana de Santiago») y
+  // porque la canonización del frontend compara EXACTO contra el corto.
+  return [
+    ...bloque[0].matchAll(/\('(\d{2})',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*(\d+)\)/g),
+  ].map((m) => ({
     codigo: m[1],
     nombre: m[2].replace(/''/g, "'"),
+    nombreCorto: m[3].replace(/''/g, "'"),
   }));
 }
 
@@ -75,6 +81,12 @@ export function problemas(sql) {
   const comunas = comunasDe(sql);
 
   if (regiones.length !== 16) fallos.push(`${regiones.length} regiones; Chile tiene 16`);
+  const cortos = new Set();
+  for (const r of regiones) {
+    if (!r.nombreCorto?.trim()) fallos.push(`la región ${r.codigo} no tiene nombre corto`);
+    if (cortos.has(r.nombreCorto)) fallos.push(`nombre corto repetido: ${r.nombreCorto}`);
+    cortos.add(r.nombreCorto);
+  }
   if (comunas.length !== 346) fallos.push(`${comunas.length} comunas; Chile tiene 346`);
 
   const vistos = new Set();
