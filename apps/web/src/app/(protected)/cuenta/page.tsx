@@ -38,11 +38,14 @@ import Link from 'next/link';
 import {
   Building2,
   Clock,
+  Download,
   KeyRound,
+  ShieldCheck,
   SlidersHorizontal,
   UserRound,
 } from 'lucide-react';
 import { Button } from '@vt/ui';
+import { EnlaceAccion } from '@/components/EnlaceAccion';
 import { useSession } from '@/contexts/SessionContext';
 import { getAuthStatus, logout, type EstadoDeAcceso } from '@/services/session';
 import { canManageMemberships, getRoleLabel } from '@/services/roles';
@@ -337,6 +340,64 @@ export default function CuentaPage() {
             El segundo factor, si lo tienes, lo gestionas en tu cuenta del
             proveedor de identidad. Esta plataforma no lo administra y no sabe si
             lo tienes activo, así que no te va a decir que sí.
+          </p>
+        </section>
+
+        {/*
+          * TUS DATOS — el derecho de acceso de la Ley 21.719, con una puerta.
+          *
+          * Va aquí y no en una pantalla propia porque esta es, según su propia
+          * cabecera, «la única pantalla del producto que habla de la persona».
+          * Un derecho que hay que buscar no se ejerce.
+          *
+          * Es un <a> y no un fetch a propósito: el archivo lo sirve el API con
+          * `Content-Disposition: attachment`, y una navegación normal lleva la
+          * cookie de sesión. Pasarlo por `apiClient` obligaría a construir un
+          * blob en memoria para acabar descargando lo mismo.
+          */}
+        <section className={styles.bloque} aria-labelledby="cuenta-datos">
+          <h2 id="cuenta-datos" className={styles.bloqueTitulo}>
+            <ShieldCheck
+              className={styles.bloqueIcono}
+              aria-hidden="true"
+              focusable="false"
+            />
+            Tus datos personales
+          </h2>
+
+          <p className={styles.dato}>
+            Puedes llevarte lo que esta plataforma sabe de ti: tu nombre, con qué
+            correo entras, en qué organizaciones tienes membresía, tus accesos y
+            las veces que has pedido esto mismo.
+          </p>
+
+          <div className={styles.acciones}>
+            {/*
+              * `EnlaceAccion` con `descarga`, y no un <a> con CSS propio: el
+              * aspecto de botón ya vivía ahí y su cabecera dice que dos copias
+              * eran demasiadas. Esta habría sido la tercera.
+              */}
+            <EnlaceAccion href="/api/v1/mis-datos-personales" descarga>
+              <Download aria-hidden="true" focusable="false" />
+              Descargar mis datos (JSON)
+            </EnlaceAccion>
+          </div>
+
+          {/*
+            * Este párrafo es deliberadamente incómodo, como el del segundo factor,
+            * y por el mismo motivo: el archivo NO lo trae todo, y una pantalla que
+            * dijera «aquí está todo» sería una afirmación falsa sobre un derecho.
+            *
+            * No se repite aquí la lista de lo que falta: viaja DENTRO del archivo,
+            * en su sección `pendientes`, que es donde no se puede desincronizar de
+            * lo que el servidor realmente hizo.
+            */}
+          <p className={styles.aviso}>
+            El archivo dice también qué NO incluye y por qué. Quedan fuera los
+            contenidos que creaste para una institución —esos son de ella— y los
+            datos de personas sin cuenta, que no se pueden encontrar partiendo de
+            una identidad. Si necesitas algo de eso, escríbelo en tu solicitud: hoy
+            se atiende a mano.
           </p>
         </section>
 

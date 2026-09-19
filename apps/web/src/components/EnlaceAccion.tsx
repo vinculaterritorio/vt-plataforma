@@ -38,6 +38,20 @@ export interface EnlaceAccionProps {
   variante?: 'primario' | 'secundario';
   /** Ocupa todo el ancho disponible. Lo necesita la columna del menú lateral. */
   bloque?: boolean;
+  /**
+   * Un archivo que sirve el servidor, no una pantalla de la aplicación.
+   *
+   * Cambia `<Link>` por un `<a download>`, y no es un detalle: `next/link`
+   * intercepta el clic y lo resuelve por el router del cliente, así que apuntarlo
+   * a `/api/v1/algo.json` da una ruta que la aplicación no tiene —un 404 de
+   * Next— en vez de la descarga. Con `<a>` es una navegación de verdad: lleva la
+   * cookie de sesión, respeta el `Content-Disposition` del servidor y conserva el
+   * menú contextual del navegador («guardar enlace como…»).
+   *
+   * Existe porque la alternativa era copiar este CSS por tercera vez, y la
+   * cabecera de este archivo dice por qué dos ya era demasiado.
+   */
+  descarga?: boolean;
   children: ReactNode;
 }
 
@@ -45,6 +59,7 @@ export function EnlaceAccion({
   href,
   variante = 'secundario',
   bloque = false,
+  descarga = false,
   children,
 }: EnlaceAccionProps) {
   const clases = [
@@ -54,6 +69,14 @@ export function EnlaceAccion({
   ]
     .filter(Boolean)
     .join(' ');
+
+  if (descarga) {
+    return (
+      <a href={href} className={clases} download>
+        {children}
+      </a>
+    );
+  }
 
   return (
     <Link href={href} className={clases}>

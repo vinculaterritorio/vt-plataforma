@@ -25,6 +25,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { analizar, comoTexto } from "./axe";
+import { valor, lit } from "./oraculo";
 
 /** La navegación lateral. La tira del móvil se llama distinto a propósito. */
 const menu = (page: Page) => page.getByRole("navigation", { name: "Principal" });
@@ -128,6 +129,97 @@ test.describe("la cuenta propia", () => {
     // Y el identificador interno de la identidad no se enseña: no le sirve a
     // quien mira la pantalla y sí a quien mira por encima del hombro.
     expect(visible).not.toContain(SEMILLA.rodrigo.identityId);
+  });
+
+  /*
+   * EL DERECHO DE ACCESO, EN UN NAVEGADOR DE VERDAD.
+   *
+   * Esto no se puede medir por HTTP, y ahí está el motivo de que exista: el enlace
+   * apunta a `/api/v1/mis-datos-personales`, que NO es una ruta de la aplicación
+   * de Next. Si se hubiera escrito con `<Link>` —lo natural, y lo que hace el resto
+   * de la pantalla— el router del cliente interceptaría el clic y enseñaría el 404
+   * de Next en vez de descargar nada. La suite de la API seguiría verde porque el
+   * endpoint responde perfectamente; lo que estaría roto es el único camino por el
+   * que una persona llega a él.
+   *
+   * Por eso se espera el evento `download` y se LEE el archivo.
+   */
+  test("Rodrigo puede llevarse sus datos, y el archivo es suyo", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/cuenta", { waitUntil: "networkidle" });
+
+    const bloque = page.locator("section[aria-labelledby='cuenta-datos']");
+    await expect(bloque).toBeVisible();
+
+    // Lo que NO puede incluir se dice en la pantalla, no sólo dentro del archivo.
+    await expect(bloque).toContainText("qué NO incluye");
+
+    const antes = Number(
+      valor(
+        `SELECT count(*) FROM privacy_request WHERE vt_identity_id = ${lit(
+          SEMILLA.rodrigo.identityId,
+        )}`,
+      ),
+    );
+
+    const [descarga] = await Promise.all([
+      page.waitForEvent("download"),
+      bloque.getByRole("link", { name: /Descargar mis datos/ }).click(),
+    ]);
+
+    // El nombre del archivo lo pone el servidor con Content-Disposition.
+    expect(descarga.suggestedFilename()).toMatch(/^mis-datos-\d{4}-\d{2}-\d{2}\.json$/);
+
+    /*
+     * El contenido se lee por el FLUJO que da Playwright, no con `readFileSync`
+     * sobre la ruta temporal. Las dos formas funcionan; la diferencia la puso la
+     * puerta: leer un archivo cuyo nombre es una variable dispara
+     * `security/detect-non-literal-fs-filename`, el lint de este paquete tiene el
+     * tope de avisos en 5, y esta línea lo subía a 6.
+     *
+     * Y el rojo llegó disfrazado, que es la parte que merece quedar escrita: al
+     * fallar el lint, turbo abortó `@vt/api:test` a media corrida, así que el paso
+     * SIGUIENTE de la puerta —«la suite corrió contra ESTA base»— dijo
+     * «audit_event sigue en 0: la suite no tocó esta base, corrió contra otra».
+     * Eso apunta a un problema de bases que no existía: los tests simplemente no
+     * llegaron a terminar. Dos rojos, una sola causa.
+     *
+     * Silenciar la regla era lo cómodo y lo peor: el aviso es correcto y este flujo
+     * no necesita tocar el sistema de archivos para nada.
+     */
+    const flujo = await descarga.createReadStream();
+    const trozos: Buffer[] = [];
+    for await (const trozo of flujo) trozos.push(Buffer.from(trozo));
+    const texto = Buffer.concat(trozos).toString("utf8");
+    const datos = JSON.parse(texto) as {
+      identidad: string;
+      persona: { full_name: string } | null;
+      pendientes: { sinIdentidadQueLasAlcance: string[] };
+    };
+
+    // Es de quien pidió, contrastado contra la base.
+    expect(datos.identidad).toBe(SEMILLA.rodrigo.identityId);
+    const nombre = valor(
+      `SELECT p.full_name FROM person p JOIN vt_identity i ON i.person_id = p.id
+        WHERE i.id = ${lit(SEMILLA.rodrigo.identityId)}`,
+    );
+    expect(datos.persona?.full_name).toBe(nombre);
+
+    // Y el hueco viaja dentro: callarlo sería la peor respuesta posible.
+    expect(datos.pendientes.sinIdentidadQueLasAlcance.length).toBeGreaterThan(0);
+
+    // Queda registro, y es UNO más: la ley obliga a poder demostrarlo.
+    const despues = Number(
+      valor(
+        `SELECT count(*) FROM privacy_request WHERE vt_identity_id = ${lit(
+          SEMILLA.rodrigo.identityId,
+        )}`,
+      ),
+    );
+    expect(despues).toBe(antes + 1);
   });
 
   test("el ítem activo del menú se anuncia con aria-current, y /cuenta pasa axe", async ({
