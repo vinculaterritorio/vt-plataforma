@@ -41,6 +41,41 @@ test("un controlador SIN prefijo da rutas en la raíz", () => {
   assert.deepEqual(rutasDe('@Controller()\n  @Get("mis-datos")\n'), ["GET /mis-datos"]);
 });
 
+test("DOS controladores en un archivo: cada método va con el suyo", () => {
+  /*
+   * EL FALSO POSITIVO QUE COSTÓ SIETE RUTAS. La primera versión tomaba el PRIMER
+   * `@Controller` y se lo aplicaba a todo el archivo. Tres archivos del repositorio
+   * tienen dos, y en `matching.controller.ts` el segundo cuelga de la RAÍZ mientras
+   * el primero lleva prefijo: las tres acciones de matching salían como «sin
+   * pantalla» estando conectadas desde siempre.
+   *
+   * Un control que señala código sano enseña a ignorarlo, y eso lo inutiliza más
+   * rápido que no tenerlo.
+   */
+  const fuente = `
+@Controller("challenges")
+class A {
+  @Get(":id/candidates")
+  listar() {}
+}
+
+@Controller()
+class B {
+  @Post("match-candidates/:id/actions/shortlist")
+  destacar() {}
+}
+`;
+  assert.deepEqual(rutasDe(fuente), [
+    "GET /challenges/:id/candidates",
+    "POST /match-candidates/:id/actions/shortlist",
+  ]);
+});
+
+test("un método ANTES de cualquier @Controller no inventa una ruta", () => {
+  // Un decorador suelto en un archivo que no declara controlador no sirve nada.
+  assert.deepEqual(rutasDe('@Get("suelto")\nclass X {}'), []);
+});
+
 test("una fuente sin decoradores no inventa rutas", () => {
   assert.deepEqual(rutasDe("export const X = 1;"), []);
 });

@@ -52,10 +52,12 @@ export const SIN_PANTALLA = new Map([
     "POST /test/session",
     "arnés de pruebas: acuña una sesión para las suites y está apagado fuera de ellas",
   ],
-  [
-    "POST /challenges/collaboration-invitations/actions/expire-overdue",
-    "vencimiento automático: lo dispara un proceso programado, no alguien pulsando",
-  ],
+  /*
+   * Aquí hubo una cuarta: el vencimiento automático de invitaciones. Se quitó al
+   * arreglar el lector --su camino real no lleva el prefijo `challenges`-- y
+   * resultó que el front SÍ lo llama. No hacía falta declararla: hacía falta leer
+   * bien.
+   */
 ]);
 
 /**
@@ -63,28 +65,67 @@ export const SIN_PANTALLA = new Map([
  *
  * Historial, para que se vea que el trinquete se usa y no se ignora:
  *
- *   15 · 19-09-2026, primera medición del control. Eran 20 en bruto: cinco
- *        legítimas --que pasaron a declararse en SIN_PANTALLA-- y quince sin
- *        pantalla de verdad.
- *   10 · 19-09-2026, mismo día: el botón de exportar necesidades, la sección de
- *        incidentes en la pantalla de seguridad y el botón de exportar desafíos
- *        --que era la otra mitad del mismo requisito--.
+ *   15 · 19-09-2026, primera medición. Eran 20 en bruto: cinco legítimas --que
+ *        pasaron a declararse en SIN_PANTALLA-- y quince sin pantalla de verdad.
+ *   10 · 19-09-2026: el botón de exportar necesidades, la sección de incidentes en
+ *        la pantalla de seguridad y el botón de exportar desafíos.
+ *    3 · 19-09-2026, y SIETE de esas diez NUNCA ESTUVIERON HUÉRFANAS: el lector
+ *        tomaba el primer `@Controller` del archivo y se lo aplicaba a todos los
+ *        métodos. Tres archivos tienen dos, y en `matching.controller.ts` el
+ *        segundo cuelga de la raíz. Las acciones de matching, el seguimiento de
+ *        proyecto y responder una invitación estaban conectadas desde siempre.
  *
- * El número que queda es deuda CONOCIDA y no sorpresa: el matching de M07 (tres
- * acciones), el seguimiento de proyecto (tres), registrar una medición de
- * indicador, la bitácora de exportaciones, responder una invitación y las
- * sustituciones de membresía.
+ *        Se deja escrito porque es la lección: un control que señala código sano
+ *        enseña a ignorarlo, y eso lo inutiliza más rápido que no tenerlo.
+ *
+ * Lo que queda es deuda REAL: la bitácora de exportaciones, registrar una medición
+ * de indicador (M10) y las sustituciones de membresía.
  */
-export const HUERFANAS_MAXIMO = 10;
+export const HUERFANAS_MAXIMO = 3;
 
-/** Las rutas que sirve el API, leídas de los decoradores. Pura: se prueba. */
+/**
+ * Las rutas que sirve el API, leídas de los decoradores.
+ *
+ * ─────────────────── UN ARCHIVO PUEDE TENER VARIOS `@Controller`, Y LO TIENE
+ *
+ * La primera versión tomaba el PRIMER `@Controller` del archivo y se lo aplicaba a
+ * todos los métodos. Medido: tres archivos del repositorio tienen dos --matching,
+ * meetings y projects-- y en `matching.controller.ts` el segundo cuelga de la RAÍZ
+ * mientras el primero lleva prefijo `challenges`.
+ *
+ * El efecto era un FALSO POSITIVO ruidoso: las tres acciones de matching salían
+ * como «sin pantalla» cuando el front las llama perfectamente, sólo que por su
+ * camino de verdad. Un control que señala código sano enseña a ignorarlo, que es
+ * la forma más rápida de que deje de servir.
+ *
+ * Ahora cada método se asocia al `@Controller` que lo PRECEDE, que es lo que hace
+ * Nest.
+ */
 export function rutasDe(fuente) {
-  const base = /@Controller\((?:"([^"]*)")?\)/.exec(fuente);
-  const prefijo = base ? base[1] || "" : "";
   const rutas = [];
-  for (const m of fuente.matchAll(/@(Get|Post|Patch|Delete|Put)\((?:"([^"]*)")?\)/g)) {
-    const camino = "/" + [prefijo, m[2] || ""].filter(Boolean).join("/");
-    rutas.push(`${m[1].toUpperCase()} ${camino}`);
+  /*
+   * Un solo barrido que reconoce las dos cosas, para que el orden entre ellas sea
+   * el del archivo. Con dos expresiones separadas habría que reconstruirlo, y
+   * reconstruir un orden que ya existe es la manera de perderlo.
+   */
+  const decoradores =
+    /@(Controller|Get|Post|Patch|Delete|Put)\(\s*(?:"([^"]*)")?\s*\)/g;
+  let prefijo = null;
+  for (const m of fuente.matchAll(decoradores)) {
+    const cual = m[1];
+    const valor = m[2] || "";
+    if (cual === "Controller") {
+      prefijo = valor;
+      continue;
+    }
+    /*
+     * Un método ANTES de cualquier `@Controller` no es una ruta: es un decorador
+     * suelto en un archivo que no declara controlador, y darlo por bueno inventaría
+     * caminos que nadie sirve.
+     */
+    if (prefijo === null) continue;
+    const camino = "/" + [prefijo, valor].filter(Boolean).join("/");
+    rutas.push(`${cual.toUpperCase()} ${camino}`);
   }
   return rutas;
 }
