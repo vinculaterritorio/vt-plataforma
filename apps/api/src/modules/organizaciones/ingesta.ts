@@ -89,7 +89,18 @@ export type Veredicto =
    * ensayo no existe todavía, y rellenarlo con algo inventado haría que el informe
    * del ensayo y el de la aplicación se parecieran más de lo que son.
    */
-  | { estado: "nueva"; fila: FilaLeida; organizationId?: string }
+  | {
+      estado: "nueva";
+      fila: FilaLeida;
+      organizationId?: string;
+      /**
+       * El CUT al que se resolvió la columna de comuna, que NO tiene por qué ser lo
+       * que traía el archivo: ahí puede venir «Chillán» y aquí «16101». Se guarda
+       * aparte en vez de reescribir `fila`, porque el informe tiene que poder
+       * enseñar lo que la persona escribió junto a lo que el sistema entendió.
+       */
+      cutResuelto?: string | null;
+    }
   /** Ya hay una organización con ese nombre: no se toca nada. */
   | { estado: "ya-existe"; fila: FilaLeida; organizationId: string }
   /** No se puede procesar, y se dice por qué en castellano. */
@@ -270,11 +281,108 @@ export function motivoDeRechazo(fila: FilaLeida): string | null {
   if (!(TIPOS as readonly string[]).includes(fila.tipo)) {
     return `«${fila.tipo || "(vacío)"}» no es un tipo. Los válidos son: ${TIPOS.join(", ")}.`;
   }
-  if (fila.cut !== "" && !/^\d{5}$/.test(fila.cut)) {
+  /*
+   * Sólo se juzga aquí lo que PARECE un código: una tira de dígitos que no mide 5.
+   * Cualquier otra cosa --«Chillán», «los angeles»-- es un nombre de comuna y se
+   * resuelve contra el catálogo, que es una pregunta a la base y no una cuestión de
+   * forma. Antes esto rechazaba todo lo que no fueran 5 dígitos, y eso obligaba a
+   * que cada planilla del país trajera códigos que nadie se sabe de memoria.
+   */
+  if (/^\d+$/.test(fila.cut) && fila.cut.length !== 5) {
     return `«${fila.cut}» no tiene forma de código territorial: son 5 dígitos (CUT).`;
   }
   return null;
 }
+
+/**
+ * Las dos grafías donde el uso corriente y el Estado no coinciden.
+ *
+ * No son «parecidos»: aquí NO hay coincidencia aproximada de ninguna clase, porque
+ * adivinar pondría una institución en la comuna equivocada del mapa nacional y
+ * nadie lo vería. Son dos casos concretos, documentados en
+ * `db/territorio/PROCEDENCIA.md`, donde hay dos grafías oficiales en circulación:
+ *
+ *   · «Marchigüe» es como se escribe en la calle; el decreto dice «Marchihue».
+ *   · «Trehuaco» es como lo escribe el decreto de 2018; SUBDERE usa hoy «Treguaco».
+ *
+ * Cada alias se comprueba contra el catálogo antes de usarse: uno que apuntara a un
+ * código inexistente no puede colarse en silencio.
+ */
+export const ALIAS_DE_COMUNA: ReadonlyMap<string, string> = new Map([
+  ["marchigue", "06204"],
+  ["trehuaco", "16207"],
+]);
+
+export interface CatalogoTerritorial {
+  porCut: ReadonlySet<string>;
+  /** Nombre normalizado → los CUT que lo llevan. Es una lista por lo que puede pasar. */
+  porNombre: ReadonlyMap<string, readonly string[]>;
+}
+
+export function catalogoDe(
+  comunas: readonly { cut: string; nombre: string }[],
+): CatalogoTerritorial {
+  const porNombre = new Map<string, string[]>();
+  for (const c of comunas) {
+    const clave = normalizarNombre(c.nombre);
+    const ya = porNombre.get(clave);
+    if (ya) ya.push(c.cut);
+    else porNombre.set(clave, [c.cut]);
+  }
+  return { porCut: new Set(comunas.map((c) => c.cut)), porNombre };
+}
+
+/**
+ * Convierte lo que venga en la columna de comuna en un CUT, o dice por qué no.
+ *
+ * ──────────────────────────────────────────────────────────── POR QUÉ EXISTE
+ *
+ * Porque ninguna institución de Chile tiene los 346 códigos a mano. Sus planillas
+ * dicen «Chillán», y exigirles «16101» convierte una carga masiva en un ejercicio
+ * de búsqueda fila por fila. Medido sobre el catálogo oficial: los 346 nombres son
+ * ÚNICOS incluso ignorando tildes y mayúsculas, así que resolver por nombre es
+ * determinista y no una adivinanza.
+ *
+ * Aun así NO se confía en esa medición: si dos comunas compartieran nombre, esto
+ * rechaza la fila diciendo cuáles son. Una propiedad del mundo que hoy se cumple
+ * no es una garantía, y el día que deje de cumplirse el silencio pondría una
+ * institución en la comuna de otra.
+ */
+export function resolverComuna(
+  valor: string,
+  catalogo: CatalogoTerritorial,
+): { cut: string | null } | { motivo: string } {
+  const crudo = valor.trim();
+  if (crudo === "") return { cut: null };
+
+  if (/^\d+$/.test(crudo)) {
+    if (crudo.length !== 5) {
+      return { motivo: `«${crudo}» no tiene forma de código territorial: son 5 dígitos (CUT).` };
+    }
+    return catalogo.porCut.has(crudo)
+      ? { cut: crudo }
+      : { motivo: `No existe ninguna comuna con el código ${crudo}. Consulta /territorio/comunas.` };
+  }
+
+  const clave = normalizarNombre(crudo);
+  const porNombre = catalogo.porNombre.get(clave);
+  if (porNombre && porNombre.length === 1) return { cut: porNombre[0]! };
+  if (porNombre && porNombre.length > 1) {
+    return {
+      motivo:
+        `Hay ${porNombre.length} comunas que se llaman «${crudo}» (${porNombre.join(", ")}). ` +
+        `Escribe el código en vez del nombre.`,
+    };
+  }
+
+  const alias = ALIAS_DE_COMUNA.get(clave);
+  if (alias && catalogo.porCut.has(alias)) return { cut: alias };
+
+  return {
+    motivo: `No reconozco la comuna «${crudo}». Escríbela como la escribe el Estado, o pon su código de 5 dígitos. Consulta /territorio/comunas.`,
+  };
+}
+
 
 /**
  * Los duplicados DENTRO del propio archivo.

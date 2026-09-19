@@ -349,4 +349,46 @@ describe("POST /admin/organizations/import", () => {
     expect(informe.nuevas).toBe(FILAS_MAXIMAS);
     expect(informe.aplicado).toBe(false);
   });
+
+  /*
+   * ─────────────────── LA COLUMNA QUE DECIDE SI ESTO SE PUEDE USAR DE VERDAD
+   *
+   * Ninguna institución de Chile tiene los 346 códigos territoriales a mano. Sus
+   * planillas dicen «Chillán», y hasta hoy eso se rechazaba entero con «no tiene
+   * forma de código territorial»: una carga masiva se convertía en buscar 346
+   * códigos a mano, que es justo lo que la carga masiva venía a evitar.
+   */
+  it("una planilla con NOMBRES de comuna entra, y cada una en su código", async () => {
+    const csv =
+      `nombre_legal,tipo,comuna\n` +
+      `${MARCA} Por Nombre,universidad,Chillán\n` +
+      // Sin tilde y en minúsculas: quien rellena una planilla no cuida eso.
+      `${MARCA} Sin Tilde,empresa,los angeles\n` +
+      // La grafía de la calle, que el decreto NO usa.
+      `${MARCA} Grafia Comun,estado,Marchigüe\n`;
+
+    const res = await importar(csv, SID_ADMIN, true);
+    expect(res.status).toBe(200);
+    const informe = await res.json();
+    expect(informe.rechazadas, JSON.stringify(informe.detalle ?? informe)).toBe(0);
+    expect(informe.aplicado).toBe(true);
+
+    const r = await migrador.query<{ legal_name: string; comuna_cut: string }>(
+      `SELECT legal_name, comuna_cut FROM organization WHERE legal_name LIKE $1 ORDER BY legal_name`,
+      [`${MARCA} %`],
+    );
+    const porNombre = new Map(r.rows.map((f) => [f.legal_name, f.comuna_cut]));
+    expect(porNombre.get(`${MARCA} Por Nombre`)).toBe("16101");
+    expect(porNombre.get(`${MARCA} Sin Tilde`)).toBe("08301");
+    expect(porNombre.get(`${MARCA} Grafia Comun`)).toBe("06204");
+  });
+
+  it("un nombre de comuna que no existe se rechaza, y NO se parece a nada", async () => {
+    const csv = `nombre_legal,tipo,comuna\n${MARCA} Inventada,universidad,Chillan Nuevo\n`;
+    const res = await importar(csv, SID_ADMIN, true);
+    const informe = await res.json();
+    expect(informe.rechazadas).toBe(1);
+    expect(informe.aplicado).toBe(false);
+    expect(JSON.stringify(informe)).toMatch(/No reconozco la comuna/);
+  });
 });

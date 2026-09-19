@@ -46,12 +46,14 @@
 import type { Tx } from "@vt/auth";
 import {
   createOrganization,
-  existeComuna,
+  todasLasComunas,
   nombresDeOrganizaciones,
 } from "../../db/platform-admin.repository";
 import {
+  catalogoDe,
   leerListado,
   motivoDeRechazo,
+  resolverComuna,
   normalizarNombre,
   repetidasEnElArchivo,
   resumir,
@@ -102,6 +104,14 @@ export async function importarOrganizaciones(
     existentes.set(normalizarNombre(o.legalName), o.organizationId);
   }
 
+  /*
+   * El catálogo entero, UNA vez. Antes se preguntaba comuna por comuna --una
+   * consulta por cada fila con código--, y con 400 filas son 400 viajes a la base
+   * para leer una tabla de 346 que no cambia. Además es lo que permite resolver por
+   * NOMBRE, que necesita verlas todas para saber si hay ambigüedad.
+   */
+  const catalogo = catalogoDe(await todasLasComunas(tx));
+
   const veredictos: Veredicto[] = [];
   for (const fila of lectura.filas) {
     const motivo = motivoDeRechazo(fila);
@@ -126,12 +136,9 @@ export async function importarOrganizaciones(
      * a quien subió el archivo que el producto está roto en vez de que hay un código
      * mal escrito en su fila 47.
      */
-    if (fila.cut !== "" && !(await existeComuna(tx, fila.cut))) {
-      veredictos.push({
-        estado: "rechazada",
-        fila,
-        motivo: `No existe ninguna comuna con el código ${fila.cut}. Consulta /territorio/comunas.`,
-      });
+    const territorio = resolverComuna(fila.cut, catalogo);
+    if ("motivo" in territorio) {
+      veredictos.push({ estado: "rechazada", fila, motivo: territorio.motivo });
       continue;
     }
 
@@ -141,7 +148,7 @@ export async function importarOrganizaciones(
       continue;
     }
 
-    veredictos.push({ estado: "nueva", fila });
+    veredictos.push({ estado: "nueva", fila, cutResuelto: territorio.cut });
   }
 
   const hayRechazos = veredictos.some((v) => v.estado === "rechazada");
@@ -160,7 +167,9 @@ export async function importarOrganizaciones(
     const org = await createOrganization(tx, {
       legalName: v.fila.nombreLegal.trim(),
       kind: v.fila.tipo as TipoOrganizacion,
-      comunaCut: v.fila.cut || null,
+      // El CÓDIGO al que se resolvió, no lo que traía el archivo: ahí puede venir
+      // «Chillán» y en la base tiene que entrar «16101».
+      comunaCut: v.cutResuelto ?? null,
     });
     // El identificador vuelve en el veredicto: es lo que el controlador necesita
     // para dejar un apunte POR organización, y lo que quien llamó necesita para
