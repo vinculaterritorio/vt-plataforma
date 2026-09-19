@@ -21,11 +21,14 @@
  *
  * ─── El nombre es adorno, el id es el sujeto ────────────────────────────────
  *
- * No hay `GET /organizations/:id`: el nombre se busca en el directorio, que
- * corta en 50 filas. Por eso la pantalla se pinta ENTERA aunque el nombre no
- * aparezca —y aunque el directorio falle—: lo que la sección necesita es el id
- * de la ruta. Si el nombre fuera condición, la pre-evaluación desaparecería
- * para la organización número 51 sin que nadie supiera por qué.
+ * La pantalla se pinta ENTERA aunque la ficha no llegue: lo que la sección de
+ * financiamiento necesita es el id de la ruta. Si el nombre fuera condición, la
+ * pre-evaluación desaparecería cuando fallara una consulta de apoyo.
+ *
+ * ESTE ENCABEZADO DECÍA «no hay GET /organizations/:id» hasta el 19-09-2026, y
+ * era falso: la ruta existe y el cuerpo de este archivo la llama desde que se
+ * corrigió aquello. Un encabezado que contradice a su propio archivo cuesta una
+ * hora a quien lo lea creyéndoselo.
  */
 
 'use client';
@@ -62,8 +65,21 @@ export default function OrganizationDetailPage() {
       </p>
       <h1 className={styles.title}>{nombre ?? 'Organización del ecosistema'}</h1>
       <p className={styles.caption}>
-        Directorio del ecosistema: nombre legal y nada más. Lo que cada
-        organización tiene dentro no se ve desde aquí.
+        {ficha?.comuna
+          ? `${ficha.comuna}, ${ficha.region ?? ''} · ${ficha.kind}`
+          : ficha?.region
+            ? `${ficha.region} · ${ficha.kind}`
+            : /*
+               * Se DICE que no declara territorio en vez de callar. Con el
+               * catálogo de la migración 0057 puesto, una organización sin comuna
+               * es una que no aparece en el mapa, y eso es información: quien lea
+               * esta ficha puede ir a ponérsela.
+               */
+              'Sin territorio declarado: no aparece en el mapa.'}
+      </p>
+      <p className={styles.caption}>
+        Directorio del ecosistema. Lo que cada organización tiene dentro no se ve
+        desde aquí.
       </p>
 
       <section className={styles.section}>

@@ -27,7 +27,16 @@
  *
  * Y la ficha ya no se saca del listado: para eso está `GET /organizations/:id`.
  */
-import { Controller, Get, NotFoundException, Param, Query, Req, Res } from "@nestjs/common";
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
 import { Request, Response } from "express";
 import { withTenantContext } from "@vt/auth";
 import { enTransaccion } from "../db/pool";
@@ -44,12 +53,30 @@ const cid = (req: Request): string =>
 /** Una fila del directorio, tal y como la devuelve la base. */
 type Fila = Record<string, unknown>;
 
+/*
+ * LA REGIÓN SALE DEL CATÁLOGO, NO DEL TEXTO LIBRE — 19-09-2026.
+ *
+ * `region` es una columna de texto heredada, y desde la migración 0057 el sitio
+ * donde una organización está de verdad es `comuna_cut`. La red ya resolvía así
+ * —`COALESCE(r.nombre_corto, o.region)`— y este directorio no, con una
+ * consecuencia que se ve de un vistazo: las cinco organizaciones del corpus salían
+ * ubicadas en el mapa y VACÍAS en el directorio. Dos pantallas del mismo producto
+ * en desacuerdo sobre dónde está una institución.
+ *
+ * El `COALESCE` deja el texto como respaldo para las que aún no declaran comuna,
+ * que son todas las que existían antes. No se borra: se relega.
+ *
+ * Y se añade la COMUNA, que es la precisión que el texto nunca tuvo: una ficha que
+ * dice «Ñuble» y no «Chillán Viejo» ha perdido lo que el catálogo aporta.
+ */
 const comoFicha = (f: Fila) => ({
   id: f.id,
   legalName: f.legal_name,
   kind: f.kind,
   abbreviation: f.abbreviation ?? null,
   region: f.region ?? null,
+  comuna: f.comuna ?? null,
+  comunaCut: f.comuna_cut ?? null,
   email: f.email ?? null,
   website: f.website ?? null,
   description: f.description ?? null,
@@ -76,6 +103,8 @@ export class OrganizationsController {
     @Query("q") q?: string,
     @Query("limit") limit?: string,
     @Query("offset") offset?: string,
+    @Query("region") region?: string,
+    @Query("comuna") comuna?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -85,6 +114,30 @@ export class OrganizationsController {
     const filtro = (q ?? "").trim();
     const limite = acotarLimite(limit);
     const desplazamiento = acotarDesplazamiento(offset);
+
+    /*
+     * FILTRO TERRITORIAL — lo que el catálogo de la 0057 hace posible y hasta hoy
+     * no se podía preguntar: «qué organizaciones hay en Chillán Viejo».
+     *
+     * Un código mal formado o que no existe da 400 y NO una lista vacía. Los dos
+     * son fallos de quien llama, pero contestar «cero organizaciones» a una región
+     * inventada afirma algo sobre el país que no es verdad: no es que no haya
+     * ninguna, es que esa región no existe. Mismo criterio y mismo mensaje que el
+     * alta de una organización, que ya apunta a /territorio/*.
+     */
+    const codigoRegion = (region ?? "").trim() || null;
+    const cutComuna = (comuna ?? "").trim() || null;
+    const malFormado = (mensaje: string) => {
+      throw new BadRequestException({
+        error: { code: "VT_VALIDATION_FAILED", message: mensaje, correlationId: cid(req) },
+      });
+    };
+    if (codigoRegion !== null && !/^[0-9]{2}$/.test(codigoRegion)) {
+      malFormado("La región se identifica con su código de dos dígitos. Consulta /territorio/regiones.");
+    }
+    if (cutComuna !== null && !/^[0-9]{5}$/.test(cutComuna)) {
+      malFormado("La comuna se identifica con su código territorial de 5 dígitos (CUT). Consulta /territorio/comunas.");
+    }
 
     const { filas, total } = await enTransaccion((tx) =>
       withTenantContext(tx, ctx, async (t) => {
@@ -96,38 +149,82 @@ export class OrganizationsController {
         // prefijo en la última palabra. Un texto demasiado corto o sólo de
         // símbolos NO acota a «todo» —ese era el viejo agujero del `%`—: acota a
         // nada, con `WHERE false`.
+        /*
+         * La EXISTENCIA se comprueba contra el catálogo antes de filtrar. Sin
+         * esto, `region=99` devolvería cero y quien lo lea concluirá que no hay
+         * organizaciones allí, cuando lo que pasa es que la 99 no es una región.
+         */
+        if (codigoRegion) {
+          const hay = (await t.query(`SELECT 1 FROM region WHERE codigo = $1`, [
+            codigoRegion,
+          ])) as Fila[];
+          if (hay.length === 0) {
+            malFormado(`No existe ninguna región con el código ${codigoRegion}. Consulta /territorio/regiones.`);
+          }
+        }
+        if (cutComuna) {
+          const hay = (await t.query(`SELECT 1 FROM comuna WHERE cut = $1`, [cutComuna])) as Fila[];
+          if (hay.length === 0) {
+            malFormado(`No existe ninguna comuna con el código ${cutComuna}. Consulta /territorio/comunas.`);
+          }
+        }
+
         const consulta = filtro ? aConsulta(filtro) : null;
-        const donde = filtro
-          ? consulta
-            ? "WHERE busqueda @@ to_tsquery('spanish', $3)"
-            : "WHERE false"
-          : "";
-        const parametros = consulta
-          ? [limite, desplazamiento, consulta]
-          : [limite, desplazamiento];
-        // SOLO id y nombre, y no es un descuido: el directorio sirve para
-        // elegir una contraparte, no para inspeccionar el ecosistema. Cada
-        // campo extra sería una decisión que nadie tomó, y hay una prueba que
-        // lo fija. La ficha completa vive en GET /organizations/:id.
+
+        /*
+         * EL WHERE SE ACUMULA, no se escribe a mano por caso.
+         *
+         * Con un solo filtro bastaba concatenar; con tres, escribir las
+         * combinaciones a mano son ocho ramas y el conteo tiene que repetirlas
+         * TODAS. Ese es el defecto clásico de este sitio: un total calculado con
+         * un filtro distinto al del listado no es un error visible —sale un número
+         * y nadie sospecha—, y aquí la cifra es lo que dice si lo devuelto son
+         * todas. Acumulando, listado y conteo consumen las mismas condiciones.
+         */
+        const condiciones: string[] = [];
+        const valores: unknown[] = [];
+        const puesto = (v: unknown) => {
+          valores.push(v);
+          return `$${valores.length}`;
+        };
+
+        if (filtro) {
+          // Un texto demasiado corto o sólo de símbolos acota a NADA, no a todo:
+          // ése era el viejo agujero del `%`.
+          if (consulta) condiciones.push(`busqueda @@ to_tsquery('spanish', ${puesto(consulta)})`);
+          else condiciones.push("false");
+        }
+        if (codigoRegion) condiciones.push(`left(comuna_cut, 2) = ${puesto(codigoRegion)}`);
+        if (cutComuna) condiciones.push(`comuna_cut = ${puesto(cutComuna)}`);
+
+        /*
+         * Región y comuna se aplican las DOS, unidas por AND, aunque una implique
+         * la otra. Si llegan en desacuerdo --comuna de Ñuble con región de
+         * Valparaíso-- el resultado es cero, que es la verdad, en vez de que una
+         * gane en silencio sobre la otra.
+         */
+        const donde = condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : "";
+
+        // SOLO id y nombre, y no es un descuido: el directorio sirve para elegir
+        // una contraparte, no para inspeccionar el ecosistema. Cada campo extra
+        // sería una decisión que nadie tomó, y hay una prueba que lo fija. La
+        // ficha completa vive en GET /organizations/:id.
         const filas = (await t.query(
           `SELECT id, legal_name
              FROM organization
             ${donde}
             ORDER BY legal_name
-            LIMIT $1 OFFSET $2`,
-          parametros,
+            LIMIT ${puesto(limite)} OFFSET ${puesto(desplazamiento)}`,
+          valores,
         )) as Fila[];
-        // El total se cuenta con el MISMO filtro y sin tope: es la cifra que
-        // permite saber si lo devuelto son todas. Contar otra cosa sería peor
-        // que no contar, porque parecería una respuesta.
-        const dondeCuenta = filtro
-          ? consulta
-            ? "WHERE busqueda @@ to_tsquery('spanish', $1)"
-            : "WHERE false"
-          : "";
+
+        // El total se cuenta con las MISMAS condiciones y sin tope: es la cifra
+        // que permite saber si lo devuelto son todas. Contar otra cosa sería peor
+        // que no contar, porque parecería una respuesta. Por eso reusa `donde` y
+        // los mismos valores, recortados a los del filtro.
         const cuenta = (await t.query(
-          `SELECT COUNT(*)::int AS n FROM organization ${dondeCuenta}`,
-          consulta ? [consulta] : [],
+          `SELECT COUNT(*)::int AS n FROM organization ${donde}`,
+          valores.slice(0, valores.length - 2),
         )) as Fila[];
         return { filas, total: Number(cuenta[0]?.n ?? 0) };
       }),
@@ -154,10 +251,14 @@ export class OrganizationsController {
     const filas = await enTransaccion((tx) =>
       withTenantContext(tx, ctx, async (t) =>
         (await t.query(
-          `SELECT id, legal_name, kind, abbreviation, region, email, website,
-                  description, created_at, updated_at
-             FROM organization
-            WHERE id = $1::uuid`,
+          `SELECT o.id, o.legal_name, o.kind, o.abbreviation,
+                  COALESCE(r.nombre_corto, o.region) AS region,
+                  c.nombre AS comuna, o.comuna_cut,
+                  o.email, o.website, o.description, o.created_at, o.updated_at
+             FROM organization o
+             LEFT JOIN comuna c ON c.cut = o.comuna_cut
+             LEFT JOIN region r ON r.codigo = c.region_codigo
+            WHERE o.id = $1::uuid`,
           [id],
         )) as Fila[],
       ),

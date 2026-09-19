@@ -26,7 +26,15 @@ export interface OrganizationOption {
 export interface OrganizationFicha extends OrganizationOption {
   kind: string;
   abbreviation: string | null;
+  /**
+   * La región, resuelta por el CATÁLOGO del Estado cuando la organización
+   * declara comuna, y por el texto libre heredado cuando no. Lo decide el
+   * servidor con un COALESCE: aquí no se elige, se pinta.
+   */
   region: string | null;
+  /** La comuna oficial y su código. `null` mientras nadie la declare. */
+  comuna: string | null;
+  comunaCut: string | null;
   email: string | null;
   website: string | null;
   description: string | null;

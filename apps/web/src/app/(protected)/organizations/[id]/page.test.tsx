@@ -52,6 +52,8 @@ const comoFicha = (id: string, legalName: string) => ({
   abbreviation: null,
   region: null,
   email: null,
+  comuna: null,
+  comunaCut: null,
   website: null,
   description: null,
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -67,6 +69,30 @@ beforeEach(() => {
 });
 
 describe('Ficha de organización — RF-005 de M13', () => {
+  it('enseña la comuna y la región cuando la organización las declara', async () => {
+    /*
+     * El API resuelve la región por el catálogo del Estado desde el 19-09-2026, y
+     * hasta entonces esta pantalla no enseñaba territorio NINGUNO: decía «nombre
+     * legal y nada más». Con el catálogo puesto, saber dónde está una institución
+     * es la mitad de para qué existe el directorio.
+     */
+    ficha.mockResolvedValue({
+      ...comoFicha('org-42', 'Universidad Adventista de Chile'),
+      comuna: 'Chillán',
+      comunaCut: '16101',
+      region: 'Ñuble',
+    });
+    render(<OrganizationDetailPage />);
+    expect(await screen.findByText(/Chillán, Ñuble/)).toBeDefined();
+  });
+
+  it('y si no declara comuna lo DICE, en vez de callar', async () => {
+    // Una organización sin comuna es una que no sale en el mapa. Callarlo deja a
+    // quien lee la ficha sin saber que puede ir a arreglarlo.
+    render(<OrganizationDetailPage />);
+    expect(await screen.findByText(/no aparece en el mapa/)).toBeDefined();
+  });
+
   it('monta la pre-evaluación con ESTA organización como sujeto', async () => {
     render(<OrganizationDetailPage />);
     const seccion = await screen.findByTestId('m13-sujeto');

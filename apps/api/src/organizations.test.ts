@@ -166,6 +166,84 @@ describe("GET /organizations", () => {
     }
   });
 
+  // ─────────────────────────────── El filtro territorial (catálogo 0057)
+
+  it("la ficha resuelve la región por el CATÁLOGO, no por el texto libre", async () => {
+    /*
+     * El corpus tiene comunas y NO tiene `region` en texto. Antes del 19-09-2026
+     * esta ficha leía la columna de texto, así que las cinco organizaciones salían
+     * ubicadas en el mapa y VACÍAS aquí: dos pantallas del mismo producto en
+     * desacuerdo sobre dónde está una institución.
+     */
+    const ficha = (await (await pedir(`/organizations/${ORG_UNACH}`, SID)).json()) as {
+      region: string | null;
+      comuna: string | null;
+      comunaCut: string | null;
+    };
+    expect(ficha.comunaCut).toBe("16101");
+    expect(ficha.comuna).toBe("Chillán");
+    // Y la región sale del catálogo aunque `organization.region` esté vacía.
+    expect(ficha.region).toBe("Ñuble");
+  });
+
+  it("filtra por región, y el TOTAL se cuenta con el mismo filtro", async () => {
+    const res = await pedir("/organizations?region=16", SID);
+    expect(res.status).toBe(200);
+    const filas = (await res.json()) as { id: string; legalName: string }[];
+    // UnACh y Secretaría Técnica Ñuble, las dos en Chillán.
+    expect(filas.length).toBe(2);
+    expect(filas.map((f) => f.legalName).join(" ")).toMatch(/Adventista/);
+    /*
+     * El total con el MISMO filtro. Es el defecto clásico de este sitio: un total
+     * calculado sobre otra condición no es un error visible --sale un número y
+     * nadie sospecha-- y aquí esa cifra es lo que dice si lo devuelto son todas.
+     */
+    expect(res.headers.get("X-Total-Count")).toBe("2");
+  });
+
+  it("filtra por comuna, que es la precisión que la región no da", async () => {
+    const res = await pedir("/organizations?comuna=16101", SID);
+    const filas = (await res.json()) as unknown[];
+    expect(filas.length).toBe(2);
+    const otra = await pedir("/organizations?comuna=08101", SID);
+    expect(((await otra.json()) as unknown[]).length).toBe(1);
+  });
+
+  it("el texto y el territorio se combinan, no se pisan", async () => {
+    // «universidad» hay dos, pero sólo una en Ñuble.
+    const soloTexto = await pedir("/organizations?q=universidad", SID);
+    expect(((await soloTexto.json()) as unknown[]).length).toBe(2);
+    const conRegion = await pedir("/organizations?q=universidad&region=16", SID);
+    const filas = (await conRegion.json()) as { legalName: string }[];
+    expect(filas.length).toBe(1);
+    expect(filas[0]!.legalName).toMatch(/Adventista/);
+    expect(conRegion.headers.get("X-Total-Count")).toBe("1");
+  });
+
+  it("región y comuna en desacuerdo dan CERO, no gana una en silencio", async () => {
+    // Chillán (Ñuble) pedida dentro de Biobío: la respuesta verdadera es ninguna.
+    const res = await pedir("/organizations?region=08&comuna=16101", SID);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as unknown[]).length).toBe(0);
+    expect(res.headers.get("X-Total-Count")).toBe("0");
+  });
+
+  it("una región inventada es 400, NO una lista vacía", async () => {
+    /*
+     * Contestar «cero organizaciones» a la región 99 afirma algo sobre el país que
+     * no es verdad: no es que no haya ninguna, es que esa región no existe.
+     */
+    const res = await pedir("/organizations?region=99", SID);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/territorio\/regiones/);
+  });
+
+  it("y una comuna mal formada también, con el mensaje que dice dónde mirar", async () => {
+    const res = await pedir("/organizations?comuna=16-101", SID);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toMatch(/5 dígitos/);
+  });
+
   it("un id que no existe es 404, no una ficha vacia", async () => {
     const res = await pedir("/organizations/00000000-0000-4000-8000-999999999999", SID);
     expect(res.status).toBe(404);
