@@ -18,6 +18,14 @@
 | `organization.legal_name` | No (persona jurídica) | CL-1 | Bajo 21.719 los datos de personas jurídicas quedan en general fuera; el nombre puede identificar a personas en empresas unipersonales — tratar con criterio |
 | Resto (ids, timestamps, status) | No | CL-1 | |
 
+> **Esta tabla está INCOMPLETA, y desde el 19-09-2026 hay dónde verlo.** Clasifica
+> nueve filas; el esquema real tiene 55 columnas con llave foránea a una persona y 22
+> columnas cuyo nombre es de dato personal. El inventario que sí está completo —y
+> atado al esquema vivo por un control de la puerta— vive en
+> `apps/api/src/modules/privacidad/inventario-personal.ts`. Esta tabla se queda porque
+> es la que trae la clase B4 (CL-0..CL-3) y la referencia al corpus; para saber DÓNDE
+> está el dato, el inventario manda.
+
 ## 2. Reglas operativas derivadas (vinculantes para la construcción)
 
 1. **Logs y telemetría:** nunca `full_name`, `email`, `subject`, ni texto de `need`/`challenge` (B4 §95; VT-NFR-OBS-004 P0/P1). Correlación por IDs (B4 §96).
@@ -38,7 +46,7 @@ Estado: `✔ cubierto por diseño` (existe requisito/arquitectura) · `◐ parci
 | Obligación (preliminar) | Estado | Ancla en el corpus | Brecha / acción |
 |---|---|---|---|
 | Bases de licitud por tratamiento documentadas | ◐ | B4 §86 Data Purpose Registry ("dato → finalidad → base contractual/legal") — definido, no poblado | Poblar el registry por tratamiento antes de producción (P-04) |
-| Derechos ARCOP (acceso, rectificación, cancelación, oposición, **portabilidad**) | ◐ | B4 §93 data-subject workflows; VT-PRIV-PORT-001 | Workflows no diseñados como specs; plazos de respuesta sin definir |
+| Derechos ARCOP (acceso, rectificación, cancelación, oposición, **portabilidad**) | ◐ | **ACCESO implementado el 19-09-2026**: `GET /mis-datos-personales` + `privacy_request` (migración 0058) + `apps/api/src/modules/privacidad/`. Los otros cuatro derechos, sin código | Sigue ◐ y no pasa a ✔ por tres motivos medidos, no por prudencia genérica: **(a)** el plazo legal de respuesta sigue sin definir y la columna `responder_antes_de` se escribe NULA a propósito (A4-OI-011/P-04); **(b)** hay **nueve columnas** con datos personales que ninguna consulta por identidad alcanza —quien no tiene cuenta no puede ser atendido automáticamente— y no existe procedimiento manual; **(c)** rectificación, cancelación, oposición y bloqueo no tienen ni ruta ni pantalla. Lo que sí hay ya: el inventario atado al esquema vivo, con control en la puerta |
 | Deber de información/transparencia a titulares | ◐ | WF-01 muestra aviso de privacidad (prototipo) | Texto legal real inexistente `[VACÍO | Legal]` |
 | Notificación de vulneraciones a la Agencia (y titulares cuando proceda) | ◐ | B4 §84 severidades; VT-SEC-IR-001 registro de incidentes | El runbook de incidente **no incluye** paso de notificación regulatoria — agregar a A4-OI-021 |
 | Transferencias internacionales (Auth0/**Google**/OpenAI/Vertex procesan fuera de Chile) | ◐ | B4 §98 residency ("no asumir que todo procesa en Chile"); A4-OI-013; ADR-069 (Google como conexión social del tenant) | Mapa de flujos CL-2/CL-3 (B4 §99) pendiente pre-Gate H; cláusulas de proveedores sin revisar. Google se suma como subencargado al habilitar el acceso con cuenta de Google: el dato que cruza es correo, nombre y `sub`, y no se almacena token alguno |
@@ -47,7 +55,36 @@ Estado: `✔ cubierto por diseño` (existe requisito/arquitectura) · `◐ parci
 | Delegado/modelo de prevención de infracciones | ✗ | Sin mención en el corpus | Decisión organizacional de Digital Ventures (P-04) |
 | Datos de NNA u otras categorías especiales | ✗ | Sin mención; M07 (oportunidades/estudiantes) podría tocar menores | Evaluar en spec de M07 (VS-03+) |
 
-**Lectura ejecutiva:** el diseño B4 apunta en la dirección correcta (minimización, purpose registry, residency map), pero **ninguna obligación está operacionalizada** y la vigencia es 19 días después del día 85 del plan. La acción mínima sigue siendo la de la auditoría: encargar el mapeo validado como entregable de A4-OI-012 con fecha (P-04).
+**Lectura ejecutiva, revisada el 19-09-2026.** Hasta esa fecha esta línea decía
+«**ninguna obligación está operacionalizada**», y ya no es exacto: el **derecho de
+acceso** tiene código, pruebas por los dos lados y un control en la puerta. Lo que
+sigue siendo exacto es todo lo demás, y conviene no confundir una cosa con la otra:
+
+- **Lo que cambió.** Una persona con sesión puede llevarse lo que la plataforma sabe
+  de ella, en JSON, desde `/cuenta`; queda registro en `privacy_request`; y
+  `scripts/check-inventario-personal.mjs` confronta el inventario de datos personales
+  contra el esquema **vivo**, así que una migración que añada una columna con datos de
+  una persona y no la clasifique pone la puerta ROJA. Probado por los dos lados el
+  19-09-2026 sobre la base real.
+
+- **Lo que NO cambió, y es la mayor parte.** Cuatro de los cinco derechos siguen sin
+  código. El plazo de respuesta no existe. El texto del aviso no existe. La matriz de
+  retención sigue vacía. No hay delegado. El runbook de incidentes sigue sin el paso de
+  notificación a la Agencia.
+
+- **Y un hallazgo que esta sección no tenía.** El §1 de este documento clasifica nueve
+  filas; el esquema real tiene **55 columnas con llave foránea a una persona** y **22
+  columnas cuyo nombre es de dato personal**, y §1 no menciona ninguna de las **nueve**
+  que hoy quedan fuera de alcance automático —entre ellas el nombre en texto libre de
+  quien asiste a una reunión sin cuenta (`meeting_participant.external_label`, que un
+  CHECK garantiza que existe) y el de quien se matricula en un curso
+  (`training_enrollment.person_label`)—. Eso no se encontró leyendo el documento: se
+  encontró consultando la base.
+
+**Nada de esto es un veredicto de cumplimiento.** El mini-gate de abajo sigue
+vigente palabra por palabra: un mapeo legal hecho por el agente puede dar falsa
+seguridad. La acción mínima sigue siendo encargar el mapeo validado como entregable
+de A4-OI-012 con fecha (P-04).
 
 ## Anclado en evidencia
 B4 §§30, 84-99, 101, 105-106; VT-PRIV-*, VT-NFR-OBS-004, VT-SEC-IR-001, VT-M10-RF-007/008 (ANX-01); columnas reales de D1; L-06 (GOBERNANZA_A8).
