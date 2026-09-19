@@ -46,7 +46,9 @@ import {
 import { useSession } from '@/contexts/SessionContext';
 import {
   getPosturaDeSeguridad,
+  listarIncidentes,
   type PosturaDeSeguridad,
+  type Incidente,
 } from '@/services/security';
 import styles from './page.module.css';
 
@@ -177,6 +179,12 @@ function Bloque({
 export default function SeguridadPage() {
   const { session, loading } = useSession();
   const [postura, setPostura] = useState<PosturaDeSeguridad | null>(null);
+  /*
+   * `null` es «no se pudo preguntar» y `[]` es «no hay ninguno». Son cosas
+   * distintas y la pantalla dice cuál: un registro de incidentes que enseña una
+   * lista vacía cuando la consulta falló afirma que no ha pasado nada.
+   */
+  const [incidentes, setIncidentes] = useState<Incidente[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [consultando, setConsultando] = useState(true);
 
@@ -187,6 +195,9 @@ export default function SeguridadPage() {
     }
     let vigente = true;
     setConsultando(true);
+    void listarIncidentes()
+      .then(setIncidentes)
+      .catch(() => setIncidentes(null));
     getPosturaDeSeguridad()
       .then((datos) => {
         if (!vigente) return;
@@ -465,6 +476,79 @@ export default function SeguridadPage() {
                 </span>
               </li>
             </ul>
+          </Bloque>
+
+          {/*
+            EL REGISTRO DE INCIDENTES — VT-SEC-IR-001, y la obligación de
+            notificación de la Ley 21.719.
+
+            Las tres rutas de `/admin/incidents` existían desde la migración 0043 y
+            NINGUNA pantalla las alcanzaba: medido el 19-09-2026, cero archivos del
+            front mencionaban `incidents`. Un registro que sólo se opera con `curl`
+            no es un registro: es una tabla.
+
+            Va aquí y no en pantalla propia porque es la página de seguridad de la
+            plataforma, que es donde alguien mira cuando algo pasó.
+          */}
+          <Bloque
+            id="seg-incidentes"
+            tono={
+              incidentes === null
+                ? 'neutro'
+                : incidentes.some(
+                      (i) => i.status !== 'cerrado' && i.notificationDecision === 'pendiente',
+                    )
+                  ? 'aviso'
+                  : 'neutro'
+            }
+            icono={ShieldAlert}
+            titulo="Incidentes de seguridad"
+          >
+            {incidentes === null ? (
+              <p className={styles.nota}>
+                No se pudo consultar el registro de incidentes. Que no se vea no
+                significa que no haya: vuelve a cargar antes de darlo por vacío.
+              </p>
+            ) : incidentes.length === 0 ? (
+              <p className={styles.nota}>
+                Ninguno registrado. Se registran desde el API; esta pantalla los lee.
+              </p>
+            ) : (
+              <ul className={styles.destinos}>
+                {incidentes.slice(0, 10).map((i) => (
+                  <li key={i.id}>
+                    <span className={styles.destinoTitulo}>{i.title}</span>
+                    <span className={styles.que}>
+                      {`${i.severity} · ${i.status}`}
+                      {/*
+                        LO QUE ESTA PANTALLA EXISTE PARA DECIR.
+
+                        Un incidente abierto sin decidir si hay que notificarlo es
+                        exactamente el hueco que `data/privacidad.md` §4 señalaba.
+                        Decirlo aquí es la diferencia entre tener el dato y que
+                        alguien lo mire.
+                      */}
+                      {i.notificationDecision === 'pendiente'
+                        ? ' · sin decidir si hay que notificar a la Agencia'
+                        : i.notificationDecision === 'notificada'
+                          ? ' · notificada a la Agencia'
+                          : ' · se decidió que no corresponde notificar'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {/*
+              El plazo legal NO se pinta calculado. Está sin decidir (P-04) y
+              enseñar una fecha inventada sería afirmar cuándo vence algo que nadie
+              ha fijado.
+            */}
+            <p className={styles.nota}>
+              El plazo para notificar a la Agencia no está fijado en este producto:
+              es una cifra de la norma y su validación es legal. Lo que sí impide el
+              sistema es cerrar un incidente sin haber decidido.
+            </p>
           </Bloque>
         </div>
       ) : null}

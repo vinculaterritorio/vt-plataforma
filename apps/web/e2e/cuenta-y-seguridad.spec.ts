@@ -25,7 +25,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { analizar, comoTexto } from "./axe";
-import { valor, lit } from "./oraculo";
+import { consultar, valor, lit } from "./oraculo";
 
 /** La navegación lateral. La tira del móvil se llama distinto a propósito. */
 const menu = (page: Page) => page.getByRole("navigation", { name: "Principal" });
@@ -296,6 +296,49 @@ test.describe("la postura de seguridad de la plataforma", () => {
      * error.
      */
     await expect(page.locator("#contenido [role='alert']")).toHaveCount(0);
+  });
+
+  test("el registro de incidentes se LEE en la pantalla, y dice lo que falta decidir", async ({
+    page,
+    context,
+  }) => {
+    /*
+     * Las tres rutas de `/admin/incidents` existían desde la migración 0043 y
+     * NINGUNA pantalla las alcanzaba: medido el 19-09-2026, cero archivos del front
+     * mencionaban `incidents`. Un registro que sólo se opera con `curl` no es un
+     * registro: es una tabla.
+     *
+     * Y lo que la sección existe para decir --que hay un incidente abierto SIN
+     * decidir si hay que notificarlo a la Agencia-- es exactamente el hueco que
+     * `data/privacidad.md` §4 señalaba en el mapeo de la Ley 21.719.
+     */
+    const titulo = `VTQA-INC ${Date.now().toString(36)} acceso indebido de prueba`;
+    consultar(
+      `insert into security_incident
+         (detected_at, severity, title, scope, impact, actions, reported_by)
+       values (now(), 'alta', ${lit(titulo)}, 'alcance de la prueba de navegador',
+               'impacto de la prueba de navegador', 'acciones de la prueba de navegador',
+               '00000000-0000-4000-8000-000000000033')`,
+    );
+
+    try {
+      await entrarComo(context, "carla");
+      await page.goto("/admin/seguridad", { waitUntil: "networkidle" });
+
+      const bloque = page.locator("section[aria-labelledby='seg-incidentes']");
+      await expect(bloque, "la sección de incidentes no llegó a la pantalla").toBeVisible();
+      await expect(bloque).toContainText(titulo);
+      // Lo que hay que mirar, dicho con palabras y no con un código.
+      await expect(bloque).toContainText(/sin decidir si hay que notificar/);
+
+      /*
+       * Y el plazo NO se pinta: está sin decidir (P-04), y enseñar una fecha
+       * calculada afirmaría cuándo vence algo que nadie ha fijado.
+       */
+      await expect(bloque).toContainText(/no está fijado en este producto/);
+    } finally {
+      consultar(`delete from security_incident where title = ${lit(titulo)}`);
+    }
   });
 
   test("nadie ve el segundo factor dado por activo", async ({ page, context }) => {

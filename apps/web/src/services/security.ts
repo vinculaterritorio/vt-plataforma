@@ -47,6 +47,32 @@ export interface PosturaDeSeguridad {
   accesoDeDesarrollo: { habilitado: boolean; variable: string };
 }
 
+/** Un incidente de seguridad, tal y como lo devuelve el API (VT-SEC-IR-001). */
+export interface Incidente {
+  id: string;
+  detectedAt: string;
+  severity: 'baja' | 'media' | 'alta' | 'critica';
+  title: string;
+  status: 'abierto' | 'contenido' | 'cerrado';
+  closedAt: string | null;
+  /**
+   * Qué se decidió sobre notificar a la Agencia (Ley 21.719, migración 0059).
+   *
+   * `pendiente` es INFORMACIÓN, no un hueco: significa que nadie lo ha mirado
+   * todavía, y un incidente no se puede cerrar así.
+   */
+  notificationDecision: 'pendiente' | 'no_corresponde' | 'notificada';
+  notifiedAgencyAt: string | null;
+  /** Plazo legal. Llega vacío a propósito: la cifra está sin decidir (P-04). */
+  notifyBefore: string | null;
+  decisionReason: string | null;
+}
+
+/** Los incidentes registrados, del más reciente al más antiguo. */
+export function listarIncidentes(): Promise<Incidente[]> {
+  return apiClient.get<Incidente[]>('/admin/incidents');
+}
+
 export function getPosturaDeSeguridad(): Promise<PosturaDeSeguridad> {
   return apiClient.get<PosturaDeSeguridad>('/admin/security');
 }
