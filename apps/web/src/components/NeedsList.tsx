@@ -11,6 +11,8 @@ import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need } from '@/services/needs';
 import { needStatusLabel, visibilityLabel } from '@/services/labels';
 import { Button } from '@vt/ui';
+import { Download } from 'lucide-react';
+import { EnlaceAccion } from './EnlaceAccion';
 import { Badge } from './Badge';
 import { ListaCortada } from './ListaCortada';
 import styles from './NeedsList.module.css';
@@ -18,6 +20,11 @@ import styles from './NeedsList.module.css';
 interface NeedsListProps {
   status?: 'draft' | 'structured' | 'converted' | 'archived';
   canRegister?: boolean;
+  /**
+   * ¿Se le ofrece descargar el catálogo entero? Lo decide quien monta la lista,
+   * con `canExportCatalogue`, que es el espejo de `EXPORT_ROLES` del guard.
+   */
+  canExport?: boolean;
   /**
    * Cómo se llama esta lista en la pantalla donde va.
    *
@@ -56,6 +63,7 @@ const ESTADOS_FILTRABLES = ['draft', 'structured', 'converted'] as const;
 export function NeedsList({
   status,
   canRegister = false,
+  canExport = false,
   titulo,
   conFiltroDeEstado = false,
 }: NeedsListProps) {
@@ -160,6 +168,28 @@ export function NeedsList({
               ? `${total} ${total === 1 ? 'necesidad' : 'necesidades'}`
               : `${needs.length} ${needs.length === 1 ? 'necesidad visible' : 'necesidades visibles'}`}
           </span>
+          {/*
+            LA DESCARGA SE LLEVA EL FILTRO QUE SE ESTÁ MIRANDO.
+
+            El API acepta `?status=` en la exportación desde el principio, y sin
+            pasárselo el archivo traería TODO mientras la pantalla enseña una
+            parte: quien filtró por «Borrador» y descarga esperando eso se lleva
+            el catálogo entero sin enterarse. Exportar lo que se ve es lo que
+            cualquiera supone, y suponer mal aquí saca datos de más.
+
+            Es `EnlaceAccion` con `descarga` --un <a>, no un <Link>-- porque
+            /api/v1/... no es una ruta de esta aplicación: el router de Next se
+            comería el clic y enseñaría su 404.
+          */}
+          {canExport ? (
+            <EnlaceAccion
+              href={`/api/v1/exports/needs.csv${estado ? `?status=${estado}` : ''}`}
+              descarga
+            >
+              <Download aria-hidden="true" focusable="false" />
+              Descargar CSV
+            </EnlaceAccion>
+          ) : null}
         </div>
     </>
   ) : null;

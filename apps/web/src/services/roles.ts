@@ -150,6 +150,30 @@ export const ROLES_QUE_ADMINISTRAN_MEMBRESIAS = [
  * membresías sin una membresía real. Es exactamente lo que el API ya imponía, o
  * sea que no empeora nada; lo que cambia es que la interfaz deja de prometerlo.
  */
+/**
+ * Los que pueden LLEVARSE el catálogo entero. Mismo conjunto que `EXPORT_ROLES`
+ * en el guard del API: si se separan, la interfaz vuelve a prometer lo que el
+ * servidor niega.
+ */
+export const ROLES_QUE_EXPORTAN = ['gestor_institucional', 'gestor_regional'] as const;
+
+/**
+ * ¿Puede descargarse el catálogo completo? VT-INT-EXP-001 (P0) exige «distinguir
+ * permiso de visualización de permiso de exportación masiva», y esa distinción
+ * existía SÓLO en el servidor: la exportación no tenía botón en ninguna pantalla
+ * --medido el 19-09-2026: cero archivos del front mencionaban `exports`-- así que
+ * un requisito P0 con su política, su bitácora y su tope de filas era alcanzable
+ * únicamente con `curl`.
+ *
+ * A quien NO puede no se le enseña el enlace, y no es por esconder: ver una ficha
+ * deja a la persona dentro del sistema, bajar el catálogo saca una copia que ya
+ * vive fuera. No hay salida que explicarle a quien no tiene ese permiso, así que
+ * un botón apagado sería ruido con forma de promesa.
+ */
+export function canExportCatalogue(role: string | undefined): boolean {
+  return (ROLES_QUE_EXPORTAN as readonly string[]).includes(role ?? '');
+}
+
 export function canManageMemberships(role: string | undefined): boolean {
   return (ROLES_QUE_ADMINISTRAN_MEMBRESIAS as readonly string[]).includes(role ?? '');
 }

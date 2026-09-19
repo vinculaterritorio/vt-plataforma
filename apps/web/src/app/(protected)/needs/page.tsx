@@ -8,7 +8,7 @@
 import { NeedsList } from '@/components/NeedsList';
 import { PageHeader } from '@/components/PageHeader';
 import { useSession } from '@/contexts/SessionContext';
-import { canRegisterNeed } from '@/services/roles';
+import { canRegisterNeed, canExportCatalogue } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
 
@@ -59,7 +59,11 @@ export default function NeedsPage() {
         bajada={`Todas las de ${org.organizationName}, en cualquier estado. Ninguna se ve fuera de la organización.`}
       />
 
-      <NeedsList canRegister={canRegisterNeed(org.role)} conFiltroDeEstado />
+      <NeedsList
+        canRegister={canRegisterNeed(org.role)}
+        canExport={canExportCatalogue(org.role)}
+        conFiltroDeEstado
+      />
     </div>
   );
 }

@@ -61,6 +61,79 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await expect(page.locator('a[href="/needs/new"]')).toHaveCount(0);
   });
 
+  test("quien gestiona puede LLEVARSE el catálogo, y el archivo es un CSV de verdad", async ({
+    context,
+    page,
+  }) => {
+    /*
+     * VT-INT-EXP-001 (P0) exige «distinguir permiso de visualización de permiso de
+     * exportación masiva», y esa distinción existía SÓLO en el servidor: medido el
+     * 19-09-2026, CERO archivos del front mencionaban `exports`. O sea que un
+     * requisito P0 con su política propia, su bitácora en la misma transacción, su
+     * tope de filas y su defensa contra fórmulas en CSV era alcanzable únicamente
+     * con `curl`.
+     *
+     * Va en navegador porque el endpoint respondía perfectamente desde siempre: lo
+     * que faltaba era el único camino por el que una persona llega a él.
+     */
+    await entrarComo(context, "maria");
+    await page.goto("/needs", { waitUntil: "networkidle" });
+
+    const enlace = page.getByRole("link", { name: /Descargar CSV/ });
+    await expect(enlace).toBeVisible();
+
+    const [descarga] = await Promise.all([
+      page.waitForEvent("download"),
+      enlace.click(),
+    ]);
+    expect(descarga.suggestedFilename()).toMatch(/\.csv$/);
+
+    const flujo = await descarga.createReadStream();
+    const trozos: Buffer[] = [];
+    for await (const t of flujo) trozos.push(Buffer.from(t));
+    const texto = Buffer.concat(trozos).toString("utf8");
+
+    // La cabecera que el controlador declara columna a columna, y al menos una fila.
+    expect(texto).toContain("titulo");
+    expect(texto).toContain("estado");
+    expect(texto.trim().split(/\r?\n/).length).toBeGreaterThan(1);
+  });
+
+  test("y el archivo se lleva el filtro que se está mirando, no el catálogo entero", async ({
+    context,
+    page,
+  }) => {
+    /*
+     * Sin pasar `?status=`, quien filtró por «Borrador» y descarga esperando eso se
+     * lleva TODO sin enterarse. Exportar lo que se ve es lo que cualquiera supone, y
+     * suponer mal aquí saca datos de más.
+     */
+    await entrarComo(context, "maria");
+    await page.goto("/needs", { waitUntil: "networkidle" });
+
+    await page.getByRole("button", { name: "Borrador", exact: true }).click();
+    await expect(
+      page.getByRole("link", { name: /Descargar CSV/ }),
+    ).toHaveAttribute("href", /status=draft/);
+  });
+
+  test("el otro lado: quien registra necesidades NO puede llevarse el catálogo", async ({
+    context,
+    page,
+  }) => {
+    /*
+     * Ver una ficha deja a la persona dentro del sistema; bajar el catálogo saca una
+     * copia que ya vive fuera, sin RLS, sin sesión que caduque y sin membresía que
+     * revocar. Por eso son dos permisos y no uno, y por eso a Rodrigo no se le
+     * ofrece: un botón que el API va a rechazar es una promesa rota.
+     */
+    await entrarComo(context, "rodrigo");
+    await page.goto("/needs", { waitUntil: "networkidle" });
+
+    await expect(page.locator("main")).toContainText("Necesidades");
+    await expect(page.getByRole("link", { name: /Descargar CSV/ })).toHaveCount(0);
+  });
+
   test("de la necesidad al desafío recién creado, sin salir a buscarlo", async ({
     context,
     page,
