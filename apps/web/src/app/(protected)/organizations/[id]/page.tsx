@@ -38,11 +38,29 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { obtenerOrganizacion, type OrganizationFicha } from '@/services/organizations';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
+import { FichaDeMiOrganizacion } from '@/components/FichaDeMiOrganizacion';
+import { useSession } from '@/contexts/SessionContext';
+import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
+
+/** Los del catálogo que mantienen la ficha, los mismos que el guard del API. */
+const ROLES_QUE_MANTIENEN = ['gestor_institucional', 'gestor_regional'];
 
 export default function OrganizationDetailPage() {
   const params = useParams() as { id: string };
   const [ficha, setFicha] = useState<OrganizationFicha | null>(null);
+  const [recarga, setRecarga] = useState(0);
+  const { session } = useSession();
+  const contexto = workingOrganization(session);
+  /*
+   * La MISMA compuerta que el guard del servidor: esta organización es la del
+   * contexto activo Y el rol la gestiona. Sin ella se pintaría el formulario a
+   * quien va a recibir un 403, y el fallo aparecería después de escribirlo todo.
+   */
+  const puedeMantener =
+    Boolean(contexto) &&
+    contexto?.organizationId === params.id &&
+    ROLES_QUE_MANTIENEN.includes(contexto?.role ?? '');
 
   useEffect(() => {
     // Se pide ESTA organización, no el listado entero. Antes se llamaba al
@@ -54,7 +72,7 @@ export default function OrganizationDetailPage() {
     void obtenerOrganizacion(params.id)
       .then(setFicha)
       .catch(() => setFicha(null));
-  }, [params.id]);
+  }, [params.id, recarga]);
 
   const nombre = ficha?.legalName ?? null;
 
@@ -94,6 +112,12 @@ export default function OrganizationDetailPage() {
         </p>
         <SubjectFundingPrescreens subjectType="organization" subjectId={params.id} />
       </section>
+
+      {puedeMantener && ficha && (
+        <section className={styles.section}>
+          <FichaDeMiOrganizacion ficha={ficha} alGuardar={() => setRecarga((n) => n + 1)} />
+        </section>
+      )}
     </div>
   );
 }

@@ -23,6 +23,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import OrganizationDetailPage from './page';
 import { obtenerOrganizacion } from '@/services/organizations';
+import { useSession } from '@/contexts/SessionContext';
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'org-42' }),
@@ -30,7 +31,34 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/services/organizations', () => ({
   obtenerOrganizacion: vi.fn(),
+  // El componente de mantenimiento la importa del mismo modulo, y `vi.mock`
+  // reemplaza el modulo ENTERO: sin esta linea el import queda undefined.
+  actualizarMiOrganizacion: vi.fn(),
 }));
+
+vi.mock('@/contexts/SessionContext', () => ({ useSession: vi.fn() }));
+vi.mock('@/services/territorio', () => ({ getComunas: vi.fn(async () => []) }));
+
+const sesion = vi.mocked(useSession);
+
+/** Sin contexto activo: la pantalla es la de siempre, sin formulario. */
+const SIN_CONTEXTO = {
+  session: { platformAdmin: false, memberships: [], contexts: [], activeContext: null },
+  refreshSession: vi.fn(),
+  loading: false,
+} as unknown as ReturnType<typeof useSession>;
+
+/** Esta organizacion es la del contexto y el rol la gestiona. */
+const MANTENEDORA = {
+  session: {
+    platformAdmin: false,
+    memberships: [],
+    contexts: [],
+    activeContext: { organizationId: 'org-42', role: 'gestor_institucional' },
+  },
+  refreshSession: vi.fn(),
+  loading: false,
+} as unknown as ReturnType<typeof useSession>;
 
 vi.mock('@/components/SubjectFundingPrescreens', () => ({
   SubjectFundingPrescreens: ({
@@ -66,6 +94,9 @@ beforeEach(() => {
   // partir de la 51 la ficha enseñaba un rótulo genérico como si fuera el
   // nombre. Eso ya no puede pasar, y estas pruebas lo fijan.
   ficha.mockReset().mockResolvedValue(comoFicha('org-42', 'Agrícola Las Vegas Ltda.'));
+  // Por defecto, quien mira NO es de esta organizacion: la pantalla es la del
+  // directorio. El mantenimiento se prueba aparte, con su propia sesion.
+  sesion.mockReturnValue(SIN_CONTEXTO);
 });
 
 describe('Ficha de organización — RF-005 de M13', () => {
@@ -130,5 +161,53 @@ describe('Ficha de organización — RF-005 de M13', () => {
       container.textContent ?? '',
       `la pantalla usa vocabulario de decisión: ${JSON.stringify(container.textContent)}`,
     ).not.toMatch(/aprob|adjudic|rechaz|denegar|veredicto/i);
+  });
+
+  /* ───────────── Mantener la ficha propia — VT-M01-RF-002 ───────────── */
+
+  it('quien NO es de esta organizacion no ve el formulario', async () => {
+    render(<OrganizationDetailPage />);
+    await waitFor(() => expect(ficha).toHaveBeenCalled());
+    expect(screen.queryByText('Mantener esta ficha')).toBeNull();
+  });
+
+  it('estando en OTRA organizacion tampoco, aunque el rol lo permita', async () => {
+    /*
+     * El caso que de verdad importa: el rol es el correcto, pero el contexto
+     * activo es otra organizacion. Pintar el formulario aqui invitaria a escribir
+     * un cambio que el servidor va a rechazar --y que, si el servidor no lo
+     * rechazara, caeria en la organizacion equivocada--.
+     */
+    sesion.mockReturnValue({
+      ...MANTENEDORA,
+      session: {
+        ...MANTENEDORA.session,
+        activeContext: { organizationId: 'otra-org', role: 'gestor_institucional' },
+      },
+    } as unknown as ReturnType<typeof useSession>);
+    render(<OrganizationDetailPage />);
+    await waitFor(() => expect(ficha).toHaveBeenCalled());
+    expect(screen.queryByText('Mantener esta ficha')).toBeNull();
+  });
+
+  it('con el rol equivocado en la PROPIA organizacion, tampoco', async () => {
+    sesion.mockReturnValue({
+      ...MANTENEDORA,
+      session: {
+        ...MANTENEDORA.session,
+        activeContext: { organizationId: 'org-42', role: 'representante_empresarial' },
+      },
+    } as unknown as ReturnType<typeof useSession>);
+    render(<OrganizationDetailPage />);
+    await waitFor(() => expect(ficha).toHaveBeenCalled());
+    expect(screen.queryByText('Mantener esta ficha')).toBeNull();
+  });
+
+  it('en su propia organizacion y gestionandola, SI lo ve', async () => {
+    sesion.mockReturnValue(MANTENEDORA);
+    render(<OrganizationDetailPage />);
+    expect(await screen.findByText('Mantener esta ficha')).toBeTruthy();
+    // Y dice lo que NO se puede cambiar desde ahi, en vez de esconder los campos.
+    expect(screen.getByText(/no se cambian desde aquí/)).toBeTruthy();
   });
 });

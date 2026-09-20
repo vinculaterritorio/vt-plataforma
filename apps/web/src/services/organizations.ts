@@ -80,3 +80,28 @@ export async function listarDirectorio(opciones: {
 export function obtenerOrganizacion(id: string): Promise<OrganizationFicha> {
   return apiClient.get<OrganizationFicha>(`/organizations/${encodeURIComponent(id)}`);
 }
+
+/**
+ * Lo que una organización puede cambiar de su PROPIA ficha — VT-M01-RF-002.
+ *
+ * Ausente = no tocar. `null` = borrar. Son cosas distintas y el servidor las
+ * distingue, así que aquí no se rellenan huecos con cadenas vacías.
+ *
+ * No están `legalName` ni `kind`, y no es un olvido: el nombre legal no es único
+ * en la base, así que renombrarse a voluntad permitiría adoptar el de otra
+ * institución; y el tipo decide cómo entra en el emparejamiento. Las dos las
+ * cambia quien administra la plataforma, que puede comprobarlas.
+ */
+export interface CambiosDeFicha {
+  abbreviation?: string | null;
+  email?: string | null;
+  website?: string | null;
+  description?: string | null;
+  comunaCut?: string | null;
+}
+
+export function actualizarMiOrganizacion(
+  cambios: CambiosDeFicha,
+): Promise<{ organizationId: string; organizationName: string; kind: string }> {
+  return apiClient.patch('/organizations/mine', cambios);
+}

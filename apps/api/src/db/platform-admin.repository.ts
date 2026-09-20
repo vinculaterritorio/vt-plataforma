@@ -400,6 +400,13 @@ export interface FichaOrganizacion {
   email?: string | null;
   website?: string | null;
   description?: string | null;
+  /**
+   * El codigo territorial. NO estaba, y su ausencia era un agujero silencioso:
+   * una organizacion creada sin comuna no podia recibirla nunca --ni por la ruta
+   * de plataforma ni por ninguna otra-- y se quedaba en «sin ubicar» del mapa
+   * nacional para siempre, sin manera de arreglarlo salvo borrarla y rehacerla.
+   */
+  comunaCut?: string | null;
 }
 
 /**
@@ -425,6 +432,7 @@ export async function updateOrganization(
     email: "email",
     website: "website",
     description: "description",
+    comunaCut: "comuna_cut",
   };
 
   const asignaciones: string[] = [];
