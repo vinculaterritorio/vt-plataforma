@@ -222,8 +222,16 @@ import { AppModule } from "./app.module";
  *         tiene —se escribió cuando sólo se podía dar membresía a quien ya había
  *         entrado—. MEDIDO: 165 operaciones sin declarar, contadas de la propia
  *         lista del fallo.
+ *
+ *         19-09-2026 · 165 -> 166. +1 con la ficha propia: `PATCH
+ *         /organizations/mine`. El contrato congelado declara el alta y la
+ *         consulta, pero editar una ficha solo existia bajo `platform.admin` --una
+ *         universidad no podia corregir su propio correo ni poner su comuna--. Va
+ *         en `organizations` y no en `platform` porque la organizacion es la del
+ *         CONTEXTO (ADR-026) y no un identificador del cliente. MEDIDO: 166
+ *         operaciones sin declarar, contadas de la lista del propio fallo.
  */
-const DISTANCIA_MAXIMA = 165;
+const DISTANCIA_MAXIMA = 166;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

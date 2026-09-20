@@ -94,6 +94,11 @@ const DOMAIN_POLICIES = [
   "capability.create",
   "capability.update",
   "organization.view",
+  // M01. La ficha de la PROPIA organizacion la mantiene quien la gestiona. Sin
+  // esto, corregir un correo o poner la comuna que falta era una peticion al
+  // dueno de la plataforma: a escala nacional, una cola de soporte con forma de
+  // producto. Mismo criterio y mismo conjunto de roles que `unit.manage`.
+  "organization.manage",
   // M01. La estructura interna la LEE cualquiera con contexto —hace falta para
   // saber a qué unidad pertenece algo—; administrarla es de quien gestiona.
   "unit.view",
@@ -370,6 +375,19 @@ export class PolicyGuard implements CanActivate {
     // quien registra necesidades desde una empresa. Sigue la PROPUESTA R-2, es
     // ratificable, y este set es el único punto a tocar si el dueño decide otra
     // matriz.
+    if (
+      requiredPolicy === "organization.manage" &&
+      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol no permite editar la ficha de la organización.",
+          correlationId,
+        },
+      });
+    }
+
     if (
       requiredPolicy === "unit.manage" &&
       !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)

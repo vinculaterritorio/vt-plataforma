@@ -29,10 +29,12 @@
  */
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   NotFoundException,
   Param,
+  Patch,
   Query,
   Req,
   Res,
@@ -44,6 +46,9 @@ import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { isUuid } from "../db/membership.repository";
+import { updateOrganization, type FichaOrganizacion } from "../db/platform-admin.repository";
+import { registrarEvento } from "../modules/audit/audit.service";
+import { withTx } from "@vt/auth";
 import { aConsulta } from "../busqueda/consulta";
 
 /** El identificador de correlación que el middleware deja en la petición. */
@@ -269,5 +274,143 @@ export class OrganizationsController {
     // cosas distintas, y confundirlas es lo que hacía la pantalla antes.
     if (!fila) throw noExiste(req);
     return comoFicha(fila);
+  }
+
+  /**
+   * La ficha de MI organización — VT-M01-RF-002.
+   *
+   * ──────────────────────────────────────────────────────────── POR QUÉ EXISTE
+   *
+   * Editar una ficha era `PATCH /platform/organizations/:id`, que exige
+   * `platform.admin`. Es decir: una universidad no podía corregir su propio
+   * correo, ni su web, ni poner la comuna que le falta. Cada cambio de cada
+   * institución del país era una petición al dueño de la plataforma --una cola de
+   * soporte con forma de producto--.
+   *
+   * Y la comuna era peor que un trámite: `FichaOrganizacion` NO la incluía, así
+   * que una organización creada sin comuna no podía recibirla NUNCA, por ninguna
+   * ruta. Se quedaba en «sin ubicar» del mapa nacional para siempre.
+   *
+   * ──────────────────────────────────────────── QUÉ NO SE PUEDE CAMBIAR AQUÍ
+   *
+   * El NOMBRE LEGAL y el TIPO. No es un olvido y la pantalla lo dice:
+   *
+   *   · `legal_name` no tiene restricción de unicidad --lo dice el propio código
+   *     de la ingesta--, así que permitir renombrarse a voluntad deja que una
+   *     organización adopte el nombre de otra. A escala nacional eso es
+   *     suplantación, y la detectaría el suplantado, tarde.
+   *   · `kind` decide cómo entra en el emparejamiento y en el directorio; que una
+   *     empresa se declare universidad no es mantener su ficha.
+   *
+   * Las dos siguen siendo del dueño de la plataforma, que puede comprobarlas.
+   *
+   * ───────────────────────────────────────────────────────────── LA ORGANIZACIÓN
+   *
+   * SIEMPRE `ctx.organizationId` (ADR-026). No se acepta ningún identificador del
+   * cliente, ni en la ruta ni en el cuerpo: si se aceptara, el guard diría que sí
+   * --tiene el rol en SU organización-- y la escritura caería en otra.
+   */
+  @Patch("mine")
+  @RequirePolicy("organization.manage")
+  async actualizarLaMia(@Body() body: Record<string, unknown>, @Req() req: Request) {
+    exigirBaseDeDatos(req);
+    const ctx = exigirContexto(req);
+
+    const malo = (mensaje: string): never => {
+      throw new BadRequestException({
+        error: { code: "VT_VALIDATION_FAILED", message: mensaje, correlationId: cid(req) },
+      });
+    };
+
+    /** Ausente = no tocar. `null` o vacío = borrar. Son cosas distintas. */
+    const texto = (clave: string, max: number): string | null | undefined => {
+      if (!(clave in body)) return undefined;
+      const crudo = body[clave];
+      if (crudo === null) return null;
+      const v = String(crudo).trim();
+      if (v.length === 0) return null;
+      if (v.length > max) malo(`El campo «${clave}» no puede pasar de ${max} caracteres.`);
+      return v;
+    };
+
+    const ficha: FichaOrganizacion = {};
+    for (const [clave, max] of [
+      ["abbreviation", 32],
+      ["email", 254],
+      ["website", 400],
+      ["description", 2000],
+    ] as const) {
+      const v = texto(clave, max);
+      if (v !== undefined) ficha[clave] = v;
+    }
+
+    // El mismo listón que el alta: el CHECK de la base existe, pero un 500 del
+    // motor no le dice a nadie qué escribió mal.
+    if (typeof ficha.email === "string" && !/^[^@\s]+@[^@\s]+$/.test(ficha.email)) {
+      malo("Ese correo no tiene forma de correo: falta la arroba o sobra un espacio.");
+    }
+
+    if ("comunaCut" in body) {
+      const crudo = body.comunaCut;
+      if (crudo === null || String(crudo).trim() === "") {
+        ficha.comunaCut = null;
+      } else {
+        const cut = String(crudo).trim();
+        if (!/^[0-9]{5}$/.test(cut)) {
+          malo("La comuna se identifica con su código territorial de 5 dígitos (CUT). Consulta /territorio/comunas.");
+        }
+        ficha.comunaCut = cut;
+      }
+    }
+
+    if (Object.keys(ficha).length === 0) {
+      malo("No mandaste ningún campo que se pueda cambiar: abbreviation, email, website, description o comunaCut.");
+    }
+
+    return withTx(async (tx) => {
+      /*
+       * La comuna se comprueba contra el catálogo ANTES de escribir. La clave
+       * foránea la cazaría igual, pero como «error interno del servidor»: quien
+       * está corrigiendo su ficha leería que el producto está roto en vez de que
+       * ese código no existe.
+       */
+      if (typeof ficha.comunaCut === "string") {
+        const hay = (await tx.query(`SELECT 1 FROM comuna WHERE cut = $1`, [ficha.comunaCut])) as Fila[];
+        if (!(Array.isArray(hay) ? hay : []).length) {
+          throw new BadRequestException({
+            error: {
+              code: "VT_VALIDATION_FAILED",
+              message: `No existe ninguna comuna con el código ${ficha.comunaCut}. Consulta /territorio/comunas.`,
+              correlationId: cid(req),
+            },
+          });
+        }
+      }
+
+      const org = await updateOrganization(tx, ctx.organizationId, ficha);
+      if (!org) throw noExiste(req);
+
+      /*
+       * La evidencia va en la MISMA transacción: si no entra la constancia, no
+       * entra el cambio. Y del detalle sale sólo CUÁNTOS campos se tocaron --la
+       * bitácora no lleva texto libre--: para los valores está el estado.
+       */
+      await registrarEvento(tx, ctx, {
+        eventType: "OrganizationUpdated",
+        subjectType: "organization",
+        subjectId: org.organizationId,
+        detail: {
+          organizationId: org.organizationId,
+          kind: org.kind,
+          rowCount: Object.keys(ficha).length,
+        },
+      });
+
+      return {
+        organizationId: org.organizationId,
+        organizationName: org.legalName,
+        kind: org.kind,
+      };
+    });
   }
 }
