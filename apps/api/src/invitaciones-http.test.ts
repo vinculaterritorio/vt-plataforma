@@ -24,6 +24,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { concederMembresiasPendientes } from "./db/membresia-pendiente.repository";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -41,6 +42,16 @@ const SID_RODRIGO = "dddd1111-2222-4333-8444-5555555500b2";
 /** Un sufijo propio: se limpia por él y no se toca nada del corpus. */
 const MARCA = "@invitacion-prueba.invalid";
 const CORREO_DE_MARIA = "maria-0060" + MARCA;
+
+/*
+ * F1: alguien que YA es miembro, con su correo. Todo suyo y con ids propios: se
+ * revoca a esta persona y no a nadie del corpus, que otras pruebas necesitan
+ * activo en la corrida siguiente.
+ */
+const PERSONA_F1 = "00000000-0000-4000-8000-0000000f1a01";
+const IDENT_F1 = "00000000-0000-4000-8000-0000000f1a02";
+const MEMB_F1 = "00000000-0000-4000-8000-0000000f1a03";
+const CORREO_F1 = "miembro-f1" + MARCA;
 
 describe("invitaciones por correo (HTTP)", () => {
   let app: INestApplication;
@@ -89,6 +100,21 @@ describe("invitaciones por correo (HTTP)", () => {
     await borrarEventosDe(ORG_UNACH);
     await borrarEventosDe(ORG_AGRICOLA_LAS_VEGAS);
     await migrador.query(`DELETE FROM membership_pendiente WHERE email LIKE $1`, [`%${MARCA}`]);
+    // F1: la revocación deja su propio evento, con el puesto como sujeto.
+    const c = await migrador.connect();
+    try {
+      await c.query(`SELECT set_config('vt.organization_id', $1, false)`, [ORG_UNACH]);
+      await c.query(
+        `DELETE FROM audit_event WHERE event_type = 'MembershipRevoked' AND subject_id = $1`,
+        [MEMB_F1],
+      );
+    } finally {
+      c.release();
+    }
+    await migrador.query(`DELETE FROM membership WHERE id = $1`, [MEMB_F1]);
+    await migrador.query(`DELETE FROM authentication_identity WHERE vt_identity_id = $1`, [IDENT_F1]);
+    await migrador.query(`DELETE FROM vt_identity WHERE id = $1`, [IDENT_F1]);
+    await migrador.query(`DELETE FROM person WHERE id = $1`, [PERSONA_F1]);
   };
 
   beforeAll(async () => {
@@ -231,6 +257,75 @@ describe("invitaciones por correo (HTTP)", () => {
       idAjena,
     ]);
     expect(sigue.rowCount).toBe(1);
+  });
+
+  /*
+   * F1 · Una invitación ANTERIOR a una revocación no puede deshacerla.
+   *
+   * El ingreso reactiva una membresía revocada si hay invitación viva al mismo
+   * puesto --a propósito: es lo que permite volver a invitar a quien se le quitó
+   * el acceso--. Pero si la invitación ya estaba ahí cuando se revocó, la regla
+   * deshace la revocación en el siguiente ingreso, sin que nadie lo decida. Por
+   * eso revocar retira esas promesas en la misma transacción.
+   */
+  it("revocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie", async () => {
+    await migrador.query(`INSERT INTO person (id, full_name) VALUES ($1, 'Prueba F1 miembro')`, [
+      PERSONA_F1,
+    ]);
+    await migrador.query(`INSERT INTO vt_identity (id, person_id) VALUES ($1, $2)`, [
+      IDENT_F1,
+      PERSONA_F1,
+    ]);
+    await migrador.query(
+      `INSERT INTO authentication_identity (vt_identity_id, provider, subject, email, email_verified)
+       VALUES ($1, 'google-oauth2', 'prueba-f1-miembro', $2, true)`,
+      [IDENT_F1, CORREO_F1],
+    );
+    await migrador.query(
+      `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
+       VALUES ($1, $2, $3, 'representante_empresarial', 'active')`,
+      [MEMB_F1, IDENT_F1, ORG_UNACH],
+    );
+
+    // El alta por correo acepta a quien ya es miembro: es la primera mitad.
+    const inv = await invitar(SID_MARIA, { email: CORREO_F1, role: "representante_empresarial" });
+    expect(inv.status).toBe(201);
+    const { id: invitacionId } = (await inv.json()) as { id: string };
+
+    const rev = await fetch(`${baseUrl}/api/v1/admin/memberships/${MEMB_F1}/actions/revoke`, {
+      method: "POST",
+      headers: { cookie: `vt_sid=${SID_MARIA}`, "content-type": "application/json" },
+      body: null,
+    });
+    expect(rev.status).toBe(200);
+
+    const viva = await migrador.query(`SELECT 1 FROM membership_pendiente WHERE id = $1`, [
+      invitacionId,
+    ]);
+    expect(viva.rowCount, "revocar dejó viva la invitación al mismo puesto").toBe(0);
+
+    // Y el siguiente ingreso de esa persona NO la devuelve: esto es lo que se protege.
+    expect(await concederMembresiasPendientes(IDENT_F1, CORREO_F1, true)).toEqual([]);
+    const m = await migrador.query<{ status: string }>(
+      `SELECT status FROM membership WHERE id = $1`,
+      [MEMB_F1],
+    );
+    expect(m.rows[0]!.status).toBe("revoked");
+
+    // La retirada no es un borrado mudo: deja su constancia, sin el correo.
+    const c = await migrador.connect();
+    try {
+      await c.query(`SELECT set_config('vt.organization_id', $1, false)`, [ORG_UNACH]);
+      const ev = await c.query(
+        `SELECT detail FROM audit_event
+          WHERE event_type = 'MembershipInvitationWithdrawn' AND subject_id = $1`,
+        [invitacionId],
+      );
+      expect(ev.rowCount).toBe(1);
+      expect(JSON.stringify(ev.rows[0].detail)).not.toContain(MARCA);
+    } finally {
+      c.release();
+    }
   });
 
   it("retira la suya, y desaparece de la lista", async () => {

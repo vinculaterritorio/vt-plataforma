@@ -51,6 +51,7 @@ import {
   invitar,
   listarPendientes,
   retirar,
+  retirarInvitacionesDelPuesto,
   correosDeIdentidad,
 } from "../db/membresia-pendiente.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
@@ -207,6 +208,11 @@ export class AdminMembershipsController {
       }
       await setMembershipStatus(tx, ctx.organizationId, m.id, "revoked");
       await this.audit(tx, ctx, "MembershipRevoked", m.id, m.vtIdentityId);
+      // Una invitación viva al MISMO puesto lo devolvería en el siguiente ingreso:
+      // revocar retira esas promesas, y cada una deja su constancia.
+      for (const invitacionId of await retirarInvitacionesDelPuesto(tx, m.id)) {
+        await this.auditInvitacion(tx, ctx, "MembershipInvitationWithdrawn", invitacionId);
+      }
       return this.membershipDto(tx, ctx, m.id);
     });
   }
