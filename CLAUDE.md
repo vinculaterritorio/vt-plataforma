@@ -151,6 +151,15 @@ propio, no llama al proveedor.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
+### Retomar aquí (21-09-2026) — PR #185
+
+ONDA 1 está integrada en **`integration/reconciliacion-2026-09-17`**, con **PR #185 abierto y SIN mezclar** (`verify` exit 0, `gate` «Todo pasa»). Detalle en **L-140**. Lo que falta, todo de decisión del dueño:
+
+1. **OK para mezclar #185.** Mezclar despliega la web en Vercel, **no el API** (#70).
+2. **Producción, en este orden:** respaldo → `0060` y `0061` en la base `vt` → `bash scripts/desplegar-api.sh` → `pnpm vigilar`. Si el API sale antes que las migraciones, el primer ingreso de una cuenta nueva da 500. Hasta desplegar, la raíz de producción pinta «Aquí no hay nada» y el vigía lo marca en rojo, con razón.
+3. **ONDA 2:** `diseno/40-topbar` y `diseno/40-login`, un PR por rama y uno detrás de otro.
+4. **P-30 sigue abierta:** `preautorizada()` entró por orden del dueño, pero la pregunta no se contestó.
+
 ### Por dónde seguir (17-09-2026, fin de jornada)
 
 El orden vive en **#77** (triaje del tablero, con puntuación y muro humano). Al
