@@ -74,7 +74,16 @@ async function sembrar() {
   );
 }
 
+/** F1: el correo del saliente, y la invitación viva a su puesto. */
+const CORREO_SALIENTE = "saliente-f1@sustitucion-prueba.invalid";
+
 async function limpiar() {
+  await migrador.sinTenant(`DELETE FROM membership_pendiente WHERE lower(email) = $1`, [
+    CORREO_SALIENTE,
+  ]);
+  await migrador.sinTenant(`DELETE FROM authentication_identity WHERE vt_identity_id = $1`, [
+    IDENT_SALIENTE,
+  ]);
   await migrador.query(`DELETE FROM membership_substitution WHERE reason LIKE 'prueba%'`);
   await migrador.sinTenant(`DELETE FROM role_grant WHERE vt_identity_id = ANY($1::uuid[])`, [
     [IDENT_SALIENTE, IDENT_SUCESORA],
@@ -213,10 +222,37 @@ describe("VT-US-0014 · el traspaso, y los cinco criterios a la vez", () => {
       "el fixture no dio contexto: lo de abajo no mediría nada",
     ).toBe(ROL);
 
+    /*
+     * F1, la foto de antes: el saliente tiene correo y una invitación VIVA a su
+     * mismo puesto. Sustituir lo revoca, y si la invitación sobreviviera, su
+     * siguiente ingreso lo devolvería al puesto que acaba de traspasar.
+     */
+    await migrador.sinTenant(
+      `INSERT INTO authentication_identity (vt_identity_id, provider, subject, email, email_verified)
+       VALUES ($1, 'google-oauth2', 'prueba-f1-saliente', $2, true)`,
+      [IDENT_SALIENTE, CORREO_SALIENTE],
+    );
+    await migrador.sinTenant(
+      `INSERT INTO membership_pendiente (organization_id, email, role, invitada_por)
+       VALUES ($1, $2, $3, $4)`,
+      [ORG_UNACH, CORREO_SALIENTE, ROL, IDENT_AJENA],
+    );
+
     const r = await sustituir({
       successorIdentityId: IDENT_SUCESORA,
       reason: "prueba de traspaso: se marcha al sector privado",
     });
+
+    // F1 · la promesa vieja al puesto traspasado ya no existe.
+    const promesa = await migrador.sinTenant<{ n: number }>(
+      `SELECT count(*)::int AS n FROM membership_pendiente
+        WHERE lower(email) = $1 AND concedida_a IS NULL`,
+      [CORREO_SALIENTE],
+    );
+    expect(
+      promesa.rows[0]!.n,
+      "la invitación viva al puesto sobrevivió a la sustitución",
+    ).toBe(0);
 
     // 1 y 2 · el sucesor ocupa el MISMO puesto, activo.
     expect(r.successor.role).toBe(ROL);

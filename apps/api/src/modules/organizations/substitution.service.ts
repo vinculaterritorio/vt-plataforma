@@ -31,6 +31,7 @@ import { DomainError, ErrorCodes } from "@vt/contracts";
 import type { Tx } from "@vt/auth";
 import { withTenantContext } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { retirarInvitacionesDelPuesto } from "../../db/membresia-pendiente.repository";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -219,6 +220,17 @@ export const sustituirOperador = async (
         [saliente!.id],
       ),
     )[0]!;
+
+    // El saliente queda revocado, así que una invitación viva a su puesto lo
+    // devolvería en su siguiente ingreso. Ver `retirarInvitacionesDelPuesto`.
+    for (const invitacionId of await retirarInvitacionesDelPuesto(t, String(saliente!.id))) {
+      await registrarEvento(t, ctx, {
+        eventType: "MembershipInvitationWithdrawn",
+        subjectType: "membership_pendiente",
+        subjectId: invitacionId,
+        detail: { organizationId: String(saliente!.organization_id) },
+      });
+    }
 
     await registrarEvento(t, ctx, {
       eventType: "MembershipSubstituted",

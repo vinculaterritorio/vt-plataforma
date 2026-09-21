@@ -130,6 +130,52 @@ export async function retirar(
 }
 
 /**
+ * Retira las invitaciones VIVAS que prometen de nuevo un puesto que se acaba de
+ * quitar. Devuelve los ids retirados, para que quien revoca deje constancia de
+ * cada uno.
+ *
+ * ──────────────────────────────────────────────────── EL AGUJERO QUE ESTO CIERRA
+ *
+ * `concederMembresiasPendientes` reactiva una membresía REVOCADA --`ON CONFLICT
+ * DO UPDATE`--, y es a propósito: a quien se le revocó y se le vuelve a invitar,
+ * `DO NOTHING` le consumía la invitación sin darle nada. Pero esa misma regla,
+ * con una invitación ANTERIOR a la revocación, deshace la revocación: alguien
+ * invita a un correo que ya es miembro (el alta por correo no lo comprueba),
+ * otra persona le revoca, y en su siguiente ingreso la invitación vieja lo
+ * vuelve a poner dentro. Sin que nadie lo decida y sin que la bitácora diga más
+ * que «membresía por invitación».
+ *
+ * Revocar tiene que retirar las promesas vivas de ESE puesto --misma
+ * organización, mismo rol, cualquiera de los correos de esa identidad-- en la
+ * MISMA transacción que revoca. Volver a invitar DESPUÉS sigue funcionando: esa
+ * invitación sí es una decisión nueva.
+ *
+ * Sólo el mismo rol: una invitación viva a OTRO rol es una promesa distinta que
+ * alguien escribió y que se ve en la lista de pendientes; quitarla aquí sería
+ * decidir por quien la hizo.
+ */
+export async function retirarInvitacionesDelPuesto(
+  tx: Tx,
+  membershipId: string,
+): Promise<string[]> {
+  if (!isUuid(membershipId)) return [];
+  const res = await tx.query(
+    `DELETE FROM membership_pendiente p
+      USING membership m
+      WHERE m.id = $1
+        AND p.organization_id = m.organization_id
+        AND p.role = m.role
+        AND p.concedida_a IS NULL
+        AND lower(p.email) IN (
+              SELECT lower(a.email) FROM authentication_identity a
+               WHERE a.vt_identity_id = m.vt_identity_id AND a.email IS NOT NULL)
+      RETURNING p.id`,
+    [membershipId],
+  );
+  return filas<{ id: string }>(res).map((f) => String(f.id));
+}
+
+/**
  * Materializa en el ingreso las invitaciones de esta persona.
  *
  * Devuelve QUÉ concedió esta llamada --no sólo cuántas--, porque quien la invoca
