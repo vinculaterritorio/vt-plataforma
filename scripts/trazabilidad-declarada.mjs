@@ -355,15 +355,25 @@ export const SIN_CITAR = [
       "del backlog D1 traen criterios ejecutables. No es algo que el código pueda " +
       "arreglar hacia atrás.",
   },
-  {
-    id: "VT-TST-CORE-001",
-    estado: "a medias (P0)",
-    motivo:
-      "«Ejecutar smoke suite tras deployments relevantes». La suite existe " +
-      "—`smoke.test.ts`, que comprueba los contratos que el front asume del API— y corre " +
-      "en cada corrida de la puerta. Lo que no hay es DEPLOYMENT: no hay entorno " +
-      "desplegado tras el cual ejecutarla.",
-  },
+  /*
+   * VT-TST-CORE-001 estaba aquí hasta el 21-09-2026, declarado «a medias (P0)»:
+   * «la suite existe y corre en cada corrida de la puerta; lo que no hay es
+   * DEPLOYMENT, no hay entorno desplegado tras el cual ejecutarla».
+   *
+   * Dejó de ser cierto ese mismo día. Hay despliegue --API en Railway con su
+   * commit declarado, web en Vercel-- y `scripts/desplegar-api.sh` ya no termina
+   * cuando la imagen se sube: espera a que producción sirva ese commit y corre
+   * la verificación, y FALLA si no converge.
+   *
+   * Lo que había antes era un recado impreso para que alguien lo copiara a mano.
+   * Un paso manual después de desplegar es un paso que se salta, y saltárselo es
+   * lo que dejó producción veinte horas sirviendo código viejo el 17-09.
+   *
+   * Se borra porque el guion ya lo cita. Lo que el guion NO puede ver está
+   * escrito en él: sin `railway` autenticado la comprobación del commit degrada
+   * a NO MEDIDO y sólo queda el sondeo de rutas, que caza un API viejo
+   * únicamente si el código nuevo añade rutas.
+   */
   {
     id: "VT-TST-E2E-006",
     estado: "parado en una decisión",
