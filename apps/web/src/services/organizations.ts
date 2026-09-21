@@ -105,3 +105,33 @@ export function actualizarMiOrganizacion(
 ): Promise<{ organizationId: string; organizationName: string; kind: string }> {
   return apiClient.patch('/organizations/mine', cambios);
 }
+
+/**
+ * Dónde OPERA mi organización — ADR-075. No es dónde ESTÁ: eso es `comunaCut`,
+ * que es una sola comuna y va en la ficha.
+ *
+ * `comunaCut` nulo aquí significa **la región entera**. Es lo que permite que
+ * alcance nacional sean 16 entradas y no 346.
+ */
+export interface EntradaDeCobertura {
+  regionCodigo: string;
+  comunaCut: string | null;
+}
+
+export function getCobertura(): Promise<{ cobertura: EntradaDeCobertura[] }> {
+  return apiClient.get('/organizations/mine/cobertura');
+}
+
+/**
+ * Reemplaza la cobertura ENTERA. Una lista vacía la borra, y es una operación
+ * legítima: una organización puede dejar de declarar dónde opera.
+ *
+ * Devuelve además lo que el servidor descartó por estar ya incluido en una
+ * región declarada entera, para podérselo decir a quien lo escribió en vez de
+ * tragárselo.
+ */
+export function fijarCobertura(
+  cobertura: EntradaDeCobertura[],
+): Promise<{ cobertura: EntradaDeCobertura[]; subsumidas: EntradaDeCobertura[] }> {
+  return apiClient.put('/organizations/mine/cobertura', { cobertura });
+}

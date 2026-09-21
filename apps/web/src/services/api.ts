@@ -367,6 +367,19 @@ class ApiClient {
   }
 
   /**
+   * `PUT` reemplaza entero; `PATCH` toca lo que le mandes. La diferencia no es
+   * de estilo: la cobertura territorial (ADR-075) se declara completa —«opero
+   * aquí, aquí y aquí»— y mandar una lista vacía tiene que borrarla toda.
+   *
+   * Por eso el cuerpo va SIEMPRE, aunque sea un objeto con una lista vacía:
+   * `body ? … : undefined` —como en `patch`— convertiría «no cubro nada» en «no
+   * mandes nada», y el servidor no puede distinguirlos.
+   */
+  async put<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>(path, { method: 'PUT', body: JSON.stringify(body) });
+  }
+
+  /**
    * Era el único verbo que faltaba, y su ausencia se pagó dos veces: tanto
    * `services/training.ts` como `services/agreements.ts` acabaron con una copia
    * local de doce líneas repitiendo el envelope de error, la cookie y el 204,

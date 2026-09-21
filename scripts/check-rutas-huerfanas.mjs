@@ -58,26 +58,6 @@ export const SIN_PANTALLA = new Map([
    * resultó que el front SÍ lo llama. No hacía falta declararla: hacía falta leer
    * bien.
    */
-  /*
-   * LAS DOS DE ABAJO SON DEUDA CON FECHA, no una excepción permanente.
-   *
-   * La cobertura territorial (ADR-075, migración 0062) es el paso 2 de su plan;
-   * el paso 3 es la pantalla. Se declaran aquí para que el estado quede DICHO
-   * --hoy sólo se alcanzan con curl, o sea que ninguna persona puede declarar
-   * dónde opera su organización-- en vez de subir el tope, que borraría la
-   * deuda en vez de anotarla.
-   *
-   * Se borran de esta lista cuando la ficha propia las llame. Si alguien lee
-   * esto y siguen aquí, el paso 3 no se hizo.
-   */
-  [
-    "GET /organizations/mine/cobertura",
-    "ADR-075 paso 2 de 5: el API existe y la pantalla es el paso 3. Sin ella, nadie puede declarar dónde opera su organización",
-  ],
-  [
-    "PUT /organizations/mine/cobertura",
-    "ídem: escribir la cobertura todavía no tiene formulario",
-  ],
 ]);
 
 /**

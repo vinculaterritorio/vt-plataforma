@@ -34,10 +34,18 @@ vi.mock('@/services/organizations', () => ({
   // El componente de mantenimiento la importa del mismo modulo, y `vi.mock`
   // reemplaza el modulo ENTERO: sin esta linea el import queda undefined.
   actualizarMiOrganizacion: vi.fn(),
+  // Y lo mismo con la cobertura territorial (ADR-075), que cuelga de esta misma
+  // pantalla: al añadirla, esta suite se puso roja aquí y no en su archivo. Es
+  // el precio de mockear un modulo entero, y por eso el aviso de arriba existe.
+  getCobertura: vi.fn(async () => ({ cobertura: [] })),
+  fijarCobertura: vi.fn(),
 }));
 
 vi.mock('@/contexts/SessionContext', () => ({ useSession: vi.fn() }));
-vi.mock('@/services/territorio', () => ({ getComunas: vi.fn(async () => []) }));
+vi.mock('@/services/territorio', () => ({
+  getComunas: vi.fn(async () => []),
+  getRegiones: vi.fn(async () => []),
+}));
 
 const sesion = vi.mocked(useSession);
 

@@ -39,6 +39,7 @@ import { useParams } from 'next/navigation';
 import { obtenerOrganizacion, type OrganizationFicha } from '@/services/organizations';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { FichaDeMiOrganizacion } from '@/components/FichaDeMiOrganizacion';
+import { CoberturaTerritorial } from '@/components/CoberturaTerritorial';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
@@ -116,6 +117,20 @@ export default function OrganizationDetailPage() {
       {puedeMantener && ficha && (
         <section className={styles.section}>
           <FichaDeMiOrganizacion ficha={ficha} alGuardar={() => setRecarga((n) => n + 1)} />
+        </section>
+      )}
+
+      {/*
+        La cobertura va DEBAJO de la ficha y en su propia sección: la comuna de
+        arriba es el domicilio —una— y esto es dónde opera —muchas—. Juntarlas
+        invitaría a confundirlas (ADR-075).
+
+        Bajo la misma condición que la ficha: declarar dónde opera tu
+        organización es mantenerla, así que lo ve quien puede mantenerla.
+      */}
+      {puedeMantener && ficha && (
+        <section className={styles.section}>
+          <CoberturaTerritorial />
         </section>
       )}
     </div>
