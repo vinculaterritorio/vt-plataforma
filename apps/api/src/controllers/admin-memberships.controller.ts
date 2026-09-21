@@ -248,7 +248,6 @@ export class AdminMembershipsController {
     });
   }
 
-  /** El historial de traspasos de la organización del contexto. */
   /**
    * Invitar por CORREO a alguien que todavía no ha entrado — VT-M01-RF-007.
    *
@@ -411,6 +410,7 @@ export class AdminMembershipsController {
     return { retirada: true };
   }
 
+  /** El historial de traspasos de la organización del contexto. */
   @Get("memberships/substitutions")
   @RequirePolicy("membership.manage")
   async substitutions(@Req() req: Request) {

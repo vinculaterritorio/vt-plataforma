@@ -23,7 +23,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, Input, Select, Textarea } from '@vt/ui';
 import {
   actualizarMiOrganizacion,
   type CambiosDeFicha,
@@ -47,6 +47,12 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
   const [descripcion, setDescripcion] = useState(ficha.description ?? '');
   const [comunaCut, setComunaCut] = useState(ficha.comunaCut ?? '');
   const [comunas, setComunas] = useState<{ value: string; label: string }[]>([]);
+  /*
+   * Cargando y fallo son dos estados distintos. Con uno solo, mientras el catálogo
+   * viaja la pantalla decía «no se pudo cargar», que es falso durante ese medio
+   * segundo y enseña a desconfiar del aviso cuando sí es verdad.
+   */
+  const [catalogo, setCatalogo] = useState<'cargando' | 'listo' | 'fallo'>('cargando');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -59,10 +65,14 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
      * comunas», que es falso.
      */
     void getComunas()
-      .then((cs) =>
-        setComunas(cs.map((c) => ({ value: c.cut, label: `${c.nombre} (${c.region})` }))),
-      )
-      .catch(() => setComunas([]));
+      .then((cs) => {
+        setComunas(cs.map((c) => ({ value: c.cut, label: `${c.nombre} (${c.region})` })));
+        setCatalogo('listo');
+      })
+      .catch(() => {
+        setComunas([]);
+        setCatalogo('fallo');
+      });
   }, []);
 
   async function onGuardar(e: FormEvent) {
@@ -103,6 +113,16 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
         VinculaTerritorio, porque dos organizaciones pueden llamarse igual y el tipo
         decide con quién se te empareja. Pídeselo si alguno está mal.
       </p>
+      {/*
+        Guardar no es publicar, y aquí guardar SÍ publica: la ficha la lee el
+        directorio, que exige `organization.view` --contexto activo con membresía
+        real, de CUALQUIER organización--. Quien corrige su correo tiene que saber
+        que lo está poniendo a la vista de todas las demás.
+      */}
+      <p>
+        Lo que guardes aquí lo ve en el directorio <strong>cualquier persona con
+        acceso a VinculaTerritorio</strong>, sea de la organización que sea.
+      </p>
 
       <Input
         id="ficha-abreviatura"
@@ -129,16 +149,19 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
         onChange={(e) => setWeb(e.target.value)}
         placeholder="https://www.institucion.cl"
       />
-      <Input
+      <Textarea
         id="ficha-descripcion"
         label="Descripción"
+        rows={3}
         value={descripcion}
         maxLength={2000}
         onChange={(e) => setDescripcion(e.target.value)}
         placeholder="Qué hace esta organización, en una o dos frases."
       />
 
-      {comunas.length > 0 ? (
+      {catalogo === 'cargando' ? (
+        <p>Cargando el catálogo de comunas…</p>
+      ) : catalogo === 'listo' && comunas.length > 0 ? (
         <Select
           id="ficha-comuna"
           label="Comuna"
