@@ -298,7 +298,21 @@ export const SIN_CITAR = [
     id: "VT-INT-STO-001",
     estado: "a medias (P0)",
     motivo:
-      "«Abstraer almacenamiento de archivos con controles de permisos, cifrado y versiones». Medido: los archivos viven en la base como `bytea` en `file_asset`, con `organization_id` y RLS. Los PERMISOS son la parte fuerte y están; abstracción no hay —es PostgreSQL directo, sin adaptador—, cifrado tampoco, y versiones tampoco (es el mismo hueco que el historial de documentos de checklist).",
+      "«Abstraer almacenamiento de archivos con controles de permisos, cifrado y " +
+      "versiones». Medido: los archivos viven en la base como `bytea` en `file_asset`, " +
+      "con `organization_id` y RLS. " +
+      "PERMISOS: están, y son la parte fuerte. " +
+      "VERSIONES: **el motivo anterior decía que tampoco, y era falso**. La 0017 decidió " +
+      "que `file_asset` fuera APPEND-ONLY --el rol de ejecución sólo tiene INSERT y " +
+      "SELECT-- así que cada carga se conserva y el orden por fecha ES el historial; un " +
+      "número de versión que nadie sabe rellenar produce una columna llena de unos. Lo " +
+      "que sí faltaba era que alguien lo COMPROBARA: el modelo entero descansaba en un " +
+      "GRANT que ninguna suite miraba, y un `GRANT UPDATE` en una migración futura lo " +
+      "habría vuelto reescribible sin que nada se pusiera rojo. Desde el 21-09-2026 lo " +
+      "ataca `db/tests/archivos-append-only.sql`, por los dos lados. " +
+      "LO QUE SIGUE SIN ESTAR, y es lo que mantiene esto declarado: ABSTRACCIÓN --es " +
+      "PostgreSQL directo, sin adaptador, y `bytea` no aguanta volumen-- y CIFRADO, que " +
+      "además exige decidir dónde vive la clave.",
   },
   {
     id: "VT-INT-API-001",
