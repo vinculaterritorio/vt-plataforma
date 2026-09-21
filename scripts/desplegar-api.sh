@@ -25,6 +25,11 @@
 # GitHub (#70), el desfase vuelve en cuanto alguien se olvide. Lo que cambia es
 # que ahora el olvido **se ve**: el vigía lo dice.
 #
+# Lo que sí dejó de depender de que alguien se acuerde (21-09-2026) es la
+# COMPROBACIÓN de que el despliegue llegó: antes eran dos órdenes impresas para
+# copiar a mano, y ahora las corre este guion y falla si no converge. Ver el
+# bloque 6.
+#
 # ──────────────────────────────────────────────────────────── USO
 #
 #   bash scripts/desplegar-api.sh            # despliega el HEAD actual
@@ -92,8 +97,63 @@ railway variables --service "$SERVICIO" --set "VT_COMMIT=${COMMIT}" --skip-deplo
 echo "▸ desplegando ${CORTO} a ${SERVICIO}…"
 railway up --service "$SERVICIO" --ci
 
+# ── 6 · La comprobación, que ya no es un recado ──────────────────────────────
+#
+# Aquí abajo decía «▸ desplegado. Comprueba que llegó:» y dejaba dos órdenes
+# para que las copiara una persona. Un paso manual después de desplegar es un
+# paso que se salta, y saltárselo es exactamente lo que dejó a producción
+# veinte horas sirviendo código viejo el 17-09-2026.
+#
+# `VT-TST-CORE-001` (P0) pide «ejecutar smoke suite tras deployments
+# relevantes». La suite existía y corría en la puerta; lo que faltaba era el
+# deployment. Ya lo hay: el despliegue no termina hasta que producción sirve lo
+# que se subió.
+#
+# ──────────────────────── POR QUÉ SE ESPERA, Y NO SE COMPRUEBA Y YA
+#
+# `railway up` vuelve cuando la imagen está SUBIDA, no cuando el contenedor
+# nuevo atiende. Comprobar en ese instante mide el contenedor VIEJO: una
+# verificación que pasa siempre y no mira nada, que es peor que no tenerla.
+#
+# ───────────────────────────────────── LO QUE ESTO NO PUEDE VER
+#
+# El vigía distingue «el API corre otro commit» leyendo los logs de Railway. Sin
+# `railway` autenticado eso degrada a NO MEDIDO y sólo queda el sondeo de rutas,
+# que caza un API viejo únicamente si el código nuevo AÑADE rutas: un cambio que
+# sólo toque el cuerpo de una respuesta pasaría inadvertido. Se dice aquí para
+# que nadie lea este verde como más de lo que es.
+# Configurables para poder PROBAR este bloque por los dos lados sin desplegar
+# nada: con una espera de diez segundos se comprueba en el acto que el camino
+# del fallo falla. Un bucle de reintentos que nadie ha visto agotarse es un
+# bucle del que sólo se conoce la mitad.
+ESPERA_MAXIMA="${VT_ESPERA_DESPLIEGUE:-300}"   # cinco minutos; un arranque normal tarda menos de uno
+INTERVALO="${VT_INTERVALO_DESPLIEGUE:-10}"
+SALIDA="$(mktemp)"
+trap 'rm -f "$SALIDA"' EXIT
+
 echo
-echo "▸ desplegado. Comprueba que llegó:"
-echo "    node scripts/vigilar-produccion.mjs"
-echo "  y que el proceso lo anuncia:"
-echo "    railway logs --service ${SERVICIO} | grep '\\[build\\]'"
+echo "▸ esperando a que producción sirva ${CORTO} (hasta ${ESPERA_MAXIMA}s)…"
+transcurrido=0
+while [ "$transcurrido" -lt "$ESPERA_MAXIMA" ]; do
+  if node scripts/vigilar-produccion.mjs >"$SALIDA" 2>&1; then
+    echo
+    cat "$SALIDA"
+    echo
+    echo "════ Desplegado Y VERIFICADO: producción sirve ${CORTO} ════"
+    exit 0
+  fi
+  sleep "$INTERVALO"
+  transcurrido=$((transcurrido + INTERVALO))
+  echo "  … ${transcurrido}s"
+done
+
+echo
+cat "$SALIDA"
+echo
+echo "✗ la imagen se subió, pero producción no la sirve tras ${ESPERA_MAXIMA}s."
+echo "  Esto NO significa necesariamente que el despliegue fallara: puede seguir"
+echo "  arrancando. Lo que sí significa es que NADIE puede afirmar todavía que"
+echo "  producción corra ${CORTO}. Mira arriba qué comprobación quedó roja, y el"
+echo "  punto de retorno que se imprimió al empezar."
+exit 1
+
