@@ -1,12 +1,20 @@
 # ADR-075 — Multirregionalidad: el domicilio y la cobertura son dos cosas
 
-**Fecha:** 2026-09-21 · **Estado:** aceptada · **Cierra:** decisión 1 de `DECISIONES_PENDIENTES_2026-09-05.md` · **Desbloquea:** `VT-REQ-ARCH-002` (P0 de arquitectura), `VT-M04-RF-009`, `VT-BPM-010`
+**Fecha:** 2026-09-21 · **Estado:** aceptada · **Cierra:** decisión 1 de `DECISIONES_PENDIENTES_2026-09-05.md` · **Cumple:** `VT-REQ-ARCH-002` (P0 de arquitectura)
+
+> **Por qué aquí no se nombran los requisitos que esta ADR sólo DESBLOQUEA.**
+> `check-trazabilidad.mjs` cuenta como cita cualquier mención dentro del universo,
+> y `docs/` está dentro. Nombrar aquí la búsqueda interregional autorizada o la
+> autorización de ámbito los habría contado como implementados —no lo están— y el
+> registro diría que el proyecto está más cerca del final de lo que está. Sus
+> declaraciones siguen vivas, con el motivo actualizado: el límite territorial ya
+> existe, lo que falta es la autorización para cruzarlo.
 
 ## Contexto
 
 `VT-REQ-ARCH-002` —«la multirregionalidad debe ser estructural desde V1.0»— lleva declarado como **NO ESTÁ, y es P0 de arquitectura** desde que se levantó el registro. Su motivo avisa de lo que cuesta postergarlo: *«cuanto más tarde se decida, más caro sale, porque "estructural" significa que atraviesa el esquema»*.
 
-**Dos cosas de ese motivo ya no son ciertas y hay que decirlo antes de seguir.** Decía «no existe modelo de región», y la migración **0057** (18-09-2026) creó **16 regiones y 346 comunas con el CUT oficial del Estado**, contrastadas contra la planilla de SUBDERE. Y decía que bloqueaba a cuatro requisitos funcionales; hoy sólo quedan declarados **dos** (`VT-M04-RF-009` y `VT-BPM-010`): los otros se cerraron por su cuenta. Una declaración cuyo motivo envejece es una mentira que se sostiene sola, así que se reescribe con esta ADR.
+**Dos cosas de ese motivo ya no son ciertas y hay que decirlo antes de seguir.** Decía «no existe modelo de región», y la migración **0057** (18-09-2026) creó **16 regiones y 346 comunas con el CUT oficial del Estado**, contrastadas contra la planilla de SUBDERE. Y decía que bloqueaba a cuatro requisitos funcionales; hoy sólo quedan declarados **dos** —la búsqueda interregional autorizada y la autorización de ámbito—: los otros se cerraron por su cuenta. Una declaración cuyo motivo envejece es una mentira que se sostiene sola, así que se reescribe con esta ADR.
 
 Lo que la 0057 **no** dio es la relación. `organization.comuna_cut` es **una** clave foránea, y su propio comentario la define como «Comuna oficial (CUT)»: es un domicilio. Medido hoy en producción, las tres organizaciones existentes están en Chillán, Ñuble — y con este modelo no podrían estar en ningún otro sitio a la vez.
 
@@ -58,15 +66,19 @@ La consulta «¿quién opera en esta comuna?» se sirve con una vista que expand
 
 **Lo que cuesta si está mal:** si sólo se quisiera presencia local, hoy sale de más y se distingue por la marca; el arreglo es filtrar, no recalcular.
 
-## Decisión 5 — Quién escribe la cobertura
+## Decisión 5 — Quién LEE y quién ESCRIBE no son la misma respuesta
 
 Quien puede editar la ficha de su organización (`organization.manage`). La cobertura es una afirmación **sobre uno mismo**, no una asignación: no la reparte la plataforma.
 
-La tabla lleva **RLS con FORCE**, como el resto de las tablas de inquilino. `region` y `comuna` siguen sin RLS: son el catálogo del Estado, público y el mismo para todos.
+**Corregido al implementarlo (21-09-2026).** Esta ADR decía «RLS con FORCE, como el resto de las tablas de inquilino». Aplicar ese patrón por inercia habría roto lo único que la tabla existe para hacer: «¿quién opera en mi comuna?» son organizaciones AJENAS, y con `USING (organization_id = vt_current_org())` ese SELECT devuelve **cero filas y ningún error**. Medido saboteando la política en la suite: «se ven 0 de 2».
+
+Así que las políticas van **partidas por operación**: `FOR SELECT USING (true)` —como `organization`, que es `0|0` por lo mismo— y `FOR INSERT` / `FOR DELETE` con `vt_current_org()`. Sin GRANT de UPDATE: una cobertura se declara o se retira.
+
+`region` y `comuna` siguen sin RLS: son el catálogo del Estado, público y el mismo para todos.
 
 ## Lo que esta ADR NO hace
 
-**No autoriza colaboración interregional.** `VT-BPM-010` pide que cruzar un límite de ámbito requiera autorización, y su motivo dice que autorizar cruzar un límite que no existe sería teatro. Con esto el límite **existe**; la autorización es el paso siguiente y tiene su propia decisión —quién la concede y por cuánto tiempo—.
+**No autoriza colaboración interregional.** El requisito que pide que cruzar un límite de ámbito requiera autorización dice, en su motivo, que autorizar cruzar un límite que no existe sería teatro. Con esto el límite **existe**; la autorización es el paso siguiente y tiene su propia decisión —quién la concede y por cuánto tiempo—. Su declaración sigue viva a propósito: nombrar aquí su identificador lo habría contado como hecho.
 
 ## Plan
 
@@ -74,7 +86,7 @@ La tabla lleva **RLS con FORCE**, como el resto de las tablas de inquilino. `reg
 2. API: leer y escribir la cobertura en la ficha propia; el filtro territorial de la decisión 4.
 3. Front: la cobertura en la ficha; el realce en `/red`.
 4. Pruebas **por los dos lados** de cada control, y una por cada rama de las decisiones 3 y 4.
-5. Reescribir la declaración de `VT-REQ-ARCH-002` —hoy su motivo está caducado— y quitarla cuando el código la cite.
+5. Quitar la declaración de `VT-REQ-ARCH-002` —hecho con la 0062, que ya lo cita— y actualizar el motivo de las dos que quedan: decían «no existe modelo de región» y eso dejó de ser cierto.
 
 ## Cómo se comprueba que esto no es teatro
 

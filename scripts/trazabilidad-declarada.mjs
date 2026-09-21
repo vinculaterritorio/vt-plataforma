@@ -469,18 +469,21 @@ export const SIN_CITAR = [
       "mantenerlo». Es sobre personas. Lo que el código puede hacer por ello es lo que " +
       "hace: explicar por qué cada control existe, en el archivo donde vive.",
   },
-  {
-    id: "VT-REQ-ARCH-002",
-    estado: "NO ESTÁ, y es P0 de arquitectura",
-    motivo:
-      "«La multirregionalidad debe ser estructural desde V1.0». No lo es: no existe " +
-      "modelo de región. `organization.ecosystem_id` es un uuid sin tabla detrás, sin " +
-      "clave foránea y nulo en las cinco organizaciones del seed. Es la MISMA causa que " +
-      "bloquea VT-M02-RF-007, VT-M04-RF-009, VT-M10-RF-004 y VT-BPM-010 —la decisión 1 " +
-      "de DECISIONES_PENDIENTES—, pero éste es el que dice lo caro: los otros cuatro son " +
-      "funcionales y este es de ARQUITECTURA y P0. Cuanto más tarde se decida, más caro " +
-      "sale, porque «estructural» significa que atraviesa el esquema.",
-  },
+  /*
+   * VT-REQ-ARCH-002 estaba aquí hasta el 21-09-2026, declarado «NO ESTÁ, y es P0
+   * de arquitectura». Su motivo decía que no existía modelo de región y que
+   * `organization.ecosystem_id` era un uuid sin tabla detrás.
+   *
+   * Dejó de ser cierto en dos pasos: la 0057 trajo el catálogo del Estado —16
+   * regiones y 346 comunas con su CUT— y la 0062 la relación que faltaba,
+   * `organization_cobertura`, que es lo que «estructural» pedía. La decisión 1 de
+   * DECISIONES_PENDIENTES quedó cerrada el 21-09-2026 y el porqué está en
+   * `docs/adr/ADR-075`.
+   *
+   * Se borra porque el código ya lo cita, y `check-trazabilidad.mjs` se pondría
+   * rojo si se dejara: una declaración de algo que sí aparece es una mentira que
+   * envejece sola.
+   */
 
   /* ─── Procesos de negocio (familia BPM) ────────────────────────────────── */
   {
@@ -506,11 +509,14 @@ export const SIN_CITAR = [
   },
   {
     id: "VT-BPM-010",
-    estado: "parado en una decisión",
+    estado: "no está, y ya no por falta de modelo",
     motivo:
-      "«La colaboración interregional debe requerir autorización de ámbito». Es la " +
-      "cuarta que bloquea la decisión 1: no existe modelo de región. Autorizar cruzar " +
-      "un límite que no existe sería teatro, igual que en VT-M04-RF-009.",
+      "«La colaboración interregional debe requerir autorización de ámbito». El motivo " +
+      "anterior decía que no existe modelo de región y que autorizar cruzar un límite " +
+      "inexistente sería teatro. Eso CADUCÓ el 21-09-2026: la 0057 trajo el catálogo y " +
+      "la 0062 la cobertura, así que el límite existe y se puede cruzar de verdad. Lo " +
+      "que falta ahora es la autorización en sí, y su decisión —quién la concede, con " +
+      "qué alcance y por cuánto tiempo—, que no la responde el esquema. Ver ADR-075.",
   },
 
   /* ─── Modelo de datos (familia DAT) ────────────────────────────────────── */
@@ -776,13 +782,14 @@ export const SIN_CITAR = [
   },
   {
     id: "VT-M04-RF-009",
-    estado: "parado en una decisión",
+    estado: "no está, y ya no por falta de modelo",
     motivo:
-      "Ampliar búsqueda interregional sólo cuando esté autorizada. Es una de las tres " +
-      "que bloquea la decisión 1 de DECISIONES_PENDIENTES: no existe modelo de región " +
-      "—`organization.ecosystem_id` es un uuid sin tabla detrás, sin clave foránea y " +
-      "nulo en las cinco organizaciones del seed—. Autorizar cruzar un límite que no " +
-      "existe sería teatro.",
+      "Ampliar búsqueda interregional sólo cuando esté autorizada. El motivo anterior " +
+      "decía que no existe modelo de región y que autorizar cruzar un límite inexistente " +
+      "sería teatro. CADUCÓ el 21-09-2026: la 0057 trajo el catálogo del Estado y la " +
+      "0062 la cobertura por organización, así que la búsqueda ya tiene un límite que " +
+      "ampliar. Falta la autorización, que comparte decisión con la colaboración " +
+      "interregional y no la responde el esquema. Ver ADR-075.",
   },
   {
     id: "VT-M10-RF-005",
