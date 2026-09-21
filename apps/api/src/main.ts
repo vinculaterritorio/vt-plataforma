@@ -224,6 +224,31 @@ async function bootstrap() {
   // Ojo con lo que este bloque NO estaba protegiendo: `bootstrap()` no lo
   // ejerce ninguna prueba. Lo que se escriba aqui no lo mide la puerta.
 
+  /*
+   * EL API CIERRA SUS SOCKETS DESPUÉS QUE QUIEN LE HABLA — 21-09-2026.
+   *
+   * Node cierra una conexión keep-alive ociosa a los 5 s (`keepAliveTimeout`).
+   * Quien llama --el proxy de `rewrites()` de Next, y en producción el borde de
+   * Railway-- guarda esos sockets para reusarlos, y si reusa uno JUSTO cuando
+   * el servidor lo está cerrando, la petición muere con «socket hang up»
+   * (ECONNRESET) y el proxy responde 500.
+   *
+   * Medido en local, `GET /api/v1/session` por el proxy con pausas de 5 s: 2
+   * de 12 en 500. Y ese 500 no es inocuo: `SessionContext` lo recibe al montar
+   * y manda a `/login?reason=expirada`, así que la persona leía «tu sesión
+   * caducó» con una sesión perfectamente viva. Era el «a veces me echa» que no
+   * aparecía en el log del API, porque la petición nunca llegaba a él.
+   *
+   * La regla es la de cualquier servidor detrás de un proxy: el lado que cierra
+   * tiene que ser el que llama, así que el servidor espera MÁS. 65 s supera los
+   * 60 s habituales de los balanceadores; `headersTimeout` va por encima de
+   * `keepAliveTimeout`, como pide Node, para no cortar una petición que ya
+   * empezó a llegar por un socket reusado.
+   */
+  const servidorHttp = app.getHttpServer();
+  servidorHttp.keepAliveTimeout = 65_000;
+  servidorHttp.headersTimeout = 66_000;
+
   await app.listen(process.env.PORT || 3000);
   console.log(`✓ VS-01 API running on http://localhost:${process.env.PORT || 3000}/api/v1`);
 
