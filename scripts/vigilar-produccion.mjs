@@ -235,6 +235,96 @@ try {
   console.log('  Hace falta `railway` autenticado. NO MEDIDO, que es lo que es.');
 }
 
+// ── 4. ¿sirve producción las rutas que `main` declara? ──────────────────────
+/*
+ * EL BLOQUE DE ARRIBA TIENE UN AGUJERO, Y ÉSTE LO TAPA.
+ *
+ * Aquél lee el commit de `railway logs`. Si falta el CLI o la sesión, degrada a
+ * NO MEDIDO —a propósito, y está bien— pero **el veredicto sigue verde**. El
+ * 21-09-2026 esta misma salida imprimió «Producción responde y está al día» con
+ * el API seis días por detrás y `/network`, `/territorio/regiones` y
+ * `/territorio/comunas` devolviendo 404. Lo descubrió una persona abriendo
+ * `/red`, que es la peor forma de descubrirlo.
+ *
+ * Esto mide lo mismo por otro camino y sin credenciales: **le pregunta a las
+ * rutas**. Sólo las `GET` sin parámetro, y distinguiendo «la ruta no existe» de
+ * «la cosa no existe» por la marca que pone `app.module.ts`. El porqué de cada
+ * decisión está en `scripts/sonda-de-rutas.mjs`, con sus pruebas.
+ *
+ * No sustituye al commit: el commit dice QUÉ corre, esto dice QUÉ FALTA. Son
+ * dos preguntas distintas y la segunda se puede hacer desde cualquier máquina.
+ */
+try {
+  const { readdirSync, readFileSync, statSync } = await import('node:fs');
+  const { join, dirname } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { rutasDe } = await import('./check-rutas-huerfanas.mjs');
+  const { ausentesEnProduccion, rutasSondeables } = await import('./sonda-de-rutas.mjs');
+
+  const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const declaradas = [];
+  const recorrer = (dir) => {
+    for (const entrada of readdirSync(dir)) {
+      const ruta = join(dir, entrada);
+      if (statSync(ruta).isDirectory()) recorrer(ruta);
+      else if (ruta.endsWith('.ts') && !ruta.endsWith('.test.ts')) {
+        declaradas.push(...rutasDe(readFileSync(ruta, 'utf8')));
+      }
+    }
+  };
+  recorrer(join(raiz, 'apps', 'api', 'src', 'controllers'));
+
+  const caminos = rutasSondeables(declaradas);
+  const resultados = [];
+  /*
+   * De ocho en ocho: cincuenta peticiones seguidas tardan, y las cincuenta a la
+   * vez parecen un cliente automático —que es lo que son— ante el límite de
+   * peticiones del propio producto.
+   */
+  for (let i = 0; i < caminos.length; i += 8) {
+    const tanda = caminos.slice(i, i + 8);
+    resultados.push(
+      ...(await Promise.all(
+        tanda.map(async (camino) => {
+          const control = new AbortController();
+          const reloj = setTimeout(() => control.abort(), 25_000);
+          try {
+            const r = await fetch(`https://plataforma.vinculaterritorio.cl/api/v1${camino}`, {
+              signal: control.signal,
+            });
+            return { camino, estado: r.status, cuerpo: await r.text() };
+          } catch {
+            /* Sin respuesta no se puede decidir; no se inventa una ausencia. */
+            return { camino, estado: 0, cuerpo: '' };
+          } finally {
+            clearTimeout(reloj);
+          }
+        }),
+      )),
+    );
+  }
+
+  const mudas = resultados.filter((r) => r.estado === 0).length;
+  const ausentes = ausentesEnProduccion(resultados);
+
+  if (ausentes.length === 0) {
+    linea('✓', `producción sirve las ${caminos.length} rutas que main declara`);
+    if (mudas > 0) console.log(`  (${mudas} no contestaron a tiempo: no cuentan como ausentes)`);
+  } else {
+    linea('✗', `producción NO sirve ${ausentes.length} de las ${caminos.length} rutas de main`);
+    for (const c of ausentes.slice(0, 6)) console.log(`    ${c}`);
+    if (ausentes.length > 6) console.log(`    … y ${ausentes.length - 6} más`);
+    console.log('  Hay código del API sin desplegar (#70). Corre:');
+    console.log('    bash scripts/desplegar-api.sh');
+    console.log('  Y comprueba antes si faltan migraciones: una ruta nueva sobre un');
+    console.log('  esquema viejo cambia el 404 por un 500, que es peor.');
+    fallos += 1;
+  }
+} catch (err) {
+  const motivo = err instanceof Error ? err.message.split('\n')[0] : String(err);
+  linea('~', `no se pudieron sondear las rutas: ${motivo}`);
+}
+
 console.log('');
 if (fallos === 0) {
   console.log('════ Producción responde y está al día ════');
