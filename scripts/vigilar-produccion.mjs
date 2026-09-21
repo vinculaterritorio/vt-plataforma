@@ -39,29 +39,46 @@ let fallos = 0;
 
 const linea = (icono, texto) => console.log(`${icono} ${texto}`);
 
-async function codigo(url) {
+async function pedir(url) {
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), 25_000);
   try {
     const r = await fetch(url, { redirect: 'manual', signal: control.signal });
-    return r.status;
+    return { status: r.status, location: r.headers.get('location') };
   } catch {
-    return 0;
+    return { status: 0, location: null };
   } finally {
     clearTimeout(reloj);
   }
 }
 
+const codigo = async (url) => (await pedir(url)).status;
+
 // ── 1. ¿responde producción? ────────────────────────────────────────────────
-const portada = await codigo(PORTADA);
+/*
+ * La raíz se mide por ADÓNDE LLEVA, no por si responde 200 — 21-09-2026.
+ *
+ * Esto exigía un 200 y pasaba en verde mientras la raíz pintaba «Aquí no hay
+ * nada»: desde `6549b24` la portada vive en `apps/landing`, `/` no tiene
+ * página en la plataforma, y el 404 de producto salía PRERENDERIZADO con 200.
+ * Lo correcto, y lo que se exige ahora, es la redirección del middleware:
+ * sin sesión, un 3xx a /login. Un 200 aquí es la firma del defecto viejo.
+ */
+const raiz = await pedir(PORTADA);
+const portada = raiz.status;
 const sesion = await codigo(SESION);
 console.log(`portada=${portada}  sesion=${sesion}`);
 
-if (portada !== 200) {
-  linea('✗', `la portada devuelve ${portada}, se esperaba 200`);
+const llevaAEntrar =
+  portada >= 300 && portada < 400 && new URL(raiz.location ?? '', PORTADA).pathname === '/login';
+if (llevaAEntrar) {
+  linea('✓', 'la raíz lleva a entrar (/login)');
+} else if (portada === 200) {
+  linea('✗', 'la raíz responde 200: es el 404 de producto («Aquí no hay nada») servido como página');
   fallos += 1;
 } else {
-  linea('✓', 'la portada responde');
+  linea('✗', `la raíz devuelve ${portada}${raiz.location ? ` hacia ${raiz.location}` : ''}, se esperaba un 3xx a /login`);
+  fallos += 1;
 }
 
 /*
