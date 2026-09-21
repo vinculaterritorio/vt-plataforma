@@ -230,8 +230,16 @@ import { AppModule } from "./app.module";
  *         en `organizations` y no en `platform` porque la organizacion es la del
  *         CONTEXTO (ADR-026) y no un identificador del cliente. MEDIDO: 166
  *         operaciones sin declarar, contadas de la lista del propio fallo.
+ *
+ *         21-09-2026 · 166 -> 168. +2 con la cobertura territorial (ADR-075,
+ *         migracion 0062): `GET` y `PUT /organizations/mine/cobertura`. El
+ *         contrato congelado no podia declararlas porque el modelo de region no
+ *         existia cuando se congelo: `VT-REQ-ARCH-002` llevaba declarado como NO
+ *         ESTA desde entonces. Van bajo `organizations/mine` por lo mismo que el
+ *         PATCH de arriba: la organizacion sale del CONTEXTO. MEDIDO: 168
+ *         operaciones sin declarar, contadas de la lista del propio fallo.
  */
-const DISTANCIA_MAXIMA = 166;
+const DISTANCIA_MAXIMA = 168;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

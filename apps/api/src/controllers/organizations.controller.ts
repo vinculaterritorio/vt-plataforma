@@ -35,6 +35,7 @@ import {
   NotFoundException,
   Param,
   Patch,
+  Put,
   Query,
   Req,
   Res,
@@ -50,6 +51,12 @@ import { updateOrganization, type FichaOrganizacion } from "../db/platform-admin
 import { registrarEvento } from "../modules/audit/audit.service";
 import { withTx } from "@vt/auth";
 import { aConsulta } from "../busqueda/consulta";
+import {
+  leerCobertura,
+  normalizar,
+  reemplazarCobertura,
+  type EntradaDeCobertura,
+} from "../db/cobertura.repository";
 
 /** El identificador de correlación que el middleware deja en la petición. */
 const cid = (req: Request): string =>
@@ -57,6 +64,10 @@ const cid = (req: Request): string =>
 
 /** Una fila del directorio, tal y como la devuelve la base. */
 type Fila = Record<string, unknown>;
+
+/** Las filas de una consulta, venga el arreglo o el objeto de `pg` con `rows`. */
+const filasDe = (r: unknown): Fila[] =>
+  Array.isArray(r) ? (r as Fila[]) : ((r as { rows?: Fila[] }).rows ?? []);
 
 /*
  * LA REGIÓN SALE DEL CATÁLOGO, NO DEL TEXTO LIBRE — 19-09-2026.
@@ -412,5 +423,132 @@ export class OrganizationsController {
         kind: org.kind,
       };
     });
+  }
+
+  /**
+   * Dónde OPERA mi organización — ADR-075, migración 0062.
+   *
+   * Leer la propia basta con `organization.view`: quien puede ver la ficha puede
+   * ver dónde dice operar. Escribirla exige `organization.manage`, porque es una
+   * afirmación sobre uno mismo que el directorio entero va a leer.
+   */
+  @Get("mine/cobertura")
+  @RequirePolicy("organization.view")
+  async coberturaDeLaMia(@Req() req: Request) {
+    exigirBaseDeDatos(req);
+    const ctx = exigirContexto(req);
+    return withTx(async (tx) =>
+      withTenantContext(tx, ctx, async (t) => ({
+        cobertura: await leerCobertura(t, String(ctx.organizationId)),
+      })),
+    );
+  }
+
+  /**
+   * La cobertura se manda ENTERA y reemplaza a la anterior.
+   *
+   * No hay altas ni bajas sueltas: quien mantiene esto la piensa completa, y con
+   * un reemplazo mandar lo mismo dos veces no cambia nada. La organización sale
+   * SIEMPRE de `ctx.organizationId` (ADR-026); si se aceptara del cuerpo, el
+   * guard diría que sí —tiene el rol en SU organización— y la escritura caería
+   * en otra.
+   */
+  @Put("mine/cobertura")
+  @RequirePolicy("organization.manage")
+  async fijarCoberturaDeLaMia(@Body() body: Record<string, unknown>, @Req() req: Request) {
+    exigirBaseDeDatos(req);
+    const ctx = exigirContexto(req);
+
+    const malo = (mensaje: string): never => {
+      throw new BadRequestException({
+        error: { code: "VT_VALIDATION_FAILED", message: mensaje, correlationId: cid(req) },
+      });
+    };
+
+    const crudas = body.cobertura;
+    if (!Array.isArray(crudas)) {
+      malo("Manda «cobertura» como una lista. Para no cubrir nada, manda una lista vacía.");
+    }
+    const lista = crudas as unknown[];
+
+    /*
+     * Un tope, y no por rendimiento: 346 comunas más 16 regiones es todo el país,
+     * así que cualquier cosa por encima de 400 no es una declaración de cobertura
+     * sino un error de quien la construye —o alguien probando el límite—.
+     */
+    if (lista.length > 400) {
+      malo("Son demasiadas: el país entero son 16 regiones o 346 comunas. Declara la región completa en vez de sus comunas una a una.");
+    }
+
+    const entradas: EntradaDeCobertura[] = lista.map((cruda, i) => {
+      const e = (cruda ?? {}) as Record<string, unknown>;
+      const region = String(e.regionCodigo ?? "").trim();
+      if (!/^[0-9]{2}$/.test(region)) {
+        malo(`La entrada ${i + 1} no trae «regionCodigo» de 2 dígitos. Consulta /territorio/regiones.`);
+      }
+      const comunaCruda = e.comunaCut;
+      if (comunaCruda === undefined || comunaCruda === null || String(comunaCruda).trim() === "") {
+        return { regionCodigo: region, comunaCut: null };
+      }
+      const comuna = String(comunaCruda).trim();
+      if (!/^[0-9]{5}$/.test(comuna)) {
+        malo(`La entrada ${i + 1} no trae «comunaCut» de 5 dígitos. Déjalo vacío para cubrir la región entera.`);
+      }
+      return { regionCodigo: region, comunaCut: comuna };
+    });
+
+    return withTx(async (tx) =>
+      withTenantContext(tx, ctx, async (t) => {
+        /*
+         * Contra el catálogo ANTES de escribir. Las claves foráneas y el CHECK de
+         * la 0062 cazarían lo mismo, pero como «error interno del servidor»: quien
+         * está declarando dónde trabaja leería que el producto está roto en vez de
+         * que ese código no existe.
+         */
+        for (const e of entradas) {
+          const hayRegion = filasDe(
+            await t.query(`SELECT 1 FROM region WHERE codigo = $1`, [e.regionCodigo]),
+          );
+          if (hayRegion.length === 0) {
+            malo(`No existe ninguna región con el código ${e.regionCodigo}. Consulta /territorio/regiones.`);
+          }
+          if (e.comunaCut !== null) {
+            const hayComuna = filasDe(
+              await t.query(`SELECT 1 FROM comuna WHERE cut = $1 AND region_codigo = $2`, [
+                e.comunaCut,
+                e.regionCodigo,
+              ]),
+            );
+            if (hayComuna.length === 0) {
+              malo(`La comuna ${e.comunaCut} no existe o no es de la región ${e.regionCodigo}. Consulta /territorio/comunas.`);
+            }
+          }
+        }
+
+        const { subsumidas } = normalizar(entradas);
+        const cobertura = await reemplazarCobertura(t, String(ctx.organizationId), entradas);
+
+        /*
+         * La bitácora no lleva texto libre —ni la lista de comunas, que además
+         * puede ser de 346—: van los CONTADORES. Para saber qué cubre hay que
+         * mirar la cobertura, que es dato vivo; el registro dice que alguien la
+         * cambió, quién y cuánto.
+         */
+        await registrarEvento(t, ctx, {
+          eventType: "OrganizationCoverageSet",
+          subjectType: "organization",
+          subjectId: String(ctx.organizationId),
+          detail: { rowCount: cobertura.length, subsumidas: subsumidas.length },
+        });
+
+        /*
+         * `subsumidas` viaja de vuelta. Un servidor que descarta parte de lo que
+         * le mandaron y contesta como si nada enseña a desconfiar de lo que
+         * devuelve: aquí quien escribió ve que su comuna ya estaba incluida en la
+         * región que declaró.
+         */
+        return { cobertura, subsumidas };
+      }),
+    );
   }
 }
