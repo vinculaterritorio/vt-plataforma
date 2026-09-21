@@ -41,21 +41,40 @@ export const SIN_CITAR = [
   },
   {
     id: "VT-NFR-PERF-001",
-    estado: "no medido",
+    estado: "MEDIDO, y por debajo; falta la carga de verdad",
     motivo:
-      "«Lecturas p95 <= 2 s bajo carga baseline». No hay medición de percentiles ni definición de la carga baseline. Lo unico medido hoy es una prueba de 50 GET en paralelo que exige menos de 5 s, en la suite del API.",
+      "«Lecturas p95 <= 2 s bajo carga baseline». El instrumento YA EXISTE desde el " +
+      "21-09-2026 --`scripts/medir-latencias.mjs`, con la aritmética probada aparte en " +
+      "`scripts/percentiles.mjs`-- y la primera medición real da **p95 76 ms** contra un " +
+      "umbral de 2000, con 60 muestras. " +
+      "LO QUE SIGUE SIN SABERSE, y es la razón de que esto no se borre: la medición fue " +
+      "con SEIS peticiones concurrentes sobre el corpus de desarrollo --cinco " +
+      "organizaciones--. Eso no es «carga baseline» en ningún sentido serio; es una " +
+      "persona usando el producto. Un p95 de 76 ms ahí promete que sin volumen no es " +
+      "lento, que es lo mínimo y hasta hoy ni eso estaba medido. Cerrarlo pide correr el " +
+      "mismo guion contra un corpus del tamaño que el requisito supone.",
   },
   {
     id: "VT-NFR-PERF-002",
-    estado: "no medido",
+    estado: "MEDIDO, y por debajo; falta la carga de verdad",
     motivo:
-      "«Escrituras p95 <= 2,5 s». Lo mismo que PERF-001: falta el instrumento, no el codigo.",
+      "«Escrituras p95 <= 2,5 s». Medido el 21-09-2026 con `scripts/medir-latencias.mjs`: " +
+      "**p95 47 ms** contra 2500, con 60 muestras. Mismas dos salvedades que PERF-001 --seis " +
+      "concurrentes, corpus de desarrollo-- y una propia: medir escrituras CREA FILAS, así " +
+      "que el guion se niega a hacerlo contra producción y exige `--escribir-de-verdad` " +
+      "incluso en local. Medir cuánto tarda el producto ensuciando la base del cliente no " +
+      "es medir: es cobrarle la medición.",
   },
   {
     id: "VT-NFR-PERF-003",
-    estado: "no medido",
+    estado: "MEDIDO, y por debajo; falta la carga de verdad",
     motivo:
-      "«Busqueda estructurada p95 <= 3 s». Igual, y ademas las busquedas actuales no estan paginadas, asi que el percentil dependeria del tamano de la coleccion.",
+      "«Busqueda estructurada p95 <= 3 s». Medido el 21-09-2026: **p95 40 ms** contra 3000, " +
+      "con 60 muestras. Aquí la salvedad del corpus MUERDE MÁS que en las otras tres: el " +
+      "motivo anterior ya avisaba de que el percentil depende del tamaño de la colección, y " +
+      "buscar sobre cinco organizaciones es rápido por construcción, no por mérito del " +
+      "índice GIN. Este número dice que la consulta no es absurda; no dice nada de cómo se " +
+      "comporta con volumen.",
   },
   {
     id: "VT-NFR-PERF-004",
@@ -65,9 +84,14 @@ export const SIN_CITAR = [
   },
   {
     id: "VT-NFR-PERF-005",
-    estado: "no medido",
+    estado: "MEDIDO, y por debajo; falta la carga de verdad",
     motivo:
-      "«Dashboard estandar p95 <= 5 s». El tablero de indicadores existe y su latencia no se mide.",
+      "«Dashboard estandar p95 <= 5 s». Medido el 21-09-2026 sobre `/indicators/snapshot`: " +
+      "**p95 75 ms** contra 5000, con 60 muestras. Mismas salvedades. Y una lección del " +
+      "propio instrumento: la primera corrida apuntaba a una ruta que no existe, el API " +
+      "devolvió 404 sesenta veces, y el guion NO lo reportó como rapidísimo --dijo NO " +
+      "MEDIDO--. Un 404 tarda dos milisegundos: contarlo como muestra habría cerrado este " +
+      "requisito midiendo la velocidad a la que el producto dice que no.",
   },
   {
     id: "VT-NFR-PERF-006",
