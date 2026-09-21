@@ -75,7 +75,11 @@ export const CLAVES_DE_DETALLE = new Set([
   "priority", "previous", "from", "to", "format", "depth", "kind", "result", "gapId",
   // Contadores. `version` es el ordinal del documento de un convenio, no un
   // número de esquema: la carga N no reemplaza a la N-1 (M06 RF-004).
-  "rowCount", "sizeBytes", "grantsTransferred", "groupingsUndone", "version",
+  // `subsumidas` (ADR-075): cuántas entradas de cobertura territorial descartó
+  // el servidor por estar ya incluidas en una región declarada entera. Es el
+  // CONTADOR y no la lista: la lista puede ser de 346 comunas, y para saber qué
+  // cubre una organización se mira la cobertura, que es dato vivo.
+  "rowCount", "sizeBytes", "grantsTransferred", "groupingsUndone", "version", "subsumidas",
   // Linaje de IA (B2 §54): qué produjo una sugerencia.
   "provider", "model", "agentCode",
   // Del archivo, nunca su nombre.
