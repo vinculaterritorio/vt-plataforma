@@ -81,3 +81,11 @@ apps/*/playwright-report/
 # que las produce (scripts/dast-ingreso.mjs), no en la foto de una corrida.
 reports/dast-ingreso.md
 reports/diagnostico-401.md
+
+# `next-env.d.ts` lo GENERA Next, y su contenido depende del modo en que corrió
+# la ultima vez: `next dev` escribe `./.next/dev/types/...` y `next build`
+# escribe `./.next/types/...`. Versionado, cada corrida del navegador deja el
+# arbol sucio y un `git add -A` commitea la forma «dev»; entonces `tsc` busca un
+# directorio que un build no crea. Medido antes de quitarlo: `tsc --noEmit`
+# pasa exit 0 SIN el archivo, y cualquier `next dev`/`next build` lo recrea.
+apps/web/next-env.d.ts
