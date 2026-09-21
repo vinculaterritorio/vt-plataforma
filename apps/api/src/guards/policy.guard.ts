@@ -376,19 +376,6 @@ export class PolicyGuard implements CanActivate {
     // ratificable, y este set es el único punto a tocar si el dueño decide otra
     // matriz.
     if (
-      requiredPolicy === "organization.manage" &&
-      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
-    ) {
-      throw new ForbiddenException({
-        error: {
-          code: "VT_AUTH_FORBIDDEN",
-          message: "Tu rol no permite editar la ficha de la organización.",
-          correlationId,
-        },
-      });
-    }
-
-    if (
       requiredPolicy === "unit.manage" &&
       !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
     ) {
@@ -396,6 +383,22 @@ export class PolicyGuard implements CanActivate {
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message: "Tu rol no permite administrar la estructura de la organización.",
+          correlationId,
+        },
+      });
+    }
+
+    // La ficha de la PROPIA organizacion: el mismo conjunto que `unit.manage` y el
+    // mismo sitio para cambiarlo si el dueno ratifica otra matriz. La organizacion
+    // la pone el contexto (ADR-026), nunca el cliente.
+    if (
+      requiredPolicy === "organization.manage" &&
+      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: "Tu rol no permite editar la ficha de la organización.",
           correlationId,
         },
       });
