@@ -189,13 +189,40 @@ describe("GET /network: la red de vínculos del contexto", () => {
     expect(par(ORG_UNACH, ORG_UBB), "arista de proyecto").toBe(true);
   });
 
-  it("byRegion cuenta las organizaciones de la red por región", async () => {
+  /*
+   * `byRegion` CUENTA EL ECOSISTEMA, NO LA RED — cambio del 21-09-2026.
+   *
+   * Este caso afirmaba que contaba «las organizaciones de la red», y era
+   * coherente con cómo estaba hecho: el conteo salía de `nodes`, y `nodes` sale
+   * de las aristas. El panel, en cambio, se llama «El territorio» y dibuja Chile.
+   *
+   * Medido en producción ese día: 3 organizaciones ubicadas, 2 convenios, 2
+   * proyectos y CERO filas de partes. Una sola parte no forma pareja, así que
+   * cero aristas, cero nodos y el mapa entero en blanco pese a las comunas
+   * declaradas. Un producto que empieza tiene organizaciones antes que
+   * convenios; si el mapa espera a los convenios, está vacío justo durante los
+   * meses en que hay que enseñarlo.
+   *
+   * Ahora cuenta TODAS las del directorio —ya visibles para cualquiera con
+   * contexto (ADR-045), luego no abre nada— y esta prueba fija el significado
+   * nuevo: el corpus entero, no el subconjunto vinculado.
+   */
+  it("byRegion cuenta el ECOSISTEMA por región, esté vinculado o no", async () => {
     const res = await pedir(SID_UNACH);
     const red = (await res.json()) as Red;
     const porRegion = Object.fromEntries(red.byRegion.map((r) => [r.region, r.total]));
-    // UnACh en Chillán y Andes en Chillán Viejo: comunas DISTINTAS, misma región.
-    expect(porRegion["Ñuble"]).toBe(2);
-    expect(porRegion["Biobío"]).toBe(1);
+
+    // Las de la red siguen contándose…
+    expect(porRegion["Ñuble"]).toBeGreaterThanOrEqual(2);
+    expect(porRegion["Biobío"]).toBeGreaterThanOrEqual(1);
+
+    // …y la suma cuadra con cuántas organizaciones HAY, no con cuántas tienen
+    // vínculo. Si volviera a salir de `nodes`, esta suma sería menor.
+    const total = red.byRegion.reduce((a, r) => a + r.total, 0);
+    const cuantas = Number(
+      (await migrador.query(`SELECT count(*)::int AS n FROM organization`)).rows[0].n,
+    );
+    expect(total).toBe(cuantas);
   });
 
   it("el tope recorta los vínculos pero DICE cuántos hay (truncado), sin corte mudo", async () => {
@@ -241,6 +268,37 @@ describe("GET /network: la red de vínculos del contexto", () => {
       red.edges.length,
       "sin vínculos sembrados, Agrícola no tiene aristas",
     ).toBe(0);
+  });
+
+  /*
+   * EL MAPA EN BLANCO — el defecto que el dueño vio en producción el 21-09-2026.
+   *
+   * Sin ni una arista, `nodes` sale vacío por construcción, y `byRegion` salía de
+   * `nodes`: la salida temprana devolvía `byRegion: []` y el panel «El
+   * territorio» pintaba un país sin nada. Medido en producción ese día: 3
+   * organizaciones CON comuna declarada, 2 convenios, 2 proyectos y cero filas de
+   * partes —cada entidad con una sola parte, su dueña—. Una sola parte no forma
+   * pareja: cero aristas.
+   *
+   * Este caso es el que separa «no hay vínculos» de «no hay nada», que son cosas
+   * distintas y la pantalla tiene que poder decir cuál es. Sin él, el arreglo se
+   * revierte el día que alguien vuelva a calcular `byRegion` desde los nodos
+   * «para que no diverja de lo que se pinta» — que es exactamente el motivo por
+   * el que estaba así.
+   */
+  it("SIN VÍNCULOS el territorio sigue contando: el mapa no se queda en blanco", async () => {
+    const red = (await (await pedir(SID_AGRICOLA)).json()) as Red;
+
+    expect(red.edges.length, "el supuesto de este caso: no hay aristas").toBe(0);
+    expect(red.nodes.length, "y por tanto tampoco nodos").toBe(0);
+
+    const total = red.byRegion.reduce((a, r) => a + r.total, 0);
+    expect(total, "pero el territorio existe igual").toBeGreaterThan(0);
+
+    const cuantas = Number(
+      (await migrador.query(`SELECT count(*)::int AS n FROM organization`)).rows[0].n,
+    );
+    expect(total).toBe(cuantas);
   });
 
   /*
