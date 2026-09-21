@@ -9,6 +9,7 @@ import {
   ALCANCE_POR_DEFECTO,
   alcanceDeLaFila,
   alcanceVigente,
+  realzaCoberturaEnLaRed,
 } from "./alcance";
 
 describe("alcanceVigente", () => {
@@ -45,5 +46,27 @@ describe("alcanceDeLaFila", () => {
     expect(alcanceDeLaFila(true, false)).toBe("domicilio");
     expect(alcanceDeLaFila(false, true)).toBe("cobertura");
     expect(alcanceDeLaFila(true, true)).toBe("ambas");
+  });
+});
+
+describe("realzaCoberturaEnLaRed · decisión 3, y su default es el CONTRARIO", () => {
+  it("por defecto el mapa NO realza por cobertura", () => {
+    expect(realzaCoberturaEnLaRed({})).toBe(false);
+    expect(realzaCoberturaEnLaRed({ VT_RED_REALZA_COBERTURA: "no" })).toBe(false);
+  });
+
+  it("LA OTRA RAMA existe y se puede encender", () => {
+    expect(realzaCoberturaEnLaRed({ VT_RED_REALZA_COBERTURA: "si" })).toBe(true);
+  });
+
+  /*
+   * Lo mismo que arriba y por lo mismo: `VT_RED_REALZA_COBERTURA=true` o `=1`
+   * son erratas plausibles, y un `=== "si"` mudo las trataría como «no» sin que
+   * nadie se enterara de que la política no se encendió.
+   */
+  it("un valor desconocido LANZA, no se interpreta como «no»", () => {
+    expect(() => realzaCoberturaEnLaRed({ VT_RED_REALZA_COBERTURA: "true" })).toThrow(
+      /no es un valor conocido/,
+    );
   });
 });

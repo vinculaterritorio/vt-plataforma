@@ -11,7 +11,14 @@ export interface NodoRed {
   nombre: string;
   /** 'universidad' | 'empresa' | 'estado' | 'operador' — el catálogo de kind. */
   kind: string;
+  /** Dónde ESTÁ: la región de su domicilio. Es lo que sitúa su punto. */
   region: string | null;
+  /**
+   * Dónde OPERA: las regiones que declara cubrir (ADR-075). Opcional porque un
+   * API anterior a la 0062 no la manda —y hoy mismo, uno sin desplegar—. Ausente
+   * se trata como lista VACÍA: «no declara cobertura», nunca «cubre todo».
+   */
+  cubre?: string[];
 }
 
 export interface AristaRed {
@@ -29,6 +36,12 @@ export interface Red {
   totalVinculos?: number;
   /** true si `edges` viene recortado al tope y no son todos. */
   truncado?: boolean;
+  /**
+   * Decisión 3 de ADR-075: ¿se ilumina también por cobertura al señalar una
+   * región? La decide el servidor. Ausente = `false`, que es el default de la
+   * política: sin respuesta explícita, el mapa habla de dónde ESTÁ la gente.
+   */
+  realzaCobertura?: boolean;
 }
 
 export function getNetwork(): Promise<Red> {

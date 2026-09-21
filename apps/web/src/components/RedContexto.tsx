@@ -218,6 +218,13 @@ export function RedContexto() {
             canonRegion={canonRegion}
             regionExterna={regionActiva}
             onRegionHover={setRegionActiva}
+            /*
+             * La política viene del servidor (decisión 3 de ADR-075). Ausente es
+             * `false`, que es su default: un API que no la manda —uno viejo, o
+             * uno sin desplegar— deja el mapa hablando de dónde ESTÁ la gente,
+             * que es lo que decía antes de existir esta decisión.
+             */
+            realzaCobertura={red.realzaCobertura ?? false}
           />
         </section>
       </div>
