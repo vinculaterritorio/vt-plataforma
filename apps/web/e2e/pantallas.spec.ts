@@ -62,16 +62,14 @@ interface Pantalla {
  * la respuesta correcta para quien llega sin cookie.
  */
 const PANTALLAS: Pantalla[] = [
-  // El `h1` de la portada es el de `app/page.tsx:100-102`. Decia
-  // /conecta territorio/i, que era el titulo ANTERIOR a `6c8a313` (#79): la
-  // espera se quedo vieja y nadie lo vio porque desde `82a2618` esta suite no
-  // coleccionaba. Se toma del arbol, no de memoria.
-  {
-    ruta: "/",
-    titulo: /necesidades del territorio, convertidas en desaf/i,
-    sinSesion: true,
-    admite401: true,
-  },
+  /*
+   * "/" salió de esta tabla el 21-09-2026. Exigía el `h1` de la portada, que
+   * se mudó a `apps/landing` con `6549b24`: desde entonces la raíz de la
+   * plataforma no tiene página, y lo que se pintaba ahí era el 404 de producto.
+   * Ahora es una redirección (a /login o a /mi-trabajo), y una redirección no
+   * tiene `h1` que medir. La mide `error-y-404.spec.ts`, por la respuesta y
+   * sin salir hacia el proveedor de identidad.
+   */
   { ruta: "/mi-trabajo", titulo: /mi trabajo|trabajo/i },
   { ruta: "/needs", titulo: /necesidades/i },
   { ruta: "/needs/new", titulo: /necesidad/i },

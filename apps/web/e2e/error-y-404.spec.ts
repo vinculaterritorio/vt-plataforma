@@ -94,3 +94,28 @@ test.describe("la pantalla de «aqui no hay nada» (404)", () => {
     await expect(reloj).toHaveText(/^\d{1,2}:\d{2}$/);
   });
 });
+
+/*
+ * La raíz de la plataforma NO es el 404 — 21-09-2026.
+ *
+ * Desde `6549b24` la portada vive en `apps/landing` y `/` no tiene página
+ * aquí. Seguía en la lista de rutas públicas, así que quien escribía la
+ * dirección a secas veía «Aquí no hay nada», en local y en producción. Se mide
+ * la RESPUESTA y no la pantalla final: sin sesión, el destino de /login es el
+ * proveedor de identidad, que no es de este repositorio.
+ */
+test.describe("la raiz de la plataforma", () => {
+  test("sin sesion es un 307 a /login, no el panel de «aqui no hay nada»", async ({ request }) => {
+    const respuesta = await request.get("/", { maxRedirects: 0 });
+    expect(respuesta.status()).toBe(307);
+    const destino = new URL(respuesta.headers()["location"] ?? "", "http://raiz.invalid");
+    expect(destino.pathname).toBe("/login");
+  });
+
+  test("con sesion lleva a Mi trabajo", async ({ context, page }) => {
+    await entrarComo(context, "carla");
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page).toHaveURL(/\/mi-trabajo$/);
+    await expect(page.getByRole("heading", { name: /aqu[ií] no hay nada/i })).toHaveCount(0);
+  });
+});

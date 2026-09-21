@@ -40,9 +40,24 @@ export function middleware(request: NextRequest) {
    * el destino acaba siendo `/login`. Un rodeo de una petición, y sólo para
    * quien trae una cookie muerta.
    */
-  if (pathname === '/' && request.cookies.has(COOKIE_SESION)) {
+  /*
+   * Y quien NO tiene sesión va a entrar, no a «Aquí no hay nada».
+   *
+   * La raíz dejó de tener página el 14-09-2026 (`6549b24`): la portada se mudó
+   * entera a `apps/landing`, que sirve `vinculaterritorio.cl`. Su CONTRA lo
+   * dejó escrito --«la plataforma responde 404 en la raíz hasta que el enrutado
+   * esté puesto»-- y el enrutado no llegó. `/` siguió en la lista de rutas
+   * públicas, así que el middleware la dejaba pasar a una ruta sin página: quien
+   * escribía `plataforma.vinculaterritorio.cl` a secas veía el 404 de producto,
+   * el que dice «la página no existe o es de otra organización». Medido el
+   * 21-09-2026 en local y en producción (prerenderizado, con caché de días), y
+   * el vigía en verde porque sólo mira que responda 200.
+   *
+   * Sin `redirect_to`: la raíz no es un destino al que volver.
+   */
+  if (pathname === '/') {
     const destino = request.nextUrl.clone();
-    destino.pathname = '/mi-trabajo';
+    destino.pathname = request.cookies.has(COOKIE_SESION) ? '/mi-trabajo' : '/login';
     destino.search = '';
     return NextResponse.redirect(destino);
   }

@@ -32,7 +32,12 @@
  * `/` es la landing pública desde el merge del 07-09-2026; la home de trabajo
  * vive en `/mi-trabajo` y NO está aquí.
  */
-export const RUTAS_PUBLICAS = ['/', '/login', '/auth/callback'] as const;
+/*
+ * `/` salió de la lista el 21-09-2026: ya no es una pantalla, es una
+ * redirección que resuelve el middleware antes de mirar esta lista (a
+ * `/mi-trabajo` o a `/login`). Dejarla aquí era lo que la mandaba a un 404.
+ */
+export const RUTAS_PUBLICAS = ['/login', '/auth/callback'] as const;
 
 /**
  * El predicado está acotado a propósito: para `/` el segundo término es
