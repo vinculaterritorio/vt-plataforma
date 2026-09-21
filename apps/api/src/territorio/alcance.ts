@@ -61,3 +61,32 @@ export function alcanceDeLaFila(porDomicilio: boolean, porCobertura: boolean): A
   if (porDomicilio && porCobertura) return "ambas";
   return porDomicilio ? "domicilio" : "cobertura";
 }
+
+/**
+ * ¿Realza `/red` por cobertura? — decisión 3 de ADR-075, la otra política.
+ *
+ * ────────────────────────────────── POR QUÉ EL DEFAULT ES EL CONTRARIO
+ *
+ * El filtro del directorio responde «¿quién puede ayudarme aquí?» y quiere las
+ * dos. El mapa responde «¿quién HAY aquí?», que es otra pregunta: una
+ * organización realzada en dieciséis regiones deja de decir nada, y el mapa
+ * pasaría de enseñar el país a enseñar quién dice llegar lejos.
+ *
+ * Por eso aquí el default es NO realzar, y allí es SÍ incluir. No es una
+ * incoherencia: son dos preguntas distintas con dos respuestas distintas, y las
+ * dos están escritas.
+ *
+ * **Lo que cuesta si está mal:** el mapa subrepresenta el alcance —una
+ * consultora que trabaja en Ñuble desde Santiago no se ilumina al señalar
+ * Ñuble—. Se corrige encendiendo esto, que no mueve ningún punto: sólo cambia a
+ * quién se ilumina.
+ */
+export function realzaCoberturaEnLaRed(entorno: Record<string, string | undefined>): boolean {
+  const crudo = (entorno.VT_RED_REALZA_COBERTURA ?? "").trim();
+  if (crudo === "" || crudo === "no") return false;
+  if (crudo === "si") return true;
+  throw new Error(
+    `VT_RED_REALZA_COBERTURA="${crudo}" no es un valor conocido. Son «si» o «no» ` +
+      `(por defecto «no»). Ver decisión 3 de ADR-075.`,
+  );
+}

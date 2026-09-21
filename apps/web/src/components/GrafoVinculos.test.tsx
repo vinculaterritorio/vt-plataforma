@@ -315,3 +315,107 @@ describe("GrafoVinculos · la red como la referencia", () => {
     expect(conNombre).toContain("n3");
   });
 });
+
+/**
+ * Decisión 3 de ADR-075: el mapa realza por cobertura, o no, y las DOS ramas
+ * están implementadas.
+ *
+ * Lo que se fija aquí no es que «se ilumine» —eso sería una afirmación sobre
+ * píxeles— sino POR QUÉ se ilumina cada nodo, que es lo que el atributo
+ * `data-alcance` hace comprobable. Una organización de otra región que declara
+ * operar en Ñuble tiene que iluminarse al señalar Ñuble **sin moverse de su
+ * sitio**: el mapa sigue diciendo dónde está cada una.
+ */
+describe("GrafoVinculos · realce por cobertura (decisión 3 de ADR-075)", () => {
+  const conCobertura: NodoRed[] = [
+    { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
+    // Está en Biobío y declara operar en Ñuble: la fila que separa las dos ramas.
+    { id: "b", nombre: "Consultora de Concepción", kind: "empresa", region: "Biobío", cubre: ["Ñuble"] },
+  ];
+  const vinculo: AristaRed[] = [{ desde: "a", hasta: "b", tipo: "convenio" }];
+
+  const alcanceDe = (svg: HTMLElement, id: string) =>
+    svg.querySelector(`g[data-id="${id}"]`)?.getAttribute("data-alcance") ?? null;
+
+  it("POR DEFECTO no realza: señalar Ñuble ilumina sólo a quien ESTÁ en Ñuble", () => {
+    render(
+      <GrafoVinculos canonRegion={canon} nodes={conCobertura} edges={vinculo} regionExterna="Ñuble" />,
+    );
+    const svg = screen.getByRole("img");
+
+    expect(alcanceDe(svg, "a")).toBe("domicilio");
+    expect(alcanceDe(svg, "b")).toBe(null);
+    expect(svg.querySelector('g[data-id="b"]')?.getAttribute("data-dim")).toBe("true");
+  });
+
+  it("LA OTRA RAMA: con el realce encendido, la de cobertura se ilumina y DICE por qué", () => {
+    render(
+      <GrafoVinculos
+        canonRegion={canon}
+        nodes={conCobertura}
+        edges={vinculo}
+        regionExterna="Ñuble"
+        realzaCobertura
+      />,
+    );
+    const svg = screen.getByRole("img");
+
+    expect(alcanceDe(svg, "a")).toBe("domicilio");
+    expect(alcanceDe(svg, "b")).toBe("cobertura");
+    expect(svg.querySelector('g[data-id="b"]')?.getAttribute("data-dim")).toBe(null);
+  });
+
+  it("quien está Y opera en la misma región sale como «ambas»", () => {
+    const nodos: NodoRed[] = [
+      { id: "a", nombre: "UnACh", kind: "universidad", region: "Ñuble", cubre: ["Ñuble"] },
+      { id: "b", nombre: "Otra", kind: "empresa", region: "Ñuble" },
+    ];
+    render(
+      <GrafoVinculos
+        canonRegion={canon}
+        nodes={nodos}
+        edges={[{ desde: "a", hasta: "b", tipo: "convenio" }]}
+        regionExterna="Ñuble"
+        realzaCobertura
+      />,
+    );
+
+    expect(alcanceDe(screen.getByRole("img"), "a")).toBe("ambas");
+  });
+
+  /*
+   * CUBRIR UNA REGIÓN NO UBICA A NADIE.
+   *
+   * «Sin ubicar» agrupa a las organizaciones que no han declarado comuna. Si la
+   * cobertura contara ahí, esa cifra bajaría sin que nadie hubiera declarado
+   * nada, y el mapa diría que el corpus está más completo de lo que está.
+   */
+  it("el realce NO alcanza a «sin ubicar», ni con la política encendida", () => {
+    const nodos: NodoRed[] = [
+      { id: "a", nombre: "Sin comuna", kind: "empresa", region: null },
+      { id: "b", nombre: "Cubre Ñuble", kind: "empresa", region: "Biobío", cubre: ["Ñuble"] },
+    ];
+    render(
+      <GrafoVinculos
+        canonRegion={canon}
+        nodes={nodos}
+        edges={[{ desde: "a", hasta: "b", tipo: "convenio" }]}
+        regionExterna={SIN_REGION}
+        realzaCobertura
+      />,
+    );
+    const svg = screen.getByRole("img");
+
+    expect(alcanceDe(svg, "a")).toBe("domicilio");
+    expect(alcanceDe(svg, "b")).toBe(null);
+  });
+
+  it("sin cobertura declarada el nodo no se rompe: ausente es lista vacía, no «cubre todo»", () => {
+    render(
+      <GrafoVinculos canonRegion={canon} nodes={nodes} edges={edges} regionExterna="Ñuble" realzaCobertura />,
+    );
+    const svg = screen.getByRole("img");
+
+    for (const id of ["a", "b", "c"]) expect(alcanceDe(svg, id)).toBe("domicilio");
+  });
+});

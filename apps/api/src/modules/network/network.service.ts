@@ -20,13 +20,23 @@
  * el dato que hay es «esta dueña vinculó a esta parte».
  */
 import { withTenantContext, type Tx } from "@vt/auth";
+import { realzaCoberturaEnLaRed } from "../../territorio/alcance";
 import type { RequestContext } from "@vt/contracts";
 
 export interface NodoRed {
   id: string;
   nombre: string;
   kind: string;
+  /** Dónde ESTÁ: la región de su domicilio. Es lo que sitúa su punto. */
   region: string | null;
+  /**
+   * Dónde OPERA: las regiones que declara cubrir (ADR-075, migración 0062).
+   *
+   * Viaja SIEMPRE, esté encendida o no la decisión 3, porque el punto no se
+   * mueve nunca: esto sólo decide a quién se ilumina. Y una rama que sólo se
+   * calcula cuando está encendida es una rama que nadie ha visto correr.
+   */
+  cubre: string[];
 }
 export interface AristaRed {
   desde: string;
@@ -41,6 +51,12 @@ export interface Red {
   totalVinculos: number;
   /** true si `edges` viene recortado al tope: no son todos. */
   truncado: boolean;
+  /**
+   * Decisión 3 de ADR-075: ¿se ilumina también por cobertura al señalar una
+   * región? La decide el servidor y viaja en la carga útil para que la pantalla
+   * tenga UNA fuente y no una copia de la política.
+   */
+  realzaCobertura: boolean;
 }
 
 const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
@@ -150,7 +166,17 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
      */
     const ids = [...new Set(aristas.flatMap((e) => [e.desde, e.hasta]))];
     if (ids.length === 0)
-      return { nodes: [], edges: [], byRegion: [], totalVinculos, truncado };
+      return {
+        nodes: [],
+        edges: [],
+        byRegion: [],
+        totalVinculos,
+        truncado,
+        // También aquí: la política es la misma con red y sin ella, y una salida
+        // temprana que omite un campo del contrato es una forma silenciosa de
+        // que la pantalla reciba `undefined` sólo en el caso raro.
+        realzaCobertura: realzaCoberturaEnLaRed(process.env),
+      };
 
     const nodes = filas<NodoRed>(
       await t.query(
@@ -164,11 +190,29 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
          * oficial convertiría en «sin ubicar» justo a las que sí declararon su
          * comuna. Medido antes de escribirlo, no después.
          */
+        /*
+         * `cubre` sale de `organization_cobertura` DIRECTO, uniendo por
+         * `region_codigo`, y no de la vista que expande a comunas: el mapa
+         * trabaja por regiones, así que expandir una región entera a sus
+         * treinta comunas para volver a agregarlas sería trabajo tirado.
+         *
+         * `LEFT JOIN LATERAL` y `COALESCE(…, '{}')`: una organización sin
+         * cobertura declarada tiene que llegar con la lista VACÍA, no con
+         * `null`. Un `null` aquí obligaría a cada consumidor a acordarse, y el
+         * día que uno se olvide el mapa se cae al señalar una región.
+         */
         `SELECT o.id, o.legal_name AS nombre, o.kind,
-                COALESCE(r.nombre_corto, o.region) AS region
+                COALESCE(r.nombre_corto, o.region) AS region,
+                COALESCE(cob.cubre, '{}') AS cubre
            FROM organization o
            LEFT JOIN comuna c ON c.cut = o.comuna_cut
            LEFT JOIN region r ON r.codigo = c.region_codigo
+           LEFT JOIN LATERAL (
+             SELECT array_agg(DISTINCT rc.nombre_corto) AS cubre
+               FROM organization_cobertura oc
+               JOIN region rc ON rc.codigo = oc.region_codigo
+              WHERE oc.organization_id = o.id
+           ) cob ON true
           WHERE o.id = ANY($1)
           ORDER BY o.legal_name COLLATE "es-CL-x-icu"`,
         [ids],
@@ -187,5 +231,12 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
       .map(([region, total]) => ({ region, total }))
       .sort((a, b) => b.total - a.total);
 
-    return { nodes, edges: aristas, byRegion, totalVinculos, truncado };
+    return {
+      nodes,
+      edges: aristas,
+      byRegion,
+      totalVinculos,
+      truncado,
+      realzaCobertura: realzaCoberturaEnLaRed(process.env),
+    };
   });

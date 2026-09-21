@@ -213,6 +213,7 @@ export function GrafoVinculos({
   onSelectNode,
   regionExterna,
   onRegionHover,
+  realzaCobertura = false,
 }: {
   nodes: NodoRed[];
   edges: AristaRed[];
@@ -227,6 +228,15 @@ export function GrafoVinculos({
   regionExterna?: string | null;
   /** Avisa hacia fuera la región del nodo señalado (o null al salir). */
   onRegionHover?: (region: string | null) => void;
+  /**
+   * Decisión 3 de ADR-075. Con `false` —el default— señalar una región ilumina
+   * sólo a quien ESTÁ allí. Con `true` ilumina además a quien declara OPERAR
+   * allí, **sin mover su punto**: el mapa sigue diciendo dónde está cada una.
+   *
+   * La decide el servidor y llega en la carga útil; aquí no se lee ninguna
+   * variable de entorno, que sería una segunda copia de la política.
+   */
+  realzaCobertura?: boolean;
 }) {
   const [resaltado, setResaltado] = useState<string | null>(null);
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
@@ -240,7 +250,7 @@ export function GrafoVinculos({
   const arrastreRef = useRef<{ id: string; movido: boolean } | null>(null);
   const movidoRef = useRef(false);
 
-  const { adj, incid, nombreDe, kindDe, regionCanonDe, radioDe, centro } = useMemo(() => {
+  const { adj, incid, nombreDe, kindDe, regionCanonDe, cubreCanonDe, radioDe, centro } = useMemo(() => {
     const adj = new Map<string, Set<string>>();
     const incid = new Map<string, number>(nodes.map((n) => [n.id, 0]));
     for (const n of nodes) adj.set(n.id, new Set());
@@ -266,6 +276,21 @@ export function GrafoVinculos({
       nombreDe: new Map(nodes.map((n) => [n.id, n.nombre])),
       kindDe: new Map(nodes.map((n) => [n.id, n.kind])),
       regionCanonDe: new Map(nodes.map((n) => [n.id, canonRegion(n.region)])),
+      /*
+       * Las regiones que cada nodo CUBRE, canonizadas con el mismo catálogo que
+       * el domicilio. Si se canonizaran con otro —o no se canonizaran— el cruce
+       * con la coropleta dejaría de casar justo en las regiones cuyo nombre
+       * corto difiere del oficial, que son las que más se usan.
+       *
+       * `cubre` ausente es lista vacía: «no declara cobertura», nunca «cubre
+       * todo». Un API sin desplegar no puede ensanchar el mapa por omisión.
+       */
+      cubreCanonDe: new Map(
+        nodes.map((n) => [
+          n.id,
+          new Set((n.cubre ?? []).map((r) => canonRegion(r)).filter((r): r is string => r != null)),
+        ]),
+      ),
       radioDe,
       centro,
     };
@@ -544,9 +569,29 @@ export function GrafoVinculos({
           const r = radioDe.get(nodo.id) ?? 20;
           const esFoco = focoNodo === nodo.id;
           const esSel = seleccionado === nodo.id;
-          const enRegion = cruceSinUbicar
+          /*
+           * DOMICILIO Y COBERTURA — decisión 3 de ADR-075.
+           *
+           * `enDomicilio` es lo de siempre: el punto está en esa región.
+           * `porCobertura` sólo cuenta con la política encendida, y NO mueve el
+           * punto: una organización de Santiago que opera en Ñuble se ilumina al
+           * señalar Ñuble, pero sigue dibujada en Santiago. Pintarla allí
+           * convertiría el mapa de «quién hay aquí» en «quién dice llegar aquí»,
+           * que es otra pregunta.
+           *
+           * «Sin ubicar» se queda fuera a propósito: cubrir una región no ubica
+           * a nadie, y contarla ahí haría que la cifra de sin ubicar bajara sin
+           * que nadie hubiera declarado su comuna.
+           */
+          const enDomicilio = cruceSinUbicar
             ? regionCanonDe.get(nodo.id) == null
             : regionCruce != null && regionCanonDe.get(nodo.id) === regionCruce;
+          const porCobertura =
+            realzaCobertura &&
+            !cruceSinUbicar &&
+            regionCruce != null &&
+            (cubreCanonDe.get(nodo.id)?.has(regionCruce) ?? false);
+          const enRegion = enDomicilio || porCobertura;
           let activo: boolean;
           if (focoNodo != null) activo = esFoco || (adj.get(focoNodo)?.has(nodo.id) ?? false);
           else if (hayCruce) activo = enRegion;
@@ -559,6 +604,23 @@ export function GrafoVinculos({
               data-focus={esFoco ? 'true' : undefined}
               data-selected={esSel ? 'true' : undefined}
               data-dim={atenuado ? 'true' : undefined}
+              /*
+               * POR QUÉ el nodo se ilumina, no sólo QUE se ilumina.
+               *
+               * Sin esto, «realza por cobertura» sería una afirmación sobre
+               * píxeles que ninguna prueba puede comprobar, y quien mire el mapa
+               * no sabría si una organización está aquí o sólo trabaja aquí. Que
+               * son cosas distintas, y ésa es toda la decisión 3.
+               */
+              data-alcance={
+                hayCruce && enRegion
+                  ? enDomicilio && porCobertura
+                    ? 'ambas'
+                    : enDomicilio
+                      ? 'domicilio'
+                      : 'cobertura'
+                  : undefined
+              }
               className={styles.nodo}
               onPointerDown={onPointerDown(nodo.id)}
               onClick={alClic(nodo.id)}
