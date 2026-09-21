@@ -51,6 +51,7 @@ import { updateOrganization, type FichaOrganizacion } from "../db/platform-admin
 import { registrarEvento } from "../modules/audit/audit.service";
 import { withTx } from "@vt/auth";
 import { aConsulta } from "../busqueda/consulta";
+import { alcanceDeLaFila, alcanceVigente } from "../territorio/alcance";
 import {
   leerCobertura,
   normalizar,
@@ -155,6 +156,15 @@ export class OrganizationsController {
       malFormado("La comuna se identifica con su código territorial de 5 dígitos (CUT). Consulta /territorio/comunas.");
     }
 
+    /*
+     * La política del alcance se lee AQUÍ, una vez por petición, y no dentro de
+     * la transacción: si la variable de entorno estuviera mal escrita, esto
+     * lanza antes de abrir conexión y el error dice qué valor se puso. Ver
+     * decisión 4 de ADR-075.
+     */
+    const alcance = alcanceVigente(process.env);
+    const hayFiltroTerritorial = codigoRegion !== null || cutComuna !== null;
+
     const { filas, total } = await enTransaccion((tx) =>
       withTenantContext(tx, ctx, async (t) => {
         // La búsqueda va por el `tsvector` con índice GIN (`organization.busqueda`,
@@ -210,8 +220,45 @@ export class OrganizationsController {
           if (consulta) condiciones.push(`busqueda @@ to_tsquery('spanish', ${puesto(consulta)})`);
           else condiciones.push("false");
         }
-        if (codigoRegion) condiciones.push(`left(comuna_cut, 2) = ${puesto(codigoRegion)}`);
-        if (cutComuna) condiciones.push(`comuna_cut = ${puesto(cutComuna)}`);
+        /*
+         * DOMICILIO Y COBERTURA — decisión 4 de ADR-075, aplicada aquí.
+         *
+         * Hasta hoy el filtro miraba sólo `comuna_cut`, que es DÓNDE ESTÁ la
+         * organización. Desde la 0062 también se puede declarar DÓNDE OPERA, y
+         * quien busca «quién puede ayudarme en Quirihue» quiere las dos: con sólo
+         * el domicilio, una consultora que trabaja allí desde Chillán no existe
+         * para quien la necesita.
+         *
+         * Las dos ramas están implementadas y la política elige (`alcance.ts`).
+         * Los dos predicados se construyen SIEMPRE aunque la rama activa use uno
+         * solo: son los que marcan cada fila, y una rama que sólo se compila
+         * cuando está encendida es una rama sin probar.
+         */
+        const territorio: string[] = [];
+        const territorioCobertura: string[] = [];
+        if (codigoRegion) {
+          const p = puesto(codigoRegion);
+          territorio.push(`left(o.comuna_cut, 2) = ${p}`);
+          territorioCobertura.push(`left(oc.comuna_cut, 2) = ${p}`);
+        }
+        if (cutComuna) {
+          const p = puesto(cutComuna);
+          territorio.push(`o.comuna_cut = ${p}`);
+          territorioCobertura.push(`oc.comuna_cut = ${p}`);
+        }
+
+        const hayTerritorio = territorio.length > 0;
+        const porDomicilio = hayTerritorio ? `(${territorio.join(" AND ")})` : "false";
+        const porCobertura = hayTerritorio
+          ? `EXISTS (SELECT 1 FROM organization_cobertura_comuna oc
+                      WHERE oc.organization_id = o.id AND ${territorioCobertura.join(" AND ")})`
+          : "false";
+
+        if (hayTerritorio) {
+          condiciones.push(
+            alcance === "solo_domicilio" ? porDomicilio : `(${porDomicilio} OR ${porCobertura})`,
+          );
+        }
 
         /*
          * Región y comuna se aplican las DOS, unidas por AND, aunque una implique
@@ -221,15 +268,28 @@ export class OrganizationsController {
          */
         const donde = condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : "";
 
-        // SOLO id y nombre, y no es un descuido: el directorio sirve para elegir
-        // una contraparte, no para inspeccionar el ecosistema. Cada campo extra
-        // sería una decisión que nadie tomó, y hay una prueba que lo fija. La
-        // ficha completa vive en GET /organizations/:id.
+        /*
+         * SOLO id y nombre, y no es un descuido: el directorio sirve para elegir
+         * una contraparte, no para inspeccionar el ecosistema. Cada campo extra
+         * sería una decisión que nadie tomó, y hay una prueba que lo fija. La
+         * ficha completa vive en GET /organizations/:id.
+         *
+         * La excepción es `alcance`, y es una decisión TOMADA: ADR-075 dice que
+         * el filtro devuelve domicilio y cobertura «marcando cuál es cuál», y sin
+         * marca la lista afirmaría presencia local donde sólo hay cobertura. Sólo
+         * viaja CUANDO HAY FILTRO territorial: sin él no significa nada —¿alcance
+         * respecto de qué?— y un campo que a veces miente es peor que uno que a
+         * veces no está.
+         */
+        const marca = hayTerritorio
+          ? `, ${porDomicilio} AS por_domicilio, ${porCobertura} AS por_cobertura`
+          : "";
+
         const filas = (await t.query(
-          `SELECT id, legal_name
-             FROM organization
+          `SELECT o.id, o.legal_name${marca}
+             FROM organization o
             ${donde}
-            ORDER BY legal_name
+            ORDER BY o.legal_name
             LIMIT ${puesto(limite)} OFFSET ${puesto(desplazamiento)}`,
           valores,
         )) as Fila[];
@@ -239,7 +299,7 @@ export class OrganizationsController {
         // que no contar, porque parecería una respuesta. Por eso reusa `donde` y
         // los mismos valores, recortados a los del filtro.
         const cuenta = (await t.query(
-          `SELECT COUNT(*)::int AS n FROM organization ${donde}`,
+          `SELECT COUNT(*)::int AS n FROM organization o ${donde}`,
           valores.slice(0, valores.length - 2),
         )) as Fila[];
         return { filas, total: Number(cuenta[0]?.n ?? 0) };
@@ -250,7 +310,14 @@ export class OrganizationsController {
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
 
-    return filas.map((f) => ({ id: f.id, legalName: f.legal_name }));
+    return filas.map((f) => ({
+      id: f.id,
+      legalName: f.legal_name,
+      // Sólo cuando hubo filtro territorial. Ver `territorio/alcance.ts`.
+      ...(hayFiltroTerritorial
+        ? { alcance: alcanceDeLaFila(Boolean(f.por_domicilio), Boolean(f.por_cobertura)) }
+        : {}),
+    }));
   }
 
   @Get(":id")
