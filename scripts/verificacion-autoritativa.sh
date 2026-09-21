@@ -185,8 +185,12 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # con 0|0. Hasta hoy las regiones vivían hardcodeadas en el frontend y las
 # comunas no existían en ninguna parte, que es lo que impedía usar esto a nivel
 # nacional.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-72}"
-VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-2}"
+# 73 desde el 21-09-2026 (eran 72): la migración 0062 añade `organization_cobertura`
+# —dónde OPERA una organización, que no es dónde está—. Y las vistas pasan de 2 a 3
+# con `organization_cobertura_comuna`, que expande las filas de región a sus comunas
+# para que ese OR viva en un sitio y no en cada servicio. Ver `docs/adr/ADR-075`.
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-73}"
+VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-3}"
 
 fallos=0
 # Donde se guarda la salida COMPLETA de cada paso que falla.

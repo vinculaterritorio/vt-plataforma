@@ -14,7 +14,7 @@
 # alguien lo vea. Se regenera a proposito, como el sello de las migraciones:
 #   docker exec vt_ci_pg psql -U postgres -d vt_ci -tAF"|" -c "SELECT relname, relrowsecurity::int, relforcerowsecurity::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=|public| AND c.relkind=|r| ORDER BY relname"
 #
-# Hoy: 72 tablas, 46 con FORCE RLS, 26 sin (identidad, catalogos y sesiones,
+# Hoy: 73 tablas, 47 con FORCE RLS, 26 sin (identidad, catalogos y sesiones,
 # que son globales por diseno).
 agreement_organization|1|1
 agreement_project|1|1
@@ -75,6 +75,15 @@ membership|0|0
 milestone|1|1
 need|1|1
 organization|0|0
+#
+# organization_cobertura (0062): RLS SÍ, pero con las politicas partidas por
+# operacion, no la de inquilino de siempre. Leer la cobertura ajena es lo unico
+# que esta tabla existe para permitir --«quien opera en mi comuna» son
+# organizaciones AJENAS-- asi que el SELECT va con USING (true), como
+# `organization`, que es 0|0 por lo mismo. Con la politica de inquilino ese
+# SELECT daria cero filas y ningun error, que se lee como «no hay nadie».
+# Escribir sigue siendo de cada uno: INSERT y DELETE exigen vt_current_org().
+organization_cobertura|1|1
 person|0|0
 platform_admin_pendiente|0|0
 platform_admin|0|0
