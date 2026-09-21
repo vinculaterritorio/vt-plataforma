@@ -43,11 +43,83 @@
  */
 import type { FullConfig } from "@playwright/test";
 import { acunarSid } from "./sesion";
+import { comoSeConecta, consultar } from "./oraculo";
 
 /** La cadena de conexión sin la contraseña, para poder pegarla en un informe. */
 function sinClave(url: string | undefined): string {
-  if (!url) return "(sin DATABASE_URL en el entorno: manda apps/api/.env)";
+  if (!url) return "(sin DATABASE_URL en el entorno: manda el `.env` de la raíz)";
   return url.replace(/:\/\/([^:@/]+):[^@]*@/, "://$1:***@");
+}
+
+type Conteo = { ok: true; n: number } | { ok: false; porque: string };
+
+/**
+ * Cuántas sesiones ve el ORÁCULO. Suma las dos tablas a propósito: cuál de las
+ * dos escribe el acuñador es un detalle interno que puede cambiar, y lo que
+ * aquí se mide no es dónde escribe sino SI EL ORÁCULO LO VE.
+ *
+ * `consultar` devuelve `ok:false` cuando psql contesta que no, pero resolver a
+ * qué base mirar puede LANZAR antes de eso —no hay contenedor, no hay
+ * `DATABASE_URL`—, así que hace falta el try además del `ok`.
+ */
+function sesionesSegunElOraculo(): Conteo {
+  try {
+    const r = consultar(
+      "select (select count(*) from vt_session) + (select count(*) from session)",
+    );
+    if (!r.ok) return { ok: false, porque: r.ultima };
+    const n = Number.parseInt(r.ultima, 10);
+    return Number.isFinite(n)
+      ? { ok: true, n }
+      : { ok: false, porque: `respuesta ilegible del oráculo: ${r.ultima}` };
+  } catch (error) {
+    return { ok: false, porque: (error as Error).message };
+  }
+}
+
+/**
+ * La segunda guardia: que el ORÁCULO mire la base donde acaba de escribir el
+ * acuñador.
+ *
+ * La de arriba comprueba acuñador ↔ API. Ésta comprueba acuñador ↔ oráculo, que
+ * es un tercer proceso con su propia forma de elegir base y hasta el 21-09-2026
+ * la elegía por su cuenta: dos constantes, `vt_postgres` y `vt_dev`. Con la
+ * aplicación en `vt_ci` y aquel contenedor apagado, el fallo salía DENTRO de una
+ * prueba de pantalla como «container is not running» —un error de docker en
+ * mitad de una aserción sobre el mapa—, y se lee como un fallo del producto.
+ *
+ * Se mide la PROPIEDAD, no el cableado: se cuenta antes, se acuña, se cuenta
+ * después. Si el número no subió, el oráculo no está mirando donde se escribió.
+ * Comparar cadenas de conexión diría que coinciden dos variables, no que una ve
+ * lo que la otra escribe.
+ */
+function comprobarQueElOraculoVeLoQueSeEscribe(antes: Conteo, laDelAcunador: string): void {
+  const despues = sesionesSegunElOraculo();
+
+  if (!antes.ok || !despues.ok) {
+    const porque = antes.ok ? (despues as { porque: string }).porque : antes.porque;
+    throw new Error(
+      "EL ORÁCULO NO PUEDE PREGUNTARLE A LA BASE.\n\n" +
+        `  base del acuñador : ${laDelAcunador}\n` +
+        `  ${porque}\n\n` +
+        "Varias pruebas de esta suite contrastan contra PostgreSQL en vez de creerle\n" +
+        "al API —un oráculo circular sale verde si el API miente—. Sin oráculo esas\n" +
+        "pruebas no miden nada, y el fallo aparecería dentro de cada una disfrazado\n" +
+        "de error de pantalla.",
+    );
+  }
+
+  if (despues.n > antes.n) return;
+
+  throw new Error(
+    "EL ORÁCULO MIRA UNA BASE DISTINTA DE LA QUE ESCRIBE EL ACUÑADOR.\n\n" +
+      `  base del acuñador : ${laDelAcunador}\n` +
+      `  oráculo           : ${comoSeConecta()}\n` +
+      `  sesiones antes    : ${antes.n}\n` +
+      `  sesiones después  : ${despues.n}  (se acuñó una: tenía que subir)\n\n` +
+      "Se acuñó una sesión que el API reconoce, y el oráculo no la ve. Todo lo que\n" +
+      "contraste contra la base daría «no se guardó» sobre datos que sí están.",
+  );
 }
 
 /**
@@ -68,6 +140,9 @@ export default async function arnesListo(config: FullConfig): Promise<void> {
   const base =
     (config.projects[0]?.use?.baseURL as string | undefined) ?? "http://localhost:3000";
   const laDelAcunador = sinClave(process.env.DATABASE_URL);
+
+  /* Antes de escribir nada: el oráculo tiene que ver subir este número. */
+  const sesionesAntes = sesionesSegunElOraculo();
 
   let sid: string;
   try {
@@ -99,7 +174,10 @@ export default async function arnesListo(config: FullConfig): Promise<void> {
     );
   }
 
-  if (estado === 200) return;
+  if (estado === 200) {
+    comprobarQueElOraculoVeLoQueSeEscribe(sesionesAntes, laDelAcunador);
+    return;
+  }
 
   throw new Error(
     "EL API NO RECONOCE UNA SESIÓN RECIÉN ACUÑADA.\n\n" +
