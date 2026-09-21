@@ -39,12 +39,16 @@ export function splitSub(sub: string): { provider: string; subject: string } {
     : { provider: "google", subject: sub };
 }
 
-export function isJitProvisioningEnabled(): boolean {
-  const raw = process.env.AUTH_ALLOW_JIT_PROVISIONING;
-  if (raw === "false" || raw === "0") return false;
-  if (raw === "true" || raw === "1") return true;
-  return process.env.NODE_ENV !== "production";
-}
+/*
+ * Ya no se implementa aquí: había OTRA lectura del mismo interruptor en
+ * `auth/oidc.config.ts` que no decía lo mismo --con `=1` una decía sí y la otra
+ * no--. El porqué completo está en `auth/jit.ts`.
+ *
+ * Se re-exporta porque es de aquí de donde la importan sus consumidores, y
+ * moverles el import no arreglaba nada: lo que estaba roto era tener dos.
+ */
+export { isJitProvisioningEnabled } from "../auth/jit";
+import { isJitProvisioningEnabled } from "../auth/jit";
 
 export async function resolveIdentity(subOrVtId: string): Promise<ResolvedIdentity | null> {
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

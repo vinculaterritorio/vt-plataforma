@@ -608,7 +608,44 @@ describe("CODE-05 · configuración", () => {
     expect(config.issuer).toBe("https://vt-dev.us.auth0.com/");
     expect(config.redirectUri).toBe("https://app.vinculaterritorio.cl/api/v1/auth/callback");
     expect(config.googleConnection).toBe("google-oauth2");
-    // El aprovisionamiento automático está apagado salvo decisión explícita.
-    expect(config.allowJitProvisioning).toBe(false);
+  });
+
+  /*
+   * EL APROVISIONAMIENTO AUTOMÁTICO, AFIRMADO DONDE IMPORTA — 21-09-2026.
+   *
+   * El caso de arriba decía «apagado salvo decisión explícita» y comprobaba
+   * `allowJitProvisioning === false` con un entorno SIN `NODE_ENV`. Pasaba, pero
+   * medía otra cosa: que estuviera apagado EN TODAS PARTES, que era la lectura
+   * de este archivo (`=== "true"`) y no la del camino vivo del ingreso.
+   *
+   * Las dos lecturas se unificaron en `auth/jit.ts`, y la asimetría es
+   * deliberada: apagado en producción --abrir la puerta a cualquier token válido
+   * es una decisión que alguien toma a propósito-- y encendido fuera, porque
+   * desarrollo y las suites necesitan entrar. Apagarlo en todas partes rompería
+   * el ingreso de la suite de navegador sin que este archivo se enterara.
+   *
+   * Ahora se declara `NODE_ENV` y se afirman las dos, que es MÁS estricto que lo
+   * de antes: el caso de producción no se ejercitaba.
+   */
+  it("el aprovisionamiento automático: apagado en producción, encendido fuera", () => {
+    const con = (extra: Record<string, string>) =>
+      loadOidcConfig({
+        AUTH0_DOMAIN: "vt-dev.us.auth0.com",
+        AUTH0_CLIENT_ID: "cid",
+        AUTH0_CLIENT_SECRET: "secreto",
+        APP_BASE_URL: "https://app.vinculaterritorio.cl",
+        ...extra,
+      } as NodeJS.ProcessEnv);
+
+    expect(con({ NODE_ENV: "production" }).allowJitProvisioning).toBe(false);
+    expect(con({ NODE_ENV: "development" }).allowJitProvisioning).toBe(true);
+
+    // Y la decisión explícita manda sobre el entorno, en los dos sentidos.
+    expect(
+      con({ NODE_ENV: "production", AUTH_ALLOW_JIT_PROVISIONING: "true" }).allowJitProvisioning,
+    ).toBe(true);
+    expect(
+      con({ NODE_ENV: "development", AUTH_ALLOW_JIT_PROVISIONING: "false" }).allowJitProvisioning,
+    ).toBe(false);
   });
 });

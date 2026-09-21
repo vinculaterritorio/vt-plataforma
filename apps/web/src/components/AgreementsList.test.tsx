@@ -259,7 +259,11 @@ describe("partes del convenio (RF-002)", () => {
     // Acotado a la lista: «Agricola Las Vegas» sale tambien como opcion del
     // selector de contraparte, y comprobarlo sin acotar pasaria por el selector
     // aunque la lista estuviese vacia.
-    const lista = within(detalle).getByTestId("partes-ag-1");
+    //
+    // `findBy` y no `getBy`: el panel y las partes son DOS cargas distintas y
+    // `abrirDetalle` sólo espera la primera. El porqué completo, en el caso de
+    // «desligar» más abajo, que es donde se manifestó.
+    const lista = await within(detalle).findByTestId("partes-ag-1");
     expect(within(lista).getByText(/Agricola Las Vegas/)).toBeDefined();
     expect(within(lista).getByText(/Firmante/i)).toBeDefined();
     expect(within(lista).queryByText("org-agricola")).toBeNull();
@@ -283,7 +287,23 @@ describe("partes del convenio (RF-002)", () => {
     ]);
     render(<AgreementsList />);
     const detalle = await abrirDetalle();
-    const lista = within(detalle).getByTestId("partes-ag-1");
+    /*
+     * `findBy` Y NO `getBy` — rojo intermitente, 21-09-2026.
+     *
+     * Este caso cayó DENTRO de la puerta y pasó al correrlo solo, y la suite
+     * entera del front también pasó sola: 520/520. La diferencia es la carga —la
+     * puerta corre los tres paquetes a la vez—, no el código.
+     *
+     * La causa no es un temporizador corto: es una consulta SÍNCRONA sobre
+     * contenido que llega ASÍNCRONO. El panel de detalle y la lista de partes son
+     * dos cargas distintas, y `abrirDetalle` sólo espera la primera. Con la
+     * máquina descargada la segunda ya llegó cuando se pregunta; con la máquina
+     * cargada, no.
+     *
+     * Un rojo que se arregla reintentando enseña a reintentar, y entonces el día
+     * que la puerta avise de algo real nadie la mirará.
+     */
+    const lista = await within(detalle).findByTestId("partes-ag-1");
     fireEvent.click(within(lista).getByRole("button", { name: /Desligar/i }));
     await waitFor(() => expect(desligarParte).toHaveBeenCalledWith("ag-1", "org-agricola"));
   });

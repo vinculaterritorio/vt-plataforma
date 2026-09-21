@@ -8,6 +8,7 @@
  * Nada de esto tiene valor por defecto en producción. Si falta una variable, el
  * arranque falla con el nombre exacto de la que falta; no se inventa un tenant.
  */
+import { isJitProvisioningEnabled } from "./jit";
 
 export interface OidcConfig {
   /** Dominio del tenant Auth0, sin esquema: 'vt-dev.us.auth0.com'. */
@@ -24,8 +25,19 @@ export interface OidcConfig {
   postLoginPath: string;
   postLogoutUrl: string;
   scope: string;
-  /** Crear identidad canónica en el primer login correcto. Falso por defecto: en B2B
-   *  el acceso lo concede una membresía, no tener una cuenta de Google. */
+  /**
+   * Crear identidad canónica en el primer login correcto.
+   *
+   * **Falso por defecto EN PRODUCCIÓN**, que es donde importa: en B2B el acceso
+   * lo concede una membresía, no tener una cuenta de Google. Fuera de producción
+   * nace encendido para que desarrollo y pruebas puedan entrar. Esa asimetría es
+   * deliberada y su precio está pagado en `db/identity.repository.ts`: como el
+   * JIT nace apagado en producción, las invitaciones por correo se materializan
+   * por preautorización y no por el JIT.
+   *
+   * El decir «falso por defecto» a secas era lo que había aquí, y describía esta
+   * lectura --que hacía `=== "true"`-- y no la del camino vivo. Ver `auth/jit.ts`.
+   */
   allowJitProvisioning: boolean;
   sessionIdleTtlSeconds: number;
   sessionAbsoluteTtlSeconds: number;
@@ -75,7 +87,16 @@ export function loadOidcConfig(env: NodeJS.ProcessEnv = process.env): OidcConfig
     postLogoutUrl: env.AUTH0_POST_LOGOUT_URL?.trim() || appBaseUrl,
     // Sin offline_access: el BFF no guarda refresh tokens porque no vuelve a Auth0.
     scope: env.AUTH0_SCOPE?.trim() || "openid profile email",
-    allowJitProvisioning: env.AUTH_ALLOW_JIT_PROVISIONING === "true",
+    /*
+     * La MISMA lectura que usa el camino vivo, no una propia.
+     *
+     * Aquí decía `=== "true"`: con `AUTH_ALLOW_JIT_PROVISIONING=1` este camino
+     * contestaba NO y el otro SÍ, y sin variable discrepaban también fuera de
+     * producción. Dos lecturas de un interruptor que decide si un desconocido
+     * entra son, en la práctica, la más permisiva de las dos el día que alguien
+     * cablee la que hoy cuelga de código no alcanzable. Ver `auth/jit.ts`.
+     */
+    allowJitProvisioning: isJitProvisioningEnabled(env),
     sessionIdleTtlSeconds: entero(env.SESSION_IDLE_TTL_SECONDS, 60 * 60),
     sessionAbsoluteTtlSeconds: entero(env.SESSION_ABSOLUTE_TTL_SECONDS, 12 * 60 * 60),
     loginTransactionTtlSeconds: entero(env.LOGIN_TRANSACTION_TTL_SECONDS, 10 * 60),
