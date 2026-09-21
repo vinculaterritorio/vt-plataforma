@@ -263,6 +263,18 @@ test.describe("la postura de seguridad de la plataforma", () => {
         `POST claim → ${reclamo.status()}: sin administradora de plataforma este ` +
           `caso no mide la pantalla de Seguridad.`,
       ).toBe(true);
+      /*
+       * Y hay que VOLVER A PINTAR. El menú se armó arriba, en el `goto`, cuando
+       * Carla todavía no tenía el puesto: reclamarlo por el API no repinta nada,
+       * así que el enlace «Seguridad» seguía sin existir y el caso moría en la
+       * aserción de abajo con «element(s) not found».
+       *
+       * No se veía porque en la suite completa alguien reclamaba el puesto ANTES
+       * que este caso, y entonces el `if` no entraba: la rama del reclamo sólo se
+       * ejecuta sobre una base donde nadie lo tiene, que es justo donde nadie la
+       * miraba. Probar con el camino corto puesto no es probar el largo.
+       */
+      await page.reload({ waitUntil: "networkidle" });
     }
 
     const servidor = await sesionDelServidor(page);
