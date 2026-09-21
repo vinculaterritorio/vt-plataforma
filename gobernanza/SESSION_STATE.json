@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-17 (L-139 auditoria de persistencia en produccion + identidad del despliegue)",
-  "modulo_en_curso": null,
-  "fase_actual": "post-auditoria de produccion: persistencia demostrada, identidad del despliegue resuelta",
-  "estado_fase": "Auditoria de persistencia cerrada con veredicto PERSISTENCIA DEMOSTRADA. La alarma de «no hay tablas» era el Data UI mirando la base `railway` (vacia); el producto vive en `vt`. Hallazgo real: la API llevaba 20 horas desplegada sin poder ligarse a un commit (#173, cerrada). Cerradas #173 #174 #175 #176 #177. Siguiente: #168 (6 pruebas e2e rojas, dos familias), #126 (6 de 7 componentes), #69, #27. Muro humano: #179 AUTH-OAUTH, #70 Railway desde git, #95/#16 rotar secretos, #13/#8 que bloquean #96.",
-  "prompt_rector": "gobernanza/prompts/PROMPT_CLAUDE_CODE_PERSISTENCIA_PRODUCCION.md",
+  "actualizado": "2026-09-21 (L-140 ONDA 1 integrada en PR #185, sin mezclar ni desplegar)",
+  "modulo_en_curso": "ONDA 1 — PR #185 (integration/reconciliacion-2026-09-17), esperando OK del dueño para mezclar",
+  "fase_actual": "integracion de ramas pendientes: ONDA 1 hecha y verificada; ONDA 2 sin empezar",
+  "estado_fase": "PR #185 abierto contra main con verify exit 0 y gate «Todo pasa» exit 0: invitaciones por correo (0060), comunas contra el decreto (0061), ingesta por nombre de comuna, ficha propia; F1 corregido; y tres fallos del navegador (raiz que pintaba el 404 —tambien en produccion—, hidratacion rota por la hora del ErrorPanel, ECONNRESET del proxy). Siguiente: OK del dueño -> merge -> produccion (0060/0061 ANTES del API, desplegar-api.sh, vigilar). Luego ONDA 2 (diseno/40-topbar, diseno/40-login), un PR por rama.",
+  "prompt_rector": "prompt pegado por el dueño el 2026-09-21 (FASES L0-L2, P); ver L-140",
   "gate_anterior": {
-    "id": "G-API-DICE-LA-VERDAD",
-    "veredicto": "PASA",
-    "acta": "PR #180 · pnpm gate «Todo pasa» exit 0"
+    "id": "G-ONDA1-INTEGRACION",
+    "veredicto": "PASA en local (verify + gate); PR abierto, NO mezclado",
+    "acta": "PR #185 · L-140"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -29,15 +29,21 @@
     "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
   ],
-  "wip": 0,
-  "deployment_status": "WEB: plataforma.vinculaterritorio.cl al dia. API: desplegada con identidad de commit (a6989b7, deployment a75d1868, 17-09 15:34Z); el vigia compara api vs main. Mezclar a main NO despliega el API: correr `bash scripts/desplegar-api.sh` (#70 sigue abierta).",
+  "wip": 1,
+  "deployment_status": "PRODUCCION SIN CAMBIOS en esta corrida. Ojo: la raiz de plataforma.vinculaterritorio.cl pinta «Aqui no hay nada» hasta desplegar #185, y `pnpm vigilar` ya lo marca en rojo. Orden al desplegar: respaldo, 0060 y 0061 en `vt`, luego `bash scripts/desplegar-api.sh`; mezclar a main solo despliega la web (#70).",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "main",
+  "rama": "integration/reconciliacion-2026-09-17 (PR #185 -> main)",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
   "hallazgos_abiertos": [
+    "#185 ONDA 1 integrada: esperando OK del dueño para mezclar y orden para desplegar",
+    "P-30 residual: preautorizada() crea identidad con JIT apagado si hay invitacion viva y correo verificado (traida por orden del dueño; pregunta formal abierta)",
+    "Produccion: la raiz pinta el 404 hasta desplegar #185",
+    "ONDA 2 sin empezar: diseno/40-topbar, diseno/40-login",
+    "Ramas propuestas para borrar (sin OK): fix/campos-sin-doble-marco, dev",
+    "Login con Google en local: falta registrar http://localhost:3000/api/v1/auth/callback en la consola de Google",
     "#168 seis pruebas e2e rojas: puesto platform_admin ocupado y localizador ambiguo",
     "#126 seis componentes de la Direccion 40 pendientes",
     "#178 higiene de produccion: Data UI en base vacia, PGSSLMODE=disable",
