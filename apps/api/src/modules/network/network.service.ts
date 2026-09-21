@@ -62,6 +62,49 @@ export interface Red {
 const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
 
 /**
+ * El territorio del ECOSISTEMA, no el de los vínculos — 21-09-2026.
+ *
+ * ──────────────────────────────────────────────── EL DEFECTO QUE ESTO ARREGLA
+ *
+ * Este conteo salía de `nodes`, y `nodes` sale de las ARISTAS: sólo entra una
+ * organización que comparta convenio o proyecto con otra. El comentario que
+ * había lo defendía bien —«así el total no puede divergir de la lista que se
+ * pinta»— y para un grafo de vínculos era verdad.
+ *
+ * Pero el panel se llama «El territorio» y dibuja Chile. Alimentarlo desde las
+ * aristas lo convertía en el mapa de los VÍNCULOS, no el del ecosistema, con una
+ * consecuencia que se ve de golpe: medido en producción el 21-09-2026, había
+ * **3 organizaciones ubicadas, 2 convenios, 2 proyectos y CERO filas de partes**
+ * —cada entidad con una sola parte, su dueña—. Una sola parte no forma pareja,
+ * así que cero aristas, cero nodos y **el mapa entero en blanco** aunque las tres
+ * tuvieran su comuna declarada. El dueño lo abrió y vio un país vacío.
+ *
+ * Un producto que empieza tiene organizaciones antes que convenios. Si el mapa
+ * espera a los convenios, está vacío justo durante los meses en que hay que
+ * enseñarlo.
+ *
+ * ────────────────────────────────────────────────── POR QUÉ NO ABRE NADA
+ *
+ * `organization` no lleva RLS a propósito (ADR-045) y el directorio ya lista
+ * todas a cualquiera con contexto. Contarlas por región no enseña nada que
+ * `GET /organizations` no enseñe ya, y lo que cuelga de cada una sigue protegido.
+ *
+ * `region` NULL —sin comuna declarada— se cuenta aparte y no se esconde: es la
+ * cifra que dice cuánto falta por ubicar.
+ */
+const contarPorRegion = async (t: Tx): Promise<{ region: string | null; total: number }[]> =>
+  filas<{ region: string | null; total: number }>(
+    await t.query(
+      `SELECT COALESCE(r.nombre_corto, o.region) AS region, count(*)::int AS total
+         FROM organization o
+         LEFT JOIN comuna c ON c.cut = o.comuna_cut
+         LEFT JOIN region r ON r.codigo = c.region_codigo
+        GROUP BY 1
+        ORDER BY total DESC`,
+    ),
+  ).map((f) => ({ region: f.region, total: Number(f.total) }));
+
+/**
  * El tope de vínculos que /network devuelve, configurable por entorno.
  *
  * Sin tope, la red se devolvía entera y una respuesta llegó a medir 22 MB: a
@@ -169,7 +212,14 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
       return {
         nodes: [],
         edges: [],
-        byRegion: [],
+        /*
+         * SIN VÍNCULOS EL TERRITORIO SIGUE EXISTIENDO, y aquí estaba el fallo
+         * que vio el dueño: esta salida temprana devolvía `byRegion: []`, así
+         * que en cuanto no había ni una arista el mapa se quedaba en blanco
+         * aunque hubiera organizaciones ubicadas. Es el caso NORMAL de una
+         * plataforma que empieza, no el raro.
+         */
+        byRegion: await contarPorRegion(t),
         totalVinculos,
         truncado,
         // También aquí: la política es la misma con red y sin ella, y una salida
@@ -219,22 +269,10 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
       ),
     );
 
-    /*
-     * El conteo por región sale de los nodos ya recogidos, no de otra consulta:
-     * son las mismas organizaciones y así el total no puede divergir de la lista
-     * que se pinta. `region` puede ser NULL —una organización sin región
-     * declarada— y se cuenta aparte, no se esconde.
-     */
-    const porRegion = new Map<string | null, number>();
-    for (const n of nodes) porRegion.set(n.region, (porRegion.get(n.region) ?? 0) + 1);
-    const byRegion = [...porRegion.entries()]
-      .map(([region, total]) => ({ region, total }))
-      .sort((a, b) => b.total - a.total);
-
     return {
       nodes,
       edges: aristas,
-      byRegion,
+      byRegion: await contarPorRegion(t),
       totalVinculos,
       truncado,
       realzaCobertura: realzaCoberturaEnLaRed(process.env),
