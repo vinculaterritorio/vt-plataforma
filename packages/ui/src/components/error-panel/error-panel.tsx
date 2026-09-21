@@ -121,6 +121,20 @@ export const ErrorPanel = React.forwardRef<HTMLDivElement, ErrorPanelProps>(
      * justo lo que no sirve para lo único que hace: que una persona la dicte por
      * teléfono y otra la encuentre en los registros. Chile usa 24 horas, así que
      * se dice, en vez de esperar que el entorno acierte.
+     *
+     * `timeZone` explícito, y por el mismo motivo — 21-09-2026.
+     *
+     * Sin él, la zona también la decide el entorno, y el panel se pinta DOS
+     * veces: en el servidor y al hidratar. Medido en el 404 local: el contenedor
+     * (UTC) escribía «13:26» y el navegador (Chile) «10:26». React no puede
+     * casar las dos, tira la hidratación y vuelve a renderizar el árbol ENTERO
+     * en el cliente, layout raíz incluido; ahí se encuentra el `<script>` de
+     * arranque del tema y avisa «Encountered a script tag while rendering React
+     * component». Ese aviso de `layout.tsx` era un síntoma: la causa era esta
+     * hora. Y en producción pasa igual, porque Vercel también renderiza en UTC.
+     *
+     * La hora de Chile, y no la del servidor: es la que dicta por teléfono quien
+     * vio el fallo, que es para lo único que existe esta línea.
      */
     const hora =
       occurredAt ??
@@ -128,6 +142,7 @@ export const ErrorPanel = React.forwardRef<HTMLDivElement, ErrorPanelProps>(
         hour: "2-digit",
         minute: "2-digit",
         hourCycle: "h23",
+        timeZone: "America/Santiago",
       });
 
     return (
@@ -169,7 +184,16 @@ export const ErrorPanel = React.forwardRef<HTMLDivElement, ErrorPanelProps>(
           {actions}
           <p className={styles.hora}>
             Si se repite, escribe a soporte con la hora:{" "}
-            <time className={styles.horaValor}>{hora}</time>
+            {/*
+              `suppressHydrationWarning` en esta hoja y sólo en ella: con la zona
+              fijada, servidor y navegador sólo discrepan si el minuto cambia entre
+              los dos renders, y esa diferencia de un minuto es inevitable. Es el
+              caso que React documenta para esta propiedad --una marca de tiempo--,
+              y no tapa nada más: el elemento no tiene otro contenido.
+            */}
+            <time className={styles.horaValor} suppressHydrationWarning>
+              {hora}
+            </time>
           </p>
         </div>
       </div>
