@@ -25,11 +25,28 @@ const marca = (que: string) => `VTQA-M11-${que}-${Date.now().toString(36)}`;
 const RAZON_BUENA =
   "Revisado con la contraparte: no contiene datos personales ni información comercial reservada.";
 
+/**
+ * El `h1` de la pantalla, no «cualquier encabezado que diga conocimiento».
+ *
+ * Con `/conocimiento/i` encajaban TRES a la vez —el título «Conocimiento», el
+ * estado vacío «No hay activos de conocimiento» y el bloque de alta «Nuevo
+ * activo de conocimiento»— y Playwright en modo estricto falla cuando el
+ * localizador resuelve a más de un elemento. Los dos últimos encabezados
+ * nacieron DESPUÉS de esta espera, así que las tres pruebas del archivo
+ * llevaban rojas desde entonces sin que nadie lo viera: la suite de navegador
+ * no la corre ningún runner —Actions se retiró el 15-09-2026— y en local se
+ * corre entera pocas veces.
+ *
+ * `level: 1` y `exact` son las dos mitades: el nivel descarta el `h2` y el `h3`
+ * aunque algún día digan exactamente «Conocimiento», y `exact` descarta los que
+ * sólo lo contienen aunque algún día sean `h1`. Con una sola de las dos, la
+ * espera vuelve a poder encajar con más de un elemento.
+ */
 async function abrirConocimiento(page: Page) {
   await page.goto("/knowledge", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: /conocimiento/i })).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Conocimiento", exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
 }
 
 async function crearActivo(page: Page, titulo: string) {
