@@ -1,6 +1,6 @@
 /*
  * La carga de un listado. Sólo tokens semánticos: `check-tokens.mjs` comprueba
- * que cada `var(--vt-…)` que se consume existe de verdad, y `check-contrast.mjs`
+ * que cada `var()` de un token `--vt-*` existe de verdad, y `check-contrast.mjs`
  * mide los pares de `tokens.css`.
  */
 
