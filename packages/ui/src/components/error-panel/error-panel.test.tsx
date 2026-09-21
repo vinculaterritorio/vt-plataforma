@@ -108,6 +108,27 @@ describe("ErrorPanel", () => {
       expect(screen.getByText(/escribe a soporte con la hora/i)).toBeInTheDocument();
     });
 
+    it("la hora es la de Chile aunque el proceso corra en UTC, como el servidor", () => {
+      /*
+       * El 404 local se rompía al hidratar: el servidor (UTC) escribía «13:26» y
+       * el navegador «10:26», y React volvía a renderizar el árbol entero en el
+       * cliente. Se fija el instante y se pone el PROCESO en UTC, que es como
+       * pinta el servidor: la hora tiene que salir igual que en el navegador.
+       */
+      const zonaPrevia = process.env.TZ;
+      process.env.TZ = "UTC";
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-09-21T13:26:00Z"));
+      try {
+        const { container } = render(<ErrorPanel {...CONTEXTO_REVOCADO} />);
+        expect(container.querySelector("time")?.textContent).toBe("10:26");
+      } finally {
+        vi.useRealTimers();
+        if (zonaPrevia === undefined) delete process.env.TZ;
+        else process.env.TZ = zonaPrevia;
+      }
+    });
+
     it("sin pasarla, se toma la hora de cuando la persona vio el fallo", () => {
       // No es decoracion: si hay que escribir a soporte, la hora local es el
       // unico dato que permite encontrar el suceso en los registros sin ensenar
