@@ -110,6 +110,9 @@ test("cero entradas NO se lee como verde: el llamador lo trata como rojo", () =>
   assert.deepEqual(r.sinClasificar, ["need", "session"]);
 });
 
-test("el volcado del esquema ignora líneas vacías y comentarios", () => {
-  assert.deepEqual(tablasDe("need\n\n  session  \n-- un comentario\n"), ["need", "session"]);
-});
+/*
+ * El lector del volcado y todo el segundo nivel se prueban en
+ * `check-inventario-organizacion-nivel2.test.mjs`: su volcado tiene otra forma
+ * --`nivel|tabla|columnas`-- y mezclar los dos ejemplos aquí haría que ninguno
+ * se leyera de un vistazo.
+ */

@@ -602,16 +602,24 @@ export const SIN_CITAR = [
       "cumplido un requisito distinto, que es exactamente la falsa seguridad contra la " +
       "que avisa data/privacidad.md. Lo que el titular SÍ tiene ya vive en " +
       "apps/api/src/modules/privacidad/. " +
-      "21-09-2026, pasa a «a medias» y aquí está exactamente qué mitad: se midió el " +
-      "esquema y son TREINTA Y OCHO las tablas con organization_id, no once. Las 38 " +
-      "están clasificadas una por una en apps/api/src/modules/portabilidad/ —35 se " +
-      "sirven, 3 se omiten con motivo escrito (dos guardan credenciales vivas y una " +
-      "es fontanería de la API)— y un control nuevo en la puerta lee el esquema VIVO " +
-      "y se pone ROJO si aparece una tabla que nadie clasificó. Probado por los dos " +
-      "lados. LO QUE FALTA, y es la mitad que cuenta para el cliente: el endpoint " +
-      "que entrega el archivo. Un inventario no sirve el derecho; sólo dice qué " +
-      "habría que servir, y por eso el propio control lo grita en verde en cada " +
-      "corrida en vez de dejar que el trabajo hecho parezca el trabajo completo.",
+      "21-09-2026: sigue «a medias», y aquí está exactamente qué mitad falta. Se " +
+      "midió el esquema: son TREINTA Y OCHO tablas con organization_id (no once) más " +
+      "DOCE de segundo nivel que no la llevan y cuelgan de una que sí —actas de " +
+      "reunión, participantes, miembros de proyecto, postulaciones a prácticas—. Las " +
+      "cincuenta están clasificadas una por una en apps/api/src/modules/portabilidad/: " +
+      "47 se sirven y 3 se omiten con motivo escrito (dos guardan credenciales vivas y " +
+      "una es fontanería de la API). GET /mi-organizacion/datos las entrega como un " +
+      "archivo de descarga, con las omisiones y sus motivos DENTRO, con apunte en la " +
+      "bitácora en la misma transacción que la lectura, y sólo para el rol que " +
+      "gestiona la institución. Un control de la puerta lee el esquema VIVO y se pone " +
+      "ROJO si aparece una tabla de cualquiera de los dos niveles que nadie clasificó, " +
+      "o si un orden o un via nombran una columna que no existe. Probado por los dos " +
+      "lados, en vivo y con dobles. LO QUE FALTA: los BYTES de los documentos. Sale la " +
+      "ficha de cada uno —nombre, tipo, tamaño, quién y cuándo— y no su contenido, que " +
+      "vive en el almacenamiento de archivos y no cabe en un JSON. Irse de una " +
+      "plataforma sin poder llevarse los documentos no es portabilidad completa, así " +
+      "que esto no se cierra; el propio archivo lo declara en su sección pendientes " +
+      "para que quien lo reciba pueda reclamarlo en vez de descubrirlo.",
   },
 
   /* ─── Transversales (familia CORE) ────────────────────────────────────── */
