@@ -121,6 +121,27 @@ export function importarOrganizaciones(
   );
 }
 
+/**
+ * Edición de ficha de organización bajo platform_admin — S-010.
+ *
+ * Solo platform_admin puede editar cualquier organización. Ausente = no tocar.
+ * `null` = borrar.
+ */
+export interface CambiosDeFicha {
+  abbreviation?: string | null;
+  email?: string | null;
+  website?: string | null;
+  description?: string | null;
+  comunaCut?: string | null;
+}
+
+export function updateOrganizationAdmin(
+  organizationId: string,
+  cambios: CambiosDeFicha,
+): Promise<{ organizationId: string; organizationName: string; kind: string }> {
+  return apiClient.patch(`/admin/organizations/${encodeURIComponent(organizationId)}`, cambios);
+}
+
 export function actAsOrganization(organizationId: string): Promise<Session> {
   return apiClient.post<Session>(
     `/admin/organizations/${organizationId}/actions/act-as`,

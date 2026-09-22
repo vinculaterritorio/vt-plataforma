@@ -64,6 +64,48 @@
 **Criterio:** la suite cross-tenant (8 controles + control negativo) corre en CI en cada PR y su verde es condición de merge (**exigibilidad depende de P-11**, plan GitHub); en staging corre contra Cloud SQL PG18 (bloqueo A5).
 **Verificado por:** VT-TST-VS01-011..015.
 
+## S-010 — Mantenedor de organizaciones (plataforma)
+**Estado:** Definida · **Origen:** C-16 (Dueño 2026-09-01, capacidad `platform_admin`), VT-M01-RF-001 (crear y mantener organizaciones diferenciadas), ADR-026 (organizationId servidor).
+**Necesidad:** quien administra la plataforma crea y mantiene organizaciones SaaS (tenants) sin mezclar con membresía territorial (S-002/S-003).
+**Comportamiento:** pantalla `/admin/organizations` lista organizaciones, ofrece alta (legal_name, kind, comunaCut opcional), importación CSV en lote (ensayo/aplicar), búsqueda local o por API. Ficha `/admin/organizations/[id]` permite editar (abbreviation, email, website, description, comunaCut) bajo `platform_admin`. Menú SideNav grupo Plataforma lleva a `/admin/organizations` solo si `session.platformAdmin=true`. El directorio `/organizations` (ecosistema) y ficha pública `/organizations/[id]` permanecen sin cambio (RLS, `organization.view` para cualquiera con contexto).
+
+**Criterio de aceptación:**
+- **Menú visible/ausente:** plataforma_admin → enlace «Organizaciones» en grupo Plataforma; !platformAdmin → enlace ausente.
+- **Lista:** GET /admin/organizations 200 con cookie; 401 anónimo; 403 si gestoria sin platform_admin.
+- **Alta:** campos legal_name (2-200 chars, required), kind (select: universidad|empresa|estado|operador), comunaCut (combobox 346 valores, optional). POST /admin/organizations crea fila; respuesta { organizationId, organizationName, kind }; audita en tenant afectado (origin: platform.create-organization).
+- **Validación:** correo formato /^[^@\s]+@[^@\s]+$/; comunaCut contra catálogo (0057); kind en el enum; duplos legal_name permitidos (no UNIQUE).
+- **Importación:** POST /admin/organizations/import?aplicar=1, CSV con cabeceras (nombre_legal, tipo, cut). Ensayo (no write) por defecto. Informe: veredictos lista con estado (nueva|duplicada|error).
+- **Ficha edición:** PATCH /admin/organizations/[id] solo platform_admin. Campos: legalName (si viene), kind (si viene), abbreviation, email, website, description, comunaCut (todos opcionales en PATCH; ausente = no tocar; null = borrar).
+- **Navegación:** fila tabla → Link real en celda nombre → /admin/organizations/[id] (nunca onclick <tr>).
+- **Errores UI:** qué pasó + qué hacer (no stack, no codes internos, no identificadores).
+- **Ecosistema:** GET /organizations y /organizations/[id] funcionan sin cambio (policy organization.view; sin RLS).
+- **Asignación personas:** solo en `/admin/users` (reutilizar POST /admin/persons/:id/actions/assign-organization).
+
+**Paridad explícita vs Personas (/admin/users):**
+| Acción | Personas | Organizaciones | Notas |
+|---|---|---|---|
+| Listar | ✓ | ✓ | tabla; búsqueda; estado |
+| Alta | ✗ | ✓ | org nacen manual o import, personas de login |
+| Crear membresía | ✓ (asignar-org) | ✗ | es operación de Personas, no Org |
+| Editar entidad | ✗ (solo assign) | ✓ | platform_admin en /admin/organizations/[id] |
+| Deshabilitar entidad | ✓ (deactivate) | ✗ | no en VS-01 (D3) |
+| Importar lote | ✗ | ✓ | CSV con validación |
+
+**No-objetivos:** deactivate/reactivate organización (D3); act-as (bloqueado P0 VT-US-0017, dos condiciones faltan); P-26 (GORE/CORFO/SERCOTEC); P-05 (visibilidad ST); duplicar assign-organization en /admin/organizations.
+
+**CONTRA: doble listado (admin + ecosistema).** Mitigación: D1 elige ruta canónica. `/admin/organizations` (CRUD platform_admin), `/organizations` (lectura ecosistema). Sincronía garantizada por que ambos leen de la misma tabla `organization`, no hay replicación.
+
+**Decisiones del dueño (cerradas):**
+- **D1 (ruta):** `/admin/organizations` = mantenedor; `/admin/organizations/[id]` = ficha platform_admin; `/organizations` ecosistema intacta.
+- **D2 (menú):** SideNav grupo Plataforma, entrada «Organizaciones», solo platformAdmin.
+- **D3 (scope):** sin deactivate org en VS-01.
+- **D4 (UI):** alta manual + ImportarOrganizaciones en misma pantalla del mantenedor.
+- **D5 (integración):** PR dedicado S-010; no mezclar SideNav/TopBar ni ONDA 1 salvo orden nueva.
+
+**Fuera de alcance:** RLS sobre organization (plano global, ADR-045); matching M13 (fuera VS-01); territories y ecosistema B-01 (resuelto en S-003).
+**Depende de:** S-001 (sesión); endpoints API ya existentes GET/POST/PATCH /admin/organizations + POST import.
+**Verificado por:** test organizations/page.test.tsx (espejo users) + SideNav platformAdmin; `pnpm verify` sin nuevas migraciones; local Docker: menú → lista → alta → ficha → editar.
+
 ---
 
 ## Deudas del audit — disposición en esta spec

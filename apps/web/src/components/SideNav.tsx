@@ -347,6 +347,12 @@ export function SideNav({
               match: (p: string) => p.startsWith('/admin/users'),
             },
             {
+              href: '/admin/organizations',
+              label: 'Organizaciones',
+              icono: Building2,
+              match: (p: string) => p.startsWith('/admin/organizations'),
+            },
+            {
               href: '/admin',
               label: 'Plataforma',
               icono: Settings,
