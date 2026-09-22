@@ -306,3 +306,31 @@ describe('la cuenta propia y la seguridad de la plataforma', () => {
     );
   });
 });
+
+/**
+ * Responsive — Alineación de breakpoints Shell/SideNav.
+ *
+ * Shell declara: <768 sin columna, 768-1279 riel 64px, ≥1280 columna 256px.
+ * SideNav ahora declara: <768 tira móvil, ≥768 lateral.
+ *
+ * La regla es: .bottom display:flex SOLO en max-width:767px.
+ * .nav visible desde min-width:768px.
+ *
+ * Los estilos responsivos viven en SideNav.module.css:
+ * - @media (max-width: 767px): .nav display:none; .bottom display:flex
+ * - @media (min-width: 768px): .nav visible con estilos de riel o completo
+ */
+describe('responsive — breakpoints SideNav', () => {
+  it('placement="side" renderiza .nav para PC/tablet (≥768px)', () => {
+    render(<SideNav placement="side" />);
+    const nav = screen.getByRole('navigation', { name: 'Principal' });
+    expect(nav.className).toContain('nav');
+  });
+
+  it('placement="bottom" renderiza .bottom para móvil (<768px)', () => {
+    render(<SideNav placement="bottom" />);
+    const nav = screen.getByRole('navigation', { name: 'Principal móvil' });
+    expect(nav.className).toContain('bottom');
+  });
+});
+
