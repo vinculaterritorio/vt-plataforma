@@ -79,7 +79,14 @@ export const CLAVES_DE_DETALLE = new Set([
   // el servidor por estar ya incluidas en una región declarada entera. Es el
   // CONTADOR y no la lista: la lista puede ser de 346 comunas, y para saber qué
   // cubre una organización se mira la cobertura, que es dato vivo.
+  // `tablas`: cuántas tablas salieron en una portabilidad de organización. Es
+  // la única clave NUEVA que ese endpoint necesita --las filas van en
+  // `rowCount` y si la copia se recortó va en `status`-- y hace falta porque
+  // sin ella quien audite no puede distinguir «se llevó la organización
+  // entera» de «se llevó un catálogo»: las dos dejan un `rowCount` y un
+  // `format`.
   "rowCount", "sizeBytes", "grantsTransferred", "groupingsUndone", "version", "subsumidas",
+  "tablas",
   // Linaje de IA (B2 §54): qué produjo una sugerencia.
   "provider", "model", "agentCode",
   // Del archivo, nunca su nombre.

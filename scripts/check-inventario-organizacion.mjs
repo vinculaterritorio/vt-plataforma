@@ -74,7 +74,10 @@ const INVENTARIO_TS = join(
  * la tabla de debajo, que ya sale por su cuenta.
  */
 const SQL = `
-SELECT c.relname
+SELECT c.relname || '|' || coalesce(
+         (SELECT string_agg(a.attname, ',' ORDER BY a.attname)
+            FROM pg_attribute a
+           WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped), '')
   FROM pg_class c
   JOIN pg_namespace n ON n.oid = c.relnamespace
  WHERE n.nspname = 'public'
@@ -99,7 +102,7 @@ function descubrirEnLaBase() {
     [...psql.slice(1), "-U", superusuario, "-d", base, "-q", "-tA"],
     { input: SQL, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
   );
-  return tablasDe(salida);
+  return salida;
 }
 
 /** Convierte la salida de psql en nombres de tabla. Pura, y por eso probable. */
@@ -108,7 +111,49 @@ export function tablasDe(texto) {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)
-    .filter((l) => !l.startsWith("--"));
+    .filter((l) => !l.startsWith("--"))
+    .map((l) => l.split("|")[0]);
+}
+
+/**
+ * Lo mismo, pero quedándose con las columnas: `tabla|col1,col2,...`.
+ *
+ * Existe porque el 21-09-2026 el inventario nació con CUATRO órdenes escritos
+ * por convención y no medidos --`membership.created_at`,
+ * `collaboration_invitation.created_at`, `indicator_measurement.measured_on` y
+ * `funding_application_party.funding_application_id`, y ninguna de las cuatro
+ * existe--. El fallo NO salió por aquí: salió como un 500 en una prueba de
+ * integración, con el mensaje genérico del manejador de errores. Un inventario
+ * que nombra columnas inexistentes está roto, y romperse en silencio hasta que
+ * alguien ejerce el derecho es justo lo que este control existe para impedir.
+ */
+export function columnasDe(texto) {
+  const mapa = new Map();
+  for (const linea of texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+    if (linea.startsWith("--")) continue;
+    const [tabla, cols = ""] = linea.split("|");
+    mapa.set(tabla, new Set(cols.split(",").map((c) => c.trim()).filter(Boolean)));
+  }
+  return mapa;
+}
+
+/**
+ * Los órdenes del inventario que nombran una columna que la tabla no tiene.
+ *
+ * Con un mapa vacío --modo `--esquema` sobre un volcado sin columnas-- no
+ * inventa problemas: no saber no es lo mismo que saber que está mal.
+ */
+export function ordenesRotos(entradas, columnasPorTabla) {
+  const rotos = [];
+  for (const e of entradas) {
+    if (!e.sirve || e.clave !== "orden") continue;
+    const cols = columnasPorTabla.get(e.tabla);
+    if (!cols || cols.size === 0) continue;
+    for (const col of e.valor.split(",").map((c) => c.trim()).filter(Boolean)) {
+      if (!cols.has(col)) rotos.push(e.tabla + "." + col);
+    }
+  }
+  return rotos;
 }
 
 /**
@@ -195,7 +240,7 @@ function principal() {
     process.exit(1);
   }
 
-  let descubiertas;
+  let crudo;
   const i = process.argv.indexOf("--esquema");
   if (i !== -1) {
     const ruta = process.argv[i + 1];
@@ -203,10 +248,10 @@ function principal() {
       console.error("✗ --esquema necesita un archivo que exista.");
       process.exit(1);
     }
-    descubiertas = tablasDe(readFileSync(ruta, "utf8"));
+    crudo = readFileSync(ruta, "utf8");
   } else {
     try {
-      descubiertas = descubrirEnLaBase();
+      crudo = descubrirEnLaBase();
     } catch (err) {
       console.error("✗ No se pudo leer el esquema de la base.");
       console.error("  PSQL_BIN=" + (process.env.PSQL_BIN || "(psql del PATH)"));
@@ -216,8 +261,25 @@ function principal() {
     }
   }
 
+  const descubiertas = tablasDe(crudo);
+  const columnas = columnasDe(crudo);
   const r = contrastar(descubiertas, entradas);
+  const rotos = ordenesRotos(entradas, columnas);
   let rojo = false;
+
+  if (rotos.length > 0) {
+    rojo = true;
+    console.error(
+      "✗ " + rotos.length + " orden(es) del inventario nombran una columna que no existe:",
+    );
+    for (const c of rotos) console.error("    " + c);
+    console.error(
+      "  El `orden` entra INTERPOLADO en el SELECT de la exportación, así que una" +
+        "\n  columna inventada no es un detalle de formato: es una consulta que revienta" +
+        "\n  en producción el día que alguien ejerce el derecho. Escríbelos midiendo el" +
+        "\n  esquema, no por convención.",
+    );
+  }
 
   if (r.sinClasificar.length > 0) {
     rojo = true;

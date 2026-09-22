@@ -513,6 +513,60 @@ paths:
                       habilitado: {type: boolean}
                       variable: {type: string, enum: [AUTH_DEV_LOGIN]}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /mi-organizacion/datos:
+    get:
+      tags: [portabilidad]
+      summary: Copia completa de lo que la plataforma guarda de la organizacion activa
+      description: >-
+        Portabilidad del cliente. La organizacion sale del CONTEXTO de la sesion:
+        no hay parametro, porque una ruta que acepta «los datos de esta
+        organizacion» es una ruta por la que alguien se lleva los de otra. Se
+        sirve como descarga (Content-Disposition attachment) porque el derecho es
+        a OBTENER los datos, no a verlos en una pestana. Cada descarga queda
+        anotada en la bitacora de la organizacion, en la misma transaccion que la
+        lectura.
+      responses:
+        "200":
+          description: >-
+            El archivo. `completa` es false en cuanto una sola tabla alcanza el
+            tope, y `cortadas` dice cual y cuanto: una portabilidad recortada en
+            silencio es peor que una que falla, porque el cliente se va creyendo
+            que se lo llevo todo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizationId, generadoEn, completa, cortadas, omitidas, pendientes, datos]
+                properties:
+                  organizationId: {type: string, format: uuid}
+                  generadoEn: {type: string, format: date-time}
+                  completa: {type: boolean}
+                  cortadas: {type: array, items: {type: string}}
+                  omitidas:
+                    type: array
+                    description: >-
+                      Lo que NO va dentro y por que. Viaja en la respuesta a
+                      proposito: callarlo convertiria «esto es todo lo tuyo» en
+                      una frase falsa.
+                    items:
+                      type: object
+                      required: [tabla, motivo]
+                      properties:
+                        tabla: {type: string}
+                        motivo: {type: string}
+                  pendientes: {type: array, items: {type: string}}
+                  datos:
+                    type: object
+                    description: Una clave por tabla servida, con sus filas.
+                    additionalProperties:
+                      type: array
+                      items: {type: object}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403":
+          description: >-
+            El rol no alcanza. Llevarse la copia completa corresponde a quien
+            gestiona la institucion, y es mas estrecho que exportar un catalogo.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /indicators/snapshot:
     get:
       tags: [indicators]

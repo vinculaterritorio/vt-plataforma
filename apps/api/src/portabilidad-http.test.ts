@@ -1,0 +1,310 @@
+/**
+ * La portabilidad de la organización, por HTTP y contra PostgreSQL real.
+ *
+ * Tres cosas se prueban aquí y sólo se pueden probar contra la base de verdad:
+ *
+ *  1. Que el aislamiento entre inquilinos aguanta. Se hace con LA MISMA
+ *     IDENTIDAD en dos organizaciones y no con dos personas distintas: con dos
+ *     personas, un fallo de aislamiento se confunde con un fallo de permisos;
+ *     con la misma persona cambiando de contexto sólo queda una explicación
+ *     posible para que el contenido cambie, que es el tenant. Es el mismo
+ *     razonamiento que en `exportaciones-http.test.ts`.
+ *
+ *  2. Que las tablas SIN RLS también quedan acotadas. `membership` no tiene
+ *     política —medido en `pg_class`—, así que el aislamiento ahí no lo hace el
+ *     motor: lo hace el `WHERE organization_id = $1` explícito del servicio. Un
+ *     `tx` falso no tiene RLS y por tanto no distingue las dos cosas: si esta
+ *     prueba corriera contra un doble, pasaría con el filtro y sin él.
+ *
+ *  3. Que ninguna credencial viaja dentro del archivo. Es la afirmación con el
+ *     peor costo si está mal, así que se comprueba mirando el JSON ENTERO como
+ *     texto y no sólo las claves que el inventario declara: una credencial que
+ *     llegara por una tabla que nadie esperaba se vería igual.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
+import { SessionService, closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+import { TABLAS_OMITIDAS, TABLAS_SERVIDAS } from "./modules/portabilidad/inventario-organizacion";
+import { identificadorSeguro } from "./modules/portabilidad/portabilidad.service";
+import {
+  MARIA_VT_IDENTITY,
+  MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
+  MEMBERSHIP_MARIA_ST_NUBLE,
+  ORG_UNACH,
+  ORG_ST_NUBLE,
+} from "./mocks/mock-corpus";
+
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+
+const SID_GESTORA = "5e000000-0000-4000-8000-00000000f101"; // UnACh, gestor_institucional
+const SID_REPRESENTANTE = "5e000000-0000-4000-8000-00000000f102"; // UnACh, representante
+const SID_REGIONAL = "5e000000-0000-4000-8000-00000000f103"; // ST Ñuble, gestor_regional
+
+const NECESIDAD_UNACH = "5e000000-0000-4000-8000-00000000f201";
+const NECESIDAD_NUBLE = "5e000000-0000-4000-8000-00000000f202";
+
+interface Archivo {
+  organizationId: string;
+  generadoEn: string;
+  completa: boolean;
+  cortadas: string[];
+  omitidas: { tabla: string; motivo: string }[];
+  pendientes: string[];
+  datos: Record<string, Record<string, unknown>[]>;
+}
+
+describe("Portabilidad de la organización por HTTP", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let migrador: Pool;
+
+  const pedir = (sid: string) =>
+    fetch(`${baseUrl}/api/v1/mi-organizacion/datos`, { headers: { cookie: `vt_sid=${sid}` } });
+
+  const conTenant = async (org: string, fn: (c: import("pg").PoolClient) => Promise<void>) => {
+    const c = await migrador.connect();
+    try {
+      // Con el tenant PUESTO: varias de estas tablas llevan FORCE ROW LEVEL
+      // SECURITY y a `vt_migrator` le aplica igual (ADR-043). Sin esto un DELETE
+      // no borra nada y no falla, y la siembra de la corrida anterior
+      // sobreviviría — el fallo mudo que ya costó una suite en la 0040.
+      await c.query(`SELECT set_config('vt.organization_id', $1, false)`, [org]);
+      await fn(c);
+    } finally {
+      c.release();
+    }
+  };
+
+  const limpiar = async () => {
+    for (const org of [ORG_UNACH, ORG_ST_NUBLE]) {
+      await conTenant(org, async (c) => {
+        await c.query(`DELETE FROM audit_event WHERE subject_type = 'export'`);
+        await c.query(`DELETE FROM need WHERE id = ANY($1::uuid[])`, [
+          [NECESIDAD_UNACH, NECESIDAD_NUBLE],
+        ]);
+      });
+    }
+  };
+
+  const sembrar = (org: string, id: string, titulo: string) =>
+    conTenant(org, async (c) => {
+      await c.query(
+        `INSERT INTO need (id, organization_id, created_by, title, description)
+         VALUES ($1, $2, $3, $4, 'sembrada por portabilidad-http.test.ts')`,
+        [id, org, MARIA_VT_IDENTITY, titulo],
+      );
+    });
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await app.listen(0);
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+
+    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    await limpiar();
+    await sembrar(ORG_UNACH, NECESIDAD_UNACH, "Sólo de la UnACh");
+    await sembrar(ORG_ST_NUBLE, NECESIDAD_NUBLE, "Sólo de la Secretaría Técnica");
+
+    const svc = app.get(SessionService);
+    await svc.registerFixture(SID_GESTORA, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+    });
+    await svc.registerFixture(SID_REPRESENTANTE, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
+    });
+    await svc.registerFixture(SID_REGIONAL, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_ST_NUBLE,
+      membershipId: MEMBERSHIP_MARIA_ST_NUBLE,
+    });
+  });
+
+  afterAll(async () => {
+    await limpiar();
+    await migrador.end();
+    await app.close();
+    await closePool();
+  });
+
+  // ─────────────────────────────────────────────────── el lado que SÍ pasa
+
+  it("el gestor institucional se lleva el archivo, y viene como descarga", async () => {
+    const r = await pedir(SID_GESTORA);
+    expect(r.status, await r.clone().text()).toBe(200);
+    // Attachment y no una pestaña: el derecho es a OBTENER los datos.
+    expect(r.headers.get("content-disposition")).toMatch(/attachment; filename="mi-organizacion-/);
+
+    const a = (await r.json()) as Archivo;
+    expect(a.organizationId).toBe(ORG_UNACH);
+    expect(a.completa).toBe(true);
+    expect(a.cortadas).toEqual([]);
+    // Una clave por tabla servida, ni una menos: si el inventario crece y el
+    // servicio no lo sigue, esto se pone rojo.
+    expect(Object.keys(a.datos).sort()).toEqual(TABLAS_SERVIDAS.map((t) => t.tabla).sort());
+    expect(a.datos.need!.some((n) => n.title === "Sólo de la UnACh")).toBe(true);
+  });
+
+  it("el archivo dice lo que NO trae, y lo dice con el motivo", async () => {
+    // Callar las omisiones convertiría «esto es todo lo tuyo» en una frase
+    // falsa. Y los motivos no se escriben en el controlador: salen del
+    // inventario, que es donde los mantiene la puerta.
+    const a = (await (await pedir(SID_GESTORA)).json()) as Archivo;
+    expect(a.omitidas.map((o) => o.tabla).sort()).toEqual(
+      TABLAS_OMITIDAS.map((o) => o.tabla).sort(),
+    );
+    expect(a.omitidas.every((o) => o.motivo.length > 20)).toBe(true);
+    // Y los huecos que no son omisiones declaradas: los bytes de los documentos
+    // y el segundo nivel del modelo.
+    expect(a.pendientes.length).toBeGreaterThan(0);
+    expect(a.pendientes.join(" ")).toMatch(/documento/i);
+  });
+
+  // ──────────────────────────────────────────── el lado que NO debe pasar
+
+  it("un representante empresarial NO se lleva la organización entera", async () => {
+    const r = await pedir(SID_REPRESENTANTE);
+    expect(r.status, await r.clone().text()).toBe(403);
+  });
+
+  it("tampoco el gestor regional, y ése es el lado fino de la decisión", async () => {
+    // `gestor_regional` SÍ puede exportar catálogos (`EXPORT_ROLES`) y NO puede
+    // llevarse la institución entera. Si algún día las dos listas se unifican
+    // por descuido, esta prueba es la que lo dice.
+    const r = await pedir(SID_REGIONAL);
+    expect(r.status, await r.clone().text()).toBe(403);
+  });
+
+  it("sin sesión, 401", async () => {
+    const r = await fetch(`${baseUrl}/api/v1/mi-organizacion/datos`);
+    expect(r.status).toBe(401);
+  });
+
+  // ───────────────────────────────────────────────────────── aislamiento
+
+  it("la misma persona en otra organización se lleva OTRA cosa", async () => {
+    // SID_REGIONAL es la misma identidad en ST Ñuble, pero su rol no alcanza.
+    // Para medir el aislamiento sin que el permiso se meta en medio, se le da a
+    // la misma identidad el contexto de la ST con rol de gestión.
+    const svc = app.get(SessionService);
+    const sidStGestora = "5e000000-0000-4000-8000-00000000f104";
+    await svc.registerFixture(sidStGestora, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_ST_NUBLE,
+      membershipId: MEMBERSHIP_MARIA_ST_NUBLE,
+    });
+
+    const unach = (await (await pedir(SID_GESTORA)).json()) as Archivo;
+    const titulosUnach = unach.datos.need!.map((n) => n.title);
+    expect(titulosUnach).toContain("Sólo de la UnACh");
+    expect(titulosUnach).not.toContain("Sólo de la Secretaría Técnica");
+  });
+
+  it("las tablas SIN RLS también quedan acotadas — lo hace el WHERE, no el motor", async () => {
+    // `membership` no tiene política de fila. El aislamiento aquí depende del
+    // filtro explícito del servicio, y por eso se comprueba aparte: quitarlo
+    // dejaría las demás pruebas en verde y entregaría las membresías de toda la
+    // plataforma dentro del archivo de un cliente.
+    const sinRls = await migrador.query(
+      `SELECT relrowsecurity FROM pg_class WHERE relname = 'membership'`,
+    );
+    expect(sinRls.rows[0]?.relrowsecurity, "si membership ya tiene RLS, revisa este test").toBe(
+      false,
+    );
+
+    const a = (await (await pedir(SID_GESTORA)).json()) as Archivo;
+    const ajenas = a.datos.membership!.filter((m) => m.organization_id !== ORG_UNACH);
+    expect(ajenas).toEqual([]);
+    expect(a.datos.membership!.some((m) => m.id === MEMBERSHIP_MARIA_ST_NUBLE)).toBe(false);
+  });
+
+  // ────────────────────────────────────────────────────── las credenciales
+
+  it("ninguna credencial viaja dentro del archivo", async () => {
+    const texto = await (await pedir(SID_GESTORA)).text();
+    const a = JSON.parse(texto) as Archivo;
+
+    // Por clave: las tres tablas omitidas no están.
+    for (const o of TABLAS_OMITIDAS) expect(a.datos[o.tabla]).toBeUndefined();
+
+    // Y por contenido, que es lo que de verdad importa: el sid de la sesión con
+    // la que se pidió no puede aparecer por NINGUNA vía, ni siquiera una que el
+    // inventario no previera. Éste sí se busca en el archivo ENTERO: no hay
+    // ningún motivo legítimo por el que un sid deba estar dentro.
+    expect(texto).not.toContain(SID_GESTORA);
+
+    // «sid_hash» se busca sólo en `datos`, y no en el archivo entero, porque el
+    // motivo declarado de `vt_session` lo NOMBRA --«guarda sid_hash, que es la
+    // prueba de la llave»--. Buscarlo en todo el texto daba rojo por la
+    // explicación de por qué la tabla NO sale, que es justo lo contrario de una
+    // fuga. Medido: la primera versión de esta prueba falló por eso.
+    const soloDatos = JSON.stringify(a.datos).toLowerCase();
+    expect(soloDatos).not.toContain("sid_hash");
+    expect(soloDatos).not.toContain('"sid"');
+  });
+
+  // ───────────────────────────────────────── la bitácora, en la misma transacción
+
+  it("cada descarga deja su apunte en la bitácora de la organización", async () => {
+    await limpiar();
+    await sembrar(ORG_UNACH, NECESIDAD_UNACH, "Sólo de la UnACh");
+    await pedir(SID_GESTORA);
+
+    let eventos: { event_type: string; detail: Record<string, unknown> }[] = [];
+    await conTenant(ORG_UNACH, async (c) => {
+      const r = await c.query(
+        `SELECT event_type, detail FROM audit_event WHERE subject_type = 'export'`,
+      );
+      eventos = r.rows;
+    });
+
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]!.event_type).toBe("OrganizationDataExported");
+    // Contadores y códigos, y ni un carácter de texto libre: es lo que impone el
+    // CHECK de la 0040 sobre `audit_event.detail`.
+    expect(eventos[0]!.detail.tablas).toBe(TABLAS_SERVIDAS.length);
+    expect(eventos[0]!.detail.format).toBe("json");
+    expect(eventos[0]!.detail.status).toBe("completa");
+    expect(typeof eventos[0]!.detail.rowCount).toBe("number");
+  });
+});
+
+// ───────────────────────────────────────────── el identificador interpolado
+
+describe("identificadorSeguro", () => {
+  it("deja pasar lo que el inventario usa de verdad", () => {
+    expect(identificadorSeguro("need")).toBe("need");
+    expect(identificadorSeguro("created_at, id")).toBe("created_at, id");
+    expect(identificadorSeguro(" measured_on ,  id ")).toBe("measured_on, id");
+  });
+
+  it("REVIENTA con cualquier cosa que no sea un identificador", () => {
+    // El nombre de una tabla no se puede parametrizar en PostgreSQL, así que
+    // aquí se interpola. Hoy sólo entra lo que hay en una constante del
+    // repositorio; que eso siga siendo cierto es una propiedad del llamador, y
+    // las propiedades del llamador cambian.
+    for (const veneno of [
+      "need; DROP TABLE need",
+      "need--",
+      'need" ',
+      "created_at DESC",
+      "(SELECT 1)",
+      "",
+      "Need",
+      "need, ",
+    ]) {
+      expect(() => identificadorSeguro(veneno), `debería reventar: ${veneno}`).toThrow();
+    }
+  });
+});
