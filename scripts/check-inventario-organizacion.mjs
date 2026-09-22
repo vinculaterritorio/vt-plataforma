@@ -180,31 +180,96 @@ export function ordenesRotos(entradas, columnasPorTabla) {
  * por eso cero entradas es ROJO y no «todo en orden», que sería el fallo mudo.
  */
 export function entradasDe(ts) {
+  const marca = ts.indexOf("INVENTARIO_ORGANIZACION");
+  const abre = ts.indexOf("[", marca === -1 ? 0 : marca);
+  // Se ACOTA el final del array. Sin esto, el lector seguía hasta el fin del
+  // archivo y se llevaba por delante las entradas de INVENTARIO_COLGADAS, que
+  // viven debajo: salían como doce «entradas que el esquema ya no tiene».
+  const cierra = ts.indexOf("\n];", abre);
+  const cuerpo = cierra === -1 ? ts.slice(abre) : ts.slice(abre, cierra);
   const entradas = [];
-  // El cierre se mira con un ANTICIPO `(?=[,\]])` y no consumiendo la coma: la
-  // última entrada de un array puede no llevarla, y exigirla haría que el lector
-  // se saltara justo ésa. Lo caza la prueba «una omisión sin motivo».
-  const re = /\{\s*tabla:\s*"([a-z0-9_]+)"\s*,\s*sirve:\s*(true|false)\s*,\s*(orden|motivo):\s*([\s\S]*?)\s*\}\s*(?=[,\]])/g;
-  let m;
-  while ((m = re.exec(ts)) !== null) {
-    const [, tabla, sirve, clave, valorBruto] = m;
+  for (const trozo of cuerpo.split('tabla: "').slice(1)) {
+    const tabla = trozo.slice(0, trozo.indexOf('"'));
+    const sirve = trozo.includes("sirve: true");
+    // `orden` es SIEMPRE una sola cadena entrecomillada; `motivo` puede venir
+    // partido en varias concatenadas con `+`, y por eso se lee aparte.
+    const i = trozo.indexOf('orden: "');
+    const orden = i === -1 ? "" : trozo.slice(i + 8, trozo.indexOf('"', i + 8));
+    const motivo = motivoDe(trozo);
+    const tieneMotivo = trozo.indexOf("motivo:") !== -1;
     entradas.push({
       tabla,
-      sirve: sirve === "true",
-      clave,
-      // El motivo puede venir partido en varias cadenas concatenadas; lo que
-      // importa aquí es si tiene contenido, no reconstruirlo palabra a palabra.
-      valor: valorBruto.replace(/["+\s]/g, ""),
+      sirve,
+      clave: sirve || !tieneMotivo ? "orden" : "motivo",
+      valor: sirve || !tieneMotivo ? orden : motivo,
     });
   }
   return entradas;
+}
+
+/**
+ * Las columnas EXCLUIDAS declaradas en el inventario: `{ tabla, columna }`.
+ *
+ * Sin expresión regular, por lo mismo que `colgadasDe`: la estructura tiene un
+ * array anidado y una expresión que leyera de menos diría «no hay exclusiones»,
+ * que es verde. Con `indexOf` el fallo es visible.
+ */
+export function exclusionesDe(ts) {
+  const marca = "INVENTARIO_ORGANIZACION";
+  const desde = ts.indexOf(marca);
+  if (desde === -1) return [];
+  const cuerpo = ts.slice(ts.indexOf("[", desde));
+
+  const fuera = [];
+  for (const trozo of cuerpo.split('tabla: "').slice(1)) {
+    const tabla = trozo.slice(0, trozo.indexOf('"'));
+    const i = trozo.indexOf("sinColumnas:");
+    if (i === -1) continue;
+    // El bloque de exclusiones termina donde empieza la siguiente entrada; como
+    // se partió por `tabla: "`, el trozo YA acaba ahí.
+    for (const c of trozo.slice(i).split('columna: "').slice(1)) {
+      const columna = c.slice(0, c.indexOf('"'));
+      const j = c.indexOf('motivo:');
+      const motivo = j === -1 ? "" : c.slice(j + 7).replace(/["+\s,}\]]/g, "");
+      fuera.push({ tabla, columna, motivo });
+    }
+  }
+  return fuera;
+}
+
+/**
+ * Las exclusiones que no resuelven: columna inexistente, o motivo vacío.
+ *
+ * Una columna mal escrita en una exclusión NO da error: la exportación sigue
+ * funcionando y entrega la columna que se quería dejar fuera. Es el fallo mudo
+ * exacto que este control existe para impedir --y aquí lo que se escapa pueden
+ * ser megas de contenido por fila, o el día de mañana algo peor.
+ */
+export function exclusionesRotas(exclusiones, columnasPorTabla) {
+  const rotas = [];
+  for (const e of exclusiones) {
+    if (e.motivo.length === 0) {
+      rotas.push(e.tabla + "." + e.columna + ": excluida SIN MOTIVO escrito");
+      continue;
+    }
+    const cols = columnasPorTabla.get(e.tabla);
+    if (!cols || cols.size === 0) continue;
+    if (!cols.has(e.columna)) {
+      rotas.push(e.tabla + "." + e.columna + ": la columna que se excluye no existe");
+    }
+  }
+  return rotas;
 }
 
 /** El motivo de una omisión, o cadena vacía si la clave no está. */
 function motivoDe(trozo) {
   const i = trozo.indexOf("motivo:");
   if (i === -1) return "";
-  return trozo.slice(i + "motivo:".length).replace(/["+\s,}\]]/g, "");
+  // Se queda SOLO con letras y dígitos para decidir si hay contenido. Con una
+  // lista de caracteres a quitar, el que falte de la lista cuenta como motivo:
+  // `motivo: ""` seguido de `}];` dejaba un `;` y pasaba por motivo escrito.
+  // Lo cazó la prueba «una omisión con el motivo vacío».
+  return trozo.slice(i + "motivo:".length).replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 /**
@@ -408,6 +473,17 @@ function principal() {
     console.error("  revientan la exportación entera el día que alguien ejerce el derecho.");
   }
 
+  const exclusiones = exclusionesDe(readFileSync(INVENTARIO_TS, "utf8"));
+  const exFallidas = exclusionesRotas(exclusiones, columnas);
+
+  if (exFallidas.length > 0) {
+    rojo = true;
+    console.error("✗ " + exFallidas.length + " exclusión(es) de columna que no resuelven:");
+    for (const e of exFallidas) console.error("    " + e);
+    console.error("  Una columna mal escrita en una exclusión NO da error: la exportación");
+    console.error("  sigue funcionando y ENTREGA la columna que se quería dejar fuera.");
+  }
+
   if (rotos.length > 0) {
     rojo = true;
     console.error(
@@ -468,7 +544,9 @@ function principal() {
     colgadasEnEsquema.length +
     " colgada(s) de segundo nivel (" +
     colgadas.filter((e) => e.sirve).length +
-    " servidas)";
+    " servidas) · " +
+    exclusiones.length +
+    " columna(s) excluida(s) con motivo";
 
   /*
    * El aviso va en UNA sola línea y va la ÚLTIMA, y las dos cosas son

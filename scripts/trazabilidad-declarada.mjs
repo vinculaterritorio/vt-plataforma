@@ -666,8 +666,15 @@ export const SIN_CITAR = [
       "ficha de cada uno —nombre, tipo, tamaño, quién y cuándo— y no su contenido, que " +
       "vive en el almacenamiento de archivos y no cabe en un JSON. Irse de una " +
       "plataforma sin poder llevarse los documentos no es portabilidad completa, así " +
-      "que esto no se cierra; el propio archivo lo declara en su sección pendientes " +
-      "para que quien lo reciba pueda reclamarlo en vez de descubrirlo.",
+      "que esto no se cierra. 22-09-2026: resulta que los bytes SÍ viajaban --content es " +
+      "bytea y el servicio hacía SELECT *-- mientras el archivo declaraba que no, y sin " +
+      "tope en bytes eso era además un volcado capaz de matar el proceso. Ahora la " +
+      "columna se excluye EN SQL, la exclusión se declara en la respuesta con su motivo, " +
+      "y la puerta comprueba que la columna excluida existe --una mal escrita no da " +
+      "error: entrega justo lo que se quería dejar fuera--. Verificado además que los " +
+      "TRES sitios que suben documentos (necesidad, convenio, postulación a fondos) " +
+      "tienen los tres su descarga. LO QUE FALTA para cerrarlo: un solo paquete que " +
+      "incluya los bytes; hoy hay que pedir cada documento desde su pantalla.",
   },
 
   /* ─── Transversales (familia CORE) ────────────────────────────────────── */

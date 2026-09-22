@@ -19,6 +19,8 @@ import {
   columnasDe,
   contrastarColgadas,
   entradasDe,
+  exclusionesDe,
+  exclusionesRotas,
   ordenesRotos,
   tablasDe,
 } from "../check-inventario-organizacion.mjs";
@@ -150,4 +152,71 @@ test("cero colgadas leídas NO se lee como verde", () => {
   // esto sale rojo en vez de callar.
   const r = contrastarColgadas(["meeting_minutes"], colgadasDe("nada que ver"), new Map(), []);
   assert.deepEqual(r.sinClasificar, ["meeting_minutes"]);
+});
+
+// ──────────────────────────────────────────── columnas excluidas de una tabla
+
+const CON_EXCLUSION = `
+export const INVENTARIO_ORGANIZACION = [
+  {
+    tabla: "file_asset",
+    sirve: true,
+    orden: "created_at, id",
+    sinColumnas: [
+      { columna: "content", motivo: "Los bytes: van aparte, y en JSON pesan por cuatro." },
+    ],
+  },
+];
+`;
+
+const COLS_FILE_ASSET = new Map([
+  ["file_asset", new Set(["id", "content", "created_at", "file_name"])],
+]);
+
+test("lee la exclusión con su tabla, su columna y su motivo", () => {
+  const e = exclusionesDe(CON_EXCLUSION);
+  assert.equal(e.length, 1);
+  assert.equal(e[0].tabla, "file_asset");
+  assert.equal(e[0].columna, "content");
+  assert.ok(e[0].motivo.length > 0);
+});
+
+test("verde: la columna excluida existe y tiene motivo", () => {
+  assert.deepEqual(exclusionesRotas(exclusionesDe(CON_EXCLUSION), COLS_FILE_ASSET), []);
+});
+
+test("ROJO: la columna que se excluye no existe", () => {
+  /*
+   * Es el fallo mudo que este control existe para impedir. Una columna mal
+   * escrita en una exclusión NO da error: la consulta se construye igual, la
+   * exportación funciona, y ENTREGA justo lo que se quería dejar fuera. Aquí lo
+   * que se escaparía son los bytes de cada documento.
+   */
+  const malo = CON_EXCLUSION.replace('columna: "content"', 'columna: "conten"');
+  const r = exclusionesRotas(exclusionesDe(malo), COLS_FILE_ASSET);
+  assert.equal(r.length, 1);
+  assert.match(r[0], /no existe/);
+});
+
+test("ROJO: una exclusión sin motivo escrito", () => {
+  // Sacar una columna del archivo de un cliente sin decir por qué es el mismo
+  // silencio que omitir una tabla entera sin motivo.
+  const malo = CON_EXCLUSION.replace(
+    ', motivo: "Los bytes: van aparte, y en JSON pesan por cuatro." }',
+    " }",
+  );
+  const r = exclusionesRotas(exclusionesDe(malo), COLS_FILE_ASSET);
+  assert.equal(r.length, 1);
+  assert.match(r[0], /SIN MOTIVO/);
+});
+
+test("sin columnas conocidas, una exclusión con motivo no se inventa un problema", () => {
+  assert.deepEqual(exclusionesRotas(exclusionesDe(CON_EXCLUSION), new Map()), []);
+});
+
+test("una tabla sin `sinColumnas` no produce exclusiones", () => {
+  const sin = `export const INVENTARIO_ORGANIZACION = [
+    { tabla: "need", sirve: true, orden: "created_at, id" },
+  ];`;
+  assert.deepEqual(exclusionesDe(sin), []);
 });

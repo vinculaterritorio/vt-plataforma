@@ -536,7 +536,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [organizationId, generadoEn, completa, cortadas, omitidas, pendientes, datos]
+                required: [organizationId, generadoEn, completa, cortadas, omitidas, columnasExcluidas, pendientes, datos]
                 properties:
                   organizationId: {type: string, format: uuid}
                   generadoEn: {type: string, format: date-time}
@@ -553,6 +553,22 @@ paths:
                       required: [tabla, motivo]
                       properties:
                         tabla: {type: string}
+                        motivo: {type: string}
+                  columnasExcluidas:
+                    type: array
+                    description: >-
+                      Columnas que NO salen aunque su tabla si. Hoy solo
+                      `file_asset.content`: los bytes de cada documento se
+                      descargan desde la pantalla a la que pertenecen. Una tabla
+                      servida a medias sin decirlo es la forma mas silenciosa de
+                      entregar de menos, porque el cliente ve la clave con filas
+                      dentro y no sabe que a cada fila le falta algo.
+                    items:
+                      type: object
+                      required: [tabla, columna, motivo]
+                      properties:
+                        tabla: {type: string}
+                        columna: {type: string}
                         motivo: {type: string}
                   pendientes: {type: array, items: {type: string}}
                   datos:
