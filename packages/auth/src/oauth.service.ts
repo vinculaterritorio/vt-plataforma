@@ -8,6 +8,10 @@
 import { createHash, createPublicKey, randomBytes, type JsonWebKey } from "crypto";
 import * as jwt from "jsonwebtoken";
 import fetch from "node-fetch";
+import {
+  conReintentosIdempotente,
+  conReintentosSoloSinRespuesta,
+} from "./reintentos";
 
 export interface PKCEPair {
   codeVerifier: string;
@@ -105,7 +109,11 @@ export class OAuthService {
   async getDiscovery(): Promise<OidcDiscovery> {
     if (this.discovery) return this.discovery;
     const base = this.oidcDomain.replace(/\/$/, "");
-    const response = await fetch(`${base}/.well-known/openid-configuration`);
+    // GET idempotente: se reintenta si no hubo respuesta y también si el
+    // proveedor contestó 5xx o 429. Ver `reintentos.ts`.
+    const response = await conReintentosIdempotente("descubrimiento OIDC", () =>
+      fetch(`${base}/.well-known/openid-configuration`),
+    );
     if (!response.ok) {
       throw new Error(`OIDC discovery failed: ${response.status}`);
     }
@@ -160,11 +168,20 @@ export class OAuthService {
       code_verifier: codeVerifier,
       redirect_uri: this.currentRedirectUri(),
     });
-    const response = await fetch(d.token_endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString(),
-    });
+    /*
+     * El canje CONSUME el código de autorización, que vale una sola vez, así
+     * que sólo se repite cuando NO HUBO RESPUESTA --red caída, DNS, conexión
+     * cortada--. Si el proveedor contestó algo, su respuesta se devuelve tal
+     * cual: repetir quemaría el código y taparía el error real con un
+     * `invalid_grant` que no dice nada.
+     */
+    const response = await conReintentosSoloSinRespuesta("canje del código OIDC", () =>
+      fetch(d.token_endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+      }),
+    );
     if (!response.ok) {
       throw new Error(`Token endpoint error: ${response.status}`);
     }
@@ -248,7 +265,10 @@ export class OAuthService {
   }
 
   private async fetchJwks(jwksUri: string): Promise<Map<string, string>> {
-    const response = await fetch(jwksUri);
+    // GET idempotente, y el más caro de perder: sin las claves públicas no se
+    // puede verificar ningún id_token, así que un fallo aquí no degrada a una
+    // persona, las deja fuera a todas hasta que el proveedor vuelva.
+    const response = await conReintentosIdempotente("JWKS del proveedor", () => fetch(jwksUri));
     if (!response.ok) {
       throw new Error(`JWKS fetch failed: ${response.status}`);
     }
