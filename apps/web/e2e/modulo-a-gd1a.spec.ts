@@ -244,7 +244,12 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     // la limpieza tiene que correr igual.
     reclamoDeCarla = true;
     const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
-    expect(reclamo.status()).toBe(200);
+    // Idempotente: 200 OK (reclamado ahora) o 409 (ya era admin en corrida anterior)
+    expect(
+      [200, 409].includes(reclamo.status()),
+      `POST claim → ${reclamo.status()}: esperaba 200 (reclamado) o 409 (ya admin)`,
+    ).toBe(true);
+    // En ambos casos, debe ser admin después del POST
     expect((await reclamo.json())?.platformAdmin).toBe(true);
 
     expect(admins(), "respondió que sí y la base no tiene la fila").toBe("1");

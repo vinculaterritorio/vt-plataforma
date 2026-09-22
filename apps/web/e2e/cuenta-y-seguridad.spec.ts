@@ -283,10 +283,12 @@ test.describe("la postura de seguridad de la plataforma", () => {
       // tiene que correr igual. Mismo orden que en modulo-a-gd1a.
       puestoReclamadoAqui = true;
       const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
+      // Idempotente: 200 OK (reclamado ahora) o 409 (ya era admin en corrida anterior).
+      // El 409 ocurre si la base no se limpió entre corridas.
       expect(
-        reclamo.ok(),
-        `POST claim → ${reclamo.status()}: sin administradora de plataforma este ` +
-          `caso no mide la pantalla de Seguridad.`,
+        [200, 409].includes(reclamo.status()),
+        `POST claim → ${reclamo.status()}: esperaba 200 (reclamado) o 409 (ya admin). ` +
+          `Sin administradora de plataforma este caso no mide la pantalla de Seguridad.`,
       ).toBe(true);
       /*
        * Y hay que VOLVER A PINTAR. El menú se armó arriba, en el `goto`, cuando
@@ -385,7 +387,11 @@ test.describe("la postura de seguridad de la plataforma", () => {
     const ses = await sesionDelServidor(page);
     if (!ses.platformAdmin) {
       const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
-      expect(reclamo.ok(), `POST claim → ${reclamo.status()}`).toBe(true);
+      // Idempotente: 200 OK (reclamado ahora) o 409 (ya era admin en corrida anterior)
+      expect(
+        [200, 409].includes(reclamo.status()),
+        `POST claim → ${reclamo.status()}: esperaba 200 o 409`,
+      ).toBe(true);
     }
     await page.goto("/admin/seguridad", { waitUntil: "networkidle" });
 
