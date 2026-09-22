@@ -245,6 +245,28 @@ test.describe("la cuenta propia", () => {
 });
 
 test.describe("la postura de seguridad de la plataforma", () => {
+  /**
+   * Este bloque RECLAMA el puesto de administración de plataforma si está
+   * vacío, y hasta hoy no lo soltaba.
+   *
+   * El puesto es estado GLOBAL --una tabla de una sola fila, sin organización--,
+   * así que dejarlo tomado no se le nota a este archivo: se le nota a
+   * `modulo-a-gd1a.spec.ts`, cuyo caso «nadie lo administra» necesita
+   * exactamente lo contrario y lleva rojo desde entonces. El daño de ensuciar
+   * estado global nunca cae sobre quien ensucia; es el argumento entero de
+   * [contaminación entre suites].
+   *
+   * Se suelta SÓLO lo que este archivo tomó --la bandera-- y nunca con un
+   * `delete from platform_admin` a secas: si mañana el corpus siembra a alguien,
+   * borrarlo todo rompería a un tercero por el mismo mecanismo que esto arregla.
+   */
+  let puestoReclamadoAqui = false;
+
+  test.afterAll(() => {
+    if (!puestoReclamadoAqui) return;
+    consultar(`delete from platform_admin where vt_identity_id = ${lit(SEMILLA.carla.identityId)}`);
+  });
+
   test("Carla ve «Seguridad», el enlace navega y la pantalla trae la postura real", async ({
     page,
     context,
@@ -257,6 +279,9 @@ test.describe("la postura de seguridad de la plataforma", () => {
     if (!servidorAntes.platformAdmin) {
       // El corpus no siembra platform_admin: el puesto se reclama. Sin esto el
       // caso medía «Carla no es admin» en vez de la puerta de Seguridad.
+      // La marca ANTES del POST: si entra y algo de abajo falla, la limpieza
+      // tiene que correr igual. Mismo orden que en modulo-a-gd1a.
+      puestoReclamadoAqui = true;
       const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
       expect(
         reclamo.ok(),
