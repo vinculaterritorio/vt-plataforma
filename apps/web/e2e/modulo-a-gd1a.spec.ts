@@ -121,12 +121,39 @@ test.beforeAll(() => {
   personaCarla = personaDe(SEMILLA.carla.identityId);
   personaRodrigo = personaDe(SEMILLA.rodrigo.identityId);
 
+  /*
+   * La precondición se CREA, no se exige.
+   *
+   * Aquí había una aserción que paraba el archivo entero si el puesto estaba
+   * ocupado y mandaba soltarlo A MANO. Sobre base compartida eso convertía un
+   * problema de aislamiento en un rojo permanente: `cuenta-y-seguridad.spec.ts`
+   * reclama el puesto cuando está libre, así que el resultado dependía del
+   * ORDEN de los archivos --en solitario y sobre base limpia, 14/14; en la
+   * suite completa, rojo--. Y un rojo que no es del producto enseña a ignorar
+   * los rojos, que es peor que el rojo.
+   *
+   * El otro archivo también está arreglado --ahora suelta lo que toma-- pero
+   * eso no basta: una prueba que depende de la limpieza ajena sigue dependiendo
+   * del orden. Con las dos cosas, este archivo pasa lo ejecute quien lo ejecute.
+   *
+   * Se borra la tabla ENTERA, y es la única vez en este archivo: lo que hace
+   * falta no es «que Carla no lo tenga», es que NADIE lo tenga, que es lo que el
+   * caso afirma en `claimed: false, count: 0`. La limpieza del final sigue
+   * tocando sólo la fila de Carla.
+   */
+  consultar("delete from platform_admin");
+
+  /*
+   * Y se COMPRUEBA que el borrado surtió efecto, en vez de darlo por hecho. Un
+   * DELETE que no alcanza ninguna fila --por RLS, por permisos, por un nombre
+   * de tabla que cambió-- no falla: devuelve cero filas y sigue. Sin esta
+   * línea, el archivo entero mediría contra un estado que nadie preparó.
+   */
   expect(
     admins(),
-    "el puesto de administración de plataforma YA está ocupado en vt_dev. Este " +
-      "archivo no borra al administrador de nadie para poder pasar: suéltalo a " +
-      "mano (delete from platform_admin) si esa fila la dejó una corrida " +
-      "anterior, o corre esta suite contra una base con el seed limpio.",
+    "se borró platform_admin y la tabla sigue con filas: el DELETE no alcanzó " +
+      "nada. Un borrado que no alcanza no falla, así que esto es lo único que " +
+      "lo distingue de haber preparado el estado.",
   ).toBe("0");
 });
 
@@ -185,6 +212,8 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     page,
     context,
   }) => {
+    // La precondición --el puesto vacío-- la prepara el `beforeAll` de este
+    // archivo, y allí se comprueba que el borrado surtió efecto.
     await entrarComo(context, "carla");
     // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
     await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
