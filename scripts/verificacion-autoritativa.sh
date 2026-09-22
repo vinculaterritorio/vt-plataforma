@@ -534,6 +534,10 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # entre comillas a propósito: node --test <directorio> no funciona en Node 22.
   paso "pruebas de los guiones"       node --test "scripts/pruebas/**/*.test.mjs"
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
+  # Quien firma lo que se va a empujar. Va aqui, entre los controles baratos,
+  # porque el fallo que impide es el mas silencioso de todos: el API se
+  # despliega y el front se queda viejo sin que nada lo diga.
+  paso "autor que despliega"           node scripts/check-autor-de-commits.mjs
   paso "imagenes sin root"            node scripts/check-dockerfiles.mjs
   paso "catalogo territorial"         node scripts/check-territorio.mjs
   # Ley 21.719 (vigencia 01-12-2026). Este control NO juzga cumplimiento legal:
