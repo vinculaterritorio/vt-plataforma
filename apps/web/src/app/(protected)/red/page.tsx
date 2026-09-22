@@ -35,10 +35,12 @@ export default function RedPage() {
         titulo="Red de vínculos"
         bajada={
           <>
-            Las organizaciones con las que{' '}
+            La red son las organizaciones con las que{' '}
             <strong>{org?.organizationName ?? 'tu organización'}</strong> comparte
-            convenios y proyectos, y en qué región están. Sólo se ve lo que tu
-            contexto puede ver.
+            convenios y proyectos: ahí sólo se ve lo que tu contexto puede ver. El
+            mapa es otra cosa y por eso se dice aparte — pinta{' '}
+            <strong>todas</strong> las organizaciones registradas en la
+            plataforma, estén o no vinculadas contigo.
           </>
         }
       />

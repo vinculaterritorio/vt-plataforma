@@ -118,10 +118,33 @@ export function RedContexto() {
     const nConv = red.edges.filter((e) => e.tipo === 'convenio').length;
     const nProy = red.edges.length - nConv;
 
+    /*
+     * De los NODOS, y no de `byRegion`. Aqui habia una cifra que mentia.
+     *
+     * Son dos universos distintos y estaban bajo el mismo rotulo: `byRegion`
+     * cuenta las organizaciones de TODA la plataforma --`organization` no tiene
+     * RLS, es un directorio publico, comprobado en `pg_class`--, mientras que
+     * los nodos son el ecosistema de quien mira, acotado por la RLS de
+     * `agreement` y `project`.
+     *
+     * Medido en produccion el 21-09-2026, con cero vinculos y tres
+     * organizaciones en Nuble, la pantalla decia a la vez:
+     *
+     *   0 ORGANIZACIONES · 0 VINCULOS · 1 REGION
+     *   REGIONES CON RED 1/16 · de Arica a Magallanes
+     *   y la coropleta pintando Nuble con 3
+     *
+     * Tres numeros que no pueden ser ciertos juntos. Una cifra que se llama
+     * «regiones con red» tiene que contar regiones donde hay RED, no regiones
+     * donde hay alguien registrado.
+     *
+     * La prueba vieja no lo veia porque su fixture daba `byRegion` identico a
+     * las regiones de los nodos: pasaba con las dos derivaciones. El fixture
+     * nuevo las separa, que es el unico sitio donde la diferencia existe.
+     */
     const regionesConRed = new Set(
-      red.byRegion
-        .filter((r) => r.total > 0)
-        .map((r) => canonRegion(r.region))
+      red.nodes
+        .map((n) => canonRegion(n.region))
         .filter((r): r is string => r != null),
     ).size;
 
@@ -178,9 +201,9 @@ export function RedContexto() {
   return (
     <>
       <ul className={styles.cifras} aria-label="Cifras de la red">
-        <Cifra valor={String(cifras.nOrgs)} etiqueta="ORGANIZACIONES" />
+        <Cifra valor={String(cifras.nOrgs)} etiqueta="ORGANIZACIONES VINCULADAS" />
         <Cifra valor={String(cifras.nVinculos)} etiqueta="VÍNCULOS" />
-        <Cifra valor={String(cifras.regionesConRed)} etiqueta="REGIONES" />
+        <Cifra valor={String(cifras.regionesConRed)} etiqueta="REGIONES CON RED" />
       </ul>
 
       {recortada && (
@@ -196,7 +219,15 @@ export function RedContexto() {
             <h2 id="red-mapa-titulo" className={styles.subtitulo}>
               El territorio
             </h2>
-            <p className={styles.pista}>clic en una región</p>
+            {/*
+              * Dice DE QUIEN es el territorio. La coropleta pinta `byRegion`, que
+              * son todas las organizaciones de la plataforma; el grafo de al lado
+              * pinta solo tu ecosistema. Sin este renglon las dos mitades de la
+              * pantalla parecen hablar de lo mismo y se contradicen a la vista.
+              */}
+            <p className={styles.pista}>
+              todas las de la plataforma · clic en una región
+            </p>
           </header>
           <CoropletaRegiones
             byRegion={red.byRegion}

@@ -192,6 +192,61 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
     expect(texto).toMatch(/2\s*REGIONES/i);
   });
 
+  /**
+   * El caso de producción del 21-09-2026, que es el único donde los dos
+   * universos de la pantalla NO coinciden.
+   *
+   * `byRegion` sale de `organization`, que no tiene RLS: son todas las
+   * organizaciones de la plataforma. Los nodos salen de `agreement` y `project`,
+   * que sí la tienen: son el ecosistema de quien mira. Con tres organizaciones
+   * en Ñuble y ningún vínculo, la cabecera decía «0 ORGANIZACIONES · 0 VÍNCULOS
+   * · 1 REGIÓN» y el pie «REGIONES CON RED 1/16». No hay lectura en la que esos
+   * tres números sean ciertos a la vez.
+   *
+   * El fixture de arriba no lo veía: da `byRegion` igual a las regiones de sus
+   * nodos, así que pasa con las dos derivaciones. Éste las separa a propósito.
+   */
+  it("con organizaciones en el mapa pero sin vínculos, NO hay regiones con red", async () => {
+    red.mockResolvedValue({
+      nodes: [],
+      edges: [],
+      byRegion: [{ region: "Ñuble", total: 3 }],
+    });
+    render(<RedContexto />);
+
+    const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
+    const texto = cifras.textContent ?? "";
+    expect(texto).toMatch(/0\s*ORGANIZACIONES/i);
+    expect(texto).toMatch(/0\s*VÍNCULOS/i);
+    expect(texto).toMatch(/0\s*REGIONES/i);
+    // Y el 3 del mapa no se cuela en la cabecera por ninguna otra vía.
+    expect(texto).not.toMatch(/3/);
+  });
+
+  it("y las regiones con red salen de los nodos, no del mapa", async () => {
+    // Dos nodos en una sola región, y un mapa que declara cuatro regiones
+    // pobladas. La cifra tiene que decir UNA: es la que tiene red.
+    red.mockResolvedValue({
+      nodes: [
+        { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
+        { id: "b", nombre: "Agrícola Las Vegas", kind: "empresa", region: "Ñuble" },
+      ],
+      edges: [{ desde: "a", hasta: "b", tipo: "convenio" as const }],
+      byRegion: [
+        { region: "Ñuble", total: 9 },
+        { region: "Biobío", total: 4 },
+        { region: "Maule", total: 2 },
+        { region: "Araucanía", total: 1 },
+      ],
+    });
+    render(<RedContexto />);
+
+    const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
+    const texto = cifras.textContent ?? "";
+    expect(texto).toMatch(/2\s*ORGANIZACIONES/i);
+    expect(texto).toMatch(/1\s*REGIONES CON RED/i);
+  });
+
   it("el pie reparte los vínculos por tipo y nombra al más conectado", async () => {
     red.mockResolvedValue(redDeTres);
     render(<RedContexto />);
