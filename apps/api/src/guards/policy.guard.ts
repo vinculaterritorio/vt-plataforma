@@ -53,6 +53,12 @@ const DOMAIN_POLICIES = [
   // copia que ya vive fuera, sin RLS, sin sesión que caduque y sin membresía
   // que revocar.
   "need.export",
+  // La portabilidad de la organización: NO es un catálogo más, es la copia
+  // completa de todo lo que el sistema guarda de un cliente. Va como policy
+  // propia y con un conjunto de roles propio por la misma razón por la que
+  // `need.export` es distinta de `need.view`, sólo que un grado más arriba:
+  // exportar un catálogo saca una lista; esto saca la institución entera.
+  "organization.export",
   "challenge.view",
   "challenge.create",
   "challenge.export",
@@ -164,6 +170,22 @@ const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as co
  * que exista el punto: hoy la exportación tiene dónde restringirse.
  */
 const EXPORT_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+
+/**
+ * Quién puede llevarse la organización ENTERA. Sólo `gestor_institucional`, y
+ * es a propósito más estrecho que `EXPORT_ROLES`.
+ *
+ * El costo de que esté mal, en las dos direcciones, que es lo que decide:
+ * si sobra alguien en la lista, una copia completa de una institución llega a
+ * manos que no debían tenerla y eso no se deshace --el archivo ya vive fuera,
+ * sin RLS, sin sesión que caduque y sin membresía que revocar--. Si falta
+ * alguien, recibe un 403, lo dice, y ampliar esta línea cuesta un commit.
+ *
+ * `gestor_regional` queda fuera de momento por eso y no porque se haya medido
+ * que no le corresponde: es una decisión conservadora tomada sin respuesta del
+ * dueño, y queda escrita aquí para que se pueda revisar en un sitio.
+ */
+const ORGANIZATION_EXPORT_ROLES = ["gestor_institucional"] as const;
 
 /**
  * R-1b — DESTIL, no propuesta (C1 Brief WF01-WF10 L35-37; data/roles.md §1;
@@ -357,6 +379,25 @@ export class PolicyGuard implements CanActivate {
     // VT-INT-EXP-001 (P0). Se evalúa junto a las demás policies que miran CUÁL
     // rol es, y no en el controlador, porque una regla en el controlador se
     // esquiva llamando al servicio por otra ruta.
+    // La portabilidad, con su propia lista y su propio mensaje: decirle a quien
+    // la pide «tu rol permite consultar el catálogo» sería contestar a otra
+    // pregunta. Va aquí, junto a las demás, y no en el controlador, porque una
+    // regla en el controlador se esquiva llamando al servicio por otra ruta.
+    if (
+      requiredPolicy === "organization.export" &&
+      !(ORGANIZATION_EXPORT_ROLES as readonly string[]).includes(ctx.role)
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "Llevarse la copia completa de la organización corresponde a quien la " +
+            "gestiona. Pídesela a un gestor institucional de tu institución.",
+          correlationId,
+        },
+      });
+    }
+
     if (
       (requiredPolicy === "need.export" || requiredPolicy === "challenge.export") &&
       !(EXPORT_ROLES as readonly string[]).includes(ctx.role)

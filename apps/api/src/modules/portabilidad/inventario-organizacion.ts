@@ -89,7 +89,7 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
   { tabla: "capability", sirve: true, orden: "created_at, id" },
   { tabla: "challenge", sirve: true, orden: "created_at, id" },
   { tabla: "challenge_taxonomy", sirve: true, orden: "challenge_id" },
-  { tabla: "collaboration_invitation", sirve: true, orden: "created_at, id" },
+  { tabla: "collaboration_invitation", sirve: true, orden: "sent_at, id" },
   { tabla: "deliverable", sirve: true, orden: "created_at, id" },
   { tabla: "field_origin", sirve: true, orden: "subject_type, subject_id, field" },
   // La FICHA de cada documento: nombre, tipo, tamaño, quién y cuándo. Los bytes
@@ -101,7 +101,7 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
   {
     tabla: "funding_application_party",
     sirve: true,
-    orden: "funding_application_id, organization_id",
+    orden: "application_id, organization_id",
   },
   { tabla: "funding_prescreen", sirve: true, orden: "created_at, id" },
   {
@@ -114,7 +114,7 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
       "por su tabla de origen, así que incluirla duplicaría el dato y además lo " +
       "entregaría con la forma interna de un endpoint.",
   },
-  { tabla: "indicator_measurement", sirve: true, orden: "measured_on, id" },
+  { tabla: "indicator_measurement", sirve: true, orden: "period_start, id" },
   { tabla: "internship_opportunity", sirve: true, orden: "created_at, id" },
   { tabla: "knowledge_asset", sirve: true, orden: "created_at, id" },
   { tabla: "match_candidate", sirve: true, orden: "created_at, id" },
@@ -123,7 +123,7 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
   // Quién pertenece a la organización y con qué papel: dato de la organización
   // sobre su gente. Los datos DE cada persona los sirve su propio derecho de
   // acceso, que es otra ruta y otro permiso.
-  { tabla: "membership", sirve: true, orden: "created_at, id" },
+  { tabla: "membership", sirve: true, orden: "valid_from, id" },
   { tabla: "membership_pendiente", sirve: true, orden: "id" },
   { tabla: "membership_substitution", sirve: true, orden: "id" },
   { tabla: "milestone", sirve: true, orden: "created_at, id" },

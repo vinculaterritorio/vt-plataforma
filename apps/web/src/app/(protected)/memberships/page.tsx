@@ -13,6 +13,8 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
+import { EnlaceAccion } from '@/components/EnlaceAccion';
 import { ListaCortada } from '@/components/ListaCortada';
 import {
   Button,
@@ -52,6 +54,18 @@ import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
 
 /** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
 const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
+
+/*
+ * Quién ve el botón de llevarse la organización entera. Es EXACTAMENTE el mismo
+ * rol que exige el API (`ORGANIZATION_EXPORT_ROLES` en policy.guard.ts), y no el
+ * conjunto de arriba, que es más ancho.
+ *
+ * Enseñar un botón que contesta 403 no es un detalle estético: es la interfaz
+ * afirmando que puedes hacer algo que no puedes. Si un día el API se amplía y
+ * esto no, el efecto es el contrario y también es una mentira, sólo que en la
+ * dirección amable: una función que existe y nadie encuentra.
+ */
+const ROLES_QUE_SE_LA_LLEVAN = ['gestor_institucional'] as const;
 
 const ROLE_OPTIONS = [
   { value: 'gestor_institucional', label: getRoleLabel('gestor_institucional') },
@@ -391,6 +405,36 @@ export default function MembershipsPage() {
         <div className={styles.notice} role="status" aria-live="polite">
           {notice}
         </div>
+      )}
+
+      {(ROLES_QUE_SE_LA_LLEVAN as readonly string[]).includes(role ?? '') && (
+        <section className={styles.notice} aria-labelledby="portabilidad-titulo">
+          <h2 id="portabilidad-titulo" className={styles.title}>
+            Llevarte los datos de {orgName}
+          </h2>
+          {/*
+            * Este párrafo dice lo que el archivo NO trae, y es deliberadamente
+            * incómodo: el mismo gesto que en «Descargar mis datos» de la cuenta.
+            * Una pantalla que dijera «aquí está todo» sería una afirmación falsa
+            * sobre un derecho.
+            *
+            * La lista concreta de lo que falta NO se repite aquí: viaja DENTRO
+            * del archivo, en sus secciones `omitidas` y `pendientes`, que es
+            * donde no se puede desincronizar del código que la produce.
+            */}
+          <p>
+            Un archivo JSON con todo lo que la plataforma guarda de esta
+            organización: convenios, proyectos, necesidades, desafíos,
+            capacidades, indicadores, membresías y la bitácora, entre otras. No
+            trae el contenido de los documentos, sólo su ficha. El propio archivo
+            enumera qué queda fuera y por qué.
+          </p>
+          <p>Cada descarga queda registrada en la bitácora de la organización.</p>
+          <EnlaceAccion href="/api/v1/mi-organizacion/datos" descarga>
+            <Download aria-hidden="true" focusable="false" />
+            Descargar los datos de la organización (JSON)
+          </EnlaceAccion>
+        </section>
       )}
 
       <Button

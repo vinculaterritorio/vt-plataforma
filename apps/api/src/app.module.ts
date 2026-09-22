@@ -23,6 +23,7 @@ import { TerritorioController } from "./controllers/territorio.controller";
 import { DatosPersonalesController } from "./controllers/datos-personales.controller";
 import { UnitsController } from "./controllers/units.controller";
 import { ExportsController } from "./controllers/exports.controller";
+import { PortabilidadController } from "./controllers/portabilidad.controller";
 import { IncidentsController } from "./controllers/incidents.controller";
 import { HealthController } from "./controllers/health.controller";
 import { BandejaController } from "./controllers/bandeja.controller";
@@ -211,6 +212,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     OrganizationsController,
     UnitsController,
     ExportsController,
+    PortabilidadController,
     IncidentsController,
     HealthController,
     BandejaController,
