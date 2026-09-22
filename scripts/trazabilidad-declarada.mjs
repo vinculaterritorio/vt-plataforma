@@ -635,7 +635,7 @@ export const SIN_CITAR = [
   },
   {
     id: "VT-PRIV-PORT-001",
-    estado: "no está",
+    estado: "a medias",
     motivo:
       "Portabilidad de los datos del cliente. No hay exportación de los datos de una " +
       "organización en ningún formato COMPLETO. Desde el 06-09-2026 se exportan dos " +
@@ -647,9 +647,19 @@ export const SIN_CITAR = [
       "importa. Ese endpoint sirve el derecho de UNA PERSONA sobre SUS datos (Ley " +
       "21.719, acceso y portabilidad del titular). Esto otro es el derecho de la " +
       "ORGANIZACIÓN a llevarse lo suyo si se va de la plataforma. Confundirlos daría por " +
-      "cumplido un requisito que sigue sin una sola línea, que es exactamente la falsa " +
-      "seguridad contra la que avisa data/privacidad.md. Lo que el titular SÍ tiene ya " +
-      "vive en apps/api/src/modules/privacidad/.",
+      "cumplido un requisito distinto, que es exactamente la falsa seguridad contra la " +
+      "que avisa data/privacidad.md. Lo que el titular SÍ tiene ya vive en " +
+      "apps/api/src/modules/privacidad/. " +
+      "21-09-2026, pasa a «a medias» y aquí está exactamente qué mitad: se midió el " +
+      "esquema y son TREINTA Y OCHO las tablas con organization_id, no once. Las 38 " +
+      "están clasificadas una por una en apps/api/src/modules/portabilidad/ —35 se " +
+      "sirven, 3 se omiten con motivo escrito (dos guardan credenciales vivas y una " +
+      "es fontanería de la API)— y un control nuevo en la puerta lee el esquema VIVO " +
+      "y se pone ROJO si aparece una tabla que nadie clasificó. Probado por los dos " +
+      "lados. LO QUE FALTA, y es la mitad que cuenta para el cliente: el endpoint " +
+      "que entrega el archivo. Un inventario no sirve el derecho; sólo dice qué " +
+      "habría que servir, y por eso el propio control lo grita en verde en cada " +
+      "corrida en vez de dejar que el trabajo hecho parezca el trabajo completo.",
   },
 
   /* ─── Transversales (familia CORE) ────────────────────────────────────── */

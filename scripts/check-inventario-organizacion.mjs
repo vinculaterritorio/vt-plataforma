@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+/**
+ * El inventario de lo que es de UNA ORGANIZACIÓN cuadra con el esquema VIVO.
+ *
+ * ───────────────────────────────────────────────────────────────── POR QUÉ EXISTE
+ *
+ * La portabilidad —el derecho de la organización a llevarse lo suyo si se va—
+ * lleva declarada «no está» desde que se midió, con este motivo:
+ * «no hay exportación de los datos de una organización en ningún formato
+ * COMPLETO». El obstáculo para cerrarlo nunca fue escribir la consulta: es saber
+ * QUÉ es completo, y que siga siéndolo después de la próxima migración.
+ *
+ * Una lista de tablas escrita a mano envejece en silencio. Este control lo
+ * impide, y hace tres cosas distintas:
+ *
+ *  1. **Descubre del esquema vivo**, no de un documento: toda tabla base de
+ *     `public` que lleve una columna `organization_id`. Ése es el criterio
+ *     mecánico de «esto pertenece a una organización», y es el mismo que usa la
+ *     RLS del producto para aislar inquilinos.
+ *
+ *  2. **Exige que cada una esté clasificada** en
+ *     `apps/api/src/modules/portabilidad/inventario-organizacion.ts`, como
+ *     servida o como omitida CON MOTIVO. Lo que no está, sale ROJO. Y una
+ *     entrada que el esquema ya no tiene también sale ROJA: un inventario con
+ *     filas muertas se lee como cobertura y no lo es.
+ *
+ *  3. **Grita, sin ponerse rojo**, cuántas tablas están clasificadas como
+ *     servidas mientras la exportación todavía no existe o no las sirve. Eso no
+ *     se arregla declarando: hay que escribir el endpoint. Ponerlo rojo con el
+ *     requisito abierto enseñaría a ignorar la puerta, que es peor. Mismo gesto
+ *     que el gate `procedencia` de one-gamer: no detecta una mentira, impide el
+ *     silencio.
+ *
+ * ─────────────────────────────────────────── POR QUÉ `organization_id` Y NO MÁS
+ *
+ * Hay datos de la organización que NO llevan esa columna: cuelgan de una fila
+ * que sí la lleva —los hitos de un proyecto, las versiones de un documento—. Ese
+ * segundo nivel no lo descubre este control, y se dice aquí en voz alta en vez
+ * de dejarlo implícito: lo que esto garantiza es que ninguna tabla de PRIMER
+ * nivel entre sin que alguien la mire. El segundo nivel viaja con su padre o no
+ * viaja, y esa decisión se toma al escribir la exportación.
+ *
+ * ────────────────────────────────────────────────────────────────────────── USO
+ *
+ *   PSQL_BIN="docker exec -i vt_ci_pg psql" node scripts/check-inventario-organizacion.mjs
+ *   node scripts/check-inventario-organizacion.mjs --esquema <archivo>   (sin base)
+ *
+ * El modo `--esquema` lee un volcado con el mismo formato que la consulta —una
+ * tabla por línea— y existe para poder probar el control por los dos lados sin
+ * levantar PostgreSQL.
+ */
+import { execFileSync } from "node:child_process";
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const RAIZ = join(AQUI, "..");
+const INVENTARIO_TS = join(
+  RAIZ,
+  "apps",
+  "api",
+  "src",
+  "modules",
+  "portabilidad",
+  "inventario-organizacion.ts",
+);
+
+/**
+ * Toda tabla BASE de `public` con una columna `organization_id`.
+ *
+ * `relkind = 'r'` deja fuera vistas y vistas materializadas a propósito: una
+ * vista no guarda nada, así que no hay nada suyo que llevarse; lo que guarda es
+ * la tabla de debajo, que ya sale por su cuenta.
+ */
+const SQL = `
+SELECT c.relname
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE n.nspname = 'public'
+   AND c.relkind = 'r'
+   AND EXISTS (
+     SELECT 1 FROM pg_attribute a
+      WHERE a.attrelid = c.oid
+        AND a.attname = 'organization_id'
+        AND a.attnum > 0
+        AND NOT a.attisdropped
+   )
+ ORDER BY 1;
+`;
+
+/** Pide el esquema a la base. Sin shell: `PSQL_BIN` puede traer varias palabras. */
+function descubrirEnLaBase() {
+  const psql = (process.env.PSQL_BIN || "psql").trim().split(/\s+/);
+  const base = process.env.BASE || "vt_ci";
+  const superusuario = process.env.SUPERUSUARIO || "postgres";
+  const salida = execFileSync(
+    psql[0],
+    [...psql.slice(1), "-U", superusuario, "-d", base, "-q", "-tA"],
+    { input: SQL, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
+  );
+  return tablasDe(salida);
+}
+
+/** Convierte la salida de psql en nombres de tabla. Pura, y por eso probable. */
+export function tablasDe(texto) {
+  return texto
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .filter((l) => !l.startsWith("--"));
+}
+
+/**
+ * Lee las entradas del inventario del texto del módulo.
+ *
+ * Se parsea en vez de importarse porque el módulo es TypeScript y este guion
+ * corre con node a secas, igual que su hermano de datos personales. El precio
+ * está dicho: si cambia la FORMA del literal, esto deja de encontrar entradas —y
+ * por eso cero entradas es ROJO y no «todo en orden», que sería el fallo mudo.
+ */
+export function entradasDe(ts) {
+  const entradas = [];
+  // El cierre se mira con un ANTICIPO `(?=[,\]])` y no consumiendo la coma: la
+  // última entrada de un array puede no llevarla, y exigirla haría que el lector
+  // se saltara justo ésa. Lo caza la prueba «una omisión sin motivo».
+  const re = /\{\s*tabla:\s*"([a-z0-9_]+)"\s*,\s*sirve:\s*(true|false)\s*,\s*(orden|motivo):\s*([\s\S]*?)\s*\}\s*(?=[,\]])/g;
+  let m;
+  while ((m = re.exec(ts)) !== null) {
+    const [, tabla, sirve, clave, valorBruto] = m;
+    entradas.push({
+      tabla,
+      sirve: sirve === "true",
+      clave,
+      // El motivo puede venir partido en varias cadenas concatenadas; lo que
+      // importa aquí es si tiene contenido, no reconstruirlo palabra a palabra.
+      valor: valorBruto.replace(/["+\s]/g, ""),
+    });
+  }
+  return entradas;
+}
+
+/**
+ * El veredicto, puro: recibe lo descubierto y lo declarado, devuelve los
+ * problemas. Separado de la entrada/salida para poder probarlo por los dos
+ * lados sin base ni proceso.
+ */
+export function contrastar(descubiertas, entradas) {
+  const declaradas = new Map(entradas.map((e) => [e.tabla, e]));
+  const enElEsquema = new Set(descubiertas);
+
+  const sinClasificar = descubiertas.filter((t) => !declaradas.has(t));
+  const muertas = entradas.filter((e) => !enElEsquema.has(e.tabla)).map((e) => e.tabla);
+  const sinMotivo = entradas
+    .filter((e) => !e.sirve && (e.clave !== "motivo" || e.valor.length === 0))
+    .map((e) => e.tabla);
+  const duplicadas = entradas
+    .map((e) => e.tabla)
+    .filter((t, i, a) => a.indexOf(t) !== i);
+
+  const servidas = entradas.filter((e) => e.sirve).map((e) => e.tabla);
+  const omitidas = entradas.filter((e) => !e.sirve).map((e) => e.tabla);
+
+  return { sinClasificar, muertas, sinMotivo, duplicadas, servidas, omitidas };
+}
+
+/**
+ * ¿Existe ya la exportación que consume el inventario?
+ *
+ * Un inventario sin consumidor es teatro —la regla está escrita en el CLAUDE.md
+ * de la fábrica: «todo entregable declarado bloqueante necesita un criterio de
+ * aceptación que lo consuma»—. Mientras no exista, esto lo dice EN VOZ ALTA y en
+ * verde, porque el trabajo que falta es escribir el endpoint, no declarar nada.
+ */
+export function hayExportacion(raiz = RAIZ) {
+  return existsSync(
+    join(raiz, "apps", "api", "src", "modules", "portabilidad", "portabilidad.service.ts"),
+  );
+}
+
+// ────────────────────────────────────────────────────────────────── Ejecución
+
+function principal() {
+  if (!existsSync(INVENTARIO_TS)) {
+    console.error("✗ No existe el inventario: " + INVENTARIO_TS);
+    process.exit(1);
+  }
+  const entradas = entradasDe(readFileSync(INVENTARIO_TS, "utf8"));
+  if (entradas.length === 0) {
+    console.error(
+      "✗ No se pudo leer ninguna entrada del inventario. ¿Cambió la forma del\n" +
+        "  literal en inventario-organizacion.ts? Cero entradas es ROJO a propósito:\n" +
+        "  un lector que no encuentra nada NO puede decir que todo está en orden.",
+    );
+    process.exit(1);
+  }
+
+  let descubiertas;
+  const i = process.argv.indexOf("--esquema");
+  if (i !== -1) {
+    const ruta = process.argv[i + 1];
+    if (!ruta || !existsSync(ruta)) {
+      console.error("✗ --esquema necesita un archivo que exista.");
+      process.exit(1);
+    }
+    descubiertas = tablasDe(readFileSync(ruta, "utf8"));
+  } else {
+    try {
+      descubiertas = descubrirEnLaBase();
+    } catch (err) {
+      console.error("✗ No se pudo leer el esquema de la base.");
+      console.error("  PSQL_BIN=" + (process.env.PSQL_BIN || "(psql del PATH)"));
+      console.error("  BASE=" + (process.env.BASE || "vt_ci"));
+      console.error("  " + (err && err.message ? err.message : String(err)));
+      process.exit(1);
+    }
+  }
+
+  const r = contrastar(descubiertas, entradas);
+  let rojo = false;
+
+  if (r.sinClasificar.length > 0) {
+    rojo = true;
+    console.error(
+      "✗ " +
+        r.sinClasificar.length +
+        " tabla(s) con `organization_id` SIN CLASIFICAR en el inventario:",
+    );
+    for (const t of r.sinClasificar) console.error("    " + t);
+    console.error(
+      "  Cada una es dato que pertenece a una organización. Decide si sale en su\n" +
+        "  portabilidad (`sirve: true`) o no sale (`sirve: false` CON motivo). El\n" +
+        "  silencio no es una tercera opción: es la que hace que un cliente pida\n" +
+        "  irse y se lleve menos de lo suyo sin que nadie lo sepa.",
+    );
+  }
+
+  if (r.muertas.length > 0) {
+    rojo = true;
+    console.error("✗ " + r.muertas.length + " entrada(s) que el esquema YA NO tiene:");
+    for (const t of r.muertas) console.error("    " + t);
+    console.error("  Un inventario con filas muertas se lee como cobertura y no lo es.");
+  }
+
+  if (r.sinMotivo.length > 0) {
+    rojo = true;
+    console.error("✗ " + r.sinMotivo.length + " omisión(es) SIN MOTIVO escrito:");
+    for (const t of r.sinMotivo) console.error("    " + t);
+  }
+
+  if (r.duplicadas.length > 0) {
+    rojo = true;
+    console.error("✗ tabla(s) declarada(s) dos veces: " + r.duplicadas.join(", "));
+  }
+
+  if (rojo) process.exit(1);
+
+  const linea =
+    descubiertas.length +
+    " tabla(s) de organización · " +
+    r.servidas.length +
+    " servida(s) · " +
+    r.omitidas.length +
+    " omitida(s) con motivo";
+
+  /*
+   * El aviso va en UNA sola línea y va la ÚLTIMA, y las dos cosas son
+   * deliberadas: la puerta autoritativa resume cada paso con la última línea de
+   * su salida. Con el aviso partido en tres, el resumen mostraba el final de la
+   * frase --«consumidor no sirve el derecho; sólo dice qué habría que servir»--,
+   * que fuera de contexto no dice ni qué falta ni de qué iba. Medido en la
+   * corrida del 21-09-2026, no supuesto.
+   */
+  console.log(linea);
+  if (!hayExportacion()) {
+    console.log(
+      "⚠ LA PORTABILIDAD SIGUE ABIERTA: el inventario está completo y falta el " +
+        "endpoint que lo consume; un inventario no sirve el derecho, sólo dice " +
+        "qué habría que servir.",
+    );
+  }
+}
+
+if (process.argv[1] && process.argv[1].endsWith("check-inventario-organizacion.mjs")) {
+  principal();
+}

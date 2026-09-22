@@ -544,6 +544,9 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # fijan sin `export` mas arriba. En una sola linea a proposito: una
   # continuacion escrita por un guion llega mutilada mas veces de las que deberia.
   paso "inventario personal" env PSQL_BIN="$PSQL_BIN" BASE="$BASE" SUPERUSUARIO="$SUPERUSUARIO" node scripts/check-inventario-personal.mjs
+  # El hermano de organización: qué se lleva un CLIENTE si se va, que es otro
+  # derecho y otro sujeto. Va junto al personal para que se lean como pareja.
+  paso "inventario de organizacion" env PSQL_BIN="$PSQL_BIN" BASE="$BASE" SUPERUSUARIO="$SUPERUSUARIO" node scripts/check-inventario-organizacion.mjs
   # Anadido el 09-09-2026, despues de que un AUTH0_CLIENT_SECRET de produccion
   # viviera comiteado en dos guias y viajara a origin/main sin que nadie lo
   # notara en tres dias. Limpiar los archivos no deshace aquello -sigue en el
