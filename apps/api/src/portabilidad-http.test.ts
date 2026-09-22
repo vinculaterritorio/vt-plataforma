@@ -33,6 +33,7 @@ import {
   TABLAS_SERVIDAS,
   COLGADAS_SERVIDAS,
   COLGADAS_OMITIDAS,
+  COLUMNAS_EXCLUIDAS,
 } from "./modules/portabilidad/inventario-organizacion";
 import { identificadorSeguro } from "./modules/portabilidad/portabilidad.service";
 import {
@@ -53,9 +54,13 @@ const SID_REGIONAL = "5e000000-0000-4000-8000-00000000f103"; // ST Ñuble, gesto
 const NECESIDAD_UNACH = "5e000000-0000-4000-8000-00000000f201";
 const REUNION_UNACH = "5e000000-0000-4000-8000-00000000f301";
 const REUNION_NUBLE = "5e000000-0000-4000-8000-00000000f302";
+const DOCUMENTO_UNACH = "5e000000-0000-4000-8000-00000000f401";
+/** Los bytes que se siembran: reconocibles dentro de un JSON si se colaran. */
+const BYTES_RECONOCIBLES = "CONTENIDO-SECRETO-DEL-DOCUMENTO";
 const NECESIDAD_NUBLE = "5e000000-0000-4000-8000-00000000f202";
 
 interface Archivo {
+  columnasExcluidas: { tabla: string; columna: string; motivo: string }[];
   organizationId: string;
   generadoEn: string;
   completa: boolean;
@@ -91,6 +96,8 @@ describe("Portabilidad de la organización por HTTP", () => {
     for (const org of [ORG_UNACH, ORG_ST_NUBLE]) {
       await conTenant(org, async (c) => {
         await c.query(`DELETE FROM audit_event WHERE subject_type = 'export'`);
+        // El archivo antes que su necesidad: la llave foránea manda.
+        await c.query(`DELETE FROM file_asset WHERE id = $1`, [DOCUMENTO_UNACH]);
         await c.query(`DELETE FROM need WHERE id = ANY($1::uuid[])`, [
           [NECESIDAD_UNACH, NECESIDAD_NUBLE],
         ]);
@@ -131,6 +138,27 @@ describe("Portabilidad de la organización por HTTP", () => {
       );
     });
 
+  /** Un documento con bytes de verdad, para medir si se cuelan en el archivo. */
+  const sembrarDocumento = (org: string, id: string) =>
+    conTenant(org, async (c) => {
+      await c.query(
+        // `file_asset_un_solo_dueno` exige que cuelgue de una necesidad O de un
+        // sujeto, nunca de las dos ni de ninguna. Va por la necesidad, que ya
+        // está sembrada.
+        `INSERT INTO file_asset
+           (id, organization_id, need_id, uploaded_by, file_name, mime_type, size_bytes, content)
+         VALUES ($1, $2, $3, $4, 'acta.txt', 'text/plain', $5, $6::bytea)`,
+        [
+          id,
+          org,
+          NECESIDAD_UNACH,
+          MARIA_VT_IDENTITY,
+          BYTES_RECONOCIBLES.length,
+          Buffer.from(BYTES_RECONOCIBLES, "utf8"),
+        ],
+      );
+    });
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -145,6 +173,7 @@ describe("Portabilidad de la organización por HTTP", () => {
     await sembrar(ORG_ST_NUBLE, NECESIDAD_NUBLE, "Sólo de la Secretaría Técnica");
     await sembrarReunion(ORG_UNACH, REUNION_UNACH, "Acta de la UnACh");
     await sembrarReunion(ORG_ST_NUBLE, REUNION_NUBLE, "Acta de la Secretaría Técnica");
+    await sembrarDocumento(ORG_UNACH, DOCUMENTO_UNACH);
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_GESTORA, {
@@ -231,6 +260,63 @@ describe("Portabilidad de la organización por HTTP", () => {
     // un huérfano dentro del propio archivo.
     expect(a.datos.meeting!.some((m) => m.id === REUNION_UNACH)).toBe(true);
   });
+
+  it("la FICHA del documento sale; sus BYTES no, y el archivo dice por dónde se piden", async () => {
+    /*
+     * El defecto que esto cierra, medido el 21-09-2026: `file_asset.content` es
+     * `bytea` y el servicio hacía `SELECT *`, así que los bytes de cada
+     * documento viajaban dentro del JSON --como un array de números, unos cuatro
+     * caracteres por byte-- MIENTRAS el propio archivo declaraba en `pendientes`
+     * que no viajaban. Dos cosas mal a la vez, y la peor es la segunda: una
+     * afirmación falsa sobre lo que un cliente se lleva.
+     *
+     * Y sin tope en BYTES --el tope es de filas-- diez mil documentos de unos
+     * megas son decenas de gigas en una sola respuesta: el proceso muere antes
+     * de contestar, y lo dispara cualquier gestor pulsando un botón suyo.
+     *
+     * Se busca la cadena en el TEXTO COMPLETO del archivo y no sólo en la clave
+     * `content`: si mañana los bytes se colaran por otra columna o por otra
+     * tabla, una aserción sobre la clave no se enteraría.
+     */
+    const texto = await (await pedir(SID_GESTORA)).text();
+    const a = JSON.parse(texto) as Archivo;
+
+    const ficha = a.datos.file_asset!.find((f) => f.id === DOCUMENTO_UNACH);
+    expect(ficha, "la ficha del documento tiene que salir").toBeDefined();
+    expect(ficha!.file_name).toBe("acta.txt");
+    expect(ficha!.size_bytes).toBe(BYTES_RECONOCIBLES.length);
+
+    // Y los bytes NO, por ninguna vía.
+    expect(ficha!.content).toBeUndefined();
+    expect(texto).not.toContain(BYTES_RECONOCIBLES);
+    // Tampoco su forma serializada: un Buffer en JSON sale como {"type":"Buffer"}.
+    expect(texto).not.toContain('"type":"Buffer"');
+
+    // Y la exclusión se DECLARA: una tabla servida a medias sin decirlo es la
+    // forma más silenciosa de entregar de menos.
+    expect(a.columnasExcluidas).toEqual(
+      COLUMNAS_EXCLUIDAS.map((c) => ({ tabla: c.tabla, columna: c.columna, motivo: c.motivo })),
+    );
+    expect(a.columnasExcluidas.some((c) => c.tabla === "file_asset" && c.columna === "content")).toBe(
+      true,
+    );
+    /*
+     * El archivo dice por dónde SÍ se piden. Un hueco declarado sin salida es
+     * una queja, no una explicación.
+     *
+     * Y la salida está VERIFICADA, no supuesta: los tres sitios desde los que se
+     * sube un documento --necesidad, convenio y postulación a fondos-- tienen
+     * los tres su ruta de descarga. Se comprobó una por una el 21-09-2026,
+     * después de casi reportar como defecto que a `funding` le faltaba: la
+     * tiene, con otra forma de ruta (`/applications/:id/items/:itemId/document`)
+     * que un grep por `documents/:docId/content` no encuentra.
+     */
+    const pendientes = a.pendientes.join(" ");
+    expect(pendientes).toMatch(/necesidad/i);
+    expect(pendientes).toMatch(/convenio/i);
+    expect(pendientes).toMatch(/postulaci/i);
+  });
+
 
   // ──────────────────────────────────────────── el lado que NO debe pasar
 

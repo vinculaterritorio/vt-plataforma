@@ -50,12 +50,37 @@
  * inaceptable.
  */
 
+/**
+ * Una columna que NO sale aunque su tabla sí, con el motivo obligatorio.
+ *
+ * Existe por un defecto medido el 21-09-2026: `file_asset.content` es `bytea` y
+ * el servicio hacía `SELECT *`, así que los BYTES de cada documento viajaban
+ * dentro del JSON --como `{"type":"Buffer","data":[137,80,78,...]}`, que infla
+ * cada byte a unos cuatro caracteres--. Dos consecuencias, y la segunda es la
+ * grave:
+ *
+ *  1. El archivo decía en su sección `pendientes` que el contenido NO viajaba.
+ *     Era falso, y una afirmación falsa sobre lo que un cliente se lleva es
+ *     peor que el propio desperdicio.
+ *
+ *  2. Sin tope en BYTES --el tope es de filas--, diez mil documentos de unos
+ *     megas cada uno son decenas de gigas serializados en una sola respuesta.
+ *     El proceso muere antes de contestar, y lo dispara cualquier gestor
+ *     institucional pulsando un botón de su propia pantalla.
+ */
+export interface ColumnaExcluida {
+  columna: string;
+  motivo: string;
+}
+
 /** Una tabla que sale en la exportación de la organización. */
 export interface TablaServida {
   tabla: string;
   sirve: true;
   /** Cómo se ordena, para que dos exportaciones seguidas sean comparables. */
   orden: string;
+  /** Columnas que NO salen aunque la tabla sí. Cada una con su motivo. */
+  sinColumnas?: readonly ColumnaExcluida[];
 }
 
 /** Una tabla que NO sale, con el motivo escrito. */
@@ -92,11 +117,26 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
   { tabla: "collaboration_invitation", sirve: true, orden: "sent_at, id" },
   { tabla: "deliverable", sirve: true, orden: "created_at, id" },
   { tabla: "field_origin", sirve: true, orden: "subject_type, subject_id, field" },
-  // La FICHA de cada documento: nombre, tipo, tamaño, quién y cuándo. Los bytes
-  // NO viajan en esta exportación, y eso se declara en la respuesta: prometer
-  // «tus documentos» y entregar una lista de nombres sería peor que decir que
-  // faltan.
-  { tabla: "file_asset", sirve: true, orden: "created_at, id" },
+  // La FICHA de cada documento: nombre, tipo, tamaño, quién y cuándo. El
+  // CONTENIDO se excluye explícitamente --ver `ColumnaExcluida`-- y se declara
+  // en la respuesta con la ruta por la que sí se obtiene.
+  {
+    tabla: "file_asset",
+    sirve: true,
+    orden: "created_at, id",
+    sinColumnas: [
+      {
+        columna: "content",
+        motivo:
+          "Los bytes del documento. Van aparte, por `GET /needs/:id/documents/:docId/" +
+          "content`, y no dentro de este archivo: en JSON un `bytea` se serializa byte a " +
+          "byte y multiplica su tamaño por cuatro, así que una organización con documentos " +
+          "de verdad produciría una respuesta de decenas de gigas y el proceso moriría " +
+          "antes de contestar. La ficha de cada archivo --nombre, tipo, tamaño, quién y " +
+          "cuándo-- sí va, y con ella se puede pedir cada uno.",
+      },
+    ],
+  },
   { tabla: "funding_application", sirve: true, orden: "created_at, id" },
   {
     tabla: "funding_application_party",
@@ -154,6 +194,12 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
       "prueba de la llave. No sale.",
   },
 ];
+
+/** Las columnas excluidas, aplanadas con su tabla — para declararlas y probarlas. */
+export const COLUMNAS_EXCLUIDAS: readonly (ColumnaExcluida & { tabla: string })[] =
+  INVENTARIO_ORGANIZACION.flatMap((e) =>
+    e.sirve && e.sinColumnas ? e.sinColumnas.map((c) => ({ tabla: e.tabla, ...c })) : [],
+  );
 
 /** Las tablas que la exportación sirve, en orden. */
 export const TABLAS_SERVIDAS: readonly TablaServida[] = INVENTARIO_ORGANIZACION.filter(

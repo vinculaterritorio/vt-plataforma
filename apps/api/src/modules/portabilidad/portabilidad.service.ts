@@ -74,6 +74,7 @@ import {
   TABLAS_OMITIDAS,
   COLGADAS_SERVIDAS,
   COLGADAS_OMITIDAS,
+  COLUMNAS_EXCLUIDAS,
 } from "./inventario-organizacion";
 
 /**
@@ -147,6 +148,13 @@ export interface DatosDeLaOrganizacion {
   cortadas: string[];
   /** Lo que NO va dentro y por qué — del inventario, no escrito aquí. */
   omitidas: { tabla: string; motivo: string }[];
+  /**
+   * Columnas que NO salen aunque su tabla sí. Se declaran porque una tabla
+   * servida a medias, sin decirlo, es la forma más silenciosa de entregar de
+   * menos: el cliente ve la clave con filas dentro y no tiene manera de saber
+   * que a cada fila le falta algo.
+   */
+  columnasExcluidas: { tabla: string; columna: string; motivo: string }[];
   /** Huecos conocidos que no son omisiones declaradas. */
   pendientes: string[];
   /** Los datos, una clave por tabla servida. */
@@ -169,9 +177,46 @@ export async function reunirDatosDeLaOrganizacion(
     const datos: Record<string, Record<string, unknown>[]> = {};
     const cortadas: string[] = [];
 
+    /**
+     * Qué se pide de una tabla: `*`, o la lista de columnas menos las excluidas.
+     *
+     * La exclusión se hace EN SQL y no filtrando el objeto después, y la
+     * diferencia importa: `file_asset.content` puede pesar megas por fila, así
+     * que traerlo a memoria para tirarlo sería pagar el precio entero --el de la
+     * red, el del buffer y el del recolector-- a cambio de nada. Con la lista
+     * explícita, PostgreSQL no lo lee.
+     *
+     * La lista sale del catálogo VIVO y no de una constante: una columna nueva
+     * entra sola en la exportación, que es lo correcto para un derecho cuyo
+     * incumplimiento es entregar de menos. Lo que NO puede entrar sola es una
+     * columna que deba excluirse, y para eso está la puerta.
+     */
+    const seleccion = async (tabla: string, prefijo: string): Promise<string> => {
+      const excluidas = COLUMNAS_EXCLUIDAS.filter((c) => c.tabla === tabla);
+      if (excluidas.length === 0) return `${prefijo}.*`;
+      const cols = filas<{ column_name: string }>(
+        await t.query(
+          `SELECT column_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = $1
+            ORDER BY ordinal_position`,
+          [tabla],
+        ),
+      ).map((f) => f.column_name);
+      const fuera = new Set(excluidas.map((c) => c.columna));
+      const quedan = cols.filter((c) => !fuera.has(c));
+      if (quedan.length === 0) {
+        throw new Error(
+          `La exclusión de columnas dejaría ${tabla} sin ninguna columna. ` +
+            "Si la tabla entera no debe salir, se declara `sirve: false` con su motivo.",
+        );
+      }
+      return quedan.map((c) => `${prefijo}.` + identificadorSeguro(c)).join(", ");
+    };
+
     for (const entrada of TABLAS_SERVIDAS) {
       const tabla = identificadorSeguro(entrada.tabla);
       const orden = identificadorSeguro(entrada.orden);
+      const columnas = await seleccion(entrada.tabla, "o");
 
       /*
        * `TOPE + 1` a propósito: pedir uno de más es la única forma de distinguir
@@ -182,7 +227,11 @@ export async function reunirDatosDeLaOrganizacion(
        */
       const leidas = filas<Record<string, unknown>>(
         await t.query(
-          `SELECT * FROM ${tabla} WHERE organization_id = $1 ORDER BY ${orden} LIMIT $2`,
+          `SELECT ${columnas} FROM ${tabla} o WHERE o.organization_id = $1
+            ORDER BY ${orden
+              .split(", ")
+              .map((c) => "o." + c)
+              .join(", ")} LIMIT $2`,
           [organizationId, TOPE_POR_TABLA + 1],
         ),
       );
@@ -226,6 +275,7 @@ export async function reunirDatosDeLaOrganizacion(
      */
     for (const entrada of COLGADAS_SERVIDAS) {
       const tabla = identificadorSeguro(entrada.tabla);
+      const columnas = await seleccion(entrada.tabla, "t");
       const padre = identificadorSeguro(entrada.via.padre);
       const columna = identificadorSeguro(entrada.via.columna);
       const orden = identificadorSeguro(entrada.orden)
@@ -235,7 +285,7 @@ export async function reunirDatosDeLaOrganizacion(
 
       const leidas = filas<Record<string, unknown>>(
         await t.query(
-          `SELECT t.* FROM ${tabla} t
+          `SELECT ${columnas} FROM ${tabla} t
              JOIN ${padre} p ON p.id = t.${columna}
             WHERE p.organization_id = $1
             ORDER BY ${orden} LIMIT $2`,
@@ -264,10 +314,17 @@ export async function reunirDatosDeLaOrganizacion(
         tabla: o.tabla,
         motivo: o.motivo,
       })),
+      columnasExcluidas: COLUMNAS_EXCLUIDAS.map((c) => ({
+        tabla: c.tabla,
+        columna: c.columna,
+        motivo: c.motivo,
+      })),
       pendientes: [
         `El CONTENIDO de los ${documentos} documento(s) no va en este archivo: va su ficha ` +
-          "(nombre, tipo, tamaño, autor y fecha). Los bytes viven en el almacenamiento de " +
-          "archivos y se piden aparte.",
+          "--nombre, tipo, tamaño, autor y fecha-- y con ella se descarga cada uno desde la " +
+          "pantalla a la que pertenece: la necesidad, el convenio o la postulación a fondos, " +
+          "que son los tres sitios desde los que se suben y los tres que tienen descarga. El " +
+          "motivo de que no viajen aquí está en `columnasExcluidas`.",
         `Van ${TABLAS_SERVIDAS.length} tablas propias de la organización y ` +
           `${COLGADAS_SERVIDAS.length} que cuelgan de ellas (actas, participantes, miembros ` +
           "de proyecto y demás). Lo que no aparezca por ninguna de esas vías no está en el " +
