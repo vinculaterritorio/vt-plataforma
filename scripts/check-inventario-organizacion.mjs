@@ -74,21 +74,31 @@ const INVENTARIO_TS = join(
  * la tabla de debajo, que ya sale por su cuenta.
  */
 const SQL = `
-SELECT c.relname || '|' || coalesce(
-         (SELECT string_agg(a.attname, ',' ORDER BY a.attname)
-            FROM pg_attribute a
-           WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped), '')
-  FROM pg_class c
-  JOIN pg_namespace n ON n.oid = c.relnamespace
- WHERE n.nspname = 'public'
-   AND c.relkind = 'r'
-   AND EXISTS (
-     SELECT 1 FROM pg_attribute a
-      WHERE a.attrelid = c.oid
-        AND a.attname = 'organization_id'
-        AND a.attnum > 0
-        AND NOT a.attisdropped
-   )
+WITH con_org AS (
+  SELECT c.oid, c.relname
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public' AND c.relkind = 'r'
+     AND EXISTS (SELECT 1 FROM pg_attribute a
+                  WHERE a.attrelid = c.oid AND a.attname = 'organization_id'
+                    AND a.attnum > 0 AND NOT a.attisdropped)
+), cols AS (
+  SELECT a.attrelid AS oid, string_agg(a.attname, ',' ORDER BY a.attname) AS lista
+    FROM pg_attribute a
+   WHERE a.attnum > 0 AND NOT a.attisdropped
+   GROUP BY 1
+)
+-- Primer nivel: lleva la columna organization_id.
+SELECT '1|' || o.relname || '|' || coalesce(c.lista, '')
+  FROM con_org o LEFT JOIN cols c ON c.oid = o.oid
+UNION ALL
+-- Segundo nivel: NO la lleva y apunta a una que si.
+SELECT DISTINCT '2|' || h.relname || '|' || coalesce(c.lista, '')
+  FROM pg_constraint k
+  JOIN pg_class h ON h.oid = k.conrelid
+  JOIN pg_namespace n ON n.oid = h.relnamespace AND n.nspname = 'public'
+  JOIN con_org p ON p.oid = k.confrelid
+  LEFT JOIN cols c ON c.oid = h.oid
+ WHERE k.contype = 'f' AND h.oid NOT IN (SELECT oid FROM con_org)
  ORDER BY 1;
 `;
 
@@ -105,14 +115,19 @@ function descubrirEnLaBase() {
   return salida;
 }
 
-/** Convierte la salida de psql en nombres de tabla. Pura, y por eso probable. */
-export function tablasDe(texto) {
+/**
+ * Los nombres de tabla de UN nivel. El volcado trae `nivel|tabla|columnas`:
+ * nivel 1 son las que llevan `organization_id`, nivel 2 las que cuelgan de
+ * ellas por una llave foránea. Pura, y por eso probable.
+ */
+export function tablasDe(texto, nivel = 1) {
   return texto
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)
     .filter((l) => !l.startsWith("--"))
-    .map((l) => l.split("|")[0]);
+    .filter((l) => l.split("|")[0] === String(nivel))
+    .map((l) => l.split("|")[1]);
 }
 
 /**
@@ -131,7 +146,7 @@ export function columnasDe(texto) {
   const mapa = new Map();
   for (const linea of texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
     if (linea.startsWith("--")) continue;
-    const [tabla, cols = ""] = linea.split("|");
+    const [, tabla, cols = ""] = linea.split("|");
     mapa.set(tabla, new Set(cols.split(",").map((c) => c.trim()).filter(Boolean)));
   }
   return mapa;
@@ -183,6 +198,93 @@ export function entradasDe(ts) {
     });
   }
   return entradas;
+}
+
+/** El motivo de una omisión, o cadena vacía si la clave no está. */
+function motivoDe(trozo) {
+  const i = trozo.indexOf("motivo:");
+  if (i === -1) return "";
+  return trozo.slice(i + "motivo:".length).replace(/["+\s,}\]]/g, "");
+}
+
+/**
+ * Lee las entradas COLGADAS del inventario: las de segundo nivel.
+ *
+ * Sin expresión regular, a propósito. Su forma tiene un objeto anidado (`via`) y
+ * la expresión que haría falta es de las que se escriben mal una vez y quedan
+ * leyendo de menos para siempre --y leer de menos aquí significa «no hay nada
+ * que clasificar», que es verde--. Con `indexOf` y `slice` el fallo es visible:
+ * o encuentra la clave o no está.
+ */
+export function colgadasDe(ts) {
+  const marca = "INVENTARIO_COLGADAS";
+  const desde = ts.indexOf(marca);
+  if (desde === -1) return [];
+  const abre = ts.indexOf("[", desde);
+  const cierra = ts.indexOf("\n];", abre);
+  if (abre === -1 || cierra === -1) return [];
+  const cuerpo = ts.slice(abre, cierra);
+
+  const entradas = [];
+  const trozos = cuerpo.split('tabla: "').slice(1);
+  for (const trozo of trozos) {
+    const tabla = trozo.slice(0, trozo.indexOf('"'));
+    const sirve = trozo.includes("sirve: true");
+    const leer = (clave) => {
+      const i = trozo.indexOf(clave + ': "');
+      if (i === -1) return "";
+      const j = i + clave.length + 3;
+      return trozo.slice(j, trozo.indexOf('"', j));
+    };
+    entradas.push({
+      tabla,
+      sirve,
+      padre: leer("padre"),
+      columna: leer("columna"),
+      orden: leer("orden"),
+      // Sin clave `motivo` el lector tiene que devolver CADENA VACÍA. Escrito
+      // como `trozo.slice(trozo.indexOf("motivo:"))`, un `indexOf` que falla da
+      // -1 y `slice(-1)` devuelve el ÚLTIMO CARÁCTER: una omisión sin motivo
+      // alguno pasaba por tenerlo. Lo cazó la prueba «una omisión de segundo
+      // nivel sin motivo es ROJA».
+      motivo: sirve ? "" : motivoDe(trozo),
+    });
+  }
+  return entradas;
+}
+
+/**
+ * El veredicto del segundo nivel: qué falta, qué sobra y qué apunta a una
+ * columna o a un padre que no existen.
+ *
+ * Un `via` mal escrito NO es un detalle: entra interpolado en un JOIN, así que
+ * una columna inventada revienta la exportación entera el día que alguien
+ * ejerce el derecho --y una tabla colgada sin clasificar sale del archivo en
+ * silencio, que es peor porque nadie lo ve--.
+ */
+export function contrastarColgadas(descubiertas, entradas, columnasPorTabla, deNivel1) {
+  const declaradas = new Map(entradas.map((e) => [e.tabla, e]));
+  const enElEsquema = new Set(descubiertas);
+  const primerNivel = new Set(deNivel1);
+
+  const sinClasificar = descubiertas.filter((t) => !declaradas.has(t));
+  const muertas = entradas.filter((e) => !enElEsquema.has(e.tabla)).map((e) => e.tabla);
+  const sinMotivo = entradas.filter((e) => !e.sirve && e.motivo.length === 0).map((e) => e.tabla);
+
+  const viaRota = [];
+  for (const e of entradas) {
+    if (!e.sirve) continue;
+    if (!primerNivel.has(e.padre)) {
+      viaRota.push(e.tabla + ": su padre declarado '" + e.padre + "' no es una tabla de primer nivel");
+      continue;
+    }
+    const cols = columnasPorTabla.get(e.tabla);
+    if (cols && cols.size > 0 && !cols.has(e.columna)) {
+      viaRota.push(e.tabla + "." + e.columna + " no existe (columna declarada en `via`)");
+    }
+  }
+
+  return { sinClasificar, muertas, sinMotivo, viaRota };
 }
 
 /**
@@ -261,11 +363,50 @@ function principal() {
     }
   }
 
-  const descubiertas = tablasDe(crudo);
+  const descubiertas = tablasDe(crudo, 1);
+  const colgadasEnEsquema = tablasDe(crudo, 2);
   const columnas = columnasDe(crudo);
+  const colgadas = colgadasDe(readFileSync(INVENTARIO_TS, "utf8"));
   const r = contrastar(descubiertas, entradas);
-  const rotos = ordenesRotos(entradas, columnas);
+  const rc = contrastarColgadas(colgadasEnEsquema, colgadas, columnas, descubiertas);
+  const rotos = [
+    ...ordenesRotos(entradas, columnas),
+    ...ordenesRotos(
+      colgadas.filter((e) => e.sirve).map((e) => ({ ...e, clave: "orden", valor: e.orden })),
+      columnas,
+    ),
+  ];
   let rojo = false;
+
+  if (rc.sinClasificar.length > 0) {
+    rojo = true;
+    console.error(
+      "✗ " + rc.sinClasificar.length +
+        " tabla(s) de SEGUNDO NIVEL sin clasificar (cuelgan de una que tiene dueno):",
+    );
+    for (const t of rc.sinClasificar) console.error("    " + t);
+    console.error("  No llevan la columna, pero son de alguien: apuntan a una fila que sí");
+    console.error("  la lleva. Declara por qué padre salen, o por qué no salen. Sin esto, el");
+    console.error("  archivo copia las cabeceras de una institución y no la institución.");
+  }
+
+  if (rc.muertas.length > 0) {
+    rojo = true;
+    console.error("✗ colgada(s) declarada(s) que el esquema ya no tiene: " + rc.muertas.join(", "));
+  }
+
+  if (rc.sinMotivo.length > 0) {
+    rojo = true;
+    console.error("✗ colgada(s) omitida(s) SIN MOTIVO: " + rc.sinMotivo.join(", "));
+  }
+
+  if (rc.viaRota.length > 0) {
+    rojo = true;
+    console.error("✗ " + rc.viaRota.length + " `via` que no resuelve:");
+    for (const v of rc.viaRota) console.error("    " + v);
+    console.error("  El via entra INTERPOLADO en un JOIN: una columna o un padre inventados");
+    console.error("  revientan la exportación entera el día que alguien ejerce el derecho.");
+  }
 
   if (rotos.length > 0) {
     rojo = true;
@@ -319,11 +460,15 @@ function principal() {
 
   const linea =
     descubiertas.length +
-    " tabla(s) de organización · " +
+    " tabla(s) de organización (" +
     r.servidas.length +
-    " servida(s) · " +
+    " servidas, " +
     r.omitidas.length +
-    " omitida(s) con motivo";
+    " omitidas con motivo) · " +
+    colgadasEnEsquema.length +
+    " colgada(s) de segundo nivel (" +
+    colgadas.filter((e) => e.sirve).length +
+    " servidas)";
 
   /*
    * El aviso va en UNA sola línea y va la ÚLTIMA, y las dos cosas son

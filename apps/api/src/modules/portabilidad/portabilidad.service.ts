@@ -54,13 +54,27 @@
  *   y no cabe en un JSON. Va declarado en `pendientes`, contado, porque prometer
  *   «tus documentos» y entregar una lista de nombres sería peor que decir que
  *   faltan.
- * · Lo que cuelga de una fila sin `organization_id` propio. El inventario cubre
- *   el PRIMER nivel; el segundo viaja con su padre o no viaja, y cuál es cuál no
- *   lo sabe este archivo todavía.
+ *
+ * ───────────────────────────────────────────────────────── LOS DOS NIVELES
+ *
+ * Primer nivel: las tablas con `organization_id`. Segundo: las que NO lo llevan
+ * y cuelgan de una que sí --actas de reunión, participantes, miembros de
+ * proyecto, postulaciones a prácticas--. Sin el segundo, esto copiaba las
+ * cabeceras de una institución y no la institución.
+ *
+ * El padre de cada colgada se DECLARA y no se deriva, porque seis de las doce
+ * tienen dos llaves foráneas legítimas y llevan a conjuntos distintos: por
+ * `project` salen los miembros de MIS proyectos, por `membership` los proyectos
+ * ajenos donde participa MI gente. El inventario dice cuál manda.
  */
 import { withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
-import { TABLAS_SERVIDAS, TABLAS_OMITIDAS } from "./inventario-organizacion";
+import {
+  TABLAS_SERVIDAS,
+  TABLAS_OMITIDAS,
+  COLGADAS_SERVIDAS,
+  COLGADAS_OMITIDAS,
+} from "./inventario-organizacion";
 
 /**
  * Las filas de una consulta, y REVIENTA si no reconoce la forma.
@@ -183,6 +197,62 @@ export async function reunirDatosDeLaOrganizacion(
       }
     }
 
+    /*
+     * El SEGUNDO NIVEL: lo que es de la organización sin llevar
+     * `organization_id`, leído por su padre declarado.
+     *
+     * `SELECT t.*` y no `SELECT *`: con el JOIN, un `*` a secas traería también
+     * las columnas del padre, que ya salen por su propia clave. El archivo
+     * tendría el convenio repetido dentro de cada enlace suyo.
+     *
+     * Y el ORDER BY se cualifica con `t.`: `id` existe en las dos tablas de casi
+     * todos estos pares, así que sin cualificar PostgreSQL corta con «column
+     * reference is ambiguous» —un 500 en el mejor caso, y en el peor un orden
+     * que no es el que se declaró—.
+     *
+     * SOBRE `WHERE p.organization_id = $1`, Y LO QUE LAS PRUEBAS NO MIDEN
+     *
+     * Aquí ese filtro es REDUNDANTE hoy: las doce colgadas tienen RLS —medido en
+     * `pg_class`, las doce en `true`—, así que el aislamiento lo hace el motor.
+     * Se comprobó saboteándolo: neutralizado el filtro, las DOCE pruebas siguen
+     * en verde. Queda escrito para que nadie lea el `WHERE` como una garantía
+     * probada, porque no lo es.
+     *
+     * Se mantiene igualmente, por lo mismo que en el primer nivel: el día que
+     * aparezca una colgada sin política —o que alguien quite una— este filtro es
+     * lo único entre el archivo de un cliente y los datos de otro. Es defensa en
+     * profundidad, y la diferencia con el primer nivel es que allí `membership`
+     * NO tiene RLS y la prueba SÍ lo caza.
+     */
+    for (const entrada of COLGADAS_SERVIDAS) {
+      const tabla = identificadorSeguro(entrada.tabla);
+      const padre = identificadorSeguro(entrada.via.padre);
+      const columna = identificadorSeguro(entrada.via.columna);
+      const orden = identificadorSeguro(entrada.orden)
+        .split(", ")
+        .map((c) => "t." + c)
+        .join(", ");
+
+      const leidas = filas<Record<string, unknown>>(
+        await t.query(
+          `SELECT t.* FROM ${tabla} t
+             JOIN ${padre} p ON p.id = t.${columna}
+            WHERE p.organization_id = $1
+            ORDER BY ${orden} LIMIT $2`,
+          [organizationId, TOPE_POR_TABLA + 1],
+        ),
+      );
+
+      if (leidas.length > TOPE_POR_TABLA) {
+        datos[entrada.tabla] = leidas.slice(0, TOPE_POR_TABLA);
+        cortadas.push(
+          `${entrada.tabla}: hay más de ${TOPE_POR_TABLA} filas y se devuelven ${TOPE_POR_TABLA}`,
+        );
+      } else {
+        datos[entrada.tabla] = leidas;
+      }
+    }
+
     const documentos = datos.file_asset?.length ?? 0;
 
     return {
@@ -190,14 +260,18 @@ export async function reunirDatosDeLaOrganizacion(
       generadoEn: new Date().toISOString(),
       completa: cortadas.length === 0,
       cortadas,
-      omitidas: TABLAS_OMITIDAS.map((o) => ({ tabla: o.tabla, motivo: o.motivo })),
+      omitidas: [...TABLAS_OMITIDAS, ...COLGADAS_OMITIDAS].map((o) => ({
+        tabla: o.tabla,
+        motivo: o.motivo,
+      })),
       pendientes: [
         `El CONTENIDO de los ${documentos} documento(s) no va en este archivo: va su ficha ` +
           "(nombre, tipo, tamaño, autor y fecha). Los bytes viven en el almacenamiento de " +
           "archivos y se piden aparte.",
-        "Lo que cuelga de una fila sin `organization_id` propio no lo cubre el inventario, " +
-          "que es de primer nivel. Si falta algo que esperabas, eso es lo primero que hay " +
-          "que mirar.",
+        `Van ${TABLAS_SERVIDAS.length} tablas propias de la organización y ` +
+          `${COLGADAS_SERVIDAS.length} que cuelgan de ellas (actas, participantes, miembros ` +
+          "de proyecto y demás). Lo que no aparezca por ninguna de esas vías no está en el " +
+          "modelo de datos de la organización, y conviene decirlo para que se pueda reclamar.",
       ],
       datos,
     };

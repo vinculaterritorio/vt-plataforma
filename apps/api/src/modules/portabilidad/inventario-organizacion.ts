@@ -164,3 +164,137 @@ export const TABLAS_SERVIDAS: readonly TablaServida[] = INVENTARIO_ORGANIZACION.
 export const TABLAS_OMITIDAS: readonly TablaOmitida[] = INVENTARIO_ORGANIZACION.filter(
   (e): e is TablaOmitida => !e.sirve,
 );
+
+// ═══════════════════════════════════════════════════════════ EL SEGUNDO NIVEL
+
+/**
+ * Lo que es de una organización y NO lleva `organization_id`: cuelga de una fila
+ * que sí lo lleva.
+ *
+ * ─────────────────────────────────────────────────────────── POR QUÉ HACE FALTA
+ *
+ * El primer nivel deja fuera DOCE tablas, y no son marginales: las actas de las
+ * reuniones, quién participó en ellas, quién es miembro de cada proyecto, las
+ * postulaciones a las prácticas que la organización ofrece, las lecciones
+ * aprendidas de cada activo de conocimiento. Un archivo de portabilidad sin eso
+ * no es la copia de una institución: es la de sus cabeceras.
+ *
+ * ──────────────────────────────── POR QUÉ EL PADRE SE DECLARA Y NO SE DERIVA
+ *
+ * Seis de las doce tienen DOS llaves foráneas hacia tablas con dueño, y las dos
+ * son legítimas. `project_member` apunta a `project` y a `membership`: por el
+ * proyecto salen los miembros de MIS proyectos; por la membresía, los proyectos
+ * ajenos en los que participa MI gente. No son el mismo conjunto y elegir por
+ * orden alfabético sería elegir a ciegas. Así que se escribe cuál manda, y la
+ * puerta comprueba que la llave existe.
+ *
+ * El criterio, dicho una vez: manda el padre del que la fila es PARTE, no aquel
+ * al que alude. Un acta es parte de su reunión. Un miembro de proyecto es parte
+ * del proyecto —la membresía es a quién señala, no de quién es—.
+ */
+export interface TablaColgada {
+  tabla: string;
+  sirve: true;
+  /** La tabla padre (de primer nivel) y la columna de ÉSTA que apunta a su `id`. */
+  via: { padre: string; columna: string };
+  orden: string;
+}
+
+export interface ColgadaOmitida {
+  tabla: string;
+  sirve: false;
+  motivo: string;
+}
+
+export type EntradaColgada = TablaColgada | ColgadaOmitida;
+
+/**
+ * Las doce, con sus órdenes MEDIDOS contra el esquema y no escritos por
+ * convención. El primer nivel nació con cuatro órdenes inventados —ninguna de
+ * esas columnas existía— y el fallo no salió por la puerta sino como un 500;
+ * desde entonces la puerta contrasta cada orden con `information_schema`.
+ */
+export const INVENTARIO_COLGADAS: readonly EntradaColgada[] = [
+  {
+    tabla: "agreement_project",
+    sirve: true,
+    via: { padre: "agreement", columna: "agreement_id" },
+    orden: "linked_at, agreement_id",
+  },
+  {
+    tabla: "funding_application_item",
+    sirve: true,
+    via: { padre: "funding_application", columna: "application_id" },
+    orden: "application_id, id",
+  },
+  {
+    tabla: "funding_prescreen_criterion",
+    sirve: true,
+    via: { padre: "funding_prescreen", columna: "prescreen_id" },
+    orden: "prescreen_id, id",
+  },
+  {
+    tabla: "internship_application",
+    sirve: true,
+    via: { padre: "internship_opportunity", columna: "opportunity_id" },
+    orden: "created_at, id",
+  },
+  {
+    tabla: "internship_assignment",
+    sirve: true,
+    via: { padre: "membership", columna: "tutor_membership_id" },
+    orden: "created_at, id",
+  },
+  {
+    tabla: "internship_requirement",
+    sirve: true,
+    via: { padre: "internship_opportunity", columna: "opportunity_id" },
+    orden: "opportunity_id, id",
+  },
+  {
+    tabla: "knowledge_lesson",
+    sirve: true,
+    via: { padre: "knowledge_asset", columna: "asset_id" },
+    orden: "recorded_at, id",
+  },
+  {
+    tabla: "meeting_minutes",
+    sirve: true,
+    via: { padre: "meeting", columna: "meeting_id" },
+    orden: "meeting_id, version",
+  },
+  {
+    tabla: "meeting_participant",
+    sirve: true,
+    via: { padre: "meeting", columna: "meeting_id" },
+    orden: "added_at, id",
+  },
+  {
+    tabla: "project_member",
+    sirve: true,
+    via: { padre: "project", columna: "project_id" },
+    orden: "added_at, project_id",
+  },
+  {
+    tabla: "training_gap_cluster_member",
+    sirve: true,
+    via: { padre: "training_gap_cluster", columna: "cluster_id" },
+    orden: "added_at, cluster_id",
+  },
+  {
+    tabla: "training_offer_gap",
+    sirve: true,
+    via: { padre: "training_offer", columna: "offer_id" },
+    orden: "linked_at, offer_id",
+  },
+];
+
+/** Las colgadas que se sirven, en orden. */
+export const COLGADAS_SERVIDAS: readonly TablaColgada[] = INVENTARIO_COLGADAS.filter(
+  (e): e is TablaColgada => e.sirve,
+);
+
+/** Las colgadas que no salen, con su motivo. */
+export const COLGADAS_OMITIDAS: readonly ColgadaOmitida[] = INVENTARIO_COLGADAS.filter(
+  (e): e is ColgadaOmitida => !e.sirve,
+);

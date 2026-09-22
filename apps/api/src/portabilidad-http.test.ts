@@ -28,7 +28,12 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
-import { TABLAS_OMITIDAS, TABLAS_SERVIDAS } from "./modules/portabilidad/inventario-organizacion";
+import {
+  TABLAS_OMITIDAS,
+  TABLAS_SERVIDAS,
+  COLGADAS_SERVIDAS,
+  COLGADAS_OMITIDAS,
+} from "./modules/portabilidad/inventario-organizacion";
 import { identificadorSeguro } from "./modules/portabilidad/portabilidad.service";
 import {
   MARIA_VT_IDENTITY,
@@ -46,6 +51,8 @@ const SID_REPRESENTANTE = "5e000000-0000-4000-8000-00000000f102"; // UnACh, repr
 const SID_REGIONAL = "5e000000-0000-4000-8000-00000000f103"; // ST Ñuble, gestor_regional
 
 const NECESIDAD_UNACH = "5e000000-0000-4000-8000-00000000f201";
+const REUNION_UNACH = "5e000000-0000-4000-8000-00000000f301";
+const REUNION_NUBLE = "5e000000-0000-4000-8000-00000000f302";
 const NECESIDAD_NUBLE = "5e000000-0000-4000-8000-00000000f202";
 
 interface Archivo {
@@ -87,6 +94,13 @@ describe("Portabilidad de la organización por HTTP", () => {
         await c.query(`DELETE FROM need WHERE id = ANY($1::uuid[])`, [
           [NECESIDAD_UNACH, NECESIDAD_NUBLE],
         ]);
+        // El acta va antes que su reunión: la llave foránea manda.
+        await c.query(`DELETE FROM meeting_minutes WHERE meeting_id = ANY($1::uuid[])`, [
+          [REUNION_UNACH, REUNION_NUBLE],
+        ]);
+        await c.query(`DELETE FROM meeting WHERE id = ANY($1::uuid[])`, [
+          [REUNION_UNACH, REUNION_NUBLE],
+        ]);
       });
     }
   };
@@ -97,6 +111,23 @@ describe("Portabilidad de la organización por HTTP", () => {
         `INSERT INTO need (id, organization_id, created_by, title, description)
          VALUES ($1, $2, $3, $4, 'sembrada por portabilidad-http.test.ts')`,
         [id, org, MARIA_VT_IDENTITY, titulo],
+      );
+    });
+
+  /**
+   * Una reunión con su acta: el caso de SEGUNDO NIVEL. `meeting` lleva
+   * `organization_id`; `meeting_minutes` no, y sale por su reunión.
+   */
+  const sembrarReunion = (org: string, id: string, acta: string) =>
+    conTenant(org, async (c) => {
+      await c.query(
+        `INSERT INTO meeting (id, organization_id, title, held_at)
+         VALUES ($1, $2, 'Reunión sembrada por portabilidad-http.test.ts', now())`,
+        [id, org],
+      );
+      await c.query(
+        `INSERT INTO meeting_minutes (meeting_id, version, content) VALUES ($1, 1, $2)`,
+        [id, acta],
       );
     });
 
@@ -112,6 +143,8 @@ describe("Portabilidad de la organización por HTTP", () => {
     await limpiar();
     await sembrar(ORG_UNACH, NECESIDAD_UNACH, "Sólo de la UnACh");
     await sembrar(ORG_ST_NUBLE, NECESIDAD_NUBLE, "Sólo de la Secretaría Técnica");
+    await sembrarReunion(ORG_UNACH, REUNION_UNACH, "Acta de la UnACh");
+    await sembrarReunion(ORG_ST_NUBLE, REUNION_NUBLE, "Acta de la Secretaría Técnica");
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_GESTORA, {
@@ -150,9 +183,15 @@ describe("Portabilidad de la organización por HTTP", () => {
     expect(a.organizationId).toBe(ORG_UNACH);
     expect(a.completa).toBe(true);
     expect(a.cortadas).toEqual([]);
-    // Una clave por tabla servida, ni una menos: si el inventario crece y el
-    // servicio no lo sigue, esto se pone rojo.
-    expect(Object.keys(a.datos).sort()).toEqual(TABLAS_SERVIDAS.map((t) => t.tabla).sort());
+    // Una clave por tabla servida de LOS DOS NIVELES, ni una menos: si el
+    // inventario crece y el servicio no lo sigue, esto se pone rojo. Es la
+    // única atadura que impide que el archivo se quede atrás del modelo.
+    expect(Object.keys(a.datos).sort()).toEqual(
+      [
+        ...TABLAS_SERVIDAS.map((t) => t.tabla),
+        ...COLGADAS_SERVIDAS.map((t) => t.tabla),
+      ].sort(),
+    );
     expect(a.datos.need!.some((n) => n.title === "Sólo de la UnACh")).toBe(true);
   });
 
@@ -162,13 +201,35 @@ describe("Portabilidad de la organización por HTTP", () => {
     // inventario, que es donde los mantiene la puerta.
     const a = (await (await pedir(SID_GESTORA)).json()) as Archivo;
     expect(a.omitidas.map((o) => o.tabla).sort()).toEqual(
-      TABLAS_OMITIDAS.map((o) => o.tabla).sort(),
+      [...TABLAS_OMITIDAS, ...COLGADAS_OMITIDAS].map((o) => o.tabla).sort(),
     );
     expect(a.omitidas.every((o) => o.motivo.length > 20)).toBe(true);
     // Y los huecos que no son omisiones declaradas: los bytes de los documentos
     // y el segundo nivel del modelo.
     expect(a.pendientes.length).toBeGreaterThan(0);
     expect(a.pendientes.join(" ")).toMatch(/documento/i);
+  });
+
+  it("el SEGUNDO NIVEL trae filas de verdad, y sólo las propias", async () => {
+    /*
+     * Dos cosas en una prueba porque son inseparables: un segundo nivel que
+     * devolviera CERO filas se vería exactamente igual que uno correcto --el
+     * archivo tendría sus doce claves, todas con listas vacías, y `completa`
+     * seguiría en `true`--. Ya pasó una vez con el primer nivel, por un ayudante
+     * que caía a `[]` en silencio, así que aquí se exige CONTENIDO y no sólo
+     * ausencia de lo ajeno.
+     *
+     * `meeting_minutes` no lleva `organization_id`: sale por su reunión, que sí.
+     */
+    const a = (await (await pedir(SID_GESTORA)).json()) as Archivo;
+
+    const actas = a.datos.meeting_minutes!.map((m) => m.content);
+    expect(actas).toContain("Acta de la UnACh");
+    expect(actas).not.toContain("Acta de la Secretaría Técnica");
+
+    // Y la reunión de la que cuelga viaja con ella: un acta sin su reunión sería
+    // un huérfano dentro del propio archivo.
+    expect(a.datos.meeting!.some((m) => m.id === REUNION_UNACH)).toBe(true);
   });
 
   // ──────────────────────────────────────────── el lado que NO debe pasar
@@ -273,7 +334,7 @@ describe("Portabilidad de la organización por HTTP", () => {
     expect(eventos[0]!.event_type).toBe("OrganizationDataExported");
     // Contadores y códigos, y ni un carácter de texto libre: es lo que impone el
     // CHECK de la 0040 sobre `audit_event.detail`.
-    expect(eventos[0]!.detail.tablas).toBe(TABLAS_SERVIDAS.length);
+    expect(eventos[0]!.detail.tablas).toBe(TABLAS_SERVIDAS.length + COLGADAS_SERVIDAS.length);
     expect(eventos[0]!.detail.format).toBe("json");
     expect(eventos[0]!.detail.status).toBe("completa");
     expect(typeof eventos[0]!.detail.rowCount).toBe("number");
