@@ -32,6 +32,7 @@
  * el script dejó de funcionar cumpliría la primera y sería peor que el defecto.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { entrarComo } from "./sesion";
 
 const CLAVE_TEMA = "vt-appearance-theme";
 const CLAVE_DENSIDAD = "vt-appearance-density";
@@ -48,49 +49,124 @@ function escucharHidratacion(page: Page): string[] {
   return avisos;
 }
 
-async function cargarCon(page: Page, preferencias: Record<string, string>) {
+/**
+ * Que la página cargada sea DEL PRODUCTO, y no de un tercero.
+ *
+ * ──────────────────────────────────── EL FALLO MUDO QUE ESTO IMPIDE
+ *
+ * Este archivo cargaba `/` SIN SESIÓN. El middleware manda la raíz a `/login`, y
+ * `/login` --cuando el IdP está configurado-- rebota SOLO al proveedor: el
+ * navegador acababa en `accounts.google.com`. Entonces `localStorage.setItem`
+ * escribía en el origen de Google, el `reload` recargaba Google, y `<html>` no
+ * tenía ningún `data-vt-theme` que encontrar.
+ *
+ * Los tres casos que afirman el atributo salían ROJOS y se leían como un defecto
+ * del producto. El cuarto --«visita nueva: no se inventa ningún atributo»-- no
+ * afirma ningún atributo: sólo que la consola no tiene avisos de hidratación. En
+ * la página de Google no los hay. **Pasaba en verde sin medir nada**, que es
+ * peor que los tres rojos.
+ *
+ * Y el resultado del archivo dependía de si `AUTH0_CLIENT_ID` estaba puesto, que
+ * es una condición del entorno y no del código.
+ */
+function enElProducto(page: Page, baseURL: string | undefined) {
+  const url = page.url();
+  // `baseURL` es la fijación que Playwright ya expone; no se lee de ningún
+  // campo interno del contexto, que cambia entre versiones sin avisar.
+  const esperado = new URL(baseURL ?? "http://127.0.0.1:3000").origin;
+  expect(
+    new URL(url).origin,
+    `la prueba salió del producto y está en ${url}. Con el IdP configurado, ` +
+      "cualquier navegación sin sesión acaba en el proveedor: lo que se mida " +
+      "después es de un tercero, no de esta aplicación.",
+  ).toBe(esperado);
+}
+
+async function cargarCon(
+  page: Page,
+  baseURL: string | undefined,
+  preferencias: Record<string, string>,
+) {
+  // CON sesión: la raíz de alguien que entró va a `/mi-trabajo` y pinta la
+  // cáscara del producto. Sin sesión va al IdP, que es de otro. Y además es el
+  // escenario que importa: el fogonazo se lo come quien ya usa la aplicación.
+  await entrarComo(page.context(), "carla");
   await page.goto("/", { waitUntil: "domcontentloaded" });
+  enElProducto(page, baseURL);
+
   await page.evaluate((kv) => {
     for (const [k, v] of Object.entries(kv)) localStorage.setItem(k, v);
   }, preferencias);
   const avisos = escucharHidratacion(page);
   await page.reload({ waitUntil: "networkidle" });
+  enElProducto(page, baseURL);
   await page.waitForTimeout(1500);
   return avisos;
 }
 
 test.describe("apariencia guardada", () => {
-  test("con tema oscuro guardado: el atributo llega y la consola queda limpia", async ({ page }) => {
-    const avisos = await cargarCon(page, { [CLAVE_TEMA]: "dark" });
+  test("con tema oscuro guardado: el atributo llega y la consola queda limpia", async ({
+    page,
+    baseURL,
+  }) => {
+    const avisos = await cargarCon(page, baseURL, { [CLAVE_TEMA]: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-vt-theme", "dark");
     expect(avisos, `avisos de hidratación: ${avisos.join(" | ")}`).toEqual([]);
   });
 
   test("con tema claro EXPLÍCITO también: lo que descuadra es el atributo, no su valor", async ({
     page,
+    baseURL,
   }) => {
     // Este caso se reportó primero como «sólo en oscuro» y era falso: React
     // compara la PRESENCIA del atributo contra un servidor que no rindió
     // ninguno, así que `light` explícito descuadra igual que `dark`.
-    const avisos = await cargarCon(page, { [CLAVE_TEMA]: "light" });
+    const avisos = await cargarCon(page, baseURL, { [CLAVE_TEMA]: "light" });
     await expect(page.locator("html")).toHaveAttribute("data-vt-theme", "light");
     expect(avisos, `avisos de hidratación: ${avisos.join(" | ")}`).toEqual([]);
   });
 
   test("con densidad compacta guardada: el atributo llega y la consola queda limpia", async ({
     page,
+    baseURL,
   }) => {
-    const avisos = await cargarCon(page, { [CLAVE_DENSIDAD]: "compact" });
+    const avisos = await cargarCon(page, baseURL, { [CLAVE_DENSIDAD]: "compact" });
     await expect(page.locator("html")).toHaveAttribute("data-vt-density", "compact");
     expect(avisos, `avisos de hidratación: ${avisos.join(" | ")}`).toEqual([]);
   });
 
-  test("visita nueva sin preferencia: no se inventa ningún atributo", async ({ page }) => {
-    // El script sólo escribe si hay algo guardado. Si algún día escribiera
-    // siempre, quien llega por primera vez heredaría una preferencia que nadie
-    // eligió, y esta prueba lo diría.
+  test("visita nueva sin preferencia: no se inventa ningún atributo", async ({ page, baseURL }) => {
+    /*
+     * QUÉ MIDE ESTE CASO, DICHO CON PRECISIÓN — corregido el 22-09-2026.
+     *
+     * El comentario anterior decía que «el script sólo escribe si hay algo
+     * guardado» y que si algún día escribiera siempre, «esta prueba lo diría».
+     * No lo decía: el caso sólo escuchaba la consola, así que una página
+     * cualquiera sin avisos lo ponía verde. Medido al añadir la aserción: en una
+     * visita nueva el documento SÍ acaba con `data-vt-theme="light"` y
+     * `data-vt-density="comfortable"`.
+     *
+     * Y NO es un defecto. El script de arranque (`APPEARANCE_BOOT_SCRIPT`) sigue
+     * escribiendo sólo lo guardado; quien pone los atributos después es
+     * `AppearanceProvider` al hidratar, con los valores por defecto. Que esos
+     * valores sean `light`/`comfortable` en vez de mirar `prefers-color-scheme`
+     * es la decisión abierta P-17, declarada en `packages/ui/src/foundation/
+     * appearance.ts`: «este módulo NO cierra P-17. No lee prefers-color-scheme».
+     *
+     * Así que lo que se afirma aquí es lo cierto: quien llega sin preferencia se
+     * queda en el DEFECTO, no hereda el de otro. Si alguien cierra P-17, este
+     * caso se pondrá rojo y habrá que venir a decidir qué mide.
+     */
     const avisos = escucharHidratacion(page);
+    await entrarComo(page.context(), "carla");
     await page.goto("/", { waitUntil: "networkidle" });
+    // Sin esto el caso pasaba en la página del IdP, donde tampoco hay avisos de
+    // hidratación: verde sin medir. Y aquí SÍ se afirma la ausencia, así que la
+    // guardia es lo único que separa «no se inventa el atributo» de «no había
+    // documento que mirar».
+    enElProducto(page, baseURL);
+    await expect(page.locator("html")).toHaveAttribute("data-vt-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute("data-vt-density", "comfortable");
     await page.waitForTimeout(1500);
     expect(avisos, `avisos de hidratación: ${avisos.join(" | ")}`).toEqual([]);
   });
