@@ -138,14 +138,44 @@ test.describe("VS-01 · registrar es de quien tiene el problema", () => {
 
 test.describe("VS-01 · sin sesión no se entra", () => {
   test("una pantalla del producto sin cookie manda a la puerta única", async ({ page }) => {
-    // Sin `entrarComo`: contexto limpio, sin cookie de sesión.
-    await page.goto("/needs", { waitUntil: "networkidle" });
+    /*
+     * SE MIDE LA REDIRECCIÓN, SIN SEGUIRLA — corregido el 22-09-2026.
+     *
+     * Antes esto navegaba a `/needs` y afirmaba `toHaveURL(/\/login/)`. Con el
+     * IdP configurado la cadena no para en `/login`: esa pantalla rebota SOLA al
+     * proveedor --`if (disponible && !motivo) redirect(...)`, que es deliberado--
+     * así que el navegador terminaba en `accounts.google.com` y el caso salía
+     * rojo. Peor todavía: la prueba SALÍA A INTERNET, de modo que su resultado
+     * dependía de si hay red y de si `AUTH0_CLIENT_ID` está puesto. Una suite
+     * cuyo veredicto depende de la configuración de un tercero no es una suite.
+     *
+     * Con `maxRedirects: 0` se mide exactamente lo que este caso quiere decir:
+     * que el guardia intercepta una pantalla del producto y manda a la puerta,
+     * con la ruta original para volver. Es determinista y no sale del origen.
+     */
+    const sinSeguir = await page.request.get("/needs", { maxRedirects: 0 });
+    expect(
+      [302, 303, 307, 308],
+      `sin cookie, /needs respondió ${sinSeguir.status()} en vez de redirigir`,
+    ).toContain(sinSeguir.status());
 
-    await expect(page).toHaveURL(/\/login/);
-    // Lo que importa no es qué rótulo tiene la puerta —«Entrar» es un enlace, no
-    // un botón, y ni siquiera se pinta si el entorno no tiene acceso
-    // configurado—, sino que NO se pintó el producto: sin sesión no hay cáscara
-    // autenticada, y por tanto no hay nada que mirar.
+    const destino = new URL(
+      sinSeguir.headers()["location"] ?? "",
+      "http://127.0.0.1",
+    );
+    expect(destino.pathname).toBe("/login");
+    // Y con la ruta original, que es lo que permite volver donde se iba: sin
+    // esto, la puerta cumple y te deja en otro sitio.
+    expect(destino.searchParams.get("redirect_to")).toBe("/needs");
+
+    /*
+     * Y la consecuencia en el navegador: NO se pintó el producto. Se mira en
+     * `/login` a propósito --no en `/needs`, que nunca llega a pintarse-- y con
+     * un motivo puesto, que es el único estado en el que la puerta se RINDE en
+     * vez de rebotar al proveedor. Lo que se comprueba es lo que dice el caso:
+     * sin sesión no hay cáscara autenticada.
+     */
+    await page.goto("/login?reason=cerrada", { waitUntil: "networkidle" });
     await expect(page.getByRole("button", { name: "Cerrar sesión" })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Principal" })).toHaveCount(0);
   });

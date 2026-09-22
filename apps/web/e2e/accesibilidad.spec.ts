@@ -93,9 +93,34 @@ const PANTALLAS: Pantalla[] = [
  * el resto de la tabla, midiendo— sería escribir el defecto en la línea base el
  * mismo día en que entra, así que el tope sólo sube si el dueño lo decide.
  */
+/**
+ * Las páginas SIN sesión. Y van con un `reason` puesto, que no es un capricho.
+ *
+ * ───────────────────────────────────────── POR QUÉ NO SE MIDE `/login` A SECAS
+ *
+ * `/login` sin motivo NO se pinta cuando el acceso está disponible: rebota SOLO
+ * al proveedor --`if (disponible && !motivo) redirect(...)`, deliberado y
+ * documentado en la propia pantalla--. Con Google configurado, el navegador
+ * acababa en `accounts.google.com` y axe analizaba la página de Google: dos
+ * rojos que se leían como «el producto empeoró en accesibilidad» cuando lo que
+ * pasaba era que el producto no estaba delante.
+ *
+ * Y el veredicto dependía de si `AUTH0_CLIENT_ID` estaba puesto, que es una
+ * condición del entorno. Una suite cuyo resultado cambia con la configuración
+ * de un tercero no mide el producto.
+ *
+ * ───────────────────────────────────────────────────── POR QUÉ ESTAS DOS
+ *
+ * Son los dos estados en los que una persona ve de verdad esta pantalla, y no
+ * son el mismo documento: uno lleva la banda de aviso y el otro también, pero
+ * con textos distintos --y el aviso es un `role="status"` que axe sí analiza--.
+ * `/` salía de esta lista porque en `apps/web` no es una página: es una
+ * redirección que acaba en esta misma puerta, así que medirla era medir dos
+ * veces lo mismo creyendo que eran dos.
+ */
 const PUBLICAS: { ruta: string; tope: number }[] = [
-  { ruta: "/login", tope: 0 },
-  { ruta: "/", tope: 0 },
+  { ruta: "/login?reason=cerrada", tope: 0 },
+  { ruta: "/login?reason=VT_AUTH_NO_MEMBERSHIP", tope: 0 },
 ];
 
 test.describe("accesibilidad · WCAG 2.2 AA sobre la página armada", () => {
@@ -125,8 +150,19 @@ test.describe("accesibilidad · WCAG 2.2 AA sobre la página armada", () => {
   }
 
   for (const publica of PUBLICAS) {
-    test(`${publica.ruta} no empeora`, async ({ page }) => {
+    test(`${publica.ruta} no empeora`, async ({ page, baseURL }) => {
       await page.goto(publica.ruta, { waitUntil: "networkidle" });
+      /*
+       * Que sigue siendo NUESTRA página. Sin esto, el día que alguien quite el
+       * `reason` o cambie la condición del rebote, axe analizaría la pantalla
+       * del proveedor y el tope de cero infracciones se cumpliría o no por
+       * motivos que no tienen nada que ver con este producto.
+       */
+      expect(
+        new URL(page.url()).origin,
+        `la prueba salió del producto y está en ${page.url()}: lo que axe mida ` +
+          "ahí es de un tercero.",
+      ).toBe(new URL(baseURL ?? "http://127.0.0.1:3000").origin);
       await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
 
       const infracciones = await analizar(page);

@@ -136,6 +136,86 @@ function conCausa(mensaje: string, causa: unknown): Error {
   return fallo;
 }
 
+/**
+ * El tope de peticiones por identidad y minuto que trae el PRODUCTO
+ * (`POR_DEFECTO_IDENTIDAD` en `limite-de-peticiones.middleware.ts`). No se
+ * importa de allí a propósito: este archivo comprueba el servidor que hay
+ * DELANTE, que puede ser otro proceso con otro código.
+ */
+const TOPE_DE_PRODUCTO = 300;
+
+/**
+ * El servidor que vamos a usar, ¿trae los límites de la suite?
+ *
+ * ───────────────────────────────────────────────── EL FALLO QUE ESTO IMPIDE
+ *
+ * `playwright.config.ts` levanta el API con `VT_LIMITE_PETICIONES_POR_MINUTO` en
+ * un millón, y su comentario dice por qué: 300 por minuto está pensado para
+ * personas, y un navegador recorriendo la suite con UNA identidad es un cliente
+ * automático. Pero `reuseExistingServer` REUTILIZA un servidor ya levantado
+ * «con el entorno de quien lo arrancó y no con el de esta corrida» --lo avisa el
+ * propio archivo unas líneas más arriba--. Si ese servidor se levantó a mano,
+ * conserva el tope de producto.
+ *
+ * ─────────────────────── CÓMO SE LLEGÓ AQUÍ, Y LO QUE NO SE PUEDE AFIRMAR
+ *
+ * El 22-09-2026 la suite completa dio 46 rojos en once archivos, todos con
+ * «element(s) not found» sobre tablas y títulos, y los mismos archivos pasaban
+ * enteros por separado. Esto se escribió persiguiendo esa pista y creyendo que
+ * la causa era el límite.
+ *
+ * NO LO ERA, y queda dicho porque un comentario que explica un fallo que no
+ * explicó es peor que ninguno: se buscó `VT_RATE_LIMITED` y «Demasiadas
+ * peticiones» en el registro de esa corrida y de la anterior, y hay CERO en las
+ * dos. Además esta misma guardia, corrida después contra el servidor de
+ * entonces, no salta: ese API sí traía el tope levantado.
+ *
+ * Así que esto cierra un agujero REAL --el que el propio `playwright.config.ts`
+ * describe y el arnés no comprobaba-- y no el que se estaba buscando. La causa
+ * de los 46 sigue sin identificarse.
+ *
+ * ──────────────────────────────────── POR QUÉ SE MIDE Y NO SE LEE UNA VARIABLE
+ *
+ * Leer `process.env` aquí diría lo que esta corrida QUERÍA, no lo que el
+ * servidor de enfrente HACE, que es justo la diferencia que produjo el fallo.
+ * Así que se le piden más peticiones de las que el tope de producto permite: si
+ * ninguna sale 429, el tope está levantado. Si alguna sale, el servidor no es el
+ * de esta corrida y la suite para ANTES de empezar, en vez de repartir el mismo
+ * error por once archivos sin nombrarlo una sola vez.
+ *
+ * El precio son ~305 peticiones a `/session`, la más barata que hay. Contra un
+ * servidor bien configurado eso es un parpadeo; contra uno mal configurado, la
+ * suite no debía correr de todos modos.
+ */
+async function comprobarQueElLimiteEsElDeLaSuite(base: string, sid: string): Promise<void> {
+  const cabeceras = { cookie: `vt_sid=${sid}` };
+  const porTanda = 25;
+  for (let hechas = 0; hechas < TOPE_DE_PRODUCTO + 5; hechas += porTanda) {
+    const tanda = await Promise.all(
+      Array.from({ length: porTanda }, () =>
+        fetch(`${base}/api/v1/session`, { headers: cabeceras }).then((r) => r.status),
+      ),
+    );
+    const cortada = tanda.find((estado) => estado === 429);
+    if (cortada === undefined) continue;
+
+    const porQue = [
+      "EL API DE ENFRENTE TIENE EL LÍMITE DE PETICIONES DE PRODUCCIÓN.",
+      "",
+      `  ${base}/api/v1/session → 429 antes de ${TOPE_DE_PRODUCTO + 5} peticiones`,
+      "",
+      "La suite entera corre con UNA identidad y hace muchas más que eso, así que a",
+      "mitad de camino las pantallas se quedan sin datos y los fallos parecen del",
+      "producto, sin nombrar el motivo una sola vez.",
+      "",
+      "Casi seguro: `reuseExistingServer` reutilizó un API levantado A MANO, sin el",
+      "entorno de playwright.config.ts (que pone VT_LIMITE_PETICIONES_POR_MINUTO en",
+      "un millón). Mata ese proceso y deja que Playwright lo levante él.",
+    ];
+    throw new Error(porQue.join(String.fromCharCode(10)));
+  }
+}
+
 export default async function arnesListo(config: FullConfig): Promise<void> {
   const base =
     (config.projects[0]?.use?.baseURL as string | undefined) ?? "http://localhost:3000";
@@ -176,6 +256,7 @@ export default async function arnesListo(config: FullConfig): Promise<void> {
 
   if (estado === 200) {
     comprobarQueElOraculoVeLoQueSeEscribe(sesionesAntes, laDelAcunador);
+    await comprobarQueElLimiteEsElDeLaSuite(base, sid);
     return;
   }
 
