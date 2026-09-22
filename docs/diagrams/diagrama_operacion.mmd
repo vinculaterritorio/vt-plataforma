@@ -1,0 +1,113 @@
+---
+config:
+    ER:
+        layoutDirection: TB
+        diagramMarginX: 100
+        diagramMarginY: 100
+---
+erDiagram
+    PERSON {
+        uuid id PK
+        text full_name
+        timestamptz created_at
+        timestamptz deactivated_at
+    }
+
+    VT_IDENTITY {
+        uuid id PK
+        uuid person_id FK "UNIQUE"
+        timestamptz created_at
+    }
+
+    AUTHENTICATION_IDENTITY {
+        uuid id PK
+        uuid vt_identity_id FK
+        text provider "auth0|google|saml"
+        text subject
+        text email
+        boolean email_verified
+        timestamptz linked_at
+    }
+
+    ORGANIZATION {
+        uuid id PK
+        text legal_name
+        text kind "universidad|empresa|estado|operador"
+        uuid ecosystem_id "nullable (BRECHA)"
+        timestamptz created_at
+    }
+
+    MEMBERSHIP {
+        uuid id PK
+        uuid vt_identity_id FK
+        uuid organization_id FK
+        text role "gestor_institucional|gestor_regional|representante_empresarial"
+        text status "active|suspended|revoked"
+        timestamptz valid_from
+        timestamptz valid_until
+    }
+
+    ACTIVE_MEMBERSHIP {
+        uuid id
+        uuid vt_identity_id
+        uuid organization_id
+        text role
+        text status "always=active"
+    }
+
+    NEED {
+        uuid id PK
+        uuid organization_id FK "TENANT"
+        text title
+        text description
+        text status
+        uuid created_by FK
+        timestamptz created_at
+    }
+
+    CHALLENGE {
+        uuid id PK
+        uuid need_id FK
+        uuid organization_id FK "TENANT"
+        text status
+        timestamptz created_at
+    }
+
+    AUDIT_EVENT {
+        uuid id PK
+        uuid organization_id FK "TENANT"
+        uuid actor_identity FK
+        text event_type
+        jsonb detail
+        timestamptz occurred_at
+    }
+
+    ROLE_GRANT {
+        uuid id PK
+        uuid vt_identity_id FK
+        text role_name "platform_admin"
+        timestamptz created_at
+    }
+
+    ACTIVE_ROLE_GRANT {
+        uuid id
+        uuid vt_identity_id
+        text role_name
+        text status "always=active"
+    }
+
+    %% Relaciones
+    PERSON ||--|| VT_IDENTITY : "1:1 canónica"
+    VT_IDENTITY ||--o{ AUTHENTICATION_IDENTITY : "1:N mecanismos acceso"
+    VT_IDENTITY ||--o{ MEMBERSHIP : "1:N contextos"
+    VT_IDENTITY ||--o{ ROLE_GRANT : "1:N plataforma"
+    ORGANIZATION ||--o{ MEMBERSHIP : "1:N miembros"
+    ORGANIZATION ||--o{ NEED : "1:N necesidades"
+    ORGANIZATION ||--o{ CHALLENGE : "1:N desafíos"
+    ORGANIZATION ||--o{ AUDIT_EVENT : "1:N auditoría"
+    NEED ||--o{ CHALLENGE : "1:N evolución"
+    MEMBERSHIP ||--|| ACTIVE_MEMBERSHIP : "vista (vigente)"
+    ROLE_GRANT ||--|| ACTIVE_ROLE_GRANT : "vista (vigente)"
+    AUDIT_EVENT ||--|| VT_IDENTITY : "actor"
+    NEED ||--|| VT_IDENTITY : "created_by"
+

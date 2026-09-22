@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-09-22" agent="Claude" version="14.0.1" etag="def456">
+  <diagram name="Roles-Permisos" id="diagram2">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" background="#ffffff" math="0" shadow="1">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- TÍTULO -->
+        <mxCell id="titulo" value="Matriz de Roles y Permisos — VS-01" style="text;html=1;fontSize=16;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="0" y="10" width="1400" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- AUTENTICACIÓN -->
+        <mxCell id="auth_box" value="AUTENTICACIÓN&#xa;(Auth0 / Google / SAML)" style="rounded=1;fillColor=#e1f5fe;strokeColor=#01579b;strokeWidth=2;fontSize=11;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="50" y="70" width="180" height="80" as="geometry"/>
+        </mxCell>
+
+        <!-- CONTEXTO -->
+        <mxCell id="context_box" value="CONTEXTO&#xa;membership.role&#xa;(Elección en WF-02)" style="rounded=1;fillColor=#fff3e0;strokeColor=#e65100;strokeWidth=2;fontSize=11;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="300" y="70" width="180" height="80" as="geometry"/>
+        </mxCell>
+
+        <!-- POLICY GUARD -->
+        <mxCell id="policy_box" value="POLICY GUARD&#xa;@RequirePolicy()&#xa;Autorización" style="rounded=1;fillColor=#f3e5f5;strokeColor=#4a148c;strokeWidth=2;fontSize=11;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="550" y="70" width="180" height="80" as="geometry"/>
+        </mxCell>
+
+        <!-- RLS -->
+        <mxCell id="rls_box" value="RLS (PostgreSQL)&#xa;vt_app_runtime&#xa;Encriptación de datos" style="rounded=1;fillColor=#e8f5e9;strokeColor=#1b5e20;strokeWidth=2;fontSize=11;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="800" y="70" width="180" height="80" as="geometry"/>
+        </mxCell>
+
+        <!-- Flechas de flujo -->
+        <mxCell id="arrow1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333;strokeWidth=2;endArrow=classic" edge="1" parent="1" source="auth_box" target="context_box">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arrow2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333;strokeWidth=2;endArrow=classic" edge="1" parent="1" source="context_box" target="policy_box">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arrow3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333;strokeWidth=2;endArrow=classic" edge="1" parent="1" source="policy_box" target="rls_box">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- CATÁLOGO DE ROLES -->
+        <mxCell id="catalog_title" value="CATÁLOGO DE ROLES — Membresía en Organización" style="text;html=1;fontSize=12;fontStyle=bold;align=left" vertex="1" parent="1">
+          <mxGeometry x="50" y="180" width="400" height="25" as="geometry"/>
+        </mxCell>
+
+        <!-- GESTOR INSTITUCIONAL -->
+        <mxCell id="rol_gestor_inst" value="gestor_institucional" style="rounded=1;fillColor=#bbdefb;strokeColor=#1565c0;strokeWidth=2;fontSize=11;fontStyle=bold" vertex="1" parent="1">
+          <mxGeometry x="50" y="220" width="200" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="rol_gestor_inst_detail" value="• Org Kind: universidad&#xa;• Ver necesidades de su org&#xa;• Crear necesidades&#xa;• ESTRUCTURAR necesidades&#xa;• Ver desafíos&#xa;• Auditoría de su org" style="text;html=1;align=left;fontSize=9;spacing=2" vertex="1" parent="1">
+          <mxGeometry x="50" y="265" width="200" height="100" as="geometry"/>
+        </mxCell>
+
+        <!-- GESTOR REGIONAL -->
+        <mxCell id="rol_gestor_reg" value="gestor_regional" style="rounded=1;fillColor=#c8e6c9;strokeColor=#2e7d32;strokeWidth=2;fontSize=11;fontStyle=bold" vertex="1" parent="1">
+          <mxGeometry x="300" y="220" width="200" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="rol_gestor_reg_detail" value="• Org Kind: operador (ST)&#xa;• Ver contexto región&#xa;• Cambiar contexto (N membresías)&#xa;• Ver auditoría&#xa;• ❌ SIN bandeja (P-05)&#xa;• ❌ NO crear necesidades" style="text;html=1;align=left;fontSize=9;spacing=2" vertex="1" parent="1">
+          <mxGeometry x="300" y="265" width="200" height="100" as="geometry"/>
+        </mxCell>
+
+        <!-- REPRESENTANTE EMPRESARIAL -->
+        <mxCell id="rol_rep_emp" value="representante_empresarial" style="rounded=1;fillColor=#ffe0b2;strokeColor=#e65100;strokeWidth=2;fontSize=11;fontStyle=bold" vertex="1" parent="1">
+          <mxGeometry x="550" y="220" width="200" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="rol_rep_emp_detail" value="• Org Kind: empresa&#xa;• Registrar necesidades&#xa;• Editar borrador propio&#xa;• Ver necesidad propia&#xa;• Ver desafío asociado&#xa;• ❌ NO ver otras empresas" style="text;html=1;align=left;fontSize=9;spacing=2" vertex="1" parent="1">
+          <mxGeometry x="550" y="265" width="200" height="100" as="geometry"/>
+        </mxCell>
+
+        <!-- PLATFORM_ADMIN -->
+        <mxCell id="rol_admin" value="platform_admin" style="rounded=1;fillColor=#f8bbd0;strokeColor=#880e4f;strokeWidth=2;fontSize=11;fontStyle=bold" vertex="1" parent="1">
+          <mxGeometry x="800" y="220" width="200" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="rol_admin_detail" value="• Scope: Plataforma global&#xa;• Crear organizaciones&#xa;• Invitar personas (VT-M01-RF-007)&#xa;• Revocar membresías&#xa;• Ver auditoría global&#xa;• Acceso /admin/platform" style="text;html=1;align=left;fontSize=9;spacing=2" vertex="1" parent="1">
+          <mxGeometry x="800" y="265" width="200" height="100" as="geometry"/>
+        </mxCell>
+
+        <!-- MATRIZ DE PERMISOS -->
+        <mxCell id="permisos_title" value="MATRIZ DE PERMISOS POR RECURSO" style="text;html=1;fontSize=12;fontStyle=bold;align=left" vertex="1" parent="1">
+          <mxGeometry x="50" y="410" width="400" height="25" as="geometry"/>
+        </mxCell>
+
+        <!-- Tabla de permisos -->
+        <mxCell id="tabla_header" value="Recurso / Acción" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#37474f;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;fontColor=#fff;align=center" vertex="1" parent="1">
+          <mxGeometry x="50" y="450" width="150" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="tabla_gestor" value="Gestor Inst." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#bbdefb;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="200" y="450" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="tabla_regional" value="Gestor Reg." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#c8e6c9;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="320" y="450" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="tabla_empresa" value="Rep. Emp." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe0b2;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="440" y="450" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="tabla_admin" value="Platform Admin" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8bbd0;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=center" vertex="1" parent="1">
+          <mxGeometry x="560" y="450" width="120" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- Fila: need.view -->
+        <mxCell id="fila1_accion" value="need.view" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eceff1;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=left;paddingLeft=5" vertex="1" parent="1">
+          <mxGeometry x="50" y="480" width="150" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila1_gestor" value="✅ Su org (RLS)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="200" y="480" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila1_regional" value="❌" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f1f8e9;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="320" y="480" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila1_empresa" value="✅ Su org (RLS)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff3e0;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="440" y="480" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila1_admin" value="✅ Todas" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce4ec;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="560" y="480" width="120" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- Fila: need.create -->
+        <mxCell id="fila2_accion" value="need.create" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eceff1;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=left;paddingLeft=5" vertex="1" parent="1">
+          <mxGeometry x="50" y="510" width="150" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila2_gestor" value="✅ (Universidad)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="200" y="510" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila2_regional" value="❌" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f1f8e9;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="320" y="510" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila2_empresa" value="✅ (Empresa)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff3e0;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="440" y="510" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila2_admin" value="✅ Cualquiera" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce4ec;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="560" y="510" width="120" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- Fila: need.update -->
+        <mxCell id="fila3_accion" value="need.update" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eceff1;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=left;paddingLeft=5" vertex="1" parent="1">
+          <mxGeometry x="50" y="540" width="150" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila3_gestor" value="✅ Estructura" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="200" y="540" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila3_regional" value="❌" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f1f8e9;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="320" y="540" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila3_empresa" value="✅ Borrador" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff3e0;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="440" y="540" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila3_admin" value="✅ Cualquiera" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce4ec;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="560" y="540" width="120" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- Fila: challenge.view -->
+        <mxCell id="fila4_accion" value="challenge.view" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eceff1;strokeColor=#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=left;paddingLeft=5" vertex="1" parent="1">
+          <mxGeometry x="50" y="570" width="150" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila4_gestor" value="✅ Su org" style="rounded=0;whiteSpace=wrap;html=1;fillColor:#e3f2fd;strokeColor:#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="200" y="570" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila4_regional" value="❌ (P-05)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f1f8e9;strokeColor:#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="320" y="570" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila4_empresa" value="✅ Su nec." style="rounded=0;whiteSpace=wrap;html=1;fillColor:#fff3e0;strokeColor:#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="440" y="570" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila4_admin" value="✅ Todas" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce4ec;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="560" y="570" width="120" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- Fila: audit.view -->
+        <mxCell id="fila5_accion" value="audit.view" style="rounded=0;whiteSpace=wrap;html=1;fillColor:#eceff1;strokeColor:#000;strokeWidth=1;fontSize=9;fontStyle=bold;align=left;paddingLeft=5" vertex="1" parent="1">
+          <mxGeometry x="50" y="600" width="150" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila5_gestor" value="✅ Su org" style="rounded=0;whiteSpace=wrap;html=1;fillColor:#e3f2fd;strokeColor:#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="200" y="600" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila5_regional" value="✅ Su org" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f1f8e9;strokeColor:#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="320" y="600" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila5_empresa" value="✅ Propio" style="rounded=0;whiteSpace=wrap;html=1;fillColor:#fff3e0;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="440" y="600" width="120" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="fila5_admin" value="✅ Global" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce4ec;strokeColor=#000;strokeWidth=1;fontSize=8;align=center" vertex="1" parent="1">
+          <mxGeometry x="560" y="600" width="120" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- MULTI-CONTEXTO -->
+        <mxCell id="multicontext_title" value="Multi-Contexto (WF-02)" style="text;html=1;fontSize=11;fontStyle=bold;align=left;fillColor=#f0f4c3;strokeColor=#827717;padding=5" vertex="1" parent="1">
+          <mxGeometry x="850" y="450" width="500" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="multicontext_detail" value="Una persona puede tener N membresías. Al iniciar sesión elige cuál activar.&#xa;&#xa;María Fuentes (vt_identity_id: 60498581...):&#xa;  • gestor_institucional @ UnACh → Ver/crear necesidades UnACh&#xa;  • gestor_regional @ ST Ñuble → Ver contexto ST, cambiar contexto&#xa;&#xa;GET /contexts → Lista las 2 opciones&#xa;POST /context/:membershipId → Activa esa membresía&#xa;RLS revalida automáticamente por org_id" style="text;html=1;fontSize=9;align=left;spacing=2;fontFamily=monospace" vertex="1" parent="1">
+          <mxGeometry x="850" y="480" width="500" height="140" as="geometry"/>
+        </mxCell>
+
+        <!-- PROTECCIONES -->
+        <mxCell id="protecciones_title" value="Protecciones Implementadas" style="text;html=1;fontSize=11;fontStyle=bold;align=left;fillColor=#b2dfdb;strokeColor=#004d40;padding=5" vertex="1" parent="1">
+          <mxGeometry x="50" y="680" width="1300" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="protecciones_detail" value="✅ Policy Guard (@RequirePolicy) valida rol + org.kind en punto de entrada&#xa;✅ RLS en PostgreSQL: tabla ajena devuelve 0 filas (no 403, menos información)&#xa;✅ Auditoría registra quién hizo qué en cada org&#xa;✅ Membresía revocada → 403 CONTEXT_INVALID (vista active_membership filtra)&#xa;✅ Cambio de contexto revalida permisos contra el servidor (ADR-026)&#xa;⚠️ DDL SIN CHECK en membership.role (T-07 pendiente)&#xa;❌ Bandeja de admisibilidad bloqueada (P-05 abierta, sin tabla challenge_assignment)" style="text;html=1;fontSize=9;align=left;spacing=2;fontFamily=monospace" vertex="1" parent="1">
+          <mxGeometry x="50" y="710" width="1300" height="120" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

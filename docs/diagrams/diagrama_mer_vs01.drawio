@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-09-22" agent="Claude" version="14.0.1" etag="abc123">
+  <diagram name="MER-VS01" id="diagram1">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="800" background="#ffffff" math="0" shadow="1">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- PERSON -->
+        <mxCell id="person" value="PERSON" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=bold;fontSize=12" vertex="1" parent="1">
+          <mxGeometry x="50" y="50" width="150" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="person_id" value="id (uuid) PK&#xa;full_name (text) NOT NULL&#xa;created_at (timestamptz)&#xa;deactivated_at (timestamptz)" style="text;html=1;fontSize=10;align=left;verticalAlign=top;spacing=5" vertex="1" parent="person">
+          <mxGeometry width="150" height="150" as="geometry"/>
+        </mxCell>
+
+        <!-- VT_IDENTITY -->
+        <mxCell id="vt_identity" value="VT_IDENTITY" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d4e6f1;strokeColor=#3498db;fontStyle=bold;fontSize=12" vertex="1" parent="1">
+          <mxGeometry x="300" y="50" width="170" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="vt_identity_attrs" value="id (uuid) PK&#xa;person_id (uuid) FK UNIQUE&#xa;created_at (timestamptz)" style="text;html=1;fontSize=10;align=left;verticalAlign=top;spacing=5" vertex="1" parent="vt_identity">
+          <mxGeometry width="170" height="150" as="geometry"/>
+        </mxCell>
+
+        <!-- AUTHENTICATION_IDENTITY -->
+        <mxCell id="auth_identity" value="AUTHENTICATION_IDENTITY" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdebd0;strokeColor=#f39c12;fontStyle=bold;fontSize=11" vertex="1" parent="1">
+          <mxGeometry x="550" y="50" width="180" height="180" as="geometry"/>
+        </mxCell>
+        <mxCell id="auth_identity_attrs" value="id (uuid) PK&#xa;vt_identity_id (uuid) FK&#xa;provider (text)&#xa;subject (text)&#xa;email (text) PII&#xa;email_verified (boolean)&#xa;linked_at (timestamptz)&#xa;UNIQUE(provider, subject)" style="text;html=1;fontSize=9;align=left;verticalAlign=top;spacing=3" vertex="1" parent="auth_identity">
+          <mxGeometry width="180" height="180" as="geometry"/>
+        </mxCell>
+
+        <!-- ORGANIZATION -->
+        <mxCell id="organization" value="ORGANIZATION" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5f4e6;strokeColor=#27ae60;fontStyle=bold;fontSize=12" vertex="1" parent="1">
+          <mxGeometry x="50" y="300" width="170" height="160" as="geometry"/>
+        </mxCell>
+        <mxCell id="organization_attrs" value="id (uuid) PK TENANT&#xa;legal_name (text)&#xa;kind (text)&#xa;  'universidad'|'empresa'&#xa;  |'estado'|'operador'&#xa;ecosystem_id (uuid) FK❌&#xa;created_at (timestamptz)" style="text;html=1;fontSize=9;align=left;verticalAlign=top;spacing=3" vertex="1" parent="organization">
+          <mxGeometry width="170" height="160" as="geometry"/>
+        </mxCell>
+
+        <!-- MEMBERSHIP -->
+        <mxCell id="membership" value="MEMBERSHIP" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fadbd8;strokeColor=#e74c3c;fontStyle=bold;fontSize=12" vertex="1" parent="1">
+          <mxGeometry x="300" y="300" width="200" height="200" as="geometry"/>
+        </mxCell>
+        <mxCell id="membership_attrs" value="id (uuid) PK&#xa;vt_identity_id (uuid) FK&#xa;organization_id (uuid) FK&#xa;role (text) NOT NULL&#xa;  'gestor_institucional'&#xa;  |'gestor_regional'&#xa;  |'representante_empresarial'&#xa;status (text) CHECK&#xa;  'active'|'suspended'|'revoked'&#xa;valid_from (timestamptz)&#xa;valid_until (timestamptz)&#xa;UNIQUE(vt_identity_id, org_id, role)" style="text;html=1;fontSize=8;align=left;verticalAlign=top;spacing=2" vertex="1" parent="membership">
+          <mxGeometry width="200" height="200" as="geometry"/>
+        </mxCell>
+
+        <!-- ACTIVE_MEMBERSHIP (Vista) -->
+        <mxCell id="active_membership" value="ACTIVE_MEMBERSHIP (VIEW)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f4ecf7;strokeColor=#9b59b6;fontStyle=italic;fontSize=11;dashed=1" vertex="1" parent="1">
+          <mxGeometry x="300" y="550" width="200" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="active_membership_attrs" value="Membresías vigentes:&#xa;WHERE status='active'&#xa;AND valid_from &lt;= now()&#xa;AND (valid_until IS NULL&#xa;     OR valid_until > now())" style="text;html=1;fontSize=9;align=left;verticalAlign=top;spacing=3" vertex="1" parent="active_membership">
+          <mxGeometry width="200" height="120" as="geometry"/>
+        </mxCell>
+
+        <!-- NEED -->
+        <mxCell id="need" value="NEED" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ebf5fb;strokeColor=#2980b9;fontStyle=bold;fontSize=12" vertex="1" parent="1">
+          <mxGeometry x="600" y="300" width="170" height="180" as="geometry"/>
+        </mxCell>
+        <mxCell id="need_attrs" value="id (uuid) PK&#xa;organization_id (uuid) FK TENANT&#xa;title (text)&#xa;description (text)&#xa;status (text)&#xa;created_by (uuid) FK&#xa;created_at (timestamptz)&#xa;updated_at (timestamptz)&#xa;RLS: org_id = vt_current_org()" style="text;html=1;fontSize=9;align=left;verticalAlign=top;spacing=3" vertex="1" parent="need">
+          <mxGeometry width="170" height="180" as="geometry"/>
+        </mxCell>
+
+        <!-- CHALLENGE -->
+        <mxCell id="challenge" value="CHALLENGE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef9e7;strokeColor=#f1c40f;fontStyle=bold;fontSize=12" vertex="1" parent="1">
+          <mxGeometry x="820" y="300" width="170" height="180" as="geometry"/>
+        </mxCell>
+        <mxCell id="challenge_attrs" value="id (uuid) PK&#xa;need_id (uuid) FK&#xa;organization_id (uuid) FK TENANT&#xa;status (text)&#xa;created_at (timestamptz)&#xa;updated_at (timestamptz)&#xa;RLS: org_id = vt_current_org()&#xa;(P-05: sin bandeja)" style="text;html=1;fontSize=9;align=left;verticalAlign=top;spacing=3" vertex="1" parent="challenge">
+          <mxGeometry width="170" height="180" as="geometry"/>
+        </mxCell>
+
+        <!-- AUDIT_EVENT -->
+        <mxCell id="audit_event" value="AUDIT_EVENT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f4d03f;strokeColor=#d68910;fontStyle=bold;fontSize=11" vertex="1" parent="1">
+          <mxGeometry x="50" y="600" width="170" height="160" as="geometry"/>
+        </mxCell>
+        <mxCell id="audit_event_attrs" value="id (uuid) PK&#xa;organization_id (uuid) FK TENANT&#xa;actor_identity (uuid) FK&#xa;event_type (text)&#xa;  'MembershipCreated'&#xa;  |'MembershipGrantedByInvitation'&#xa;  |'OrganizationDataExported'...&#xa;detail (jsonb)&#xa;occurred_at (timestamptz)&#xa;RLS: org_id = vt_current_org()" style="text;html=1;fontSize=8;align=left;verticalAlign=top;spacing=2" vertex="1" parent="audit_event">
+          <mxGeometry width="170" height="160" as="geometry"/>
+        </mxCell>
+
+        <!-- ROLE_GRANT -->
+        <mxCell id="role_grant" value="ROLE_GRANT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8daef;strokeColor=#8e44ad;fontStyle=bold;fontSize=11" vertex="1" parent="1">
+          <mxGeometry x="300" y="750" width="170" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="role_grant_attrs" value="id (uuid) PK&#xa;vt_identity_id (uuid) FK&#xa;role_name (text)&#xa;  'platform_admin'&#xa;created_at (timestamptz)" style="text;html=1;fontSize=9;align=left;verticalAlign=top;spacing=3" vertex="1" parent="role_grant">
+          <mxGeometry width="170" height="120" as="geometry"/>
+        </mxCell>
+
+        <!-- MEMBERSHIP_PENDIENTE -->
+        <mxCell id="membership_pendiente" value="MEMBERSHIP_PENDIENTE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fadbd8;strokeColor=#c0392b;fontStyle=bold;fontSize=11" vertex="1" parent="1">
+          <mxGeometry x="550" y="600" width="190" height="180" as="geometry"/>
+        </mxCell>
+        <mxCell id="membership_pendiente_attrs" value="id (uuid) PK&#xa;organization_id (uuid) FK&#xa;email (text) NOT NULL&#xa;role (text)&#xa;invitada_por (uuid) FK&#xa;status (text)&#xa;  'pending'|'accepted'|'revoked'&#xa;created_at (timestamptz)&#xa;accepted_at (timestamptz)&#xa;VT-M01-RF-007: JIT provisioning" style="text;html=1;fontSize=8;align=left;verticalAlign=top;spacing=2" vertex="1" parent="membership_pendiente">
+          <mxGeometry width="190" height="180" as="geometry"/>
+        </mxCell>
+
+        <!-- RELACIONES / LÍNEAS -->
+
+        <!-- PERSON -> VT_IDENTITY (1:1) -->
+        <mxCell id="rel_person_identity" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000;strokeWidth=2;endArrow=crow;startArrow=crow" edge="1" parent="1" source="person" target="vt_identity">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="200" y="130" as="sourcePoint"/>
+            <mxPoint x="300" y="130" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_pi" value="1:1 canónica" style="text;html=1;align=center;fontSize=9;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="220" y="105" width="80" height="25" as="geometry"/>
+        </mxCell>
+
+        <!-- VT_IDENTITY -> AUTHENTICATION_IDENTITY (1:N) -->
+        <mxCell id="rel_identity_auth" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000;strokeWidth=2;endArrow=crow;startArrow=circle" edge="1" parent="1" source="vt_identity" target="auth_identity">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="rel_label_ia" value="1:N" style="text;html=1;align=center;fontSize=9;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="470" y="105" width="50" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- VT_IDENTITY -> MEMBERSHIP (1:N) -->
+        <mxCell id="rel_identity_membership" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#e74c3c;strokeWidth=2;endArrow=crow;startArrow=circle" edge="1" parent="1" source="vt_identity" target="membership">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="385" y="200" as="sourcePoint"/>
+            <mxPoint x="385" y="300" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_im" value="1:N (multicontext)" style="text;html=1;align=center;fontSize=8;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="330" y="240" width="110" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- ORGANIZATION -> MEMBERSHIP (1:N) -->
+        <mxCell id="rel_org_membership" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#e74c3c;strokeWidth=2;endArrow=crow;startArrow=circle" edge="1" parent="1" source="organization" target="membership">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="220" y="380" as="sourcePoint"/>
+            <mxPoint x="300" y="380" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_om" value="1:N" style="text;html=1;align=center;fontSize=9;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="240" y="355" width="50" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- MEMBERSHIP -> ACTIVE_MEMBERSHIP (vista) -->
+        <mxCell id="rel_mem_active" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9b59b6;strokeWidth=1.5;dashed=1;endArrow=open" edge="1" parent="1" source="membership" target="active_membership">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="rel_label_ma" value="VIEW" style="text;html=1;align=center;fontSize=8;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="380" y="470" width="40" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- ORGANIZATION -> NEED (1:N) -->
+        <mxCell id="rel_org_need" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2980b9;strokeWidth=2;endArrow=crow;startArrow=circle" edge="1" parent="1" source="organization" target="need">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="220" y="380" as="sourcePoint"/>
+            <mxPoint x="600" y="380" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_on" value="1:N (TENANT)" style="text;html=1;align=center;fontSize=8;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="380" y="355" width="80" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- ORGANIZATION -> CHALLENGE (1:N) -->
+        <mxCell id="rel_org_challenge" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#f1c40f;strokeWidth=2;endArrow=crow;startArrow=circle" edge="1" parent="1" source="organization" target="challenge">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="220" y="390" as="sourcePoint"/>
+            <mxPoint x="820" y="390" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_oc" value="1:N (TENANT)" style="text;html=1;align=center;fontSize=8;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="480" y="365" width="80" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- NEED -> CHALLENGE (1:N) -->
+        <mxCell id="rel_need_challenge" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor:#000;strokeWidth=1.5;endArrow=crow;startArrow=circle" edge="1" parent="1" source="need" target="challenge">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="770" y="390" as="sourcePoint"/>
+            <mxPoint x="820" y="390" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_nc" value="1:N" style="text;html=1;align=center;fontSize=9;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="770" y="365" width="50" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- ORGANIZATION -> AUDIT_EVENT (1:N) -->
+        <mxCell id="rel_org_audit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d68910;strokeWidth=2;endArrow=crow;startArrow=circle" edge="1" parent="1" source="organization" target="audit_event">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="135" y="460" as="sourcePoint"/>
+            <mxPoint x="135" y="600" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_oa" value="1:N (TENANT)" style="text;html=1;align=center;fontSize=8;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="60" y="520" width="80" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- VT_IDENTITY -> ROLE_GRANT (1:N) -->
+        <mxCell id="rel_identity_rolegrant" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#8e44ad;strokeWidth=2;endArrow=crow;startArrow=circle" edge="1" parent="1" source="vt_identity" target="role_grant">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="385" y="200" as="sourcePoint"/>
+            <mxPoint x="385" y="750" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_irg" value="1:N (plataforma)" style="text;html=1;align=center;fontSize=8;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="310" y="450" width="90" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- ORGANIZATION -> MEMBERSHIP_PENDIENTE (1:N) -->
+        <mxCell id="rel_org_mempend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#c0392b;strokeWidth=2;endArrow=crow;startArrow=circle" edge="1" parent="1" source="organization" target="membership_pendiente">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="220" y="460" as="sourcePoint"/>
+            <mxPoint x="550" y="690" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="rel_label_omp" value="1:N (VT-M01-RF-007)" style="text;html=1;align=center;fontSize=8;fontStyle=italic" vertex="1" parent="1">
+          <mxGeometry x="320" y="550" width="120" height="20" as="geometry"/>
+        </mxCell>
+
+        <!-- LEYENDA -->
+        <mxCell id="legend" value="LEYENDA" style="text;html=1;align=left;fontSize=11;fontStyle=bold" vertex="1" parent="1">
+          <mxGeometry x="50" y="950" width="400" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="legend_detail" value="PK = Clave Primaria | FK = Clave Foránea | TENANT = Aislamiento por organización | RLS = Row-Level Security en PostgreSQL&#xa;❌ = Brecha (B-01: ecosystem sin tabla) | VIEW = Vista SQL | VT-M01-RF-007 = Preautorización por email (ONDA 1)" style="text;html=1;align=left;fontSize=8;spacing=3" vertex="1" parent="1">
+          <mxGeometry x="50" y="980" width="700" height="80" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
