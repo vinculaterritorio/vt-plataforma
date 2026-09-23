@@ -426,3 +426,13 @@ L-116: SEGURIDAD CRÍTICA — Clave Gemini comprometida, revocada y rotada (2026
   
   Post-incident: Generar NUEVA clave y actualizar .env SOLO EN LOCAL.
 
+
+L-117: GEMINI_API_KEY nueva configurada y verificada (2026-09-23 final)
+  Status: ✅ SET en .env (línea 170)
+  Valor: Rotado y actualizado (clave anterior revocada L-116)
+  Verificación: grep y node.js bootstrap leerun correctamente
+  Seguridad: No expuesta en transcript, guardada SOLO en .env local
+  
+  Próximo: Sincronizar en Railway dashboard y verificar con pnpm test
+  Incident resolved: #95 completado
+
