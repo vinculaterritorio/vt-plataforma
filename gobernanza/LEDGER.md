@@ -338,3 +338,12 @@ L-111: Documentación L4 publicada — README.md + docs/README.md (2026-09-23)
   - Commit ef38507: docs/README.md agrega L4 como entrada prioritaria en índice
   - GitHub Projects sincronizado: issues #212, #213, ciclos L4 visibles
   - Status: Sistema L4 documentado, integrado a main, productivo
+
+L-112: L4 #126 en progreso — 2 componentes completados (2026-09-23 sesión #126)
+  - Commit 3c38c59: ContextChip (MVP, org+rol+territorio, DoD 7/7)
+  - Commit 83d7cab: PageHeader (breadcrumbs, título h1, visibility badge)
+  - Estado: 2/5 completados (ContextChip ✅, PageHeader ✅)
+  - Faltantes: AiPanel (grande), AppShell (gran refactor), NavItem (ButtonLink bloqueador)
+  - Tests: 16/16 PASS (ContextChip 8, PageHeader 8)
+  - Tokens: ~14.9M disponibles; loop puede continuar o pausar para BlockLink/AiPanel en sesión siguiente
+  - GitHub: issue #126 OPEN, progreso visible en commits
