@@ -1,0 +1,257 @@
+/* Button — Tanda 1, cerrado contra Tanda 0.
+   Solo --vt-sem-*, --vt-space-*, --vt-radius-*, --vt-font-*,
+   --vt-motion-*, --vt-ease-*, --vt-density-*, --vt-border-*, --vt-ring-*. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 40 · dirección SaaS cálida: el aire entre icono y rótulo sube de 4px a 8px.
+     Con 4px el icono se leía como parte de la palabra. */
+  gap: var(--vt-space-sm);
+  box-sizing: border-box;
+  min-height: var(--vt-density-control);
+  padding-block: 0;
+  /*
+   * La dirección 40 escribe `--vt-space-lg` (16px fijo) aquí. Se conserva
+   * `--vt-density-cell-x` a propósito: 14px en comfortable y 10px en compact.
+   * Es la MISMA medida en comfortable —el ojo no distingue 14 de 16 en un
+   * control de 40px de alto— y es la única que sigue existiendo en densidad
+   * compacta. Con `--vt-space-lg` el botón compacto encoge de alto y no de
+   * ancho, que es justo lo que la densidad debía resolver.
+   */
+  padding-inline: var(--vt-density-cell-x);
+  font-family: var(--vt-font-ui);
+  font-weight: 600;
+  /* El rótulo pesa un punto menos que el texto corrido, no dos. El TBD que
+     estuvo aquí desde el primer commit —«¿token --vt-type-label?»— ya tiene
+     respuesta: la escala vive en tokens.css desde el 14-09-2026. */
+  font-size: var(--vt-type-ui);
+  cursor: pointer;
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  transition:
+    background-color var(--vt-motion-fast) var(--vt-ease-standard),
+    color var(--vt-motion-fast) var(--vt-ease-standard),
+    border-color var(--vt-motion-fast) var(--vt-ease-standard);
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  position: relative;
+}
+
+.button.size-compact {
+  font-size: var(--vt-type-caption);
+}
+
+/*
+ * `lg` — 48px. Lo pide la dirección 40 para los CTA de portada y para móvil.
+ *
+ * No es «el mismo botón más grande»: es el único que cumple el objetivo táctil
+ * de 44px de WCAG 2.2 sin depender de la densidad. `comfortable` mide
+ * `--vt-density-control` (40px), que basta con ratón y se queda corto con el
+ * pulgar; por eso CLAUDE.md exige ≥44px bajo 768px. Con `lg` esa exigencia deja
+ * de resolverse a mano en cada pantalla.
+ *
+ * El alto va en `min-height` y no en `height` para que un rótulo que se parta en
+ * dos líneas crezca en vez de desbordar. El tamaño de letra sube un paso de la
+ * escala —de `ui` a `body`— porque un control de 48px con letra de 13,5 se ve
+ * hueco: el aire tiene que crecer con el texto, no en vez de él.
+ */
+.button.size-lg {
+  min-height: 48px;
+  padding-inline: var(--vt-space-xl);
+  font-size: var(--vt-type-body);
+}
+
+.button:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/* overflow:hidden: el consumidor añade .vt-focus-inset (tokens.css). No redefinir. */
+
+/* ── primario ── */
+
+.variant-primary {
+  background: var(--vt-sem-int-rest);
+  color: var(--vt-sem-int-on-fill);
+  border-color: var(--vt-sem-int-rest);
+}
+
+.variant-primary:hover:not(:disabled) {
+  background: var(--vt-sem-int-hover);
+  border-color: var(--vt-sem-int-hover);
+}
+
+.variant-primary:active:not(:disabled) {
+  background: var(--vt-sem-int-active);
+  border-color: var(--vt-sem-int-active);
+}
+
+.variant-primary:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  border-color: var(--vt-sem-int-disabled-border);
+  cursor: not-allowed;
+}
+
+/* ── secundario ── */
+
+.variant-secondary {
+  background: var(--vt-sem-int-subtle-rest);
+  color: var(--vt-sem-text-primary);
+  border-color: var(--vt-sem-border-control);
+}
+
+.variant-secondary:hover:not(:disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.variant-secondary:active:not(:disabled) {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+.variant-secondary:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  border-color: var(--vt-sem-int-disabled-border);
+  cursor: not-allowed;
+}
+
+/* ── terciario ── */
+
+/*
+ * El borde va TRANSPARENTE, no `none`. Parece lo mismo y no lo es.
+ *
+ * Con `border-style:none` el terciario pierde 1px por lado: puesto al lado de
+ * un secundario en la misma fila —«Descartar» junto a «Continuar borrador», que
+ * es exactamente lo que hace la dirección 40— mide 2px menos de ancho y su
+ * rótulo queda 1px desplazado respecto del vecino. Con el borde transparente la
+ * caja es idéntica y sólo cambia lo que se ve.
+ *
+ * Y en modo de contraste forzado del sistema, un borde que no existe no se
+ * puede recolorear: el terciario se quedaba sin contorno mientras las otras tres
+ * variantes lo recibían.
+ */
+.variant-tertiary {
+  background: none;
+  color: var(--vt-sem-text-link);
+  border-color: transparent;
+}
+
+.variant-tertiary:hover:not(:disabled) {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.variant-tertiary:active:not(:disabled) {
+  background: var(--vt-sem-int-subtle-active);
+  color: var(--vt-sem-int-active);
+}
+
+.variant-tertiary:disabled {
+  background: none;
+  color: var(--vt-sem-int-disabled-text);
+  /* Sigue transparente. Este `border-color` decía `--vt-sem-int-disabled-border`
+     y era inerte mientras el borde era `none`; al volverlo transparente arriba,
+     habría aparecido un contorno gris que el terciario no tiene en ningún
+     estado, ni en la dirección 40 ni antes. */
+  border-color: transparent;
+  cursor: not-allowed;
+}
+
+/* ── peligro ──
+   Familia de feedback, no relleno solido. El par texto-sobre-superficie de
+   peligro ya lo vigila `scripts/check-contrast.mjs` en los dos temas; el par
+   sobre `--vt-sem-fb-danger-solid` no lo mide nadie, y en oscuro ese token es
+   un rojo CLARO. El porque completo esta en `button.tsx`. */
+
+.variant-danger {
+  background: var(--vt-sem-fb-danger-surface);
+  color: var(--vt-sem-fb-danger-text);
+  border-color: var(--vt-sem-fb-danger-border);
+}
+
+.variant-danger:hover:not(:disabled) {
+  /* El borde se hace solido: el estado no viaja solo en el relleno. */
+  border-color: var(--vt-sem-fb-danger-solid);
+}
+
+.variant-danger:active:not(:disabled) {
+  border-color: var(--vt-sem-fb-danger-solid);
+  background: var(--vt-sem-fb-danger-surface);
+  color: var(--vt-sem-fb-danger-solid);
+}
+
+.variant-danger:disabled {
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
+  border-color: var(--vt-sem-int-disabled-border);
+  cursor: not-allowed;
+}
+
+/* ── iconos ──
+   Heredan `currentColor`, asi que cada variante y cada estado los repinta sin
+   una sola regla mas. 16px contra un rotulo de 13px: acompanan, no compiten. */
+
+.icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.size-compact .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Solo icono: cuadrado y sin el relleno lateral que existe para un rotulo que
+   aqui no hay. El alto lo sigue poniendo la densidad, asi que el objetivo
+   tactil no encoge por debajo de lo que manda el token. */
+
+.button.solo-icono {
+  padding-inline: 0;
+  min-width: var(--vt-density-control);
+  aspect-ratio: 1;
+}
+
+/* ── loading: glifo CSS + texto (el color no va solo). TBD: ¿spinner >250ms? ── */
+
+.spinner {
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--vt-space-md);
+  height: var(--vt-space-md);
+  border: var(--vt-border-thick) solid currentColor;
+  border-inline-end-width: 0;
+  border-radius: var(--vt-radius-pill);
+  animation: spin var(--vt-motion-slow) linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.label {
+  display: inline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+
+  .spinner {
+    animation: none;
+  }
+}
