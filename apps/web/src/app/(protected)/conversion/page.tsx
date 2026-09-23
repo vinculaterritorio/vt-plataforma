@@ -8,12 +8,36 @@ export default function ConversionPage() {
   const [needId, setNeedId] = React.useState("");
   const [title, setTitle] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState("");
 
   const handleConvert = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    // TODO: POST /api/v1/challenges with needId, title
-    setLoading(false);
+    setError("");
+
+    try {
+      const response = await fetch("/api/v1/challenges", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          needId,
+          title,
+          status: "draft",
+        }),
+        credentials: "include",
+      });
+
+      if (response.ok) {
+        const { id } = await response.json();
+        window.location.href = `/challenges/${id}`;
+      } else {
+        setError("Error al crear desafío");
+      }
+    } catch (err) {
+      setError("Error de conexión");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -33,6 +57,7 @@ export default function ConversionPage() {
           onChange={(e) => setTitle(e.target.value)}
           required
         />
+        {error && <p className={styles.error}>{error}</p>}
         <Button type="submit" loading={loading} size="lg">
           Crear desafío
         </Button>
