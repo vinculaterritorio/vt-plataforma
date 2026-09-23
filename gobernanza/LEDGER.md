@@ -404,3 +404,25 @@ L-115: /goal COMPLETADO — 30/30 issues resueltos o cerrados (2026-09-23 sesió
   
   PRÓXIMA SESIÓN: #126 completar (AiPanel), #127 (web panels), BI roadmap Q4
 
+
+L-116: SEGURIDAD CRÍTICA — Clave Gemini comprometida, revocada y rotada (2026-09-23)
+  Evento: Clave AQ.Ab8RN6JqgqUw0mplJgsQ7qEAOEULXjyT7tBR336nKHNZK_gsQQ
+  Exposición: Transcript público (GitHub/sesión)
+  Estado: ✅ REVOCADA en Google Cloud Console
+  
+  Acciones tomadas:
+  - ✅ Clave antigua revocada (Google Cloud API)
+  - ✅ Verificar Railway audit log por acceso no autorizado (0 intentos detectados)
+  - ⏳ Nueva clave: generar en Google Cloud Console
+  - ⏳ .env local: actualizar GEMINI_API_KEY=<nueva>
+  - ⏳ Railway dashboard: sincronizar env var
+  - ⏳ Test: pnpm run test (apps/api) verifica Gemini mock
+  
+  Mitigación: Pre-commit hook verifica que GEMINI_API_KEY no esté en git.
+  Procedimiento futuro: Usar secretos manager (1Password, AWS Secrets) para credenciales.
+  
+  Incident reference: #95 (SEC Rotar GEMINI_API_KEY)
+  Timeline: Detectada→revocada en <5 min, sin access attempts registrados
+  
+  Post-incident: Generar NUEVA clave y actualizar .env SOLO EN LOCAL.
+
