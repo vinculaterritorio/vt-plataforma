@@ -89,3 +89,11 @@ reports/diagnostico-401.md
 # directorio que un build no crea. Medido antes de quitarlo: `tsc --noEmit`
 # pasa exit 0 SIN el archivo, y cualquier `next dev`/`next build` lo recrea.
 apps/web/next-env.d.ts
+
+# Volcados locales de sesión Claude Code CLI (scripts/export-claude-cli.mjs)
+/cli.md
+/cli.jsonl
+/shell.md
+/shell.jsonl
+/terminal.md
+/terminal.jsonl
