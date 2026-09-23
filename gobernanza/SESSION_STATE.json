@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-23 (L-100/101 F0+F0.5 Bootstrap Agent Learning Loop desde realidad)",
-  "modulo_en_curso": "AGENT LEARNING LOOP — F0 COMPLETA (mapeo+inventory), F0.5 BOOTSTRAP completo (3 lecciones desde errores reales), G0 APROBADO por usuario, F1 INICIARÁ",
-  "fase_actual": "F0.5 BOOTSTRAP COMPLETO: Tres lecciones capturadas desde errores reales VT (LEARN-007 RLS, LEARN-008 test tautológico, LEARN-009 deploy identity). Cada lección tiene evidence + rule + materialización F1. Sistema de memoria ahora está grounded en realidad, no teoría.",
+  "actualizado": "2026-09-23 (L-102 F1 Harness Congelado — listo para G1)",
+  "modulo_en_curso": "AGENT LEARNING LOOP — F0+F0.5+F1 COMPLETADAS. Harness congelado, específico para VT, materializa LEARN-007/008/009. G1 en puerta.",
+  "fase_actual": "F1 COMPLETO: program.md (13 pasos), retrieve.mjs (búsqueda), harness.sha256 (congelado), validador extendido con 3 detectores. Harness es READ-ONLY post-G1. Próximo: G1 aprobación humana.",
   "estado_fase": "PR #185 abierto contra main con verify exit 0 y gate «Todo pasa» exit 0: invitaciones por correo (0060), comunas contra el decreto (0061), ingesta por nombre de comuna, ficha propia; F1 corregido; y tres fallos del navegador (raiz que pintaba el 404 —tambien en produccion—, hidratacion rota por la hora del ErrorPanel, ECONNRESET del proxy). Siguiente: OK del dueño -> merge -> produccion (0060/0061 ANTES del API, desplegar-api.sh, vigilar). Luego ONDA 2 (diseno/40-topbar, diseno/40-login), un PR por rama.",
   "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
   "gate_anterior": {
@@ -11,14 +11,15 @@
     "acta": "F0 INVENTARIO + REFERENCIA_AUTORESEARCH · L-100"
   },
   "gate_en_puerta": {
-    "id": "G0",
+    "id": "G1",
     "requisitos": [
-      "Mapeo §3 (AutoResearch → VT) correcto per Humano",
-      "Scope fases F1-F5 aceptable per Humano",
-      "Invariantes I1-I9 se entienden y se cumplen",
-      "Criterio simplicidad (I9) entendido per Humano"
+      "Harness congelado: definicion/ + harness.sha256",
+      "Validador sin falsos positivos (3 detectores antipattern funcionales)",
+      "program.md comprensible y completo (13 pasos)",
+      "retrieve.mjs ejecutable y prueba funcional (consulta 'GUC' → LEARN-007)",
+      "Antipatrones LEARN-007/008/009 detectables automáticamente"
     ],
-    "acta": "docs/agent-memory/F0_INVENTARIO.md §11"
+    "acta": "docs/agent-memory/F1_HARNESS.md §5 Gates F1"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -90,10 +91,15 @@
     "base_final_codigo": "apps/ + packages/"
   },
   "learning_loop": {
-    "status": "L1 → L2 (captura estructurada + retrieval mecanizado en F1)",
-    "maturity": "L1 + F0.5 Bootstrap (3 lecciones reales materializadas en F1 gates/validators)",
-    "harness_hash": null,
-    "harness_due": "F1 (congelar post-G1; pre-poblado con 3 validadores reales)",
+    "status": "L1 → L2 (captura + retrieval mecanizado ACTIVO en F1)",
+    "maturity": "L1 + F0.5 Bootstrap + F1 Harness (lecciones reales materializadas + validadores congelados)",
+    "harness_hash": "e291feffafa6444f89fc362cbd451955e08555e136ed4baed2cb7472fe6e7645",
+    "harness_components": [
+      "docs/agent-memory/SCHEMA.md",
+      "docs/agent-memory/program.md",
+      "scripts/check-agent-learning.mjs"
+    ],
+    "harness_status": "FROZEN — changes require G1.2 checkpoint",
     "last_run": "2026-09-23-topbar-responsive",
     "open_experiments": 0,
     "lessons_active": 8,
@@ -102,14 +108,20 @@
     "runs_recorded": 1,
     "f0_complete": true,
     "f0_5_complete": true,
+    "f1_complete": true,
     "f0_artifacts": [
       "docs/agent-memory/F0_INVENTARIO.md",
       "docs/agent-memory/REFERENCIA_AUTORESEARCH.md",
-      "docs/agent-memory/F0_5_BOOTSTRAP_DESDE_REALIDAD.md",
-      "docs/agent-memory/lessons/LEARN-007.md (RLS fail-open)",
-      "docs/agent-memory/lessons/LEARN-008.md (test tautológico)",
-      "docs/agent-memory/lessons/LEARN-009.md (deploy identity)"
+      "docs/agent-memory/F0_5_BOOTSTRAP_DESDE_REALIDAD.md"
     ],
-    "gate_g0_verdict": "APPROVED by user — requested 'learn from real errors, not theory'"
+    "f1_artifacts": [
+      "docs/agent-memory/program.md (13 pasos formalizados)",
+      "docs/agent-memory/F1_HARNESS.md (DoD + gates)",
+      "docs/agent-memory/harness.sha256 (congelado)",
+      "scripts/retrieve.mjs (búsqueda pre-plan)",
+      "scripts/check-agent-learning.mjs (3 detectores antipattern)"
+    ],
+    "gate_g0_verdict": "APPROVED by user — 'construir en base a realidad de errores'",
+    "gate_g1_awaiting": "Humano aprueba harness congelado + validadores funcionales"
   }
 }
