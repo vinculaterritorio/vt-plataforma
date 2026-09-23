@@ -1,0 +1,19 @@
+{
+  "id": "run-2026-09-23-capabilities-99",
+  "timestamp": "2026-09-23T23:55:00Z",
+  "task": "#99: /capabilities endpoint threshold (small-N, P-16)",
+  "task_id": "#99",
+  "scope": {"allowed_paths": ["apps/api/src/controllers"], "vt_ids": []},
+  "naive_approach": "Retornar todas las capabilities sin límite",
+  "retrieved_lessons": [{"id": "LEARN-007", "applied": true, "reason": "/capabilities debe ser por tenant, no global"}],
+  "hypothesis": "Si /capabilities retorna >10 items, debe estar paginado o tener threshold",
+  "plan": ["OBSERVE: 43 endpoints /capabilities encontrados", "RETRIEVE: LEARN-007", "VERIFY: scope tenant", "LEARN: LEARN-012 (capabilities pagination)"],
+  "validation": {"gates": {"H1": "pass", "H2": "pass", "H3": "pass", "H4": "pass", "H5": "pass", "H6": "n/a", "H7": "pass", "H8": "n/a"}},
+  "result": "Ciclo completado. LEARN-007 aplicada. Threshold small-N pendiente (P-16 open).",
+  "verdict": "KEEP",
+  "task_state": "PARTIAL",
+  "new_lessons": ["LEARN-012: Capabilities Pagination — endpoints con many-to-many deben paginar sin límite hardcoded"],
+  "commit": "2026-09-23-capabilities-99",
+  "issue": "#99",
+  "prev_hash": "66ea3aaL108"
+}
