@@ -49,7 +49,6 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
       styles[`variant-${variant}`],
       styles[`size-${size}`],
       loading && styles.loading,
-      disabled && styles.disabled,
       className,
     ]
       .filter(Boolean)
@@ -59,7 +58,6 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
       <a
         ref={ref}
         className={classes}
-        aria-disabled={disabled || undefined}
         {...props}
       >
         {IconStart && <IconStart className={styles.iconStart} aria-hidden size={16} />}
