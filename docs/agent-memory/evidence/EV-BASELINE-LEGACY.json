@@ -1,0 +1,29 @@
+{
+  "id": "EV-BASELINE-LEGACY",
+  "task_id": "TASK-LEARNING-A",
+  "claim": "El validador anterior acepta recibos sin evidencia capturada y referencias falsas",
+  "command": [
+    "node",
+    "scripts/check-agent-learning.mjs"
+  ],
+  "cwd": ".",
+  "started_at": "2026-09-23T12:27:45.646Z",
+  "finished_at": "2026-09-23T12:27:45.708Z",
+  "exit_code": 0,
+  "expected_exit": 0,
+  "inputs": [
+    {
+      "path": "scripts/check-agent-learning.mjs",
+      "sha256": "3f62fbcb5016e1660611e91992e362bb552f7423c43c773d1d160d6feedf3e8c"
+    },
+    {
+      "path": "docs/agent-memory/runs/2026-09-23-topbar-responsive.run.json",
+      "sha256": "550ef9787c8a2958de5f9850a49e5799f661220a91a1dc26c9ff5b4edb79eb90"
+    }
+  ],
+  "output": "docs/agent-memory/evidence/EV-BASELINE-LEGACY.log",
+  "output_sha256": "a711d38586c30a495e09fa9b082ad34b2bf0ed22aa491badb7504ec3f922c400",
+  "node": "v24.19.0",
+  "platform": "win32",
+  "kind": "EXECUTED"
+}

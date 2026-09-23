@@ -21,6 +21,10 @@ Descubre lecciones rápidamente sin leer toda la base.
 ### Deployment (`scripts/desplegar-api.sh`, Railway)
 - **LEARN-004:** "En Producción" exige identidad verificada (SHA commit == main HEAD)
 
+### Admin/Organizations (`apps/api/src/controllers/admin-memberships.controller.ts`)
+- **LEARN-003:** Contexto (organizationId) ≠ Autoridad (puesto); validar ambos ejes
+- **LEARN-006:** Orden explícita del dueño ≠ re-pedir confirmación
+
 ---
 
 ## Por Síntoma
@@ -41,15 +45,19 @@ Descubre lecciones rápidamente sin leer toda la base.
 - **LEARN-001 + LEARN-002:** Follow both rules for new components
 - **Checklist:** Read Shell first, use 768px, use grid-column, test at 390/768/1280
 
+### "User with membership in org A creates org B (unauthorized)"
+- **LEARN-003:** Validate BOTH membership (context) AND role (authority)
+- **Diagnosis:** Check Guard requirements + @RequirePolicy + handler ctx.role validation
+- **Solution:** Three gates: Has membership? Has policy? Has sufficient role?
+
 ---
 
 ## Por Issue
 
-### #199 (TopBar responsive alignment)
-- **LEARN-001:** Applied (aligned TopBar to 768px breakpoint)
-- **LEARN-002:** Applied (TopBar uses grid-column, no width duplication)
-- **LEARN-006:** Applied (no re-ask after order)
-- **Validation:** 7 tests pass, 39/39 contrast AA
+### #199 (S-010 Escalas: /admin/organizations access control)
+- **LEARN-003:** Applied (POST /admin/organizations validates ctx.role === "platform_admin")
+- **LEARN-006:** Applied (implemented without re-asking)
+- **Validation:** Type-checked, lint-passed, test written (organizations-admin.test.ts)
 
 ### #168 (Test idempotence)
 - Related to responsive behavior but not primary focus
@@ -104,7 +112,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Status | Count | Lessons |
 |--------|-------|---------|
-| ACTIVE | 4 | LEARN-001, LEARN-002, LEARN-004, LEARN-006 |
+| ACTIVE | 5 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006 |
 | SUPERSEDED | 0 | — |
 | INVALIDATED | 0 | — |
 

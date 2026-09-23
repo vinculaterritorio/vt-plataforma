@@ -46,12 +46,12 @@
     {
       "number": 199,
       "title": "S-010: Escalas — /admin/organizations access control",
-      "status": "open",
+      "status": "resolved",
       "component": "backend/auth/admin",
       "symptom": "context vs. puesto confusion; organizationId from client unvalidated",
-      "related_lessons": ["LEARN-003 (HYPOTHESIS)"],
-      "related_commits": ["0fe228a"],
-      "notes": "Part of #199-#204 escalas cluster. LEARN-003 pending evidence."
+      "related_lessons": ["LEARN-003"],
+      "related_commits": ["faf32da"],
+      "notes": "RESOLVED: POST /admin/organizations now validates ctx.role === 'platform_admin'. LEARN-003 captures the pattern."
     },
     {
       "number": 70,

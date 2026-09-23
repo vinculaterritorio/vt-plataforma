@@ -253,6 +253,12 @@
  * no pierde nada.
  */
 @media (max-width: 1023px) {
+  /* Keep the organization and exit action inside the bar at the 768px rail.
+     The role remains in the context button's accessible name. */
+  .role {
+    display: none;
+  }
+
   .topBar {
     padding: 0 var(--vt-space-md);
     gap: var(--vt-space-sm);

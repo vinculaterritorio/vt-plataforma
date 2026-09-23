@@ -133,7 +133,7 @@ export function TopBar({ onContextClick }: TopBarProps) {
       <div className={styles.spacer} />
       <span className={styles.persona}>
         <CircleUser className={styles.personaIcon} aria-hidden="true" focusable="false" />
-        {session.displayName}
+        <span className={styles.personaNombre}>{session.displayName}</span>
       </span>
       {/*
         * El Button de `@vt/ui`, no un boton a mano.
