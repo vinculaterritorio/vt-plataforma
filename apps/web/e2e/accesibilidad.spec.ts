@@ -254,6 +254,33 @@ test.describe("accesibilidad · lo que axe no puede ver solo", () => {
       `el elemento enfocado (${visible!.etiqueta}) no se distingue: sin contorno ni sombra`,
     ).toBe(true);
   });
+
+  test("el filtro por estado se usa con teclado y dice cuál manda (SegmentedFilter, #126)", async ({ page, context }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/needs", { waitUntil: "networkidle" });
+    const grupo = page.getByRole("group", { name: "Filtrar por estado" });
+    await expect(grupo).toBeVisible({ timeout: 15_000 });
+    await expect(grupo.getByRole("button", { name: "Todas" })).toHaveAttribute("aria-pressed", "true");
+
+    const estructurada = grupo.getByRole("button", { name: "Estructurada" });
+    await grupo.getByRole("button", { name: "Todas" }).focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(estructurada).toBeFocused();
+
+    // Sin pulsar, la única sombra posible es el anillo de foco: dentro de una caja
+    // con overflow: hidden, un outline se recortaría (vt-focus-inset).
+    const anillo = await estructurada.evaluate((b) => ({
+      visible: b.matches(":focus-visible"),
+      sombra: getComputedStyle(b).boxShadow,
+    }));
+    expect(anillo.visible, "Tab no dejó el segmento en :focus-visible").toBe(true);
+    expect(anillo.sombra, "el segmento enfocado no muestra anillo").not.toBe("none");
+
+    await page.keyboard.press("Space");
+    await expect(estructurada).toHaveAttribute("aria-pressed", "true");
+    await expect(grupo.locator('[aria-pressed="true"]')).toHaveCount(1);
+  });
 });
 
 /**
