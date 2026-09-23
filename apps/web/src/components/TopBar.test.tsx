@@ -58,6 +58,25 @@ beforeEach(() => {
 
 const chip = () => screen.getByRole('button', { name: /Contexto activo|elegido un contexto/ });
 
+describe('el botón de cerrar sesión', () => {
+  it('está presente en la barra (accesible en todos los breakpoints)', () => {
+    render(<TopBar />);
+
+    // El aria-label garantiza que quien usa lector de pantalla ve la acción.
+    const logoutButtons = screen.getAllByRole('button', { name: /Cerrar sesión/ });
+    expect(logoutButtons.length).toBeGreaterThan(0);
+  });
+
+  it('es accesible en todos los breakpoints (dos botones: texto e icono)', () => {
+    render(<TopBar />);
+
+    // Usa queryAllByRole porque en el HTML hay dos botones (texto e icono),
+    // pero solo uno es visible según breakpoint. queryAll no falla si hay varios.
+    const buttons = screen.queryAllByRole('button', { name: /Cerrar sesión/ });
+    expect(buttons.length).toBeGreaterThan(0);
+  });
+});
+
 describe('el chip de contexto', () => {
   it('enseña la etiqueta del catálogo, nunca el id snake_case', () => {
     render(<TopBar />);

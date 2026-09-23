@@ -246,10 +246,11 @@
   }
 }
 
-/*
- * El rotulo de «Cerrar sesion» tambien cede: queda el icono. El nombre
- * accesible lo conserva el propio boton, asi que quien usa lector de pantalla
- * no pierde nada; quien mira ve un icono reconocible en el sitio de siempre.
+/**
+ * El rótulo de «Cerrar sesión» cede en ancho corto: a ≥768 se ve el botón
+ * con texto; a <768 se ve solo el icono. El nombre accesible lo conserva
+ * en ambos casos (Button, aria-label), así que quien usa lector de pantalla
+ * no pierde nada.
  */
 @media (max-width: 1023px) {
   .topBar {
@@ -258,25 +259,55 @@
   }
 }
 
-/* ── 390: la barra que dibuja el mockup ──────────────────────────────────
- *
- * En el marco de 390 del 40 la barra lleva DOS cosas: la marca y el chip de
- * contexto. Ni buscador ni salida. No es una simplificacion mia: un campo de
- * 300px no cabe en 390 junto a la marca y el contexto, y forzarlo es lo que
- * hacia que catorce elementos se salieran de la caja de 56px —medido—.
- *
- * Lo que se pierde y donde esta: la BUSQUEDA no tiene sitio en el telefono, y
- * queda anotada como desvio en `41-desvios.md`. La SALIDA no se pierde: el
- * avatar sigue llevando a `/cuenta`, que la tiene.
+/**
+ * CU4-2: Bajo 768px, el botón icon-only reemplaza al de texto.
+ * Ambos tienen el mismo onClick (cerrar sesión) y la misma funcionalidad
+ * de loading. El aria-label del icon-only transmite la acción a quien
+ * usa lector de pantalla.
  */
+.salirCajaIcono {
+  display: none;
+}
+
 @media (max-width: 767px) {
-  .buscadorCaja,
   .salirCaja {
     display: none;
   }
 
+  .salirCajaIcono {
+    display: inline-flex;
+  }
+}
+
+/**
+ * Icono del botón icon-only: tamaño consistente con los demás.
+ */
+.logoutIcon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+  color: currentColor;
+}
+
+/* ── 390: la barra que dibuja el mockup ──────────────────────────────────
+ *
+ * En el marco de 390 del 40 la barra lleva: marca, chip de contexto, avatar
+ * (cuenta) y botón icon-only de cerrar sesión. El buscador no cabe: un campo
+ * de 300px no entraría con la marca y el contexto juntos (forzarlo hacía que
+ * catorce elementos se salieran de la caja de 56px — medido).
+ *
+ * Lo que se pierde: la BÚSQUEDA no tiene sitio en el teléfono, anotada como
+ * desvío en `41-desvios.md`. Lo que se conserva: SALIDA. El botón cambia a
+ * icon-only (LogOut de Lucide, 18px, aria-label «Cerrar sesión»), manteniendo
+ * la funcionalidad completa y el nombre accesible para lectores de pantalla.
+ */
+@media (max-width: 767px) {
+  .buscadorCaja {
+    display: none;
+  }
+
   /* El rol cede: en el chip de 390 el mockup deja solo el nombre corto. El
-     `aria-label` del boton sigue diciendolo entero. */
+     `aria-label` del botón sigue diciéndolo entero. */
   .role,
   .helper {
     display: none;

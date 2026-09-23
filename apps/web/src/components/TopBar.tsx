@@ -157,6 +157,17 @@ export function TopBar({ onContextClick }: TopBarProps) {
           {saliendo ? 'Cerrando…' : 'Cerrar sesión'}
         </Button>
       </span>
+      <span className={styles.salirCajaIcono}>
+        <Button
+          variant="secondary"
+          onClick={cerrarSesion}
+          loading={saliendo}
+          aria-label={saliendo ? 'Cerrando sesión…' : 'Cerrar sesión'}
+          size="compact"
+        >
+          <LogOut className={styles.logoutIcon} aria-hidden="true" focusable="false" />
+        </Button>
+      </span>
     </header>
   );
 }
