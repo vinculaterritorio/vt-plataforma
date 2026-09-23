@@ -282,9 +282,12 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     // pobladas sólo se ven con el asiento de plataforma reclamado, y el barrido
     // corre como Carla, que recibe 403. Hasta el 06-09-2026 eran las dos únicas
     // pantallas del producto que nadie había medido con contenido dentro.
-    for (const ruta of ["/admin", "/admin/users"]) {
+    // El alta de organizaciones salió de /admin a /admin/organizations en 0fe228a (S-010).
+    for (const ruta of ["/admin", "/admin/organizations", "/admin/users"]) {
       await page.goto(ruta, { waitUntil: "networkidle" });
       if (ruta === "/admin") {
+        await expect(page.getByRole("link", { name: "Ir al mantenedor de organizaciones" })).toBeVisible();
+      } else if (ruta === "/admin/organizations") {
         await expect(page.getByRole("button", { name: "Dar de alta organización" })).toBeVisible();
       } else {
         await expect(page.getByRole("table")).toBeVisible();
@@ -439,11 +442,11 @@ test.describe("Módulo A · alta de organización", () => {
     context,
   }) => {
     await entrarComo(context, "carla");
-    await page.goto("/admin", { waitUntil: "networkidle" });
+    await page.goto("/admin/organizations", { waitUntil: "networkidle" });
 
     const nombre = `VTQA-ADM Cooperativa ${Date.now().toString(36)}`;
     await page.getByLabel("Nombre legal").fill(nombre);
-    await page.getByLabel("Tipo").selectOption("operador");
+    await page.getByLabel("Tipo", { exact: true }).selectOption("operador");
     await page.getByRole("button", { name: "Dar de alta organización" }).click();
 
     await expect(avisoDeExito(page)).toContainText("quedó dada de alta");
@@ -489,11 +492,11 @@ test.describe("Módulo A · alta de organización", () => {
      * llega a él, y eso sólo se ve abriéndolo.
      */
     await entrarComo(context, "carla");
-    await page.goto("/admin", { waitUntil: "networkidle" });
+    await page.goto("/admin/organizations", { waitUntil: "networkidle" });
 
     const nombre = `VTQA-ADM Ubicada ${Date.now().toString(36)}`;
     await page.getByLabel("Nombre legal").fill(nombre);
-    await page.getByLabel("Tipo").selectOption("universidad");
+    await page.getByLabel("Tipo", { exact: true }).selectOption("universidad");
 
     // El catálogo se pide al cargar; sin él el campo no se pinta y la pantalla lo
     // dice. Que esté aquí es parte de lo que se mide.
@@ -546,7 +549,7 @@ test.describe("Módulo A · alta de organización", () => {
      * el camino de una persona: elegir archivo, leer el informe, decidir.
      */
     await entrarComo(context, "carla");
-    await page.goto("/admin", { waitUntil: "networkidle" });
+    await page.goto("/admin/organizations", { waitUntil: "networkidle" });
 
     const marca = `VTQA-IMP ${Date.now().toString(36)}`;
     await page.setInputFiles("input[type=file]", {
@@ -579,7 +582,7 @@ test.describe("Módulo A · alta de organización", () => {
     context,
   }) => {
     await entrarComo(context, "carla");
-    await page.goto("/admin", { waitUntil: "networkidle" });
+    await page.goto("/admin/organizations", { waitUntil: "networkidle" });
 
     const marca = `VTQA-IMP ${Date.now().toString(36)}`;
     await page.setInputFiles("input[type=file]", {
@@ -626,7 +629,7 @@ test.describe("Módulo A · alta de organización", () => {
     // cubren el mínimo: un solo carácter pasa la pantalla y tiene que morir en
     // el servidor, que es donde el control cuenta.
     await entrarComo(context, "carla");
-    await page.goto("/admin", { waitUntil: "networkidle" });
+    await page.goto("/admin/organizations", { waitUntil: "networkidle" });
 
     const antes = valor("select count(*)::text from organization");
     await page.getByLabel("Nombre legal").fill("X");
@@ -651,50 +654,25 @@ test.describe("Módulo A · el modo soporte está cerrado a propósito", () => {
            from vt_session where sid_hash = ${lit(hash)}`,
       );
 
-    await page.goto("/admin", { waitUntil: "networkidle" });
+    // Desde 0fe228a (S-010) el mantenedor ya no ofrece «Actuar aquí»; el cierre se mide igual.
+    await page.goto("/admin/organizations", { waitUntil: "networkidle" });
     const antes = contextoDeLaSesion();
     expect(
       antes,
       "la sesión acuñada no tiene contexto: el test no podría ver el cambio que vigila",
     ).not.toContain("sin-");
 
-    const fila = page.getByRole("row").filter({ hasText: "Agrícola Las Vegas" });
-    const respuesta = page.waitForResponse(
-      (r) => r.url().includes("/actions/act-as") && r.request().method() === "POST",
-    );
-    await fila.getByRole("button", { name: "Actuar aquí" }).click();
-    // Que el clic SALIÓ y el servidor lo rechazó: sin esto, todo lo de abajo se
-    // cumpliría igual con un botón que no hace nada.
-    expect((await respuesta).status()).toBe(403);
+    await expect(page.getByRole("button", { name: "Actuar aquí" })).toHaveCount(0);
+    const respuesta = await page.request.post(`/api/v1/admin/organizations/${AGRICOLA}/actions/act-as`);
+    expect(respuesta.status()).toBe(403);
 
-    // Lo que de verdad importa: la puerta cerrada no se abrió a medias. Antes
-    // esta rama escribía organization_id dejando active_membership_id en NULL
-    // —lo que prohíbe el CHECK vt_session_contexto_coherente— y, en su primera
-    // versión, escribía en la tabla `session`, que el middleware ni lee:
-    // devolvía 200 sin que la sesión real cambiara nunca.
+    // La puerta cerrada no se abrió a medias (CHECK vt_session_contexto_coherente).
     expect(
       contextoDeLaSesion(),
       "la sesión cambió pese a que el modo soporte está cerrado",
     ).toBe(antes);
-    // Y la barra superior sigue en el mismo contexto.
+    await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByRole("banner")).toContainText("Universidad del Biobío");
-
-    /**
-     * Esto FUE un trinquete: hasta el 06-09-2026 el rechazo no llegaba a la
-     * pantalla y quien pulsaba «Actuar aquí» no veía absolutamente nada. La
-     * causa estaba medida: `SessionContext.actAsOrganization` pone `loading` a
-     * true, `SessionGuard` dejaba de renderizar a sus hijos mientras duraba, y
-     * `PlatformAdminPage` se DESMONTABA; cuando volvía era un montaje nuevo con
-     * `error` en null y el `setError` del `catch` ya no estaba en ninguna parte.
-     *
-     * Arreglado en `SessionGuard.tsx` —tapar sólo mientras no hay sesión—, así
-     * que ahora se exige el texto. Si alguien vuelve a poner `if (loading)`,
-     * esta línea se pone roja.
-     */
-    await expect(
-      avisoDeError(page),
-      "el rechazo del modo soporte volvió a perderse por el camino",
-    ).toContainText(/modo soporte no est[áa] disponible/i);
   });
 
   test("el API lo dice con el código que promete, y una organización que no existe es 404", async ({
