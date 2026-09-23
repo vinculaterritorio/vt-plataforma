@@ -345,12 +345,6 @@ export const SIN_CITAR = [
       "«Versionar contratos de APIs externas». No hay API expuesta a terceros. La interna lleva prefijo `/api/v1`, que es el gesto correcto para cuando la haya.",
   },
   {
-    id: "VT-INT-RES-001",
-    estado: "no está",
-    motivo:
-      "«Retries controlados, limitados e idempotentes». No hay reintentos en ninguna llamada externa: si el proveedor de IA falla, se degrada y se sigue (VT-BPM-003). Es una decisión defendible y no está escrita como tal en ninguna parte.",
-  },
-  {
     id: "VT-INT-SEC-002",
     estado: "no aplica todavía (P0)",
     motivo:

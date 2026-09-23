@@ -178,6 +178,34 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
       }
     }
 
+    /*
+     * ────────────────── POR QUÉ ESTA LLAMADA NO SE REINTENTA, Y LAS DE ACCESO SÍ
+     *
+     * `VT-INT-RES-001` pide reintentos «controlados, limitados e idempotentes».
+     * Las tres llamadas del acceso los llevan --`packages/auth/src/reintentos.ts`--
+     * porque un hipo de red allí no degrada nada: impide ENTRAR.
+     *
+     * Aquí la decisión es la contraria, y hasta hoy no estaba escrita en ninguna
+     * parte, que era justo lo que la declaración de trazabilidad reprochaba.
+     * Tres razones, en orden de peso:
+     *
+     *  1. **El producto ya degrada bien.** Un fallo aquí sube como
+     *     `AiNoDisponible` y la pantalla sigue funcionando sin sugerencia. No
+     *     hay nadie esperando detrás de una puerta cerrada.
+     *
+     *  2. **Cada intento CUESTA.** Es un POST generativo que se factura por
+     *     tokens. Reintentar dos veces triplica el gasto de la llamada más cara
+     *     del producto para ganar una sugerencia que nadie pidió con urgencia.
+     *     Y el registro de consumo por cliente y modelo tendría que contar los
+     *     tres intentos, o mentiría.
+     *
+     *  3. **Ya hay un reloj.** `AbortSignal.timeout` acota la espera. Sumarle
+     *     reintentos convertiría un fallo rápido y claro en una pantalla que
+     *     tarda el triple en decir lo mismo.
+     *
+     * Si algún día una sugerencia se vuelve bloqueante --que hoy no lo es-- esta
+     * decisión hay que volver a tomarla aquí, no en el módulo de reintentos.
+     */
     const control = AbortSignal.timeout(this.opciones.timeoutMs);
     let respuesta: Response;
     try {
