@@ -33,7 +33,7 @@ export default function ConversionPage() {
       } else {
         setError("Error al crear desafío");
       }
-    } catch (err) {
+    } catch (_) {
       setError("Error de conexión");
     } finally {
       setLoading(false);
