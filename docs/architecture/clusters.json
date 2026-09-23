@@ -1,0 +1,17 @@
+{
+  "_nota": "Único insumo CURADO del atlas de datos: a qué clúster pertenece cada tabla. Todo lo demás (MR, aristas, fichas, D00, D-FK) lo deriva scripts/inventario-arquitectura.mjs del catálogo. Una tabla nueva sin clúster aparece como 'sin clasificar' y hace fallar la puerta.",
+  "clusters": [
+    { "id": "D01", "nombre": "Identidad y tenencia", "clase": "nucleo", "tablas": ["person", "vt_identity", "authentication_identity", "organization", "membership", "membership_pendiente", "membership_substitution", "unit", "role_grant", "platform_admin", "platform_admin_pendiente"] },
+    { "id": "D02", "nombre": "Sesión y acceso", "clase": "nucleo", "tablas": ["vt_session", "session", "auth_transaction", "auth_event", "identity_link_request"] },
+    { "id": "D03", "nombre": "Necesidad y desafío", "clase": "dominio", "tablas": ["need", "challenge", "challenge_taxonomy"] },
+    { "id": "D04", "nombre": "Proyectos", "clase": "dominio", "tablas": ["project", "project_member", "project_organization", "project_risk", "milestone", "deliverable"] },
+    { "id": "D05", "nombre": "Capacidades y matching", "clase": "dominio", "tablas": ["capability", "capability_taxonomy", "match_candidate", "collaboration_invitation"] },
+    { "id": "D06", "nombre": "Convenios y reuniones", "clase": "dominio", "tablas": ["agreement", "agreement_organization", "agreement_project", "meeting", "meeting_agreement", "meeting_minutes", "meeting_participant"] },
+    { "id": "D07", "nombre": "Financiamiento", "clase": "dominio", "tablas": ["funding_source", "funding_instrument", "funding_call", "funding_application", "funding_application_item", "funding_application_party", "funding_prescreen", "funding_prescreen_criterion"] },
+    { "id": "D08", "nombre": "Formación y prácticas", "clase": "dominio", "tablas": ["training_offer", "training_gap", "training_gap_cluster", "training_gap_cluster_member", "training_offer_gap", "training_enrollment", "internship_opportunity", "internship_requirement", "internship_application", "internship_assignment", "internship_checkpoint"] },
+    { "id": "D09", "nombre": "Conocimiento e indicadores", "clase": "dominio", "tablas": ["knowledge_asset", "knowledge_lesson", "indicator_definition", "indicator_measurement"] },
+    { "id": "D10", "nombre": "Territorio", "clase": "catalogo", "tablas": ["region", "comuna", "organization_cobertura"] },
+    { "id": "D11", "nombre": "IA y origen del dato", "clase": "dominio", "tablas": ["ai_agent", "ai_interaction", "ai_suggestion", "field_origin"] },
+    { "id": "D12", "nombre": "Plataforma", "clase": "plataforma", "tablas": ["audit_event", "file_asset", "privacy_request", "security_incident", "idempotency_record", "rate_limit_counter", "schema_migration"] }
+  ]
+}

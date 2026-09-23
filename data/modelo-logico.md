@@ -1,7 +1,9 @@
 # D1 — Modelo lógico de datos VS-01 (destilado, no inventado)
 
+> **STALE (2026-09-23, DOC-DRIFT-002).** Cubre solo 8 entidades de `0001`–`0002` y cita `vinculaterritorio-repo/` (ruta inexistente tras el aplanado). Esquema vigente y atlas de diagramas: [`docs/architecture/04-data-atlas.md`](../docs/architecture/04-data-atlas.md). No tratar este archivo como MER/MR completo.
+
 **Módulo:** F1-D1 · **Rol:** BE/DATA-ARCH · **Cierra:** BE-01 (parcial), A4-OI-005 (parcial: alcance VS-01)
-**Fuentes, en orden de autoridad:** `vinculaterritorio-repo/db/migrations/0001..0003` (DDL real) → `vinculaterritorio-repo/docs/adr/` (003, 026, 027, 042, 043, 045) → `definicion/02_Baseline_Controlado/Arquitectura/B4` (patrones) → ANX-08 (entidades por módulo).
+**Fuentes, en orden de autoridad:** `db/migrations/0001..0003` (DDL real; ruta histórica `vinculaterritorio-repo/` obsoleta) → `docs/adr/` (003, 026, 027, 042, 043, 045) → `definicion/02_Baseline_Controlado/Arquitectura/B4` (patrones) → ANX-08 (entidades por módulo).
 **Regla:** todo elemento cita su origen. Lo que las fuentes no crean está en §5 Brechas, no "completado".
 
 ---

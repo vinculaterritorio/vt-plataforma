@@ -1,0 +1,141 @@
+{
+  "summary": {
+    "env_vars": 31,
+    "external_hosts": [
+      "accounts.google.com",
+      "generativelanguage.googleapis.com",
+      "sin-configurar.invalid",
+      "www.institucion.cl"
+    ],
+    "async_mechanisms": 0
+  },
+  "env": {
+    "AI_KILL_SWITCH": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "AI_PROVIDER": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "AI_TIMEOUT_MS": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "API_ORIGIN": [
+      "apps/web/src/app/api/v1/[...path]/route.ts",
+      "apps/web/src/app/login/page.tsx"
+    ],
+    "APP_BASE_URL": [
+      "apps/api/src/modules/auth/oidc.config.ts",
+      "packages/auth/src/oauth.service.ts"
+    ],
+    "AUTH0_CLIENT_ID": [
+      "apps/api/src/modules/auth/oidc.config.ts"
+    ],
+    "AUTH0_CLIENT_SECRET": [
+      "apps/api/src/modules/auth/oidc.config.ts"
+    ],
+    "AUTH0_DOMAIN": [
+      "apps/api/src/modules/auth/oidc.config.ts"
+    ],
+    "AUTH_DEV_LOGIN": [
+      "apps/api/src/auth/dev-login.ts",
+      "apps/api/src/controllers/context.controller.ts"
+    ],
+    "DATABASE_CONNECTION_TIMEOUT_MS": [
+      "apps/api/src/db/pool.ts"
+    ],
+    "DATABASE_POOL_IDLE_TIMEOUT_MS": [
+      "apps/api/src/db/pool.ts"
+    ],
+    "DATABASE_POOL_MAX": [
+      "apps/api/src/db/pool.ts"
+    ],
+    "DATABASE_RUNTIME_ROLE": [
+      "apps/api/src/db/pool.ts"
+    ],
+    "DATABASE_URL": [
+      "apps/api/src/db/pool.ts",
+      "apps/api/src/test-setup.ts",
+      "packages/auth/src/db.ts"
+    ],
+    "GEMINI_ACEPTO_USO_DE_DATOS": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "GEMINI_API_KEY": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "GEMINI_MODEL": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "GEMINI_TIER": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "NEXT_PUBLIC_API_BASE_URL": [
+      "apps/web/src/app/api/v1/[...path]/route.ts",
+      "apps/web/src/app/login/page.tsx"
+    ],
+    "NODE_ENV": [
+      "apps/api/src/auth/dev-login.ts",
+      "apps/api/src/controllers/context.controller.ts",
+      "apps/api/src/controllers/needs.controller.ts",
+      "apps/api/src/controllers/test-session.controller.ts",
+      "apps/api/src/env.ts",
+      "apps/api/src/main.ts",
+      "apps/api/src/modules/auth/auth.controller.ts",
+      "apps/api/src/modules/auth/oidc.config.ts",
+      "apps/api/src/test-setup.ts",
+      "apps/api/src/tools/acunar-sesion.ts",
+      "packages/auth/src/db.ts",
+      "packages/auth/src/session.service.ts",
+      "packages/ui/src/components/button/button.tsx"
+    ],
+    "OIDC_REDIRECT_URI": [
+      "apps/api/src/modules/auth/oidc.config.ts",
+      "packages/auth/src/oauth.service.ts"
+    ],
+    "PGSSLMODE": [
+      "apps/api/src/db/pool.ts"
+    ],
+    "PORT": [
+      "apps/api/src/main.ts"
+    ],
+    "VT_AI_PROVIDER": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "VT_COMMIT": [
+      "apps/api/src/main.ts"
+    ],
+    "VT_DIAS_HASTA_REVERIFICAR": [
+      "apps/api/src/modules/funding/frescura.ts"
+    ],
+    "VT_LIMITE_AUTH_POR_MINUTO": [
+      "apps/api/src/guards/limite-de-peticiones.middleware.ts"
+    ],
+    "VT_LIMITE_PETICIONES_POR_MINUTO": [
+      "apps/api/src/guards/limite-de-peticiones.middleware.ts"
+    ],
+    "VT_OIDC_MOCK": [
+      "apps/api/src/main.ts"
+    ],
+    "VT_RED_MAX_VINCULOS": [
+      "apps/api/src/modules/network/network.service.ts"
+    ],
+    "VT_TEST_SESSION_SECRET": [
+      "apps/api/src/controllers/test-session.controller.ts"
+    ]
+  },
+  "external_hosts": {
+    "accounts.google.com": [
+      "apps/api/src/modules/auth/oidc.config.ts"
+    ],
+    "generativelanguage.googleapis.com": [
+      "apps/api/src/modules/ai/gemini.adapter.ts"
+    ],
+    "sin-configurar.invalid": [
+      "apps/api/src/controllers/platform-admin.controller.ts"
+    ],
+    "www.institucion.cl": [
+      "apps/web/src/components/FichaDeMiOrganizacion.tsx"
+    ]
+  },
+  "async": []
+}

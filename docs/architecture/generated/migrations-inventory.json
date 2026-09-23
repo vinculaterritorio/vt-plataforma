@@ -1,0 +1,1729 @@
+{
+  "summary": {
+    "files": 58,
+    "duplicated_numbers": [
+      "0004",
+      "0005"
+    ],
+    "missing_numbers": [
+      6,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      34
+    ],
+    "tables_ever_created": 73,
+    "tables_expected_after_replay": 73,
+    "tables_dropped_or_renamed": [],
+    "expected_missing_in_db": [],
+    "in_db_not_in_migrations": [],
+    "objects_expected_missing_in_db": {
+      "policies": [],
+      "functions": [],
+      "triggers": [],
+      "views": []
+    },
+    "objects_in_db_not_in_migrations": {
+      "policies": [],
+      "functions": [],
+      "triggers": [],
+      "views": []
+    },
+    "files_without_receipt": [],
+    "receipts_without_file": [],
+    "with_dynamic_sql": [
+      "0036_ciclo_del_desafio.sql"
+    ]
+  },
+  "files": [
+    {
+      "file": "0001_identity_core.sql",
+      "tables_created": [
+        "person",
+        "vt_identity",
+        "authentication_identity",
+        "organization",
+        "membership"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [
+        "active_membership"
+      ],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0002_need_challenge_audit.sql",
+      "tables_created": [
+        "need",
+        "challenge",
+        "audit_event"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0003_roles_rls.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "need_tenant_isolation",
+        "challenge_tenant_isolation",
+        "audit_tenant_isolation"
+      ],
+      "policies_dropped": [],
+      "functions": [
+        "vt_current_org"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "need",
+        "challenge",
+        "audit_event"
+      ],
+      "rls_forced": [
+        "need",
+        "challenge",
+        "audit_event"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0004_bff_session_google.sql",
+      "tables_created": [
+        "identity_link_request",
+        "vt_session",
+        "auth_transaction",
+        "auth_event"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0004_roles_check_grants.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0005_membership_admin_grants.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0005_role_grant_ambitos.sql",
+      "tables_created": [
+        "role_grant"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [
+        "active_role_grant"
+      ],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0007_file_asset.sql",
+      "tables_created": [
+        "file_asset"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "file_asset_tenant_isolation"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "file_asset"
+      ],
+      "rls_forced": [
+        "file_asset"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0008_session_store.sql",
+      "tables_created": [
+        "session"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0009_platform_admin.sql",
+      "tables_created": [
+        "platform_admin"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0010_organization_create.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0011_membresia_de_su_organizacion.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0012_proyectos.sql",
+      "tables_created": [
+        "project",
+        "project_organization",
+        "project_member",
+        "milestone",
+        "deliverable",
+        "project_risk"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "project_tenant_isolation",
+        "milestone_tenant_isolation",
+        "deliverable_tenant_isolation",
+        "project_risk_tenant_isolation",
+        "project_organization_tenant_isolation",
+        "project_member_tenant_isolation"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "project",
+        "milestone",
+        "deliverable",
+        "project_risk",
+        "project_organization",
+        "project_member"
+      ],
+      "rls_forced": [
+        "project",
+        "milestone",
+        "deliverable",
+        "project_risk",
+        "project_organization",
+        "project_member"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0013_capacidades.sql",
+      "tables_created": [
+        "capability_taxonomy",
+        "capability"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "capability_propia",
+        "capability_ecosistema_lectura"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "capability"
+      ],
+      "rls_forced": [
+        "capability"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0014_matching.sql",
+      "tables_created": [
+        "match_candidate",
+        "collaboration_invitation"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "match_candidate_tenant_isolation",
+        "collaboration_invitation_tenant_isolation"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "match_candidate",
+        "collaboration_invitation"
+      ],
+      "rls_forced": [
+        "match_candidate",
+        "collaboration_invitation"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0015_indicadores.sql",
+      "tables_created": [
+        "indicator_definition",
+        "indicator_measurement"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "indicator_measurement_propia",
+        "indicator_measurement_plataforma_lectura",
+        "indicator_measurement_plataforma_escritura"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "indicator_measurement"
+      ],
+      "rls_forced": [
+        "indicator_measurement"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0016_reuniones_y_acuerdos.sql",
+      "tables_created": [
+        "meeting",
+        "meeting_participant",
+        "meeting_agreement",
+        "meeting_minutes"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "meeting_tenant_isolation",
+        "meeting_agreement_tenant_isolation",
+        "meeting_participant_tenant_isolation",
+        "meeting_minutes_tenant_isolation"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "meeting",
+        "meeting_agreement",
+        "meeting_participant",
+        "meeting_minutes"
+      ],
+      "rls_forced": [
+        "meeting",
+        "meeting_agreement",
+        "meeting_participant",
+        "meeting_minutes"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0017_convenios.sql",
+      "tables_created": [
+        "agreement",
+        "agreement_organization",
+        "agreement_project"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "agreement_tenant_isolation",
+        "agreement_organization_tenant_isolation",
+        "agreement_project_tenant_isolation"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "agreement",
+        "agreement_organization",
+        "agreement_project"
+      ],
+      "rls_forced": [
+        "agreement",
+        "agreement_organization",
+        "agreement_project"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0018_financiamiento.sql",
+      "tables_created": [
+        "funding_source",
+        "funding_instrument",
+        "funding_call",
+        "funding_prescreen",
+        "funding_prescreen_criterion",
+        "funding_application",
+        "funding_application_item",
+        "funding_application_party"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "funding_prescreen_tenant_isolation",
+        "funding_application_tenant_isolation",
+        "funding_prescreen_criterion_tenant_isolation",
+        "funding_application_item_tenant_isolation",
+        "funding_application_party_tenant_isolation"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "funding_prescreen",
+        "funding_prescreen_criterion",
+        "funding_application",
+        "funding_application_item",
+        "funding_application_party"
+      ],
+      "rls_forced": [
+        "funding_prescreen",
+        "funding_prescreen_criterion",
+        "funding_application",
+        "funding_application_item",
+        "funding_application_party"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0019_practicas_y_tesis.sql",
+      "tables_created": [
+        "internship_opportunity",
+        "internship_requirement",
+        "internship_application",
+        "internship_assignment",
+        "internship_checkpoint"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "internship_opportunity_propia",
+        "internship_opportunity_publicada_lectura",
+        "internship_requirement_tenant_isolation",
+        "internship_application_partes",
+        "internship_assignment_partes",
+        "internship_checkpoint_partes"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "internship_opportunity",
+        "internship_requirement",
+        "internship_application",
+        "internship_assignment",
+        "internship_checkpoint"
+      ],
+      "rls_forced": [
+        "internship_opportunity",
+        "internship_requirement",
+        "internship_application",
+        "internship_assignment",
+        "internship_checkpoint"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0020_repositorio_de_conocimiento.sql",
+      "tables_created": [
+        "knowledge_asset",
+        "knowledge_lesson"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "knowledge_asset_propia",
+        "knowledge_asset_publicada_lectura",
+        "knowledge_lesson_de_su_activo"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "knowledge_asset",
+        "knowledge_lesson"
+      ],
+      "rls_forced": [
+        "knowledge_asset",
+        "knowledge_lesson"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0021_formacion_continua.sql",
+      "tables_created": [
+        "training_gap",
+        "training_gap_cluster",
+        "training_gap_cluster_member",
+        "training_offer",
+        "training_offer_gap",
+        "training_enrollment"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "training_gap_propia",
+        "training_gap_compartida_lectura",
+        "training_gap_cluster_propio",
+        "training_gap_cluster_member_del_grupo",
+        "training_offer_propia",
+        "training_offer_vigente_lectura",
+        "training_offer_gap_de_su_oferta",
+        "training_enrollment_propia"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "training_gap",
+        "training_gap_cluster",
+        "training_gap_cluster_member",
+        "training_offer",
+        "training_offer_gap",
+        "training_enrollment"
+      ],
+      "rls_forced": [
+        "training_gap",
+        "training_gap_cluster",
+        "training_gap_cluster_member",
+        "training_offer",
+        "training_offer_gap",
+        "training_enrollment"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0022_registro_de_ia.sql",
+      "tables_created": [
+        "ai_interaction"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "ai_interaction_propia"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "ai_interaction"
+      ],
+      "rls_forced": [
+        "ai_interaction"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0023_catalogo_de_financiamiento.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0024_catalogo_de_agentes.sql",
+      "tables_created": [
+        "ai_agent"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0025_formacion_resultados_y_retirada.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "training_enrollment_finalizada_no_se_reescribe"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "training_enrollment_finalizada_es_final"
+      ],
+      "triggers_dropped": [
+        "training_enrollment_finalizada_es_final"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0032_indicadores.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "indicator_definition_firmada_es_inmutable"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "indicator_definition_firmada_es_inmutable_trg"
+      ],
+      "triggers_dropped": [
+        "indicator_definition_firmada_es_inmutable_trg"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0033_financiamiento_documentos.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0035_formacion_retirar_del_ecosistema.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "training_gap_cluster_member_su_brecha_la_ve",
+        "training_gap_cluster_member_su_brecha_la_retira"
+      ],
+      "policies_dropped": [],
+      "functions": [
+        "training_gap_retirada_deshace_agrupaciones"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "training_gap_al_retirar_se_deshacen_los_grupos"
+      ],
+      "triggers_dropped": [
+        "training_gap_al_retirar_se_deshacen_los_grupos"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0036_ciclo_del_desafio.sql",
+      "tables_created": [
+        "challenge_taxonomy"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "challenge_taxonomy_tenant_isolation"
+      ],
+      "policies_dropped": [
+        "challenge_taxonomy_tenant_isolation"
+      ],
+      "functions": [
+        "challenge_ciclo_de_vida",
+        "challenge_taxonomy_no_toca_cerrado"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "challenge_el_ciclo_lo_manda_el_motor",
+        "challenge_taxonomy_el_cierre_congela"
+      ],
+      "triggers_dropped": [
+        "challenge_el_ciclo_lo_manda_el_motor",
+        "challenge_taxonomy_el_cierre_congela"
+      ],
+      "rls_enabled": [
+        "challenge_taxonomy"
+      ],
+      "rls_forced": [
+        "challenge_taxonomy"
+      ],
+      "dynamic_sql": true
+    },
+    {
+      "file": "0037_candidato_solo_de_desafio_enviado.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0038_unidades_organizacionales.sql",
+      "tables_created": [
+        "unit"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "unit_tenant_isolation"
+      ],
+      "policies_dropped": [
+        "unit_tenant_isolation"
+      ],
+      "functions": [
+        "unit_calcula_profundidad",
+        "unit_jerarquia_no_se_mueve",
+        "unit_desactivar_dice_de_las_hijas"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "unit_profundidad",
+        "unit_no_se_mueve",
+        "unit_desactivar_mira_las_hijas"
+      ],
+      "triggers_dropped": [
+        "unit_profundidad",
+        "unit_no_se_mueve",
+        "unit_desactivar_mira_las_hijas"
+      ],
+      "rls_enabled": [
+        "unit"
+      ],
+      "rls_forced": [
+        "unit"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0039_sustitucion_de_operador.sql",
+      "tables_created": [
+        "membership_substitution"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "membership_substitution_tenant_isolation"
+      ],
+      "policies_dropped": [
+        "membership_substitution_tenant_isolation"
+      ],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "membership_substitution"
+      ],
+      "rls_forced": [
+        "membership_substitution"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0040_bitacora_sin_texto_libre.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "audit_detail_sin_texto_libre"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0041_idempotencia.sql",
+      "tables_created": [
+        "idempotency_record"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "idempotency_tenant_isolation"
+      ],
+      "policies_dropped": [
+        "idempotency_tenant_isolation"
+      ],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "idempotency_record"
+      ],
+      "rls_forced": [
+        "idempotency_record"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0042_limite_de_peticiones.sql",
+      "tables_created": [
+        "rate_limit_counter"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0043_incidentes_de_seguridad.sql",
+      "tables_created": [
+        "security_incident"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "security_incident_cerrado_no_se_edita"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "security_incident_no_se_reescribe"
+      ],
+      "triggers_dropped": [
+        "security_incident_no_se_reescribe"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0044_origen_del_dato.sql",
+      "tables_created": [
+        "field_origin"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "field_origin_tenant_isolation"
+      ],
+      "policies_dropped": [
+        "field_origin_tenant_isolation"
+      ],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "field_origin"
+      ],
+      "rls_forced": [
+        "field_origin"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0045_jerarquia_activa_de_verdad.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "unit_no_cuelga_de_una_apagada"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "unit_no_cuelga_de_apagada"
+      ],
+      "triggers_dropped": [
+        "unit_no_cuelga_de_apagada"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0046_una_sustitucion_por_vez.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "membership_reactivada_cierra_sustitucion"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "membership_vuelve_y_cierra_traspaso"
+      ],
+      "triggers_dropped": [
+        "membership_vuelve_y_cierra_traspaso"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0047_busqueda_global.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0048_bloqueo_optimista_y_ultimo_contexto.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0049_vt_current_org_volatile.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "vt_current_org"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0050_organizacion_ficha.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0051_organizacion_indices.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0052_platform_admin_varios.sql",
+      "tables_created": [
+        "platform_admin_pendiente"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0053_indices_de_inquilino.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0054_registro_de_migraciones.sql",
+      "tables_created": [
+        "schema_migration"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0055_sugerencias_de_ia.sql",
+      "tables_created": [
+        "ai_suggestion"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "ai_suggestion_propia"
+      ],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "ai_suggestion"
+      ],
+      "rls_forced": [
+        "ai_suggestion"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0056_registro_adhoc_obsoleto.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0057_territorio_de_chile.sql",
+      "tables_created": [
+        "region",
+        "comuna"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0058_registro_de_solicitudes_arcop.sql",
+      "tables_created": [
+        "privacy_request"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0059_incidente_notificacion_regulatoria.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0060_membresia_pendiente.sql",
+      "tables_created": [
+        "membership_pendiente"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0061_nombres_de_comuna_segun_el_decreto.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0062_cobertura_territorial.sql",
+      "tables_created": [
+        "organization_cobertura"
+      ],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [
+        "organization_cobertura_comuna"
+      ],
+      "policies_created": [
+        "cobertura_la_lee_cualquiera",
+        "cobertura_solo_la_propia_se_escribe",
+        "cobertura_solo_la_propia_se_retira"
+      ],
+      "policies_dropped": [
+        "cobertura_la_lee_cualquiera",
+        "cobertura_solo_la_propia_se_escribe",
+        "cobertura_solo_la_propia_se_retira"
+      ],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "organization_cobertura"
+      ],
+      "rls_forced": [
+        "organization_cobertura"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0063_membership_role_constraint.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0064_audit_membership_triggers.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "audit_membership_update",
+        "audit_membership_delete"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "audit_membership_status_changed",
+        "audit_membership_revoked"
+      ],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    }
+  ],
+  "receipts": [
+    {
+      "name": "0001_identity_core.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0002_need_challenge_audit.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0003_roles_rls.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0004_bff_session_google.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0004_roles_check_grants.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0005_membership_admin_grants.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0005_role_grant_ambitos.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0007_file_asset.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0008_session_store.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0009_platform_admin.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0010_organization_create.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0011_membresia_de_su_organizacion.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0012_proyectos.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0013_capacidades.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0014_matching.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0015_indicadores.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0016_reuniones_y_acuerdos.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0017_convenios.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0018_financiamiento.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0019_practicas_y_tesis.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0020_repositorio_de_conocimiento.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0021_formacion_continua.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0022_registro_de_ia.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0023_catalogo_de_financiamiento.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0024_catalogo_de_agentes.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0025_formacion_resultados_y_retirada.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0032_indicadores.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0033_financiamiento_documentos.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0035_formacion_retirar_del_ecosistema.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0036_ciclo_del_desafio.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0037_candidato_solo_de_desafio_enviado.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0038_unidades_organizacionales.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0039_sustitucion_de_operador.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0040_bitacora_sin_texto_libre.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0041_idempotencia.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0042_limite_de_peticiones.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0043_incidentes_de_seguridad.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0044_origen_del_dato.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0045_jerarquia_activa_de_verdad.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0046_una_sustitucion_por_vez.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0047_busqueda_global.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0048_bloqueo_optimista_y_ultimo_contexto.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0049_vt_current_org_volatile.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0050_organizacion_ficha.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0051_organizacion_indices.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0052_platform_admin_varios.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0053_indices_de_inquilino.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0054_registro_de_migraciones.sql",
+      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+    },
+    {
+      "name": "0055_sugerencias_de_ia.sql",
+      "applied_at": "2026-09-23T18:15:14.55072+00:00"
+    },
+    {
+      "name": "0056_registro_adhoc_obsoleto.sql",
+      "applied_at": "2026-09-23T18:15:14.728516+00:00"
+    },
+    {
+      "name": "0057_territorio_de_chile.sql",
+      "applied_at": "2026-09-23T18:15:14.939797+00:00"
+    },
+    {
+      "name": "0058_registro_de_solicitudes_arcop.sql",
+      "applied_at": "2026-09-23T18:15:15.139655+00:00"
+    },
+    {
+      "name": "0059_incidente_notificacion_regulatoria.sql",
+      "applied_at": "2026-09-23T18:15:15.335861+00:00"
+    },
+    {
+      "name": "0060_membresia_pendiente.sql",
+      "applied_at": "2026-09-23T18:15:15.536218+00:00"
+    },
+    {
+      "name": "0061_nombres_de_comuna_segun_el_decreto.sql",
+      "applied_at": "2026-09-23T18:15:15.719279+00:00"
+    },
+    {
+      "name": "0062_cobertura_territorial.sql",
+      "applied_at": "2026-09-23T18:15:15.91196+00:00"
+    },
+    {
+      "name": "0063_membership_role_constraint.sql",
+      "applied_at": "2026-09-23T18:15:16.094333+00:00"
+    },
+    {
+      "name": "0064_audit_membership_triggers.sql",
+      "applied_at": "2026-09-23T18:15:16.279451+00:00"
+    }
+  ]
+}

@@ -19,6 +19,8 @@
     "verify": "node scripts/correr-bash.mjs scripts/verify.sh",
     "verify:quick": "node scripts/correr-bash.mjs scripts/verify.sh --rapido",
     "check:learning": "node scripts/check-agent-learning.mjs",
+    "docs:inventario": "node scripts/inventario-arquitectura.mjs",
+    "docs:check": "node scripts/check-docs-arquitectura.mjs",
     "gate": "node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh",
     "e2e": "pnpm --dir apps/web exec playwright test",
     "vigilar": "node scripts/vigilar-produccion.mjs",

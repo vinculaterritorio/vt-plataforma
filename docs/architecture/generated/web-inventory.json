@@ -1,0 +1,1447 @@
+{
+  "summary": {
+    "pages": 33,
+    "layouts": 2,
+    "protected_pages": 30,
+    "distinct_api_calls": 181,
+    "pages_without_api_calls": [
+      "/admin/dashboard",
+      "/admin",
+      "/cuenta",
+      "/auth/callback",
+      "/contexto",
+      "/login"
+    ]
+  },
+  "routes": [
+    {
+      "route": "/admin/dashboard",
+      "file": "apps/web/src/app/(protected)/admin/dashboard/page.tsx",
+      "group": "(protected)",
+      "api_calls": [],
+      "api_calls_including_shell": 19,
+      "policies": [],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/admin/memberships",
+      "file": "apps/web/src/app/(protected)/admin/memberships/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "DELETE /api/v1/admin/memberships/invitations/:p",
+        "GET /api/v1/admin/memberships",
+        "GET /api/v1/admin/memberships/invitations",
+        "GET /api/v1/admin/memberships/substitutions",
+        "GET /api/v1/admin/persons",
+        "PATCH /api/v1/admin/memberships/:p/role",
+        "POST /api/v1/admin/memberships",
+        "POST /api/v1/admin/memberships/:p/actions/reactivate",
+        "POST /api/v1/admin/memberships/:p/actions/replace",
+        "POST /api/v1/admin/memberships/:p/actions/revoke",
+        "POST /api/v1/admin/memberships/invitations"
+      ],
+      "api_calls_including_shell": 30,
+      "policies": [
+        "membership.manage"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/admin/organizations",
+      "file": "apps/web/src/app/(protected)/admin/organizations/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/territorio/regiones"
+      ],
+      "api_calls_including_shell": 20,
+      "policies": [
+        "organization.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/admin/organizations/[id]",
+      "file": "apps/web/src/app/(protected)/admin/organizations/[id]/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/organizations",
+        "GET /api/v1/organizations/:p",
+        "GET /api/v1/organizations/mine/cobertura",
+        "GET /api/v1/territorio/regiones",
+        "PATCH /api/v1/organizations/mine",
+        "PUT /api/v1/organizations/mine/cobertura"
+      ],
+      "api_calls_including_shell": 25,
+      "policies": [
+        "organization.manage",
+        "organization.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/admin",
+      "file": "apps/web/src/app/(protected)/admin/page.tsx",
+      "group": "(protected)",
+      "api_calls": [],
+      "api_calls_including_shell": 19,
+      "policies": [],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/admin/seguridad",
+      "file": "apps/web/src/app/(protected)/admin/seguridad/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/admin/incidents",
+        "GET /api/v1/admin/security"
+      ],
+      "api_calls_including_shell": 21,
+      "policies": [
+        "platform.admin"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/admin/users",
+      "file": "apps/web/src/app/(protected)/admin/users/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/organizations",
+        "GET /api/v1/organizations/:p",
+        "GET /api/v1/organizations/mine/cobertura",
+        "PATCH /api/v1/organizations/mine",
+        "PUT /api/v1/organizations/mine/cobertura"
+      ],
+      "api_calls_including_shell": 24,
+      "policies": [
+        "organization.manage",
+        "organization.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/agreements",
+      "file": "apps/web/src/app/(protected)/agreements/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "? /api/v1/agreements/:p/documents/:p/content",
+        "DELETE /api/v1/agreements/:p/organizations/:p",
+        "DELETE /api/v1/agreements/:p/projects/:p",
+        "GET /api/v1/agreements",
+        "GET /api/v1/agreements/:p/documents",
+        "GET /api/v1/agreements/:p/organizations",
+        "GET /api/v1/agreements/:p/projects",
+        "GET /api/v1/agreements/expiring",
+        "GET /api/v1/organizations",
+        "GET /api/v1/organizations/:p",
+        "GET /api/v1/organizations/mine/cobertura",
+        "GET /api/v1/projects",
+        "GET /api/v1/projects/:p",
+        "GET /api/v1/projects/:p/candidate-members",
+        "GET /api/v1/projects/:p/deliverables",
+        "GET /api/v1/projects/:p/members",
+        "GET /api/v1/projects/:p/milestones",
+        "GET /api/v1/projects/:p/organizations",
+        "GET /api/v1/projects/:p/risks",
+        "PATCH /api/v1/organizations/mine",
+        "PATCH /api/v1/projects/:p/status",
+        "PATCH /api/v1/risks/:p/status",
+        "POST /api/v1/agreements",
+        "POST /api/v1/agreements/:p/actions/activate",
+        "POST /api/v1/agreements/:p/actions/terminate",
+        "POST /api/v1/agreements/:p/organizations",
+        "POST /api/v1/agreements/:p/projects",
+        "POST /api/v1/deliverables/:p/actions/deliver",
+        "POST /api/v1/milestones/:p/actions/meet",
+        "POST /api/v1/projects",
+        "POST /api/v1/projects/:p/actions/close",
+        "POST /api/v1/projects/:p/deliverables",
+        "POST /api/v1/projects/:p/members",
+        "POST /api/v1/projects/:p/milestones",
+        "POST /api/v1/projects/:p/organizations",
+        "POST /api/v1/projects/:p/risks",
+        "PUT /api/v1/organizations/mine/cobertura"
+      ],
+      "api_calls_including_shell": 56,
+      "policies": [
+        "agreement.manage",
+        "agreement.view",
+        "organization.manage",
+        "organization.view",
+        "project.create",
+        "project.update",
+        "project.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/capabilities/new",
+      "file": "apps/web/src/app/(protected)/capabilities/new/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/capabilities",
+        "GET /api/v1/capabilities/:p",
+        "GET /api/v1/capability-taxonomy",
+        "PATCH /api/v1/capabilities/:p/validation",
+        "PATCH /api/v1/capabilities/:p/visibility",
+        "POST /api/v1/capabilities"
+      ],
+      "api_calls_including_shell": 25,
+      "policies": [
+        "capability.create",
+        "capability.update",
+        "capability.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/capabilities",
+      "file": "apps/web/src/app/(protected)/capabilities/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/capabilities",
+        "GET /api/v1/capabilities/:p",
+        "GET /api/v1/capability-taxonomy",
+        "PATCH /api/v1/capabilities/:p/validation",
+        "PATCH /api/v1/capabilities/:p/visibility",
+        "POST /api/v1/capabilities"
+      ],
+      "api_calls_including_shell": 25,
+      "policies": [
+        "capability.create",
+        "capability.update",
+        "capability.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/challenges",
+      "file": "apps/web/src/app/(protected)/challenges/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "DELETE /api/v1/challenges/:p/taxonomies/:p",
+        "GET /api/v1/challenges",
+        "GET /api/v1/challenges/:p",
+        "GET /api/v1/challenges/:p/taxonomies",
+        "PATCH /api/v1/challenges/:p",
+        "PATCH /api/v1/challenges/:p/priority",
+        "POST /api/v1/challenges",
+        "POST /api/v1/challenges/:p/actions/close",
+        "POST /api/v1/challenges/:p/actions/review",
+        "POST /api/v1/challenges/:p/actions/send-to-matching",
+        "POST /api/v1/challenges/:p/actions/submit",
+        "POST /api/v1/challenges/:p/taxonomies"
+      ],
+      "api_calls_including_shell": 31,
+      "policies": [
+        "challenge.create",
+        "challenge.review",
+        "challenge.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/challenges/[id]",
+      "file": "apps/web/src/app/(protected)/challenges/[id]/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "? /api/v1/funding/applications/:p/items/:p/document",
+        "DELETE /api/v1/challenges/:p/taxonomies/:p",
+        "DELETE /api/v1/funding/applications/:p/parties/:p/:p",
+        "GET /api/v1/audit/:p/:p",
+        "GET /api/v1/audit/exports",
+        "GET /api/v1/capabilities",
+        "GET /api/v1/capabilities/:p",
+        "GET /api/v1/capability-taxonomy",
+        "GET /api/v1/challenges",
+        "GET /api/v1/challenges/:p",
+        "GET /api/v1/challenges/:p/candidates",
+        "GET /api/v1/challenges/:p/compatible-capabilities",
+        "GET /api/v1/challenges/:p/taxonomies",
+        "GET /api/v1/funding/applications",
+        "GET /api/v1/funding/applications/:p/items",
+        "GET /api/v1/funding/applications/:p/parties",
+        "GET /api/v1/funding/calls",
+        "GET /api/v1/funding/instruments",
+        "GET /api/v1/funding/prescreens",
+        "GET /api/v1/funding/prescreens/:p/criteria",
+        "GET /api/v1/funding/sources",
+        "GET /api/v1/projects",
+        "GET /api/v1/projects/:p",
+        "GET /api/v1/projects/:p/candidate-members",
+        "GET /api/v1/projects/:p/deliverables",
+        "GET /api/v1/projects/:p/members",
+        "GET /api/v1/projects/:p/milestones",
+        "GET /api/v1/projects/:p/organizations",
+        "GET /api/v1/projects/:p/risks",
+        "PATCH /api/v1/capabilities/:p/validation",
+        "PATCH /api/v1/capabilities/:p/visibility",
+        "PATCH /api/v1/challenges/:p",
+        "PATCH /api/v1/challenges/:p/priority",
+        "PATCH /api/v1/funding/applications/:p/items/:p",
+        "PATCH /api/v1/funding/calls/:p",
+        "PATCH /api/v1/funding/sources/:p",
+        "PATCH /api/v1/projects/:p/status",
+        "PATCH /api/v1/risks/:p/status",
+        "POST /api/v1/capabilities",
+        "POST /api/v1/challenges",
+        "POST /api/v1/challenges/:p/actions/close",
+        "POST /api/v1/challenges/:p/actions/review",
+        "POST /api/v1/challenges/:p/actions/send-to-matching",
+        "POST /api/v1/challenges/:p/actions/submit",
+        "POST /api/v1/challenges/:p/candidates",
+        "POST /api/v1/challenges/:p/taxonomies",
+        "POST /api/v1/collaboration-invitations/:p/actions/respond",
+        "POST /api/v1/collaboration-invitations/actions/expire-overdue",
+        "POST /api/v1/deliverables/:p/actions/deliver",
+        "POST /api/v1/funding/applications/:p/actions/record-result",
+        "POST /api/v1/funding/applications/:p/actions/submit",
+        "POST /api/v1/funding/applications/:p/items",
+        "POST /api/v1/funding/applications/:p/parties",
+        "POST /api/v1/funding/calls/:p/applications",
+        "POST /api/v1/funding/calls/:p/prescreens",
+        "POST /api/v1/funding/instruments/:p/calls",
+        "POST /api/v1/funding/sources",
+        "POST /api/v1/funding/sources/:p/instruments",
+        "POST /api/v1/match-candidates/:p/actions/discard",
+        "POST /api/v1/match-candidates/:p/actions/invite",
+        "POST /api/v1/match-candidates/:p/actions/shortlist",
+        "POST /api/v1/milestones/:p/actions/meet",
+        "POST /api/v1/projects",
+        "POST /api/v1/projects/:p/actions/close",
+        "POST /api/v1/projects/:p/deliverables",
+        "POST /api/v1/projects/:p/members",
+        "POST /api/v1/projects/:p/milestones",
+        "POST /api/v1/projects/:p/organizations",
+        "POST /api/v1/projects/:p/risks"
+      ],
+      "api_calls_including_shell": 88,
+      "policies": [
+        "audit.view",
+        "capability.create",
+        "capability.update",
+        "capability.view",
+        "challenge.create",
+        "challenge.review",
+        "challenge.view",
+        "funding.manage",
+        "funding.view",
+        "match.manage",
+        "match.view",
+        "project.create",
+        "project.update",
+        "project.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/cuenta",
+      "file": "apps/web/src/app/(protected)/cuenta/page.tsx",
+      "group": "(protected)",
+      "api_calls": [],
+      "api_calls_including_shell": 19,
+      "policies": [],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/funding",
+      "file": "apps/web/src/app/(protected)/funding/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "? /api/v1/funding/applications/:p/items/:p/document",
+        "DELETE /api/v1/funding/applications/:p/parties/:p/:p",
+        "GET /api/v1/funding/applications",
+        "GET /api/v1/funding/applications/:p/items",
+        "GET /api/v1/funding/applications/:p/parties",
+        "GET /api/v1/funding/calls",
+        "GET /api/v1/funding/instruments",
+        "GET /api/v1/funding/prescreens",
+        "GET /api/v1/funding/prescreens/:p/criteria",
+        "GET /api/v1/funding/sources",
+        "PATCH /api/v1/funding/applications/:p/items/:p",
+        "PATCH /api/v1/funding/calls/:p",
+        "PATCH /api/v1/funding/sources/:p",
+        "POST /api/v1/funding/applications/:p/actions/record-result",
+        "POST /api/v1/funding/applications/:p/actions/submit",
+        "POST /api/v1/funding/applications/:p/items",
+        "POST /api/v1/funding/applications/:p/parties",
+        "POST /api/v1/funding/calls/:p/applications",
+        "POST /api/v1/funding/calls/:p/prescreens",
+        "POST /api/v1/funding/instruments/:p/calls",
+        "POST /api/v1/funding/sources",
+        "POST /api/v1/funding/sources/:p/instruments"
+      ],
+      "api_calls_including_shell": 41,
+      "policies": [
+        "funding.manage",
+        "funding.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/indicators",
+      "file": "apps/web/src/app/(protected)/indicators/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/indicators/definitions",
+        "GET /api/v1/indicators/definitions/:p/aggregate",
+        "GET /api/v1/indicators/definitions/:p/comparison",
+        "GET /api/v1/indicators/definitions/:p/series",
+        "GET /api/v1/indicators/snapshot",
+        "POST /api/v1/indicators/measurements"
+      ],
+      "api_calls_including_shell": 25,
+      "policies": [
+        "indicator.record",
+        "indicator.view",
+        "need.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/internships",
+      "file": "apps/web/src/app/(protected)/internships/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/internships/assignments",
+        "GET /api/v1/internships/opportunities",
+        "GET /api/v1/internships/opportunities/:p/applications",
+        "POST /api/v1/internships/applications/:p/actions/discard",
+        "POST /api/v1/internships/applications/:p/actions/select",
+        "POST /api/v1/internships/applications/:p/assignment",
+        "POST /api/v1/internships/opportunities",
+        "POST /api/v1/internships/opportunities/:p/actions/publish",
+        "POST /api/v1/internships/opportunities/:p/applications"
+      ],
+      "api_calls_including_shell": 28,
+      "policies": [
+        "internship.apply",
+        "internship.manage",
+        "internship.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/knowledge",
+      "file": "apps/web/src/app/(protected)/knowledge/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/knowledge/assets",
+        "GET /api/v1/knowledge/assets/:p/lessons",
+        "POST /api/v1/knowledge/assets",
+        "POST /api/v1/knowledge/assets/:p/actions/publish",
+        "POST /api/v1/knowledge/assets/:p/actions/retire",
+        "POST /api/v1/knowledge/assets/:p/lessons"
+      ],
+      "api_calls_including_shell": 25,
+      "policies": [
+        "knowledge.manage",
+        "knowledge.publish",
+        "knowledge.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/memberships",
+      "file": "apps/web/src/app/(protected)/memberships/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "DELETE /api/v1/admin/memberships/invitations/:p",
+        "GET /api/v1/admin/memberships",
+        "GET /api/v1/admin/memberships/invitations",
+        "GET /api/v1/admin/memberships/substitutions",
+        "GET /api/v1/admin/persons",
+        "GET /api/v1/audit/:p/:p",
+        "GET /api/v1/audit/exports",
+        "PATCH /api/v1/admin/memberships/:p/role",
+        "POST /api/v1/admin/memberships",
+        "POST /api/v1/admin/memberships/:p/actions/reactivate",
+        "POST /api/v1/admin/memberships/:p/actions/replace",
+        "POST /api/v1/admin/memberships/:p/actions/revoke",
+        "POST /api/v1/admin/memberships/invitations"
+      ],
+      "api_calls_including_shell": 32,
+      "policies": [
+        "audit.view",
+        "membership.manage"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/mi-trabajo",
+      "file": "apps/web/src/app/(protected)/mi-trabajo/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/needs",
+        "GET /api/v1/needs/:p",
+        "GET /api/v1/work-queue",
+        "PATCH /api/v1/needs/:p",
+        "POST /api/v1/needs",
+        "POST /api/v1/needs/:p/actions/apply-suggestion",
+        "POST /api/v1/needs/:p/actions/convert",
+        "POST /api/v1/needs/:p/actions/structure-with-ai"
+      ],
+      "api_calls_including_shell": 27,
+      "policies": [
+        "need.convert",
+        "need.create",
+        "need.update",
+        "need.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/needs/new",
+      "file": "apps/web/src/app/(protected)/needs/new/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/needs",
+        "GET /api/v1/needs/:p",
+        "PATCH /api/v1/needs/:p",
+        "POST /api/v1/needs",
+        "POST /api/v1/needs/:p/actions/apply-suggestion",
+        "POST /api/v1/needs/:p/actions/convert",
+        "POST /api/v1/needs/:p/actions/structure-with-ai"
+      ],
+      "api_calls_including_shell": 26,
+      "policies": [
+        "need.convert",
+        "need.create",
+        "need.update",
+        "need.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/needs",
+      "file": "apps/web/src/app/(protected)/needs/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/needs",
+        "GET /api/v1/needs/:p",
+        "PATCH /api/v1/needs/:p",
+        "POST /api/v1/needs",
+        "POST /api/v1/needs/:p/actions/apply-suggestion",
+        "POST /api/v1/needs/:p/actions/convert",
+        "POST /api/v1/needs/:p/actions/structure-with-ai"
+      ],
+      "api_calls_including_shell": 26,
+      "policies": [
+        "need.convert",
+        "need.create",
+        "need.update",
+        "need.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/needs/[id]",
+      "file": "apps/web/src/app/(protected)/needs/[id]/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "? /api/v1/needs/:p/documents/:p/content",
+        "GET /api/v1/audit/:p/:p",
+        "GET /api/v1/audit/exports",
+        "GET /api/v1/needs",
+        "GET /api/v1/needs/:p",
+        "GET /api/v1/needs/:p/documents",
+        "PATCH /api/v1/needs/:p",
+        "POST /api/v1/needs",
+        "POST /api/v1/needs/:p/actions/apply-suggestion",
+        "POST /api/v1/needs/:p/actions/convert",
+        "POST /api/v1/needs/:p/actions/structure-with-ai"
+      ],
+      "api_calls_including_shell": 30,
+      "policies": [
+        "audit.view",
+        "need.convert",
+        "need.create",
+        "need.update",
+        "need.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/organizations",
+      "file": "apps/web/src/app/(protected)/organizations/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/organizations",
+        "GET /api/v1/organizations/:p",
+        "GET /api/v1/organizations/mine/cobertura",
+        "PATCH /api/v1/organizations/mine",
+        "PUT /api/v1/organizations/mine/cobertura"
+      ],
+      "api_calls_including_shell": 6,
+      "policies": [
+        "organization.manage",
+        "organization.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/organizations/[id]",
+      "file": "apps/web/src/app/(protected)/organizations/[id]/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "? /api/v1/funding/applications/:p/items/:p/document",
+        "DELETE /api/v1/funding/applications/:p/parties/:p/:p",
+        "GET /api/v1/funding/applications",
+        "GET /api/v1/funding/applications/:p/items",
+        "GET /api/v1/funding/applications/:p/parties",
+        "GET /api/v1/funding/calls",
+        "GET /api/v1/funding/instruments",
+        "GET /api/v1/funding/prescreens",
+        "GET /api/v1/funding/prescreens/:p/criteria",
+        "GET /api/v1/funding/sources",
+        "GET /api/v1/organizations",
+        "GET /api/v1/organizations/:p",
+        "GET /api/v1/organizations/mine/cobertura",
+        "GET /api/v1/territorio/regiones",
+        "PATCH /api/v1/funding/applications/:p/items/:p",
+        "PATCH /api/v1/funding/calls/:p",
+        "PATCH /api/v1/funding/sources/:p",
+        "PATCH /api/v1/organizations/mine",
+        "POST /api/v1/funding/applications/:p/actions/record-result",
+        "POST /api/v1/funding/applications/:p/actions/submit",
+        "POST /api/v1/funding/applications/:p/items",
+        "POST /api/v1/funding/applications/:p/parties",
+        "POST /api/v1/funding/calls/:p/applications",
+        "POST /api/v1/funding/calls/:p/prescreens",
+        "POST /api/v1/funding/instruments/:p/calls",
+        "POST /api/v1/funding/sources",
+        "POST /api/v1/funding/sources/:p/instruments",
+        "PUT /api/v1/organizations/mine/cobertura"
+      ],
+      "api_calls_including_shell": 47,
+      "policies": [
+        "funding.manage",
+        "funding.view",
+        "organization.manage",
+        "organization.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/projects/new",
+      "file": "apps/web/src/app/(protected)/projects/new/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/projects",
+        "GET /api/v1/projects/:p",
+        "GET /api/v1/projects/:p/candidate-members",
+        "GET /api/v1/projects/:p/deliverables",
+        "GET /api/v1/projects/:p/members",
+        "GET /api/v1/projects/:p/milestones",
+        "GET /api/v1/projects/:p/organizations",
+        "GET /api/v1/projects/:p/risks",
+        "PATCH /api/v1/projects/:p/status",
+        "PATCH /api/v1/risks/:p/status",
+        "POST /api/v1/deliverables/:p/actions/deliver",
+        "POST /api/v1/milestones/:p/actions/meet",
+        "POST /api/v1/projects",
+        "POST /api/v1/projects/:p/actions/close",
+        "POST /api/v1/projects/:p/deliverables",
+        "POST /api/v1/projects/:p/members",
+        "POST /api/v1/projects/:p/milestones",
+        "POST /api/v1/projects/:p/organizations",
+        "POST /api/v1/projects/:p/risks"
+      ],
+      "api_calls_including_shell": 38,
+      "policies": [
+        "project.create",
+        "project.update",
+        "project.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/projects",
+      "file": "apps/web/src/app/(protected)/projects/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/projects",
+        "GET /api/v1/projects/:p",
+        "GET /api/v1/projects/:p/candidate-members",
+        "GET /api/v1/projects/:p/deliverables",
+        "GET /api/v1/projects/:p/members",
+        "GET /api/v1/projects/:p/milestones",
+        "GET /api/v1/projects/:p/organizations",
+        "GET /api/v1/projects/:p/risks",
+        "PATCH /api/v1/projects/:p/status",
+        "PATCH /api/v1/risks/:p/status",
+        "POST /api/v1/deliverables/:p/actions/deliver",
+        "POST /api/v1/milestones/:p/actions/meet",
+        "POST /api/v1/projects",
+        "POST /api/v1/projects/:p/actions/close",
+        "POST /api/v1/projects/:p/deliverables",
+        "POST /api/v1/projects/:p/members",
+        "POST /api/v1/projects/:p/milestones",
+        "POST /api/v1/projects/:p/organizations",
+        "POST /api/v1/projects/:p/risks"
+      ],
+      "api_calls_including_shell": 38,
+      "policies": [
+        "project.create",
+        "project.update",
+        "project.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/projects/[id]",
+      "file": "apps/web/src/app/(protected)/projects/[id]/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "? /api/v1/funding/applications/:p/items/:p/document",
+        "DELETE /api/v1/challenges/:p/taxonomies/:p",
+        "DELETE /api/v1/funding/applications/:p/parties/:p/:p",
+        "GET /api/v1/audit/:p/:p",
+        "GET /api/v1/audit/exports",
+        "GET /api/v1/challenges",
+        "GET /api/v1/challenges/:p",
+        "GET /api/v1/challenges/:p/taxonomies",
+        "GET /api/v1/funding/applications",
+        "GET /api/v1/funding/applications/:p/items",
+        "GET /api/v1/funding/applications/:p/parties",
+        "GET /api/v1/funding/calls",
+        "GET /api/v1/funding/instruments",
+        "GET /api/v1/funding/prescreens",
+        "GET /api/v1/funding/prescreens/:p/criteria",
+        "GET /api/v1/funding/sources",
+        "GET /api/v1/meetings",
+        "GET /api/v1/meetings/:p/agreements",
+        "GET /api/v1/meetings/:p/minutes",
+        "GET /api/v1/meetings/:p/participants",
+        "GET /api/v1/organizations",
+        "GET /api/v1/organizations/:p",
+        "GET /api/v1/organizations/mine/cobertura",
+        "GET /api/v1/projects",
+        "GET /api/v1/projects/:p",
+        "GET /api/v1/projects/:p/candidate-members",
+        "GET /api/v1/projects/:p/deliverables",
+        "GET /api/v1/projects/:p/members",
+        "GET /api/v1/projects/:p/milestones",
+        "GET /api/v1/projects/:p/organizations",
+        "GET /api/v1/projects/:p/risks",
+        "PATCH /api/v1/challenges/:p",
+        "PATCH /api/v1/challenges/:p/priority",
+        "PATCH /api/v1/funding/applications/:p/items/:p",
+        "PATCH /api/v1/funding/calls/:p",
+        "PATCH /api/v1/funding/sources/:p",
+        "PATCH /api/v1/organizations/mine",
+        "PATCH /api/v1/projects/:p/status",
+        "PATCH /api/v1/risks/:p/status",
+        "POST /api/v1/challenges",
+        "POST /api/v1/challenges/:p/actions/close",
+        "POST /api/v1/challenges/:p/actions/review",
+        "POST /api/v1/challenges/:p/actions/send-to-matching",
+        "POST /api/v1/challenges/:p/actions/submit",
+        "POST /api/v1/challenges/:p/taxonomies",
+        "POST /api/v1/deliverables/:p/actions/deliver",
+        "POST /api/v1/funding/applications/:p/actions/record-result",
+        "POST /api/v1/funding/applications/:p/actions/submit",
+        "POST /api/v1/funding/applications/:p/items",
+        "POST /api/v1/funding/applications/:p/parties",
+        "POST /api/v1/funding/calls/:p/applications",
+        "POST /api/v1/funding/calls/:p/prescreens",
+        "POST /api/v1/funding/instruments/:p/calls",
+        "POST /api/v1/funding/sources",
+        "POST /api/v1/funding/sources/:p/instruments",
+        "POST /api/v1/meeting-agreements/:p/actions/close",
+        "POST /api/v1/meetings",
+        "POST /api/v1/meetings/:p/agreements",
+        "POST /api/v1/meetings/:p/minutes",
+        "POST /api/v1/meetings/:p/participants",
+        "POST /api/v1/milestones/:p/actions/meet",
+        "POST /api/v1/projects",
+        "POST /api/v1/projects/:p/actions/close",
+        "POST /api/v1/projects/:p/deliverables",
+        "POST /api/v1/projects/:p/members",
+        "POST /api/v1/projects/:p/milestones",
+        "POST /api/v1/projects/:p/organizations",
+        "POST /api/v1/projects/:p/risks",
+        "PUT /api/v1/organizations/mine/cobertura"
+      ],
+      "api_calls_including_shell": 88,
+      "policies": [
+        "audit.view",
+        "challenge.create",
+        "challenge.review",
+        "challenge.view",
+        "funding.manage",
+        "funding.view",
+        "meeting.manage",
+        "meeting.view",
+        "organization.manage",
+        "organization.view",
+        "project.create",
+        "project.update",
+        "project.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/red",
+      "file": "apps/web/src/app/(protected)/red/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/network",
+        "GET /api/v1/territorio/regiones"
+      ],
+      "api_calls_including_shell": 21,
+      "policies": [
+        "organization.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/training",
+      "file": "apps/web/src/app/(protected)/training/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "DELETE /api/v1/training/clusters/:p/members/:p",
+        "GET /api/v1/training/clusters",
+        "GET /api/v1/training/clusters/:p/members",
+        "GET /api/v1/training/gaps",
+        "GET /api/v1/training/offers",
+        "GET /api/v1/training/offers/:p/enrollments",
+        "POST /api/v1/training/clusters",
+        "POST /api/v1/training/clusters/:p/members",
+        "POST /api/v1/training/enrollments/:p/actions/complete",
+        "POST /api/v1/training/gaps",
+        "POST /api/v1/training/gaps/:p/actions/share",
+        "POST /api/v1/training/gaps/:p/actions/withdraw",
+        "POST /api/v1/training/offers",
+        "POST /api/v1/training/offers/:p/actions/publish",
+        "POST /api/v1/training/offers/:p/enrollments",
+        "POST /api/v1/training/offers/:p/gaps"
+      ],
+      "api_calls_including_shell": 35,
+      "policies": [
+        "training.manage",
+        "training.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/units",
+      "file": "apps/web/src/app/(protected)/units/page.tsx",
+      "group": "(protected)",
+      "api_calls": [
+        "GET /api/v1/units",
+        "POST /api/v1/units",
+        "POST /api/v1/units/:p/actions/deactivate"
+      ],
+      "api_calls_including_shell": 22,
+      "policies": [
+        "unit.manage",
+        "unit.view"
+      ],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/auth/callback",
+      "file": "apps/web/src/app/auth/callback/page.tsx",
+      "group": "(ninguno)",
+      "api_calls": [],
+      "api_calls_including_shell": 19,
+      "policies": [],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/contexto",
+      "file": "apps/web/src/app/contexto/page.tsx",
+      "group": "(ninguno)",
+      "api_calls": [],
+      "api_calls_including_shell": 19,
+      "policies": [],
+      "unmatched_calls": []
+    },
+    {
+      "route": "/login",
+      "file": "apps/web/src/app/login/page.tsx",
+      "group": "(ninguno)",
+      "api_calls": [],
+      "api_calls_including_shell": 0,
+      "policies": [],
+      "unmatched_calls": []
+    }
+  ],
+  "layouts": [
+    "apps/web/src/app/(protected)/layout.tsx",
+    "apps/web/src/app/layout.tsx"
+  ],
+  "shell_calls": [
+    "GET /api/v1/admin/memberships/audit",
+    "GET /api/v1/admin/metrics",
+    "GET /api/v1/admin/organizations",
+    "GET /api/v1/admin/organizations/audit",
+    "GET /api/v1/admin/persons/directory",
+    "GET /api/v1/admin/platform",
+    "GET /api/v1/auth/providers",
+    "GET /api/v1/contexts",
+    "GET /api/v1/search",
+    "GET /api/v1/session",
+    "PATCH /api/v1/admin/organizations/:p",
+    "POST /api/v1/admin/organizations",
+    "POST /api/v1/admin/organizations/:p/actions/act-as",
+    "POST /api/v1/admin/organizations/import",
+    "POST /api/v1/admin/persons/:p/actions/assign-organization",
+    "POST /api/v1/admin/persons/:p/actions/deactivate",
+    "POST /api/v1/admin/persons/:p/actions/reactivate",
+    "POST /api/v1/admin/platform/actions/claim",
+    "POST /api/v1/auth/logout",
+    "POST /api/v1/contexts/actions/activate"
+  ],
+  "proxy": [
+    "apps/web/src/app/api/v1/[...path]/route.ts"
+  ],
+  "api_calls": {
+    "? /api/v1/agreements/:p/documents/:p/content": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "? /api/v1/funding/applications/:p/items/:p/document": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "? /api/v1/needs/:p/documents/:p/content": [
+      "apps/web/src/services/documents.ts"
+    ],
+    "DELETE /api/v1/admin/memberships/invitations/:p": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "DELETE /api/v1/agreements/:p/organizations/:p": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "DELETE /api/v1/agreements/:p/projects/:p": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "DELETE /api/v1/challenges/:p/taxonomies/:p": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "DELETE /api/v1/funding/applications/:p/parties/:p/:p": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "DELETE /api/v1/training/clusters/:p/members/:p": [
+      "apps/web/src/services/training.ts"
+    ],
+    "GET /api/v1/admin/incidents": [
+      "apps/web/src/services/security.ts"
+    ],
+    "GET /api/v1/admin/memberships": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "GET /api/v1/admin/memberships/audit": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "GET /api/v1/admin/memberships/invitations": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "GET /api/v1/admin/memberships/substitutions": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "GET /api/v1/admin/metrics": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "GET /api/v1/admin/organizations": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "GET /api/v1/admin/organizations/audit": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "GET /api/v1/admin/persons": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "GET /api/v1/admin/persons/directory": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "GET /api/v1/admin/platform": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "GET /api/v1/admin/security": [
+      "apps/web/src/services/security.ts"
+    ],
+    "GET /api/v1/agreements": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "GET /api/v1/agreements/:p/documents": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "GET /api/v1/agreements/:p/organizations": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "GET /api/v1/agreements/:p/projects": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "GET /api/v1/agreements/expiring": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "GET /api/v1/audit/:p/:p": [
+      "apps/web/src/services/audit.ts"
+    ],
+    "GET /api/v1/audit/exports": [
+      "apps/web/src/services/audit.ts"
+    ],
+    "GET /api/v1/auth/providers": [
+      "apps/web/src/services/session.ts"
+    ],
+    "GET /api/v1/capabilities": [
+      "apps/web/src/services/capabilities.ts"
+    ],
+    "GET /api/v1/capabilities/:p": [
+      "apps/web/src/services/capabilities.ts"
+    ],
+    "GET /api/v1/capability-taxonomy": [
+      "apps/web/src/services/capabilities.ts"
+    ],
+    "GET /api/v1/challenges": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "GET /api/v1/challenges/:p": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "GET /api/v1/challenges/:p/candidates": [
+      "apps/web/src/services/matching.ts"
+    ],
+    "GET /api/v1/challenges/:p/compatible-capabilities": [
+      "apps/web/src/services/matching.ts"
+    ],
+    "GET /api/v1/challenges/:p/taxonomies": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "GET /api/v1/contexts": [
+      "apps/web/src/services/session.ts"
+    ],
+    "GET /api/v1/funding/applications": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "GET /api/v1/funding/applications/:p/items": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "GET /api/v1/funding/applications/:p/parties": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "GET /api/v1/funding/calls": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "GET /api/v1/funding/instruments": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "GET /api/v1/funding/prescreens": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "GET /api/v1/funding/prescreens/:p/criteria": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "GET /api/v1/funding/sources": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "GET /api/v1/indicators/definitions": [
+      "apps/web/src/services/indicator-catalog.ts"
+    ],
+    "GET /api/v1/indicators/definitions/:p/aggregate": [
+      "apps/web/src/services/indicator-catalog.ts"
+    ],
+    "GET /api/v1/indicators/definitions/:p/comparison": [
+      "apps/web/src/services/indicator-catalog.ts"
+    ],
+    "GET /api/v1/indicators/definitions/:p/series": [
+      "apps/web/src/services/indicator-catalog.ts"
+    ],
+    "GET /api/v1/indicators/snapshot": [
+      "apps/web/src/services/indicators.ts"
+    ],
+    "GET /api/v1/internships/assignments": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "GET /api/v1/internships/opportunities": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "GET /api/v1/internships/opportunities/:p/applications": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "GET /api/v1/knowledge/assets": [
+      "apps/web/src/services/knowledge.ts"
+    ],
+    "GET /api/v1/knowledge/assets/:p/lessons": [
+      "apps/web/src/services/knowledge.ts"
+    ],
+    "GET /api/v1/meetings": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "GET /api/v1/meetings/:p/agreements": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "GET /api/v1/meetings/:p/minutes": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "GET /api/v1/meetings/:p/participants": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "GET /api/v1/needs": [
+      "apps/web/src/services/needs.ts"
+    ],
+    "GET /api/v1/needs/:p": [
+      "apps/web/src/services/needs.ts"
+    ],
+    "GET /api/v1/needs/:p/documents": [
+      "apps/web/src/services/documents.ts"
+    ],
+    "GET /api/v1/network": [
+      "apps/web/src/services/network.ts"
+    ],
+    "GET /api/v1/organizations": [
+      "apps/web/src/services/organizations.ts",
+      "apps/web/src/services/organizations.ts"
+    ],
+    "GET /api/v1/organizations/:p": [
+      "apps/web/src/services/organizations.ts"
+    ],
+    "GET /api/v1/organizations/mine/cobertura": [
+      "apps/web/src/services/organizations.ts"
+    ],
+    "GET /api/v1/projects": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "GET /api/v1/projects/:p": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "GET /api/v1/projects/:p/candidate-members": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "GET /api/v1/projects/:p/deliverables": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "GET /api/v1/projects/:p/members": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "GET /api/v1/projects/:p/milestones": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "GET /api/v1/projects/:p/organizations": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "GET /api/v1/projects/:p/risks": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "GET /api/v1/search": [
+      "apps/web/src/services/busqueda.ts"
+    ],
+    "GET /api/v1/session": [
+      "apps/web/src/services/session.ts"
+    ],
+    "GET /api/v1/territorio/regiones": [
+      "apps/web/src/services/territorio.ts"
+    ],
+    "GET /api/v1/training/clusters": [
+      "apps/web/src/services/training.ts"
+    ],
+    "GET /api/v1/training/clusters/:p/members": [
+      "apps/web/src/services/training.ts"
+    ],
+    "GET /api/v1/training/gaps": [
+      "apps/web/src/services/training.ts"
+    ],
+    "GET /api/v1/training/offers": [
+      "apps/web/src/services/training.ts"
+    ],
+    "GET /api/v1/training/offers/:p/enrollments": [
+      "apps/web/src/services/training.ts"
+    ],
+    "GET /api/v1/units": [
+      "apps/web/src/services/units.ts"
+    ],
+    "GET /api/v1/work-queue": [
+      "apps/web/src/services/bandeja.ts"
+    ],
+    "PATCH /api/v1/admin/memberships/:p/role": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "PATCH /api/v1/admin/organizations/:p": [
+      "apps/web/src/services/organizations.ts",
+      "apps/web/src/services/platform.ts"
+    ],
+    "PATCH /api/v1/capabilities/:p/validation": [
+      "apps/web/src/services/capabilities.ts"
+    ],
+    "PATCH /api/v1/capabilities/:p/visibility": [
+      "apps/web/src/services/capabilities.ts"
+    ],
+    "PATCH /api/v1/challenges/:p": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "PATCH /api/v1/challenges/:p/priority": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "PATCH /api/v1/funding/applications/:p/items/:p": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "PATCH /api/v1/funding/calls/:p": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "PATCH /api/v1/funding/sources/:p": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "PATCH /api/v1/needs/:p": [
+      "apps/web/src/services/needs.ts"
+    ],
+    "PATCH /api/v1/organizations/mine": [
+      "apps/web/src/services/organizations.ts"
+    ],
+    "PATCH /api/v1/projects/:p/status": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "PATCH /api/v1/risks/:p/status": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/admin/memberships": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "POST /api/v1/admin/memberships/:p/actions/reactivate": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "POST /api/v1/admin/memberships/:p/actions/replace": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "POST /api/v1/admin/memberships/:p/actions/revoke": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "POST /api/v1/admin/memberships/invitations": [
+      "apps/web/src/services/memberships.ts"
+    ],
+    "POST /api/v1/admin/organizations": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "POST /api/v1/admin/organizations/:p/actions/act-as": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "POST /api/v1/admin/organizations/import": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "POST /api/v1/admin/persons/:p/actions/assign-organization": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "POST /api/v1/admin/persons/:p/actions/deactivate": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "POST /api/v1/admin/persons/:p/actions/reactivate": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "POST /api/v1/admin/platform/actions/claim": [
+      "apps/web/src/services/platform.ts"
+    ],
+    "POST /api/v1/agreements": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "POST /api/v1/agreements/:p/actions/activate": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "POST /api/v1/agreements/:p/actions/terminate": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "POST /api/v1/agreements/:p/organizations": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "POST /api/v1/agreements/:p/projects": [
+      "apps/web/src/services/agreements.ts"
+    ],
+    "POST /api/v1/auth/logout": [
+      "apps/web/src/services/session.ts"
+    ],
+    "POST /api/v1/capabilities": [
+      "apps/web/src/services/capabilities.ts"
+    ],
+    "POST /api/v1/challenges": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "POST /api/v1/challenges/:p/actions/close": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "POST /api/v1/challenges/:p/actions/review": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "POST /api/v1/challenges/:p/actions/send-to-matching": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "POST /api/v1/challenges/:p/actions/submit": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "POST /api/v1/challenges/:p/candidates": [
+      "apps/web/src/services/matching.ts"
+    ],
+    "POST /api/v1/challenges/:p/taxonomies": [
+      "apps/web/src/services/challenges.ts"
+    ],
+    "POST /api/v1/collaboration-invitations/:p/actions/respond": [
+      "apps/web/src/services/matching.ts"
+    ],
+    "POST /api/v1/collaboration-invitations/actions/expire-overdue": [
+      "apps/web/src/services/matching.ts"
+    ],
+    "POST /api/v1/contexts/actions/activate": [
+      "apps/web/src/services/session.ts"
+    ],
+    "POST /api/v1/deliverables/:p/actions/deliver": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/funding/applications/:p/actions/record-result": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/funding/applications/:p/actions/submit": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/funding/applications/:p/items": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/funding/applications/:p/parties": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/funding/calls/:p/applications": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/funding/calls/:p/prescreens": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/funding/instruments/:p/calls": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/funding/sources": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/funding/sources/:p/instruments": [
+      "apps/web/src/services/funding.ts"
+    ],
+    "POST /api/v1/indicators/measurements": [
+      "apps/web/src/services/indicator-catalog.ts"
+    ],
+    "POST /api/v1/internships/applications/:p/actions/discard": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "POST /api/v1/internships/applications/:p/actions/select": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "POST /api/v1/internships/applications/:p/assignment": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "POST /api/v1/internships/opportunities": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "POST /api/v1/internships/opportunities/:p/actions/publish": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "POST /api/v1/internships/opportunities/:p/applications": [
+      "apps/web/src/services/internships.ts"
+    ],
+    "POST /api/v1/knowledge/assets": [
+      "apps/web/src/services/knowledge.ts"
+    ],
+    "POST /api/v1/knowledge/assets/:p/actions/publish": [
+      "apps/web/src/services/knowledge.ts"
+    ],
+    "POST /api/v1/knowledge/assets/:p/actions/retire": [
+      "apps/web/src/services/knowledge.ts"
+    ],
+    "POST /api/v1/knowledge/assets/:p/lessons": [
+      "apps/web/src/services/knowledge.ts"
+    ],
+    "POST /api/v1/match-candidates/:p/actions/discard": [
+      "apps/web/src/services/matching.ts"
+    ],
+    "POST /api/v1/match-candidates/:p/actions/invite": [
+      "apps/web/src/services/matching.ts"
+    ],
+    "POST /api/v1/match-candidates/:p/actions/shortlist": [
+      "apps/web/src/services/matching.ts"
+    ],
+    "POST /api/v1/meeting-agreements/:p/actions/close": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "POST /api/v1/meetings": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "POST /api/v1/meetings/:p/agreements": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "POST /api/v1/meetings/:p/minutes": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "POST /api/v1/meetings/:p/participants": [
+      "apps/web/src/services/meetings.ts"
+    ],
+    "POST /api/v1/milestones/:p/actions/meet": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/needs": [
+      "apps/web/src/services/needs.ts"
+    ],
+    "POST /api/v1/needs/:p/actions/apply-suggestion": [
+      "apps/web/src/services/needs.ts"
+    ],
+    "POST /api/v1/needs/:p/actions/convert": [
+      "apps/web/src/services/needs.ts"
+    ],
+    "POST /api/v1/needs/:p/actions/structure-with-ai": [
+      "apps/web/src/services/needs.ts"
+    ],
+    "POST /api/v1/projects": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/projects/:p/actions/close": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/projects/:p/deliverables": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/projects/:p/members": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/projects/:p/milestones": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/projects/:p/organizations": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/projects/:p/risks": [
+      "apps/web/src/services/projects.ts"
+    ],
+    "POST /api/v1/training/clusters": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/clusters/:p/members": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/enrollments/:p/actions/complete": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/gaps": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/gaps/:p/actions/share": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/gaps/:p/actions/withdraw": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/offers": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/offers/:p/actions/publish": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/offers/:p/enrollments": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/training/offers/:p/gaps": [
+      "apps/web/src/services/training.ts"
+    ],
+    "POST /api/v1/units": [
+      "apps/web/src/services/units.ts"
+    ],
+    "POST /api/v1/units/:p/actions/deactivate": [
+      "apps/web/src/services/units.ts"
+    ],
+    "PUT /api/v1/organizations/mine/cobertura": [
+      "apps/web/src/services/organizations.ts"
+    ]
+  }
+}
