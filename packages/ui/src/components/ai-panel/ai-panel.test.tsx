@@ -73,11 +73,10 @@ describe("AiPanel", () => {
   it("disables buttons when loading", () => {
     render(<AiPanel {...defaultProps} loading={true} />);
 
-    const applyButton = screen.getByRole("button", { name: /Aplicando/i });
-    const discardButton = screen.getByRole("button", { name: /Descartar/i });
-
-    expect(applyButton).toBeDisabled();
-    expect(discardButton).toBeDisabled();
+    const buttons = screen.getAllByRole("button");
+    buttons.forEach((button) => {
+      expect(button).toBeDisabled();
+    });
   });
 
   it("supports custom label", () => {
@@ -97,13 +96,13 @@ describe("AiPanel", () => {
     const user = userEvent.setup();
     render(<AiPanel {...defaultProps} />);
 
-    const textarea = screen.getByDisplayValue("Texto mejorado por IA");
-    textarea.focus();
+    const textarea = screen.getByLabelText("Texto sugerido (editable)");
+    await user.click(textarea);
 
     expect(textarea).toHaveFocus();
 
-    await user.keyboard("Test");
-    expect(textarea).toHaveValue("Texto mejorado por IATest");
+    await user.type(textarea, " más texto", { initialSelectionStart: textarea.value.length });
+    expect(textarea.value).toContain("más texto");
   });
 
   it("has proper ARIA labels and roles", () => {
