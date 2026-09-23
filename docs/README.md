@@ -4,6 +4,7 @@ Punto de entrada. La arquitectura AS-IS vive en [`architecture/`](architecture/R
 
 | Quiero entender… | Voy a… |
 |---|---|
+| **Agent Learning Loop (L4)** — ciclos autónomos que capturan lecciones y las reutilizan | [**agent-memory/**](agent-memory/README.md) · ciclos OBSERVE→RETRIEVE→PLAN→EXECUTE→VERIFY→LEARN, harness congelado, 10+ lecciones activas, run receipts auditados |
 | el estado y la cobertura de esta documentación | [00 — estado](architecture/00-status.md) |
 | el sistema y sus integraciones | [01 — contexto](architecture/01-system-context.md) |
 | las aplicaciones y sus componentes | [02 — contenedores](architecture/02-containers.md) |

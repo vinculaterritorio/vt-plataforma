@@ -179,6 +179,7 @@ pnpm verify && git push
 | [`spec.md`](spec.md) | Qué cubre VS-01 |
 | [`specs/001-vs01/spec.md`](specs/001-vs01/spec.md) | Criterios S-001…S-009 |
 | [`CLAUDE.md`](CLAUDE.md) | Convenciones de desarrollo |
+| [`docs/agent-memory/`](docs/agent-memory/README.md) | **Agent Learning Loop L4:** Sistema de aprendizaje autónomo que captura lecciones de ciclos reales, materializa como código/tests/validators, y reutiliza en tareas futuras. Harness congelado, run receipts, 10+ lecciones activas. Protocolo en `program.md` |
 | [`docs/architecture/`](docs/architecture/README.md) | Arquitectura AS-IS: contexto, contenedores, dominio, atlas de datos (MER/MR), RLS, auth, API, flujos. Cifras generadas con `pnpm docs:inventario`; comprobación con `pnpm docs:check` |
 | [`docs/adr/`](docs/adr/) | Decisiones de arquitectura |
 | [`docs/architecture/00-status.md`](docs/architecture/00-status.md) | Estado medido de la documentación de arquitectura y su cobertura |
