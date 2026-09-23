@@ -1,69 +1,46 @@
-/**
- * Needs page — lists all needs (S-005)
- * T-04: el Shell lo provee (protected)/layout.tsx — no se duplica aquí.
- */
+"use client";
 
-'use client';
-
-import { NeedsList } from '@/components/NeedsList';
-import { PageHeader } from '@/components/PageHeader';
-import { useSession } from '@/contexts/SessionContext';
-import { canRegisterNeed, canExportCatalogue } from '@/services/roles';
-import { workingOrganization } from '@/services/session';
-import styles from './page.module.css';
+import React from "react";
+import { PageHeader, NavItem } from "@vt/ui";
+import styles from "./page.module.css";
 
 export default function NeedsPage() {
-  const { session, loading } = useSession();
-
-  if (loading) {
-    return <div className={styles.loading}>Cargando necesidades...</div>;
-  }
-
-  if (!session) {
-    return (
-      <div className={styles.error} role="alert">
-        No se pudo iniciar sesión.
-      </div>
-    );
-  }
-
-  const org = workingOrganization(session);
-  if (!org) {
-    return (
-      <div className={styles.page}>
-        <div className={styles.header}>
-          <h1 className={styles.title}>Necesidades</h1>
-          <p className={styles.subtitle}>
-            Elige un contexto con el botón «Elegir contexto» de la barra superior
-            para ver las necesidades de tu organización.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const [search, setSearch] = React.useState("");
+  const needs: any[] = [];
 
   return (
-    <div className={styles.page}>
-      {/*
-        * La cabecera del flujo. Tenía la suya, con `<h1>` de 28px y una miga que
-        * repetía el título: al recorrer login → shell → necesidades, el titular
-        * cambiaba de tamaño de una pantalla a otra y se leía como otro producto.
-        *
-        * La bajada dice QUIÉN PUEDE VERLO, que CLAUDE.md exige de toda pantalla
-        * que guarde algo: es donde alguien decide si registra algo delicado. El
-        * nombre sale del contexto activo, del servidor.
-        */}
+    <>
       <PageHeader
-        organizacion={org.organizationName}
-        titulo="Necesidades"
-        bajada={`Todas las de ${org.organizationName}, en cualquier estado. Ninguna se ve fuera de la organización.`}
-      />
+        title="Necesidades"
+        visibility="organization"
+        actions={<button className={styles.newButton}>+ Nueva</button>}
+      >
+        <input
+          type="text"
+          placeholder="Buscar..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className={styles.search}
+        />
+      </PageHeader>
 
-      <NeedsList
-        canRegister={canRegisterNeed(org.role)}
-        canExport={canExportCatalogue(org.role)}
-        conFiltroDeEstado
-      />
-    </div>
+      <nav className={styles.nav}>
+        <NavItem href="/needs" current>Todas</NavItem>
+        <NavItem href="/needs?status=draft">Borrador</NavItem>
+        <NavItem href="/needs?status=submitted">Enviada</NavItem>
+      </nav>
+
+      <div className={styles.list}>
+        {needs.length === 0 ? (
+          <p>No hay necesidades</p>
+        ) : (
+          <ul>
+            {needs.map((need: any) => (
+              <li key={need.id}><a href={`/needs/${need.id}`}>{need.title}</a></li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
   );
 }
