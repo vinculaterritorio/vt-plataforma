@@ -98,6 +98,22 @@ if (existsSync(envPath)) {
 }
 
 async function bootstrap() {
+  // LEARN-011: Audit production configuration at bootstrap
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  const dbUrl = process.env.DATABASE_URL || '(not set)';
+  const dbUrlSanitized = dbUrl.replace(/:[^@]*@/, ':***@'); // Hide password
+  const pgsslMode = process.env.PGSSLMODE || 'not set';
+
+  console.log(`[build] bootstrap initiated`);
+  console.log(`[build] environment=${nodeEnv}`);
+  console.log(`[build] database_url=${dbUrlSanitized}`);
+  console.log(`[build] pgsslmode=${pgsslMode}`);
+
+  // Security check: warn if production-like but insecure
+  if ((nodeEnv === 'production' || nodeEnv === 'staging') && pgsslMode === 'disable') {
+    console.error(`[ERROR] PGSSLMODE=disable in ${nodeEnv} environment — SSL verification disabled!`);
+  }
+
   // El mock OIDC NO se levanta en el producto. Solo tests (aceptacion.qa) o
   // VT_OIDC_MOCK=1 lo arrancan. El dueño pidió Google real, no un picker.
   if (process.env.VT_OIDC_MOCK === "1") {
