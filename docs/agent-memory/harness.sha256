@@ -1,0 +1,11 @@
+# Harness Frozen — Post-G1 Approval
+# 
+# Formato: <file_path> <sha256_hash>
+# Estos archivos define el harness congelado y no pueden cambiar sin checkpoint humano.
+# 
+# Verificar con: sha256sum -c docs/agent-memory/harness.sha256
+
+f2a875e80a8d922526c5e783a3bb61eaed14f533ff17e9568cff0f4c5032b339 *docs/agent-memory/SCHEMA.md
+eeab149e5e85c36b4e0b8f3c7eb7df2484b3843fe078b4b38f3497f70440f59b *docs/agent-memory/program.md
+e291feffafa6444f89fc362cbd451955e08555e136ed4baed2cb7472fe6e7645 *scripts/check-agent-learning.mjs
+e4bcab8a9004dbd28688bf646a92481e0dcc0cadb523f45bbc8e6d45bb1cb72b *scripts/retrieve.mjs
