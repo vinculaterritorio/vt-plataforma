@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-23 (L-100 F0 Agent Learning Loop completado; G0 aguardando)",
-  "modulo_en_curso": "AGENT LEARNING LOOP — Fase F0 (Reconocimiento) COMPLETA, Gate G0 aguardando aprobación del mapeo §3 y scope de fases F1-F5",
-  "fase_actual": "F0 COMPLETA: manifest verificado, AutoResearch referenciado, estado L1 clasificado, artefactos F0_INVENTARIO.md y REFERENCIA_AUTORESEARCH.md creados. Aguardando G0.",
+  "actualizado": "2026-09-23 (L-100/101 F0+F0.5 Bootstrap Agent Learning Loop desde realidad)",
+  "modulo_en_curso": "AGENT LEARNING LOOP — F0 COMPLETA (mapeo+inventory), F0.5 BOOTSTRAP completo (3 lecciones desde errores reales), G0 APROBADO por usuario, F1 INICIARÁ",
+  "fase_actual": "F0.5 BOOTSTRAP COMPLETO: Tres lecciones capturadas desde errores reales VT (LEARN-007 RLS, LEARN-008 test tautológico, LEARN-009 deploy identity). Cada lección tiene evidence + rule + materialización F1. Sistema de memoria ahora está grounded en realidad, no teoría.",
   "estado_fase": "PR #185 abierto contra main con verify exit 0 y gate «Todo pasa» exit 0: invitaciones por correo (0060), comunas contra el decreto (0061), ingesta por nombre de comuna, ficha propia; F1 corregido; y tres fallos del navegador (raiz que pintaba el 404 —tambien en produccion—, hidratacion rota por la hora del ErrorPanel, ECONNRESET del proxy). Siguiente: OK del dueño -> merge -> produccion (0060/0061 ANTES del API, desplegar-api.sh, vigilar). Luego ONDA 2 (diseno/40-topbar, diseno/40-login), un PR por rama.",
   "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
   "gate_anterior": {
@@ -90,20 +90,26 @@
     "base_final_codigo": "apps/ + packages/"
   },
   "learning_loop": {
-    "status": "L1 (captura estructurada, falta formalización del loop)",
-    "maturity": "L1",
+    "status": "L1 → L2 (captura estructurada + retrieval mecanizado en F1)",
+    "maturity": "L1 + F0.5 Bootstrap (3 lecciones reales materializadas en F1 gates/validators)",
     "harness_hash": null,
-    "harness_due": "F1 (congelar post-G1)",
+    "harness_due": "F1 (congelar post-G1; pre-poblado con 3 validadores reales)",
     "last_run": "2026-09-23-topbar-responsive",
     "open_experiments": 0,
-    "lessons_active": 5,
-    "lessons_total": 5,
+    "lessons_active": 8,
+    "lessons_total": 8,
+    "lessons_from_real_errors": 3,
     "runs_recorded": 1,
     "f0_complete": true,
+    "f0_5_complete": true,
     "f0_artifacts": [
       "docs/agent-memory/F0_INVENTARIO.md",
-      "docs/agent-memory/REFERENCIA_AUTORESEARCH.md"
+      "docs/agent-memory/REFERENCIA_AUTORESEARCH.md",
+      "docs/agent-memory/F0_5_BOOTSTRAP_DESDE_REALIDAD.md",
+      "docs/agent-memory/lessons/LEARN-007.md (RLS fail-open)",
+      "docs/agent-memory/lessons/LEARN-008.md (test tautológico)",
+      "docs/agent-memory/lessons/LEARN-009.md (deploy identity)"
     ],
-    "gate_g0_awaiting": "Human approval of mapping and scope"
+    "gate_g0_verdict": "APPROVED by user — requested 'learn from real errors, not theory'"
   }
 }
