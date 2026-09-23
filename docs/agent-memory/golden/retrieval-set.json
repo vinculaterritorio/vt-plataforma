@@ -1,0 +1,91 @@
+{
+  "name": "VT Golden Retrieval Set",
+  "version": "1.0",
+  "created": "2026-09-23",
+  "purpose": "Validation set for retrieval quality metrics (recall@k, MRR)",
+  "queries": [
+    {
+      "id": "Q001",
+      "text": "How to safely fix tenant context in PostgreSQL with RLS?",
+      "tags": ["postgres", "multi-tenant", "security"],
+      "expected_lessons": ["LEARN-007"],
+      "reason": "LEARN-007 teaches set_config(...,true) for transaction scope, not connection scope"
+    },
+    {
+      "id": "Q002",
+      "text": "Test keeps passing but feature is broken. Why?",
+      "tags": ["testing", "anti-pattern", "validation"],
+      "expected_lessons": ["LEARN-008"],
+      "reason": "LEARN-008 explains expect(true) tautology masks real failures"
+    },
+    {
+      "id": "Q003",
+      "text": "After deploy, how do I verify what code is running in production?",
+      "tags": ["deployment", "production", "audit"],
+      "expected_lessons": ["LEARN-009"],
+      "reason": "LEARN-009 mandates VT_COMMIT identity verification post-deploy"
+    },
+    {
+      "id": "Q004",
+      "text": "GUC local vs session scope in PostgreSQL pool",
+      "tags": ["postgres", "connection-pool", "rls"],
+      "expected_lessons": ["LEARN-007"],
+      "reason": "Direct technical question answered by LEARN-007 scope rules"
+    },
+    {
+      "id": "Q005",
+      "text": "How to write tests that actually validate the system?",
+      "tags": ["testing", "correctness", "anti-pattern"],
+      "expected_lessons": ["LEARN-008"],
+      "reason": "LEARN-008 teaches prueba negativa: test must fail when SUT is removed"
+    },
+    {
+      "id": "Q006",
+      "text": "Deployment rollback without knowing what's deployed",
+      "tags": ["deployment", "identity", "debugging"],
+      "expected_lessons": ["LEARN-009"],
+      "reason": "LEARN-009 prevents blind rollback: script must include commit identity checks"
+    },
+    {
+      "id": "Q007",
+      "text": "Multi-tenant data leak through session reuse",
+      "tags": ["security", "rls", "tenant-isolation"],
+      "expected_lessons": ["LEARN-007"],
+      "reason": "LEARN-007 documents exact failure mode from L-038 H-01"
+    },
+    {
+      "id": "Q008",
+      "text": "Test suite says passing but API endpoints 404",
+      "tags": ["testing", "mismatch", "integration"],
+      "expected_lessons": ["LEARN-008"],
+      "reason": "LEARN-008 root cause: tautologic tests don't touch system under test"
+    },
+    {
+      "id": "Q009",
+      "text": "How to ensure deployment identity for audit trail?",
+      "tags": ["deployment", "audit", "compliance"],
+      "expected_lessons": ["LEARN-009"],
+      "reason": "LEARN-009 §Materialized As: script checks + vigilar-produccion.mjs comparison"
+    },
+    {
+      "id": "Q010",
+      "text": "What's running in prod right now?",
+      "tags": ["production", "monitoring", "debugging"],
+      "expected_lessons": ["LEARN-009"],
+      "reason": "LEARN-009 solves this via VT_COMMIT identity logs + vigilancia"
+    }
+  ],
+  "evaluation": {
+    "metric_recall_at_k": {
+      "k": 3,
+      "method": "retrieve.mjs searches for each query, checks if expected_lessons appear in top-3",
+      "baseline": null,
+      "target": 0.95
+    },
+    "metric_mrr": {
+      "method": "Mean Reciprocal Rank — average 1/position of first expected lesson",
+      "baseline": null,
+      "target": 0.90
+    }
+  }
+}
