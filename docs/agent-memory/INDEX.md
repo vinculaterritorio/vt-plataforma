@@ -9,6 +9,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 ### TopBar (`apps/web/src/components/TopBar`)
 - **LEARN-001:** Responsive Breakpoint Rule — 768px as single threshold
 - **LEARN-002:** Shell Grid Authority — grid-template-columns is source of truth
+- **LEARN-006:** No re-ask after explicit owner order
 
 ### SideNav (`apps/web/src/components/SideNav`)
 - **LEARN-001:** Responsive Breakpoint Rule — 768px as single threshold (original discovery)
@@ -16,6 +17,9 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 ### Shell (`apps/web/src/components/Shell`)
 - **LEARN-002:** Shell Grid Authority — this component defines all column widths
+
+### Deployment (`scripts/desplegar-api.sh`, Railway)
+- **LEARN-004:** "En Producción" exige identidad verificada (SHA commit == main HEAD)
 
 ---
 
@@ -44,11 +48,20 @@ Descubre lecciones rápidamente sin leer toda la base.
 ### #199 (TopBar responsive alignment)
 - **LEARN-001:** Applied (aligned TopBar to 768px breakpoint)
 - **LEARN-002:** Applied (TopBar uses grid-column, no width duplication)
+- **LEARN-006:** Applied (no re-ask after order)
 - **Validation:** 7 tests pass, 39/39 contrast AA
 
 ### #168 (Test idempotence)
 - Related to responsive behavior but not primary focus
 - No dedicated lesson yet
+
+### #173 (Deployment identity verification) / L-139
+- **LEARN-004:** Applied (implemented vigilar-produccion.mjs SHA checker)
+- **Validation:** API commit == main HEAD verified
+
+### #70 (Railway auto-deploy from GitHub) — BLOCKED
+- Would contradict LEARN-004 (requires manual desplegar-api.sh)
+- Decision: Keep manual process; automation belongs at P1 level
 
 ---
 
@@ -91,7 +104,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Status | Count | Lessons |
 |--------|-------|---------|
-| ACTIVE | 2 | LEARN-001, LEARN-002 |
+| ACTIVE | 4 | LEARN-001, LEARN-002, LEARN-004, LEARN-006 |
 | SUPERSEDED | 0 | — |
 | INVALIDATED | 0 | — |
 
@@ -101,6 +114,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Date | Task | Verdict | New Lessons |
 |------|------|---------|-------------|
+| 2026-09-23 | L4 protocol installation | KEEP | LEARN-004, LEARN-006 |
 | 2026-09-23 | TopBar responsive (commit 7dec49d) | KEEP | LEARN-001 (replicated), LEARN-002 (replicated) |
 | 2026-09-22 | SideNav responsive (commit 0dab16f) | KEEP | LEARN-001 (discovered), LEARN-002 (discovered) |
 

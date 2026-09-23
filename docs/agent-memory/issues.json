@@ -1,0 +1,68 @@
+{
+  "description": "Issue metadata → LEARN linkage. Minimal reference set for retrieval.",
+  "source": "GitHub (authority: github.com/vinculaterritorio/vt-plataforma)",
+  "last_updated": "2026-09-23",
+  "issues": [
+    {
+      "number": 185,
+      "title": "ONDA 1: Integrate memberships, communas, ingestion",
+      "status": "open",
+      "component": "backend/auth",
+      "symptom": "integración pendiente",
+      "related_lessons": ["LEARN-003", "LEARN-006"],
+      "related_commits": ["86cc332", "0dab16f"],
+      "notes": "PR #185 — integrada, verificada, esperando OK del dueño para mezclar"
+    },
+    {
+      "number": 168,
+      "title": "Test idempotence: platform_admin occupation",
+      "status": "open",
+      "component": "backend/test",
+      "symptom": "platform_admin row reused between test runs → 409 conflict",
+      "related_lessons": [],
+      "related_commits": ["23b8a27"],
+      "notes": "6 E2E tests fail: puesto ocupado + localizador ambiguo. L-140."
+    },
+    {
+      "number": 173,
+      "title": "Deployment identity: API commit != main HEAD",
+      "status": "closed",
+      "component": "deployment/infra",
+      "symptom": "20-hour deployment gap undetected",
+      "related_lessons": ["LEARN-004"],
+      "related_commits": ["0389841", "a6989b7e"],
+      "notes": "Closed by L-139; vigilar-produccion.mjs implemented. LEARN-004 captures rule."
+    },
+    {
+      "number": 126,
+      "title": "UI components: Direction 40 pending",
+      "status": "open",
+      "component": "frontend/ui",
+      "symptom": "6 components unimplemented (SegmentedFilter, NavItem, PageHeader, etc.)",
+      "related_lessons": ["LEARN-001", "LEARN-002"],
+      "related_commits": [],
+      "notes": "Blocked by P-20 (Lucide ratification)"
+    },
+    {
+      "number": 199,
+      "title": "S-010: Escalas — /admin/organizations access control",
+      "status": "open",
+      "component": "backend/auth/admin",
+      "symptom": "context vs. puesto confusion; organizationId from client unvalidated",
+      "related_lessons": ["LEARN-003 (HYPOTHESIS)"],
+      "related_commits": ["0fe228a"],
+      "notes": "Part of #199-#204 escalas cluster. LEARN-003 pending evidence."
+    },
+    {
+      "number": 70,
+      "title": "Railway: Auto-deploy from GitHub",
+      "status": "open",
+      "component": "deployment/infra",
+      "symptom": "API deployment requires manual CLI; frontend auto-deploys",
+      "related_lessons": ["LEARN-004"],
+      "related_commits": [],
+      "notes": "BLOCKED by dueño (console access). Contradicts LEARN-004 (manual deploy). P1 decision."
+    }
+  ],
+  "notes": "Use this for retrieval by symptom/component/issue. Keep minimal — GitHub is authoritative for state. Update only on LEARN creation or Issue close."
+}

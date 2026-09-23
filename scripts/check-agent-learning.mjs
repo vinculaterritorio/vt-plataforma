@@ -266,10 +266,51 @@ if (existsSync(indexPath)) {
 }
 
 // ============================================================================
+// CHECK: lesson_violated DETECTION
+// ============================================================================
+
+function checkLessonViolated() {
+  const failures = [];
+  const runDir = join(MEMORY_DIR, "runs");
+
+  if (!existsSync(runDir)) return failures;
+
+  for (const file of readdirSync(runDir)) {
+    if (!file.endsWith(".run.json")) continue;
+    const filePath = join(runDir, file);
+    const content = readFileSync(filePath, "utf-8");
+    let receipt;
+    try {
+      receipt = JSON.parse(content);
+    } catch {
+      continue;
+    }
+
+    // Check if lesson_violated exists
+    if (receipt.lesson_violated) {
+      console.log(`\n⚠️  VIOLATION DETECTED in ${file}:`);
+      console.log(`    Lesson: ${receipt.lesson_violated}`);
+      console.log(`    This error was already known but was repeated.`);
+      console.log(`    Action: Review why the lesson was not applied.`);
+      console.log(`    Issue: This indicates a process failure, not missing documentation.`);
+
+      // Note: don't fail check for violations, just alert
+      // Violations are metadata for analysis, not schema errors
+    }
+  }
+
+  return failures;
+}
+
+// ============================================================================
 // REPORTE
 // ============================================================================
 
 console.log("\n" + "=".repeat(60));
+
+// Check for violations
+checkLessonViolated();
+
 if (exitCode === 0) {
   console.log("✅ All validations passed!");
   console.log(`\nAgent Learning Loop is L4-ready.`);
