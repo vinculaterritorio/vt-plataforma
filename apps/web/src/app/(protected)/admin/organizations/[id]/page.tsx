@@ -15,8 +15,8 @@ import { useSession } from '@/contexts/SessionContext';
 import { obtenerOrganizacion, type OrganizationFicha } from '@/services/organizations';
 import { updateOrganizationAdmin } from '@/services/platform';
 import { getComunas, getRegiones } from '@/services/territorio';
-import styles from '../../needs/[id]/page.module.css';
-import formStyles from '../../needs/[id]/page.module.css';
+import styles from '../../../needs/[id]/page.module.css';
+import formStyles from '../../../needs/[id]/page.module.css';
 
 export default function AdminOrganizationDetailPage() {
   const params = useParams() as { id: string };
