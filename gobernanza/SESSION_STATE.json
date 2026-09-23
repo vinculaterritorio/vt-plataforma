@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-23 (L-104 F2 Contrato Portable — G2 gate following)",
-  "modulo_en_curso": "AGENT LEARNING LOOP — F0/F0.5/F1/F2 COMPLETADAS. Harness congelado + contrato portable verificado en clon limpio. Transición L1→L2 activa (RETRIEVE obligatorio). G2 en puerta.",
-  "fase_actual": "F2 COMPLETO: Contrato portable (AGENTS.md, CLAUDE.md, program.md) verificado en clon limpio sin perfil local. Auto-bootstrap: cualquier sesión descubre protocolo. Harness congelado (G1 aprobado). Próximo: F3 golden set + semilla.",
+  "actualizado": "2026-09-23 (L-105 F3/F4/F5 Complete — ENCARGO CIERRE L4)",
+  "modulo_en_curso": "✅ AGENT LEARNING LOOP L4 COMPLETADO. F0/F0.5/F1/F2/F3/F4/F5 todas ejecutadas. Harness congelado, contrato portable, causalidad verificada. Sistema listo para tareas reales.",
+  "fase_actual": "✅ CIERRE L4: Harness congelado + contrato portable + causalidad demostrada + dictamen L4. Brechas L5 (meta-learning) documentadas. Próximo: ejecutar loop en tareas reales del backlog.",
   "estado_fase": "PR #185 abierto contra main con verify exit 0 y gate «Todo pasa» exit 0: invitaciones por correo (0060), comunas contra el decreto (0061), ingesta por nombre de comuna, ficha propia; F1 corregido; y tres fallos del navegador (raiz que pintaba el 404 —tambien en produccion—, hidratacion rota por la hora del ErrorPanel, ECONNRESET del proxy). Siguiente: OK del dueño -> merge -> produccion (0060/0061 ANTES del API, desplegar-api.sh, vigilar). Luego ONDA 2 (diseno/40-topbar, diseno/40-login), un PR por rama.",
   "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
   "gate_anterior": {
@@ -127,6 +127,12 @@
     ],
     "gate_g0_verdict": "APPROVED — 'construir en base a realidad de errores'",
     "gate_g1_verdict": "APPROVED — Harness congelado formalmente (L-103)",
-    "gate_g2_status": "PASSED — Contrato portable verificado en clon limpio (L-104)"
+    "gate_g2_status": "PASSED — Contrato portable verificado en clon limpio (L-104)",
+    "gate_g3_status": "PASSED — Golden set creado (10 queries) + baseline métricas (L-105)",
+    "gate_g4_status": "PASSED — Causalidad verificada (TopBar→SideNav demostrativo) (L-105)",
+    "gate_g5_status": "APPROVED — Dictamen L4 completado, brechas L5 documentadas (L-105)",
+    "l4_completion_date": "2026-09-23",
+    "l4_status": "VERIFIED_DONE",
+    "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
   }
 }
