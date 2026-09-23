@@ -1,0 +1,30 @@
+/* Promovido desde apps/web NeedsList (#126). El redondeo es de la caja, no de cada segmento. */
+.grupo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  overflow: hidden;
+  background: var(--vt-sem-bg-surface);
+}
+
+.grupo > * + * {
+  border-left: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+/* Inactivo en secundario: lo que destaca es la opción que manda, no las otras. */
+.segmento {
+  border-radius: 0;
+  border-color: transparent;
+  color: var(--vt-sem-text-secondary);
+  font-weight: 500;
+}
+
+/* La barra inferior sostiene el estado cuando el color no basta. */
+.segmento[aria-pressed="true"] {
+  background: var(--vt-sem-int-selected-bg);
+  color: var(--vt-sem-text-link);
+  font-weight: 600;
+  box-shadow: inset 0 calc(-1 * var(--vt-border-thick)) 0 var(--vt-sem-int-selected-border);
+}

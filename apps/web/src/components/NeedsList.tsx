@@ -10,7 +10,7 @@ import { useEffect, useId, useState } from 'react';
 import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need } from '@/services/needs';
 import { needStatusLabel, visibilityLabel } from '@/services/labels';
-import { Button } from '@vt/ui';
+import { SegmentedFilter } from '@vt/ui';
 import { Download } from 'lucide-react';
 import { EnlaceAccion } from './EnlaceAccion';
 import { Badge } from './Badge';
@@ -136,27 +136,13 @@ export function NeedsList({
         hay.
       */}
       <div className={styles.filtros}>
-          <span role="group" aria-label="Filtrar por estado" className={styles.grupoEstado}>
-            <Button
-              variant={estado === undefined ? 'secondary' : 'tertiary'}
-              size="compact"
-              aria-pressed={estado === undefined}
-              onClick={() => setEstado(undefined)}
-            >
-              Todas
-            </Button>
-            {ESTADOS_FILTRABLES.map((e) => (
-              <Button
-                key={e}
-                variant={estado === e ? 'secondary' : 'tertiary'}
-                size="compact"
-                aria-pressed={estado === e}
-                onClick={() => setEstado(e)}
-              >
-                {needStatusLabel(e)}
-              </Button>
-            ))}
-          </span>
+          <SegmentedFilter
+            label="Filtrar por estado"
+            allLabel="Todas"
+            options={ESTADOS_FILTRABLES.map((e) => ({ value: e, label: needStatusLabel(e) }))}
+            value={estado ?? null}
+            onChange={(v) => setEstado(v ?? undefined)}
+          />
           {/*
             El recuento sale de `X-Total-Count` cuando el API lo manda, y sólo
             entonces. Si no llegó, se cuenta lo que hay en pantalla y se dice

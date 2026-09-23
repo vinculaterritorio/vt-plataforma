@@ -259,47 +259,6 @@
  * de dentro usan `.vt-focus-inset` —el anillo de foco no se suprime, se dibuja
  * hacia dentro— tal como manda CLAUDE.md.
  */
-.grupoEstado {
-  display: inline-flex;
-  align-items: center;
-  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
-  border-radius: var(--vt-radius-sm);
-  overflow: hidden;
-  background: var(--vt-sem-bg-surface);
-}
-
-/* Separador entre segmentos: una linea fina, no un hueco. */
-.grupoEstado > * + * {
-  border-left: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
-}
-
-/* Los botones de dentro pierden su radio propio: el redondeo es de la caja. */
-.grupoEstado button {
-  border-radius: 0;
-  border-color: transparent;
-  /*
-   * INACTIVO EN SECUNDARIO, NO EN AZUL. Estaba al reves: los tres segmentos sin
-   * elegir salian en color de enlace y el elegido en neutro, asi que el color
-   * senalaba lo que NO estaba aplicado. Con cuatro opciones excluyentes, lo que
-   * tiene que destacar es la que manda.
-   */
-  color: var(--vt-sem-text-secondary);
-  font-weight: 500;
-}
-
-/*
- * El segmento aplicado: fondo de seleccion, color de enlace, peso 600 y una
- * barra interior de 2px abajo. La barra no es adorno — es la forma que sostiene
- * el estado cuando el color no basta, y CLAUDE.md no admite que el color sea el
- * unico portador de significado.
- */
-.grupoEstado button[aria-pressed='true'] {
-  background: var(--vt-sem-int-selected-bg);
-  color: var(--vt-sem-text-link);
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--vt-sem-int-selected-border);
-}
-
 .recuento {
   margin-left: auto;
   color: var(--vt-sem-text-secondary);

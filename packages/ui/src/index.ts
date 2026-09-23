@@ -17,6 +17,8 @@ export type { ButtonProps, ButtonLinkAppearance } from "./components/button/butt
 
 export { ErrorPanel } from "./components/error-panel/error-panel";
 export type { ErrorPanelProps } from "./components/error-panel/error-panel";
+export { SegmentedFilter } from "./components/segmented-filter/segmented-filter";
+export type { SegmentedFilterProps, SegmentedFilterOption } from "./components/segmented-filter/segmented-filter";
 
 export { Input } from "./components/input/input";
 export type { InputProps } from "./components/input/input";
