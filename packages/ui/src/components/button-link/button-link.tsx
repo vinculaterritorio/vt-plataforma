@@ -23,7 +23,6 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
       variant = "primary",
       size = "comfortable",
       loading = false,
-      disabled = false,
       className,
       iconStart: IconStart,
       iconEnd: IconEnd,
