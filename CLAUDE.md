@@ -3,10 +3,27 @@
 Instrucciones permanentes para cualquier agente o persona que trabaje en este repositorio.
 **Hogar:** `F:\Code\VT`. **Colocado en la raíz por orden del dueño (L-021).** F4 amplía; no reemplaza.
 
+## ⚠️ Agent Learning Loop — L4 ACTIVE (2026-09-23)
+
+**Protocolo de trabajo:** Cada tarea sigue ciclo OBSERVE → RETRIEVE → PLAN → EXECUTE → VERIFY → LEARN.
+
+- **Portabilidad:** Protocolo en `docs/agent-memory/` (no ~/.claude)
+- **Enforcement:** `pnpm check:learning` valida schema, refs, verdicts
+- **Recuperación:** Antes de planificar, RETRIEVE desde `docs/agent-memory/INDEX.md`
+- **Persistencia:** Lecciones en `lessons/LEARN-###.md`, runs en `runs/YYYY-MM-DD-*.run.json`
+- **Ciclo cíclico:** `/loop <intervalo> <comando>` aplica el loop a tareas secuenciales
+
+**Verifica antes de afirmar:** `pnpm verify` + `pnpm check:learning` + tests.
+
+Referencia completa: `docs/agent-memory/README.md` (SCHEMA.md para validadores).
+
+---
+
 ## Arranque (Claude Code / Cursor)
 
 ```
 Lee MAPA.md, spec.md, gobernanza/PROMPT_NUBLE.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
+Revisa: docs/agent-memory/README.md (protocolo L4) + docs/agent-memory/INDEX.md (lecciones vigentes).
 WIP=1. No contestes P-01..P-26. No edites definicion/.
 ```
 
