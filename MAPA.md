@@ -59,7 +59,8 @@ F:\Code\VT/
 │   └── historico/2026-09/       └─ Documentos de sesión ya superados
 │
 ├── docs/                        ← C · Documentación referencial
-│   ├── adr/                     ├─ Decisiones de arquitectura (ADR-001 … ADR-069)
+│   ├── architecture/            ├─ Arquitectura AS-IS por diagramas (+ generated/: inventarios mecánicos)
+│   ├── adr/                     ├─ Decisiones de arquitectura (ADR-001 … ADR-075)
 │   ├── api/                     ├─ OpenAPI, colecciones Burp/Postman, guías de pentest
 │   ├── operaciones/             ├─ Despliegue y runbooks (DEPLOYMENT_*, SECRETO-FILTRADO)
 │   ├── iam/  design/  corridas/  stack-tecnologico/
@@ -67,7 +68,6 @@ F:\Code\VT/
 │
 ├── scripts/                     ← Puertas de verificación (ver abajo)
 ├── infra/  postgres-init/  reports/
-├── .github/workflows/           ← CI: verificacion-autoritativa, contrast, sast, swagger, vigilancia
 ├── .claude/agents/              ← backend.md · frontend.md · ui-ux.md · bi.md
 └── (config)                     ← package.json, pnpm-workspace.yaml, turbo.json,
                                    tsconfig.base.json, vercel.json, railway.json,
@@ -99,8 +99,11 @@ F:\Code\VT/
 | `node scripts/check-trazabilidad.mjs` | 367 requisitos de ANX-01: citados / declarados / sin trazar (trinquete) |
 | `node scripts/check-migraciones-selladas.mjs` | Sellos de migraciones (lee el SHA **del índice**: `git add` y **luego** `--sellar`) |
 | `swagger-cli validate` | Contrato OpenAPI |
+| `pnpm docs:inventario` | Regenera `docs/architecture/generated/` desde código, migraciones y el catálogo de `vt_dev` |
+| `pnpm docs:check` | Documentación de arquitectura contra el inventario: links, endpoints, FK, nulabilidad, ≤12 nodos → estado |
+| `pnpm check:learning` | Lecciones de `docs/agent-memory/`: esquema, referencias, índice |
 
-`pnpm verify` **no** es la puerta: no corre lint, ni el build del front, ni las suites SQL.
+`pnpm verify` **no** es la puerta: corre lint, auditoría, tests y builds, pero no aplica las migraciones sobre una base vacía ni corre las suites SQL. No hay CI remoto desde el 15-09-2026 (`.github/workflows/` no existe; ver `docs/operaciones/CI-LOCAL.md`).
 
 ---
 
