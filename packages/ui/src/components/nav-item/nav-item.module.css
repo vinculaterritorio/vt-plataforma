@@ -27,7 +27,7 @@
 
 .densityCompact {
   min-height: 32px;
-  font-size: var(--vt-type-body-xs);
+  font-size: var(--vt-type-caption);
 }
 
 @media (prefers-reduced-motion: reduce) {

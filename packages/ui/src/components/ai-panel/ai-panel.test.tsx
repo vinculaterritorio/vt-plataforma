@@ -96,12 +96,12 @@ describe("AiPanel", () => {
     const user = userEvent.setup();
     render(<AiPanel {...defaultProps} />);
 
-    const textarea = screen.getByLabelText("Texto sugerido (editable)");
+    const textarea = screen.getByLabelText("Texto sugerido (editable)") as HTMLTextAreaElement;
     await user.click(textarea);
 
     expect(textarea).toHaveFocus();
 
-    await user.type(textarea, " más texto", { initialSelectionStart: textarea.value.length });
+    await user.type(textarea, " más texto");
     expect(textarea.value).toContain("más texto");
   });
 

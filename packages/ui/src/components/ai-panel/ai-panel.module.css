@@ -94,8 +94,8 @@
 
 .suggestedText:focus-visible {
   outline: none;
-  border-color: var(--vt-sem-ai-border-focus);
-  box-shadow: 0 0 0 2px var(--vt-sem-ai-focus-ring);
+  border-color: var(--vt-sem-ui-focus-ring);
+  box-shadow: 0 0 0 2px var(--vt-sem-ui-focus-ring);
 }
 
 .suggestedText:disabled {

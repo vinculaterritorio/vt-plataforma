@@ -5,7 +5,7 @@
   padding-inline: var(--vt-density-horizontal-padding);
   padding-block: var(--vt-density-vertical-padding);
   border-radius: var(--vt-radius-md);
-  border: 1px solid var(--vt-sem-ui-border-subtle);
+  border: 1px solid var(--vt-sem-ui-border-default);
   background: var(--vt-sem-ui-surface-elevated);
   color: var(--vt-sem-ui-text-primary);
   font-family: var(--vt-font-ui);
@@ -65,14 +65,14 @@
 }
 
 .role {
-  font-size: var(--vt-type-body-xs);
+  font-size: var(--vt-type-caption);
   color: var(--vt-sem-ui-text-secondary);
   font-weight: 400;
 }
 
 .territory {
-  font-size: var(--vt-type-body-xs);
-  color: var(--vt-sem-ui-text-tertiary);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-ui-text-secondary);
   font-weight: 400;
   display: inline-block;
   padding-inline: var(--vt-space-xs);
@@ -103,7 +103,7 @@
   --vt-density-horizontal-padding: var(--vt-space-sm);
   --vt-density-vertical-padding: 4px;
   min-height: 32px;
-  font-size: var(--vt-type-body-xs);
+  font-size: var(--vt-type-caption);
 }
 
 /* Prefers reduced motion */
