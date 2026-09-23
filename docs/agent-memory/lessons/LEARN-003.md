@@ -15,6 +15,7 @@ tags:
   - identidad
 references:
   - "issue:#199"
+  - "issue:#209"
   - "commit:faf32da"
   - "file:apps/api/src/controllers/admin-memberships.controller.ts:438-505"
   - "file:apps/api/src/guards/policy.guard.ts:82"
@@ -105,21 +106,14 @@ All three gates must pass. Passing the first two does not imply the third.
 
 ## Rule
 
-**For any endpoint that affects organizational scope or role-dependent action:**
+> **Corregida el 2026-09-23 (#209).** La versión anterior de esta regla pedía registrar la política en `DOMAIN_POLICIES` y comparar `ctx.role === "platform_admin"` en el handler. Eso es inalcanzable: `platform_admin` **no es un `membership.role`** (el CHECK sólo admite los tres roles del catálogo) sino una capacidad —fila en `platform_admin`, expuesta como `ctx.platformAdmin`—. Aplicada así, la regla creó un segundo handler para `POST /admin/organizations` que denegaba siempre y tapaba al correcto.
 
-1. Use `@RequirePolicy(policy)` to name what kind of actor is allowed
-2. In the Guard, register the policy name in `DOMAIN_POLICIES`
-3. In the handler, **always verify** `ctx.role` matches what the action requires
-4. **Do NOT rely on the mere existence of a membership** to authorize platform-wide actions
+1. Acción de plataforma (no de una organización): `@RequirePolicy("platform.admin")`. El guard la evalúa contra `ctx.platformAdmin`, sin exigir contexto (`policy.guard.ts`, `PLATFORM_POLICIES`).
+2. Acción dentro de la organización activa que depende del rol: política en `DOMAIN_POLICIES` **más** la regla de rol en el guard, nunca comparando `ctx.role` contra un valor fuera del catálogo.
+3. Antes de añadir un handler, buscar si la ruta ya existe: Express atiende el primero registrado y el otro queda muerto sin aviso. Lo impide `politicas-cableadas.test.ts` («ningún método+ruta está registrado dos veces»).
+4. Una prueba de autorización hace la petición HTTP; comparar objetos literales no prueba nada (la prueba de #199 era así y no vio el defecto).
 
-### Example: What fails, what passes
-
-| Action | Has Membership | Has Policy | Has Role platform_admin | Result |
-|--------|---|---|---|---|
-| POST /admin/organizations | ✓ | ✗ | — | 403 (Policy missing) |
-| POST /admin/organizations | ✓ | ✓ | ✗ | 403 (Role insufficient) |
-| POST /admin/organizations | ✓ | ✓ | ✓ | 201 Created |
-| POST /admin/organizations | ✗ | — | — | 401 (No membership) |
+Evidencia de la corrección: `platform-admin.test.ts` caso (7) pasó de `expected 403 to be 400` a verde al quitar el handler duplicado; la guarda nueva falla con el duplicado restaurado y pasa sin él; `pnpm e2e` (3 archivos de #168) 25/25 en dos corridas seguidas.
 
 ## Confidence Justification
 

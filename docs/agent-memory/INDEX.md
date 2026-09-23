@@ -55,7 +55,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 ## Por Issue
 
 ### #199 (S-010 Escalas: /admin/organizations access control)
-- **LEARN-003:** Applied (POST /admin/organizations validates ctx.role === "platform_admin")
+- **LEARN-003:** CORREGIDA 2026-09-23 (#209): platform_admin es capacidad (`@RequirePolicy("platform.admin")`), no `membership.role`; la versión que comparaba `ctx.role` creó un handler duplicado que denegaba siempre
 - **LEARN-006:** Applied (implemented without re-asking)
 - **Validation:** Type-checked, lint-passed, test written (organizations-admin.test.ts)
 
