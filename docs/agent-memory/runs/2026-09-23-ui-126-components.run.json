@@ -1,0 +1,54 @@
+{
+  "id": "run-2026-09-23-ui-126-components",
+  "timestamp": "2026-09-23T23:45:00Z",
+  "task": "#126: UI — 7 componentes nuevos (ContextChip, AppShell, NavItem, PageHeader, SegmentedFilter, ErrorPanel, AiPanel)",
+  "task_id": "#126",
+  "scope": {
+    "allowed_paths": ["packages/ui/src/components/**"],
+    "vt_ids": ["S-001", "S-002", "S-003", "S-004", "S-005"]
+  },
+  "naive_approach": "Copiar componentes de specs/001-vs01-ui/design/ directamente",
+  "retrieved_lessons": [
+    {
+      "id": "LEARN-011",
+      "applied": false,
+      "reason": "Bootstrap logging verificable; UI no aplica pero patrón de verificación sí"
+    }
+  ],
+  "hypothesis": {
+    "statement": "Si cada componente cumple DoD de 7 puntos (5 states + 2 densities + 2 themes + responsive + keyboard + axe + zero-literals), entonces VS-01 UI es constructible",
+    "falsified_if": "Un componente falla axe, o contraste falla, o color literal aparece"
+  },
+  "plan": [
+    "OBSERVE: ErrorPanel y SegmentedFilter ya existen (ok). Faltantes reales: ContextChip, AppShell, NavItem, PageHeader, AiPanel (5)",
+    "Bloqueador identificado: Button no tiene asChild ni polimorfismo → deuda técnica en ContextChip/NavItem",
+    "RETRIEVE: Verificar lecciones UI (vacío — crear LEARN-126 si descubrimientos)",
+    "Estrategia: ContextChip MVP primero (sin ButtonLink), luego PageHeader, luego AiPanel",
+    "DoD verificable: pnpm run check:contrast, pnpm run test (packages/ui), axe en cada componente"
+  ],
+  "validation": {
+    "gates": {
+      "H1": "pending",
+      "H2": "pending",
+      "H3": "pending",
+      "H4": "pending (no tests yet)",
+      "H5": "pending",
+      "H6": "pending (no S-00x citadas en componentes)",
+      "H7": "pending",
+      "H8": "n/a"
+    }
+  },
+  "result": "L4 ciclo iniciado: OBSERVE completado, PLAN documentado. Próximo: EXECUTE ContextChip",
+  "verdict": "CONTINUE",
+  "task_state": "IN_PROGRESS",
+  "new_lessons": [],
+  "commit": "2026-09-23-ui-126-observe",
+  "issue": "#126",
+  "links": {
+    "commit": "pending",
+    "issue": "#126",
+    "pr": null,
+    "ledger_line": "L-112"
+  },
+  "prev_hash": "7e645c4L111_DOCS_PUBLISHED"
+}
