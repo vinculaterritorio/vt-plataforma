@@ -47,7 +47,7 @@ export const ButtonLink = React.forwardRef<HTMLAnchorElement, ButtonLinkProps>(
 
     const classes = [
       styles.button,
-      styles[variant],
+      styles[`variant-${variant}`],
       styles[`size-${size}`],
       loading && styles.loading,
       disabled && styles.disabled,
