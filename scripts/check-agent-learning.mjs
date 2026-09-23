@@ -28,7 +28,8 @@ function validateLesson(filePath, content) {
   const failures = [];
 
   // Parsear frontmatter
-  const match = content.match(/^---\n([\s\S]*?)\n---/);
+  // core.autocrlf saca las lecciones con CRLF en Windows; sin normalizar, ninguna parsea.
+  const match = content.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---/);
   if (!match) {
     return [`${filePath}: Missing YAML frontmatter`];
   }

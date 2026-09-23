@@ -179,8 +179,9 @@ pnpm verify && git push
 | [`spec.md`](spec.md) | Qué cubre VS-01 |
 | [`specs/001-vs01/spec.md`](specs/001-vs01/spec.md) | Criterios S-001…S-009 |
 | [`CLAUDE.md`](CLAUDE.md) | Convenciones de desarrollo |
+| [`docs/architecture/`](docs/architecture/README.md) | Arquitectura AS-IS: contexto, contenedores, dominio, atlas de datos (MER/MR), RLS, auth, API, flujos. Cifras generadas con `pnpm docs:inventario`; comprobación con `pnpm docs:check` |
 | [`docs/adr/`](docs/adr/) | Decisiones de arquitectura |
-| [`ESTADO.md`](ESTADO.md) | Snapshot de estado |
+| [`docs/architecture/00-status.md`](docs/architecture/00-status.md) | Estado medido de la documentación de arquitectura y su cobertura |
 | [`docs/operaciones/CI-LOCAL.md`](docs/operaciones/CI-LOCAL.md) | Por que no hay CI y donde corre ahora cada control |
 | [`STACK_TECNOLOGICO_SAAS.docx`](STACK_TECNOLOGICO_SAAS.docx) | Stack (v1.3) |
 | [`docs/operaciones/`](docs/operaciones/) | Deploy local y producción |

@@ -416,76 +416,6 @@ export class AdminMembershipsController {
     return { retirada: true };
   }
 
-  /**
-   * Crear nueva organización — SOLO puesto "platform_admin" (LEARN-003).
-   * Validación: contexto (ctx.organizationId) ≠ autoridad (ctx.role debe ser platform_admin).
-   * Requisito: #199 Escalas — /admin/organizations access control.
-   */
-  @Post("organizations")
-  @RequirePolicy("organization.create")
-  async createOrganization(
-    @Body() body: { name?: string; kind?: string },
-    @Req() req: Request,
-  ) {
-    const ctx = await domainCtx(req);
-
-    // LEARN-003: El Guard verifica que hay membresía válida (ctx existe).
-    // Aquí verificamos ADEMÁS que el puesto del contexto ACTIVO es platform_admin.
-    // Sin esta validación, alguien con membresía en otra org podría suplantarla.
-    if (ctx.role !== "platform_admin") {
-      throw new ForbiddenException({
-        error: {
-          code: "VT_UNAUTHORIZED",
-          message:
-            "Solo administradores de plataforma (puesto platform_admin) pueden crear organizaciones.",
-          correlationId: cid(req),
-        },
-      });
-    }
-
-    const name = String(body?.name ?? "").trim();
-    const kind = String(body?.kind ?? "").trim();
-
-    if (!name || name.length < 2) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_VALIDATION_FAILED",
-          message: "El nombre de la organización debe tener al menos 2 caracteres.",
-          correlationId: cid(req),
-        },
-      });
-    }
-
-    const validKinds = ["estado", "privada", "academia"] as const;
-    if (!(validKinds as readonly string[]).includes(kind)) {
-      throw new BadRequestException({
-        error: {
-          code: "VT_VALIDATION_FAILED",
-          message: `kind debe ser una de: ${validKinds.join(", ")}`,
-          correlationId: cid(req),
-        },
-      });
-    }
-
-    return withTx(async (tx) => {
-      // Insertar en tabla organization (DDL 0003 y posteriores definen RLS).
-      const res = await tx.query(
-        `INSERT INTO organization (name, kind) VALUES ($1, $2) RETURNING id`,
-        [name, kind],
-      );
-      const rows = (res as unknown as { rows: Array<{ id: string }> }).rows;
-      const organizationId = rows[0]?.id;
-      if (!organizationId) {
-        throw new Error("Failed to create organization");
-      }
-
-      // Auditoría en la MISMA transacción: quién creó y cuándo.
-      await this.auditOrganization(tx, ctx, "OrganizationCreated", organizationId, name, kind);
-
-      return { organizationId, name, kind };
-    });
-  }
-
   /** El historial de traspasos de la organización del contexto. */
   @Get("memberships/substitutions")
   @RequirePolicy("membership.manage")
@@ -720,28 +650,6 @@ export class AdminMembershipsController {
       detail: {
         organizationId: ctx.organizationId,
         ...(role ? { role } : {}),
-      },
-    });
-  }
-
-  /** Auditoría de acciones de organización — solo creación por platform_admin. */
-  private auditOrganization(
-    tx: Parameters<typeof registrarEvento>[0],
-    ctx: RequestContext,
-    eventType: "OrganizationCreated",
-    organizationId: string,
-    name: string,
-    kind: string,
-  ) {
-    return registrarEvento(tx, ctx, {
-      eventType,
-      subjectType: "organization",
-      subjectId: organizationId,
-      detail: {
-        organizationId,
-        name,
-        kind,
-        createdBy: ctx.identityId,
       },
     });
   }

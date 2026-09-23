@@ -1,0 +1,1332 @@
+{
+  "summary": {
+    "tables": 73,
+    "rls_enabled": 47,
+    "force_rls": 47,
+    "with_organization_id": 38,
+    "policies": 58,
+    "isolated_by_vt_current_org": 36,
+    "isolated_via_parent": 11,
+    "by_classification": {
+      "aislada por vt_current_org()": 36,
+      "aislada vía padre (agreement)": 2,
+      "sin discriminador ni RLS": 22,
+      "aislada vía padre (funding_application)": 2,
+      "aislada vía padre (funding_prescreen)": 1,
+      "aislada vía padre (internship_application)": 1,
+      "aislada vía padre (internship_assignment)": 1,
+      "aislada vía padre (meeting)": 2,
+      "DISCRIMINADOR SIN RLS": 4,
+      "aislada vía padre (project)": 2
+    },
+    "discriminator_without_rls": [
+      "membership",
+      "membership_pendiente",
+      "session",
+      "vt_session"
+    ],
+    "rls_other_condition": [],
+    "rls_without_policies": []
+  },
+  "tables": [
+    {
+      "table": "agreement",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "agreement_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "agreement_organization",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "agreement_organization_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE (a.id = agreement_organization.agreement_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE (a.id = agreement_organization.agreement_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "aislada vía padre (agreement)"
+    },
+    {
+      "table": "agreement_project",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "agreement_project_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE (a.id = agreement_project.agreement_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE (a.id = agreement_project.agreement_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "DELETE,INSERT,SELECT",
+      "classification": "aislada vía padre (agreement)"
+    },
+    {
+      "table": "ai_agent",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "SELECT",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "ai_interaction",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "ai_interaction_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "ai_suggestion",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "ai_suggestion_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "audit_event",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "audit_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "auth_event",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "auth_transaction",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "authentication_identity",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "capability",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "capability_ecosistema_lectura",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((visibility = 'ecosistema'::text) AND (organization_id <> vt_current_org()))",
+          "with_check": null
+        },
+        {
+          "name": "capability_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "capability_taxonomy",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "challenge",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "challenge_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "challenge_taxonomy",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "challenge_taxonomy_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "collaboration_invitation",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "collaboration_invitation_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "comuna",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "SELECT",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "deliverable",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "deliverable_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "field_origin",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "field_origin_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "file_asset",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "file_asset_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "funding_application",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "funding_application_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "funding_application_item",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "funding_application_item_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE (a.id = funding_application_item.application_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE (a.id = funding_application_item.application_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada vía padre (funding_application)"
+    },
+    {
+      "table": "funding_application_party",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "funding_application_party_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE (a.id = funding_application_party.application_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE (a.id = funding_application_party.application_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "DELETE,INSERT,SELECT",
+      "classification": "aislada vía padre (funding_application)"
+    },
+    {
+      "table": "funding_call",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "funding_instrument",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "funding_prescreen",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "funding_prescreen_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "funding_prescreen_criterion",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "funding_prescreen_criterion_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM funding_prescreen p\n  WHERE (p.id = funding_prescreen_criterion.prescreen_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM funding_prescreen p\n  WHERE (p.id = funding_prescreen_criterion.prescreen_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada vía padre (funding_prescreen)"
+    },
+    {
+      "table": "funding_source",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "idempotency_record",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "idempotency_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "identity_link_request",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "indicator_definition",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "indicator_measurement",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "indicator_measurement_plataforma_escritura",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "((scope_level = 'plataforma'::text) AND (vt_current_org() IS NULL))"
+        },
+        {
+          "name": "indicator_measurement_plataforma_lectura",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "(scope_level = 'plataforma'::text)",
+          "with_check": null
+        },
+        {
+          "name": "indicator_measurement_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "internship_application",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "internship_application_partes",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "((applicant_organization_id = vt_current_org()) OR (EXISTS ( SELECT 1\n   FROM internship_opportunity o\n  WHERE ((o.id = internship_application.opportunity_id) AND (o.organization_id = vt_current_org())))))",
+          "with_check": "((applicant_organization_id = vt_current_org()) OR (EXISTS ( SELECT 1\n   FROM internship_opportunity o\n  WHERE ((o.id = internship_application.opportunity_id) AND (o.organization_id = vt_current_org())))))"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "internship_assignment",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "internship_assignment_partes",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM internship_application a\n  WHERE (a.id = internship_assignment.application_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM internship_application a\n  WHERE (a.id = internship_assignment.application_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada vía padre (internship_application)"
+    },
+    {
+      "table": "internship_checkpoint",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "internship_checkpoint_partes",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM internship_assignment s\n  WHERE (s.id = internship_checkpoint.assignment_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM internship_assignment s\n  WHERE (s.id = internship_checkpoint.assignment_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada vía padre (internship_assignment)"
+    },
+    {
+      "table": "internship_opportunity",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "internship_opportunity_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        },
+        {
+          "name": "internship_opportunity_publicada_lectura",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'publicada'::text) AND (organization_id <> vt_current_org()))",
+          "with_check": null
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "internship_requirement",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "internship_requirement_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM internship_opportunity o\n  WHERE (o.id = internship_requirement.opportunity_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM internship_opportunity o\n  WHERE ((o.id = internship_requirement.opportunity_id) AND (o.organization_id = vt_current_org()))))"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "knowledge_asset",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "knowledge_asset_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        },
+        {
+          "name": "knowledge_asset_publicada_lectura",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'publicado'::text) AND (visibility = 'ecosistema'::text) AND (organization_id <> vt_current_org()))",
+          "with_check": null
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "knowledge_lesson",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "knowledge_lesson_de_su_activo",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM knowledge_asset a\n  WHERE ((a.id = knowledge_lesson.asset_id) AND (a.organization_id = vt_current_org()))))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM knowledge_asset a\n  WHERE ((a.id = knowledge_lesson.asset_id) AND (a.organization_id = vt_current_org()))))"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "match_candidate",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "match_candidate_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "meeting",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "meeting_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "meeting_agreement",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "meeting_agreement_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "meeting_minutes",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "meeting_minutes_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM meeting m\n  WHERE (m.id = meeting_minutes.meeting_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM meeting m\n  WHERE (m.id = meeting_minutes.meeting_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada vía padre (meeting)"
+    },
+    {
+      "table": "meeting_participant",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "meeting_participant_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM meeting m\n  WHERE (m.id = meeting_participant.meeting_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM meeting m\n  WHERE (m.id = meeting_participant.meeting_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada vía padre (meeting)"
+    },
+    {
+      "table": "membership",
+      "has_organization_id": true,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "DISCRIMINADOR SIN RLS"
+    },
+    {
+      "table": "membership_pendiente",
+      "has_organization_id": true,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "DISCRIMINADOR SIN RLS"
+    },
+    {
+      "table": "membership_substitution",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "membership_substitution_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "milestone",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "milestone_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "need",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "need_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "organization",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "organization_cobertura",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "cobertura_la_lee_cualquiera",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": null
+        },
+        {
+          "name": "cobertura_solo_la_propia_se_escribe",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "(organization_id = vt_current_org())"
+        },
+        {
+          "name": "cobertura_solo_la_propia_se_retira",
+          "cmd": "DELETE",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": null
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "person",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "platform_admin",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "DELETE,INSERT,SELECT",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "platform_admin_pendiente",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "SELECT",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "privacy_request",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "project",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "project_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "project_member",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "project_member_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE (p.id = project_member.project_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE (p.id = project_member.project_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada vía padre (project)"
+    },
+    {
+      "table": "project_organization",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "project_organization_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE (p.id = project_organization.project_id)))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE (p.id = project_organization.project_id)))"
+        }
+      ],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada vía padre (project)"
+    },
+    {
+      "table": "project_risk",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "project_risk_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "rate_limit_counter",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "region",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "SELECT",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "role_grant",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "schema_migration",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "security_incident",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "session",
+      "has_organization_id": true,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "classification": "DISCRIMINADOR SIN RLS"
+    },
+    {
+      "table": "training_enrollment",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "training_enrollment_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "training_gap",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "training_gap_compartida_lectura",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((visibility = 'ecosistema'::text) AND (organization_id <> vt_current_org()))",
+          "with_check": null
+        },
+        {
+          "name": "training_gap_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "training_gap_cluster",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "training_gap_cluster_propio",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "training_gap_cluster_member",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "training_gap_cluster_member_del_grupo",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM training_gap_cluster c\n  WHERE ((c.id = training_gap_cluster_member.cluster_id) AND (c.organization_id = vt_current_org()))))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM training_gap_cluster c\n  WHERE ((c.id = training_gap_cluster_member.cluster_id) AND (c.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "training_gap_cluster_member_su_brecha_la_retira",
+          "cmd": "DELETE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM training_gap g\n  WHERE ((g.id = training_gap_cluster_member.gap_id) AND (g.organization_id = vt_current_org()))))",
+          "with_check": null
+        },
+        {
+          "name": "training_gap_cluster_member_su_brecha_la_ve",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM training_gap g\n  WHERE ((g.id = training_gap_cluster_member.gap_id) AND (g.organization_id = vt_current_org()))))",
+          "with_check": null
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "training_offer",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "training_offer_propia",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        },
+        {
+          "name": "training_offer_vigente_lectura",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'vigente'::text) AND (visibility = 'ecosistema'::text) AND (organization_id <> vt_current_org()))",
+          "with_check": null
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "training_offer_gap",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "training_offer_gap_de_su_oferta",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM training_offer o\n  WHERE ((o.id = training_offer_gap.offer_id) AND (o.organization_id = vt_current_org()))))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM training_offer o\n  WHERE ((o.id = training_offer_gap.offer_id) AND (o.organization_id = vt_current_org()))))"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "DELETE,INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "unit",
+      "has_organization_id": true,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "unit_tenant_isolation",
+          "cmd": "ALL",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "aislada por vt_current_org()"
+    },
+    {
+      "table": "vt_identity",
+      "has_organization_id": false,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "vt_session",
+      "has_organization_id": true,
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [],
+      "tenant_policy": false,
+      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "classification": "DISCRIMINADOR SIN RLS"
+    }
+  ]
+}
