@@ -132,6 +132,14 @@ describe("cableado de políticas", () => {
     expect(capas.some((c) => c.ruta === "/api/v1/projects")).toBe(true);
   });
 
+  // Express atiende el primer handler registrado y el segundo queda muerto sin aviso
+  // (#209: dos POST /admin/organizations, el vivo denegaba siempre).
+  it("ningún método+ruta está registrado dos veces", () => {
+    const vistas = new Map<string, number>();
+    for (const c of capas) vistas.set(`${c.metodo} ${c.ruta}`, (vistas.get(`${c.metodo} ${c.ruta}`) ?? 0) + 1);
+    expect([...vistas].filter(([, n]) => n > 1).map(([k]) => k)).toEqual([]);
+  });
+
   it("ninguna ruta de dominio se queda sin política declarada", () => {
     const desnudas = capas
       .filter((c) => !SIN_POLITICA.has(c.ruta))
