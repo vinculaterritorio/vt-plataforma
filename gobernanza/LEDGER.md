@@ -332,3 +332,9 @@ L-110: L4 #178 RESOLVED — bootstrap.test.ts completado, LEARN-011 materializad
   - Test suite: DATABASE_URL sanitizado, PGSSLMODE logging, security warning en prod
   - Issue #213 (GitHub Projects) CLOSED
   - Próximo: loop autónomo continúa con #126, #168, #69
+
+L-111: Documentación L4 publicada — README.md + docs/README.md (2026-09-23)
+  - Commit ef38507: README.md incluye agent-memory/ en documentación
+  - Commit ef38507: docs/README.md agrega L4 como entrada prioritaria en índice
+  - GitHub Projects sincronizado: issues #212, #213, ciclos L4 visibles
+  - Status: Sistema L4 documentado, integrado a main, productivo
