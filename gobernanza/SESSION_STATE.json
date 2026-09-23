@@ -1,14 +1,24 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-21 (L-140 ONDA 1 integrada en PR #185, sin mezclar ni desplegar)",
-  "modulo_en_curso": "ONDA 1 — PR #185 (integration/reconciliacion-2026-09-17), esperando OK del dueño para mezclar",
-  "fase_actual": "integracion de ramas pendientes: ONDA 1 hecha y verificada; ONDA 2 sin empezar",
+  "actualizado": "2026-09-23 (L-100 F0 Agent Learning Loop completado; G0 aguardando)",
+  "modulo_en_curso": "AGENT LEARNING LOOP — Fase F0 (Reconocimiento) COMPLETA, Gate G0 aguardando aprobación del mapeo §3 y scope de fases F1-F5",
+  "fase_actual": "F0 COMPLETA: manifest verificado, AutoResearch referenciado, estado L1 clasificado, artefactos F0_INVENTARIO.md y REFERENCIA_AUTORESEARCH.md creados. Aguardando G0.",
   "estado_fase": "PR #185 abierto contra main con verify exit 0 y gate «Todo pasa» exit 0: invitaciones por correo (0060), comunas contra el decreto (0061), ingesta por nombre de comuna, ficha propia; F1 corregido; y tres fallos del navegador (raiz que pintaba el 404 —tambien en produccion—, hidratacion rota por la hora del ErrorPanel, ECONNRESET del proxy). Siguiente: OK del dueño -> merge -> produccion (0060/0061 ANTES del API, desplegar-api.sh, vigilar). Luego ONDA 2 (diseno/40-topbar, diseno/40-login), un PR por rama.",
-  "prompt_rector": "prompt pegado por el dueño el 2026-09-21 (FASES L0-L2, P); ver L-140",
+  "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
   "gate_anterior": {
-    "id": "G-ONDA1-INTEGRACION",
-    "veredicto": "PASA en local (verify + gate); PR abierto, NO mezclado",
-    "acta": "PR #185 · L-140"
+    "id": "G-F0",
+    "veredicto": "APROBADO CON HALLAZGOS (F0_INVENTARIO.md hallazgos F0-1..F0-4, ninguno bloqueante)",
+    "acta": "F0 INVENTARIO + REFERENCIA_AUTORESEARCH · L-100"
+  },
+  "gate_en_puerta": {
+    "id": "G0",
+    "requisitos": [
+      "Mapeo §3 (AutoResearch → VT) correcto per Humano",
+      "Scope fases F1-F5 aceptable per Humano",
+      "Invariantes I1-I9 se entienden y se cumplen",
+      "Criterio simplicidad (I9) entendido per Humano"
+    ],
+    "acta": "docs/agent-memory/F0_INVENTARIO.md §11"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -78,5 +88,22 @@
     "ids_vt_inmutables": true,
     "hogar_unico_adr": "docs/adr/",
     "base_final_codigo": "apps/ + packages/"
+  },
+  "learning_loop": {
+    "status": "L1 (captura estructurada, falta formalización del loop)",
+    "maturity": "L1",
+    "harness_hash": null,
+    "harness_due": "F1 (congelar post-G1)",
+    "last_run": "2026-09-23-topbar-responsive",
+    "open_experiments": 0,
+    "lessons_active": 5,
+    "lessons_total": 5,
+    "runs_recorded": 1,
+    "f0_complete": true,
+    "f0_artifacts": [
+      "docs/agent-memory/F0_INVENTARIO.md",
+      "docs/agent-memory/REFERENCIA_AUTORESEARCH.md"
+    ],
+    "gate_g0_awaiting": "Human approval of mapping and scope"
   }
 }
