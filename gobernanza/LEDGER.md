@@ -515,3 +515,17 @@ L-120: SESIÓN CIERRE TOTAL — /loop completo (30 issues + deuda técnica + P3-
   
   STATUS: 🚀 READY FOR GO-LIVE VERIFICACIÓN Q4
 
+
+L-121-125: L4 #127 Web Logic Implementation (COMPLETO)
+  L-121: #127-1 Login OAuth PKCE handler
+  L-122: #127-2 Needs API fetch + filtering
+  L-123: #127-3 Need Detail AiPanel + PATCH
+  L-124: #127-4 Conversion Challenge POST
+  L-125: #127-5 Playwright e2e tests (6 casos)
+  
+  Status: ✅ COMPLETO (skeleton + logic)
+  Commits: b79d337 (final)
+  GitHub: #127 CLOSED
+  
+  Próximo: BI/M10 implementation o #27 final 1%
+
