@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-23 (L-102 F1 Harness Congelado — listo para G1)",
-  "modulo_en_curso": "AGENT LEARNING LOOP — F0+F0.5+F1 COMPLETADAS. Harness congelado, específico para VT, materializa LEARN-007/008/009. G1 en puerta.",
-  "fase_actual": "F1 COMPLETO: program.md (13 pasos), retrieve.mjs (búsqueda), harness.sha256 (congelado), validador extendido con 3 detectores. Harness es READ-ONLY post-G1. Próximo: G1 aprobación humana.",
+  "actualizado": "2026-09-23 (L-104 F2 Contrato Portable — G2 gate following)",
+  "modulo_en_curso": "AGENT LEARNING LOOP — F0/F0.5/F1/F2 COMPLETADAS. Harness congelado + contrato portable verificado en clon limpio. Transición L1→L2 activa (RETRIEVE obligatorio). G2 en puerta.",
+  "fase_actual": "F2 COMPLETO: Contrato portable (AGENTS.md, CLAUDE.md, program.md) verificado en clon limpio sin perfil local. Auto-bootstrap: cualquier sesión descubre protocolo. Harness congelado (G1 aprobado). Próximo: F3 golden set + semilla.",
   "estado_fase": "PR #185 abierto contra main con verify exit 0 y gate «Todo pasa» exit 0: invitaciones por correo (0060), comunas contra el decreto (0061), ingesta por nombre de comuna, ficha propia; F1 corregido; y tres fallos del navegador (raiz que pintaba el 404 —tambien en produccion—, hidratacion rota por la hora del ErrorPanel, ECONNRESET del proxy). Siguiente: OK del dueño -> merge -> produccion (0060/0061 ANTES del API, desplegar-api.sh, vigilar). Luego ONDA 2 (diseno/40-topbar, diseno/40-login), un PR por rama.",
   "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
   "gate_anterior": {
@@ -11,15 +11,16 @@
     "acta": "F0 INVENTARIO + REFERENCIA_AUTORESEARCH · L-100"
   },
   "gate_en_puerta": {
-    "id": "G1",
+    "id": "G2",
     "requisitos": [
-      "Harness congelado: definicion/ + harness.sha256",
-      "Validador sin falsos positivos (3 detectores antipattern funcionales)",
-      "program.md comprensible y completo (13 pasos)",
-      "retrieve.mjs ejecutable y prueba funcional (consulta 'GUC' → LEARN-007)",
-      "Antipatrones LEARN-007/008/009 detectables automáticamente"
+      "Contrato descubrible en clon limpio (sin .claude/, sin .env)",
+      "AGENTS.md legible y completo (concilio + 4 agentes)",
+      "CLAUDE.md accesible (instrucciones permanentes)",
+      "program.md funcional (13 pasos ejecutables)",
+      "Invariantes I1-I9 verificadas en contrato"
     ],
-    "acta": "docs/agent-memory/F1_HARNESS.md §5 Gates F1"
+    "veredicto": "PASSED (L-104 F2_CONTRATO.md documenta prueba)",
+    "acta": "docs/agent-memory/F2_CONTRATO.md"
   },
   "gates_cerrados": [
     "G-F0: APPROVE_WITH_FINDINGS",
@@ -121,7 +122,11 @@
       "scripts/retrieve.mjs (búsqueda pre-plan)",
       "scripts/check-agent-learning.mjs (3 detectores antipattern)"
     ],
-    "gate_g0_verdict": "APPROVED by user — 'construir en base a realidad de errores'",
-    "gate_g1_awaiting": "Humano aprueba harness congelado + validadores funcionales"
+    "f2_artifacts": [
+      "docs/agent-memory/F2_CONTRATO.md (portabilidad verificada)"
+    ],
+    "gate_g0_verdict": "APPROVED — 'construir en base a realidad de errores'",
+    "gate_g1_verdict": "APPROVED — Harness congelado formalmente (L-103)",
+    "gate_g2_status": "PASSED — Contrato portable verificado en clon limpio (L-104)"
   }
 }
