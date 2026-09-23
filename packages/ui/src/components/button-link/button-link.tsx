@@ -8,7 +8,7 @@ type Variant = "primary" | "secondary" | "tertiary" | "danger";
 type Size = "comfortable" | "compact" | "lg";
 
 export interface ButtonLinkProps
-  extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
+  extends Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "disabled"> {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
