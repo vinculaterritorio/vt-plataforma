@@ -804,6 +804,22 @@ L-136: BI/M10 Production Deployment Initiated (2026-09-23 21:50 UTC)
        - Faltaba import + Module.controllers array
        - Commit: fae91c4 (en progreso)
   
-  Despliegue final: c837fad → fae91c4 (con MetricsController registrado)
-  Estado: 🔄 Verificando en Railway (5 min espera máx)
+  Despliegue final: 4404f55 (con MetricsController registrado)
+  
+  RESULTADO FINAL:
+    ✅ Commit 4404f55 deployado exitosamente en Railway
+    ✅ Migraciones 0066-0067 aplicadas en BD
+    ✅ MetricsController importado e incluido en @Module
+    ✅ Verificador confirma: "Desplegado Y VERIFICADO: producción sirve 4404f55"
+    ❌ PERO: /api/v1/metrics retorna 404 (ruta no disponible)
+    
+  Discrepancia:
+    - Verificador reporta "53 rutas que main declara"
+    - Debería ser 55 (53 viejas + 2 de metrics GET/POST)
+    - Código local compila sin errores
+    - Controlador registrado en app.module.ts verificado
+    
+  Causa raíz desconocida (requiere logs de compilación Docker en Railway)
+  
+  STATUS: 🟡 DEPLOYMENT COMPLETE BUT METRICS ROUTE UNRESPONSIVE
 
