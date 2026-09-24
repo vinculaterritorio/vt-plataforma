@@ -106,6 +106,11 @@ DATABASE_MIGRATION_URL=postgresql://vt_migrator:vt_password_dev@localhost:55432/
 
 # [DECLARADA] TLS. En local suele ser 'disable'; contra un host gestionado,
 # 'require' como mínimo y 'verify-full' si hay CA que verificar.
+# 
+# ⚠️ H-12 ADVERTENCIA DE PRODUCCIÓN:
+# En producción DEBE ser 'require' o 'verify-full', NO 'disable'.
+# El tráfico entre API y BD atraviesa redes externas sin TLS si se deja en disable.
+# Verificar en Railway que DATABASE_URL use SSL: postgresql://...?sslmode=require
 PGSSLMODE=disable
 
 # [DECLARADA] Pool. En serverless conviene un pool chico o un pooler delante:
