@@ -114,6 +114,14 @@ export class GeminiRateLimiter {
   }
 
   /**
+   * Estimate tokens from input text (rough heuristic: 1 token ≈ 4 chars).
+   * For pre-checking before API call.
+   */
+  estimateTokens(text: string): number {
+    return Math.ceil(text.length / 4);
+  }
+
+  /**
    * Get current status (for monitoring/logs).
    */
   getStatus(userId?: string): { dailyTokens: number; dailyLimit: number; userRequestCount?: number } {
