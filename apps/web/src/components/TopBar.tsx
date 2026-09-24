@@ -6,13 +6,32 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronsUpDown, CircleUser, LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronsUpDown, LogOut } from 'lucide-react';
 import { Button } from '@vt/ui';
 import styles from './TopBar.module.css';
 import { useSession } from '@/contexts/SessionContext';
 import { logout } from '@/services/session';
 import { getRoleLabel } from '@/services/roles';
 import { BuscadorGlobal } from './BuscadorGlobal';
+
+/**
+ * Dos letras a partir de un nombre. Sin inventar: si sólo hay una palabra, sale
+ * una letra, y si no hay nada utilizable no sale nada en vez de un signo raro.
+ *
+ * Se descartan las partículas —«de», «del», «la», «y»— porque «Universidad de
+ * Chile» daría «UD» y lo que la gente reconoce es «UC».
+ */
+const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e']);
+
+export function inicialesDe(nombre: string): string {
+  return nombre
+    .split(/\s+/)
+    .filter((p) => p && !PARTICULAS.has(p.toLowerCase()))
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('');
+}
 
 interface TopBarProps {
   onContextClick?: () => void;
@@ -32,20 +51,21 @@ export function TopBar({ onContextClick }: TopBarProps) {
     setSaliendo(true);
     try {
       const { logoutUrl } = await logout();
-      // replace: misma pestaña y sin dejar /mi-trabajo en el historial para un Back
-      // que reabra contenido protegido con la cookie ya muerta.
-      window.location.replace(logoutUrl);
+      window.location.assign(logoutUrl);
     } catch {
       // Si el proveedor no responde, al menos la sesión del portal ya no sirve.
       setSaliendo(false);
-      window.location.replace('/login?reason=cerrada');
+      window.location.assign('/login');
     }
   };
 
   if (loading) {
     return (
       <header className={styles.topBar} role="banner">
-        <span className={styles.brand}>VinculaTerritorio</span>
+        <span className={styles.brand}>
+          <span className={styles.brandMark} aria-hidden="true" />
+          VinculaTerritorio
+        </span>
         <div className={styles.spacer} />
       </header>
     );
@@ -54,7 +74,10 @@ export function TopBar({ onContextClick }: TopBarProps) {
   if (!session) {
     return (
       <header className={styles.topBar} role="banner">
-        <span className={styles.brand}>VinculaTerritorio</span>
+        <span className={styles.brand}>
+          <span className={styles.brandMark} aria-hidden="true" />
+          VinculaTerritorio
+        </span>
         <div className={styles.spacer} />
       </header>
     );
@@ -92,7 +115,10 @@ export function TopBar({ onContextClick }: TopBarProps) {
 
   return (
     <header className={styles.topBar} role="banner">
-      <span className={styles.brand}>VinculaTerritorio</span>
+      <span className={styles.brand}>
+          <span className={styles.brandMark} aria-hidden="true" />
+          VinculaTerritorio
+        </span>
       <button
         type="button"
         className={styles.chip}
@@ -105,12 +131,26 @@ export function TopBar({ onContextClick }: TopBarProps) {
             : 'Todavía no has elegido un contexto de trabajo. Elige uno para continuar.'
         }
       >
-        <span className={styles.org}>{etiquetaOrg}</span>
-        {etiquetaRol ? (
-          <span className={styles.role}>{etiquetaRol}</span>
-        ) : (
-          <span className={styles.helper}>Sin contexto activo</span>
-        )}
+        {/*
+          * Las iniciales de la organización, no un icono genérico.
+          *
+          * Con dos y tres contextos por persona, lo que se mira mil veces al día
+          * es «¿en cuál estoy?». Una forma con dos letras se reconoce de un
+          * vistazo; un icono igual para todos los contextos no distingue nada, y
+          * es lo que había. `aria-hidden` porque el nombre completo ya va en el
+          * `aria-label` del chip: leerlo dos veces sería ruido.
+          */}
+        <span className={styles.avatar} aria-hidden="true">
+          {inicialesDe(etiquetaOrg)}
+        </span>
+        <span className={styles.chipTexto}>
+          <span className={styles.org}>{etiquetaOrg}</span>
+          {etiquetaRol ? (
+            <span className={styles.role}>{etiquetaRol}</span>
+          ) : (
+            <span className={styles.helper}>Sin contexto activo</span>
+          )}
+        </span>
         {/*
           * El chevron NO es adorno: hasta el 13-09-2026 este control se veia
           * exactamente igual que una etiqueta de solo lectura, asi que nada
@@ -127,14 +167,27 @@ export function TopBar({ onContextClick }: TopBarProps) {
         * todas. Sólo aparece con sesión — sin contexto no hay nada que buscar y
         * el API contestaría 401.
         */}
-      <span className={styles.buscadorCaja}>
-        <BuscadorGlobal />
-      </span>
+      <BuscadorGlobal />
       <div className={styles.spacer} />
-      <span className={styles.persona}>
-        <CircleUser className={styles.personaIcon} aria-hidden="true" focusable="false" />
+      {/*
+        * La persona pasa a ser una PUERTA, no una etiqueta.
+        *
+        * Era texto muerto: el nombre y un icono que no llevaban a ninguna parte,
+        * mientras `/cuenta` —donde se ve con qué identidad entraste y cuándo
+        * caduca la sesión— sólo se alcanzaba por el menú lateral. La dirección 40
+        * lo dibuja como acceso a la cuenta y tiene razón.
+        *
+        * El botón de salir SE QUEDA. El 40 no lo pinta porque en su alcance la
+        * salida vivía dentro de la cuenta, pero `vs01-aceptacion` lo exige desde
+        * la barra y en una máquina compartida —que es el caso de la
+        * demostración— cerrar sesión en un clic no es un lujo.
+        */}
+      <Link href="/cuenta" className={styles.persona} aria-label={`Cuenta de ${session.displayName}`}>
+        <span className={styles.personaAvatar} aria-hidden="true">
+          {inicialesDe(session.displayName)}
+        </span>
         <span className={styles.personaNombre}>{session.displayName}</span>
-      </span>
+      </Link>
       {/*
         * El Button de `@vt/ui`, no un boton a mano.
         *
@@ -147,27 +200,14 @@ export function TopBar({ onContextClick }: TopBarProps) {
         * `aria-busy` y bloquearse solo mientras dura la salida, y el rotulo dice
         * lo que esta pasando en vez de quedarse mudo y gris.
         */}
-      <span className={styles.salirCaja}>
-        <Button
-          variant="secondary"
-          iconStart={LogOut}
-          onClick={cerrarSesion}
-          loading={saliendo}
-        >
-          {saliendo ? 'Cerrando…' : 'Cerrar sesión'}
-        </Button>
-      </span>
-      <span className={styles.salirCajaIcono}>
-        <Button
-          variant="secondary"
-          onClick={cerrarSesion}
-          loading={saliendo}
-          aria-label={saliendo ? 'Cerrando sesión…' : 'Cerrar sesión'}
-          size="compact"
-        >
-          <LogOut className={styles.logoutIcon} aria-hidden="true" focusable="false" />
-        </Button>
-      </span>
+      <Button
+        variant="secondary"
+        iconStart={LogOut}
+        onClick={cerrarSesion}
+        loading={saliendo}
+      >
+        {saliendo ? 'Cerrando…' : 'Cerrar sesión'}
+      </Button>
     </header>
   );
 }
