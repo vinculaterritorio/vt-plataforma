@@ -823,3 +823,27 @@ L-136: BI/M10 Production Deployment Initiated (2026-09-23 21:50 UTC)
   
   STATUS: 🟡 DEPLOYMENT COMPLETE BUT METRICS ROUTE UNRESPONSIVE
 
+---
+
+L-137: Issue #178 Completado - Documentación Operacional H-11, H-12 (2026-09-24)
+
+  Resolución:
+    ✅ #178 H-09: Ya resuelto en código (bootstrap config logging)
+    ✅ #178 H-11: Runbook DATA-UI-MAPPING.md creado
+       - Explica por qué railway DB está vacía
+       - Cómo configurar Data UI para apuntar a 'vt'
+       - Cómo consultar via SSH alternativa
+    ✅ #178 H-12: PGSSLMODE advertencia en docs
+       - Clarificación: DEBE ser 'require' en producción, NO 'disable'
+       - Verificación en Railway DATABASE_URL
+  
+  Impacto: Bajo (documentación pura)
+  Commit: b4bacbb
+  Estado: 🟢 #178 COMPLETAMENTE RESUELTO
+  
+  Issues restantes después de #178:
+    - 10 bloqueados por P-## (decisiones usuario)
+    - 1 (#99) bloqueado por P-16 (small-N threshold decision)
+    - 4 épicas bloqueadas por P-DECISION
+    - Total: 15 → 14 restantes (1 completado)
+
