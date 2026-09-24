@@ -8,7 +8,17 @@
       "apps/api/src/controllers/**",
       "spec.json"
     ],
-    "vt_ids": ["S-001", "S-002", "S-003", "S-004", "S-005", "S-006", "S-007", "S-008", "S-009"]
+    "vt_ids": [
+      "S-001",
+      "S-002",
+      "S-003",
+      "S-004",
+      "S-005",
+      "S-006",
+      "S-007",
+      "S-008",
+      "S-009"
+    ]
   },
   "naive_approach": "Contar endpoints en Nest y en OpenAPI, ver si hay gaps cuantitativos",
   "retrieved_lessons": [
@@ -19,7 +29,9 @@
       "reason": "Decisión informada: no solo gap de rutas, sino gap de verificación"
     }
   ],
-  "retrieved_issues": ["#71"],
+  "retrieved_issues": [
+    "#71"
+  ],
   "hypothesis": {
     "statement": "Si cada endpoint Nest tiene test + documentación OpenAPI, entonces gap es cero; si no, gap es sintomático de falta de verificación",
     "falsified_if": "Endpoints existen sin test O existen sin documentación"
@@ -48,8 +60,8 @@
     }
   },
   "result": "Ciclo ejecutado: OBSERVE→RETRIEVE→PLAN modificado por lección→validación de gates. Sistema L4 funcional.",
-  "verdict": "KEEP",
-  "task_state": "VERIFIED_DONE",
+  "verdict": "INCONCLUSIVE",
+  "task_state": "PARTIAL",
   "new_lessons": [
     "LEARN-010 (hipotética): API Contract Verification — cada endpoint debe ser verificable (test + OpenAPI doc)"
   ],
@@ -63,5 +75,62 @@
     "pr": null,
     "ledger_line": "L-106"
   },
-  "prev_hash": "e6fe326SESSION_STATE_L4_COMPLETADO"
+  "prev_hash": "e6fe326SESSION_STATE_L4_COMPLETADO",
+  "phases": {
+    "observe": {
+      "status": "complete",
+      "summary": "OBSERVE: contar controllers (33) y endpoints (~205)"
+    },
+    "retrieve": {
+      "status": "complete",
+      "lessons_consulted": [
+        {
+          "id": "LEARN-008",
+          "applied": true,
+          "decision": "Decisión informada: no solo gap de rutas, sino gap de verificación"
+        }
+      ]
+    },
+    "plan": {
+      "status": "complete",
+      "steps": [
+        "OBSERVE: contar controllers (33) y endpoints (~205)",
+        "RETRIEVE: buscar lecciones sobre contratos/verificación",
+        "Aplicar LEARN-008: cada endpoint debe tener prueba que falle sin implementación",
+        "VERIFY: git diff no toca definicion/, harness íntegro",
+        "LEARN: posible nueva lección sobre 'API contrato verificable'"
+      ]
+    },
+    "execute": {
+      "status": "not_executed",
+      "note": "El recibo no registra comandos ejecutados ni commit de código."
+    },
+    "verify": {
+      "status": "incomplete",
+      "note": "La prueba negativa consta como 'Hipotético (no ejecutado in-session)'; sin cambio de código (links.commit N/A)."
+    }
+  },
+  "corrections": [
+    {
+      "date": "2026-09-24",
+      "field": "phases",
+      "was": null,
+      "now": "reconstruido",
+      "reason": "Recibo anterior al campo obligatorio phases; se reconstruye SOLO desde lo que el propio recibo ya declaraba (plan, retrieved_lessons, validation). No se agrega ejecución que no conste."
+    },
+    {
+      "date": "2026-09-24",
+      "field": "task_state",
+      "was": "VERIFIED_DONE",
+      "now": "PARTIAL",
+      "reason": "VERIFIED_DONE exige evidencia ejecutada (S-011 criterio 4); la prueba negativa no se ejecutó."
+    },
+    {
+      "date": "2026-09-24",
+      "field": "verdict",
+      "was": "KEEP",
+      "now": "INCONCLUSIVE",
+      "reason": "Sin cambio ni validación ejecutada no hay nada que conservar."
+    }
+  ]
 }

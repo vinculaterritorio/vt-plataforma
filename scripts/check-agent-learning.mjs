@@ -13,6 +13,11 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { validateStore } from "./agent-learning-store.mjs";
+
+// Contrato v2 (S-011). Se reexporta aquí porque las pruebas y agent-learning.mjs
+// lo importan desde la puerta; importar este archivo NO ejecuta la validación.
+export { ledgerPrefix, validateSchema, validateStore, searchLessons, findPreviousAttempts, buildIndex } from "./agent-learning-store.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MEMORY_DIR = resolve(__dirname, "..", "docs", "agent-memory");
@@ -125,6 +130,12 @@ function validateRunReceipt(filePath, content) {
     );
   }
 
+  // VERIFIED_DONE exige una fase VERIFY completa. Una prueba «hipotética» o
+  // «pendiente» no certifica nada (S-011 criterio 4).
+  if (receipt.task_state === "VERIFIED_DONE" && receipt.phases?.verify?.status !== "complete") {
+    failures.push(`${filePath}: task_state VERIFIED_DONE sin phases.verify.status "complete"`);
+  }
+
   // new_lessons_created debe apuntar a LEARN-### que existen
   if (receipt.new_lessons_created && Array.isArray(receipt.new_lessons_created)) {
     const lessonDir = join(MEMORY_DIR, "lessons");
@@ -195,78 +206,6 @@ function validateCrossReferences(existingLessons) {
 }
 
 // ============================================================================
-// EJECUTAR VALIDACIÓN
-// ============================================================================
-
-console.log("🔍 Agent Learning Loop Validator (L4)");
-console.log(`📁 Memory directory: ${MEMORY_DIR}\n`);
-
-let existingLessons = new Set();
-
-// Validar lecciones
-const lessonDir = join(MEMORY_DIR, "lessons");
-if (existsSync(lessonDir)) {
-  console.log("📚 Validating lessons...");
-  for (const file of readdirSync(lessonDir)) {
-    if (!file.endsWith(".md")) continue;
-    if (file.match(/^LEARN-\d+\.md$/)) {
-      const match = file.match(/LEARN-(\d+)/);
-      existingLessons.add(`LEARN-${match[1]}`);
-    }
-    const filePath = join(lessonDir, file);
-    const content = readFileSync(filePath, "utf-8");
-    const errors = validateLesson(filePath, content);
-    if (errors.length > 0) {
-      exitCode = 1;
-      failures.push(...errors);
-    } else {
-      console.log(`  ✓ ${file}`);
-    }
-  }
-}
-
-// Validar run receipts
-const runDir = join(MEMORY_DIR, "runs");
-if (existsSync(runDir)) {
-  console.log("\n📋 Validating run receipts...");
-  for (const file of readdirSync(runDir)) {
-    if (!file.endsWith(".run.json")) continue;
-    const filePath = join(runDir, file);
-    const content = readFileSync(filePath, "utf-8");
-    const errors = validateRunReceipt(filePath, content);
-    if (errors.length > 0) {
-      exitCode = 1;
-      failures.push(...errors);
-    } else {
-      console.log(`  ✓ ${file}`);
-    }
-  }
-}
-
-// Validar referencias cruzadas
-console.log("\n🔗 Validating cross-references...");
-const xrefErrors = validateCrossReferences(existingLessons);
-if (xrefErrors.length > 0) {
-  exitCode = 1;
-  failures.push(...xrefErrors);
-} else {
-  console.log("  ✓ All cross-references valid");
-}
-
-// Validar INDEX.md
-const indexPath = join(MEMORY_DIR, "INDEX.md");
-if (existsSync(indexPath)) {
-  console.log("\n📑 Validating INDEX.md...");
-  const indexContent = readFileSync(indexPath, "utf-8");
-  // Simple check: INDEX debe mencionar al menos una LEARN-###
-  if (/LEARN-\d+/.test(indexContent)) {
-    console.log("  ✓ INDEX.md references lessons");
-  } else {
-    console.warn("  ⚠️  INDEX.md has no LEARN-### references");
-  }
-}
-
-// ============================================================================
 // CHECK: lesson_violated DETECTION
 // ============================================================================
 
@@ -303,25 +242,114 @@ function checkLessonViolated() {
   return failures;
 }
 
-// ============================================================================
-// REPORTE
-// ============================================================================
+function main() {
+  // ============================================================================
+  // EJECUTAR VALIDACIÓN
+  // ============================================================================
 
-console.log("\n" + "=".repeat(60));
+  console.log("🔍 Agent Learning Loop Validator (L4)");
+  console.log(`📁 Memory directory: ${MEMORY_DIR}\n`);
 
-// Check for violations
-checkLessonViolated();
+  let existingLessons = new Set();
 
-if (exitCode === 0) {
-  console.log("✅ All validations passed!");
-  console.log(`\nAgent Learning Loop is L4-ready.`);
-  console.log(`Status: ${existingLessons.size} active lessons`);
-} else {
-  console.log("❌ Validation failed!");
-  console.log(`\n${failures.length} error(s):\n`);
-  for (const failure of failures) {
-    console.log(`  • ${failure}`);
+  // Validar lecciones
+  const lessonDir = join(MEMORY_DIR, "lessons");
+  if (existsSync(lessonDir)) {
+    console.log("📚 Validating lessons...");
+    for (const file of readdirSync(lessonDir)) {
+      if (!file.endsWith(".md")) continue;
+      if (file.match(/^LEARN-\d+\.md$/)) {
+        const match = file.match(/LEARN-(\d+)/);
+        existingLessons.add(`LEARN-${match[1]}`);
+      }
+      const filePath = join(lessonDir, file);
+      const content = readFileSync(filePath, "utf-8");
+      const errors = validateLesson(filePath, content);
+      if (errors.length > 0) {
+        exitCode = 1;
+        failures.push(...errors);
+      } else {
+        console.log(`  ✓ ${file}`);
+      }
+    }
   }
+
+  // Validar run receipts
+  const runDir = join(MEMORY_DIR, "runs");
+  if (existsSync(runDir)) {
+    console.log("\n📋 Validating run receipts...");
+    for (const file of readdirSync(runDir)) {
+      if (!file.endsWith(".run.json")) continue;
+      const filePath = join(runDir, file);
+      const content = readFileSync(filePath, "utf-8");
+      const errors = validateRunReceipt(filePath, content);
+      if (errors.length > 0) {
+        exitCode = 1;
+        failures.push(...errors);
+      } else {
+        console.log(`  ✓ ${file}`);
+      }
+    }
+  }
+
+  // Validar referencias cruzadas
+  console.log("\n🔗 Validating cross-references...");
+  const xrefErrors = validateCrossReferences(existingLessons);
+  if (xrefErrors.length > 0) {
+    exitCode = 1;
+    failures.push(...xrefErrors);
+  } else {
+    console.log("  ✓ All cross-references valid");
+  }
+
+  // Validar INDEX.md
+  const indexPath = join(MEMORY_DIR, "INDEX.md");
+  if (existsSync(indexPath)) {
+    console.log("\n📑 Validating INDEX.md...");
+    const indexContent = readFileSync(indexPath, "utf-8");
+    // Simple check: INDEX debe mencionar al menos una LEARN-###
+    if (/LEARN-\d+/.test(indexContent)) {
+      console.log("  ✓ INDEX.md references lessons");
+    } else {
+      console.warn("  ⚠️  INDEX.md has no LEARN-### references");
+    }
+  }
+
+  // ============================================================================
+  // REPORTE
+  // ============================================================================
+
+  console.log("\n" + "=".repeat(60));
+
+  // Check for violations
+  checkLessonViolated();
+
+  // Almacén v2: sólo cuando existe su índice. Los recibos heredados *.run.json
+  // siguen bajo las reglas de arriba.
+  if (existsSync(join(MEMORY_DIR, "index.json"))) {
+    console.log("\n🧾 Validating v2 store (contracts.schema.json)...");
+    const { errors } = validateStore(resolve(MEMORY_DIR, "..", ".."));
+    if (errors.length > 0) {
+      exitCode = 1;
+      failures.push(...errors);
+    } else {
+      console.log("  ✓ v2 store valid");
+    }
+  }
+
+  if (exitCode === 0) {
+    console.log("✅ All validations passed!");
+    console.log(`\nAgent Learning Loop is L4-ready.`);
+    console.log(`Status: ${existingLessons.size} active lessons`);
+  } else {
+    console.log("❌ Validation failed!");
+    console.log(`\n${failures.length} error(s):\n`);
+    for (const failure of failures) {
+      console.log(`  • ${failure}`);
+    }
+  }
+
+  process.exitCode = exitCode;
 }
 
-process.exit(exitCode);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

@@ -533,6 +533,7 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # control cuyas pruebas no corren puede romperse y se ve igual. El glob va
   # entre comillas a propósito: node --test <directorio> no funciona en Node 22.
   paso "pruebas de los guiones"       node --test "scripts/pruebas/**/*.test.mjs"
+  paso "memoria de aprendizaje"       node scripts/check-agent-learning.mjs
   paso "sin bytes de control"         node scripts/check-bytes-de-control.mjs
   # Quien firma lo que se va a empujar. Va aqui, entre los controles baratos,
   # porque el fallo que impide es el mas silencioso de todos: el API se
