@@ -107,7 +107,7 @@
   "verdict": "KEEP",
   "task_state": "VERIFIED_DONE",
   "new_lessons_created": [
-    "LEARN-012: Run Receipt Schema Must Be Strict — No Optional Fields"
+    "LEARN-012"
   ],
   "learning_exclusion_reason": null,
   "evidence_artifacts": {
