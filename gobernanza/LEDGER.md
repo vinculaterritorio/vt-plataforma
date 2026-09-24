@@ -798,3 +798,12 @@ L-136: BI/M10 Production Deployment Initiated (2026-09-23 21:50 UTC)
        - 1 (#99) espera P-16 decision
     ⏹ SIN ACCIÓN: Nada más accionable hasta que usuario firme P-##
 
+  Bugs encontrados y corregidos:
+    1. ✅ Migraciones: `organizations` → `organization` (L-126 corregido)
+    2. ✅ MetricsController no registrado en AppModule (detectado post-deploy)
+       - Faltaba import + Module.controllers array
+       - Commit: fae91c4 (en progreso)
+  
+  Despliegue final: c837fad → fae91c4 (con MetricsController registrado)
+  Estado: 🔄 Verificando en Railway (5 min espera máx)
+
