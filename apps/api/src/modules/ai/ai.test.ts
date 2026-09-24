@@ -20,7 +20,8 @@ const OPCIONES = {
 };
 
 // P-27: Factory para inyectar rateLimiter mock en tests (GD-1b)
-const crearAsistenteGemini = (opciones: typeof OPCIONES) => {
+// Nota: usado en cuerpoDe() helper; bulk replace de otros tests pendiente (GD-1b refactor)
+const _crearAsistenteGemini = (opciones: typeof OPCIONES) => {
   const mockRateLimiter = {
     checkRequestLimit: () => {},
     trackTokens: () => ({ ok: true, remaining: 1_500_000 }),
