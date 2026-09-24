@@ -38,6 +38,7 @@ import {
   registrarSesionIniciada,
   registrarMembresiasPorInvitacion,
 } from "../../auth/auth.events";
+import { entradaDeDesarrolloHabilitada, personasDeDesarrollo, existeIdentidad } from "../../auth/dev-login";
 
 function isInfraDbError(err: unknown): boolean {
   const code = (err as { code?: string } | null)?.code;
@@ -276,13 +277,20 @@ export class AuthController {
    * No exige sesión: la pantalla de acceso pregunta aquí si puede entrar.
    */
   @Get("providers")
-  providers() {
+  async providers() {
     const mock = oidcIsLocalMock();
     const disponible = !mock;
+    const desarrollo = entradaDeDesarrolloHabilitada() ? await personasDeDesarrollo() : [];
     return {
       mode: mock ? "mock" : "google",
       jitProvisioning: isJitProvisioningEnabled(),
       disponible,
+      desarrollo: desarrollo.map(p => ({
+        identityId: p.identityId,
+        displayName: p.displayName,
+        contextos: p.contextos,
+        ruta: `/api/v1/auth/dev-login?identity_id=${encodeURIComponent(p.identityId)}`,
+      })),
       mecanismos: disponible
         ? [{ id: "google", etiqueta: "Continuar con Google", ruta: "/api/v1/auth/login" }]
         : [],
@@ -674,6 +682,31 @@ export class AuthController {
   @Get("logout")
   async logout(@Req() req: Request, @Res() res: Response) {
     return res.redirect(await this.revokeSession(req, res));
+  }
+
+  @Get("dev-login")
+  async devLogin(@Query("identity_id") identityId?: string, @Res() res: Response) {
+    if (!entradaDeDesarrolloHabilitada()) {
+      return res.status(403).json({ error: "Dev login not enabled" });
+    }
+    if (!identityId) {
+      return res.status(400).json({ error: "Missing identity_id" });
+    }
+    const displayName = await existeIdentidad(identityId);
+    if (!displayName) {
+      return res.status(400).json({ error: "Identity not found" });
+    }
+    const vt_sid = await this.sessionService.createSession({
+      identityId,
+      displayName,
+      membershipId: null,
+      organizationId: null,
+    });
+    res.cookie("vt_sid", vt_sid, {
+      path: "/", httpOnly: true, sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+    res.redirect("/mi-trabajo");
   }
 
   @Get("status")

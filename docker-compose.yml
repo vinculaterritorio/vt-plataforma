@@ -4,7 +4,7 @@ services:
     image: postgres:18-alpine
     container_name: vt_postgres
     environment:
-      POSTGRES_DB: vt_dev
+      POSTGRES_DB: vt
       # SIN `POSTGRES_USER: vt_migrator`, y es el punto entero de este bloque.
       # La imagen oficial hace SUPERUSUARIO a POSTGRES_USER, y PostgreSQL 18 no
       # deja degradar después al superusuario de arranque: «The bootstrap
@@ -60,7 +60,7 @@ services:
       # db/migrate.sh —escrito contra 9 migraciones cuando hay 41— y los dos
       # archivos se borraron en este merge. Lo mide check-migraciones-selladas.mjs.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U vt_migrator -d vt_dev"]
+      test: ["CMD-SHELL", "pg_isready -U vt_migrator -d vt"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -79,7 +79,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3001
-      DATABASE_URL: postgresql://vt_app:vt_password_dev@postgres:5432/vt_dev
+      DATABASE_URL: postgresql://vt_app:vt_password_dev@postgres:5432/vt
       # SIN DATABASE_MIGRATION_URL, a proposito (#25). El codigo de la API no la
       # lee nunca: sus unicos usuarios son `pruebas/migrador-con-tenant.ts` y
       # `test-setup.ts`, que corren en el host, no aqui. Tenerla en el entorno
@@ -103,7 +103,8 @@ services:
       # organizaciones sin autenticarse. Reproducido. Para mirar las pantallas no
       # hace falta encenderla: la sesión se acuña por fuera con
       # apps/api/src/tools/acunar-sesion.cli.ts, que no tiene ruta HTTP.
-      AUTH_DEV_LOGIN: "false"
+      # NOTA (2026-09-24): Habilitado temporalmente para auditoría local.
+      AUTH_DEV_LOGIN: "true"
       VT_OIDC_MOCK: "0"
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}

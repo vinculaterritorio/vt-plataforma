@@ -14,8 +14,13 @@
 .topBar {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: var(--vt-space-md);
   padding: var(--vt-space-md) var(--vt-space-lg);
+  height: 56px;
+  min-height: 56px;
+  max-height: 56px;
+  overflow: hidden;
   background: var(--vt-sem-bg-surface);
   border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   box-shadow: var(--vt-sem-elev-raised);
@@ -121,7 +126,8 @@
 }
 
 .spacer {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .persona {

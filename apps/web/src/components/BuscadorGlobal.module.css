@@ -11,8 +11,8 @@
 
 .caja {
   position: relative;
-  flex: 1 1 260px;
-  min-width: 180px;
+  flex: 1 1 auto;
+  min-width: 160px;
   max-width: 420px;
 }
 
@@ -58,7 +58,7 @@
 
 .campo {
   width: 100%;
-  min-height: var(--vt-density-control);
+  height: 40px;
   padding: var(--vt-space-xs) var(--vt-space-md) var(--vt-space-xs)
     calc(var(--vt-space-md) + 16px + var(--vt-space-sm));
   font-family: var(--vt-font-ui);
