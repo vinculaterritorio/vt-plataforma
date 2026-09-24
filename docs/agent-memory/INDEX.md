@@ -129,7 +129,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Status | Count | Lessons |
 |--------|-------|---------|
-| ACTIVE | 21 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-015, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031 |
+| ACTIVE | 22 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-015, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032 |
 | SUPERSEDED | 0 | — |
 | INVALIDATED | 0 | — |
 
@@ -142,6 +142,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 - **LEARN-029:** Auditoría Completa 2026-09-24 (resumen de brechas y fixes)
 - **LEARN-030:** TopBar Grid Placement Verified — 3 breakpoints (1440, 1024, 390px)
 - **LEARN-031:** ONDA 2 already merged — diseno/40-topbar & login already in main
+- **LEARN-032:** Session summary 2026-09-24 — status producción + próximas tareas
 
 ---
 
