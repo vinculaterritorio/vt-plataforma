@@ -18,17 +18,16 @@ import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { TriangleAlert } from 'lucide-react';
 import styles from './page.module.css';
-import { avisoDe } from './motivos';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * La «G» de Google, en sus cuatro colores oficiales.
  *
- * Es la ÚNICA excepción a «cero literales de color» del producto, y no es
+ * Es la ÚNICA excepción a «cero literales de color» de todo el producto, y no es
  * negociable en ninguna de las dos direcciones: las normas de marca de Google
  * exigen esos hexadecimales exactos, y un token semántico nuestro los cambiaría
- * con el tema. Por lo mismo no se pinta con `currentColor`.
+ * con el tema. No se pinta con `currentColor` por lo mismo.
  */
 function MarcaGoogle() {
   return (
@@ -41,6 +40,36 @@ function MarcaGoogle() {
   );
 }
 
+/** Espejo de los códigos del BFF. Qué pasó y qué hacer, sin nombrar servicios. */
+const MOTIVOS: Record<string, { titulo: string; mensaje: string }> = {
+  expirada: {
+    titulo: 'Tu sesión caducó',
+    mensaje:
+      'Vuelve a entrar; tu trabajo en borrador no se perdió.',
+  },
+  VT_AUTH_STATE_INVALID: {
+    titulo: 'El enlace de acceso caducó',
+    mensaje: 'Se usó una sola vez o pasó demasiado tiempo. Vuelve a intentarlo.',
+  },
+  VT_AUTH_FAILED: {
+    titulo: 'No pudimos verificar tus credenciales',
+    mensaje: 'Vuelve a intentarlo con la cuenta de tu institución.',
+  },
+  VT_AUTH_PROVIDER_ERROR: {
+    titulo: 'El acceso no se completó',
+    mensaje: 'Vuelve a intentarlo.',
+  },
+  VT_AUTH_LINK_PENDING: {
+    titulo: 'Tu cuenta necesita revisión',
+    mensaje:
+      'Coincide con una identidad que ya existe. Escribe a quien administra tu institución para completar la vinculación.',
+  },
+  VT_AUTH_NO_MEMBERSHIP: {
+    titulo: 'Todavía no perteneces a ninguna organización',
+    mensaje:
+      'Tu cuenta es válida, pero nadie te ha dado acceso aún. Pídeselo a quien administra tu institución.',
+  },
+};
 
 /** Sólo rutas internas: un parámetro de la URL no es autoridad de nada. */
 function rutaInterna(destino: string | undefined): string | null {
@@ -121,10 +150,8 @@ export default async function LoginPage({
     return Array.isArray(valor) ? valor[0] : valor;
   };
 
+  const destino = rutaInterna(leer('redirect_to'));
   const motivo = leer('reason');
-  // Logout voluntario: nunca reanudar la ruta protegida de la que se salió.
-  const destino =
-    motivo === 'cerrada' ? null : rutaInterna(leer('redirect_to'));
   const { disponible, desarrollo } = await estadoDeAcceso();
 
   if (disponible && !motivo) {
@@ -132,17 +159,17 @@ export default async function LoginPage({
     redirect(rutaDeAcceso(destino));
   }
 
-  const aviso = avisoDe(motivo);
+  const aviso = motivo ? MOTIVOS[motivo] : undefined;
 
   return (
     <main className={styles.pagina}>
       {/*
         * EL AVISO VA ARRIBA Y FUERA DE LA TARJETA — dirección 40.
         *
-        * Antes el motivo («tu sesión caducó») SUSTITUÍA al título, así que la
-        * pantalla de entrar dejaba de decir «Entrar» y pasaba a decir lo que
-        * había fallado. Son dos cosas distintas: una explica qué pasó, la otra
-        * es la puerta. `role="status"` y no `alert`: caducar una sesión es
+        * Antes el motivo («tu sesión caducó») SUSTITUÍA al título de la tarjeta,
+        * así que la pantalla de entrar dejaba de decir «Entrar» y pasaba a decir
+        * lo que había fallado. Son dos cosas distintas: una explica qué pasó, la
+        * otra es la puerta. `role="status"` y no `alert`: caducar una sesión es
         * información, no un error de la persona.
         */}
       {aviso && (
@@ -156,10 +183,11 @@ export default async function LoginPage({
 
       <div className={styles.split}>
         {/*
-          * Panel de marca. Existe porque el acceso es lo PRIMERO que ve alguien
-          * de Ñuble, y una tarjeta suelta en mitad de un lienzo gris no dice de
-          * qué va esto. Lo que se promete aquí es exactamente la regla que el
-          * producto cumple: privado por defecto y permisos que se recalculan.
+          * Panel de marca. Existe porque la pantalla de acceso es lo PRIMERO que
+          * ve alguien de Ñuble, y una tarjeta suelta en mitad de un lienzo gris
+          * no dice de qué va esto. Lo que se promete aquí es exactamente la
+          * regla que el producto cumple: privado por defecto y permisos que se
+          * recalculan al cambiar de contexto.
           */}
         <aside className={styles.marcaPanel}>
           <span className={styles.marca}>
@@ -183,13 +211,15 @@ export default async function LoginPage({
 
         <div className={styles.acceso}>
           {!disponible ? (
-            <div className={styles.encabezado}>
-              <h1 className={styles.titulo}>El acceso todavía no está habilitado</h1>
-              <p className={styles.subtitulo}>
-                Este entorno aún no tiene configurado el acceso con cuenta
-                institucional. Avisa a quien administra la plataforma.
-              </p>
-            </div>
+            <>
+              <div className={styles.encabezado}>
+                <h1 className={styles.titulo}>El acceso todavía no está habilitado</h1>
+                <p className={styles.subtitulo}>
+                  Este entorno aún no tiene configurado el acceso con cuenta
+                  institucional. Avisa a quien administra la plataforma.
+                </p>
+              </div>
+            </>
           ) : (
             <>
               <div className={styles.encabezado}>
@@ -240,7 +270,9 @@ export default async function LoginPage({
                 <a key={persona.identityId} href={persona.ruta} className={styles.botonSecundario}>
                   Entrar como {persona.displayName}
                   <span className={styles.contextos}>
-                    {persona.contextos === 1 ? '1 contexto' : `${persona.contextos} contextos`}
+                    {persona.contextos === 1
+                      ? '1 contexto'
+                      : `${persona.contextos} contextos`}
                   </span>
                 </a>
               ))}
@@ -248,11 +280,6 @@ export default async function LoginPage({
           )}
         </div>
       </div>
-
-      <p className={styles.pie}>
-        Entrar no te da acceso a ninguna organización por sí solo: después eliges con cuál
-        trabajar, entre aquellas donde tienes una membresía vigente.
-      </p>
     </main>
   );
 }

@@ -1,11 +1,11 @@
 /**
  * Pantalla de acceso — direccion 40, seccion 02.
  *
- * Es lo PRIMERO que ve alguien de Nuble, y era una tarjeta suelta en mitad de un
- * lienzo gris: se entraba sin saber de que va esto. El 40 la parte en dos
- * —promesa a la izquierda, puerta a la derecha— y esa division no es decoracion:
- * el panel izquierdo enuncia la regla que el producto cumple (privado por
- * defecto, permisos que se recalculan) antes de pedir nada.
+ * Es lo PRIMERO que ve alguien de Nuble, y hasta ahora era una tarjeta suelta en
+ * mitad de un lienzo gris: entraba sin saber de que va esto. El 40 la parte en
+ * dos —promesa a la izquierda, puerta a la derecha— y esa division no es
+ * decoracion: el panel izquierdo enuncia la regla que el producto cumple
+ * (privado por defecto, permisos que se recalculan) antes de pedir nada.
  *
  * Solo tokens semanticos. La unica excepcion de color del producto vive en el
  * TSX y es la «G» de Google, cuyos hexadecimales exige su normativa de marca.
@@ -25,9 +25,11 @@
 }
 
 /*
- * EL AVISO, FUERA DE LA TARJETA. Antes el motivo sustituia al titulo, asi que la
- * pantalla de entrar dejaba de decir «Entrar». Aqui es una banda propia: informa
- * y no ocupa el sitio de la puerta.
+ * EL AVISO, FUERA DE LA TARJETA.
+ *
+ * Antes el motivo sustituia al titulo, asi que la pantalla de entrar dejaba de
+ * decir «Entrar». Aqui es una banda propia: informa y no ocupa el sitio de la
+ * puerta. Ancho igual al del split para que no baile.
  */
 .avisoBanda {
   display: flex;
@@ -58,9 +60,9 @@
 }
 
 /*
- * 440px para la columna de acceso y el resto para la promesa: el formulario
- * tiene un ancho util fijo —un boton y tres lineas— y estirarlo solo separa la
- * mirada del rotulo respecto del control.
+ * El split. 440px para la columna de acceso y el resto para la promesa: el
+ * formulario tiene un ancho util fijo —un boton y tres lineas— y estirarlo solo
+ * separa la mirada del rotulo del control.
  */
 .split {
   display: grid;
@@ -91,9 +93,8 @@
   color: var(--vt-sem-text-primary);
 }
 
-/* Marca provisional: un cuadro solido del color interactivo, el mismo que en la
-   barra superior. No hay logotipo licenciado y un glifo inventado seria peor que
-   una forma neutra; cuando lo haya, se cambia en dos sitios. */
+/* Marca provisional: un cuadro solido del color interactivo. No hay logotipo
+   licenciado todavia y un glifo inventado seria peor que una forma neutra. */
 .marcaCuadro {
   width: 22px;
   height: 22px;
@@ -206,8 +207,8 @@
   color: var(--vt-sem-text-tertiary);
 }
 
-/* Separado por una linea y no por un hueco: es otra cosa que lo de arriba —no
-   explica el acceso, explica que pasa DESPUES— y conviene que se note. */
+/* Separado por una linea y no por un hueco: es otra cosa que lo de arriba
+   —no explica el acceso, explica que pasa DESPUES— y conviene que se note. */
 .sinMembresia {
   margin: 0;
   padding-top: var(--vt-space-lg);
@@ -275,15 +276,6 @@
 .contextos {
   font-weight: 400;
   font-size: var(--vt-type-caption);
-  color: var(--vt-sem-text-tertiary);
-}
-
-.pie {
-  width: min(1024px, 100%);
-  margin: 0;
-  font-size: var(--vt-type-caption);
-  line-height: var(--vt-leading-normal);
-  text-align: center;
   color: var(--vt-sem-text-tertiary);
 }
 
