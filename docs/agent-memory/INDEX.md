@@ -28,6 +28,9 @@ Descubre lecciones rápidamente sin leer toda la base.
 ### AI Panel Component (`packages/ui/src/components/ai-panel/`)
 - **LEARN-013:** UserEvent timing causes test timeout + input corruption — document fix pattern
 
+### Iconography and Visual System (`packages/ui/`, design tokens, Lucide)
+- **LEARN-014:** Lucide Iconography Already Applied — verify implementation vs. decision pending status (P-20)
+
 ### Admin/Organizations (`apps/api/src/controllers/admin-memberships.controller.ts`)
 - **LEARN-003:** Contexto (organizationId) ≠ Autoridad (puesto); validar ambos ejes
 - **LEARN-006:** Orden explícita del dueño ≠ re-pedir confirmación
@@ -119,7 +122,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Status | Count | Lessons |
 |--------|-------|---------|
-| ACTIVE | 11 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013 |
+| ACTIVE | 12 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014 |
 | SUPERSEDED | 0 | — |
 | INVALIDATED | 0 | — |
 
@@ -129,6 +132,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Date | Task | Verdict | New Lessons |
 |------|------|---------|-------------|
+| 2026-09-24 | P-20 verification: Lucide already applied | KEEP | LEARN-014 |
 | 2026-09-24 | Gate blocked: AiPanel tests + metrics routes | PARTIAL | LEARN-013 |
 | 2026-09-24 | Fix broken run receipts schema | KEEP | LEARN-012 |
 | 2026-09-23 | L4 protocol installation | KEEP | LEARN-004, LEARN-006 |

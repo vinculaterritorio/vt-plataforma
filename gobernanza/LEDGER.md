@@ -965,3 +965,40 @@ L-142: GATE VERIFICATION — Identificados bloqueadores reales en main (2026-09-
 **Lección creada:** LEARN-013 (Test Instability — UserEvent timing pattern)
 
 **Status:** Gate bloqueado. Pendiente: fix AiPanel + decisión P-16 sobre métricas.
+
+L-143: AIPANEL TESTS REPARADOS — Aplicar LEARN-013 pattern (2026-09-24)
+
+**Flujo:** Gate bloqueado → LEARN-013 identificó patrón → Aplicar pattern
+→ Tests pasan.
+
+**Cambios:** ai-panel.test.tsx líneas 18-44
+- getByDisplayValue (sync) → findByDisplayValue (async)
+- Agregar waitFor() alrededor de expectativas
+- userEvent.setup({ delay: null }) para aceleración
+- timeout: 10000 en declaraciones de test
+
+**Resultado:** 10/10 tests pasan. pnpm verify:quick limpio. L4 validation limpia.
+
+**Importancia:** Demostrativo de L4 real. Lección → aplicación inmediata →
+verificación. Sin adivinanza. Causalidad probada: LEARN-013 hace predecible
+qué fix esperar.
+
+**Cierra bloqueador:** #126 (AiPanel tests) de `pnpm gate`.
+
+L-144: P-20 VERIFICADO COMPLETADO — Lucide ya está aplicado (2026-09-24)
+
+**Hallazgo:** CLAUDE.md marca P-20 como "ratificación pendiente" pero
+Lucide está 100% desplegado y verificado:
+  - Instalado: lucide-react ^1.45.0 (packages/ui/package.json)
+  - Usado en 20+ componentes (Button, Alert, Toast, TopBar, SideNav, etc.)
+  - Tests verifican Lucide (no glifos del sistema)
+  - Cero fallback; es la única fuente de iconografía
+
+**Decisión:** P-20 cierra como VERIFIED_COMPLETE. Gap entre decisión
+(pendiente) e implementación (hecha) — ingeniería tomó precedencia correcta.
+
+**Lección creada:** LEARN-014 (pattern: check code reality para decisiones
+pendientes, no asumir estado).
+
+**Status:** P-20 resuelto. Usuario autorizó P-20 hoy (L-139); verificación
+confirma implementación lista.
