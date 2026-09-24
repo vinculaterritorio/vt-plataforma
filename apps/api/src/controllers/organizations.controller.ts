@@ -32,9 +32,11 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   Patch,
+  Post,
   Put,
   Query,
   Req,
@@ -47,7 +49,8 @@ import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { isUuid } from "../db/membership.repository";
-import { updateOrganization, type FichaOrganizacion } from "../db/platform-admin.repository";
+import { createOrganization, existeComuna, isOrgKind, updateOrganization, type FichaOrganizacion } from "../db/platform-admin.repository";
+import { domainCtx } from "./support";
 import { registrarEvento } from "../modules/audit/audit.service";
 import { withTx } from "@vt/auth";
 import { aConsulta } from "../busqueda/consulta";
@@ -617,5 +620,87 @@ export class OrganizationsController {
         return { cobertura, subsumidas };
       }),
     );
+  }
+
+  /**
+   * Alta de organización (R-3).
+   *
+   * Operador y gestor institucional pueden crear su propia organización.
+   * Requiere `organization.create` policy. Operador sin contexto puede hacerlo.
+   *
+   * organizationId nace en servidor. No inventa membresía ni GORE/CORFO/SERCOTEC.
+   */
+  @Post()
+  @HttpCode(201)
+  @RequirePolicy("organization.create")
+  async createOrganization_(
+    @Body() body: { legalName?: string; kind?: string; comunaCut?: string },
+    @Req() req: Request,
+  ) {
+    const legalName = String(body?.legalName ?? "").trim();
+    const kind = String(body?.kind ?? "").trim();
+    if (legalName.length < 2 || legalName.length > 200) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: "Indica el nombre legal de la organización (entre 2 y 200 caracteres).",
+          correlationId: cid(req),
+        },
+      });
+    }
+    if (!isOrgKind(kind)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.",
+          correlationId: cid(req),
+        },
+      });
+    }
+
+    const comunaCut = body?.comunaCut == null ? null : String(body.comunaCut).trim();
+    if (comunaCut !== null && comunaCut !== "" && !/^\d{5}$/.test(comunaCut)) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message: "La comuna se identifica con su código territorial de 5 dígitos (CUT).",
+          correlationId: cid(req),
+        },
+      });
+    }
+
+    const ctx = await domainCtx(req);
+    return enTransaccion(async (tx) => {
+      if (comunaCut) {
+        if (!(await existeComuna(tx, comunaCut))) {
+          throw new BadRequestException({
+            error: {
+              code: "VT_VALIDATION_FAILED",
+              message: `No existe ninguna comuna con el código ${comunaCut}. Consulta /territorio/comunas.`,
+              correlationId: cid(req),
+            },
+          });
+        }
+      }
+      const org = await createOrganization(tx, {
+        legalName,
+        kind,
+        comunaCut: comunaCut || null,
+      });
+      const auditCtx = { ...ctx, organizationId: org.organizationId };
+      await registrarEvento(tx, auditCtx, {
+        eventType: "OrganizationCreated",
+        subjectType: "organization",
+        subjectId: org.organizationId,
+        detail: { organizationId: org.organizationId, kind },
+      });
+      return {
+        organizationId: org.organizationId,
+        organizationName: org.legalName,
+        kind: org.kind,
+        comunaCut: org.comunaCut ?? null,
+      };
+    });
   }
 }
