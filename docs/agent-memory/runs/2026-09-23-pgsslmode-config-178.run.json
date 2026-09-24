@@ -4,8 +4,14 @@
   "task": "Issue #178: Production config security — PGSSLMODE=disable inadecuado para prod",
   "task_id": "#178",
   "scope": {
-    "allowed_paths": [".env", ".env.example", "apps/api/src/main.ts"],
-    "vt_ids": ["S-009"]
+    "allowed_paths": [
+      ".env",
+      ".env.example",
+      "apps/api/src/main.ts"
+    ],
+    "vt_ids": [
+      "S-009"
+    ]
   },
   "naive_approach": "Dejar PGSSLMODE=disable en local para desarrollo (más fácil)",
   "retrieved_lessons": [
@@ -28,7 +34,7 @@
     "verify": {"status": "complete", "validation": {"gates": {"H1": "pass", "H2": "pass", "H3": "pass", "H4": "pass", "H5": "pass", "H6": "pass (S-009 auditoria)", "H7": "pass", "H8": "n/a"}}}
   },
   "result": "Ciclo L4: config verificada, lección aplicada, nueva lección creada. Issue #178 requiere: loguear DATABASE_URL (sanitizado) en bootstrap, verificar PGSSLMODE en runtime.",
-  "verdict": "KEEP",
+  "verdict": "PARTIAL",
   "task_state": "PARTIAL",
   "new_lessons": [
     "LEARN-011: Production Config Verification — environment-specific configuration debe ser logueable y auditada en bootstrap"
@@ -43,5 +49,54 @@
     "pr": null,
     "ledger_line": "L-107"
   },
-  "prev_hash": "1ccd87aL106_DEMO_REAL_L4"
+  "prev_hash": "1ccd87aL106_DEMO_REAL_L4",
+  "phases": {
+    "observe": {
+      "status": "complete",
+      "summary": "OBSERVE: .env muestra PGSSLMODE=disable (correcto para local)"
+    },
+    "retrieve": {
+      "status": "complete",
+      "lessons_consulted": [
+        {
+          "id": "LEARN-009",
+          "applied": true,
+          "decision": "Decisión informada: config debe ser verificable y auditable, especialmente en producción"
+        }
+      ]
+    },
+    "plan": {
+      "status": "complete",
+      "steps": [
+        "OBSERVE: .env muestra PGSSLMODE=disable (correcto para local)",
+        "RETRIEVE: LEARN-009 sugiere que config debe ser auditada",
+        "Verificar: main.ts debe loguear DATABASE_URL en bootstrap (sanitizado, sin password)",
+        "LEARN: nueva lección LEARN-011 sobre production config verification"
+      ]
+    },
+    "execute": {
+      "status": "not_executed",
+      "note": "El recibo no registra comandos ejecutados ni commit de código."
+    },
+    "verify": {
+      "status": "not_executed",
+      "note": "Análisis de configuración; el propio recibo dice 'no code change yet'. Puertas H1..H8 sin salida capturada."
+    }
+  },
+  "corrections": [
+    {
+      "date": "2026-09-24",
+      "field": "phases",
+      "was": null,
+      "now": "reconstruido",
+      "reason": "Recibo anterior al campo obligatorio phases; se reconstruye SOLO desde lo que el propio recibo ya declaraba (plan, retrieved_lessons, validation). No se agrega ejecución que no conste."
+    },
+    {
+      "date": "2026-09-24",
+      "field": "verdict",
+      "was": "KEEP",
+      "now": "PARTIAL",
+      "reason": "task_state PARTIAL y sin cambio de código; la lección LEARN-011 sí existe."
+    }
+  ]
 }
