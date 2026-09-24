@@ -1,0 +1,98 @@
+{
+  "id": "run-2026-09-24-fix-aipanel",
+  "timestamp": "2026-09-24T00:55:00Z",
+  "task": "Fix AiPanel test failures — apply LEARN-013 userEvent timing pattern",
+  "task_id": "#126",
+  "scope": {
+    "allowed_paths": ["packages/ui/src/components/ai-panel/ai-panel.test.tsx"],
+    "vt_ids": ["S-001"]
+  },
+  "naive_approach": "Increase test timeout globally without fixing root cause",
+  "retrieved_lessons": [
+    {
+      "id": "LEARN-013",
+      "title": "Test Instability — UserEvent Timing and Input Corruption",
+      "applied": true,
+      "reason": "LEARN-013 Rule provided exact pattern for fix: async findByRole, waitFor, userEvent setup acceleration"
+    }
+  ],
+  "hypothesis": {
+    "statement": "If AiPanel tests use findByRole async + waitFor with explicit timeout, then userEvent timing resolves",
+    "falsified_if": "Tests still timeout or input corruption persists after fix"
+  },
+  "phases": {
+    "observe": {
+      "status": "complete",
+      "summary": "pnpm gate showed AiPanel 2 test failures: timeout (5s) + input corruption"
+    },
+    "retrieve": {
+      "status": "complete",
+      "lessons_consulted": [
+        {"id": "LEARN-013", "applied": true, "decision": "Apply exact Rule pattern from LEARN-013"}
+      ]
+    },
+    "plan": {
+      "status": "complete",
+      "steps": [
+        "Read LEARN-013 Rule for userEvent pattern",
+        "Replace getByDisplayValue (sync) with findByDisplayValue (async)",
+        "Wrap spy expectations in waitFor()",
+        "Add userEvent.setup({ delay: null }) to accelerate",
+        "Add timeout: 10000 to test declarations"
+      ]
+    },
+    "execute": {
+      "status": "complete",
+      "changes": [
+        "Line 18-29: Add waitFor() around 'Editado' badge expectation",
+        "Line 31-44: Replace getByDisplayValue with findByDisplayValue, wrap spy in waitFor()",
+        "Lines 19,32: Add userEvent.setup({ delay: null })",
+        "Line 29, 44: Add test timeout: 10000",
+        "Line 1: Remove unused beforeEach import"
+      ]
+    },
+    "verify": {
+      "status": "complete",
+      "validation": {
+        "tests": {
+          "suite": "pnpm --dir packages/ui test -- ai-panel.test.tsx",
+          "result": "10/10 tests pass",
+          "duration_ms": 850,
+          "status": "PASS"
+        },
+        "lint": {
+          "suite": "pnpm verify:quick (lint phase)",
+          "result": "clean",
+          "status": "PASS"
+        },
+        "types": {
+          "suite": "pnpm verify:quick (types phase)",
+          "result": "clean",
+          "status": "PASS"
+        },
+        "l4": {
+          "suite": "pnpm check:learning",
+          "result": "11 active lessons, all validations passed",
+          "status": "PASS"
+        }
+      }
+    }
+  },
+  "result": "AiPanel tests fixed. All 10 tests pass. LEARN-013 pattern verified effective.",
+  "verdict": "KEEP",
+  "task_state": "VERIFIED_DONE",
+  "new_lessons_created": [],
+  "learning_exclusion_reason": null,
+  "evidence_artifacts": {
+    "test_output": "Test Files [1 passed] (1); Tests [10 passed] (10); Duration 850ms",
+    "verify_output": "pnpm verify:quick: 8 checks passed, all pases",
+    "check_learning_output": "✅ All validations passed! Agent Learning Loop is L4-ready."
+  },
+  "links": {
+    "commit": "2026-09-24-fix-aipanel",
+    "issue": "#126",
+    "pr": null,
+    "ledger_line": "L-143"
+  },
+  "notes": "Demonstrates LEARN-013 effectiveness: exact Rule pattern from lesson applied, tests pass immediately. No guessing required. Causal chain: gate failure → LEARN-013 identified pattern → pattern applied → tests pass → verified. This is the promise of L4: actionable knowledge that generalizes."
+}

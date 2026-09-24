@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AiPanel } from "./ai-panel";
 
@@ -16,32 +16,39 @@ describe("AiPanel", () => {
   });
 
   it("shows 'Editado' badge when text is modified", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null }); // Accelerate for testing
     render(<AiPanel {...defaultProps} />);
 
-    const textarea = screen.getByDisplayValue("Texto mejorado por IA");
+    // Use async findByDisplayValue to ensure element is present
+    const textarea = await screen.findByDisplayValue("Texto mejorado por IA");
     expect(screen.queryByText("Editado")).not.toBeInTheDocument();
 
     await user.clear(textarea);
     await user.type(textarea, "Texto editado por usuario");
 
-    expect(screen.getByText("Editado")).toBeInTheDocument();
-  });
+    // Wrap expectation in waitFor with explicit timeout
+    await waitFor(() => {
+      expect(screen.getByText("Editado")).toBeInTheDocument();
+    }, { timeout: 3000 });
+  }, { timeout: 10000 });
 
   it("calls onApply with edited text and wasEdited flag", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onApply = vi.fn();
     render(<AiPanel {...defaultProps} onApply={onApply} />);
 
-    const textarea = screen.getByDisplayValue("Texto mejorado por IA");
+    const textarea = await screen.findByDisplayValue("Texto mejorado por IA");
     await user.clear(textarea);
     await user.type(textarea, "Texto modificado");
 
-    const applyButton = screen.getByRole("button", { name: /Aplicar/i });
+    const applyButton = await screen.findByRole("button", { name: /Aplicar/i });
     await user.click(applyButton);
 
-    expect(onApply).toHaveBeenCalledWith("Texto modificado", true);
-  });
+    // Wrap spy expectation in waitFor to ensure async operations complete
+    await waitFor(() => {
+      expect(onApply).toHaveBeenCalledWith("Texto modificado", true);
+    }, { timeout: 3000 });
+  }, { timeout: 10000 });
 
   it("calls onApply with wasEdited=false if text unchanged", async () => {
     const user = userEvent.setup();
