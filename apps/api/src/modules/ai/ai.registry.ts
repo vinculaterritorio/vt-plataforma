@@ -36,6 +36,7 @@ import type { AsistenteDeEstructuracion } from "./ai.port";
 import { AiNoDisponible } from "./ai.port";
 import { AsistenteMock } from "./mock.adapter";
 import { AsistenteGemini } from "./gemini.adapter";
+import { GeminiRateLimiter } from "./rate-limiter.service";
 import type { AgenteConfigurado } from "./agentes.service";
 
 /** Un asistente por combinación proveedor+modelo pedida. Ver `clave()`. */
@@ -43,6 +44,9 @@ const asistentes = new Map<string, AsistenteDeEstructuracion>();
 const erroresDeConfiguracion = new Map<string, string>();
 let avisadaVariableVieja = false;
 let avisadoKillSwitchRaro: string | null = null;
+
+/** Singleton de rate limiter para Gemini (P-27). */
+const rateLimiter = new GeminiRateLimiter();
 
 /**
  * Valores que el dueño de un despliegue escribe cuando quiere decir «sí» y
@@ -108,13 +112,16 @@ function construir(provider: string | null, model: string | null): AsistenteDeEs
   if (proveedor === "gemini") {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) throw new Error("Falta GEMINI_API_KEY.");
-    return new AsistenteGemini({
-      apiKey,
-      model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash",
-      tier: process.env.GEMINI_TIER === "paid" ? "paid" : "free",
-      aceptoUsoDeDatos: process.env.GEMINI_ACEPTO_USO_DE_DATOS === "true",
-      timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 20_000,
-    });
+    return new AsistenteGemini(
+      {
+        apiKey,
+        model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash",
+        tier: process.env.GEMINI_TIER === "paid" ? "paid" : "free",
+        aceptoUsoDeDatos: process.env.GEMINI_ACEPTO_USO_DE_DATOS === "true",
+        timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 20_000,
+      },
+      rateLimiter, // P-27: inyectar rate limiter
+    );
   }
 
   if (proveedor !== "mock") {

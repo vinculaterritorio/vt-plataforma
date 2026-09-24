@@ -39,6 +39,11 @@ export interface EntradaDeEstructuracion {
    * Ni identidad, ni organización, ni correo.
    */
   adjuntos?: AdjuntoDeEstructuracion[];
+  /**
+   * P-27: userId para rate limiting (15 req/min por usuario).
+   * Opcional; si no se proporciona, se usa 'anonymous'.
+   */
+  userId?: string;
 }
 
 /** Adjunto hacia el modelo. Nunca fileName ni IDs de persona. */

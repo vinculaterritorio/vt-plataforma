@@ -26,6 +26,7 @@
  * pieza y no existe todavía. Este adaptador sólo transforma el texto que ya tiene
  * delante, que es lo que S-006 pide.
  */
+import { BadRequestException } from "@nestjs/common";
 import {
   AiNoDisponible,
   type AsistenteDeEstructuracion,
@@ -35,6 +36,7 @@ import {
   campoDeLaClase,
   destinoDeLaClase,
 } from "./ai.port";
+import { GeminiRateLimiter } from "./rate-limiter.service";
 
 const CLASES = [
   "Síntesis del problema",
@@ -135,7 +137,10 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
   readonly provider = "gemini";
   readonly model: string;
 
-  constructor(private readonly opciones: OpcionesGemini) {
+  constructor(
+    private readonly opciones: OpcionesGemini,
+    private readonly rateLimiter: GeminiRateLimiter,
+  ) {
     this.model = opciones.model;
     if (opciones.tier === "free" && !opciones.aceptoUsoDeDatos) {
       throw new Error(
@@ -206,6 +211,19 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
      * Si algún día una sugerencia se vuelve bloqueante --que hoy no lo es-- esta
      * decisión hay que volver a tomarla aquí, no en el módulo de reintentos.
      */
+
+    // P-27: Rate limiting para Gemini free tier
+    // Verificar cuota de requests por usuario (extraído de RequestContext en producción)
+    const userId = entrada.userId || "anonymous";
+    try {
+      this.rateLimiter.checkRequestLimit(userId);
+    } catch (e) {
+      if (e instanceof BadRequestException) {
+        throw new AiNoDisponible(e.message);
+      }
+      throw e;
+    }
+
     const control = AbortSignal.timeout(this.opciones.timeoutMs);
     let respuesta: Response;
     try {
@@ -320,6 +338,15 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
               um.totalTokenCount ?? um.promptTokenCount + (um.candidatesTokenCount ?? 0),
           }
         : undefined;
+
+    // P-27: Registrar tokens consumidos contra la cuota diaria (1.5M)
+    if (usage?.totalTokens) {
+      const tokenResult = this.rateLimiter.trackTokens(usage.totalTokens);
+      if (tokenResult.warning) {
+        // Log del warning pero no falla la llamada — es un aviso
+        console.warn(`[Gemini] ${tokenResult.warning}`);
+      }
+    }
 
     return {
       suggestions,

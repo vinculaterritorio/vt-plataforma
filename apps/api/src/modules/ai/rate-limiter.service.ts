@@ -89,19 +89,24 @@ export class GeminiRateLimiter {
 
     this.dailyTokens = newTotal;
     const remaining = this.DAILY_TOKEN_LIMIT - newTotal;
-    const warning =
-      newTotal > this.DAILY_TOKEN_LIMIT * 0.8
-        ? `⚠️ Cuota diaria al ${Math.round((newTotal / this.DAILY_TOKEN_LIMIT) * 100)}%. Tokens restantes: ${remaining}`
-        : undefined;
 
-    return { ok: true, remaining, warning };
+    const result: { ok: boolean; remaining: number; warning?: string } = {
+      ok: true,
+      remaining,
+    };
+
+    if (newTotal > this.DAILY_TOKEN_LIMIT * 0.8) {
+      result.warning = `⚠️ Cuota diaria al ${Math.round((newTotal / this.DAILY_TOKEN_LIMIT) * 100)}%. Tokens restantes: ${remaining}`;
+    }
+
+    return result;
   }
 
   /**
    * Get today's date string for bucket reset logic.
    */
   private getTodayString(): string {
-    return new Date().toISOString().split('T')[0];
+    return new Date().toISOString().split('T')[0] || "";
   }
 
   /**
@@ -125,17 +130,19 @@ export class GeminiRateLimiter {
    * Get current status (for monitoring/logs).
    */
   getStatus(userId?: string): { dailyTokens: number; dailyLimit: number; userRequestCount?: number } {
-    const status = {
+    const baseStatus = {
       dailyTokens: this.dailyTokens,
       dailyLimit: this.DAILY_TOKEN_LIMIT,
-      userRequestCount: undefined as number | undefined,
     };
 
     if (userId) {
       const bucket = this.userBuckets.get(userId);
-      status.userRequestCount = bucket?.requestCount ?? 0;
+      return {
+        ...baseStatus,
+        userRequestCount: bucket?.requestCount ?? 0,
+      };
     }
 
-    return status;
+    return baseStatus;
   }
 }

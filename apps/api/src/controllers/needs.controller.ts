@@ -443,11 +443,13 @@ export class NeedsController {
       const asistente = obtenerAsistentePara(elAgente);
       asistenteUsado = { provider: asistente.provider, model: asistente.model };
       // Contexto mínimo: texto + adjuntos de ESTA necesidad (VT-AI-PRIV-001).
+      // P-27: Pasar userId para rate limiting por usuario (15 req/min).
       const resultado = await asistente.estructurar({
         title: String(necesidad.title ?? ""),
         description: String(necesidad.description ?? ""),
         territory: (necesidad.territory as string | null) ?? null,
         adjuntos,
+        userId: ctx.identityId, // Para rate limiting de Gemini
       });
 
       // Linaje: qué produjo la sugerencia. Códigos estables, nunca texto libre.
