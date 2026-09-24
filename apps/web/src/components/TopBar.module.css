@@ -194,6 +194,23 @@
 
 
 
+/* Riel: entre 1024 y 1279 el espacio es estrecho (64px SideNav).
+   Compactar TopBar para evitar flex-wrap. */
+@media (max-width: 1279px) {
+  .chip {
+    padding: var(--vt-space-xs) var(--vt-space-sm);
+    font-size: 12px;
+  }
+
+  .org {
+    max-width: 12ch;
+  }
+
+  .personaNombre {
+    max-width: 8ch;
+  }
+}
+
 /* CU4-2: objetivos tactiles >=44px bajo 768px — regla no negociable. */
 @media (max-width: 768px) {
   .chip {
