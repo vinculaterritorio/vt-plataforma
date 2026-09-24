@@ -3,7 +3,7 @@ id: LEARN-022
 date: 2026-09-24
 task: "GD-1a/GD-1b security audit: storage, validation, prompt injection, vectorization"
 component: "file-asset, documents.controller, archivos/analisis, gemini.adapter"
-type: SECURITY_AUDIT
+type: LESSON
 title: "Storage & Security Audit: PostgreSQL vs Alternatives, Validation Complete, Prompt Injection Mitigated"
 status: ACTIVE
 confidence: HIGH

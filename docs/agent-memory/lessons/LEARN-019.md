@@ -3,7 +3,7 @@ id: LEARN-019
 date: 2026-09-24
 task: "P-27 rate limiting integration into gemini.adapter.ts"
 component: "apps/api/src/modules/ai"
-type: IMPLEMENTATION
+type: LESSON
 title: "Gemini Rate Limiting Fully Integrated"
 status: ACTIVE
 confidence: HIGH

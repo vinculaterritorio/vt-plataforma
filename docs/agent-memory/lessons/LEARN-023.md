@@ -3,9 +3,9 @@ id: LEARN-023
 date: 2026-09-24
 task: "Sesión extendida: cierre de 10+ issues, 23 lecciones L4, estado final"
 component: "VinculaTerritorio"
-type: SESSION_SUMMARY
+type: LESSON
 title: "Sesión Extendida Completa: 10 Issues Resueltos, 23 Lecciones L4, Backlog Reclasificado"
-status: COMPLETE
+status: ACTIVE
 confidence: HIGH
 tags:
   - session-complete
