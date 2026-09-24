@@ -19,6 +19,18 @@ const OPCIONES = {
   timeoutMs: 5_000,
 };
 
+// P-27: Factory para inyectar rateLimiter mock en tests (GD-1b)
+const crearAsistenteGemini = (opciones: typeof OPCIONES) => {
+  const mockRateLimiter = {
+    checkRequestLimit: () => {},
+    trackTokens: () => ({ ok: true, remaining: 1_500_000 }),
+    estimateTokens: (text: string) => Math.ceil(text.length / 4),
+    getStatus: () => ({ dailyTokens: 0, dailyLimit: 1_500_000 }),
+    resetForTesting: () => {},
+  };
+  return new AsistenteGemini(opciones, mockRateLimiter as any);
+};
+
 const ENTRADA = {
   title: "Pérdida post-cosecha de frambuesa",
   description: "Los productores pierden fruta por falta de frío.",
@@ -329,7 +341,15 @@ describe("VT-AI-SEC-003 · el texto del tenant es dato, no instrucción", () => 
       cuerpo = String(opciones.body);
       return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "x" }] });
     });
-    await new AsistenteGemini(OPCIONES).estructurar(entrada);
+    // P-27: Inyectar rateLimiter mock para tests
+    const mockRateLimiter = {
+      checkRequestLimit: () => {},
+      trackTokens: () => ({ ok: true, remaining: 1_500_000 }),
+      estimateTokens: (text: string) => Math.ceil(text.length / 4),
+      getStatus: () => ({ dailyTokens: 0, dailyLimit: 1_500_000 }),
+      resetForTesting: () => {},
+    };
+    await new AsistenteGemini(OPCIONES, mockRateLimiter as any).estructurar(entrada);
     return JSON.parse(cuerpo) as {
       systemInstruction: { parts: { text: string }[] };
       contents: { parts: { text?: string }[] }[];
