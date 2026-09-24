@@ -892,3 +892,33 @@ L-138: CIERRE DE SESIÓN — Estado final de issues (2026-09-24)
     
   STATUS: 🟢 SESIÓN TERMINADA - MÁXIMA COBERTURA TÉCNICA ALCANZADA
 
+---
+
+L-139: DECISIONES DEL USUARIO RECIBIDAS — Autorización para resolver 14 issues (2026-09-24)
+
+  P-26 ✅: GORE Ñuble + CORFO + SERCOTEC (múltiples divisiones regionales)
+    → Acción: Investigar SERCOTEC regionales, poblar datos
+  
+  P-27 ✅: Gemini API key versión gratuita + control de uso no abusivo
+    → Acción: Implementar rate limiting/uso tracking
+  
+  P-20 ✅: Confirmar si Lucide ya aplicado (usuario entiende que sí)
+    → Acción: Verificar en código
+  
+  P-12 ✅: Investigar workflows "día 0" - repo cambió mucho
+    → Acción: Determinar si aún necesarios
+  
+  P-11 ✅: NO por ahora (una cuenta, más control con commits)
+    → Acción: Documentar restricción
+  
+  P-05 ✅: Aplicar protección de permisos
+    → Acción: Implementar mecanismo
+  
+  P-16 ✅: Umbrales small-N + CONSIDERAR paginación
+    → Acción: Implementar con paginación
+  
+  P-DECISION ✅: Resolver épicas en orden sin romper nada
+    → Acción: Mapear y resolver secuencialmente
+  
+  STATUS: 🟢 AUTORIZACIÓN COMPLETA - INICIANDO RESOLUCIÓN
+
