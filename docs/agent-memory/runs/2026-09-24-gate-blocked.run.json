@@ -1,0 +1,102 @@
+{
+  "id": "run-2026-09-24-gate-blocked",
+  "timestamp": "2026-09-24T00:45:00Z",
+  "task": "Execute pnpm gate (full verification) after Docker + BD startup",
+  "task_id": "G-F6",
+  "scope": {
+    "allowed_paths": ["packages/ui/src/components/ai-panel/", "apps/api/src/controllers/"],
+    "vt_ids": ["S-001", "S-005"]
+  },
+  "naive_approach": "Run pnpm gate and expect exit 0",
+  "retrieved_lessons": [
+    {
+      "id": "LEARN-012",
+      "title": "Run Receipt Schema Must Be Strict",
+      "applied": true,
+      "reason": "Schema strictness helps identify incomplete/corrupted runs; gate output must be deterministic"
+    },
+    {
+      "id": "LEARN-004",
+      "title": "Deploy Identity Verification",
+      "applied": true,
+      "reason": "Gate failure may indicate schema drift; must verify baseline state"
+    }
+  ],
+  "hypothesis": {
+    "statement": "If pnpm gate passes, then all layers (API tests, UI tests, OpenAPI contract, etc.) are verified",
+    "falsified_if": "Any gate check fails, especially tests or schema validations"
+  },
+  "phases": {
+    "observe": {
+      "status": "complete",
+      "summary": "pnpm gate started against main + BD (vt_postgres running on :55432)"
+    },
+    "retrieve": {
+      "status": "complete",
+      "lessons_consulted": [
+        {"id": "LEARN-012", "applied": true},
+        {"id": "LEARN-004", "applied": true}
+      ]
+    },
+    "plan": {
+      "status": "complete",
+      "steps": [
+        "OBSERVE: run pnpm gate and capture output",
+        "ANALYZE: identify which checks pass vs fail",
+        "LEARN: create LEARN-013 for test failures (AiPanel userEvent timing)",
+        "DOCUMENT: register blockers and next steps"
+      ]
+    },
+    "execute": {
+      "status": "complete",
+      "commands": ["pnpm gate"],
+      "duration_sec": 180
+    },
+    "verify": {
+      "status": "complete",
+      "validation": {
+        "gate_result": "FAILED (exit 9)",
+        "checks_passed": 5,
+        "checks_failed": 4,
+        "failing_checks": [
+          "Rutas sin pantalla (2 routes: GET/POST /api/v1/metrics)",
+          "Tests, tipos, lint (AiPanel: 2 test failures)",
+          "La suite corrió contra ESTA base (audit_event == 0)"
+        ]
+      }
+    }
+  },
+  "result": "Gate blocked. 9 checks failed. Identified 2 AiPanel test failures (timeout + input corruption) + metrics routes unassigned.",
+  "verdict": "PARTIAL",
+  "task_state": "BLOCKED_BY",
+  "blocked_by": [
+    "#126 (AiPanel component incomplete)",
+    "P-16 (metrics threshold/pagination)"
+  ],
+  "new_lessons_created": [
+    "LEARN-013: Test Instability — UserEvent Timing and Input Corruption"
+  ],
+  "learning_exclusion_reason": null,
+  "gate_output": {
+    "contratos_validos": "ok (OpenAPI, RLS, SIN_PANTALLA declaration)",
+    "tests_ui_fallido": "2/365 tests failed (AiPanel: timeout + input corruption)",
+    "tests_api_status": "Not reported in gate output (audit_event count 0 suggests separate invocation)",
+    "rutas_sin_pantalla": [
+      "GET /api/v1/metrics",
+      "POST /api/v1/metrics"
+    ]
+  },
+  "evidence_artifacts": {
+    "gate_log": "/tmp/vt-puerta-1030/",
+    "failing_test_file": "packages/ui/src/components/ai-panel/ai-panel.test.tsx",
+    "test_error_timeout": "Test timed out in 5000ms",
+    "test_error_corruption": "received 'usuarTieoxto modificado' instead of 'Texto modificado'"
+  },
+  "links": {
+    "commit": null,
+    "issue": "#126",
+    "pr": null,
+    "ledger_line": "L-142"
+  },
+  "notes": "Gate is a comprehensive check (API tests + migrations + UI tests + contracts). Failures here are real blockers, not false positives. AiPanel tests suggest userEvent/async timing issue (LEARN-013 documents patterns). Metrics routes require SIN_PANTALLA declaration or screen assignment (P-16 decision pending)."
+}

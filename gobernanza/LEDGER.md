@@ -946,3 +946,22 @@ L-141: AGENT LEARNING LOOP L4 — Sesión 2026-09-24 Fix Run Receipts (Claude Ha
 **Causalidad demostrada:** Usuario demanda "veamos si realmente aprendes" → agent ejecuta protocolo L4 entero → identifica/repara defecto → documenta aprendizaje → persiste en INDEX/LEDGER.
 
 **Status:** 🟢 L4 VALIDATED — Agent Learning Loop operacional en tareas reales
+
+L-142: GATE VERIFICATION — Identificados bloqueadores reales en main (2026-09-24)
+
+**Ejecución:** `pnpm gate` contra main + vt_postgres :55432
+
+**Hallazgos bloqueantes:**
+1. **AiPanel tests (2 fallos):**
+   - Test timeout: 5000ms insufficient
+   - Input corruption: userEvent entrelaza caracteres ("usuarTieoxto modificado")
+   - Raíz probable: userEvent.setup() timing o input state no reseteada
+
+2. **Rutas sin pantalla (2):**
+   - GET /api/v1/metrics
+   - POST /api/v1/metrics
+   - Decisión pendiente: pantalla asignada vs SIN_PANTALLA declaration (P-16)
+
+**Lección creada:** LEARN-013 (Test Instability — UserEvent timing pattern)
+
+**Status:** Gate bloqueado. Pendiente: fix AiPanel + decisión P-16 sobre métricas.
