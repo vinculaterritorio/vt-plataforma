@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useParams } from "next/navigation";
 import { PageHeader, AiPanel, Button } from "@vt/ui";
 import styles from "./page.module.css";
 
@@ -11,21 +12,24 @@ interface Need {
   organizationId: string;
 }
 
-export default function NeedDetailPage({ params }: { params: { id: string } }) {
+export default function NeedDetailPage() {
+  const params = useParams();
+  const id = params?.id as string | undefined;
   const [need, setNeed] = React.useState<Need | null>(null);
   const [applying, setApplying] = React.useState(false);
   const [aiSuggestion, setAiSuggestion] = React.useState("");
 
   React.useEffect(() => {
+    if (!id) return;
     const fetchNeed = async () => {
-      const response = await fetch(`/api/v1/needs/${params.id}`, {
+      const response = await fetch(`/api/v1/needs/${id}`, {
         credentials: "include",
       });
       if (response.ok) {
         const data = await response.json();
         setNeed(data);
         // Get AI suggestion
-        const aiResponse = await fetch(`/api/v1/needs/${params.id}/structure-with-ai`, {
+        const aiResponse = await fetch(`/api/v1/needs/${id}/structure-with-ai`, {
           credentials: "include",
         });
         if (aiResponse.ok) {
@@ -35,7 +39,7 @@ export default function NeedDetailPage({ params }: { params: { id: string } }) {
       }
     };
     fetchNeed();
-  }, [params.id]);
+  }, [id]);
 
   const handleApply = async (finalText: string, wasEdited: boolean) => {
     if (!need) return;
