@@ -65,11 +65,14 @@
   overflow: hidden;
   box-shadow: var(--vt-sem-elev-raised);
   font-size: var(--vt-type-ui);
+  display: table;
+  table-layout: auto;
 }
 
 .table thead {
   background: var(--vt-sem-bg-sunken);
   border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  display: table-header-group;
 }
 
 .table th {
@@ -144,6 +147,20 @@
 .visibility {
   color: var(--vt-sem-text-tertiary);
   font-size: 12px;
+}
+
+/* Desktop: tabla normal */
+.table tbody {
+  display: table-row-group;
+}
+
+.table tr {
+  display: table-row;
+}
+
+.table td {
+  display: table-cell;
+  width: auto;
 }
 
 @media (max-width: 767px) {
