@@ -822,6 +822,22 @@ L-136: BI/M10 Production Deployment Initiated (2026-09-23 21:50 UTC)
   Causa raíz desconocida (requiere logs de compilación Docker en Railway)
   
   STATUS: 🟡 DEPLOYMENT COMPLETE BUT METRICS ROUTE UNRESPONSIVE
+  
+  Investigación post-deployment (L-137):
+    ✅ Código en origin/main: MetricsController presente (verificado)
+    ✅ Sintaxis: Sin errores TypeScript
+    ✅ Registro en app.module.ts: Correcto
+    ✅ Railway deployment: "Desplegado Y VERIFICADO" (exitoso)
+    ❌ Ruta /api/v1/metrics: 404 en producción
+    ❌ Verificador reporta: 53 rutas (debería ser 55)
+    
+  Hipótesis:
+    - Railway lag (#70): Probablemente sirviendo commit viejo
+    - O compilación Docker: No incluyó app.module.ts actualizado
+    - O error silencioso: NestJS no cargó el controlador
+    
+  Requiere: Acceso a logs de compilación Docker en Railway
+  Próximo: User investigar Build Logs URL en Railway dashboard
 
 ---
 
