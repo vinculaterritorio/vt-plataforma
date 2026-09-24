@@ -25,6 +25,9 @@ Descubre lecciones rápidamente sin leer toda la base.
 - **LEARN-003:** Contexto (organizationId) ≠ Autoridad (puesto); validar ambos ejes
 - **LEARN-006:** Orden explícita del dueño ≠ re-pedir confirmación
 
+### Agent memory / gates (`scripts/check-agent-learning.mjs`, `scripts/agent-learning-store.mjs`)
+- **LEARN-014:** Una puerta que no corre no informa — validador en `verify.sh`, import sin efectos, contar pruebas coleccionadas
+
 ---
 
 ## Por Síntoma
@@ -44,6 +47,10 @@ Descubre lecciones rápidamente sin leer toda la base.
 ### "Adding new responsive component breaks layout"
 - **LEARN-001 + LEARN-002:** Follow both rules for new components
 - **Checklist:** Read Shell first, use 768px, use grid-column, test at 390/768/1280
+
+### "pnpm check:learning rojo y nadie se enteró" / "un archivo de pruebas no carga"
+- **LEARN-014:** Ningún paso de la puerta corría el validador; el test importaba funciones inexistentes
+- **Diagnosis:** `grep -n check-agent-learning scripts/verify.sh`; comparar `# tests` antes/después
 
 ### "User with membership in org A creates org B (unauthorized)"
 - **LEARN-003:** Validate BOTH membership (context) AND role (authority)

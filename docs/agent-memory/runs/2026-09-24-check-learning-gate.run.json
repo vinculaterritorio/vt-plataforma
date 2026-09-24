@@ -1,0 +1,53 @@
+{
+  "id": "run-2026-09-24-check-learning-gate",
+  "timestamp": "2026-09-24T12:00:00Z",
+  "task": "Reparar la puerta del protocolo L4: check:learning rojo, prueba S-011 sin cargar, CLI de recuperación que salía al importar",
+  "task_id": "S-011",
+  "scope": ["scripts/check-agent-learning.mjs", "scripts/agent-learning-store.mjs", "scripts/verify.sh", "scripts/verificacion-autoritativa.sh", "docs/agent-memory/runs/*.run.json"],
+  "phases": {
+    "observe": {
+      "status": "complete",
+      "summary": "pnpm check:learning exit 1 (6 errores en 4 recibos). node --test scripts/pruebas: 162/163, check-agent-learning.test.mjs no carga. Ningún paso de verify/gate corre check-agent-learning. GitHub no consultable (rate limit); MEMORY.md con #199-204 no existe en el repo."
+    },
+    "retrieve": {
+      "status": "complete",
+      "lessons_consulted": [
+        { "id": "LEARN-008", "applied": true, "decision": "Cada control negativo debe fallar por su causa: se imprimieron los errores de las 16 mutaciones en vez de fiarse del verde." },
+        { "id": "LEARN-004", "applied": true, "decision": "Identidad verificable: un recibo que afirma VERIFIED_DONE sin ejecución se degrada con registro en corrections." },
+        { "id": "LEARN-001", "applied": false, "decision": "No aplica: responsive, no gates." }
+      ]
+    },
+    "plan": {
+      "status": "complete",
+      "steps": [
+        "Implementar el contrato v2 de S-011 (contracts.schema.json) en scripts/agent-learning-store.mjs",
+        "Hacer importable check-agent-learning.mjs y reexportar el contrato",
+        "Regla heredada: VERIFIED_DONE exige phases.verify.status complete",
+        "Completar los 4 recibos desde su propio contenido, con corrections",
+        "Conectar check:learning y las pruebas de guiones a verify.sh"
+      ]
+    },
+    "execute": {
+      "status": "complete",
+      "commands": ["node --test \"scripts/pruebas/**/*.test.mjs\"", "node scripts/check-agent-learning.mjs", "pnpm verify:quick"]
+    },
+    "verify": {
+      "status": "complete",
+      "validation": {
+        "guiones": { "before": "162/163, 1 archivo sin cargar", "after": "186/186", "status": "PASS" },
+        "check_learning": { "before": "exit 1", "after": "exit 0", "negative": "VERIFIED_DONE sin verify completo -> exit 1", "status": "PASS" },
+        "verify_quick": { "result": "Rápida: todo pasa (10 pasos, incluye memoria de aprendizaje y pruebas de los guiones)", "status": "PASS" },
+        "verify_full_and_gate": { "result": "NO MEDIDO: sin Docker ni PostgreSQL 18 en el contenedor", "status": "NOT_RUN" }
+      }
+    }
+  },
+  "links": { "commit": null, "issue": null, "pr": null, "spec": "S-011", "ledger_line": "L-142" },
+  "verdict": "KEEP",
+  "task_state": "PARTIAL",
+  "new_lessons_created": ["LEARN-014"],
+  "open_findings": [
+    "agent-learning.mjs search devuelve [] con las lecciones reales: son .md (v1) y la herramienta lee .json (v2)",
+    "LEARN-010, LEARN-012 y LEARN-013 se citan en docs (F4_CAUSALIDAD.md basa la causalidad en LEARN-013) y no existen",
+    "pnpm verify completo y pnpm gate no medidos en este entorno"
+  ]
+}

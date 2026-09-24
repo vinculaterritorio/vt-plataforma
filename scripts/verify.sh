@@ -105,6 +105,11 @@ paso "contraste AA"           node scripts/check-contrast.mjs packages/ui/src/st
 # solo se nota en el otro tema. `check-contrast` no puede verlo porque mide
 # tokens.css, no las hojas de los componentes. Ver la cabecera del script.
 paso "tokens existen"         node scripts/check-tokens-existen.mjs
+# La memoria de aprendizaje tenía su validador (pnpm check:learning) y ninguna
+# puerta lo corría: el 24-09-2026 llevaba roja desde el 23-09 sin que nada lo
+# dijera (S-011 criterio 9). Es barato y no pide base: va en la rápida.
+paso "memoria de aprendizaje"   node scripts/check-agent-learning.mjs
+paso "pruebas de los guiones"   node --test "scripts/pruebas/**/*.test.mjs"
 
 # ─────────────────────────────────────────────────── 2. pruebas que no piden base
 paso "tests · web"            pnpm --dir apps/web test

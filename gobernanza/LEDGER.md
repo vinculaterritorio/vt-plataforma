@@ -922,3 +922,24 @@ L-139: DECISIONES DEL USUARIO RECIBIDAS — Autorización para resolver 14 issue
   
   STATUS: 🟢 AUTORIZACIÓN COMPLETA - INICIANDO RESOLUCIÓN
 
+
+
+L-142 | 2026-09-24 | Orquestador (Claude Code) | Puerta L4 reparada (S-011)
+  OBSERVE: `pnpm check:learning` exit 1 (4 recibos sin phases/links, verdict CONTINUE).
+    Ningún paso de verify.sh ni de la autoritativa lo corría. La prueba de S-011
+    (check-agent-learning.test.mjs, commit a480824) importaba funciones inexistentes:
+    162/163, con 23 pruebas sin coleccionar. `agent-learning.mjs search` ejecutaba la
+    validación heredada y salía.
+  EXECUTE: scripts/agent-learning-store.mjs implementa el contrato v2
+    (contracts.schema.json): esquema, ledger append-only sellado, evidencia con huellas,
+    referencias (git y GitHub con estado autoritativo; sin acceso NO certifica),
+    recuperación antes del plan, anti-repetición, supersedes acíclico.
+    check-agent-learning.mjs se puede importar sin ejecutarse. Nueva regla heredada:
+    VERIFIED_DONE exige phases.verify.status "complete".
+  CORRECTS recibos del 23-09 (campo `corrections`, was/now/reason): #71 VERIFIED_DONE ->
+    PARTIAL (prueba negativa no ejecutada); #99 y #71 KEEP -> INCONCLUSIVE; #178 KEEP ->
+    PARTIAL; #126 CONTINUE -> INCONCLUSIVE.
+  VERIFY: guiones 186/186; check:learning exit 0 y negativo exit 1; verify:quick «todo
+    pasa» con los dos pasos nuevos. pnpm verify y pnpm gate NO MEDIDOS (sin PG 18).
+  LEARN: LEARN-014. Hallazgos abiertos: search no ve lecciones .md; LEARN-010/012/013
+    citadas y ausentes (F4_CAUSALIDAD descansa en LEARN-013).
