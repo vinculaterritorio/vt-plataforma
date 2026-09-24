@@ -194,8 +194,8 @@
 
 
 
-/* Riel: entre 1024 y 1279 el espacio es estrecho (64px SideNav).
-   Compactar TopBar para evitar flex-wrap. */
+/* Riel: 1024–1279px, espacio estrecho (64px SideNav).
+   Compactar TopBar: evitar flex-wrap. */
 @media (max-width: 1279px) {
   .chip {
     padding: var(--vt-space-xs) var(--vt-space-sm);
