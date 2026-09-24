@@ -5,39 +5,39 @@
   padding-inline: var(--vt-density-horizontal-padding);
   padding-block: var(--vt-density-vertical-padding);
   border-radius: var(--vt-radius-md);
-  border: 1px solid var(--vt-sem-ui-border-default);
-  background: var(--vt-sem-ui-surface-elevated);
-  color: var(--vt-sem-ui-text-primary);
+  border: 1px solid var(--vt-sem-border-default);
+  background: var(--vt-sem-bg-raised);
+  color: var(--vt-sem-text-primary);
   font-family: var(--vt-font-ui);
-  font-size: var(--vt-type-body-sm);
+  font-size: var(--vt-type-caption);
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 100ms var(--vt-ease-ease-out),
-              border-color 100ms var(--vt-ease-ease-out),
-              box-shadow 100ms var(--vt-ease-ease-out);
+  transition: background-color 100ms 
+              border-color 100ms 
+              box-shadow 100ms ;
   white-space: nowrap;
 }
 
 .chip:hover:not(:disabled) {
-  background: var(--vt-sem-ui-surface-hover);
-  border-color: var(--vt-sem-ui-border-default);
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-border-default);
 }
 
 .chip:active:not(:disabled) {
-  background: var(--vt-sem-ui-surface-pressed);
+  background: var(--vt-sem-int-subtle-active);
 }
 
 .chip:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--vt-sem-ui-focus-ring);
-  border-color: var(--vt-sem-ui-border-focus);
+  box-shadow: 0 0 0 2px var(--vt-sem-focus-ring);
+  border-color: var(--vt-sem-focus-ring);
 }
 
 .chip:disabled {
-  background: var(--vt-sem-ui-surface-disabled);
-  color: var(--vt-sem-ui-text-disabled);
+  background: var(--vt-sem-int-disabled-bg);
+  color: var(--vt-sem-int-disabled-text);
   cursor: not-allowed;
-  border-color: var(--vt-sem-ui-border-disabled);
+  border-color: var(--vt-sem-int-disabled-border);
 }
 
 .content {
@@ -56,8 +56,8 @@
 }
 
 .organization {
-  font-size: var(--vt-type-body-sm);
-  color: var(--vt-sem-ui-text-primary);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-primary);
   font-weight: 600;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -66,29 +66,29 @@
 
 .role {
   font-size: var(--vt-type-caption);
-  color: var(--vt-sem-ui-text-secondary);
+  color: var(--vt-sem-text-secondary);
   font-weight: 400;
 }
 
 .territory {
   font-size: var(--vt-type-caption);
-  color: var(--vt-sem-ui-text-secondary);
+  color: var(--vt-sem-text-secondary);
   font-weight: 400;
   display: inline-block;
   padding-inline: var(--vt-space-xs);
   padding-block: 2px;
-  background: var(--vt-sem-ui-surface-overlay);
+  background: var(--vt-sem-bg-overlay);
   border-radius: var(--vt-radius-sm);
 }
 
 .icon {
-  color: var(--vt-sem-ui-text-secondary);
+  color: var(--vt-sem-text-secondary);
   flex-shrink: 0;
-  transition: transform 150ms var(--vt-ease-ease-out);
+  transition: transform 150ms ;
 }
 
 .chip:hover:not(:disabled) .icon {
-  color: var(--vt-sem-ui-text-primary);
+  color: var(--vt-sem-text-primary);
 }
 
 /* Densities */

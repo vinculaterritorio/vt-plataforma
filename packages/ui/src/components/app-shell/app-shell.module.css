@@ -2,7 +2,7 @@
   display: grid;
   grid-template-rows: auto auto 1fr auto;
   height: 100vh;
-  background: var(--vt-sem-ui-surface-default);
+  background: var(--vt-sem-bg-surface);
 }
 
 .degradationBanner {
@@ -15,8 +15,8 @@
 .topbar {
   grid-column: 1 / -1;
   height: 56px;
-  background: var(--vt-sem-ui-surface-elevated);
-  border-bottom: 1px solid var(--vt-sem-ui-border-default);
+  background: var(--vt-sem-bg-raised);
+  border-bottom: 1px solid var(--vt-sem-border-default);
   z-index: 100;
 }
 
@@ -27,8 +27,8 @@
 }
 
 .sidebar {
-  background: var(--vt-sem-ui-surface-default);
-  border-right: 1px solid var(--vt-sem-ui-border-default);
+  background: var(--vt-sem-bg-surface);
+  border-right: 1px solid var(--vt-sem-border-default);
   overflow-y: auto;
   z-index: 50;
 }
@@ -42,8 +42,8 @@
   display: none;
   grid-column: 1 / -1;
   height: auto;
-  background: var(--vt-sem-ui-surface-elevated);
-  border-top: 1px solid var(--vt-sem-ui-border-default);
+  background: var(--vt-sem-bg-raised);
+  border-top: 1px solid var(--vt-sem-border-default);
   padding: var(--vt-space-sm);
 }
 

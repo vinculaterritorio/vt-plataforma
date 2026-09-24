@@ -16,7 +16,7 @@
 .search {
   width: 100%;
   padding: var(--vt-space-sm);
-  border: 1px solid var(--vt-sem-ui-border-default);
+  border: 1px solid var(--vt-sem-border-default);
   border-radius: var(--vt-radius-sm);
 }
 

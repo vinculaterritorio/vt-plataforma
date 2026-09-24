@@ -1,5 +1,5 @@
 .dashboard { padding: var(--vt-space-lg); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--vt-space-lg); margin-top: var(--vt-space-lg); }
-.card { padding: var(--vt-space-lg); background: var(--vt-sem-ui-surface-elevated); border-radius: var(--vt-radius-md); border: 1px solid var(--vt-sem-ui-border-default); text-align: center; }
+.card { padding: var(--vt-space-lg); background: var(--vt-sem-bg-raised); border-radius: var(--vt-radius-md); border: 1px solid var(--vt-sem-border-default); text-align: center; }
 .value { font-size: 32px; font-weight: 700; color: var(--vt-sem-int-rest); }
-.label { font-size: var(--vt-type-caption); color: var(--vt-sem-ui-text-secondary); margin-top: var(--vt-space-sm); }
+.label { font-size: var(--vt-type-caption); color: var(--vt-sem-text-secondary); margin-top: var(--vt-space-sm); }

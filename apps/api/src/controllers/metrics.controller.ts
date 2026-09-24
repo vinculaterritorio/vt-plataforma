@@ -1,13 +1,20 @@
-import { Controller, Get, Post, Body, UseGuards } from "@nestjs/common";
-import { AuthGuard } from "@nestjs/passport";
-import { RequestContext } from "@vt/auth";
-import { Context } from "src/middleware/request-context.middleware";
+import { Controller, Get, Post, Body, Req, UnauthorizedException } from "@nestjs/common";
+import { Request } from "express";
+import type { RequestContext } from "@vt/contracts";
+
+function exigirContexto(req: Request): RequestContext {
+  const ctx: RequestContext | undefined = (req as any).context;
+  if (!ctx) {
+    throw new UnauthorizedException("No session context");
+  }
+  return ctx;
+}
 
 @Controller("api/v1/metrics")
-@UseGuards(AuthGuard("jwt"))
 export class MetricsController {
   @Get()
-  async getMetrics(@Context() ctx: RequestContext) {
+  async getMetrics(@Req() req: Request) {
+    const ctx = exigirContexto(req);
     // Get aggregated metrics for organization
     // Small-N threshold: < 5 → suppress
     const { organizationId } = ctx;
@@ -22,7 +29,8 @@ export class MetricsController {
   }
 
   @Post()
-  async createMetric(@Context() ctx: RequestContext, @Body() body: any) {
+  async createMetric(@Req() req: Request, @Body() body: any) {
+    const ctx = exigirContexto(req);
     // Record metric for organization
     const { organizationId } = ctx;
     const { metric_key, metric_value, measurement_date } = body;

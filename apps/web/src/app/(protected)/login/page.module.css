@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: var(--vt-sem-ui-surface-default);
+  background: var(--vt-sem-bg-surface);
 }
 
 .card {
@@ -11,7 +11,7 @@
   max-width: 400px;
   padding: var(--vt-space-xl);
   border-radius: var(--vt-radius-lg);
-  background: var(--vt-sem-ui-surface-elevated);
+  background: var(--vt-sem-bg-raised);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   text-align: center;
 }
@@ -25,5 +25,5 @@
 
 .help {
   font-size: var(--vt-type-caption);
-  color: var(--vt-sem-ui-text-secondary);
+  color: var(--vt-sem-text-secondary);
 }

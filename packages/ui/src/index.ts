@@ -65,3 +65,25 @@ export type { SkeletonProps } from "./components/skeleton/skeleton";
 
 export { EmptyState } from "./components/empty-state/empty-state";
 export type { EmptyStateProps } from "./components/empty-state/empty-state";
+
+export { ContextChip } from "./components/context-chip/context-chip";
+export type { ContextChipProps } from "./components/context-chip/context-chip";
+
+export { PageHeader } from "./components/page-header/page-header";
+export type { PageHeaderProps } from "./components/page-header/page-header";
+
+export { ButtonLink } from "./components/button-link/button-link";
+export type { ButtonLinkProps } from "./components/button-link/button-link";
+
+export { NavItem } from "./components/nav-item/nav-item";
+export type { NavItemProps } from "./components/nav-item/nav-item";
+
+export { AiPanel } from "./components/ai-panel/ai-panel";
+export type { AiPanelProps } from "./components/ai-panel/ai-panel";
+
+export { AppShell } from "./components/app-shell/app-shell";
+export type { AppShellProps } from "./components/app-shell/app-shell";
+
+export { TopBar } from "./components/top-bar/top-bar";
+
+export { SideNav } from "./components/side-nav/side-nav";

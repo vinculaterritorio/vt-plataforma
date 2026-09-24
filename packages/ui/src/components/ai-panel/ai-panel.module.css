@@ -7,7 +7,7 @@
   background: var(--vt-sem-ai-surface);
   border: 1px solid var(--vt-sem-ai-border);
   border-bottom: 2px dashed var(--vt-sem-ai-border);
-  box-shadow: inset 0 0 0 1px var(--vt-sem-ai-surface-overlay);
+  box-shadow: inset 0 0 0 1px var(--vt-sem-ai-surface);
 }
 
 .header {
@@ -60,7 +60,7 @@
 .suggestedLabel {
   font-size: var(--vt-type-caption);
   font-weight: 600;
-  color: var(--vt-sem-ui-text-secondary);
+  color: var(--vt-sem-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -69,8 +69,8 @@
   margin: 0;
   padding: var(--vt-space-sm);
   border-radius: var(--vt-radius-sm);
-  background: var(--vt-sem-ui-surface-default);
-  color: var(--vt-sem-ui-text-primary);
+  background: var(--vt-sem-bg-surface);
+  color: var(--vt-sem-text-primary);
   font-size: var(--vt-type-body);
   line-height: 1.5;
   word-wrap: break-word;
@@ -81,21 +81,21 @@
   border-radius: var(--vt-radius-sm);
   border: 1px solid var(--vt-sem-ai-border);
   border-bottom: 2px dashed var(--vt-sem-ai-border);
-  background: var(--vt-sem-ai-surface-interactive);
+  background: var(--vt-sem-ai-surface);
   color: var(--vt-sem-ai-text);
   font-family: var(--vt-font-ui);
   font-size: var(--vt-type-body);
   line-height: 1.5;
   resize: vertical;
   min-height: 80px;
-  transition: border-color 100ms var(--vt-ease-ease-out),
-              box-shadow 100ms var(--vt-ease-ease-out);
+  transition: border-color 100ms 
+              box-shadow 100ms ;
 }
 
 .suggestedText:focus-visible {
   outline: none;
-  border-color: var(--vt-sem-ui-focus-ring);
-  box-shadow: 0 0 0 2px var(--vt-sem-ui-focus-ring);
+  border-color: var(--vt-sem-focus-ring);
+  box-shadow: 0 0 0 2px var(--vt-sem-focus-ring);
 }
 
 .suggestedText:disabled {
@@ -121,36 +121,36 @@
   font-size: var(--vt-type-ui);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 100ms var(--vt-ease-ease-out),
-              border-color 100ms var(--vt-ease-ease-out),
-              color 100ms var(--vt-ease-ease-out);
+  transition: background-color 100ms 
+              border-color 100ms 
+              color 100ms ;
 }
 
 .discardButton {
-  background: var(--vt-sem-ui-surface-default);
-  border-color: var(--vt-sem-ui-border-default);
-  color: var(--vt-sem-ui-text-secondary);
+  background: var(--vt-sem-bg-surface);
+  border-color: var(--vt-sem-border-default);
+  color: var(--vt-sem-text-secondary);
 }
 
 .discardButton:hover:not(:disabled) {
-  background: var(--vt-sem-ui-surface-hover);
-  border-color: var(--vt-sem-ui-border-hover);
-  color: var(--vt-sem-ui-text-primary);
+  background: var(--vt-sem-int-subtle-hover);
+  border-color: var(--vt-sem-border-strong);
+  color: var(--vt-sem-text-primary);
 }
 
 .applyButton {
-  background: var(--vt-sem-ai-rest);
-  color: var(--vt-sem-ai-on-fill);
-  border-color: var(--vt-sem-ai-rest);
+  background: var(--vt-sem-ai-marker);
+  color: var(--vt-sem-ai-text);
+  border-color: var(--vt-sem-ai-marker);
 }
 
 .applyButton:hover:not(:disabled) {
-  background: var(--vt-sem-ai-hover);
-  border-color: var(--vt-sem-ai-hover);
+  background: var(--vt-sem-ai-text);
+  border-color: var(--vt-sem-ai-text);
 }
 
 .applyButton:active:not(:disabled) {
-  background: var(--vt-sem-ai-active);
+  background: var(--vt-sem-ai-marker);
 }
 
 .applyButton:disabled,
@@ -172,7 +172,7 @@
 
 .density-compact .suggestedText {
   min-height: 60px;
-  font-size: var(--vt-type-body-sm);
+  font-size: var(--vt-type-caption);
 }
 
 /* Responsive */
