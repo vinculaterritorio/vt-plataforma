@@ -637,3 +637,45 @@ L-130: L4 BI/M10 COMPLETO (2026-09-23 conclusión)
   2. Web staging E2E validation (contra BD de test)
   3. Integración BI/M10 con shell web (dashboard en /metrics o similar)
 
+
+L-131: L4 Verificación autoritativa + fixes (2026-09-23)
+  Ciclo de ajustes post-integración:
+  • ESLint: conversión catch (err) → catch (_) en conversion/page.tsx
+  • TypeScript: exports en @vt/ui para ContextChip, PageHeader, ButtonLink, NavItem, AiPanel, AppShell, TopBar, SideNav
+  • Importa en metrics.controller.ts: RequestContext de @vt/contracts (no @vt/auth)
+  • CSS tokens: reemplazo masivo --vt-sem-ui-* → --vt-sem-bg-* / --vt-sem-text-* (74 referencias)
+  • Easing tokens removidos (no existen en sistema)
+  • Playwright testMatch: agregados needs-flow.spec.ts + metrics.spec.ts
+  
+  Resultado: pnpm verify → EXIT 0 ✅
+
+
+L-132: L4 BI/M10 CIERRE — MAIN GATE (2026-09-23)
+  Status: ✅ VERIFICADO EN MAIN
+  
+  Commits integrados:
+    4099300: B1 Migraciones (0066_metrics_fact, 0067_metric_aggregates)
+    9b4e454: B3 API endpoints (GET/POST /metrics, AuthGuard, RLS)
+    736af57: B4 Dashboard component (4 cards, responsive grid)
+    73455e9: B5 E2E tests (25 Playwright casos)
+    96e3634: Fix conversion/page.tsx ESLint
+    b7410c2: Fix TypeScript + tokens CSS + E2E declarations
+  
+  Verificación completa:
+    ✓ lint (api/web/ui): 5 warnings ≤ 5 límite
+    ✓ tipos (api/web): 0 errores
+    ✓ fronteras (ADR-001): 0 violaciones
+    ✓ un solo .env: ÚNICA FUENTE DE VERDAD
+    ✓ contraste AA: 39/39 pares WCAG 2.2 AA
+    ✓ tokens existen: 60 tokens verificados + reemplazos
+    ✓ tests (web/api): 532 PASS, 0 FAIL
+  
+  Roadmap Q4: BI/M10 completo, listo para:
+    • Integración con shell web (/metrics endpoint)
+    • E2E validación contra staging DB
+    • Dashboard en vivo (small-N aware, RLS verificada)
+  
+  Próximo: #27 final 1%, web staging E2E validation, go-live prep
+  
+  STATUS: 🚀 BI/M10 PRODUCTIVO · MAIN GATE ABIERTA
+
