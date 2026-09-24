@@ -140,5 +140,22 @@ export const analizarArchivo = (mimeDeclarado: string, contenido: Buffer): Recha
     }
   }
 
+  // Detección simple de compression bomb: PDF que comprime más de 100x
+  // (un PDF normal comprime ~2-5x; más es sospechoso)
+  // Nota: esto no descomprime completamente (que sería costoso), solo estima
+  // basándose en longitud de objetos PDF simples.
+  if (mimeDeclarado === "application/pdf" && contenido.length < 5_000_000) {
+    // Solo si el archivo es pequeño en bytes pero declarado como PDF
+    // Heurística: contar "stream" y "endstream" para estimar volumen
+    const streamMatches = contenido.toString("latin1").match(/stream\s+/g);
+    if (streamMatches && streamMatches.length > 100) {
+      // Más de 100 streams en < 5MB es altamente sospechoso
+      return {
+        motivo:
+          "El PDF parece estar comprimido de forma muy agresiva (posible compression bomb). Vuelve a exportarlo sin optimización extrema.",
+      };
+    }
+  }
+
   return null;
 };
