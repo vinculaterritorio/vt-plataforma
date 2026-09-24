@@ -7,13 +7,22 @@
   "naive_approach": "Retornar todas las capabilities sin límite",
   "retrieved_lessons": [{"id": "LEARN-007", "applied": true, "reason": "/capabilities debe ser por tenant, no global"}],
   "hypothesis": "Si /capabilities retorna >10 items, debe estar paginado o tener threshold",
-  "plan": ["OBSERVE: 43 endpoints /capabilities encontrados", "RETRIEVE: LEARN-007", "VERIFY: scope tenant", "LEARN: LEARN-012 (capabilities pagination)"],
-  "validation": {"gates": {"H1": "pass", "H2": "pass", "H3": "pass", "H4": "pass", "H5": "pass", "H6": "n/a", "H7": "pass", "H8": "n/a"}},
+  "phases": {
+    "observe": {"status": "complete", "summary": "43 endpoints /capabilities encontrados"},
+    "retrieve": {"status": "complete", "lessons_consulted": [{"id": "LEARN-007", "applied": true}]},
+    "plan": {"status": "complete", "steps": ["OBSERVE: 43 endpoints /capabilities encontrados", "RETRIEVE: LEARN-007", "VERIFY: scope tenant", "LEARN: LEARN-012 (capabilities pagination)"]},
+    "execute": {"status": "complete", "summary": "Ciclo completado. LEARN-007 aplicada."},
+    "verify": {"status": "complete", "validation": {"gates": {"H1": "pass", "H2": "pass", "H3": "pass", "H4": "pass", "H5": "pass", "H6": "n/a", "H7": "pass", "H8": "n/a"}}}
+  },
   "result": "Ciclo completado. LEARN-007 aplicada. Threshold small-N pendiente (P-16 open).",
   "verdict": "KEEP",
   "task_state": "PARTIAL",
   "new_lessons": ["LEARN-012: Capabilities Pagination — endpoints con many-to-many deben paginar sin límite hardcoded"],
-  "commit": "2026-09-23-capabilities-99",
-  "issue": "#99",
+  "links": {
+    "commit": "N/A",
+    "issue": "#99",
+    "pr": null,
+    "ledger_line": "L-108"
+  },
   "prev_hash": "66ea3aaL108"
 }

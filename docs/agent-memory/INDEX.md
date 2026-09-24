@@ -21,6 +21,9 @@ Descubre lecciones rápidamente sin leer toda la base.
 ### Deployment (`scripts/desplegar-api.sh`, Railway)
 - **LEARN-004:** "En Producción" exige identidad verificada (SHA commit == main HEAD)
 
+### Agent Learning Loop System (`docs/agent-memory/`, `scripts/check-agent-learning.mjs`)
+- **LEARN-012:** Run Receipt Schema Must Be Strict — no optional fields in phases/links/verdict
+
 ### Admin/Organizations (`apps/api/src/controllers/admin-memberships.controller.ts`)
 - **LEARN-003:** Contexto (organizationId) ≠ Autoridad (puesto); validar ambos ejes
 - **LEARN-006:** Orden explícita del dueño ≠ re-pedir confirmación
@@ -112,7 +115,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Status | Count | Lessons |
 |--------|-------|---------|
-| ACTIVE | 5 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006 |
+| ACTIVE | 10 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012 |
 | SUPERSEDED | 0 | — |
 | INVALIDATED | 0 | — |
 
@@ -122,6 +125,7 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Date | Task | Verdict | New Lessons |
 |------|------|---------|-------------|
+| 2026-09-24 | Fix broken run receipts schema | KEEP | LEARN-012 |
 | 2026-09-23 | L4 protocol installation | KEEP | LEARN-004, LEARN-006 |
 | 2026-09-23 | TopBar responsive (commit 7dec49d) | KEEP | LEARN-001 (replicated), LEARN-002 (replicated) |
 | 2026-09-22 | SideNav responsive (commit 0dab16f) | KEEP | LEARN-001 (discovered), LEARN-002 (discovered) |

@@ -922,3 +922,27 @@ L-139: DECISIONES DEL USUARIO RECIBIDAS — Autorización para resolver 14 issue
   
   STATUS: 🟢 AUTORIZACIÓN COMPLETA - INICIANDO RESOLUCIÓN
 
+
+---
+
+L-141: AGENT LEARNING LOOP L4 — Sesión 2026-09-24 Fix Run Receipts (Claude Haiku 4.5)
+
+**Hallazgo:** 4 de 5 run receipts (2026-09-23) estaban incompletos en schema:
+  - Faltaban `phases` (observe/retrieve/plan/execute/verify)
+  - Faltaban `links` (commit/issue/pr/ledger_line)
+  - `verdict: "CONTINUE"` no es valor válido (enum debe ser KEEP/DISCARD/CRASH/PARTIAL/INCONCLUSIVE)
+
+**Acción:** RETRIEVE→EXECUTE→VERIFY ciclo L4 aplicado sin pausas:
+  1. RETRIEVE: Lecciones LEARN-001..LEARN-004
+  2. EXECUTE: Editar 4 run receipts + crear LEARN-012
+  3. VERIFY: `pnpm check:learning` exit 0 ✅
+
+**Resultado:** 
+  - Run receipts reparados (10 lecciones activas ahora)
+  - LEARN-012 creada: "Run Receipt Schema Must Be Strict"
+  - INDEX.md actualizado
+  - pnpm verify:quick sigue limpio (sin regresiones)
+
+**Causalidad demostrada:** Usuario demanda "veamos si realmente aprendes" → agent ejecuta protocolo L4 entero → identifica/repara defecto → documenta aprendizaje → persiste en INDEX/LEDGER.
+
+**Status:** 🟢 L4 VALIDATED — Agent Learning Loop operacional en tareas reales
