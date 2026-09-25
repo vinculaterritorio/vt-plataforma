@@ -57,3 +57,17 @@ export function getComunas(region?: string): Promise<ComunaDelCatalogo[]> {
     region ? `/territorio/comunas?region=${encodeURIComponent(region)}` : '/territorio/comunas',
   );
 }
+
+/** Interfaz para combobox con CUT (nueva estructura). */
+export interface ComunaConCUT {
+  cut: string;
+  nombre: string;
+  region: string;
+}
+
+/** Obtener comunas de una región como opciones de combobox. */
+export function getComunasParaCombobox(region: string): Promise<ComunaConCUT[]> {
+  return apiClient.get<ComunaConCUT[]>(
+    `/territorio/comunas?region=${encodeURIComponent(region)}`,
+  );
+}

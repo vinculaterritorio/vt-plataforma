@@ -1,0 +1,12 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "isolated": false,
+    "userDataDir": ".playwright-mcp/chrome-local",
+    "launchOptions": {
+      "channel": "chrome",
+      "headless": false,
+      "ignoreDefaultArgs": ["--enable-automation"]
+    }
+  }
+}

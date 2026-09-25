@@ -5,13 +5,14 @@
 
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Input, Textarea } from '@vt/ui';
+import { Button, Input, Textarea, Combobox } from '@vt/ui';
 import { createNeed } from '@/services/needs';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
+import { getRegiones, getComunasParaCombobox } from '@/services/territorio';
 import { PageHeader } from '@/components/PageHeader';
 import styles from './page.module.css';
 
@@ -20,9 +21,55 @@ export default function NewNeedPage() {
   const { session, loading } = useSession();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [territory, setTerritory] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [selectedCommuneCut, setSelectedCommuneCut] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Para combobox de regiones y comunas
+  const [regions, setRegions] = useState<{ value: string; label: string }[]>([]);
+  const [communes, setCommunes] = useState<{ value: string; label: string }[]>([]);
+  const [loadingTerritories, setLoadingTerritories] = useState(true);
+
+  // Cargar regiones al montar
+  useEffect(() => {
+    getRegiones()
+      .then((data) => {
+        setRegions(
+          data.map((r) => ({
+            value: r.codigo,
+            label: r.nombreCorto || r.nombre,
+          }))
+        );
+      })
+      .catch(() => {
+        setError('No se pudieron cargar las regiones');
+      })
+      .finally(() => setLoadingTerritories(false));
+  }, []);
+
+  // Cargar comunas cuando cambia la región
+  useEffect(() => {
+    if (selectedRegion) {
+      setLoadingTerritories(true);
+      getComunasParaCombobox(selectedRegion)
+        .then((data) => {
+          setCommunes(
+            data.map((c) => ({
+              value: c.cut,
+              label: c.nombre,
+            }))
+          );
+          setSelectedCommuneCut(''); // Reset comune cuando cambia region
+        })
+        .catch(() => {
+          setCommunes([]);
+        })
+        .finally(() => setLoadingTerritories(false));
+    } else {
+      setCommunes([]);
+    }
+  }, [selectedRegion]);
 
   if (loading) {
     return <div className={styles.loading}>Cargando…</div>;
@@ -72,7 +119,7 @@ export default function NewNeedPage() {
       const need = await createNeed({
         title: title || undefined,
         description: description || undefined,
-        territory: territory || undefined,
+        territory: selectedCommuneCut || undefined,
       });
       router.push(`/needs/${need.id}`);
     } catch (err) {
@@ -117,15 +164,35 @@ export default function NewNeedPage() {
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        <Input
-          id="need-territory"
-          label="Territorio (opcional)"
-          value={territory}
-          onChange={(e) => setTerritory(e.target.value)}
+        <Combobox
+          id="need-region"
+          label="Región (opcional)"
+          placeholder="Selecciona una región"
+          value={selectedRegion}
+          onValueChange={setSelectedRegion}
+          options={regions}
+          disabled={loadingTerritories}
         />
         <p className={styles.hint}>
-          Comuna o zona de Ñuble (p. ej. San Carlos, Quillón, Bulnes).
+          Selecciona tu región para elegir la comuna.
         </p>
+
+        {selectedRegion && (
+          <>
+            <Combobox
+              id="need-commune"
+              label="Comuna (opcional)"
+              placeholder="Selecciona una comuna"
+              value={selectedCommuneCut}
+              onValueChange={setSelectedCommuneCut}
+              options={communes}
+              disabled={loadingTerritories || communes.length === 0}
+            />
+            <p className={styles.hint}>
+              Comunas de la región seleccionada.
+            </p>
+          </>
+        )}
 
         <div className={styles.actions}>
           <Button type="submit" loading={saving}>

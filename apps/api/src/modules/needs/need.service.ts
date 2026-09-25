@@ -154,15 +154,16 @@ export const listarAuditoria = async (
 export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const res = await t.query(
-      `INSERT INTO need (organization_id, created_by, title, description, original_text, territory)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      `INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
       [
         ctx.organizationId, // nunca de input
         ctx.identityId,
         input.title ?? "",
         input.description ?? "",
         input.description ?? null, // texto original preservado desde el primer guardado (WF-06)
-        input.territory ?? null,
+        input.territory ?? null, // legacy: territorio como texto
+        input.territory ?? null, // nuevo: CUT de la comuna (si input.territory es un CUT valido)
       ],
     );
     const need = rows(res)[0];
@@ -357,7 +358,10 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
     };
     if (mandado(input, "title")) poner("title", input.title ?? "");
     if (mandado(input, "description")) poner("description", input.description ?? "");
-    if (mandado(input, "territory")) poner("territory", input.territory ?? null);
+    if (mandado(input, "territory")) {
+      poner("territory", input.territory ?? null);
+      poner("commune_cut", input.territory ?? null); // mismo valor: legacy + nuevo CUT
+    }
 
     const res = await t.query(
       `UPDATE need SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
