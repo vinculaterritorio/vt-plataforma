@@ -149,7 +149,7 @@ export default function NewNeedPage() {
       <form className={styles.form} onSubmit={onSubmit} noValidate>
         <Input
           id="need-title"
-          label={<>Título <span className={styles.required}>*</span></>}
+          label="Título *"
           value={title}
           maxLength={300}
           onChange={(e) => setTitle(e.target.value)}
@@ -159,7 +159,7 @@ export default function NewNeedPage() {
 
         <Textarea
           id="need-description"
-          label={<>Descripción <span className={styles.required}>*</span></>}
+          label="Descripción *"
           value={description}
           rows={6}
           onChange={(e) => setDescription(e.target.value)}

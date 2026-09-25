@@ -446,18 +446,29 @@ describe("M02: capacidades por HTTP", () => {
      * 12-09-2026 sobre los siete servicios que mandan tope: cinco no lo leian.
      *
      * QUE PRUEBA ESTO Y QUE NO. Prueba que el tope se respeta y que la cabecera
-     * viaja: antes del cambio no existia, `Number(null)` es NaN y la comparacion
-     * falla. NO prueba que el total sea mayor que la pagina, porque eso exigiria
-     * sembrar filas y cada modulo las crea distinto; lo que si se afirma es que
-     * el total nunca es MENOR que lo devuelto, que es la mentira que importa.
+     * viaja en la casa propia: antes del cambio no existia, `Number(null)` es
+     * NaN y la comparacion falla. NO prueba que el total sea mayor que la
+     * pagina, porque eso exigiria sembrar filas y cada modulo las crea
+     * distinto; lo que si se afirma es que el total nunca es MENOR que lo
+     * devuelto, que es la mentira que importa.
+     *
+     * El listado del ecosistema NO manda `X-Total-Count` (#99). Esa cifra
+     * cruza instituciones y P-16 no fijó umbral: un «1» publicaría que una
+     * sola capacidad —si es de persona, una sola persona— es todo lo visible.
      */
-    const res = await pedir("/capabilities?limit=1", SID_UNACH);
+    const ecosistema = await pedir("/capabilities?limit=1", SID_UNACH);
+    expect(ecosistema.status).toBe(200);
+    const delEcosistema = (await ecosistema.json()) as unknown[];
+    expect(delEcosistema.length, "el limite pedido manda sobre el cuerpo").toBeLessThanOrEqual(1);
+    expect(ecosistema.headers.get("X-Total-Count"), "el total entre instituciones no se publica").toBeNull();
+    expect(ecosistema.headers.get("X-Limit")).toBe("1");
+
+    const res = await pedir("/capabilities?limit=1&onlyMine=true", SID_UNACH);
     expect(res.status).toBe(200);
     const cuerpo = (await res.json()) as unknown[];
     expect(cuerpo.length, "el limite pedido manda sobre el cuerpo").toBeLessThanOrEqual(1);
     const total = Number(res.headers.get("X-Total-Count"));
-    expect(Number.isFinite(total), "falta X-Total-Count: la lista corta en silencio").toBe(true);
+    expect(Number.isFinite(total), "falta X-Total-Count en la casa propia: la lista corta en silencio").toBe(true);
     expect(total, "el total dice menos de lo que devuelve").toBeGreaterThanOrEqual(cuerpo.length);
-    expect(res.headers.get("X-Limit")).toBe("1");
   });
 });

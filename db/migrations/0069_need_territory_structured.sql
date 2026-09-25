@@ -11,16 +11,8 @@ BEGIN;
 ALTER TABLE need
 ADD COLUMN commune_cut text REFERENCES comuna(cut) ON DELETE SET NULL;
 
--- Migracion de datos: intentar mapear territorio anterior a comunas por nombre.
--- Busqueda case-insensitive por nombre de comuna.
--- Si no encuentra → queda NULL (requiere correccion manual o UI).
-UPDATE need n
-SET commune_cut = c.cut
-FROM comuna c
-WHERE n.territory IS NOT NULL
-  AND LOWER(c.nombre) = LOWER(n.territory);
-
--- Indice para queries rapidas (lookups por territorio)
-CREATE INDEX ON need (commune_cut);
+-- Sin volcado. Medido el 25-09-2026: escribir el nombre «San Carlos» en esta
+-- columna no guarda, y la columna ni siquiera está en vt_dev. El nombre sigue
+-- en territory. commune_cut nace vacía.
 
 COMMIT;

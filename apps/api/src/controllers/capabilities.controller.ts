@@ -84,13 +84,22 @@ export class CapabilitiesController {
         limite,
         desplazamiento,
       }),
-      total: await capabilityService.contarCapacidades(tx, ctx, filtros),
+      /*
+       * El total entre instituciones no se calcula (#99, data/privacidad.md).
+       * P-16 no fijó umbral. Mientras no lo haya, una comparación
+       * interinstitucional no se publica: un «1» diría que una sola capacidad
+       * —y, si es de persona, una sola persona— es todo el ecosistema.
+       * `onlyMine` es la casa propia: ahí el total no cruza instituciones.
+       */
+      total: filtros.onlyMine
+        ? await capabilityService.contarCapacidades(tx, ctx, filtros)
+        : null,
     }));
     // El total es EXACTO sin escritura concurrente y APROXIMADO con ella: en READ
     // COMMITTED el conteo y la pagina son dos instantaneas distintas. Aceptado por
     // escrito en ADR-074 (#117, B-04) en vez de subir a REPEATABLE READ, que
     // cambiaria un desajuste de una fila por un error de serializacion visible.
-    res.setHeader("X-Total-Count", String(total));
+    if (total !== null) res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
     return filas;
