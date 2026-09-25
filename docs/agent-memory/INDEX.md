@@ -129,11 +129,17 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 | Status | Count | Lessons |
 |--------|-------|---------|
-| ACTIVE | 23 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-015, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033 |
+| ACTIVE | 27 | LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-015, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-035, LEARN-036, LEARN-037, LEARN-038 |
 | SUPERSEDED | 0 | — |
 | INVALIDATED | 0 | — |
 
-### Lecciones Recientes (2026-09-24)
+### Lecciones Recientes (2026-09-25)
+- **LEARN-035:** TypeScript Parameter Ordering — required params before optional in NestJS (@Res before @Query)
+- **LEARN-036:** CSS Token Validation — all --vt-* must exist in tokens.css, not invented
+- **LEARN-037:** Small-N Protection for Cross-Tenant Aggregates — #99 closed, inter-org queries don't publish totals
+- **LEARN-038:** Script Tests vs. Product Code — meta-layer validation distinct from product correctness
+
+### Sesión Anterior (2026-09-24)
 - **LEARN-024:** Integración sin verificación — errores de método
 - **LEARN-025:** Testing exhaustivo en producción (landing)
 - **LEARN-026:** Auditoría UX/UI en plataforma autenticada
