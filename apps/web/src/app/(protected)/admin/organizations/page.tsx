@@ -210,6 +210,7 @@ export default function PlatformOrganizationsPage() {
                   <tr>
                     <th scope="col">Organización</th>
                     <th scope="col">Tipo</th>
+                    <th scope="col">Estado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -224,6 +225,11 @@ export default function PlatformOrganizationsPage() {
                         </a>
                       </td>
                       <td data-label="Tipo">{organizationKindLabel(o.kind)}</td>
+                      <td data-label="Estado">
+                        <span style={{ fontSize: '12px', color: 'var(--vt-sem-text-secondary)' }}>
+                          Activa
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
