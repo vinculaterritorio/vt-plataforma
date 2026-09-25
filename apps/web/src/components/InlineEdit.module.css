@@ -1,0 +1,54 @@
+/* InlineEdit — edit-in-place para tablas */
+
+.displayMode {
+  background: none;
+  border: none;
+  color: var(--vt-sem-text-primary);
+  padding: var(--vt-space-xs);
+  cursor: pointer;
+  text-align: left;
+  font-size: inherit;
+}
+
+.displayMode:hover {
+  background: var(--vt-sem-bg-hover);
+  border-radius: var(--vt-radius-sm);
+}
+
+.displayMode:focus-visible {
+  outline: 2px solid var(--vt-sem-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--vt-radius-sm);
+}
+
+.editMode {
+  display: flex;
+  gap: var(--vt-space-xs);
+  align-items: center;
+}
+
+.editMode input {
+  flex: 1;
+  padding: var(--vt-space-xs) var(--vt-space-sm);
+  border: var(--vt-border-default) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-sm);
+  font-size: inherit;
+}
+
+.editMode button {
+  padding: var(--vt-space-xs);
+  background: none;
+  border: none;
+  color: var(--vt-sem-text-secondary);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.editMode button:hover:not(:disabled) {
+  color: var(--vt-sem-text-primary);
+}
+
+.editMode button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
