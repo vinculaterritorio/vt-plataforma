@@ -18,7 +18,7 @@ UPDATE need n
 SET commune_cut = c.cut
 FROM comuna c
 WHERE n.territory IS NOT NULL
-  AND LOWER(c.nombre) = LOWER(n.territorio);
+  AND LOWER(c.nombre) = LOWER(n.territory);
 
 -- Indice para queries rapidas (lookups por territorio)
 CREATE INDEX ON need (commune_cut);

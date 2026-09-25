@@ -305,3 +305,28 @@
   justify-content: flex-end;
   margin-bottom: var(--vt-space-md);
 }
+
+.sortButton {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--vt-sem-text-tertiary);
+  font-size: var(--vt-type-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+  text-align: left;
+  width: 100%;
+}
+
+.sortButton:hover {
+  color: var(--vt-sem-text-secondary);
+}
+
+.sortButton:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+  border-radius: var(--vt-radius-xs);
+}

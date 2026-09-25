@@ -85,6 +85,8 @@ export function NeedsList({
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<'title' | 'status' | 'updated' | 'territory'>('updated');
+  const [sortDesc, setSortDesc] = useState(true);
 
   useEffect(() => {
     (async () => {
@@ -192,6 +194,38 @@ export function NeedsList({
     );
   }
 
+  const sortedNeeds = [...needs].sort((a, b) => {
+    let aVal: string | number = '';
+    let bVal: string | number = '';
+
+    if (sortBy === 'title') {
+      aVal = (a.title || '').toLowerCase();
+      bVal = (b.title || '').toLowerCase();
+    } else if (sortBy === 'status') {
+      aVal = a.status || '';
+      bVal = b.status || '';
+    } else if (sortBy === 'updated') {
+      aVal = new Date(a.updatedAt).getTime();
+      bVal = new Date(b.updatedAt).getTime();
+    } else if (sortBy === 'territory') {
+      aVal = (a.territory || '').toLowerCase();
+      bVal = (b.territory || '').toLowerCase();
+    }
+
+    if (aVal < bVal) return sortDesc ? 1 : -1;
+    if (aVal > bVal) return sortDesc ? -1 : 1;
+    return 0;
+  });
+
+  const handleSort = (column: 'title' | 'status' | 'updated' | 'territory') => {
+    if (sortBy === column) {
+      setSortDesc(!sortDesc);
+    } else {
+      setSortBy(column);
+      setSortDesc(true);
+    }
+  };
+
   if (needs.length === 0) {
     /*
      * VACÍO POR FILTRO ≠ VACÍO DE VERDAD, y decirlo importa.
@@ -280,20 +314,52 @@ export function NeedsList({
       >
         <thead>
           <tr>
-            <th scope="col">Título</th>
-            <th scope="col">Estado</th>
+            <th scope="col">
+              <button
+                type="button"
+                className={styles.sortButton}
+                onClick={() => handleSort('title')}
+              >
+                Título {sortBy === 'title' && (sortDesc ? '↓' : '↑')}
+              </button>
+            </th>
+            <th scope="col">
+              <button
+                type="button"
+                className={styles.sortButton}
+                onClick={() => handleSort('status')}
+              >
+                Estado {sortBy === 'status' && (sortDesc ? '↓' : '↑')}
+              </button>
+            </th>
             {/* Territorio — lo pide la dirección 40 y el dato ya viajaba:
                 `comoNecesidadDeListado` lo devuelve y el tipo `Need` lo declara.
                 Era una columna de datos que nadie pintaba. En un producto cuyo
                 objeto es la vinculación con el TERRITORIO, ocultarlo en la lista
                 y enseñarlo sólo al abrir la ficha es esconder el eje. */}
-            <th scope="col">Territorio</th>
-            <th scope="col">Actualizado</th>
+            <th scope="col">
+              <button
+                type="button"
+                className={styles.sortButton}
+                onClick={() => handleSort('territory')}
+              >
+                Territorio {sortBy === 'territory' && (sortDesc ? '↓' : '↑')}
+              </button>
+            </th>
+            <th scope="col">
+              <button
+                type="button"
+                className={styles.sortButton}
+                onClick={() => handleSort('updated')}
+              >
+                Actualizado {sortBy === 'updated' && (sortDesc ? '↓' : '↑')}
+              </button>
+            </th>
             <th scope="col">Quién puede verlo</th>
           </tr>
         </thead>
         <tbody>
-          {needs.map((need) => (
+          {sortedNeeds.map((need) => (
             <tr key={need.id}>
               <td data-label="Título">
                 <Link href={`/needs/${need.id}`} className={styles.titleLink}>

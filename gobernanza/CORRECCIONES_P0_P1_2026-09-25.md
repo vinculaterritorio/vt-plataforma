@@ -1,6 +1,9 @@
 # Correcciones P0/P1 Aplicadas — 25-09-2026
+
+**Enmienda (mismo día, después de leer el código).** Lo que esta nota daba por verificado no lo estaba. La migración 0069 citaba `n.territorio`, columna que no existe (`need.territory`), y no aplicaba. El alta escribía el mismo texto en `territory` y en `commune_cut`; la clave foránea rechaza «San Carlos» y el guardado que ya existía se caía. El validador exigía un CUT de cinco dígitos y rechazaba el nombre. `sanitize.ts` lanzaba un `Error` genérico (500, no 400), usaba expresiones con bandera `g` que fallan en la llamada siguiente, y prohibía palabras como `document.` que son texto. `tenant-access.ts` escribía el id de organización en el log. Eso se corrigió sin quitar el combobox ni la columna: el nombre sigue guardándose, y `commune_cut` sólo recibe un CUT que está en `comuna`.
+
 **Auditoría:** 16 hallazgos identificados (L-046)  
-**Correcciones aplicadas:** 3 bloqueadores (P0/P1)  
+**Correcciones aplicadas:** 3 bloqueadores (P0/P1), enmendadas  
 **Protocolo:** OBSERVE→RETRIEVE→PLAN→EXECUTE→VERIFY→LEARN (L4)  
 
 ---

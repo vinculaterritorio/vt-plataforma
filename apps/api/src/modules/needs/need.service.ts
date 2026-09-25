@@ -11,7 +11,7 @@
 import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import { aConsulta } from "../../busqueda/consulta";
-import { validarCampoDeNecesidad, validarTerritorioEstructurado } from "../../common/sanitize";
+import { esValidoCUT, validarCampoDeNecesidad } from "../../common/sanitize";
 import { validarAccesoATenant, validarActualizacionAhora } from "../../common/tenant-access";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
@@ -152,14 +152,38 @@ export const listarAuditoria = async (
     ),
   );
 
+/**
+ * Separa el nombre que se lee del código oficial, sin rechazar el texto.
+ *
+ * Un CUT de cinco dígitos que existe en `comuna` se guarda en `commune_cut` y
+ * el nombre oficial queda en `territory`, que es lo que las listas ya muestran.
+ * Cualquier otro texto —«San Carlos», «Ñuble», vacío— se queda en `territory`.
+ * `commune_cut` sólo recibe un CUT que la tabla conoce: la clave foránea
+ * rechazaría «San Carlos» y el alta que ya existía dejaría de guardar.
+ */
+async function partirTerritorio(
+  t: Tx,
+  crudo: string | null | undefined,
+): Promise<{ territory: string | null; commune_cut: string | null }> {
+  if (crudo == null || crudo.trim() === "") return { territory: null, commune_cut: null };
+  if (esValidoCUT(crudo)) {
+    const fila = rows(await t.query(`SELECT nombre FROM comuna WHERE cut = $1`, [crudo]))[0];
+    if (fila) return { territory: String(fila.nombre), commune_cut: crudo };
+    return { territory: crudo, commune_cut: null };
+  }
+  const fila = rows(
+    await t.query(`SELECT cut FROM comuna WHERE lower(nombre) = lower($1) LIMIT 1`, [crudo]),
+  )[0];
+  return { territory: crudo, commune_cut: fila ? String(fila.cut) : null };
+}
+
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
 export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> => {
-  // Validar entradas contra XSS (VT-03, VT-07)
   validarCampoDeNecesidad("title", input.title);
   validarCampoDeNecesidad("description", input.description);
-  validarTerritorioEstructurado(input.territory);
 
   return withTenantContext(tx, ctx, async (t) => {
+    const lugar = await partirTerritorio(t, input.territory);
     const res = await t.query(
       `INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
@@ -169,8 +193,8 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
         input.title ?? "",
         input.description ?? "",
         input.description ?? null, // texto original preservado desde el primer guardado (WF-06)
-        input.territory ?? null, // legacy: territorio como texto
-        input.territory ?? null, // nuevo: CUT de la comuna (si input.territory es un CUT valido)
+        lugar.territory,
+        lugar.commune_cut,
       ],
     );
     const need = rows(res)[0];
@@ -327,10 +351,8 @@ const NO_EDITABLES = new Set(["converted", "archived"]);
  *  B-06 (de `origin/main`): validación optimista de versión como precondición.
  */
 export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> => {
-  // Validar entradas contra XSS (VT-03, VT-07)
   if (mandado(input, "title")) validarCampoDeNecesidad("title", input.title);
   if (mandado(input, "description")) validarCampoDeNecesidad("description", input.description);
-  if (mandado(input, "territory")) validarTerritorioEstructurado(input.territory);
 
   return withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
@@ -374,8 +396,9 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
     if (mandado(input, "title")) poner("title", input.title ?? "");
     if (mandado(input, "description")) poner("description", input.description ?? "");
     if (mandado(input, "territory")) {
-      poner("territory", input.territory ?? null);
-      poner("commune_cut", input.territory ?? null); // mismo valor: legacy + nuevo CUT
+      const lugar = await partirTerritorio(t, input.territory);
+      poner("territory", lugar.territory);
+      poner("commune_cut", lugar.commune_cut);
     }
 
     const res = await t.query(
@@ -389,6 +412,7 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
     await audit(t, ctx, "NeedUpdated", "need", id);
     return updated;
   });
+};
 
 /** Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002). */
 export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> =>

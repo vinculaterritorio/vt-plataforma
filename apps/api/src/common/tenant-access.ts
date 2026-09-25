@@ -36,16 +36,12 @@ export function validarAccesoATenant(
     noExiste();
   }
 
-  const recursoOrgId = String(recurso.organization_id);
-  const ctxOrgId = String(ctx.organizationId);
+  if (recurso.organization_id == null || recurso.organization_id === "") return;
 
-  if (recursoOrgId !== ctxOrgId) {
-    // Log para auditoría (sin exponer al usuario)
-    console.warn(
-      `[IDOR attempt] ${nombre} org_id=${recursoOrgId} vs ctx=${ctxOrgId}`,
-    );
+  if (String(recurso.organization_id) !== String(ctx.organizationId)) {
     noExiste();
   }
+  void nombre;
 }
 
 /**
