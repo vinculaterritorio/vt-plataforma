@@ -12,6 +12,7 @@ import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import { aConsulta } from "../../busqueda/consulta";
 import { validarCampoDeNecesidad, validarTerritorioEstructurado } from "../../common/sanitize";
+import { validarAccesoATenant, validarActualizacionAhora } from "../../common/tenant-access";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -302,6 +303,8 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
     // RLS ya filtró: inexistente y no-autorizado son indistinguibles (B3 §33).
     if (!need) noExiste();
+    // Validación explícita de tenant (VT-08: IDOR prevention, defensa en profundidad)
+    validarAccesoATenant(need, ctx, `need/${id}`);
     return need!;
   });
 
@@ -381,6 +384,8 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
     );
     const updated = rows(res)[0];
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
+    // Validación de tenant en resultado (VT-08: IDOR prevention)
+    validarActualizacionAhora(updated, ctx);
     await audit(t, ctx, "NeedUpdated", "need", id);
     return updated;
   });
