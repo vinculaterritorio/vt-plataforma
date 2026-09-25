@@ -214,8 +214,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--vt-space-md);
-  margin-bottom: var(--vt-space-lg);
+  gap: var(--vt-space-sm);
+  margin-bottom: var(--vt-space-md);
 }
 
 .filters > * {
