@@ -5,7 +5,7 @@
     },
     "playwright": {
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"]
+      "args": ["-y", "@playwright/mcp@latest", "--config", ".cursor/playwright-mcp.json"]
     },
     "context7": {
       "command": "npx",

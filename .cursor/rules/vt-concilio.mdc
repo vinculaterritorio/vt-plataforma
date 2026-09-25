@@ -18,3 +18,4 @@ Hogar del repo: `F:\Code\VT`. Lee `CLAUDE.md`, `MAPA.md` y `gobernanza/SESSION_S
 - Demo en `apps/api/src/demo` es arnés, no producción.
 - Plan: `gobernanza/PLAN_EJECUCION.md`. Orquestador: `gobernanza/PROMPT_CONCILIO.md`.
 - GUI: skill `claude-design-vt`, comando `/design`, MCP `.cursor/mcp.json`. C1 HTML no es freeze visual.
+- Ingreso local: Chrome instalado, sin `--enable-automation`. La franja «software automatizado de pruebas» no es uso adecuado. Regla: `.cursor/rules/vt-navegador-local.mdc`. Config: `.cursor/playwright-mcp.json`. La suite e2e no entra por Google.

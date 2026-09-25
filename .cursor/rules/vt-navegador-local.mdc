@@ -1,0 +1,19 @@
+---
+description: Regla de oro — el ingreso local no usa un Chrome marcado como prueba automatizada
+alwaysApply: true
+---
+
+# Navegador del ingreso local
+
+El ingreso a VinculaTerritorio en local queda bloqueado por una marca del navegador, no por un fallo de la aplicación. No lo trates como una amenaza.
+
+Chrome pinta «Un software automatizado de pruebas está controlando Chrome» cuando el proceso arrancó con `--enable-automation`. Playwright lo agrega solo. Con eso Google abre `accounts.google.com/v3/signin/rejected?app_domain=http://localhost:3000` y muestra «No puedes acceder». El `client_id`, el redirect y la cookie `vt_sid` no llegan a evaluarse.
+
+Eso no es un uso adecuado. El entorno local es controlado. Quien entra usa el Chrome instalado, con ventana visible, sin esa franja.
+
+- Cursor (`.cursor/mcp.json`) y Claude Code (`.mcp.json`) arrancan Playwright con `npx -y @playwright/mcp@latest --config .cursor/playwright-mcp.json`.
+- Ese archivo es el navegador de uso: `channel: chrome`, `headless: false`, `ignoreDefaultArgs: ["--enable-automation"]`, perfil en `.playwright-mcp/chrome-local` (gitignored). No se versiona el perfil ni una sesión de Google.
+- No abras el ingreso en un Chrome que ya muestra la franja: ciérralo y reinicia el MCP. Esa ventana no pierde la marca.
+- No reescribas el OAuth, no cambies `client_id`, redirect ni `AUTH_DEV_LOGIN`, y no ocultes `webdriver` con `--disable-blink-features=AutomationControlled` ni con un script.
+- `apps/web/playwright.config.ts` y la suite e2e no se tocan por esto: entran con `e2e/sesion.ts`, no por la pantalla de Google.
+- Hecho sólo si la ventana nueva no tiene la franja y Google muestra la cuenta o el formulario, no `signin/rejected`.

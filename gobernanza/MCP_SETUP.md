@@ -14,7 +14,7 @@ Requisito: Node + npx. La primera vez Cursor pide aprobar cada servidor (Setting
 | Servidor | Para qué en VT | Auth | Nota |
 |---|---|---|---|
 | **claude-design** | Crear/leer/sync proyectos de [claude.ai/design](https://claude.ai/design) desde el Agent | OAuth Anthropic (Settings → MCP → Authenticate) | Endpoint oficial `https://api.anthropic.com/v1/design/mcp`. Si 404/410, es un bug conocido del login-OAT; no instalar proxies no oficiales. Caer a DesignSync o a HTML local. |
-| **playwright** | Auditar previews, recorrer WF, abrir claude.ai/design en el navegador del IDE | Ninguna (baja el browser al primer uso) | Sustituye el “ir a pegar el prompt a mano” cuando el MCP de Design no autentica |
+| **playwright** | Recorrer el producto en el Chrome instalado, con sesión de persona | Ninguna | Config: `.cursor/playwright-mcp.json`. Sin `--enable-automation`: esa franja hace que Google rechace el ingreso y no es un uso adecuado del entorno local |
 | **context7** | Docs actuales de Next/Nest/PG/Auth0 al escribir spec o código | Ninguna | |
 | **github** | Issues VS-01, PRs, protección de `main` (P-11) | OAuth GitHub | |
 | **burp** | Rescatar HTTP History de prod/local, Repeater, set de humo | Burp Suite + extensión MCP PortSwigger en `127.0.0.1:9876` | No arranca sin Burp abierto. Set versionado: `docs/api/smoke-prod-burp-set.json` + `node scripts/smoke-prod-burp-set.mjs` (`VT_SID` solo en env). |

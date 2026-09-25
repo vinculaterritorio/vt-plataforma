@@ -59,7 +59,7 @@
     "#168 seis pruebas e2e rojas: puesto platform_admin ocupado y localizador ambiguo",
     "#126 seis componentes de la Direccion 40 pendientes",
     "#178 higiene de produccion: Data UI en base vacia, PGSSLMODE=disable",
-    "#179 AUTH-OAUTH: Google rechaza el navegador automatizado (decision humana)",
+    "Navegador local: Chrome sin --enable-automation. La franja de prueba automatizada no es uso adecuado (orden 25-09-2026)",
     "#69 ejecutor de migraciones con recibos (48 recibos vs 50 migraciones, en los dos sentidos)",
     "#70 Railway no despliega desde git (consola del dueno)",
     "#95 rotacion secretos NO ACREDITADA",

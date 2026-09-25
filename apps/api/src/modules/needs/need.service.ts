@@ -11,6 +11,7 @@
 import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import { aConsulta } from "../../busqueda/consulta";
+import { validarCampoDeNecesidad, validarTerritorioEstructurado } from "../../common/sanitize";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -151,8 +152,13 @@ export const listarAuditoria = async (
   );
 
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
-export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
+export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> => {
+  // Validar entradas contra XSS (VT-03, VT-07)
+  validarCampoDeNecesidad("title", input.title);
+  validarCampoDeNecesidad("description", input.description);
+  validarTerritorioEstructurado(input.territory);
+
+  return withTenantContext(tx, ctx, async (t) => {
     const res = await t.query(
       `INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
@@ -171,6 +177,7 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
     await audit(t, ctx, "NeedCreated", "need", need.id);
     return need;
   });
+};
 
 /** Los cuatro del CHECK de `need.status`. Si la tabla gana uno, esta lista también. */
 const ESTADOS_DE_NECESIDAD = ["draft", "structured", "converted", "archived"] as const;
@@ -316,8 +323,13 @@ const NO_EDITABLES = new Set(["converted", "archived"]);
 /** Guardado progresivo: no publica, no toca original_text ni visibility (S-005).
  *  B-06 (de `origin/main`): validación optimista de versión como precondición.
  */
-export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
+export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> => {
+  // Validar entradas contra XSS (VT-03, VT-07)
+  if (mandado(input, "title")) validarCampoDeNecesidad("title", input.title);
+  if (mandado(input, "description")) validarCampoDeNecesidad("description", input.description);
+  if (mandado(input, "territory")) validarTerritorioEstructurado(input.territory);
+
+  return withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
     // `noExiste()` en vez del `throw` literal de origin/main: es la misma
