@@ -230,7 +230,11 @@ export default function FundingPage() {
               ? 'Puede que las haya cerradas: pulsa «Viendo sólo abiertas» para ver también las que ya cerraron.'
               : 'El catálogo está vacío o la búsqueda no encuentra nada. Prueba con una palabra suelta.'
           }
-        />
+        >
+          <Link href="/projects" className={lista.titleLink}>
+            Ver proyectos
+          </Link>
+        </EmptyState>
       ) : (
         <>
         <ListaCortada mostradas={convocatorias.length} total={totalConvocatorias} tope={TOPE_DEL_LISTADO} />

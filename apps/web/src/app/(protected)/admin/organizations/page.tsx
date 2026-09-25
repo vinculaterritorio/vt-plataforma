@@ -178,7 +178,17 @@ export default function PlatformOrganizationsPage() {
               icon={<Building2 aria-hidden="true" focusable="false" />}
               title="Ninguna organización dada de alta"
               description="Da de alta la primera aquí abajo y luego acciona en ella."
-            />
+            >
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  document.querySelector('form')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                Ir al formulario de alta
+              </Button>
+            </EmptyState>
           ) : visibles.length === 0 ? (
             <EmptyState
               icon={<Building2 aria-hidden="true" focusable="false" />}
