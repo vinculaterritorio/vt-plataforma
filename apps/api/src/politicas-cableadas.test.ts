@@ -81,6 +81,12 @@ const SIN_POLITICA = new Map<string, string>([
       "trae cookie. Esta línea la exigió este test, que vio la ruta nueva sin " +
       "política el día que apareció",
   ],
+  [
+    "/api/v1/auth/dev-login",
+    "desarrollo: crea sesión de prueba cuando entradaDeDesarrolloHabilitada() " +
+      "es verdad. No se registra en producción; exigir política sería una capa " +
+      "falsa cuando el guard del controlador ya deniega",
+  ],
 ]);
 
 interface Capa {

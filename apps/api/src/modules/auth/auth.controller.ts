@@ -685,7 +685,7 @@ export class AuthController {
   }
 
   @Get("dev-login")
-  async devLogin(@Query("identity_id") identityId?: string, @Res() res: Response) {
+  async devLogin(@Res() res: Response, @Query("identity_id") identityId?: string) {
     if (!entradaDeDesarrolloHabilitada()) {
       return res.status(403).json({ error: "Dev login not enabled" });
     }
@@ -696,12 +696,7 @@ export class AuthController {
     if (!displayName) {
       return res.status(400).json({ error: "Identity not found" });
     }
-    const vt_sid = await this.sessionService.createSession({
-      identityId,
-      displayName,
-      membershipId: null,
-      organizationId: null,
-    });
+    const vt_sid = await this.sessionService.createSession(identityId);
     res.cookie("vt_sid", vt_sid, {
       path: "/", httpOnly: true, sameSite: "lax",
       secure: process.env.NODE_ENV === "production",

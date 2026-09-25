@@ -44,7 +44,6 @@ import { AdminMembershipsController } from "./controllers/admin-memberships.cont
 import { PlatformAdminController } from "./controllers/platform-admin.controller";
 import { IndicatorsController } from "./controllers/indicators.controller";
 import { DocumentsController } from "./controllers/documents.controller";
-import { MetricsController } from "./controllers/metrics.controller";
 import { TestSessionController, hayAcunacionDePruebas } from "./controllers/test-session.controller";
 import { DomainError } from "@vt/contracts";
 
@@ -238,8 +237,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     IndicatorsController,
     // GD-1a: documentos adjuntos a la necesidad (file_asset, 0007).
     DocumentsController,
-    // BI/M10: métricas y agregados de la organización (metrics_fact, metric_aggregates).
-    MetricsController,
     /*
      * `POST /api/v1/test/session` — acuñación de sesión para las pruebas de
      * navegador. Llega con el merge del 07-09-2026 y SE CONSERVA por decisión

@@ -280,8 +280,8 @@
     transform: translateY(-50%);
     margin-left: var(--vt-space-sm);
     padding: var(--vt-space-xs) var(--vt-space-sm);
-    background: var(--vt-sem-bg-floating);
-    border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+    background: var(--vt-sem-bg-raised);
+    border: 1px solid var(--vt-sem-border-default);
     border-radius: var(--vt-radius-sm);
     color: var(--vt-sem-text-primary);
     font-size: 12px;
@@ -291,7 +291,7 @@
     opacity: 0;
     transition: opacity var(--vt-motion-fast) var(--vt-ease-standard);
     z-index: 10;
-    box-shadow: var(--vt-shadow-md);
+    box-shadow: var(--vt-sem-elev-popover);
   }
 
   .link:hover::after,

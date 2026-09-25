@@ -53,7 +53,7 @@
 }
 
 .required {
-  color: var(--vt-sem-feedback-danger);
+  color: var(--vt-sem-fb-danger-text);
   font-weight: 600;
   margin-left: 2px;
 }

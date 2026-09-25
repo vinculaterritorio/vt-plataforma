@@ -11,12 +11,12 @@
 }
 
 .displayMode:hover {
-  background: var(--vt-sem-bg-hover);
+  background: var(--vt-sem-int-subtle-hover);
   border-radius: var(--vt-radius-sm);
 }
 
 .displayMode:focus-visible {
-  outline: 2px solid var(--vt-sem-border-focus);
+  outline: 2px solid var(--vt-sem-focus-ring);
   outline-offset: 2px;
   border-radius: var(--vt-radius-sm);
 }
@@ -30,7 +30,7 @@
 .editMode input {
   flex: 1;
   padding: var(--vt-space-xs) var(--vt-space-sm);
-  border: var(--vt-border-default) solid var(--vt-sem-border-default);
+  border: 1px solid var(--vt-sem-border-default);
   border-radius: var(--vt-radius-sm);
   font-size: inherit;
 }
