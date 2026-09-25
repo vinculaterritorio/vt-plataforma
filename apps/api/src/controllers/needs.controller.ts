@@ -22,11 +22,13 @@ import {
   Req,
   Res,
   HttpCode,
+  UsePipes,
   UnauthorizedException,
   ServiceUnavailableException,
   NotFoundException,
   BadRequestException,
 } from "@nestjs/common";
+import { SanitizePipe } from "../common/sanitize.pipe";
 import { Request, Response } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
@@ -284,6 +286,7 @@ export class NeedsController {
   @Post()
   @HttpCode(201)
   @RequirePolicy("need.create")
+  @UsePipes(new SanitizePipe())
   async createNeed(@Body() input: NeedDraftInput, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
