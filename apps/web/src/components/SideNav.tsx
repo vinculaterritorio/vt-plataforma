@@ -397,6 +397,7 @@ export function SideNav({
       <Link
         key={item.href}
         href={item.href}
+        title={item.label}
         aria-current={item.match(pathname) ? 'page' : undefined}
         className={`${styles.link} ${item.match(pathname) ? styles.active : ''} ${item.isCta ? styles.linkCta : ''}`}
       >
