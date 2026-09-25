@@ -25,6 +25,7 @@ Referencia completa: `docs/agent-memory/README.md` (SCHEMA.md para validadores).
 Lee MAPA.md, spec.md, gobernanza/PROMPT_NUBLE.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
 Revisa: docs/agent-memory/README.md (protocolo L4) + docs/agent-memory/INDEX.md (lecciones vigentes).
 WIP=1. No contestes P-01..P-26. No edites definicion/.
+Ingreso local: Chrome instalado, sin `--enable-automation` (`.cursor/playwright-mcp.json`). La franja de prueba automatizada no es uso adecuado.
 ```
 
 **Para qué (Ñuble):** `gobernanza/PROMPT_NUBLE.md` — un solo prompt; cópialo entero. Exige tomarse el desarrollo en serio: el listón es un actor de Ñuble usando el producto, no un login mock.
@@ -190,10 +191,20 @@ cerrar la jornada:
 | **#69** — ejecutor de migraciones con recibos | Medido: producción tiene 48 recibos, le faltan cuatro migraciones **que sí están aplicadas** y le sobran dos que no existen en el repositorio. El esquema está bien; la contabilidad no se puede creer |
 | **#27** — reconciliar estado | Esta tabla se corrigió el 17-09; queda el resto |
 
-**Muro humano, sin tocar** (los 12 de #77, más los de la auditoría): #179
-(`AUTH-OAUTH` — Google rechaza el navegador automatizado; **no se intenta
-evadir**), #70 (conectar Railway a GitHub desde la consola), #95 y #16 (rotar
-secretos), #13 y #8 (P-26 y P-05, que bloquean #96 entera).
+**Muro humano, sin tocar** (los 12 de #77, más los de la auditoría): #70
+(conectar Railway a GitHub desde la consola), #95 y #16 (rotar secretos), #13
+y #8 (P-26 y P-05, que bloquean #96 entera).
+
+**Navegador del entorno local — no es un uso adecuado** (orden del dueño,
+25-09-2026). Abrir el ingreso dentro de un Chrome que muestra «Un software
+automatizado de pruebas está controlando Chrome» no sirve para usar el
+producto. Esa marca es el argumento `--enable-automation`: Google responde
+`signin/rejected` y «No puedes acceder» / «Es posible que no sean seguros este
+navegador o la app». El entorno local es controlado. El navegador con el que
+se entra es Chrome instalado, sin esa marca (`.cursor/playwright-mcp.json`).
+No se trata ese ingreso como amenaza ni se deja el antiguo muro #179 como
+excusa para no entrar. La suite que no inicia sesión en Google puede seguir
+automatizada; el ingreso de una persona, no.
 
 ### Estado del árbol a 08-09-2026 — léelo antes de mezclar nada
 

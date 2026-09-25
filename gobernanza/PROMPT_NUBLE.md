@@ -24,6 +24,7 @@ GORE/CORFO/SERCOTEC son **organizaciones**, no roles `gore`/`corfo`. Tres ids de
 3. Verifica ejecutando (api test, tsc, contraste, OpenAPI, Playwright o navegador). Evidencia o silencio.
 4. Si A6/P-25/P-05 bloquean el paso, anótalo y avanza el siguiente desbloqueado. No te detengas a “preguntar permiso de producto”.
 5. No declares terminado hasta que un humano pueda entrar, elegir contexto, y la industria gestionar el ingreso de una necesidad real del territorio. Login mock no cuenta.
+6. El ingreso local usa el Chrome instalado, sin `--enable-automation` (`.cursor/playwright-mcp.json`). La franja «Un software automatizado de pruebas está controlando Chrome» no es un uso adecuado: Google rechaza ese navegador (`signin/rejected`). No lo trates como amenaza, no reescribas el OAuth para esquivarlo y no dejes la suite e2e entrar por la pantalla de Google.
 
 **Contrato.** Spec `S-###` cita `VT-*`. Concilio con CONTRA textual si cierras gate. Cero «Compartible con ST» hasta P-05. Empieza a construir ahora.
 

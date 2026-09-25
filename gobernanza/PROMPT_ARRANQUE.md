@@ -43,6 +43,7 @@ Sesiones siguientes: `Continúa desde SESSION_STATE.json. Fase actual: F<n>. WIP
 5. **WIP = 1.** Un módulo en curso. **BoundedLoop = 3** iteraciones por módulo; al tope se detiene y escala.
 6. **Estado en archivo.** `gobernanza/SESSION_STATE.json` + `gobernanza/LEDGER.md` (append-only). La conversación no es fuente de verdad.
 7. **Las 10 preguntas abiertas del audit no las contesta Claude.** Van a `gobernanza/PREGUNTAS_ABIERTAS.md`; los gates que dependan de ellas quedan `BLOQUEADO_POR_DECISION`.
+8. **El ingreso local no usa un Chrome marcado como prueba.** Sin `--enable-automation` (`.cursor/playwright-mcp.json`). La franja «Un software automatizado de pruebas está controlando Chrome» hace que Google responda `signin/rejected`. No es un uso adecuado, no es una amenaza y no se reescribe el OAuth para esquivarla. La suite e2e entra por `e2e/sesion.ts`, no por esa pantalla.
 
 **Concilio.** Núcleo permanente: `SPEC` (bloquea apertura), `CODE` (voz), `REVIEW` (veto de cierre), `CONTRA` (construye el mejor argumento en contra; si nunca objeta, no se está ejerciendo). Especialistas convocables: `UX`, `BI` *(rol hoy huérfano — X-02; nómbralo explícitamente al abrir el primer gate de datos)*, `DATA-ARCH`, `SEC-ARCH`, `PRIV-LEGAL`, `ARQ` (consistencia con B1–B4 y los 60 ADR), `REQ-LEAD` (trazabilidad ANX-01/02/03), `OPS`. Cada gate convoca núcleo + mínimo 2 especialistas y registra a quién convocó.
 
