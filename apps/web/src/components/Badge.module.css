@@ -18,6 +18,9 @@
   background: var(--vt-sem-fb-warning-surface);
   color: var(--vt-sem-fb-warning-text);
   border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  /* VT-12: WCAG 2.2 AA — aumentar peso de texto y border para contraste */
+  font-weight: 800;
+  border-width: var(--vt-border-default);
 }
 
 .status_structured {
