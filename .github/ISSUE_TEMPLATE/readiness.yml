@@ -1,0 +1,48 @@
+name: Readiness V1.0
+description: Hallazgo del acta G-V1.0-READINESS convertido en trabajo trazable (issue, rama, PR, evidencia, cierre).
+title: "[R27-P0-xx] "
+labels: ["readiness-v1"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Una issue cerrada no es evidencia. **No se cierra sin bloque `## Evidencia`** (comando ejecutado hoy + salida + SHA).
+        Si la issue exige decidir algo P-*, A6, H-2 o C-01, lleva `decision-humana` y el agente no la ejecuta.
+        Plantilla completa: `gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md` §5.
+  - type: input
+    id: hallazgo
+    attributes:
+      label: Hallazgo
+      description: Identificador del acta (R27-P0-xx, D-x) o de la pregunta abierta (P-xx).
+      placeholder: R27-P0-01
+    validations:
+      required: true
+  - type: textarea
+    id: hecho
+    attributes:
+      label: Hecho verificado
+      description: Qué se midió, con qué comando, sobre qué SHA y en qué fecha. Lo no medido se marca NO MEDIDO.
+    validations:
+      required: true
+  - type: textarea
+    id: criterio
+    attributes:
+      label: Criterio de aceptación (medible)
+      description: Conteos o códigos de salida concretos. Nada de «funciona» ni porcentajes subjetivos.
+    validations:
+      required: true
+  - type: textarea
+    id: comando
+    attributes:
+      label: Comando de verificación
+      description: El comando exacto que acredita el criterio.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Dependencias
+      description: Issues o decisiones humanas que deben cerrarse antes. «Ninguna» si no hay.
+    validations:
+      required: true

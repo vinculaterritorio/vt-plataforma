@@ -1,8 +1,36 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-23 (L-105 F3/F4/F5 Complete — ENCARGO CIERRE L4)",
-  "modulo_en_curso": "✅ AGENT LEARNING LOOP L4 COMPLETADO. F0/F0.5/F1/F2/F3/F4/F5 todas ejecutadas. Harness congelado, contrato portable, causalidad verificada. Sistema listo para tareas reales.",
-  "fase_actual": "✅ CIERRE L4: Harness congelado + contrato portable + causalidad demostrada + dictamen L4. Brechas L5 (meta-learning) documentadas. Próximo: ejecutar loop en tareas reales del backlog.",
+  "actualizado": "2026-09-28 (L-147 — cierre V1.0 readiness, encargo E0: andamiaje GitHub)",
+  "modulo_en_curso": "Cierre V1.0 readiness orquestado con GitHub Issues + Projects (prompt: gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). E0 hecho: labels, Project nº 4, plantillas, 14 ejecutables + 10 decisiones. E1..E14 SIN empezar.",
+  "fase_actual": "E0 cerrado en rama chore/readiness-andamiaje con PR abierto y SIN merge; verificación independiente a cargo de Codex. Siguiente: E1 (#231) cuando el dueño lo encargue. WIP=1.",
+  "readiness_v1": {
+    "prompt": "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
+    "acta": "G-V1.0-READINESS corte 27-09 según el prompt (NO-GO, C 66 %, global 80,5 %); el fichero versionado en 666c336 es el corte 15-09",
+    "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+    "rama_e0": "chore/readiness-andamiaje",
+    "pr_e0": "ver L-147 y la descripción del PR de chore/readiness-andamiaje",
+    "project": {
+      "url": "https://github.com/users/cherrera0001/projects/4",
+      "numero": 4,
+      "propietario": "cherrera0001 (vinculaterritorio es cuenta de usuario; la cuenta activa no puede crearle Projects)",
+      "visibilidad": "privado",
+      "items": 24,
+      "pendiente_manual": "Tablero: agrupar columnas por Estado (hoy por Status nativo). Tabla: ordenar por Orden. La API GraphQL no expone agrupar ni ordenar vistas."
+    },
+    "ejecutables": {
+      "E1": 231, "E2": 232, "E3": 233, "E4": 234, "E5": 235, "E6": 236, "E7": 237,
+      "E8": 71, "E9": 67, "E10": 238, "E11": 239, "E12": 240, "E13": 241, "E14": 242
+    },
+    "decisiones_humanas": {
+      "P-11/P-23": 9, "H-2": 16, "C-01": 17, "A6": 15, "D-3": 243,
+      "P-03": 244, "P-16": 245, "P-05": 8, "P-26/P-30": 13, "P-27": 14
+    },
+    "listas_sin_dependencias": [231, 233, 235, 236, 71, 239, 240],
+    "precondiciones_humanas": [
+      "#238 (workflow verify.yml): CLAUDE.md prohíbe crear workflows sin decisión del dueño",
+      "#67 en producción: credencial D-3 (#243)"
+    ]
+  },
   "estado_fase": "PR #185 abierto contra main con verify exit 0 y gate «Todo pasa» exit 0: invitaciones por correo (0060), comunas contra el decreto (0061), ingesta por nombre de comuna, ficha propia; F1 corregido; y tres fallos del navegador (raiz que pintaba el 404 —tambien en produccion—, hidratacion rota por la hora del ErrorPanel, ECONNRESET del proxy). Siguiente: OK del dueño -> merge -> produccion (0060/0061 ANTES del API, desplegar-api.sh, vigilar). Luego ONDA 2 (diseno/40-topbar, diseno/40-login), un PR por rama.",
   "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
   "gate_anterior": {
@@ -45,7 +73,7 @@
   "deployment_status": "PRODUCCION SIN CAMBIOS en esta corrida. Ojo: la raiz de plataforma.vinculaterritorio.cl pinta «Aqui no hay nada» hasta desplegar #185, y `pnpm vigilar` ya lo marca en rojo. Orden al desplegar: respaldo, 0060 y 0061 en `vt`, luego `bash scripts/desplegar-api.sh`; mezclar a main solo despliega la web (#70).",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "integration/reconciliacion-2026-09-17 (PR #185 -> main)",
+  "rama": "chore/readiness-andamiaje (desde origin/main 666c336; PR sin merge)",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
