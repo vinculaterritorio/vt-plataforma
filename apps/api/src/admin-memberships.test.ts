@@ -259,6 +259,43 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     }
   });
 
+  // #252, la otra ruta que daba 500: el alta sobre una revocada del mismo rol
+  // REACTIVA la misma fila (UPDATE sin inquilino fijado, dentro de withTx).
+  it("(4c) POST alta sobre la revocada → 200, misma fila reactivada, 1 fila de auditoría por cambio", async () => {
+    const rev = await post(`/admin/memberships/${createdMembershipId}/actions/revoke`, SID_MARIA);
+    expect(rev.status).toBe(200);
+
+    const res = await post("/admin/memberships", SID_MARIA, {
+      vtIdentityId: CARLA_VT_IDENTITY,
+      role: "representante_empresarial",
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as any;
+    expect(body.membershipId).toBe(createdMembershipId);
+    expect(body.status).toBe("active");
+
+    const events = await withTx((tx) =>
+      withTenantContext(
+        tx,
+        { organizationId: ORG_UNACH } as any,
+        async (t) =>
+          (await t.query(
+            `SELECT event_type, actor_identity FROM audit_event
+              WHERE subject_type = 'membership' AND subject_id = $1 ORDER BY id ASC`,
+            [createdMembershipId],
+          )) as any[],
+      ),
+    );
+    expect(events.map((e: any) => e.event_type)).toEqual([
+      "MembershipCreated",
+      "MembershipRevoked",
+      "MembershipReactivated",
+      "MembershipRevoked",
+      "MembershipReactivated",
+    ]);
+    expect(events.every((e: any) => e.actor_identity === MARIA_VT_IDENTITY)).toBe(true);
+  });
+
   it("(5) revocar la PROPIA membresía del contexto activo → 409 VT_CONFLICT", async () => {
     const res = await post(`/admin/memberships/${MEMBERSHIP_MARIA_UNACH}/actions/revoke`, SID_MARIA);
     expect(res.status).toBe(409);
