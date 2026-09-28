@@ -134,5 +134,22 @@
     "l4_completion_date": "2026-09-23",
     "l4_status": "VERIFIED_DONE",
     "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
+  },
+  "readiness_v1_e2": {
+    "encargo": "E2 · issue #232 (R27-P0-01): prueba de check-agent-learning",
+    "fecha": "2026-09-28T11:20-03:00 (America/Santiago)",
+    "rama": "fix/232-prueba-agent-learning (desde origin/main 666c336)",
+    "sha_verificado": "e4278f3",
+    "causa": "merge 0ec6c34 descartó la implementación real de 07005d6; 87168b9 dejó stubs (validateSchema siempre válido, ledgerPrefix string, validateStore async). La suite fallaba 24/24, no 1",
+    "resultado": {
+      "node --test scripts/pruebas/check-agent-learning.test.mjs": "exit 0 · 29/29 (antes 0/24; +5 casos de la puerta como proceso)",
+      "mutación: sin control de type": "falla el caso «invalid type» (28/29): el negativo muerde",
+      "pnpm verify:quick --seguir (sola)": "exit 1 · 9/10 · falla sólo «memoria de aprendizaje» = #231",
+      "pnpm verify:quick --seguir (231+232 en rama local integration/verificacion-231-232, cee02c3, sin empujar)": "exit 0 · 10/10 · «Rápida: todo pasa»"
+    },
+    "artefactos": "gobernanza/evidencia/issue-232/",
+    "no_medido": "pnpm verify completo, pnpm gate, pnpm e2e",
+    "ledger": "L-152",
+    "pr": "Closes #232; sin merge (P-11); mezclar después de #247"
   }
 }
