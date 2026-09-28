@@ -57,13 +57,44 @@ export function rutasSondeables(rutas) {
  * ¿Este 404 dice «la ruta no existe»?
  *
  * `cuerpo` puede llegar como texto o como objeto ya interpretado: la sonda no
- * debería obligar a quien la llama a elegir. Cualquier otro estado —401, 200,
- * 500— significa que la ruta SÍ está: para contestar hay que existir.
+ * debería obligar a quien la llama a elegir. Que NO sea ausente no significa que
+ * esté: eso lo decide `rutaPresente`.
  */
 export function rutaAusente(estado, cuerpo) {
   if (estado !== 404) return false;
   const texto = typeof cuerpo === "string" ? cuerpo : JSON.stringify(cuerpo ?? "");
   return texto.includes(MARCA_DE_RUTA_AUSENTE);
+}
+
+/**
+ * ¿Esta respuesta prueba que la ruta existe en el API? — #236.
+ *
+ * Antes cualquier estado distinto del 404 marcado contaba como «la ruta está».
+ * Pero un 502 con el API caído, o un 401 de la protección de despliegue de
+ * Vercel, no los contesta el API: no prueban nada. Cuenta sólo lo que tiene la
+ * forma del API:
+ *
+ *   · 2xx con cuerpo JSON
+ *   · 4xx con el error de VT: `{ "error": { "code": "VT_…" } }`
+ *
+ * 3xx, 5xx, sin respuesta o con otra forma → no probado (ruta muda).
+ */
+export function rutaPresente(estado, cuerpo) {
+  if (!Number.isInteger(estado) || estado < 200 || estado >= 500 || (estado >= 300 && estado < 400)) {
+    return false;
+  }
+  let datos = cuerpo;
+  if (typeof cuerpo === "string") {
+    try {
+      datos = JSON.parse(cuerpo);
+    } catch {
+      return false;
+    }
+  }
+  if (datos === null || typeof datos !== "object") return false;
+  if (estado < 300) return true;
+  const codigo = datos.error?.code;
+  return typeof codigo === "string" && codigo.startsWith("VT_");
 }
 
 /**

@@ -72,18 +72,67 @@ const RUTAS_DE_LA_IMAGEN = [
 ];
 
 /**
- * La primera línea de un error, sin nada que parezca una credencial.
+ * Tapa lo que parezca una credencial.
  *
  * `gh` y `railway` no suelen poner el token en el mensaje, pero el vigía se
  * copia en issues y actas: no se confía en «no suelen».
  */
+export function ocultar(texto) {
+  return String(texto)
+    .replace(/\/\/[^/\s:@]+:[^@\s/]+@/g, '//[oculto]@')
+    .replace(/\beyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/g, '[oculto]')
+    .replace(/\b(gh[pousr]_|github_pat_)[A-Za-z0-9_]+/g, '$1[oculto]')
+    .replace(/\bsk-\S+/g, 'sk-[oculto]')
+    .replace(/\b(Bearer|Basic|token)\s+\S+/gi, '$1 [oculto]')
+    .replace(/\b([A-Za-z_]*(?:token|secret|password|key))\s*[=:]\s*\S+/gi, '$1=[oculto]');
+}
+
+/**
+ * Por qué falló una consulta, en una línea y sin credenciales.
+ *
+ * De un proceso hijo, `err.message` sólo dice «Command failed: <orden>»; lo que
+ * explica el fallo («No linked project found…») viene en stderr. Se añade su
+ * última línea no vacía, también pasada por `ocultar`.
+ */
 export function motivoDe(err) {
   const texto = err instanceof Error ? err.message : String(err);
-  return texto
-    .split('\n')[0]
-    .replace(/\b(gh[pousr]_|github_pat_)[A-Za-z0-9_]+/g, '$1[oculto]')
-    .replace(/(Bearer|token)\s+\S+/gi, '$1 [oculto]')
-    .slice(0, 200);
+  let motivo = texto.split('\n')[0];
+  if (err && err.killed && err.signal) motivo = `plazo vencido (${motivo})`;
+  const stderr = err && typeof err.stderr === 'string'
+    ? err.stderr.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).at(-1)
+    : undefined;
+  if (stderr && !motivo.includes(stderr)) motivo += ` | ${stderr}`;
+  return ocultar(motivo).slice(0, 300);
+}
+
+/**
+ * Una consulta que no contesta a tiempo es NO MEDIDO, no un vigía colgado.
+ */
+function conLimite(consulta, ms, que) {
+  let reloj;
+  const plazo = new Promise((_, rechazar) => {
+    reloj = setTimeout(() => rechazar(new Error(`${que}: plazo de ${ms} ms vencido`)), ms);
+  });
+  return Promise.race([Promise.resolve().then(consulta), plazo]).finally(() => clearTimeout(reloj));
+}
+
+/**
+ * La marca que escribe `apps/api/src/main.ts` al arrancar, completa y anclada:
+ *
+ *   [build] commit=<sha|desconocido> entorno=<NODE_ENV> arrancado=<ISO>
+ *
+ * Anclada al principio de línea (admite una fecha ISO delante, por si el CLI la
+ * antepone) y hasta el final: una línea que sólo CONTIENE la marca —un mensaje
+ * de error que la cita— no cuenta. El SHA termina en espacio: `abc1234-sucio`
+ * no es un SHA. Y sólo cuenta `entorno=production`.
+ */
+const MARCA_DE_ARRANQUE =
+  /^(?:\d{4}-\d\d-\d\dT\S+\s+)?\[build\] commit=([0-9a-f]{7,40}|desconocido) entorno=(\S+) arrancado=\S+[ \t]*\r?$/gm;
+
+/** El último commit anunciado por un arranque en producción, o null. */
+export function commitDesplegado(logs) {
+  const marcas = [...String(logs ?? '').matchAll(MARCA_DE_ARRANQUE)].filter((m) => m[2] === 'production');
+  return marcas.length > 0 ? marcas[marcas.length - 1][1] : null;
 }
 
 /**
@@ -93,13 +142,15 @@ export function motivoDe(err) {
  * Devuelve la lista de `{ fuente, estado, detalle }`; `escribir` recibe las
  * líneas de diagnóstico a medida que salen.
  */
-export async function comprobar(c, escribir = () => {}) {
+export async function comprobar(c, escribir = () => {}, { plazoMs = 40_000 } = {}) {
   const resultados = [];
   const anotar = (fuente, estado, detalle) => {
     const icono = estado === ACREDITADO ? '✓' : estado === FALLA ? '✗' : '~';
     escribir(`${icono} ${detalle}${estado === NO_MEDIDO ? ': NO MEDIDO' : ''}`);
     resultados.push({ fuente, estado, detalle });
   };
+  // Toda consulta con plazo: una que no vuelve es NO MEDIDO, no un vigía colgado.
+  const q = (nombre, ...args) => conLimite(() => c[nombre](...args), plazoMs, nombre);
 
   // ── 1. ¿responde producción? ──────────────────────────────────────────────
   /*
@@ -109,22 +160,25 @@ export async function comprobar(c, escribir = () => {}) {
    * nada»: desde `6549b24` la portada vive en `apps/landing`, `/` no tiene
    * página en la plataforma, y el 404 de producto salía PRERENDERIZADO con 200.
    * Lo correcto, y lo que se exige ahora, es la redirección del middleware:
-   * sin sesión, un 3xx a /login. Un 200 aquí es la firma del defecto viejo.
+   * sin sesión, un 3xx a /login **del mismo origen**. Un 3xx a
+   * `https://vercel.com/login` es la protección de despliegue de Vercel, no la
+   * plataforma. Un 200 aquí es la firma del defecto viejo.
    *
    * Sin respuesta (red caída, tiempo agotado) no es un fallo de producción ni
    * un acierto: es NO MEDIDO.
    */
   try {
-    const raiz = await c.pedir(PORTADA);
+    const raiz = await q('pedir', PORTADA);
     escribir(`portada=${raiz.status}`);
+    const destino = raiz.location ? new URL(raiz.location, PORTADA) : null;
     const llevaAEntrar =
-      raiz.status >= 300 && raiz.status < 400 &&
-      new URL(raiz.location ?? '', PORTADA).pathname === '/login';
+      raiz.status >= 300 && raiz.status < 400 && destino !== null &&
+      destino.origin === new URL(PORTADA).origin && destino.pathname === '/login';
     if (llevaAEntrar) anotar('portada', ACREDITADO, 'la raíz lleva a entrar (/login)');
     else if (raiz.status === 200) {
       anotar('portada', FALLA, 'la raíz responde 200: es el 404 de producto («Aquí no hay nada») servido como página');
     } else {
-      anotar('portada', FALLA, `la raíz devuelve ${raiz.status}${raiz.location ? ` hacia ${raiz.location}` : ''}, se esperaba un 3xx a /login`);
+      anotar('portada', FALLA, `la raíz devuelve ${raiz.status}${raiz.location ? ` hacia ${ocultar(raiz.location)}` : ''}, se esperaba un 3xx a /login del mismo origen`);
     }
   } catch (err) {
     anotar('portada', NO_MEDIDO, `la portada no contestó (${motivoDe(err)})`);
@@ -135,7 +189,7 @@ export async function comprobar(c, escribir = () => {}) {
    * API, que es como se veía el fallo de configuración del 10-09.
    */
   try {
-    const sesion = (await c.pedir(SESION)).status;
+    const sesion = (await q('pedir', SESION)).status;
     escribir(`sesion=${sesion}`);
     if (sesion === 401) anotar('proxy', ACREDITADO, 'el API responde por el proxy del front');
     else anotar('proxy', FALLA, `/api/v1/session devuelve ${sesion}, se esperaba 401`);
@@ -147,24 +201,28 @@ export async function comprobar(c, escribir = () => {}) {
   /*
    * `main` se pregunta una sola vez: si no se obtiene, ni la web ni el API se
    * pueden comparar con él, y las dos quedan NO MEDIDAS.
+   *
+   * LÍMITE CONOCIDO: esto lee el estado que Vercel publicó para el commit en
+   * GitHub, no qué despliegue sirve hoy el dominio. Una vuelta atrás desde el
+   * panel de Vercel no se ve aquí.
    */
   let cabeza = null;
   let porQueSinMain = null;
   try {
-    cabeza = String(await c.shaMain()).trim();
+    cabeza = String(await q('shaMain')).trim();
     if (!/^[0-9a-f]{40}$/.test(cabeza)) {
-      porQueSinMain = `respuesta inesperada al pedir main («${cabeza.slice(0, 20)}»)`;
+      porQueSinMain = `respuesta inesperada al pedir main («${ocultar(cabeza.slice(0, 20))}»)`;
       cabeza = null;
     }
   } catch (err) {
-    porQueSinMain = `no se obtuvo el SHA de main: ${motivoDe(err)} — hace falta \`gh\` autenticado`;
+    porQueSinMain = `no se obtuvo el SHA de main: ${motivoDe(err)}`;
   }
 
   if (!cabeza) {
     anotar('sha-web', NO_MEDIDO, `el despliegue de la web (${porQueSinMain})`);
   } else {
     try {
-      const estado = String(await c.estadoVercel(cabeza)).trim();
+      const estado = String(await q('estadoVercel', cabeza)).trim();
       escribir(`main=${cabeza}  vercel=${estado}`);
       if (estado === 'success') {
         anotar('sha-web', ACREDITADO, 'el HEAD de main está desplegado');
@@ -194,21 +252,22 @@ export async function comprobar(c, escribir = () => {}) {
    * desplegado es información de operación, no de producto, y
    * `health.controller.ts` tiene escrito que no publica versiones.
    *
-   * Si `railway` no está o no hay sesión, esto es NO MEDIDO — y desde #236 eso
-   * ya NO deja el veredicto en verde.
+   * Sólo cuenta la marca completa del arranque en `entorno=production`
+   * (`commitDesplegado`). Si `railway` no está, no hay sesión o el directorio no
+   * está enlazado, esto es NO MEDIDO — y desde #236 eso ya NO deja el veredicto
+   * en verde. LÍMITE CONOCIDO: una vuelta atrás desde el panel de Railway deja
+   * `VT_COMMIT` apuntando al commit nuevo con la imagen vieja (CLAUDE.md).
    */
   let desplegado = null;
   try {
-    const logs = String(await c.logsApi());
-    const marcas = [...logs.matchAll(/\[build\] commit=([0-9a-f]{7,40}|desconocido)/g)];
-    desplegado = marcas.length > 0 ? marcas[marcas.length - 1][1] : null;
+    desplegado = commitDesplegado(await q('logsApi'));
     if (!desplegado) {
-      anotar('sha-api', NO_MEDIDO, 'el API no anuncia su commit al arrancar');
-      escribir('  La imagen se construyó sin `VT_COMMIT`, es anterior a #173, o el log');
-      escribir('  ya no conserva el arranque. Despliega con `bash scripts/desplegar-api.sh`.');
+      anotar('sha-api', NO_MEDIDO, 'el API no anuncia su commit de producción al arrancar');
+      escribir('  No hay línea `[build] commit=… entorno=production arrancado=…` en el');
+      escribir('  despliegue activo: imagen sin `VT_COMMIT`, anterior a #173, u otro entorno.');
     }
   } catch (err) {
-    anotar('sha-api', NO_MEDIDO, `no se pudo leer el commit del API (${motivoDe(err)}) — hace falta \`railway\` autenticado`);
+    anotar('sha-api', NO_MEDIDO, `no se pudo leer el commit del API (${motivoDe(err)})`);
   }
 
   if (desplegado === 'desconocido') {
@@ -232,19 +291,29 @@ export async function comprobar(c, escribir = () => {}) {
        * desplegar**. La imagen la construye el `Dockerfile` con estas rutas y
        * nada más; si entre lo desplegado y `main` no cambió ninguna, el API está
        * al día aunque el SHA no coincida.
+       *
+       * Si el diff no se puede calcular, eso es «no pude mirar», no «está mal»:
+       * sólo es FALLA si git confirma que el commit desplegado no existe.
        */
       let cambiados = null;
+      let porQueSinDiff = null;
       try {
-        cambiados = await c.diffImagen(desplegado, cabeza, RUTAS_DE_LA_IMAGEN);
-      } catch {
-        // El commit desplegado no está en el historial local: se trata como
-        // divergencia, que es el lado seguro.
+        cambiados = await q('diffImagen', desplegado, cabeza, RUTAS_DE_LA_IMAGEN);
+        if (!Array.isArray(cambiados)) throw new Error('el diff no devolvió una lista de ficheros');
+      } catch (err) {
         cambiados = null;
+        porQueSinDiff = motivoDe(err);
       }
       if (cambiados === null) {
-        anotar('sha-api', FALLA, `el API corre ${desplegado.slice(0, 8)}, que no está en el historial local`);
-        escribir('  No se puede saber si hay código del API sin desplegar. Haz `git fetch`');
-        escribir('  y vuelve a mirar; si sigue, despliega para dejarlo en un punto conocido.');
+        let existe = null;
+        try { existe = await q('existeCommit', desplegado); } catch { existe = null; }
+        if (existe === false) {
+          anotar('sha-api', FALLA, `el API corre ${desplegado.slice(0, 8)}, que no existe en el historial local`);
+          escribir('  Haz `git fetch origin`; si sigue sin existir, se desplegó algo que no');
+          escribir('  está en el repositorio: despliega desde main (bash scripts/desplegar-api.sh).');
+        } else {
+          anotar('sha-api', NO_MEDIDO, `no se pudo comparar ${desplegado.slice(0, 8)} con main (${porQueSinDiff}) — haz \`git fetch origin\` y vuelve a mirar`);
+        }
       } else if (cambiados.length === 0) {
         anotar('sha-api', ACREDITADO, 'el API está al día: entre lo desplegado y main no cambió código suyo');
         escribir(`  (main avanzó a ${cabeza.slice(0, 8)}, pero sólo fuera de la imagen del API)`);
@@ -265,26 +334,27 @@ export async function comprobar(c, escribir = () => {}) {
    * commit dice QUÉ corre, esto dice QUÉ FALTA. Por eso, desde #236, que esta
    * sonda salga bien NO acredita el commit del API.
    *
-   * Una ruta que no contesta no es una ausencia, pero tampoco una presencia:
-   * si alguna calla, la sonda queda NO MEDIDA. Y cero rutas sondeadas no
-   * acredita nada.
+   * Una ruta cuenta como servida sólo si contesta el API (`rutaPresente`): un
+   * 5xx, un 401 de la protección de Vercel o una página HTML no prueban que la
+   * ruta exista. Esas, y las que no contestan, son rutas mudas: con alguna, la
+   * sonda queda NO MEDIDA. Y cero rutas sondeadas no acredita nada.
    */
   try {
-    const { ausentesEnProduccion, rutasSondeables } = await import('./sonda-de-rutas.mjs');
-    const caminos = rutasSondeables(await c.rutasDeclaradas());
-    const resultados = [];
+    const { ausentesEnProduccion, rutasSondeables, rutaPresente } = await import('./sonda-de-rutas.mjs');
+    const caminos = rutasSondeables(await q('rutasDeclaradas'));
+    const respuestas = [];
     /*
      * De ocho en ocho: cincuenta peticiones a la vez parecen un cliente
      * automático —que es lo que son— ante el límite de peticiones del producto.
      */
     for (let i = 0; i < caminos.length; i += 8) {
       const tanda = caminos.slice(i, i + 8);
-      resultados.push(
+      respuestas.push(
         ...(await Promise.all(
           tanda.map(async (camino) => {
             try {
-              const r = await c.pedirRuta(camino);
-              return { camino, estado: r.estado, cuerpo: r.cuerpo };
+              const r = await q('pedirRuta', camino);
+              return { camino, estado: r?.estado ?? 0, cuerpo: r?.cuerpo ?? '' };
             } catch {
               return { camino, estado: 0, cuerpo: '' };
             }
@@ -292,8 +362,10 @@ export async function comprobar(c, escribir = () => {}) {
         )),
       );
     }
-    const mudas = resultados.filter((r) => !r.estado).length;
-    const ausentes = ausentesEnProduccion(resultados);
+    const ausentes = ausentesEnProduccion(respuestas);
+    const mudas = respuestas.filter(
+      (r) => !ausentes.includes(r.camino) && !rutaPresente(r.estado, r.cuerpo),
+    );
 
     if (ausentes.length > 0) {
       anotar('rutas', FALLA, `producción NO sirve ${ausentes.length} de las ${caminos.length} rutas de main`);
@@ -305,8 +377,9 @@ export async function comprobar(c, escribir = () => {}) {
       escribir('  esquema viejo cambia el 404 por un 500, que es peor.');
     } else if (caminos.length === 0) {
       anotar('rutas', NO_MEDIDO, 'no se encontró ninguna ruta sondeable en los controladores');
-    } else if (mudas > 0) {
-      anotar('rutas', NO_MEDIDO, `${mudas} de las ${caminos.length} rutas de main no contestaron`);
+    } else if (mudas.length > 0) {
+      const muestra = mudas.slice(0, 3).map((r) => `${r.camino}=${r.estado || 'sin respuesta'}`).join(', ');
+      anotar('rutas', NO_MEDIDO, `${mudas.length} de las ${caminos.length} rutas de main no contestaron desde el API (${muestra})`);
     } else {
       anotar('rutas', ACREDITADO, `producción sirve las ${caminos.length} rutas que main declara`);
     }
@@ -339,10 +412,19 @@ export function veredicto(resultados) {
   return { codigo, lineas };
 }
 
-// ─────────────────────────────────────────── las consultas reales (con red)
+/// ─────────────────────────────────────────── las consultas reales (con red)
 
 const ejecutar = promisify(execFile);
 const ejecutarOrden = promisify(exec);
+
+/** La raíz del repositorio, venga de donde venga quien corre el vigía. */
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/*
+ * Plazo de los procesos hijos (`gh`, `railway`, `git`). Si vence, el proceso
+ * muere, la promesa se rechaza y la comprobación queda NO MEDIDA.
+ */
+const PLAZO_PROCESO = { timeout: 30_000, killSignal: 'SIGKILL' };
 
 async function conPlazo(url, opciones = {}) {
   const control = new AbortController();
@@ -354,6 +436,21 @@ async function conPlazo(url, opciones = {}) {
   }
 }
 
+/*
+ * La marca que se pide a Railway. `--filter` es la búsqueda de texto de Railway
+ * (`railway logs --help`): sin ella, el propio vigía llena el log —cada ruta
+ * sondeada deja una línea— y la marca del arranque cae fuera de las últimas N.
+ *
+ * La frase va ENTRE COMILLAS DOBLES DENTRO del argumento. Medido el 28-09: con
+ * `--filter "[build] commit="` Railway lo lee como sintaxis de consulta y
+ * devuelve cero líneas —y el vigía decía NO MEDIDO con la marca en el log—;
+ * con `--filter "\"[build] commit=\""` devuelve la marca. El escape `\"` vale
+ * igual en `cmd.exe` (Windows) y en `sh`.
+ */
+export const ORDEN_LOGS_API =
+  'railway logs --service vinculaterritorio-api --environment production ' +
+  '--filter "\\"[build] commit=\\"" --lines 50';
+
 export const consultasReales = {
   // Lanza si no hay respuesta: eso es NO MEDIDO, no un «0» que parezca un estado.
   async pedir(url) {
@@ -361,7 +458,7 @@ export const consultasReales = {
     return { status: r.status, location: r.headers.get('location') };
   },
   async shaMain() {
-    const { stdout } = await ejecutar('gh', ['api', `repos/${REPO}/commits/main`, '--jq', '.sha']);
+    const { stdout } = await ejecutar('gh', ['api', `repos/${REPO}/commits/main`, '--jq', '.sha'], PLAZO_PROCESO);
     return stdout;
   },
   async estadoVercel(sha) {
@@ -370,7 +467,7 @@ export const consultasReales = {
       `repos/${REPO}/commits/${sha}/status`,
       '--jq',
       '[.statuses[] | select(.context=="Vercel")][0].state // "sin-estado"',
-    ]);
+    ], PLAZO_PROCESO);
     return stdout;
   },
   /*
@@ -378,22 +475,35 @@ export const consultasReales = {
    * Railway se instala en Windows como shim `.cmd`, que `execFile` no resuelve
    * (`spawn railway ENOENT`) y Node 22 se niega a ejecutar sin shell desde el
    * arreglo de CVE-2024-27980. La orden es una constante sin nada interpolado.
+   *
+   * Sin `cwd`: el enlace de `railway link` es por directorio, y manda el de
+   * quien corre el vigía.
    */
   async logsApi() {
-    const { stdout } = await ejecutarOrden(
-      'railway logs --service vinculaterritorio-api --lines 500',
-      { maxBuffer: 20 * 1024 * 1024 },
-    );
+    const { stdout } = await ejecutarOrden(ORDEN_LOGS_API, { maxBuffer: 20 * 1024 * 1024, ...PLAZO_PROCESO });
     return stdout;
   },
+  // `cwd` en la raíz: con rutas relativas, desde `apps/web` el diff sale vacío.
   async diffImagen(desde, hasta, rutas) {
-    const { stdout } = await ejecutar('git', ['diff', '--name-only', `${desde}..${hasta}`, '--', ...rutas]);
+    const { stdout } = await ejecutar(
+      'git', ['diff', '--name-only', `${desde}..${hasta}`, '--', ...rutas],
+      { cwd: RAIZ, ...PLAZO_PROCESO },
+    );
     return stdout.split('\n').map((l) => l.trim()).filter(Boolean);
+  },
+  /** true/false si git contesta; lanza si git no se pudo ejecutar. */
+  async existeCommit(sha) {
+    try {
+      await ejecutar('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: RAIZ, ...PLAZO_PROCESO });
+      return true;
+    } catch (err) {
+      if (typeof err?.code === 'number' && !err.killed) return false;
+      throw err;
+    }
   },
   async rutasDeclaradas() {
     const { readdirSync, readFileSync, statSync } = await import('node:fs');
     const { rutasDe } = await import('./check-rutas-huerfanas.mjs');
-    const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
     const declaradas = [];
     const recorrer = (dir) => {
       for (const entrada of readdirSync(dir)) {
@@ -404,7 +514,7 @@ export const consultasReales = {
         }
       }
     };
-    recorrer(join(raiz, 'apps', 'api', 'src', 'controllers'));
+    recorrer(join(RAIZ, 'apps', 'api', 'src', 'controllers'));
     return declaradas;
   },
   async pedirRuta(camino) {
