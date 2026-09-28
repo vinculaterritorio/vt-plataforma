@@ -98,10 +98,16 @@ subido otro; **una identidad falsa es peor que ninguna**— y fuera de `main`.
 Imprime el punto de retorno antes de subir. Fija `VT_COMMIT` como variable del
 servicio y luego sube: el CLI de Railway **no admite `--build-arg`**.
 
-**Limitación escrita, no tapada:** la identidad vive en la configuración del
-servicio, no dentro de la imagen. Una **vuelta atrás desde el panel de Railway**
-dejaría `VT_COMMIT` apuntando al commit nuevo con la imagen vieja corriendo. Si
-se revierte desde el panel, hay que fijar la variable a mano.
+**Limitación escrita, reducida (#237) y no cerrada:** desde #237 el `Dockerfile`
+hornea el commit en la imagen (`apps/api/.vt-commit`) a partir del argumento
+`VT_COMMIT`, y la app lo prefiere a la variable del servicio. Una **vuelta atrás
+desde el panel de Railway** a una imagen construida después de #237 dice así su
+commit de verdad. Dos huecos siguen abiertos: una imagen anterior no trae el
+fichero, y **no está medido** que Railway entregue la variable del servicio como
+argumento de construcción (su documentación dice que sí; se sabrá en el primer
+despliegue: si `.vt-commit` sale `desconocido`, todo queda como antes). En esos
+casos manda `VT_COMMIT` del servicio, y si se revierte desde el panel hay que
+fijarla a mano.
 
 ### Comprobar que llegó
 
@@ -119,9 +125,21 @@ api=a6989b7e  main=a6989b7e
 ✓ el API corre el HEAD de main
 ```
 
-El API escribe `[build] commit=… entorno=… arrancado=…` al arrancar. Va **al log
-y no a `/health`**: ese controlador no publica versiones a propósito —es público
-y sin sesión— y el log de Railway es privado.
+El API escribe `[build] commit=… entorno=… arrancado=…` al arrancar y, desde
+#237, **publica el mismo SHA en `/health`** (campo `commit`). El vigía lo lee de
+ahí primero, sin CLI de Railway, y usa el log sólo de respaldo; si ninguno da un
+SHA, NO MEDIDO.
+
+**Qué publica `/health`, y sólo eso:** el SHA de git del código desplegado
+(hexadecimal de 7 a 40, validado) o `null`. Ni versiones de paquetes, ni de Node
+o Nest, ni `NODE_ENV`, ni hosts, ni nada más del entorno: un valor de
+`VT_COMMIT` que no sea un SHA sale como `null`, nunca reflejado. **Por qué el SHA
+sí**, aunque el endpoint es público y sin sesión: el repositorio es privado, así
+que el SHA no lleva a código ni a versiones de dependencias —es una etiqueta
+opaca para quien no tiene acceso—, y a cambio cierra el falso verde del vigía,
+que costó veinte horas el 17-09. Hasta el 28-09 esta sección decía que `/health`
+no publicaba versiones; el dueño pidió el SHA (#237) y esa orden, posterior,
+manda. El balance está escrito en `health.controller.ts`.
 
 ### Qué significa que `/health` diga `ok`
 

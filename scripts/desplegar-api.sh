@@ -15,8 +15,9 @@
 # manera de operar.
 #
 # Este guion pasa el commit como argumento de construcción. El proceso lo
-# anuncia al arrancar (`main.ts`, línea del `[build]`) y `vigilar-produccion.mjs`
-# lo lee de los logs para compararlo con `main`.
+# anuncia al arrancar (`main.ts`, línea del `[build]`) y lo publica en `/health`
+# (campo `commit`, desde #237); `vigilar-produccion.mjs` lo lee de `/health`, con
+# los logs de respaldo, para compararlo con `main`.
 #
 # ───────────────────────────────────────────────── LO QUE NO ARREGLA
 #
@@ -91,6 +92,13 @@ railway deployment list --service "$SERVICIO" --json 2>/dev/null \
 # mientras corre la imagen vieja** — y entonces el anuncio mentiría, que es peor
 # que no tenerlo. Si se revierte desde el panel, hay que fijar la variable a mano
 # al commit que corresponda. Queda anotado en #173.
+#
+# Desde #237 el `Dockerfile` además HORNEA el commit en la imagen
+# (`apps/api/.vt-commit`) a partir del `ARG VT_COMMIT`, y la app lo prefiere a
+# la variable. Si Railway entrega esta variable del servicio como argumento de
+# construcción —su documentación dice que sí; NO MEDIDO—, una vuelta atrás a una
+# imagen construida después de #237 dice su commit de verdad. Si no la entrega,
+# el fichero sale `desconocido` y todo queda como se describe arriba.
 echo "▸ fijando la identidad del artefacto…"
 railway variables --service "$SERVICIO" --set "VT_COMMIT=${COMMIT}" --skip-deploys >/dev/null
 
@@ -117,8 +125,9 @@ railway up --service "$SERVICIO" --ci
 #
 # ───────────────────────────────────── LO QUE ESTO NO PUEDE VER
 #
-# El vigía distingue «el API corre otro commit» leyendo los logs de Railway. Sin
-# `railway` autenticado eso degrada a NO MEDIDO y sólo queda el sondeo de rutas,
+# El vigía distingue «el API corre otro commit» leyendo `/health` (#237) y, de
+# respaldo, los logs de Railway. Con un API anterior a #237 y sin `railway`
+# autenticado eso degrada a NO MEDIDO y sólo queda el sondeo de rutas,
 # que caza un API viejo únicamente si el código nuevo AÑADE rutas: un cambio que
 # sólo toque el cuerpo de una respuesta pasaría inadvertido. Se dice aquí para
 # que nadie lea este verde como más de lo que es.

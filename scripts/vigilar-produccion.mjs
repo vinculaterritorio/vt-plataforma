@@ -129,6 +129,46 @@ function conLimite(consulta, ms, que) {
 const MARCA_DE_ARRANQUE =
   /^(?:\d{4}-\d\d-\d\dT\S+\s+)?\[build\] commit=([0-9a-f]{7,40}|desconocido) entorno=(\S+) arrancado=\S+[ \t]*\r?$/gm;
 
+/**
+ * Un SHA como los que publica `/health` (#237): hexadecimal en minúsculas, de 7
+ * a 40. El API ya valida antes de publicar; aquí se vuelve a validar porque lo
+ * que llega por la red no se cree por venir de nuestro propio servicio.
+ */
+const SHA_PUBLICADO = /^[0-9a-f]{7,40}$/;
+
+/**
+ * Qué dice `/health` del commit: `{ sha }` o `{ sha: null, porque }`.
+ *
+ * Que falte el campo es un API anterior a #237; que valga null es una imagen
+ * que no sabe de qué commit salió. Ninguna de las dos acredita nada.
+ */
+export function commitDeSalud(cuerpo) {
+  if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) {
+    return { sha: null, porque: '/health no devolvió un objeto JSON' };
+  }
+  if (!Object.hasOwn(cuerpo, 'commit')) {
+    return { sha: null, porque: '/health no publica el campo `commit` (API anterior a #237)' };
+  }
+  if (cuerpo.commit === null) {
+    return { sha: null, porque: '/health publica `commit: null` (imagen sin identidad de commit)' };
+  }
+  if (typeof cuerpo.commit === 'string' && SHA_PUBLICADO.test(cuerpo.commit)) {
+    return { sha: cuerpo.commit, porque: null };
+  }
+  return { sha: null, porque: '/health publica un `commit` que no es un SHA' };
+}
+
+/**
+ * Los ficheros de prueba viajan en la imagen (`COPY apps/api`) pero no se
+ * ejecutan: el proceso arranca `src/main.ts` y ninguna prueba se importa desde
+ * el código. Un diff que sólo toca pruebas no deja código del API sin
+ * desplegar, y contarlo como tal pone rojo al vigía por nada.
+ */
+const ES_PRUEBA = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+export function sinPruebas(ficheros) {
+  return ficheros.filter((f) => !ES_PRUEBA.test(String(f)));
+}
+
 /** El último commit anunciado por un arranque en producción, o null. */
 export function commitDesplegado(logs) {
   const marcas = [...String(logs ?? '').matchAll(MARCA_DE_ARRANQUE)].filter((m) => m[2] === 'production');
@@ -248,27 +288,50 @@ export async function comprobar(c, escribir = () => {}, { plazoMs = 40_000 } = {
    * donde estaba. El 17-09-2026 este vigía dio verde con el API veinte horas por
    * detrás y ocho merges sin desplegar, uno de ellos un arreglo de datos.
    *
-   * Se lee de los logs de Railway y no de una ruta pública a propósito: el commit
-   * desplegado es información de operación, no de producto, y
-   * `health.controller.ts` tiene escrito que no publica versiones.
+   * DE DÓNDE SE LEE — #237. Primero `/health`, que desde #237 publica el campo
+   * `commit` (sólo el SHA; ver `health.controller.ts`): no necesita CLI ni
+   * sesión, y no depende de que la marca siga en el log. El log de Railway
+   * queda de RESPALDO, para un API anterior a #237 o para cuando `/health` no
+   * contesta: sólo cuenta la marca completa del arranque en `entorno=production`
+   * (`commitDesplegado`).
    *
-   * Sólo cuenta la marca completa del arranque en `entorno=production`
-   * (`commitDesplegado`). Si `railway` no está, no hay sesión o el directorio no
-   * está enlazado, esto es NO MEDIDO — y desde #236 eso ya NO deja el veredicto
-   * en verde. LÍMITE CONOCIDO: una vuelta atrás desde el panel de Railway deja
-   * `VT_COMMIT` apuntando al commit nuevo con la imagen vieja (CLAUDE.md).
+   * Que `/health` no traiga el campo, o lo traiga en null, no acredita nada: se
+   * prueba el respaldo, y si tampoco da, NO MEDIDO — que desde #236 ya NO deja
+   * el veredicto en verde.
+   *
+   * LÍMITE, reducido pero no cerrado: desde #237 el commit va horneado en la
+   * imagen (`apps/api/.vt-commit`) y manda sobre `VT_COMMIT`, así que una vuelta
+   * atrás desde el panel de Railway a una imagen construida DESPUÉS de #237 dice
+   * su commit de verdad. A una imagen anterior, o si Railway no entrega
+   * `VT_COMMIT` como argumento de construcción, sigue mandando la variable del
+   * servicio, que puede apuntar al commit nuevo (CLAUDE.md).
    */
   let desplegado = null;
+  let deDonde = null;
+  const porQueSinSha = [];
   try {
-    desplegado = commitDesplegado(await q('logsApi'));
-    if (!desplegado) {
-      anotar('sha-api', NO_MEDIDO, 'el API no anuncia su commit de producción al arrancar');
-      escribir('  No hay línea `[build] commit=… entorno=production arrancado=…` en el');
-      escribir('  despliegue activo: imagen sin `VT_COMMIT`, anterior a #173, u otro entorno.');
-    }
+    const { sha, porque } = commitDeSalud(await q('saludApi'));
+    if (sha) { desplegado = sha; deDonde = '/health'; }
+    else porQueSinSha.push(porque);
   } catch (err) {
-    anotar('sha-api', NO_MEDIDO, `no se pudo leer el commit del API (${motivoDe(err)})`);
+    porQueSinSha.push(`/health no contestó (${motivoDe(err)})`);
   }
+
+  if (!desplegado) {
+    try {
+      desplegado = commitDesplegado(await q('logsApi'));
+      if (desplegado) deDonde = 'log de Railway';
+      else porQueSinSha.push('el log de Railway no trae la marca `[build] commit=… entorno=production`');
+    } catch (err) {
+      porQueSinSha.push(`no se pudo leer el log de Railway (${motivoDe(err)})`);
+    }
+    if (!desplegado) {
+      anotar('sha-api', NO_MEDIDO, `no se sabe qué commit corre el API: ${porQueSinSha.join('; ')}`);
+      escribir('  Ni `/health` publica un SHA ni el log de Railway trae la marca de arranque:');
+      escribir('  API anterior a #237, imagen sin `VT_COMMIT`, o `railway` sin sesión.');
+    }
+  }
+  if (desplegado) escribir(`commit del API leído de ${deDonde}`);
 
   if (desplegado === 'desconocido') {
     anotar('sha-api', FALLA, 'el API corre una imagen SIN identidad de commit');
@@ -300,6 +363,7 @@ export async function comprobar(c, escribir = () => {}, { plazoMs = 40_000 } = {
       try {
         cambiados = await q('diffImagen', desplegado, cabeza, RUTAS_DE_LA_IMAGEN);
         if (!Array.isArray(cambiados)) throw new Error('el diff no devolvió una lista de ficheros');
+        cambiados = sinPruebas(cambiados);
       } catch (err) {
         cambiados = null;
         porQueSinDiff = motivoDe(err);
@@ -479,6 +543,15 @@ export const consultasReales = {
    * Sin `cwd`: el enlace de `railway link` es por directorio, y manda el de
    * quien corre el vigía.
    */
+  /*
+   * El cuerpo de `/health`, sea cual sea el código: un 503 por la base también
+   * trae el commit. Lanza si no hay respuesta o no es JSON: eso es «no pude
+   * mirar», y el vigía cae al respaldo del log.
+   */
+  async saludApi() {
+    const r = await conPlazo(`${API}/health`);
+    return JSON.parse(await r.text());
+  },
   async logsApi() {
     const { stdout } = await ejecutarOrden(ORDEN_LOGS_API, { maxBuffer: 20 * 1024 * 1024, ...PLAZO_PROCESO });
     return stdout;

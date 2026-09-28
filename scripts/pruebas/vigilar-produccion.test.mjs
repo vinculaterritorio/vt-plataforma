@@ -21,9 +21,11 @@ import {
   ORDEN_LOGS_API,
   PORTADA,
   SESION,
+  commitDeSalud,
   comprobar,
   consultasReales,
   motivoDe,
+  sinPruebas,
   veredicto,
 } from '../vigilar-produccion.mjs';
 
@@ -413,4 +415,138 @@ test('K: una consulta que nunca resuelve termina en NO MEDIDO, no cuelga al vig�
   assert.equal(estadoDe(r.resultados, 'sha-api'), NO_MEDIDO);
   assert.match(detalleDe(r.resultados, 'sha-api'), /plazo/);
   assert.equal(r.codigo, 2);
+});
+
+// ═══════════════════ #237: el commit del API se lee de /health; el log es respaldo
+//
+// `sano()` no trae `saludApi` a propósito: así las 49 pruebas de arriba siguen
+// midiendo el camino del respaldo (un API anterior a #237, que es producción
+// hoy). Las de abajo lo añaden.
+
+const salud = (commit) => async () => ({ estado: 'ok', comprobaciones: [], commit });
+const nuncaLlamar = (que) => async () => { throw new Error(`no debía consultarse ${que}`); };
+
+test('M1: /health publica el HEAD de main → ACREDITADO sin tocar Railway', async () => {
+  let consultado = false;
+  const r = await correr(sano({
+    saludApi: salud(MAIN),
+    logsApi: async () => { consultado = true; throw new Error('railway sin sesión'); },
+  }));
+  assert.equal(estadoDe(r.resultados, 'sha-api'), ACREDITADO);
+  assert.equal(r.codigo, 0);
+  assert.equal(consultado, false, 'con SHA en /health no se consulta el log');
+  assert.match(r.texto, /commit del API leído de \/health/);
+});
+
+test('M2: /health con otro SHA y código del API entre medias → FALLA, aunque el log diga main', async () => {
+  const r = await correr(sano({
+    saludApi: salud(OTRO.slice(0, 7)),
+    logsApi: async () => marca(MAIN),
+    diffImagen: async () => ['apps/api/src/main.ts'],
+  }));
+  assert.equal(estadoDe(r.resultados, 'sha-api'), FALLA);
+  assert.equal(r.codigo, 1);
+});
+
+test('M3: /health con otro SHA pero sin código del API entre medias → ACREDITADO', async () => {
+  const r = await correr(sano({ saludApi: salud(OTRO), logsApi: nuncaLlamar('logsApi') }));
+  assert.equal(estadoDe(r.resultados, 'sha-api'), ACREDITADO);
+  assert.equal(r.codigo, 0);
+});
+
+test('M4: /health sin el campo (API anterior a #237) y sin Railway → NO MEDIDO con los dos motivos', async () => {
+  const r = await correr(sano({
+    saludApi: async () => ({ estado: 'ok', comprobaciones: [] }),
+    logsApi: falla,
+  }));
+  assert.equal(estadoDe(r.resultados, 'sha-api'), NO_MEDIDO);
+  assert.equal(r.codigo, 2);
+  assert.match(detalleDe(r.resultados, 'sha-api'), /anterior a #237/);
+  assert.match(detalleDe(r.resultados, 'sha-api'), /log de Railway/);
+  assert.match(r.ultima, /^NO ACREDITADO: .*sha-api/);
+});
+
+test('M5: /health con commit null → NO MEDIDO sin respaldo; con respaldo, manda el log', async () => {
+  const sinRespaldo = await correr(sano({ saludApi: salud(null), logsApi: falla }));
+  assert.equal(estadoDe(sinRespaldo.resultados, 'sha-api'), NO_MEDIDO);
+  assert.match(detalleDe(sinRespaldo.resultados, 'sha-api'), /commit: null/);
+  assert.equal(sinRespaldo.codigo, 2);
+
+  const conRespaldo = await correr(sano({ saludApi: salud(null) }));
+  assert.equal(estadoDe(conRespaldo.resultados, 'sha-api'), ACREDITADO);
+  assert.match(conRespaldo.texto, /commit del API leído de log de Railway/);
+});
+
+test('M6: /health que no contesta o se cuelga cae al respaldo; sin respaldo es NO MEDIDO', async () => {
+  const caido = await correr(sano({ saludApi: async () => { throw new Error('fetch failed'); } }));
+  assert.equal(estadoDe(caido.resultados, 'sha-api'), ACREDITADO);
+
+  const colgado = await correr(sano({ saludApi: () => new Promise(() => {}), logsApi: falla }), { plazoMs: 50 });
+  assert.equal(estadoDe(colgado.resultados, 'sha-api'), NO_MEDIDO);
+  assert.match(detalleDe(colgado.resultados, 'sha-api'), /plazo/);
+  assert.equal(colgado.codigo, 2);
+});
+
+test('M7: un commit en /health que no es SHA jamás acredita', async () => {
+  for (const malo of [`${MAIN.slice(0, 7)}-sucio`, MAIN.toUpperCase(), 'desconocido', '<script>', 1234567, ['a'], {}]) {
+    const r = await correr(sano({ saludApi: salud(malo), logsApi: falla }));
+    assert.equal(estadoDe(r.resultados, 'sha-api'), NO_MEDIDO, JSON.stringify(malo));
+    assert.notEqual(r.codigo, 0, JSON.stringify(malo));
+  }
+  for (const cuerpo of [null, undefined, 'texto', [MAIN]]) {
+    const r = await correr(sano({ saludApi: async () => cuerpo, logsApi: falla }));
+    assert.equal(estadoDe(r.resultados, 'sha-api'), NO_MEDIDO, JSON.stringify(cuerpo));
+  }
+});
+
+test('M8: commitDeSalud distingue campo ausente, null y SHA', () => {
+  assert.deepEqual(commitDeSalud({ commit: MAIN }), { sha: MAIN, porque: null });
+  assert.match(commitDeSalud({}).porque, /anterior a #237/);
+  assert.match(commitDeSalud({ commit: null }).porque, /null/);
+  assert.equal(commitDeSalud({ commit: 'abc123' }).sha, null, 'seis caracteres no bastan');
+});
+
+test('M9: saludApi real pide /api/v1/health y lee el cuerpo aunque sea un 503', async () => {
+  const original = globalThis.fetch;
+  let pedida = null;
+  globalThis.fetch = async (url) => {
+    pedida = String(url);
+    return new Response(JSON.stringify({ estado: 'caido', comprobaciones: [], commit: MAIN }), { status: 503 });
+  };
+  try {
+    assert.deepEqual(await consultasReales.saludApi(), { estado: 'caido', comprobaciones: [], commit: MAIN });
+    assert.equal(pedida, 'https://plataforma.vinculaterritorio.cl/api/v1/health');
+    globalThis.fetch = async () => new Response('<!doctype html>', { status: 200 });
+    await assert.rejects(consultasReales.saludApi(), 'un cuerpo que no es JSON es «no pude mirar»');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+// ═══════════════════ las pruebas no se despliegan: no cuentan como código sin desplegar
+
+test('T1: un diff que sólo toca pruebas deja el API al día', async () => {
+  const r = await correr(sano({
+    saludApi: salud(OTRO),
+    diffImagen: async () => ['apps/api/src/salud-http.test.ts', 'packages/auth/src/x.spec.ts', 'apps/web/a.test.tsx'],
+  }));
+  assert.equal(estadoDe(r.resultados, 'sha-api'), ACREDITADO);
+  assert.equal(r.codigo, 0);
+});
+
+test('T2: con código y pruebas mezclados es FALLA y sólo cuenta el código', async () => {
+  const r = await correr(sano({
+    saludApi: salud(OTRO),
+    diffImagen: async () => ['apps/api/src/salud-http.test.ts', 'apps/api/src/controllers/health.controller.ts'],
+  }));
+  assert.equal(estadoDe(r.resultados, 'sha-api'), FALLA);
+  assert.match(detalleDe(r.resultados, 'sha-api'), /hay 1 fichero\(s\) del API/);
+  assert.doesNotMatch(r.texto, /salud-http\.test\.ts/);
+});
+
+test('T3: sinPruebas no se come ficheros que sólo se parecen a una prueba', () => {
+  const codigo = ['apps/api/src/testing.ts', 'apps/api/src/contest.ts', 'apps/api/src/test-setup.ts',
+    'apps/api/src/latest.test-data.ts', 'Dockerfile', 'pnpm-lock.yaml'];
+  assert.deepEqual(sinPruebas(codigo), codigo);
+  assert.deepEqual(sinPruebas(['a.test.ts', 'b.spec.mjs', 'c.test.cts', 'd.test.tsx']), []);
 });
