@@ -170,6 +170,16 @@ propio, no llama al proveedor.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
+### Retomar aquí (28-09-2026) — cierre V1.0 readiness
+
+`main` `6f0d90c` integra #231, #232, #235, #236, #250 y #252 (L-155): `verify:quick` 10/10; `pnpm gate` 6/27 en rojo, todos preexistentes. **Pendiente del dueño: desplegar el API**, que en producción corre `e243c6e`. La `0071` corrige el 500 que hoy da revocar o reactivar una membresía en producción. Orden: respaldo → migraciones en `vt` → `bash scripts/desplegar-api.sh` → `pnpm vigilar`. Siguiente trabajo: #237 y #238..#244 del prompt de cierre, más #253, #254 y #255.
+
+**Cómo se trabaja ahora (LEARN-043):**
+- Por issue: un agente de construcción (`backend`/`frontend`) y un agente `qa` (`.claude/agents/qa.md`), con reproducción ANTES y DESPUÉS en el navegador sobre una base clonada. El supervisor vuelve a medir.
+- Se integra en `main` **sin ramas persistentes**. Merge `--no-ff`, puerta al final; sólo se empuja si la puerta no empeora.
+- `pnpm gate` fuera de `F:\Code\VT` necesita `COMPOSE_PROJECT_NAME=vt`.
+- `pnpm vigilar` sale con 0 (todo ACREDITADO), 1 (FALLA) o 2 (NO MEDIDO).
+
 ### Retomar aquí (21-09-2026) — PR #185
 
 ONDA 1 está integrada en **`integration/reconciliacion-2026-09-17`**, con **PR #185 abierto y SIN mezclar** (`verify` exit 0, `gate` «Todo pasa»). Detalle en **L-140**. Lo que falta, todo de decisión del dueño:

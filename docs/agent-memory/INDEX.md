@@ -37,10 +37,31 @@ Descubre lecciones rápidamente sin leer toda la base.
 
 ### Agent memory / gates (`scripts/check-agent-learning.mjs`, `scripts/agent-learning-store.mjs`)
 - **LEARN-014:** Una puerta que no corre no informa — validador en `verify.sh`, import sin efectos, contar pruebas coleccionadas
+- **LEARN-041:** Un merge «keep local» cambió la implementación por stubs: 24/24 en rojo, no 1; contar con reporter antes de diagnosticar (#232)
+
+### Migraciones y RLS (`db/migrations/`, `db/tests/`)
+- **LEARN-039:** Unicidad sobre una tabla con historia: parcial o ninguna; migración nueva e idempotente, nunca editar la vieja (#250)
+- **LEARN-040:** SECURITY DEFINER no salta FORCE RLS si el dueño no es superusuario; no auditar en la base lo que la API ya audita (#252)
+
+### Vigilancia de producción (`scripts/vigilar-produccion.mjs`)
+- **LEARN-042:** Tres estados ACREDITADO / FALLA / NO MEDIDO; NO MEDIDO nunca es verde; atacar el vigía con QA/CONTRA (#236)
+
+### Proceso: construcción + QA + supervisor + integración a main (`.claude/agents/`)
+- **LEARN-043:** Dos agentes (construcción y QA), re-medición del supervisor, merge a main sin ramas persistentes; `COMPOSE_PROJECT_NAME=vt` para la puerta fuera de F:CodeVT
 
 ---
 
 ## Por Síntoma
+
+### "La puerta dice 1 fallo / verde pero algo no cuadra"
+- **LEARN-041:** Cuenta con `--test-reporter=tap`; busca stubs en el validador
+- **LEARN-042:** ¿Hay catch que marcan «no medido» sin afectar al exit code?
+
+### "500 / duplicate key tras logout o al cambiar de contexto"
+- **LEARN-039:** Constraint UNIQUE que incluye filas revocadas
+
+### "new row violates row-level security policy" desde un trigger SECURITY DEFINER
+- **LEARN-040:** El dueño de la función está sujeto a FORCE RLS
 
 ### "Breakpoint mismatch: component visible at wrong viewport size"
 - **LEARN-001:** Use 768px consistently
