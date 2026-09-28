@@ -1,0 +1,3 @@
+{"UAC_maria":{"exportOrg":{"s":200,"contieneEventoMembershipRevoked":true},"extra_revocar_operadora_saliente":200,"extra_alta_de_revocada_POST_admin_memberships":{"s":200,"membershipId":"00000000-0000-4000-8000-000000000903"}},
+"Biobio_carla":{"contexto":"Universidad del Biobío · gestor_institucional","GET /audit/membership/43458d90…":400,"POST revoke membresia UAC":404,"POST reactivate membresia UAC":404,"exportOrg":{"s":200,"contiene43458":false,"contiene903":false,"contieneCorrelacionDelRevoke":false}},
+"admin_memberships_modal":{"revoke":200,"aviso":"alert: Operación exitosa · Membresía de Carla Muñoz revocada correctamente","dialogoCerrado":true,"foco":"BODY (perdido)","reactivate":200}}

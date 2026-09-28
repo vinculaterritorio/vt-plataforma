@@ -269,5 +269,24 @@
     "no_medido": "producción tras el arreglo (no se despliega), pnpm e2e, verify completo, la rama combinada con #246/#247/#249",
     "ledger": "L-153",
     "pr": "Closes #250; sin merge (P-11)"
+  },
+  "readiness_v1_252": {
+    "encargo": "#252 (P1) · opción A del dueño: 0071 retira los triggers de auditoría de membresía de 0064",
+    "fecha": "2026-09-28T13:00-03:00 (America/Santiago)",
+    "rama": "fix/252-auditoria-membresia-rls (desde origin/main 666c336)",
+    "sha_codigo": "bbb8562",
+    "causa": "funciones SECURITY DEFINER de 0064 con dueño vt_migrator (sin superusuario ni BYPASSRLS) sobre audit_event con FORCE RLS; withTx no fija el tenant antes del UPDATE; además duplicaban la auditoría de la API",
+    "produccion": "sólo lectura: 0064 aplicada (dueño vt_migrator), 0 filas MembershipStatusChanged; deducido: revocar/reactivar desde administración da 500 hoy",
+    "resultado": {
+      "suite SQL m01-auditoria-de-membresia.sql (re-medida por el supervisor)": "con 0071: 9 pasan / 0 fallan · con 0064 reinstalada (dueño vt_migrator): 5 / 4, RLS en audit_event + 2 filas sin actor",
+      "admin-memberships.test.ts (agente)": "sin 0071: 3 fallan · con 0071: 11/11",
+      "QA navegador (Playwright, vt_qa252)": "ANTES: revocar y reactivar 500, sin cambio de estado · DESPUÉS: 200, 1 fila con actor y organización correcta; aislamiento intacto",
+      "puerta en medir/252 (= #252 + #250, local)": "API 23 fallan | 1434 pasan | 1 omitida (1458) frente a 33 | 1423 | 1 · ficheros en rojo 6/118 frente a 19 · líneas RLS audit_event 15 → 0 · suites SQL 18/18"
+    },
+    "derivadas": "#253 catch del ingreso por invitación · #254 membership sin RLS · #255 accesibilidad/UX de membresías",
+    "conflicto_conocido": "SELLOS.txt choca con #251 (0070 vs 0071): resolver dejando ambas líneas en orden",
+    "no_medido": "puerta con bbb8562 (sólo aislado, 11/11), verify completo, e2e, producción tras despliegue, H-4 idempotency_record",
+    "ledger": "L-154",
+    "pr": "Closes #252; sin merge (P-11)"
   }
 }

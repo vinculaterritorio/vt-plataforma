@@ -1,0 +1,6 @@
+{"fase":"despues","migracion":"0071_retirar_triggers_de_auditoria_de_membresia.sql sha256 e366e66eb0a496bf523bec1e918dc09d80d7af55161fa4d346a0b2c1751d907a (fichero SIN commitear en vt-readiness a las 12:03)","medido":"2026-09-28T15:06Z","contexto":{"membershipId":"00000000-0000-4000-8000-000000000011","organizationId":"00000000-0000-4000-8000-000000000001","role":"gestor_institucional"},
+"pasos":[
+{"nombre":"C1-revocar","status":200,"cuerpoStatus":"revoked","vivos":[{"role":"status","live":"polite","text":"Membresía revocada. La persona pierde este contexto.","visibleEnViewport":true}],"foco":"BODY (el boton pulsado desaparece; foco perdido)"},
+{"nombre":"C2a-reactivar-carla","status":200,"cuerpoStatus":"active","vivos":[{"role":"status","live":"polite","text":"Membresía reactivada. La persona puede volver a elegir este contexto.","visibleEnViewport":false,"top":-118}],"foco":"BUTTON Sustituir a Carla Muñoz"},
+{"nombre":"C2b-reactivar-operadora-saliente","status":200,"cuerpoStatus":"active","vivos":[{"role":"status","text":"Membresía reactivada. La persona puede volver a elegir este contexto.","visibleEnViewport":false,"top":-518}],"foco":"BUTTON Sustituir a Operadora Saliente"},
+{"nombre":"C3-control-rol","status":200},{"nombre":"C3-control-rol-vuelta","status":200}]}

@@ -1,0 +1,31 @@
+=== A. CON contexto (vt.organization_id = UAC), revocar + reactivar Carla (43458d90) ===
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+
+ audit_max_antes 
+-----------------
+            3566
+
+UPDATE 1
+UPDATE 1
+ organization_id | actor_identity | event_type | de | a 
+-----------------+----------------+------------+----+---
+
+ROLLBACK
+=== B. SIN contexto (como hace hoy la API: withTx sin withTenantContext antes del UPDATE) ===
+BEGIN
+SET
+UPDATE 1
+ROLLBACK
+=== C. CON contexto de OTRA organizacion (Biobio) sobre membresia de UAC ===
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000005
+
+UPDATE 1
+ROLLBACK

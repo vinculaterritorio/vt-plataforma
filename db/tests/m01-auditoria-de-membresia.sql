@@ -1,0 +1,196 @@
+-- #252 / VT-SEC-AUD-001 / VT-SEC-TEN-001 — revocar y reactivar una membresía
+-- deja UNA fila de auditoría por cambio, con actor, en su organización, y la
+-- bitácora sigue cerrada fuera del inquilino.
+--
+-- Lo que se reproduce es lo que hace la aplicación, en su mismo orden:
+--   · /admin/memberships abre la transacción con `withTx`, que NO fija el
+--     inquilino, hace el UPDATE de membership y DESPUÉS `registrarEvento` fija
+--     `vt.organization_id` e inserta la fila con actor;
+--   · la administración de plataforma cambia la membresía de OTRA organización
+--     con su propio inquilino puesto, y audita en la afectada.
+--
+-- Con los triggers de la 0064 esto se rompía de dos formas, y las dos se miden
+-- aquí: el UPDATE sin inquilino (o con otro) violaba la RLS de audit_event, y el
+-- UPDATE con el inquilino correcto dejaba una SEGUNDA fila, sin actor.
+--
+-- Veredictos «PASA …» / «FALLA …» (convención de cross-tenant.sql). No hay
+-- bloques rotulados: cualquier ERROR del motor aquí es un fallo.
+\set ON_ERROR_STOP off
+\set UNACH    '00000000-0000-4000-8000-000000000001'
+\set AGRICOLA '00000000-0000-4000-8000-000000000004'
+\set MARIA    '00000000-0000-4000-8000-000000000031'
+\set CARLA    '00000000-0000-4000-8000-000000000033'
+
+SET ROLE vt_app_runtime;
+
+-- Una membresía propia de esta suite: Carla, gestora regional en UnACh.
+BEGIN;
+SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
+INSERT INTO membership (vt_identity_id, organization_id, role, status)
+VALUES (:'CARLA', :'UNACH', 'gestor_regional', 'active')
+RETURNING id AS m \gset
+-- Y dos revocadas, para que cada cambio se mida por separado: si uno cae, los
+-- demás siguen partiendo del estado que dicen.
+INSERT INTO membership (vt_identity_id, organization_id, role, status, valid_until)
+VALUES (:'CARLA', :'UNACH', 'representante_empresarial', 'revoked', now())
+RETURNING id AS m2 \gset
+INSERT INTO membership (vt_identity_id, organization_id, role, status, valid_until)
+VALUES (:'CARLA', :'UNACH', 'gestor_institucional', 'revoked', now())
+RETURNING id AS m3 \gset
+COMMIT;
+
+\echo '-- (1) revocar como /admin/memberships: UPDATE sin inquilino, luego la fila de la app'
+BEGIN;
+UPDATE membership SET status = 'revoked', valid_until = now()
+ WHERE id = :'m' AND organization_id = :'UNACH';
+SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
+INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
+VALUES (:'UNACH', :'MARIA', 'MembershipRevoked', 'membership', :'m',
+        jsonb_build_object('subjectId', :'m', 'membershipId', :'m',
+                           'organizationId', :'UNACH', 'targetIdentityId', :'CARLA'),
+        't252-revocar');
+COMMIT;
+
+BEGIN;
+SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
+SELECT CASE
+    WHEN (SELECT status FROM membership WHERE id = :'m') = 'revoked'
+     AND count(*) = 1
+     AND bool_and(event_type = 'MembershipRevoked'
+                  AND actor_identity = :'MARIA'
+                  AND organization_id = :'UNACH')
+    THEN 'PASA  #252-1 (revocar: 1 fila, MembershipRevoked, con actor, en UnACh)'
+    ELSE 'FALLA #252-1 (revocar: ' || count(*) || ' filas; esperada 1 con actor)'
+  END AS resultado
+  FROM audit_event WHERE subject_type = 'membership' AND subject_id = :'m';
+COMMIT;
+
+\echo '-- (2) reactivar con el inquilino ya fijado: 1 fila por cambio, no 2'
+-- Aquí la 0064 no daba error: dejaba una segunda fila, MembershipStatusChanged,
+-- sin actor ni correlación. Por eso se cuenta.
+BEGIN;
+SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
+UPDATE membership SET status = 'active', valid_until = NULL
+ WHERE id = :'m2' AND organization_id = :'UNACH';
+INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
+VALUES (:'UNACH', :'MARIA', 'MembershipReactivated', 'membership', :'m2',
+        jsonb_build_object('subjectId', :'m2', 'membershipId', :'m2',
+                           'organizationId', :'UNACH', 'targetIdentityId', :'CARLA'),
+        't252-reactivar');
+COMMIT;
+
+BEGIN;
+SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
+SELECT CASE
+    WHEN (SELECT status FROM membership WHERE id = :'m2') = 'active'
+     AND count(*) = 1
+     AND bool_and(event_type = 'MembershipReactivated'
+                  AND actor_identity = :'MARIA'
+                  AND correlation_id IS NOT NULL
+                  AND organization_id = :'UNACH')
+    THEN 'PASA  #252-2 (reactivar: 1 fila, MembershipReactivated, con actor, en UnACh)'
+    ELSE 'FALLA #252-2 (reactivar: ' || count(*) || ' filas, '
+         || coalesce(string_agg(event_type || '/' || coalesce(actor_identity::text, 'sin-actor'), ',' ORDER BY id), 'ninguna')
+         || ')'
+  END AS resultado
+  FROM audit_event WHERE subject_type = 'membership' AND subject_id = :'m2';
+COMMIT;
+
+\echo '-- (3) reactivar con el inquilino de OTRA organizacion (plataforma): sin error, sin filas del motor'
+BEGIN;
+SELECT set_config('vt.organization_id', :'AGRICOLA', true) \g /dev/null
+UPDATE membership SET status = 'active', valid_until = NULL
+ WHERE id = :'m3' AND organization_id = :'UNACH';
+COMMIT;
+
+BEGIN;
+SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
+SELECT CASE
+    WHEN (SELECT status FROM membership WHERE id = :'m3') = 'active' AND count(*) = 0
+    THEN 'PASA  #252-3 (UPDATE con otro inquilino: aplicado y sin filas del motor)'
+    ELSE 'FALLA #252-3 (estado ' || coalesce((SELECT status FROM membership WHERE id = :'m3'), '?')
+         || ', ' || count(*) || ' filas; esperado active y 0: la constancia la escribe la app)'
+  END AS resultado
+  FROM audit_event WHERE subject_type = 'membership' AND subject_id = :'m3';
+COMMIT;
+
+\echo '-- (4) la bitacora de UnACh no se lee desde otra organizacion ni sin inquilino'
+BEGIN;
+SELECT set_config('vt.organization_id', :'AGRICOLA', true) \g /dev/null
+SELECT CASE WHEN count(*) = 0
+    THEN 'PASA  #252-4a (desde Agricola: 0 filas de la bitacora de UnACh)'
+    ELSE 'FALLA #252-4a (Agricola lee ' || count(*) || ' filas ajenas)'
+  END AS resultado
+  FROM audit_event WHERE subject_id = :'m';
+COMMIT;
+
+BEGIN;
+SELECT CASE WHEN count(*) = 0
+    THEN 'PASA  #252-4b (sin inquilino: 0 filas de audit_event)'
+    ELSE 'FALLA #252-4b (sin inquilino se leen ' || count(*) || ' filas)'
+  END AS resultado
+  FROM audit_event;
+COMMIT;
+
+\echo '-- (5) y no se escribe en la de UnACh desde otra organizacion ni sin inquilino'
+BEGIN;
+SELECT set_config('vt.organization_id', :'AGRICOLA', true) \g /dev/null
+DO $$
+BEGIN
+  INSERT INTO audit_event (organization_id, event_type, subject_type, subject_id)
+  VALUES ('00000000-0000-4000-8000-000000000001', 'MembershipRevoked', 'membership',
+          '00000000-0000-4000-8000-0000000000ff');
+  PERFORM set_config('vt.t252', 'aceptada', true);
+EXCEPTION WHEN insufficient_privilege THEN
+  PERFORM set_config('vt.t252', 'rechazada', true);
+END $$;
+SELECT CASE WHEN current_setting('vt.t252', true) = 'rechazada'
+    THEN 'PASA  #252-5a (desde Agricola no se inserta en la bitacora de UnACh)'
+    ELSE 'FALLA #252-5a (la RLS dejo escribir en otra organizacion)'
+  END AS resultado;
+ROLLBACK;
+
+BEGIN;
+DO $$
+BEGIN
+  INSERT INTO audit_event (organization_id, event_type, subject_type, subject_id)
+  VALUES ('00000000-0000-4000-8000-000000000001', 'MembershipRevoked', 'membership',
+          '00000000-0000-4000-8000-0000000000ff');
+  PERFORM set_config('vt.t252', 'aceptada', true);
+EXCEPTION WHEN insufficient_privilege THEN
+  PERFORM set_config('vt.t252', 'rechazada', true);
+END $$;
+SELECT CASE WHEN current_setting('vt.t252', true) = 'rechazada'
+    THEN 'PASA  #252-5b (sin inquilino no se inserta en audit_event)'
+    ELSE 'FALLA #252-5b (sin inquilino se escribio en audit_event)'
+  END AS resultado;
+ROLLBACK;
+
+\echo '-- (6) la bitacora sigue siendo append-only para el runtime'
+BEGIN;
+SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
+DO $$
+BEGIN
+  UPDATE audit_event SET event_type = 'Otro' WHERE false;
+  PERFORM set_config('vt.t252', 'aceptada', true);
+EXCEPTION WHEN insufficient_privilege THEN
+  PERFORM set_config('vt.t252', 'rechazada', true);
+END $$;
+SELECT CASE WHEN current_setting('vt.t252', true) = 'rechazada'
+    THEN 'PASA  #252-6 (sin UPDATE sobre audit_event)'
+    ELSE 'FALLA #252-6 (el runtime puede reescribir la bitacora)'
+  END AS resultado;
+ROLLBACK;
+
+\echo '-- (7) el esquema: RLS y FORCE intactos, triggers de 0064 fuera, el de 0046 dentro'
+SELECT CASE
+    WHEN (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = 'audit_event'::regclass)
+     AND NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'membership'::regclass
+                      AND tgname IN ('audit_membership_status_changed', 'audit_membership_revoked'))
+     AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'membership'::regclass
+                  AND tgname = 'membership_vuelve_y_cierra_traspaso')
+    THEN 'PASA  #252-7 (audit_event con RLS+FORCE; sin triggers de 0064; 0046 intacto)'
+    ELSE 'FALLA #252-7 (esquema inesperado: revisa RLS de audit_event y triggers de membership)'
+  END AS resultado;
+
+RESET ROLE;

@@ -1,0 +1,3 @@
+# Líneas de violación de RLS en audit_event en el log de la API de QA
+api.log completo: 6
+(la frontera ANTES/DESPUÉS está en linea-frontera-despues.txt)

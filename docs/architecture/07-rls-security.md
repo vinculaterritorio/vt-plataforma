@@ -98,6 +98,7 @@ Producción (`vt`): no consultado.
 - **3 funciones `SECURITY DEFINER`**: `membership_reactivada_cierra_sustitucion()` (trigger `membership_vuelve_y_cierra_traspaso` en `membership`, escribe en `membership_substitution`), y `audit_membership_update()` / `audit_membership_delete()` de `0064` (triggers `audit_membership_status_changed` y `audit_membership_revoked` en `membership`, escriben en `audit_event` con `actor_identity` NULL). VERIFIED_DB.
 - **13 triggers**: 11 reglas de integridad de estado (`challenge_ciclo_de_vida`, jerarquía de `unit`, inmutabilidad de indicadores firmados, incidentes y matrículas cerradas). y los 2 de auditoría de membresías de `0064`.
 - `0064_audit_membership_triggers.sql` está aplicada en `vt_dev` desde el 23-09 (antes faltaba, DD-009).
+- **`0071_retirar_triggers_de_auditoria_de_membresia.sql` (#252) retira los dos triggers de `0064` y sus funciones.** Su dueño es `vt_migrator`, sujeto a FORCE RLS, así que violaban la política de `audit_event` (500 al revocar o reactivar) y, donde no fallaban, duplicaban la auditoría de la API sin actor y con claves fuera de `CLAVES_DE_DETALLE`. Tras aplicarla quedan 1 función `SECURITY DEFINER` y 11 triggers; las cifras de arriba son del inventario anterior y se actualizan con `pnpm docs:inventario` sobre una base migrada.
 
 ## AUDITORÍA (qué deja rastro y dónde)
 

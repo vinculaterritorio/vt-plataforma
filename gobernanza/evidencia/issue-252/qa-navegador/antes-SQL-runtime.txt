@@ -1,0 +1,83 @@
+=== A. CON contexto (vt.organization_id = UAC), revocar + reactivar Carla (43458d90) ===
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+
+ audit_max_antes 
+-----------------
+            3555
+
+UPDATE 1
+UPDATE 1
+           organization_id            | actor_identity |       event_type        |   de    |    a    
+--------------------------------------+----------------+-------------------------+---------+---------
+ 00000000-0000-4000-8000-000000000001 |                | MembershipStatusChanged | active  | revoked
+ 00000000-0000-4000-8000-000000000001 |                | MembershipStatusChanged | revoked | active
+
+ROLLBACK
+=== B. SIN contexto (como hace hoy la API: withTx sin withTenantContext antes del UPDATE) ===
+BEGIN
+SET
+psql:/tmp/q-sql-runtime.sql:17: ERROR:  new row violates row-level security policy for table "audit_event"
+CONTEXT:  SQL statement "INSERT INTO audit_event (
+      organization_id,
+      actor_identity,
+      event_type,
+      subject_type,
+      subject_id,
+      detail,
+      occurred_at
+    ) VALUES (
+      NEW.organization_id,
+      NULL, -- El sistema, no una persona
+      'MembershipStatusChanged',
+      'membership',
+      NEW.id,
+      jsonb_build_object(
+        'vt_identity_id', NEW.vt_identity_id,
+        'role', NEW.role,
+        'old_status', OLD.status,
+        'new_status', NEW.status,
+        'old_valid_until', OLD.valid_until,
+        'new_valid_until', NEW.valid_until
+      ),
+      CURRENT_TIMESTAMP
+    )"
+PL/pgSQL function audit_membership_update() line 4 at SQL statement
+ROLLBACK
+=== C. CON contexto de OTRA organizacion (Biobio) sobre membresia de UAC ===
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000005
+
+psql:/tmp/q-sql-runtime.sql:23: ERROR:  new row violates row-level security policy for table "audit_event"
+CONTEXT:  SQL statement "INSERT INTO audit_event (
+      organization_id,
+      actor_identity,
+      event_type,
+      subject_type,
+      subject_id,
+      detail,
+      occurred_at
+    ) VALUES (
+      NEW.organization_id,
+      NULL, -- El sistema, no una persona
+      'MembershipStatusChanged',
+      'membership',
+      NEW.id,
+      jsonb_build_object(
+        'vt_identity_id', NEW.vt_identity_id,
+        'role', NEW.role,
+        'old_status', OLD.status,
+        'new_status', NEW.status,
+        'old_valid_until', OLD.valid_until,
+        'new_valid_until', NEW.valid_until
+      ),
+      CURRENT_TIMESTAMP
+    )"
+PL/pgSQL function audit_membership_update() line 4 at SQL statement
+ROLLBACK
