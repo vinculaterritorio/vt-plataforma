@@ -1,12 +1,23 @@
 ---
+id: LEARN-037
+date: 2026-09-24
+task: "#99: el total de /capabilities es un agregado entre instituciones sin umbral small-N"
+component: "apps/api/src/controllers/capabilities.controller.ts"
+type: LESSON
+title: "Small-N Protection for Cross-Tenant Aggregates"
+status: ACTIVE
+confidence: MEDIUM
 name: small-n-aggregates-inter-org
-description: Cross-tenant aggregates require small-N thresholds to avoid PII re-identification
-metadata:
-  type: lesson
-  issue: "#99"
-  discovered: 2026-09-24
-  component: "apps/api/src/controllers/capabilities.controller.ts"
-  closed: 2026-09-25
+description: "Cross-tenant aggregates require small-N thresholds to avoid PII re-identification"
+closed: 2026-09-25
+tags:
+  - privacidad
+  - small-n
+references:
+  - "issue:#99"
+  - "file:apps/api/src/controllers/capabilities.controller.ts"
+  - "file:data/privacidad.md"
+supersedes: []
 ---
 
 ## Small-N Protection for Cross-Tenant Aggregates

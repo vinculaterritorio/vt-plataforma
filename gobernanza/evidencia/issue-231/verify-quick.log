@@ -1,0 +1,38 @@
+$ pnpm verify:quick
+# inicio 2026-09-28T13:08:05.766Z
+
+> vinculaterritorio@ verify:quick F:\Code\vt-readiness
+> node scripts/correr-bash.mjs scripts/verify.sh --rapido
+
+════ Verificación rápida ════
+
+▸ lint (api·web·ui)                ok
+▸ tipos (api·web)                   ok
+▸ fronteras (ADR-001)                ok
+▸ un solo .env                       ok
+▸ contraste AA                       ok
+▸ tokens existen                     ok
+▸ memoria de aprendizaje             ok
+▸ pruebas de los guiones             FALLÓ
+      
+          at TestContext.<anonymous> (file:///F:/Code/vt-readiness/scripts/pruebas/check-agent-learning.test.mjs:175:10)
+          at Test.runInAsyncScope (node:async_hooks:227:14)
+          at Test.run (node:internal/test_runner/test:1382:25)
+          at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+          at Test.postRun (node:internal/test_runner/test:1522:19)
+          at Test.run (node:internal/test_runner/test:1447:12)
+          at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+        generatedMessage: true,
+        code: 'ERR_ASSERTION',
+        actual: 0,
+        expected: 1,
+        operator: 'strictEqual',
+        diff: 'simple'
+      }
+
+════ Detenido en «pruebas de los guiones». Arréglalo y vuelve a correr. ════
+     («pnpm verify --seguir» si prefieres ver todos los fallos de una vez)
+ ELIFECYCLE  Command failed with exit code 1.
+
+# fin 2026-09-28T13:08:13.147Z
+# exit=1

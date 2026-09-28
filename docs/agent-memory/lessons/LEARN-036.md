@@ -1,12 +1,23 @@
 ---
+id: LEARN-036
+date: 2026-09-25
+task: "#4 (T-TEST): el paso «tokens existen» de pnpm verify fallaba por tokens inventados en el CSS de VT-05, VT-09 y VT-15"
+component: "pnpm verify — tokens existen step"
+type: LESSON
+title: "CSS Token Validation: Trust the Source File"
+status: ACTIVE
+confidence: MEDIUM
 name: css-token-validation-against-source
-description: All CSS custom properties must exist in packages/ui/src/styles/tokens.css
-metadata:
-  type: lesson
-  issue: "#4"
-  discovered: 2026-09-25
-  component: "pnpm verify — tokens existen step"
-  gate: "verify.sh → check-tokens.mjs"
+description: "All CSS custom properties must exist in packages/ui/src/styles/tokens.css"
+gate: "verify.sh → check-tokens.mjs"
+tags:
+  - css
+  - tokens
+references:
+  - "issue:#4"
+  - "file:packages/ui/src/styles/tokens.css"
+  - "file:scripts/check-tokens.mjs"
+supersedes: []
 ---
 
 ## CSS Token Validation: Trust the Source File
