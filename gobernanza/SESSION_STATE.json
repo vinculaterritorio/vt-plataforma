@@ -134,5 +134,22 @@
     "l4_completion_date": "2026-09-23",
     "l4_status": "VERIFIED_DONE",
     "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
+  },
+  "readiness_v1_e5": {
+    "encargo": "E5 · issue #235 (flaky): auto-dismiss del Toast determinista",
+    "fecha": "2026-09-28T11:01-03:00 (America/Santiago)",
+    "rama": "fix/235-toast-determinista (desde origin/main 666c336)",
+    "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+    "sha_verificado": "df51355c530f4299fb6c13f09dd5274f3d74219b",
+    "destino_confirmado": "origin = vinculaterritorio/vt-plataforma; Project nº 1 (no se crea ninguno)",
+    "resultado": {
+      "node gobernanza/evidencia/toast-235-20260928/repetir-ui-con-web.mjs 20": "exit 0 · ui_ok=20 ui_fallos=0 web_fallos=0 de 20 · por corrida: UI 359 pasan + 7 omitidas (366, las 7 ya existen en origin/main), web 535/535",
+      "reproduccion-toast.test.tsx": "ANTES falla (Number of calls: 0) y DESPUÉS pasa con la misma congelación de 350 ms",
+      "pnpm verify:quick --seguir": "exit 2 · 8/10 pasos ok · fallan «memoria de aprendizaje» (#231) y «pruebas de los guiones» (#232), ambos previos en origin/main y ajenos al Toast"
+    },
+    "artefactos": "gobernanza/evidencia/toast-235-20260928/",
+    "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una prueba de UI)",
+    "ledger": "L-151",
+    "pr": "Closes #235; sin merge (P-11)"
   }
 }
