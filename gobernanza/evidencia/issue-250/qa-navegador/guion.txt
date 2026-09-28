@@ -1,0 +1,10 @@
+QA #250 — guion reproducible (28-09-2026)
+Base: vt_qa250 = CREATE DATABASE ... TEMPLATE vt_dev; ALTER DATABASE OWNER vt_migrator; DELETE FROM vt_session (solo en el clon; 0065 rechaza bases con historial); aplicar 0065.
+API: apps/api, tsx src/main.ts con PORT=3101 DATABASE_URL=.../vt_qa250 AUTH_DEV_LOGIN=true NODE_ENV=development APP_BASE_URL=http://127.0.0.1:3100 (solo variables del proceso).
+Web: apps/web, next dev -p 3100 -H 127.0.0.1 con API_ORIGIN=http://127.0.0.1:3101 (127.0.0.1 para no compartir cookie vt_sid con localhost:3000).
+Ingreso: GET /api/v1/auth/dev-login?identity_id=<id sembrada>. Sin Google.
+A  María Fuentes (…031): entrar (auto-activa último contexto) -> «Cerrar sesión» -> entrar de nuevo -> observar POST /contexts/actions/activate y pantalla.
+B  María González (…9a2): dos contextos de navegador independientes -> ambos activan 0cbca249.
+C  Carla Muñoz (…033) / María Fuentes: cambiar contexto X->Y(->X) con el selector de la barra superior.
+D  Control: María Fuentes, contexto nunca usado (…011 antes / …016 después), vía API sin cargar la página.
+Después: aplicar F:/Code/vt-readiness/db/migrations/0070_vt_session_sin_unicidad_de_contexto.sql y repetir.

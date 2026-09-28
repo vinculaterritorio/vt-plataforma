@@ -1,0 +1,8 @@
+    id    | memb | revoked_reason | created_at 
+----------+------+----------------+------------
+ 5526fcde |      | rotacion       | 14:46:34
+ c658e2e3 | 012  | logout         | 14:46:36
+ 0b816a4c |      | rotacion       | 14:46:54
+ 87229f57 |      |                | 14:46:55
+(4 rows)
+

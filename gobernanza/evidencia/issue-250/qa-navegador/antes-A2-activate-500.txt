@@ -1,0 +1,44 @@
+#35 [POST] http://127.0.0.1:3100/api/v1/contexts/actions/activate
+
+  General
+    status:    [500] Internal Server Error
+    duration:  51ms
+    type:      fetch
+    mimeType:  application/json
+
+  Request headers
+    sec-ch-ua-platform: "Windows"
+    referer: http://127.0.0.1:3100/mi-trabajo
+    idempotency-key: 8f5c9e44-eff0-4839-9c2e-d198647e008b
+    sec-ch-ua: "Google Chrome";v="153", "Not_A Brand";v="8", "Chromium";v="153"
+    content-type: application/json
+    sec-ch-ua-mobile: ?0
+    user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36
+
+  Response headers
+    access-control-expose-headers: X-Total-Count,X-Limit,X-Offset,X-Correlation-Id
+    x-correlation-id: 0b91cf1c-be30-4351-b42f-c4abfa7a5fdc
+    etag: W/"92-pWwaFRTDEOmIhK6ZDFrqGlH+Iek"
+    x-permitted-cross-domain-policies: none
+    x-content-type-options: nosniff
+    keep-alive: timeout=65
+    date: Mon, 28 Sep 2026 14:46:54 GMT
+    content-type: application/json; charset=utf-8
+    vary: Origin, Accept-Encoding
+    x-frame-options: DENY
+    strict-transport-security: max-age=31536000; includeSubDomains; preload
+    content-security-policy: default-src 'self';style-src 'self' 'unsafe-inline';script-src 'self';img-src 'self' data: https:;frame-ancestors 'none';base-uri 'self';font-src 'self' https: data:;form-action 'self';object-src 'none';script-src-attr 'none';upgrade-insecure-requests
+    x-dns-prefetch-control: off
+    cross-origin-opener-policy: same-origin
+    cross-origin-resource-policy: same-origin
+    access-control-allow-credentials: true
+    referrer-policy: strict-origin-when-cross-origin
+    x-download-options: noopen
+    connection: keep-alive
+    access-control-allow-origin: http://127.0.0.1:3100
+    content-length: 146
+    x-xss-protection: 0
+    origin-agent-cluster: ?1
+
+Call browser_network_request with part="request-body" to read the request body.
+Call browser_network_request with part="response-body" to read the response body.

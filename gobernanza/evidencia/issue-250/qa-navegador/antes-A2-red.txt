@@ -1,0 +1,10 @@
+29. [GET] http://127.0.0.1:3100/api/v1/session => [200] OK
+30. [GET] http://127.0.0.1:3100/api/v1/session => [200] OK
+31. [GET] http://127.0.0.1:3100/api/v1/admin/platform => [200] OK
+32. [GET] http://127.0.0.1:3100/api/v1/contexts => [200] OK
+33. [GET] http://127.0.0.1:3100/api/v1/admin/platform => [200] OK
+34. [GET] http://127.0.0.1:3100/api/v1/admin/platform => [401] Unauthorized
+35. [POST] http://127.0.0.1:3100/api/v1/contexts/actions/activate => [500] Internal Server Error
+36. [GET] http://127.0.0.1:3100/api/v1/session => [401] Unauthorized
+
+Note: 50 static requests not shown, run with "static" option to see them.

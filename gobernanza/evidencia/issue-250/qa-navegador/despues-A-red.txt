@@ -1,0 +1,17 @@
+28. [GET] http://127.0.0.1:3100/api/v1/session => [200] OK
+29. [GET] http://127.0.0.1:3100/api/v1/session => [200] OK
+30. [GET] http://127.0.0.1:3100/api/v1/admin/platform => [200] OK
+31. [GET] http://127.0.0.1:3100/api/v1/contexts => [200] OK
+32. [GET] http://127.0.0.1:3100/api/v1/admin/platform => [200] OK
+33. [GET] http://127.0.0.1:3100/api/v1/admin/platform => [401] Unauthorized
+34. [POST] http://127.0.0.1:3100/api/v1/contexts/actions/activate => [200] OK
+36. [GET] http://127.0.0.1:3100/api/v1/work-queue => [200] OK
+37. [GET] http://127.0.0.1:3100/api/v1/needs?status=draft&limit=200 => [200] OK
+38. [GET] http://127.0.0.1:3100/api/v1/admin/platform => [200] OK
+39. [GET] http://127.0.0.1:3100/api/v1/work-queue => [200] OK
+40. [GET] http://127.0.0.1:3100/api/v1/needs?status=draft&limit=200 => [200] OK
+41. [GET] http://127.0.0.1:3100/api/v1/session => [200] OK
+42. [GET] http://127.0.0.1:3100/api/v1/admin/platform => [200] OK
+43. [GET] http://127.0.0.1:3100/api/v1/session => [200] OK
+
+Note: 28 static requests not shown, run with "static" option to see them.

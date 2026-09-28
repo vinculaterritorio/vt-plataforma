@@ -1,0 +1,4 @@
+{"caso":"B dos navegadores, María González 9a2, mismo contexto 0cbca249 (U. del Biobío)",
+ "navegador1":{"activate":200,"nota":"activado por la primera corrida del guion (fila ac4bdc51 viva con el contexto)","session":200,"ctx":"Universidad del Biobío"},
+ "navegador2":{"activate":500,"body":{"error":{"code":"VT_INTERNAL_ERROR","message":"Error interno del servidor.","correlationId":"d1240667-16d0-4f25-a879-15ca4d76f199","details":[]}},"sessionTras":401,"ctx":null},
+ "navegador1_tras":{"session":200,"ctx":"Universidad del Biobío"}}

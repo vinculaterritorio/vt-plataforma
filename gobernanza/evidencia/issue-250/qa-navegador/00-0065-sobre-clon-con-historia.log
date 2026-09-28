@@ -1,0 +1,3 @@
+BEGIN
+ERROR:  Existen 75 sesiones duplicadas para (vt_identity_id, active_membership_id). Revoca las antiguas antes de aplicar este constraint.
+CONTEXT:  PL/pgSQL function inline_code_block line 12 at RAISE
