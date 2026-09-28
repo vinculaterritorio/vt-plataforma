@@ -1,10 +1,10 @@
 import React from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe, toHaveNoViolations } from "jest-axe";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { Toast } from "./toast";
 
 const css = readFileSync(
@@ -88,41 +88,85 @@ describe("Toast", () => {
     expect(onDismiss).toHaveBeenCalledWith("test-1");
   });
 
-  it("auto-dismisses after duration", async () => {
-    const onDismiss = vi.fn();
+  /* Temporizadores falsos (#235). Con reales, la prueba esperaba 100 ms con un
+     `waitFor` de 300 ms: si el hilo se congelaba ≥300 ms —la suite web
+     corriendo a la vez basta—, al despertar vencian en orden el intervalo de
+     waitFor (comprueba y falla), el temporizador del Toast y el tope de
+     waitFor, que rechaza sin volver a comprobar. Aqui el tiempo lo avanza la
+     prueba y ninguna pausa del proceso cambia el resultado. Reproduccion:
+     gobernanza/evidencia/toast-235-20260928/. */
+  describe("auto-dismiss", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
 
-    render(
-      <Toast
-        id="test-1"
-        title="Auto dismiss"
-        duration={100}
-        onDismiss={onDismiss}
-      />
-    );
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    await waitFor(
-      () => {
-        expect(onDismiss).toHaveBeenCalledWith("test-1");
-      },
-      { timeout: 300 }
-    );
-  });
+    it("auto-dismisses after duration", () => {
+      const onDismiss = vi.fn();
 
-  it("does not auto-dismiss when duration is 0", async () => {
-    const onDismiss = vi.fn();
+      render(
+        <Toast
+          id="test-1"
+          title="Auto dismiss"
+          duration={100}
+          onDismiss={onDismiss}
+        />
+      );
 
-    render(
-      <Toast
-        id="test-1"
-        title="No auto dismiss"
-        duration={0}
-        onDismiss={onDismiss}
-      />
-    );
+      act(() => {
+        vi.advanceTimersByTime(99);
+      });
+      expect(onDismiss).not.toHaveBeenCalled();
 
-    await new Promise((resolve) => setTimeout(resolve, 200));
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      expect(onDismiss).toHaveBeenCalledWith("test-1");
+    });
 
-    expect(onDismiss).not.toHaveBeenCalled();
+    it("does not auto-dismiss when duration is 0", () => {
+      const onDismiss = vi.fn();
+
+      render(
+        <Toast
+          id="test-1"
+          title="No auto dismiss"
+          duration={0}
+          onDismiss={onDismiss}
+        />
+      );
+
+      expect(vi.getTimerCount()).toBe(0);
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+
+      expect(onDismiss).not.toHaveBeenCalled();
+    });
+
+    it("cancela el cierre automatico al desmontarse", () => {
+      const onDismiss = vi.fn();
+
+      const { unmount } = render(
+        <Toast
+          id="test-1"
+          title="Desmontado"
+          duration={100}
+          onDismiss={onDismiss}
+        />
+      );
+
+      unmount();
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+
+      expect(onDismiss).not.toHaveBeenCalled();
+    });
   });
 
   it("renders action button when provided", async () => {
