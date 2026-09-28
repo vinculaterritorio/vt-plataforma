@@ -1,12 +1,23 @@
 ---
+id: LEARN-038
+date: 2026-09-25
+task: "#4 (T-TEST): pnpm verify fallaba en check-agent-learning.test.mjs:175 con el código de producto en verde"
+component: "scripts/verify.sh → scripts/pruebas/check-agent-learning.test.mjs"
+type: LESSON
+title: "Script Tests vs. Product Code: Distinguishing the Gates"
+status: ACTIVE
+confidence: LOW
 name: verify-gate-script-tests-vs-product-code
-description: Script validation tests (e.g., check-agent-learning.test.mjs) are meta-architecture checks, not blockers for product correctness
-metadata:
-  type: lesson
-  issue: "#4"
-  discovered: 2026-09-25
-  component: "scripts/verify.sh → scripts/pruebas/check-agent-learning.test.mjs"
-  gate: "pnpm verify — pruebas de los guiones step"
+description: "Script validation tests (e.g., check-agent-learning.test.mjs) are meta-architecture checks, not blockers for product correctness"
+gate: "pnpm verify — pruebas de los guiones step"
+tags:
+  - verify
+  - agent-learning
+references:
+  - "issue:#4"
+  - "file:scripts/verify.sh"
+  - "file:scripts/pruebas/check-agent-learning.test.mjs"
+supersedes: []
 ---
 
 ## Script Tests vs. Product Code: Distinguishing the Gates

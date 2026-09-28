@@ -1,12 +1,22 @@
 ---
+id: LEARN-035
+date: 2026-09-25
+task: "#4 (T-TEST): el paso de tipos de pnpm verify fallaba con TS1016 en auth.controller.ts"
+component: "apps/api/src/modules/auth/auth.controller.ts"
+type: LESSON
+title: "TypeScript Parameter Ordering in NestJS Controllers"
+status: ACTIVE
+confidence: MEDIUM
 name: typescript-parameter-order
-description: Required parameters must precede optional ones in NestJS decorators
-metadata:
-  type: lesson
-  issue: "#4"
-  discovered: 2026-09-25
-  component: "apps/api/src/modules/auth/auth.controller.ts"
-  error_code: "TS1016"
+description: "Required parameters must precede optional ones in NestJS decorators"
+error_code: "TS1016"
+tags:
+  - typescript
+  - nestjs
+references:
+  - "issue:#4"
+  - "file:apps/api/src/modules/auth/auth.controller.ts"
+supersedes: []
 ---
 
 ## TypeScript Parameter Ordering in NestJS Controllers

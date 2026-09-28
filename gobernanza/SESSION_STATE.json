@@ -171,5 +171,23 @@
     "l4_completion_date": "2026-09-23",
     "l4_status": "VERIFIED_DONE",
     "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
+  },
+  "readiness_v1_e1": {
+    "encargo": "E1 · issue #231 (R27-P0-01): esquema de LEARN-035..038",
+    "fecha": "2026-09-28T10:09-03:00 (America/Santiago)",
+    "rama": "fix/231-esquema-lecciones (desde origin/main 666c336, sin commits de E0)",
+    "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+    "sha_verificado": "b9ab863140674a2c6538f948bddb6cc878bcbca7",
+    "destino_confirmado": "gh api user = vinculaterritorio; origin = vinculaterritorio/vt-plataforma; Project nº 1 = PVT_kwHOEwV7jM4Biv8r",
+    "estado_project": "En curso durante el trabajo; Evidencia pendiente al abrir el PR (no Hecho: sin merge por P-11)",
+    "resultado": {
+      "node scripts/check-agent-learning.mjs": "exit 0 · 36/36 lecciones válidas (antes: 32 errores, 8 por fichero en LEARN-035..038)",
+      "pnpm check:learning": "exit 0",
+      "pnpm verify:quick": "exit 1 · 9/10 pasos ok · falla «pruebas de los guiones» en scripts/pruebas/check-agent-learning.test.mjs:175 (actual 0 / expected 1): es E2 (#232), fixture en memoria, independiente de las lecciones; no se toca"
+    },
+    "artefactos": "gobernanza/evidencia/issue-231/",
+    "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una issue de metadatos); E2 pendiente",
+    "ledger": "L-150",
+    "pr": "pendiente de apertura; Closes #231; sin merge"
   }
 }

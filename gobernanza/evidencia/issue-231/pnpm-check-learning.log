@@ -1,0 +1,89 @@
+$ pnpm check:learning
+# inicio 2026-09-28T13:07:59.823Z
+
+> vinculaterritorio@ check:learning F:\Code\vt-readiness
+> node scripts/check-agent-learning.mjs
+
+🔍 Agent Learning Loop Validator (L4)
+📁 Memory directory: F:\Code\vt-readiness\docs\agent-memory
+
+📚 Validating lessons...
+  ✓ LEARN-001.md
+  ✓ LEARN-002.md
+  ✓ LEARN-003.md
+  ✓ LEARN-004.md
+  ✓ LEARN-006.md
+  ✓ LEARN-007.md
+  ✓ LEARN-008.md
+  ✓ LEARN-009.md
+  ✓ LEARN-011.md
+  ✓ LEARN-012.md
+  ✓ LEARN-013.md
+  ✓ LEARN-014.md
+  ✓ LEARN-015.md
+  ✓ LEARN-016.md
+  ✓ LEARN-017.md
+  ✓ LEARN-018.md
+  ✓ LEARN-019.md
+  ✓ LEARN-020.md
+  ✓ LEARN-021.md
+  ✓ LEARN-022.md
+  ✓ LEARN-023.md
+  ✓ LEARN-024.md
+  ✓ LEARN-025.md
+  ✓ LEARN-026.md
+  ✓ LEARN-027.md
+  ✓ LEARN-028.md
+  ✓ LEARN-029.md
+  ✓ LEARN-030.md
+  ✓ LEARN-031.md
+  ✓ LEARN-032.md
+  ✓ LEARN-033.md
+  ✓ LEARN-034.md
+  ✓ LEARN-035.md
+  ✓ LEARN-036.md
+  ✓ LEARN-037.md
+  ✓ LEARN-038.md
+
+📋 Validating run receipts...
+  ✓ 2026-09-23-capabilities-threshold-99.run.json
+  ✓ 2026-09-23-openapi-vs-nest-71.run.json
+  ✓ 2026-09-23-pgsslmode-config-178.run.json
+  ✓ 2026-09-23-topbar-responsive.run.json
+  ✓ 2026-09-23-ui-126-components.run.json
+  ✓ 2026-09-24-check-learning-gate.run.json
+  ✓ 2026-09-24-fix-aipanel.run.json
+  ✓ 2026-09-24-fix-run-receipts.run.json
+  ✓ 2026-09-24-gate-blocked.run.json
+  ✓ 2026-09-24-p20-lucide-verify.run.json
+  ✓ 2026-09-24-p27-gemini-verify.run.json
+
+🔗 Validating cross-references...
+  ✓ All cross-references valid
+
+📑 Validating INDEX.md...
+  ✓ INDEX.md references lessons
+
+============================================================
+✅ All validations passed!
+
+Agent Learning Loop is L4-ready.
+Status: 36 active lessons
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-007.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-009.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-022.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-023.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-024.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-025.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-026.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-027.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-028.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-029.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-030.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-031.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-032.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-033.md: HIGH confidence but limited evidence citations. Review §Evidence.
+⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-034.md: HIGH confidence but limited evidence citations. Review §Evidence.
+
+# fin 2026-09-28T13:08:00.194Z
+# exit=0
