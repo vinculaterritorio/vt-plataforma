@@ -1,0 +1,31 @@
+$ gh issue list -R vinculaterritorio/vt-plataforma --label readiness-v1 --state all --limit 100 --json number,state,title,labels
+#245	OPEN	p1,readiness-v1,dim:datos,decision-humana	[P-16] Umbrales small-N firmados
+#244	OPEN	p1,readiness-v1,dim:datos,decision-humana	[P-03] Dueño formal de BI y métricas
+#243	OPEN	p0,readiness-v1,dim:devops,decision-humana	[D-3] Credencial de prueba autorizada para el smoke autenticado de producción
+#242	OPEN	p0,readiness-v1,dim:gobernanza	[R27-P0-09] Reconciliar SESSION_STATE, LEDGER y tablero; recalcular cifras A/B/C
+#241	OPEN	p1,readiness-v1,dim:qa,dim:seguridad	[D-4] Reconciliar #217..#230 contra RESUMEN_AUDITORIA_2026-09-25.md
+#240	OPEN	p1,readiness-v1,dim:gobernanza	[D-2/D-3] Check de cierres sin evidencia
+#239	OPEN	p0,readiness-v1,dim:gobernanza	[R27-P0-09] Check de frescura de SESSION_STATE.json
+#238	OPEN	p0,readiness-v1,dim:devops	[R27-P0-03] Workflow de CI (.github/workflows/verify.yml) con pnpm verify
+#237	OPEN	p0,readiness-v1,dim:devops	[R27-P0-07] Exponer el SHA de build del API (/health/version o campo en /health)
+#236	OPEN	p0,readiness-v1,dim:devops	[R27-P0-07] Vigía honesto: no afirmar «al día» con SHA NO MEDIDO
+#235	OPEN	p1,readiness-v1,dim:qa	[flaky] Estabilizar la prueba de auto-dismiss del Toast
+#234	OPEN	p0,readiness-v1,dim:qa	[R27-P0-02] Ejecutar los specs Playwright y certificar roles
+#233	OPEN	p0,readiness-v1,dim:qa,dim:datos	[R27-P0-02] Levantar PostgreSQL en :55432 y correr pnpm gate en base limpia
+#232	OPEN	p0,readiness-v1,dim:qa	[R27-P0-01] Corregir la prueba de check-agent-learning (actual 0 / expected 1)
+#231	OPEN	p0,readiness-v1,dim:gobernanza	[R27-P0-01] Reparar el esquema de LEARN-037.md y LEARN-038.md
+#71	OPEN	area:backend,type:debt,priority:p2,p0,readiness-v1,dim:contrato	[CONTRATO] OpenAPI cubre 40 de 198 rutas de Nest
+#67	OPEN	area:devops,priority:p1,evidence-required,p0,readiness-v1,dim:devops	[OPS] Smoke autenticado de producción con el set Burp
+#17	OPEN	type:finding,priority:p0,blocked,human-decision,security,p0,readiness-v1,dim:seguridad,decision-humana	[C-01] Rotar credenciales comprometidas y planificar purga autorizada
+#16	OPEN	type:decision,priority:p0,blocked,security,p0,readiness-v1,dim:seguridad,decision-humana	[H-2] Rotar credencial Google en Cloud Console
+#15	OPEN	type:decision,priority:p0,blocked,human-decision,p1,readiness-v1,dim:seguridad,decision-humana	[A6] Auth0 tenant real (CODE-05 bloqueador)
+#14	OPEN	type:decision,priority:p1,blocked,human-decision,p1,readiness-v1,dim:datos,decision-humana	[P-27] ¿Gemini o Vertex? ¿Cuota pago?
+#13	OPEN	type:decision,priority:p0,blocked,human-decision,p1,readiness-v1,dim:gobernanza,decision-humana	[P-26] ¿Cómo entran GORE/CORFO/SERCOTEC en VS-01?
+#9	OPEN	type:decision,priority:p1,blocked,human-decision,p0,readiness-v1,dim:gobernanza,decision-humana	[P-11] ¿Se contrata GitHub Team plan?
+#8	OPEN	type:decision,priority:p0,blocked,human-decision,p1,readiness-v1,dim:gobernanza,decision-humana	[P-05] ¿Diferenciación admin vs gestor en ST?
+$ ... conteo total / abiertas / con decision-humana
+total=24 abiertas=24 decision-humana=10
+$ duplicados: titulos repetidos entre todas las issues del repositorio (vacio = cero)
+$ duplicados: hallazgos R27/D-x/P-x con mas de una issue abierta readiness-v1 (vacio = cero)
+R27-P0-01: 231,232
+R27-P0-02: 233,234

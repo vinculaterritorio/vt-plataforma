@@ -1,0 +1,15 @@
+$ gh label list -R vinculaterritorio/vt-plataforma --limit 200 --json name,color,description --jq (filtro readiness)
+p0	D93F0B	Severidad P0 (readiness)
+p1	FBCA04	Severidad P1 (readiness)
+readiness-v1	B60205	Todo lo que sale del acta G-V1.0-READINESS 27-09
+dim:qa	0E8A16	Dimensión QA del acta
+dim:devops	0E8A16	Dimensión DevOps del acta
+dim:contrato	0E8A16	Dimensión Contrato del acta
+dim:seguridad	0E8A16	Dimensión Seguridad del acta
+dim:gobernanza	0E8A16	Dimensión Gobernanza del acta
+dim:datos	0E8A16	Dimensión Datos del acta
+decision-humana	5319E7	Requiere al dueño; Claude no ejecuta
+bloqueada	000000	Agotó BoundedLoop o espera dependencia
+evidencia-pendiente	C5DEF5	Código listo, falta medición
+$ ... | wc -l
+12
