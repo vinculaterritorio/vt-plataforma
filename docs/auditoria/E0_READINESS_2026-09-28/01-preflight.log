@@ -1,0 +1,29 @@
+# Preflight re-capturado para evidencia (2026-09-28). Lineas de token filtradas.
+$ git rev-parse origin/main
+666c33654f4eb5f2a69e548e17740d61eb9f1641
+$ git merge-base HEAD origin/main
+666c33654f4eb5f2a69e548e17740d61eb9f1641
+$ gh auth status 2>&1 | grep -vi token
+github.com
+  ✓ Logged in to github.com account cherrera0001 (keyring)
+  - Active account: true
+  - Git operations protocol: https
+
+  ✓ Logged in to github.com account vinculaterritorio (keyring)
+  - Active account: false
+  - Git operations protocol: https
+$ gh auth status 2>&1 | grep -i "token scopes" | sed (solo nombres de scopes)
+  scopes: 'gist', 'project', 'read:org', 'repo', 'workflow'
+  scopes: 'gist', 'read:org', 'read:project', 'repo'
+$ gh api user --jq .login
+cherrera0001
+$ gh api users/vinculaterritorio --jq .type
+User
+$ gh repo view vinculaterritorio/vt-plataforma --json name,visibility
+{"name":"vt-plataforma","visibility":"PRIVATE"}
+
+$ docker info >/dev/null && echo DOCKER_OK || echo DOCKER_NO
+DOCKER_OK
+$ pnpm -v ; node -v
+9.12.0
+v24.19.0

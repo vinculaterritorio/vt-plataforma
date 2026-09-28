@@ -1,0 +1,46 @@
+# Project oficial nº 1: estado ANTES de escribir (corrección 2/3). Identidad por GH_TOKEN heredado; nunca impreso.
+$ gh api user --jq .login
+vinculaterritorio
+$ git remote get-url origin
+https://github.com/vinculaterritorio/vt-plataforma.git
+$ gh project list --owner vinculaterritorio --format json --jq (numero, id, titulo, items)
+2	PVT_kwHOEwV7jM4Bjzxu	@vinculaterritorio landingpage backlog	items=9
+1	PVT_kwHOEwV7jM4Biv8r	VinculaTerritorio Plataforma Backlog (2026-09-07)	items=201
+$ gh project field-list 1 --owner vinculaterritorio --limit 100 --format json --jq (nombre, tipo, opciones)
+Title	ProjectV2Field	
+Assignees	ProjectV2Field	
+Status	ProjectV2SingleSelectField	Todo / In progress / Done
+Labels	ProjectV2Field	
+Linked pull requests	ProjectV2Field	
+Milestone	ProjectV2Field	
+Repository	ProjectV2Field	
+Reviewers	ProjectV2Field	
+Parent issue	ProjectV2Field	
+Sub-issues progress	ProjectV2Field	
+Created	ProjectV2Field	
+Updated	ProjectV2Field	
+Closed	ProjectV2Field	
+Priority	ProjectV2SingleSelectField	P0 / P1 / P2
+Size	ProjectV2SingleSelectField	XS / S / M / L / XL
+Estimate	ProjectV2Field	
+Iteration	ProjectV2IterationField	
+Start date	ProjectV2Field	
+Target date	ProjectV2Field	
+$ gh api graphql -F query=@viewq1.graphql  (vistas)
+1	Backlog	TABLE_LAYOUT	filtro=null
+2	Board	BOARD_LAYOUT	filtro=null
+3	Current iteration	BOARD_LAYOUT	filtro=iteration:@current
+4	Roadmap	ROADMAP_LAYOUT	filtro=null
+5	My items	TABLE_LAYOUT	filtro=assignee:@me
+$ gh project item-list 1 --owner vinculaterritorio --limit 1000 --format json --jq (total y subconjunto readiness presente)
+total=201 listados=201
+readiness_presentes=9 faltan=231,232,233,234,235,236,237,238,239,240,241,242,243,244,245
+#8	status=Todo	prio=P0
+#9	status=Todo	prio=P1
+#13	status=Todo	prio=P0
+#14	status=Todo	prio=P1
+#15	status=Todo	prio=P0
+#16	status=Todo	prio=P0
+#17	status=Todo	prio=P0
+#67	status=Done	prio=P1
+#71	status=Done	prio=P2

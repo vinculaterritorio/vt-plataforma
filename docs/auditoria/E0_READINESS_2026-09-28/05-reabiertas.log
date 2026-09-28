@@ -1,0 +1,19 @@
+$ gh issue view 71|67 -R vinculaterritorio/vt-plataforma --json state,comments --jq (comentarios E0: fecha, url, marcas)
+#71 state=OPEN 2026-09-28T12:41:04Z https://github.com/vinculaterritorio/vt-plataforma/issues/71#issuecomment-5870022644 reabre=true criterio=true bloque_evidencia=true
+#67 state=OPEN 2026-09-28T12:41:10Z https://github.com/vinculaterritorio/vt-plataforma/issues/67#issuecomment-5870024237 reabre=true criterio=true bloque_evidencia=true
+$ gh issue view 71|67 --json state
+#71 OPEN
+#67 OPEN
+$ briefs de decision en comentario (#9 #16 #17 #15 #8 #13 #14) o cuerpo (#243 #244 #245): cuenta de "## Decision brief"
+#9 briefs=1
+#16 briefs=1
+#17 briefs=1
+#15 briefs=1
+#8 briefs=1
+#13 briefs=1
+#14 briefs=1
+#243 briefs=1
+#244 briefs=1
+#245 briefs=1
+$ #238 tras la correccion: menciones de bloqueo artificial (0 = corregido) y de la autorizacion
+precondicion_bloqueante=false autorizacion_citada=true

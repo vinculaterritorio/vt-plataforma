@@ -1,0 +1,42 @@
+$ gh project view 4 --owner cherrera0001 --format json --jq (resumen)
+{"closed":false,"fields":19,"items":24,"number":4,"owner":"cherrera0001","public":false,"title":"V1.0 Readiness","url":"https://github.com/users/cherrera0001/projects/4"}
+$ gh project list --owner vinculaterritorio --format json
+{"projects":[],"totalCount":0}
+
+$ gh project field-list 4 --owner cherrera0001 --format json --jq (campos propios)
+$ gh api graphql -F query=@viewq.graphql  (vistas: nombre, layout, filtro, agrupacion, orden)
+Tabla	TABLE_LAYOUT	filtro=label:readiness-v1	columnas=	grupo=	orden=
+Tablero	BOARD_LAYOUT	filtro=null	columnas=Status	grupo=	orden=
+Decisiones	TABLE_LAYOUT	filtro=label:decision-humana	columnas=	grupo=	orden=
+$ gh project item-list 4 --owner cherrera0001 --limit 50 --format json --jq (numero | estado | hallazgo | condicion | dueno | orden)
+231 | Listo | R27-P0-01 | Suite verde | Claude | 1
+232 | Backlog | R27-P0-01 | Suite verde | Claude | 2
+233 | Listo | R27-P0-02 | Suite verde | Claude | 3
+234 | Backlog | R27-P0-02 | Suite verde | Claude | 4
+235 | Listo | flaky | Suite verde | Claude | 5
+236 | Listo | R27-P0-07 / D-5 | Despliegue | Claude | 6
+237 | Backlog | R27-P0-07 | Despliegue | Claude | 7
+71 | Listo | R27-P0-06 / D-2 | C≥85 % | Claude | 8
+67 | Backlog | R27-P0-08 / D-3 | Despliegue | Claude | 9
+238 | Backlog | R27-P0-03 | Suite verde | Claude | 10
+239 | Listo | R27-P0-09 / D-1 | Gobernanza | Claude | 11
+240 | Listo | D-2 / D-3 | Gobernanza | Claude | 12
+241 | Backlog | D-4 | C≥85 % | Claude | 13
+242 | Backlog | R27-P0-09 | Gobernanza | Claude | 14
+9 | Backlog | P-11 / P-23 | Gobernanza | Dueño | null
+16 | Backlog | H-2 | Secretos | Dueño | null
+17 | Backlog | C-01 | Secretos | Dueño | null
+15 | Backlog | A6 | C≥85 % | Dueño | null
+243 | Backlog | D-3 | Despliegue | Dueño | null
+244 | Backlog | P-03 | C≥85 % | Dueño | null
+245 | Backlog | P-16 | C≥85 % | Legal/Product | null
+8 | Backlog | P-05 | C≥85 % | Legal/Product | null
+13 | Backlog | P-26 / P-30 | C≥85 % | Dueño | null
+14 | Backlog | P-27 | C≥85 % | Dueño | null
+$ gh project field-list 4 --owner cherrera0001 --format json --jq ".fields[-6:][]"  (reintento: el filtro jq anterior tenia un escape invalido y no imprimio nada)
+Estado	ProjectV2SingleSelectField	Backlog / Listo / En curso / Evidencia pendiente / Bloqueada / Hecho
+Hallazgo	ProjectV2Field	
+Condición GO	ProjectV2SingleSelectField	C≥85 % / Suite verde / Secretos / Despliegue / Gobernanza
+Dueño	ProjectV2SingleSelectField	Claude / Eng / Dueño / Legal/Product
+Orden	ProjectV2Field	
+Aporte a C (pp)	ProjectV2Field	
