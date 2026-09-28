@@ -659,7 +659,7 @@ components:
             details: {type: array, items: {type: object}}
     HealthResponse:
       type: object
-      required: [estado, comprobaciones]
+      required: [estado, comprobaciones, commit]
       description: >-
         Estado de la API para monitoreo (sin autenticación). Corregido el
         07-09-2026: el merge trajo un esquema {status, database, uptime, version,
@@ -685,6 +685,17 @@ components:
               nombre: {type: string, description: "base-de-datos | asistencia-ia"}
               estado: {type: string, enum: [ok, degradado, caido]}
               latenciaMs: {type: integer, minimum: 0}
+        commit:
+          type: string
+          nullable: true
+          pattern: "^[0-9a-f]{7,40}$"
+          description: >-
+            SHA de git del código que corre el API (#237), o null si la imagen
+            no declara de qué commit salió. Es lo ÚNICO de identidad que publica
+            este endpoint público: ni versiones de paquetes, ni de Node, ni
+            NODE_ENV, ni hosts. Sale del fichero horneado en la imagen y, si no
+            lo hay, de la variable VT_COMMIT; cualquier valor que no sea un SHA
+            se publica como null, nunca reflejado.
     Session:
       type: object
       required: [identityId, displayName, platformAdmin]

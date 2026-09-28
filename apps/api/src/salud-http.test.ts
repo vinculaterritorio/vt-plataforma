@@ -185,4 +185,75 @@ describe("VT-NFR-OBS-001 · salud del servicio", () => {
     expect(despues.estado).toBe("degradado");
     delete process.env.AI_KILL_SWITCH;
   });
+
+  /*
+   * EL COMMIT — #237. Lo único de identidad que publica este endpoint público.
+   *
+   * Se prueba por la ruta que lee el vigía (`/health`) y por `ready`, que
+   * comparten cuerpo. `olvidarSalud()` antes de cada petición: el commit va
+   * dentro de la respuesta cacheada. En la máquina de pruebas no existe
+   * `apps/api/.vt-commit` (sólo lo escribe el Dockerfile), así que manda la
+   * variable; la precedencia del fichero se prueba en `identidad-de-build.test.ts`.
+   */
+  describe("#237 · el commit desplegado", () => {
+    const original = process.env.VT_COMMIT;
+    const conCommit = async (valor: string | undefined, ruta = "/health") => {
+      if (valor === undefined) delete process.env.VT_COMMIT;
+      else process.env.VT_COMMIT = valor;
+      olvidarSalud();
+      const res = await pedir(ruta);
+      const crudo = await res.text();
+      return { res, crudo, cuerpo: JSON.parse(crudo) as Salud & { commit?: unknown } };
+    };
+
+    afterAll(() => {
+      if (original === undefined) delete process.env.VT_COMMIT;
+      else process.env.VT_COMMIT = original;
+      olvidarSalud();
+    });
+
+    it("con VT_COMMIT válido, /health y /health/ready lo publican", async () => {
+      const sha = "0123456789abcdef0123456789abcdef01234567";
+      expect((await conCommit(sha)).cuerpo.commit).toBe(sha);
+      expect((await conCommit(sha, "/health/ready")).cuerpo.commit).toBe(sha);
+      expect((await conCommit(sha.slice(0, 7))).cuerpo.commit).toBe(sha.slice(0, 7));
+    });
+
+    it("sin VT_COMMIT el campo está y vale null: ausente sería ambiguo", async () => {
+      const { cuerpo } = await conCommit(undefined);
+      expect(cuerpo).toHaveProperty("commit");
+      expect(cuerpo.commit).toBeNull();
+    });
+
+    it("un valor que no es SHA da null y NO se refleja en la respuesta", async () => {
+      for (const malo of [
+        "<script>alert(1)</script>",
+        "abc1234-sucio",
+        "abc1234 NODE_ENV=production",
+        "deadbee\"}, \"inyectado\": true",
+        "ABCDEF1234",
+        "desconocido",
+      ]) {
+        const { cuerpo, crudo } = await conCommit(malo);
+        expect(cuerpo.commit, malo).toBeNull();
+        expect(crudo, malo).not.toContain(malo);
+        expect(crudo).not.toMatch(/inyectado|script|sucio|NODE_ENV/);
+      }
+    });
+
+    it("no publica nada más del entorno: las claves son exactamente tres", async () => {
+      const sha = "fedcba9";
+      const { cuerpo, crudo } = await conCommit(sha);
+      expect(Object.keys(cuerpo).sort()).toEqual(["commit", "comprobaciones", "estado"]);
+      // Ningún otro valor del entorno aparece en la respuesta. Se miran los de
+      // 5 o más caracteres: más cortos coinciden por azar con «ok» o un número.
+      const filtrados = Object.entries(process.env)
+        .filter(([k, v]) => k !== "VT_COMMIT" && typeof v === "string" && v.length >= 5)
+        .filter(([, v]) => crudo.includes(v as string))
+        .map(([k]) => k);
+      expect(filtrados).toEqual([]);
+      // Y las viejas prohibiciones siguen: ni versiones, ni runtime, ni conexión.
+      expect(crudo).not.toMatch(/version|node|nest|postgres|localhost|production|development/i);
+    });
+  });
 });

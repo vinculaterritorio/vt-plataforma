@@ -27,7 +27,27 @@
  * Ni versiones, ni cadenas de conexión, ni nombres de tabla, ni el mensaje del
  * error. Son endpoints SIN sesión —una sonda no trae cookie— así que cualquiera
  * en Internet los puede leer: lo que digan es información pública. Dicen si cada
- * pieza responde y cuánto tardó, y nada más.
+ * pieza responde y cuánto tardó, y el commit del código desplegado.
+ *
+ * ------------------------------------------ EL COMMIT, Y SÓLO EL COMMIT — #237
+ *
+ * Hasta el 28-09-2026 esto decía «nada de versiones» sin excepción, y el commit
+ * iba sólo al log de arranque. El precio: el vigía (`vigilar-produccion.mjs`)
+ * sólo podía saber qué corre producción con el CLI de Railway autenticado y con
+ * la línea `[build]` todavía dentro de las últimas del log; sin eso, NO MEDIDO.
+ * El dueño pidió el SHA en `/health` (issue #237) y se publica con este balance:
+ *
+ *   · Qué sale: el SHA de git del código de la imagen (`commit`), o `null`.
+ *     Validado como hexadecimal de 7 a 40 caracteres (`identidad-de-build.ts`):
+ *     ningún otro valor del entorno se refleja.
+ *   · Qué NO sale, y sigue sin salir: versiones de paquetes, de Node o de Nest,
+ *     `NODE_ENV`, hosts, puertos, cadenas de conexión, mensajes de error.
+ *   · Por qué el SHA sí: el repositorio es privado, así que el SHA no lleva a
+ *     ningún código ni a ninguna versión de dependencia; es una etiqueta opaca
+ *     para quien no tiene acceso. Para quien lo tiene, cierra el falso verde del
+ *     vigía, que fue un incidente real (veinte horas, 17-09-2026).
+ *   · Lo que sí filtra, y se acepta: que dos respuestas con SHA distinto
+ *     delatan un despliegue. No es un secreto.
  *
  * ---------------------------------------------------------------- LA CACHÉ
  *
@@ -41,6 +61,7 @@ import type { Response } from "express";
 import { consultar, hayBaseDeDatos } from "../db/pool";
 import { TABLAS_MINIMAS, evaluarEsquema } from "../esquema-minimo";
 import { killSwitchActivo } from "../modules/ai/ai.registry";
+import { commitDeBuild } from "../identidad-de-build";
 
 /** Segundos que vale una respuesta de `ready`. Ver «LA CACHÉ». */
 const CACHE_SEGUNDOS = 5;
@@ -97,7 +118,8 @@ export class HealthController {
     // esa diferencia es la que hace que un balanceador reintente en vez de
     // marcar el despliegue como fallido.
     const codigo = estado === "caido" ? 503 : 200;
-    const cuerpo = { estado, comprobaciones };
+    // `commit`: SHA o null, nunca otra cosa. Ver «EL COMMIT, Y SÓLO EL COMMIT».
+    const cuerpo = { estado, comprobaciones, commit: commitDeBuild() };
 
     cacheado = { hasta: ahora + CACHE_SEGUNDOS * 1000, cuerpo, codigo };
     res.status(codigo).json(cuerpo);

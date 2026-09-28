@@ -97,3 +97,6 @@ apps/web/next-env.d.ts
 /shell.jsonl
 /terminal.md
 /terminal.jsonl
+
+# Commit horneado por el Dockerfile en la imagen (#237); jamas en git.
+apps/api/.vt-commit

@@ -13,6 +13,7 @@ import { construirOrigenesPermitidos, decidirOrigen } from "./cors";
 import { getPool } from "@vt/auth";
 import { AppModule, GlobalExceptionFilter } from "./app.module";
 import { startOIDCMockServer } from "./modules/auth/oidc-mock.server";
+import { commitDeBuild } from "./identidad-de-build";
 
 // Carga .env manualmente
 import { readFileSync, existsSync } from 'fs';
@@ -282,15 +283,16 @@ async function bootstrap() {
    * aquí. A partir de ahora la pregunta «¿qué está desplegado?» se contesta
    * leyendo una línea de log, no adivinando por huellas.
    *
-   * VA AL LOG Y NO A `/health`, y es deliberado: `health.controller.ts` tiene
-   * escrito desde su primer día que no publica versiones —es un endpoint sin
-   * sesión que cualquiera en Internet puede leer— y esa decisión no se voltea de
-   * paso. El log de Railway es privado; el `/health`, no.
+   * Desde #237 el mismo commit sale también en `/health` (campo `commit`),
+   * para que el vigía no dependa del CLI de Railway ni de que esta línea siga
+   * en el log. Los dos lo leen de `commitDeBuild()`: el fichero horneado en la
+   * imagen primero, `VT_COMMIT` después, y sólo si es un SHA.
    *
    * `desconocido` cuando falta, en vez de un valor plausible: una imagen sin
-   * identidad tiene que decirlo.
+   * identidad tiene que decirlo. Un `VT_COMMIT` que no es un SHA también cuenta
+   * como desconocido: antes se escribía tal cual.
    */
-  const commit = process.env.VT_COMMIT?.trim() || "desconocido";
+  const commit = commitDeBuild() ?? "desconocido";
   console.log(
     `[build] commit=${commit} entorno=${process.env.NODE_ENV ?? "sin-declarar"} ` +
       `arrancado=${new Date().toISOString()}`,
