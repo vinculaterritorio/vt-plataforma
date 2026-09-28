@@ -1,0 +1,235 @@
+TAP version 13
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'gobernanza/LEDGER.md', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.mjs', LF will be replaced by CRLF the next time Git touches it
+# warning: in the working copy of 'subject.test.mjs', LF will be replaced by CRLF the next time Git touches it
+# Subtest: ledger accepts an unchanged historical prefix and a new correction entry
+ok 1 - ledger accepts an unchanged historical prefix and a new correction entry
+  ---
+  duration_ms: 1.6284
+  type: 'test'
+  ...
+# Subtest: ledger rejects historical modification
+ok 2 - ledger rejects historical modification
+  ---
+  duration_ms: 0.1362
+  type: 'test'
+  ...
+# Subtest: ledger rejects historical deletion
+ok 3 - ledger rejects historical deletion
+  ---
+  duration_ms: 0.0929
+  type: 'test'
+  ...
+# Subtest: ledger rejects historical replacement
+ok 4 - ledger rejects historical replacement
+  ---
+  duration_ms: 0.0739
+  type: 'test'
+  ...
+# Subtest: schema rejects absent required fields, invalid enum and wrong types
+ok 5 - schema rejects absent required fields, invalid enum and wrong types
+  ---
+  duration_ms: 0.3785
+  type: 'test'
+  ...
+# Subtest: complete receipt with a genuinely executed fixture command validates
+ok 6 - complete receipt with a genuinely executed fixture command validates
+  ---
+  duration_ms: 545.7623
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: nonexistent commit
+ok 7 - false DONE / reference control: nonexistent commit
+  ---
+  duration_ms: 580.9278
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: criterion without evidence
+ok 8 - false DONE / reference control: criterion without evidence
+  ---
+  duration_ms: 625.4734
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: nonexistent cited test
+ok 9 - false DONE / reference control: nonexistent cited test
+  ---
+  duration_ms: 803.2324
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: VERIFIED_DONE without criteria
+ok 10 - false DONE / reference control: VERIFIED_DONE without criteria
+  ---
+  duration_ms: 670.5059
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: VERIFIED_DONE without executed validation
+ok 11 - false DONE / reference control: VERIFIED_DONE without executed validation
+  ---
+  duration_ms: 591.1644
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: omitted LEARN phase
+ok 12 - false DONE / reference control: omitted LEARN phase
+  ---
+  duration_ms: 530.3656
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: retrieval after plan
+ok 13 - false DONE / reference control: retrieval after plan
+  ---
+  duration_ms: 564.4565
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: unknown verdict
+ok 14 - false DONE / reference control: unknown verdict
+  ---
+  duration_ms: 605.9857
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: broken file reference
+ok 15 - false DONE / reference control: broken file reference
+  ---
+  duration_ms: 561.3735
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: broken lesson reference
+ok 16 - false DONE / reference control: broken lesson reference
+  ---
+  duration_ms: 578.1565
+  type: 'test'
+  ...
+# Subtest: false DONE / reference control: broken experiment reference
+ok 17 - false DONE / reference control: broken experiment reference
+  ---
+  duration_ms: 585.7382
+  type: 'test'
+  ...
+# Subtest: a claim that a PR merged is rejected when authoritative PR is OPEN
+ok 18 - a claim that a PR merged is rejected when authoritative PR is OPEN
+  ---
+  duration_ms: 875.147
+  type: 'test'
+  ...
+# Subtest: local CLOSED issue contradicting remote OPEN is rejected
+ok 19 - local CLOSED issue contradicting remote OPEN is rejected
+  ---
+  duration_ms: 716.8824
+  type: 'test'
+  ...
+# Subtest: remote reference lookup failure cannot silently certify DONE
+ok 20 - remote reference lookup failure cannot silently certify DONE
+  ---
+  duration_ms: 759.5199
+  type: 'test'
+  ...
+# Subtest: changed evidence output and changed inputs are detected
+ok 21 - changed evidence output and changed inputs are detected
+  ---
+  duration_ms: 755.1565
+  type: 'test'
+  ...
+# Subtest: store detects historical ledger rewrites independently of receipt schema
+ok 22 - store detects historical ledger rewrites independently of receipt schema
+  ---
+  duration_ms: 534.9372
+  type: 'test'
+  ...
+# Subtest: retrieval favors ACTIVE knowledge and finds component, symptom, technology and file
+ok 23 - retrieval favors ACTIVE knowledge and finds component, symptom, technology and file
+  ---
+  duration_ms: 0.5743
+  type: 'test'
+  ...
+# Subtest: anti-repetition detects failed prior approach without treating success as failure
+ok 24 - anti-repetition detects failed prior approach without treating success as failure
+  ---
+  duration_ms: 0.2254
+  type: 'test'
+  ...
+# Subtest: gate process exits zero on a schema-valid lesson (positive control)
+ok 25 - gate process exits zero on a schema-valid lesson (positive control)
+  ---
+  duration_ms: 72.8716
+  type: 'test'
+  ...
+# Subtest: gate process exits nonzero on a broken lesson: missing id
+ok 26 - gate process exits nonzero on a broken lesson: missing id
+  ---
+  duration_ms: 71.9592
+  type: 'test'
+  ...
+# Subtest: gate process exits nonzero on a broken lesson: invalid type
+ok 27 - gate process exits nonzero on a broken lesson: invalid type
+  ---
+  duration_ms: 78.5706
+  type: 'test'
+  ...
+# Subtest: gate process exits nonzero on a broken lesson: invalid status
+ok 28 - gate process exits nonzero on a broken lesson: invalid status
+  ---
+  duration_ms: 71.7015
+  type: 'test'
+  ...
+# Subtest: gate process exits nonzero on a broken lesson: id not matching file name
+ok 29 - gate process exits nonzero on a broken lesson: id not matching file name
+  ---
+  duration_ms: 71.2532
+  type: 'test'
+  ...
+1..29
+# tests 29
+# suites 0
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11341.661

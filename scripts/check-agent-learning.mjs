@@ -13,11 +13,11 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateStore, searchLessons, findPreviousAttempts, buildIndex, ledgerPrefix, validateSchema } from "./agent-learning-store.mjs";
+import { validateStore } from "./agent-learning-store.mjs";
 
 // Contrato v2 (S-011). Se reexporta aquí porque las pruebas y agent-learning.mjs
 // lo importan desde la puerta; importar este archivo NO ejecuta la validación.
-export { validateStore, searchLessons, findPreviousAttempts, buildIndex, ledgerPrefix, validateSchema };
+export { ledgerPrefix, validateSchema, validateStore, searchLessons, findPreviousAttempts, buildIndex } from "./agent-learning-store.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const MEMORY_DIR = resolve(__dirname, "..", "docs", "agent-memory");

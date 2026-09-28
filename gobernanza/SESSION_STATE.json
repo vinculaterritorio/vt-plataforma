@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-28 (L-149 — corrección 2/3 de E0: Project oficial nº 1)",
-  "modulo_en_curso": "Cierre V1.0 readiness orquestado con GitHub Issues + Projects (prompt: gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). E0: labels, Project OFICIAL nº 1 de vinculaterritorio reconciliado, plantillas, 14 ejecutables + 10 decisiones. E1..E14 SIN empezar.",
-  "fase_actual": "E0 NO aprobado (Codex, corrección 2/3): Project reconciliado en el oficial nº 1 (pendiente de verificación de Codex); verify:quick sigue en rojo preexistente hasta E1/E2. Rama chore/readiness-andamiaje, PR #246 abierto y SIN merge. E1..E14 sin empezar. WIP=1.",
+  "actualizado": "2026-09-23 (L-105 F3/F4/F5 Complete — ENCARGO CIERRE L4)",
+  "modulo_en_curso": "✅ AGENT LEARNING LOOP L4 COMPLETADO. F0/F0.5/F1/F2/F3/F4/F5 todas ejecutadas. Harness congelado, contrato portable, causalidad verificada. Sistema listo para tareas reales.",
+  "fase_actual": "✅ CIERRE L4: Harness congelado + contrato portable + causalidad demostrada + dictamen L4. Brechas L5 (meta-learning) documentadas. Próximo: ejecutar loop en tareas reales del backlog.",
   "readiness_v1": {
     "prompt": "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "acta": "G-V1.0-READINESS corte 27-09 según el prompt (NO-GO, C 66 %, global 80,5 %); el fichero versionado en 666c336 es el corte 15-09",
@@ -25,14 +25,42 @@
     "project_erroneo": "https://github.com/users/cherrera0001/projects/4 (nº 4 de cherrera0001): INCORRECTO y en desuso desde L-149. Creado por consultar bajo identidad equivocada. No se borra (sin autorización) ni se modifica (exigiría cambiar de cuenta).",
     "proyecto_fuera_de_alcance": "nº 2 de vinculaterritorio (landing)",
     "ejecutables": {
-      "E1": 231, "E2": 232, "E3": 233, "E4": 234, "E5": 235, "E6": 236, "E7": 237,
-      "E8": 71, "E9": 67, "E10": 238, "E11": 239, "E12": 240, "E13": 241, "E14": 242
+      "E1": 231,
+      "E2": 232,
+      "E3": 233,
+      "E4": 234,
+      "E5": 235,
+      "E6": 236,
+      "E7": 237,
+      "E8": 71,
+      "E9": 67,
+      "E10": 238,
+      "E11": 239,
+      "E12": 240,
+      "E13": 241,
+      "E14": 242
     },
     "decisiones_humanas": {
-      "P-11/P-23": 9, "H-2": 16, "C-01": 17, "A6": 15, "D-3": 243,
-      "P-03": 244, "P-16": 245, "P-05": 8, "P-26/P-30": 13, "P-27": 14
+      "P-11/P-23": 9,
+      "H-2": 16,
+      "C-01": 17,
+      "A6": 15,
+      "D-3": 243,
+      "P-03": 244,
+      "P-16": 245,
+      "P-05": 8,
+      "P-26/P-30": 13,
+      "P-27": 14
     },
-    "listas_sin_dependencias": [231, 233, 235, 236, 71, 239, 240],
+    "listas_sin_dependencias": [
+      231,
+      233,
+      235,
+      236,
+      71,
+      239,
+      240
+    ],
     "precondiciones_humanas": [
       "#238: CREAR verify.yml está autorizado por el dueño (encargo 28-09, L-148); sólo el required check depende de P-11 (#9)",
       "#67 en producción: credencial D-3 (#243)"
@@ -82,7 +110,7 @@
   "deployment_status": "PRODUCCION SIN CAMBIOS en esta corrida. Ojo: la raiz de plataforma.vinculaterritorio.cl pinta «Aqui no hay nada» hasta desplegar #185, y `pnpm vigilar` ya lo marca en rojo. Orden al desplegar: respaldo, 0060 y 0061 en `vt`, luego `bash scripts/desplegar-api.sh`; mezclar a main solo despliega la web (#70).",
   "iteracion": 1,
   "bounded_loop_max": 3,
-  "rama": "chore/readiness-andamiaje (desde origin/main 666c336; PR sin merge)",
+  "rama": "integration/reconciliacion-2026-09-17 (PR #185 -> main)",
   "hogar_repo": "F:\\Code\\VT",
   "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
   "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
@@ -189,5 +217,22 @@
     "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una issue de metadatos); E2 pendiente",
     "ledger": "L-150",
     "pr": "pendiente de apertura; Closes #231; sin merge"
+  },
+  "readiness_v1_e2": {
+    "encargo": "E2 · issue #232 (R27-P0-01): prueba de check-agent-learning",
+    "fecha": "2026-09-28T11:20-03:00 (America/Santiago)",
+    "rama": "fix/232-prueba-agent-learning (desde origin/main 666c336)",
+    "sha_verificado": "e4278f3",
+    "causa": "merge 0ec6c34 descartó la implementación real de 07005d6; 87168b9 dejó stubs (validateSchema siempre válido, ledgerPrefix string, validateStore async). La suite fallaba 24/24, no 1",
+    "resultado": {
+      "node --test scripts/pruebas/check-agent-learning.test.mjs": "exit 0 · 29/29 (antes 0/24; +5 casos de la puerta como proceso)",
+      "mutación: sin control de type": "falla el caso «invalid type» (28/29): el negativo muerde",
+      "pnpm verify:quick --seguir (sola)": "exit 1 · 9/10 · falla sólo «memoria de aprendizaje» = #231",
+      "pnpm verify:quick --seguir (231+232 en rama local integration/verificacion-231-232, cee02c3, sin empujar)": "exit 0 · 10/10 · «Rápida: todo pasa»"
+    },
+    "artefactos": "gobernanza/evidencia/issue-232/",
+    "no_medido": "pnpm verify completo, pnpm gate, pnpm e2e",
+    "ledger": "L-152",
+    "pr": "Closes #232; sin merge (P-11); mezclar después de #247"
   }
 }

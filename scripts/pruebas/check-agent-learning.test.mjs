@@ -177,3 +177,43 @@ test('anti-repetition detects failed prior approach without treating success as 
   assert.equal(findPreviousAttempts([{ ...previous, verdict: 'KEEP' }], candidate).length, 0);
   assert.equal(findPreviousAttempts([{ ...previous, approach: 'bounded primary-key CTE' }], candidate).length, 0);
 });
+
+// #232 (R27-P0-01): la puerta ejecutada como proceso —no sólo sus funciones—
+// sale ≠ 0 cuando una lección rompe el esquema. Árbol aislado con copia de los
+// dos guiones; el control positivo demuestra que el rojo lo causa la mutación.
+function gateTree(t, frontmatter) {
+  const root = mkdtempSync(join(tmpdir(), 'vt-learning-gate-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'), { recursive: true });
+  for (const name of ['check-agent-learning.mjs', 'agent-learning-store.mjs']) copyFileSync(join(repository, 'scripts', name), join(root, 'scripts', name));
+  mkdirSync(join(root, 'docs/agent-memory/lessons'), { recursive: true });
+  writeFileSync(join(root, 'docs/agent-memory/lessons/LEARN-001.md'), `---\n${frontmatter}\n---\n\n# Lección de prueba\n`);
+  try {
+    execFileSync(process.execPath, [join(root, 'scripts/check-agent-learning.mjs')], { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+    return 0;
+  } catch (error) {
+    return error.status;
+  }
+}
+
+const validLesson = {
+  id: 'LEARN-001', date: '2026-09-28', task: '"fixture"', component: '"fixture"', type: 'LESSON', title: '"fixture"', status: 'ACTIVE', confidence: 'MEDIUM',
+};
+const asFrontmatter = fields => Object.entries(fields).map(([key, value]) => `${key}: ${value}`).join('\n');
+
+test('gate process exits zero on a schema-valid lesson (positive control)', t => {
+  assert.equal(gateTree(t, asFrontmatter(validLesson)), 0);
+});
+
+for (const [name, mutate] of [
+  ['missing id', fields => { delete fields.id; }],
+  ['invalid type', fields => { fields.type = 'OBSERVATION'; }],
+  ['invalid status', fields => { fields.status = 'COMPLETE'; }],
+  ['id not matching file name', fields => { fields.id = 'LEARN-002'; }],
+]) {
+  test(`gate process exits nonzero on a broken lesson: ${name}`, t => {
+    const fields = { ...validLesson };
+    mutate(fields);
+    assert.notEqual(gateTree(t, asFrontmatter(fields)), 0, name);
+  });
+}
