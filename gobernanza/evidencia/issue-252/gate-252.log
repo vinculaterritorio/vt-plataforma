@@ -1,0 +1,251 @@
+
+> vinculaterritorio@ gate F:\Code\vt-readiness
+> node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh
+
+════ Verificación autoritativa ════
+  bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
+  psql   : docker exec -i d769675100f34873a478f824e1ab52f116116894e50186a1956bd2591e80e100 psql  (psql dentro del contenedor)
+  app→db : 127.0.0.1:55432
+
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 64 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         FALLÓ
+    │ 75 tablas, esperaba 73
+    └ salida completa: /tmp/vt-puerta-6476/esquema-completo.log
+▸ huella RLS del esquema                   FALLÓ
+    │ la huella RLS del esquema cambió frente a db/huella-rls.txt:
+    │ > metric_aggregates|1|0
+    │ > metrics_fact|1|0
+    │ Si el cambio es legítimo, regenera la huella EN EL MISMO COMMIT y di por qué (una tabla nueva de inquilino necesita FORCE RLS).
+    └ salida completa: /tmp/vt-puerta-6476/huella-RLS-del-esquema.log
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     ok  · 18 suites, todas en verde
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 25 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   FALLÓ
+    │       at TestContext.<anonymous> (file:///F:/Code/vt-readiness/scripts/pruebas/check-agent-learning.test.mjs:159:13)
+    │       at Test.runInAsyncScope (node:async_hooks:227:14)
+    │       at Test.run (node:internal/test_runner/test:1382:25)
+    │       at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+    │       at Test.postRun (node:internal/test_runner/test:1522:19)
+    │       at Test.run (node:internal/test_runner/test:1447:12)
+    │       at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    │     generatedMessage: false,
+    │     code: 'ERR_ASSERTION',
+    │     actual: undefined,
+    │     expected: [],
+    │     operator: 'deepStrictEqual',
+    │     diff: 'simple'
+    │   }
+    │ 
+    │ test at scripts\pruebas\check-agent-learning.test.mjs:164:1
+    │ ✖ retrieval favors ACTIVE knowledge and finds component, symptom, technology and file (0.5701ms)
+    │   AssertionError [ERR_ASSERTION]: purge
+    │   + actual - expected
+    │   
+    │   + []
+    │   - [
+    │   -   'LEARN-001'
+    │   - ]
+    │   
+    │       at TestContext.<anonymous> (file:///F:/Code/vt-readiness/scripts/pruebas/check-agent-learning.test.mjs:168:12)
+    │       at Test.runInAsyncScope (node:async_hooks:227:14)
+    │       at Test.run (node:internal/test_runner/test:1382:25)
+    │       at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+    │       at Test.postRun (node:internal/test_runner/test:1522:19)
+    │       at Test.run (node:internal/test_runner/test:1447:12)
+    │       at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    │     generatedMessage: false,
+    │     code: 'ERR_ASSERTION',
+    │     actual: [],
+    │     expected: [ 'LEARN-001' ],
+    │     operator: 'deepStrictEqual',
+    │     diff: 'simple'
+    │   }
+    │ 
+    │ test at scripts\pruebas\check-agent-learning.test.mjs:172:1
+    │ ✖ anti-repetition detects failed prior approach without treating success as failure (0.3143ms)
+    │   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    │   
+    │   0 !== 1
+    │   
+    │       at TestContext.<anonymous> (file:///F:/Code/vt-readiness/scripts/pruebas/check-agent-learning.test.mjs:175:10)
+    │       at Test.runInAsyncScope (node:async_hooks:227:14)
+    │       at Test.run (node:internal/test_runner/test:1382:25)
+    │       at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+    │       at Test.postRun (node:internal/test_runner/test:1522:19)
+    │       at Test.run (node:internal/test_runner/test:1447:12)
+    │       at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    │     generatedMessage: true,
+    │     code: 'ERR_ASSERTION',
+    │     actual: 0,
+    │     expected: 1,
+    │     operator: 'strictEqual',
+    │     diff: 'simple'
+    │   }
+    └ salida completa: /tmp/vt-puerta-6476/pruebas-de-los-guiones.log
+▸ memoria de aprendizaje                   FALLÓ
+    │   ✓ LEARN-033.md
+    │ ⚠️  F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-034.md: HIGH confidence but limited evidence citations. Review §Evidence.
+    │   ✓ LEARN-034.md
+    │ 
+    │ 📋 Validating run receipts...
+    │   ✓ 2026-09-23-capabilities-threshold-99.run.json
+    │   ✓ 2026-09-23-openapi-vs-nest-71.run.json
+    │   ✓ 2026-09-23-pgsslmode-config-178.run.json
+    │   ✓ 2026-09-23-topbar-responsive.run.json
+    │   ✓ 2026-09-23-ui-126-components.run.json
+    │   ✓ 2026-09-24-check-learning-gate.run.json
+    │   ✓ 2026-09-24-fix-aipanel.run.json
+    │   ✓ 2026-09-24-fix-run-receipts.run.json
+    │   ✓ 2026-09-24-gate-blocked.run.json
+    │   ✓ 2026-09-24-p20-lucide-verify.run.json
+    │   ✓ 2026-09-24-p27-gemini-verify.run.json
+    │ 
+    │ 🔗 Validating cross-references...
+    │   ✓ All cross-references valid
+    │ 
+    │ 📑 Validating INDEX.md...
+    │   ✓ INDEX.md references lessons
+    │ 
+    │ ============================================================
+    │ ❌ Validation failed!
+    │ 
+    │ 32 error(s):
+    │ 
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-035.md: Missing required field: id
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-035.md: Missing required field: date
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-035.md: Missing required field: task
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-035.md: Missing required field: title
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-035.md: Missing required field: status
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-035.md: Missing required field: confidence
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-035.md: Invalid type "lesson". Must be one of: FACT, INFERENCE, HYPOTHESIS, LESSON, RULE
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-035.md: ID mismatch. Frontmatter has "undefined", file is "LEARN-035"
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-036.md: Missing required field: id
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-036.md: Missing required field: date
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-036.md: Missing required field: task
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-036.md: Missing required field: title
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-036.md: Missing required field: status
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-036.md: Missing required field: confidence
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-036.md: Invalid type "lesson". Must be one of: FACT, INFERENCE, HYPOTHESIS, LESSON, RULE
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-036.md: ID mismatch. Frontmatter has "undefined", file is "LEARN-036"
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: id
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: date
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: task
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: title
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: status
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: confidence
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Invalid type "lesson". Must be one of: FACT, INFERENCE, HYPOTHESIS, LESSON, RULE
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: ID mismatch. Frontmatter has "undefined", file is "LEARN-037"
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: id
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: date
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: task
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: title
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: status
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: confidence
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Invalid type "lesson". Must be one of: FACT, INFERENCE, HYPOTHESIS, LESSON, RULE
+    │   • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: ID mismatch. Frontmatter has "undefined", file is "LEARN-038"
+    └ salida completa: /tmp/vt-puerta-6476/memoria-de-aprendizaje.log
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      ok  · 4 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 10 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               FALLÓ
+    │ ✗ 2 tabla(s) con `organization_id` SIN CLASIFICAR en el inventario:
+    │     metric_aggregates
+    │     metrics_fact
+    │   Cada una es dato que pertenece a una organización. Decide si sale en su
+    │   portabilidad (`sirve: true`) o no sale (`sirve: false` CON motivo). El
+    │   silencio no es una tercera opción: es la que hace que un cliente pida
+    │   irse y se lleve menos de lo suyo sin que nadie lo sepa.
+    └ salida completa: /tmp/vt-puerta-6476/inventario-de-organizacion.log
+▸ sin credenciales dentro                  ok  · Sin credenciales: 1504 archivos versionados revisados.
+▸ migraciones selladas                     FALLÓ
+    │ Migraciones selladas:
+    │ 
+    │   · sin sellar: 0065_vt_session_unique_context.sql, 0066_metrics_fact.sql, 0067_metric_aggregates.sql, 0069_need_territory_structured.sql — añade el sello en el mismo commit con: node scripts/check-migraciones-selladas.mjs --sellar
+    └ salida completa: /tmp/vt-puerta-6476/migraciones-selladas.log
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 281 citados en el código · 86 declarados con motivo · 0 sin trazar (tope 0) · P0: 125/156 citados · 1007 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato no declara ninguna, y esa deriva sigue abierta
+▸ rutas sin pantalla                       FALLÓ
+    │ 208 rutas servidas · 4 declaradas sin pantalla · 2 huérfanas (tope 0).
+    │ 
+    │ ✗ 2 rutas sin pantalla y el tope son 0. Una ruta que ninguna pantalla alcanza es una que sólo existe para curl:
+    │   · GET /api/v1/metrics
+    │   · POST /api/v1/metrics
+    │ 
+    │ Dale pantalla, o decláralas en SIN_PANTALLA con su motivo. Subir el tope es la tercera opción y hay que decir por qué en el mismo commit.
+    └ salida completa: /tmp/vt-puerta-6476/rutas-sin-pantalla.log
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            ok  · Severity: 3 low | 10 moderate
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 497 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      FALLÓ
+    │ @vt/api:test: 
+    │ @vt/api:test: [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/23]⎯[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/modules/ai/ai.test.ts[2m > [22mS-006 · adaptador de Gemini[2m > [22mdescarta sugerencias vacías y normaliza una clase desconocida
+    │ @vt/api:test: [31m[1mTypeError[22m: Cannot read properties of undefined (reading 'checkRequestLimit')[39m
+    │ @vt/api:test: [36m [2m❯[22m AsistenteGemini.estructurar src/modules/ai/gemini.adapter.ts:[2m219:24[22m[39m
+    │ @vt/api:test:     [90m217| [39m    [35mconst[39m userId [33m=[39m entrada[33m.[39muserId [33m||[39m [32m"anonymous"[39m[33m;[39m
+    │ @vt/api:test:     [90m218| [39m    [35mtry[39m {
+    │ @vt/api:test:     [90m219| [39m      [35mthis[39m[33m.[39mrateLimiter[33m.[39m[34mcheckRequestLimit[39m(userId)[33m;[39m
+    │ @vt/api:test:     [90m   | [39m                       [31m^[39m
+    │ @vt/api:test:     [90m220| [39m    } [35mcatch[39m (e) {
+    │ @vt/api:test:     [90m221| [39m      [35mif[39m (e [35minstanceof[39m [33mBadRequestException[39m) {
+    │ @vt/api:test: [90m [2m❯[22m src/modules/ai/ai.test.ts:[2m178:65[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/23]⎯[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/modules/ai/ai.test.ts[2m > [22mS-006 · adaptador de Gemini[2m > [22mconvierte error HTTP en indisponibilidad, no en un fallo del producto
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/modules/ai/ai.test.ts[2m > [22mS-006 · adaptador de Gemini[2m > [22mconvierte cuerpo sin candidatos en indisponibilidad, no en un fallo del producto
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/modules/ai/ai.test.ts[2m > [22mS-006 · adaptador de Gemini[2m > [22mconvierte texto que no es JSON en indisponibilidad, no en un fallo del producto
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/modules/ai/ai.test.ts[2m > [22mS-006 · adaptador de Gemini[2m > [22mconvierte cero sugerencias en indisponibilidad, no en un fallo del producto
+    │ @vt/api:test: [31m[1mAssertionError[22m: expected TypeError: Cannot read properties of unde… to be an instance of AiNoDisponible[39m
+    │ @vt/api:test: [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/23]⎯[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/modules/ai/ai.test.ts[2m > [22mS-006 · adaptador de Gemini[2m > [22mun 200 con cuerpo que no es JSON también es indisponibilidad, y queda registrable
+    │ @vt/api:test: [31m[1mAssertionError[22m: el SyntaxError se escapó sin envolver: expected TypeError: Cannot read properties of unde… to be an instance of AiNoDisponible[39m
+    │ @vt/api:test: [36m [2m❯[22m src/modules/ai/ai.test.ts:[2m220:60[22m[39m
+    │ @vt/api:test:     [90m218| [39m
+    │ @vt/api:test:     [90m219| [39m    const error = await new AsistenteGemini(OPCIONES).estructurar(ENTR…
+    │ @vt/api:test:     [90m220| [39m    expect(error, "el SyntaxError se escapó sin envolver").toBeInstanc…
+    │ @vt/api:test:     [90m   | [39m                                                           [31m^[39m
+    │ @vt/api:test:     [90m221| [39m    [90m// Y sin arrastrar el cuerpo del proveedor al mensaje.[39m
+    │ @vt/api:test:     [90m222| [39m    expect((error as Error).message).not.toMatch(/<html>|Unexpected to…
+    │ @vt/api:test: 
+    │ @vt/api:test: [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/23]⎯[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/modules/ai/ai.test.ts[2m > [22mS-006 · adaptador de Gemini[2m > [22muna caída de red es indisponibilidad y no propaga el detalle del proveedor
+    │ @vt/api:test: [31m[1mError[22m: [2mexpect([22m[31mreceived[31m[2m).toSatisfy()[22m
+    │ @vt/api:test: 
+    │ @vt/api:test: Expected value to satisfy:
+    │ @vt/api:test: [32m[Function anonymous][31m
+    │ @vt/api:test: 
+    │ @vt/api:test: Received:
+    │ @vt/api:test: [31m[TypeError: Cannot read properties of undefined (reading 'checkRequestLimit')][31m[39m
+    │ @vt/api:test: [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/23]⎯[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: 
+    │ @vt/api:test: [2m Test Files [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m112 passed[39m[22m[90m (118)[39m
+    │ @vt/api:test: [2m      Tests [22m [1m[31m23 failed[39m[22m[2m | [22m[1m[32m1434 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (1458)[39m
+    │ @vt/api:test: [2m   Start at [22m 12:10:45
+    │ @vt/api:test: [2m   Duration [22m 224.31s[2m (transform 18.38s, setup 1.17s, collect 90.46s, tests 93.84s, environment 25ms, prepare 12.07s)[22m
+    │ @vt/api:test: 
+    │ @vt/api:test:  ELIFECYCLE  Test failed. See above for more details.
+    │ @vt/api#test:  ERROR  command (F:\Code\vt-readiness\apps\api) C:\Program Files\nodejs\pnpm.CMD run test exited (1)
+    │ 
+    │  Tasks:    15 successful, 16 total
+    │ Cached:    0 cached, 16 total
+    │   Time:    4m2.446s 
+    │ Failed:    @vt/api#test
+    │ 
+    │  ERROR  run failed: command  exited (1)
+    └ salida completa: /tmp/vt-puerta-6476/tests--tipos-y-lint.log
+▸ la suite corrió contra ESTA base        ok  · 335 eventos nuevos
+▸ build del front                          ok  ·   Time:    8.693s 
+
+════ 8 comprobación(es) fallida(s) ════
+ ELIFECYCLE  Command failed with exit code 8.
+exit=8

@@ -1,0 +1,55 @@
+                 List of tables
+ Schema |       Name       | Type  |    Owner    
+--------+------------------+-------+-------------
+ public | schema_migration | table | vt_migrator
+(1 row)
+
+             tgname              |  tgrelid   | tgenabled 
+---------------------------------+------------+-----------
+ audit_membership_status_changed | membership | O
+ audit_membership_revoked        | membership | O
+(2 rows)
+
+         proname         | prosecdef | pg_get_userbyid 
+-------------------------+-----------+-----------------
+ audit_membership_delete | t         | vt_migrator
+ audit_membership_update | t         | vt_migrator
+(2 rows)
+
+   relname   | pg_get_userbyid | relrowsecurity | relforcerowsecurity 
+-------------+-----------------+----------------+---------------------
+ membership  | vt_migrator     | f              | f
+ audit_event | vt_migrator     | t              | t
+(2 rows)
+
+        polname         |             pg_get_expr              |             pg_get_expr              | polroles 
+------------------------+--------------------------------------+--------------------------------------+----------
+ audit_tenant_isolation | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) | {-}
+(1 row)
+
+                     Table "public.schema_migration"
+   Column    |           Type           | Collation | Nullable | Default 
+-------------+--------------------------+-----------+----------+---------
+ nombre      | text                     |           | not null | 
+ sello       | text                     |           | not null | 
+ aplicada_en | timestamp with time zone |           | not null | now()
+Indexes:
+    "schema_migration_pkey" PRIMARY KEY, btree (nombre)
+
+                   nombre                    |                  sello                   |          aplicada_en          
+---------------------------------------------+------------------------------------------+-------------------------------
+ 0064_audit_membership_triggers.sql          | 6c477363b0442eebbc5374d347068519605ec603 | 2026-09-23 18:15:16.279451+00
+ 0063_membership_role_constraint.sql         | 23ee5396365d388106cdab8ef79a2c8b5c312e10 | 2026-09-23 18:15:16.094333+00
+ 0062_cobertura_territorial.sql              | 8757fa37f9a6f80924efe3491bd0fe40e051fd7b | 2026-09-23 18:15:15.91196+00
+ 0061_nombres_de_comuna_segun_el_decreto.sql | 08da39ab2c1d454e9e528a2fa29cf8ea34a85c16 | 2026-09-23 18:15:15.719279+00
+ 0060_membresia_pendiente.sql                | a979b161a30564bfbe2754813e41f81b764f9dc3 | 2026-09-23 18:15:15.536218+00
+ 0059_incidente_notificacion_regulatoria.sql | da8a1c294b5e95c7c2f56bcd5366d475007cf8a3 | 2026-09-23 18:15:15.335861+00
+(6 rows)
+
+    rolname     | rolbypassrls | rolsuper 
+----------------+--------------+----------
+ vt_app_runtime | f            | f
+ vt_migrator    | f            | f
+ vt_app         | f            | f
+(3 rows)
+

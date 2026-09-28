@@ -1,0 +1,11 @@
+SET
+BEGIN
+DROP TRIGGER
+psql:/tmp/qa252-0071.sql:56: NOTICE:  trigger "audit_membership_status_changed" for relation "membership" does not exist, skipping
+psql:/tmp/qa252-0071.sql:57: NOTICE:  trigger "audit_membership_revoked" for relation "membership" does not exist, skipping
+DROP TRIGGER
+DROP FUNCTION
+psql:/tmp/qa252-0071.sql:59: NOTICE:  function audit_membership_update() does not exist, skipping
+psql:/tmp/qa252-0071.sql:60: NOTICE:  function audit_membership_delete() does not exist, skipping
+DROP FUNCTION
+COMMIT

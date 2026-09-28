@@ -1,0 +1,348 @@
+- generic [active] [ref=f1e1]:
+  - button "Open Next.js Dev Tools" [ref=f1e7] [cursor=pointer]
+  - alert [ref=f1e11]
+  - generic [ref=f1e12]:
+    - link "Saltar al contenido" [ref=f1e13] [cursor=pointer]:
+      - /url: "#contenido"
+    - banner [ref=f1e14]:
+      - generic [ref=f1e15]: VinculaTerritorio
+      - 'button "Contexto activo: Universidad Adventista de Chile, Gestor institucional. Cambiar contexto recalcula permisos ya autorizados; no otorga nuevos." [ref=f1e16] [cursor=pointer]':
+        - generic [aria-hidden] [ref=f1e17]: UA
+        - generic [ref=f1e18]:
+          - generic [ref=f1e19]: Universidad Adventista de Chile
+          - generic [ref=f1e20]: Gestor institucional
+      - generic [ref=f1e24]:
+        - generic [ref=f1e25]: Buscar
+        - combobox "Buscar" [ref=f1e26]
+      - link "Cuenta de María Fuentes" [ref=f1e28] [cursor=pointer]:
+        - /url: /cuenta
+        - generic [aria-hidden] [ref=f1e29]: MF
+        - generic [ref=f1e30]: María Fuentes
+      - button "Cerrar sesión" [ref=f1e31] [cursor=pointer]
+    - generic [ref=f1e36]:
+      - navigation "Principal" [ref=f1e37]:
+        - link "Mi trabajo Mi trabajo" [ref=f1e39] [cursor=pointer]:
+          - /url: /mi-trabajo
+          - generic [ref=f1e45]: Mi trabajo
+          - text: Mi trabajo
+        - group [ref=f1e46]:
+          - heading "Territorio" [level=2] [ref=f1e47]
+          - link "Necesidades Necesidades" [ref=f1e48] [cursor=pointer]:
+            - /url: /needs
+            - generic [ref=f1e52]: Necesidades
+            - text: Necesidades
+          - link "Desafíos Desafíos" [ref=f1e53] [cursor=pointer]:
+            - /url: /challenges
+            - generic [ref=f1e58]: Desafíos
+            - text: Desafíos
+          - link "Capacidades Capacidades" [ref=f1e59] [cursor=pointer]:
+            - /url: /capabilities
+            - generic [ref=f1e62]: Capacidades
+            - text: Capacidades
+          - link "Organizaciones Organizaciones" [ref=f1e63] [cursor=pointer]:
+            - /url: /organizations
+            - generic [ref=f1e68]: Organizaciones
+            - text: Organizaciones
+        - group [ref=f1e69]:
+          - heading "Ejecución" [level=2] [ref=f1e70]
+          - link "Red de vínculos Red de vínculos" [ref=f1e71] [cursor=pointer]:
+            - /url: /red
+            - generic [ref=f1e77]: Red de vínculos
+            - text: Red de vínculos
+          - link "Proyectos Proyectos" [ref=f1e78] [cursor=pointer]:
+            - /url: /projects
+            - generic [ref=f1e81]: Proyectos
+            - text: Proyectos
+          - link "Convenios Convenios" [ref=f1e82] [cursor=pointer]:
+            - /url: /agreements
+            - generic [ref=f1e87]: Convenios
+            - text: Convenios
+          - link "Financiamiento Financiamiento" [ref=f1e88] [cursor=pointer]:
+            - /url: /funding
+            - generic [ref=f1e92]: Financiamiento
+            - text: Financiamiento
+          - link "Prácticas y tesis Prácticas y tesis" [ref=f1e93] [cursor=pointer]:
+            - /url: /internships
+            - generic [ref=f1e97]: Prácticas y tesis
+            - text: Prácticas y tesis
+          - link "Formación Formación" [ref=f1e98] [cursor=pointer]:
+            - /url: /training
+            - generic [ref=f1e101]: Formación
+            - text: Formación
+          - link "Conocimiento Conocimiento" [ref=f1e102] [cursor=pointer]:
+            - /url: /knowledge
+            - generic [ref=f1e105]: Conocimiento
+            - text: Conocimiento
+        - group [ref=f1e106]:
+          - heading "Gestión" [level=2] [ref=f1e107]
+          - link "Estructura Estructura" [ref=f1e108] [cursor=pointer]:
+            - /url: /units
+            - generic [ref=f1e114]: Estructura
+            - text: Estructura
+          - link "Membresías Membresías" [ref=f1e115] [cursor=pointer]:
+            - /url: /memberships
+            - generic [ref=f1e121]: Membresías
+            - text: Membresías
+          - link "Cifras de operación Cifras de operación" [ref=f1e122] [cursor=pointer]:
+            - /url: /indicators
+            - generic [ref=f1e125]: Cifras de operación
+            - text: Cifras de operación
+        - group [ref=f1e126]:
+          - heading "Tu cuenta" [level=2] [ref=f1e127]
+          - link "Cuenta y sesión Cuenta y sesión" [ref=f1e128] [cursor=pointer]:
+            - /url: /cuenta
+            - generic [ref=f1e133]: Cuenta y sesión
+            - text: Cuenta y sesión
+      - main [ref=f1e134]:
+        - generic [ref=f1e135]:
+          - generic [ref=f1e136]:
+            - paragraph [ref=f1e137]: Universidad Adventista de Chile · Membresías
+            - heading "Administración de membresías" [level=1] [ref=f1e138]
+            - paragraph [ref=f1e139]: Asigna roles (Gestor institucional, Gestor regional, Representante empresarial) y revoca o reactiva membresías según sea necesario. Guardar no publica nada.
+          - alert [ref=f1e140]:
+            - generic [ref=f1e145]:
+              - heading "Error" [level=3] [ref=f1e146]
+              - text: Error interno del servidor.
+            - button "Cerrar alerta" [ref=f1e148] [cursor=pointer]
+          - button "Agregar membresía" [ref=f1e153] [cursor=pointer]
+          - table [ref=f1e156]:
+            - rowgroup [ref=f1e157]:
+              - row [ref=f1e158]:
+                - columnheader "Nombre" [ref=f1e159]
+                - columnheader "Rol" [ref=f1e160]
+                - columnheader "Estado" [ref=f1e161]
+                - columnheader "Joined" [ref=f1e162]
+                - columnheader "Acciones" [ref=f1e163]
+            - rowgroup [ref=f1e164]:
+              - row [ref=f1e165]:
+                - cell "Carla Muñoz" [ref=f1e166]
+                - cell "Representante Empresarial" [ref=f1e167]
+                - cell [ref=f1e168]:
+                  - generic [ref=f1e169]:
+                    - generic [aria-hidden] [ref=f1e170]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e171]
+                - cell [ref=f1e172]:
+                  - button "Revocar membresía de Carla Muñoz" [ref=f1e173] [cursor=pointer]:
+                    - generic [ref=f1e174]: Revocar
+              - row [ref=f1e175]:
+                - cell "Colega de Vinculación" [ref=f1e176]
+                - cell "Gestor Institucional" [ref=f1e177]
+                - cell [ref=f1e178]:
+                  - generic [ref=f1e179]:
+                    - generic [aria-hidden] [ref=f1e180]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e181]
+                - cell [ref=f1e182]:
+                  - button "Revocar membresía de Colega de Vinculación" [ref=f1e183] [cursor=pointer]:
+                    - generic [ref=f1e184]: Revocar
+              - row [ref=f1e185]:
+                - cell "María Fuentes" [ref=f1e186]
+                - cell "Gestor Institucional" [ref=f1e187]
+                - cell [ref=f1e188]:
+                  - generic [ref=f1e189]:
+                    - generic [aria-hidden] [ref=f1e190]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e191]
+                - cell [ref=f1e192]:
+                  - button "Revocar membresía de María Fuentes" [ref=f1e193] [cursor=pointer]:
+                    - generic [ref=f1e194]: Revocar
+              - row [ref=f1e195]:
+                - cell "María Fuentes" [ref=f1e196]
+                - cell "Representante Empresarial" [ref=f1e197]
+                - cell [ref=f1e198]:
+                  - generic [ref=f1e199]:
+                    - generic [aria-hidden] [ref=f1e200]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e201]
+                - cell [ref=f1e202]:
+                  - button "Revocar membresía de María Fuentes" [ref=f1e203] [cursor=pointer]:
+                    - generic [ref=f1e204]: Revocar
+              - row [ref=f1e205]:
+                - cell "María González" [ref=f1e206]
+                - cell "Representante Empresarial" [ref=f1e207]
+                - cell [ref=f1e208]:
+                  - generic [ref=f1e209]:
+                    - generic [aria-hidden] [ref=f1e210]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e211]
+                - cell [ref=f1e212]:
+                  - button "Revocar membresía de María González" [ref=f1e213] [cursor=pointer]:
+                    - generic [ref=f1e214]: Revocar
+              - row [ref=f1e215]:
+                - cell "Operadora Saliente" [ref=f1e216]
+                - cell "Gestor Regional" [ref=f1e217]
+                - cell [ref=f1e218]:
+                  - generic [ref=f1e219]:
+                    - generic [aria-hidden] [ref=f1e220]: ○
+                    - text: Revocada
+                - cell "23-09-2026" [ref=f1e221]
+                - cell [ref=f1e222]:
+                  - button "Reactivar membresía de Operadora Saliente" [ref=f1e223] [cursor=pointer]:
+                    - generic [ref=f1e224]: Reactivar
+              - row [ref=f1e225]:
+                - cell "Operadora Sucesora" [ref=f1e226]
+                - cell "Gestor Regional" [ref=f1e227]
+                - cell [ref=f1e228]:
+                  - generic [ref=f1e229]:
+                    - generic [aria-hidden] [ref=f1e230]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e231]
+                - cell [ref=f1e232]:
+                  - button "Revocar membresía de Operadora Sucesora" [ref=f1e233] [cursor=pointer]:
+                    - generic [ref=f1e234]: Revocar
+              - row [ref=f1e235]:
+                - cell "e2e-muerqxqi Revisora" [ref=f1e236]
+                - cell "Gestor Institucional" [ref=f1e237]
+                - cell [ref=f1e238]:
+                  - generic [ref=f1e239]:
+                    - generic [aria-hidden] [ref=f1e240]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e241]
+                - cell [ref=f1e242]:
+                  - button "Revocar membresía de e2e-muerqxqi Revisora" [ref=f1e243] [cursor=pointer]:
+                    - generic [ref=f1e244]: Revocar
+              - row [ref=f1e245]:
+                - cell "e2e-muest745 Revisora" [ref=f1e246]
+                - cell "Gestor Institucional" [ref=f1e247]
+                - cell [ref=f1e248]:
+                  - generic [ref=f1e249]:
+                    - generic [aria-hidden] [ref=f1e250]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e251]
+                - cell [ref=f1e252]:
+                  - button "Revocar membresía de e2e-muest745 Revisora" [ref=f1e253] [cursor=pointer]:
+                    - generic [ref=f1e254]: Revocar
+              - row [ref=f1e255]:
+                - cell "e2e-muesyaaj Revisora" [ref=f1e256]
+                - cell "Gestor Institucional" [ref=f1e257]
+                - cell [ref=f1e258]:
+                  - generic [ref=f1e259]:
+                    - generic [aria-hidden] [ref=f1e260]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e261]
+                - cell [ref=f1e262]:
+                  - button "Revocar membresía de e2e-muesyaaj Revisora" [ref=f1e263] [cursor=pointer]:
+                    - generic [ref=f1e264]: Revocar
+              - row [ref=f1e265]:
+                - cell "e2e-mufn5x9w Revisora" [ref=f1e266]
+                - cell "Gestor Institucional" [ref=f1e267]
+                - cell [ref=f1e268]:
+                  - generic [ref=f1e269]:
+                    - generic [aria-hidden] [ref=f1e270]: ●
+                    - text: Activa
+                - cell "24-09-2026" [ref=f1e271]
+                - cell [ref=f1e272]:
+                  - button "Revocar membresía de e2e-mufn5x9w Revisora" [ref=f1e273] [cursor=pointer]:
+                    - generic [ref=f1e274]: Revocar
+              - row [ref=f1e275]:
+                - cell "e2e-muh3bfk6 Revisora" [ref=f1e276]
+                - cell "Gestor Institucional" [ref=f1e277]
+                - cell [ref=f1e278]:
+                  - generic [ref=f1e279]:
+                    - generic [aria-hidden] [ref=f1e280]: ●
+                    - text: Activa
+                - cell "25-09-2026" [ref=f1e281]
+                - cell [ref=f1e282]:
+                  - button "Revocar membresía de e2e-muh3bfk6 Revisora" [ref=f1e283] [cursor=pointer]:
+                    - generic [ref=f1e284]: Revocar
+              - row [ref=f1e285]:
+                - cell "e2e-muh3ecsg Revisora" [ref=f1e286]
+                - cell "Gestor Institucional" [ref=f1e287]
+                - cell [ref=f1e288]:
+                  - generic [ref=f1e289]:
+                    - generic [aria-hidden] [ref=f1e290]: ●
+                    - text: Activa
+                - cell "25-09-2026" [ref=f1e291]
+                - cell [ref=f1e292]:
+                  - button "Revocar membresía de e2e-muh3ecsg Revisora" [ref=f1e293] [cursor=pointer]:
+                    - generic [ref=f1e294]: Revocar
+              - row [ref=f1e295]:
+                - cell "m03http-muermu7r Revisora" [ref=f1e296]
+                - cell "Gestor Institucional" [ref=f1e297]
+                - cell [ref=f1e298]:
+                  - generic [ref=f1e299]:
+                    - generic [aria-hidden] [ref=f1e300]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e301]
+                - cell [ref=f1e302]:
+                  - button "Revocar membresía de m03http-muermu7r Revisora" [ref=f1e303] [cursor=pointer]:
+                    - generic [ref=f1e304]: Revocar
+              - row [ref=f1e305]:
+                - cell "m03http-muerpjse Revisora" [ref=f1e306]
+                - cell "Gestor Institucional" [ref=f1e307]
+                - cell [ref=f1e308]:
+                  - generic [ref=f1e309]:
+                    - generic [aria-hidden] [ref=f1e310]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e311]
+                - cell [ref=f1e312]:
+                  - button "Revocar membresía de m03http-muerpjse Revisora" [ref=f1e313] [cursor=pointer]:
+                    - generic [ref=f1e314]: Revocar
+              - row [ref=f1e315]:
+                - cell "m03http-muessq2f Revisora" [ref=f1e316]
+                - cell "Gestor Institucional" [ref=f1e317]
+                - cell [ref=f1e318]:
+                  - generic [ref=f1e319]:
+                    - generic [aria-hidden] [ref=f1e320]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e321]
+                - cell [ref=f1e322]:
+                  - button "Revocar membresía de m03http-muessq2f Revisora" [ref=f1e323] [cursor=pointer]:
+                    - generic [ref=f1e324]: Revocar
+              - row [ref=f1e325]:
+                - cell "m03http-muesxy65 Revisora" [ref=f1e326]
+                - cell "Gestor Institucional" [ref=f1e327]
+                - cell [ref=f1e328]:
+                  - generic [ref=f1e329]:
+                    - generic [aria-hidden] [ref=f1e330]: ●
+                    - text: Activa
+                - cell "23-09-2026" [ref=f1e331]
+                - cell [ref=f1e332]:
+                  - button "Revocar membresía de m03http-muesxy65 Revisora" [ref=f1e333] [cursor=pointer]:
+                    - generic [ref=f1e334]: Revocar
+              - row [ref=f1e335]:
+                - cell "m03http-mufn570b Revisora" [ref=f1e336]
+                - cell "Gestor Institucional" [ref=f1e337]
+                - cell [ref=f1e338]:
+                  - generic [ref=f1e339]:
+                    - generic [aria-hidden] [ref=f1e340]: ●
+                    - text: Activa
+                - cell "24-09-2026" [ref=f1e341]
+                - cell [ref=f1e342]:
+                  - button "Revocar membresía de m03http-mufn570b Revisora" [ref=f1e343] [cursor=pointer]:
+                    - generic [ref=f1e344]: Revocar
+              - row [ref=f1e345]:
+                - cell "m03http-muh3aobf Revisora" [ref=f1e346]
+                - cell "Gestor Institucional" [ref=f1e347]
+                - cell [ref=f1e348]:
+                  - generic [ref=f1e349]:
+                    - generic [aria-hidden] [ref=f1e350]: ●
+                    - text: Activa
+                - cell "25-09-2026" [ref=f1e351]
+                - cell [ref=f1e352]:
+                  - button "Revocar membresía de m03http-muh3aobf Revisora" [ref=f1e353] [cursor=pointer]:
+                    - generic [ref=f1e354]: Revocar
+              - row [ref=f1e355]:
+                - cell "m03http-muh3d6m0 Revisora" [ref=f1e356]
+                - cell "Gestor Institucional" [ref=f1e357]
+                - cell [ref=f1e358]:
+                  - generic [ref=f1e359]:
+                    - generic [aria-hidden] [ref=f1e360]: ●
+                    - text: Activa
+                - cell "25-09-2026" [ref=f1e361]
+                - cell [ref=f1e362]:
+                  - button "Revocar membresía de m03http-muh3d6m0 Revisora" [ref=f1e363] [cursor=pointer]:
+                    - generic [ref=f1e364]: Revocar
+          - dialog [ref=f1e365]:
+            - heading "Confirmar revocación" [level=2] [ref=f1e367]
+            - generic [ref=f1e368]:
+              - paragraph [ref=f1e369]:
+                - text: ¿Estás seguro de que deseas revocar la membresía de
+                - strong [ref=f1e370]: Carla Muñoz
+                - text: "? Perderá acceso a Universidad Adventista de Chile."
+              - generic [ref=f1e371]: Esta acción no se puede deshacer. Solo otro administrador puede reactivar la membresía.
+            - generic [ref=f1e375]:
+              - button "Cancelar" [ref=f1e376] [cursor=pointer]
+              - button "Revocar membresía" [ref=f1e378] [cursor=pointer]
+    - text: Mi trabajo Necesidades Desafíos Capacidades Organizaciones Red de vínculos Proyectos Convenios Financiamiento Prácticas y tesis Formación Conocimiento Estructura Membresías Cifras de operación Cuenta y sesión

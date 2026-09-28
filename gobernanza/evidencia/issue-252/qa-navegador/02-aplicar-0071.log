@@ -1,0 +1,27 @@
+e366e66eb0a496bf523bec1e918dc09d80d7af55161fa4d346a0b2c1751d907a */f/Code/vt-readiness/db/migrations/0071_retirar_triggers_de_auditoria_de_membresia.sql
+SET
+BEGIN
+DROP TRIGGER
+DROP TRIGGER
+DROP FUNCTION
+DROP FUNCTION
+COMMIT
+               tgname                
+-------------------------------------
+ membership_vuelve_y_cierra_traspaso
+(1 row)
+
+ proname 
+---------
+(0 rows)
+
+        polname         |             pg_get_expr              
+------------------------+--------------------------------------
+ audit_tenant_isolation | (organization_id = vt_current_org())
+(1 row)
+
+ relrowsecurity | relforcerowsecurity 
+----------------+---------------------
+ t              | t
+(1 row)
+

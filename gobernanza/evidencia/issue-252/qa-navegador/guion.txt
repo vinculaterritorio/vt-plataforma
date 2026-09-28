@@ -1,0 +1,19 @@
+QA #252 — guion reproducible (28-09-2026). Metodo heredado de F:/Code/qa-250/guion.txt.
+Base: docker exec vt_postgres psql -U postgres -c "CREATE DATABASE vt_qa252 TEMPLATE vt_dev" -c "ALTER DATABASE vt_qa252 OWNER TO vt_migrator"
+      (el clon trae 0001..0064 con recibo; triggers audit_membership_* presentes, dueño vt_migrator, audit_event FORCE RLS).
+API:  cd F:/Code/VT/apps/api (main 666c336); PORT=3101 DATABASE_URL=<DATABASE_URL de .env con /vt_qa252> AUTH_DEV_LOGIN=true
+      NODE_ENV=development APP_BASE_URL=http://127.0.0.1:3100 ./node_modules/.bin/tsx src/main.ts   (solo variables del proceso)
+Web:  cd F:/Code/VT/apps/web; API_ORIGIN=http://127.0.0.1:3101 ./node_modules/.bin/next dev -p 3100 -H 127.0.0.1
+Ingreso: GET http://127.0.0.1:3100/api/v1/auth/dev-login?identity_id=00000000-0000-4000-8000-000000000031 (María Fuentes). Sin Google.
+         Barra superior -> «Universidad Adventista de Chile, Gestor institucional» (membresía …011).
+Datos: Carla Muñoz UAC representante (43458d90-e506-4837-bcd9-bebfc51663b6, activa); Operadora Saliente UAC (…0903, revocada).
+       Admin de otra org: Carla Muñoz (…033) en Universidad del Biobío (membresía …015).
+Estado BD: q-estado.sql (membresías + audit_event por sujeto + max(id)); aislamiento: q-aislamiento.sql; SQL como runtime: q-sql-runtime.sql (todo ROLLBACK).
+Navegador (Playwright MCP, browser_run_code_unsafe con filename): navegador/flujo.js (ANTES) / navegador/flujo-despues.js (DESPUES)
+   C1 revocar Carla en /memberships · C2 reactivar Carla y Operadora Saliente · C3 control: cambiar rol ida y vuelta.
+   C4: contexto de navegador nuevo, dev-login …033, activar …015, llamar revoke/reactivate/audit/export sobre ids de UAC.
+   C1b/C2b: pantalla secundaria /admin/memberships (modal de confirmación).
+   Extra: POST /api/v1/admin/memberships {vtIdentityId:…0902, role:gestor_regional} (alta de revocada = reactivación).
+Despues: aplicar F:/Code/vt-readiness/db/migrations/0071_retirar_triggers_de_auditoria_de_membresia.sql como vt_migrator
+   (0071-con-set-role.sql = "SET ROLE vt_migrator;" + fichero; sha256 en 02-aplicar-0071.log) y repetir todo.
+   Sin recibo en schema_migration (clon de QA). Frontera en api.log: linea 389.
