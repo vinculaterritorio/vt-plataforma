@@ -492,4 +492,64 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
       expect(agricola.status).toBe(404);
     });
   });
+
+  /*
+   * #250 — volver a entrar al mismo contexto.
+   *
+   * `vt_session` conserva las sesiones revocadas: se revocan, no se borran. La
+   * migración 0065 puso UNIQUE (vt_identity_id, active_membership_id) sin
+   * excluirlas, y la sesión cerrada con el contexto UBB bloqueaba para siempre
+   * a la siguiente: el segundo `activate` respondía 500 por duplicate key. La
+   * 0070 la retira. Se prueba por la puerta del usuario —login OIDC, activar,
+   * salir, volver—, no con un INSERT: el síntoma era un 500 en pantalla.
+   */
+  describe("#250 — reingreso al mismo contexto", () => {
+    it("salir y volver a entrar a la UBB → 200, no 500", async () => {
+      const primera = await activarContexto(baseUrl, await loginViaOidc(baseUrl, CARLA_SUB), {
+        membershipId: MEMBERSHIP_CARLA_UBB,
+      });
+      expect(primera.res.status, "primer activate").toBe(200);
+
+      const salida = await fetch(`${baseUrl}/api/v1/auth/logout`, {
+        method: "POST",
+        headers: cookieHeader(primera.sidNuevo),
+        redirect: "manual",
+      });
+      expect(salida.status, "logout").toBe(200);
+      // La fila queda REVOCADA con el contexto UBB puesto: es el caso de #250.
+      const muerta = await fetch(`${baseUrl}/api/v1/session`, {
+        headers: cookieHeader(primera.sidNuevo),
+      });
+      expect(muerta.status).toBe(401);
+
+      const segunda = await activarContexto(baseUrl, await loginViaOidc(baseUrl, CARLA_SUB), {
+        membershipId: MEMBERSHIP_CARLA_UBB,
+      });
+      expect(segunda.res.status, "activate tras logout (500 = #250)").toBe(200);
+      const cuerpo = (await segunda.res.json()) as { activeContext: { organizationId: string } };
+      expect(cuerpo.activeContext.organizationId).toBe(ORG_UBB);
+
+      const sesion = await fetch(`${baseUrl}/api/v1/session`, {
+        headers: cookieHeader(segunda.sidNuevo),
+      });
+      expect(sesion.status).toBe(200);
+    });
+
+    it("dos dispositivos vivos en el mismo contexto → los dos 200", async () => {
+      const sidA = await loginViaOidc(baseUrl, CARLA_SUB);
+      const sidB = await loginViaOidc(baseUrl, CARLA_SUB);
+
+      const a = await activarContexto(baseUrl, sidA, { membershipId: MEMBERSHIP_CARLA_UBB });
+      const b = await activarContexto(baseUrl, sidB, { membershipId: MEMBERSHIP_CARLA_UBB });
+      expect(a.res.status, "dispositivo A").toBe(200);
+      expect(b.res.status, "dispositivo B (500 = #250)").toBe(200);
+
+      for (const sid of [a.sidNuevo, b.sidNuevo]) {
+        const res = await fetch(`${baseUrl}/api/v1/session`, { headers: cookieHeader(sid) });
+        expect(res.status, "las dos sesiones siguen vivas").toBe(200);
+        const s = (await res.json()) as { activeContext: { organizationId: string } };
+        expect(s.activeContext.organizationId).toBe(ORG_UBB);
+      }
+    });
+  });
 });
