@@ -31,6 +31,13 @@ Y una vez que la rama está en `main`:
 pnpm vigilar        # ¿responde producción? ¿está al día con main?
 ```
 
+Códigos de salida de `pnpm vigilar` (#236): **0** sólo si todas las comprobaciones
+están ACREDITADAS; **1** si alguna FALLA; **2** si ninguna falla pero algo quedó NO
+MEDIDO —`gh` o `railway` sin sesión, directorio no enlazado con `railway link`, log
+del API sin la línea `[build]`, una ruta que no contestó—. Con cualquier NO MEDIDO la
+última línea es `NO ACREDITADO: …` y nunca «al día». Un 2 no es un fallo de producción:
+es que el vigía no pudo mirar, y eso no se da por bueno.
+
 ---
 
 ## Los dos comandos que importan
