@@ -12,6 +12,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -549,4 +551,53 @@ test('T3: sinPruebas no se come ficheros que sólo se parecen a una prueba', () 
     'apps/api/src/latest.test-data.ts', 'Dockerfile', 'pnpm-lock.yaml'];
   assert.deepEqual(sinPruebas(codigo), codigo);
   assert.deepEqual(sinPruebas(['a.test.ts', 'b.spec.mjs', 'c.test.cts', 'd.test.tsx']), []);
+});
+
+/*
+ * T4 — adoptada de QA/CONTRA (F:/Code/qa-237/vigia-contra.test.mjs, «ROMPE
+ * renombrar código del API…» y su «ARREGLO»), pero con `diffImagen` REAL contra
+ * un repositorio temporal: la de QA reproducía el comando a mano y no habría
+ * visto que se quitara `--no-renames` del vigía.
+ */
+test('T4: renombrar código del API a *.test.ts NO deja el API «al día» (git real, --no-renames)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vigia237-renombre-'));
+  const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
+  try {
+    git('init', '-q');
+    git('config', 'user.email', 'qa@example.invalid');
+    git('config', 'user.name', 'qa');
+    git('config', 'commit.gpgsign', 'false');
+    mkdirSync(join(dir, 'apps/api/src'), { recursive: true });
+    // Cuerpo largo e idéntico: git lo reconoce como renombre al 100 %.
+    writeFileSync(join(dir, 'apps/api/src/reglas.ts'),
+      Array.from({ length: 40 }, (_, i) => `export const v${i} = ${i};`).join('\n') + '\n');
+    git('add', '-A'); git('commit', '-qm', 'desplegado');
+    const desplegado = git('rev-parse', 'HEAD').trim();
+    git('mv', 'apps/api/src/reglas.ts', 'apps/api/src/reglas.test.ts');
+    git('commit', '-qm', 'main: el código de ejecución pasa a ser prueba');
+    const cabeza = git('rev-parse', 'HEAD').trim();
+
+    const rutas = ['apps/api', 'packages', 'Dockerfile'];
+    const nombres = await consultasReales.diffImagen(desplegado, cabeza, rutas, dir);
+    assert.deepEqual([...nombres].sort(), ['apps/api/src/reglas.test.ts', 'apps/api/src/reglas.ts']);
+
+    const r = await correr(sano({
+      shaMain: async () => `${cabeza}\n`,
+      saludApi: async () => ({ commit: desplegado }),
+      diffImagen: (d, h, ru) => consultasReales.diffImagen(d, h, ru, dir),
+    }));
+    assert.equal(estadoDe(r.resultados, 'sha-api'), FALLA);
+    assert.match(r.texto, /apps\/api\/src\/reglas\.ts/);
+    assert.doesNotMatch(r.texto, /al día ════/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('M10: si cae al log, dice por qué /health no dio SHA', async () => {
+  const r = await correr(sano({ saludApi: async () => ({ estado: 'ok', comprobaciones: [] }) }));
+  assert.equal(estadoDe(r.resultados, 'sha-api'), ACREDITADO);
+  assert.match(r.texto, /commit del API leído de log de Railway\n {2}\(\/health no dio SHA: .*anterior a #237/);
+  const directo = await correr(sano({ saludApi: salud(MAIN) }));
+  assert.doesNotMatch(directo.texto, /no dio SHA/);
 });

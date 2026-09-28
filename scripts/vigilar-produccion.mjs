@@ -331,7 +331,12 @@ export async function comprobar(c, escribir = () => {}, { plazoMs = 40_000 } = {
       escribir('  API anterior a #237, imagen sin `VT_COMMIT`, o `railway` sin sesión.');
     }
   }
-  if (desplegado) escribir(`commit del API leído de ${deDonde}`);
+  if (desplegado) {
+    escribir(`commit del API leído de ${deDonde}`);
+    // Si se cayó al respaldo, se dice por qué `/health` no sirvió: un API
+    // anterior a #237 no es lo mismo que uno que publica `commit: null`.
+    if (porQueSinSha.length > 0) escribir(`  (/health no dio SHA: ${porQueSinSha.join('; ')})`);
+  }
 
   if (desplegado === 'desconocido') {
     anotar('sha-api', FALLA, 'el API corre una imagen SIN identidad de commit');
@@ -557,10 +562,18 @@ export const consultasReales = {
     return stdout;
   },
   // `cwd` en la raíz: con rutas relativas, desde `apps/web` el diff sale vacío.
-  async diffImagen(desde, hasta, rutas) {
+  // El cuarto parámetro existe sólo para probarlo contra un repositorio temporal.
+  //
+  // `--no-renames` (#237, ataque de QA/CONTRA a af6c259): con la detección de
+  // renombres, que git trae activa por defecto, `--name-only` imprime SÓLO el
+  // nombre nuevo. Renombrar `reglas.ts` a `reglas.test.ts` dejaba una única
+  // línea `*.test.ts`, `sinPruebas` la descartaba y el vigía decía «al día» con
+  // el API corriendo un fichero que main ya no tiene. Sin renombres, git nombra
+  // el borrado Y el alta, y el borrado es código del API.
+  async diffImagen(desde, hasta, rutas, cwd = RAIZ) {
     const { stdout } = await ejecutar(
-      'git', ['diff', '--name-only', `${desde}..${hasta}`, '--', ...rutas],
-      { cwd: RAIZ, ...PLAZO_PROCESO },
+      'git', ['diff', '--name-only', '--no-renames', `${desde}..${hasta}`, '--', ...rutas],
+      { cwd, ...PLAZO_PROCESO },
     );
     return stdout.split('\n').map((l) => l.trim()).filter(Boolean);
   },
