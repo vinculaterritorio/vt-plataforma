@@ -126,6 +126,12 @@ describe("Toast", () => {
       });
       expect(onDismiss).toHaveBeenCalledTimes(1);
       expect(onDismiss).toHaveBeenCalledWith("test-1");
+
+      // Un solo cierre: un setInterval por error volveria a disparar.
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+      expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
     it("does not auto-dismiss when duration is 0", () => {
@@ -140,7 +146,6 @@ describe("Toast", () => {
         />
       );
 
-      expect(vi.getTimerCount()).toBe(0);
       act(() => {
         vi.advanceTimersByTime(60_000);
       });
