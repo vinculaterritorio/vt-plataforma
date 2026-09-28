@@ -1,0 +1,1 @@
+{"caso":"C X->Y misma sesion (Carla 033, 015 -> 43458d90)","activate":500,"body":{"error":{"code":"VT_INTERNAL_ERROR","message":"Error interno del servidor.","correlationId":"60b548a9-a150-45d4-bab2-c7ccd37ecc59","details":[]}},"sessionAfter":200,"contextoTrasFallo":"Universidad del Biobío (sin cambiar)"}

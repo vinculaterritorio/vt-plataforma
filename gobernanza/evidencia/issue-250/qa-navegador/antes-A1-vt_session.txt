@@ -1,0 +1,6 @@
+    id    | ident | memb | revoked_reason | revocada | created_at 
+----------+-------+------+----------------+----------+------------
+ 5526fcde | 031   |      | rotacion       | t        | 14:46:34
+ c658e2e3 | 031   | 012  |                | f        | 14:46:36
+(2 rows)
+

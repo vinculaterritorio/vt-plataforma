@@ -1,0 +1,11 @@
+DELETE 483
+BEGIN
+DO
+ERROR:  permission denied for schema public
+ALTER DATABASE
+BEGIN
+DO
+ALTER TABLE
+COMMENT
+COMMIT
+vt_session_identity_context_unique|UNIQUE (vt_identity_id, active_membership_id)

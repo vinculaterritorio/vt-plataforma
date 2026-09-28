@@ -1,0 +1,5 @@
+{"A":{"caso":"logout + reingreso, María Fuentes 031, reactivación automática de 011 (con filas revocadas previas)","activate":200,"session":200,"ctx":"Universidad Adventista de Chile","url":"/mi-trabajo"},
+ "A_exacto":{"caso":"elegir 012 existiendo la fila 012 revocada por logout del ANTES (paso C1)","activate":200},
+ "B":{"navegador1":{"activate":200,"session":200},"navegador2":{"activate":200,"session":200},"navegador1_tras":{"session":200,"ctx":"Universidad del Biobío"},"nota":"además seguía viva la fila del navegador 1 del ANTES con el mismo contexto"},
+ "C":{"X_a_Y":200,"Y_a_X":200,"ctxFinal":"Universidad Adventista de Chile"},
+ "D":{"login":302,"activate":200,"ctx":"Universidad Adventista de Chile","role":"representante_empresarial"}}

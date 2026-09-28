@@ -134,5 +134,23 @@
     "l4_completion_date": "2026-09-23",
     "l4_status": "VERIFIED_DONE",
     "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
+  },
+  "readiness_v1_250": {
+    "encargo": "#250 (P0) · opción A del dueño: 0070 retira vt_session_identity_context_unique",
+    "fecha": "2026-09-28T12:10-03:00 (America/Santiago)",
+    "rama": "fix/250-sesion-sin-unicidad (desde origin/main 666c336)",
+    "sha_codigo": "3ecd9f6",
+    "produccion": "consultada en sólo lectura: ni vt ni vt_dev tienen la constraint (vt_session: 322 filas en vt)",
+    "resultado": {
+      "suite SQL vt-session-reingreso-mismo-contexto.sql (re-medida por el supervisor)": "con 0070: 5 de 5 · con la constraint repuesta: 1 de 5 (duplicate key en el reingreso)",
+      "vitest aceptacion.qa.test.ts -t #250 (agente de construcción)": "sin 0070: 2 fallan (500 ≠ 200) · con 0070: 16/16 del fichero",
+      "QA navegador, 4 casos (Playwright)": "ANTES: A 500 + expulsión con «Tu sesión caducó» · B 500 + sesión perdida (401) · C 500 · D 200 · DESPUÉS: los 4 en 200 · firma en log API 5 → 0",
+      "COMPOSE_PROJECT_NAME=vt pnpm gate (sólo origin/main + 0070)": "exit 8 · API 33 fallan | 1423 pasan | 1 omitida (1457) frente a 45 | 883 | 527 (1455) · ficheros en rojo 19/118 frente a 58/118 · firma 0 · suites SQL 17/17"
+    },
+    "hallazgos_nuevos": "H-1 rotar() copia el contexto antes de revocar (descarta la opción B) · H-2 triggers de 0064 violan RLS de audit_event (500 al revocar/reactivar membresía) · H-3 contaminación entre ficheros derivada de H-2 · H-4 permission denied idempotency_record",
+    "artefactos": "gobernanza/evidencia/issue-250/",
+    "no_medido": "producción tras el arreglo (no se despliega), pnpm e2e, verify completo, la rama combinada con #246/#247/#249",
+    "ledger": "L-153",
+    "pr": "Closes #250; sin merge (P-11)"
   }
 }
