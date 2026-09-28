@@ -99,6 +99,14 @@ railway deployment list --service "$SERVICIO" --json 2>/dev/null \
 # construcción —su documentación dice que sí; NO MEDIDO—, una vuelta atrás a una
 # imagen construida después de #237 dice su commit de verdad. Si no la entrega,
 # el fichero sale `desconocido` y todo queda como se describe arriba.
+#
+# LO QUE EL HORNEADO NO CUBRE, y es peor que antes en un caso: un «Redeploy»
+# del panel que RECONSTRUYE un despliegue viejo construye ese código con la
+# `VT_COMMIT` que tiene el servicio ahora —la de este guion, el commit nuevo—.
+# El fichero horneado miente y, como manda sobre la variable, fijar la variable
+# a mano DESPUÉS no lo arregla: hay que fijarla ANTES de reconstruir, o
+# reconstruir otra vez tras fijarla. Un Rollback que REUTILIZA la imagen, en
+# cambio, dice la verdad. Resumen en CLAUDE.md («Limitación escrita»).
 echo "▸ fijando la identidad del artefacto…"
 railway variables --service "$SERVICIO" --set "VT_COMMIT=${COMMIT}" --skip-deploys >/dev/null
 

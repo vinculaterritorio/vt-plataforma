@@ -23,11 +23,12 @@ COPY apps/api ./apps/api
 # `/health` (campo `commit`, solo el SHA validado; el balance esta escrito en
 # `health.controller.ts`). El vigia lo lee de ahi y usa los logs de respaldo.
 #
-# EN RAILWAY la identidad NO entra por aqui: su CLI no admite `--build-arg`
-# (medido con la version 5.35), asi que `scripts/desplegar-api.sh` la fija como
-# variable del servicio antes de subir. Este `ARG` sirve para una construccion
-# local —`docker build --build-arg VT_COMMIT=$(git rev-parse HEAD)`— y para que
-# la imagen tenga un valor por defecto honesto si nadie la fija.
+# EN RAILWAY el CLI no admite `--build-arg` (medido con la version 5.35), asi
+# que `scripts/desplegar-api.sh` fija `VT_COMMIT` como variable del servicio
+# antes de subir. Esa variable llega al proceso en ejecucion y, si Railway la
+# entrega tambien como argumento de construccion (su documentacion dice que si;
+# NO MEDIDO), entra por este `ARG` y se hornea en el bloque de abajo. Fuera de
+# Railway: `docker build --build-arg VT_COMMIT=$(git rev-parse HEAD)`.
 #
 # `desconocido` por defecto a proposito: una imagen construida sin pasar el
 # argumento lo DICE, en vez de mentir con un valor plausible.
@@ -64,6 +65,14 @@ ENV NODE_ENV=production
 # puertos < 1024. Se le da a `node` la propiedad de /app para que `pnpm exec` y
 # `tsx` puedan leer el árbol y escribir su caché bajo /home/node.
 RUN chown -R node:node /app
+
+# El commit horneado NO es de `node` (#237, ataque de QA/CONTRA): con el `chown`
+# de arriba el proceso podia reescribirlo en ejecucion, y como la app lo relee
+# en cada `/health` sin cachear, `/health` cambiaba sin reiniciar. Root y 0444:
+# `node` no lo puede abrir para escribir. LIMITE: el directorio `apps/api` si es
+# de `node`, asi que podria BORRARLO y crear otro; eso ya exige ejecutar codigo
+# arbitrario dentro del contenedor, y entonces el commit es el menor problema.
+RUN chown root:root /app/apps/api/.vt-commit && chmod 0444 /app/apps/api/.vt-commit
 USER node
 
 WORKDIR /app/apps/api

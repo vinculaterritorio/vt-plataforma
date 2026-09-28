@@ -99,15 +99,25 @@ Imprime el punto de retorno antes de subir. Fija `VT_COMMIT` como variable del
 servicio y luego sube: el CLI de Railway **no admite `--build-arg`**.
 
 **Limitación escrita, reducida (#237) y no cerrada:** desde #237 el `Dockerfile`
-hornea el commit en la imagen (`apps/api/.vt-commit`) a partir del argumento
-`VT_COMMIT`, y la app lo prefiere a la variable del servicio. Una **vuelta atrás
-desde el panel de Railway** a una imagen construida después de #237 dice así su
-commit de verdad. Dos huecos siguen abiertos: una imagen anterior no trae el
-fichero, y **no está medido** que Railway entregue la variable del servicio como
-argumento de construcción (su documentación dice que sí; se sabrá en el primer
-despliegue: si `.vt-commit` sale `desconocido`, todo queda como antes). En esos
-casos manda `VT_COMMIT` del servicio, y si se revierte desde el panel hay que
-fijarla a mano.
+hornea el commit en la imagen (`apps/api/.vt-commit`, root y 0444) a partir del
+argumento `VT_COMMIT`, y la app lo prefiere a la variable del servicio. Qué pasa
+según lo que se haga desde el panel de Railway:
+
+- **Rollback que REUTILIZA la imagen** de un despliegue anterior: si esa imagen
+  se construyó después de #237 con el commit horneado, dice su commit de verdad
+  aunque la variable del servicio apunte al nuevo.
+- **«Redeploy» que RECONSTRUYE** un despliegue viejo: construye el código viejo
+  con la `VT_COMMIT` que tenga el servicio EN ESE MOMENTO, es decir, la del
+  último `desplegar-api.sh`. El fichero horneado **miente** (commit nuevo sobre
+  código viejo), y como manda sobre la variable, **fijar la variable a mano
+  después no lo corrige**: sólo sirve fijarla al commit correcto ANTES de
+  reconstruir, o reconstruir otra vez tras fijarla. Lo mismo vale para
+  cualquier reconstrucción que no pase por `desplegar-api.sh`.
+- **Imagen anterior a #237**, o si Railway no entrega la variable del servicio
+  como argumento de construcción (**no medido**; su documentación dice que sí;
+  se sabrá en el primer despliegue: si `.vt-commit` sale `desconocido`), no hay
+  fichero útil y manda `VT_COMMIT` del servicio: tras una vuelta atrás hay que
+  fijarla a mano.
 
 ### Comprobar que llegó
 

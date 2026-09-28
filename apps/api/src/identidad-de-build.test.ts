@@ -61,5 +61,14 @@ describe("#237 · identidad del build", () => {
     const escritura = dockerfile.indexOf("> /app/apps/api/.vt-commit");
     expect(copia).toBeGreaterThan(-1);
     expect(escritura).toBeGreaterThan(copia);
+    // Y queda de root y de sólo lectura DESPUÉS del `chown -R node:node /app`:
+    // al revés, el proceso podría reescribirlo en ejecución (ataque de QA a 19dd393).
+    const chownNode = dockerfile.indexOf("RUN chown -R node:node /app");
+    const sellado = dockerfile.search(
+      /RUN chown root:root \/app\/apps\/api\/\.vt-commit && chmod 0444 \/app\/apps\/api\/\.vt-commit/,
+    );
+    expect(chownNode).toBeGreaterThan(escritura);
+    expect(sellado).toBeGreaterThan(chownNode);
+    expect(sellado).toBeLessThan(dockerfile.indexOf("USER node"));
   });
 });
