@@ -1,0 +1,46 @@
+════ Verificación rápida ════
+
+▸ lint (api·web·ui)                ok
+▸ tipos (api·web)                   ok
+▸ fronteras (ADR-001)                ok
+▸ un solo .env                       ok
+▸ contraste AA                       ok
+▸ tokens existen                     ok
+▸ memoria de aprendizaje             FALLÓ
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: date
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: task
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: title
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: status
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Missing required field: confidence
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: Invalid type "lesson". Must be one of: FACT, INFERENCE, HYPOTHESIS, LESSON, RULE
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-037.md: ID mismatch. Frontmatter has "undefined", file is "LEARN-037"
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: id
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: date
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: task
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: title
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: status
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Missing required field: confidence
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: Invalid type "lesson". Must be one of: FACT, INFERENCE, HYPOTHESIS, LESSON, RULE
+      • F:\Code\vt-readiness\docs\agent-memory\lessons\LEARN-038.md: ID mismatch. Frontmatter has "undefined", file is "LEARN-038"
+▸ pruebas de los guiones             FALLÓ
+      
+          at TestContext.<anonymous> (file:///F:/Code/vt-readiness/scripts/pruebas/check-agent-learning.test.mjs:175:10)
+          at Test.runInAsyncScope (node:async_hooks:227:14)
+          at Test.run (node:internal/test_runner/test:1382:25)
+          at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+          at Test.postRun (node:internal/test_runner/test:1522:19)
+          at Test.run (node:internal/test_runner/test:1447:12)
+          at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+        generatedMessage: true,
+        code: 'ERR_ASSERTION',
+        actual: 0,
+        expected: 1,
+        operator: 'strictEqual',
+        diff: 'simple'
+      }
+▸ tests · web                       ok
+▸ tests · ui                        ok
+
+════ Rápida: 2 fallo(s) ════
+     No se han corrido: auditoría de dependencias, tests de la API, builds,
+     contrato OpenAPI, suites SQL ni navegador. Eso es «pnpm verify».
