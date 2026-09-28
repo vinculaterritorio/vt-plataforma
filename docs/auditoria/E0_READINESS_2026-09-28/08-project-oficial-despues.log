@@ -1,0 +1,52 @@
+# Project oficial nº 1: estado DESPUÉS de escribir (corrección 2/3). Identidad por GH_TOKEN heredado; nunca impreso.
+$ gh api user --jq .login
+vinculaterritorio
+$ gh project view 1 --owner vinculaterritorio --format json --jq (resumen)
+{"fields":25,"id":"PVT_kwHOEwV7jM4Biv8r","items":216,"number":1,"owner":"vinculaterritorio","title":"VinculaTerritorio Plataforma Backlog (2026-09-07)","url":"https://github.com/users/vinculaterritorio/projects/1"}
+$ gh project field-list 1 --owner vinculaterritorio --limit 100 --format json --jq (campos readiness)
+Estado	ProjectV2SingleSelectField	Backlog / Listo / En curso / Evidencia pendiente / Bloqueada / Hecho
+Hallazgo	ProjectV2Field	
+Condición GO	ProjectV2SingleSelectField	C≥85 % / Suite verde / Secretos / Despliegue / Gobernanza
+Dueño	ProjectV2SingleSelectField	Claude / Eng / Dueño / Legal/Product
+Orden	ProjectV2Field	
+Aporte a C (pp)	ProjectV2Field	
+$ gh api graphql -F query=@viewq1.graphql  (vistas: 5 previas intactas + 3 readiness)
+1	Backlog	TABLE_LAYOUT	filtro=null	columnas=	grupo=Status	orden=
+2	Board	BOARD_LAYOUT	filtro=null	columnas=Status	grupo=	orden=Priority
+3	Current iteration	BOARD_LAYOUT	filtro=iteration:@current	columnas=Status	grupo=Priority	orden=
+4	Roadmap	ROADMAP_LAYOUT	filtro=null	columnas=	grupo=	orden=
+5	My items	TABLE_LAYOUT	filtro=assignee:@me	columnas=	grupo=	orden=
+6	Readiness · Tablero	BOARD_LAYOUT	filtro=label:readiness-v1	columnas=Status	grupo=	orden=
+7	Readiness · Tabla	TABLE_LAYOUT	filtro=label:readiness-v1	columnas=	grupo=	orden=
+8	Readiness · Decisiones	TABLE_LAYOUT	filtro=label:decision-humana	columnas=	grupo=	orden=
+$ gh project item-list 1 --owner vinculaterritorio --limit 1000 --format json --jq (total, subconjunto, duplicados por URL, sin Estado)
+total=216 listados=216
+duplicados_por_url=0
+readiness_presentes=24/24 faltan=
+readiness_con_Estado=24
+8 | https://github.com/vinculaterritorio/vt-plataforma/issues/8 | Todo | P0 | Backlog | P-05 | C≥85 % | Legal/Product | null
+9 | https://github.com/vinculaterritorio/vt-plataforma/issues/9 | Todo | P1 | Backlog | P-11 / P-23 | Gobernanza | Dueño | null
+13 | https://github.com/vinculaterritorio/vt-plataforma/issues/13 | Todo | P0 | Backlog | P-26 / P-30 | C≥85 % | Dueño | null
+14 | https://github.com/vinculaterritorio/vt-plataforma/issues/14 | Todo | P1 | Backlog | P-27 | C≥85 % | Dueño | null
+15 | https://github.com/vinculaterritorio/vt-plataforma/issues/15 | Todo | P0 | Backlog | A6 | C≥85 % | Dueño | null
+16 | https://github.com/vinculaterritorio/vt-plataforma/issues/16 | Todo | P0 | Backlog | H-2 | Secretos | Dueño | null
+17 | https://github.com/vinculaterritorio/vt-plataforma/issues/17 | Todo | P0 | Backlog | C-01 | Secretos | Dueño | null
+67 | https://github.com/vinculaterritorio/vt-plataforma/issues/67 | Todo | P1 | Backlog | R27-P0-08 / D-3 | Despliegue | Claude | 9
+71 | https://github.com/vinculaterritorio/vt-plataforma/issues/71 | Todo | P2 | Listo | R27-P0-06 / D-2 | C≥85 % | Claude | 8
+231 | https://github.com/vinculaterritorio/vt-plataforma/issues/231 | Todo | P0 | Listo | R27-P0-01 | Suite verde | Claude | 1
+232 | https://github.com/vinculaterritorio/vt-plataforma/issues/232 | Todo | P0 | Backlog | R27-P0-01 | Suite verde | Claude | 2
+233 | https://github.com/vinculaterritorio/vt-plataforma/issues/233 | Todo | P0 | Listo | R27-P0-02 | Suite verde | Claude | 3
+234 | https://github.com/vinculaterritorio/vt-plataforma/issues/234 | Todo | P0 | Backlog | R27-P0-02 | Suite verde | Claude | 4
+235 | https://github.com/vinculaterritorio/vt-plataforma/issues/235 | Todo | P1 | Listo | flaky | Suite verde | Claude | 5
+236 | https://github.com/vinculaterritorio/vt-plataforma/issues/236 | Todo | P0 | Listo | R27-P0-07 / D-5 | Despliegue | Claude | 6
+237 | https://github.com/vinculaterritorio/vt-plataforma/issues/237 | Todo | P0 | Backlog | R27-P0-07 | Despliegue | Claude | 7
+238 | https://github.com/vinculaterritorio/vt-plataforma/issues/238 | Todo | P0 | Backlog | R27-P0-03 | Suite verde | Claude | 10
+239 | https://github.com/vinculaterritorio/vt-plataforma/issues/239 | Todo | P0 | Listo | R27-P0-09 / D-1 | Gobernanza | Claude | 11
+240 | https://github.com/vinculaterritorio/vt-plataforma/issues/240 | Todo | P1 | Listo | D-2 / D-3 | Gobernanza | Claude | 12
+241 | https://github.com/vinculaterritorio/vt-plataforma/issues/241 | Todo | P1 | Backlog | D-4 | C≥85 % | Claude | 13
+242 | https://github.com/vinculaterritorio/vt-plataforma/issues/242 | Todo | P0 | Backlog | R27-P0-09 | Gobernanza | Claude | 14
+243 | https://github.com/vinculaterritorio/vt-plataforma/issues/243 | Todo | P0 | Backlog | D-3 | Despliegue | Dueño | null
+244 | https://github.com/vinculaterritorio/vt-plataforma/issues/244 | Todo | P1 | Backlog | P-03 | C≥85 % | Dueño | null
+245 | https://github.com/vinculaterritorio/vt-plataforma/issues/245 | Todo | P1 | Backlog | P-16 | C≥85 % | Legal/Product | null
+$ ítems ajenos al subconjunto: cuenta y Status (comparar con 201 - 9 = 192 del estado previo)
+ajenos=192 status: Done=182, Todo=10

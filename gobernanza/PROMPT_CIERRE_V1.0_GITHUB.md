@@ -11,6 +11,29 @@
 > el acta del 27-09 no está versionada. Sus cifras (NO-GO, C = 66 %, global 80,5 %) y sus
 > identificadores (R27-P0-01..09, D-1..D-5) se toman de este prompt.
 
+## Antes de escribir nada en GitHub (recordatorio operativo para E1..E14)
+
+Error del 28-09 (L-149): se creó un Project personal porque `gh project list` salió
+vacío bajo la identidad equivocada. Un listado vacío bajo otra cuenta **no** prueba
+que el Project no exista. En cada encargo, **antes** de la primera escritura:
+
+1. Leer la memoria: `gobernanza/PROMPT_TRIAJE_TABLERO.md` (declara el tablero),
+   `gobernanza/SESSION_STATE.json` (`readiness_v1.project`), L-130 (token clásico con
+   `project`) y las lecciones de `docs/agent-memory/INDEX.md` (LEARN-006: no volver a
+   pedir decisiones tomadas).
+2. Comprobar identidad y destino contra la API: `git remote get-url origin` →
+   `vinculaterritorio/vt-plataforma`; `gh api user --jq .login` → `vinculaterritorio`;
+   `gh project view 1 --owner vinculaterritorio --format json --jq .id` →
+   `PVT_kwHOEwV7jM4Biv8r`.
+3. Si algo no coincide, **parar** y reportar el error exacto sanitizado. Nunca crear un
+   Project sustituto, nunca cambiar de cuenta, nunca imprimir ni leer el token.
+4. Reconciliar ítems por URL o ID de issue, con paginación (`--limit 1000`). El total
+   del tablero (216 al 28-09) no es el subconjunto `readiness-v1` (24).
+
+Project oficial: **nº 1 de `vinculaterritorio`**, `PVT_kwHOEwV7jM4Biv8r`,
+<https://github.com/users/vinculaterritorio/projects/1>. El nº 2 (landing) queda fuera de
+alcance. `cherrera0001/4` es **erróneo y está en desuso**.
+
 ## Enmiendas del dueño
 
 - **2026-09-28, a §1:** «Árbol limpio» significa que no hay cambios en archivos
@@ -19,6 +42,9 @@
   registra el primer preflight; el nuevo preflight va en L-147, sin reescribir L-146. El
   cambio de L-146 trasladado por el dueño al worktree está autorizado para el commit de
   andamiaje.
+- **2026-09-28, corrección 2/3 de E0:** el repositorio y el Project oficiales son de
+  `vinculaterritorio`; el Project ya existe (nº 1) y no se crea otro. El proceso hereda
+  `GH_TOKEN` cargado por Codex; no se imprime, no se lee `.env`, no se cambian cuentas.
 - **2026-09-28, encargo E0:** ejecutar sólo §§1-3 (preflight, labels, Project,
   plantillas, creación/reapertura/reconciliación de 14 issues ejecutables + 10 decisiones
   humanas con briefs). Sin código de producto. Sin ejecutar E1..E14 ni cerrar issues. PR
@@ -199,8 +225,9 @@ Merge: si P-11 sigue abierto, **no** mergeas tú; dejas el PR listo y lo anotas 
 
 ## Anexo · Mapeo E0 (28-09-2026)
 
-Project: <https://github.com/users/cherrera0001/projects/4> (número 4, propietario
-`cherrera0001`; ver L-147 sobre por qué no es de `vinculaterritorio`).
+Project: **oficial nº 1 de `vinculaterritorio`**, `PVT_kwHOEwV7jM4Biv8r`,
+<https://github.com/users/vinculaterritorio/projects/1> (reconciliado en L-149). El
+`cherrera0001/4` que citaba L-147 es erróneo y está en desuso.
 
 | Encargo | Issue | | Decisión | Issue |
 |---|---|---|---|---|

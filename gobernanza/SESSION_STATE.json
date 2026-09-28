@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-28 (L-148 — corrección 1/3 de E0 tras rechazo de Codex)",
-  "modulo_en_curso": "Cierre V1.0 readiness orquestado con GitHub Issues + Projects (prompt: gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). E0 hecho: labels, Project nº 4, plantillas, 14 ejecutables + 10 decisiones. E1..E14 SIN empezar.",
-  "fase_actual": "E0 NO aprobado (Codex, corrección 1/3): evidencia pendiente por Project fuera de vinculaterritorio y verify:quick en rojo preexistente (E1/E2). Rama chore/readiness-andamiaje, PR #246 abierto y SIN merge. E1..E14 sin empezar. WIP=1.",
+  "actualizado": "2026-09-28 (L-149 — corrección 2/3 de E0: Project oficial nº 1)",
+  "modulo_en_curso": "Cierre V1.0 readiness orquestado con GitHub Issues + Projects (prompt: gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). E0: labels, Project OFICIAL nº 1 de vinculaterritorio reconciliado, plantillas, 14 ejecutables + 10 decisiones. E1..E14 SIN empezar.",
+  "fase_actual": "E0 NO aprobado (Codex, corrección 2/3): Project reconciliado en el oficial nº 1 (pendiente de verificación de Codex); verify:quick sigue en rojo preexistente hasta E1/E2. Rama chore/readiness-andamiaje, PR #246 abierto y SIN merge. E1..E14 sin empezar. WIP=1.",
   "readiness_v1": {
     "prompt": "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "acta": "G-V1.0-READINESS corte 27-09 según el prompt (NO-GO, C 66 %, global 80,5 %); el fichero versionado en 666c336 es el corte 15-09",
@@ -10,13 +10,20 @@
     "rama_e0": "chore/readiness-andamiaje",
     "pr_e0": "#246 (abierto, sin merge)",
     "project": {
-      "url": "https://github.com/users/cherrera0001/projects/4",
-      "numero": 4,
-      "propietario": "cherrera0001 (vinculaterritorio es cuenta de usuario; la cuenta activa no puede crearle Projects)",
-      "visibilidad": "privado",
-      "items": 24,
-      "pendiente_manual": "Tablero: agrupar columnas por Estado (hoy por Status nativo). Tabla: ordenar por Orden. La API GraphQL no expone agrupar ni ordenar vistas."
+      "url": "https://github.com/users/vinculaterritorio/projects/1",
+      "numero": 1,
+      "id": "PVT_kwHOEwV7jM4Biv8r",
+      "titulo": "VinculaTerritorio Plataforma Backlog (2026-09-07)",
+      "propietario": "vinculaterritorio (oficial; declarado en gobernanza/PROMPT_TRIAJE_TABLERO.md y L-130)",
+      "identidad_para_escribir": "gh api user = vinculaterritorio (GH_TOKEN heredado del proceso; nunca se imprime ni se lee el .env)",
+      "items_totales": 216,
+      "subconjunto_readiness": "24/24 (15 añadidos en L-149, 9 ya presentes)",
+      "campos_readiness": "Estado, Hallazgo, Condición GO, Dueño, Orden, Aporte a C (pp) creados; Status y Priority reutilizados",
+      "vistas_readiness": "6 «Readiness · Tablero», 7 «Readiness · Tabla», 8 «Readiness · Decisiones»; 5 vistas previas intactas",
+      "pendiente_manual": "Readiness · Tablero: agrupar columnas por Estado (hoy por Status). Readiness · Tabla: ordenar por Orden. La API GraphQL no expone agrupar ni ordenar vistas."
     },
+    "project_erroneo": "https://github.com/users/cherrera0001/projects/4 (nº 4 de cherrera0001): INCORRECTO y en desuso desde L-149. Creado por consultar bajo identidad equivocada. No se borra (sin autorización) ni se modifica (exigiría cambiar de cuenta).",
+    "proyecto_fuera_de_alcance": "nº 2 de vinculaterritorio (landing)",
     "ejecutables": {
       "E1": 231, "E2": 232, "E3": 233, "E4": 234, "E5": 235, "E6": 236, "E7": 237,
       "E8": 71, "E9": 67, "E10": 238, "E11": 239, "E12": 240, "E13": 241, "E14": 242
@@ -30,7 +37,7 @@
       "#238: CREAR verify.yml está autorizado por el dueño (encargo 28-09, L-148); sólo el required check depende de P-11 (#9)",
       "#67 en producción: credencial D-3 (#243)"
     ],
-    "estado_e0": "NO APROBADO. Evidencia pendiente / bloqueado por criterio global (L-148): (1) Project en cherrera0001, no en vinculaterritorio; pendiente acceso o decisión del propietario, consultada por Codex; no se crean más Projects ni se borra el nº 4. (2) pnpm verify:quick exit 1 por LEARN-037/038 (preexistente, E1 #231 y E2 #232); no se toca producto ni checks.",
+    "estado_e0": "NO APROBADO. Evidencia pendiente (L-148, L-149): (1) Project reconciliado en el oficial nº 1 de vinculaterritorio, pendiente de verificación independiente de Codex. (2) pnpm verify:quick exit 1 por LEARN-037/038 (preexistente, E1 #231 y E2 #232); no se toca producto ni checks.",
     "evidencia_e0": "docs/auditoria/E0_READINESS_2026-09-28/"
   },
   "estado_fase": "PR #185 abierto contra main con verify exit 0 y gate «Todo pasa» exit 0: invitaciones por correo (0060), comunas contra el decreto (0061), ingesta por nombre de comuna, ficha propia; F1 corregido; y tres fallos del navegador (raiz que pintaba el 404 —tambien en produccion—, hidratacion rota por la hora del ErrorPanel, ECONNRESET del proxy). Siguiente: OK del dueño -> merge -> produccion (0060/0061 ANTES del API, desplegar-api.sh, vigilar). Luego ONDA 2 (diseno/40-topbar, diseno/40-login), un PR por rama.",

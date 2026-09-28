@@ -12,13 +12,25 @@ Capturado el 28-09-2026 sobre la rama `chore/readiness-andamiaje`
 
 ## Estado de E0: **NO APROBADO** (evidencia pendiente)
 
-Rechazado por Codex en la verificación independiente (corrección 1/3). Dos
-criterios globales siguen sin cumplirse; no se declaran cumplidos:
+Rechazado por Codex (correcciones 1/3 y 2/3). Estado de los dos criterios globales
+tras la corrección 2/3:
 
 | Criterio | Estado | Por qué |
 |---|---|---|
-| Project «V1.0 Readiness» de `vinculaterritorio` | **No cumplido** | Existe como nº 4 de `cherrera0001` (`03-project.log`). `vinculaterritorio` es cuenta de **usuario** (`01-preflight.log`) y la cuenta activa no puede crearle Projects. Pendiente: acceso o decisión del propietario, consultada por Codex. No se crean más Projects, no se cambia de cuenta, no se borra el nº 4. |
+| Project oficial de `vinculaterritorio` | **Reconciliado (corrección 2/3)** | Se reutiliza el Project **oficial nº 1** `PVT_kwHOEwV7jM4Biv8r`, «VinculaTerritorio Plataforma Backlog (2026-09-07)», que ya existía (`07-…antes.log`, `08-…despues.log`). No se creó otro. Pendiente de verificación independiente de Codex. |
 | `pnpm verify:quick` verde | **No cumplido** | `EXIT=1` (`06-verify-quick.log`). Fallan «memoria de aprendizaje» (LEARN-037/038) y «pruebas de los guiones» (`actual 0 / expected 1`). Es R27-P0-01, preexistente en `666c336` y asignado a E1 #231 y E2 #232. Este encargo no toca producto ni checks. |
+
+### Corrección de una afirmación falsa (corrección 2/3)
+
+`01-preflight.log` y `03-project.log` se capturaron con la identidad **`cherrera0001`**.
+Bajo esa identidad, `gh project list --owner vinculaterritorio` devolvió 0 y
+`gh project create --owner vinculaterritorio` fue rechazado. **Eso no demostraba que
+el Project no existiera:** los Projects privados de un usuario no se listan para otra
+cuenta. El Project oficial nº 1 existía desde el 07-09, estaba declarado en
+`gobernanza/PROMPT_TRIAJE_TABLERO.md` y L-130 documentaba el token clásico con
+`project`. **El Project `cherrera0001/4` es incorrecto y ya no se usa.** No se borra
+(no hay autorización) ni se modifica (habría que cambiar de cuenta). `03-project.log`
+se conserva como registro de ese error, no como evidencia del tablero.
 
 ## Ficheros
 
@@ -26,16 +38,19 @@ criterios globales siguen sin cumplirse; no se declaran cumplidos:
 |---|---|
 | `01-preflight.log` | `origin/main` y base de la rama = `666c336`; cuenta activa `cherrera0001` con scope `project`; `vinculaterritorio` es `User`; repo `PRIVATE`; DOCKER_OK; pnpm 9.12.0, node v24.19.0 |
 | `02-labels.log` | 12 labels del §2.1 con color y descripción. `P0`/`P1` figuran como `p0`/`p1`: ya existían y GitHub no distingue mayúsculas |
-| `03-project.log` | Project nº 4: 24 ítems, 6 campos propios con sus opciones, 3 vistas; `gh project list --owner vinculaterritorio` → 0 |
+| `03-project.log` | **Project erróneo** `cherrera0001/4` (ya no se usa), capturado bajo la identidad equivocada; su `gh project list --owner vinculaterritorio` → 0 **no** prueba inexistencia |
 | `04-issues.log` | 24 issues `readiness-v1`, 24 abiertas, 10 con `decision-humana`; 0 títulos duplicados en el repositorio |
 | `05-reabiertas.log` | #71 y #67 abiertas con el comentario de reapertura §3.3; 1 brief en cada una de las 10 decisiones; #238 corregida |
 | `06-verify-quick.log` | `pnpm verify:quick` y la variante `--seguir`, ambas `EXIT=1`, con la lista de pasos |
+| `07-project-oficial-antes.log` | Identidad `vinculaterritorio`; Projects nº 1 (201 ítems) y nº 2 (landing, fuera de alcance); 19 campos y 5 vistas del nº 1; 9 de las 24 issues ya presentes (faltaban #231..#245); Status/Priority previos de esas 9 |
+| `08-project-oficial-despues.log` | nº 1 con 216 ítems (201 + 15), 0 duplicados por URL, 24/24 del subconjunto con Estado; 6 campos nuevos; 5 vistas previas intactas + 3 «Readiness ·»; 192 ítems ajenos sin campos readiness |
 
 ## Lectura de los conteos
 
 - **Duplicados.** `04-issues.log` busca títulos repetidos en todo el repositorio: ninguno. La segunda comprobación agrupa por hallazgo y devuelve `R27-P0-01: 231,232` y `R27-P0-02: 233,234`. **No son duplicados:** la tabla 3.1 del prompt asigna dos issues distintas a cada uno de esos hallazgos (esquema y prueba; `gate` y Playwright).
 - **`bloque_evidencia=true` en #71 y #67** significa que el comentario de reapertura **exige** el bloque `## Evidencia` para cerrar. No hay evidencia de cierre todavía: E8 y E9 no se han ejecutado.
-- **Vistas.** Tablero agrupa por el `Status` nativo, no por Estado; Tabla no tiene orden. La mutación `createProjectV2View`/`updateProjectV2View` acepta nombre, layout, filtro y campos visibles, pero no agrupación ni orden. Pendiente manual en la interfaz. No se afirma que estén configuradas.
+- **Vistas (nº 1).** «Readiness · Tablero» agrupa por el `Status` nativo, no por Estado; «Readiness · Tabla» no tiene orden. `createProjectV2View`/`updateProjectV2View` aceptan nombre, layout, filtro y campos visibles, pero no agrupación ni orden. Pendiente manual en la interfaz. No se afirma que estén configuradas.
+- **Campos reutilizados (nº 1).** `Status` (Todo/In progress/Done) y `Priority` (P0/P1/P2) ya existían y se reutilizan: los 15 ítems nuevos quedan en `Todo` con su prioridad; #67 y #71 pasan de `Done` a `Todo` porque se reabrieron. La prioridad de las 9 issues preexistentes **no se tocó**, aunque en 6 de ellas difiere de la label `p0`/`p1` de readiness (Priority frente a label: #8 P0/p1, #9 P1/p0, #13 P0/p1, #15 P0/p1, #67 P1/p0, #71 P2/p0; ver `04-issues.log` y `08-…despues.log`). Estado, Hallazgo, Condición GO, Dueño, Orden y Aporte a C no tenían equivalente y se crearon.
 - **«Aporte a C (pp)»** está vacío a propósito: el acta no da cifras por issue.
 
 ## Mapeo (24 issues)
