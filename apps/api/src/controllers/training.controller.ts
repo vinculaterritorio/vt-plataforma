@@ -23,6 +23,7 @@ import * as formacion from "../modules/training/training.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { comoDia } from "../bandeja/pendiente";
 import { IdDeRuta } from "../common/uuid";
 
 type Row = Record<string, unknown>;
@@ -62,8 +63,8 @@ const comoOferta = (f: Row) => ({
   modality: f.modality,
   hours: f.hours ?? null,
   level: f.level ?? null,
-  startsOn: f.starts_on ?? null,
-  endsOn: f.ends_on ?? null,
+  startsOn: comoDia(f.starts_on),
+  endsOn: comoDia(f.ends_on),
   visibility: f.visibility,
   status: f.status,
 });
@@ -73,7 +74,7 @@ const comoParticipacion = (f: Row) => ({
   offerId: f.offer_id,
   personLabel: f.person_label,
   status: f.status,
-  completedOn: f.completed_on ?? null,
+  completedOn: comoDia(f.completed_on),
   result: f.result ?? null,
   resultNote: f.result_note ?? null,
   createdAt: f.created_at,

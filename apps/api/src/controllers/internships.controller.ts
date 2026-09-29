@@ -22,6 +22,7 @@ import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
 import { IdDeRuta } from "../common/uuid";
+import { comoDia } from "../bandeja/pendiente";
 
 type Row = Record<string, unknown>;
 
@@ -33,9 +34,9 @@ const comoOportunidad = (f: Row) => ({
   title: f.title,
   description: f.description ?? null,
   vacancies: f.vacancies,
-  startsOn: f.starts_on ?? null,
-  endsOn: f.ends_on ?? null,
-  applicationsCloseOn: f.applications_close_on ?? null,
+  startsOn: comoDia(f.starts_on),
+  endsOn: comoDia(f.ends_on),
+  applicationsCloseOn: comoDia(f.applications_close_on),
   subjectType: f.subject_type ?? null,
   subjectId: f.subject_id ?? null,
   status: f.status,
@@ -58,8 +59,8 @@ const comoAsignacion = (f: Row) => ({
   applicationId: f.application_id,
   applicantName: f.full_name ?? null,
   opportunityTitle: f.opportunity_title ?? null,
-  startsOn: f.starts_on,
-  endsOn: f.ends_on ?? null,
+  startsOn: comoDia(f.starts_on),
+  endsOn: comoDia(f.ends_on),
   status: f.status,
   closingNote: f.closing_note ?? null,
 });
@@ -221,7 +222,7 @@ export class InternshipsController {
     const f = await enTransaccion((tx) =>
       practicas.registrarSeguimiento(tx, ctx, id, body ?? {}),
     );
-    return { id: f.id, occurredOn: f.occurred_on, kind: f.kind, summary: f.summary, score: f.score };
+    return { id: f.id, occurredOn: comoDia(f.occurred_on), kind: f.kind, summary: f.summary, score: f.score };
   }
 
   @Get("assignments/:id/checkpoints")
@@ -232,7 +233,7 @@ export class InternshipsController {
     const filas = await enTransaccion((tx) => practicas.listarSeguimiento(tx, ctx, id));
     return filas.map((f) => ({
       id: f.id,
-      occurredOn: f.occurred_on,
+      occurredOn: comoDia(f.occurred_on),
       kind: f.kind,
       summary: f.summary,
       score: f.score ?? null,

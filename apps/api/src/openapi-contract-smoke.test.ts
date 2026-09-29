@@ -164,6 +164,9 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     } else if (schema.type) expect(typeof value, label).toBe(schema.type);
     if (schema.format === "uuid") expect(value, label).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     if (schema.format === "date-time") expect(Number.isFinite(Date.parse(value)), label).toBe(true);
+    // Un `date` es un día, no un instante (#285, H-71-02): «2026-12-01T03:00:00.000Z»
+    // pasaba el `typeof string` de arriba y se leía la víspera en Chile.
+    if (schema.format === "date") expect(value, label).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   };
   const validateResponse = async (method: string, path: string, response: Response) => {
     /*

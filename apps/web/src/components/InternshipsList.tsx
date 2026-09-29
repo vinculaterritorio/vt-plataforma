@@ -39,9 +39,9 @@ import { Badge } from './Badge';
 import { BloqueAlta } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
-
-const fecha = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString('es-CL') : '';
+// El plazo es un DÍA (`AAAA-MM-DD`) desde #285: `new Date` lo correría a la
+// víspera en Chile.
+import { fechaDeCalendario } from '@/lib/fechaDeCalendario';
 
 /** El plazo se compara por día: una práctica que cierra «el 15» admite el 15. */
 const plazoCerrado = (o: Opportunity): boolean =>
@@ -156,8 +156,8 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                         ninguna —el mismo error que ya cometi en M13—. */}
                     {o.applicationsCloseOn
                       ? cerrada
-                        ? ` · cerró el ${fecha(o.applicationsCloseOn)}`
-                        : ` · postulaciones hasta el ${fecha(o.applicationsCloseOn)}`
+                        ? ` · cerró el ${fechaDeCalendario(o.applicationsCloseOn)}`
+                        : ` · postulaciones hasta el ${fechaDeCalendario(o.applicationsCloseOn)}`
                       : ' · sin plazo definido'}
                     {o.vacancies > 1 ? ` · ${o.vacancies} vacantes` : ''}
                   </span>

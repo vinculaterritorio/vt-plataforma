@@ -50,7 +50,12 @@ export class UnitsController {
     return comoUnidad(await enTransaccion((tx) => unidades.crearUnidad(tx, ctx, body ?? {})));
   }
 
+  /*
+   * 200 y no el 201 que Nest pone a todo POST: desactivar no crea nada, y el
+   * resto de las acciones (`/actions/*`) responden 200 (hallazgo H-71-04, #285).
+   */
   @Post(":id/actions/deactivate")
+  @HttpCode(200)
   @RequirePolicy("unit.manage")
   async desactivar(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);

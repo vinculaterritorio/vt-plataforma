@@ -15,6 +15,7 @@ import * as indicadores from "../modules/indicators/indicator.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { comoDia } from "../bandeja/pendiente";
 
 type Row = Record<string, unknown>;
 
@@ -40,8 +41,8 @@ const comoMedicion = (f: Row) => ({
   id: f.id,
   code: f.code ?? null,
   scopeLevel: f.scope_level,
-  periodStart: f.period_start,
-  periodEnd: f.period_end,
+  periodStart: comoDia(f.period_start),
+  periodEnd: comoDia(f.period_end),
   value: f.value === null ? null : Number(f.value),
   denominator: f.denominator === null ? null : Number(f.denominator),
   sampleSize: f.sample_size ?? null,

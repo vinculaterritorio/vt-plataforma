@@ -111,6 +111,24 @@ describe("InternshipsList", () => {
     expect(within(fila).queryByRole("button", { name: /postular/i })).toBeNull();
   });
 
+  it("el plazo se pinta como el día guardado, también al oeste de UTC (#285)", async () => {
+    // El API manda `applicationsCloseOn: "2020-01-01"` desde #285; `new Date`
+    // lo pintaba «31-12-2019» en Chile. El huso se fija para no depender de la máquina.
+    const antes = process.env.TZ;
+    process.env.TZ = "America/Santiago";
+    try {
+      oportunidades.mockResolvedValue({ oportunidades: [
+        op({ id: "vieja", organizationId: "org-Z", applicationsCloseOn: "2020-01-01" }) as never,
+      ], total: 1 });
+      render(<InternshipsList organizationId={MI_ORG} />);
+      const fila = await screen.findByTestId("op-vieja");
+      expect(fila.textContent).toContain("cerró el 01-01-2020");
+    } finally {
+      if (antes === undefined) delete process.env.TZ;
+      else process.env.TZ = antes;
+    }
+  });
+
   it("seleccionar sólo se ofrece a quien publicó (RF-006)", async () => {
     // Quien acompaña a la postulante la VE —eso es RF-009— y no elige por la
     // empresa. Ofrecer el botón enseñaría lo contrario.
