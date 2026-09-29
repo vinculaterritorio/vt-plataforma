@@ -52,12 +52,6 @@
   color: var(--vt-sem-text-tertiary);
 }
 
-.required {
-  color: var(--vt-sem-fb-danger-text);
-  font-weight: 600;
-  margin-left: 2px;
-}
-
 .actions {
   display: flex;
   gap: var(--vt-space-md);

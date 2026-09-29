@@ -66,6 +66,10 @@
   grid-column: 1 / -1;
 }
 
+.leyenda {
+  margin-bottom: var(--vt-space-md);
+}
+
 .acciones {
   display: flex;
   flex-wrap: wrap;

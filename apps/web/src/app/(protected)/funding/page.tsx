@@ -31,7 +31,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ListaCortada } from '@/components/ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import Link from 'next/link';
-import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, RequiredLegend, Select } from '@vt/ui';
 import { Megaphone } from 'lucide-react';
 import { useSession } from '@/contexts/SessionContext';
 import {
@@ -288,6 +288,7 @@ export default function FundingPage() {
                       );
                     }}
                   >
+                    <RequiredLegend />
                     <Input
                       id={`editar-abre-${c.id}`}
                       label="Abre el"
@@ -380,6 +381,7 @@ export default function FundingPage() {
                 );
               }}
             >
+              <RequiredLegend />
               <Input
                 id="fuente-nombre"
                 label="Nombre de la fuente"
@@ -438,6 +440,7 @@ export default function FundingPage() {
             >
               {/* RF-002. Un instrumento cuelga de una fuente: «Capital Semilla»
                   a secas no dice de quién es el dinero. */}
+              <RequiredLegend />
               <Select
                 id="instrumento-fuente"
                 label="Fuente"
@@ -503,6 +506,7 @@ export default function FundingPage() {
             >
               {/* RF-002. La convocatoria es una APERTURA de un instrumento, no
                   el instrumento: por eso se elige uno y no se escribe a mano. */}
+              <RequiredLegend />
               <Select
                 id="convocatoria-instrumento"
                 label="Instrumento"

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useCallback, useMemo, useImperativeHandle } from "react";
 import styles from "./combobox.module.css";
+import { FieldLabel } from "../required-mark/required-mark";
 
 export interface ComboboxOption {
   value: string;
@@ -204,9 +205,9 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(
     return (
       <div className={styles.container} ref={containerRef}>
         {label && (
-          <label htmlFor={inputId} className={styles.label}>
+          <FieldLabel htmlFor={inputId} className={styles.label} required={props.required}>
             {label}
-          </label>
+          </FieldLabel>
         )}
         <div className={`${styles.wrapper} ${styles[`size-${size}`]}`}>
           <input

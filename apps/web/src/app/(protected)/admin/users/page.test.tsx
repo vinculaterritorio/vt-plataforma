@@ -17,6 +17,7 @@ import {
   listPersonDirectory,
 } from '@/services/platform';
 import { listOrganizationDirectory } from '@/services/organizations';
+import { esperaObligatorio, leyendaEn } from '@/__tests__/obligatorio';
 
 vi.mock('@/services/platform', () => ({
   listPersonDirectory: vi.fn(),
@@ -148,6 +149,53 @@ describe('Personas (administración de plataforma)', () => {
     );
     // Y vuelve a pedir la lista: la pantalla refleja el estado nuevo.
     await waitFor(() => expect(directorio).toHaveBeenCalledTimes(2));
+  });
+
+  it('#230: cuatro membresías caben en una celda — dos pastillas y «+2 más», no cuatro líneas en tres columnas', async () => {
+    const CUATRO = {
+      ...CON_ORG,
+      personId: 'p-4',
+      fullName: 'Ana Rojas',
+      email: 'ana@ejemplo.cl',
+      memberships: [1, 2, 3, 4].map((i) => ({
+        membershipId: `m-4${i}`,
+        organizationId: `org-4${i}`,
+        organizationName: `Organización ${i}`,
+        organizationKind: 'empresa',
+        role: 'representante_empresarial',
+      })),
+    };
+    directorio.mockResolvedValue([CUATRO]);
+    render(<PlatformUsersPage />);
+    const fila = await screen.findByTestId('persona-p-4');
+
+    // Organización, tipo y rol ya no son tres columnas apiladas.
+    const cabeceras = screen.getAllByRole('columnheader').map((th) => th.textContent);
+    expect(cabeceras).toContain('Organizaciones y rol');
+    expect(cabeceras).not.toContain('Tipo');
+    expect(cabeceras).not.toContain('Rol');
+
+    const celda = fila.querySelector('td[data-label="Organizaciones y rol"]') as HTMLElement;
+    const pastillas = within(celda).getByRole('list', { name: 'Membresías de Ana Rojas' });
+    expect(within(pastillas).getAllByRole('listitem')).toHaveLength(2);
+    // Ni un <div> por membresía: era lo que hacía crecer la fila.
+    expect(celda.querySelectorAll(':scope > div > div')).toHaveLength(1);
+    const mas = within(celda).getByRole('button', { name: /\+2 más/ });
+    expect(mas.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(mas);
+    expect(mas.getAttribute('aria-expanded')).toBe('true');
+    const panel = document.getElementById(mas.getAttribute('aria-controls')!)!;
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('#223: asignar marca organización y rol como obligatorios, con la leyenda', async () => {
+    render(<PlatformUsersPage />);
+    const fila = await screen.findByTestId('persona-p-1');
+    fireEvent.click(within(fila).getByRole('button', { name: /Asignar organización/i }));
+    esperaObligatorio(screen.getByLabelText('Organización'));
+    esperaObligatorio(screen.getByLabelText(/Rol con el que entra/i));
+    expect(leyendaEn(screen.getByRole('dialog'))).not.toBeNull();
   });
 
   it('a quien ya tiene organización se le ofrece AÑADIR, no cambiar', async () => {

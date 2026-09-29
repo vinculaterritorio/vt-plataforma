@@ -2,6 +2,7 @@
 
 import React from "react";
 import styles from "./textarea.module.css";
+import { FieldLabel } from "../required-mark/required-mark";
 
 type Variant = "primary" | "secondary" | "tertiary";
 type Size = "comfortable" | "compact";
@@ -72,9 +73,9 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       <div className={styles.container}>
         <div className={styles.labelContainer}>
           {label && (
-            <label htmlFor={props.id} className={styles.label}>
+            <FieldLabel htmlFor={props.id} className={styles.label} required={props.required}>
               {label}
-            </label>
+            </FieldLabel>
           )}
           {showCharCount && (
             <span className={styles.charCount} aria-live="polite">

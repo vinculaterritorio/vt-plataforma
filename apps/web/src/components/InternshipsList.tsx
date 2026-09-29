@@ -200,6 +200,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                         <span className={propio.formulario}>
                           <Input
                             id={`descarte-${p.id}`}
+                            required
                             label="Por qué se descarta"
                             size="compact"
                             value={motivo}
@@ -248,6 +249,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                   <span className={propio.formulario}>
                     <Input
                       id={`plazo-${o.id}`}
+                      required
                       label="Hasta cuándo se puede postular"
                       type="date"
                       size="compact"
@@ -277,6 +279,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
       )}
 
       <BloqueAlta
+        obligatorios
         titulo="Nueva oportunidad de práctica o tesis"
         descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila."
         onSubmit={(e) => {
@@ -306,6 +309,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
       >
         <Input
           id="op-titulo"
+          required
           label="Nombre de la oportunidad"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}

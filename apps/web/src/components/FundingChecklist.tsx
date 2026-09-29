@@ -46,7 +46,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Checkbox, Input } from '@vt/ui';
+import { Button, Checkbox, Input, RequiredLegend } from '@vt/ui';
 import {
   listApplicationItems,
   addApplicationItem,
@@ -278,6 +278,7 @@ export function FundingChecklist({ applicationId }: { applicationId: string }) {
             });
           }}
         >
+          <RequiredLegend />
           <Input
             id={`checklist-nuevo-${applicationId}`}
             label="Qué hace falta"
