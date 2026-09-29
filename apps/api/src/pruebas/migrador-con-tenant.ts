@@ -53,6 +53,23 @@ export interface MigradorConTenant {
     sql: string,
     params?: unknown[],
   ): Promise<QueryResult<T>>;
+  /**
+   * Escribe en `membership` en TODAS las organizaciones de las filas que
+   * elige `where` (sobre `membership`, con `$1`, `$2`… de `params`).
+   *
+   * Existe por la 0073 (#254): `membership` se LEE sin inquilino pero se
+   * ESCRIBE sólo en la organización del contexto, también para su dueño. Una
+   * limpieza que abarca varias organizaciones —«las membresías de esta
+   * persona»— hecha con `sinTenant` o con un solo tenant borra o actualiza
+   * CERO filas de las demás sin error, y deja residuos que tumban otra prueba.
+   * Aquí se leen las organizaciones afectadas y se repite la sentencia una vez
+   * por cada una, con su tenant.
+   *
+   * `accion` es la sentencia completa y debe filtrar por `organization_id =
+   * vt_current_org()` o por el mismo `where`: el tenant la acota igual, pero
+   * decirlo en el SQL deja claro qué se toca.
+   */
+  enCadaOrganizacionDe(where: string, params: unknown[], accion: string): Promise<number>;
   end(): Promise<void>;
 }
 
@@ -88,6 +105,19 @@ export function migradorConTenant(
     query: (sql, params) => enTransaccion(organizationIdPorDefecto, sql, params),
     comoOrg: (organizationId, sql, params) => enTransaccion(organizationId, sql, params),
     sinTenant: (sql, params) => enTransaccion(null, sql, params),
+    enCadaOrganizacionDe: async (where, params, accion) => {
+      const orgs = await enTransaccion<{ organization_id: string }>(
+        null,
+        `SELECT DISTINCT organization_id FROM membership WHERE ${where}`,
+        params,
+      );
+      let filas = 0;
+      for (const { organization_id } of orgs.rows) {
+        const r = await enTransaccion(organization_id, accion, params);
+        filas += r.rowCount ?? 0;
+      }
+      return filas;
+    },
     end: () => pool.end(),
   };
 }

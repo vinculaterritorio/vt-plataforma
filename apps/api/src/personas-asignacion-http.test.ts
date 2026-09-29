@@ -17,6 +17,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool, withTx, withTenantContext } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import {
   ORG_UNACH,
   ORG_UBB,
@@ -105,7 +106,21 @@ describe("Personas: correo visible y asignación de organización (HTTP real, PG
     await migrator.query(`DELETE FROM audit_event WHERE subject_id IN (
         SELECT id FROM membership WHERE vt_identity_id = $1)`, [IDENTIDAD_NUEVA])
       .catch(() => undefined);
-    await migrator.query(`DELETE FROM membership WHERE vt_identity_id = $1`, [IDENTIDAD_NUEVA]);
+    // Una vez por organización (0073, #254): membership se lee sin inquilino
+    // pero se borra sólo con el de su organización; sin él, cero filas y sin
+    // error, y la siguiente corrida encontraría la asignación ya hecha.
+    const orgs = await migrator.query<{ organization_id: string }>(
+      `SELECT DISTINCT organization_id FROM membership WHERE vt_identity_id = $1`,
+      [IDENTIDAD_NUEVA],
+    );
+    for (const { organization_id } of orgs.rows) {
+      await enOrganizacion(
+        migrator,
+        organization_id,
+        `DELETE FROM membership WHERE vt_identity_id = $1 AND organization_id = $2`,
+        [IDENTIDAD_NUEVA, organization_id],
+      );
+    }
     await migrator.query(`DELETE FROM authentication_identity WHERE vt_identity_id = $1`, [
       IDENTIDAD_NUEVA,
     ]);

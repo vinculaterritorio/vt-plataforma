@@ -9,6 +9,7 @@ import { parse } from "yaml";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import {
   CARLA_VT_IDENTITY,
   MARIA_VT_IDENTITY,
@@ -102,7 +103,11 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
         await migrator.query("DELETE FROM need WHERE id = $1", [createdNeedId]);
       }
       if (managedMembershipId) {
-        await migrator.query("DELETE FROM membership WHERE id = $1", [managedMembershipId]);
+        // Con el inquilino de UnACh, donde la creó María (0073, #254): sin él
+        // este DELETE borraba cero filas en silencio y dejaba a Carla en UnACh.
+        await enOrganizacion(migrator, ORG_UNACH, "DELETE FROM membership WHERE id = $1", [
+          managedMembershipId,
+        ]);
       }
       await migrator.query("UPDATE person SET deactivated_at = NULL WHERE id = $1", [PERSON_CARLA]);
 

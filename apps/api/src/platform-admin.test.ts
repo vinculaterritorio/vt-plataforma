@@ -10,6 +10,7 @@ import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
@@ -112,7 +113,11 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
   afterAll(async () => {
     try {
       await restaurarAdmins();
-      await migrator.query(
+      // Con el inquilino de Agrícola (0073, #254): sin él este UPDATE de
+      // restauración afectaba a cero filas en silencio.
+      await enOrganizacion(
+        migrator,
+        ORG_AGRICOLA_LAS_VEGAS,
         `UPDATE membership SET role = 'representante_empresarial'
           WHERE id = $1 AND organization_id = $2`,
         [MEMBERSHIP_RODRIGO_AGRICOLA, ORG_AGRICOLA_LAS_VEGAS],

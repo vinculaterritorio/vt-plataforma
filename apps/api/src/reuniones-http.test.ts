@@ -100,7 +100,10 @@ describe("M09: reuniones por HTTP", () => {
       `INSERT INTO vt_identity (id, person_id) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING`,
       [IDENT_COLEGA, PERSONA_COLEGA],
     );
-    await migrador.sinTenant(
+    // comoOrg y no sinTenant: desde 0073 (#254) membership se escribe con el
+    // inquilino de su organización, también para vt_migrator.
+    await migrador.comoOrg(
+      ORG_UNACH,
       `INSERT INTO membership (id, vt_identity_id, organization_id, role)
        VALUES ($1, $2, $3, 'gestor_institucional') ON CONFLICT (id) DO NOTHING`,
       [MEMB_COLEGA, IDENT_COLEGA, ORG_UNACH],
@@ -147,7 +150,7 @@ describe("M09: reuniones por HTTP", () => {
       MEMB_COLEGA,
     ]);
     await migrador.query(`DELETE FROM audit_event WHERE actor_identity = $1`, [IDENT_COLEGA]);
-    await migrador.sinTenant(`DELETE FROM membership WHERE id = $1`, [MEMB_COLEGA]);
+    await migrador.comoOrg(ORG_UNACH, `DELETE FROM membership WHERE id = $1`, [MEMB_COLEGA]);
     await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [IDENT_COLEGA]);
     await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [PERSONA_COLEGA]);
     await migrador.end();

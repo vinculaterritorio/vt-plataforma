@@ -70,9 +70,12 @@ $limpieza$;
 
 -- Las membresías hacia las organizaciones de demostración. Se identifican por la
 -- ORGANIZACIÓN y no por el prefijo, porque su propio `id` lo genera la base.
-DELETE FROM membership
- WHERE organization_id IN ('de300000-0000-4000-8000-000000000001',
-                           'de300000-0000-4000-8000-000000000002');
+-- Desde 0073 (#254) `membership` también tiene RLS forzada: sin contexto este
+-- DELETE borraría cero filas en silencio, igual que el de `need` de arriba.
+SELECT set_config('vt.organization_id', 'de300000-0000-4000-8000-000000000001', true);
+DELETE FROM membership WHERE organization_id = 'de300000-0000-4000-8000-000000000001';
+SELECT set_config('vt.organization_id', 'de300000-0000-4000-8000-000000000002', true);
+DELETE FROM membership WHERE organization_id = 'de300000-0000-4000-8000-000000000002';
 
 -- Y las organizaciones, ya vacías.
 DELETE FROM organization WHERE id::text LIKE 'de300000%';

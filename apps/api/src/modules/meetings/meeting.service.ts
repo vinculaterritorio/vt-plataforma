@@ -292,7 +292,8 @@ export const agregarParticipante = async (
     const reunion = await exigirReunion(t, ctx, meetingId);
 
     if (tieneMembresia) {
-      // Se lee SIN filtro de tenant —`membership` no tiene RLS— y por eso hay
+      // Se lee SIN filtro de tenant —la lectura de `membership` no la acota RLS,
+      // ADR-076— y por eso hay
       // que comprobar a mano que ya era alcanzable. Ver EL CONTROL.
       if (!isUuid(String(input.membershipId))) noEncontrada("Esa membresía");
       const membresia = rows(

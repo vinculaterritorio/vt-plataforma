@@ -778,8 +778,8 @@ export const listarOrganizaciones = async (
   });
 
 /**
- * RF-004, lado lectura. `membership`, `person` y `organization` no están bajo
- * RLS: la puerta es `project_member`, que sí lo está. Es decir, sólo se ve el
+ * RF-004, lado lectura. `person` y `organization` no están bajo RLS y `membership` se lee sin ella (ADR-076):
+ * la puerta es `project_member`, que sí lo está. Es decir, sólo se ve el
  * equipo de un proyecto que ya se puede ver, y entonces sí se muestran los
  * nombres de las personas de co-ejecutoras de otro tenant —que es exactamente
  * lo que un proyecto multi-institucional necesita.

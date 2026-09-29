@@ -22,6 +22,7 @@ import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx 
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import { resolveOrProvisionIdentity } from "./db/identity.repository";
 import {
   ORG_UNACH,
@@ -186,8 +187,12 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
          ON CONFLICT (id) DO NOTHING`,
         [MARIA_VT_IDENTITY, MARIA_VT_IDENTITY]
       );
-      // 3. Insertar membership (requerido para findActiveMembership)
-      await fixtureClient.query(
+      // 3. Insertar membership (requerido para findActiveMembership). Con el
+      // inquilino de ST Ñuble: desde 0073 (#254) membership se escribe sólo en
+      // la organización del contexto, y WITH CHECK rechaza la fila sin él.
+      await enOrganizacion(
+        pool,
+        ORG_ST_NUBLE,
         `INSERT INTO membership (id, vt_identity_id, organization_id, role, status, valid_from, valid_until)
          VALUES ($1, $2, $3, $4, 'active', now(), NULL)
          ON CONFLICT (id) DO NOTHING`,

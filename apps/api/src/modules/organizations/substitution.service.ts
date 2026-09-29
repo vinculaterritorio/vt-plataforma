@@ -82,7 +82,7 @@ export const sustituirOperador = async (
     const successorIdentityId = String(input.successorIdentityId ?? "").trim();
     if (!successorIdentityId) validacion("Designa a quien sucede antes de sustituir.");
 
-    // 1 · El saliente. `membership` no está bajo RLS —es el plano de identidad—,
+    // 1 · El saliente. `membership` se LEE sin RLS —es el plano de identidad, ADR-076—,
     // así que la organización se comprueba aquí y a mano.
     const saliente = rows(
       await t.query(

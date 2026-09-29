@@ -24,7 +24,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { Request } from "express";
-import { SessionService, withTx } from "@vt/auth";
+import { SessionService, withTenantContext, withTx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { requireCtx, sessionWire, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
@@ -734,11 +734,16 @@ export class PlatformAdminController {
         });
       }
 
-      const { membershipId, resultado } = await asignarMembresia(
+      // #254 (0073, ADR-076): `membership` se escribe sólo en la organización
+      // de `vt.organization_id`. La de plataforma escribe en la AFECTADA —la
+      // misma en la que ya audita abajo—: la autoridad es `platform.admin`
+      // (guard) y la organización se comprobó que existe; el cuerpo sólo la
+      // NOMBRA como destino, igual que ya hacía antes de la RLS. Sin esto el INSERT lo rechaza WITH CHECK, y el UPDATE de
+      // reactivar afectaría a cero filas en silencio.
+      const { membershipId, resultado } = await withTenantContext(
         tx,
-        vtIdentityId,
-        organizationId,
-        role,
+        { ...ctx, organizationId },
+        (t) => asignarMembresia(t, vtIdentityId, organizationId, role),
       );
 
       // Se audita en la organizacion AFECTADA, no en la del administrador: lo

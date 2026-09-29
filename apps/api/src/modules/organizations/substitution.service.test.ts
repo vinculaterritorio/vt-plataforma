@@ -66,7 +66,10 @@ async function sembrar() {
       persona,
     ]);
   }
-  await sql(
+  // Con el inquilino de UnACh: desde 0073 (#254) membership se escribe sólo en
+  // la organización del contexto, y `sql` va por el pool del runtime sin él.
+  await migrador.comoOrg(
+    ORG_UNACH,
     `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
      VALUES ($1, $2, $3, $4, 'active')
      ON CONFLICT (id) DO UPDATE SET status = 'active', valid_until = NULL`,
@@ -96,9 +99,14 @@ async function limpiar() {
       WHERE vt_identity_id = ANY($1::uuid[])`,
     [[IDENT_SALIENTE, IDENT_SUCESORA, IDENT_AJENA]],
   );
-  await migrador.sinTenant(`DELETE FROM membership WHERE vt_identity_id = ANY($1::uuid[])`, [
-    [IDENT_SALIENTE, IDENT_SUCESORA, IDENT_AJENA],
-  ]);
+  // Una vez por organización (0073, #254): con `sinTenant` este DELETE borraba
+  // cero filas en silencio.
+  await migrador.enCadaOrganizacionDe(
+    "vt_identity_id = ANY($1::uuid[])",
+    [[IDENT_SALIENTE, IDENT_SUCESORA, IDENT_AJENA]],
+    `DELETE FROM membership
+      WHERE vt_identity_id = ANY($1::uuid[]) AND organization_id = vt_current_org()`,
+  );
   if (sids.length > 0) {
     await sql(
       `UPDATE vt_session SET revoked_at = now(), revoked_reason = 'admin'
@@ -182,7 +190,8 @@ describe("VT-US-0014 · lo que NO se puede hacer, que es lo que protege la conti
   });
 
   it("una membresía de otra organización es 404 y no 403 (B3 §33)", async () => {
-    await sql(
+    await migrador.comoOrg(
+      "00000000-0000-4000-8000-000000000004",
       `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
        VALUES ($1, $2, $3, 'representante_empresarial', 'active')
        ON CONFLICT (id) DO NOTHING`,

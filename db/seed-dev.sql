@@ -68,13 +68,29 @@ INSERT INTO authentication_identity (id, vt_identity_id, provider, subject, emai
 ON CONFLICT (id) DO NOTHING;
 
 -- ── Membresías (roles.md §3; catálogo §1; Andes = fixture revocada VT-IAM-RF-010) ──
+-- Desde 0073 (#254) `membership` tiene FORCE RLS y se ESCRIBE sólo en la
+-- organización del contexto, también para su dueño: un INSERT por organización,
+-- con su set_config delante. Las filas y sus ids no cambian.
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000001', true);
 INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
   ('00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000001', 'gestor_institucional',      'active'),
-  ('00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000002', 'gestor_regional',           'active'),
-  ('00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000003', 'gestor_institucional',      'revoked'),
-  ('00000000-0000-4000-8000-000000000014', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000004', 'representante_empresarial', 'active'),
-  ('00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000005', 'gestor_institucional',      'active'),
   ('00000000-0000-4000-8000-000000000016', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000001', 'representante_empresarial', 'active')
+ON CONFLICT (id) DO NOTHING;
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000002', true);
+INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
+  ('00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000002', 'gestor_regional',           'active')
+ON CONFLICT (id) DO NOTHING;
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000003', true);
+INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
+  ('00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000003', 'gestor_institucional',      'revoked')
+ON CONFLICT (id) DO NOTHING;
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
+INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
+  ('00000000-0000-4000-8000-000000000014', '00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000004', 'representante_empresarial', 'active')
+ON CONFLICT (id) DO NOTHING;
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000005', true);
+INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
+  ('00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000005', 'gestor_institucional',      'active')
 ON CONFLICT (id) DO NOTHING;
 
 -- ── Needs LITERALES del arnés (mem-db.ts:65-67) ──────────────────────────────

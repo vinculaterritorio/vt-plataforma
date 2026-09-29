@@ -13,10 +13,19 @@
  *    exista el pool no haya que reescribir el flujo, no para afirmar que funciona.
  */
 import { crearSid, hashHex } from "./pkce";
-import { consultar, hayBaseDeDatos } from "../db/pool";
+import { consultar, enTransaccion, hayBaseDeDatos } from "../db/pool";
 
 /** Ejecuta SQL y devuelve filas. Se inyecta para poder probar sin base. */
 export type EjecutarSql = <T = any>(sql: string, params?: unknown[]) => Promise<T[]>;
+
+/**
+ * Ejecuta `fn` en UNA transacción y le entrega un `EjecutarSql` atado a ella.
+ * Hace falta para escribir `membership` desde #254 (0073): su RLS exige
+ * `vt.organization_id`, y `set_config(..., true)` sólo vive dentro de una
+ * transacción —suelto sobre el pool, la siguiente consulta puede salir por otra
+ * conexión—.
+ */
+export type EnTransaccionSql = <R>(fn: (consultar: EjecutarSql) => Promise<R>) => Promise<R>;
 
 export interface VtSession {
   sid: string;
@@ -304,7 +313,10 @@ const PROYECCION = `
   LEFT JOIN organization      o ON o.id = s.organization_id`;
 
 export class PostgresSessionStore implements SessionStore {
-  constructor(private readonly consultar: EjecutarSql) {}
+  constructor(
+    private readonly consultar: EjecutarSql,
+    private readonly transaccion: EnTransaccionSql,
+  ) {}
 
   async crear(entrada: NuevaSesion, ttl: TtlSesion): Promise<VtSession> {
     const sid = crearSid();
@@ -388,27 +400,41 @@ export class PostgresSessionStore implements SessionStore {
    * la próxima apertura mandara a la persona a una organización en la que no
    * entró.
    *
-   * `membership` NO está bajo RLS: es plano de identidad (ADR-045), y
-   * `vt_app_runtime` tiene UPDATE sobre ella desde la migración 0005. Si
-   * estuviera bajo RLS, este UPDATE afectaría a cero filas SIN ERROR y la
-   * funcionalidad quedaría muerta sin que nada se quejara.
+   * `membership` tiene RLS desde la 0073 (#254, ADR-076): se lee sin
+   * inquilino, pero se ESCRIBE sólo en la organización de `vt.organization_id`.
+   * Sin fijarlo, este UPDATE afectaría a cero filas SIN ERROR y la memoria de
+   * contexto quedaría muerta sin que nada se quejara —lo que este párrafo ya
+   * avisaba antes de que hubiera RLS—. Por eso va en una transacción con el
+   * inquilino del contexto que se ACTIVA: la organización de la membresía que
+   * el controlador ya validó contra la identidad de la sesión, nunca un dato
+   * del cliente (ADR-026). La FK `vt_session_membresia_de_su_org` (0011)
+   * garantiza además que membresía y organización son del mismo par.
+   *
+   * No cambia el orden de bloqueos: sigue siendo UNA sentencia que toma la
+   * fila de `vt_session` y la de `membership`; sólo se antepone un `set_config`,
+   * que no bloquea nada.
    */
   async fijarContexto(sid: string, contexto: ContextoActivo): Promise<VtSession | null> {
-    const filas = await this.consultar<FilaSql>(
-      `WITH fila AS (
-         UPDATE vt_session
-            SET active_membership_id = $2, organization_id = $3
-          WHERE sid_hash = $1 AND revoked_at IS NULL AND absolute_expires_at > now()
-          RETURNING *
-       ), recordada AS (
-         UPDATE membership
-            SET last_organization_id = $3, last_used_at = now()
-          WHERE id = $2 AND EXISTS (SELECT 1 FROM fila)
-          RETURNING id
-       )
-       SELECT ${PROYECCION}`,
-      [hashHex(sid), contexto.membershipId, contexto.organizationId],
-    );
+    const filas = await this.transaccion(async (consultar) => {
+      await consultar("SELECT set_config('vt.organization_id', $1, true)", [
+        contexto.organizationId,
+      ]);
+      return consultar<FilaSql>(
+        `WITH fila AS (
+           UPDATE vt_session
+              SET active_membership_id = $2, organization_id = $3
+            WHERE sid_hash = $1 AND revoked_at IS NULL AND absolute_expires_at > now()
+            RETURNING *
+         ), recordada AS (
+           UPDATE membership
+              SET last_organization_id = $3, last_used_at = now()
+            WHERE id = $2 AND EXISTS (SELECT 1 FROM fila)
+            RETURNING id
+         )
+         SELECT ${PROYECCION}`,
+        [hashHex(sid), contexto.membershipId, contexto.organizationId],
+      );
+    });
     const fila = filas[0];
     if (!fila) return null;
     /*
@@ -487,7 +513,13 @@ let almacen: SessionStore | null = null;
 
 function elegido(): SessionStore {
   if (!almacen) {
-    almacen = hayBaseDeDatos() ? new PostgresSessionStore(consultar) : new InMemorySessionStore();
+    almacen = hayBaseDeDatos()
+      ? new PostgresSessionStore(consultar, (fn) =>
+          enTransaccion((tx) =>
+            fn(<T = any>(sql: string, params?: unknown[]) => tx.query(sql, params) as Promise<T[]>),
+          ),
+        )
+      : new InMemorySessionStore();
   }
   return almacen;
 }

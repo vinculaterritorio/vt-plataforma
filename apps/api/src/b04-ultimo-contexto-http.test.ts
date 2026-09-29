@@ -78,11 +78,9 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
     // La memoria es del corpus compartido, así que se parte de cero A PROPÓSITO:
     // si otra suite dejó una organización recordada, la primera comprobación
     // pasaría sin que este código hubiera hecho nada.
-    await migrador.query(
-      `UPDATE membership SET last_organization_id = NULL, last_used_at = NULL
-        WHERE vt_identity_id = $1`,
-      [MARIA_VT_IDENTITY],
-    );
+    // En TODAS sus organizaciones: desde 0073 (#254) membership se escribe sólo
+    // con el tenant de cada una, y con el de UnACh la de …002 quedaba recordada.
+    await olvidarContextos();
 
     // Dos sesiones SIN contexto: la segunda hace de «reabrir la aplicación».
     // Sin `organizationId` ni `membershipId`, que van juntos o no van:
@@ -96,12 +94,16 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
     }
   });
 
-  afterAll(async () => {
-    await migrador.query(
-      `UPDATE membership SET last_organization_id = NULL, last_used_at = NULL
-        WHERE vt_identity_id = $1`,
+  const olvidarContextos = () =>
+    migrador.enCadaOrganizacionDe(
+      "vt_identity_id = $1",
       [MARIA_VT_IDENTITY],
+      `UPDATE membership SET last_organization_id = NULL, last_used_at = NULL
+        WHERE vt_identity_id = $1 AND organization_id = vt_current_org()`,
     );
+
+  afterAll(async () => {
+    await olvidarContextos();
     await migrador.end();
     await app.close();
     await closePool();

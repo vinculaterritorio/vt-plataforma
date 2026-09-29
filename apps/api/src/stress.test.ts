@@ -26,6 +26,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import {
   ORG_AGRICOLA_LAS_VEGAS,
   ORG_UNACH,
@@ -127,7 +128,11 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
     if (membershipRow.rows[0]?.id) {
       mariaRepresentativeMembershipId = membershipRow.rows[0].id;
     } else {
-      const inserted = await getPool().query<{ id: string }>(
+      // Con el inquilino de UnACh (0073, #254): membership se escribe sólo en la
+      // organización del contexto.
+      const inserted = await enOrganizacion<{ id: string }>(
+        getPool(),
+        ORG_UNACH,
         `INSERT INTO membership (vt_identity_id, organization_id, role, status)
          VALUES ($1, $2, 'representante_empresarial', 'active')
          RETURNING id`,

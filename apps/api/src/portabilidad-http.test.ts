@@ -10,8 +10,9 @@
  *     posible para que el contenido cambie, que es el tenant. Es el mismo
  *     razonamiento que en `exportaciones-http.test.ts`.
  *
- *  2. Que las tablas SIN RLS también quedan acotadas. `membership` no tiene
- *     política —medido en `pg_class`—, así que el aislamiento ahí no lo hace el
+ *  2. Que las tablas SIN RLS de lectura también quedan acotadas. `membership`
+ *     se lee con `USING (true)` —desde 0073 su RLS sólo acota la escritura,
+ *     medido en `pg_policies`—, así que el aislamiento al leer no lo hace el
  *     motor: lo hace el `WHERE organization_id = $1` explícito del servicio. Un
  *     `tx` falso no tiene RLS y por tanto no distingue las dos cosas: si esta
  *     prueba corriera contra un doble, pasaría con el filtro y sin él.
@@ -359,16 +360,21 @@ describe("Portabilidad de la organización por HTTP", () => {
   });
 
   it("las tablas SIN RLS también quedan acotadas — lo hace el WHERE, no el motor", async () => {
-    // `membership` no tiene política de fila. El aislamiento aquí depende del
-    // filtro explícito del servicio, y por eso se comprueba aparte: quitarlo
-    // dejaría las demás pruebas en verde y entregaría las membresías de toda la
+    // `membership` tiene RLS desde 0073 (#254, ADR-076), pero SÓLO para
+    // escribir: su política de LECTURA es `USING (true)`, porque es el plano de
+    // identidad. Así que al leer, el aislamiento sigue dependiendo del filtro
+    // explícito del servicio, y por eso se comprueba aparte: quitarlo dejaría
+    // las demás pruebas en verde y entregaría las membresías de toda la
     // plataforma dentro del archivo de un cliente.
-    const sinRls = await migrador.query(
-      `SELECT relrowsecurity FROM pg_class WHERE relname = 'membership'`,
+    const lecturaAbierta = await migrador.query(
+      `SELECT count(*)::int AS n FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'membership'
+          AND cmd = 'SELECT' AND qual = 'true'`,
     );
-    expect(sinRls.rows[0]?.relrowsecurity, "si membership ya tiene RLS, revisa este test").toBe(
-      false,
-    );
+    expect(
+      lecturaAbierta.rows[0]?.n,
+      "si la lectura de membership ya la acota el motor, revisa este test",
+    ).toBe(1);
 
     const a = (await (await pedir(SID_GESTORA)).json()) as Archivo;
     const ajenas = a.datos.membership!.filter((m) => m.organization_id !== ORG_UNACH);
