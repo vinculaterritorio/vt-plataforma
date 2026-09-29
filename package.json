@@ -19,6 +19,7 @@
     "verify": "node scripts/correr-bash.mjs scripts/verify.sh",
     "verify:quick": "node scripts/correr-bash.mjs scripts/verify.sh --rapido",
     "check:learning": "node scripts/check-agent-learning.mjs",
+    "verificar:datos": "node .claude/skills/verificar-datos/scripts/run.ts",
     "check:cierres": "node scripts/check-cierres.mjs",
     "memoria": "node scripts/memoria.mjs",
     "memoria:evaluar": "node scripts/memoria.mjs evaluar",

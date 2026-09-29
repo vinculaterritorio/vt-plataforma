@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Skill verificar-datos. No es un paquete del monorepo: sólo declara ESM para que Node no reinterprete los .ts."
+}
