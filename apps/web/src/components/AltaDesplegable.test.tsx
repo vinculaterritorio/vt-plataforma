@@ -59,9 +59,29 @@ describe('AltaDesplegable', () => {
     render(<Arnes onEnviar={vi.fn(async () => Promise.reject('x'))} />);
     fireEvent.click(screen.getByRole('button', { name: 'Añadir cosa' }));
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'algo' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cosa' }));
+    const guardar = screen.getByRole('button', { name: 'Guardar cosa' });
+    guardar.focus();
+    fireEvent.click(guardar);
     const alerta = await screen.findByRole('alert');
     expect(alerta.textContent).toBe('No se pudo guardar. Revisa los campos y vuelve a intentarlo.');
+    // Tras el error, el foco a un destino explícito: el primer campo (#229).
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Título')));
+  });
+
+  it('el icono del disparador se puede cambiar o quitar', () => {
+    const { container } = render(
+      <AltaDesplegable id="sin-icono" abrir="Cerrar algo" enviar="Seguir" exito="Hecho." onEnviar={async () => {}} icono={null}>
+        <Input id="n" label="Nota" value="" onChange={() => {}} />
+      </AltaDesplegable>,
+    );
+    const boton = screen.getByRole('button', { name: 'Cerrar algo' });
+    expect(boton.querySelector('svg'), '«Cerrar» no lleva «+»').toBeNull();
+    expect(container.querySelectorAll('svg').length).toBe(0);
+  });
+
+  it('por omisión el disparador lleva «+»', () => {
+    render(<Arnes onEnviar={vi.fn(async () => {})} />);
+    expect(screen.getByRole('button', { name: 'Añadir cosa' }).querySelector('svg')).not.toBeNull();
   });
 
   it('abrir de nuevo borra el aviso anterior', async () => {

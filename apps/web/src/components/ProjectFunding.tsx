@@ -253,10 +253,21 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
     </>
   );
 
-  if (preevaluaciones.length === 0 && postulaciones.length === 0) {
-    return (
-      <div>
-        {avisos}
+  const vacio = preevaluaciones.length === 0 && postulaciones.length === 0;
+
+  /*
+   * UN solo árbol, con las altas siempre en el mismo sitio (#229, QA en
+   * Chrome). Antes había dos `return` —uno para la sección vacía y otro con
+   * filas— y el primer alta de un proyecto pasaba de uno a otro: React
+   * desmontaba las AltaDesplegable y con ellas su aviso y su foco, que caía a
+   * BODY aunque el API hubiera respondido 201. Lo que cambia (vacío o lista)
+   * es un hermano condicional; `bloqueDeAcciones` no se mueve.
+   */
+  return (
+    <div>
+      {avisos}
+
+      {vacio ? (
         <div className={styles.empty}>
           <p>Todavía no hay financiamiento asociado a este proyecto</p>
           <p className={styles.emptyHint}>
@@ -265,15 +276,8 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             la dirección donde se publicó.
           </p>
         </div>
-        {bloqueDeAcciones}
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      {avisos}
-
+      ) : (
+        <>
       {preevaluaciones.length > 0 && (
         <>
           <p className={propio.aviso}>
@@ -504,6 +508,8 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             </li>
           ))}
         </ul>
+      )}
+        </>
       )}
 
       {bloqueDeAcciones}

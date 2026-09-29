@@ -16,6 +16,13 @@
   color: var(--vt-sem-text-primary);
 }
 
+/* Recibe el foco por programa mientras se cierra el proyecto; el anillo no se
+   suprime. */
+.titulo:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-space-xs);
+}
+
 .contenido {
   padding: var(--vt-space-lg);
   display: flex;

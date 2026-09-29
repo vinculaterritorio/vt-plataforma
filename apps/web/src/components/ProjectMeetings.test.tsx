@@ -316,11 +316,15 @@ describe("ProjectMeetings · alta plegada (#229)", () => {
     const boton = await abrir();
     fireEvent.click(boton);
     rellenar();
-    fireEvent.click(screen.getByRole("button", { name: "Guardar reunión" }));
+    const guardar = screen.getByRole("button", { name: "Guardar reunión" });
+    guardar.focus();
+    fireEvent.click(guardar);
     const form = screen.getByLabelText("Nueva reunión").closest("form")!;
     const alerta = await within(form).findByRole("alert");
     expect(alerta.textContent).toContain("vuelve a guardar");
     expect(screen.getByLabelText("Nueva reunión")).toBeTruthy();
+    // Destino explícito (#229): Chrome suelta el foco del botón deshabilitado.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Nueva reunión")));
   });
 
   it("sin violaciones de axe, plegada y desplegada", async () => {

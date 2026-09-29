@@ -46,6 +46,8 @@ export function ConfirmarCierreDeProyecto({
   const titleId = `${base}-titulo`;
   const descId = `${base}-descripcion`;
   const cancelar = useRef<HTMLButtonElement>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const dialogo = useRef<HTMLDialogElement>(null);
 
   // El efecto del hijo (`Dialog` → `showModal`) corre antes que éste: cuando
   // se llega aquí el diálogo ya es modal y el foco se puede fijar.
@@ -53,10 +55,54 @@ export function ConfirmarCierreDeProyecto({
     if (open) cancelar.current?.focus();
   }, [open]);
 
+  /*
+   * Mientras se cierra el proyecto los dos botones están deshabilitados, y
+   * Chrome saca el foco de un control que se deshabilita: QA lo vio caer a
+   * BODY (#229). El foco va al título del diálogo, que lleva `tabIndex={-1}`:
+   * se enfoca por programa y NO entra en el orden de tabulación (mismo patrón
+   * que los avisos de membresías, #255).
+   */
+  useEffect(() => {
+    if (open && cerrando) titulo.current?.focus();
+  }, [open, cerrando]);
+
+  /*
+   * Sincronía con el `<dialog>` nativo. Chrome cierra el diálogo por su cuenta
+   * a la tercera Escape aunque `cancel` se prevenga (lo midió QA): React lo
+   * creía abierto, la página dejaba de ser inerte y se podía seguir tocando
+   * mientras el API cerraba el proyecto.
+   *  - Si se cierra solo MIENTRAS se cierra el proyecto, se vuelve a abrir
+   *    modal: la petición ya salió y no se puede cancelar.
+   *  - Si se cierra solo en cualquier otro momento, cuenta como «Cancelar».
+   * Cuando lo cierra React (`open` pasa a false) el evento llega después y
+   * se ignora.
+   */
+  useEffect(() => {
+    const d = dialogo.current;
+    if (!d) return;
+    const alCerrarseSolo = () => {
+      if (!open) return;
+      if (cerrando) {
+        if (!d.open) d.showModal();
+        titulo.current?.focus();
+        return;
+      }
+      onCancelar();
+    };
+    d.addEventListener('close', alCerrarseSolo);
+    return () => d.removeEventListener('close', alCerrarseSolo);
+  }, [open, cerrando, onCancelar]);
+
   return (
-    <Dialog open={open} onClose={cerrando ? () => {} : onCancelar} titleId={titleId} descriptionId={descId}>
+    <Dialog
+      ref={dialogo}
+      open={open}
+      onClose={cerrando ? () => {} : onCancelar}
+      titleId={titleId}
+      descriptionId={descId}
+    >
       <div className={css.cabecera}>
-        <h2 id={titleId} className={css.titulo}>
+        <h2 id={titleId} ref={titulo} tabIndex={-1} className={css.titulo}>
           ¿Cerrar el proyecto «{tituloDelProyecto}»?
         </h2>
       </div>

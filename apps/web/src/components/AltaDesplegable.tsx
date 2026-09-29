@@ -38,7 +38,7 @@
 'use client';
 
 import { FormEvent, KeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, type LucideIcon } from 'lucide-react';
 import { Button, RequiredLegend } from '@vt/ui';
 import css from './AltaDesplegable.module.css';
 
@@ -74,6 +74,11 @@ export interface AltaDesplegableProps {
   disposicion?: 'fila' | 'columna';
   /** `data-testid` del formulario, para quien ya lo localizaba así. */
   formTestId?: string;
+  /**
+   * Icono del disparador. «+» sólo cuando se AÑADE algo; «Cerrar proyecto» no
+   * añade nada y un «+» delante lo contradice. `null` quita el icono.
+   */
+  icono?: LucideIcon | null;
   children: ReactNode;
 }
 
@@ -92,6 +97,7 @@ export function AltaDesplegable({
   conObligatorios = true,
   disposicion = 'fila',
   formTestId,
+  icono = Plus,
   children,
 }: AltaDesplegableProps) {
   const [abierto, setAbierto] = useState(false);
@@ -104,10 +110,11 @@ export function AltaDesplegable({
 
   // Sólo al pasar a abierto: si dependiera de más cosas, cada tecla que
   // re-renderiza devolvería el foco al primer campo.
+  const enfocarPrimerCampo = () =>
+    formulario.current?.querySelector<HTMLElement>(PRIMER_CAMPO)?.focus();
+
   useEffect(() => {
-    if (abierto) {
-      formulario.current?.querySelector<HTMLElement>(PRIMER_CAMPO)?.focus();
-    }
+    if (abierto) enfocarPrimerCampo();
   }, [abierto]);
 
   const cerrar = () => {
@@ -143,6 +150,12 @@ export function AltaDesplegable({
           ? err.message
           : 'No se pudo guardar. Revisa los campos y vuelve a intentarlo.',
       );
+      // El botón de guardar está deshabilitado mientras se guarda, y Chrome
+      // saca el foco de un control que se deshabilita: medido por QA (#229),
+      // tras un error el foco caía a BODY en las nueve altas. Se lleva al
+      // primer campo, que es lo que hay que corregir; el mensaje (role=alert)
+      // queda justo encima de los botones.
+      enfocarPrimerCampo();
     } finally {
       setGuardando(false);
     }
@@ -163,7 +176,7 @@ export function AltaDesplegable({
         <Button
           ref={disparador}
           variant="secondary"
-          iconStart={Plus}
+          iconStart={icono ?? undefined}
           aria-expanded={abierto}
           aria-controls={panel}
           disabled={abrirDeshabilitado}

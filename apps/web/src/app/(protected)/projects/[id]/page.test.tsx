@@ -492,17 +492,23 @@ describe('#229 · altas plegadas en la ficha de proyecto', () => {
         fireEvent.click(await disparador(alta.abrir));
         alta.rellenar();
         const form = screen.getByLabelText(alta.primerCampo).closest('form')!;
-        fireEvent.submit(form);
+        // Se pulsa «guardar» con el foco en él, como en el navegador. jsdom no
+        // saca el foco de un botón que se deshabilita (Chrome sí: QA lo vio
+        // caer a BODY), así que sólo un destino EXPLÍCITO pasa esta prueba.
+        const guardar = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+        guardar.focus();
+        fireEvent.click(guardar);
         await confirmarSiHace(alta);
 
         const alerta = await within(form).findByRole('alert');
         expect(alerta.textContent).toContain('revisa el formulario');
         expect(screen.getByLabelText(alta.primerCampo), 'el formulario sigue abierto').toBeTruthy();
-        if (alta.focoTrasError) {
-          await waitFor(() =>
-            expect(document.activeElement).toBe(screen.getByLabelText(alta.focoTrasError!)),
-          );
-        }
+        await waitFor(() =>
+          expect(
+            document.activeElement,
+            'tras un error el foco va al primer campo, no se queda en el botón deshabilitado',
+          ).toBe(screen.getByLabelText(alta.focoTrasError ?? alta.primerCampo)),
+        );
       });
     });
   }
@@ -614,6 +620,54 @@ describe('#229 · el cierre se confirma en un modal', () => {
     const alerta = await within(form).findByRole('alert');
     expect(alerta.textContent).toMatch(/al menos 10 caracteres/);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Nota de cierre')));
+  });
+
+  it('«Cerrar proyecto» no lleva el «+» de las altas', async () => {
+    await cargada();
+    const boton = await screen.findByRole('button', { name: 'Cerrar proyecto' });
+    expect(boton.querySelector('svg')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Añadir hito' }).querySelector('svg')).not.toBeNull();
+  });
+
+  it('mientras se cierra, el foco está en el título del modal, no en un botón deshabilitado', async () => {
+    let terminar: (v: unknown) => void = () => {};
+    vi.mocked(closeProject).mockImplementation(() => new Promise((r) => (terminar = r)) as never);
+    const { dialogo } = await hastaElModal();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, cerrar el proyecto' }));
+    const titulo = within(dialogo).getByRole('heading', { name: /¿Cerrar el proyecto/ });
+    await waitFor(() => expect(document.activeElement).toBe(titulo));
+    // Se enfoca por programa, sin entrar en el orden de tabulación.
+    expect(titulo.getAttribute('tabindex')).toBe('-1');
+    terminar({});
+  });
+
+  it('si el navegador cierra el <dialog> por su cuenta MIENTRAS se cierra, vuelve a ser modal', async () => {
+    let terminar: (v: unknown) => void = () => {};
+    vi.mocked(closeProject).mockImplementation(() => new Promise((r) => (terminar = r)) as never);
+    const { dialogo } = await hastaElModal();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, cerrar el proyecto' }));
+    await waitFor(() =>
+      expect(within(dialogo).getByRole('button', { name: /Cerrando/ })).toBeTruthy(),
+    );
+    // Lo que hace Chrome a la tercera Escape: cierra y emite `close`.
+    dialogo.open = false;
+    fireEvent(dialogo, new Event('close'));
+    expect(dialogo.open, 'la página quedaba sin inercia con la petición en vuelo').toBe(true);
+    expect(document.activeElement).toBe(
+      within(dialogo).getByRole('heading', { name: /¿Cerrar el proyecto/ }),
+    );
+    terminar({});
+  });
+
+  it('si el navegador lo cierra por su cuenta ANTES de confirmar, cuenta como «Cancelar»', async () => {
+    const { continuar, dialogo } = await hastaElModal();
+    dialogo.open = false;
+    fireEvent(dialogo, new Event('close'));
+    await waitFor(() => expect(document.activeElement).toBe(continuar));
+    expect(vi.mocked(closeProject)).not.toHaveBeenCalled();
+    // Y React ya no lo cree abierto: el siguiente «Continuar» lo vuelve a abrir.
+    fireEvent.click(continuar);
+    await waitFor(() => expect(dialogo.open).toBe(true));
   });
 
   it('sin violaciones de axe con el modal abierto', async () => {

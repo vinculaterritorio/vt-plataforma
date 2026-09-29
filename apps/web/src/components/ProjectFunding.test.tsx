@@ -522,10 +522,40 @@ describe("ProjectFunding — altas plegadas como el resto de la ficha (#229)", (
         fireEvent.click(await disparador(alta.abrir));
         alta.rellenar();
         const form = screen.getByLabelText(alta.primerCampo).closest("form")!;
-        fireEvent.click(within(form).getByRole("button", { name: alta.guardar }));
+        const guardar = within(form).getByRole("button", { name: alta.guardar });
+        guardar.focus();
+        fireEvent.click(guardar);
         const alerta = await within(form).findByRole("alert");
         expect(alerta.textContent).toContain("elige otra abierta");
         expect(screen.getByLabelText(alta.primerCampo)).toBeTruthy();
+        // Destino explícito: jsdom no suelta el foco de un botón deshabilitado.
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(alta.primerCampo)));
+      });
+
+      it("la PRIMERA alta del proyecto (de vacío a una fila) avisa y devuelve el foco", async () => {
+        // QA en Chrome: la sección vacía y la sección con filas eran dos
+        // árboles distintos; la primera alta desmontaba el formulario y el
+        // aviso, y el foco caía a BODY aunque el API respondiera 201.
+        alta.servicio().mockResolvedValue({} as never);
+        if (alta.nombre === "postulación") {
+          postul.mockReset().mockResolvedValueOnce([]).mockResolvedValue([
+            app({ status: "preparacion", officialResult: null, resultSourceUrl: null }) as never,
+          ]);
+        } else {
+          preeval.mockReset().mockResolvedValueOnce([]).mockResolvedValue([pre() as never]);
+        }
+        render(<ProjectFunding projectId="proj-1" />);
+        await screen.findByText(/Todavía no hay financiamiento/i);
+        const boton = await disparador(alta.abrir);
+        fireEvent.click(boton);
+        alta.rellenar();
+        fireEvent.click(screen.getByRole("button", { name: alta.guardar }));
+
+        await waitFor(() => expect(screen.queryByText(/Todavía no hay financiamiento/i)).toBeNull());
+        expect(boton.isConnected, "el disparador se desmontó al pasar de vacío a lista").toBe(true);
+        await waitFor(() => expect(document.activeElement).toBe(boton));
+        const avisos = screen.getAllByRole("status").map((s) => s.textContent);
+        expect(avisos).toContain(alta.exito);
       });
     });
   }

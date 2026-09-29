@@ -418,6 +418,7 @@ export default function ProjectDetailPage() {
             <AltaDesplegable
               id="alta-cierre"
               abrir="Cerrar proyecto"
+              icono={null}
               enviar="Continuar al cierre"
               exito="Proyecto cerrado."
               error={errorCierre}
