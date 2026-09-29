@@ -32,6 +32,7 @@ import { ListaCortada } from '@/components/ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import Link from 'next/link';
 import { Button, EmptyState, Input, RequiredLegend, Select } from '@vt/ui';
+import { MIN_NOMBRE_FINANCIAMIENTO } from '@vt/contracts';
 import { Megaphone } from 'lucide-react';
 import { useSession } from '@/contexts/SessionContext';
 import {
@@ -153,6 +154,25 @@ export default function FundingPage() {
   );
 
   if (sessionLoading) return <div className={styles.loading}>Cargando…</div>;
+
+  /*
+   * El mismo mínimo que el API (`exigirNombre` en funding.service.ts), leído del
+   * contrato compartido (#277). Los tres altas del catálogo comparten el campo
+   * `nombre`; con el botón encendido desde el primer carácter, «AB» viajaba y
+   * volvía en 400.
+   */
+  const nombreCorto = nombre.trim().length < MIN_NOMBRE_FINANCIAMIENTO;
+  const avisarNombreCorto = (que: string) =>
+    setError(
+      `${que} necesita un nombre de al menos ${MIN_NOMBRE_FINANCIAMIENTO} caracteres. Escríbelo más largo y vuelve a añadirlo.`,
+    );
+  const notaNombre = (id: string, que: string) =>
+    nombreCorto && (
+      <p id={id} className={propio.meta}>
+        Escribe un nombre de al menos {MIN_NOMBRE_FINANCIAMIENTO} caracteres para poder
+        añadir {que}.
+      </p>
+    );
 
   return (
     <div className={styles.page}>
@@ -369,6 +389,7 @@ export default function FundingPage() {
               className={propio.formulario}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (nombreCorto) return avisarNombreCorto('La fuente');
                 void accion(
                   () =>
                     createSource({
@@ -389,6 +410,7 @@ export default function FundingPage() {
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="CORFO, ANID, SERCOTEC…"
                 required
+                aria-describedby={nombreCorto ? 'fuente-nombre-motivo' : undefined}
               />
               <Select
                 id="fuente-tipo"
@@ -413,8 +435,13 @@ export default function FundingPage() {
                 onChange={(e) => setVerificadaEl(e.target.value)}
                 required
               />
+              {notaNombre('fuente-nombre-motivo', 'la fuente')}
               <div className={propio.acciones}>
-                <Button type="submit" disabled={guardando}>
+                <Button
+                  type="submit"
+                  disabled={guardando || nombreCorto}
+                  aria-describedby={nombreCorto ? 'fuente-nombre-motivo' : undefined}
+                >
                   Añadir fuente
                 </Button>
                 <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
@@ -427,6 +454,7 @@ export default function FundingPage() {
               className={propio.formulario}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (nombreCorto) return avisarNombreCorto('El instrumento');
                 void accion(
                   () =>
                     createInstrument(fuenteElegida, {
@@ -459,6 +487,7 @@ export default function FundingPage() {
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Capital Semilla, Voucher de Innovación…"
                 required
+                aria-describedby={nombreCorto ? 'instrumento-nombre-motivo' : undefined}
               />
               <Input
                 id="instrumento-url"
@@ -476,8 +505,13 @@ export default function FundingPage() {
                 onChange={(e) => setVerificadaEl(e.target.value)}
                 required
               />
+              {notaNombre('instrumento-nombre-motivo', 'el instrumento')}
               <div className={propio.acciones}>
-                <Button type="submit" disabled={guardando || !fuenteElegida}>
+                <Button
+                  type="submit"
+                  disabled={guardando || !fuenteElegida || nombreCorto}
+                  aria-describedby={nombreCorto ? 'instrumento-nombre-motivo' : undefined}
+                >
                   Añadir instrumento
                 </Button>
                 <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
@@ -490,6 +524,7 @@ export default function FundingPage() {
               className={propio.formulario}
               onSubmit={(e) => {
                 e.preventDefault();
+                if (nombreCorto) return avisarNombreCorto('La convocatoria');
                 void accion(
                   () =>
                     createCall(instrumentoElegido, {
@@ -528,6 +563,7 @@ export default function FundingPage() {
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Capital Semilla 2026, segunda apertura…"
                 required
+                aria-describedby={nombreCorto ? 'convocatoria-nombre-motivo' : undefined}
               />
               <Input
                 id="convocatoria-abre"
@@ -566,8 +602,13 @@ export default function FundingPage() {
                 onChange={(e) => setVerificadaEl(e.target.value)}
                 required
               />
+              {notaNombre('convocatoria-nombre-motivo', 'la convocatoria')}
               <div className={propio.acciones}>
-                <Button type="submit" disabled={guardando || !instrumentoElegido}>
+                <Button
+                  type="submit"
+                  disabled={guardando || !instrumentoElegido || nombreCorto}
+                  aria-describedby={nombreCorto ? 'convocatoria-nombre-motivo' : undefined}
+                >
                   Añadir convocatoria
                 </Button>
                 <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>

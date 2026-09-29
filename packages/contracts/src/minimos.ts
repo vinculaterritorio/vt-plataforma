@@ -28,3 +28,19 @@ export const MIN_TITULO_OFERTA = 3;
 
 /** training.service.ts · a nombre de quién va una inscripción. */
 export const MIN_NOMBRE_INSCRIPCION = 2;
+
+/**
+ * funding.service.ts · `exigirNombre`: nombre de una fuente, un instrumento o una
+ * convocatoria, al darla de alta y al corregirla (#277). Hasta el 29-09-2026 era
+ * un `3` escrito en el servicio y la pantalla del catálogo no lo decía.
+ */
+export const MIN_NOMBRE_FINANCIAMIENTO = 3;
+
+/**
+ * funding.service.ts · `agregarItem`: el ítem de la checklist de una
+ * postulación (#277). La base lo exige también: CHECK
+ * `funding_application_item_label` de `0018_financiamiento.sql`
+ * (`length(btrim(label)) >= 3`); si uno cambia, el otro tiene que cambiar con
+ * una migración.
+ */
+export const MIN_ETIQUETA_ITEM_POSTULACION = 3;

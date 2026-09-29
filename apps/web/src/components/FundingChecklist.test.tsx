@@ -22,6 +22,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { FundingChecklist } from "./FundingChecklist";
+import { MIN_ETIQUETA_ITEM_POSTULACION } from "@vt/contracts";
+import { axe, toHaveNoViolations } from "jest-axe";
+
+expect.extend(toHaveNoViolations);
 import {
   listApplicationItems,
   addApplicationItem,
@@ -401,5 +405,54 @@ describe("FundingChecklist — los DOCUMENTOS, la mitad que faltaba", () => {
       screen.queryByText(/el archivo en sí no se guarda aquí/i),
       "el aviso de la mitad que faltaba sobrevivió a la mitad que ya está",
     ).toBeNull();
+  });
+});
+
+describe("#277 — el mínimo del ítem es el del API y la pantalla lo dice", () => {
+  const abrir = async () => {
+    render(<FundingChecklist applicationId="app-1" />);
+    await waitFor(() => expect(screen.getByText(/todavía no tiene checklist/i)).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: /añadir ítem/i }));
+    return screen.getByLabelText(/qué hace falta/i);
+  };
+  const corto = "x".repeat(MIN_ETIQUETA_ITEM_POSTULACION - 1);
+
+  it("lo anuncia en una nota atada al campo y al botón; en el mínimo, desaparece", async () => {
+    const campo = await abrir();
+    const guardar = screen.getByRole("button", { name: /^añadir a la checklist$/i });
+
+    escribir(campo, corto);
+    const motivoId = campo.getAttribute("aria-describedby");
+    expect(motivoId).toBe("checklist-nuevo-app-1-motivo");
+    expect(guardar.getAttribute("aria-describedby")).toBe(motivoId);
+    expect(document.getElementById(motivoId!)!.textContent).toContain(
+      `al menos ${MIN_ETIQUETA_ITEM_POSTULACION} caracteres`,
+    );
+
+    // Los espacios no cuentan: el API y el CHECK recortan antes de medir.
+    escribir(campo, `  ${corto}  `);
+    expect((guardar as HTMLButtonElement).disabled).toBe(true);
+
+    escribir(campo, "x".repeat(MIN_ETIQUETA_ITEM_POSTULACION));
+    expect(campo.getAttribute("aria-describedby")).toBeNull();
+    expect(document.getElementById("checklist-nuevo-app-1-motivo")).toBeNull();
+  });
+
+  it("si el envío llega igual por debajo, dice qué hacer y no viaja", async () => {
+    const campo = await abrir();
+    escribir(campo, corto);
+    fireEvent.submit(campo.closest("form")!);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain(`al menos ${MIN_ETIQUETA_ITEM_POSTULACION} caracteres`);
+    expect(aviso.textContent).toMatch(/vuelve a añadirlo/);
+    expect(anadir).not.toHaveBeenCalled();
+  });
+
+  it("pasa axe con el alta por debajo del mínimo", async () => {
+    const { container } = render(<FundingChecklist applicationId="app-1" />);
+    await waitFor(() => expect(screen.getByText(/todavía no tiene checklist/i)).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: /añadir ítem/i }));
+    escribir(screen.getByLabelText(/qué hace falta/i), corto);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
