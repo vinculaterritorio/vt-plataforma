@@ -29,7 +29,11 @@ import {
   registrarEventoSesion,
   registrarEventoDeOrganizacion,
 } from "../modules/audit/audit.service";
-import type { MembresiaConcedida } from "../db/membresia-pendiente.repository";
+import type {
+  MembresiaConcedida,
+  InvitacionSinAplicar,
+} from "../db/membresia-pendiente.repository";
+import { invitacionesVivasDe } from "../db/membresia-pendiente.repository";
 
 export interface AuthEvent {
   eventType:
@@ -208,6 +212,91 @@ export async function registrarMembresiasPorInvitacion(
       );
     }
   }
+}
+
+/** El código que la bitácora y la pantalla conocen para este fallo (#253). */
+export const AVISO_INVITACION_NO_APLICADA = "VT_INVITATION_NOT_APPLIED";
+
+/**
+ * El código de un error, apto para el log y para `audit_event.detail`.
+ *
+ * Sólo el código (SQLSTATE de pg, o el `code` de Node): el mensaje de pg puede
+ * traer el valor de una clave --el correo--. Lo que no tenga forma de código sale
+ * como `desconocido`, nunca reflejado.
+ */
+export function codigoDeError(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,32}$/.test(code) ? code : "desconocido";
+}
+
+/**
+ * Las invitaciones que el ingreso NO pudo aplicar — #253.
+ *
+ * ──────────────────────────────────────────────────────── POR QUÉ HACE FALTA
+ *
+ * Hasta ahora, si `concederMembresiasPendientes` fallaba, el ingreso seguía, la
+ * persona entraba sin su membresía y lo único que quedaba era una línea de
+ * consola. Nadie se enteraba: ni la persona, ni quien la invitó. Y se reintentaba
+ * en silencio en cada ingreso.
+ *
+ * Una fila por invitación viva y en SU organización: quien invitó lo ve en la
+ * bitácora de su institución, que es donde mira. Cada ingreso fallido deja la
+ * suya: que se repita es justo lo que hay que poder ver.
+ *
+ * ─────────────────────────────────────────────────────────────── LO QUE LLEVA
+ *
+ * Ids, el rol y dos códigos (el SQLSTATE y `VT_INVITATION_NOT_APPLIED`). Nunca
+ * el correo ni el mensaje del error (data/privacidad.md §2, CLAVES_DE_DETALLE).
+ *
+ * ─────────────────────────────────────────────────────────── LO QUE DEVUELVE
+ *
+ * Cuántas invitaciones vivas había, o `null` si ni siquiera se pudo leer. Con
+ * eso decide el ingreso si avisar: con `0` no hay invitación de la que hablar.
+ * **Nunca rechaza**, como las otras de este archivo.
+ */
+export async function registrarInvitacionesNoAplicadas(
+  vtIdentityId: string,
+  email: string | null | undefined,
+  emailVerified: boolean,
+  codigo: string,
+): Promise<number | null> {
+  let vivas: InvitacionSinAplicar[];
+  try {
+    vivas = await invitacionesVivasDe(email, emailVerified);
+  } catch (error) {
+    console.error(
+      "[auth] No se pudieron leer las invitaciones sin aplicar:",
+      codigoDeError(error),
+    );
+    return null;
+  }
+  for (const v of vivas) {
+    try {
+      await withTx(async (tx) => {
+        await registrarEventoDeOrganizacion(
+          tx,
+          v.organizationId,
+          vtIdentityId,
+          "MembershipInvitationNotApplied",
+          "membership_pendiente",
+          v.invitacionId,
+          {
+            organizationId: v.organizationId,
+            targetIdentityId: vtIdentityId,
+            role: v.role,
+            code: codigo,
+            outcomeCode: AVISO_INVITACION_NO_APLICADA,
+          },
+        );
+      });
+    } catch (error) {
+      console.error(
+        "[auth] No se pudo registrar MembershipInvitationNotApplied:",
+        codigoDeError(error),
+      );
+    }
+  }
+  return vivas.length;
 }
 
 export function leerAuthEvents(): readonly AuthEvent[] {
