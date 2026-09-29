@@ -66,7 +66,7 @@
  * seguridad».
  */
 import type { Tx } from "@vt/auth";
-import { withTenantContext } from "@vt/auth";
+import { withIdentityContext, withTenantContext } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { INVENTARIO, COLUMNAS_DE_AUTORIA } from "./inventario-personal";
 
@@ -205,15 +205,25 @@ export async function reunirDatosPersonales(tx: Tx, identidad: string): Promise<
     ),
   );
 
+  /*
+   * Las membresías del titular están en VARIAS organizaciones, y la exportación
+   * corre con el inquilino de una sola. Desde la 0075 (#263, ADR-077) la
+   * autoridad para verlas todas es la identidad: `identidad` es la de la
+   * sesión (`ctx.identityId` en el controlador), no un dato del cliente. El
+   * GUC queda fijado hasta el final de la transacción: sólo añade las
+   * membresías propias, que son justo lo que esta exportación reúne.
+   */
   const membresias = filas<Record<string, unknown>>(
-    await tx.query(
-      `SELECT m.id, m.organization_id, o.legal_name AS organizacion, m.role, m.status,
-              m.valid_from, m.valid_until, m.last_used_at
-         FROM membership m
-         JOIN organization o ON o.id = m.organization_id
-        WHERE m.vt_identity_id = $1
-        ORDER BY m.valid_from`,
-      [identidad],
+    await withIdentityContext(tx, identidad, (t) =>
+      t.query(
+        `SELECT m.id, m.organization_id, o.legal_name AS organizacion, m.role, m.status,
+                m.valid_from, m.valid_until, m.last_used_at
+           FROM membership m
+           JOIN organization o ON o.id = m.organization_id
+          WHERE m.vt_identity_id = $1
+          ORDER BY m.valid_from`,
+        [identidad],
+      ),
     ),
   );
 

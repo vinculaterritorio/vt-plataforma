@@ -17,7 +17,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool, withTx, withTenantContext } from "@vt/auth";
 import { AppModule } from "./app.module";
-import { enOrganizacion } from "./pruebas/en-organizacion";
+import { comoIdentidad, enOrganizacion } from "./pruebas/en-organizacion";
 import {
   ORG_UNACH,
   ORG_UBB,
@@ -107,10 +107,14 @@ describe("Personas: correo visible y asignación de organización (HTTP real, PG
     await migrator.query(`DELETE FROM audit_event WHERE subject_id IN (
         SELECT id FROM membership WHERE vt_identity_id = $1)`, [IDENTIDAD_NUEVA])
       .catch(() => undefined);
-    // Una vez por organización (0073, #254): membership se lee sin inquilino
-    // pero se borra sólo con el de su organización; sin él, cero filas y sin
-    // error, y la siguiente corrida encontraría la asignación ya hecha.
-    const orgs = await migrator.query<{ organization_id: string }>(
+    // Una vez por organización (0073, #254): membership se borra sólo con el
+    // inquilino de su organización; sin él, cero filas y sin error, y la
+    // siguiente corrida encontraría la asignación ya hecha. Y desde la 0075
+    // (#263) tampoco se LEE sin autoridad: las organizaciones de la persona se
+    // buscan con su identidad.
+    const orgs = await comoIdentidad<{ organization_id: string }>(
+      migrator,
+      IDENTIDAD_NUEVA,
       `SELECT DISTINCT organization_id FROM membership WHERE vt_identity_id = $1`,
       [IDENTIDAD_NUEVA],
     );
@@ -199,7 +203,9 @@ describe("Personas: correo visible y asignación de organización (HTTP real, PG
     expect(body.resultado).toBe("creada");
     expect(body.organizationId).toBe(ORG_UBB);
 
-    const filas = await migrator.query(
+    const filas = await comoIdentidad(
+      migrator,
+      IDENTIDAD_NUEVA,
       `SELECT organization_id, role, status FROM membership WHERE vt_identity_id = $1`,
       [IDENTIDAD_NUEVA],
     );
@@ -223,7 +229,9 @@ describe("Personas: correo visible y asignación de organización (HTTP real, PG
     expect(res.status).toBe(200);
     expect(((await res.json()) as { resultado: string }).resultado).toBe("ya_existia");
 
-    const filas = await migrator.query(
+    const filas = await comoIdentidad(
+      migrator,
+      IDENTIDAD_NUEVA,
       `SELECT count(*)::int AS n FROM membership
         WHERE vt_identity_id = $1 AND organization_id = $2 AND role = 'gestor_institucional'`,
       [IDENTIDAD_NUEVA, ORG_UBB],
@@ -238,7 +246,9 @@ describe("Personas: correo visible y asignación de organización (HTTP real, PG
     });
     expect(res.status).toBe(200);
 
-    const filas = await migrator.query(
+    const filas = await comoIdentidad(
+      migrator,
+      IDENTIDAD_NUEVA,
       `SELECT organization_id FROM membership
         WHERE vt_identity_id = $1 AND status = 'active' ORDER BY organization_id`,
       [IDENTIDAD_NUEVA],
@@ -266,8 +276,11 @@ describe("Personas: correo visible y asignación de organización (HTTP real, PG
     const cuerpo = JSON.stringify(await asignar.json());
     expect(cuerpo).not.toMatch(/González|ejemplo\.cl|@/);
 
-    // Y no ha escrito nada en la organización de Rodrigo por el camino.
-    const filas = await migrator.query(
+    // Y no ha escrito nada en la organización de Rodrigo por el camino. Con
+    // la identidad (0075): sin ella este cero sería vacío, no una medida.
+    const filas = await comoIdentidad(
+      migrator,
+      IDENTIDAD_NUEVA,
       `SELECT count(*)::int AS n FROM membership
         WHERE vt_identity_id = $1 AND organization_id = $2`,
       [IDENTIDAD_NUEVA, ORG_AGRICOLA_LAS_VEGAS],

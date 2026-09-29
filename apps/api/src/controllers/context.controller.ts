@@ -29,10 +29,10 @@
 import { Controller, Get, Post, Body, Req, Res, BadRequestException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { Request, Response } from "express";
 import { sessionStore } from "../auth/session.store";
-import { consultar, hayBaseDeDatos } from "../db/pool";
+import { hayBaseDeDatos } from "../db/pool";
 import { cookieDeSesion } from "../auth/cookies";
 import { registrarAuthEvent } from "../auth/auth.events";
-import { withTx } from "@vt/auth";
+import { withIdentityContext, withTx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { registrarEvento } from "../modules/audit/audit.service";
 import { isPlatformAdmin } from "../db/platform-admin.repository";
@@ -114,19 +114,27 @@ async function membresiasVigentes(identityId: string) {
     return (MOCK_MEMBERSHIPS.get(identityId) ?? []).filter((m) => m.status === "active");
   }
 
-  const filas = await consultar<{
+  // #263 (0075, ADR-077): sin inquilino, `membership` sólo deja ver las filas
+  // de `vt.identity_id`. `identityId` es el de la sesión (o, sólo con
+  // AUTH_DEV_LOGIN, el dueño de la membresía pedida): nunca un dato del cuerpo.
+  if (!/^[0-9a-f-]{36}$/i.test(identityId)) return [];
+  const filas = (await withTx((tx) =>
+    withIdentityContext(tx, identityId, (t) =>
+      t.query(
+        `SELECT m.id AS membership_id, m.organization_id, o.legal_name AS organization_name, m.role
+           FROM active_membership m
+           JOIN organization o ON o.id = m.organization_id
+          WHERE m.vt_identity_id = $1
+          ORDER BY o.legal_name`,
+        [identityId],
+      ),
+    ),
+  )) as {
     membership_id: string;
     organization_id: string;
     organization_name: string;
     role: string;
-  }>(
-    `SELECT m.id AS membership_id, m.organization_id, o.legal_name AS organization_name, m.role
-       FROM active_membership m
-       JOIN organization o ON o.id = m.organization_id
-      WHERE m.vt_identity_id = $1
-      ORDER BY o.legal_name`,
-    [identityId],
-  );
+  }[];
 
   return filas.map((fila) => ({
     membershipId: fila.membership_id,
@@ -387,9 +395,30 @@ async function buscarIdentidadDeDesarrollo(membershipId: string): Promise<string
   // UUID mal formado: no es un error de servidor, es una membresía que no existe.
   if (!/^[0-9a-f-]{36}$/i.test(membershipId)) return null;
 
-  const filas = await consultar<{ vt_identity_id: string }>(
-    `SELECT vt_identity_id FROM active_membership WHERE id = $1`,
-    [membershipId],
-  );
-  return filas[0]?.vt_identity_id ?? null;
+  /*
+   * #263 (0075, ADR-077): `membership` ya no se lee sin una autoridad, y este
+   * camino no tiene ninguna —es, por diseño, entrar como el dueño de una
+   * membresía sin haberse autenticado—. Se busca organización por
+   * organización con su inquilino, dentro de UNA transacción de sólo lectura.
+   *
+   * No es un patrón para copiar: sólo existe porque la función entera muere
+   * fuera de desarrollo (la comprobación va aquí dentro además de en el
+   * llamador, para que nadie la reutilice sin ella). En producción no corre
+   * nunca y no añade ninguna autoridad a la base.
+   */
+  if (!loginDeDesarrolloHabilitado()) return null;
+  return withTx(async (tx) => {
+    const organizaciones = (await tx.query(`SELECT id FROM organization ORDER BY id`)) as {
+      id: string;
+    }[];
+    for (const { id } of organizaciones) {
+      await tx.query("SELECT set_config('vt.organization_id', $1, true)", [id]);
+      const filas = (await tx.query(
+        `SELECT vt_identity_id FROM active_membership WHERE id = $1`,
+        [membershipId],
+      )) as { vt_identity_id: string }[];
+      if (filas[0]?.vt_identity_id) return filas[0].vt_identity_id;
+    }
+    return null;
+  });
 }
