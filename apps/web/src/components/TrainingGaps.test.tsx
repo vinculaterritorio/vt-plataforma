@@ -16,7 +16,12 @@ import {
   removeFromCluster,
   shareGap,
   withdrawGap,
+  createCluster,
 } from "@/services/training";
+import { MIN_TITULO_BRECHA, MIN_TITULO_GRUPO } from "@vt/contracts";
+import { axe, toHaveNoViolations } from "jest-axe";
+
+expect.extend(toHaveNoViolations);
 
 vi.mock("@/services/training", () => ({
   listGaps: vi.fn(),
@@ -364,5 +369,75 @@ describe("#223 — obligatorio en el alta de brecha", () => {
     esperaObligatorio(screen.getByLabelText("A cuántas personas afecta"));
     expect(leyendaEn(titulo.closest("section")!)).not.toBeNull();
     esperaObligatorio(screen.getByLabelText("Nombre del grupo"));
+  });
+});
+
+describe("#274 — los mínimos de título son los del API", () => {
+  const rellenarElResto = () => {
+    fireEvent.change(screen.getByLabelText("Qué sector"), { target: { value: "Agroindustria" } });
+    fireEvent.change(screen.getByLabelText("A cuántas personas afecta"), {
+      target: { value: "4" },
+    });
+  };
+
+  it("brecha: lo anuncia y no deja registrar por debajo; en el mínimo, sí", async () => {
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
+    render(<TrainingGaps organizationId={MI_ORG} />);
+    const titulo = await screen.findByLabelText("Qué no se sabe hacer");
+    rellenarElResto();
+    const registrar = screen.getByRole("button", { name: "Registrar brecha" }) as HTMLButtonElement;
+
+    fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_BRECHA - 1) } });
+    expect(registrar.disabled).toBe(true);
+    expect(document.getElementById("gap-registrar-motivo")!.textContent).toContain(
+      `al menos ${MIN_TITULO_BRECHA} caracteres`,
+    );
+
+    fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_BRECHA) } });
+    expect(registrar.disabled).toBe(false);
+  });
+
+  it("brecha: si el envío llega igual por debajo, dice qué hacer y no viaja", async () => {
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
+    render(<TrainingGaps organizationId={MI_ORG} />);
+    const titulo = await screen.findByLabelText("Qué no se sabe hacer");
+    rellenarElResto();
+    fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_BRECHA - 1) } });
+    fireEvent.submit(titulo.closest("form")!);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain(`al menos ${MIN_TITULO_BRECHA} caracteres`);
+    expect(crear).not.toHaveBeenCalled();
+  });
+
+  it("grupo: lo anuncia y no deja crear por debajo; en el mínimo, sí; y el envío forzado no viaja", async () => {
+    vi.mocked(createCluster).mockClear();
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
+    render(<TrainingGaps organizationId={MI_ORG} />);
+    const nombre = await screen.findByLabelText("Nombre del grupo");
+    const crearGrupo = screen.getByRole("button", { name: "Crear grupo" }) as HTMLButtonElement;
+
+    fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_GRUPO - 1) } });
+    expect(crearGrupo.disabled).toBe(true);
+    expect(document.getElementById("grupo-crear-motivo")!.textContent).toContain(
+      `al menos ${MIN_TITULO_GRUPO} caracteres`,
+    );
+    fireEvent.submit(nombre.closest("form")!);
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      `al menos ${MIN_TITULO_GRUPO} caracteres`,
+    );
+    expect(vi.mocked(createCluster)).not.toHaveBeenCalled();
+
+    fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_GRUPO) } });
+    expect(crearGrupo.disabled).toBe(false);
+  });
+
+  it("pasa axe con los dos altas por debajo del mínimo", async () => {
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
+    const { container } = render(<TrainingGaps organizationId={MI_ORG} />);
+    fireEvent.change(await screen.findByLabelText("Qué no se sabe hacer"), {
+      target: { value: "x" },
+    });
+    fireEvent.change(screen.getByLabelText("Nombre del grupo"), { target: { value: "x" } });
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

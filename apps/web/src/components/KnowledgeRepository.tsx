@@ -21,6 +21,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { MIN_TITULO_ACTIVO } from '@vt/contracts';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, EmptyState, Input, Select } from '@vt/ui';
@@ -113,6 +114,12 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
   };
 
   if (loading) return <div className={styles.loading}>Cargando activos…</div>;
+
+  /*
+   * El mismo mínimo que el API (#274), leído del contrato compartido: con el
+   * botón encendido desde el primer carácter, «ab» viajaba y volvía en 400.
+   */
+  const tituloCorto = titulo.trim().length < MIN_TITULO_ACTIVO;
 
   return (
     <div>
@@ -296,15 +303,24 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
         descripcion="Nace en borrador y sólo lo ve tu organización. Publicarlo es un paso aparte que pide decir quién autorizó y qué se revisó."
         onSubmit={(e) => {
           e.preventDefault();
+          // Si llega aquí por debajo del mínimo (el botón está apagado, pero un
+          // envío puede llegar por otro camino), se dice qué hacer y no se viaja.
+          if (tituloCorto) {
+            setError(
+              `El título necesita al menos ${MIN_TITULO_ACTIVO} caracteres. Escríbelo más largo y vuelve a guardar.`,
+            );
+            return;
+          }
           void accion(async () => {
             await createAsset({ kind: tipo, title: titulo.trim() });
             setTitulo('');
           });
         }}
         nota={
-          !titulo.trim() && (
+          tituloCorto && (
             <p id="k-crear-motivo">
-              Escribe el título del activo para poder guardarlo.
+              Escribe un título de al menos {MIN_TITULO_ACTIVO} caracteres para poder
+              guardar el activo.
             </p>
           )
         }
@@ -312,8 +328,8 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
           <Button
             type="submit"
             variant="primary"
-            disabled={!titulo.trim()}
-            aria-describedby={!titulo.trim() ? 'k-crear-motivo' : undefined}
+            disabled={tituloCorto}
+            aria-describedby={tituloCorto ? 'k-crear-motivo' : undefined}
           >
             Guardar activo
           </Button>

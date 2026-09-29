@@ -30,7 +30,11 @@
  * palabras sería declarar cumplido lo que no lo está.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_TITULO_ACTIVO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 
@@ -113,7 +117,9 @@ export const crearActivo = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
-    if (title.length < 3) validacion("El activo necesita un título.");
+    if (title.length < MIN_TITULO_ACTIVO) {
+      validacion(`El activo necesita un título de al menos ${MIN_TITULO_ACTIVO} caracteres.`);
+    }
 
     const kind = input.kind ?? "otro";
     if (!(TIPOS_DE_ACTIVO as readonly string[]).includes(kind)) {
@@ -282,7 +288,9 @@ export const actualizarActivo = async (
     const actual = await leerPropio(t, ctx, id);
 
     const title = input.title === undefined ? String(actual.title) : String(input.title).trim();
-    if (title.length < 3) validacion("El activo necesita un título.");
+    if (title.length < MIN_TITULO_ACTIVO) {
+      validacion(`El activo necesita un título de al menos ${MIN_TITULO_ACTIVO} caracteres.`);
+    }
 
     const visibility =
       input.visibility === undefined ? String(actual.visibility) : input.visibility;

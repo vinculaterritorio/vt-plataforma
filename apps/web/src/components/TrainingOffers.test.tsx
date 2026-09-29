@@ -14,7 +14,12 @@ import {
   completeEnrollment,
   listGaps,
   linkOfferToGap,
+  createOffer,
 } from "@/services/training";
+import { MIN_TITULO_OFERTA } from "@vt/contracts";
+import { axe, toHaveNoViolations } from "jest-axe";
+
+expect.extend(toHaveNoViolations);
 
 vi.mock("@/services/training", () => ({
   listOffers: vi.fn(),
@@ -233,5 +238,48 @@ describe("#223 — obligatorio en el alta de oferta", () => {
     esperaObligatorio(nombre);
     esperaOpcional(screen.getByLabelText("Buscar en la oferta"));
     expect(leyendaEn(nombre.closest("section")!)).not.toBeNull();
+  });
+});
+
+describe("#274 — el mínimo del nombre de la oferta es el del API", () => {
+  const corto = "x".repeat(MIN_TITULO_OFERTA - 1);
+
+  it("lo anuncia y no deja guardar por debajo; en el mínimo, sí", async () => {
+    ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+    const nombre = await screen.findByLabelText("Nombre de la oferta");
+    const guardar = screen.getByRole("button", { name: "Guardar oferta" }) as HTMLButtonElement;
+
+    fireEvent.change(nombre, { target: { value: corto } });
+    expect(guardar.disabled).toBe(true);
+    expect(document.getElementById("offer-crear-motivo")!.textContent).toContain(
+      `al menos ${MIN_TITULO_OFERTA} caracteres`,
+    );
+    expect(guardar.getAttribute("aria-describedby")).toBe("offer-crear-motivo");
+
+    fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_OFERTA) } });
+    expect(guardar.disabled).toBe(false);
+  });
+
+  it("si el envío llega igual por debajo, dice qué hacer y no viaja", async () => {
+    vi.mocked(createOffer).mockClear();
+    ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+    const nombre = await screen.findByLabelText("Nombre de la oferta");
+    fireEvent.change(nombre, { target: { value: corto } });
+    fireEvent.submit(nombre.closest("form")!);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain(`al menos ${MIN_TITULO_OFERTA} caracteres`);
+    expect(aviso.textContent).toMatch(/vuelve a guardar/);
+    expect(vi.mocked(createOffer)).not.toHaveBeenCalled();
+  });
+
+  it("pasa axe con el alta por debajo del mínimo", async () => {
+    ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
+    const { container } = render(<TrainingOffers organizationId={MI_ORG} />);
+    fireEvent.change(await screen.findByLabelText("Nombre de la oferta"), {
+      target: { value: corto },
+    });
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

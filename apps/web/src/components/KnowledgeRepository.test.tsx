@@ -7,7 +7,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { KnowledgeRepository } from "./KnowledgeRepository";
 import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
-import { listAssets } from "@/services/knowledge";
+import { listAssets, createAsset } from "@/services/knowledge";
+import { MIN_TITULO_ACTIVO } from "@vt/contracts";
+import { axe, toHaveNoViolations } from "jest-axe";
+
+expect.extend(toHaveNoViolations);
 
 vi.mock("@/services/knowledge", async () => {
   const real = await vi.importActual<typeof import("@/services/knowledge")>(
@@ -186,5 +190,51 @@ describe("#223 — obligatorio en el alta de activo", () => {
     esperaObligatorio(titulo);
     esperaOpcional(screen.getByLabelText("Tema"));
     expect(leyendaEn(titulo.closest("section")!)).not.toBeNull();
+  });
+});
+
+describe("#274 — el mínimo del título es el del API", () => {
+  const corto = "x".repeat(MIN_TITULO_ACTIVO - 1);
+  const justo = "x".repeat(MIN_TITULO_ACTIVO);
+
+  it("lo anuncia y no deja guardar por debajo; en el mínimo, sí", async () => {
+    activos.mockResolvedValue({ activos: [], total: 0 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+    const titulo = await screen.findByLabelText("Título");
+    const guardar = screen.getByRole("button", { name: "Guardar activo" }) as HTMLButtonElement;
+
+    fireEvent.change(titulo, { target: { value: corto } });
+    expect(guardar.disabled).toBe(true);
+    const motivo = document.getElementById("k-crear-motivo")!;
+    expect(motivo.textContent).toContain(`al menos ${MIN_TITULO_ACTIVO} caracteres`);
+    expect(guardar.getAttribute("aria-describedby")).toBe("k-crear-motivo");
+
+    // Los espacios no cuentan: el API recorta antes de medir.
+    fireEvent.change(titulo, { target: { value: `  ${corto}  ` } });
+    expect(guardar.disabled).toBe(true);
+
+    fireEvent.change(titulo, { target: { value: justo } });
+    expect(guardar.disabled).toBe(false);
+    expect(document.getElementById("k-crear-motivo")).toBeNull();
+  });
+
+  it("si el envío llega igual por debajo, dice qué hacer y no viaja", async () => {
+    vi.mocked(createAsset).mockClear();
+    activos.mockResolvedValue({ activos: [], total: 0 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+    const titulo = await screen.findByLabelText("Título");
+    fireEvent.change(titulo, { target: { value: corto } });
+    fireEvent.submit(titulo.closest("form")!);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain(`al menos ${MIN_TITULO_ACTIVO} caracteres`);
+    expect(aviso.textContent).toMatch(/vuelve a guardar/);
+    expect(vi.mocked(createAsset)).not.toHaveBeenCalled();
+  });
+
+  it("pasa axe con el alta por debajo del mínimo", async () => {
+    activos.mockResolvedValue({ activos: [], total: 0 });
+    const { container } = render(<KnowledgeRepository organizationId={MI_ORG} />);
+    fireEvent.change(await screen.findByLabelText("Título"), { target: { value: corto } });
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

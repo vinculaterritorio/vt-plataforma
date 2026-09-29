@@ -23,6 +23,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { MIN_NOMBRE_INSCRIPCION, MIN_TITULO_OFERTA } from '@vt/contracts';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, EmptyState, Input, Select } from '@vt/ui';
@@ -116,6 +117,9 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
   };
 
   if (loading) return <div className={styles.loading}>Cargando oferta formativa…</div>;
+
+  // El mismo mínimo que el API, leído del contrato compartido (#274).
+  const tituloCorto = titulo.trim().length < MIN_TITULO_OFERTA;
 
   return (
     <div>
@@ -293,7 +297,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                     />
                     <Button
                       variant="secondary"
-                      disabled={persona.trim().length < 2}
+                      disabled={persona.trim().length < MIN_NOMBRE_INSCRIPCION}
                       onClick={() =>
                         accion(async () => {
                           await enroll(o.id, persona);
@@ -319,15 +323,22 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
         descripcion="Nace en borrador: sólo la ve tu institución. Publicarla es el paso que la pone a la vista del resto del ecosistema."
         onSubmit={(e) => {
           e.preventDefault();
+          if (tituloCorto) {
+            setError(
+              `El nombre de la oferta necesita al menos ${MIN_TITULO_OFERTA} caracteres. Escríbelo más largo y vuelve a guardar.`,
+            );
+            return;
+          }
           void accion(async () => {
             await createOffer({ title: titulo.trim(), modality: modalidad });
             setTitulo('');
           });
         }}
         nota={
-          !titulo.trim() && (
+          tituloCorto && (
             <p id="offer-crear-motivo">
-              Escribe cómo se llama la oferta para poder guardarla.
+              Escribe un nombre de al menos {MIN_TITULO_OFERTA} caracteres para poder
+              guardar la oferta.
             </p>
           )
         }
@@ -335,8 +346,8 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           <Button
             type="submit"
             variant="primary"
-            disabled={!titulo.trim()}
-            aria-describedby={!titulo.trim() ? 'offer-crear-motivo' : undefined}
+            disabled={tituloCorto}
+            aria-describedby={tituloCorto ? 'offer-crear-motivo' : undefined}
           >
             Guardar oferta
           </Button>
