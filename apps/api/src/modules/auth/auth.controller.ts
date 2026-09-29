@@ -378,7 +378,9 @@ export class AuthController {
 
       return res.redirect(authUrl);
     } catch (error) {
-      console.error("Login error:", error instanceof Error ? error.message : "unknown");
+      // Sólo el código (#275): el mensaje puede reflejar el `login_hint`, que
+      // con Google suele ser un correo.
+      console.error("[auth] Falló el inicio del ingreso:", codigoDeError(error));
       return ingresoFallido(res, "VT_AUTH_ERROR_INESPERADO", redirectTo);
     }
   }
@@ -484,9 +486,11 @@ export class AuthController {
         });
         sessionTtl = tokens.expires_in;
       } catch (err) {
+        // Sólo el código (#275): el mensaje puede traer el `error_description`
+        // del proveedor o valores de los claims del token.
         console.error(
-          "OIDC token exchange/verify failed:",
-          err instanceof Error ? err.message : "unknown",
+          "[auth] Falló el canje o la verificación del token OIDC:",
+          codigoDeError(err),
         );
         return ingresoFallido(res, "VT_AUTH_FAILED", pkceData.redirectTo);
       }
@@ -661,7 +665,9 @@ export class AuthController {
       for (const aviso of avisos) conAviso.searchParams.append("aviso", aviso);
       return res.redirect(conAviso.toString());
     } catch (error) {
-      console.error("Callback error:", error instanceof Error ? error.message : "unknown");
+      // Sólo el código (#275): aquí llegan los errores de provisionar la
+      // identidad, cuya consulta lleva el correo de los claims.
+      console.error("[auth] Error inesperado en el callback:", codigoDeError(error));
       // Nada sale de aquí como JSON: esto es una navegación, y lo único que la
       // persona debe ver es la pantalla de acceso diciendo qué pasó. El porqué
       // técnico queda en el log del servidor, que es donde sirve.

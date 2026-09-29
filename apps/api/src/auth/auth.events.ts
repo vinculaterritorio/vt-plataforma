@@ -96,10 +96,12 @@ export async function registrarAuthEvent(evento: AuthEvent): Promise<void> {
       ],
     );
   } catch (error) {
-    // Sin volcar el evento entero: lleva el identificador interno de la persona.
+    // Sin volcar el evento entero (lleva el identificador interno de la persona)
+    // y sin el mensaje del error: el de pg puede traer valores (#275, como H3 de
+    // #253). Sólo el código; el tipo de evento sale de la unión cerrada de arriba.
     console.error(
-      `[auth] No se pudo escribir ${completo.eventType} en auth_event: ` +
-        `${(error as Error)?.message ?? "motivo desconocido"}`,
+      `[auth] No se pudo escribir ${completo.eventType} en auth_event:`,
+      codigoDeError(error),
     );
   }
 }
@@ -156,10 +158,11 @@ export async function registrarSesionIniciada(
       await registrarEventoSesion(tx, vtIdentityId, "SessionStarted", detalle);
     });
   } catch (error) {
-    // Sin volcar el detalle: puede llevar el identificador interno de la persona.
+    // Sin volcar el detalle (puede llevar el identificador interno de la persona)
+    // ni el mensaje del error, que puede traer valores (#275). Sólo el código.
     console.error(
-      "[auth] No se pudo escribir SessionStarted en audit_event: " +
-        `${(error as Error)?.message ?? "motivo desconocido"}`,
+      "[auth] No se pudo escribir SessionStarted en audit_event:",
+      codigoDeError(error),
     );
   }
 }
