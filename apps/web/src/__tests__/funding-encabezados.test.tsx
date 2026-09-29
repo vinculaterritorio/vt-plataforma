@@ -78,7 +78,13 @@ describe('#279 — /funding no salta niveles de encabezado', () => {
       rol.actual = r;
       svc.listCalls.mockResolvedValue({ convocatorias: [], total: 0 });
       const { container } = render(<FundingPage />);
-      const vacio = await screen.findByRole('heading', { name: 'No hay convocatorias que coincidan' });
+      // Plazo holgado: el primer render de la página en un proceso frío pasa del
+      // segundo por defecto cuando corre junto a otros ficheros.
+      const vacio = await screen.findByRole(
+        'heading',
+        { name: 'No hay convocatorias que coincidan' },
+        { timeout: 5000 },
+      );
       expect(vacio.tagName).toBe('H2');
       // Ningún salto de más de un nivel respecto del anterior.
       const n = niveles(container);
@@ -91,7 +97,7 @@ describe('#279 — /funding no salta niveles de encabezado', () => {
       rol.actual = r;
       svc.listCalls.mockResolvedValue({ convocatorias: [CONVOCATORIA], total: 1 });
       const { container } = render(<FundingPage />);
-      await screen.findByText('Capital Semilla 2026');
+      await screen.findByText('Capital Semilla 2026', {}, { timeout: 5000 });
       expect(await axe(container)).toHaveNoViolations();
     });
   }

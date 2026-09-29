@@ -8,16 +8,17 @@
  *     «No se puede sumar esto» es información útil; un aspa roja no lo es.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { IndicatorCatalog } from "./IndicatorCatalog";
 import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
-import { listDefinitions, getAggregate } from "@/services/indicator-catalog";
+import { listDefinitions, getAggregate, registrarMedicion } from "@/services/indicator-catalog";
 
 vi.mock("@/services/indicator-catalog", () => ({
   listDefinitions: vi.fn(),
   getSeries: vi.fn(),
   getAggregate: vi.fn(),
   getComparison: vi.fn(),
+  registrarMedicion: vi.fn(),
 }));
 
 const definiciones = vi.mocked(listDefinitions);
@@ -190,5 +191,29 @@ describe("#223 — obligatorio al registrar una medición", () => {
     esperaObligatorio(screen.getByLabelText("Valor"));
     esperaOpcional(screen.getByLabelText("Indicador"));
     expect(leyendaEn(fuente.closest("form")!)).not.toBeNull();
+  });
+});
+
+describe("reparo de QA (29-09) — un valor en blanco no viaja como cero", () => {
+  it("con el valor vacío avisa y no llama al API; con valor, sí", async () => {
+    const registrar = vi.mocked(registrarMedicion);
+    registrar.mockReset();
+    registrar.mockResolvedValue({} as never);
+    definiciones.mockResolvedValue([def() as never]);
+    render(<IndicatorCatalog />);
+    const fuente = await screen.findByLabelText("De dónde sale");
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-09-01" } });
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-09-30" } });
+    fireEvent.change(fuente, { target: { value: "Planilla de la mesa regional" } });
+
+    fireEvent.submit(fuente.closest("form")!);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Escribe el valor/);
+    expect(registrar).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "0" } });
+    fireEvent.submit(fuente.closest("form")!);
+    // Un cero ESCRITO sí es un dato: lo que no vale es el cero por omisión.
+    await waitFor(() => expect(registrar).toHaveBeenCalledTimes(1));
+    expect(registrar.mock.calls[0]![0]).toMatchObject({ value: 0 });
   });
 });

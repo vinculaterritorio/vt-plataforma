@@ -220,6 +220,12 @@ export function IndicatorCatalog() {
               setFallo(avisoDelMinimo('De dónde sale la cifra', MIN_FUENTE_MEDICION));
               return;
             }
+            // Reparo de QA (29-09): `Number('')` es 0 y el API lo acepta, así que
+            // un valor en blanco se guardaba como un cero que nadie midió.
+            if (valor.trim() === '' || !Number.isFinite(Number(valor))) {
+              setFallo('Escribe el valor de la medición. En blanco se guardaría un cero que nadie midió.');
+              return;
+            }
             setGuardando(true);
             setFallo(null);
             try {

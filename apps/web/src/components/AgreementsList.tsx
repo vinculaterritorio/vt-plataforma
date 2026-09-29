@@ -25,7 +25,7 @@
 import { useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import {
   listAgreements,
   listExpiring,
@@ -313,6 +313,9 @@ export function AgreementsList() {
 
               {activando === c.id && (
                 <span className={propio.formulario}>
+                  {/* #223 (reparo de QA): cada bloque con obligatorios lleva su
+                      leyenda; la del alta queda lejos y no la ve quien llega aquí. */}
+                  <RequiredLegend />
                   <Input
                     id={`desde-${c.id}`}
                     required
@@ -375,6 +378,7 @@ export function AgreementsList() {
                     });
                   }}
                 >
+                  <RequiredLegend />
                   <Input
                     id={`termino-${c.id}`}
                     required
@@ -461,6 +465,7 @@ export function AgreementsList() {
                       </ul>
                     )}
 
+                    <RequiredLegend />
                     <div className={detalleStyles.alta}>
                       <Select
                         id={`parte-org-${c.id}`}
@@ -526,6 +531,7 @@ export function AgreementsList() {
                       </ul>
                     )}
 
+                    <RequiredLegend />
                     <div className={detalleStyles.alta}>
                       <Select
                         id={`proyecto-${c.id}`}

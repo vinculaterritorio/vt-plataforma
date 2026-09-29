@@ -27,7 +27,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ListaCortada } from '@/components/ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import Link from 'next/link';
@@ -80,6 +80,19 @@ export default function FundingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  /*
+   * Reparo de QA (29-09): el aviso de error vive arriba, bajo el encabezado, y
+   * el alta de convocatoria está al pie. Un envío forzado por debajo del mínimo
+   * pintaba la alerta fuera de la vista: quien pulsó no veía nada. Se lleva el
+   * foco a la alerta —que además la trae a la vista— sin animar el
+   * desplazamiento (CLAUDE.md §Movimiento).
+   */
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!error) return;
+    errorRef.current?.scrollIntoView?.({ block: 'nearest' });
+    errorRef.current?.focus();
+  }, [error]);
   const [guardando, setGuardando] = useState(false);
 
   // RF-004. `soloAbiertas` arranca en true porque la pregunta habitual es «a qué
@@ -195,7 +208,7 @@ export default function FundingPage() {
       />
 
       {error && (
-        <div className={styles.error} role="alert">
+        <div ref={errorRef} tabIndex={-1} className={styles.error} role="alert">
           {error}
         </div>
       )}

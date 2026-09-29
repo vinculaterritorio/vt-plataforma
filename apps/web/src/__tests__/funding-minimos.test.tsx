@@ -135,6 +135,9 @@ describe('#277 — el mínimo del nombre en el catálogo es el del API', () => {
       fireEvent.change(campo, { target: { value: corto } });
       fireEvent.submit(campo.closest('form')!);
       const aviso = await screen.findByRole('alert');
+      // Reparo de QA (29-09): la alerta está arriba y el alta abajo; sin llevar
+      // el foco a ella, el aviso quedaba fuera de la vista.
+      await waitFor(() => expect(document.activeElement).toBe(aviso));
       expect(aviso.textContent).toContain(alta.que);
       expect(aviso.textContent).toContain(`al menos ${MIN_NOMBRE_FINANCIAMIENTO} caracteres`);
       expect(alta.crear).not.toHaveBeenCalled();
