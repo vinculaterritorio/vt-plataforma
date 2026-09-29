@@ -210,21 +210,27 @@ mkdir -p "$DIR_SALIDAS"
 paso() {
   local nombre="$1"; shift
   printf '▸ %-40s ' "$nombre"
+  # La salida ENTERA, con el nombre del paso convertido en nombre de archivo.
+  # printf y no echo: el salto de linea de echo tambien lo convierte tr, y el
+  # archivo acababa en un guion suelto.
+  local archivo
+  archivo="$DIR_SALIDAS/$(printf "%s" "$nombre" | tr -c "[:alnum:]" "-").log"
   if salida=$("$@" 2>&1); then
     echo "ok${salida:+  · }${salida##*$'\n'}"
+    # Tambien en verde: «Todo pasa» sin saber cuantas pruebas corrieron no dice
+    # nada (#233; la coleccion vacia de e2e estuvo dos dias en verde). Los
+    # recuentos de vitest y node:test van al log, y la salida entera al archivo.
+    printf '%s\n' "$salida" > "$archivo"
+    printf '%s\n' "$salida" | sed 's/\x1b\[[0-9;]*m//g' \
+      | grep -E '(Test Files|Tests)[[:space:]]+[0-9]+ (passed|failed)|ℹ (tests|pass|fail) [0-9]' \
+      | sed 's/^[[:space:]]*/    │ /' || true
   else
     echo "FALLÓ"
     # 60 y no 20: con 20, turbo llenaba el hueco con el rastro de pila y el
     # nombre del test que fallo quedaba fuera. Una puerta que no dice que se
     # rompio obliga a reproducirlo a mano, que es la mitad del coste.
     echo "$salida" | tail -60 | sed 's/^/    │ /'
-    # La salida ENTERA, con el nombre del paso convertido en nombre de archivo.
-    local archivo
-    # printf y no echo: el salto de linea de echo tambien lo convierte tr, y el
-    # archivo acababa en un guion suelto.
-    archivo="$DIR_SALIDAS/$(printf "%s" "$nombre" | tr -c "[:alnum:]" "-").log"
-    printf '%s
-' "$salida" > "$archivo"
+    printf '%s\n' "$salida" > "$archivo"
     echo "    └ salida completa: $archivo"
     fallos=$((fallos + 1))
   fi
