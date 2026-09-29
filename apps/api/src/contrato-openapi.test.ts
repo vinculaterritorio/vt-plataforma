@@ -238,8 +238,18 @@ import { AppModule } from "./app.module";
  *         ESTA desde entonces. Van bajo `organizations/mine` por lo mismo que el
  *         PATCH de arriba: la organizacion sale del CONTEXTO. MEDIDO: 168
  *         operaciones sin declarar, contadas de la lista del propio fallo.
+ *
+ *         29-09-2026 · 168 -> 66 (#71). BAJA, y por la buena razón: el contrato
+ *         se escribió leyendo los controladores. 102 operaciones de siete
+ *         módulos —M05 proyectos (19), M06 convenios (14), M13 financiamiento
+ *         (24), M09 prácticas (12), M08 formación (16), M07 reuniones (9) y M11
+ *         conocimiento (8)— con su policy, su cuerpo, sus errores y su forma de
+ *         respuesta. La orden del dueño en #71 levanta el «congelado» de la
+ *         cabecera: declarar lo que se sirve ya no espera un CR por ruta. Lo que
+ *         el código hace distinto de la especificación quedó anotado en la
+ *         operación, no corregido. MEDIDO: el fallo dijo 66.
  */
-const DISTANCIA_MAXIMA = 168;
+const DISTANCIA_MAXIMA = 66;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.
