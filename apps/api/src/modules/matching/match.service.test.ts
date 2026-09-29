@@ -52,7 +52,7 @@ function fakeTx(responder: (sql: string) => unknown[]) {
   };
 }
 
-const desafio = { id: "ch-1", organization_id: "org-A", title: "Cadena de frío" };
+const desafio = { id: "ch-1", organization_id: "org-A", title: "Cadena de frío", matchable: true };
 const capacidad = { id: "cap-1", organization_id: "org-B", title: "Packing" };
 
 /** Desafío visible, capacidad visible, y el resto responde una fila genérica. */
@@ -128,6 +128,16 @@ describe("proponer candidato (RF-002, RF-003)", () => {
         rationale: FUNDAMENTO,
       }),
     ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+  });
+
+  it("un desafío que no se envió a matching es 409 y no llega al INSERT (H-71-05, #284)", async () => {
+    const tx = fakeTx(
+      base((sql) => (/FROM challenge/.test(sql) ? [{ ...desafio, matchable: false }] : null)),
+    );
+    await expect(
+      proponerCandidato(tx, ctx, "ch-1", "cap-1", { origin: "manual", rationale: FUNDAMENTO }),
+    ).rejects.toMatchObject({ code: "VT_CONFLICT", message: expect.stringMatching(/matching/) });
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO match_candidate"))).toBe(false);
   });
 
   it("una capacidad que NO se ve tampoco se puede proponer", async () => {

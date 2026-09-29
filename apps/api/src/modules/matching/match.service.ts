@@ -19,6 +19,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { traducirRestricciones } from "../../common/errores-pg";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -81,6 +82,10 @@ const validacion = (mensaje: string): never => {
 const noEncontrado = (que: string): never => {
   throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.`);
 };
+
+/** 0037: sólo se recomienda sobre un desafío que alguien envió a matching. */
+const NO_ENVIADO =
+  "Ese desafío todavía no se envió a matching. Envíalo desde su ficha y vuelve a proponer la capacidad.";
 
 /**
  * Lee una fila y exige que sea de la organización activa. En `match_candidate` y
@@ -194,9 +199,12 @@ export const proponerCandidato = async (
     }
 
     const desafio = rows(
-      await t.query(`SELECT 1 FROM challenge WHERE id = $1`, [challengeId]),
+      await t.query(`SELECT matchable FROM challenge WHERE id = $1`, [challengeId]),
     );
     if (desafio.length === 0) noEncontrado("Ese desafío");
+    // La FK compuesta de 0037 lo impide, pero reventaba como 500 (H-71-05, #284).
+    // Se dice antes, con qué hacer; la traducción de abajo cubre la carrera.
+    if (desafio[0]!.matchable !== true) throw new DomainError(ErrorCodes.CONFLICT, NO_ENVIADO);
 
     // La comprobación que la clave foránea NO hace. Ver la cabecera.
     const capacidad = rows(
@@ -217,21 +225,31 @@ export const proponerCandidato = async (
       );
     }
 
+    // Las dos comprobaciones de arriba se leen y luego se escribe: entre medias
+    // otra petición puede proponer lo mismo o sacar el desafío de matching. El
+    // motor lo para igual; esto sólo evita que se lea como 500.
     const fila = rows(
-      await t.query(
-        `INSERT INTO match_candidate
-           (organization_id, challenge_id, capability_id, origin, rationale, score, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING *`,
-        [
-          ctx.organizationId, // de ctx, nunca del desafío ni del input
-          challengeId,
-          capabilityId,
-          input.origin,
-          rationale,
-          input.score ?? null,
-          ctx.identityId,
-        ],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO match_candidate
+               (organization_id, challenge_id, capability_id, origin, rationale, score, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING *`,
+            [
+              ctx.organizationId, // de ctx, nunca del desafío ni del input
+              challengeId,
+              capabilityId,
+              input.origin,
+              rationale,
+              input.score ?? null,
+              ctx.identityId,
+            ],
+          ),
+        {
+          match_candidate_desafio_enviado: { mensaje: NO_ENVIADO },
+          match_candidate_unico: { mensaje: "Esa capacidad ya está propuesta para este desafío." },
+        },
       ),
     )[0];
 

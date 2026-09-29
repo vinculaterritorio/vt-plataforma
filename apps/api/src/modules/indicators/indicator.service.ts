@@ -12,6 +12,8 @@
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
+import { esFecha } from "../../common/fecha";
+import { traducirRestricciones } from "../../common/errores-pg";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -266,6 +268,14 @@ export const registrarMedicion = async (
     if (!input.periodStart || !input.periodEnd) {
       validacion("La medición necesita la ventana que cubre.");
     }
+    // Una fecha que no lo es, o una ventana al revés, llegaban al `::date` y al
+    // CHECK `ventana_coherente` y salían 500 (#284).
+    if (!esFecha(String(input.periodStart)) || !esFecha(String(input.periodEnd))) {
+      validacion("Las fechas de la ventana se escriben como aaaa-mm-dd.");
+    }
+    if (String(input.periodEnd) < String(input.periodStart)) {
+      validacion("La ventana termina antes de empezar: revisa las fechas de inicio y de término.");
+    }
     if (typeof input.value !== "number" || Number.isNaN(input.value)) {
       validacion("La medición necesita un valor numérico.");
     }
@@ -298,25 +308,42 @@ export const registrarMedicion = async (
       );
     }
 
+    // Una medición por indicador, organización y ventana: la UNIQUE de 0015
+    // existe para que el tablero no sume dos veces el mismo mes. Registrar dos
+    // veces desde la pantalla salía 500 (QA de #223; #284).
     return rows(
-      await t.query(
-        `INSERT INTO indicator_measurement
-           (definition_id, scope_level, organization_id, period_start, period_end,
-            value, denominator, sample_size, source, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING *`,
-        [
-          def.id,
-          nivel,
-          nivel === "organizacion" ? ctx.organizationId : null,
-          input.periodStart,
-          input.periodEnd,
-          input.value,
-          input.denominator ?? null,
-          input.sampleSize ?? null,
-          source,
-          ctx.identityId,
-        ],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO indicator_measurement
+               (definition_id, scope_level, organization_id, period_start, period_end,
+                value, denominator, sample_size, source, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             RETURNING *`,
+            [
+              def.id,
+              nivel,
+              nivel === "organizacion" ? ctx.organizationId : null,
+              input.periodStart,
+              input.periodEnd,
+              input.value,
+              input.denominator ?? null,
+              input.sampleSize ?? null,
+              source,
+              ctx.identityId,
+            ],
+          ),
+        {
+          indicator_measurement_unica: {
+            mensaje:
+              "Ese indicador ya tiene una medición registrada para esa misma ventana. " +
+              "Si la cifra cambió, registra otra ventana o pide que se retire la anterior; " +
+              "no se guardan dos cifras para el mismo periodo.",
+          },
+          indicator_measurement_muestra_no_negativa: {
+            mensaje: "El tamaño de la muestra no puede ser negativo.",
+          },
+        },
       ),
     )[0]!;
   });

@@ -233,6 +233,19 @@ describe("cerrarProyecto (RF-010)", () => {
     expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(true);
   });
 
+  it("la carrera del doble clic: si el UPDATE condicionado no alcanza fila, 409 y sin evento (QA #229, #284)", async () => {
+    // La lectura dijo «abierto», pero otra petición cerró entre medias: el UPDATE
+    // con `closed_at IS NULL` no devuelve fila.
+    const abierto = conProyecto();
+    const tx = fakeTx((sql) => (/UPDATE project/.test(sql) ? [] : abierto(sql)));
+    await expect(
+      cerrarProyecto(tx, ctx, "proj-1", "Cerrado tras la evaluación con la contraparte."),
+    ).rejects.toMatchObject({ code: "VT_CONFLICT" });
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE project"))!;
+    expect(upd.sql).toMatch(/closed_at IS NULL/);
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
+  });
+
   it("cerrar dos veces es 409, no un segundo cierre silencioso", async () => {
     const tx = fakeTx(conProyecto({ closed_at: new Date(), closure_note: "ya estaba cerrado" }));
     await expect(

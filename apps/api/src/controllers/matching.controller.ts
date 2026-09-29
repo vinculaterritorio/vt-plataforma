@@ -21,6 +21,8 @@ import * as matching from "../modules/matching/match.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta, ES_UUID } from "../common/uuid";
+import { DomainError, ErrorCodes } from "@vt/contracts";
 
 type Row = Record<string, unknown>;
 
@@ -63,7 +65,7 @@ export class MatchingController {
   /** RF-001. Búsqueda estructurada; el criterio de compatibilidad no se inventa. */
   @Get(":id/compatible-capabilities")
   @RequirePolicy("match.view")
-  async compatibles(@Param("id") id: string, @Req() req: Request, @Query("q") q?: string) {
+  async compatibles(@Param("id", IdDeRuta) id: string, @Req() req: Request, @Query("q") q?: string) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => matching.buscarCompatibles(tx, ctx, id, q));
@@ -82,14 +84,22 @@ export class MatchingController {
   @HttpCode(201)
   @RequirePolicy("match.manage")
   async proponer(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { capabilityId?: string; origin?: string; rationale?: string; score?: number },
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
+    // Sin esto, un cuerpo sin capacidad llegaba a `WHERE id = ''` y salía 500 (#284).
+    const capabilityId = String(body?.capabilityId ?? "");
+    if (!ES_UUID.test(capabilityId)) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta la capacidad que se propone: elígela entre las compatibles con el desafío.",
+      );
+    }
     const fila = await enTransaccion((tx) =>
-      matching.proponerCandidato(tx, ctx, id, String(body?.capabilityId ?? ""), {
+      matching.proponerCandidato(tx, ctx, id, capabilityId, {
         origin: body?.origin,
         rationale: body?.rationale,
         score: body?.score,
@@ -100,7 +110,7 @@ export class MatchingController {
 
   @Get(":id/candidates")
   @RequirePolicy("match.view")
-  async listar(@Param("id") id: string, @Req() req: Request) {
+  async listar(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => matching.listarCandidatos(tx, ctx, id));
@@ -118,7 +128,7 @@ export class MatchItemsController {
   @Post("match-candidates/:id/actions/shortlist")
   @HttpCode(200)
   @RequirePolicy("match.manage")
-  async shortlist(@Param("id") id: string, @Req() req: Request) {
+  async shortlist(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return comoCandidato(
@@ -130,7 +140,7 @@ export class MatchItemsController {
   @HttpCode(200)
   @RequirePolicy("match.manage")
   async descartar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { reason?: string },
     @Req() req: Request,
   ) {
@@ -148,7 +158,7 @@ export class MatchItemsController {
   @HttpCode(201)
   @RequirePolicy("match.manage")
   async invitar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { message?: string; expiresInDays?: number },
     @Req() req: Request,
   ) {
@@ -169,7 +179,7 @@ export class MatchItemsController {
   @HttpCode(200)
   @RequirePolicy("match.manage")
   async responder(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { response?: string; note?: string },
     @Req() req: Request,
   ) {

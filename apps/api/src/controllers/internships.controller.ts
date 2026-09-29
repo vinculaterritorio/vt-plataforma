@@ -21,6 +21,7 @@ import * as practicas from "../modules/internships/internship.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -115,7 +116,7 @@ export class InternshipsController {
   @HttpCode(200)
   @RequirePolicy("internship.manage")
   async publicar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { applicationsCloseOn?: string },
     @Req() req: Request,
   ) {
@@ -131,7 +132,7 @@ export class InternshipsController {
   @HttpCode(201)
   @RequirePolicy("internship.apply")
   async postular(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { applicantPersonId?: string; motivation?: string },
     @Req() req: Request,
   ) {
@@ -145,7 +146,7 @@ export class InternshipsController {
   /** RF-009: RLS ya decidió quién ve esto. */
   @Get("opportunities/:id/applications")
   @RequirePolicy("internship.view")
-  async postulaciones(@Param("id") id: string, @Req() req: Request) {
+  async postulaciones(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => practicas.listarPostulaciones(tx, ctx, id));
@@ -156,7 +157,7 @@ export class InternshipsController {
   @Post("applications/:id/actions/select")
   @HttpCode(200)
   @RequirePolicy("internship.manage")
-  async seleccionar(@Param("id") id: string, @Req() req: Request) {
+  async seleccionar(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return comoPostulacion(
@@ -168,7 +169,7 @@ export class InternshipsController {
   @HttpCode(200)
   @RequirePolicy("internship.manage")
   async descartar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { reason?: string },
     @Req() req: Request,
   ) {
@@ -186,7 +187,7 @@ export class InternshipsController {
   @HttpCode(201)
   @RequirePolicy("internship.manage")
   async asignar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { startsOn?: string; endsOn?: string; tutorMembershipId?: string },
     @Req() req: Request,
   ) {
@@ -211,7 +212,7 @@ export class InternshipsController {
   @HttpCode(201)
   @RequirePolicy("internship.view")
   async seguimiento(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { occurredOn?: string; kind?: string; summary?: string; score?: number },
     @Req() req: Request,
   ) {
@@ -225,7 +226,7 @@ export class InternshipsController {
 
   @Get("assignments/:id/checkpoints")
   @RequirePolicy("internship.view")
-  async listarSeguimiento(@Param("id") id: string, @Req() req: Request) {
+  async listarSeguimiento(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => practicas.listarSeguimiento(tx, ctx, id));
@@ -242,7 +243,7 @@ export class InternshipsController {
   @HttpCode(200)
   @RequirePolicy("internship.manage")
   async cerrar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { status?: string; note?: string },
     @Req() req: Request,
   ) {

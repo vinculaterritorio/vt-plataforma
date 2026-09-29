@@ -46,13 +46,16 @@ info:
       `/admin/memberships/audit`) responden el envelope `{data, meta}` con la
       página fija en 1 de 100 y sin parámetros para pedir otra.
 
-    · Identificadores en la ruta: uuid. Los módulos que no comprueban la forma
-      antes de consultar (proyectos, financiamiento, prácticas, formación,
-      conocimiento, matching, unidades, incidentes) responden 500
-      VT_INTERNAL_ERROR a un id malformado en vez del 404 de B3 §33; cada
-      operación afectada lo declara (hallazgo H-71-09). Se midió el 29-09-2026
-      contra una base desechable en 9 de ellas; el resto sale de leer el mismo
-      código. Declarar un 500 no lo legitima: dice lo que pasa hoy.
+    · Identificadores en la ruta: uuid. Uno malformado responde 404
+      VT_NOT_FOUND, el mismo de un recurso inexistente o no visible (B3 §33):
+      needs y challenges lo comprueban en el servicio, y desde #284 el resto
+      lo hace con el pipe `IdDeRuta` de `common/uuid.ts` antes del handler.
+      Hasta #284 proyectos, financiamiento, prácticas, formación,
+      conocimiento, matching, unidades, incidentes y la sustitución de
+      membresías respondían 500 (hallazgo H-71-09); la prueba que lo cierra
+      recorre las 71 operaciones (`entradas-invalidas-http.test.ts`). Un id
+      que viaja en el CUERPO (organizationId, membershipId, projectId…) vacío
+      es 400 que nombra el campo; con otra forma, 404.
 servers:
   - url: /api/v1
 security:
@@ -792,12 +795,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.view"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/status:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -826,15 +826,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Proyecto cerrado: sólo puede pasar a 'evaluacion' — VT_CONFLICT"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/actions/close:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -861,15 +858,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Ya cerrado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "Ya cerrado — VT_CONFLICT. También si otra petición lo cerró a la vez: de dos cierres simultáneos gana uno (200, un solo ProjectClosed) y el otro recibe este 409 (QA de #229; #284). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/members:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -895,20 +889,17 @@ paths:
           content:
             application/json: {schema: {type: object, required: [ok], properties: {ok: {type: boolean, enum: [true]}}}}
         "400":
-          description: "Papel fuera del catálogo, o la persona no pertenece a la dueña ni a una co-ejecutora — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "membershipId ausente o vacío (el mensaje nombra el campo; antes 500, QA de #223 / #284), papel fuera del catálogo, o la persona no pertenece a la dueña ni a una co-ejecutora — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: Proyecto o membresía inexistentes — VT_NOT_FOUND
+          description: Proyecto o membresía inexistentes, o membershipId que no es uuid — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listProjectMembers
@@ -934,12 +925,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.view"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/candidate-members:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
@@ -965,12 +953,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/organizations:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -996,20 +981,17 @@ paths:
           content:
             application/json: {schema: {type: object, required: [ok], properties: {ok: {type: boolean, enum: [true]}}}}
         "400":
-          description: "Papel fuera del catálogo — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "organizationId ausente o vacío (el mensaje nombra el campo; antes 500, QA de #223 / #284) o papel fuera del catálogo — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: Proyecto u organización inexistentes — VT_NOT_FOUND
+          description: Proyecto u organización inexistentes, u organizationId que no es uuid — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Es la organización dueña — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listProjectOrganizations
@@ -1033,12 +1015,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.view"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/milestones:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1062,20 +1041,17 @@ paths:
           description: Hito; audita MilestoneCreated
           content: {application/json: {schema: {$ref: "#/components/schemas/Milestone"}}}
         "400":
-          description: "Sin título o sin plannedOn — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Sin título, sin plannedOn o con un plannedOn que no es una fecha AAAA-MM-DD que exista — VT_VALIDATION_FAILED (antes 500, H-71-05; #284). También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "plannedOn que no es una fecha: se pasa a PostgreSQL sin validar — VT_INTERNAL_ERROR (hallazgo H-71-05, medido). También: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listMilestones
@@ -1088,12 +1064,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.view"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/deliverables:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1120,15 +1093,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listDeliverables
@@ -1141,12 +1111,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.view"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/risks:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1177,15 +1144,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listRisks
@@ -1198,12 +1162,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.view"}
         "404":
-          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
+          description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33). También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /milestones/{id}/actions/meet:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1218,26 +1179,23 @@ paths:
           application/json:
             schema:
               type: object
-              properties: {metOn: {type: string, format: date, description: "Por defecto, hoy (CURRENT_DATE de la base)"}}
+              properties: {metOn: {type: string, format: date, description: "Por defecto —ausente, null o vacío—, hoy (CURRENT_DATE de la base)"}}
       responses:
         "200":
           description: Hito cumplido
           content: {application/json: {schema: {$ref: "#/components/schemas/Milestone"}}}
         "400":
-          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          description: "metOn que no es una fecha AAAA-MM-DD que exista — VT_VALIDATION_FAILED (antes 500, H-71-05; #284). También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: Hito inexistente o no visible — VT_NOT_FOUND
+          description: Hito inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Ya cumplido — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "metOn que no es una fecha: el ::date de la sentencia revienta — VT_INTERNAL_ERROR (hallazgo H-71-05, por lectura; no medido). También: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /deliverables/{id}/actions/deliver:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1267,15 +1225,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: Entregable o evidencia inexistentes o no visibles — VT_NOT_FOUND
+          description: Entregable o evidencia inexistentes o no visibles — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Ya entregado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /risks/{id}/status:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -1299,12 +1254,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.project.update"}
         "404":
-          description: Riesgo inexistente o no visible — VT_NOT_FOUND
+          description: Riesgo inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M06 convenios — controllers/agreements.controller.ts · modules/agreements/agreement.service.ts, agreement-document.service.ts ───
   /agreements:
     post:
@@ -1462,12 +1414,12 @@ paths:
                     organizationName: {type: string}
                     role: {type: string, enum: [firmante, adherente, patrocinador]}
         "400":
-          description: "Papel fuera del catálogo — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "organizationId ausente o vacío (el mensaje nombra el campo; antes 500, QA de #223 / #284) o papel fuera del catálogo — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.agreement.manage"}
         "404":
-          description: Convenio inexistente, de otra organización o con id malformado — VT_NOT_FOUND (indistinguibles, B3 §33); o la organización no existe
+          description: Convenio inexistente, de otra organización o con id malformado — VT_NOT_FOUND (indistinguibles, B3 §33); o la organización no existe o su id no es uuid
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
@@ -1546,20 +1498,17 @@ paths:
           content:
             application/json: {schema: {type: object, required: [ok], properties: {ok: {type: boolean, enum: [true]}}}}
         "400":
-          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          description: "projectId ausente o vacío — el mensaje nombra el campo (antes 500, H-71-09 y QA de #223; #284) — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.agreement.manage"}
         "404":
-          description: Convenio inexistente, de otra organización o con id malformado — VT_NOT_FOUND (indistinguibles, B3 §33); o el proyecto no es visible
+          description: Convenio inexistente, de otra organización o con id malformado — VT_NOT_FOUND (indistinguibles, B3 §33); o el proyecto no es visible o su id no es uuid
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "projectId ausente o que no es uuid: se consulta sin comprobar la forma (22P02) — VT_INTERNAL_ERROR (hallazgo H-71-09, medido con cuerpo vacío)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [agreements]
       operationId: listAgreementProjects
@@ -1776,15 +1725,12 @@ paths:
           description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Fuente inexistente — VT_NOT_FOUND
+          description: Fuente inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Otra fuente ya se llama así — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/instruments:
     get:
       tags: [funding]
@@ -1839,15 +1785,12 @@ paths:
           description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Fuente inexistente — VT_NOT_FOUND
+          description: Fuente inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "La fuente ya tiene un instrumento con ese nombre — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/instruments/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -1881,15 +1824,12 @@ paths:
           description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Instrumento inexistente — VT_NOT_FOUND
+          description: Instrumento inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Nombre repetido en la fuente — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/instruments/{id}/calls:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1911,15 +1851,12 @@ paths:
           description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Instrumento inexistente — VT_NOT_FOUND
+          description: Instrumento inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "El instrumento ya tiene una apertura con ese nombre — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/calls/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -1940,15 +1877,12 @@ paths:
           description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Convocatoria inexistente — VT_NOT_FOUND
+          description: Convocatoria inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Nombre repetido en el instrumento — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/calls:
     get:
       tags: [funding]
@@ -2019,15 +1953,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.manage"}
         "404":
-          description: Convocatoria u objeto inexistente o no visible — VT_NOT_FOUND
+          description: Convocatoria u objeto inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/prescreens:
     get:
       tags: [funding]
@@ -2075,10 +2006,10 @@ paths:
                     note: {type: string, nullable: true}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.view"}
-        "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+        "404":
+          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /funding/calls/{id}/applications:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2107,15 +2038,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.manage"}
         "404":
-          description: Convocatoria o proyecto inexistente o no visible — VT_NOT_FOUND
+          description: Convocatoria o proyecto inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications:
     get:
       tags: [funding]
@@ -2163,15 +2091,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.manage"}
         "404":
-          description: Postulación inexistente o de otra organización — VT_NOT_FOUND
+          description: Postulación inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Ya presentada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/actions/record-result:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2201,15 +2126,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.manage"}
         "404":
-          description: Postulación inexistente o de otra organización — VT_NOT_FOUND
+          description: Postulación inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Todavía en preparación: no puede tener resultado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/items:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2246,15 +2168,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.manage"}
         "404":
-          description: Postulación inexistente o de otra organización — VT_NOT_FOUND
+          description: Postulación inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [funding]
       operationId: listFundingApplicationItems
@@ -2279,12 +2198,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.view"}
         "404":
-          description: Postulación inexistente o de otra organización — VT_NOT_FOUND
+          description: Postulación inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/items/{itemId}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -2313,12 +2229,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.manage"}
         "404":
-          description: Postulación inexistente o de otra organización — VT_NOT_FOUND; o el ítem no es de esa postulación
+          description: Postulación inexistente o de otra organización — VT_NOT_FOUND; o el ítem no es de esa postulación. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/items/{itemId}/document:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -2418,15 +2331,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.manage"}
         "404":
-          description: Postulación inexistente o de otra organización — VT_NOT_FOUND; o la organización no existe
+          description: Postulación inexistente o de otra organización — VT_NOT_FOUND; o la organización no existe. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [funding]
       operationId: listFundingApplicationParties
@@ -2450,12 +2360,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.view"}
         "404":
-          description: Postulación inexistente o de otra organización — VT_NOT_FOUND
+          description: Postulación inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/parties/{organizationId}/{role}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -2474,12 +2381,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.manage"}
         "404":
-          description: Postulación inexistente o de otra organización — VT_NOT_FOUND; o esa parte no existe
+          description: Postulación inexistente o de otra organización — VT_NOT_FOUND; o esa parte no existe. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M09 prácticas y tesis — controllers/internships.controller.ts · modules/internships/internship.service.ts ───
   /internships/opportunities:
     post:
@@ -2556,15 +2460,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
         "404":
-          description: Oportunidad inexistente o de otra organización — VT_NOT_FOUND
+          description: Oportunidad inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/opportunities/{id}/applications:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2593,15 +2494,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.apply"}
         "404":
-          description: Oportunidad o persona inexistente — VT_NOT_FOUND
+          description: Oportunidad o persona inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "No publicada, plazo vencido o la persona ya postuló — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [internships]
       operationId: listInternshipApplications
@@ -2614,10 +2512,10 @@ paths:
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipApplication"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
-        "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+        "404":
+          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /internships/applications/{id}/actions/select:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2636,15 +2534,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
         "404":
-          description: Postulación inexistente, o su oportunidad no es de la organización del contexto — VT_NOT_FOUND
+          description: Postulación inexistente, o su oportunidad no es de la organización del contexto — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "La postulación no está en 'postulada' — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/applications/{id}/actions/discard:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2667,15 +2562,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
         "404":
-          description: Postulación inexistente, o su oportunidad no es de la organización del contexto — VT_NOT_FOUND
+          description: Postulación inexistente, o su oportunidad no es de la organización del contexto — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "La postulación no está en 'postulada' — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/applications/{id}/assignment:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2700,20 +2592,17 @@ paths:
           description: Asignación en 'en_curso'; audita InternshipAssigned
           content: {application/json: {schema: {$ref: "#/components/schemas/InternshipAssignment"}}}
         "400":
-          description: "Falta startsOn — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Falta startsOn, alguna fecha no es AAAA-MM-DD, o tutorMembershipId no es uuid — VT_VALIDATION_FAILED (#284). También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
         "404":
-          description: Postulación inexistente, o su oportunidad no es de la organización del contexto — VT_NOT_FOUND
+          description: Postulación inexistente, o su oportunidad no es de la organización del contexto — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "La postulación no está seleccionada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "La postulación no está seleccionada, o ya tiene una asignación (la UNIQUE de 0019; antes 500, H-71-05; #284) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "Segunda asignación de la misma postulación: la UNIQUE internship_assignment_unica revienta sin traducir, en vez de 409 — VT_INTERNAL_ERROR (hallazgo H-71-05, medido). También: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/assignments:
     get:
       tags: [internships]
@@ -2764,20 +2653,17 @@ paths:
                   summary: {type: string}
                   score: {type: integer, minimum: 1, maximum: 7, nullable: true}
         "400":
-          description: "Resumen < 10, sin fecha, tipo fuera del catálogo o nota fuera de 1..7 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Resumen < 10, sin fecha o con una que no es AAAA-MM-DD (#284), tipo fuera del catálogo o nota fuera de 1..7 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
         "404":
-          description: Asignación inexistente o no visible — VT_NOT_FOUND
+          description: Asignación inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [internships]
       operationId: listInternshipCheckpoints
@@ -2804,10 +2690,10 @@ paths:
                     score: {type: integer, minimum: 1, maximum: 7, nullable: true}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
-        "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+        "404":
+          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /internships/assignments/{id}/actions/close:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2834,15 +2720,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.manage"}
         "404":
-          description: Asignación inexistente o no visible — VT_NOT_FOUND
+          description: Asignación inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Ya cerrada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M08 formación continua — controllers/training.controller.ts · modules/training/training.service.ts ───
   /training/gaps:
     post:
@@ -2870,14 +2753,14 @@ paths:
                   type: string
                   enum: [baja, media, alta]
                   default: media
-                  description: "El servicio NO lo valida: un valor fuera del catálogo lo rechaza el CHECK de 0021 (hallazgo H-71-05)"
+                  description: "El servicio lo valida antes del CHECK de 0021 (#284; antes 500, H-71-05)"
                 visibility: {type: string, enum: [institucional, ecosistema], default: institucional}
       responses:
         "201":
           description: Brecha; audita TrainingGapRegistered
           content: {application/json: {schema: {$ref: "#/components/schemas/TrainingGap"}}}
         "400":
-          description: "Título < 3, ámbito o visibilidad fuera del catálogo, ámbito sin su identificador, headcount no entero >= 1, o brecha de un tercero hacia el ecosistema — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Título < 3, ámbito, visibilidad o prioridad fuera del catálogo (el mensaje nombra las válidas), ámbito sin su identificador o scopeOrganizationId que no es uuid, headcount no entero >= 1, o brecha de un tercero hacia el ecosistema — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
@@ -2885,9 +2768,6 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "priority fuera de baja/media/alta: el servicio no la valida y el CHECK de 0021 revienta sin traducir — VT_INTERNAL_ERROR (hallazgo H-71-05, medido)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [training]
       operationId: listTrainingGaps
@@ -2923,15 +2803,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
         "404":
-          description: Brecha inexistente o de otra organización — VT_NOT_FOUND
+          description: Brecha inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/gaps/{id}/actions/withdraw:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2957,15 +2834,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
         "404":
-          description: Brecha inexistente o de otra organización — VT_NOT_FOUND
+          description: Brecha inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/clusters:
     post:
       tags: [training]
@@ -3033,15 +2907,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
         "404":
-          description: Grupo ajeno/inexistente o brecha no visible — VT_NOT_FOUND
+          description: Grupo ajeno/inexistente o brecha no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [training]
       operationId: listTrainingClusterMembers
@@ -3054,12 +2925,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.view"}
         "404":
-          description: Grupo inexistente o no visible — VT_NOT_FOUND
+          description: Grupo inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/clusters/{id}/members/{gapId}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -3084,12 +2952,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
         "404":
-          description: Grupo inexistente o no visible — VT_NOT_FOUND; o la brecha no está en el grupo
+          description: Grupo inexistente o no visible — VT_NOT_FOUND; o la brecha no está en el grupo. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/offers:
     post:
       tags: [training]
@@ -3116,13 +2981,13 @@ paths:
                   type: string
                   enum: [institucional, ecosistema]
                   default: ecosistema
-                  description: "El servicio NO lo valida: un valor fuera del catálogo lo rechaza el CHECK de 0021 (hallazgo H-71-05)"
+                  description: "El servicio lo valida antes del CHECK de 0021 (#284; antes 500, H-71-05)"
       responses:
         "201":
           description: Oferta en 'borrador'
           content: {application/json: {schema: {$ref: "#/components/schemas/TrainingOffer"}}}
         "400":
-          description: "Título < 3, modalidad fuera del catálogo, horas no enteras >= 1, fecha no AAAA-MM-DD o término antes de inicio — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Título < 3, modalidad o visibilidad fuera del catálogo (el mensaje nombra las válidas), horas no enteras >= 1, fecha no AAAA-MM-DD o término antes de inicio — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
@@ -3130,9 +2995,6 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "visibility fuera de institucional/ecosistema: no se valida y el CHECK revienta sin traducir — VT_INTERNAL_ERROR (hallazgo H-71-05, medido)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [training]
       operationId: searchTrainingOffers
@@ -3175,15 +3037,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
         "404":
-          description: Oferta inexistente o de otra organización — VT_NOT_FOUND
+          description: Oferta inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Oferta cerrada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/offers/{id}/gaps:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3211,15 +3070,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
         "404":
-          description: Oferta ajena/inexistente o brecha no visible — VT_NOT_FOUND
+          description: Oferta ajena/inexistente o brecha no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/offers/{id}/enrollments:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3248,15 +3104,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
         "404":
-          description: Oferta no visible — VT_NOT_FOUND
+          description: Oferta no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [training]
       operationId: listTrainingEnrollments
@@ -3269,10 +3122,10 @@ paths:
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/TrainingEnrollment"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.view"}
-        "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+        "404":
+          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /training/enrollments/{id}/actions/complete:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3302,15 +3155,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.manage"}
         "404":
-          description: Participación inexistente o no visible — VT_NOT_FOUND
+          description: Participación inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Ya finalizada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M07 reuniones y acuerdos — controllers/meetings.controller.ts (MeetingsController, MeetingAgreementsController) · modules/meetings/meeting.service.ts ───
   /meetings:
     post:
@@ -3673,12 +3523,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.view"}
         "404":
-          description: Activo inexistente o no visible — VT_NOT_FOUND
+          description: Activo inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     patch:
       tags: [knowledge]
       operationId: updateKnowledgeAsset
@@ -3706,12 +3553,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.manage"}
         "404":
-          description: Activo inexistente o de otra organización — VT_NOT_FOUND
+          description: Activo inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /knowledge/assets/{id}/actions/publish:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3740,15 +3584,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.publish"}
         "404":
-          description: Activo inexistente o de otra organización — VT_NOT_FOUND
+          description: Activo inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Ya publicado, o retirado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /knowledge/assets/{id}/actions/retire:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3771,15 +3612,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.publish"}
         "404":
-          description: Activo inexistente o de otra organización — VT_NOT_FOUND
+          description: Activo inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Sólo se retira lo publicado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /knowledge/assets/{id}/lessons:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3816,15 +3654,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.manage"}
         "404":
-          description: Activo inexistente o de otra organización — VT_NOT_FOUND
+          description: Activo inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [knowledge]
       operationId: listKnowledgeLessons
@@ -3849,10 +3684,10 @@ paths:
                     recordedAt: {type: string, format: date-time}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.view"}
-        "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+        "404":
+          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   # ─── M02 capacidades y taxonomía — controllers/capabilities.controller.ts, capability-taxonomy.controller.ts · modules/capabilities/capability.service.ts, taxonomy.service.ts ───
   /capabilities:
     post:
@@ -4079,7 +3914,7 @@ paths:
           description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de platform.admin (hallazgo H-71-07, medido). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Categoría padre inexistente — VT_NOT_FOUND
+          description: Categoría padre inexistente, o parentId que no es uuid (#284) — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Código repetido — VT_CONFLICT
@@ -4117,12 +3952,9 @@ paths:
           description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de platform.admin (hallazgo H-71-07, medido). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Categoría inexistente — VT_NOT_FOUND
+          description: "Categoría inexistente o id de ruta que no es uuid; o categoría padre inexistente o con id que no es uuid, con un mensaje que dice que se elija otra del árbol (antes 500 por la clave foránea, H-71-06; #284) — VT_NOT_FOUND"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "Padre (uuid) inexistente: la clave foránea revienta sin traducir — VT_INTERNAL_ERROR (hallazgo H-71-06, medido)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M04 matching desafío ↔ capacidad — controllers/matching.controller.ts (MatchingController, MatchItemsController) · modules/matching/match.service.ts ───
   /challenges/{id}/compatible-capabilities:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -4157,12 +3989,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.view"}
         "404":
-          description: Desafío inexistente o no visible — VT_NOT_FOUND
+          description: Desafío inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /challenges/{id}/candidates:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4188,20 +4017,17 @@ paths:
           description: Candidato en 'propuesto'
           content: {application/json: {schema: {$ref: "#/components/schemas/MatchCandidate"}}}
         "400":
-          description: "Origen fuera del catálogo o fundamento < 20 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "capabilityId ausente o que no es uuid (antes 500; #284), origen fuera del catálogo o fundamento < 20 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Desafío o capacidad no visibles — VT_NOT_FOUND
+          description: Desafío o capacidad no visibles — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Esa capacidad ya es candidata del desafío — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "Esa capacidad ya es candidata del desafío, o el desafío todavía no se envió a matching —el mensaje dice que se envíe desde su ficha— (la FK de 0037; antes 500, H-71-05; #284) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "Desafío que todavía no se envió a matching: la FK match_candidate_desafio_enviado revienta sin traducir, en vez de 409 — VT_INTERNAL_ERROR (hallazgo H-71-05, medido). También: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [matching]
       operationId: listMatchCandidates
@@ -4214,12 +4040,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.view"}
         "404":
-          description: Desafío inexistente o no visible — VT_NOT_FOUND
+          description: Desafío inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /match-candidates/{id}/actions/shortlist:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4238,15 +4061,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Candidato inexistente o de otra organización — VT_NOT_FOUND
+          description: Candidato inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Descartado, o ya en la lista corta — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /match-candidates/{id}/actions/discard:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4273,15 +4093,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Candidato inexistente o de otra organización — VT_NOT_FOUND
+          description: Candidato inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Tiene una invitación enviada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /match-candidates/{id}/actions/invite:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4307,15 +4124,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Candidato inexistente o de otra organización — VT_NOT_FOUND
+          description: Candidato inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "El candidato no está en la lista corta, o ya tiene una invitación en curso — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /collaboration-invitations/{id}/actions/respond:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4342,15 +4156,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Invitación inexistente o de otra organización — VT_NOT_FOUND
+          description: Invitación inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Ya no está pendiente, o venció — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /collaboration-invitations/actions/expire-overdue:
     post:
       tags: [matching]
@@ -4712,15 +4523,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.unit.manage"}
         "404":
-          description: Unidad inexistente o de otra organización — VT_NOT_FOUND
+          description: Unidad inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Tiene unidades hijas activas — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: id que no es uuid (22P02 sin traducir) — VT_INTERNAL_ERROR (hallazgo H-71-09, medido)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /search:
     get:
       tags: [search]
@@ -5031,7 +4839,7 @@ paths:
           description: "Medición (code y definitionStatus salen null: la fila insertada no los trae)"
           content: {application/json: {schema: {$ref: "#/components/schemas/IndicatorMeasurement"}}}
         "400":
-          description: "Fuente < 3, sin ventana o valor no numérico — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Fuente < 3, sin ventana, fechas que no son AAAA-MM-DD o ventana que termina antes de empezar (#284), valor no numérico o muestra negativa — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -5041,7 +4849,7 @@ paths:
           description: No existe un indicador con ese código — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Indicador retirado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "Indicador retirado, o ya hay una medición de ese indicador para la misma organización y ventana —la UNIQUE de 0015; el mensaje dice que se registre otra ventana o se pida retirar la anterior— (antes 500, QA de #223; #284) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /indicators/definitions/{code}/series:
@@ -5546,15 +5354,12 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
         "404":
-          description: Membresía de otra organización o inexistente, o sucesor inexistente — VT_NOT_FOUND
+          description: Membresía de otra organización o inexistente, o sucesor inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "La membresía no está activa, el sucesor es la misma persona, o hay permisos sobre objetos concretos sin revisar — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: "id o successorIdentityId que no son uuid: se consultan sin comprobar la forma — VT_INTERNAL_ERROR (hallazgo H-71-09, por lectura; no medido)"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /admin/memberships/substitutions:
     get:
       tags: [admin]
@@ -5951,15 +5756,12 @@ paths:
           description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Incidente inexistente — VT_NOT_FOUND
+          description: Incidente inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: La transición la rechaza el motor — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: id que no es uuid (22P02 sin traducir) — VT_INTERNAL_ERROR (hallazgo H-71-09; medido en set-status)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /admin/incidents/{id}/actions/set-status:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -5989,15 +5791,12 @@ paths:
           description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Incidente inexistente — VT_NOT_FOUND
+          description: Incidente inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: La transición la rechaza el motor — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
-        "500":
-          description: id que no es uuid (22P02 sin traducir) — VT_INTERNAL_ERROR (hallazgo H-71-09; medido en set-status)
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── Salud del servicio (VT-NFR-OBS-001, VT-INT-OBS-001) — controllers/health.controller.ts ───
   /health/live:
     get:

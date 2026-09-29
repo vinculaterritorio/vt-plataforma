@@ -21,6 +21,7 @@
  */
 import { comoDia } from "../../bandeja/pendiente";
 import { aConsulta } from "../../busqueda/consulta";
+import { esFecha } from "../../common/fecha";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -286,19 +287,32 @@ export const cerrarProyecto = async (
     }
 
     const actual = (await leerProyecto(t, id)) ?? noEncontrado();
-    if (actual.closed_at != null) {
-      throw new DomainError(ErrorCodes.CONFLICT, "Ese proyecto ya está cerrado.");
-    }
+    const yaCerrado = (): never => {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Ese proyecto ya está cerrado. Recarga la ficha para ver su nota de cierre.",
+      );
+    };
+    if (actual.closed_at != null) yaCerrado();
 
+    /*
+     * `AND closed_at IS NULL` y no sólo la lectura de arriba (QA de #229; #284).
+     * Medido: con un doble clic, las dos peticiones leían «abierto» antes de que
+     * la primera confirmara, las dos hacían el UPDATE y salían DOS 200 y DOS
+     * ProjectClosed en la bitácora. Con la condición en el UPDATE, la segunda
+     * espera el candado de fila de la primera, reevalúa el WHERE sobre la fila
+     * ya cerrada y actualiza cero filas: 409, y sin evento.
+     */
     const fila = rows(
       await t.query(
         `UPDATE project
             SET status = $2, closed_at = now(), closure_note = $3, updated_at = now()
-          WHERE id = $1
+          WHERE id = $1 AND closed_at IS NULL
         RETURNING *`,
         [id, "cierre", limpia],
       ),
     )[0];
+    if (!fila) yaCerrado();
 
     await registrarEvento(t, ctx, {
       eventType: "ProjectClosed",
@@ -433,6 +447,10 @@ export const crearHito = async (
     if (!input.plannedOn) {
       validacion("El hito necesita la fecha en la que se compromete.");
     }
+    // Sin esto «mañana» llegaba a PostgreSQL y salía 500 (H-71-05, #284).
+    if (!esFecha(String(input.plannedOn))) {
+      validacion("La fecha comprometida del hito no es una fecha: escríbela como aaaa-mm-dd.");
+    }
     await exigirProyecto(t, projectId);
 
     const fila = rows(
@@ -463,6 +481,11 @@ export const cumplirHito = async (
   metOn?: string,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    // Vacío es «hoy» (el COALESCE de abajo); lo que no se acepta es una fecha
+    // que no lo es, que el `::date` convertía en 500 (H-71-05, #284).
+    if (metOn != null && metOn !== "" && !esFecha(String(metOn))) {
+      validacion("La fecha de cumplimiento no es una fecha: escríbela como aaaa-mm-dd o déjala vacía para hoy.");
+    }
     const actual = rows(await t.query(`SELECT * FROM milestone WHERE id = $1`, [hitoId]))[0];
     if (!actual) {
       throw new DomainError(ErrorCodes.NOT_FOUND, "Ese hito no existe o no está disponible.");
@@ -474,7 +497,7 @@ export const cumplirHito = async (
     const fila = rows(
       await t.query(
         `UPDATE milestone SET met_on = COALESCE($2::date, CURRENT_DATE) WHERE id = $1 RETURNING *`,
-        [hitoId, metOn ?? null],
+        [hitoId, metOn || null],
       ),
     )[0];
 

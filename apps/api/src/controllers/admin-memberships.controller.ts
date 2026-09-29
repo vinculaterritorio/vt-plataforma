@@ -47,6 +47,7 @@ import { Request, Response } from "express";
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 import { domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
 import {
@@ -250,7 +251,7 @@ export class AdminMembershipsController {
   @HttpCode(200)
   @RequirePolicy("membership.manage")
   async replaceMembership(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: SustitucionInput,
     @Req() req: Request,
   ) {

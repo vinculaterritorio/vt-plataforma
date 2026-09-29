@@ -23,6 +23,7 @@ import * as formacion from "../modules/training/training.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -128,7 +129,7 @@ export class TrainingController {
   @Post("gaps/:id/actions/share")
   @HttpCode(200)
   @RequirePolicy("training.manage")
-  async compartirBrecha(@Param("id") id: string, @Req() req: Request) {
+  async compartirBrecha(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return comoBrecha(await enTransaccion((tx) => formacion.compartirBrecha(tx, ctx, id)));
@@ -145,7 +146,7 @@ export class TrainingController {
   @Post("gaps/:id/actions/withdraw")
   @HttpCode(200)
   @RequirePolicy("training.manage")
-  async retirarBrecha(@Param("id") id: string, @Req() req: Request) {
+  async retirarBrecha(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const { fila, agrupacionesDeshechas } = await enTransaccion((tx) =>
@@ -180,7 +181,7 @@ export class TrainingController {
   @HttpCode(201)
   @RequirePolicy("training.manage")
   async agrupar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { gapId?: string },
     @Req() req: Request,
   ) {
@@ -198,7 +199,7 @@ export class TrainingController {
    */
   @Get("clusters/:id/members")
   @RequirePolicy("training.view")
-  async miembros(@Param("id") id: string, @Req() req: Request) {
+  async miembros(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => formacion.listarMiembros(tx, ctx, id));
@@ -209,8 +210,8 @@ export class TrainingController {
   @HttpCode(200)
   @RequirePolicy("training.manage")
   async desagrupar(
-    @Param("id") id: string,
-    @Param("gapId") gapId: string,
+    @Param("id", IdDeRuta) id: string,
+    @Param("gapId", IdDeRuta) gapId: string,
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);
@@ -265,7 +266,7 @@ export class TrainingController {
   @Post("offers/:id/actions/publish")
   @HttpCode(200)
   @RequirePolicy("training.manage")
-  async publicarOferta(@Param("id") id: string, @Req() req: Request) {
+  async publicarOferta(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return comoOferta(await enTransaccion((tx) => formacion.publicarOferta(tx, ctx, id)));
@@ -276,7 +277,7 @@ export class TrainingController {
   @HttpCode(201)
   @RequirePolicy("training.manage")
   async vincular(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { gapId?: string },
     @Req() req: Request,
   ) {
@@ -293,7 +294,7 @@ export class TrainingController {
   @HttpCode(201)
   @RequirePolicy("training.manage")
   async inscribir(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { personLabel?: string; personId?: string },
     @Req() req: Request,
   ) {
@@ -306,7 +307,7 @@ export class TrainingController {
 
   @Get("offers/:id/enrollments")
   @RequirePolicy("training.view")
-  async participaciones(@Param("id") id: string, @Req() req: Request) {
+  async participaciones(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => formacion.listarParticipaciones(tx, ctx, id));
@@ -318,7 +319,7 @@ export class TrainingController {
   @HttpCode(200)
   @RequirePolicy("training.manage")
   async finalizar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { result?: string; note?: string; completedOn?: string },
     @Req() req: Request,
   ) {

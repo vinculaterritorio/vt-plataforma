@@ -16,6 +16,7 @@ import * as unidades from "../modules/organizations/unit.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -51,7 +52,7 @@ export class UnitsController {
 
   @Post(":id/actions/deactivate")
   @RequirePolicy("unit.manage")
-  async desactivar(@Param("id") id: string, @Req() req: Request) {
+  async desactivar(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return comoUnidad(await enTransaccion((tx) => unidades.desactivarUnidad(tx, ctx, id)));
