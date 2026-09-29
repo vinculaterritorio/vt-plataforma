@@ -44,3 +44,101 @@ export const MIN_NOMBRE_FINANCIAMIENTO = 3;
  * una migración.
  */
 export const MIN_ETIQUETA_ITEM_POSTULACION = 3;
+
+/*
+ * #280 — los que quedaban escritos a mano en cada servicio. Cada uno dice qué
+ * CHECK de la base lo respalda, si lo hay: si el número cambia aquí sin una
+ * migración, la base rechaza lo que el API dejó pasar.
+ */
+
+/**
+ * funding.service.ts · `crearPreEvaluacion`: el fundamento de una
+ * preevaluación. CHECK `funding_prescreen_fundamento` de
+ * `0018_financiamiento.sql` (`>= 20`). Pantalla: FundingPrescreenForm.
+ */
+export const MIN_FUNDAMENTO_PREEVALUACION = 20;
+
+/**
+ * match.service.ts · `proponerCandidato`: por qué una capacidad sirve para un
+ * desafío. La base pide 10 (`0014_matching.sql`); el API pide más para que el
+ * fundamento diga algo. Pantalla: ChallengeMatching.
+ */
+export const MIN_FUNDAMENTO_CANDIDATO = 20;
+
+/**
+ * match.service.ts · `descartarCandidato`. La base sólo exige que exista
+ * (`match_candidate_descarte_con_motivo`). Hasta el 29-09-2026 el API pedía «no
+ * vacío» y la pantalla, por su cuenta, 3: dos números para la misma regla. Se
+ * alinea el API al 3 que la pantalla ya imponía a todas las personas.
+ */
+export const MIN_MOTIVO_DESCARTE_CANDIDATO = 3;
+
+/**
+ * knowledge.service.ts · razón de publicación (`publicarActivo`) y motivo de
+ * retiro (`retirarActivo`). CHECKs de `0020_repositorio_de_conocimiento.sql`
+ * (`>= 20`). Pantalla: KnowledgeRepository.
+ */
+export const MIN_RAZON_ACTIVO = 20;
+
+/**
+ * knowledge.service.ts · `registrarAprendizaje`. CHECK
+ * `knowledge_lesson_dice_algo` (`>= 10`). Ninguna pantalla lo envía todavía.
+ */
+export const MIN_APRENDIZAJE = 10;
+
+/**
+ * agreement.service.ts · `terminarConvenio`. CHECK de `0017_convenios.sql`
+ * (`termination_note >= 10`). Pantalla: AgreementsList, que hasta el
+ * 29-09-2026 encendía «Terminar» desde el tercer carácter.
+ */
+export const MIN_MOTIVO_TERMINO_CONVENIO = 10;
+
+/**
+ * internship.service.ts · `descartarPostulacion`. Pantalla: InternshipsList,
+ * que hasta el 29-09-2026 encendía «Descartar» desde el tercer carácter.
+ */
+export const MIN_MOTIVO_DESCARTE_POSTULACION = 10;
+
+/**
+ * internship.service.ts · `cerrarAsignacion`: cómo terminó la práctica. CHECK
+ * de `0019_practicas_y_tesis.sql` (`closing_note >= 10`). Ninguna pantalla lo
+ * envía todavía.
+ */
+export const MIN_NOTA_CIERRE_PRACTICA = 10;
+
+/**
+ * internship.service.ts · `registrarSeguimiento`. CHECK
+ * `internship_checkpoint_resumen` (`>= 10`). Ninguna pantalla lo envía todavía.
+ */
+export const MIN_RESUMEN_SEGUIMIENTO = 10;
+
+/**
+ * meeting.service.ts · `crearAcuerdo`. CHECK `meeting_agreement_descripcion` de
+ * `0016_reuniones_y_acuerdos.sql` (`>= 10`). Pantalla: ProjectMeetings.
+ */
+export const MIN_ACUERDO = 10;
+
+/**
+ * meeting.service.ts · `emitirActa`. CHECK `meeting_minutes_contenido`
+ * (`>= 10`). Pantalla: ProjectMeetings.
+ */
+export const MIN_ACTA = 10;
+
+/**
+ * meeting.service.ts · `agregarParticipante` sin membresía: su nombre. CHECK de
+ * `0016_reuniones_y_acuerdos.sql` (`external_label >= 2`). Ninguna pantalla lo
+ * envía todavía.
+ */
+export const MIN_ETIQUETA_PARTICIPANTE = 2;
+
+/**
+ * project.service.ts · `cerrarProyecto`. CHECK de `0012_proyectos.sql`
+ * (`closure_note >= 10`). Pantalla: /projects/[id].
+ */
+export const MIN_NOTA_CIERRE_PROYECTO = 10;
+
+/**
+ * indicator.service.ts · `registrarMedicion`: de dónde sale la cifra. CHECK de
+ * `0015_indicadores.sql` (`source >= 3`). Pantalla: IndicatorCatalog.
+ */
+export const MIN_FUENTE_MEDICION = 3;

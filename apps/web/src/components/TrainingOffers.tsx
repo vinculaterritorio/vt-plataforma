@@ -24,6 +24,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { MIN_NOMBRE_INSCRIPCION, MIN_TITULO_OFERTA } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, EmptyState, Input, Select } from '@vt/ui';
@@ -286,8 +287,24 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                   </span>
                 )}
 
+                {/* #280: el botón ya se apagaba por debajo del mínimo, pero
+                    no decía por qué ni avisaba si el envío llegaba igual. */}
                 {inscribiendo === o.id && (
-                  <span className={propio.formulario}>
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (esCorto(persona, MIN_NOMBRE_INSCRIPCION)) {
+                        setError(avisoDelMinimo('El nombre de la inscripción', MIN_NOMBRE_INSCRIPCION));
+                        return;
+                      }
+                      void accion(async () => {
+                        await enroll(o.id, persona);
+                        setInscribiendo(null);
+                        setPersona('');
+                      });
+                    }}
+                  >
                     <Input
                       id={`persona-${o.id}`}
                       required
@@ -295,21 +312,28 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                       size="compact"
                       value={persona}
                       onChange={(e) => setPersona(e.target.value)}
+                      aria-describedby={
+                        esCorto(persona, MIN_NOMBRE_INSCRIPCION) ? `persona-${o.id}-motivo` : undefined
+                      }
                     />
+                    {esCorto(persona, MIN_NOMBRE_INSCRIPCION) && (
+                      <NotaDelMinimo
+                        id={`persona-${o.id}-motivo`}
+                        minimo={MIN_NOMBRE_INSCRIPCION}
+                        para="inscribir a esa persona"
+                      />
+                    )}
                     <Button
+                      type="submit"
                       variant="secondary"
-                      disabled={persona.trim().length < MIN_NOMBRE_INSCRIPCION}
-                      onClick={() =>
-                        accion(async () => {
-                          await enroll(o.id, persona);
-                          setInscribiendo(null);
-                          setPersona('');
-                        })
+                      disabled={esCorto(persona, MIN_NOMBRE_INSCRIPCION)}
+                      aria-describedby={
+                        esCorto(persona, MIN_NOMBRE_INSCRIPCION) ? `persona-${o.id}-motivo` : undefined
                       }
                     >
                       Inscribir en esta oferta
                     </Button>
-                  </span>
+                  </form>
                 )}
               </li>
             );

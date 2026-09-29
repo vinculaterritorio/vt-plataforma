@@ -13,12 +13,8 @@ import { axe, toHaveNoViolations } from "jest-axe";
 
 expect.extend(toHaveNoViolations);
 
-vi.mock("@/services/knowledge", async () => {
-  const real = await vi.importActual<typeof import("@/services/knowledge")>(
-    "@/services/knowledge",
-  );
+vi.mock("@/services/knowledge", () => {
   return {
-    MIN_RAZON: real.MIN_RAZON,
     listAssets: vi.fn(),
     createAsset: vi.fn(),
     publishAsset: vi.fn(),

@@ -50,6 +50,8 @@ import { listOrganizationDirectory, type OrganizationOption } from '@/services/o
 import { listProjects as listAllProjects } from '@/services/projects';
 import { agreementStatusLabel, agreementKindLabel } from '@/services/labels';
 import { EmptyState } from '@vt/ui';
+import { MIN_MOTIVO_TERMINO_CONVENIO } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import { Badge } from './Badge';
 import { BloqueAlta, BLOQUE_ANCHO } from './BloqueAlta';
 import styles from './NeedsList.module.css';
@@ -354,8 +356,25 @@ export function AgreementsList() {
                 * registro del convenio. Se pide aquí, con la misma forma que la
                 * puesta en vigencia que tiene justo encima.
                 */}
+              {/* #280: el mínimo es el del API (`MIN_MOTIVO_TERMINO_CONVENIO`,
+                  10). Hasta el 29-09-2026 el botón se encendía desde el tercer
+                  carácter y un motivo de 3 a 9 volvía en 400. */}
               {terminando === c.id && (
-                <span className={propio.formulario}>
+                <form
+                  className={propio.formulario}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO)) {
+                      setError(avisoDelMinimo('El motivo del término', MIN_MOTIVO_TERMINO_CONVENIO));
+                      return;
+                    }
+                    void accion(async () => {
+                      await terminateAgreement(c.id, motivoTermino.trim());
+                      setTerminando(null);
+                      setMotivoTermino('');
+                    });
+                  }}
+                >
                   <Input
                     id={`termino-${c.id}`}
                     required
@@ -363,16 +382,27 @@ export function AgreementsList() {
                     size="compact"
                     value={motivoTermino}
                     onChange={(e) => setMotivoTermino(e.target.value)}
+                    aria-describedby={
+                      esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO)
+                        ? `termino-${c.id}-motivo`
+                        : undefined
+                    }
                   />
+                  {esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO) && (
+                    <NotaDelMinimo
+                      id={`termino-${c.id}-motivo`}
+                      minimo={MIN_MOTIVO_TERMINO_CONVENIO}
+                      para="terminar el convenio"
+                    />
+                  )}
                   <Button
+                    type="submit"
                     variant="secondary"
-                    disabled={motivoTermino.trim().length < 3}
-                    onClick={() =>
-                      accion(async () => {
-                        await terminateAgreement(c.id, motivoTermino.trim());
-                        setTerminando(null);
-                        setMotivoTermino('');
-                      })
+                    disabled={esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO)}
+                    aria-describedby={
+                      esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO)
+                        ? `termino-${c.id}-motivo`
+                        : undefined
                     }
                   >
                     Terminar este convenio
@@ -386,7 +416,7 @@ export function AgreementsList() {
                   >
                     Dejarlo vigente
                   </Button>
-                </span>
+                </form>
               )}
 
               {abierto === c.id && (

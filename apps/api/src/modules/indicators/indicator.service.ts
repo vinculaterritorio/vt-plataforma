@@ -10,7 +10,11 @@
  * Las reglas vienen de `data/dimensiones.md` §2 y no se inventan aquí.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_FUENTE_MEDICION,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 
 type Row = Record<string, unknown>;
@@ -257,10 +261,10 @@ export const registrarMedicion = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const source = String(input.source ?? "").trim();
-    if (source.length < 3) {
+    if (source.length < MIN_FUENTE_MEDICION) {
       validacion(
-        "Toda medición necesita decir de dónde sale. Una cifra sin fuente no se " +
-          "puede auditar ni rehacer.",
+        `Toda medición necesita decir de dónde sale, en al menos ${MIN_FUENTE_MEDICION} ` +
+          "caracteres. Una cifra sin fuente no se puede auditar ni rehacer.",
       );
     }
     if (!input.periodStart || !input.periodEnd) {

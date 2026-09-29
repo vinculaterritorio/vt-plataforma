@@ -30,6 +30,8 @@ import {
   registrarMedicion,
 } from '@/services/indicator-catalog';
 import { Badge } from './Badge';
+import { MIN_FUENTE_MEDICION } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import propio from './IndicatorCatalog.module.css';
@@ -213,8 +215,12 @@ export function IndicatorCatalog() {
           className={propio.medicion}
           onSubmit={async (e) => {
             e.preventDefault();
-            setGuardando(true);
             setAviso(null);
+            if (esCorto(fuente, MIN_FUENTE_MEDICION)) {
+              setFallo(avisoDelMinimo('De dónde sale la cifra', MIN_FUENTE_MEDICION));
+              return;
+            }
+            setGuardando(true);
             setFallo(null);
             try {
               await registrarMedicion({
@@ -280,8 +286,17 @@ export function IndicatorCatalog() {
             value={fuente}
             onChange={(e) => setFuente(e.target.value)}
             required
-            minLength={3}
+            // #280: el mínimo sale del contrato (`MIN_FUENTE_MEDICION`), no de un
+            // `minLength` con el tres escrito a mano, que no se anunciaba ni se medía recortado.
+            aria-describedby={esCorto(fuente, MIN_FUENTE_MEDICION) ? 'med-fuente-motivo' : undefined}
           />
+          {esCorto(fuente, MIN_FUENTE_MEDICION) && (
+            <NotaDelMinimo
+              id="med-fuente-motivo"
+              minimo={MIN_FUENTE_MEDICION}
+              para="registrar la medición"
+            />
+          )}
           <p className={propio.pie}>
             Una cifra sin decir de dónde sale no se puede auditar ni rehacer, así que
             no se guarda sin ello.
@@ -298,7 +313,12 @@ export function IndicatorCatalog() {
             </p>
           )}
 
-          <Button type="submit" loading={guardando}>
+          <Button
+            type="submit"
+            loading={guardando}
+            disabled={esCorto(fuente, MIN_FUENTE_MEDICION)}
+            aria-describedby={esCorto(fuente, MIN_FUENTE_MEDICION) ? 'med-fuente-motivo' : undefined}
+          >
             Registrar medición
           </Button>
         </form>

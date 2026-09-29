@@ -31,9 +31,10 @@ import {
   createAsset,
   publishAsset,
   retireAsset,
-  MIN_RAZON,
   type KnowledgeAsset,
 } from '@/services/knowledge';
+import { MIN_RAZON_ACTIVO } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import { knowledgeKindLabel, knowledgeStatusLabel, provenanceLabel } from '@/services/labels';
 import { Badge } from './Badge';
 import { ListFilters } from './ListFilters';
@@ -226,7 +227,24 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                 </span>
 
                 {publicando === a.id && (
-                  <span className={propio.formulario}>
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (esCorto(razon, MIN_RAZON_ACTIVO)) {
+                        setError(avisoDelMinimo('La razón de la publicación', MIN_RAZON_ACTIVO));
+                        return;
+                      }
+                      void accion(async () => {
+                        await publishAsset(a.id, {
+                          rationale: razon,
+                          visibility: 'ecosistema',
+                        });
+                        setPublicando(null);
+                        setRazon('');
+                      });
+                    }}
+                  >
                     <Input
                       id={`razon-${a.id}`}
                       required
@@ -234,31 +252,49 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                       size="compact"
                       value={razon}
                       onChange={(e) => setRazon(e.target.value)}
+                      aria-describedby={
+                        esCorto(razon, MIN_RAZON_ACTIVO) ? `razon-${a.id}-motivo` : undefined
+                      }
                     />
+                    {esCorto(razon, MIN_RAZON_ACTIVO) && (
+                      <NotaDelMinimo
+                        id={`razon-${a.id}-motivo`}
+                        minimo={MIN_RAZON_ACTIVO}
+                        para="publicar el activo"
+                      />
+                    )}
                     {/* Deshabilitado hasta que la razón exista de verdad: el API
                         pide el mismo mínimo y descubrirlo por un 400 enseñaría
                         que es un trámite. */}
                     <Button
+                      type="submit"
                       variant="secondary"
-                      disabled={razon.trim().length < MIN_RAZON}
-                      onClick={() =>
-                        accion(async () => {
-                          await publishAsset(a.id, {
-                            rationale: razon,
-                            visibility: 'ecosistema',
-                          });
-                          setPublicando(null);
-                          setRazon('');
-                        })
+                      disabled={esCorto(razon, MIN_RAZON_ACTIVO)}
+                      aria-describedby={
+                        esCorto(razon, MIN_RAZON_ACTIVO) ? `razon-${a.id}-motivo` : undefined
                       }
                     >
                       Publicar este activo
                     </Button>
-                  </span>
+                  </form>
                 )}
 
                 {retirando === a.id && (
-                  <span className={propio.formulario}>
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (esCorto(motivoRetiro, MIN_RAZON_ACTIVO)) {
+                        setError(avisoDelMinimo('El motivo del retiro', MIN_RAZON_ACTIVO));
+                        return;
+                      }
+                      void accion(async () => {
+                        await retireAsset(a.id, motivoRetiro.trim());
+                        setRetirando(null);
+                        setMotivoRetiro('');
+                      });
+                    }}
+                  >
                     <Input
                       id={`retiro-${a.id}`}
                       required
@@ -266,16 +302,23 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                       size="compact"
                       value={motivoRetiro}
                       onChange={(e) => setMotivoRetiro(e.target.value)}
+                      aria-describedby={
+                        esCorto(motivoRetiro, MIN_RAZON_ACTIVO) ? `retiro-${a.id}-motivo` : undefined
+                      }
                     />
+                    {esCorto(motivoRetiro, MIN_RAZON_ACTIVO) && (
+                      <NotaDelMinimo
+                        id={`retiro-${a.id}-motivo`}
+                        minimo={MIN_RAZON_ACTIVO}
+                        para="retirar el activo"
+                      />
+                    )}
                     <Button
+                      type="submit"
                       variant="secondary"
-                      disabled={motivoRetiro.trim().length < MIN_RAZON}
-                      onClick={() =>
-                        accion(async () => {
-                          await retireAsset(a.id, motivoRetiro.trim());
-                          setRetirando(null);
-                          setMotivoRetiro('');
-                        })
+                      disabled={esCorto(motivoRetiro, MIN_RAZON_ACTIVO)}
+                      aria-describedby={
+                        esCorto(motivoRetiro, MIN_RAZON_ACTIVO) ? `retiro-${a.id}-motivo` : undefined
                       }
                     >
                       Retirar este activo
@@ -289,7 +332,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                     >
                       Dejarlo publicado
                     </Button>
-                  </span>
+                  </form>
                 )}
               </li>
             );

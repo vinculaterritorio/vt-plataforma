@@ -12,6 +12,13 @@
  * que eran `v.length < 3` y `label.length < 3`) y a las pantallas que los
  * anuncian, y endureció la regla del número suelto: ya no mira sólo `title` y
  * `label`, sino cualquier `.length <` contra un literal en estos ficheros.
+ *
+ * #280 metió los que quedaban: preevaluación, candidato de matching, convenios,
+ * prácticas, reuniones, proyectos, indicadores y los otros dos de conocimiento
+ * (razón de publicación/retiro y aprendizaje). En las pantallas, además, prohíbe
+ * «al menos N caracteres» con el número escrito y `minLength={N}`: la nota tiene
+ * que leer la constante, o dice un número que puede no ser el del API. Y los
+ * servicios de la web (`services/*.ts`) ya no pueden declarar su propio mínimo.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -33,6 +40,12 @@ const FUENTE = {
   knowledge: API('knowledge/knowledge.service.ts'),
   training: API('training/training.service.ts'),
   funding: API('funding/funding.service.ts'),
+  matching: API('matching/match.service.ts'),
+  agreements: API('agreements/agreement.service.ts'),
+  internships: API('internships/internship.service.ts'),
+  meetings: API('meetings/meeting.service.ts'),
+  projects: API('projects/project.service.ts'),
+  indicators: API('indicators/indicator.service.ts'),
 } as const;
 
 /** Las pantallas que anuncian esos mínimos, con la constante que deben leer. */
@@ -45,7 +58,26 @@ const PANTALLAS: Array<{ ruta: string; constantes: string[] }> = [
   },
   { ruta: 'components/FundingChecklist.tsx', constantes: ['MIN_ETIQUETA_ITEM_POSTULACION'] },
   { ruta: 'app/(protected)/funding/page.tsx', constantes: ['MIN_NOMBRE_FINANCIAMIENTO'] },
+  // #280
+  { ruta: 'components/FundingPrescreenForm.tsx', constantes: ['MIN_FUNDAMENTO_PREEVALUACION'] },
+  {
+    ruta: 'components/ChallengeMatching.tsx',
+    constantes: ['MIN_FUNDAMENTO_CANDIDATO', 'MIN_MOTIVO_DESCARTE_CANDIDATO'],
+  },
+  { ruta: 'components/KnowledgeRepository.tsx', constantes: ['MIN_TITULO_ACTIVO', 'MIN_RAZON_ACTIVO'] },
+  { ruta: 'components/AgreementsList.tsx', constantes: ['MIN_MOTIVO_TERMINO_CONVENIO'] },
+  { ruta: 'components/InternshipsList.tsx', constantes: ['MIN_MOTIVO_DESCARTE_POSTULACION'] },
+  { ruta: 'components/ProjectMeetings.tsx', constantes: ['MIN_ACUERDO', 'MIN_ACTA'] },
+  { ruta: 'components/IndicatorCatalog.tsx', constantes: ['MIN_FUENTE_MEDICION'] },
+  { ruta: 'app/(protected)/projects/[id]/page.tsx', constantes: ['MIN_NOTA_CIERRE_PROYECTO'] },
 ];
+
+/**
+ * Los servicios de la web: antes llevaban su copia (`MIN_FUNDAMENTO = 20` en
+ * services/funding.ts, `MIN_RAZON = 20` en services/knowledge.ts). No importan
+ * nada, pero tampoco pueden declarar un mínimo propio.
+ */
+const SERVICIOS_WEB = ['services/funding.ts', 'services/knowledge.ts'];
 
 /** Los nombres que el fichero importa de `@vt/contracts` (comillas simples o dobles). */
 const importados = (fuente: string) =>
@@ -62,6 +94,12 @@ const importados = (fuente: string) =>
 const NUMERO_SUELTO = /\.length\s*<=?\s*\d/;
 /** Un mínimo declarado localmente con su número: `const MIN_ETIQUETA = 3;`. */
 const MINIMO_LOCAL = /\bconst\s+MIN_[A-Z_]+\s*=\s*\d/;
+/**
+ * En pantalla, el número escrito en la nota o en el atributo nativo: «en al
+ * menos 10 caracteres» (projects/[id] hasta #280) o `minLength={3}`
+ * (IndicatorCatalog hasta #280).
+ */
+const NOTA_A_MANO = /al menos \d+\s+caracteres|minLength=\{\d/;
 
 const CASOS: Array<{ servicio: keyof typeof FUENTE; constante: string; mensaje: string }> = [
   { servicio: 'knowledge', constante: 'MIN_TITULO_ACTIVO', mensaje: 'El activo necesita un título' },
@@ -83,6 +121,77 @@ const CASOS: Array<{ servicio: keyof typeof FUENTE; constante: string; mensaje: 
     constante: 'MIN_ETIQUETA_ITEM_POSTULACION',
     mensaje: 'El ítem necesita un nombre de al menos ${MIN_ETIQUETA_ITEM_POSTULACION} caracteres',
   },
+  // #280 — cada mensaje dice el mínimo leyendo la constante.
+  {
+    servicio: 'funding',
+    constante: 'MIN_FUNDAMENTO_PREEVALUACION',
+    mensaje: 'El fundamento necesita al menos ${MIN_FUNDAMENTO_PREEVALUACION} caracteres',
+  },
+  {
+    servicio: 'matching',
+    constante: 'MIN_FUNDAMENTO_CANDIDATO',
+    mensaje: 'El fundamento necesita al menos ${MIN_FUNDAMENTO_CANDIDATO} caracteres',
+  },
+  {
+    servicio: 'matching',
+    constante: 'MIN_MOTIVO_DESCARTE_CANDIDATO',
+    mensaje: 'Descartar necesita un motivo de al menos ${MIN_MOTIVO_DESCARTE_CANDIDATO} caracteres',
+  },
+  {
+    servicio: 'knowledge',
+    constante: 'MIN_RAZON_ACTIVO',
+    mensaje: 'Publicar necesita una razón de al menos ${MIN_RAZON_ACTIVO} caracteres',
+  },
+  {
+    servicio: 'knowledge',
+    constante: 'MIN_APRENDIZAJE',
+    mensaje: 'Un aprendizaje necesita al menos ${MIN_APRENDIZAJE} caracteres',
+  },
+  {
+    servicio: 'agreements',
+    constante: 'MIN_MOTIVO_TERMINO_CONVENIO',
+    mensaje: 'Terminar un convenio necesita un motivo de al menos ${MIN_MOTIVO_TERMINO_CONVENIO} ',
+  },
+  {
+    servicio: 'internships',
+    constante: 'MIN_MOTIVO_DESCARTE_POSTULACION',
+    mensaje: 'Descartar necesita un motivo de al menos ${MIN_MOTIVO_DESCARTE_POSTULACION} caracteres',
+  },
+  {
+    servicio: 'internships',
+    constante: 'MIN_NOTA_CIERRE_PRACTICA',
+    mensaje: 'Cerrar una práctica necesita decir cómo terminó, en al menos ${MIN_NOTA_CIERRE_PRACTICA} ',
+  },
+  {
+    servicio: 'internships',
+    constante: 'MIN_RESUMEN_SEGUIMIENTO',
+    mensaje: 'en al menos ${MIN_RESUMEN_SEGUIMIENTO} caracteres',
+  },
+  {
+    servicio: 'meetings',
+    constante: 'MIN_ACUERDO',
+    mensaje: 'El acuerdo necesita al menos ${MIN_ACUERDO} caracteres',
+  },
+  {
+    servicio: 'meetings',
+    constante: 'MIN_ACTA',
+    mensaje: 'El acta necesita contenido: al menos ${MIN_ACTA} caracteres',
+  },
+  {
+    servicio: 'meetings',
+    constante: 'MIN_ETIQUETA_PARTICIPANTE',
+    mensaje: '${MIN_ETIQUETA_PARTICIPANTE} caracteres',
+  },
+  {
+    servicio: 'projects',
+    constante: 'MIN_NOTA_CIERRE_PROYECTO',
+    mensaje: 'El cierre necesita una nota de al menos ${MIN_NOTA_CIERRE_PROYECTO} caracteres',
+  },
+  {
+    servicio: 'indicators',
+    constante: 'MIN_FUENTE_MEDICION',
+    mensaje: 'en al menos ${MIN_FUENTE_MEDICION} ',
+  },
 ];
 
 describe('#274/#277 · el API mide con la constante compartida', () => {
@@ -100,10 +209,21 @@ describe('#274/#277 · el API mide con la constante compartida', () => {
     const aMano = Object.entries(FUENTE).flatMap(([s, texto]) =>
       texto
         .split('\n')
-        .filter((l) => NUMERO_SUELTO.test(l))
+        .filter((l) => NUMERO_SUELTO.test(l) || MINIMO_LOCAL.test(l))
         .map((l) => `${s}: ${l.trim()}`),
     );
     expect(aMano).toEqual([]);
+  });
+
+  it('#280 · toda constante MIN_* de minimos.ts la usa algún servicio del API', () => {
+    // Un mínimo que el contrato publica y ningún servicio compara es un número
+    // que la pantalla anuncia y el API no impone.
+    const contrato = leer(resolve(__dirname, '../../../../packages/contracts/src/minimos.ts'));
+    const nombres = [...contrato.matchAll(/export const (MIN_[A-Z_]+) =/g)].map((m) => m[1]!);
+    expect(nombres.length).toBeGreaterThanOrEqual(21);
+    const todo = Object.values(FUENTE).join('\n');
+    const sinUso = nombres.filter((n) => !todo.includes(`.length < ${n}`));
+    expect(sinUso).toEqual([]);
   });
 });
 
@@ -114,8 +234,17 @@ describe('#277 · la pantalla lee el mismo número, no uno propio', () => {
       for (const c of constantes) expect(importados(texto)).toContain(c);
       const aMano = texto
         .split('\n')
-        .filter((l) => NUMERO_SUELTO.test(l) || MINIMO_LOCAL.test(l))
+        .filter((l) => NUMERO_SUELTO.test(l) || MINIMO_LOCAL.test(l) || NOTA_A_MANO.test(l))
         .map((l) => l.trim());
+      expect(aMano).toEqual([]);
+    });
+  }
+
+  for (const ruta of SERVICIOS_WEB) {
+    it(`#280 · ${ruta} no declara un mínimo propio`, () => {
+      const aMano = WEB(ruta)
+        .split('\n')
+        .filter((l) => MINIMO_LOCAL.test(l) || /export const MIN_/.test(l));
       expect(aMano).toEqual([]);
     });
   }
@@ -132,6 +261,16 @@ describe('#277 · la regla del número suelto muerde', () => {
   });
   it('detecta un mínimo declarado con su número', () => {
     expect(MINIMO_LOCAL.test('const MIN_ETIQUETA = 3;')).toBe(true);
+    expect(MINIMO_LOCAL.test('export const MIN_FUNDAMENTO = 20;')).toBe(true);
+  });
+  it.each(['Cómo terminó el proyecto, en al menos 10 caracteres.', 'minLength={3}'])(
+    'detecta la nota o el atributo con el número escrito: «%s»',
+    (linea) => {
+      expect(NOTA_A_MANO.test(linea)).toBe(true);
+    },
+  );
+  it('no confunde la nota que lee la constante', () => {
+    expect(NOTA_A_MANO.test('en al menos {MIN_NOTA_CIERRE_PROYECTO} caracteres.')).toBe(false);
   });
   it.each(['if (v.length < MIN_NOMBRE_FINANCIAMIENTO) {', 'condiciones.length > 0'])(
     'no confunde «%s» con un número suelto',

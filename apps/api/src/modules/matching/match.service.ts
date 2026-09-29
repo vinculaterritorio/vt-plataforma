@@ -16,7 +16,12 @@
  * otra y vería su título al listar sus propios candidatos.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_FUNDAMENTO_CANDIDATO,
+  MIN_MOTIVO_DESCARTE_CANDIDATO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 
@@ -47,11 +52,11 @@ const RESPUESTAS = ["aceptada", "rechazada"] as const;
 /** Dos semanas. No sale del backlog congelado: es un valor operativo, cambiable. */
 export const DIAS_DE_VIGENCIA_POR_DEFECTO = 14;
 
-/**
+/*
  * Un fundamento tiene que decir algo. El CHECK de la base exige 10 caracteres
- * sin espacios; aquí se pide algo más para poder dar un mensaje útil antes.
+ * sin espacios; aquí se pide algo más para poder dar un mensaje útil antes. El
+ * número vive en `@vt/contracts` (`MIN_FUNDAMENTO_CANDIDATO`, #280).
  */
-const MIN_FUNDAMENTO = 20;
 
 /**
  * Cuántas capacidades compatibles se devuelven como mucho. Es un TOP-N de
@@ -185,9 +190,9 @@ export const proponerCandidato = async (
       validacion(`Origen inválido. Válidos: ${ORIGENES.join(", ")}.`);
     }
     const rationale = String(input.rationale ?? "").trim();
-    if (rationale.length < MIN_FUNDAMENTO) {
+    if (rationale.length < MIN_FUNDAMENTO_CANDIDATO) {
       validacion(
-        `El fundamento necesita al menos ${MIN_FUNDAMENTO} caracteres que expliquen ` +
+        `El fundamento necesita al menos ${MIN_FUNDAMENTO_CANDIDATO} caracteres que expliquen ` +
           "por qué esta capacidad sirve para este desafío. Sin eso el match no se " +
           "puede discutir, y lo que no se puede discutir no se puede rechazar.",
       );
@@ -295,9 +300,11 @@ export const descartarCandidato = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const limpio = String(motivo ?? "").trim();
-    if (!limpio) {
+    // Hasta #280 bastaba con «no vacío» y la pantalla pedía 3 por su cuenta.
+    if (limpio.length < MIN_MOTIVO_DESCARTE_CANDIDATO) {
       validacion(
-        "Descartar sin decir por qué deja un hueco que nadie puede revisar después.",
+        `Descartar necesita un motivo de al menos ${MIN_MOTIVO_DESCARTE_CANDIDATO} caracteres: ` +
+          "sin decir por qué queda un hueco que nadie puede revisar después.",
       );
     }
     const actual = await exigirPropia(t, ctx, "match_candidate", candidateId, "Ese candidato");

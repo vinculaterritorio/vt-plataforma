@@ -37,6 +37,8 @@ import {
 } from '@/services/labels';
 import { Badge } from './Badge';
 import { BloqueAlta } from './BloqueAlta';
+import { MIN_MOTIVO_DESCARTE_POSTULACION } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -197,8 +199,27 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                           </Button>
                         </>
                       )}
+                      {/* #280: el mínimo es el del API
+                          (`MIN_MOTIVO_DESCARTE_POSTULACION`, 10). Hasta el
+                          29-09-2026 se encendía desde el tercer carácter. */}
                       {descartando === p.id && (
-                        <span className={propio.formulario}>
+                        <form
+                          className={propio.formulario}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)) {
+                              setError(
+                                avisoDelMinimo('El motivo del descarte', MIN_MOTIVO_DESCARTE_POSTULACION),
+                              );
+                              return;
+                            }
+                            void accion(async () => {
+                              await discardApplication(p.id, motivo.trim());
+                              setDescartando(null);
+                              setMotivo('');
+                            });
+                          }}
+                        >
                           <Input
                             id={`descarte-${p.id}`}
                             required
@@ -206,16 +227,27 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                             size="compact"
                             value={motivo}
                             onChange={(e) => setMotivo(e.target.value)}
+                            aria-describedby={
+                              esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)
+                                ? `descarte-${p.id}-motivo`
+                                : undefined
+                            }
                           />
+                          {esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION) && (
+                            <NotaDelMinimo
+                              id={`descarte-${p.id}-motivo`}
+                              minimo={MIN_MOTIVO_DESCARTE_POSTULACION}
+                              para="descartar la postulación"
+                            />
+                          )}
                           <Button
+                            type="submit"
                             variant="secondary"
-                            disabled={motivo.trim().length < 3}
-                            onClick={() =>
-                              accion(async () => {
-                                await discardApplication(p.id, motivo.trim());
-                                setDescartando(null);
-                                setMotivo('');
-                              })
+                            disabled={esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)}
+                            aria-describedby={
+                              esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)
+                                ? `descarte-${p.id}-motivo`
+                                : undefined
                             }
                           >
                             Descartar esta postulación
@@ -229,7 +261,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                           >
                             Dejarla como está
                           </Button>
-                        </span>
+                        </form>
                       )}
                     </span>
                   ))}

@@ -8,6 +8,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_FUNDAMENTO_PREEVALUACION } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -246,6 +247,23 @@ describe("M13: financiamiento por HTTP", () => {
     const cuerpo = (await res.json()) as { error: { message: string } };
     expect(cuerpo.error.message, "quien lo lee tiene que entender la regla").toMatch(
       /no es una decisión/i,
+    );
+  });
+
+  it("#280: un fundamento corto es 400 y dice el mínimo que anuncia la pantalla", async () => {
+    const res = await pedir(`/funding/calls/${convocatoria}/prescreens`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        subjectType: "project",
+        subjectId: proyecto,
+        origin: "ia",
+        outcome: "probable",
+        rationale: `  ${"x".repeat(MIN_FUNDAMENTO_PREEVALUACION - 1)}  `,
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_FUNDAMENTO_PREEVALUACION} caracteres`,
     );
   });
 

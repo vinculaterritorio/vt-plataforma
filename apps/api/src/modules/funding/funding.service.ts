@@ -15,6 +15,7 @@ import {
   DomainError,
   ErrorCodes,
   MIN_ETIQUETA_ITEM_POSTULACION,
+  MIN_FUNDAMENTO_PREEVALUACION,
   MIN_NOMBRE_FINANCIAMIENTO,
 } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -91,7 +92,6 @@ const TABLA_DE_SUJETO: Record<string, string> = {
   organization: "organization",
 };
 
-const MIN_FUNDAMENTO = 20;
 const URL_VALIDA = /^https?:\/\/\S+$/;
 const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -308,9 +308,9 @@ export const crearPreEvaluacion = async (
     }
 
     const rationale = String(input.rationale ?? "").trim();
-    if (rationale.length < MIN_FUNDAMENTO) {
+    if (rationale.length < MIN_FUNDAMENTO_PREEVALUACION) {
       validacion(
-        `El fundamento necesita al menos ${MIN_FUNDAMENTO} caracteres. Una ` +
+        `El fundamento necesita al menos ${MIN_FUNDAMENTO_PREEVALUACION} caracteres. Una ` +
           "estimación sin fundamento no se puede discutir, y lo que no se puede " +
           "discutir no se puede corregir.",
       );

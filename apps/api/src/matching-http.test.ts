@@ -9,6 +9,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_FUNDAMENTO_CANDIDATO, MIN_MOTIVO_DESCARTE_CANDIDATO } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -543,5 +544,25 @@ describe("M04: matching por HTTP", () => {
       }),
     });
     expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_FUNDAMENTO_CANDIDATO} caracteres`,
+    );
+  });
+
+  it("#280: descartar pide el mismo mínimo que la pantalla, no sólo «no vacío»", async () => {
+    // Hasta el 29-09 el API aceptaba «no» y la pantalla exigía 3 por su cuenta.
+    // El motivo se valida antes de buscar el candidato: basta un id con forma.
+    const res = await pedir(
+      "/match-candidates/00000000-0000-4000-8000-0000000028b0/actions/discard",
+      SID_UNACH,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: ` ${"x".repeat(MIN_MOTIVO_DESCARTE_CANDIDATO - 1)} ` }),
+      },
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_MOTIVO_DESCARTE_CANDIDATO} caracteres`,
+    );
   });
 });
