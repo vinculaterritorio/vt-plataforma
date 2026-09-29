@@ -29,3 +29,22 @@ test('sin medición de carga el resultado es NO MEDIDO, no LISTO', () => {
   const m = evaluarCarga({ conexionesAjenas: null, cpuOcupada: null });
   assert.deepEqual(m.map((x) => x.estado), [NO_MEDIDO, NO_MEDIDO]);
 });
+
+test('artefactos de Next que importan páginas retiradas cuentan como entorno NO LISTO', async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { paginasFantasma } = await import('../preflight-entorno.mjs');
+  const raiz = mkdtempSync(join(tmpdir(), 'vt-next-'));
+  t.after(() => rmSync(raiz, { recursive: true, force: true }));
+  mkdirSync(join(raiz, 'apps/web/.next/types'), { recursive: true });
+  mkdirSync(join(raiz, 'apps/web/src/app/viva'), { recursive: true });
+  writeFileSync(join(raiz, 'apps/web/src/app/viva/page.tsx'), 'export default 1');
+  writeFileSync(join(raiz, 'apps/web/.next/types/validator.ts'),
+    'import a from "../../src/app/viva/page.js";\nimport b from "../../src/app/(protected)/conversion/page.js";\n' +
+    'type C = typeof import("../../src/app/(protected)/borrada/page.js");\n');
+  const faltan = paginasFantasma(raiz);
+  assert.equal(faltan.length, 2, faltan.join(' | '));
+  assert.match(faltan.join(' '), /conversion/);
+  assert.match(faltan.join(' '), /borrada/);
+});

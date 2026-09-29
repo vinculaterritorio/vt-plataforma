@@ -24,8 +24,11 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createConnection } from 'node:net';
 import { cpus } from 'node:os';
-import { realpathSync } from 'node:fs';
+import { realpathSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { join, resolve, dirname } from 'node:path';
+
+const RAIZ_REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const ejecutar = promisify(execFile);
 export const LISTO = 'LISTO';
@@ -93,6 +96,31 @@ async function cpuOcupada(ms = 1000) {
   return total > 0 ? Math.round(100 * (1 - (b.idle - a.idle) / total)) : null;
 }
 
+/** Imports de páginas en los validator.ts generados cuyo fuente ya no existe. `raiz` sólo para probarlo. */
+export function paginasFantasma(raiz = RAIZ_REPO) {
+  const faltan = [];
+  for (const rel of ['apps/web/.next/types/validator.ts', 'apps/web/.next/dev/types/validator.ts']) {
+    const ruta = join(raiz, rel);
+    if (!existsSync(ruta)) continue;
+    for (const [, imp] of readFileSync(ruta, 'utf8').matchAll(/["']([^"']*\/src\/app\/[^"']+)\.js["']/g)) {
+      const base = resolve(dirname(ruta), imp);
+      if (!['.tsx', '.ts', '.jsx', '.js'].some((ext) => existsSync(base + ext))) faltan.push(`${rel} → ${imp}`);
+    }
+  }
+  return faltan;
+}
+
+function artefactosDeNext() {
+  try {
+    const faltan = paginasFantasma();
+    return faltan.length
+      ? { nombre: 'artefactos-next', estado: NO_LISTO, detalle: `${faltan.length} import(s) generados a páginas que ya no existen (p. ej. ${faltan[0]}): borra apps/web/.next` }
+      : { nombre: 'artefactos-next', estado: LISTO, detalle: 'los tipos generados de Next corresponden al código' };
+  } catch (e) {
+    return { nombre: 'artefactos-next', estado: NO_MEDIDO, detalle: `no se pudieron leer (${String(e.message).slice(0, 80)})` };
+  }
+}
+
 export async function medir(modo) {
   const m = [];
   let baseOk = false;
@@ -137,6 +165,12 @@ export async function medir(modo) {
         : '3000, 3001 y 9090 libres',
     });
   }
+
+  // Artefactos generados que ya no corresponden al código (29-09): Next genera
+  // .next/types/validator.ts con un import por página, y tsconfig lo incluye.
+  // Tras retirar /conversion (#272) el validator viejo seguía importándola y la
+  // puerta falló en tipos y build por un fichero que nadie versiona.
+  if (modo === 'gate' || modo === 'e2e') m.push(artefactosDeNext());
 
   let ajenas = null;
   if (baseOk) {
