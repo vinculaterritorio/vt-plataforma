@@ -1,0 +1,130 @@
+# #238 (R27-P0-03) · `pnpm verify` en un checkout limpio, en cada pull request.
+#
+# ─── POR QUÉ VUELVE UN WORKFLOW (y por qué éste y sólo éste) ──────────────────
+#
+# El 15-09-2026 se retiraron los cinco workflows: la cuota de Actions se agotó y
+# cada corrida generaba cargo (docs/operaciones/CI-LOCAL.md). CLAUDE.md exige
+# decisión del dueño para crear uno nuevo; esa decisión existe: el encargo del
+# 28-09 autoriza expresamente E10 (`verify.yml`), registrado en L-148. Sólo su
+# activación como *required check* depende de P-11 (#9).
+#
+# Para que cueste lo mínimo: sólo en pull request (y a mano), cancela la corrida
+# anterior del mismo PR, tope de 30 minutos. No corre en push: la integración a
+# `main` se mide en local con `pnpm gate`, que es la puerta autoritativa.
+#
+# ─── QUÉ HACE ─────────────────────────────────────────────────────────────────
+#
+# No repite pasos: llama a `scripts/verify.sh`, el mismo guion de la máquina. La
+# única preparación es la base, igual que la puerta: roles creados por el
+# superusuario (vt_migrator SIN CREATEROLE, #25), base vacía y `scripts/migrar.mjs
+# --aplicar`, que se niega si un archivo no está sellado.
+#
+# ─── EL ESTADO DE SESIÓN (#239) ───────────────────────────────────────────────
+#
+# El primer paso de verify exige que `gobernanza/SESSION_STATE.json` declare la
+# rama sobre la que se trabaja y un `sha` antecesor de HEAD. Por eso se hace
+# checkout de la RAMA del PR (no del merge desacoplado que Actions usa por
+# defecto) y con toda la historia. Un PR cuyo estado de sesión no describe su
+# rama sale en rojo: es el control funcionando, no un fallo del workflow.
+name: verify
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: verify-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # No es una credencial: la contraseña de un PostgreSQL efímero que vive lo que
+  # dura el trabajo y no escucha fuera del runner.
+  CLAVE_EFIMERA: vt_password_dev
+
+jobs:
+  verify:
+    name: pnpm verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: vt_password_dev
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Base vacía con los roles de la puerta
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "55432"
+          PGUSER: postgres
+          PGPASSWORD: ${{ env.CLAVE_EFIMERA }}
+        run: |
+          psql -v ON_ERROR_STOP=1 -q <<SQL
+          CREATE ROLE vt_app_runtime NOLOGIN NOBYPASSRLS;
+          CREATE ROLE vt_migrator LOGIN PASSWORD '${CLAVE_EFIMERA}';
+          CREATE ROLE vt_app LOGIN NOBYPASSRLS PASSWORD '${CLAVE_EFIMERA}';
+          GRANT vt_app_runtime TO vt_app;
+          CREATE DATABASE vt_ci OWNER vt_migrator;
+          GRANT CONNECT ON DATABASE vt_ci TO vt_app;
+          SQL
+
+      - name: Migraciones selladas sobre la base vacía
+        env:
+          DATABASE_MIGRATION_URL: postgresql://vt_migrator:${{ env.CLAVE_EFIMERA }}@127.0.0.1:55432/vt_ci
+          PGSSLMODE: disable
+        run: node scripts/migrar.mjs --aplicar
+
+      # Lo mismo que `preparar_bases_de_suites` de la puerta: sin estos datos las
+      # pruebas del API caen por clave foránea (ensayo local: 90 de 1470 en rojo
+      # con sólo las migraciones). db/seed-dev.sql y NO db/seeds/dev.sql: el
+      # segundo no trae las identidades …031/032/033 que usan las pruebas.
+      - name: Datos de desarrollo e indicadores propuestos
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "55432"
+          PGDATABASE: vt_ci
+          PGPASSWORD: ${{ env.CLAVE_EFIMERA }}
+        run: |
+          PGUSER=vt_migrator psql -q -v ON_ERROR_STOP=1 -f db/seed-dev.sql
+          PGUSER=postgres psql -q -v ON_ERROR_STOP=1 -f db/seeds/indicadores-propuestos.sql
+
+      - name: pnpm verify
+        env:
+          DATABASE_URL: postgresql://vt_app:${{ env.CLAVE_EFIMERA }}@127.0.0.1:55432/vt_ci
+          DATABASE_MIGRATION_URL: postgresql://vt_migrator:${{ env.CLAVE_EFIMERA }}@127.0.0.1:55432/vt_ci
+          DATABASE_RUNTIME_ROLE: vt_app_runtime
+          PGSSLMODE: disable
+          NODE_ENV: test
+          AI_PROVIDER: mock
+          AUTH_DEV_LOGIN: "false"
+        run: bash scripts/verify.sh --seguir

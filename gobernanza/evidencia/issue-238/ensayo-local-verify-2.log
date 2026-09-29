@@ -1,0 +1,25 @@
+ensayo local 2 del workflow verify.yml (con siembra) · HEAD=38cfb0f4e06561ab12ff41213db830c3e6a45d72 · 2026-09-29T14:31:24Z
+════ Verificación completa (la puerta local) ════
+
+▸ estado de sesión vigente          ok
+▸ lint (api·web·ui)                ok
+▸ tipos (api·web)                   ok
+▸ fronteras (ADR-001)                ok
+▸ un solo .env                       ok
+▸ contraste AA                       ok
+▸ tokens existen                     ok
+▸ memoria de aprendizaje             ok
+▸ pruebas de los guiones             ok
+▸ tests · web                       ok
+▸ tests · ui                        ok
+▸ contrato OpenAPI                   ok
+▸ auditoría dependencias            ok
+▸ tests · api                       ok
+▸ build · api                       ok
+▸ build · web                       ok
+
+════ La puerta local pasa ════
+     Falta, y no es lo mismo: las suites SQL y que las migraciones
+     apliquen sobre una base vacía  →  pnpm gate    (necesita Docker)
+     Las pantallas abiertas de verdad                →  pnpm e2e     (necesita Docker)
+exit=0

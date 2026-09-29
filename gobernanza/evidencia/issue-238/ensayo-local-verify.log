@@ -1,0 +1,37 @@
+ensayo local del workflow verify.yml · HEAD=38cfb0f4e06561ab12ff41213db830c3e6a45d72 · 2026-09-29T14:25:48Z
+════ Verificación completa (la puerta local) ════
+
+▸ estado de sesión vigente          ok
+▸ lint (api·web·ui)                ok
+▸ tipos (api·web)                   ok
+▸ fronteras (ADR-001)                ok
+▸ un solo .env                       ok
+▸ contraste AA                       ok
+▸ tokens existen                     ok
+▸ memoria de aprendizaje             ok
+▸ pruebas de los guiones             ok
+▸ tests · web                       ok
+▸ tests · ui                        ok
+▸ contrato OpenAPI                   ok
+▸ auditoría dependencias            ok
+▸ tests · api                       FALLÓ
+    [90m [2m❯[22m ../../node_modules/.pnpm/pg@8.23.0/node_modules/pg/lib/client.js:[2m694:17[22m[39m
+    [36m [2m❯[22m enTransaccion src/pruebas/migrador-con-tenant.ts:[2m76:25[22m[39m
+    [90m [2m❯[22m src/modules/ai/agentes.test.ts:[2m151:5[22m[39m
+    
+    [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22m[39m
+    [31m[1mSerialized Error:[22m[39m [90m{ length: 287, severity: 'ERROR', code: '23503', detail: 'Key is not present in table "organization".', hint: undefined, position: undefined, internalPosition: undefined, internalQuery: undefined, where: undefined, schema: 'public', table: 'ai_interaction', dataType: undefined, constraint: 'ai_interaction_organization_id_fkey', file: 'ri_triggers.c', routine: 'ri_ReportViolation' }[39m
+    [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[162/162]⎯[22m[39m
+    
+    
+    [2m Test Files [22m [1m[31m62 failed[39m[22m[2m | [22m[1m[32m57 passed[39m[22m[90m (119)[39m
+    [2m      Tests [22m [1m[31m90 failed[39m[22m[2m | [22m[1m[32m738 passed[39m[22m[2m | [22m[33m642 skipped[39m[90m (1470)[39m
+    [2m   Start at [22m 11:27:42
+    [2m   Duration [22m 138.44s[2m (transform 4.36s, setup 899ms, collect 82.67s, tests 17.92s, environment 24ms, prepare 12.73s)[22m
+    
+     ELIFECYCLE  Test failed. See above for more details.
+▸ build · api                       ok
+▸ build · web                       ok
+
+════ 1 comprobación(es) fallida(s) ════
+exit=1
