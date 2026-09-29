@@ -164,10 +164,26 @@ function territorioComoNombre(crudo: string | null | undefined): string | null {
   return crudo.trim();
 }
 
+/**
+ * Los tres campos de texto que escribe una necesidad, validados por el MISMO
+ * código al crear y al guardar (#219). Antes cada camino tenía su lista y
+ * ninguna incluía `territory`: el PATCH guardaba `<img onerror>` con 200.
+ *
+ * `territory` NO se valida contra el catálogo `comuna`: sigue siendo texto
+ * (brecha B-02 abierta, `boundary.test.ts` B-TERR-3) y la ficha lo edita con
+ * un campo libre. Cerrarlo es una decisión de producto, no de esta capa.
+ *
+ * El pipe global ya rechaza estas marcas en el cuerpo; esto es defensa en
+ * profundidad para quien llame al servicio sin pasar por HTTP.
+ */
+const CAMPOS_DE_TEXTO = ["title", "description", "territory"] as const;
+function validarTextosDeNecesidad(input: NeedDraftInput): void {
+  for (const campo of CAMPOS_DE_TEXTO) validarCampoDeNecesidad(campo, input[campo]);
+}
+
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
 export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> => {
-  validarCampoDeNecesidad("title", input.title);
-  validarCampoDeNecesidad("description", input.description);
+  validarTextosDeNecesidad(input);
 
   return withTenantContext(tx, ctx, async (t) => {
     const res = await t.query(
@@ -336,8 +352,7 @@ const NO_EDITABLES = new Set(["converted", "archived"]);
  *  B-06 (de `origin/main`): validación optimista de versión como precondición.
  */
 export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> => {
-  if (mandado(input, "title")) validarCampoDeNecesidad("title", input.title);
-  if (mandado(input, "description")) validarCampoDeNecesidad("description", input.description);
+  validarTextosDeNecesidad(input);
 
   return withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
