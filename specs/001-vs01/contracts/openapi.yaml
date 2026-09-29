@@ -69,6 +69,14 @@ tags:
   - {name: training, description: "M08 formación continua: brechas (institucionales o compartidas al ecosistema), grupos de brechas, ofertas e inscripciones"}
   - {name: meetings, description: "M07 reuniones, participantes, acuerdos con responsable y plazo, y actas versionadas"}
   - {name: knowledge, description: "M11 activos de conocimiento (borrador → publicado → retirado) y aprendizajes. Publicar y retirar exigen razón escrita"}
+  - {name: capabilities, description: "M02 oferta de capacidades de organizaciones, unidades y personas, con validación y visibilidad; taxonomía común mantenida por la plataforma"}
+  - {name: matching, description: "M04 candidatos de un desafío (propuesto → lista corta → invitación) e invitaciones de colaboración con vencimiento"}
+  - {name: units, description: "M01 unidades organizacionales jerárquicas (VT-M01-RF-002)"}
+  - {name: search, description: "VT-CORE-RF-002 búsqueda global transversal"}
+  - {name: network, description: "Red de vínculos del contexto (grafo + coropleta)"}
+  - {name: work-queue, description: "VT-CORE-RF-001 bandeja de trabajo"}
+  - {name: territorio, description: "Catálogo territorial del Estado: 16 regiones, 346 comunas"}
+  - {name: exports, description: "VT-SEC-EXP-001 / VT-INT-EXP-001 exportación masiva con permiso propio y bitácora"}
 paths:
   /health:
     get:
@@ -356,6 +364,25 @@ paths:
       summary: Desafíos del contexto activo
       responses:
         "200": {description: Lista, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Challenge"}}}}}
+    # Añadida el 29-09-2026 (#71), leída de ChallengesController.createChallenge
+    # y challenge.service.crearDesafio: creación DIRECTA (VT-M03-RF-003), sin
+    # necesidad de origen.
+    post:
+      tags: [challenges]
+      operationId: createChallenge
+      summary: Crear un desafío directamente, sin necesidad de origen (VT-M03-RF-003). Nace en draft y privado
+      x-vt-policy: challenge.create
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
+      responses:
+        "201": {description: "Creado (needId null); audita ChallengeCreated", content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "400": {description: "Sin título — VT_VALIDATION_FAILED. También: Idempotency-Key malformada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
+        "409": {description: "Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /challenges/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
@@ -3637,6 +3664,1079 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── M02 capacidades y taxonomía — controllers/capabilities.controller.ts, capability-taxonomy.controller.ts · modules/capabilities/capability.service.ts, taxonomy.service.ts ───
+  /capabilities:
+    post:
+      tags: [capabilities]
+      operationId: createCapability
+      summary: Declarar una capacidad (estado 'declarada', visibilidad institucional)
+      x-vt-policy: capability.create
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                subjectType: {type: string, enum: [organizacion, unidad, persona], default: organizacion}
+                subjectPersonId:
+                  type: string
+                  format: uuid
+                  description: "Obligatorio si subjectType=persona: persona con membresía activa en la organización del contexto"
+                subjectUnit: {type: string, description: Obligatorio si subjectType=unidad}
+                title: {type: string, description: Se recorta}
+                description: {type: string}
+                taxonomyId: {type: string, format: uuid, description: Categoría existente de /capability-taxonomy}
+                availability: {type: string}
+      responses:
+        "201":
+          description: Capacidad tal como la ve quien la creó; audita CapabilityCreated
+          content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
+        "400":
+          description: "Sin título, tipo de sujeto fuera del catálogo, persona o unidad ausentes, persona sin membresía activa en la organización, o categoría inexistente — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.capability.create"}
+        "409":
+          description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    get:
+      tags: [capabilities]
+      operationId: searchCapabilities
+      summary: "Buscar capacidades visibles: propias y las publicadas al ecosistema"
+      description: X-Total-Count SÓLO viaja con onlyMine=true; sin él el catálogo del ecosistema no se cuenta (X-Limit y X-Offset sí viajan siempre).
+      x-vt-policy: capability.view
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: {type: string}
+          description: Texto libre sobre título y descripción
+        - name: taxonomyId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+          description: No uuid da 400
+        - name: validationStatus
+          in: query
+          required: false
+          schema: {type: string, enum: [declarada, en_revision, validada, rechazada]}
+        - name: subjectType
+          in: query
+          required: false
+          schema: {type: string, enum: [organizacion, unidad, persona]}
+        - name: onlyMine
+          in: query
+          required: false
+          schema: {type: string, enum: ["true"]}
+          description: Sólo 'true' filtra por la organización del contexto
+        - {$ref: "#/components/parameters/Limit"}
+        - {$ref: "#/components/parameters/Offset"}
+      responses:
+        "200":
+          description: Página de capacidades
+          headers:
+            X-Total-Count: {description: Sólo con onlyMine=true, schema: {type: integer, minimum: 0}}
+            X-Limit: {$ref: "#/components/headers/XLimit"}
+            X-Offset: {$ref: "#/components/headers/XOffset"}
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Capability"}}}}
+        "400":
+          description: validationStatus o subjectType fuera del catálogo, o taxonomyId que no es uuid — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.capability.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /capabilities/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [capabilities]
+      operationId: getCapability
+      summary: Ficha de una capacidad visible
+      x-vt-policy: capability.view
+      responses:
+        "200":
+          description: Capacidad
+          content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.capability.view"}
+        "404":
+          description: Capacidad inexistente, no visible o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /capabilities/{id}/validation:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [capabilities]
+      operationId: setCapabilityValidation
+      summary: Cambiar el estado de validación de una capacidad propia
+      x-vt-policy: capability.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties: {status: {type: string, enum: [declarada, en_revision, validada, rechazada]}}
+      responses:
+        "200":
+          description: Capacidad; 'validada' y 'rechazada' sellan quién y cuándo; audita CapabilityValidationChanged
+          content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
+        "400":
+          description: Estado fuera del catálogo — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.capability.update"}
+        "404":
+          description: Capacidad inexistente, ajena o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /capabilities/{id}/visibility:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [capabilities]
+      operationId: setCapabilityVisibility
+      summary: Cambiar la visibilidad de una capacidad propia
+      x-vt-policy: capability.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visibility]
+              properties:
+                visibility:
+                  type: string
+                  enum: [institucional, ecosistema]
+                  description: "'regional' se rechaza con un mensaje propio: todavía no existe"
+      responses:
+        "200":
+          description: Capacidad; audita CapabilityVisibilityChanged
+          content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
+        "400":
+          description: Visibilidad fuera del catálogo (incluida 'regional') — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.capability.update"}
+        "404":
+          description: Capacidad inexistente, ajena o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /capability-taxonomy:
+    get:
+      tags: [capabilities]
+      operationId: listCapabilityTaxonomy
+      summary: Taxonomía común de capacidades (árbol plano con parentId)
+      x-vt-policy: capability.view
+      responses:
+        "200":
+          description: Nodos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, code, label, parentId]
+                  properties:
+                    id: {type: string, format: uuid}
+                    code: {type: string}
+                    label: {type: string}
+                    parentId: {type: string, format: uuid, nullable: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.capability.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [capabilities]
+      operationId: createCapabilityTaxonomyNode
+      summary: Alta de categoría
+      x-vt-policy: platform.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, label]
+              properties:
+                code: {type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"}
+                label: {type: string}
+                parentId: {type: string, format: uuid, nullable: true}
+      responses:
+        "201":
+          description: Categoría
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, code, label, parentId]
+                properties:
+                  id: {type: string, format: uuid}
+                  code: {type: string}
+                  label: {type: string}
+                  parentId: {type: string, format: uuid, nullable: true}
+        "400":
+          description: Código con otra forma o sin etiqueta — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404":
+          description: Categoría padre inexistente — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: Código repetido — VT_CONFLICT
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /capability-taxonomy/{id}/parent:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [capabilities]
+      operationId: moveCapabilityTaxonomyNode
+      summary: Mover una categoría bajo otra (o a la raíz con parentId null)
+      x-vt-policy: platform.admin
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {type: object, properties: {parentId: {type: string, format: uuid, nullable: true}}}}
+      responses:
+        "200":
+          description: Categoría
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, code, label, parentId]
+                properties:
+                  id: {type: string, format: uuid}
+                  code: {type: string}
+                  label: {type: string}
+                  parentId: {type: string, format: uuid, nullable: true}
+        "400":
+          description: Colgarla de sí misma o de un descendiente (ciclo) — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404":
+          description: Categoría o padre inexistente — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── M04 matching desafío ↔ capacidad — controllers/matching.controller.ts (MatchingController, MatchItemsController) · modules/matching/match.service.ts ───
+  /challenges/{id}/compatible-capabilities:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [matching]
+      operationId: listCompatibleCapabilities
+      summary: Capacidades visibles que todavía no son candidatas del desafío (máximo 50)
+      x-vt-policy: match.view
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: {type: string}
+          description: Texto a buscar (ILIKE en título y descripción); por defecto, el título del desafío
+      responses:
+        "200":
+          description: "Hasta 50 capacidades, validadas primero. Sin cabeceras de paginación: el tope es fijo"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [capabilityId, title, organizationName, validationStatus]
+                  properties:
+                    capabilityId: {type: string, format: uuid}
+                    title: {type: string}
+                    description: {type: string, nullable: true}
+                    organizationName: {type: string}
+                    taxonomyLabel: {type: string, nullable: true}
+                    validationStatus: {type: string, enum: [declarada, en_revision, validada, rechazada]}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.view"}
+        "404":
+          description: Desafío inexistente o no visible — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /challenges/{id}/candidates:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [matching]
+      operationId: proposeMatchCandidate
+      summary: Proponer una capacidad como candidata, con fundamento
+      x-vt-policy: match.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [capabilityId, origin, rationale]
+              properties:
+                capabilityId: {type: string, format: uuid}
+                origin: {type: string, enum: [manual, ia]}
+                rationale: {type: string, minLength: 20}
+                score: {type: number, description: "numeric(5,4) en el DDL; el servicio no lo acota"}
+      responses:
+        "201":
+          description: Candidato en 'propuesto'
+          content: {application/json: {schema: {$ref: "#/components/schemas/MatchCandidate"}}}
+        "400":
+          description: "Origen fuera del catálogo o fundamento < 20 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "404":
+          description: Desafío o capacidad no visibles — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Esa capacidad ya es candidata del desafío — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    get:
+      tags: [matching]
+      operationId: listMatchCandidates
+      summary: Candidatos del desafío con el estado de su invitación
+      x-vt-policy: match.view
+      responses:
+        "200":
+          description: Candidatos
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/MatchCandidate"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.view"}
+        "404":
+          description: Desafío inexistente o no visible — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /match-candidates/{id}/actions/shortlist:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [matching]
+      operationId: shortlistMatchCandidate
+      summary: Pasar un candidato a la lista corta
+      x-vt-policy: match.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      responses:
+        "200":
+          description: Candidato en 'en_shortlist'
+          content: {application/json: {schema: {$ref: "#/components/schemas/MatchCandidate"}}}
+        "400":
+          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "404":
+          description: Candidato inexistente o de otra organización — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Descartado, o ya en la lista corta — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /match-candidates/{id}/actions/discard:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [matching]
+      operationId: discardMatchCandidate
+      summary: Descartar un candidato con motivo
+      x-vt-policy: match.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties: {reason: {type: string, description: No vacío tras recortar}}
+      responses:
+        "200":
+          description: Candidato en 'descartado'
+          content: {application/json: {schema: {$ref: "#/components/schemas/MatchCandidate"}}}
+        "400":
+          description: "Motivo vacío — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "404":
+          description: Candidato inexistente o de otra organización — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Tiene una invitación enviada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /match-candidates/{id}/actions/invite:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [matching]
+      operationId: inviteMatchCandidate
+      summary: Invitar a colaborar a un candidato de la lista corta
+      x-vt-policy: match.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {message: {type: string}, expiresInDays: {type: integer, minimum: 1, default: 14}}
+      responses:
+        "201":
+          description: Invitación 'enviada'
+          content: {application/json: {schema: {$ref: "#/components/schemas/CollaborationInvitation"}}}
+        "400":
+          description: "expiresInDays no entero >= 1 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "404":
+          description: Candidato inexistente o de otra organización — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "El candidato no está en la lista corta, o ya tiene una invitación en curso — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /collaboration-invitations/{id}/actions/respond:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [matching]
+      operationId: respondCollaborationInvitation
+      summary: Registrar la respuesta a una invitación
+      x-vt-policy: match.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [response]
+              properties: {response: {type: string, enum: [aceptada, rechazada]}, note: {type: string}}
+      responses:
+        "200":
+          description: Invitación respondida
+          content: {application/json: {schema: {$ref: "#/components/schemas/CollaborationInvitation"}}}
+        "400":
+          description: "Respuesta fuera de aceptada/rechazada — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "404":
+          description: Invitación inexistente o de otra organización — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Ya no está pendiente, o venció — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /collaboration-invitations/actions/expire-overdue:
+    post:
+      tags: [matching]
+      operationId: expireOverdueInvitations
+      summary: Marcar como 'expirada' toda invitación enviada y vencida de la organización
+      x-vt-policy: match.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      responses:
+        "200":
+          description: Cuántas se caducaron
+          content:
+            application/json: {schema: {type: object, required: [expired], properties: {expired: {type: integer, minimum: 0}}}}
+        "400":
+          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "409":
+          description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── M03 ciclo de vida del desafío (0036) — controllers/challenges.controller.ts · modules/challenges/challenge.service.ts ───
+  /challenges/{id}/actions/submit:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [challenges]
+      operationId: submitChallenge
+      summary: Enviar a revisión de admisibilidad (draft → submitted)
+      x-vt-policy: challenge.create
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      responses:
+        "200":
+          description: Desafío en 'submitted'; audita ChallengeSubmitted
+          content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}
+        "400":
+          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
+        "404":
+          description: Desafío inexistente, no visible o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Transición no permitida desde el estado actual: la rechaza el disparador de 0036 (P0001) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /challenges/{id}/actions/review:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [challenges]
+      operationId: reviewChallenge
+      summary: "Registrar el resultado de la revisión (P-05: la hace otra identidad)"
+      description: admisible → 'admissible'; antecedentes → vuelve a 'draft' con infoRequest; inadmisible → 'closed' con closureReason. Quien creó el desafío no puede revisarlo (CHECK challenge_revision_no_es_autorrevision, por identidad).
+      x-vt-policy: challenge.review
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: {type: string, enum: [admisible, antecedentes, inadmisible]}
+                note: {type: string, description: Obligatoria (>= 10 tras recortar) salvo en 'admisible', nullable: true}
+      responses:
+        "200":
+          description: Desafío tras la revisión; audita ChallengeAdmitted / ChallengeInfoRequested / ChallengeRejected
+          content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}
+        "400":
+          description: "outcome fuera del catálogo, nota < 10 cuando hace falta, o autorrevisión — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.review"}
+        "404":
+          description: Desafío inexistente, no visible o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Transición no permitida desde el estado actual: la rechaza el disparador de 0036 (P0001) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /challenges/{id}/actions/send-to-matching:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [challenges]
+      operationId: sendChallengeToMatching
+      summary: "Enviar a matching: 'published' y visibilidad 'ecosystem'"
+      x-vt-policy: challenge.create
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      responses:
+        "200":
+          description: Desafío publicado; audita ChallengeSentToMatching
+          content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}
+        "400":
+          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
+        "404":
+          description: Desafío inexistente, no visible o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Transición no permitida desde el estado actual: la rechaza el disparador de 0036 (P0001) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /challenges/{id}/actions/close:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [challenges]
+      operationId: closeChallenge
+      summary: Cerrar con motivo
+      x-vt-policy: challenge.create
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 10}}}}
+      responses:
+        "200":
+          description: Desafío 'closed'; audita ChallengeClosed
+          content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}
+        "400":
+          description: "Motivo < 10 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
+        "404":
+          description: Desafío inexistente, no visible o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Transición no permitida desde el estado actual: la rechaza el disparador de 0036 (P0001) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /challenges/{id}/priority:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [challenges]
+      operationId: setChallengePriority
+      summary: "Fijar o quitar la prioridad (RF-007). Ruta propia: estado y prioridad no comparten cuerpo"
+      x-vt-policy: challenge.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                priority:
+                  type: string
+                  enum: [alta, media, baja]
+                  description: null, vacío o ausente la quita
+                  nullable: true
+      responses:
+        "200":
+          description: Desafío; audita ChallengePrioritized
+          content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}
+        "400":
+          description: Prioridad fuera del catálogo — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
+        "404":
+          description: Desafío inexistente, no visible o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /challenges/{id}/taxonomies:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [challenges]
+      operationId: listChallengeTaxonomies
+      summary: Clasificación del desafío (RF-006) con el vocabulario de /capability-taxonomy
+      x-vt-policy: challenge.view
+      responses:
+        "200":
+          description: Categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [taxonomyId, code, label, addedAt]
+                  properties:
+                    taxonomyId: {type: string, format: uuid}
+                    code: {type: string}
+                    label: {type: string}
+                    addedAt: {type: string, format: date-time}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.view"}
+        "404":
+          description: Desafío inexistente, no visible o con id malformado — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [challenges]
+      operationId: classifyChallenge
+      summary: Clasificar con una categoría. Responde 200, no 201
+      x-vt-policy: challenge.create
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [taxonomyId], properties: {taxonomyId: {type: string, format: uuid}}}
+      responses:
+        "200":
+          description: Clasificación completa tras añadir; audita ChallengeClassified
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [taxonomyId, code, label, addedAt]
+                  properties:
+                    taxonomyId: {type: string, format: uuid}
+                    code: {type: string}
+                    label: {type: string}
+                    addedAt: {type: string, format: date-time}
+        "400":
+          description: "taxonomyId ausente o no uuid — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
+        "404":
+          description: Desafío inexistente, no visible o con id malformado — VT_NOT_FOUND; o la categoría no existe
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Ya clasificado con esa categoría — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /challenges/{id}/taxonomies/{taxonomyId}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: taxonomyId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      tags: [challenges]
+      operationId: unclassifyChallenge
+      summary: Quitar una categoría
+      x-vt-policy: challenge.create
+      responses:
+        "200":
+          description: Clasificación completa tras quitar (200 con cuerpo)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [taxonomyId, code, label, addedAt]
+                  properties:
+                    taxonomyId: {type: string, format: uuid}
+                    code: {type: string}
+                    label: {type: string}
+                    addedAt: {type: string, format: date-time}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
+        "404":
+          description: Desafío inexistente, no visible o con id malformado — VT_NOT_FOUND; o no está clasificado así (también si taxonomyId no es uuid)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── Transversal: unidades, búsqueda, red, bandeja, territorio y exportaciones — controllers/units.controller.ts, busqueda.controller.ts, network.controller.ts, bandeja.controller.ts, territorio.controller.ts, exports.controller.ts ───
+  /units:
+    get:
+      tags: [units]
+      operationId: listUnits
+      summary: Unidades de la organización del contexto
+      x-vt-policy: unit.view
+      responses:
+        "200":
+          description: Unidades (sin paginar)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, parentId, name, depth, status, createdAt]
+                  properties:
+                    id: {type: string, format: uuid}
+                    parentId: {type: string, format: uuid, nullable: true}
+                    name: {type: string}
+                    depth: {type: integer, minimum: 1, description: Calculada por disparador; la raíz es 1}
+                    status: {type: string, enum: [active, inactive]}
+                    createdAt: {type: string, format: date-time}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.unit.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [units]
+      operationId: createUnit
+      summary: Crear unidad (raíz o bajo una unidad activa)
+      x-vt-policy: unit.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, description: Único entre hermanas}
+                parentId: {type: string, format: uuid, nullable: true}
+      responses:
+        "201":
+          description: Unidad
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, parentId, name, depth, status, createdAt]
+                properties:
+                  id: {type: string, format: uuid}
+                  parentId: {type: string, format: uuid, nullable: true}
+                  name: {type: string}
+                  depth: {type: integer, minimum: 1, description: Calculada por disparador; la raíz es 1}
+                  status: {type: string, enum: [active, inactive]}
+                  createdAt: {type: string, format: date-time}
+        "400":
+          description: "Sin nombre — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.unit.manage"}
+        "404":
+          description: Unidad padre inexistente o de otra organización — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Padre inactivo, profundidad máxima superada o nombre repetido entre hermanas — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /units/{id}/actions/deactivate:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [units]
+      operationId: deactivateUnit
+      summary: Desactivar una unidad sin hijas activas. Idempotente
+      description: "Responde 201 y no 200: el handler no declara @HttpCode y Nest pone 201 a todo POST (hallazgo H-71-04). Una unidad ya inactiva se devuelve tal cual."
+      x-vt-policy: unit.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      responses:
+        "201":
+          description: Unidad inactiva
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, parentId, name, depth, status, createdAt]
+                properties:
+                  id: {type: string, format: uuid}
+                  parentId: {type: string, format: uuid, nullable: true}
+                  name: {type: string}
+                  depth: {type: integer, minimum: 1, description: Calculada por disparador; la raíz es 1}
+                  status: {type: string, enum: [active, inactive]}
+                  createdAt: {type: string, format: date-time}
+        "400":
+          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.unit.manage"}
+        "404":
+          description: Unidad inexistente o de otra organización — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Tiene unidades hijas activas — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /search:
+    get:
+      tags: [search]
+      operationId: globalSearch
+      summary: Búsqueda global en nueve tipos de objeto visibles en el contexto
+      x-vt-policy: need.view
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: {type: string}
+          description: Texto; se normaliza (eñe, prefijo en la última palabra). Con menos de 2 caracteres útiles no busca y devuelve items vacío y consulta null
+      responses:
+        "200":
+          description: Hasta 10 por tipo y 40 en total, por rango
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hayMas, consulta, minimo]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [tipo, etiqueta, id, titulo, contexto, enlace, rango]
+                      properties:
+                        tipo:
+                          type: string
+                          enum:
+                            - need
+                            - challenge
+                            - project
+                            - organization
+                            - agreement
+                            - capability
+                            - knowledge_asset
+                            - training_offer
+                            - internship_opportunity
+                        etiqueta: {type: string}
+                        id: {type: string, format: uuid}
+                        titulo: {type: string}
+                        contexto: {type: string, description: "Estado, tipo o visibilidad según el objeto", nullable: true}
+                        enlace: {type: string, description: Ruta de la web; null si el tipo no tiene ficha, nullable: true}
+                        rango: {type: number}
+                  hayMas: {type: boolean}
+                  consulta: {type: string, description: La consulta tsquery efectivamente usada, nullable: true}
+                  minimo: {type: integer, enum: [2]}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /network:
+    get:
+      tags: [network]
+      operationId: getNetwork
+      summary: Red de vínculos (convenios y proyectos) de la organización del contexto
+      x-vt-policy: organization.view
+      responses:
+        "200":
+          description: Grafo y conteo por región
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes, edges, byRegion, totalVinculos, truncado, realzaCobertura]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nombre, kind, region, cubre]
+                      properties:
+                        id: {type: string, format: uuid}
+                        nombre: {type: string}
+                        kind: {type: string}
+                        region: {type: string, nullable: true}
+                        cubre: {type: array, items: {type: string}}
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      required: [desde, hasta, tipo]
+                      properties:
+                        desde: {type: string, format: uuid}
+                        hasta: {type: string, format: uuid}
+                        tipo: {type: string, enum: [convenio, proyecto]}
+                  byRegion:
+                    type: array
+                    items:
+                      type: object
+                      required: [region, total]
+                      properties: {region: {type: string, nullable: true}, total: {type: integer}}
+                  totalVinculos: {type: integer}
+                  truncado: {type: boolean}
+                  realzaCobertura: {type: boolean}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.organization.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /work-queue:
+    get:
+      tags: [work-queue]
+      operationId: getWorkQueue
+      summary: "Bandeja: pendientes de desafíos, proyectos, reuniones y convenios, por urgencia"
+      x-vt-policy: need.view
+      responses:
+        "200":
+          description: Pendientes ordenados (atrasado, por_vencer, sin_plazo) y resumen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, resumen]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [tipo, id, titulo, estado, siguienteAccion, plazo, urgencia]
+                      properties:
+                        tipo: {type: string, enum: [challenge, project, meeting_agreement, agreement]}
+                        id: {type: string, format: uuid}
+                        titulo: {type: string}
+                        estado: {type: string}
+                        siguienteAccion: {type: string}
+                        plazo: {type: string, format: date, nullable: true}
+                        urgencia: {type: string, enum: [atrasado, por_vencer, sin_plazo]}
+                  resumen:
+                    type: object
+                    required: [total, atrasados, porVencer]
+                    properties: {total: {type: integer}, atrasados: {type: integer}, porVencer: {type: integer}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /territorio/regiones:
+    get:
+      tags: [territorio]
+      operationId: listRegiones
+      summary: Las 16 regiones, en orden norte-sur
+      x-vt-policy: organization.view
+      responses:
+        "200":
+          description: Regiones
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [codigo, nombre, nombreCorto, orden]
+                  properties:
+                    codigo: {type: string, pattern: "^\\d{2}$"}
+                    nombre: {type: string}
+                    nombreCorto: {type: string}
+                    orden: {type: integer}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.organization.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /territorio/comunas:
+    get:
+      tags: [territorio]
+      operationId: listComunas
+      summary: Comunas, de una región o todas
+      x-vt-policy: organization.view
+      parameters:
+        - name: region
+          in: query
+          required: false
+          schema: {type: string, pattern: "^\\d{2}$"}
+          description: Código de región. Un valor que no sean dos dígitos se IGNORA y se devuelven las 346
+      responses:
+        "200":
+          description: Comunas ordenadas por región y nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [cut, nombre, region]
+                  properties: {cut: {type: string}, nombre: {type: string}, region: {type: string}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.organization.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /exports/needs.csv:
+    get:
+      tags: [exports]
+      operationId: exportNeedsCsv
+      summary: Exportar las necesidades del contexto a CSV (máx 5000 filas); audita NeedsExported con rowCount
+      x-vt-policy: need.export
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: {type: string, enum: [draft, structured, converted, archived]}
+        - name: q
+          in: query
+          required: false
+          schema: {type: string}
+          description: Mismo filtro que GET /needs
+      responses:
+        "200":
+          description: Archivo CSV
+          headers:
+            Content-Disposition: {description: attachment; filename="<sujeto>s.csv", schema: {type: string}}
+            X-Content-Type-Options: {schema: {type: string, enum: [nosniff]}}
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: "CSV UTF-8 con BOM, separado por comas. Columnas: id, titulo, descripcion, territorio, estado, visibilidad, creada_en, actualizada_en. Las celdas que empiezan por = + - @ tab o retorno se prefijan con ' (inyección de fórmulas)"
+        "400":
+          description: Más de 5000 filas (filtra y repite) o status inválido — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.export"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /exports/challenges.csv:
+    get:
+      tags: [exports]
+      operationId: exportChallengesCsv
+      summary: Exportar los desafíos del contexto a CSV (máx 5000 filas); audita ChallengesExported
+      x-vt-policy: challenge.export
+      responses:
+        "200":
+          description: Archivo CSV
+          headers:
+            Content-Disposition: {description: attachment; filename="<sujeto>s.csv", schema: {type: string}}
+            X-Content-Type-Options: {schema: {type: string, enum: [nosniff]}}
+          content:
+            text/csv:
+              schema:
+                type: string
+                description: "CSV UTF-8 con BOM, separado por comas. Columnas: id, necesidad_id, titulo, objetivo, alcance, estado, visibilidad, creado_en, actualizado_en. Las celdas que empiezan por = + - @ tab o retorno se prefijan con ' (inyección de fórmulas)"
+        "400":
+          description: Más de 5000 filas — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.export"}
+        "429": {$ref: "#/components/responses/RateLimited"}
 components:
   responses:
     RateLimited:
@@ -3651,6 +4751,27 @@ components:
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.agreement.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `agreement.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.capability.create:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.capability.update:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.update` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.capability.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.challenge.create:
+      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `challenge.create` (representante_empresarial, gestor_institucional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.challenge.export:
+      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `challenge.export` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.challenge.review:
+      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `challenge.review` (gestor_regional, gestor_institucional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.challenge.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `challenge.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.funding.manage:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -3676,11 +4797,29 @@ components:
     Forbidden.knowledge.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `knowledge.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.match.manage:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `match.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.match.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `match.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.meeting.manage:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `meeting.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.meeting.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `meeting.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.need.export:
+      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `need.export` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.need.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `need.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.organization.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `organization.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.platform.admin:
+      description: Sin capacidad de plataforma — VT_AUTH_FORBIDDEN
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.project.create:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `project.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -3696,6 +4835,12 @@ components:
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.training.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `training.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.unit.manage:
+      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `unit.manage` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.unit.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `unit.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     AuthUnavailable:
       description: El acceso no esta habilitado en este entorno — VT_AUTH_UNAVAILABLE
@@ -3870,8 +5015,18 @@ components:
         title: {type: string}
         objective: {type: string, nullable: true}
         scope: {type: string, nullable: true}
-        status: {type: string, enum: [draft, submitted, admissible, published, closed], description: Solo draft es alcanzable en VS-01}
+        status: {type: string, enum: [draft, submitted, admissible, published, closed], description: "Desde 0036 (06-09-2026) los cinco son alcanzables por las acciones de /challenges/{id}/actions/*. Antes decía «Solo draft es alcanzable en VS-01»"}
         visibility: {type: string, enum: [private, ecosystem, public]}
+        # Los nueve campos siguientes los devuelve `comoDesafio`
+        # (controllers/challenges.controller.ts) en TODAS las respuestas de
+        # desafío desde 0036; el esquema no los tenía (#71, 29-09-2026).
+        priority: {type: string, nullable: true, enum: [alta, media, baja]}
+        infoRequest: {type: string, nullable: true, description: "Qué antecedentes pidió la revisión"}
+        infoRequestedAt: {type: string, format: date-time, nullable: true}
+        reviewedAt: {type: string, format: date-time, nullable: true}
+        sentToMatchingAt: {type: string, format: date-time, nullable: true}
+        closedAt: {type: string, format: date-time, nullable: true}
+        closureReason: {type: string, nullable: true}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
@@ -4315,3 +5470,58 @@ components:
         retiredReason: {type: string, nullable: true}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+    Capability:
+      type: object
+      required: [id, organizationId, subjectType, title, validationStatus, visibility, ownedByMe, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid}
+        organizationName: {type: string, nullable: true}
+        subjectType: {type: string, enum: [organizacion, unidad, persona]}
+        subjectUnit: {type: string, nullable: true}
+        personName:
+          type: string
+          description: PII. Sólo si la capacidad es de la organización del contexto; ajena, null
+          nullable: true
+        personId: {type: string, format: uuid, description: Sólo presente si es propia y de persona}
+        title: {type: string}
+        description: {type: string, nullable: true}
+        taxonomyId: {type: string, format: uuid, nullable: true}
+        taxonomyLabel: {type: string, nullable: true}
+        validationStatus: {type: string, enum: [declarada, en_revision, validada, rechazada]}
+        visibility: {type: string, enum: [institucional, ecosistema]}
+        availability: {type: string, nullable: true}
+        ownedByMe: {type: boolean}
+        createdAt: {type: string, format: date-time}
+    MatchCandidate:
+      type: object
+      required: [id, challengeId, capabilityId, origin, rationale, status, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        challengeId: {type: string, format: uuid}
+        capabilityId: {type: string, format: uuid}
+        capabilityTitle: {type: string, description: Sólo en el listado, nullable: true}
+        subjectType: {type: string, nullable: true}
+        organizationName: {type: string, nullable: true}
+        origin: {type: string, enum: [manual, ia]}
+        rationale: {type: string}
+        score: {type: string, description: "numeric de PostgreSQL: node-pg lo entrega como cadena", nullable: true}
+        status: {type: string, enum: [propuesto, en_shortlist, descartado]}
+        shortlistedAt: {type: string, format: date-time, nullable: true}
+        discardedReason: {type: string, nullable: true}
+        invitationId: {type: string, format: uuid, nullable: true}
+        invitationStatus: {type: string, enum: [enviada, aceptada, rechazada, expirada], nullable: true}
+        invitationExpiresAt: {type: string, format: date-time, nullable: true}
+        createdAt: {type: string, format: date-time}
+    CollaborationInvitation:
+      type: object
+      required: [id, candidateId, status, sentAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        candidateId: {type: string, format: uuid}
+        status: {type: string, enum: [enviada, aceptada, rechazada, expirada]}
+        message: {type: string, nullable: true}
+        sentAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        respondedAt: {type: string, format: date-time, nullable: true}
+        responseNote: {type: string, nullable: true}

@@ -248,8 +248,14 @@ import { AppModule } from "./app.module";
  *         cabecera: declarar lo que se sirve ya no espera un CR por ruta. Lo que
  *         el código hace distinto de la especificación quedó anotado en la
  *         operación, no corregido. MEDIDO: el fallo dijo 66.
+ *
+ *         29-09-2026 · 66 -> 31 (#71). 35 más: M02 capacidades y taxonomía (8),
+ *         M04 matching (8), el ciclo de vida de M03 (8, más POST /challenges,
+ *         que se escribió a mano bajo la ruta ya declarada) y lo transversal
+ *         —unidades, búsqueda, red, bandeja, territorio y exportaciones— (10).
+ *         MEDIDO: el fallo dijo 31.
  */
-const DISTANCIA_MAXIMA = 66;
+const DISTANCIA_MAXIMA = 31;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.
