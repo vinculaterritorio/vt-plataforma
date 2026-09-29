@@ -20,8 +20,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import ProjectDetailPage from './page';
 import { esperaObligatorio, esperaOpcional, leyendaEn } from '@/__tests__/obligatorio';
+import { axe } from 'jest-axe';
+import { listOrganizationDirectory } from '@/services/organizations';
 import {
   getProject,
+  closeProject,
+  createMilestone,
+  createDeliverable,
+  registerRisk,
+  addMember,
+  addOrganization,
   listMilestones,
   meetMilestone,
   listDeliverables,
@@ -172,6 +180,8 @@ const cargada = async () => {
 describe('M05 · ficha de proyecto', () => {
   it('distingue dos membresías de la misma persona en la misma organización', async () => {
     await cargada();
+    // Desde #229 el alta está plegada: primero se abre.
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir persona al equipo' }));
 
     const selector = screen.getByLabelText('Asignar persona') as HTMLSelectElement;
     const textos = [...selector.options].map((o) => o.textContent).filter((t) => t !== 'Elige una');
@@ -254,6 +264,10 @@ describe('M05 · ficha de proyecto', () => {
 describe('#223 · la ficha marca lo que el API exige', () => {
   it('nota de cierre, hito (título y fecha), entregable y riesgo sí; los niveles de riesgo no', async () => {
     await cargada();
+    // Desde #229 cada alta está plegada: se abren todas para mirarlas.
+    for (const abrir of ['Cerrar proyecto', 'Añadir hito', 'Añadir entregable', 'Registrar riesgo']) {
+      fireEvent.click(screen.getByRole('button', { name: abrir }));
+    }
     // project.service: nota >= 10, «El hito necesita un título» y su fecha,
     // «El entregable necesita un título», «El riesgo necesita una descripción».
     esperaObligatorio(screen.getByLabelText('Nota de cierre'));
@@ -268,4 +282,211 @@ describe('#223 · la ficha marca lo que el API exige', () => {
     expect(screen.getByText(/al menos 10 caracteres/)).toBeTruthy();
     expect(leyendaEn(document.body)).not.toBeNull();
   });
+});
+
+/*
+ * #229 · la ficha se lee primero y se edita a pedido.
+ *
+ * Antes, seis formularios siempre abiertos se intercalaban con lo que se lee.
+ * Ahora cada alta es un botón «Añadir X» que la despliega en su sitio. Lo que
+ * se fija por cada una de las seis, y que falla contra la ficha anterior:
+ *  - plegada por defecto (el campo no existe; el botón dice aria-expanded=false);
+ *  - al abrir, el foco en el primer campo;
+ *  - Escape y «Cancelar» cierran y devuelven el foco al botón;
+ *  - guardar bien cierra, devuelve el foco y deja un aviso en role=status;
+ *  - guardar mal NO cierra y el mensaje queda DENTRO del formulario.
+ */
+describe('#229 · altas plegadas en la ficha de proyecto', () => {
+  type Alta = {
+    nombre: string;
+    abrir: string;
+    primerCampo: string;
+    servicio: () => ReturnType<typeof vi.fn>;
+    rellenar: () => void;
+    exito: string;
+    /** A dónde vuelve el foco tras guardar bien; por defecto, al disparador. */
+    focoTrasGuardar?: string;
+  };
+
+  const altas: Alta[] = [
+    {
+      nombre: 'hito',
+      abrir: 'Añadir hito',
+      primerCampo: 'Nuevo hito',
+      servicio: () => vi.mocked(createMilestone),
+      rellenar: () => {
+        fireEvent.change(screen.getByLabelText('Nuevo hito'), { target: { value: 'Informe' } });
+        fireEvent.change(screen.getByLabelText('Fecha comprometida'), {
+          target: { value: '2026-11-01' },
+        });
+      },
+      exito: 'Hito añadido.',
+    },
+    {
+      nombre: 'entregable',
+      abrir: 'Añadir entregable',
+      primerCampo: 'Nuevo entregable',
+      servicio: () => vi.mocked(createDeliverable),
+      rellenar: () =>
+        fireEvent.change(screen.getByLabelText('Nuevo entregable'), {
+          target: { value: 'Informe final' },
+        }),
+      exito: 'Entregable añadido.',
+    },
+    {
+      nombre: 'riesgo',
+      abrir: 'Registrar riesgo',
+      primerCampo: 'Nuevo riesgo',
+      servicio: () => vi.mocked(registerRisk),
+      rellenar: () =>
+        fireEvent.change(screen.getByLabelText('Nuevo riesgo'), {
+          target: { value: 'Sequía' },
+        }),
+      exito: 'Riesgo registrado.',
+    },
+    {
+      nombre: 'organización',
+      abrir: 'Añadir organización',
+      primerCampo: 'Sumar organización',
+      servicio: () => vi.mocked(addOrganization),
+      rellenar: () =>
+        fireEvent.change(screen.getByLabelText('Sumar organización'), {
+          target: { value: 'org-2' },
+        }),
+      exito: 'Organización sumada al proyecto.',
+    },
+    {
+      nombre: 'persona',
+      abrir: 'Añadir persona al equipo',
+      primerCampo: 'Asignar persona',
+      servicio: () => vi.mocked(addMember),
+      rellenar: () =>
+        fireEvent.change(screen.getByLabelText('Asignar persona'), {
+          target: { value: 'm-11' },
+        }),
+      exito: 'Persona sumada al equipo.',
+    },
+    {
+      nombre: 'nota de cierre',
+      abrir: 'Cerrar proyecto',
+      primerCampo: 'Nota de cierre',
+      servicio: () => vi.mocked(closeProject),
+      rellenar: () =>
+        fireEvent.change(screen.getByLabelText('Nota de cierre'), {
+          target: { value: 'Se entregó el informe final a la comunidad.' },
+        }),
+      exito: 'Proyecto cerrado. Sólo puede pasar a evaluación.',
+      // Cerrar retira el alta de cierre; queda una sola salida.
+      focoTrasGuardar: 'En evaluación',
+    },
+  ];
+
+  beforeEach(() => {
+    vi.mocked(listOrganizationDirectory).mockResolvedValue([
+      { id: 'org-2', legalName: 'Municipalidad de San Carlos' },
+    ]);
+    for (const alta of altas) alta.servicio().mockResolvedValue({});
+  });
+
+  const disparador = async (nombre: string) =>
+    (await screen.findByRole('button', { name: nombre })) as HTMLButtonElement;
+
+  for (const alta of altas) {
+    describe(alta.nombre, () => {
+      it('está plegada por defecto', async () => {
+        await cargada();
+        const boton = await disparador(alta.abrir);
+        expect(boton.getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryByLabelText(alta.primerCampo), 'el formulario no debe verse').toBeNull();
+      });
+
+      it('al abrir, el foco va al primer campo', async () => {
+        await cargada();
+        const boton = await disparador(alta.abrir);
+        fireEvent.click(boton);
+        expect(boton.getAttribute('aria-expanded')).toBe('true');
+        const campo = screen.getByLabelText(alta.primerCampo);
+        await waitFor(() => expect(document.activeElement).toBe(campo));
+        expect(document.getElementById(boton.getAttribute('aria-controls')!)).not.toBeNull();
+      });
+
+      it('Escape cierra y devuelve el foco al botón', async () => {
+        await cargada();
+        const boton = await disparador(alta.abrir);
+        fireEvent.click(boton);
+        const campo = screen.getByLabelText(alta.primerCampo);
+        fireEvent.keyDown(campo, { key: 'Escape' });
+        expect(screen.queryByLabelText(alta.primerCampo)).toBeNull();
+        expect(document.activeElement).toBe(boton);
+        expect(alta.servicio()).not.toHaveBeenCalled();
+      });
+
+      it('«Cancelar» cierra y devuelve el foco al botón', async () => {
+        await cargada();
+        const boton = await disparador(alta.abrir);
+        fireEvent.click(boton);
+        fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+        expect(screen.queryByLabelText(alta.primerCampo)).toBeNull();
+        expect(document.activeElement).toBe(boton);
+      });
+
+      it('guardar bien cierra, devuelve el foco y lo anuncia', async () => {
+        if (alta.focoTrasGuardar) {
+          // Tras cerrar, la ficha vuelve cerrada.
+          vi.mocked(getProject)
+            .mockResolvedValueOnce(proyecto)
+            .mockResolvedValue({
+              ...proyecto,
+              closedAt: '2026-09-29T12:00:00.000Z',
+              closureNote: 'Se entregó el informe final a la comunidad.',
+            });
+        }
+        await cargada();
+        const boton = await disparador(alta.abrir);
+        fireEvent.click(boton);
+        alta.rellenar();
+        const form = screen.getByLabelText(alta.primerCampo).closest('form')!;
+        fireEvent.submit(form);
+
+        await waitFor(() => expect(alta.servicio()).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(screen.queryByLabelText(alta.primerCampo)).toBeNull());
+        const destino = alta.focoTrasGuardar
+          ? screen.getByRole('button', { name: alta.focoTrasGuardar })
+          : boton;
+        await waitFor(() => expect(document.activeElement).toBe(destino));
+        const avisos = screen.getAllByRole('status').map((s) => s.textContent);
+        expect(avisos).toContain(alta.exito);
+      });
+
+      it('guardar mal no cierra y dice qué pasó dentro del formulario', async () => {
+        alta.servicio().mockRejectedValueOnce(
+          new Error('Falta un dato que el servidor exige: revisa el formulario.'),
+        );
+        await cargada();
+        fireEvent.click(await disparador(alta.abrir));
+        alta.rellenar();
+        const form = screen.getByLabelText(alta.primerCampo).closest('form')!;
+        fireEvent.submit(form);
+
+        const alerta = await within(form).findByRole('alert');
+        expect(alerta.textContent).toContain('revisa el formulario');
+        expect(screen.getByLabelText(alta.primerCampo), 'el formulario sigue abierto').toBeTruthy();
+      });
+    });
+  }
+
+  it('enuncia quién ve lo que se guarda (guardar ≠ publicar)', async () => {
+    await cargada();
+    expect(screen.getByText(/se guarda, no se publica: la ve sólo tu organización/)).toBeTruthy();
+  });
+
+  it('sin violaciones de axe, plegada y con las seis altas abiertas', async () => {
+    const { container } = render(<ProjectDetailPage />);
+    await screen.findByRole('button', { name: 'Añadir organización' });
+    expect((await axe(container)).violations).toEqual([]);
+    for (const alta of altas) fireEvent.click(screen.getByRole('button', { name: alta.abrir }));
+    expect((await axe(container)).violations).toEqual([]);
+    // axe sobre la ficha entera, dos veces, tarda ~13 s en esta máquina: con
+    // el tope de 15 s de la suite, una máquina cargada lo daría por fallido.
+  }, 60_000);
 });

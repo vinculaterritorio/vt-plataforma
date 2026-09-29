@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Input, Textarea } from '@vt/ui';
+import { AltaDesplegable } from './AltaDesplegable';
 import {
   listMeetings,
   createMeeting,
@@ -315,7 +316,34 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <div className={propio.buscador}>
+      {/* #229: plegada como las demás altas de la ficha de proyecto. El
+          fallo lo lanza `onEnviar` y lo pinta el propio formulario, que no se
+          cierra; por eso no pasa por `accion`, que lo dejaría arriba. */}
+      <AltaDesplegable
+        id="alta-reunion"
+        abrir="Registrar reunión"
+        enviar="Guardar reunión"
+        exito="Reunión registrada."
+        enviarDeshabilitado={!titulo || !cuando}
+        onEnviar={async () => {
+          await createMeeting({
+            title: titulo,
+            // El campo de fecha da un día; se registra a mediodía para que
+            // el desfase horario no la mueva al día anterior.
+            heldAt: new Date(`${cuando}T12:00:00`).toISOString(),
+            subjectType: 'project',
+            subjectId: projectId,
+          });
+          setTitulo('');
+          setCuando('');
+          setError(null);
+          try {
+            await recargar();
+          } catch {
+            setError('Se guardó, pero no se pudo volver a cargar la lista. Recarga la página para verla.');
+          }
+        }}
+      >
         <Input
           id="reunion-titulo"
           required
@@ -333,27 +361,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
           value={cuando}
           onChange={(e) => setCuando(e.target.value)}
         />
-        <Button
-          variant="secondary"
-          disabled={!titulo || !cuando}
-          onClick={() =>
-            accion(async () => {
-              await createMeeting({
-                title: titulo,
-                // El campo de fecha da un día; se registra a mediodía para que
-                // el desfase horario no la mueva al día anterior.
-                heldAt: new Date(`${cuando}T12:00:00`).toISOString(),
-                subjectType: 'project',
-                subjectId: projectId,
-              });
-              setTitulo('');
-              setCuando('');
-            })
-          }
-        >
-          Registrar reunión
-        </Button>
-      </div>
+      </AltaDesplegable>
     </div>
   );
 }

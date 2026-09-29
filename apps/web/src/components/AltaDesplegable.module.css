@@ -1,0 +1,87 @@
+/**
+ * Alta desplegable (#229). Cero literales: todo sale de tokens.css.
+ *
+ * Nada se anima: el formulario aparece y desaparece sin transición, porque lo
+ * que empuja hacia abajo es contenido de datos. Densidad y tema los hereda de
+ * los tokens; los 44 px bajo 768 los pone `--vt-density-control` en el Button.
+ */
+
+/* Separado de la lista por una línea: el alta no es una fila más. */
+.bloque {
+  margin-top: var(--vt-space-lg);
+  padding-top: var(--vt-space-md);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-md);
+}
+
+/* El aviso se escribe en texto (no sólo color) y con el par de éxito ya medido
+   por check:contrast. */
+.aviso {
+  margin: 0;
+  padding: var(--vt-space-xs) var(--vt-space-sm);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-fb-success-text);
+  background: var(--vt-sem-fb-success-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-success-border);
+  border-radius: var(--vt-radius-sm);
+}
+
+/* La región existe siempre para que el lector de pantalla anuncie el aviso;
+   vacía no ocupa sitio. */
+.avisoVacio {
+  margin: 0;
+}
+
+.avisoVacio:empty {
+  display: none;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  margin-top: var(--vt-space-md);
+  padding: var(--vt-space-lg);
+  /* Mismo fondo que la sección: los pares texto/fondo y borde de control ya
+     medidos por check:contrast siguen valiendo; un hundido no está medido. */
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+}
+
+.campos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--vt-space-md);
+}
+
+.error {
+  margin: 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-fb-danger-text);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-sm);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+}
+
+/* Bajo 768 los botones van a lo ancho: el pulgar no apunta a un rótulo corto. */
+@media (max-width: 767px) {
+  .acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -1,0 +1,84 @@
+/**
+ * AltaDesplegable (#229): lo que la ficha de proyecto no cubre por sí sola.
+ * El recorrido completo por sección vive en `projects/[id]/page.test.tsx`.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import { useState } from 'react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { axe } from 'jest-axe';
+import { Input } from '@vt/ui';
+import { AltaDesplegable } from './AltaDesplegable';
+
+function Arnes({ onEnviar }: { onEnviar: () => Promise<void> }) {
+  const [titulo, setTitulo] = useState('');
+  return (
+    <AltaDesplegable
+      id="alta-prueba"
+      abrir="Añadir cosa"
+      enviar="Guardar cosa"
+      exito="Cosa añadida."
+      onEnviar={onEnviar}
+      enviarDeshabilitado={!titulo}
+    >
+      <Input id="t" required label="Título" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
+    </AltaDesplegable>
+  );
+}
+
+describe('AltaDesplegable', () => {
+  it('el mismo botón pliega lo que desplegó, y el foco se queda en él', () => {
+    render(<Arnes onEnviar={vi.fn(async () => {})} />);
+    const boton = screen.getByRole('button', { name: 'Añadir cosa' });
+    fireEvent.click(boton);
+    expect(screen.getByLabelText('Título')).toBeTruthy();
+    fireEvent.click(boton);
+    expect(screen.queryByLabelText('Título')).toBeNull();
+    expect(boton.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(boton);
+  });
+
+  it('cancelar esconde, no borra lo escrito', () => {
+    render(<Arnes onEnviar={vi.fn(async () => {})} />);
+    const boton = screen.getByRole('button', { name: 'Añadir cosa' });
+    fireEvent.click(boton);
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'borrador' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(boton);
+    expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe('borrador');
+  });
+
+  it('sin elección no se puede guardar', () => {
+    render(<Arnes onEnviar={vi.fn(async () => {})} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir cosa' }));
+    expect(
+      (screen.getByRole('button', { name: 'Guardar cosa' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it('un fallo sin mensaje legible dice qué hacer, no «undefined»', async () => {
+    render(<Arnes onEnviar={vi.fn(async () => Promise.reject('x'))} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir cosa' }));
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'algo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cosa' }));
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toBe('No se pudo guardar. Revisa los campos y vuelve a intentarlo.');
+  });
+
+  it('abrir de nuevo borra el aviso anterior', async () => {
+    render(<Arnes onEnviar={vi.fn(async () => {})} />);
+    const boton = screen.getByRole('button', { name: 'Añadir cosa' });
+    fireEvent.click(boton);
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'algo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cosa' }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Cosa añadida.'));
+    fireEvent.click(boton);
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('sin violaciones de axe, plegada y desplegada', async () => {
+    const { container } = render(<Arnes onEnviar={vi.fn(async () => {})} />);
+    expect((await axe(container)).violations).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir cosa' }));
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
