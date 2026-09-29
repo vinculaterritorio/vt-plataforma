@@ -142,12 +142,11 @@ describe('#277 — el mínimo del nombre en el catálogo es el del API', () => {
   }
 
   it('pasa axe con el alta de fuente por debajo del mínimo', async () => {
-    await abrirAlta('Añadir fuente');
+    const pagina = await abrirAlta('Añadir fuente');
     const campo = screen.getByLabelText(/^Nombre de la fuente/);
     fireEvent.change(campo, { target: { value: corto } });
-    // Se mide el FORMULARIO, que es lo que cambia aquí. La página entera tiene
-    // hoy un `heading-order` ajeno a esto: con el catálogo vacío, el h3 de
-    // EmptyState cuelga directo del h1 de PageHeader (hallazgo aparte de #277).
-    expect(await axe(campo.closest('form')!)).toHaveNoViolations();
+    // La PÁGINA entera. Hasta #279 se medía sólo el formulario: con el catálogo
+    // vacío, el h3 de EmptyState colgaba directo del h1 de PageHeader.
+    expect(await axe(pagina)).toHaveNoViolations();
   });
 });

@@ -175,6 +175,7 @@ export default function PlatformOrganizationsPage() {
           </p>
           {visibles.length === 0 && !busqueda ? (
             <EmptyState
+              headingLevel={2}
               icon={<Building2 aria-hidden="true" focusable="false" />}
               title="Ninguna organización dada de alta"
               description="Da de alta la primera aquí abajo y luego acciona en ella."
@@ -191,6 +192,7 @@ export default function PlatformOrganizationsPage() {
             </EmptyState>
           ) : visibles.length === 0 ? (
             <EmptyState
+              headingLevel={2}
               icon={<Building2 aria-hidden="true" focusable="false" />}
               title="Ninguna organización coincide"
               description={`Ninguna organización tiene «${busqueda}» en su nombre o tipo.`}

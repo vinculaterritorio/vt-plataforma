@@ -250,6 +250,7 @@ export function AgreementsList() {
 
       {convenios.length === 0 ? (
         <EmptyState
+          headingLevel={2}
           title="No hay convenios registrados"
           description="Un convenio ampara lo que un proyecto puede hacer con otra institución. Se registra primero y se pone en vigencia después, con sus fechas."
         />

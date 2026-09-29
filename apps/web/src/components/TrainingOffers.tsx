@@ -155,6 +155,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
 
       {ofertas.length === 0 ? (
         <EmptyState
+          headingLevel={3}
           icon={<BookOpenCheck aria-hidden="true" focusable="false" />}
           title={
             consulta

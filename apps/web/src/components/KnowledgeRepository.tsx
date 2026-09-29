@@ -159,6 +159,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
          * llamado deja dos acciones primarias para lo mismo.
          */
         <EmptyState
+          headingLevel={2}
           icon={<BookOpen aria-hidden="true" focusable="false" />}
           title={
             tema

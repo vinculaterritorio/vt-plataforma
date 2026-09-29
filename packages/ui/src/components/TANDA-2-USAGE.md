@@ -214,6 +214,7 @@ La animación shimmer se deshabilita en `prefers-reduced-motion: reduce`.
     label: "Crear necesidad",
     onClick: () => openForm(),
   }}
+  headingLevel={2} // obligatorio (#279): 2 bajo el h1, 3 bajo un h2 de sección
   size="comfortable" // o "compact"
 />
 ```

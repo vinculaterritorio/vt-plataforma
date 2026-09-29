@@ -18,7 +18,10 @@
  */
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { SinContexto } from './SinContexto';
+
+expect.extend(toHaveNoViolations);
 
 describe('el vacío de «todavía no hay contexto»', () => {
   it('ofrece una salida, y es un enlace real a /contexto', () => {
@@ -48,5 +51,15 @@ describe('el vacío de «todavía no hay contexto»', () => {
     // decisión y no un descuido: este vacío se ve antes de tener rol conocido.
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('#279 · el vacío cuelga del h1 como h2, sin saltar al h3', async () => {
+    const { container } = render(
+      <SinContexto titulo="Convenios" descripcion="Un convenio pertenece a una organización." />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Elige en qué organización estás trabajando' }).tagName,
+    ).toBe('H2');
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

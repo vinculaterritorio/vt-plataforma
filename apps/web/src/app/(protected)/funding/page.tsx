@@ -243,6 +243,7 @@ export default function FundingPage() {
         <div className={styles.loading}>Cargando convocatorias…</div>
       ) : convocatorias.length === 0 ? (
         <EmptyState
+          headingLevel={2}
           icon={<Megaphone aria-hidden="true" focusable="false" />}
           title="No hay convocatorias que coincidan"
           description={

@@ -17,13 +17,13 @@ expect.extend(toHaveNoViolations);
 
 describe("EmptyState", () => {
   it("renders with title", () => {
-    render(<EmptyState title="Sin resultados" />);
+    render(<EmptyState headingLevel={2} title="Sin resultados" />);
     expect(screen.getByText("Sin resultados")).toBeInTheDocument();
   });
 
   it("renders with title and description", () => {
     render(
-      <EmptyState
+      <EmptyState headingLevel={2}
         title="Sin resultados"
         description="No encontramos ningún elemento que coincida con tu búsqueda"
       />
@@ -38,7 +38,7 @@ describe("EmptyState", () => {
 
   it("renders with icon", () => {
     const { container } = render(
-      <EmptyState title="Sin datos" icon={<span>📭</span>} />
+      <EmptyState headingLevel={2} title="Sin datos" icon={<span>📭</span>} />
     );
     expect(container.querySelector(".icon")).toBeInTheDocument();
     expect(screen.getByText("📭")).toBeInTheDocument();
@@ -46,11 +46,11 @@ describe("EmptyState", () => {
 
   it("renders all size variants", () => {
     const { rerender, container } = render(
-      <EmptyState size="comfortable" title="Comfortable" />
+      <EmptyState headingLevel={2} size="comfortable" title="Comfortable" />
     );
     expect(container.querySelector(".size-comfortable")).toBeInTheDocument();
 
-    rerender(<EmptyState size="compact" title="Compact" />);
+    rerender(<EmptyState headingLevel={2} size="compact" title="Compact" />);
     expect(container.querySelector(".size-compact")).toBeInTheDocument();
   });
 
@@ -59,7 +59,7 @@ describe("EmptyState", () => {
     const onAction = vi.fn();
 
     render(
-      <EmptyState
+      <EmptyState headingLevel={2}
         title="Sin datos"
         action={{
           label: "Crear nuevo",
@@ -75,13 +75,13 @@ describe("EmptyState", () => {
   });
 
   it("has role status for accessibility", () => {
-    const { container } = render(<EmptyState title="Test" />);
+    const { container } = render(<EmptyState headingLevel={2} title="Test" />);
     expect(container.querySelector('[role="status"]')).toBeInTheDocument();
   });
 
   it("hides icon from screen readers with aria-hidden", () => {
     const { container } = render(
-      <EmptyState title="Test" icon={<span>🎯</span>} />
+      <EmptyState headingLevel={2} title="Test" icon={<span>🎯</span>} />
     );
     const icon = container.querySelector(".icon");
     expect(icon).toHaveAttribute("aria-hidden", "true");
@@ -89,7 +89,7 @@ describe("EmptyState", () => {
 
   it("sets data-vt-density on compact size", () => {
     const { container } = render(
-      <EmptyState size="compact" title="Compact" />
+      <EmptyState headingLevel={2} size="compact" title="Compact" />
     );
     const emptyState = container.querySelector(".empty-state");
     expect(emptyState).toHaveAttribute("data-vt-density", "compact");
@@ -119,7 +119,7 @@ describe("EmptyState", () => {
 
   it("has no accessibility violations (basic)", async () => {
     const { container } = render(
-      <EmptyState title="No data found" />
+      <EmptyState headingLevel={2} title="No data found" />
     );
     const results = await axe(container);
     expect(results).toHaveNoViolations();
@@ -127,7 +127,7 @@ describe("EmptyState", () => {
 
   it("has no accessibility violations (with description)", async () => {
     const { container } = render(
-      <EmptyState
+      <EmptyState headingLevel={2}
         title="No data found"
         description="Try adjusting your filters or search terms"
       />
@@ -138,7 +138,7 @@ describe("EmptyState", () => {
 
   it("has no accessibility violations (with action)", async () => {
     const { container } = render(
-      <EmptyState
+      <EmptyState headingLevel={2}
         title="No data found"
         action={{
           label: "Create new",
@@ -152,7 +152,7 @@ describe("EmptyState", () => {
 
   it("has no accessibility violations (full featured)", async () => {
     const { container } = render(
-      <EmptyState
+      <EmptyState headingLevel={2}
         icon={<span>📭</span>}
         title="No data found"
         description="Try adjusting your filters or search terms"
@@ -172,7 +172,7 @@ describe("EmptyState", () => {
       render(
         <>
           <button>Before</button>
-          <EmptyState
+          <EmptyState headingLevel={2}
             title="Test"
             action={{
               label: "Action",
@@ -192,7 +192,7 @@ describe("EmptyState", () => {
       const onAction = vi.fn();
 
       render(
-        <EmptyState
+        <EmptyState headingLevel={2}
           title="Test"
           action={{
             label: "Action",
@@ -213,7 +213,7 @@ describe("EmptyState", () => {
       const onAction = vi.fn();
 
       render(
-        <EmptyState
+        <EmptyState headingLevel={2}
           title="Test"
           action={{
             label: "Action",
@@ -230,9 +230,43 @@ describe("EmptyState", () => {
     });
   });
 
+  describe("#279 · el nivel del encabezado lo decide el documento", () => {
+    it.each([2, 3, 4] as const)("pinta un h%i cuando se le pide", (nivel) => {
+      render(<EmptyState headingLevel={nivel} title="Vacío" />);
+      expect(screen.getByRole("heading", { name: "Vacío" }).tagName).toBe(`H${nivel}`);
+    });
+
+    it("no tiene valor por defecto: el tipo exige headingLevel", () => {
+      // Si alguien le devuelve el `= 3`, vuelve el h1 → h3 de /funding.
+      expect(tsx).toMatch(/headingLevel: 2 \| 3 \| 4;/);
+      expect(tsx).not.toMatch(/headingLevel\s*=\s*\d/);
+    });
+
+    it("bajo un h1, axe no marca heading-order con headingLevel={2}", async () => {
+      const { container } = render(
+        <main>
+          <h1>Página</h1>
+          <EmptyState headingLevel={2} title="Vacío" />
+        </main>
+      );
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it("bajo un h1, un h3 SÍ es heading-order (la prueba muerde)", async () => {
+      const { container } = render(
+        <main>
+          <h1>Página</h1>
+          <EmptyState headingLevel={3} title="Vacío" />
+        </main>
+      );
+      const r = await axe(container);
+      expect(r.violations.map((v) => v.id)).toContain("heading-order");
+    });
+  });
+
   it("forwards ref", () => {
     const ref = React.createRef<HTMLDivElement>();
-    render(<EmptyState ref={ref} title="Test" />);
+    render(<EmptyState headingLevel={2} ref={ref} title="Test" />);
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
   });
 });

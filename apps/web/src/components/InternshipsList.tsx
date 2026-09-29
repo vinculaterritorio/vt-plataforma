@@ -126,6 +126,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
 
       {oportunidades.length === 0 ? (
         <EmptyState
+          headingLevel={2}
           icon={<Briefcase aria-hidden="true" focusable="false" />}
           title="No hay oportunidades de práctica ni tesis"
           description="Se publican con un plazo para postular. Aquí se ven las tuyas y las que otras instituciones han publicado. La primera se crea en el bloque de abajo."
