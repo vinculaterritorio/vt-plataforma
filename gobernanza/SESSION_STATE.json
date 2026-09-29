@@ -1,11 +1,11 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-29 (L-160)",
+  "actualizado": "2026-09-29 (L-161 · P-03 #244 y P-16 #245 registradas)",
   "rama": "main",
-  "sha": "311fd263ca7edacf22adf71456d2a2dae3f9f5b4",
+  "sha": "18520bace0b42c612ffdf22c3e4c0fd846139a0c",
   "pr": null,
   "modulo_en_curso": "Cierre V1.0 por ciclo L4. Cerradas hoy: #217 #218 #220 #221 #222 #226 #227 #228 #233 #239 #240 #241 #255. En curso: #253 y #219 (constructor backend en worktree). #254 abierta hasta #263. #238 bloqueada por facturación (PR #262).",
-  "fase_actual": "Merge de origin/main e2ab1c3 con main local (#237 x4, #239, Memory Graph). #239 PASS en su control (sesión vigente en verify, 284/284 guiones, check:learning 44). verify.log 2 fallos y gate.log 7 fallos, ajenos a este control. Producción no medida. Recibo: gobernanza/evidencia/issue-239/recibo.json.",
+  "fase_actual": "P-03 (#244) y P-16 (#245) decididas por el dueño y registradas en PREGUNTAS_ABIERTAS, data/metricas.md, data/privacidad.md y el seed de indicadores; runbook de despliegue en docs/operaciones con 0065–0073. pnpm gate 28/28 sobre main 18520ba. Aplicación en el API: #264 (M-08/M-12) y #265 (k = 5). Flaky abierto: #266.",
   "wip": 1,
   "bounded_loop_max": 3,
   "estado_fase": "EVIDENCIA_LOCAL",
@@ -42,7 +42,10 @@
     242,
     234,
     71,
-    178
+    178,
+    265,
+    264,
+    266
   ],
   "bloqueos": [
     "A6: Auth0 tenant real",
@@ -690,6 +693,17 @@
           "ledger": "L-157",
           "pr": "Closes #258"
         }
+      }
+    },
+    {
+      "historico": true,
+      "motivo": "Decisiones del dueño del 28-09 (P-03, P-16) registradas el 29-09",
+      "evidencia": {
+        "issues": "#244 y #245 (cerradas por el PR); seguimiento #264, #265; flaky #266",
+        "sha_codigo": "786ab92 sobre main 18520ba",
+        "gate": "28/28 (API 1469/1470, web 569/569); intentos previos en gobernanza/evidencia/issue-244-245/",
+        "ledger": "L-161",
+        "no_medido": "producción; firma de las definiciones (acto del dueño en el producto)"
       }
     }
   ]
