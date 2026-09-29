@@ -126,7 +126,39 @@ export function loadMemory(root = ROOT) {
     if (reason) unreadable.push({ file: `${MEMORY}/lessons/${file}`, reason });
     else nodes.push(toNode(id, file, parsed));
   }
-  return buildGraph(nodes, unreadable, files.length);
+  // Los recibos de ejecución son memoria EPISÓDICA: qué se intentó, con qué
+  // veredicto y qué quedó abierto. Sin ellos, RETRIEVE respondía NO_ENCUENTRO para
+  // #71 teniendo un intento previo INCONCLUSIVE (29-09): justo lo que hay que ver
+  // antes de repetir una estrategia. Pesan menos que las lecciones (prior 0.6).
+  const runsDir = join(root, MEMORY, 'runs');
+  const runs = existsSync(runsDir) ? readdirSync(runsDir).filter(f => f.endsWith('.run.json')).sort() : [];
+  for (const file of runs) {
+    try { nodes.push(runNode(file, JSON.parse(readFileSync(join(runsDir, file), 'utf8')))); }
+    catch (e) { unreadable.push({ file: `${MEMORY}/runs/${file}`, reason: `JSON inválido (${e.message.split('\n')[0]})` }); }
+  }
+  return buildGraph(nodes, unreadable, files.length + runs.length);
+}
+
+function runNode(file, r) {
+  const consulted = (r.phases?.retrieve?.lessons_consulted ?? r.retrieved_lessons ?? []).map(x => (typeof x === 'string' ? x : x?.id)).filter(Boolean);
+  const created = [...(r.new_lessons_created ?? []), ...(r.new_lessons ?? [])].map(x => String(x).match(/LEARN-\d{3,}/)?.[0]).filter(Boolean);
+  const links = Object.values(r.links ?? {}).filter(Boolean).map(String);
+  // Sólo VALORES: las claves del JSON («phases», «links», «verdict»…) están en todos
+  // los recibos y casaban con cualquier consulta sobre recibos (medido: Q026 caía).
+  const valores = v => (v && typeof v === 'object' ? Object.values(v).flatMap(valores) : v == null ? [] : [String(v)]);
+  const body = [r.task, r.hypothesis, r.reflection, r.verdict_reason, ...valores(r.phases ?? {}), ...valores(r.open_findings ?? []), ...valores(r.corrections ?? [])].filter(Boolean).join('\n');
+  const issueText = [r.task, r.task_id, r.issue, ...links].filter(Boolean).join(' ');
+  return {
+    id: String(r.id ?? file.replace(/\.run\.json$/, '')), file: `${MEMORY}/runs/${file}`, kind: 'run',
+    title: `[recibo · ${r.verdict ?? '?'}${r.task_state ? ' · ' + r.task_state : ''}] ${r.task ?? file}`, task: String(r.task_id ?? ''),
+    type: 'RUN', status: 'ACTIVE', confidence: null, date: String(r.timestamp ?? '').slice(0, 10) || null,
+    component: [].concat(r.scope ?? []).join(' '), memory: 'episodica', memoryDeclared: true,
+    tags: [], symptoms: [], aliases: [], references: links, files: [].concat(r.scope ?? []).filter(x => typeof x === 'string' && !x.includes('*')),
+    issues: [...new Set([...issueText.matchAll(/#(\d+)/g)].map(x => x[1]))], restoredFrom: null,
+    // Históricos: se enlazan sólo a lecciones que existen, sin denunciar las que ya no.
+    relations: { related_to: [...new Set([...consulted, ...created])] }, softRelations: true,
+    mentions: [...new Set([...body.matchAll(/LEARN-\d{3,}/g)].map(x => x[0]))], body,
+  };
 }
 
 // ─────────────────────────────────────────────────────────── grafo
@@ -143,7 +175,7 @@ export function buildGraph(nodes, unreadable = [], total = nodes.length) {
         // applies_to apunta a componentes y promoted_to_skill a una skill: no son lecciones.
         if (rel === 'applies_to') { facet(`applies_to:${t}`, n.id); continue; }
         if (rel === 'promoted_to_skill') { if (!existsSync(join(ROOT, t))) problems.push(`${n.id}: promoted_to_skill → ${t}, que no existe`); continue; }
-        if (!byId.has(t)) { problems.push(`${n.id}: ${rel} → ${t}, que no existe`); continue; }
+        if (!byId.has(t)) { if (!n.softRelations) problems.push(`${n.id}: ${rel} → ${t}, que no existe`); continue; }
         edges.push({ from: n.id, to: t, rel, explicit: true }, { from: t, to: n.id, rel: INVERSE[rel], explicit: true });
       }
     }
@@ -221,7 +253,7 @@ function textIndex(nodes) {
   return { docs, df, avg };
 }
 
-const prior = n => (n.memory === 'episodica' ? 0.8 : 1) * (n.confidence === 'HIGH' ? 1.1 : n.confidence === 'LOW' ? 0.9 : 1);
+const prior = n => (n.kind === 'run' ? 0.6 : n.memory === 'episodica' ? 0.8 : 1) * (n.confidence === 'HIGH' ? 1.1 : n.confidence === 'LOW' ? 0.9 : 1);
 // Umbral de RECUERDO: una coincidencia DIRECTA debe cubrir al menos esta fracción
 // de la información de la consulta. Calibrado el 2026-09-29 sólo con los splits
 // original y v2 (la negativa más alta cubría 0.41). No hay umbral de puntuación
@@ -283,12 +315,19 @@ export function search(graph, query, { k = 5, historia = false } = {}) {
   //    semillas con cobertura significativa: asociar desde una coincidencia ruidosa
   //    propaga el ruido, y dos semillas débiles enlazadas se inflan mutuamente.
   const seeds = [...direct].filter(([id, d]) => graph.byId.get(id).status === 'ACTIVE' && (d.exact || d.coverage >= MIN_COVERAGE / 2)).sort((a, b) => b[1].score - a[1].score).slice(0, 5);
+  //    De cada semilla a cada destino cuenta UNA arista, la más fuerte: `related_to`
+  //    y una mención en el cuerpo son la misma relación dicha dos veces, no dos
+  //    pruebas (medido: el doble conteo subía un recibo por encima de LEARN-012).
   for (const [id, d] of seeds) {
+    const best = new Map();
     for (const e of graph.adj.get(id) ?? []) {
       if (e.rel === 'superseded_by' || e.rel === 'supersedes') continue;
-      const add = d.score * (EDGE_WEIGHT[e.rel] ?? 0.3) * SPREAD;
-      scores.set(e.to, (scores.get(e.to) ?? 0) + add);
-      note(e.to, { from: id, rel: e.rel, ...(e.via ? { por: e.via } : {}) });
+      const w = EDGE_WEIGHT[e.rel] ?? 0.3;
+      if (!best.has(e.to) || w > best.get(e.to).w) best.set(e.to, { w, e });
+    }
+    for (const [to, { w, e }] of best) {
+      scores.set(to, (scores.get(to) ?? 0) + d.score * w * SPREAD);
+      note(to, { from: id, rel: e.rel, ...(e.via ? { por: e.via } : {}) });
     }
   }
 
@@ -373,7 +412,16 @@ export function recordMiss(root, text, expected, found) {
 }
 
 // ─────────────────────────────────────────────────────────── índice generado
-export function renderIndex(graph) {
+/** Las lecciones solas (sin recibos): el catálogo y la salud hablan de conocimiento consolidado. */
+function soloLecciones(graph) {
+  const nodes = graph.nodes.filter(n => n.kind !== 'run');
+  const ids = new Set(nodes.map(n => n.id));
+  return { ...graph, nodes, edges: graph.edges.filter(e => ids.has(e.from) && ids.has(e.to)) };
+}
+
+export function renderIndex(fullGraph) {
+  const runs = fullGraph.nodes.filter(n => n.kind === 'run');
+  const graph = soloLecciones(fullGraph);
   const active = graph.nodes.filter(n => n.status === 'ACTIVE');
   const line = n => `- **${n.id}** — ${n.title}${n.status !== 'ACTIVE' ? ` _(${n.status})_` : ''}`;
   const group = (items, keyOf) => {
@@ -421,6 +469,11 @@ export function renderIndex(graph) {
   for (const [t, items] of group(active, n => n.tags)) out.push(`- \`${t}\` → ${items.map(n => n.id).join(', ')}`);
   out.push('');
 
+  out.push('## Recibos de ejecución (memoria episódica)', '');
+  out.push('_Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso: dicen qué se intentó y con qué veredicto._', '');
+  for (const r of [...runs].sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.id.localeCompare(b.id))) out.push(`- \`${r.id}\` — ${r.title}`);
+  out.push('');
+
   out.push('## Estado', '');
   for (const st of ['ACTIVE', 'SUPERSEDED', 'INVALIDATED']) {
     const items = graph.nodes.filter(n => n.status === st);
@@ -437,7 +490,8 @@ function jaccard(a, b) {
   return inter / (x.size + y.size - inter || 1);
 }
 
-export function health(graph, root = ROOT, { git = false } = {}) {
+export function health(fullGraph, root = ROOT, { git = false } = {}) {
+  const graph = { ...soloLecciones(fullGraph), unreadable: fullGraph.unreadable, problems: fullGraph.problems };
   const explicitDegree = id => graph.edges.filter(e => e.from === id && e.explicit).length;
   const usage = new Map();
   const runsDir = join(root, MEMORY, 'runs');

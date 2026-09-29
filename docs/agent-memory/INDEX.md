@@ -319,6 +319,23 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - `visual-audit` → LEARN-034
 - `vitest` → LEARN-013
 
+## Recibos de ejecución (memoria episódica)
+
+_Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso: dicen qué se intentó y con qué veredicto._
+
+- `run-2026-09-29-memory-graph` — [recibo · KEEP · PARTIAL] Memory Graph: ordenar la memoria de agentes para que «no recuerdo» y «no encuentro» sean respuestas distintas, con recuperación multiruta medida
+- `run-2026-09-24-check-learning-gate` — [recibo · KEEP · PARTIAL] Reparar la puerta del protocolo L4: check:learning rojo, prueba S-011 sin cargar, CLI de recuperación que salía al importar
+- `run-2026-09-24-fix-aipanel` — [recibo · KEEP · VERIFIED_DONE] Fix AiPanel test failures — apply LEARN-013 userEvent timing pattern
+- `run-2026-09-24-fix-run-receipts` — [recibo · KEEP · VERIFIED_DONE] L4 Agent Learning Loop — Fix broken run receipts schema
+- `run-2026-09-24-gate-blocked` — [recibo · PARTIAL · BLOCKED_BY] Execute pnpm gate (full verification) after Docker + BD startup
+- `run-2026-09-24-p20-lucide-verify` — [recibo · KEEP · VERIFIED_DONE] P-20 verification — confirm Lucide already applied and complete
+- `run-2026-09-24-p27-gemini-verify` — [recibo · PARTIAL · VERIFIED_PARTIAL] P-27 verification — Gemini API key and configuration
+- `run-2026-09-23-capabilities-99` — [recibo · KEEP · PARTIAL] #99: /capabilities endpoint threshold (small-N, P-16)
+- `run-2026-09-23-openapi-vs-nest` — [recibo · INCONCLUSIVE · PARTIAL] Issue #71: OpenAPI rutas (35) vs Nest endpoints (~205)
+- `run-2026-09-23-pgsslmode-178` — [recibo · PARTIAL · PARTIAL] Issue #178: Production config security — PGSSLMODE=disable inadecuado para prod
+- `run-2026-09-23-topbar-responsive` — [recibo · KEEP] TopBar responsive: align breakpoint to 768px with SideNav
+- `run-2026-09-23-ui-126-components` — [recibo · PARTIAL · IN_PROGRESS] #126: UI — 7 componentes nuevos (ContextChip, AppShell, NavItem, PageHeader, SegmentedFilter, ErrorPanel, AiPanel)
+
 ## Estado
 
 - **ACTIVE** (43): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047

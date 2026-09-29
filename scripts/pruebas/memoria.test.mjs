@@ -134,6 +134,26 @@ test('nuevo nunca pisa una lección existente y no reutiliza IDs', t => {
   assert.equal(nextId(root), 'LEARN-009');
 });
 
+test('los recibos de ejecución se recuperan: un intento previo no queda en NO_ENCUENTRO', t => {
+  const root = store(t, { 'LEARN-001': lesson('LEARN-001', { title: 'Breakpoint único', tags: ['responsive'] }) });
+  mkdirSync(join(root, 'docs/agent-memory/runs'), { recursive: true });
+  writeFileSync(join(root, 'docs/agent-memory/runs/2026-09-23-x.run.json'), JSON.stringify({
+    id: 'run-x', task: 'Issue #71: el contrato OpenAPI cubre pocas rutas de Nest', verdict: 'INCONCLUSIVE',
+    phases: { retrieve: { lessons_consulted: [{ id: 'LEARN-001', applied: false }] } },
+  }));
+  const r = search(loadMemory(root), 'contrato OpenAPI rutas Nest');
+  assert.equal(r.estado, 'RECUERDO');
+  assert.equal(r.results[0].id, 'run-x');
+  assert.match(r.results[0].title, /INCONCLUSIVE/);
+});
+
+test('un recibo con JSON roto cuenta como ilegible, no se ignora', t => {
+  const root = store(t, { 'LEARN-001': lesson('LEARN-001', { title: 'A' }) });
+  mkdirSync(join(root, 'docs/agent-memory/runs'), { recursive: true });
+  writeFileSync(join(root, 'docs/agent-memory/runs/roto.run.json'), '{ no es json');
+  assert.equal(loadMemory(root).unreadable.length, 1);
+});
+
 // ───────────────────────────── sobre la memoria real del repositorio
 const real = loadMemory(repository);
 

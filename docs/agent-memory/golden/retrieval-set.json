@@ -709,6 +709,20 @@
           "Q005",
           "H018"
         ]
+      },
+      {
+        "date": "2026-09-29",
+        "tool": "scripts/memoria.mjs (+12 recibos como nodos episódicos, sólo valores del JSON, una arista por par semilla-destino)",
+        "split": "todas",
+        "recall_at_3": 0.941,
+        "mrr": 0.875,
+        "falso_recuerdo": "0/10",
+        "recuerdo_en_positivas": "39/51",
+        "fallos": [
+          "Q002",
+          "Q005",
+          "H018"
+        ]
       }
     ]
   },
