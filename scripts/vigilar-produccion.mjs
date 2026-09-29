@@ -56,6 +56,7 @@ import { execFile, exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { realpathSync } from 'node:fs';
 
 export const ACREDITADO = 'ACREDITADO';
 export const FALLA = 'FALLA';
@@ -523,7 +524,8 @@ export const consultasReales = {
   },
 };
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+// realpath y no el texto: bajo un enlace simbólico (macOS: /var → /private/var) las rutas no coinciden y el guion no corría, en silencio.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const resultados = await comprobar(consultasReales, (l) => console.log(l));
   const { codigo, lineas } = veredicto(resultados);
   console.log('');

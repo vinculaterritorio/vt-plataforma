@@ -23,9 +23,9 @@
  * Dockerfile sin `USER`, uno con `USER root` y uno con el `USER` antes del
  * último `COPY` tienen que salir en ROJO.
  */
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, realpathSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { join, dirname, resolve } from "node:path";
+import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -97,8 +97,9 @@ function dockerfiles() {
  * esta guardia, importarlo corría el control entero contra el árbol real y la
  * prueba fallaba por el estado del repositorio en vez de por lo que mide.
  */
+// realpath y no el texto: bajo un enlace simbólico (macOS: /var → /private/var) las rutas no coinciden y el guion no corría, en silencio.
 const invocado =
-  process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+  process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (invocado) {
   const archivos = dockerfiles();
   if (archivos.length === 0) {
