@@ -19,6 +19,7 @@
  * estable. La comprobación no es una promesa: `auth.test.ts` la ejecuta.
  */
 import { obtenerPool } from "../db/pool";
+import { codigoDeError } from "../common/logging/codigo-de-error";
 import { withTx } from "@vt/auth";
 // Sí, esto cruza hacia un módulo. Es legal PRECISAMENTE aquí y no una línea más
 // adentro: `scripts/check-boundaries.mjs` barre `apps/api/src/modules/**`, y este
@@ -236,16 +237,11 @@ export const AVISO_PLATAFORMA_NO_APLICADA = "VT_PLATFORM_GRANT_NOT_APPLIED";
 export const AVISO_PLATAFORMA_NO_COMPROBADA = "VT_PLATFORM_GRANT_UNCHECKED";
 
 /**
- * El código de un error, apto para el log y para `audit_event.detail`.
- *
- * Sólo el código (SQLSTATE de pg, o el `code` de Node): el mensaje de pg puede
- * traer el valor de una clave --el correo--. Lo que no tenga forma de código sale
- * como `desconocido`, nunca reflejado.
+ * El código de un error, apto para el log y para `audit_event.detail`. Vive en
+ * `common/logging/codigo-de-error.ts` desde #278; se reexporta aquí para que
+ * quien ya lo importaba de este archivo no cambie.
  */
-export function codigoDeError(err: unknown): string {
-  const code = (err as { code?: unknown } | null)?.code;
-  return typeof code === "string" && /^[A-Za-z0-9_]{1,32}$/.test(code) ? code : "desconocido";
-}
+export { codigoDeError };
 
 /**
  * Las invitaciones que el ingreso NO pudo aplicar — #253.
