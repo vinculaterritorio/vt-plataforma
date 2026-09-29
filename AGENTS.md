@@ -10,6 +10,11 @@ Cada gate de producto convoca el **núcleo** (SPEC · CODE · REVIEW · CONTRA) 
 | **bi** | `.claude/agents/bi.md` | BI / analítica | Métricas, preguntas, dimensiones, small-N, cualquier número en UI/API |
 | **frontend** | `.claude/agents/frontend.md` | FE / producto | `vt-web`, WF-01..10, historias en pantalla, OpenAPI de UI |
 | **ui-ux** | `.claude/agents/ui-ux.md` | UX / design system | Tokens, previews, DoD de 7 puntos, Claude Design (MCP Cursor / DesignSync) |
+| **qa** | `.claude/agents/qa.md` | QA / evidencia | Reproducción antes y después, ataque a una puerta. Pareja del que construye. No cierra un gate por sí solo |
+
+Los mismos cinco nombres viven en `.codex/agents/*.toml`. Cursor lee esta tabla. Claude lee `.claude/agents`. Codex lee `.codex/agents`. `.agents/` guarda skills, no roles.
+
+No existen, y no se crean, `front.md`, `uiux.md`, `data.md` ni `visualizacion.md`. Esos oficios ya tienen dueño: `frontend`, `ui-ux` y `bi`. Un archivo nuevo con otro nombre parte el concilio en tres herramientas.
 
 Diseño en este IDE: skill `.cursor/skills/claude-design-vt/` · comando `/design` · MCP `.cursor/mcp.json`. Guía: `gobernanza/MCP_SETUP.md`.
 

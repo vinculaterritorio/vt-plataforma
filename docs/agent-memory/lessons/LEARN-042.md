@@ -54,3 +54,18 @@ Toda puerta o vigía:
 - Tiene la lógica del veredicto en una función pura, con las consultas inyectables, para probarla sin red.
 - Se ataca con un agente QA/CONTRA antes de darla por cerrada («¿qué haría falso este verde?»).
 - Declara lo que no puede ver: una vuelta atrás desde el panel de Vercel o de Railway.
+
+## Actualización 2026-09-29 · #239
+
+Decisión de consolidación: UPDATE. El control de SESSION_STATE reutiliza la regla
+de tres estados. QA reprodujo dos defectos: Git ausente se clasificaba como FAIL
+y una referencia `rama_e0` contradictoria en la raíz quedaba fuera del recorrido.
+Tras corregirlos, su batería independiente pasó de 19/21 a 21/21.
+
+Regla ampliada: en validadores recursivos, probar el mismo dato contradictorio
+en raíz y anidado; excluir sólo campos canónicos exactos. Una dependencia no
+ejecutable impide medir, no demuestra una contradicción del documento. Las refs
+locales de PR prueban identidad local, nunca el estado remoto abierto o fusionado.
+
+Evidencia: `scripts/pruebas/check-session-state.test.mjs` y
+`gobernanza/evidencia/issue-239/`; fuente QA original en `F:/Code/qa-239/`.

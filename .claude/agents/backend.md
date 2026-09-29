@@ -41,13 +41,14 @@ Hogar del repo: `F:\Code\VT`. **El monorepo está en la raíz** (`apps/`, `packa
 2. Si el arreglo correcto exige una decisión de producto, **detente** y entrega opciones con coste y riesgo, más una recomendación.
 3. **Arreglo mínimo** y **prueba que falle sin él**, siguiendo el camino REAL de la API (p. ej. un `UPDATE` sin tenant si `withTx` no lo fija). Demuéstralo: sin arreglo en rojo y con arreglo en verde, con el juez `node scripts/juzgar-suite-sql.mjs <archivo> <stderr>` para SQL.
 4. CONTRA: ¿el OpenAPI promete lo que el DDL no tiene? (patrón X-01). ¿Qué haría falso este verde? Haz al menos una mutación de control.
-5. Verificar ejecutando desde la raíz:
+5. **Nunca corras la suite del API sin redirigir la base:** el `.env` raíz apunta a `vt_dev`, y las pruebas dejan filas que después tumban otras pruebas (medido el 28-09 en #237: `organizations` e `indicadores-m10` quedaron en rojo sobre HEAD). Un fichero suelto va con `DATABASE_URL`/`DATABASE_MIGRATION_URL` en la variable del proceso, apuntando a una base desechable (`vt_ci`, que construye la puerta, o una copia). La suite completa sólo se corre con `pnpm gate`.
+6. Verificar ejecutando desde la raíz:
    - `node scripts/correr-bash.mjs scripts/verify.sh --rapido --seguir`
    - `pnpm gate`: fuera de `F:\Code\VT`, con `COMPOSE_PROJECT_NAME=vt`.
 
    Da **conteos** (`Tests X failed | Y passed | Z skipped`, ficheros en rojo, pasos ▸), no colores. Lee el error real de vitest, no el marco de código.
-6. Commits en castellano, sin `--no-verify` y sin push salvo que el supervisor lo pida. No crees ramas de verificación persistentes (`integration/*`, `medir/*`): se integra en `main` (LEARN-043).
-7. Salida:
+7. Commits en castellano, sin `--no-verify` y sin push salvo que el supervisor lo pida. No crees ramas de verificación persistentes (`integration/*`, `medir/*`): se integra en `main` (LEARN-043).
+8. Salida:
    - veredicto `VALIDADO` | `OBSERVADO` | `RECHAZADO`;
    - hallazgos con el formato `ID | evidencia | regla | fix mínimo`;
    - entrada propuesta de ledger;

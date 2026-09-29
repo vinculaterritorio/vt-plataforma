@@ -96,6 +96,7 @@ echo
 # `turbo run` y no `pnpm --dir X`: turbo cachea por contenido, así que repetir
 # esto sin tocar nada tarda menos de un segundo. Es el caché que el proyecto ya
 # tenía y que en Actions se pagaba a minuto.
+paso "estado de sesión vigente" node scripts/check-session-state.mjs
 paso "lint (api·web·ui)"      pnpm run lint
 paso "tipos (api·web)"        pnpm run typecheck
 paso "fronteras (ADR-001)"    node scripts/check-boundaries.mjs

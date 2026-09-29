@@ -1,0 +1,59 @@
+{
+  "goal": "#239: impedir que verify acepte un SESSION_STATE caducado o incompatible con Git local",
+  "spec": "S-011; VT-REQ-GOV-007; VT-REQ-BLD-001",
+  "sha_partida": "ae4bcf1ae6be1888dc5d5729e65c16f06ecf18ec",
+  "fecha": "2026-09-29",
+  "hypothesis": "Un control fail-closed al inicio de verify detecta metadatos activos contradictorios sin borrar evidencia histórica",
+  "action": "Validador y negativos conectados a verify; índice de memoria regenerado; cifras del grafo re-medidas",
+  "files_changed": [
+    "scripts/check-session-state.mjs",
+    "scripts/pruebas/check-session-state.test.mjs",
+    "scripts/verify.sh",
+    "scripts/memoria.mjs",
+    "docs/agent-memory/INDEX.md",
+    "gobernanza/SESSION_STATE.json"
+  ],
+  "commands_executed": [
+    "node --test scripts/pruebas/check-session-state.test.mjs",
+    "node --test scripts/pruebas/**/*.test.mjs",
+    "node scripts/check-session-state.mjs",
+    "node scripts/check-agent-learning.mjs",
+    "node scripts/memoria.mjs indice --escribir",
+    "node scripts/memoria.mjs evaluar --json"
+  ],
+  "tests_executed": {
+    "unit_session": "PASS 15/15",
+    "qa_supervisor": "PASS 23/23 (qa-supervisor.log)",
+    "guiones": "PASS 284/284",
+    "check_learning": "PASS 44 lecciones",
+    "session_state_cli": "PASS",
+    "verify_full": "PARTIAL: 2 fallos en verify.log (auditoría high, tests API). El paso «estado de sesión vigente» salió ok",
+    "gate": "PARTIAL: 7 fallos en gate.log. Seis son los preexistentes de métricas, sellos y rutas sin pantalla. El build del front falló porque otro next build seguía en curso"
+  },
+  "expected_result": "Estado contradictorio exit 1, imposible de medir exit 2, estado compatible exit 0",
+  "observed_result": "El control de #239 pasa. La puerta global no está verde y esos fallos no son de este control.",
+  "status": "PASS",
+  "evidence": [
+    "qa-supervisor.log",
+    "verify.log",
+    "gate.log",
+    "docs/agent-memory/runs/2026-09-29-memory-graph.run.json"
+  ],
+  "remaining_uncertainty": [
+    "CI detached/shallow queda para #238",
+    "El estado remoto de un PR no lo mide este control offline",
+    "Producción no medida hoy",
+    "Cierre V1.0 no acreditado: la puerta sigue con fallos ajenos a #239"
+  ],
+  "retrieval": [
+    { "id": "LEARN-042", "applied": true, "decision": "Tres estados, también cuando Git no se puede ejecutar" },
+    { "id": "LEARN-043", "applied": true, "decision": "No repetir verify ni gate: la corrida concurrente ya contaminó el build" },
+    { "id": "LEARN-046", "applied": true, "decision": "Regenerar el índice en vez de editarlo; corregir el 20/20 del set ciego" }
+  ],
+  "consolidation": { "decision": "UPDATE", "target": "LEARN-046", "reason": "La re-medición baja el set ciego de 20/20 a 19/20" },
+  "failed_approaches": [
+    { "approach": "pnpm verify mientras se editaba verify.sh", "observation": "error de sintaxis en la línea 152", "correction": "bash -n en el archivo ya quieto; esa corrida no acredita" },
+    { "approach": "pnpm verify y pnpm gate a la vez", "observation": "build del front: Another next build process is already running", "correction": "No se repitió. El fallo no se cuenta como regresión de producto" }
+  ],
+  "scope_note": "El status PASS es el del control de #239. La puerta completa queda PARTIAL y no se convierte en verde."
+}

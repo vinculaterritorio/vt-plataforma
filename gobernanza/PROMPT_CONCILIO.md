@@ -24,7 +24,7 @@ Stack: `STACK_TECNOLOGICO_SAAS.docx` + B2. Prohibido FastAPI, Tailwind, Redis, D
 ## Concilio
 
 Núcleo: SPEC · CODE · REVIEW · CONTRA (si CONTRA no objeta, el gate es inválido).
-Agentes: `backend` · `bi` · `frontend` + `ui-ux` si toca interfaz (`AGENTS.md`).
+Agentes: `backend` · `bi` · `frontend` + `ui-ux` si toca interfaz. `qa` reproduce y ataca; no sustituye a CONTRA ni cierra el gate solo (`AGENTS.md`).
 WIP=1. BoundedLoop=3. Gate: APPROVE | APPROVE_WITH_FINDINGS | REJECT.
 
 ## Antes de código
