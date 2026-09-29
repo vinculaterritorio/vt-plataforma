@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Recibos capturados por herramientas. No ejecuta órdenes almacenadas en memoria.
 // El usuario/agente proporciona explícitamente la orden de record tras --.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, realpathSync } from 'node:fs';
 import { resolve, relative, dirname, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -85,6 +85,7 @@ export async function cli(args, root = resolve(dirname(fileURLToPath(import.meta
   }
   throw Error('Uso: agent-learning.mjs search|retrieve|record|index --opcion valor; record ... -- node ...');
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// realpath y no el texto: bajo un enlace simbólico (macOS: /var → /private/var) las rutas no coinciden y el guion no corría, en silencio.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   cli(process.argv.slice(2)).then(code=>{process.exitCode=code;}).catch(error=>{console.error(error.message);process.exitCode=1;});
 }

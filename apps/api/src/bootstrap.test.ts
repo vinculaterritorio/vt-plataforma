@@ -1,97 +1,59 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+/**
+ * LEARN-011 (#178): lo que el API escribe al arrancar sobre su configuración.
+ *
+ * La versión anterior de este archivo copiaba la lógica dentro de la prueba y
+ * llamaba ella misma a `console.log`: medía la copia, no `main.ts`, y además
+ * caía porque `vi.restoreAllMocks()` desarmaba los espías tras la primera
+ * prueba. Ahora mide `lineasDeArranque`, que es lo que `bootstrap()` usa.
+ */
+import { describe, it, expect } from "vitest";
+import { lineasDeArranque, urlDeBaseSinCredenciales } from "./arranque-config";
 
-describe('bootstrap() — LEARN-011: Production config verification', () => {
-  const originalEnv = { ...process.env };
-  const consoleSpy = {
-    log: vi.spyOn(console, 'log').mockImplementation(() => {}),
-    error: vi.spyOn(console, 'error').mockImplementation(() => {}),
-  };
-
-  beforeEach(() => {
-    consoleSpy.log.mockClear();
-    consoleSpy.error.mockClear();
+describe("lineasDeArranque — configuración al arrancar, sin credenciales", () => {
+  it("la URL de la base sale sin usuario ni contraseña", () => {
+    const { log } = lineasDeArranque({
+      DATABASE_URL: "postgresql://vt_app:secreta@db.interno:5432/vt",
+      NODE_ENV: "production",
+      PGSSLMODE: "require",
+    });
+    const todo = log.join("\n");
+    expect(todo).toContain("[build] database_url=postgresql://***@db.interno:5432/vt");
+    expect(todo).not.toContain("secreta");
+    expect(todo).not.toContain("vt_app");
   });
 
-  afterEach(() => {
-    Object.assign(process.env, originalEnv);
-    vi.restoreAllMocks();
+  it("una contraseña con arroba no deja un trozo en el log", () => {
+    const linea = urlDeBaseSinCredenciales("postgresql://vt_app:p@ss@db.interno:5432/vt");
+    expect(linea).not.toContain("ss@");
+    expect(linea).not.toContain("p@");
   });
 
-  it('LEARN-011: logs DATABASE_URL sanitized (no password)', () => {
-    process.env.DATABASE_URL = 'postgresql://user:secret@host:5432/vt';
-    process.env.NODE_ENV = 'production';
-    process.env.PGSSLMODE = 'require';
-
-    // Simulate the logging from bootstrap()
-    const dbUrl = process.env.DATABASE_URL || '(not set)';
-    const dbUrlSanitized = dbUrl.replace(/:[^@]*@/, ':***@');
-    console.log(`[build] database_url=${dbUrlSanitized}`);
-
-    expect(consoleSpy.log).toHaveBeenCalledWith(
-      expect.stringContaining('database_url=postgresql://user:***@host:5432/vt')
-    );
-    // Ensure password is NOT logged
-    expect(consoleSpy.log).not.toHaveBeenCalledWith(
-      expect.stringContaining('secret')
-    );
+  it("una URL que no se puede leer no se escribe", () => {
+    expect(urlDeBaseSinCredenciales("no es una url con clave123")).toBe("(no se pudo leer)");
   });
 
-  it('LEARN-011: logs NODE_ENV and PGSSLMODE', () => {
-    process.env.NODE_ENV = 'staging';
-    process.env.PGSSLMODE = 'allow';
-
-    console.log(`[build] environment=staging`);
-    console.log(`[build] pgsslmode=allow`);
-
-    expect(consoleSpy.log).toHaveBeenCalledWith('[build] environment=staging');
-    expect(consoleSpy.log).toHaveBeenCalledWith('[build] pgsslmode=allow');
+  it("escribe entorno y pgsslmode", () => {
+    const { log } = lineasDeArranque({ NODE_ENV: "staging", PGSSLMODE: "allow" });
+    expect(log).toContain("[build] environment=staging");
+    expect(log).toContain("[build] pgsslmode=allow");
   });
 
-  it('LEARN-011: security warning if PGSSLMODE=disable in production', () => {
-    process.env.NODE_ENV = 'production';
-    process.env.PGSSLMODE = 'disable';
-
-    const nodeEnv = process.env.NODE_ENV || 'development';
-    const pgsslMode = process.env.PGSSLMODE || 'not set';
-
-    if ((nodeEnv === 'production' || nodeEnv === 'staging') && pgsslMode === 'disable') {
-      console.error(`[ERROR] PGSSLMODE=disable in ${nodeEnv} environment — SSL verification disabled!`);
-    }
-
-    expect(consoleSpy.error).toHaveBeenCalledWith(
-      expect.stringContaining('[ERROR] PGSSLMODE=disable in production environment')
-    );
+  it("avisa si producción o staging arrancan con PGSSLMODE=disable", () => {
+    expect(lineasDeArranque({ NODE_ENV: "production", PGSSLMODE: "disable" }).error).toEqual([
+      "[ERROR] PGSSLMODE=disable in production environment — SSL verification disabled!",
+    ]);
+    expect(lineasDeArranque({ NODE_ENV: "staging", PGSSLMODE: "disable" }).error).toHaveLength(1);
   });
 
-  it('LEARN-011: no warning if PGSSLMODE=require in production', () => {
-    process.env.NODE_ENV = 'production';
-    process.env.PGSSLMODE = 'require';
-
-    const nodeEnv = process.env.NODE_ENV || 'development';
-    const pgsslMode = process.env.PGSSLMODE || 'not set';
-
-    if ((nodeEnv === 'production' || nodeEnv === 'staging') && pgsslMode === 'disable') {
-      console.error(`[ERROR] PGSSLMODE=disable in ${nodeEnv} environment — SSL verification disabled!`);
-    }
-
-    expect(consoleSpy.error).not.toHaveBeenCalled();
+  it("no avisa con require, ni en desarrollo", () => {
+    expect(lineasDeArranque({ NODE_ENV: "production", PGSSLMODE: "require" }).error).toEqual([]);
+    expect(lineasDeArranque({ NODE_ENV: "development", PGSSLMODE: "disable" }).error).toEqual([]);
   });
 
-  it('LEARN-011: defaults logged if env vars not set', () => {
-    delete process.env.DATABASE_URL;
-    delete process.env.NODE_ENV;
-    delete process.env.PGSSLMODE;
-
-    const nodeEnv = process.env.NODE_ENV || 'development';
-    const dbUrl = process.env.DATABASE_URL || '(not set)';
-    const pgsslMode = process.env.PGSSLMODE || 'not set';
-
-    console.log(`[build] environment=${nodeEnv}`);
-    console.log(`[build] database_url=${dbUrl}`);
-    console.log(`[build] pgsslmode=${pgsslMode}`);
-
-    expect(consoleSpy.log).toHaveBeenCalledWith('[build] environment=development');
-    expect(consoleSpy.log).toHaveBeenCalledWith('[build] database_url=(not set)');
-    expect(consoleSpy.log).toHaveBeenCalledWith('[build] pgsslmode=not set');
+  it("sin variables, dice los valores por defecto", () => {
+    const { log } = lineasDeArranque({});
+    expect(log).toContain("[build] environment=development");
+    expect(log).toContain("[build] database_url=(not set)");
+    expect(log).toContain("[build] pgsslmode=not set");
   });
 });

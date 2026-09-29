@@ -137,9 +137,15 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
   readonly provider = "gemini";
   readonly model: string;
 
+  /*
+   * El limitador llega del registro, que comparte UNO por proceso (ai.registry.ts).
+   * Si nadie lo pasa, el adaptador trae el suyo: sin él, `estructurar` leía
+   * `undefined.checkRequestLimit` y cada construcción sin segundo argumento
+   * —las 13 de ai.test.ts— tumbaba la prueba antes de llegar a Gemini.
+   */
   constructor(
     private readonly opciones: OpcionesGemini,
-    private readonly rateLimiter: GeminiRateLimiter,
+    private readonly rateLimiter: GeminiRateLimiter = new GeminiRateLimiter(),
   ) {
     this.model = opciones.model;
     if (opciones.tier === "free" && !opciones.aceptoUsoDeDatos) {

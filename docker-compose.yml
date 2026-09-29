@@ -103,8 +103,7 @@ services:
       # organizaciones sin autenticarse. Reproducido. Para mirar las pantallas no
       # hace falta encenderla: la sesión se acuña por fuera con
       # apps/api/src/tools/acunar-sesion.cli.ts, que no tiene ruta HTTP.
-      # NOTA (2026-09-24): Habilitado temporalmente para auditoría local.
-      AUTH_DEV_LOGIN: "true"
+      AUTH_DEV_LOGIN: "false"
       VT_OIDC_MOCK: "0"
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}

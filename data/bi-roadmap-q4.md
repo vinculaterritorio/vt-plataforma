@@ -1,5 +1,13 @@
 # BI Roadmap Q4 2026 — Resolución de bloqueadores
 
+> **RETIRADO el 28-09-2026 por decisión del dueño (#257).** Este documento
+> especificaba el «M10 falso»: `metrics_fact`, `metric_aggregates` y
+> `GET`/`POST /api/v1/metrics`. Esas tablas, el controlador, el tablero y su
+> prueba E2E se retiraron, y la migración 0072 deshace 0066/0067 en las bases que
+> las tuvieran. No se construye sobre esto ni se cita como evidencia. El M10 real
+> vive en `indicator_definition` e `indicator_measurement`, con el diccionario
+> en `data/metricas.md`. Se conserva sólo como historia.
+
 ## Bloqueadores M10
 - **BI-01**: M-14 (métricas) vacío → Spec tabla `metrics_fact`
 - **BI-07**: M-15 (agregados) vacío → Spec tabla `metric_aggregates`
