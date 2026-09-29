@@ -213,78 +213,150 @@ describe("GET /network: la red de vínculos del contexto", () => {
     const res = await pedir(SID_UNACH);
     const red = (await res.json()) as Red;
 
-    // Cada región del directorio sale como celda, publicada o suprimida: la
-    // lista de regiones cuadra con la de la base, no con la de los nodos.
-    const regionesEnLaBase = (
-      await migrador.query<{ region: string | null; n: number }>(
-        `SELECT COALESCE(r.nombre_corto, o.region) AS region, count(*)::int AS n
-           FROM organization o
-           LEFT JOIN comuna c ON c.cut = o.comuna_cut
-           LEFT JOIN region r ON r.codigo = c.region_codigo
-          GROUP BY 1`,
-      )
-    ).rows;
-    expect(red.byRegion.map((r) => r.region).sort()).toEqual(
-      regionesEnLaBase.map((r) => r.region).sort(),
-    );
-    // Biobío existe aunque su única organización (UBB) esté vinculada o no.
+    // Biobío existe aunque su única organización (UBB) esté vinculada o no, y
+    // Ñuble cuenta también a la ST, que no está en la red de UnACh.
     expect(red.byRegion.some((r) => r.region === "Biobío")).toBe(true);
+    expect(red.byRegion.some((r) => r.region === "Ñuble")).toBe(true);
 
-    // El orden es por nombre, no por el conteo: con celdas suprimidas, ordenar
-    // por total delataría cuál tiene más. Biobío (1) va antes que Ñuble (2).
-    const pos = (region: string) => red.byRegion.findIndex((r) => r.region === region);
-    expect(pos("Biobío")).toBeLessThan(pos("Ñuble"));
-
-    // Y cada celda dice el número EXACTO de la base, o null si está bajo k.
-    for (const { region, n } of regionesEnLaBase) {
-      const celda = red.byRegion.find((r) => r.region === region)!;
-      expect(celda.total, `región ${region ?? "(sin ubicar)"} con ${n}`).toBe(
-        n >= red.umbralSmallN ? n : null,
-      );
+    // Cada región es una del catálogo, o NULL («sin ubicar»): el texto libre
+    // se canoniza en el servidor, antes de contar (#265, iteración 2).
+    const catalogo = new Set(
+      (await migrador.sinTenant<{ n: string }>(`SELECT nombre_corto AS n FROM region`)).rows.map(
+        (r) => r.n,
+      ),
+    );
+    for (const c of red.byRegion) {
+      if (c.region !== null) expect(catalogo.has(c.region), String(c.region)).toBe(true);
+      // Nada publicado bajo k.
+      if (c.total !== null) expect(c.total).toBeGreaterThanOrEqual(red.umbralSmallN);
     }
+  });
+
+  /*
+   * El orden ENTERO es por nombre (es-CL), con «sin ubicar» al final. Ordenar
+   * por el conteo delataría, por la posición, cuál de dos regiones suprimidas
+   * tiene más. Con el corpus de este archivo Biobío tiene 1, Ñuble 3 y
+   * O'Higgins 1: por nombre es Biobío, Ñuble, O'Higgins; por conteo, en
+   * cualquiera de los dos sentidos, Ñuble no queda en medio.
+   */
+  it("byRegion va entero en orden de nombre, sin región al final; no por conteo", async () => {
+    const red = (await (await pedir(SID_UNACH)).json()) as Red;
+    const nombres = red.byRegion.map((r) => r.region);
+    const conNombre = nombres.filter((n): n is string => n !== null);
+    const esperado: (string | null)[] = [...conNombre].sort((x, y) => x.localeCompare(y, "es"));
+    if (nombres.includes(null)) esperado.push(null);
+    expect(nombres).toEqual(esperado);
+    const pos = (region: string) => nombres.indexOf(region);
+    expect(pos("Biobío")).toBeLessThan(pos("Ñuble"));
+    expect(pos("Ñuble")).toBeLessThan(pos("O'Higgins"));
   });
 
   /*
    * P-16 — k = 5 también en `byRegion` (decisión del dueño del 28-09-2026,
    * #245; `data/privacidad.md` §3). Frontera k-1 / k / k+1 en una región que el
-   * corpus deja vacía (Los Lagos, comuna 10101), sembrando organizaciones de
-   * una en una. `organization` no lleva RLS; se borran al terminar.
+   * corpus deja vacía (Los Lagos, comuna 10101). La QUINTA organización no
+   * tiene comuna: declara la región en texto libre («Región de Los Lagos»).
+   * Antes eso era otra celda —4 y 1, las dos suprimidas— y la pantalla,
+   * al fundirlas, escribía «menos de 5» de una región que tiene cinco.
    */
-  it("byRegion: una región con 4 organizaciones sale sin número; con 5 y con 6, con el exacto", async () => {
+  it("byRegion: 4 sin número; la 5ª por texto libre suma a la MISMA celda y publica 5; 6 publica 6", async () => {
     const creadas: string[] = [];
-    const losLagos = async () =>
-      ((await (await pedir(SID_UNACH)).json()) as Red).byRegion.find(
-        (r) => r.region === "Los Lagos",
+    const losLagos = async () => {
+      const red = (await (await pedir(SID_UNACH)).json()) as Red;
+      expect(red.umbralSmallN, "k sale de common/small-n.ts").toBe(5);
+      return red.byRegion.filter((r) => r.region === "Los Lagos" || /lagos/i.test(String(r.region)));
+    };
+    const alta = async (i: number, comuna: string | null, region: string | null) => {
+      const fila = (
+        await migrador.query<{ id: string }>(
+          `INSERT INTO organization (legal_name, kind, comuna_cut, region)
+           VALUES ($1, 'empresa', $2, $3) RETURNING id`,
+          [`Small-N #265 prueba ${i}`, comuna, region],
+        )
+      ).rows[0]!;
+      creadas.push(fila.id);
+    };
+    try {
+      expect(await losLagos(), "el supuesto: Los Lagos empieza vacía").toEqual([]);
+      for (let i = 1; i <= 4; i++) {
+        await alta(i, "10101", null);
+        const celdas = await losLagos();
+        expect(celdas.length, `con ${i}: una sola celda`).toBe(1);
+        expect(celdas[0]!.total, `con ${i} NO se publica el número`).toBeNull();
+      }
+      await alta(5, null, "Región de Los Lagos");
+      let celdas = await losLagos();
+      expect(celdas, "texto libre y comuna son UNA celda, canónica").toEqual([
+        { region: "Los Lagos", total: 5 },
+      ]);
+      await alta(6, "10101", null);
+      celdas = await losLagos();
+      expect(celdas).toEqual([{ region: "Los Lagos", total: 6 }]);
+    } finally {
+      for (const id of creadas) {
+        await migrador.query(`DELETE FROM organization WHERE id = $1`, [id]).catch(() => undefined);
+      }
+    }
+  });
+
+  /*
+   * Supresión COMPLEMENTARIA. El total del país se conoce por otra vía, así que
+   * si sólo UNA región queda escondida, restar las publicadas la revela. Aquí
+   * Biobío y O'Higgins suben a 5 y Ñuble (3) queda sola bajo k: se esconde
+   * también la publicada más pequeña —Biobío, primera por nombre entre las de
+   * 5—, y O'Higgins sale con su número.
+   */
+  it("byRegion: si sólo una región queda bajo k, se esconde también la publicada más pequeña", async () => {
+    const creadas: string[] = [];
+    const alta = async (etiqueta: string, cut: string | null) =>
+      creadas.push(
+        (
+          await migrador.query<{ id: string }>(
+            `INSERT INTO organization (legal_name, kind, comuna_cut) VALUES ($1, 'empresa', $2) RETURNING id`,
+            [`Small-N #265 complemento ${etiqueta}`, cut],
+          )
+        ).rows[0]!.id,
       );
     try {
-      const antes = await losLagos();
-      expect(antes, "el supuesto: Los Lagos empieza vacía").toBeUndefined();
+      // Otras suites pueden haber dejado organizaciones en otras regiones o sin
+      // ubicar. Cada una de esas celdas recibe 5 más, así queda publicada
+      // sea cual sea su tamaño, y Ñuble es la ÚNICA bajo k.
+      const antes = ((await (await pedir(SID_UNACH)).json()) as Red).byRegion;
+      const extras = antes
+        .map((c) => c.region)
+        .filter((r) => r !== "Ñuble" && r !== "Biobío" && r !== "O'Higgins");
+      for (const region of extras) {
+        const cut =
+          region === null
+            ? null
+            : (
+                await migrador.sinTenant<{ cut: string }>(
+                  `SELECT c.cut FROM comuna c JOIN region r ON r.codigo = c.region_codigo
+                    WHERE r.nombre_corto = $1 ORDER BY c.cut LIMIT 1`,
+                  [region],
+                )
+              ).rows[0]!.cut;
+        for (let i = 0; i < 5; i++) await alta(`${region ?? "sin-ubicar"}-${i}`, cut);
+      }
+      for (let i = 0; i < 4; i++) {
+        await alta(`bio-${i}`, "08101");
+        await alta(`ohi-${i}`, "06101");
+      }
 
-      for (let i = 1; i <= 6; i++) {
-        const fila = (
-          await migrador.query<{ id: string }>(
-            `INSERT INTO organization (legal_name, kind, comuna_cut)
-             VALUES ($1, 'empresa', '10101') RETURNING id`,
-            [`Small-N #265 prueba ${i}`],
-          )
-        ).rows[0]!;
-        creadas.push(fila.id);
-
-        const celda = await losLagos();
-        const red = (await (await pedir(SID_UNACH)).json()) as Red;
-        expect(red.umbralSmallN, "k sale de common/small-n.ts").toBe(5);
-        if (i < 5) {
-          expect(celda, `con ${i} la celda existe`).toBeDefined();
-          expect(celda!.total, `con ${i} NO se publica el número`).toBeNull();
-        } else {
-          expect(celda!.total, `con ${i} se publica el exacto`).toBe(i);
-        }
+      const red = (await (await pedir(SID_UNACH)).json()) as Red;
+      const celda = (r: string) => red.byRegion.find((c) => c.region === r)!.total;
+      const escondidas = red.byRegion.filter((c) => c.total === null);
+      expect(celda("Ñuble"), "Ñuble tiene 3").toBeNull();
+      expect(escondidas.length, "Ñuble sola la revelaría por diferencia").toBe(2);
+      if (extras.length === 0) {
+        // Con el corpus limpio el resultado exacto se conoce: Biobío y
+        // O'Higgins tienen 5, y la complementaria es la primera por nombre.
+        expect(celda("Biobío")).toBeNull();
+        expect(celda("O'Higgins")).toBe(5);
       }
     } finally {
       for (const id of creadas) {
-        await migrador
-          .query(`DELETE FROM organization WHERE id = $1`, [id])
-          .catch(() => undefined);
+        await migrador.query(`DELETE FROM organization WHERE id = $1`, [id]).catch(() => undefined);
       }
     }
   });
@@ -377,20 +449,19 @@ describe("GET /network: la red de vínculos del contexto", () => {
     // El territorio existe igual: hay celdas, publicadas o bajo k (P-16).
     // Antes se comprobaba que la SUMA cuadrara con `count(organization)`; con
     // k = 5 las celdas bajo el umbral no dicen su número, así que lo que se
-    // exige es que estén TODAS las regiones, no que sumen.
+    // exige es que estén las regiones con organizaciones, no que sumen.
     expect(red.byRegion.length, "pero el territorio existe igual").toBeGreaterThan(0);
-    const regiones = Number(
-      (
-        await migrador.query(
-          `SELECT count(DISTINCT COALESCE(r.nombre_corto, o.region))::int
-                  + (bool_or(COALESCE(r.nombre_corto, o.region) IS NULL))::int AS n
-             FROM organization o
-             LEFT JOIN comuna c ON c.cut = o.comuna_cut
-             LEFT JOIN region r ON r.codigo = c.region_codigo`,
-        )
-      ).rows[0].n,
-    );
-    expect(red.byRegion.length).toBe(regiones);
+    const conComuna = (
+      await migrador.query<{ n: string }>(
+        `SELECT DISTINCT r.nombre_corto AS n
+           FROM organization o
+           JOIN comuna c ON c.cut = o.comuna_cut
+           JOIN region r ON r.codigo = c.region_codigo`,
+      )
+    ).rows.map((r) => r.n);
+    for (const region of conComuna) {
+      expect(red.byRegion.some((c) => c.region === region), region).toBe(true);
+    }
   });
 
   /*

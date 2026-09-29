@@ -53,3 +53,33 @@ export function umbralSmallN(env: Record<string, string | undefined>): number {
 export function celdaPublicable(n: number, k: number): number | null {
   return n >= k ? n : null;
 }
+
+/**
+ * Supresión de un conjunto de celdas que SUMAN un total conocido, con
+ * supresión COMPLEMENTARIA.
+ *
+ * El ataque por diferencia: si el total del conjunto se puede saber por otra
+ * vía (el país entero, por ejemplo) y sólo UNA celda está escondida, restar las
+ * publicadas la revela exacta. Cuando eso pasa se esconde también la celda
+ * publicada MÁS PEQUEÑA —empate: la primera en el orden recibido, que el
+ * llamante fija por nombre para que sea determinista—. Con dos escondidas, la
+ * resta sólo da su suma, y la complementaria tiene al menos k.
+ *
+ * Con cero escondidas no hay nada que proteger; con dos o más, la resta ya no
+ * aísla ninguna. Una sola celda en total no se complementa: no hay con qué.
+ */
+export function suprimirConComplemento<T extends { total: number }>(
+  celdas: readonly T[],
+  k: number,
+): (Omit<T, "total"> & { total: number | null })[] {
+  const salida = celdas.map((c) => ({ ...c, total: celdaPublicable(c.total, k) }));
+  const escondidas = salida.filter((c) => c.total === null).length;
+  if (escondidas === 1 && salida.length > 1) {
+    let menor = -1;
+    salida.forEach((c, i) => {
+      if (c.total !== null && (menor === -1 || c.total < (salida[menor]!.total as number))) menor = i;
+    });
+    if (menor !== -1) salida[menor] = { ...salida[menor]!, total: null };
+  }
+  return salida;
+}

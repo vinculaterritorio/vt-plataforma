@@ -278,6 +278,14 @@ export function CoropletaRegiones({
    */
   const cifra = (exacto: number, protegida: boolean): string =>
     !protegida ? String(exacto) : exacto > 0 ? `más de ${exacto}` : menosDe;
+  /**
+   * La forma CORTA de la misma cifra, para la columna estrecha de la lista:
+   * «menos de 5» no cabe en 1440 sin cortar «Metropolitana» (QA, 29-09). Lo
+   * que se ve es «< 5»; lo que se lee con lector de pantalla es la frase entera
+   * (`cifra`), y el aviso de debajo explica el signo.
+   */
+  const cifraCorta = (exacto: number, protegida: boolean): string =>
+    !protegida ? String(exacto) : exacto > 0 ? `> ${exacto}` : umbral != null ? `< ${umbral}` : '< k';
 
   const max = Math.max(1, ...totales.values());
 
@@ -342,9 +350,22 @@ export function CoropletaRegiones({
                 data-hover={hov ? 'true' : undefined}
                 d={geo.cellPath(b)}
                 fill={relleno(total, protegida)}
-                stroke={sel ? 'var(--vt-sem-int-rest)' : 'var(--vt-sem-border-subtle)'}
-                strokeWidth={sel ? 1.8 : 0.6}
-                strokeDasharray={protegida ? '2 1.5' : undefined}
+                /*
+                 * La celda protegida lleva borde DISCONTINUO de 1 unidad con
+                 * `border-control`, el token que check:contrast garantiza a
+                 * 3:1 sobre la superficie en los dos temas. Con `border-subtle`
+                 * a 0.6 la raya no se veía en oscuro, y entonces sólo el tono
+                 * decía que la cifra falta.
+                 */
+                stroke={
+                  sel
+                    ? 'var(--vt-sem-int-rest)'
+                    : protegida
+                      ? 'var(--vt-sem-border-control)'
+                      : 'var(--vt-sem-border-subtle)'
+                }
+                strokeWidth={sel ? 1.8 : protegida ? 1 : 0.6}
+                strokeDasharray={protegida ? '2.5 1.5' : undefined}
                 className={atenuada ? `${styles.celda} ${styles.atenuada}` : styles.celda}
                 onClick={() => elegir(b.nombre)}
                 onMouseEnter={() => entra(b.nombre)}
@@ -439,7 +460,14 @@ export function CoropletaRegiones({
                     />
                   </span>
                   <span className={styles.filaTotal} data-protegida={protegida ? 'true' : undefined}>
-                    {cifra(total, protegida)}
+                    {protegida ? (
+                      <>
+                        <span aria-hidden="true">{cifraCorta(total, protegida)}</span>
+                        <span className={styles.oculto}>{cifra(total, protegida)}</span>
+                      </>
+                    ) : (
+                      total
+                    )}
                   </span>
                 </button>
               </li>
@@ -471,7 +499,8 @@ export function CoropletaRegiones({
          * parece un dato impreciso en vez de una protección deliberada.
          */
         <p className={styles.aviso} data-small-n="">
-          Por privacidad, una región con {menosDe} organizaciones no muestra su número exacto.
+          «{umbral != null ? `< ${umbral}` : '< k'}»: por privacidad, una región con {menosDe}{' '}
+          organizaciones no muestra su número exacto.
         </p>
       )}
 

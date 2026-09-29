@@ -235,12 +235,30 @@ describe("CoropletaRegiones · celda bajo el umbral small-N", () => {
     { region: "Biobío", total: 6 },
   ];
 
-  it("una región protegida dice «menos de 5», no 0 ni un número", () => {
+  it("una región protegida dice «menos de 5» (nombre accesible), no 0 ni un número", () => {
     render(<CoropletaRegiones regiones={CATALOGO_REGIONES} byRegion={byRegion} umbral={5} />);
-    const fila = screen.getByRole("button", { name: /Ñuble/ });
-    expect(fila.textContent).toMatch(/menos de 5/);
+    // El nombre accesible del botón lleva la frase entera…
+    expect(screen.getByRole("button", { name: /Ñuble\s*menos de 5/ })).toBeDefined();
     expect(screen.getByRole("button", { name: /Biobío/ }).textContent).toMatch(/6/);
-    expect(screen.getByText(/Por privacidad, una región con menos de 5/)).toBeDefined();
+    expect(screen.getByText(/por privacidad, una región con menos de 5/)).toBeDefined();
+  });
+
+  it("en la columna se VE «< 5», corto, para no cortar el nombre de la región", () => {
+    // «menos de 5» a la vista cortaba «Metropolitana» en 1440 (QA, 29-09).
+    render(<CoropletaRegiones regiones={CATALOGO_REGIONES} byRegion={byRegion} umbral={5} />);
+    const total = screen
+      .getByRole("button", { name: /Ñuble/ })
+      .querySelector('[data-protegida="true"]')!;
+    const visible = total.querySelector('[aria-hidden="true"]')!;
+    expect(visible.textContent).toBe("< 5");
+    expect(total.textContent!.replace(visible.textContent!, "")).toBe("menos de 5");
+  });
+
+  it("el borde discontinuo es de 1 unidad con el token de 3:1, no border-subtle a 0.6", () => {
+    render(<CoropletaRegiones regiones={CATALOGO_REGIONES} byRegion={byRegion} umbral={5} />);
+    const nuble = screen.getByRole("img").querySelector('path[data-region="Ñuble"]')!;
+    expect(nuble.getAttribute("stroke")).toBe("var(--vt-sem-border-control)");
+    expect(Number(nuble.getAttribute("stroke-width"))).toBeGreaterThanOrEqual(1);
   });
 
   it("sin puntos que la cuenten, con forma distinta y sin pasar por región vacía", () => {

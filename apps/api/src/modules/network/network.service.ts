@@ -22,7 +22,7 @@
 import { withTenantContext, type Tx } from "@vt/auth";
 import { realzaCoberturaEnLaRed } from "../../territorio/alcance";
 import type { RequestContext } from "@vt/contracts";
-import { celdaPublicable, umbralSmallN } from "../../common/small-n";
+import { suprimirConComplemento, umbralSmallN } from "../../common/small-n";
 
 export interface NodoRed {
   id: string;
@@ -110,21 +110,57 @@ const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
  *
  * El orden es por NOMBRE y no por total: ordenar por el conteo real delataría,
  * por la posición, cuál de dos regiones suprimidas tiene más organizaciones.
+ *
+ * ──────────────── LA REGIÓN SE CANONIZA AQUÍ, ANTES DE AGRUPAR Y SUPRIMIR (#265)
+ *
+ * Agrupaba por `COALESCE(r.nombre_corto, o.region)`: una organización con
+ * comuna caía en «Ñuble» y otra sin comuna con el texto libre «Nuble» caía en
+ * una celda APARTE. Con k = 5, Ñuble (4) y «Nuble» (1) salían las dos
+ * suprimidas, la pantalla las fundía con su canonizador y escribía «Ñuble:
+ * menos de 5» de una región que tiene CINCO. Medido por QA el 29-09.
+ *
+ * El umbral se aplica a la celda que se PUBLICA, así que la región tiene que
+ * ser la canónica antes de contar. El texto libre se casa contra el catálogo
+ * `region` igual que `crearCanon` del frontend (apps/web/src/lib/regionesChile.ts):
+ * por código, o por nombre corto u oficial sin tildes, sin mayúsculas y sin
+ * «región/de/del». Lo que no casa con ninguna región es «sin ubicar» (NULL):
+ * una sola celda, no una por cada forma de escribir mal un nombre.
  */
+const NORMALIZA = (x: string) => `regexp_replace(
+         regexp_replace(
+           lower(translate(${x}, 'ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇáàäâéèëêíìïîóòöôúùüûñç',
+                                 'aaaaeeeeiiiioooouuuuncaaaaeeeeiiiioooouuuunc')),
+           '\\m(regiones|region|del|de)\\M', '', 'g'),
+         '[^a-z0-9]', '', 'g')`;
+
 const contarPorRegion = async (
   t: Tx,
   k: number,
 ): Promise<{ region: string | null; total: number | null }[]> =>
-  filas<{ region: string | null; total: number }>(
-    await t.query(
-      `SELECT COALESCE(r.nombre_corto, o.region) AS region, count(*)::int AS total
-         FROM organization o
-         LEFT JOIN comuna c ON c.cut = o.comuna_cut
-         LEFT JOIN region r ON r.codigo = c.region_codigo
-        GROUP BY 1
-        ORDER BY 1 NULLS LAST`,
-    ),
-  ).map((f) => ({ region: f.region, total: celdaPublicable(Number(f.total), k) }));
+  suprimirConComplemento(
+    filas<{ region: string | null; total: number }>(
+      await t.query(
+        `SELECT COALESCE(rc.nombre_corto, rt.nombre_corto) AS region, count(*)::int AS total
+           FROM organization o
+           LEFT JOIN comuna c  ON c.cut = o.comuna_cut
+           LEFT JOIN region rc ON rc.codigo = c.region_codigo
+           LEFT JOIN LATERAL (
+             SELECT r.nombre_corto
+               FROM region r
+              WHERE rc.codigo IS NULL
+                AND o.region IS NOT NULL
+                AND (r.codigo = btrim(o.region)
+                     OR ${NORMALIZA("r.nombre_corto")} = ${NORMALIZA("o.region")}
+                     OR ${NORMALIZA("r.nombre")} = ${NORMALIZA("o.region")})
+              ORDER BY r.codigo
+              LIMIT 1
+           ) rt ON true
+          GROUP BY 1
+          ORDER BY COALESCE(rc.nombre_corto, rt.nombre_corto) COLLATE "es-CL-x-icu" NULLS LAST`,
+      ),
+    ).map((f) => ({ region: f.region, total: Number(f.total) })),
+    k,
+  );
 
 /**
  * El tope de vínculos que /network devuelve, configurable por entorno.
