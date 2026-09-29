@@ -1,5 +1,19 @@
 /**
- * El contrato congelado, medido contra el router real.
+ * El contrato, medido contra el router real, EN LOS DOS SENTIDOS.
+ *
+ * ─── ESTADO DESDE EL 29-09-2026 (#71) ───────────────────────────────────────
+ * El contrato declara todas las operaciones que Nest sirve (distancia 0) y
+ * cada una se escribió leyendo su controlador. Este archivo comprueba:
+ *
+ *   · servidas ⊆ declaradas — `DISTANCIA_MAXIMA` es 0 y se compara con
+ *     IGUALDAD: una ruta nueva sin su operación en el contrato pone esto rojo.
+ *   · declaradas ⊆ servidas — «no aparece una segunda operación prometida y no
+ *     servida»: una operación del contrato que el router no sirve pone esto
+ *     rojo, salvo la única rotura anotada en `ROTURAS_CONOCIDAS`, que tiene su
+ *     propio test para que no sobreviva a su motivo.
+ *
+ * Lo que sigue es la historia de cuando esto era un trinquete sobre un
+ * contrato congelado; se conserva porque explica por qué cada número se movió.
  *
  * `specs/001-vs01/contracts/openapi.yaml` declara 16 rutas. La aplicación sirve
  * muchas más: ninguna de `/admin`, ni las de M02, M04, M05, M10, ni los ocho
@@ -238,8 +252,38 @@ import { AppModule } from "./app.module";
  *         ESTA desde entonces. Van bajo `organizations/mine` por lo mismo que el
  *         PATCH de arriba: la organizacion sale del CONTEXTO. MEDIDO: 168
  *         operaciones sin declarar, contadas de la lista del propio fallo.
+ *
+ *         29-09-2026 · 168 -> 66 (#71). BAJA, y por la buena razón: el contrato
+ *         se escribió leyendo los controladores. 102 operaciones de siete
+ *         módulos —M05 proyectos (19), M06 convenios (14), M13 financiamiento
+ *         (24), M09 prácticas (12), M08 formación (16), M07 reuniones (9) y M11
+ *         conocimiento (8)— con su policy, su cuerpo, sus errores y su forma de
+ *         respuesta. La orden del dueño en #71 levanta el «congelado» de la
+ *         cabecera: declarar lo que se sirve ya no espera un CR por ruta. Lo que
+ *         el código hace distinto de la especificación quedó anotado en la
+ *         operación, no corregido. MEDIDO: el fallo dijo 66.
+ *
+ *         29-09-2026 · 66 -> 31 (#71). 35 más: M02 capacidades y taxonomía (8),
+ *         M04 matching (8), el ciclo de vida de M03 (8, más POST /challenges,
+ *         que se escribió a mano bajo la ruta ya declarada) y lo transversal
+ *         —unidades, búsqueda, red, bandeja, territorio y exportaciones— (10).
+ *         MEDIDO: el fallo dijo 31.
+ *
+ *         29-09-2026 · 31 -> 0 (#71). Las 31 que quedaban: M10 indicadores (6),
+ *         auditoría de tiempos y de exportaciones, uso de IA y derecho de acceso
+ *         (4), directorio y ficha propia con cobertura (5), administración de
+ *         membresías, plataforma e incidentes (14) y las dos sondas de salud
+ *         (2). MEDIDO: el fallo dijo 0.
+ *
+ *         CERO NO ES UN TECHO QUE SE PUEDA SUBIR A LA LIGERA. Desde hoy una ruta
+ *         nueva se declara en el contrato en el mismo commit que la sirve; subir
+ *         este número vuelve a abrir la deuda que #71 cerró. La única subida
+ *         legítima conocida es la de `POST /test/session` con
+ *         `VT_TEST_SESSION_SECRET` puesta (ver el aviso de arriba): no se
+ *         declara porque no existe en producción, y que el test se ponga rojo
+ *         con la puerta de acuñación abierta es lo que tiene que pasar.
  */
-const DISTANCIA_MAXIMA = 168;
+const DISTANCIA_MAXIMA = 0;
 
 /**
  * Rutas que el contrato promete y la aplicación ya no sirve.

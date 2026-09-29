@@ -185,7 +185,18 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
         seg.startsWith("{") && seg.endsWith("}") ? r[i]!.length > 0 : seg === r[i]);
     };
     const sinQuery = path.split("?")[0]!;
-    const route = Object.keys(document.paths).find((template) => casa(template, sinQuery));
+    /*
+     * La plantilla MÁS LITERAL que declara ese verbo, no la primera que case
+     * (#71, 29-09-2026). Con el contrato completo hay plantillas que se pisan
+     * —`/organizations/mine` y `/organizations/{id}`, `/admin/organizations/import`
+     * y `/admin/organizations/{id}`— y quedarse con la primera validaba la
+     * respuesta contra la operación equivocada. Es lo que hace el router: un
+     * segmento literal gana a un parámetro.
+     */
+    const parametros = (template: string) => (template.match(/\{/g) ?? []).length;
+    const route = Object.keys(document.paths)
+      .filter((template) => casa(template, sinQuery) && document.paths[template][method.toLowerCase()])
+      .sort((a, b) => parametros(a) - parametros(b))[0];
     expect(route, `${method} ${path} in OpenAPI`).toBeDefined();
     const operation = document.paths[route!][method.toLowerCase()];
     expect(operation, `${method} ${route}`).toBeDefined();
@@ -203,18 +214,45 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
   const operations = Object.entries(document.paths).flatMap(([path, methods]: [string, any]) =>
     Object.keys(methods).filter((method) => ["get", "post", "patch", "put", "delete"].includes(method))
       .map((method) => ({ method: method.toUpperCase(), path })));
-  const publicPaths = ["/health", "/auth/providers", "/auth/login", "/auth/callback", "/auth/logout"];
+  /*
+   * Qué operaciones son públicas lo dice el CONTRATO, no una lista de aquí
+   * (#71, 29-09-2026). Desde que el contrato declara `security` —global
+   * `vtSession` y `security: []` (o `[{}, …]`, sesión opcional) en las que no
+   * la exigen—, esa declaración es una afirmación y se mide en los dos
+   * sentidos: las que exigen sesión rechazan al anónimo con 401 (bucle de
+   * abajo) y las públicas NO le contestan 401 (el siguiente). Con la lista a
+   * mano, las rutas de salud añadidas el 29-09 habrían entrado al primer
+   * bucle y lo habrían puesto rojo por la razón equivocada; con la lista
+   * derivada, marcar pública en el papel una ruta que pide sesión también sale
+   * rojo.
+   */
+  const esPublica = (path: string, method: string): boolean => {
+    const security = document.paths[path]?.[method.toLowerCase()]?.security;
+    return Array.isArray(security) && (security.length === 0 || security.some((s: object) => Object.keys(s).length === 0));
+  };
+  const publicas = operations.filter(({ method, path }) => esPublica(path, method));
+  it("el contrato declara públicas al menos las cinco de acceso y salud de siempre", () => {
+    // Si `security` dejara de leerse, `publicas` saldría vacía y el bucle de
+    // 401 fallaría con /health; esto lo dice antes y con su nombre.
+    for (const path of ["/health", "/auth/providers", "/auth/login", "/auth/callback", "/auth/logout"]) {
+      expect(publicas.some((op) => op.path === path), `${path} pública`).toBe(true);
+    }
+  });
+  it.each(publicas)("$method $path es pública: no contesta 401 al anónimo", async ({ method, path }) => {
+    const response = await send(method, path.replace(/\{[^}]+\}/g, NEED_MIEL_AGRICOLA));
+    expect(response.status).not.toBe(401);
+  });
 
   /*
-   * Dos rutas del contrato no contestan 401 a un anónimo, y las dos son un hecho
-   * medido el 07-09-2026, no una excepción de conveniencia. Se listan con lo que
-   * SÍ devuelven, para que este bucle siga siendo una afirmación y no un permiso:
-   * si cualquiera de las dos cambiara de código, esta prueba se pone roja igual.
+   * Una ruta del contrato que exige sesión no contesta 401 a un anónimo, y es
+   * un hecho medido el 07-09-2026, no una excepción de conveniencia. Se lista
+   * con lo que SÍ devuelve, para que este bucle siga siendo una afirmación y no
+   * un permiso: si cambiara de código, esta prueba se pone roja igual.
    *
-   *   · /auth/login/google — 404. Está DECLARADA y no servida: es la ruta
-   *     congelada desde el 15-08 que `ROTURAS_CONOCIDAS` de contrato-openapi.test.ts
-   *     ya contempla, y quitarla del contrato exige un CR. Aquí sale 404 porque
-   *     Express no la conoce, así que ni siquiera llega al guardián de sesión.
+   * (Hasta el 29-09-2026 había una segunda, `GET /auth/login/google`, que sale
+   * 404 porque está declarada y no servida. Desde que el contrato la declara
+   * `security: []` va al bucle de las públicas, que sólo exige que no conteste
+   * 401; su rotura la sigue vigilando `ROTURAS_CONOCIDAS`.)
    *
    *   · POST /contexts/actions/activate — 400. La validación del cuerpo corre
    *     ANTES del guardián de sesión, así que a quien no ha entrado se le
@@ -225,11 +263,10 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
    *     en ese controlador y merece su propio commit y su propia prueba.
    */
   const ANONIMO_NO_ES_401: Record<string, { status: number; code?: string }> = {
-    "GET /auth/login/google": { status: 404 },
     "POST /contexts/actions/activate": { status: 400, code: "VT_VALIDATION_FAILED" },
   };
 
-  it.each(operations.filter(({ path }) => !publicPaths.includes(path)))(
+  it.each(operations.filter(({ method, path }) => !esPublica(path, method)))(
     "$method $path rechaza anónimo con error VT no vacío", async ({ method, path }) => {
       const concrete = path.replace(/\{subjectType\}/g, "need").replace(/\{[^}]+\}/g, NEED_MIEL_AGRICOLA);
       const response = await send(method, concrete);

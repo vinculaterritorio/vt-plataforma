@@ -113,26 +113,15 @@ if (encontrados.length > MECANISMOS_MAXIMO) {
 }
 
 /*
- * El contrato sigue sin declarar paginación, que es el estado medido. El día que
- * el dueño elija forma y se escriba en el contrato —con su control de cambio—,
- * esto se pondrá rojo, y lo correcto entonces es BORRAR esta comprobación, no
- * invertirla: habrá dejado de haber deriva que recordar.
+ * LA COMPROBACIÓN DEL CONTRATO SE BORRÓ EL 29-09-2026 (#71), como pedía ella
+ * misma. Aquí vivía «el contrato sigue sin declarar paginación», con la orden de
+ * borrarla —no invertirla— el día que el contrato la declarara. Ese día llegó:
+ * `openapi.yaml` declara `limit`/`offset` y las cabeceras `X-Total-Count` en los
+ * listados que las usan, y el envoltorio `{data, meta}` en las dos rutas de
+ * auditoría de plataforma que lo devuelven. Declara LO QUE HAY, las dos formas,
+ * cada una en su operación: la elección de UNA sigue siendo del dueño y por eso
+ * `MECANISMOS_MAXIMO` sigue en 2.
  */
-const contrato = readFileSync(
-  join(RAIZ, "specs", "001-vs01", "contracts", "openapi.yaml"),
-  "utf8",
-);
-const declara =
-  /X-Total-Count/.test(contrato) ||
-  /name:\s*limit/.test(contrato) ||
-  /name:\s*offset/.test(contrato);
-
-if (declara) {
-  problemas.push(
-    `el contrato YA declara paginación: la deriva se cerró. Borra esta comprobación ` +
-      `de este guion, y baja MECANISMOS_MAXIMO a 1 si además se unificó.`,
-  );
-}
 
 if (problemas.length > 0) {
   console.error("Paginación:\n");
@@ -142,5 +131,5 @@ if (problemas.length > 0) {
 
 console.log(
   `${encontrados.length} forma(s) de paginación en uso (tope ${MECANISMOS_MAXIMO}): ` +
-    `${encontrados.join(" · ")} · el contrato no declara ninguna, y esa deriva sigue abierta`,
+    `${encontrados.join(" · ")} · el contrato declara cada una en su operación; elegir una sigue abierto`,
 );
