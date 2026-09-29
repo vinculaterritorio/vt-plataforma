@@ -2,6 +2,7 @@ import React from "react";
 import { ChevronDown } from "lucide-react";
 import styles from "./select.module.css";
 import { FieldLabel } from "../required-mark/required-mark";
+import { describedBy } from "../required-mark/described-by";
 
 type Variant = "primary" | "secondary" | "tertiary";
 type Size = "comfortable" | "compact";
@@ -55,6 +56,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       defaultValue,
       onChange,
       className,
+      "aria-describedby": ariaDescribedByConsumidor,
       ...props
     },
     ref
@@ -150,9 +152,11 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
              * id existe en el DOM y se filtra el que no.
              */
             aria-describedby={
-              [hasError ? `${props.id}-error` : null, helpText && !hasError ? `${props.id}-help` : null]
-                .filter(Boolean)
-                .join(" ") || undefined
+              describedBy(
+                ariaDescribedByConsumidor,
+                helpText && !hasError && `${props.id}-help`,
+                hasError && `${props.id}-error`,
+              )
             }
             {...props}
           >

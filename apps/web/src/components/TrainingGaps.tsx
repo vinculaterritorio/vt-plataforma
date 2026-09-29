@@ -361,6 +361,8 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           id="gap-titulo"
           required
           label="Qué no se sabe hacer"
+          // La nota, que dice el mínimo, se ata también al CAMPO (#276).
+          aria-describedby={tituloBrechaCorto ? 'gap-registrar-motivo' : undefined}
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />
@@ -448,6 +450,8 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           id="grupo-titulo"
           required
           label="Nombre del grupo"
+          // La nota del mínimo se ata también al CAMPO (#276).
+          aria-describedby={tituloGrupoCorto ? 'grupo-crear-motivo' : undefined}
           value={tituloGrupo}
           onChange={(e) => setTituloGrupo(e.target.value)}
         />

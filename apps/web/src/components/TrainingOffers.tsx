@@ -357,6 +357,8 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           id="offer-titulo"
           required
           label="Nombre de la oferta"
+          // La nota del mínimo se ata también al CAMPO (#276).
+          aria-describedby={tituloCorto ? 'offer-crear-motivo' : undefined}
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />

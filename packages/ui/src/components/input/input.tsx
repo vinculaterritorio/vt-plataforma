@@ -3,6 +3,7 @@
 import React from "react";
 import styles from "./input.module.css";
 import { FieldLabel } from "../required-mark/required-mark";
+import { describedBy } from "../required-mark/described-by";
 
 type Variant = "primary" | "secondary" | "tertiary";
 type Size = "comfortable" | "compact";
@@ -50,6 +51,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       value,
       onChange,
       className,
+      "aria-describedby": ariaDescribedByConsumidor,
       ...props
     },
     ref
@@ -120,7 +122,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             onChange={onChange}
             {...props}
             aria-invalid={hasError}
-            aria-describedby={hasError ? `${props.id}-error` : undefined}
+            aria-describedby={describedBy(
+              ariaDescribedByConsumidor,
+              hasError && `${props.id}-error`,
+            )}
           />
           {loading && (
             <span className={styles.spinner} aria-hidden="true">

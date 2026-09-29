@@ -3,6 +3,7 @@
 import React, { useState, useRef, useCallback, useMemo, useImperativeHandle } from "react";
 import styles from "./combobox.module.css";
 import { FieldLabel } from "../required-mark/required-mark";
+import { describedBy } from "../required-mark/described-by";
 
 export interface ComboboxOption {
   value: string;
@@ -37,6 +38,7 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(
       error,
       disabled = false,
       clearable = false,
+      "aria-describedby": ariaDescribedByConsumidor,
       ...props
     },
     ref
@@ -224,7 +226,10 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(
             placeholder={placeholder}
             disabled={disabled}
             aria-invalid={hasError}
-            aria-describedby={hasError ? `${inputId}-error` : undefined}
+            aria-describedby={describedBy(
+              ariaDescribedByConsumidor,
+              hasError && `${inputId}-error`,
+            )}
             aria-haspopup="listbox"
             aria-autocomplete="list"
             aria-expanded={isOpen}

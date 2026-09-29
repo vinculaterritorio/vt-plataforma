@@ -238,3 +238,20 @@ describe("#274 — el mínimo del título es el del API", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe("#276 — la nota del mínimo se ata al campo, no sólo al botón", () => {
+  it("el campo Título apunta a la nota mientras falta, y deja de hacerlo al llegar", async () => {
+    activos.mockResolvedValue({ activos: [], total: 0 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+    const titulo = await screen.findByLabelText("Título");
+
+    fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_ACTIVO - 1) } });
+    expect(titulo.getAttribute("aria-describedby")).toBe("k-crear-motivo");
+    expect(document.getElementById(titulo.getAttribute("aria-describedby")!)!.textContent).toMatch(
+      /al menos \d+\s+caracteres/,
+    );
+
+    fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_ACTIVO) } });
+    expect(titulo.getAttribute("aria-describedby")).toBeNull();
+  });
+});

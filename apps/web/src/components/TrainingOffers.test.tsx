@@ -283,3 +283,20 @@ describe("#274 — el mínimo del nombre de la oferta es el del API", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe("#276 — la nota del mínimo se ata al campo, no sólo al botón", () => {
+  it("el campo apunta a la nota mientras falta, y deja de hacerlo al llegar", async () => {
+    ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+    const nombre = await screen.findByLabelText("Nombre de la oferta");
+
+    fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_OFERTA - 1) } });
+    expect(nombre.getAttribute("aria-describedby")).toBe("offer-crear-motivo");
+    expect(document.getElementById(nombre.getAttribute("aria-describedby")!)!.textContent).toMatch(
+      /al menos \d+\s+caracteres/,
+    );
+
+    fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_OFERTA) } });
+    expect(nombre.getAttribute("aria-describedby")).toBeNull();
+  });
+});

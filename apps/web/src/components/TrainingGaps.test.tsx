@@ -441,3 +441,35 @@ describe("#274 — los mínimos de título son los del API", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe("#276 — la nota del mínimo se ata al campo, no sólo al botón", () => {
+  it("brecha: el campo apunta a la nota mientras el título es corto", async () => {
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
+    render(<TrainingGaps organizationId={MI_ORG} />);
+    const titulo = await screen.findByLabelText("Qué no se sabe hacer");
+
+    fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_BRECHA - 1) } });
+    expect(titulo.getAttribute("aria-describedby")).toBe("gap-registrar-motivo");
+    expect(document.getElementById(titulo.getAttribute("aria-describedby")!)!.textContent).toMatch(
+      /al menos \d+\s+caracteres/,
+    );
+
+    fireEvent.change(titulo, { target: { value: "x".repeat(MIN_TITULO_BRECHA) } });
+    expect(titulo.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("grupo: el campo apunta a la nota mientras el nombre es corto", async () => {
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
+    render(<TrainingGaps organizationId={MI_ORG} />);
+    const nombre = await screen.findByLabelText("Nombre del grupo");
+
+    fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_GRUPO - 1) } });
+    expect(nombre.getAttribute("aria-describedby")).toBe("grupo-crear-motivo");
+    expect(document.getElementById(nombre.getAttribute("aria-describedby")!)!.textContent).toMatch(
+      /al menos \d+\s+caracteres/,
+    );
+
+    fireEvent.change(nombre, { target: { value: "x".repeat(MIN_TITULO_GRUPO) } });
+    expect(nombre.getAttribute("aria-describedby")).toBeNull();
+  });
+});

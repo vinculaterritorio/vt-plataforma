@@ -339,6 +339,9 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
           id="k-titulo"
           required
           label="Título"
+          // La nota del mínimo se ata también al CAMPO (#276), no sólo al botón:
+          // quien llega al campo con lector de pantalla la oye antes de escribir.
+          aria-describedby={tituloCorto ? 'k-crear-motivo' : undefined}
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />
