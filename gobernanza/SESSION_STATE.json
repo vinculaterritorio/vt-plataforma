@@ -1,7 +1,7 @@
 {
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-09-29 (L-161 · P-03 #244 y P-16 #245 registradas)",
-  "rama": "fix/244-245-p03-p16",
+  "rama": "main",
   "sha": "18520bace0b42c612ffdf22c3e4c0fd846139a0c",
   "pr": null,
   "modulo_en_curso": "Cierre V1.0 por ciclo L4. Cerradas hoy: #217 #218 #220 #221 #222 #226 #227 #228 #233 #239 #240 #241 #255. En curso: #253 y #219 (constructor backend en worktree). #254 abierta hasta #263. #238 bloqueada por facturación (PR #262).",
