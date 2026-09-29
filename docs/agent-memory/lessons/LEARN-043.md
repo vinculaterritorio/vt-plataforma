@@ -60,3 +60,12 @@ Por cada issue:
 4. **Integración**: merge `--no-ff` a `main` en local; `verify:quick` tras cada merge y `pnpm gate` al final. Sólo se empuja si la puerta no empeora; luego `pnpm vigilar` y borrar las ramas integradas. Nada de ramas `integration/*` o `medir/*` persistentes.
 
 Entorno: `COMPOSE_PROJECT_NAME=vt pnpm gate` fuera de `F:\Code\VT`; en Node sobre Git Bash, rutas con `cygpath -w`; lee el error real de vitest, no el marco de código.
+
+## Actualización 2026-09-29 · concurrencia sobre :55432 (UPDATE)
+
+`pnpm gate` con agentes QA y de construcción usando el mismo PostgreSQL a la vez
+dio 1 fallo de 1470 (`acunacion-de-pruebas-http`, 500 en vez de 404 a los 5,6 s)
+que aislado pasa 3/3. La corrida sin concurrencia dio 28/28. Regla: la puerta que
+vale como evidencia se corre con los agentes parados o en otra instancia de
+PostgreSQL; los agentes trabajan en worktree y sobre bases `vt_qa*`/`vt_b*`
+propias, y al terminar se borran.

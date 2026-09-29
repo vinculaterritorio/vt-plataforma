@@ -1,14 +1,13 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-29 (L-158 · merge de origin/main: #257 y #258 con #239 y el Memory Graph)",
+  "actualizado": "2026-09-29 (L-159)",
   "rama": "main",
-  "sha": "e2ab1c3450ae1ed682cd8c2098c4827f6dc8235b",
+  "sha": "e05b52414e9feba142909b36dce4d03731df9b71",
   "pr": null,
-  "modulo_en_curso": "Cierre V1.0. Integrados en main: #257 (puerta 28/28), #258 (clave Gemini fuera), #239 (frescura de SESSION_STATE), Memory Graph (L-156@memoria). Siguiente: issues abiertas por el ciclo L4.",
+  "modulo_en_curso": "Cierre V1.0 por ciclo L4. Cerradas hoy: #239, #240. En curso con agentes: #254, #255, #241. Bloqueada por facturación: #238 (PR #262). Pendiente de corrida limpia: #233.",
   "fase_actual": "Merge de origin/main e2ab1c3 con main local (#237 x4, #239, Memory Graph). #239 PASS en su control (sesión vigente en verify, 284/284 guiones, check:learning 44). verify.log 2 fallos y gate.log 7 fallos, ajenos a este control. Producción no medida. Recibo: gobernanza/evidencia/issue-239/recibo.json.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "issue_actual": 239,
   "estado_fase": "EVIDENCIA_LOCAL",
   "fuentes": [
     "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
@@ -32,18 +31,15 @@
     "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
   ],
   "siguientes": [
-    233,
-    237,
-    238,
-    240,
-    71,
-    67,
-    234,
-    241,
-    253,
     254,
     255,
-    242
+    253,
+    241,
+    233,
+    242,
+    234,
+    71,
+    178
   ],
   "bloqueos": [
     "A6: Auth0 tenant real",

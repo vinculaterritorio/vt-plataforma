@@ -18,6 +18,11 @@ references:
   - "L-051 LEDGER (auditoría GAPS_VS01)"
   - "L-039 LEDGER (suite-api de l-038, 250/250 verdes pero 11/14 tautológicos)"
 supersedes: []
+symptoms:
+  - "la suite pasa en verde pero la funcionalidad está rota"
+  - "green suite (250/250) where most tests assert constants, not behavior"
+  - "pruebas que no llaman al sistema bajo prueba y sólo comparan constantes"
+  - "a test must fail when the code under test is removed"
 relations:
   related_to:
     - LEARN-038

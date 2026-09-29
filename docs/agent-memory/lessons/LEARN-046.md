@@ -113,3 +113,17 @@ cada umbral nuevo debe medirse contra el golden set completo.
 - Una consulta negativa (sin lección que la cubra) responde RECUERDO: falla `memoria.test.mjs`.
 - Una lección existente y legible no aparece en el top 3 para una consulta con sus síntomas: regístrala con `--esperaba` y la regla de cobertura queda en entredicho.
 - Una búsqueda sobre una memoria con nodos ilegibles responde NO_RECUERDO.
+
+## Actualización 2026-09-29 · el choque se repitió en el LEDGER (UPDATE)
+
+El mismo día, al integrar `origin/main`, el LEDGER tenía L-156 y L-157 escritas por
+dos ramas a la vez: cinco entradas para dos números. Se resolvió sin reescribir
+nada (L-158 declara cómo citar cada una: L-156@257, L-156@memoria…). La regla de
+IDs vale para todo registro correlativo escrito en paralelo, no sólo para las
+lecciones: `pnpm memoria nuevo` protege las lecciones; el LEDGER sigue sin
+asignador y el riesgo queda abierto.
+
+Y un límite medido del motor: Q002 y Q005 (inglés genérico contra LEARN-008, en
+español) siguen fallando aun con síntomas escritos desde la propia lección; sólo
+acertaban con síntomas copiados de la consulta, que se descartaron por
+sobreajuste. Es el argumento, medido, para la fase de recuperación semántica.

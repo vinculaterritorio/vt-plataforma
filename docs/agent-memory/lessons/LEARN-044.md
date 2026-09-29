@@ -83,3 +83,10 @@ sus pruebas sin medir. El número a mirar es cuántas corrieron, no el color.
    `corrections` (was/now/reason), no se reescribe en silencio.
 
 **NO aplica** a scripts de diagnóstico que no afirman nada (`probe-*`, `repro-*`).
+
+## Actualización 2026-09-29 · #233 (UPDATE)
+
+La regla también vale en verde. `pnpm gate` y `pnpm verify` imprimían «ok» sin
+decir cuántas pruebas corrieron; sólo al fallar guardaban la salida. Desde
+`2f477d8` y el PR #262 ambos publican los recuentos de vitest y node:test en cada
+paso que los tenga (p. ej. api 1468 passed | 1 failed | 1 skipped; guiones 293).
