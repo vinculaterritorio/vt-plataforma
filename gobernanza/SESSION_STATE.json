@@ -1,10 +1,10 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-29 (en curso: 12 issues con constructor/QA)",
+  "actualizado": "2026-09-29 (L-163)",
   "rama": "main",
-  "sha": "ccc7e9001c90426b074ee13d5069849a28c0909c",
+  "sha": "e625c547c3ff3cab794cc5efc0814f449b1e999c",
   "pr": null,
-  "modulo_en_curso": "Cierre V1.0 por ciclo L4. EN CURSO en esta sesión (no duplicar): #219 #224 #225 #223 #230 #253 #267 #263 #270 #71 #234 #264 #265 #266. Cerradas hoy: #178 #217 #218 #220 #221 #222 #226 #227 #228 #233 #239 #240 #241 #255. Bloqueadas por el dueño: #238 (facturación), #237 (despliegue). Tablero (Project nº 1): NO MEDIDO con la cuenta gh activa (cherrera0001), no se cambia de cuenta.",
+  "modulo_en_curso": "Cierre V1.0 por ciclo L4, orquestado. EN CURSO (no duplicar): #263(+#286) #234 #266 #278 #229(QA) #264/#265(QA) #284/#285 y la cadena #223→#272–#274→#276/#277→#279/#280 (iteración por regresión de #230). Decisiones del dueño: #281 #282 #283 #287. Bloqueadas por el dueño: #237 (despliegue), #238 (facturación).",
   "fase_actual": "P-03 (#244) y P-16 (#245) decididas por el dueño y registradas en PREGUNTAS_ABIERTAS, data/metricas.md, data/privacidad.md y el seed de indicadores; runbook de despliegue en docs/operaciones con 0065–0073. pnpm gate 28/28 sobre main 18520ba. Aplicación en el API: #264 (M-08/M-12) y #265 (k = 5). Flaky abierto: #266.",
   "wip": 1,
   "bounded_loop_max": 3,
@@ -31,7 +31,6 @@
     "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
   ],
   "siguientes": [
-    229,
     242
   ],
   "bloqueos": [
