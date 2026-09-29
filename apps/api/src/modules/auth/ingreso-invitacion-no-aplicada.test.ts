@@ -14,13 +14,19 @@
  * de esta prueba. Así falla el INSERT de verdad, dentro de la transacción de
  * la concesión, igual que falló con los triggers de la 0064 (#252).
  *
- * Tres casos, y hacen falta los tres:
+ * El mensaje del trigger lleva el correo de María (QA de #253, H3): si alguien
+ * vuelve a volcar `err.message` al log, la aserción de «sin correo» cae.
+ *
+ * Cuatro casos, y hacen falta los cuatro:
  *  1. falla la concesión → entra igual, pero con `aviso=`, bitácora y log sin
  *     datos personales, y la invitación sigue viva;
  *  2. arreglado el fallo → el siguiente ingreso la aplica y NO avisa (sin esta
  *     mitad, un aviso puesto siempre pasaría la prueba 1);
  *  3. falla sólo la BITÁCORA de la concesión → la membresía se queda y no se
- *     avisa de algo que no pasó.
+ *     avisa de algo que no pasó;
+ *  4. no se puede ni leer si había invitaciones → aviso DISTINTO, que no afirma
+ *     que las hubiera (QA de #253, H1: antes decía «tu invitación no se aplicó»
+ *     también a quien no tenía ninguna).
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
@@ -59,7 +65,9 @@ describe("#253: la invitación que no se aplica al entrar no queda en silencio",
       CREATE OR REPLACE FUNCTION vt_prueba_253_rompe() RETURNS trigger
       LANGUAGE plpgsql AS $$
       BEGIN
-        RAISE EXCEPTION 'prueba 253: escritura rechazada' USING ERRCODE = '23514';
+        -- El correo va en el mensaje A PROPÓSITO (QA de #253, H3): sin él, la
+        -- aserción «el log no lleva el correo» no podía fallar nunca.
+        RAISE EXCEPTION 'prueba 253: rechazo para ${CORREO_MARIA}' USING ERRCODE = '23514';
       END $$`);
     await migrador.query(`
       CREATE TRIGGER vt_prueba_253_rompe BEFORE INSERT OR UPDATE ON ${tabla}
@@ -69,6 +77,7 @@ describe("#253: la invitación que no se aplica al entrar no queda en silencio",
 
   const limpiar = async () => {
     await quitarTriggers();
+    await migrador.query(`GRANT SELECT ON membership_pendiente TO vt_app_runtime`);
     const c = await migrador.connect();
     try {
       await c.query(`SELECT set_config('vt.organization_id', $1, false)`, [ORG]);
@@ -273,6 +282,37 @@ describe("#253: la invitación que no se aplica al entrar no queda en silencio",
     expect(await membresiaEnOrg()).toEqual([{ status: "active" }]);
     // No en silencio: queda en el log.
     expect(log).toContain("MembershipGrantedByInvitation");
+    expect(log).toContain("23514");
+    // El mensaje del trigger SÍ lleva el correo: esto cae si se vuelca err.message.
+    expect(log).not.toContain(CORREO_MARIA);
+  });
+
+  it("si ni siquiera se pueden leer las invitaciones, avisa que no se pudo comprobar", async () => {
+    await enOrganizacion(migrador, ORG, `DELETE FROM membership WHERE organization_id = $1`, [ORG]);
+    await migrador.query(`DELETE FROM membership_pendiente WHERE organization_id = $1`, [ORG]);
+    const antes = (await eventos("MembershipInvitationNotApplied")).length;
+    // Sin SELECT falla la concesión (su SELECT ... FOR UPDATE) y falla también
+    // la lectura que decide el aviso: el caso «no se pudo saber».
+    await migrador.query(`REVOKE SELECT ON membership_pendiente FROM vt_app_runtime`);
+    const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let respuesta: Response;
+    try {
+      respuesta = await ingresar();
+    } finally {
+      await migrador.query(`GRANT SELECT ON membership_pendiente TO vt_app_runtime`);
+    }
+    const log = consola.mock.calls.map((c) => c.map(String).join(" ")).join("\n");
+    consola.mockRestore();
+
+    expect(respuesta.status).toBe(302);
+    expect(respuesta.headers.get("set-cookie") ?? "").toMatch(/vt_sid=[^;]/);
+    const avisos = new URL(respuesta.headers.get("location")!).searchParams.getAll("aviso");
+    // No afirma que hubiera una invitación: dice que no se pudo comprobar.
+    expect(avisos).toEqual(["VT_INVITATION_UNCHECKED"]);
+    expect(avisos).not.toContain("VT_INVITATION_NOT_APPLIED");
+    // Sin invitación leída no hay organización a la que atribuir una fila.
+    expect(await eventos("MembershipInvitationNotApplied")).toHaveLength(antes);
+    expect(log).toContain("42501");
     expect(log).not.toContain(CORREO_MARIA);
   });
 });

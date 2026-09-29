@@ -11,6 +11,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { Shell } from './Shell';
+import { AVISOS } from './AvisoDeIngreso';
 
 expect.extend(toHaveNoViolations);
 
@@ -86,5 +87,77 @@ describe('AvisoDeIngreso (#253)', () => {
     const { container } = pintar();
     await screen.findByRole('alert');
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('#267: con aviso=VT_PLATFORM_GRANT_NOT_APPLIED dice qué pasó con el permiso y qué hacer', async () => {
+    ir('/mi-trabajo?aviso=VT_PLATFORM_GRANT_NOT_APPLIED');
+    pintar();
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toContain(
+      'No pudimos activar tu permiso de administración de la plataforma',
+    );
+    expect(alerta.textContent).toContain('no se aplicó');
+    expect(alerta.textContent).toContain('vuelve a entrar');
+    expect(alerta.textContent).toContain('avisa a quien te lo otorgó');
+    expect(alerta.textContent).not.toContain('VT_PLATFORM_GRANT_NOT_APPLIED');
+    // No es una invitación: no se mezclan los dos mensajes.
+    expect(alerta.textContent).not.toContain('invitación');
+  });
+
+  it.each([
+    ['VT_INVITATION_UNCHECKED', 'No pudimos comprobar tus invitaciones'],
+    [
+      'VT_PLATFORM_GRANT_UNCHECKED',
+      'No pudimos comprobar tu permiso de administración de la plataforma',
+    ],
+  ])(
+    'QA #253 H1: con %s dice que no se pudo comprobar, sin afirmar que había algo pendiente',
+    async (codigo, titulo) => {
+      ir(`/mi-trabajo?aviso=${codigo}`);
+      pintar();
+      const alerta = await screen.findByRole('alert');
+      expect(alerta.textContent).toContain(titulo);
+      expect(alerta.textContent).toContain('no pudimos comprobar');
+      expect(alerta.textContent).toContain('vuelve a entrar');
+      expect(alerta.textContent).toContain('avisa a quien administra la plataforma');
+      // La afirmación falsa de H1: «lo que tenías pendiente no se aplicó».
+      expect(alerta.textContent).not.toContain('no se aplicó');
+      expect(alerta.textContent).not.toContain(codigo);
+    },
+  );
+
+  it('#267: dos avisos en el mismo ingreso pintan dos alertas, sin repetir', async () => {
+    ir(
+      '/mi-trabajo?aviso=VT_PLATFORM_GRANT_NOT_APPLIED&aviso=VT_INVITATION_NOT_APPLIED&aviso=VT_INVITATION_NOT_APPLIED',
+    );
+    pintar();
+    await screen.findAllByRole('alert');
+    const alertas = screen.getAllByRole('alert');
+    expect(alertas).toHaveLength(2);
+    expect(alertas[0]!.textContent).toContain('permiso de administración de la plataforma');
+    expect(alertas[1]!.textContent).toContain('membresía de la invitación');
+    expect(window.location.search).toBe('');
+  });
+
+  it('traduce TODOS los avisos que el API puede mandar al entrar', async () => {
+    // Leído del API y no escrito a mano: un código nuevo en auth.events.ts sin
+    // texto aquí no pintaría nada y el fallo volvería a quedar en silencio.
+    // Desde process.cwd() (apps/web), como labels-projects.test.ts.
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const fuente = readFileSync(resolve(process.cwd(), '../api/src/auth/auth.events.ts'), 'utf8');
+    const codigos = [...fuente.matchAll(/export const AVISO_[A-Z_]+ = "([A-Z_]+)"/g)].map(
+      (m) => m[1]!,
+    );
+    expect(codigos.length, 'no se leyó ningún aviso: revisa la ruta').toBeGreaterThanOrEqual(4);
+    for (const codigo of codigos) expect(Object.keys(AVISOS), codigo).toContain(codigo);
+  });
+
+  it('un aviso= vacío también se quita de la URL y no pinta nada', () => {
+    ir('/mi-trabajo?status=draft&aviso=');
+    pintar();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(window.location.search).toBe('?status=draft');
   });
 });

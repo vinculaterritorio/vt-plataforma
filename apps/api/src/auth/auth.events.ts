@@ -34,6 +34,7 @@ import type {
   InvitacionSinAplicar,
 } from "../db/membresia-pendiente.repository";
 import { invitacionesVivasDe } from "../db/membresia-pendiente.repository";
+import { otorgamientoPlataformaVivo } from "../db/platform-admin.repository";
 
 export interface AuthEvent {
   eventType:
@@ -43,7 +44,9 @@ export interface AuthEvent {
     | "IdentityLinked"
     | "LinkRequested"
     | "ContextSwitched"
-    | "SessionRevoked";
+    | "SessionRevoked"
+    // #267, migración 0074: el ingreso no pudo conceder la capacidad de plataforma.
+    | "PlatformGrantNotApplied";
   vtIdentityId?: string | null;
   connection?: string | null;
   outcomeCode?: string | null;
@@ -206,9 +209,11 @@ export async function registrarMembresiasPorInvitacion(
         );
       });
     } catch (error) {
+      // Sólo el código: el mensaje de pg puede traer valores (el correo). Lo
+      // destapó la prueba de #253 al poner el correo en el mensaje (QA, H3).
       console.error(
-        "[auth] No se pudo registrar MembershipGrantedByInvitation: " +
-          `${(error as Error)?.message ?? "motivo desconocido"}`,
+        "[auth] No se pudo registrar MembershipGrantedByInvitation:",
+        codigoDeError(error),
       );
     }
   }
@@ -216,6 +221,16 @@ export async function registrarMembresiasPorInvitacion(
 
 /** El código que la bitácora y la pantalla conocen para este fallo (#253). */
 export const AVISO_INVITACION_NO_APLICADA = "VT_INVITATION_NOT_APPLIED";
+/**
+ * La concesión falló y además NO se pudo leer si había invitaciones (#253, QA
+ * H1). No se dice «tu invitación no se aplicó» a quien quizá no tenía ninguna:
+ * se dice que no se pudo comprobar.
+ */
+export const AVISO_INVITACION_NO_COMPROBADA = "VT_INVITATION_UNCHECKED";
+/** Había un otorgamiento de plataforma vivo y el ingreso no lo concedió (#267). */
+export const AVISO_PLATAFORMA_NO_APLICADA = "VT_PLATFORM_GRANT_NOT_APPLIED";
+/** La concesión de plataforma falló y no se pudo saber si había otorgamiento (#267). */
+export const AVISO_PLATAFORMA_NO_COMPROBADA = "VT_PLATFORM_GRANT_UNCHECKED";
 
 /**
  * El código de un error, apto para el log y para `audit_event.detail`.
@@ -297,6 +312,58 @@ export async function registrarInvitacionesNoAplicadas(
     }
   }
   return vivas.length;
+}
+
+/**
+ * El otorgamiento de plataforma que el ingreso NO pudo conceder — #267.
+ *
+ * ──────────────────────────────────────────────────────── POR QUÉ HACE FALTA
+ *
+ * `concederPlataformaPendiente` iba en un `catch` que sólo escribía el código
+ * por consola: la persona entraba sin su capacidad de plataforma, no se le
+ * decía nada y operación, que registró el correo, no lo veía en ninguna parte.
+ * El mismo defecto que #253 para las invitaciones.
+ *
+ * ───────────────────────────────────────────────────────── DÓNDE QUEDA ESCRITO
+ *
+ * En `auth_event`, no en `audit_event`: la capacidad de plataforma no pertenece
+ * a ninguna organización y `audit_event` exige una (NOT NULL, FORCE RLS). El
+ * tipo `PlatformGrantNotApplied` lo admite el CHECK desde la 0074. La fila lleva
+ * la identidad y un código; el SQLSTATE va al log. Ni correo ni mensaje del
+ * error (data/privacidad.md §2).
+ *
+ * ─────────────────────────────────────────────────────────── LO QUE DEVUELVE
+ *
+ * El código de aviso para la pantalla, o `null` si no hay nada que decirle:
+ *   · había otorgamiento vivo → VT_PLATFORM_GRANT_NOT_APPLIED;
+ *   · no se pudo leer         → VT_PLATFORM_GRANT_UNCHECKED (texto honesto:
+ *     «no pudimos comprobar», no «tu permiso no se aplicó»);
+ *   · no había ninguno        → null, y tampoco fila: no pasó nada que contar.
+ * **Nunca rechaza**, como las otras de este archivo.
+ */
+export async function registrarPlataformaNoAplicada(
+  vtIdentityId: string,
+  email: string | null | undefined,
+  emailVerified: boolean,
+): Promise<string | null> {
+  let aviso: string;
+  try {
+    const vivo = await otorgamientoPlataformaVivo(email, emailVerified);
+    if (!vivo) return null;
+    aviso = AVISO_PLATAFORMA_NO_APLICADA;
+  } catch (error) {
+    console.error(
+      "[auth] No se pudo leer el otorgamiento de plataforma pendiente:",
+      codigoDeError(error),
+    );
+    aviso = AVISO_PLATAFORMA_NO_COMPROBADA;
+  }
+  await registrarAuthEvent({
+    eventType: "PlatformGrantNotApplied",
+    vtIdentityId,
+    outcomeCode: aviso,
+  });
+  return aviso;
 }
 
 export function leerAuthEvents(): readonly AuthEvent[] {
