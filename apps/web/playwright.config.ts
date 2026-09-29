@@ -12,8 +12,8 @@ import path from "node:path";
  *
  * Esta lista es la mitad de un par: la otra es NO_CORREN en
  * `src/__tests__/specs-declarados.test.ts`, que se ejecuta en `pnpm test` y exige
- * que TODO archivo de la raíz de `e2e/` esté en una de las dos. Hoy: 33 archivos
- * = 21 aquí + 12 allí. Un spec nuevo que no entre en ninguna pone eso en rojo.
+ * que TODO archivo de la raíz de `e2e/` esté en una de las dos. Hoy (29-09): 42 archivos
+ * = 28 aquí + 14 allí. Un spec nuevo que no entre en ninguna pone eso en rojo.
  *
  * Del merge con origin/main (07-09-2026) NO entra ni un patrón nuevo. Los del
  * remoto llegan con dos formas distintas de no medir nada —la cookie inventada de
@@ -65,6 +65,7 @@ export default defineConfig({
     "**/logout-vs-expiracion.spec.ts",
     "**/logout-metricas.spec.ts",
     "**/needs-flow.spec.ts",
+    "**/admin-users-ancho.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

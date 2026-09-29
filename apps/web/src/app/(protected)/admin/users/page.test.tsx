@@ -151,7 +151,7 @@ describe('Personas (administración de plataforma)', () => {
     await waitFor(() => expect(directorio).toHaveBeenCalledTimes(2));
   });
 
-  it('#230: cuatro membresías caben en una celda — dos pastillas y «+2 más», no cuatro líneas en tres columnas', async () => {
+  it('#230: cuatro membresías caben en una celda — una pastilla y «+3 más», no cuatro líneas en tres columnas', async () => {
     const CUATRO = {
       ...CON_ORG,
       personId: 'p-4',
@@ -177,10 +177,10 @@ describe('Personas (administración de plataforma)', () => {
 
     const celda = fila.querySelector('td[data-label="Organizaciones y rol"]') as HTMLElement;
     const pastillas = within(celda).getByRole('list', { name: 'Membresías de Ana Rojas' });
-    expect(within(pastillas).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(pastillas).getAllByRole('listitem')).toHaveLength(1);
     // Ni un <div> por membresía: era lo que hacía crecer la fila.
     expect(celda.querySelectorAll(':scope > div > div')).toHaveLength(1);
-    const mas = within(celda).getByRole('button', { name: /\+2 más/ });
+    const mas = within(celda).getByRole('button', { name: /\+3 más/ });
     expect(mas.getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(mas);

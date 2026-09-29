@@ -50,7 +50,7 @@ import {
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
 import { getRoleLabel } from '@/services/roles';
-import { MembresiasDePersona } from '@/components/MembresiasDePersona';
+import { COLUMNA_MEMBRESIAS, MembresiasDePersona } from '@/components/MembresiasDePersona';
 import {
   assignPersonToOrganization,
   deactivatePerson,
@@ -254,7 +254,9 @@ export default function PlatformUsersPage() {
                 <tr>
                   <th scope="col">Persona</th>
                   <th scope="col">Correo</th>
-                  <th scope="col">Organizaciones y rol</th>
+                  <th scope="col" className={COLUMNA_MEMBRESIAS}>
+                    Organizaciones y rol
+                  </th>
                   <th scope="col">Estado</th>
                   <th scope="col">Acciones</th>
                 </tr>
@@ -276,7 +278,7 @@ export default function PlatformUsersPage() {
                       </td>
                       {/* #230: una línea por fila. Organización y rol juntos en
                           pastillas; lo que no cabe, tras «+N más», con el tipo. */}
-                      <td data-label="Organizaciones y rol">
+                      <td data-label="Organizaciones y rol" className={COLUMNA_MEMBRESIAS}>
                         {sinOrg ? (
                           <span className={listStyles.visibility}>Sin organización</span>
                         ) : (

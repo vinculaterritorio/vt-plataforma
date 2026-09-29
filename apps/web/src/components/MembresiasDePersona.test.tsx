@@ -42,11 +42,11 @@ describe('MembresiasDePersona', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('con cuatro, enseña dos y resume el resto en «+2 más»', () => {
+  it('con cuatro, enseña UNA y resume el resto en «+3 más» (QA 29-09: con dos no se leían)', () => {
     render(<MembresiasDePersona membresias={CUATRO} persona="Juan Pérez" />);
     const lista = screen.getByRole('list', { name: 'Membresías de Juan Pérez' });
-    expect(within(lista).getAllByRole('listitem')).toHaveLength(2);
-    const boton = screen.getByRole('button', { name: /\+2 más/ });
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(1);
+    const boton = screen.getByRole('button', { name: /\+3 más/ });
     expect(boton.getAttribute('aria-expanded')).toBe('false');
     // El nombre accesible dice de quién son, no sólo «+2 más».
     expect(boton.textContent).toContain('membresías de Juan Pérez');
@@ -59,7 +59,7 @@ describe('MembresiasDePersona', () => {
     const user = userEvent.setup();
     render(<MembresiasDePersona membresias={CUATRO} persona="Juan Pérez" />);
     await user.tab();
-    const boton = screen.getByRole('button', { name: /\+2 más/ });
+    const boton = screen.getByRole('button', { name: /\+3 más/ });
     expect(document.activeElement).toBe(boton);
 
     await user.keyboard('{Enter}');
@@ -81,7 +81,7 @@ describe('MembresiasDePersona', () => {
     const user = userEvent.setup();
     const { container } = render(<MembresiasDePersona membresias={CUATRO} persona="Juan Pérez" />);
     expect((await axe(container)).violations).toEqual([]);
-    await user.click(screen.getByRole('button', { name: /\+2 más/ }));
+    await user.click(screen.getByRole('button', { name: /\+3 más/ }));
     expect((await axe(container)).violations).toEqual([]);
   });
 
@@ -101,5 +101,75 @@ describe('MembresiasDePersona', () => {
     const reglas = css.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(reglas).not.toMatch(/transition|animation/);
     expect(reglas).not.toMatch(/#[0-9a-f]{3,8}\b|--vt-p-|rgba?\(/i);
+  });
+
+  describe('QA del 29-09: desborde, 390 px, recorte y pastilla', () => {
+    const bloque = (sel: string) => {
+      const i = css.indexOf(`\n${sel} {`);
+      return i < 0 ? '' : css.slice(i, css.indexOf('}', i));
+    };
+
+    it('la celda no aporta ancho mínimo a la tabla y la columna lleva el suyo', () => {
+      // jsdom no calcula tablas: esto fija la decisión; la medida real está en
+      // e2e/admin-users-ancho.spec.ts (scrollWidth a 1440/1024/390).
+      expect(bloque('.celda')).toMatch(/width:\s*0;/);
+      expect(bloque('.celda')).toMatch(/min-width:\s*100%/);
+      expect(bloque('.columna')).toMatch(/width:\s*45%/);
+    });
+
+    it('bajo 768 px las pastillas se apilan y el texto parte línea', () => {
+      const movil = css.slice(css.indexOf('@media (max-width: 767px)'));
+      expect(movil).toMatch(/\.pastillas\s*\{[^}]*flex-direction:\s*column/);
+      expect(movil).toMatch(/white-space:\s*normal/);
+      // El nombre ya no cede antes que el rol.
+      expect(bloque('.org')).toMatch(/flex:\s*1 1 auto/);
+    });
+
+    it('con una sola membresía recortada aparece «Ver completa» y despliega el nombre entero', async () => {
+      const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+      const cw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: () => 300 });
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 120 });
+      try {
+        const user = userEvent.setup();
+        render(
+          <MembresiasDePersona
+            membresias={[m(1, { organizationName: 'Gobierno Regional de Ñuble, División de Fomento' })]}
+            persona="Juan Pérez"
+          />,
+        );
+        const boton = await screen.findByRole('button', { name: /Ver completa/ });
+        await user.click(boton);
+        const panel = document.getElementById(boton.getAttribute('aria-controls')!)!;
+        expect(panel.hidden).toBe(false);
+        expect(within(panel).getByText('Gobierno Regional de Ñuble, División de Fomento')).toBeDefined();
+      } finally {
+        // En jsdom viven en Element.prototype: sin descriptor propio, se borra
+        // la sombra y vuelve a mandar el de Element.
+        const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+        if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw);
+        else delete proto.scrollWidth;
+        if (cw) Object.defineProperty(HTMLElement.prototype, 'clientWidth', cw);
+        else delete proto.clientWidth;
+      }
+    });
+
+    it('sin recorte y con una sola, no hay botón', () => {
+      render(<MembresiasDePersona membresias={[m(1)]} persona="Juan Pérez" />);
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('no es el Badge de estado: sin mayúsculas ni glifo, y el lector oye «, » entre organización y rol', () => {
+      const { container } = render(<MembresiasDePersona membresias={[m(1)]} persona="Juan Pérez" />);
+      expect(container.textContent).not.toContain('◌');
+      expect(css).not.toMatch(/text-transform:\s*uppercase/);
+      const item = within(screen.getByRole('list')).getByRole('listitem');
+      // El «·» visible está oculto; lo que se lee lleva coma.
+      const leido = [...item.querySelectorAll('span')]
+        .filter((s) => s.getAttribute('aria-hidden') !== 'true' && s.children.length === 0)
+        .map((s) => s.textContent)
+        .join('');
+      expect(leido).toBe('Organización número 1, Gestor institucional');
+    });
   });
 });
