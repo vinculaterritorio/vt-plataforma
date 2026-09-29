@@ -280,3 +280,41 @@ export async function concederMembresiasPendientes(
     client.release();
   }
 }
+
+/** Una invitación viva, sin el correo: lo justo para dejar constancia de ella. */
+export interface InvitacionSinAplicar {
+  invitacionId: string;
+  organizationId: string;
+  role: string;
+}
+
+/**
+ * Las invitaciones VIVAS de este correo --las que el ingreso iba a conceder--,
+ * para dejar constancia cuando `concederMembresiasPendientes` falla (#253).
+ *
+ * Mismas condiciones que la concesión: sin correo verificado no hay nada que la
+ * concesión fuera a hacer, así que tampoco nada de lo que avisar. Lee FUERA de
+ * la transacción que falló --esa ya se deshizo-- y sin `FOR UPDATE`: sólo
+ * cuenta, no consume. No devuelve el correo: quien la llama escribe en la
+ * bitácora, y ahí el correo no entra (data/privacidad.md §2).
+ */
+export async function invitacionesVivasDe(
+  email: string | null | undefined,
+  emailVerified: boolean,
+): Promise<InvitacionSinAplicar[]> {
+  if (!emailVerified) return [];
+  const correo = email?.trim().toLowerCase();
+  if (!correo) return [];
+  const res = await getPool().query(
+    `SELECT id, organization_id, role
+       FROM membership_pendiente
+      WHERE lower(email) = $1 AND concedida_a IS NULL
+      ORDER BY creada_en`,
+    [correo],
+  );
+  return filas<Record<string, unknown>>(res).map((f) => ({
+    invitacionId: String(f.id),
+    organizationId: String(f.organization_id),
+    role: String(f.role),
+  }));
+}

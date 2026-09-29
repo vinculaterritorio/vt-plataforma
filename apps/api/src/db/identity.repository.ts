@@ -16,6 +16,7 @@
  * Tablas de identidad: sin RLS; la resolución ocurre ANTES de tenant.
  */
 import { getPool } from "@vt/auth";
+import { nombreVisibleSeguro } from "../common/sanitize";
 
 export interface ResolvedIdentity {
   /** uuid de vt_identity — el que entra a los FKs de dominio. */
@@ -145,8 +146,11 @@ async function preautorizada(claims: IdTokenClaims): Promise<boolean> {
 
 async function provisionIdentity(sub: string, claims: IdTokenClaims): Promise<ResolvedIdentity> {
   const { provider, subject } = splitSub(sub);
-  const displayName =
-    (claims.name && claims.name.trim()) || "Cuenta vinculada";
+  // #219: el claim `name` lo escribe quien controla la cuenta del proveedor y
+  // entra a `person.full_name` sin pasar por ningún pipe. Con marcas o U+0000
+  // se guarda el respaldo: la persona no puede corregirlo aquí, así que
+  // rechazar el ingreso sólo la dejaría fuera.
+  const displayName = nombreVisibleSeguro(claims.name, "Cuenta vinculada");
   const email = claims.email?.trim() || null;
   const emailVerified = Boolean(claims.emailVerified);
 

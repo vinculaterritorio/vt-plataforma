@@ -6,7 +6,11 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe, toHaveNoViolations } from "jest-axe";
 import { ProjectsList } from "./ProjectsList";
+
+expect.extend(toHaveNoViolations);
 import { listProjects } from "@/services/projects";
 
 vi.mock("@/services/projects", () => ({ listProjects: vi.fn() }));
@@ -164,4 +168,97 @@ describe("ProjectsList: filtros", () => {
     expect(screen.queryByText(/se muestran/i)).toBeNull();
   });
 
+});
+
+describe("ProjectsList — ordenar por columna (#225)", () => {
+  // El API los entrega en un orden que NO es ninguno de los que se prueban:
+  // si la lista no ordenara, cada aserción lo delataría.
+  const cuatro = () =>
+    [
+      proyecto({ id: "p-a", title: "Riego en Coihueco", status: "cierre", updatedAt: "2026-09-02T12:00:00.000Z" }),
+      proyecto({ id: "p-b", title: "Agua para Ninhue", status: "ejecucion", updatedAt: "2026-09-04T12:00:00.000Z" }),
+      proyecto({ id: "p-c", title: "Energía solar en Quirihue", status: "revision", updatedAt: "2026-09-01T12:00:00.000Z" }),
+      proyecto({ id: "p-d", title: "Mercado de Chillán", status: "formulacion", updatedAt: "2026-09-03T12:00:00.000Z" }),
+    ] as never;
+
+  const titulos = () =>
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getByRole("link").textContent);
+  const cabecera = (nombre: string) => screen.getByRole("columnheader", { name: nombre });
+  const botonDe = (nombre: string) => within(cabecera(nombre)).getByRole("button");
+
+  it("por defecto manda «Última actividad», más reciente primero, como el ORDER BY del API", async () => {
+    mock.mockResolvedValue({ proyectos: cuatro(), total: 4 });
+    render(<ProjectsList />);
+    await screen.findByRole("table");
+
+    expect(cabecera("Última actividad").getAttribute("aria-sort")).toBe("descending");
+    expect(cabecera("Título").hasAttribute("aria-sort")).toBe(false);
+    expect(cabecera("Estado").hasAttribute("aria-sort")).toBe(false);
+    expect(titulos()).toEqual(["Agua para Ninhue", "Mercado de Chillán", "Riego en Coihueco", "Energía solar en Quirihue"]);
+
+    // Al volver a pulsarla, invierte.
+    const user = userEvent.setup();
+    await user.click(botonDe("Última actividad"));
+    expect(cabecera("Última actividad").getAttribute("aria-sort")).toBe("ascending");
+    expect(titulos()).toEqual(["Energía solar en Quirihue", "Riego en Coihueco", "Mercado de Chillán", "Agua para Ninhue"]);
+  });
+
+  it("Título: A→Z y luego Z→A, con aria-sort en la cabecera", async () => {
+    mock.mockResolvedValue({ proyectos: cuatro(), total: 4 });
+    const user = userEvent.setup();
+    render(<ProjectsList />);
+    await screen.findByRole("table");
+
+    await user.click(botonDe("Título"));
+    expect(cabecera("Título").getAttribute("aria-sort")).toBe("ascending");
+    expect(cabecera("Última actividad").hasAttribute("aria-sort")).toBe(false);
+    expect(titulos()).toEqual(["Agua para Ninhue", "Energía solar en Quirihue", "Mercado de Chillán", "Riego en Coihueco"]);
+
+    await user.click(botonDe("Título"));
+    expect(cabecera("Título").getAttribute("aria-sort")).toBe("descending");
+    expect(titulos()).toEqual(["Riego en Coihueco", "Mercado de Chillán", "Energía solar en Quirihue", "Agua para Ninhue"]);
+  });
+
+  it("Estado: por el orden del flujo (revisión → formulación → ejecución → cierre), no por abecedario", async () => {
+    mock.mockResolvedValue({ proyectos: cuatro(), total: 4 });
+    const user = userEvent.setup();
+    render(<ProjectsList />);
+    await screen.findByRole("table");
+
+    await user.click(botonDe("Estado"));
+    expect(cabecera("Estado").getAttribute("aria-sort")).toBe("ascending");
+    expect(titulos()).toEqual(["Energía solar en Quirihue", "Mercado de Chillán", "Agua para Ninhue", "Riego en Coihueco"]);
+
+    await user.click(botonDe("Estado"));
+    expect(cabecera("Estado").getAttribute("aria-sort")).toBe("descending");
+    expect(titulos()).toEqual(["Riego en Coihueco", "Agua para Ninhue", "Mercado de Chillán", "Energía solar en Quirihue"]);
+  });
+
+  it("se ordena con el teclado: el botón de la cabecera es tabulable y responde a Intro y Espacio", async () => {
+    mock.mockResolvedValue({ proyectos: cuatro(), total: 4 });
+    const user = userEvent.setup();
+    render(<ProjectsList />);
+    await screen.findByRole("table");
+
+    const boton = botonDe("Estado");
+    boton.focus();
+    expect(document.activeElement).toBe(boton);
+    await user.keyboard("{Enter}");
+    expect(cabecera("Estado").getAttribute("aria-sort")).toBe("ascending");
+    await user.keyboard(" ");
+    expect(cabecera("Estado").getAttribute("aria-sort")).toBe("descending");
+    // Y de ahí, Tab sigue al orden visual: la siguiente cabecera.
+    await user.tab();
+    expect(document.activeElement).toBe(botonDe("Última actividad"));
+  });
+
+  it("la tabla ordenable no tiene violaciones de axe", async () => {
+    mock.mockResolvedValue({ proyectos: cuatro(), total: 4 });
+    const { container } = render(<ProjectsList />);
+    await screen.findByRole("table");
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

@@ -34,6 +34,7 @@ import {
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -92,7 +93,7 @@ describe("PATCH /organizations/mine", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });

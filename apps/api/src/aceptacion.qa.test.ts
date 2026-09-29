@@ -31,6 +31,7 @@ import {
   NEED_FRAMBUESA_UNACH,
   NEED_MIEL_AGRICOLA,
 } from "./mocks/mock-corpus";
+import { HOST_DE_PRUEBA, escucharEnLoopback } from "./pruebas/escuchar";
 
 const TITLE_FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
 const TITLE_MIEL = "Trazabilidad de origen en miel";
@@ -166,7 +167,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     envBackup.AUTH0_CLIENT_ID = process.env.AUTH0_CLIENT_ID;
     envBackup.AUTH0_CLIENT_SECRET = process.env.AUTH0_CLIENT_SECRET;
 
-    oidc = startOIDCMockServer(0);
+    oidc = startOIDCMockServer(0, HOST_DE_PRUEBA);
     if (!oidc.listening) {
       await new Promise<void>((resolve, reject) => {
         oidc.once("listening", () => resolve());
@@ -185,7 +186,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
 
     const address = app.getHttpServer().address() as AddressInfo;
     baseUrl = `http://127.0.0.1:${address.port}`;

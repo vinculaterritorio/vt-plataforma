@@ -114,7 +114,16 @@ paths:
           description: >-
             Redirect a la web app. Si el ingreso salió bien, al destino pedido
             (o /mi-trabajo) con Set-Cookie vt_sid. Si falló, a /login?reason=VT_AUTH_*
-            con el motivo que esa pantalla sabe traducir.
+            con el motivo que esa pantalla sabe traducir. Si el ingreso salió
+            bien pero no pudo aplicar una invitación pendiente (#253), el destino
+            lleva además ?aviso=VT_INVITATION_NOT_APPLIED, que la web traduce;
+            el fallo queda como MembershipInvitationNotApplied en la bitácora de
+            la organización que invitó. Si ni siquiera pudo leer las
+            invitaciones, el aviso es VT_INVITATION_UNCHECKED. Si no pudo
+            conceder un permiso de plataforma pendiente (#267), el aviso es
+            VT_PLATFORM_GRANT_NOT_APPLIED (o VT_PLATFORM_GRANT_UNCHECKED si no
+            pudo leerlo) y queda PlatformGrantNotApplied en auth_event. El
+            parámetro aviso puede repetirse; sin nada pendiente, no va.
           headers:
             Set-Cookie: {schema: {type: string}, description: "vt_sid=<uuid>; HttpOnly; SameSite=Lax (sólo en el caso de éxito)"}
   /auth/logout:
@@ -197,6 +206,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
         "201": {description: "Creada (status=draft, visibility=private)", content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "403": {description: Sin permiso need.create, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -213,6 +223,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: Conflicto de concurrencia (B-06/B3 §50), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}/actions/structure-with-ai:
     post:
@@ -232,6 +243,7 @@ paths:
         content: {application/json: {schema: {type: object, required: [suggestionId, finalText, disposition], properties: {suggestionId: {type: string}, finalText: {type: string, description: "Texto tal como quedó tras la edición humana"}, disposition: {type: string, enum: [applied, applied_edited, discarded]}}}}}
       responses:
         "200": {description: Registrada, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}/actions/convert:
     post:
       tags: [needs]
@@ -241,6 +253,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "201": {description: Challenge draft creado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}/documents:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -312,6 +325,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /admin/memberships:
     get:
       tags: [admin]

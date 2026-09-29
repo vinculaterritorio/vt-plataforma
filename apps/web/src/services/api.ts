@@ -222,6 +222,8 @@ class ApiClient {
       const error = new Error(errorData.error.message);
       (error as any).code = errorData.error.code;
       (error as any).status = response.status;
+      // Qué campo rechazó el servidor (`{ field }`), para marcarlo en pantalla (#219).
+      (error as any).details = errorData.error.details ?? [];
 
       // Un 401 en cualquier punto significa lo mismo: la sesión ya no vale. En vez de
       // dejar el error suelto para que cada pantalla lo interprete a su manera, se
@@ -354,6 +356,7 @@ class ApiClient {
       const error = new Error(errorData.error.message);
       (error as { code?: string; status?: number }).code = errorData.error.code;
       (error as { code?: string; status?: number }).status = response.status;
+      (error as { details?: unknown }).details = errorData.error.details ?? [];
       throw error;
     }
     return response.json() as Promise<T>;

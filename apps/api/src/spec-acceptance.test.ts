@@ -40,6 +40,7 @@ import {
   RODRIGO_VT_IDENTITY,
   CARLA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 /** Marcador único de esta corrida: identifica las filas propias (minúsculas → filtro q=). */
 /**
@@ -112,7 +113,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
     sessionService = app.get(SessionService);

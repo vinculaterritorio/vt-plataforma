@@ -1,0 +1,35 @@
+{
+  "_origen": "docs/datos/DIAGNOSTICO_MADUREZ_2026-09-28.md §2. Lo absorbe docs/datos/METRICAS.yml cuando exista (D1-3).",
+  "_regla": "Un número que llega a una pantalla o sale de un endpoint del M10 real va aquí con sus métricas. `metricas: []` significa «sin métrica», y V-07 lo cuenta como hueco. `por_definicion` significa que el número ES la métrica de su :code.",
+  "controladores": [
+    "apps/api/src/controllers/indicators-m10.controller.ts",
+    "apps/api/src/controllers/indicators.controller.ts",
+    "apps/api/src/controllers/network.controller.ts"
+  ],
+  "endpoints": [
+    { "metodo": "GET", "ruta": "/indicators/snapshot", "pantalla": "/indicators", "latencia": true },
+    { "metodo": "GET", "ruta": "/indicators/definitions", "pantalla": "IndicatorCatalog", "latencia": true },
+    { "metodo": "POST", "ruta": "/indicators/definitions/:code/actions/sign", "pantalla": null, "latencia": false },
+    { "metodo": "POST", "ruta": "/indicators/measurements", "pantalla": "IndicatorCatalog", "latencia": false },
+    { "metodo": "GET", "ruta": "/indicators/definitions/:code/series", "pantalla": null, "latencia": true },
+    { "metodo": "GET", "ruta": "/indicators/definitions/:code/aggregate", "pantalla": "IndicatorCatalog", "latencia": true },
+    { "metodo": "GET", "ruta": "/indicators/definitions/:code/comparison", "pantalla": null, "latencia": true },
+    { "metodo": "GET", "ruta": "/network", "pantalla": "/red", "latencia": true }
+  ],
+  "numeros": [
+    { "id": "snapshot.M-03", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-03].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-03"] },
+    { "id": "snapshot.M-04", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-04].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-04"] },
+    { "id": "snapshot.M-05", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-05].numerador/denominador", "widget": "/indicators · Cifras de operación", "metricas": ["M-05"], "nota": "Cohorte en el código, periodo en el diccionario (D0 §2.2)" },
+    { "id": "snapshot.M-06", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-06].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-06"] },
+    { "id": "snapshot.M-08", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-08].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-08"], "nota": "Conteo en el código, porcentaje en indicator_definition (D0 §2.2)" },
+    { "id": "catalogo.definiciones", "endpoint": "GET /indicators/definitions", "campo": "[].code", "widget": "IndicatorCatalog", "metricas": "por_definicion" },
+    { "id": "catalogo.agregado", "endpoint": "GET /indicators/definitions/:code/aggregate", "campo": "value", "widget": "IndicatorCatalog", "metricas": "por_definicion" },
+    { "id": "catalogo.serie", "endpoint": "GET /indicators/definitions/:code/series", "campo": "[].value", "widget": null, "metricas": "por_definicion" },
+    { "id": "comparacion.filas", "endpoint": "GET /indicators/definitions/:code/comparison", "campo": "rows[].value", "widget": null, "metricas": "por_definicion", "celda_entre_instituciones": true },
+    { "id": "red.porRegion", "endpoint": "GET /network", "campo": "byRegion[].total", "widget": "CoropletaRegiones", "metricas": [], "celda_entre_instituciones": true, "nota": "Cuenta TODAS las organizaciones del país por región. P-16 decide si la regla de data/privacidad.md §3 la alcanza (H-D0-3)" },
+    { "id": "red.totalVinculos", "endpoint": "GET /network", "campo": "totalVinculos", "widget": "GrafoVinculos", "metricas": [] }
+  ],
+  "excluidos": [
+    { "endpoint": "GET/PUT /organizations/mine/cobertura", "widget": "CoberturaTerritorial", "motivo": "Muestra la cobertura que declara la propia organización: es un dato de dominio, no un agregado" }
+  ]
+}

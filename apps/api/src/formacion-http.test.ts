@@ -24,6 +24,7 @@ import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_AGRICOLA = "5f000000-0000-4000-8000-00000000f301"; // tiene las brechas
@@ -85,7 +86,7 @@ describe("M08: formación continua por HTTP", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
     runtime = new Pool({ connectionString: process.env.DATABASE_URL!, max: 1 });

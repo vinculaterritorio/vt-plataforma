@@ -76,8 +76,13 @@ describe("una sesión ilegible no se disfraza de sesión caducada", () => {
   });
 
   it("LADO ROJO: si la lectura revienta, la petición sigue sin sesión Y queda escrito el motivo", async () => {
+    // Con `code`, como los errores de red de Node y los de pg. El mensaje lleva
+    // un correo a propósito: desde #278 el aviso escribe el código y nunca el
+    // mensaje, y sin un correo ahí «no lo repite» no podría fallar.
     vi.spyOn(sessionStore, "obtener").mockRejectedValue(
-      new Error('connect ECONNREFUSED 127.0.0.1:55432'),
+      Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:55432 (persona.prueba278@correo.cl)"), {
+        code: "ECONNREFUSED",
+      }),
     );
 
     const { req, res, next, siguio } = peticion();
@@ -91,8 +96,11 @@ describe("una sesión ilegible no se disfraza de sesión caducada", () => {
     // Y no en silencio. Sin esta parte, el control existe y no se ve.
     expect(escrito, "no se escribió nada: el motivo se perdió").toHaveLength(1);
     expect(escrito[0]).toContain("no se pudo LEER la sesión");
-    // El mensaje del motor, entero: sin él el aviso dice «algo falló» y no sirve.
-    expect(escrito[0]).toContain("ECONNREFUSED");
+    // El código del motor: sin él el aviso dice «algo falló» y no sirve.
+    expect(escrito[0]).toContain("código=ECONNREFUSED");
+    // Y el mensaje no (#278, data/privacidad.md §2).
+    expect(escrito[0], "el aviso repite el mensaje del error").not.toContain("persona.prueba278@correo.cl");
+    expect(escrito[0], "el aviso repite el mensaje del error").not.toContain("127.0.0.1:55432");
     // Y hacia dónde mirar, que es la diferencia entre un aviso y una pista.
     expect(escrito[0]).toContain("DATABASE_URL");
   });

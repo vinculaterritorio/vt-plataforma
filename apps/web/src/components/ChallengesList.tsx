@@ -13,6 +13,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
+import { EmptyState, buttonLinkProps } from '@vt/ui';
 import { EnlaceAccion } from './EnlaceAccion';
 import { ListaCortada } from './ListaCortada';
 import {
@@ -22,7 +23,9 @@ import {
   type Challenge,
 } from '@/services/challenges';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
+import { getRoleLabel, ROLES_QUE_CONVIERTEN_NECESIDADES } from '@/services/roles';
 import { Badge } from './Badge';
+import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
 
 /**
@@ -39,14 +42,57 @@ const TONO_POR_ESTADO: Record<string, 'draft' | 'structured' | 'converted' | 'ar
   closed: 'archived',
 };
 
+/** Los cinco estados en el orden en que se recorren (CHECK de 0002 y 0036). */
+const CICLO_DEL_DESAFIO = ['draft', 'submitted', 'admissible', 'published', 'closed'] as const;
+
+/**
+ * La prioridad se ordena por PESO, no por abecedario («Alta, Baja, Media»). Va
+ * de mayor a menor peso y arranca descendente, así que `aria-sort="descending"`
+ * dice la verdad: primero lo más prioritario. «Sin priorizar» no tiene peso y
+ * va al final en los dos sentidos, que no es lo mismo que «baja».
+ */
+const PESO_DE_PRIORIDAD: Record<string, number> = { alta: 3, media: 2, baja: 1 };
+
+type ColumnaDeDesafios = 'title' | 'status' | 'priority' | 'created';
+
+/**
+ * Por defecto, «Creado, más reciente primero»: es el `ORDER BY created_at DESC`
+ * de `challenge.service.ts`, así que al entrar se ve la página del servidor tal
+ * cual llegó.
+ */
+const COLUMNAS_DE_DESAFIOS: Record<ColumnaDeDesafios, ColumnaOrdenable<Challenge>> = {
+  title: { valor: (c) => c.title },
+  status: { valor: (c) => puestoEnCiclo(CICLO_DEL_DESAFIO, c.status) },
+  priority: { valor: (c) => (c.priority ? PESO_DE_PRIORIDAD[c.priority] : null), primera: 'desc' },
+  created: { valor: (c) => new Date(c.createdAt).getTime(), primera: 'desc' },
+};
+
+/** «Representante empresarial o Gestor institucional», con las etiquetas del catálogo. */
+const QUIEN_CONVIERTE = ROLES_QUE_CONVIERTEN_NECESIDADES.map(getRoleLabel).join(' o ');
+
 /**
  * @param canExport ¿Se le ofrece llevarse el catálogo entero? Lo decide quien monta
  * la lista con `canExportCatalogue`, espejo de `EXPORT_ROLES` del guard del API.
  */
-export function ChallengesList({ canExport = false }: { canExport?: boolean }) {
+export function ChallengesList({
+  canExport = false,
+  canConvert = false,
+}: {
+  canExport?: boolean;
+  /**
+   * ¿Puede convertir una necesidad en desafío? Lo decide quien monta la lista
+   * con `canConvertNeed`, espejo de la policy `need.convert` del guard. Sólo
+   * gobierna la salida del estado vacío (#224).
+   */
+  canConvert?: boolean;
+}) {
   const [rows, setRows] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { filas: ordenadas, orden, alternar } = useOrden(rows, COLUMNAS_DE_DESAFIOS, {
+    clave: 'created',
+    direccion: 'desc',
+  });
 
   useEffect(() => {
     (async () => {
@@ -80,14 +126,39 @@ export function ChallengesList({ canExport = false }: { canExport?: boolean }) {
   }
 
   if (rows.length === 0) {
+    /*
+     * UN CALLEJÓN CON SALIDA (#224, VT-10).
+     *
+     * El vacío decía «un desafío nace al convertir una necesidad» y no ofrecía
+     * por dónde. No hay «Crear desafío» a propósito: el API sí expone la
+     * creación directa (`POST /challenges`, VT-M03-RF-003) pero el front no
+     * tiene pantalla para ella —`createChallenge` no tiene llamadores—, y un
+     * botón hacia un formulario que no existe sería peor que callar. La salida
+     * lleva al camino que SÍ está construido de punta a punta: la lista de
+     * necesidades, desde cuya ficha se convierte
+     * (`POST /needs/:id/actions/convert`).
+     *
+     * Y sólo a quien puede convertir (`need.convert`). A los demás se les dice
+     * QUIÉN lo hace, con las etiquetas del catálogo: un botón que termina en un
+     * 403 es una promesa rota, y un vacío sin explicación es un callejón.
+     */
     return (
-      <div className={styles.empty}>
-        <p>No hay desafíos en esta organización</p>
-        <p className={styles.emptyHint}>
-          Un desafío nace al convertir una necesidad, o queda en borrador. Guardar
-          no publica.
-        </p>
-      </div>
+      <EmptyState
+        headingLevel={2}
+        title="No hay desafíos en esta organización"
+        description="Un desafío no se crea en blanco: nace al convertir una necesidad desde su ficha, y queda en borrador. Guardar no publica."
+        nota={
+          canConvert
+            ? undefined
+            : `Convierte necesidades en desafíos quien tiene rol de ${QUIEN_CONVIERTE} en esta organización.`
+        }
+      >
+        {canConvert ? (
+          <Link href="/needs" {...buttonLinkProps()}>
+            Elegir una necesidad para convertir
+          </Link>
+        ) : null}
+      </EmptyState>
     );
   }
 
@@ -113,18 +184,26 @@ export function ChallengesList({ canExport = false }: { canExport?: boolean }) {
           </EnlaceAccion>
         </div>
       ) : null}
-      <table className={styles.table}>
+      <table className={styles.table} aria-label="Desafíos">
         <thead>
           <tr>
-            <th scope="col">Título</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Prioridad</th>
-            <th scope="col">Creado</th>
+            <CabeceraOrdenable clave="title" orden={orden} alternar={alternar}>
+              Título
+            </CabeceraOrdenable>
+            <CabeceraOrdenable clave="status" orden={orden} alternar={alternar}>
+              Estado
+            </CabeceraOrdenable>
+            <CabeceraOrdenable clave="priority" orden={orden} alternar={alternar}>
+              Prioridad
+            </CabeceraOrdenable>
+            <CabeceraOrdenable clave="created" orden={orden} alternar={alternar}>
+              Creado
+            </CabeceraOrdenable>
             <th scope="col">Quién puede verlo</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((ch) => (
+          {ordenadas.map((ch) => (
             <tr key={ch.id}>
               <td data-label="Título">
                 <Link href={`/challenges/${ch.id}`} className={styles.titleLink}>

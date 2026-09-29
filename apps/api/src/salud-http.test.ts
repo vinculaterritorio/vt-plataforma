@@ -19,6 +19,7 @@ import { closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { cerrarPool } from "./db/pool";
 import { olvidarSalud } from "./controllers/health.controller";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 interface Comprobacion {
   nombre: string;
@@ -42,7 +43,7 @@ describe("VT-NFR-OBS-001 · salud del servicio", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
   });
 

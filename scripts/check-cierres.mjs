@@ -21,6 +21,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { entornoGh } from './gh-credencial.mjs';
 
 export const REPO = 'vinculaterritorio/vt-plataforma';
 export const ETIQUETA = 'readiness-v1';
@@ -54,7 +55,7 @@ export async function issuesCerradas() {
   const { stdout } = await ejecutar('gh', [
     'issue', 'list', '--repo', REPO, '--state', 'closed', '--label', ETIQUETA,
     '--limit', '1000', '--json', 'number,title,body,comments',
-  ], { timeout: 60_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024 });
+  ], { timeout: 60_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024, env: entornoGh() });
   const lista = JSON.parse(stdout);
   if (!Array.isArray(lista)) throw new Error('gh no devolvió una lista');
   return lista;

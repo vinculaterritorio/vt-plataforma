@@ -45,6 +45,7 @@ import {
 } from "../../mocks/mock-corpus";
 import { caidaSimuladaPedida } from "../../controllers/needs.controller";
 import type { Request } from "express";
+import { escucharEnLoopback } from "../../pruebas/escuchar";
 
 const RUN = `m12-http-${Date.now().toString(36)}`;
 
@@ -103,7 +104,7 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const sessions = app.get(SessionService);
