@@ -19,6 +19,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import ProjectDetailPage from './page';
+import { esperaObligatorio, esperaOpcional, leyendaEn } from '@/__tests__/obligatorio';
 import {
   getProject,
   listMilestones,
@@ -247,5 +248,24 @@ describe('M05 · ficha de proyecto', () => {
     // Y no puede quedar sin fecha: sin ella el API cae en el CURRENT_DATE del
     // servidor, que es el defecto que esto arregla.
     expect(fechaEnviada).toBeTruthy();
+  });
+});
+
+describe('#223 · la ficha marca lo que el API exige', () => {
+  it('nota de cierre, hito (título y fecha), entregable y riesgo sí; los niveles de riesgo no', async () => {
+    await cargada();
+    // project.service: nota >= 10, «El hito necesita un título» y su fecha,
+    // «El entregable necesita un título», «El riesgo necesita una descripción».
+    esperaObligatorio(screen.getByLabelText('Nota de cierre'));
+    esperaObligatorio(screen.getByLabelText('Nuevo hito'));
+    esperaObligatorio(screen.getByLabelText('Fecha comprometida'));
+    esperaObligatorio(screen.getByLabelText('Nuevo entregable'));
+    esperaObligatorio(screen.getByLabelText('Nuevo riesgo'));
+    // Desplegables sin opción vacía: no se pueden dejar en blanco.
+    esperaOpcional(screen.getByLabelText('Probabilidad'));
+    esperaOpcional(screen.getByLabelText('Impacto'));
+    // Y el mínimo se dice antes de fallar, no después.
+    expect(screen.getByText(/al menos 10 caracteres/)).toBeTruthy();
+    expect(leyendaEn(document.body)).not.toBeNull();
   });
 });
