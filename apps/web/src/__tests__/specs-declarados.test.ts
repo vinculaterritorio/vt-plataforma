@@ -1,9 +1,9 @@
 /**
  * Ningún spec de navegador se queda fuera de la suite en silencio.
  *
- * `apps/web/e2e/` tiene treinta y un archivos en su RAÍZ y `playwright.config.ts`
- * corre diecinueve. Los otros doce no corren, y hasta que existió este test nadie
- * lo sabía: parecen cobertura desde
+ * Cuando nació, `apps/web/e2e/` tenía treinta y un archivos en su raíz y
+ * `playwright.config.ts` corría diecinueve. Los otros doce no corrían, y hasta que
+ * existió este test nadie lo sabía: parecen cobertura desde
  * el listado del directorio y no ejecutan una sola aserción. Es la misma forma
  * de teatro que este repositorio ya se encontró con ocho archivos de prueba
  * excluidos de `vitest.config.ts` —entre ellos los que ejercen el aislamiento
@@ -20,7 +20,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 const E2E = resolve(__dirname, "../../e2e");
 const CONFIG = resolve(__dirname, "../../playwright.config.ts");
@@ -127,28 +127,74 @@ function patronesDelConfig(): string[] {
   return [...bloque[1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
 }
 
-/** Quita el prefijo de glob del patron: deja solo el nombre del archivo. */
-const nombreDelPatron = (p: string) => p.replace(/^\*\*\//, "");
+/**
+ * Todos los `*.spec.ts` bajo `e2e/`, A CUALQUIER PROFUNDIDAD, como ruta relativa
+ * con barras normales (`roles/platform-admin.spec.ts`).
+ *
+ * Hasta el 29-09-2026 esto era `readdirSync(E2E)` a secas, que sólo ve la raíz.
+ * Los tres de `e2e/roles/` —la matriz rol × flujo que pide #234— no estaban en
+ * `testMatch` ni en NO_CORREN y este test pasaba igual: cobertura fantasma un
+ * nivel más abajo. Medido por mutación antes de cambiarlo: un
+ * `e2e/mutante-234/fantasma.spec.ts` dejaba esto en verde (evidencia en
+ * `gobernanza/evidencia/issue-234/mutacion-guardia-antes.txt`).
+ *
+ * Las claves de NO_CORREN son, por tanto, rutas relativas a `e2e/`. Las de la
+ * raíz no cambian: su ruta relativa es su nombre.
+ */
+function specsBajo(dir: string, prefijo = ""): string[] {
+  const salida: string[] = [];
+  // `dir` es siempre `E2E` o una subcarpeta que devolvió este mismo readdir: no
+  // entra ninguna ruta de fuera del repositorio.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  for (const entrada of readdirSync(dir, { withFileTypes: true })) {
+    const relativa = prefijo ? `${prefijo}/${entrada.name}` : entrada.name;
+    if (entrada.isDirectory()) {
+      if (entrada.name === "node_modules") continue;
+      salida.push(...specsBajo(join(dir, entrada.name), relativa));
+    } else if (entrada.name.endsWith(".spec.ts")) {
+      salida.push(relativa);
+    }
+  }
+  return salida;
+}
+
+/**
+ * ¿Recoge Playwright este archivo con este patrón?
+ *
+ * Playwright prueba los globs de `testMatch` contra la ruta ABSOLUTA del
+ * archivo, así que `**∕x.spec.ts` recoge `x.spec.ts` en cualquier carpeta y
+ * `**∕roles/x.spec.ts` sólo el de `roles/`. Aquí se reproduce exactamente esa
+ * forma —prefijo `**∕` más una ruta literal— y NADA más: un patrón con otro
+ * comodín lanza, en vez de decidir en silencio si casa o no. Una guardia que
+ * adivina el glob vuelve a ser la que no mide.
+ */
+function recoge(patron: string, relativa: string): boolean {
+  const resto = patron.replace(/^\*\*\//, "");
+  if (resto === patron || /[*?[\]{}!]/.test(resto)) {
+    throw new Error(
+      `patrón de testMatch que esta guardia no sabe evaluar: "${patron}". ` +
+        `Escríbelo como "**/<ruta>.spec.ts" o enseña a \`recoge\` a leerlo.`,
+    );
+  }
+  return relativa === resto || relativa.endsWith(`/${resto}`);
+}
 
 describe("los specs de navegador están todos declarados", () => {
-  /**
-   * AGUJERO CONOCIDO, y por eso escrito aquí: `readdirSync` NO es recursivo.
-   *
-   * Sólo ve la raíz de `e2e/`. Los tres de `e2e/roles/` —gestor-institucional,
-   * platform-admin y representante-empresarial, que llegaron con origin/main el
-   * 07-09-2026— no están en `testMatch` ni en NO_CORREN, y aun así este test
-   * pasa: entran como cobertura fantasma, exactamente la forma de teatro que el
-   * archivo existe para impedir, un nivel más abajo. Los tres usan además
-   * `fixtures/mock-session.ts` (POST /test/session), así que hoy no medirían.
-   *
-   * No se arregla en el mismo pase porque hacerlo recursivo obliga a decidir si
-   * la clave de NO_CORREN pasa a ser la ruta relativa —y entonces hay que tocar
-   * las doce entradas de abajo y el `nombreDelPatron` de los patrones— y eso es
-   * un cambio de forma, no una línea. Mientras tanto queda dicho: un spec nuevo
-   * dentro de una subcarpeta de `e2e/` NO pone esto en rojo.
-   */
-  const archivos = readdirSync(E2E).filter((f) => f.endsWith(".spec.ts"));
-  const corren = new Set(patronesDelConfig().map(nombreDelPatron));
+  const archivos = specsBajo(E2E).sort();
+  const patrones = patronesDelConfig();
+  const corre = (f: string) => patrones.some((p) => recoge(p, f));
+  const corren = new Set(archivos.filter(corre));
+
+  it("la búsqueda baja a las subcarpetas: si no, las de dentro son fantasmas", () => {
+    // La prueba de que el recorrido es recursivo es que vea la matriz de roles.
+    // Si alguien la mueve, que cambie esta línea a sabiendas.
+    expect(archivos, "no bajó a e2e/roles/").toContain("roles/platform-admin.spec.ts");
+  });
+
+  it("cada patrón de testMatch recoge algo: un patrón huérfano no mide nada", () => {
+    const vacios = patrones.filter((p) => !archivos.some((f) => recoge(p, f)));
+    expect(vacios, "ese patrón no casa con ningún spec: bórralo o corrige la ruta").toEqual([]);
+  });
 
   it("se leyeron los dos lados: si no, lo de abajo no mide nada", () => {
     // Sin esto, un cambio en la forma del config dejaría `corren` vacío y todos

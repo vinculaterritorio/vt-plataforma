@@ -1,0 +1,42 @@
+# DESPUÉS (guardia recursiva, roles declarados) con e2e/mutante-234/fantasma.spec.ts presente: debe ponerse en rojo nombrándolo
+
+ RUN  v3.2.7 F:/Code/VT/.claude/worktrees/agent-ac0918037dafae169/apps/web
+
+ ❯ src/__tests__/specs-declarados.test.ts (6 tests | 1 failed) 17ms
+   ✓ los specs de navegador están todos declarados > la búsqueda baja a las subcarpetas: si no, las de dentro son fantasmas 2ms
+   ✓ los specs de navegador están todos declarados > cada patrón de testMatch recoge algo: un patrón huérfano no mide nada 1ms
+   ✓ los specs de navegador están todos declarados > se leyeron los dos lados: si no, lo de abajo no mide nada 0ms
+   × los specs de navegador están todos declarados > ninguno se queda fuera sin decir por qué 10ms
+     → añádelo al testMatch de playwright.config.ts, o a NO_CORREN con el motivo: expected [ 'mutante-234/fantasma.spec.ts' ] to deeply equal []
+   ✓ los specs de navegador están todos declarados > la lista de los que no corren no sobrevive a su motivo 0ms
+   ✓ los specs de navegador están todos declarados > cada motivo dice algo, no es un hueco relleno 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/specs-declarados.test.ts > los specs de navegador están todos declarados > ninguno se queda fuera sin decir por qué
+AssertionError: añádelo al testMatch de playwright.config.ts, o a NO_CORREN con el motivo: expected [ 'mutante-234/fantasma.spec.ts' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "mutante-234/fantasma.spec.ts",
++ ]
+
+ ❯ src/__tests__/specs-declarados.test.ts:209:7
+    207|       huerfanos,
+    208|       "añádelo al testMatch de playwright.config.ts, o a NO_CORREN con…
+    209|     ).toEqual([]);
+       |       ^
+    210|   });
+    211| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  12:51:20
+   Duration  1.74s (transform 57ms, setup 290ms, collect 37ms, tests 17ms, environment 910ms, prepare 157ms)
+
