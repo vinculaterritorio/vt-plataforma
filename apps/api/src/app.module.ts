@@ -112,7 +112,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       console.warn(
         `[error-de-cuerpo] ${lineaDeError(exception, request, { code, status, correlationId, causa: cuerpo.tipo })}`,
       );
-    } else if (exception.response) {
+    } else if (exception?.response) {
       // Excepciones de NestJS (BadRequestException, NotFoundException, etc.)
       status = exception.getStatus?.() || 500;
       const exceptionResponse = exception.getResponse?.();
@@ -141,7 +141,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         code = STATUS_TO_CODE[status] ?? "VT_CONFLICT";
         message = exceptionResponse;
       }
-    } else if (exception.message) {
+    } else {
+      // `else` a secas, no `else if (exception.message)` (#278, H-B): un throw
+      // SIN mensaje —`new Error()`, un objeto, una cadena vacía, `undefined`—
+      // no entraba en ninguna rama, salía 500 con código VT_CONFLICT y sin una
+      // línea de log. Toda excepción que no es de dominio ni HTTP es no
+      // controlada, lleve mensaje o no.
+      //
       // Excepcion no controlada. NO se propaga su mensaje: el de PostgreSQL trae
       // nombres de tabla y de restriccion, y el contrato exige "Sin stack traces,
       // SQL ni rutas internas (B3 s32)". Y tampoco se registra (#278): el mensaje

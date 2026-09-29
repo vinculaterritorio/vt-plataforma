@@ -43,16 +43,39 @@ export function claseDeExcepcion(exception: unknown): string {
   return typeof nombre === "string" && FORMA_CLASE.test(nombre) ? nombre : "desconocida";
 }
 
-/** `MÉTODO /patrón/:de/ruta` de la ruta que resolvió Express, o `-`. */
-export function patronDeRuta(request: unknown): string {
-  const req = request as { method?: unknown; baseUrl?: unknown; route?: { path?: unknown } } | null;
+/** `/patrón/:de/ruta` de la ruta que resolvió Express, o `null` si no resolvió ninguna. */
+export function patronSinMetodo(request: unknown): string | null {
+  const req = request as { baseUrl?: unknown; route?: { path?: unknown } } | null;
   const patron = req?.route?.path;
-  if (typeof patron !== "string") return "-";
+  if (typeof patron !== "string") return null;
   const base = typeof req?.baseUrl === "string" ? req.baseUrl : "";
   const completo = `${base}${patron}`;
-  if (!FORMA_RUTA.test(completo)) return "-";
-  const metodo = typeof req?.method === "string" && FORMA_METODO.test(req.method) ? req.method : "-";
-  return `${metodo} ${completo}`;
+  return FORMA_RUTA.test(completo) ? completo : null;
+}
+
+/** `MÉTODO /patrón/:de/ruta` de la ruta que resolvió Express, o `-`. */
+export function patronDeRuta(request: unknown): string {
+  const completo = patronSinMetodo(request);
+  if (completo === null) return "-";
+  const metodo = (request as { method?: unknown } | null)?.method;
+  return `${typeof metodo === "string" && FORMA_METODO.test(metodo) ? metodo : "-"} ${completo}`;
+}
+
+/**
+ * Un camino sin ruta resuelta (un 404, un cuerpo rechazado antes del router),
+ * reducido a lo que no puede llevar datos: se conserva un tramo sólo si es una
+ * palabra en minúsculas (`needs`, `admin-memberships`) o una versión (`v1`);
+ * cualquier otro —un UUID, un número, un correo, algo codificado— sale como
+ * `:param`. Sin la cadena de consulta. El camino lo elige quien llama, así que
+ * se trata como dato suyo (#278).
+ */
+export function caminoSinDatos(url: unknown): string {
+  if (typeof url !== "string") return "-";
+  const camino = url.split("?")[0] ?? "";
+  const tramos = camino.split("/").slice(0, 12).map((t) =>
+    t === "" || /^[a-z][a-z-]{0,40}$/.test(t) || /^v\d{1,2}$/.test(t) ? t : ":param",
+  );
+  return tramos.join("/") || "/";
 }
 
 export interface DatosDeLineaDeError {

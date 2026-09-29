@@ -149,6 +149,55 @@ describe("#278: el filtro global no registra el mensaje de la excepción", () =>
     }
   });
 
+  /*
+   * H-B: la rama de «no controlado» se condicionaba a `exception.message`. Un
+   * throw SIN mensaje no entraba en ninguna: 500 con código VT_CONFLICT (que al
+   * cliente le dice «conflicto, reintenta con otros datos») y ni una línea de
+   * log. MUTACIÓN (29-09): con `else if (exception.message)` de vuelta, caen
+   * los cuatro casos de abajo (con `undefined`, el propio filtro lanza
+   * TypeError al leer `.message`).
+   */
+  it.each([
+    ["new Error() sin mensaje", () => new Error()],
+    ["un objeto sin message", () => ({ code: "XX000" })],
+    ["una cadena vacía", () => ""],
+    ["undefined", () => undefined],
+  ])("un throw sin mensaje (%s) → 500 VT_INTERNAL_ERROR y queda en el log", (_n, fabricar) => {
+    let enviado: any = null;
+    let estado: number | null = null;
+    const res: any = {
+      headersSent: false,
+      getHeader: () => undefined,
+      setHeader: () => undefined,
+      status: (s: number) => {
+        estado = s;
+        return res;
+      },
+      json: (c: unknown) => {
+        enviado = c;
+        return res;
+      },
+    };
+    const request = { correlationId: CORRELACION, method: "GET", baseUrl: "", route: { path: "/api/v1/x/:id" } };
+    const anfitrion = {
+      switchToHttp: () => ({ getResponse: () => res, getRequest: () => request }),
+    } as unknown as ArgumentsHost;
+
+    const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let log: string;
+    try {
+      new GlobalExceptionFilter().catch(fabricar(), anfitrion);
+      log = capturado(consola);
+    } finally {
+      consola.mockRestore();
+    }
+    expect(estado).toBe(500);
+    expect(enviado?.error?.code, "un 500 dice «conflicto»").toBe("VT_INTERNAL_ERROR");
+    expect(log, "el error sin mensaje no dejó rastro").toContain("[error-no-controlado]");
+    expect(log).toContain("ruta=GET /api/v1/x/:id");
+    expect(log).toContain(`correlationId=${CORRELACION}`);
+  });
+
   it("error tras responder: tampoco lleva el mensaje", () => {
     const res: any = {
       headersSent: true,
