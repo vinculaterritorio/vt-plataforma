@@ -1,0 +1,107 @@
+HEAD=5f0d20da38d862019163cedad4301e4b25c4d7d0 · 2026-09-29T16:58:13Z · con agentes activos en :55432 (bases propias)
+nota del supervisor: 2/1480 fallos de tiempo bajo carga (openapi-contract-smoke 20s, stress 50 GET <5s; suite 996s vs ~180s normal). Aislados contra vt_ci: 41/41 y 4/4, dos veces cada uno. Puerta limpia sin carga: pendiente para el cierre.
+
+> vinculaterritorio@ gate F:\Code\VT
+> node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh
+
+════ Verificación autoritativa ════
+  bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
+  psql   : docker exec -i d769675100f34873a478f824e1ab52f116116894e50186a1956bd2591e80e100 psql  (psql dentro del contenedor)
+  app→db : 127.0.0.1:55432
+
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 65 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         ok  · 73 tablas y 3 vistas
+▸ huella RLS del esquema                   ok  · 73 tablas, huella RLS sin cambios
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     ok  · 19 suites, todas en verde
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 25 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   ok  · ℹ duration_ms 30197.2822
+    │ ℹ tests 299
+    │ ℹ pass 299
+    │ ℹ fail 0
+▸ memoria de aprendizaje                   ok  · Status: 47 active lessons
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      ok  · 6 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 10 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               ok  · 38 tabla(s) de organización (35 servidas, 3 omitidas con motivo) · 12 colgada(s) de segundo nivel (12 servidas) · 1 columna(s) excluida(s) con motivo
+▸ sin credenciales dentro                  ok  · Sin credenciales: 1665 archivos versionados revisados.
+▸ migraciones selladas                     ok  · 65 migraciones selladas y sin cambios.
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 281 citados en el código · 86 declarados con motivo · 0 sin trazar (tope 0) · P0: 125/156 citados · 1054 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato no declara ninguna, y esa deriva sigue abierta
+▸ rutas sin pantalla                       ok  · 205 rutas servidas · 4 declaradas sin pantalla · 0 huérfanas (tope 0).
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            ok  · Severity: 3 low | 12 moderate
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 511 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      FALLÓ
+    │ @vt/api:test: [22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+    │ @vt/api:test:   - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+    │ @vt/api:test:   - NODE_ENV: test
+    │ @vt/api:test: 
+    │ @vt/api:test:  [32m✓[39m src/territorio/alcance.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 6[2mms[22m[39m
+    │ @vt/api:test: [90mstdout[2m | src/auth/jit.test.ts
+    │ @vt/api:test: [22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+    │ @vt/api:test:   - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+    │ @vt/api:test:   - NODE_ENV: test
+    │ @vt/api:test: 
+    │ @vt/api:test:  [32m✓[39m src/auth/jit.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 4[2mms[22m[39m
+    │ @vt/api:test: [90mstdout[2m | src/modules/ai/structure.adapter.test.ts
+    │ @vt/api:test: [22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+    │ @vt/api:test:   - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+    │ @vt/api:test:   - NODE_ENV: test
+    │ @vt/api:test: 
+    │ @vt/api:test:  [32m✓[39m src/modules/ai/structure.adapter.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/openapi-contract-smoke.test.ts[2m > [22mOpenAPI contract smoke: endpoint por endpoint[2m > [22mrecorre todos los endpoints del contrato con estados esperados
+    │ @vt/api:test: [31m[1mError[22m: Test timed out in 20000ms.
+    │ @vt/api:test: If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".[39m
+    │ @vt/api:test: [36m [2m❯[22m src/openapi-contract-smoke.test.ts:[2m263:3[22m[39m
+    │ @vt/api:test:     [90m261| [39m  })[33m;[39m
+    │ @vt/api:test:     [90m262| [39m
+    │ @vt/api:test:     [90m263| [39m  it("recorre todos los endpoints del contrato con estados esperados",…
+    │ @vt/api:test:     [90m   | [39m  [31m^[39m
+    │ @vt/api:test:     [90m264| [39m    [90m// Session/Auth[39m
+    │ @vt/api:test:     [90m265| [39m    [35mconst[39m health [33m=[39m [35mawait[39m [34msend[39m([32m"GET"[39m[33m,[39m [32m"/health"[39m)[33m;[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [41m[1m FAIL [22m[49m src/stress.test.ts[2m > [22mT-STRESS — Concurrencia, carga y RLS[2m > [22mCarga — 50 GET /needs en paralelo[2m > [22mT-STRESS-L1: 50 GETs paralelos de /needs → todos regresan 200 en <5s, array válido
+    │ @vt/api:test: [31m[1mAssertionError[22m: Load test took 5292ms, expected <5000ms: expected 5292 to be less than 5000[39m
+    │ @vt/api:test: [36m [2m❯[22m src/stress.test.ts:[2m321:72[22m[39m
+    │ @vt/api:test:     [90m319| [39m
+    │ @vt/api:test:     [90m320| [39m      [90m// Debe completar en un tiempo razonable (<5s)[39m
+    │ @vt/api:test:     [90m321| [39m      expect(elapsed, `Load test took ${elapsed}ms, expected <5000ms`)…
+    │ @vt/api:test:     [90m   | [39m                                                                       [31m^[39m
+    │ @vt/api:test:     [90m322| [39m      dbg("T-STRESS-L1 completed", { elapsed, totalResponses: results.…
+    │ @vt/api:test:     [90m323| [39m    })[33m;[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: [31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+    │ @vt/api:test: 
+    │ @vt/api:test: 
+    │ @vt/api:test: [2m Test Files [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m120 passed[39m[22m[90m (122)[39m
+    │ @vt/api:test: [2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m1477 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (1480)[39m
+    │ @vt/api:test: [2m   Start at [22m 14:03:24
+    │ @vt/api:test: [2m   Duration [22m 995.87s[2m (transform 23.38s, setup 1.68s, collect 188.96s, tests 706.19s, environment 34ms, prepare 26.34s)[22m
+    │ @vt/api:test: 
+    │ @vt/api:test:  ELIFECYCLE  Test failed. See above for more details.
+    │ @vt/api#test:  ERROR  command (F:\Code\VT\apps\api) C:\Program Files\nodejs\pnpm.CMD run test exited (1)
+    │ 
+    │  Tasks:    15 successful, 16 total
+    │ Cached:    0 cached, 16 total
+    │   Time:    17m10.469s 
+    │ Failed:    @vt/api#test
+    │ 
+    │  ERROR  run failed: command  exited (1)
+    └ salida completa: /tmp/vt-puerta-42625/tests--tipos-y-lint.log
+▸ la suite corrió contra ESTA base        ok  · 288 eventos nuevos
+▸ build del front                          ok  ·   Time:    1m14.41s 
+
+════ 1 comprobación(es) fallida(s) ════
+ ELIFECYCLE  Command failed with exit code 1.
+exit=1
