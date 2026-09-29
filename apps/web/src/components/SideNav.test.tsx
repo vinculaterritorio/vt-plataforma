@@ -226,6 +226,42 @@ describe('la dirección 40 · acción primaria y tarjeta de contexto', () => {
   });
 });
 
+describe('administrar membresías tiene puerta de menú (#255)', () => {
+  it('quien el API deja administrar membresías ve /admin/memberships', () => {
+    sesion = GESTORA;
+    render(<SideNav />);
+    expect(
+      screen.getByRole('link', { name: 'Administrar membresías' }).getAttribute('href'),
+    ).toBe('/admin/memberships');
+  });
+
+  it('también la gestora regional, que el guard admite igual', () => {
+    sesion = {
+      ...GESTORA,
+      activeContext: { ...GESTORA.activeContext!, role: 'gestor_regional' },
+    };
+    render(<SideNav />);
+    expect(destinos()).toContain('/admin/memberships');
+  });
+
+  it('quien no puede no la ve: ni representante, ni plataforma sin rol', () => {
+    sesion = REPRESENTANTE;
+    const { unmount } = render(<SideNav />);
+    expect(destinos()).not.toContain('/admin/memberships');
+    unmount();
+
+    // Plataforma sin rol en la organización: el API responde 403
+    // VT_CONTEXT_INVALID. Ve «Membresías» (que le explica cómo salir), no ésta.
+    sesion = {
+      ...GESTORA,
+      platformAdmin: true,
+      activeContext: { ...GESTORA.activeContext!, role: '' },
+    };
+    render(<SideNav />);
+    expect(destinos()).not.toContain('/admin/memberships');
+  });
+});
+
 describe('la cuenta propia y la seguridad de la plataforma', () => {
   it('quien no administra la plataforma tiene su cuenta y no la postura del despliegue', () => {
     sesion = REPRESENTANTE;

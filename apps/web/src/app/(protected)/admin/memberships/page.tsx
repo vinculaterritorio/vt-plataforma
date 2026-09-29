@@ -2,11 +2,24 @@
  * Admin Memberships Page — R-2
  * Administración de membresías de la organización del contexto activo
  * Solo accesible para gestor_institucional | gestor_regional
+ *
+ * #255 — lo que QA midió aquí y cómo queda:
+ *  · El éxito se anunciaba como `alert` (interrumpe): ahora `status`.
+ *  · Tras un error de revocar, el modal seguía abierto con el error DETRÁS,
+ *    inerte e invisible: ahora se cierra y el foco va al error.
+ *  · Al cerrar el modal el foco caía a `BODY`: vuelve al botón que lo abrió o,
+ *    si ya no existe, a «Agregar membresía».
+ *  · Tras revocar o reactivar, el aviso quedaba fuera de la vista y la tabla
+ *    entera se desmontaba (se cambiaba por «Cargando…»), llevándose el foco:
+ *    ahora la tabla se queda mientras se recarga y el foco va al aviso.
+ *  · Los errores pintaban `err.message` tal cual; con un 500 eso era «Error
+ *    interno del servidor.». Ahora dicen qué pasó y qué hacer
+ *    (`mensajeDeErrorDeMembresia`).
  */
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Alert } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
@@ -23,6 +36,8 @@ import styles from '../page.module.css';
 import pageStyles from './page.module.css';
 import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
 import { getRoleLabel } from '@/services/roles';
+import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
+import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAvisoConFoco';
 
 /** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
 const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
@@ -36,7 +51,11 @@ function puedeAdministrar(role: string | undefined | null): boolean {
 export default function AdminMembershipsPage() {
   const { session, loading } = useSession();
   const [memberships, setMemberships] = useState<AdminMembership[]>([]);
-  const [tableLoading, setTableLoading] = useState(false);
+  /**
+   * Sólo la PRIMERA carga pinta «Cargando…». Las recargas tras una acción
+   * dejan la tabla donde está: desmontarla se llevaba el foco a `BODY` (#255).
+   */
+  const [cargandoPrimeraVez, setCargandoPrimeraVez] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -49,22 +68,28 @@ export default function AdminMembershipsPage() {
   } | null>(null);
   const [revoking, setRevoking] = useState(false);
 
+  const { avisoRef, enfocarAviso } = useAvisoConFoco();
+  /** El botón que abrió la confirmación, para devolverle el foco al cancelar. */
+  const disparadorRef = useRef<HTMLElement | null>(null);
+  /** Respaldo estable si ese botón ya no existe. */
+  const agregarRef = useRef<HTMLButtonElement | null>(null);
+  /** Qué hacer con el foco cuando el modal termine de cerrarse. */
+  const alCerrarRevocar = useRef<(() => void) | null>(null);
+
   const org = workingOrganization(session);
+  const orgName = org?.organizationName ?? 'esta organización';
 
   // Cargar membresías
-  const loadMemberships = async () => {
-    setTableLoading(true);
-    setError(null);
+  const loadMemberships = async (primeraVez = false) => {
+    if (primeraVez) setCargandoPrimeraVez(true);
     try {
       const data = await listMemberships();
       setMemberships(data);
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Error cargando membresías';
-      setError(msg);
-      setMemberships([]);
+      setError(mensajeDeErrorDeMembresia(err, 'cargar'));
+      if (primeraVez) setMemberships([]);
     } finally {
-      setTableLoading(false);
+      if (primeraVez) setCargandoPrimeraVez(false);
     }
   };
 
@@ -79,9 +104,29 @@ export default function AdminMembershipsPage() {
    */
   useEffect(() => {
     if (session && org && puedeAdministrar(org.role)) {
-      loadMemberships();
+      void loadMemberships(true);
     }
+    // loadMemberships se redefine en cada render; depender de ella recargaría
+    // sin fin. Lo que decide si hay que cargar es la sesión y el contexto.
   }, [session, org]);
+
+  /*
+   * El foco se mueve DESPUÉS de que el `<dialog>` se haya cerrado: el efecto
+   * del Dialog (hijo) corre antes que éste (padre). Mientras el modal está
+   * abierto, todo lo de fuera es inerte y un `focus()` no haría nada.
+   */
+  useEffect(() => {
+    if (revokeModalOpen) return;
+    const accion = alCerrarRevocar.current;
+    alCerrarRevocar.current = null;
+    accion?.();
+  }, [revokeModalOpen]);
+
+  function cerrarRevocar(despues: () => void) {
+    alCerrarRevocar.current = despues;
+    setRevokeModalOpen(false);
+    setRevokeTarget(null);
+  }
 
   // Manejar revocación
   const handleConfirmRevoke = async () => {
@@ -89,38 +134,42 @@ export default function AdminMembershipsPage() {
 
     setRevoking(true);
     setError(null);
+    setSuccessMsg(null);
 
     try {
       await revokeMembership(revokeTarget.id);
-      setSuccessMsg(`Membresía de ${revokeTarget.name} revocada correctamente`);
-      setRevokeModalOpen(false);
-      setRevokeTarget(null);
       await loadMemberships();
+      setSuccessMsg(
+        `Membresía de ${revokeTarget.name} revocada correctamente. Ya no puede elegir ${orgName} como contexto; se puede reactivar desde esta tabla.`,
+      );
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Error revocando membresía';
-      setError(msg);
+      /*
+       * El modal se CIERRA también cuando falla. Antes se quedaba abierto y el
+       * error se pintaba detrás, en la página, que un modal deja inerte: la
+       * persona veía el mismo diálogo sin ningún cambio.
+       */
+      setError(mensajeDeErrorDeMembresia(err, 'revocar'));
     } finally {
       setRevoking(false);
     }
+    cerrarRevocar(enfocarAviso);
   };
 
   // Manejar reactivación
   const handleReactivate = async (id: string, name: string) => {
     setError(null);
-    setTableLoading(true);
+    setSuccessMsg(null);
 
     try {
       await reactivateMembership(id);
-      setSuccessMsg(`Membresía de ${name} reactivada correctamente`);
       await loadMemberships();
+      setSuccessMsg(
+        `Membresía de ${name} reactivada correctamente. Puede volver a elegir ${orgName} como contexto.`,
+      );
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Error reactivando membresía';
-      setError(msg);
-    } finally {
-      setTableLoading(false);
+      setError(mensajeDeErrorDeMembresia(err, 'reactivar'));
     }
+    enfocarAviso();
   };
 
   if (loading) {
@@ -179,59 +228,83 @@ export default function AdminMembershipsPage() {
         <p className={styles.breadcrumb}>{org.organizationName} · Membresías</p>
         <h1 className={styles.title}>Administración de membresías</h1>
         <p className={pageStyles.subtitle}>
-          Asigna roles ({['gestor_institucional', 'gestor_regional', 'representante_empresarial']
+          {`Asigna roles (${['gestor_institucional', 'gestor_regional', 'representante_empresarial']
             .map(getRoleLabel)
-            .join(', ')}
-          ) y revoca o reactiva membresías según sea necesario. Guardar no publica nada.
+            .join(', ')}) y revoca o reactiva membresías de ${org.organizationName}. La tabla lista las activas y las revocadas; cada fila dice su estado. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. No puedes revocar la membresía con la que estás trabajando ahora.`}
         </p>
       </div>
 
-      {successMsg && (
-        <Alert
-          variant="success"
-          title="Operación exitosa"
-          dismissible
-          onDismiss={() => setSuccessMsg(null)}
-        >
-          {successMsg}
-        </Alert>
-      )}
+      {/*
+        * Un contenedor SIEMPRE presente, con `tabIndex={-1}`, al que se lleva
+        * el foco tras cada acción (`useAvisoConFoco`). Así el aviso nunca queda
+        * fuera de la vista.
+        */}
+      <div
+        ref={avisoRef}
+        tabIndex={-1}
+        className={pageStyles.avisos}
+        data-testid="avisos-membresias"
+      >
+        {successMsg && (
+          <Alert
+            variant="success"
+            role="status"
+            headingLevel={2}
+            title="Hecho"
+            dismissible
+            onDismiss={() => setSuccessMsg(null)}
+          >
+            {successMsg}
+          </Alert>
+        )}
 
-      {error && (
-        <Alert
-          variant="danger"
-          title="Error"
-          dismissible
-          onDismiss={() => setError(null)}
-        >
-          {error}
-        </Alert>
-      )}
+        {error && (
+          <Alert
+            variant="danger"
+            headingLevel={2}
+            title="No se completó"
+            dismissible
+            onDismiss={() => setError(null)}
+          >
+            {error}
+          </Alert>
+        )}
+      </div>
 
       <div className={pageStyles.actions}>
-        <Button onClick={() => setAddModalOpen(true)}>
+        <Button ref={agregarRef} onClick={() => setAddModalOpen(true)}>
           Agregar membresía
         </Button>
       </div>
 
       <MembershipsTable
         memberships={memberships}
-        loading={tableLoading}
-        onRevoke={(id, name) => {
+        loading={cargandoPrimeraVez && memberships.length === 0}
+        ownMembershipId={org.membershipId}
+        onRevoke={(id, name, disparador) => {
+          disparadorRef.current = disparador;
           setRevokeTarget({ id, name });
           setRevokeModalOpen(true);
         }}
-        onReactivate={handleReactivate}
+        onReactivate={(id, name) => void handleReactivate(id, name)}
       />
 
       <AddMembershipModal
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
         onSuccess={() => {
-          setSuccessMsg('Membresía creada correctamente');
-          loadMemberships();
+          setError(null);
+          setSuccessMsg(
+            `Membresía creada correctamente. La persona podrá elegir ${org.organizationName} como contexto; no se publica nada.`,
+          );
+          void loadMemberships();
+          enfocarAviso();
         }}
-        onError={setError}
+        onError={() => {
+          /* El modal de alta enseña el error DENTRO de sí mismo y sigue
+             abierto para corregir. Repetirlo detrás, en la página que el
+             modal deja inerte, no lo ve nadie y se queda colgado al cerrar. */
+        }}
       />
 
       <RevokeConfirmModal
@@ -240,10 +313,9 @@ export default function AdminMembershipsPage() {
         organizationName={org.organizationName}
         loading={revoking}
         onConfirm={handleConfirmRevoke}
-        onCancel={() => {
-          setRevokeModalOpen(false);
-          setRevokeTarget(null);
-        }}
+        onCancel={() =>
+          cerrarRevocar(() => devolverFoco(disparadorRef.current, agregarRef.current))
+        }
       />
     </div>
   );

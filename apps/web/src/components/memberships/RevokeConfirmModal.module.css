@@ -49,6 +49,7 @@
 }
 
 .warningText {
+  margin: 0;
   font-size: 0.875rem;
   line-height: 1.4;
   color: var(--vt-sem-fb-warning-text);

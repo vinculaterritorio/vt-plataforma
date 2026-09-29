@@ -54,8 +54,16 @@
   background-color: var(--vt-sem-bg-sunken);
 }
 
-.table tbody tr.revoked {
-  opacity: 0.65;
+/*
+ * Una fila revocada se distinguía con una opacidad de 0.65, y eso bajaba TODO su
+ * texto por debajo de 4.5:1: axe midió 10 nodos con color-contrast en
+ * `/admin/memberships` (QA de issue 255). Además era gris sobre gris y el color
+ * era el único portador. Ahora lo dicen el texto («Revocada», en la insignia)
+ * y una forma: una barra a la izquierda de la fila. El texto conserva su
+ * contraste.
+ */
+.table tbody tr.revoked td:first-child {
+  box-shadow: inset var(--vt-space-xs) 0 0 var(--vt-sem-border-strong);
 }
 
 .table td {

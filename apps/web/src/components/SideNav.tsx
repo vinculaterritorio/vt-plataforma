@@ -109,6 +109,7 @@ import {
   Settings,
   ShieldCheck,
   Target,
+  UserCheck,
   UserCog,
   Users,
   Wrench,
@@ -117,7 +118,11 @@ import {
 import { useSession } from '@/contexts/SessionContext';
 // Reintroducido a mano: el auto-merge se comio este import junto con la entrada de
 // Membresias. Medido sobre el arbol mezclado: 16 href y CERO /memberships.
-import { canRegisterNeed, canSeeMembershipsNav } from '@/services/roles';
+import {
+  canManageMemberships,
+  canRegisterNeed,
+  canSeeMembershipsNav,
+} from '@/services/roles';
 import { EnlaceAccion } from './EnlaceAccion';
 import styles from './SideNav.module.css';
 
@@ -308,6 +313,25 @@ export function SideNav({
                 label: 'Membresías',
                 icono: Users,
                 match: (p: string) => p.startsWith('/memberships'),
+              },
+            ]
+          : []),
+        /*
+         * `/admin/memberships` no tenía puerta de menú: sólo se llegaba
+         * tecleando la dirección (QA de #255). Se ofrece a quien el API deja
+         * usarla —`membership.manage`, gestor institucional o gestor regional
+         * en el contexto activo— y a nadie más: con `canManageMemberships`, no
+         * con `canSeeMembershipsNav`, que a propósito también se la enseña a
+         * plataforma sin rol para explicarle cómo salir, y esa explicación ya
+         * vive en `/memberships`.
+         */
+        ...(canManageMemberships(role)
+          ? [
+              {
+                href: '/admin/memberships',
+                label: 'Administrar membresías',
+                icono: UserCheck,
+                match: (p: string) => p.startsWith('/admin/memberships'),
               },
             ]
           : []),

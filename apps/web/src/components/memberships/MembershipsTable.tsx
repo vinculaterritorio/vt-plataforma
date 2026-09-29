@@ -1,14 +1,15 @@
 /**
  * MembershipsTable — R-2 Tabla de administración de membresías
- * Columnas: Nombre, Email, Rol, Estado, Joined, Acciones
+ * Columnas: Nombre, Rol, Estado, Desde, Acciones
  * RLS filtrado en servidor; UI solo muestra a gestor_*
  */
 
 'use client';
 
-import { useState } from 'react';
+import type { MouseEvent } from 'react';
 import { Badge, Button } from '@vt/ui';
 import type { AdminMembership } from '@/services/memberships';
+import { getRoleLabel } from '@/services/roles';
 import styles from './MembershipsTable.module.css';
 
 /*
@@ -23,8 +24,19 @@ import styles from './MembershipsTable.module.css';
 interface MembershipsTableProps {
   memberships: AdminMembership[];
   loading?: boolean;
-  onRevoke: (id: string, name: string) => void;
-  onReactivate: (id: string, name: string) => void;
+  /**
+   * El botón que se pulsó va con la llamada: la página lo necesita para
+   * devolverle el foco al cancelar la confirmación (#255). Sin él, cerrar el
+   * modal dejaba el foco en `BODY`.
+   */
+  onRevoke: (id: string, name: string, disparador: HTMLElement) => void;
+  onReactivate: (id: string, name: string, disparador: HTMLElement) => void;
+  /**
+   * La membresía con la que trabaja quien mira: la del contexto activo. El API
+   * rechaza revocarla con 409 (`revokeMembership`, «te quedarías sin acceso»),
+   * así que ofrecer el botón era prometer algo que el servidor niega (#255).
+   */
+  ownMembershipId?: string | null;
 }
 
 const statusBadgeTone = (status: string): 'success' | 'warning' | 'danger' => {
@@ -66,28 +78,13 @@ const formatDate = (isoString: string): string => {
   }
 };
 
-const roleLabel = (role: string): string => {
-  switch (role) {
-    case 'gestor_institucional':
-      return 'Gestor Institucional';
-    case 'gestor_regional':
-      return 'Gestor Regional';
-    case 'representante_empresarial':
-      return 'Representante Empresarial';
-    default:
-      return role;
-  }
-};
-
 export function MembershipsTable({
   memberships,
   loading = false,
   onRevoke,
   onReactivate,
+  ownMembershipId = null,
 }: MembershipsTableProps) {
-  const [revoking, setRevoking] = useState<string | null>(null);
-  const [reactivating, setReactivating] = useState<string | null>(null);
-
   if (loading) {
     return <div className={styles.loading}>Cargando membresías…</div>;
   }
@@ -108,7 +105,7 @@ export function MembershipsTable({
             <th scope="col">Nombre</th>
             <th scope="col">Rol</th>
             <th scope="col">Estado</th>
-            <th scope="col">Joined</th>
+            <th scope="col">Desde</th>
             <th scope="col">Acciones</th>
           </tr>
         </thead>
@@ -119,14 +116,14 @@ export function MembershipsTable({
                 {m.fullName}
               </td>
               <td data-label="Rol" className={styles.role}>
-                {roleLabel(m.role)}
+                {getRoleLabel(m.role)}
               </td>
               <td data-label="Estado" className={styles.status}>
                 <Badge tone={statusBadgeTone(m.status)}>
                   {statusLabel(m.status)}
                 </Badge>
               </td>
-              <td data-label="Joined" className={styles.date}>
+              <td data-label="Desde" className={styles.date}>
                 {formatDate(m.validFrom)}
               </td>
               <td data-label="Acciones" className={styles.actions}>
@@ -137,34 +134,37 @@ export function MembershipsTable({
                   * es; reactivar a alguien no destruye nada. Aquí cada una toma
                   * su variante y el color vuelve a significar algo.
                   */}
-                {m.status === 'active' && (
+                {m.status === 'active' && m.membershipId === ownMembershipId && (
+                  <span className={styles.noAction}>Tu membresía en este contexto</span>
+                )}
+                {/*
+                  * Aquí había un `revoking`/`reactivating` local que se ponía y
+                  * se quitaba en el mismo clic, antes de que React pintara: el
+                  * «Revocando…» no se veía nunca. La espera real la enseña el
+                  * modal de confirmación.
+                  */}
+                {m.status === 'active' && m.membershipId !== ownMembershipId && (
                   <Button
                     variant="danger"
                     size="compact"
-                    onClick={() => {
-                      setRevoking(m.membershipId);
-                      onRevoke(m.membershipId, m.fullName);
-                      setRevoking(null);
-                    }}
-                    loading={revoking === m.membershipId}
+                    onClick={(e: MouseEvent<HTMLButtonElement>) =>
+                      onRevoke(m.membershipId, m.fullName, e.currentTarget)
+                    }
                     aria-label={`Revocar membresía de ${m.fullName}`}
                   >
-                    {revoking === m.membershipId ? 'Revocando…' : 'Revocar'}
+                    Revocar
                   </Button>
                 )}
                 {m.status === 'revoked' && (
                   <Button
                     variant="secondary"
                     size="compact"
-                    onClick={() => {
-                      setReactivating(m.membershipId);
-                      onReactivate(m.membershipId, m.fullName);
-                      setReactivating(null);
-                    }}
-                    loading={reactivating === m.membershipId}
+                    onClick={(e: MouseEvent<HTMLButtonElement>) =>
+                      onReactivate(m.membershipId, m.fullName, e.currentTarget)
+                    }
                     aria-label={`Reactivar membresía de ${m.fullName}`}
                   >
-                    {reactivating === m.membershipId ? 'Reactivando…' : 'Reactivar'}
+                    Reactivar
                   </Button>
                 )}
                 {m.status === 'suspended' && (

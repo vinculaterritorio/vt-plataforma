@@ -1,28 +1,49 @@
 /**
- * RevokeConfirmModal — R-2 Modal de confirmación para revocar membresía
+ * RevokeConfirmModal — confirmar que se revoca una membresía.
+ *
+ * Lo usan las dos pantallas de membresías (`/memberships` y
+ * `/admin/memberships`). Hasta #255 sólo la segunda confirmaba; la primera
+ * revocaba al primer clic, sin aviso.
+ *
+ * QUÉ PROMETE ESTE TEXTO, Y POR QUÉ ASÍ (#255). Decía a la vez «Esta acción no
+ * se puede deshacer» y «Solo otro administrador puede reactivar la membresía».
+ * Las dos frases eran falsas, y además se contradecían. Lo que hace el API
+ * (`admin-memberships.controller.ts`, `revokeMembership` y
+ * `reactivateMembership`):
+ *
+ *  · Revocar deja la fila en `revoked` y retira las invitaciones por correo
+ *    pendientes al mismo puesto. No borra nada.
+ *  · Reactivar lo puede hacer CUALQUIER persona con `membership.manage` en la
+ *    organización —gestor institucional o gestor regional—, incluida la misma
+ *    que revocó. No hay ninguna regla de «otro administrador».
+ *  · La persona afectada NO puede deshacerlo: pierde el contexto, y con él el
+ *    acceso a esta pantalla.
+ *
+ * Así que es irreversible PARA ELLA, no para la organización, y eso es lo que
+ * se dice.
+ *
+ * Es un modal y no otra cosa porque es exactamente el caso para el que el
+ * sistema admite uno: confirmar lo que la persona afectada no puede deshacer.
  */
 
 'use client';
 
-import { useRef } from 'react';
+import { useId } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { Dialog, Button } from '@vt/ui';
+import { getRoleLabel, ROLES_QUE_ADMINISTRAN_MEMBRESIAS } from '@/services/roles';
 import styles from './RevokeConfirmModal.module.css';
 
-/*
- * Sin `membershipId`. Llegaba de origin/main y este modal no lo usaba: sólo
- * pinta un nombre y avisa a quien lo abrió. Quien sabe A QUIÉN se revoca es la
- * página, que guarda `revokeTarget` y llama a `revokeMembership(revokeTarget.id)`
- * dentro de `onConfirm`.
- *
- * Se retira en vez de renombrarlo a `_membershipId`: un identificador que un
- * modal de confirmación recibe y no mira invita a creer que la confirmación va
- * atada a esa fila, y no lo está.
- */
 interface RevokeConfirmModalProps {
   open: boolean;
   personName: string;
   organizationName?: string;
   loading?: boolean;
+  /**
+   * Si la pantalla ofrece «Sustituir». Sólo entonces se sugiere: nombrar un
+   * botón que la pantalla no tiene sería mandar a buscar algo que no existe.
+   */
+  ofreceSustituir?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -32,16 +53,17 @@ export function RevokeConfirmModal({
   personName,
   organizationName = 'esta organización',
   loading = false,
+  ofreceSustituir = false,
   onConfirm,
   onCancel,
 }: RevokeConfirmModalProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = 'revoke-confirm-title';
-  const descId = 'revoke-confirm-desc';
+  const base = useId();
+  const titleId = `${base}-titulo`;
+  const descId = `${base}-descripcion`;
+  const quienesReactivan = ROLES_QUE_ADMINISTRAN_MEMBRESIAS.map(getRoleLabel).join(' o ');
 
   return (
     <Dialog
-      ref={dialogRef}
       open={open}
       onClose={onCancel}
       titleId={titleId}
@@ -50,30 +72,26 @@ export function RevokeConfirmModal({
     >
       <div className={styles.header}>
         <h2 id={titleId} className={styles.title}>
-          Confirmar revocación
+          ¿Revocar la membresía de {personName}?
         </h2>
       </div>
 
       <div className={styles.content}>
         <p id={descId} className={styles.message}>
-          ¿Estás seguro de que deseas revocar la membresía de <strong>{personName}</strong>?
-          {' '}Perderá acceso a {organizationName}.
+          <strong>{personName}</strong> perderá el acceso a {organizationName} en
+          cuanto confirmes, y se retirarán las invitaciones por correo pendientes
+          para ese mismo puesto. Esa persona no puede deshacerlo por su cuenta.
         </p>
 
         <div className={styles.warning}>
-          <svg
-            className={styles.icon}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-          >
-            <path d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-          </svg>
-          <span className={styles.warningText}>
-            Esta acción no se puede deshacer. Solo otro administrador puede reactivar la membresía.
-          </span>
+          <TriangleAlert className={styles.icon} aria-hidden="true" focusable="false" />
+          <p className={styles.warningText}>
+            Se puede reactivar después desde esta pantalla: lo puede hacer
+            cualquier persona con rol de {quienesReactivan} en {organizationName},
+            también tú.
+            {ofreceSustituir &&
+              ' Si lo que buscas es pasarle el puesto a otra persona, usa «Sustituir» en lugar de revocar.'}
+          </p>
         </div>
       </div>
 
@@ -88,12 +106,12 @@ export function RevokeConfirmModal({
         </Button>
         <Button
           type="button"
-          variant="primary"
+          variant="danger"
           onClick={onConfirm}
           disabled={loading}
           loading={loading}
         >
-          Revocar membresía
+          {loading ? 'Revocando…' : 'Revocar membresía'}
         </Button>
       </div>
     </Dialog>

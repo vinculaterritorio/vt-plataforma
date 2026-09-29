@@ -21,6 +21,24 @@ export interface AlertProps {
   children?: React.ReactNode;
   dismissible?: boolean;
   onDismiss?: () => void;
+  /**
+   * Cómo lo anuncia un lector de pantalla. `alert` interrumpe (errores, lo
+   * urgente); `status` espera a que termine lo que se está leyendo (una
+   * confirmación de que algo salió bien).
+   *
+   * Por defecto `alert`, que es lo que este componente hacía siempre y lo que
+   * esperan sus usos actuales. Pero una confirmación anunciada como `alert`
+   * interrumpe a la persona para decirle que todo fue bien: lo midió QA en
+   * `/admin/memberships` (la issue 255). Úsalo con `status` para éxitos e
+   * informaciones que no requieren actuar.
+   */
+  role?: "alert" | "status";
+  /**
+   * Nivel del encabezado del título. Por defecto 3, como siempre. Un aviso
+   * puesto justo bajo el `<h1>` de una página con `h3` salta un nivel, y axe
+   * lo marca (`heading-order`, medido en `/admin/memberships`, la issue 255): ahí va 2.
+   */
+  headingLevel?: 2 | 3 | 4;
 }
 
 /**
@@ -59,6 +77,8 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
       children,
       dismissible = false,
       onDismiss,
+      role = "alert",
+      headingLevel = 3,
     },
     ref
   ) => {
@@ -72,12 +92,13 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     if (isDismissed) return null;
 
     const Icono = ICONO[variant];
+    const Titulo = `h${headingLevel}` as const;
 
     return (
       <div
         ref={ref}
         className={`${styles.alert} ${styles[`variant-${variant}`]} ${styles[`size-${size}`]}`}
-        role="alert"
+        role={role}
         data-vt-density={size === "compact" ? "compact" : undefined}
       >
         <Icono
@@ -86,7 +107,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
           focusable="false"
         />
         <div className={styles.content}>
-          <h3 className={styles.title}>{title}</h3>
+          <Titulo className={styles.title}>{title}</Titulo>
           {description && (
             <p className={styles.description}>{description}</p>
           )}

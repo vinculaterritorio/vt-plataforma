@@ -91,7 +91,7 @@ test.describe('Admin Memberships (R-2)', () => {
     expect(headers).toContain('Nombre');
     expect(headers).toContain('Rol');
     expect(headers).toContain('Estado');
-    expect(headers).toContain('Joined');
+    expect(headers).toContain('Desde');
 
     // Verificar datos en tabla
     const content = await page.textContent('body');

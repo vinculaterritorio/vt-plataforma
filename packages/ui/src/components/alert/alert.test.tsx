@@ -287,4 +287,23 @@ describe("Alert", () => {
       expect(css).not.toMatch(/font-size:\s*1[0-9]px/);
     });
   });
+  describe("anuncio — alert interrumpe, status espera (#255)", () => {
+    it("por defecto se anuncia como alert, como siempre", () => {
+      render(<Alert variant="danger" title="Falló" />);
+      expect(screen.getByRole("alert")).toHaveTextContent("Falló");
+    });
+
+    it("una confirmación puede anunciarse como status y deja de ser alert", () => {
+      render(<Alert variant="success" role="status" title="Hecho" />);
+      expect(screen.getByRole("status")).toHaveTextContent("Hecho");
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("el título es h3 por defecto y admite otro nivel para no saltarse ninguno", () => {
+      const { rerender } = render(<Alert title="Aviso" />);
+      expect(screen.getByRole("heading", { level: 3, name: "Aviso" })).toBeInTheDocument();
+      rerender(<Alert title="Aviso" headingLevel={2} />);
+      expect(screen.getByRole("heading", { level: 2, name: "Aviso" })).toBeInTheDocument();
+    });
+  });
 });
