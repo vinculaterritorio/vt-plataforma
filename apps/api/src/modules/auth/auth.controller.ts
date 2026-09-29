@@ -37,6 +37,11 @@ import { concederMembresiasPendientes } from "../../db/membresia-pendiente.repos
 import {
   registrarSesionIniciada,
   registrarMembresiasPorInvitacion,
+  registrarInvitacionesNoAplicadas,
+  registrarPlataformaNoAplicada,
+  codigoDeError,
+  AVISO_INVITACION_NO_APLICADA,
+  AVISO_INVITACION_NO_COMPROBADA,
 } from "../../auth/auth.events";
 
 function isInfraDbError(err: unknown): boolean {
@@ -515,6 +520,12 @@ export class AuthController {
       // plataforma (la capacidad se resuelve por petición). Un fallo aquí no
       // tumba el ingreso: se reintenta en el próximo. Del error sale solo el
       // código: el mensaje de pg puede traer el valor de la clave (el correo).
+      //
+      // #267: no tumbar el ingreso NO es callarse (el mismo arreglo que #253).
+      // Si había un otorgamiento vivo —o no se pudo saber—, queda
+      // `PlatformGrantNotApplied` en `auth_event` y la pantalla recibe `aviso=`.
+      // A quien no tenía ninguno no se le habla de un permiso de plataforma.
+      const avisos: string[] = [];
       try {
         await concederPlataformaPendiente(
           identity.vtIdentityId,
@@ -524,8 +535,14 @@ export class AuthController {
       } catch (err) {
         console.error(
           "[auth] No se pudo aplicar el otorgamiento pendiente de plataforma:",
-          (err as { code?: string } | null)?.code ?? "sin código",
+          codigoDeError(err),
         );
+        const aviso = await registrarPlataformaNoAplicada(
+          identity.vtIdentityId,
+          claims.email,
+          claims.emailVerified === true,
+        );
+        if (aviso) avisos.push(aviso);
       }
 
       /*
@@ -536,22 +553,41 @@ export class AuthController {
        * Va aquí, ANTES de crear la sesión, porque si fuera después la persona
        * entraría una vez a un producto vacío y tendría que recargar. Que es
        * exactamente el paseo que esta función existe para quitar.
+       *
+       * #253: no tumbar el ingreso NO es callarse. Si la concesión falla, la
+       * persona entra igual --bloquearla por un paso secundario la dejaría fuera
+       * también de lo que ya tenía--, pero el fallo queda en la bitácora de la
+       * organización que invitó y la pantalla recibe `aviso=` para decirle qué
+       * pasó y qué hacer. Sólo se avisa si había invitación viva: a quien no
+       * tenía ninguna no se le habla de una invitación. Si no se pudo saber, el
+       * aviso es otro (VT_INVITATION_UNCHECKED) y no afirma que la hubiera.
        */
+      let concedidas: Awaited<ReturnType<typeof concederMembresiasPendientes>> = [];
       try {
-        const concedidas = await concederMembresiasPendientes(
+        concedidas = await concederMembresiasPendientes(
           identity.vtIdentityId,
           claims.email,
           claims.emailVerified === true,
         );
-        // La constancia va APARTE de la concesión y no puede tumbarla: si la
-        // bitácora falla, la persona ya tiene su membresía y eso no se deshace.
-        await registrarMembresiasPorInvitacion(identity.vtIdentityId, concedidas);
       } catch (err) {
-        console.error(
-          "[auth] No se pudieron aplicar las invitaciones pendientes:",
-          (err as { code?: string } | null)?.code ?? "sin código",
+        const codigo = codigoDeError(err);
+        console.error("[auth] No se pudieron aplicar las invitaciones pendientes:", codigo);
+        const vivas = await registrarInvitacionesNoAplicadas(
+          identity.vtIdentityId,
+          claims.email,
+          claims.emailVerified === true,
+          codigo,
         );
+        // QA de #253 (H1): si ni siquiera se pudo leer, no se afirma que había
+        // una invitación; se dice que no se pudo comprobar.
+        if (vivas === null) avisos.push(AVISO_INVITACION_NO_COMPROBADA);
+        else if (vivas > 0) avisos.push(AVISO_INVITACION_NO_APLICADA);
       }
+      // La constancia va APARTE de la concesión y no puede tumbarla: si la
+      // bitácora falla, la persona ya tiene su membresía y eso no se deshace.
+      // No rechaza nunca; su fallo queda en el log (y no se avisa a la persona
+      // de algo que no le afecta: su membresía está).
+      await registrarMembresiasPorInvitacion(identity.vtIdentityId, concedidas);
 
       let vt_sid: string;
       try {
@@ -618,7 +654,12 @@ export class AuthController {
       const target = pkceData.redirectTo
         ? new URL(pkceData.redirectTo, appBase).toString()
         : `${appBase}/mi-trabajo`;
-      return res.redirect(target);
+      if (avisos.length === 0) return res.redirect(target);
+      // #253/#267: códigos fijos que la web traduce (AvisoDeIngreso), nunca
+      // texto. Uno por cosa que no se pudo hacer: pueden ser dos a la vez.
+      const conAviso = new URL(target);
+      for (const aviso of avisos) conAviso.searchParams.append("aviso", aviso);
+      return res.redirect(conAviso.toString());
     } catch (error) {
       console.error("Callback error:", error instanceof Error ? error.message : "unknown");
       // Nada sale de aquí como JSON: esto es una navegación, y lo único que la

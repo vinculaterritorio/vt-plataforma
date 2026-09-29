@@ -106,7 +106,31 @@ export async function concederPlataformaPendiente(
   }
 }
 
-export const ORG_KINDS = ["universidad", "empresa", "estado", "operador"] as const;
+/**
+ * ¿Hay un otorgamiento de plataforma VIVO para este correo? — #267.
+ *
+ * Para decidir, cuando `concederPlataformaPendiente` falla, si hay algo de lo
+ * que dejar constancia y avisar: a quien no tenía ninguno no se le habla de un
+ * permiso de plataforma. Mismas condiciones que la concesión (sin correo
+ * verificado no iba a conceder nada). Lee FUERA de la transacción que falló
+ * —esa ya se deshizo— y sin `FOR UPDATE`: sólo mira, no consume. Puede
+ * rechazar: quien la llama trata ese caso como «no se pudo comprobar».
+ */
+export async function otorgamientoPlataformaVivo(
+  email: string | null | undefined,
+  emailVerified: boolean,
+): Promise<boolean> {
+  if (!emailVerified) return false;
+  const correo = email?.trim().toLowerCase();
+  if (!correo) return false;
+  const res = await getPool().query(
+    `SELECT 1 FROM platform_admin_pendiente WHERE email = $1 AND concedida_a IS NULL`,
+    [correo],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+export const ORG_KINDS =["universidad", "empresa", "estado", "operador"] as const;
 export type OrgKind = (typeof ORG_KINDS)[number];
 
 export function isOrgKind(value: string): value is OrgKind {
