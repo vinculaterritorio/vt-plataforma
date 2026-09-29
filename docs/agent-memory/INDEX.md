@@ -18,7 +18,7 @@ La respuesta es uno de tres estados, y no son intercambiables:
 | `NO_ENCUENTRO` | No se puede afirmar ausencia: pistas débiles o nodos ilegibles. | Reformula con el vocabulario sugerido; busca en git lo borrado. |
 | `NO_RECUERDO` | Se leyeron **todos** los nodos y ninguno comparte una pista. | Vale sólo para esta memoria: consulta LEDGER, gobernanza/ y el código. |
 
-Nodos: **46** (44 activos) · aristas explícitas: **25**
+Nodos: **47** (45 activos) · aristas explícitas: **27**
 
 ## Por tipo de memoria
 
@@ -47,7 +47,7 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - **LEARN-034** — Evaluación Visual Completada — Table Layout Fix en 1440px y 390px
 - **LEARN-045** — L4 Medidas Exactas — Auditoría Componentes vs. Especificación
 
-### procedimental (18)
+### procedimental (19)
 
 - **LEARN-001** — Responsive Breakpoint Rule — 768px as Single Threshold
 - **LEARN-002** — Shell Grid Authority — Single Source of Truth for Column Widths
@@ -67,6 +67,7 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - **LEARN-046** — No recuerdo no es lo mismo que no encuentro
 - **LEARN-047** — Una issue cerrada no es evidencia: el cierre se mide
 - **LEARN-048** — Un esquema fuera de public escapa a los tres controles de RLS de la puerta
+- **LEARN-049** — GitHub se opera con GITHUB_TOKEN_CLASIC del .env raíz, nunca con la cuenta activa de gh
 
 ### falla (7)
 
@@ -84,10 +85,15 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - «a test must fail when the code under test is removed» → LEARN-008
 - «ancho de columna inconsistente (240px vs 256px)» → LEARN-002
 - «breakpoint distinto entre componentes» → LEARN-001
+- «comentarios o cierres de issues firmados por la cuenta equivocada» → LEARN-049
+- «Could not resolve to a ProjectV2 with the number 1» → LEARN-049
 - «creo un esquema nuevo (analytics, staging…) y la puerta sigue igual» → LEARN-048
 - «el componente aparece o se esconde en el ancho equivocado» → LEARN-001
 - «el índice de lecciones no coincide con los ficheros» → LEARN-046
 - «el tablero dice hecho y el defecto sigue ahí» → LEARN-047
+- «el tablero queda NO MEDIDO por falta de acceso» → LEARN-049
+- «gh api user devuelve cherrera0001 u otra cuenta que no es vinculaterritorio» → LEARN-049
+- «gh project list sale vacío» → LEARN-049
 - «green suite (250/250) where most tests assert constants, not behavior» → LEARN-008
 - «handler duplicado que deniega siempre» → LEARN-003
 - «issue cerrada sin comando, salida ni SHA» → LEARN-047
@@ -112,6 +118,7 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - LEARN-002 —related_to→ LEARN-030
 - LEARN-002 —related_to→ LEARN-045
 - LEARN-004 —related_to→ LEARN-009
+- LEARN-006 —related_to→ LEARN-049
 - LEARN-007 —related_to→ LEARN-040
 - LEARN-007 —related_to→ LEARN-048
 - LEARN-008 —related_to→ LEARN-038
@@ -148,10 +155,13 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - LEARN-046 —related_to→ LEARN-042
 - LEARN-046 —related_to→ LEARN-044
 - LEARN-046 —related_to→ LEARN-047
+- LEARN-046 —related_to→ LEARN-049
 - LEARN-047 —related_to→ LEARN-042
 - LEARN-047 —related_to→ LEARN-046
 - LEARN-048 —related_to→ LEARN-007
 - LEARN-048 —related_to→ LEARN-014
+- LEARN-049 —related_to→ LEARN-046
+- LEARN-049 —related_to→ LEARN-006
 
 ## Por issue
 
@@ -174,6 +184,7 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - #236 → LEARN-042, LEARN-043
 - #237 → LEARN-042
 - #240 → LEARN-047
+- #242 → LEARN-049
 - #249 → LEARN-041
 - #250 → LEARN-039, LEARN-043
 - #251 → LEARN-039
@@ -215,6 +226,7 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - `configuration` → LEARN-011
 - `constraints` → LEARN-039
 - `conteo-de-pruebas` → LEARN-041
+- `credenciales` → LEARN-049
 - `critical-blocker` → LEARN-027
 - `critical-fix` → LEARN-028
 - `css` → LEARN-036
@@ -234,6 +246,8 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - `GD-1a` → LEARN-022
 - `GD-1b` → LEARN-021, LEARN-022
 - `gemini` → LEARN-019, LEARN-021
+- `gh` → LEARN-049
+- `github` → LEARN-049
 - `gobernanza` → LEARN-047
 - `governance` → LEARN-023
 - `grid` → LEARN-002
@@ -289,6 +303,7 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - `qa-adversarial` → LEARN-042
 - `r3-implementation` → LEARN-033
 - `rate-limiting` → LEARN-019
+- `regla-del-dueno` → LEARN-049
 - `responsive` → LEARN-001, LEARN-025
 - `responsive-audit` → LEARN-045
 - `responsive-design` → LEARN-034
@@ -307,6 +322,7 @@ Nodos: **46** (44 activos) · aristas explícitas: **25**
 - `storage` → LEARN-022
 - `stubs` → LEARN-041
 - `table-layout` → LEARN-034
+- `tablero` → LEARN-049
 - `test-refactor` → LEARN-021
 - `testing` → LEARN-008, LEARN-013
 - `timing` → LEARN-013
@@ -348,6 +364,6 @@ _Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso:
 
 ## Estado
 
-- **ACTIVE** (44): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048
+- **ACTIVE** (45): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049
 - **SUPERSEDED** (2): LEARN-015, LEARN-017
 - **INVALIDATED** (0): —

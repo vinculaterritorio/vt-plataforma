@@ -173,6 +173,8 @@ propio, no llama al proveedor.
 
 **Instancia crítica:** El usuario ha insistido múltiples veces. Esta es una regla PERMANENTE.
 
+**GitHub — regla de oro del dueño (LEARN-049):** todo `gh` sobre `vinculaterritorio/vt-plataforma` y su Project va con **`GITHUB_TOKEN_CLASIC` de este `.env`** como `GH_TOKEN`, nunca con la cuenta activa de `gh`: `bash scripts/gh-vt.sh <orden gh>`, que exporta el token sin imprimirlo, exige la identidad `vinculaterritorio` y se detiene si no coincide. «No tengo acceso al tablero» sin haber usado esa credencial es un error de memoria, no un NO MEDIDO.
+
 ## Estado actual (rama `main`, reconciliado contra el árbol el 17-09-2026)
 
 > Esta tabla declaraba pendientes tres cosas que estaban hechas —S-005, Tanda 2 y
