@@ -25,6 +25,14 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
   const [contexts, setContexts] = useState<ContextOption[]>([]);
   const [orgs, setOrgs] = useState<PlatformOrganization[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /*
+   * «Todavía no sé» no es «no tienes». Sin esto, mientras `GET /contexts` estaba
+   * en vuelo la lista vacía de arranque se leía como respuesta, y a una persona
+   * con tres membresías se le decía «No tienes organizaciones asignadas» y que
+   * pidiera una a un gestor. Medido el 29-09-2026 en #234: más de cinco segundos
+   * con ese texto delante de María antes de que llegaran sus contextos.
+   */
+  const [cargados, setCargados] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -63,6 +71,8 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             ? err.message
             : 'No se pudieron cargar los contextos. Cierra e inténtalo de nuevo.',
         );
+      } finally {
+        setCargados(true);
       }
     })();
   }, [session?.platformAdmin]);
@@ -136,7 +146,12 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
       )}
 
       <div className={styles.options}>
-        {contexts.length === 0 && !session?.platformAdmin && !error && (
+        {!cargados && !error && (
+          <p className={styles.emptyHint} role="status">
+            Cargando tus contextos…
+          </p>
+        )}
+        {cargados && contexts.length === 0 && !session?.platformAdmin && !error && (
           <p className={styles.emptyHint}>
             No tienes organizaciones asignadas. Un gestor institucional debe
             darte una membresía en el mantenedor de su organización. Si
