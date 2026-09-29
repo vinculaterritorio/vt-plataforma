@@ -52,6 +52,7 @@
  * ejercitan sin red.
  */
 
+import { comprobarCierres, issuesCerradas } from './check-cierres.mjs';
 import { execFile, exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve, join, dirname } from 'node:path';
@@ -457,6 +458,14 @@ export async function comprobar(c, escribir = () => {}, { plazoMs = 40_000 } = {
     anotar('rutas', NO_MEDIDO, `no se pudieron sondear las rutas (${motivoDe(err)})`);
   }
 
+  // ── 5. ¿las issues cerradas traen evidencia? (#240) ───────────────────────
+  // Una issue cerrada no es evidencia: el acta del 27-09 halló #71 y #67
+  // cerradas sin haber eliminado la brecha. Misma regla de tres estados.
+  const cierres = await comprobarCierres(() => q('issuesCerradas'));
+  anotar('cierres', cierres.estado, cierres.detalle);
+  for (const i of cierres.faltan.slice(0, 10)) escribir(`    #${i.number}  ${i.title}`);
+  if (cierres.faltan.length > 10) escribir(`    … y ${cierres.faltan.length - 10} más`);
+
   return resultados;
 }
 
@@ -522,6 +531,7 @@ export const ORDEN_LOGS_API =
   '--filter "\\"[build] commit=\\"" --lines 50';
 
 export const consultasReales = {
+  issuesCerradas,
   // Lanza si no hay respuesta: eso es NO MEDIDO, no un «0» que parezca un estado.
   async pedir(url) {
     const r = await conPlazo(url, { redirect: 'manual' });

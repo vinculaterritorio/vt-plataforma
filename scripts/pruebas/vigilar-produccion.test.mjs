@@ -53,6 +53,7 @@ function sano(cambios = {}) {
     async existeCommit() { return true; },
     async rutasDeclaradas() { return ['GET /health', 'GET /network', 'POST /x']; },
     async pedirRuta() { return { estado: 401, cuerpo: RESPUESTA_VT }; },
+    async issuesCerradas() { return [{ number: 1, title: 't', body: '## Evidencia\nsha', comments: [] }]; },
     ...cambios,
   };
 }
@@ -360,6 +361,7 @@ test('I4: consultas que devuelven undefined/null → NO MEDIDO, nunca verde', as
   const r = await correr(sano({
     pedir: async () => undefined, shaMain: async () => undefined,
     logsApi: async () => undefined, rutasDeclaradas: async () => undefined,
+    issuesCerradas: async () => undefined,
   }));
   assert.equal(r.codigo, 2);
   assert.ok(r.resultados.every((x) => x.estado !== ACREDITADO), JSON.stringify(r.resultados));
@@ -600,4 +602,16 @@ test('M10: si cae al log, dice por qué /health no dio SHA', async () => {
   assert.match(r.texto, /commit del API leído de log de Railway\n {2}\(\/health no dio SHA: .*anterior a #237/);
   const directo = await correr(sano({ saludApi: salud(MAIN) }));
   assert.doesNotMatch(directo.texto, /no dio SHA/);
+});
+
+test('#240: una issue readiness-v1 cerrada sin «## Evidencia» pone el vigía en rojo', async () => {
+  const r = await correr(sano({ issuesCerradas: async () => [{ number: 71, title: 'OpenAPI', body: 'cerrada', comments: [] }] }));
+  assert.equal(r.codigo, 1);
+  assert.equal(r.resultados.find((x) => x.fuente === 'cierres').estado, FALLA);
+});
+
+test('#240: sin GitHub el control de cierres es NO MEDIDO, no verde', async () => {
+  const r = await correr(sano({ issuesCerradas: async () => { throw new Error('gh: HTTP 401'); } }));
+  assert.equal(r.codigo, 2);
+  assert.equal(r.resultados.find((x) => x.fuente === 'cierres').estado, NO_MEDIDO);
 });
