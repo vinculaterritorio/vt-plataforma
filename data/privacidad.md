@@ -36,8 +36,8 @@
 ## 3. Small-N (BI-04) — mecanismo ahora, valores con firma
 
 - **Mecanismo (vinculante):** toda vista comparativa interinstitucional o territorial pasa por un filtro de tamaño de celda; una celda bajo el umbral se suprime o se agrega hacia arriba (D4 §2.3), nunca se muestra (B4 §89-90; VT-PRIV-AGG-001; VT-M10-RF-007/008).
-- **Valores:** B4 §90 exige umbral "según indicador y contexto" — fijarlos es decisión, no destilación. `[VACÍO: umbral por métrica M-01..M-15 (n mínimo de organizaciones/personas por celda) | Privacy + Data + Product | BI-04]` → registrada como **P-16**.
-- **Regla puente:** mientras no haya umbrales firmados, **ninguna comparación interinstitucional se habilita** (Q-R4 bloqueada — coherente con D3).
+- **Valores:** **k = 5** — decisión del dueño del 28-09-2026 (P-16, #245). Vale para toda vista comparativa interinstitucional o territorial y para todas las métricas M-01..M-15, **incluido** el conteo de organizaciones por región de `/network` (`byRegion`): una región con menos de 5 organizaciones no muestra su número exacto. B4 §90 permitía un umbral «según indicador y contexto»; el dueño fijó uno solo.
+- **Regla puente:** mientras no haya umbrales firmados, **ninguna comparación interinstitucional se habilita** (Q-R4 bloqueada — coherente con D3). Con k fijado, lo que falta para habilitarla es aplicarlo en el API (`VT_SMALL_N_THRESHOLD=5` y la supresión en `byRegion`, #265) y decidir quién ve comparaciones entre organizaciones (VT-M10-RF-007).
 
 ## 4. Mapeo preliminar Ley 21.719 (vigencia 01-12-2026) — BE-03
 

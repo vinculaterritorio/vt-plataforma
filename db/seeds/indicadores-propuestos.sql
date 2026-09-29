@@ -58,9 +58,9 @@ VALUES
 
   ('M-05', 'Tasa de conversión necesidad → desafío',
    'Qué proporción de necesidades llega a ser un desafío.',
-   'challenge con need_id no nulo creados en la ventana',
+   'need creadas en la ventana que tienen un challenge (need_id) creado en la misma ventana (cohorte, P-03 del 28-09-2026)',
    'need creadas en la ventana',
-   'Desafíos creados directos (need_id nulo) van sólo a M-04',
+   'Desafíos creados directos (need_id nulo) no cuentan; van sólo a M-04',
    'Mes', 24, 'tasa', 'organizacion',
    'Estrategia §11.26 · data/metricas.md M-05'),
 
@@ -88,7 +88,7 @@ VALUES
    'Mediana entre enviar un desafío y declararlo admisible.',
    'Mediana de submitted -> admissible', NULL, NULL,
    'Mes', 24, 'duracion_dias', 'organizacion',
-   'Estrategia §11.26 · data/metricas.md M-12 (requiere B-05)')
+   'Estrategia §11.26 · data/metricas.md M-12 (ChallengeSubmitted → reviewed_at, P-03 del 28-09-2026)')
 
 ON CONFLICT (code) DO NOTHING;
 
