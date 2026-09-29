@@ -25,6 +25,7 @@ import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { resolveOrProvisionIdentity } from "./db/identity.repository";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
@@ -48,7 +49,7 @@ const ATAQUES = {
 } as const;
 
 interface ErrorVT {
-  error: { code: string; message: string };
+  error: { code: string; message: string; details?: Array<{ field?: string }> };
 }
 
 describe("#219: texto de usuario sin marcas ejecutables, en todas las rutas", () => {
@@ -87,13 +88,25 @@ describe("#219: texto de usuario sin marcas ejecutables, en todas las rutas", ()
     expect(cuerpo.error.message).not.toContain("onerror=alert");
   };
 
-  /** Cuántas filas de `tabla` tienen en alguna columna de texto la marca de esta corrida. */
-  const filasConMarca = async (org: string, tabla: string, columnas: string[]) => {
+  /**
+   * Cuántas filas de `tabla` tienen en alguna columna el patrón `aguja`.
+   *
+   * Por defecto, un `<` seguido más adelante de la marca de esta corrida: todos
+   * los ataques empiezan por `<` y las filas limpias que crea el propio archivo
+   * (`${RUN} necesidad limpia`) no lo llevan. Buscar sólo la marca de corrida
+   * contaba esas filas limpias y dependía del orden de las pruebas.
+   */
+  const filasConMarca = async (
+    org: string,
+    tabla: string,
+    columnas: string[],
+    aguja = `%<%${RUN}%`,
+  ) => {
     const donde = columnas.map((c) => `${c} LIKE $1`).join(" OR ");
     const r = await agricola.comoOrg<{ n: string }>(
       org,
       `SELECT count(*)::text AS n FROM ${tabla} WHERE ${donde}`,
-      [`%${RUN}%`],
+      [aguja],
     );
     return Number(r.rows[0]!.n);
   };
@@ -353,6 +366,123 @@ describe("#219: texto de usuario sin marcas ejecutables, en todas las rutas", ()
     });
     await esRechazo(res, "título");
     expect(await filasConMarca(ORG_UNACH, "meeting", ["title"])).toBe(0);
+  });
+
+  // ── iteración 2: lo que QA CONTRA rompió sobre dd01932 ───────────────────
+
+  describe("QA CONTRA (dd01932)", () => {
+    /** 400 VT_VALIDATION_FAILED y, si se da, el campo en `details`. */
+    const es400 = async (res: Response, campo?: string) => {
+      const texto = await res.text();
+      expect(res.status, `esperaba 400 y llegó ${res.status}: ${texto.slice(0, 200)}`).toBe(400);
+      const cuerpo = JSON.parse(texto) as ErrorVT;
+      expect(cuerpo.error.code).toBe("VT_VALIDATION_FAILED");
+      expect(cuerpo.error.message).toContain("no se guardó nada");
+      if (campo) expect(cuerpo.error.details?.[0]?.field).toBe(campo);
+      return cuerpo;
+    };
+
+    it("«java<TAB>script:» en el título → 400 (antes 201)", async () => {
+      await es400(
+        await enviar("POST", "/needs", SID_RODRIGO, { title: `java\tscript:alert(1)//${RUN}` }),
+        "title",
+      );
+      expect(
+        await filasConMarca(ORG_AGRICOLA_LAS_VEGAS, "need", ["title"], `%script:%${RUN}%`),
+      ).toBe(0);
+    });
+
+    it("30.000 listas anidadas (60 KB) → 400 y no 500, en /needs y en otra ruta", async () => {
+      const hondo = "[".repeat(30000) + "]".repeat(30000);
+      const cuerpo = `{"title":"${RUN} hondo","z":${hondo}}`;
+      for (const [ruta, sid] of [
+        ["/needs", SID_RODRIGO],
+        ["/meetings", SID_MARIA],
+      ] as const) {
+        const res = await pedir(ruta, sid, { method: "POST", body: cuerpo });
+        const c = await es400(res);
+        expect(c.error.message).toContain("anidados");
+      }
+      expect(
+        await filasConMarca(ORG_AGRICOLA_LAS_VEGAS, "need", ["title"], `%${RUN} hondo%`),
+      ).toBe(0);
+    });
+
+    it("U+0000 en el título → 400 con su propio mensaje (antes 500)", async () => {
+      const c = await es400(
+        await enviar("POST", "/needs", SID_RODRIGO, { title: `${RUN} a\u0000b` }),
+        "title",
+      );
+      expect(c.error.message).toContain("carácter nulo");
+    });
+
+    it("título como lista → 400 y sin fila (antes se guardaba como literal de arreglo)", async () => {
+      await es400(
+        await enviar("POST", "/needs", SID_RODRIGO, { title: [`${RUN} <`, "img src=x>"] }),
+        "title",
+      );
+      await es400(
+        await enviar("POST", "/challenges", SID_RODRIGO, { title: [`${RUN} a`, "b"] }),
+        "title",
+      );
+      await es400(
+        await enviar("POST", `/projects/${(await crearProyecto()).id}/milestones`, SID_MARIA, {
+          title: [`${RUN} a`, "b"],
+          plannedOn: "2026-12-01",
+        }),
+        "title",
+      );
+      // Sin el arreglo, `pg` guarda la lista como literal de arreglo: `{"… <","img src=x>"}`.
+      const literal = `%{%${RUN}%`;
+      expect(await filasConMarca(ORG_AGRICOLA_LAS_VEGAS, "need", ["title"], literal)).toBe(0);
+      expect(await filasConMarca(ORG_AGRICOLA_LAS_VEGAS, "challenge", ["title"], literal)).toBe(0);
+      expect(await filasConMarca(ORG_UNACH, "milestone", ["title"], `%${RUN} a%`)).toBe(0);
+    });
+
+    it("el claim `name` con marcas NO llega a person.full_name: se guarda el respaldo", async () => {
+      const previo = process.env.AUTH_ALLOW_JIT_PROVISIONING;
+      process.env.AUTH_ALLOW_JIT_PROVISIONING = "true";
+      const subject = `${RUN}-jit`;
+      let personId: string | undefined;
+      try {
+        const nueva = await resolveOrProvisionIdentity(`google-oauth2|${subject}`, {
+          email: `${subject}@invalid.test`,
+          name: "<img src=x onerror=alert(1)>",
+          emailVerified: true,
+        });
+        personId = nueva?.personId;
+        expect(nueva?.displayName).toBe("Cuenta vinculada");
+        const fila = await agricola.sinTenant<{ full_name: string }>(
+          `SELECT full_name FROM person WHERE id = $1`,
+          [personId],
+        );
+        expect(fila.rows[0]?.full_name).toBe("Cuenta vinculada");
+      } finally {
+        await agricola.sinTenant(
+          `DELETE FROM authentication_identity WHERE provider = 'google-oauth2' AND subject = $1`,
+          [subject],
+        );
+        if (personId) {
+          await agricola.sinTenant(`DELETE FROM vt_identity WHERE person_id = $1`, [personId]);
+          await agricola.sinTenant(`DELETE FROM person WHERE id = $1`, [personId]);
+        }
+        if (previo === undefined) delete process.env.AUTH_ALLOW_JIT_PROVISIONING;
+        else process.env.AUTH_ALLOW_JIT_PROVISIONING = previo;
+      }
+    });
+
+    it("CONTROL: lo que dd01932 rechazaba y es prosa se guarda", async () => {
+      for (const titulo of [
+        `${RUN} Curso de JavaScript: fundamentos`,
+        `${RUN} Data: text/html no aplica`,
+        `${RUN} modalidad online = 30%`,
+        `${RUN} Contacto: Juan Pérez <juan@ubb.cl>`,
+        `${RUN} Ver <https://www.gore.cl>`,
+      ]) {
+        const n = await crearNecesidad({ title: titulo });
+        expect(n.title).toBe(titulo);
+      }
+    });
   });
 
   // ── control: la prosa se sigue guardando ─────────────────────────────────

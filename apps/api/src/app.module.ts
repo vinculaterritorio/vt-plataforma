@@ -75,6 +75,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let status = 500;
     let code = "VT_CONFLICT";
     let message = "Error interno del servidor.";
+    // Sólo los DomainError traen `details` (nombres de campo, nunca valores).
+    let details: ReadonlyArray<Record<string, string>> = [];
 
     if (exception instanceof DomainError) {
       // Tabla y no ternarios anidados: el anidamiento escondia que VT_CONFLICT
@@ -93,6 +95,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       status = POR_CODIGO[exception.code] ?? 403;
       code = exception.code;
       message = exception.message;
+      details = exception.details ?? [];
     } else if (exception.response) {
       // Excepciones de NestJS (BadRequestException, NotFoundException, etc.)
       status = exception.getStatus?.() || 500;
@@ -193,7 +196,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         code,
         message,
         correlationId,
-        details: [],
+        details,
       },
     });
   }

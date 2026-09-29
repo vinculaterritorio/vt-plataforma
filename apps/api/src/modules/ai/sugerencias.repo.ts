@@ -48,6 +48,7 @@
 import { withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { ES_UUID } from "../../common/uuid";
+import { esSeguro } from "../../common/sanitize";
 import {
   campoDeLaClase,
   destinoDeLaClase,
@@ -55,6 +56,30 @@ import {
   type DestinoDeSugerencia,
   type Sugerencia,
 } from "./ai.port";
+
+/**
+ * Las sugerencias del modelo que se pueden guardar y mostrar (#219).
+ *
+ * El texto lo escribe el proveedor de IA, no la persona, y no pasa por el pipe
+ * de cuerpos. Una sugerencia con marcas HTML —o con U+0000, que PostgreSQL no
+ * admite— se DESCARTA en vez de rechazar la petición: quien pidió ayuda no
+ * escribió ese texto y no puede corregirlo. Se descarta entera y no se limpia:
+ * reescribir lo que dijo el modelo rompería la comparación de
+ * `apply-suggestion`, que mide si la persona editó lo propuesto.
+ */
+export function sugerenciasSinMarcas(sugerencias: readonly Sugerencia[]): {
+  conservadas: Sugerencia[];
+  descartadas: number;
+} {
+  const conservadas = sugerencias.filter((s) => {
+    for (const valor of [s.text, s.kind]) {
+      if (typeof valor !== "string") return false;
+      if (valor.includes("\u0000") || !esSeguro(valor)) return false;
+    }
+    return true;
+  });
+  return { conservadas, descartadas: sugerencias.length - conservadas.length };
+}
 
 export interface SugerenciaGuardada {
   ref: string;
@@ -96,9 +121,12 @@ export async function guardarSugerencias(
   sugerencias: Sugerencia[],
   agentCode: string | null,
 ): Promise<void> {
+  // Defensa en profundidad: el controlador ya filtra con la misma función antes
+  // de responder; aquí se repite para que ningún otro llamador guarde marcas.
+  const { conservadas } = sugerenciasSinMarcas(sugerencias);
   await withTenantContext(tx, ctx, async () => {
     await tx.query(`DELETE FROM ai_suggestion WHERE need_id = $1`, [needId]);
-    for (const s of sugerencias) {
+    for (const s of conservadas) {
       await tx.query(
         `INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text, agent_code)
          VALUES (vt_current_org(), $1, $2, $3, $4, $5)`,

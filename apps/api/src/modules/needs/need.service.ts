@@ -11,7 +11,7 @@
 import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import { aConsulta } from "../../busqueda/consulta";
-import { validarCampoDeNecesidad } from "../../common/sanitize";
+import { validarCampoDeNecesidad, validarCamposDeTexto } from "../../common/sanitize";
 import { validarAccesoATenant, validarActualizacionAhora } from "../../common/tenant-access";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
@@ -413,6 +413,7 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
 /** Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002). */
 export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["title", "objective", "scope"]);
     if (!ES_UUID.test(needId)) noExiste();
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1 FOR UPDATE`, [needId]))[0];
     if (!need) noExiste();

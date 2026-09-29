@@ -67,11 +67,19 @@ export const ErrorCodes = {
 } as const;
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
 
-/** Error de dominio: viaja al envelope sin stack ni SQL (B3 §32). */
+/**
+ * Error de dominio: viaja al envelope sin stack ni SQL (B3 §32).
+ *
+ * `details` va al `error.details` del envelope (el contrato ya lo declara como
+ * lista de objetos). Sólo códigos y nombres de campo —`{ field: "territory" }`—,
+ * nunca el valor rechazado: devolverlo sería darle al ataque un sitio donde
+ * pintarse. Lo usa la pantalla para marcar el campo culpable (#219).
+ */
 export class DomainError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
+    readonly details: ReadonlyArray<Record<string, string>> = [],
   ) {
     super(message);
     this.name = "DomainError";

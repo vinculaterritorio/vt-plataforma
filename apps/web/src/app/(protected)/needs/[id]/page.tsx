@@ -13,7 +13,7 @@
 
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button, Input, Textarea } from '@vt/ui';
 import {
@@ -67,6 +67,9 @@ const NOMBRE_DEL_CAMPO: Record<string, string> = {
  */
 const ULTIMOS_DEL_HISTORIAL = 5;
 
+/** Lo que dice el campo que el servidor rechazó; el detalle va en el aviso de arriba (#219). */
+const AVISO_DEL_CAMPO = 'Este campo no se guardó. Revisa el aviso de arriba.';
+
 /** Los del desafío, que se rellenan al convertir (S-007). */
 const NOMBRE_DEL_CAMPO_DESAFIO: Record<string, string> = {
   objective: 'Objetivo',
@@ -113,6 +116,18 @@ export default function NeedDetailPage() {
   const [historialCompleto, setHistorialCompleto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /*
+   * #219. El campo que el servidor rechazó (`error.details[0].field`) y el
+   * aviso que lo explica. Medido por QA en 390 px: el aviso quedaba a y=-387,
+   * fuera de la pantalla, y el foco caía en BODY; quien usa lector o sólo
+   * teclado no se enteraba de que no se había guardado nada. Ahora el aviso
+   * recibe el foco y el campo culpable queda marcado (`aria-invalid`).
+   */
+  const [campoRechazado, setCampoRechazado] = useState<string | null>(null);
+  const avisoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) avisoRef.current?.focus();
+  }, [error]);
   const [aiDown, setAiDown] = useState(false);
   const [suggestions, setSuggestions] = useState<AiSuggestion[]>([]);
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -202,6 +217,7 @@ export default function NeedDetailPage() {
     setSaving(true);
     setError(null);
     setNotice(null);
+    setCampoRechazado(null);
     try {
       await updateNeed(need.id, {
         title,
@@ -211,6 +227,9 @@ export default function NeedDetailPage() {
       await reload();
       setNotice(`Borrador guardado. Sigue siendo privado. Nadie fuera de ${orgName} lo ve.`);
     } catch (err) {
+      const detalles = (err as { details?: Array<{ field?: unknown }> }).details;
+      const campo = detalles?.[0]?.field;
+      setCampoRechazado(typeof campo === 'string' ? campo : null);
       setError(
         err instanceof Error
           ? err.message
@@ -339,7 +358,7 @@ export default function NeedDetailPage() {
       />
 
       {error && (
-        <div className={styles.error} role="alert">
+        <div className={styles.error} role="alert" tabIndex={-1} ref={avisoRef}>
           {error}
         </div>
       )}
@@ -371,6 +390,7 @@ export default function NeedDetailPage() {
             value={title}
             maxLength={300}
             readOnly={fieldsReadOnly}
+            error={campoRechazado === 'title' ? AVISO_DEL_CAMPO : undefined}
             onChange={(e) => setTitle(e.target.value)}
           />
           <Textarea
@@ -388,6 +408,7 @@ export default function NeedDetailPage() {
             value={description}
             rows={6}
             readOnly={fieldsReadOnly}
+            error={campoRechazado === 'description' ? AVISO_DEL_CAMPO : undefined}
             onChange={(e) => setDescription(e.target.value)}
           />
           <Input
@@ -395,6 +416,7 @@ export default function NeedDetailPage() {
             label="Territorio"
             value={territory}
             readOnly={fieldsReadOnly}
+            error={campoRechazado === 'territory' ? AVISO_DEL_CAMPO : undefined}
             onChange={(e) => setTerritory(e.target.value)}
           />
 

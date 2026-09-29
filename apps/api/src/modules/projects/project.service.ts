@@ -25,6 +25,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { validarCamposDeTexto } from "../../common/sanitize";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -94,6 +95,8 @@ export const crearProyecto = async (
   input: ProyectoInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    // #219: texto o nada. Una lista llegaba aquí y `String()` la unía con comas.
+    validarCamposDeTexto(input, ["title", "summary"]);
     const title = String(input.title ?? "").trim();
     if (!title) validacion("El proyecto necesita un título.");
 
@@ -428,6 +431,7 @@ export const crearHito = async (
   input: HitoInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["title"]);
     const title = String(input.title ?? "").trim();
     if (!title) validacion("El hito necesita un título.");
     if (!input.plannedOn) {
@@ -509,6 +513,7 @@ export const crearEntregable = async (
   input: EntregableInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["title", "description"]);
     const title = String(input.title ?? "").trim();
     if (!title) validacion("El entregable necesita un título.");
     await exigirProyecto(t, projectId);
@@ -609,6 +614,7 @@ export const registrarRiesgo = async (
   input: RiesgoInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["description", "mitigation"]);
     const description = String(input.description ?? "").trim();
     if (!description) validacion("El riesgo necesita una descripción.");
     if (!(PROBABILIDADES as readonly string[]).includes(String(input.likelihood))) {

@@ -154,6 +154,7 @@ const camposMandados = (input: object | undefined | null): string[] =>
 
 import {
   guardarSugerencias,
+  sugerenciasSinMarcas,
   sugerenciaGuardada,
   disposicionMedida,
 } from "../modules/ai/sugerencias.repo";
@@ -446,13 +447,21 @@ export class NeedsController {
       asistenteUsado = { provider: asistente.provider, model: asistente.model };
       // Contexto mínimo: texto + adjuntos de ESTA necesidad (VT-AI-PRIV-001).
       // P-27: Pasar userId para rate limiting por usuario (15 req/min).
-      const resultado = await asistente.estructurar({
+      const crudo = await asistente.estructurar({
         title: String(necesidad.title ?? ""),
         description: String(necesidad.description ?? ""),
         territory: (necesidad.territory as string | null) ?? null,
         adjuntos,
         userId: ctx.identityId, // Para rate limiting de Gemini
       });
+      // #219: lo que escribe el modelo tampoco se guarda ni se muestra con
+      // marcas HTML. Se filtra ANTES de guardar y de responder, para que la
+      // pantalla no ofrezca una sugerencia que `apply-suggestion` no encuentra.
+      const { conservadas, descartadas } = sugerenciasSinMarcas(crudo.suggestions);
+      if (descartadas > 0) {
+        console.warn(`[ia] ${descartadas} sugerencia(s) descartada(s) por traer marcas HTML`);
+      }
+      const resultado = { ...crudo, suggestions: conservadas };
 
       // Linaje: qué produjo la sugerencia. Códigos estables, nunca texto libre.
       //
