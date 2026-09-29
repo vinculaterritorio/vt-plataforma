@@ -71,3 +71,21 @@ export function getComunasParaCombobox(region: string): Promise<ComunaConCUT[]> 
     `/territorio/comunas?region=${encodeURIComponent(region)}`,
   );
 }
+
+/**
+ * El territorio que se GUARDA es el nombre de la comuna, no su CUT.
+ *
+ * El combobox usa el CUT como valor (es único; el nombre no lo es entre
+ * regiones), pero `need.territory` es el texto que se muestra en listados,
+ * fichas y al asistente de IA. Hasta el 27-09-2026 el formulario mandaba el CUT
+ * tal cual y la necesidad quedaba con territorio «16101» en vez de «Chillán».
+ * Guardar además `commune_cut` es VT-06 (#217) y va aparte: exige la 0069
+ * aplicada antes que el API.
+ */
+export function nombreDeComunaElegida(
+  opciones: ReadonlyArray<{ value: string; label: string }>,
+  cutElegido: string,
+): string | undefined {
+  if (!cutElegido) return undefined;
+  return opciones.find((o) => o.value === cutElegido)?.label;
+}
