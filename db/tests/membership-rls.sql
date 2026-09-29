@@ -10,6 +10,11 @@
 -- bloques 03, 06, 08 y 11..14 son controles de lo que TIENE que seguir
 -- funcionando (casos R de la reproducción del QA de #254).
 --
+-- #263 (migración 0075, ADR-077): la LECTURA también necesita autoridad. Sin
+-- la 0075 imprimen FALLA 254-11b, 263-01, 01b, 02, 03, 04, 05b, 05c, 05d, 06b, 06c,
+-- 06d y 06e; 254-08a/08b, 254-11, 263-05a y 263-06a son los controles de que
+-- cada autoridad legítima sigue abriendo lo suyo.
+--
 -- Se ejecuta como vt_app_runtime y, en el bloque 9, como vt_migrator (dueño de
 -- la tabla, no superusuario): FORCE tiene que alcanzarlo también.
 
@@ -122,23 +127,165 @@ BEGIN;
 ROLLBACK;
 
 -- ---------------------------------------------------------------------------
--- La lectura es el plano de identidad (ADR-076): la sesión, la elección de
--- contexto y los proyectos multi-institucionales leen membresías de varias
--- organizaciones. Si esto cae a cero, esos caminos devuelven «no hay nadie».
-\echo '== (8) Una persona sigue viendo sus membresías de todas sus organizaciones =='
+-- La lectura necesita una autoridad explícita desde la 0075 (#263, ADR-077):
+-- el inquilino, la identidad de la sesión (`vt.identity_id`), las
+-- co-ejecutoras de un proyecto del inquilino o el alcance de plataforma
+-- verificado. Hasta la 0075 era `USING (true)` (ADR-076) y estos bloques
+-- comprobaban lo contrario: que se veía todo sin contexto.
+\echo '== (8) Una persona ve sus membresías de todas sus organizaciones, con SU identidad =='
 BEGIN;
+  SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true);
   SELECT CASE WHEN count(*) = 3
-    THEN 'PASA  254-08a (sin contexto: las 3 membresías vigentes de …031 en 2 organizaciones)'
-    ELSE 'FALLA 254-08a (sin contexto se ven ' || count(*) || ' membresías vigentes de …031; esperaba 3)'
+    THEN 'PASA  254-08a (identidad …031 sin inquilino: sus 3 membresías vigentes en 2 organizaciones)'
+    ELSE 'FALLA 254-08a (identidad …031 sin inquilino ve ' || count(*) || ' membresías vigentes suyas; esperaba 3)'
   END AS resultado
   FROM active_membership WHERE vt_identity_id = '00000000-0000-4000-8000-000000000031';
   SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
   SELECT CASE WHEN count(*) = 4
-    THEN 'PASA  254-08b (con otro contexto: las 4 membresías de …031, también la revocada)'
-    ELSE 'FALLA 254-08b (con contexto se ven ' || count(*) || ' membresías de …031; esperaba 4)'
+    THEN 'PASA  254-08b (identidad …031 con otro inquilino: sus 4 membresías, también la revocada)'
+    ELSE 'FALLA 254-08b (identidad …031 con inquilino ve ' || count(*) || ' membresías suyas; esperaba 4)'
   END AS resultado
   FROM membership WHERE vt_identity_id = '00000000-0000-4000-8000-000000000031';
 ROLLBACK;
+
+-- ---------------------------------------------------------------------------
+-- #263: lo que la 0073 dejaba abierto (casos C01, C02 y C09 del QA de #254).
+-- Sin la 0075 imprimen FALLA 263-01, 263-02, 263-03, 263-04, 263-06b, 263-06c,
+-- 263-06d y 263-06e.
+\echo '== (15) #263 C01: con el inquilino A no se leen membresías de B sin relación =='
+BEGIN;
+  SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000001', true);
+  SELECT CASE WHEN count(*) = 0
+    THEN 'PASA  263-01 (inquilino …001: 0 membresías de …004, sin proyecto compartido)'
+    ELSE 'FALLA 263-01 (inquilino …001 lee ' || count(*) || ' membresías de …004)'
+  END AS resultado
+  FROM membership WHERE organization_id = '00000000-0000-4000-8000-000000000004';
+  SELECT CASE WHEN count(*) = 2 AND bool_and(organization_id = '00000000-0000-4000-8000-000000000001')
+    THEN 'PASA  263-01b (inquilino …001 sin filtro: sólo sus 2 membresías)'
+    ELSE 'FALLA 263-01b (inquilino …001 sin filtro ve ' || count(*) || ' membresías)'
+  END AS resultado
+  FROM membership;
+ROLLBACK;
+
+\echo '== (16) #263: sin ninguna autoridad, cero filas (fallo seguro) =='
+BEGIN;
+  SELECT CASE WHEN count(*) = 0
+    THEN 'PASA  263-02 (sin inquilino ni identidad: 0 membresías)'
+    ELSE 'FALLA 263-02 (sin autoridad se leen ' || count(*) || ' membresías)'
+  END AS resultado
+  FROM membership;
+ROLLBACK;
+
+\echo '== (17) #263 C02: la identidad sólo abre las PROPIAS =='
+BEGIN;
+  SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000032', true);
+  SELECT CASE WHEN count(*) = 1 AND bool_and(vt_identity_id = '00000000-0000-4000-8000-000000000032')
+    THEN 'PASA  263-03 (identidad …032 sin inquilino: sólo su membresía)'
+    ELSE 'FALLA 263-03 (identidad …032 ve ' || count(*) || ' membresías, no sólo la suya)'
+  END AS resultado
+  FROM membership;
+ROLLBACK;
+
+\echo '== (18) #263 C09: identidad + inquilino no suman organizaciones ajenas =='
+BEGIN;
+  SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000005', true);
+  SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000032', true);
+  SELECT CASE WHEN count(*) = 2
+              AND bool_and(organization_id = '00000000-0000-4000-8000-000000000005'
+                           OR vt_identity_id = '00000000-0000-4000-8000-000000000032')
+    THEN 'PASA  263-04 (inquilino …005 + identidad …032: las de …005 y la propia, nada de …031)'
+    ELSE 'FALLA 263-04 (inquilino + identidad ven ' || count(*) || ' membresías)'
+  END AS resultado
+  FROM membership;
+ROLLBACK;
+
+\echo '== (19) #263: proyecto compartido abre SÓLO las co-ejecutoras de un proyecto del inquilino =='
+BEGIN;
+  -- Proyecto de …001 con …004 como co-ejecutora, creado como lo crea la API.
+  SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000001', true);
+  INSERT INTO project (id, organization_id, created_by, title)
+  VALUES ('00000000-0000-4000-8000-0000000263a1', '00000000-0000-4000-8000-000000000001',
+          '00000000-0000-4000-8000-000000000031', 'Proyecto de prueba #263');
+  INSERT INTO project_organization (project_id, organization_id, role)
+  VALUES ('00000000-0000-4000-8000-0000000263a1', '00000000-0000-4000-8000-000000000004', 'coejecutora');
+  SELECT CASE WHEN count(*) = 1
+    THEN 'PASA  263-05a (inquilino …001 dueño: ve la membresía de la co-ejecutora …004)'
+    ELSE 'FALLA 263-05a (el dueño no ve a la co-ejecutora: ' || count(*) || ' filas; RF-004 roto)'
+  END AS resultado
+  FROM membership WHERE organization_id = '00000000-0000-4000-8000-000000000004';
+  SELECT CASE WHEN count(*) = 0
+    THEN 'PASA  263-05b (inquilino …001 dueño: 0 membresías de …005, que no participa)'
+    ELSE 'FALLA 263-05b (el proyecto abrió ' || count(*) || ' membresías de una organización que no participa)'
+  END AS resultado
+  FROM membership WHERE organization_id = '00000000-0000-4000-8000-000000000005';
+  -- La co-ejecutora no ve el equipo del dueño por esto: el proyecto no es suyo.
+  SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
+  SELECT CASE WHEN count(*) = 0
+    THEN 'PASA  263-05c (inquilino …004 co-ejecutora: 0 membresías de …001, el proyecto no es suyo)'
+    ELSE 'FALLA 263-05c (la co-ejecutora lee ' || count(*) || ' membresías del dueño)'
+  END AS resultado
+  FROM membership WHERE organization_id = '00000000-0000-4000-8000-000000000001';
+  -- Y un tercero sin relación no hereda la apertura: que …004 sea co-ejecutora
+  -- de ALGÚN proyecto no la hace visible a todo el mundo, sólo a la dueña.
+  SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000005', true);
+  SELECT CASE WHEN count(*) = 0
+    THEN 'PASA  263-05d (inquilino …005, ajeno al proyecto: 0 membresías de la co-ejecutora …004)'
+    ELSE 'FALLA 263-05d (un tercero lee ' || count(*) || ' membresías de una co-ejecutora de otro)'
+  END AS resultado
+  FROM membership WHERE organization_id = '00000000-0000-4000-8000-000000000004';
+ROLLBACK;
+
+\echo '== (20) #263: el alcance de plataforma exige la capacidad, no sólo el GUC =='
+RESET ROLE;
+BEGIN;
+  -- Como superusuario sólo para preparar: …033 administra la plataforma.
+  INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000033');
+  SET LOCAL ROLE vt_app_runtime;
+  SELECT set_config('vt.alcance', 'plataforma', true);
+  SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000033', true);
+  SELECT CASE WHEN count(*) = 6
+    THEN 'PASA  263-06a (plataforma + identidad en platform_admin: las 6 membresías)'
+    ELSE 'FALLA 263-06a (la consola de plataforma ve ' || count(*) || ' membresías; esperaba 6)'
+  END AS resultado
+  FROM membership;
+  -- El GUC solo no basta: …032 no administra la plataforma.
+  SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000032', true);
+  SELECT CASE WHEN count(*) = 1
+    THEN 'PASA  263-06b (plataforma + identidad SIN capacidad: sólo la propia)'
+    ELSE 'FALLA 263-06b (vt.alcance sin platform_admin abrió ' || count(*) || ' membresías)'
+  END AS resultado
+  FROM membership;
+  -- Y sin identidad, nada.
+  SELECT set_config('vt.identity_id', '', true);
+  SELECT CASE WHEN count(*) = 0
+    THEN 'PASA  263-06c (plataforma sin identidad: 0 membresías)'
+    ELSE 'FALLA 263-06c (vt.alcance a secas abrió ' || count(*) || ' membresías)'
+  END AS resultado
+  FROM membership;
+  -- La capacidad sin declarar el alcance tampoco: sólo lo propio.
+  SELECT set_config('vt.alcance', '', true);
+  SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000033', true);
+  SELECT CASE WHEN count(*) = 1
+    THEN 'PASA  263-06d (admin de plataforma sin alcance declarado: sólo la propia)'
+    ELSE 'FALLA 263-06d (platform_admin sin alcance ve ' || count(*) || ' membresías)'
+  END AS resultado
+  FROM membership;
+ROLLBACK;
+BEGIN;
+  -- Persona deshabilitada: pierde la capacidad también aquí (isPlatformAdmin).
+  INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000033');
+  UPDATE person SET deactivated_at = now()
+   WHERE id = (SELECT person_id FROM vt_identity WHERE id = '00000000-0000-4000-8000-000000000033');
+  SET LOCAL ROLE vt_app_runtime;
+  SELECT set_config('vt.alcance', 'plataforma', true);
+  SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000033', true);
+  SELECT CASE WHEN count(*) = 1
+    THEN 'PASA  263-06e (admin de plataforma DESHABILITADO: sólo la propia)'
+    ELSE 'FALLA 263-06e (un admin deshabilitado ve ' || count(*) || ' membresías)'
+  END AS resultado
+  FROM membership;
+ROLLBACK;
+SET ROLE vt_app_runtime;
 
 -- ---------------------------------------------------------------------------
 -- C08 del QA de #254: el camino real de `withTx` SIN `withTenantContext`. Antes
@@ -159,18 +306,39 @@ ROLLBACK;
 -- ---------------------------------------------------------------------------
 -- Controles de «tiene que seguir funcionando» (QA #254, R05/R06/R07/R09/R10/R11).
 -- Reproducen la consulta de cada camino tal como la ejecuta la API DESPUÉS del
--- arreglo: las lecturas sin inquilino, y las escrituras con el inquilino de la
+-- arreglo: las lecturas con la autoridad que fija la API (0075), y las escrituras con el inquilino de la
 -- organización afectada, que la API fija desde #254.
-\echo '== (11) R05/R06: la resolución de sesión, sin inquilino, sigue viendo el rol =='
+\echo '== (11) R05/R06: la resolución de sesión, con la identidad de la sesión, sigue viendo el rol =='
+-- Como la API desde la 0075: una fila de `vt_session` real y el GUC de
+-- identidad tomado DE ESA FILA por el hash del sid (session.store.ts,
+-- FIJAR_IDENTIDAD_DE_LA_SESION). Sin él, el rol cae a NULL: eso es lo que
+-- demuestra 11b, que es por qué la API lo fija.
 BEGIN;
-  SELECT CASE WHEN count(*) = 1 AND bool_and(m.role IS NOT NULL AND mm.role IS NOT NULL)
-    THEN 'PASA  254-11 (R05/R06: JOIN de sesión con active_membership y membership: rol presente)'
+  INSERT INTO vt_session (sid_hash, vt_identity_id, active_membership_id, organization_id,
+                          idle_expires_at, absolute_expires_at)
+  VALUES (repeat('a', 64), '00000000-0000-4000-8000-000000000031',
+          '00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000002',
+          now() + interval '1 hour', now() + interval '12 hours');
+  SELECT CASE WHEN count(*) = 1 AND bool_and(m.role IS NULL)
+    THEN 'PASA  254-11b (sin identidad fijada, el JOIN de sesión no ve la membresía: fallo seguro)'
+    ELSE 'FALLA 254-11b (sin autoridad, la sesión sigue leyendo el rol)'
+  END AS resultado
+  FROM vt_session s LEFT JOIN active_membership m ON m.id = s.active_membership_id
+  WHERE s.sid_hash = repeat('a', 64);
+  SELECT set_config('vt.identity_id',
+           COALESCE((SELECT vt_identity_id::text FROM vt_session WHERE sid_hash = repeat('a', 64)), ''),
+           true);
+  SELECT CASE WHEN count(*) = 1 AND bool_and(m.role IS NOT NULL AND mm.role IS NOT NULL
+                                             AND lo.last_n = 3)
+    THEN 'PASA  254-11 (R05/R06: con la identidad de la sesión, rol presente y las 3 vigentes propias visibles)'
     ELSE 'FALLA 254-11 (R05/R06: la sesión perdió el rol: la persona quedaría sin permisos)'
   END AS resultado
-  FROM (VALUES ('00000000-0000-4000-8000-000000000031'::uuid,
-                '00000000-0000-4000-8000-000000000012'::uuid)) AS s(vt_identity_id, active_membership_id)
+  FROM vt_session s
   LEFT JOIN active_membership m  ON m.id  = s.active_membership_id
-  LEFT JOIN membership        mm ON mm.id = s.active_membership_id;
+  LEFT JOIN membership        mm ON mm.id = s.active_membership_id
+  CROSS JOIN LATERAL (SELECT count(*) AS last_n FROM active_membership x
+                       WHERE x.vt_identity_id = s.vt_identity_id) lo
+  WHERE s.sid_hash = repeat('a', 64);
 ROLLBACK;
 
 \echo '== (12) R07: activar contexto recuerda la organización (con el inquilino que fija la API) =='

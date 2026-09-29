@@ -264,7 +264,11 @@ describe("M05: proyectos por HTTP", () => {
       method: "POST",
       body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA, role: "responsable" }),
     });
-    expect(ajeno.status, "la FK lo aceptaría; la regla vive en el servicio").toBe(400);
+    // 404 y no 400 desde la 0075 (#263, ADR-077): la base ya no deja ver la
+    // membresía de una organización sin relación con el proyecto, y responder
+    // distinto que ante una que no existe confirmaría que el uuid es real.
+    expect(ajeno.status, "la FK lo aceptaría; la regla vive en el servicio y en la RLS").toBe(404);
+    expect(((await ajeno.json()) as any).error.message).toMatch(/organización participante/i);
 
     const propio = await pedir(`/projects/${creado.id}/members`, SID_UNACH, {
       method: "POST",
@@ -548,7 +552,9 @@ describe("M05: proyectos por HTTP", () => {
       method: "POST",
       body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA, role: "participante" }),
     });
-    expect(antes.status, "sin convenio no hay equipo compartido").toBe(400);
+    // 404 desde la 0075 (#263): antes de sumarla, Agrícola no tiene relación
+    // con el proyecto y su gente es invisible para la UnACh.
+    expect(antes.status, "sin convenio no hay equipo compartido").toBe(404);
 
     // 2. Se suma Agricola como co-ejecutora.
     const suma = await pedir(`/projects/${p.id}/organizations`, SID_UNACH, {

@@ -115,7 +115,10 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
 
     // Evita depender de un ID fijo del seed: requiere membresía ACTIVA con
     // permiso de ingreso para need.create.
-    const membershipRow = await getPool().query<{ id: string }>(
+    // Con el inquilino de UnACh (0075, #263): sin autoridad, cero filas.
+    const membershipRow = await enOrganizacion<{ id: string }>(
+      getPool(),
+      ORG_UNACH,
       `SELECT id
          FROM active_membership
         WHERE vt_identity_id = $1

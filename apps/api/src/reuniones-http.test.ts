@@ -221,7 +221,8 @@ describe("M09: reuniones por HTTP", () => {
     // reunión de UnACh.
     const suelta = (
       /*
-       * `membership` no está bajo RLS: sin tenant, para poder ver una de fuera.
+       * Una de fuera: desde la 0075 (#263) `membership` no se lee sin
+       * autoridad, así que se pregunta a cada organización con su inquilino.
        *
        * VIGENTE y con `ORDER BY`, añadido el 08-09-2026. Sin lo primero podía
        * tocarle la membresía REVOCADA del corpus, y entonces esta prueba pasaba
@@ -231,7 +232,7 @@ describe("M09: reuniones por HTTP", () => {
        * filas — su hermana de `practicas-http.test.ts` se puso roja justo así el
        * día que una escritura nueva sobre `membership` movió esas filas de sitio.
        */
-      await migrador.sinTenant<{ id: string }>(
+      await migrador.leerEnCadaOrganizacion<{ id: string }>(
         `SELECT id FROM membership
           WHERE organization_id NOT IN ($1, $2)
             AND status = 'active'
@@ -241,7 +242,7 @@ describe("M09: reuniones por HTTP", () => {
           LIMIT 1`,
         [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
       )
-    ).rows[0] as { id: string } | undefined;
+    ).sort((a, b) => a.id.localeCompare(b.id))[0] as { id: string } | undefined;
     expect(suelta?.id, "hace falta una membresía VIGENTE de otra organización").toBeTruthy();
 
     const reunion = (await (
@@ -252,7 +253,10 @@ describe("M09: reuniones por HTTP", () => {
       method: "POST",
       body: JSON.stringify({ membershipId: suelta!.id }),
     });
-    expect(res.status).toBe(400);
+    // 404 y no 400 desde la 0075 (#263, ADR-077): sin proyecto que la
+    // relacione, la base no deja ver esa membresía, y la respuesta es la misma
+    // que ante una que no existe. Sigue diciendo qué hacer.
+    expect(res.status).toBe(404);
     expect(((await res.json()) as any).error.message).toMatch(/nombre/i);
   });
 

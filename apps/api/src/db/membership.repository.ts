@@ -6,7 +6,7 @@
  * ajena simplemente NO aparece → activate responde 403 VT_CONTEXT_INVALID sin
  * distinguir revocada de inexistente (política B3 §33).
  */
-import { getPool } from "@vt/auth";
+import { withIdentityContext, withTx } from "@vt/auth";
 
 /** ContextOption del contrato (openapi.yaml) — tipo de wire, vive aquí (no en mocks). */
 export interface ContextOptionDto {
@@ -58,9 +58,28 @@ export function toContextOption(m: ActiveMembership): ContextOptionDto {
   };
 }
 
+/**
+ * Las dos lecturas de aquí son del plano de identidad y ocurren SIN inquilino
+ * (sesión, `GET /session`). Desde la 0075 (#263, ADR-077) `membership` sólo
+ * deja ver, sin inquilino, las filas de la identidad fijada en
+ * `vt.identity_id`, así que cada una corre en su transacción con ese GUC.
+ *
+ * `vtIdentityId` es la identidad de la SESIÓN: los llamadores
+ * (`support.ts`, `auth.controller.ts`) la sacan de `ctx`, que arma el servidor.
+ * Pasarle la de otra persona sería leer sus membresías; por eso esta función
+ * no se expone a ninguna ruta que reciba una identidad del cliente.
+ */
+async function comoLaIdentidad<T>(vtIdentityId: string, sql: string, params: unknown[]): Promise<T[]> {
+  return withTx((tx) =>
+    withIdentityContext(tx, vtIdentityId, async (t) => (await t.query(sql, params)) as T[]),
+  );
+}
+
 /** Todas las membresías ACTIVAS y vigentes de la identidad (vista active_membership). */
 export async function listActiveMemberships(vtIdentityId: string): Promise<ActiveMembership[]> {
-  const res = await getPool().query(
+  if (!isUuid(vtIdentityId)) return [];
+  const filas = await comoLaIdentidad<MembershipRow>(
+    vtIdentityId,
     `SELECT m.id, m.organization_id, m.role, o.legal_name, o.ecosystem_id
        FROM membership m
        JOIN organization o ON o.id = m.organization_id
@@ -71,7 +90,7 @@ export async function listActiveMemberships(vtIdentityId: string): Promise<Activ
       ORDER BY m.valid_from, m.id`,
     [vtIdentityId],
   );
-  return (res.rows as MembershipRow[]).map(toMembership);
+  return filas.map(toMembership);
 }
 
 /**
@@ -82,8 +101,9 @@ export async function findActiveMembership(
   vtIdentityId: string,
   membershipId: string,
 ): Promise<ActiveMembership | null> {
-  if (!isUuid(membershipId)) return null; // evita error de cast en PG
-  const res = await getPool().query(
+  if (!isUuid(membershipId) || !isUuid(vtIdentityId)) return null; // evita error de cast en PG
+  const filas = await comoLaIdentidad<MembershipRow>(
+    vtIdentityId,
     `SELECT m.id, m.organization_id, m.role, o.legal_name, o.ecosystem_id
        FROM membership m
        JOIN organization o ON o.id = m.organization_id
@@ -94,7 +114,7 @@ export async function findActiveMembership(
         AND (m.valid_until IS NULL OR m.valid_until > now())`,
     [vtIdentityId, membershipId],
   );
-  const row = (res.rows as MembershipRow[])[0];
+  const row = filas[0];
   return row ? toMembership(row) : null;
 }
 

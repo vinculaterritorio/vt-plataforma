@@ -114,10 +114,10 @@ describe("M07: prácticas por HTTP", () => {
      * nada; para eso su sesión tiene que ser utilizable.
      */
     const t = (
-      await migrador.sinTenant(
-        // `membership` no lleva RLS (es identidad, no dato de tenant) y aquí se
-        // busca justo la organización que NO es el tenant por defecto: con el
-        // tenant puesto esto no encontraría nada.
+      await migrador.leerEnCadaOrganizacion<{ membership_id: string }>(
+        // Se busca justo una organización que NO es el tenant por defecto.
+        // Desde la 0075 (#263) `membership` no se lee sin autoridad, así que
+        // se pregunta a cada organización con su inquilino y se ordena aquí.
         `SELECT m.id AS membership_id, m.organization_id, m.vt_identity_id
            FROM membership m
           WHERE m.organization_id NOT IN ($1, $2)
@@ -128,9 +128,11 @@ describe("M07: prácticas por HTTP", () => {
           LIMIT 1`,
         [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
       )
-    ).rows[0] as { membership_id: string; organization_id: string; vt_identity_id: string };
+    ).sort((a, b) => a.membership_id.localeCompare(b.membership_id))[0] as
+      | { membership_id: string; organization_id: string; vt_identity_id: string }
+      | undefined;
     expect(t, "no hay ninguna membresía vigente en una tercera organización").toBeTruthy();
-    tercera = t.organization_id;
+    tercera = t!.organization_id;
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_AGRICOLA, {
@@ -144,9 +146,9 @@ describe("M07: prácticas por HTTP", () => {
       membershipId: MEMBERSHIP_MARIA_UNACH,
     });
     await svc.registerFixture(SID_TERCERA, {
-      identityId: t.vt_identity_id,
-      organizationId: t.organization_id,
-      membershipId: t.membership_id,
+      identityId: t!.vt_identity_id,
+      organizationId: t!.organization_id,
+      membershipId: t!.membership_id,
     });
 
     // `person` tampoco lleva RLS.

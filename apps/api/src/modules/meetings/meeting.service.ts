@@ -292,16 +292,24 @@ export const agregarParticipante = async (
     const reunion = await exigirReunion(t, ctx, meetingId);
 
     if (tieneMembresia) {
-      // Se lee SIN filtro de tenant —la lectura de `membership` no la acota RLS,
-      // ADR-076— y por eso hay
-      // que comprobar a mano que ya era alcanzable. Ver EL CONTROL.
+      // Desde la 0075 (#263, ADR-077) la base sólo deja ver membresías del
+      // tenant o de organizaciones que participan en un proyecto suyo; una sin
+      // relación sale como inexistente. El control de abajo sigue haciendo
+      // falta: una co-ejecutora de OTRO proyecto también es visible, y no vale
+      // para ESTA reunión. Ver EL CONTROL.
       if (!isUuid(String(input.membershipId))) noEncontrada("Esa membresía");
       const membresia = rows(
         await t.query(`SELECT organization_id FROM membership WHERE id = $1`, [
           input.membershipId,
         ]),
       )[0];
-      if (!membresia) noEncontrada("Esa membresía");
+      if (!membresia) {
+        throw new DomainError(
+          ErrorCodes.NOT_FOUND,
+          "Esa membresía no existe o no es de una organización de esta reunión. " +
+            "Si la persona estuvo presente, anótala por su nombre.",
+        );
+      }
 
       const permitidas = await organizacionesAlcanzables(t, ctx, reunion);
       if (!permitidas.has(String(membresia!.organization_id))) {

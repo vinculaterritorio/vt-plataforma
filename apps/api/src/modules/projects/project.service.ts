@@ -329,13 +329,21 @@ export const agregarMiembro = async (
 
     const proyecto = (await leerProyecto(t, projectId)) ?? noEncontrado();
 
-    // La membresía se lee SIN el filtro del tenant activo: puede ser de una
-    // co-ejecutora, que por definición es otra organización.
+    // La membresía puede ser de una co-ejecutora, que por definición es otra
+    // organización. Desde la 0075 (#263, ADR-077) la base sólo deja verla si
+    // es del tenant o de una organización que participa en un proyecto de él:
+    // una membresía de una organización sin relación sale como inexistente
+    // (404), igual que una que no existe. Antes salía 422, y esa diferencia
+    // confirmaba a cualquier tenant que el uuid existía en otra parte.
     const membresia = rows(
       await t.query(`SELECT organization_id FROM membership WHERE id = $1`, [membershipId]),
     )[0];
     if (!membresia) {
-      throw new DomainError(ErrorCodes.NOT_FOUND, "Esa membresía no existe.");
+      throw new DomainError(
+        ErrorCodes.NOT_FOUND,
+        "Esa membresía no existe o no es de una organización del proyecto. " +
+          "Si la persona es de otra institución, súmala primero como organización participante.",
+      );
     }
 
     const coejecutoras = rows(
@@ -778,7 +786,7 @@ export const listarOrganizaciones = async (
   });
 
 /**
- * RF-004, lado lectura. `person` y `organization` no están bajo RLS y `membership` se lee sin ella (ADR-076):
+ * RF-004, lado lectura. `person` y `organization` no están bajo RLS, y `membership` deja ver las de co-ejecutoras de proyectos del tenant (0075, ADR-077):
  * la puerta es `project_member`, que sí lo está. Es decir, sólo se ve el
  * equipo de un proyecto que ya se puede ver, y entonces sí se muestran los
  * nombres de las personas de co-ejecutoras de otro tenant —que es exactamente

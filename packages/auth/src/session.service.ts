@@ -21,7 +21,7 @@ import { createHash, randomBytes } from "crypto";
 function hashSid(sid: string): string {
   return createHash("sha256").update(sid, "utf8").digest("hex");
 }
-import { getPool } from "./db";
+import { getPool, withTx } from "./db";
 import type { Tx } from "./db-context";
 
 export interface VTSession {
@@ -120,6 +120,17 @@ const PROYECCION = `
     LEFT JOIN membership m ON m.id = s.active_membership_id
    WHERE s.sid_hash = $1`;
 
+/**
+ * #263 (0075, ADR-077): `membership` sólo deja leer, sin inquilino, las filas
+ * de `vt.identity_id`. Esta sentencia lo fija con la identidad de la PROPIA
+ * sesión, leída por el hash del sid: la da la base a partir de la credencial,
+ * no quien llama. Local a la transacción; sid inexistente → vacío → cero filas.
+ */
+const FIJAR_IDENTIDAD_DE_LA_SESION = `
+  SELECT set_config('vt.identity_id',
+           COALESCE((SELECT vt_identity_id::text FROM vt_session WHERE sid_hash = $1), ''),
+           true) AS _ctx_set`;
+
 /** Una sesión no se borra: se revoca. Es evidencia, y vt_app_runtime no tiene DELETE. */
 /**
  * Motivos admitidos por el CHECK de vt_session (migracion 0004). Escribir uno
@@ -200,8 +211,15 @@ export class SessionService {
   async getSession(vt_sid: string): Promise<VTSession | undefined> {
     if (!SID_RE.test(vt_sid)) return undefined; // cookie malformada ≠ error 500
     const hash = hashSid(vt_sid);
-    const res = await getPool().query(`SELECT ${PROYECCION}`, [hash]);
-    const row = res.rows[0] as SessionRow | undefined;
+    // #263 (0075, ADR-077): el rol sale del JOIN con `membership`, que sin
+    // inquilino sólo deja ver las filas de `vt.identity_id`. La identidad se
+    // toma de la propia fila de sesión por el hash que calculó el servidor, en
+    // la MISMA transacción: `set_config(..., true)` no sobrevive fuera de ella.
+    const row = await withTx(async (tx) => {
+      await tx.query(FIJAR_IDENTIDAD_DE_LA_SESION, [hash]);
+      const filas = (await tx.query(`SELECT ${PROYECCION}`, [hash])) as SessionRow[];
+      return filas[0];
+    });
     if (!row) return undefined;
     if (row.revoked_at != null) return undefined;
     if (row.deactivated_at != null) {
@@ -257,14 +275,19 @@ export class SessionService {
   ): Promise<boolean> {
     if (!SID_RE.test(vt_sid)) return false;
     const params = [hashSid(vt_sid), organizationId, membershipId, role];
-    if (tx) {
-      // El Tx de packages/auth/src/db.ts:90-99 devuelve el ARRAY de filas, no un
+    // #263 (0075, ADR-077): FIJAR_CONTEXTO busca la membresía en
+    // `active_membership`, que sin inquilino sólo deja ver las de
+    // `vt.identity_id`. La identidad se toma de la propia sesión por el hash:
+    // la condición `m.vt_identity_id = s.vt_identity_id` sigue impidiendo
+    // activar el contexto de otra persona.
+    const fijar = async (t: Tx): Promise<boolean> => {
+      await t.query(FIJAR_IDENTIDAD_DE_LA_SESION, [params[0]]);
+      // El Tx de packages/auth/src/db.ts devuelve el ARRAY de filas, no un
       // Result de pg: contarlas es la unica forma de saber si el UPDATE toco algo.
-      const filas = await tx.query(FIJAR_CONTEXTO, params);
+      const filas = await t.query(FIJAR_CONTEXTO, params);
       return Array.isArray(filas) && filas.length === 1;
-    }
-    const res = await getPool().query(FIJAR_CONTEXTO, params);
-    return res.rowCount === 1;
+    };
+    return tx ? fijar(tx) : withTx(fijar);
   }
 
   /**
