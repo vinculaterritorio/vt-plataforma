@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Integración cascada de 16 ramas — errores de método y verificación incompleta"
 component: "VinculaTerritorio"
 type: LESSON
+memory: episodica
 title: "Integración Sin Verification — Lo Que Salió Mal"
 status: ACTIVE
 confidence: HIGH

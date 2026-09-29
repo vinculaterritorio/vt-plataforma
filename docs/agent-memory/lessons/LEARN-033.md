@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "R-3 Implementation: POST /organizations endpoint with organization.create policy"
 component: "Organizations controller — high-level API"
 type: LESSON
+memory: episodica
 title: "R-3 Parcialmente Implementado — POST /organizations para operador"
 status: ACTIVE
 confidence: HIGH

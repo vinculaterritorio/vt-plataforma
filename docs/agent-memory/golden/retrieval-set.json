@@ -1,91 +1,719 @@
 {
   "name": "VT Golden Retrieval Set",
-  "version": "1.0",
+  "version": "2.0",
   "created": "2026-09-23",
   "purpose": "Validation set for retrieval quality metrics (recall@k, MRR)",
   "queries": [
     {
       "id": "Q001",
       "text": "How to safely fix tenant context in PostgreSQL with RLS?",
-      "tags": ["postgres", "multi-tenant", "security"],
-      "expected_lessons": ["LEARN-007"],
-      "reason": "LEARN-007 teaches set_config(...,true) for transaction scope, not connection scope"
+      "tags": [
+        "postgres",
+        "multi-tenant",
+        "security"
+      ],
+      "expected_lessons": [
+        "LEARN-007"
+      ],
+      "reason": "LEARN-007 teaches set_config(...,true) for transaction scope, not connection scope",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q002",
       "text": "Test keeps passing but feature is broken. Why?",
-      "tags": ["testing", "anti-pattern", "validation"],
-      "expected_lessons": ["LEARN-008"],
-      "reason": "LEARN-008 explains expect(true) tautology masks real failures"
+      "tags": [
+        "testing",
+        "anti-pattern",
+        "validation"
+      ],
+      "expected_lessons": [
+        "LEARN-008"
+      ],
+      "reason": "LEARN-008 explains expect(true) tautology masks real failures",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q003",
       "text": "After deploy, how do I verify what code is running in production?",
-      "tags": ["deployment", "production", "audit"],
-      "expected_lessons": ["LEARN-009"],
-      "reason": "LEARN-009 mandates VT_COMMIT identity verification post-deploy"
+      "tags": [
+        "deployment",
+        "production",
+        "audit"
+      ],
+      "expected_lessons": [
+        "LEARN-009"
+      ],
+      "reason": "LEARN-009 mandates VT_COMMIT identity verification post-deploy",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q004",
       "text": "GUC local vs session scope in PostgreSQL pool",
-      "tags": ["postgres", "connection-pool", "rls"],
-      "expected_lessons": ["LEARN-007"],
-      "reason": "Direct technical question answered by LEARN-007 scope rules"
+      "tags": [
+        "postgres",
+        "connection-pool",
+        "rls"
+      ],
+      "expected_lessons": [
+        "LEARN-007"
+      ],
+      "reason": "Direct technical question answered by LEARN-007 scope rules",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q005",
       "text": "How to write tests that actually validate the system?",
-      "tags": ["testing", "correctness", "anti-pattern"],
-      "expected_lessons": ["LEARN-008"],
-      "reason": "LEARN-008 teaches prueba negativa: test must fail when SUT is removed"
+      "tags": [
+        "testing",
+        "correctness",
+        "anti-pattern"
+      ],
+      "expected_lessons": [
+        "LEARN-008"
+      ],
+      "reason": "LEARN-008 teaches prueba negativa: test must fail when SUT is removed",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q006",
       "text": "Deployment rollback without knowing what's deployed",
-      "tags": ["deployment", "identity", "debugging"],
-      "expected_lessons": ["LEARN-009"],
-      "reason": "LEARN-009 prevents blind rollback: script must include commit identity checks"
+      "tags": [
+        "deployment",
+        "identity",
+        "debugging"
+      ],
+      "expected_lessons": [
+        "LEARN-009"
+      ],
+      "reason": "LEARN-009 prevents blind rollback: script must include commit identity checks",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q007",
       "text": "Multi-tenant data leak through session reuse",
-      "tags": ["security", "rls", "tenant-isolation"],
-      "expected_lessons": ["LEARN-007"],
-      "reason": "LEARN-007 documents exact failure mode from L-038 H-01"
+      "tags": [
+        "security",
+        "rls",
+        "tenant-isolation"
+      ],
+      "expected_lessons": [
+        "LEARN-007"
+      ],
+      "reason": "LEARN-007 documents exact failure mode from L-038 H-01",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q008",
       "text": "Test suite says passing but API endpoints 404",
-      "tags": ["testing", "mismatch", "integration"],
-      "expected_lessons": ["LEARN-008"],
-      "reason": "LEARN-008 root cause: tautologic tests don't touch system under test"
+      "tags": [
+        "testing",
+        "mismatch",
+        "integration"
+      ],
+      "expected_lessons": [
+        "LEARN-008"
+      ],
+      "reason": "LEARN-008 root cause: tautologic tests don't touch system under test",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q009",
       "text": "How to ensure deployment identity for audit trail?",
-      "tags": ["deployment", "audit", "compliance"],
-      "expected_lessons": ["LEARN-009"],
-      "reason": "LEARN-009 §Materialized As: script checks + vigilar-produccion.mjs comparison"
+      "tags": [
+        "deployment",
+        "audit",
+        "compliance"
+      ],
+      "expected_lessons": [
+        "LEARN-009"
+      ],
+      "reason": "LEARN-009 §Materialized As: script checks + vigilar-produccion.mjs comparison",
+      "split": "original-2026-09-23"
     },
     {
       "id": "Q010",
       "text": "What's running in prod right now?",
-      "tags": ["production", "monitoring", "debugging"],
-      "expected_lessons": ["LEARN-009"],
-      "reason": "LEARN-009 solves this via VT_COMMIT identity logs + vigilancia"
+      "tags": [
+        "production",
+        "monitoring",
+        "debugging"
+      ],
+      "expected_lessons": [
+        "LEARN-009"
+      ],
+      "reason": "LEARN-009 solves this via VT_COMMIT identity logs + vigilancia",
+      "split": "original-2026-09-23"
+    },
+    {
+      "id": "Q011",
+      "text": "0070 retira la unicidad (persona, contexto) de vt_session",
+      "expected_lessons": [
+        "LEARN-039"
+      ],
+      "split": "v2-externa",
+      "source": "commit 3ecd9f6 (#250)"
+    },
+    {
+      "id": "Q012",
+      "text": "el alta sobre una membresía revocada da 500 por un trigger de auditoría",
+      "expected_lessons": [
+        "LEARN-040"
+      ],
+      "split": "v2-externa",
+      "source": "commit bbb8562 / ad1244d (#252)"
+    },
+    {
+      "id": "Q013",
+      "text": "el vigía dice que producción está al día pero no pudo leer el commit",
+      "expected_lessons": [
+        "LEARN-042"
+      ],
+      "split": "v2-externa",
+      "source": "commit 0a4a80d (#236)"
+    },
+    {
+      "id": "Q014",
+      "text": "tras un merge la prueba de la puerta falla entera, el almacén quedó con stubs",
+      "expected_lessons": [
+        "LEARN-041"
+      ],
+      "split": "v2-externa",
+      "source": "commit e4278f3 (#232)"
+    },
+    {
+      "id": "Q015",
+      "text": "un usuario con membresía en una organización puede crear otra organización sin permiso",
+      "expected_lessons": [
+        "LEARN-003"
+      ],
+      "split": "v2-externa",
+      "source": "INDEX.md por síntoma (#199/#209)"
+    },
+    {
+      "id": "Q016",
+      "text": "la prueba del panel de IA se cuelga por timeout y el texto del campo sale corrupto",
+      "expected_lessons": [
+        "LEARN-013"
+      ],
+      "split": "v2-externa",
+      "source": "task de LEARN-013 (AiPanel)"
+    },
+    {
+      "id": "Q017",
+      "text": "params.id llega undefined en la página de detalle de una necesidad",
+      "expected_lessons": [
+        "LEARN-028"
+      ],
+      "split": "v2-externa",
+      "source": "task de LEARN-028"
+    },
+    {
+      "id": "Q018",
+      "text": "TS1016 A required parameter cannot follow an optional parameter en un controlador",
+      "expected_lessons": [
+        "LEARN-035"
+      ],
+      "split": "v2-externa",
+      "source": "mensaje del compilador (#4)"
+    },
+    {
+      "id": "Q019",
+      "text": "el paso tokens existen de verify falla por variables CSS inventadas",
+      "expected_lessons": [
+        "LEARN-036"
+      ],
+      "split": "v2-externa",
+      "source": "task de LEARN-036 (#4)"
+    },
+    {
+      "id": "Q020",
+      "text": "un total agregado entre instituciones puede identificar a pocas personas",
+      "expected_lessons": [
+        "LEARN-037"
+      ],
+      "split": "v2-externa",
+      "source": "#99 /capabilities"
+    },
+    {
+      "id": "Q021",
+      "text": "la barra lateral mide 240px en un archivo y 256px en otro",
+      "expected_lessons": [
+        "LEARN-002"
+      ],
+      "split": "v2-externa",
+      "source": "INDEX.md por síntoma"
+    },
+    {
+      "id": "Q022",
+      "text": "la TopBar y el SideNav cambian de diseño en anchos distintos",
+      "expected_lessons": [
+        "LEARN-001"
+      ],
+      "split": "v2-externa",
+      "source": "INDEX.md por síntoma"
+    },
+    {
+      "id": "Q023",
+      "text": "check learning estaba en rojo y nadie se enteró porque ningún paso lo ejecutaba",
+      "expected_lessons": [
+        "LEARN-044"
+      ],
+      "split": "v2-externa",
+      "source": "run 2026-09-24-check-learning-gate (LEARN-014 original, sobrescrita)"
+    },
+    {
+      "id": "Q024",
+      "text": "límite de peticiones a Gemini por usuario antes de llamar al proveedor",
+      "expected_lessons": [
+        "LEARN-019"
+      ],
+      "split": "v2-externa",
+      "source": "P-27"
+    },
+    {
+      "id": "Q025",
+      "text": "el dueño ya dio la orden: ¿hay que volver a pedir confirmación?",
+      "expected_lessons": [
+        "LEARN-006"
+      ],
+      "split": "v2-externa",
+      "source": "L-140"
+    },
+    {
+      "id": "Q026",
+      "text": "recibo de ejecución sin phases ni links y veredicto CONTINUE",
+      "expected_lessons": [
+        "LEARN-012"
+      ],
+      "split": "v2-externa",
+      "source": "run 2026-09-24-fix-run-receipts"
+    },
+    {
+      "id": "Q027",
+      "text": "cómo repartir una issue entre agente backend y agente qa con base clonada",
+      "expected_lessons": [
+        "LEARN-043"
+      ],
+      "split": "v2-externa",
+      "source": "L-155"
+    },
+    {
+      "id": "Q028",
+      "text": "verify falla en la prueba de un guion aunque el producto está en verde",
+      "expected_lessons": [
+        "LEARN-038"
+      ],
+      "split": "v2-externa",
+      "source": "task de LEARN-038 (#4)"
+    },
+    {
+      "id": "Q029",
+      "text": "PGSSLMODE=disable en producción",
+      "expected_lessons": [
+        "LEARN-011"
+      ],
+      "split": "v2-externa",
+      "source": "#178"
+    },
+    {
+      "id": "Q030",
+      "text": "set_config con false deja el tenant pegado a la conexión del pool",
+      "expected_lessons": [
+        "LEARN-007"
+      ],
+      "split": "v2-externa",
+      "source": "H-01 / #22"
+    },
+    {
+      "id": "N001",
+      "text": "configurar Redis como caché de sesiones",
+      "expected_lessons": [
+        "LEARN-022"
+      ],
+      "negative": false,
+      "split": "v2-externa",
+      "reason": "Redactada como negativa por error: LEARN-022 líneas 44 y 58 tratan Redis («no es storage, es cache»). La memoria acertó y la etiqueta no.",
+      "source": "reclasificada 2026-09-29"
+    },
+    {
+      "id": "N002",
+      "text": "exportar un informe a PDF con gráficos",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "negativa",
+      "reason": "No hay lección sobre esto; la respuesta correcta es NO_RECUERDO o NO_ENCUENTRO, nunca RECUERDO"
+    },
+    {
+      "id": "N003",
+      "text": "traducir la interfaz al inglés con i18n",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "negativa",
+      "reason": "No hay lección sobre esto; la respuesta correcta es NO_RECUERDO o NO_ENCUENTRO, nunca RECUERDO"
+    },
+    {
+      "id": "N004",
+      "text": "rotación de claves de Auth0 en producción",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "negativa",
+      "reason": "No hay lección sobre esto; la respuesta correcta es NO_RECUERDO o NO_ENCUENTRO, nunca RECUERDO"
+    },
+    {
+      "id": "N005",
+      "text": "índices GIN para búsqueda de texto completo lenta",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "negativa",
+      "reason": "No hay lección sobre esto; la respuesta correcta es NO_RECUERDO o NO_ENCUENTRO, nunca RECUERDO"
+    },
+    {
+      "id": "H001",
+      "text": "Un usuario de la organización B vio de forma intermitente necesidades de la organización A; sospecho que la conexión reutilizada del pool arrastra el tenant de la petición anterior",
+      "expected_lessons": [
+        "LEARN-007"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Fuga de tenant por set_config con alcance de sesión en conexiones del pool",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H002",
+      "text": "El trigger que inserta en audit_event falla con 'new row violates row-level security policy' aunque la función corre con los privilegios de quien la creó",
+      "expected_lessons": [
+        "LEARN-040"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "SECURITY DEFINER con dueño sin BYPASSRLS sigue sujeto a FORCE RLS",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H003",
+      "text": "Después de cerrar sesión y volver a entrar con la misma organización el ingreso devuelve 500 por duplicate key en vt_session",
+      "expected_lessons": [
+        "LEARN-039"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "UNIQUE sobre tabla que conserva sesiones revocadas rompe el reingreso",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H004",
+      "text": "El script que vigila producción termina con código 0 y dice que todo está al día aunque no logró leer qué commit corre el API porque Railway no estaba enlazado",
+      "expected_lessons": [
+        "LEARN-042"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Verificación de dos estados convierte 'no pude mirar' en verde",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H005",
+      "text": "Mezclé a main hace varias horas pero el API en Railway sigue con el código viejo; ¿cómo sé con certeza qué commit está desplegado?",
+      "expected_lessons": [
+        "LEARN-004",
+        "LEARN-009"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Merge no despliega el API; hay que comparar el SHA desplegado con main",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H006",
+      "text": "tsc error TS1016 'A required parameter cannot follow an optional parameter' in a NestJS controller method that uses @Query and @Res",
+      "expected_lessons": [
+        "LEARN-035"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Orden de parámetros decorados: obligatorios antes que opcionales",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H007",
+      "text": "pnpm verify se cae en el paso que comprueba las variables CSS; usé var(--vt-shadow-md) y var(--vt-sem-feedback-danger) en un módulo nuevo",
+      "expected_lessons": [
+        "LEARN-036"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Tokens inventados que no existen en tokens.css",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H008",
+      "text": "El listado de capacidades devuelve el total contado entre todas las instituciones; si sale 1 o 2 junto al nombre de la unidad, ¿se puede identificar a la persona?",
+      "expected_lessons": [
+        "LEARN-037"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Agregados entre tenants requieren umbral small-N",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H009",
+      "text": "En la ficha de una necesidad el navegador pide /api/v1/needs/undefined y la página queda en 'Cargando...' para siempre; el componente es 'use client'",
+      "expected_lessons": [
+        "LEARN-028",
+        "LEARN-027"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "params no llega como prop a un client component; usar useParams",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H010",
+      "text": "La suite dice 250 de 250 en verde pero al probar el endpoint en vivo da 404; varias pruebas no llaman a nada y sólo comparan constantes",
+      "expected_lessons": [
+        "LEARN-008"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Pruebas tautológicas que no tocan el sistema bajo prueba",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H011",
+      "text": "Tras resolver un conflicto de merge quedándome con mi versión, el validador de la memoria de aprendizaje devuelve siempre valid: true y el log sólo muestra un fallo",
+      "expected_lessons": [
+        "LEARN-041"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Resolución 'ours' reemplazó la implementación real por stubs",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H012",
+      "text": "Vitest test for the AI suggestion panel times out after 5000ms and the typed text comes out scrambled with interleaved characters",
+      "expected_lessons": [
+        "LEARN-013"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Inestabilidad de userEvent: timeouts y entrada corrupta",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H013",
+      "text": "En una tablet de unos 900px el menú lateral se despliega completo encima del contenido mientras el layout reserva sólo la columna angosta de 64px",
+      "expected_lessons": [
+        "LEARN-001"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Media queries desalineadas entre Shell, SideNav y TopBar",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H014",
+      "text": "A 1024px la barra superior queda metida en una columna de 64px y sus elementos se apilan en cuatro líneas",
+      "expected_lessons": [
+        "LEARN-030",
+        "LEARN-002"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "TopBar sin grid-column 1 / -1 cae en la primera columna del grid",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H015",
+      "text": "Un gestor institucional que sólo puede administrar membresías de su organización logró dar de alta una organización nueva; el guard sólo verificaba que tuviera membresía",
+      "expected_lessons": [
+        "LEARN-003"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "El contexto activo no equivale al rol requerido para una acción de plataforma",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H016",
+      "text": "¿Cómo evito que el API arranque en producción con PGSSLMODE=disable copiado de la configuración local sin que nadie se entere?",
+      "expected_lessons": [
+        "LEARN-011"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Configuración sensible debe verificarse y registrarse al arrancar",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H017",
+      "text": "pnpm check:learning falla con 'Missing required field: phases' en varios .run.json y rechaza un verdict CONTINUE",
+      "expected_lessons": [
+        "LEARN-012"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Esquema estricto de recibos de ejecución",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H018",
+      "text": "pnpm verify queda en rojo en las pruebas de los guiones (check-agent-learning.test.mjs) pero las pruebas de api y web pasan; ¿es un defecto del producto?",
+      "expected_lessons": [
+        "LEARN-038",
+        "LEARN-041"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Distinguir fallos de pruebas de scripts de fallos del producto",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H019",
+      "text": "I merged a batch of branches into main and pushed without running verify, and I resolved conflicts with git checkout --ours without reading both sides",
+      "expected_lessons": [
+        "LEARN-024",
+        "LEARN-041"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "Integración sin verificación previa y conflictos resueltos a ciegas",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "H020",
+      "text": "Al correr la puerta completa desde otro worktree no encuentra el contenedor de Postgres; ¿cómo se reparte el trabajo entre el agente que construye y el que prueba?",
+      "expected_lessons": [
+        "LEARN-043"
+      ],
+      "split": "ciego-2026-09-29",
+      "rationale": "COMPOSE_PROJECT_NAME=vt y proceso construcción + QA + supervisor",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "HN01",
+      "text": "Next.js lanza 'Hydration failed because the initial UI does not match what was rendered on the server' en el listado de necesidades",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "ciego-2026-09-29",
+      "rationale": "Ninguna lección trata hidratación de React/Next",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "HN02",
+      "text": "Dos peticiones concurrentes que actualizan la misma membresía terminan con 'deadlock detected' en PostgreSQL",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "ciego-2026-09-29",
+      "rationale": "Ninguna lección trata bloqueos mutuos ni contención de locks",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "HN03",
+      "text": "Las fechas de cierre de los desafíos se guardan un día antes cuando Chile cambia al horario de verano (America/Santiago)",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "ciego-2026-09-29",
+      "rationale": "Ninguna lección trata zonas horarias ni fechas",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "HN04",
+      "text": "¿Cómo envío correos de invitación a miembros nuevos desde el API NestJS y qué proveedor SMTP conviene usar?",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "ciego-2026-09-29",
+      "rationale": "Ninguna lección trata envío de correo",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "HN05",
+      "text": "The Vercel build fails with ERR_PNPM_OUTDATED_LOCKFILE when running pnpm install --frozen-lockfile",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "ciego-2026-09-29",
+      "rationale": "Ninguna lección trata el lockfile de pnpm",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "HN06",
+      "text": "La consulta del listado de necesidades tarda varios segundos y EXPLAIN ANALYZE muestra un Seq Scan; ¿qué índice debería añadir?",
+      "expected_lessons": [],
+      "negative": true,
+      "split": "ciego-2026-09-29",
+      "rationale": "Ninguna lección trata rendimiento de consultas ni índices",
+      "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
     }
   ],
   "evaluation": {
     "metric_recall_at_k": {
       "k": 3,
       "method": "retrieve.mjs searches for each query, checks if expected_lessons appear in top-3",
-      "baseline": null,
+      "baseline": {
+        "value": 0,
+        "measured": "2026-09-29",
+        "tool": "scripts/retrieve.mjs (subcadena literal; parseaba 9/41 lecciones)",
+        "queries": "Q001-Q010"
+      },
       "target": 0.95
     },
     "metric_mrr": {
       "method": "Mean Reciprocal Rank — average 1/position of first expected lesson",
-      "baseline": null,
-      "target": 0.90
-    }
+      "baseline": {
+        "value": 0,
+        "measured": "2026-09-29",
+        "tool": "scripts/retrieve.mjs",
+        "queries": "Q001-Q010"
+      },
+      "target": 0.9
+    },
+    "floors": {
+      "recall_at_3": 0.9,
+      "mrr": 0.8,
+      "falso_recuerdo": 0,
+      "note": "Pisos de la puerta (scripts/pruebas/memoria.test.mjs). Subirlos cuando mejore; bajarlos exige explicarlo en el recibo."
+    },
+    "measured": [
+      {
+        "date": "2026-09-29",
+        "tool": "scripts/retrieve.mjs",
+        "split": "original-2026-09-23",
+        "recall_at_3": 0,
+        "mrr": 0,
+        "note": "subcadena literal; 9/41 lecciones parseadas"
+      },
+      {
+        "date": "2026-09-29",
+        "tool": "scripts/retrieve.mjs",
+        "split": "ciego-2026-09-29",
+        "recall_any_rank": 0
+      },
+      {
+        "date": "2026-09-29",
+        "tool": "scripts/memoria.mjs (motor, lecciones sin migrar)",
+        "split": "original+v2",
+        "recall_at_3": 0.73,
+        "mrr": 0.63,
+        "falso_recuerdo": "0/5"
+      },
+      {
+        "date": "2026-09-29",
+        "tool": "scripts/memoria.mjs (umbral 0.34 por conteo)",
+        "split": "ciego-2026-09-29 (medición ciega)",
+        "recall_at_3": 1,
+        "mrr": 0.88,
+        "falso_recuerdo": "2/6",
+        "recuerdo_en_positivas": "20/20"
+      },
+      {
+        "date": "2026-09-29",
+        "tool": "scripts/memoria.mjs (cobertura por información, umbral 0.45 calibrado sólo con original+v2)",
+        "split": "ciego-2026-09-29 (ya no ciego)",
+        "recall_at_3": 1,
+        "mrr": 0.88,
+        "falso_recuerdo": "0/6",
+        "recuerdo_en_positivas": "10/20"
+      },
+      {
+        "date": "2026-09-29",
+        "tool": "scripts/memoria.mjs (final: +LEARN-044..046, palabras vacías, plural -des, expansión sólo desde semillas con cobertura ≥ 0.225)",
+        "split": "todas (el split ciego ya NO es ciego)",
+        "recall_at_3": 0.941,
+        "mrr": 0.852,
+        "falso_recuerdo": "0/10",
+        "recuerdo_en_positivas": "37/51",
+        "fallos": [
+          "Q002",
+          "Q005",
+          "H018"
+        ]
+      }
+    ]
+  },
+  "frozen": {
+    "date": "2026-09-29",
+    "note": "Q011-Q030 y N001-N005 se redactaron desde asuntos de commit, tareas y síntomas ANTES de escribir scripts/memoria.mjs y ANTES de añadir symptoms/relations a las lecciones. Las consultas nuevas que salgan de fallos reales entran con split fallo-registrado (memoria buscar --esperaba)."
   }
 }

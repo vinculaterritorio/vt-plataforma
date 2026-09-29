@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Sesión extendida: cierre de 10+ issues, 23 lecciones L4, estado final"
 component: "VinculaTerritorio"
 type: LESSON
+memory: episodica
 title: "Sesión Extendida Completa: 10 Issues Resueltos, 23 Lecciones L4, Backlog Reclasificado"
 status: ACTIVE
 confidence: HIGH

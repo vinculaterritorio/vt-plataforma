@@ -5,6 +5,7 @@ date: 2026-09-23
 task: "Issue #178 production hygiene: PGSSLMODE=disable inadecuado para prod"
 component: "apps/api/src/main.ts, .env"
 type: RULE
+memory: procedimental
 status: ACTIVE
 confidence: MEDIUM
 tags:

@@ -29,9 +29,28 @@ references:
   - "commit:7dec49d"
   - "issue:#199"
   - "file:apps/web/src/components/TopBar.module.css:67-75"
-supersedes: []  # [LEARN-XXX] si aplica
+supersedes: []  # [LEARN-XXX] si aplica; la reemplazada pasa a SUPERSEDED
+# ── Campos de grafo (opcionales; los lee scripts/memoria.mjs) ──
+memory: procedimental  # semantica | episodica | procedimental | falla (sin declarar: RULE→procedimental, FACT→semantica, resto→episodica)
+symptoms:              # cómo lo describiría quien no sabe que la lección existe
+  - "ancho de columna inconsistente (240px vs 256px)"
+aliases: []            # otros nombres del mismo concepto
+restored_from: null    # "<commit>:<ruta>" si se reconstruye desde git
+relations:             # cada destino es un LEARN-### existente, salvo applies_to (componente) y promoted_to_skill (ruta)
+  caused_by: []
+  solved_by: []
+  contradicts: []      # no se borra lo contradicho: se decide KEEP / UPDATE / DEPRECATE / MERGE
+  evidence_for: []
+  related_to: []
+  applies_to: []
+  promoted_to_skill: []
 ---
 ```
+
+**Alta:** `pnpm memoria nuevo "<título>"` asigna el ID (cuenta la historia de git; nunca pisa un fichero).
+Una lección se sobrescribió dos veces por IDs asignados a mano (LEARN-046).
+**Coherencia** (`scripts/pruebas/memoria.test.mjs`): relaciones hacia lecciones existentes, `supersedes` ⇒ destino SUPERSEDED,
+todo SUPERSEDED tiene sucesor, `INDEX.md` igual al generado.
 
 **Cuerpo Markdown:**
 

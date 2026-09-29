@@ -4,6 +4,7 @@ date: 2026-09-28
 task: "Cierre V1.0 readiness: supervisor + agentes de construcción y QA, e integración a main"
 component: "proceso (concilio SDD, .claude/agents/)"
 type: RULE
+memory: procedimental
 title: "Construir con dos agentes, verificar como supervisor e integrar a main sin ramas de más"
 status: ACTIVE
 confidence: HIGH
@@ -22,6 +23,9 @@ references:
   - "file:.claude/agents/qa.md"
   - "file:.claude/agents/backend.md"
 supersedes: []
+relations:
+  related_to:
+    - LEARN-008
 ---
 
 # Construir con dos agentes, verificar como supervisor e integrar a main sin ramas de más

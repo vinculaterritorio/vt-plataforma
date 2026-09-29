@@ -5,6 +5,7 @@ date: 2026-09-23
 task: "Auditoría L-051 identifica suite con 24 expect(true) como smoke tests"
 component: "apps/web/src/__tests__/smoke.test.ts (hipotético), apps/api/src/vitest.config.ts"
 type: RULE
+memory: procedimental
 status: ACTIVE
 confidence: MEDIUM
 tags:
@@ -17,6 +18,9 @@ references:
   - "L-051 LEDGER (auditoría GAPS_VS01)"
   - "L-039 LEDGER (suite-api de l-038, 250/250 verdes pero 11/14 tautológicos)"
 supersedes: []
+relations:
+  related_to:
+    - LEARN-038
 ---
 
 # Test Tautológico: expect(true) no Valida Código

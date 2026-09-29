@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Auditoría completa: ubicación e implementación de GD-1b (AiPanel), evaluación de flujos reales"
 component: "VinculaTerritorio Platform"
 type: LESSON
+memory: episodica
 title: "BRECHAS CRÍTICAS: GD-1b Implementado Pero Inoperativo — Flujo Completo Bloqueado"
 status: ACTIVE
 confidence: HIGH
@@ -18,6 +19,9 @@ references:
   - "url:https://plataforma.vinculaterritorio.cl/needs"
   - "commit:HEAD"
 supersedes: []
+relations:
+  solved_by:
+    - LEARN-028
 ---
 
 # GD-1b (AiPanel) — Implementado Pero Bloqueado: Auditoría Completa

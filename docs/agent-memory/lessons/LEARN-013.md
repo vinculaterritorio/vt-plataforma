@@ -4,6 +4,7 @@ date: 2026-09-24
 task: Diagnose AiPanel test failures (userEvent timing + input state)
 component: packages/ui/src/components/ai-panel/ai-panel.test.tsx
 type: FACT
+memory: falla
 title: Test Instability — UserEvent Timing and Input Corruption
 status: ACTIVE
 confidence: MEDIUM

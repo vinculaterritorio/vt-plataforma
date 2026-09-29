@@ -4,6 +4,7 @@ date: 2026-09-28
 task: "#250: la unicidad (persona, contexto) de 0065 rompía el reingreso y el cambio de contexto"
 component: "db/migrations (vt_session)"
 type: RULE
+memory: falla
 title: "Unicidad sobre una tabla que conserva historia: parcial o ninguna"
 status: ACTIVE
 confidence: HIGH
@@ -19,6 +20,11 @@ references:
   - "file:db/migrations/0070_vt_session_sin_unicidad_de_contexto.sql"
   - "file:db/tests/vt-session-reingreso-mismo-contexto.sql"
 supersedes: []
+symptoms:
+  - "500 / duplicate key tras cerrar sesión o al cambiar de contexto"
+relations:
+  related_to:
+    - LEARN-040
 ---
 
 # Unicidad sobre una tabla que conserva historia: parcial o ninguna

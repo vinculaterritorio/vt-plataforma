@@ -4,6 +4,7 @@ date: 2026-09-23
 task: TopBar responsive - Shell grid alignment
 component: apps/web/src/components/Shell
 type: RULE
+memory: procedimental
 title: Shell Grid Authority — Single Source of Truth for Column Widths
 status: ACTIVE
 confidence: HIGH
@@ -20,6 +21,9 @@ references:
   - "file:apps/web/src/components/Shell.module.css:30-50"
   - "issue:#199"
 supersedes: []
+symptoms:
+  - "ancho de columna inconsistente (240px vs 256px)"
+  - "los tamaños saltan cuando cambia el breakpoint del Shell"
 ---
 
 # Shell Grid Authority — Single Source of Truth for Column Widths

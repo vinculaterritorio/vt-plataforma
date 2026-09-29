@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Auditoría exhaustiva UX/UI en producción — navegación de usuario real, flujos, componentes"
 component: "VinculaTerritorio UI/UX"
 type: LESSON
+memory: episodica
 title: "Auditoría Real de UX/UI: Estructura Visual, Componentes, Flujos de Usuario"
 status: ACTIVE
 confidence: HIGH

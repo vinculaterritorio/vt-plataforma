@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "#185 ONDA 1 merge verification and deployment readiness"
 component: main branch, Railway (API), Vercel (web)
 type: FACT
+memory: episodica
 title: "ONDA 1 Merged to Main — Web Deployed, API Deployment Pending"
 status: ACTIVE
 confidence: HIGH

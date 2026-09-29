@@ -4,6 +4,7 @@ date: 2026-09-24
 task: Fix broken run receipts — normalize schema
 component: docs/agent-memory/runs/
 type: RULE
+memory: procedimental
 title: Run Receipt Schema Must Be Strict — No Optional Fields
 status: ACTIVE
 confidence: HIGH

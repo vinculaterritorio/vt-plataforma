@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "GD-1a/GD-1b security audit: storage, validation, prompt injection, vectorization"
 component: "file-asset, documents.controller, archivos/analisis, gemini.adapter"
 type: LESSON
+memory: semantica
 title: "Storage & Security Audit: PostgreSQL vs Alternatives, Validation Complete, Prompt Injection Mitigated"
 status: ACTIVE
 confidence: HIGH

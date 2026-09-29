@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "P-27 rate limiting integration into gemini.adapter.ts"
 component: "apps/api/src/modules/ai"
 type: LESSON
+memory: semantica
 title: "Gemini Rate Limiting Fully Integrated"
 status: ACTIVE
 confidence: HIGH
@@ -18,6 +19,7 @@ references:
   - "file:apps/api/src/modules/ai/gemini.adapter.ts"
   - "file:apps/api/src/modules/ai/ai.registry.ts"
 supersedes:
+  - "LEARN-015"
   - "LEARN-017"
 ---
 

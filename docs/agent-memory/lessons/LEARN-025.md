@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Testing exhaustivo QA/UX/UI en producción https://www.vinculaterritorio.cl"
 component: "VinculaTerritorio"
 type: LESSON
+memory: episodica
 title: "Producción: Testing Exhaustivo QA/UX/UI — Estado Actual VS-01"
 status: ACTIVE
 confidence: HIGH

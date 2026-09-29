@@ -4,6 +4,7 @@ date: 2026-09-23
 task: Deployment identity verification (L-137, L-139)
 component: scripts/desplegar-api.sh, scripts/vigilar-produccion.mjs, Railway API service
 type: RULE
+memory: procedimental
 title: "En Producción" Exige Identidad Verificada — SHA main == Deployed Commit
 status: ACTIVE
 confidence: HIGH
@@ -23,6 +24,9 @@ references:
   - "ledger:L-137"
   - "ledger:L-139"
 supersedes: []
+relations:
+  related_to:
+    - LEARN-009
 ---
 
 # "En Producción" Exige Identidad Verificada — SHA main == Deployed Commit

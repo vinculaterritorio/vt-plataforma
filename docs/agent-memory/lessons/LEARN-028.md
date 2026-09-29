@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Fijar bug params.id undefined en /needs/[id]/page.tsx — cambio de client component a useParams hook"
 component: "NeedDetailPage"
 type: LESSON
+memory: falla
 title: "Fix Aplicado: useParams() Hook Para Client Components en Next.js 13+ App Router"
 status: ACTIVE
 confidence: HIGH

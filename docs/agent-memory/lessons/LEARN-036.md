@@ -4,6 +4,7 @@ date: 2026-09-25
 task: "#4 (T-TEST): el paso «tokens existen» de pnpm verify fallaba por tokens inventados en el CSS de VT-05, VT-09 y VT-15"
 component: "pnpm verify — tokens existen step"
 type: LESSON
+memory: procedimental
 title: "CSS Token Validation: Trust the Source File"
 status: ACTIVE
 confidence: MEDIUM

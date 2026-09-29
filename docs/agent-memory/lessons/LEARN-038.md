@@ -4,6 +4,7 @@ date: 2026-09-25
 task: "#4 (T-TEST): pnpm verify fallaba en check-agent-learning.test.mjs:175 con el código de producto en verde"
 component: "scripts/verify.sh → scripts/pruebas/check-agent-learning.test.mjs"
 type: LESSON
+memory: procedimental
 title: "Script Tests vs. Product Code: Distinguishing the Gates"
 status: ACTIVE
 confidence: LOW

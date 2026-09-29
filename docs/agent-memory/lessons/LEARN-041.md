@@ -4,6 +4,7 @@ date: 2026-09-28
 task: "#232: la prueba de check-agent-learning fallaba 24/24, no 1; un merge dejó stubs"
 component: "scripts/agent-learning-store.mjs"
 type: LESSON
+memory: falla
 title: "Un merge con «keep local» puede cambiar una implementación por stubs"
 status: ACTIVE
 confidence: HIGH
@@ -20,6 +21,12 @@ references:
   - "commit:07005d6"
   - "file:scripts/pruebas/check-agent-learning.test.mjs"
 supersedes: []
+symptoms:
+  - "la puerta dice 1 fallo pero fallan todas las pruebas del archivo"
+  - "stubs donde había implementación tras un merge"
+relations:
+  related_to:
+    - LEARN-008
 ---
 
 # Un merge con «keep local» puede cambiar una implementación por stubs

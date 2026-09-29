@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Evaluación visual y corrección: NeedsList table layout en desktop vs mobile"
 component: "NeedsList.tsx — responsive table rendering"
 type: LESSON
+memory: episodica
 title: "Evaluación Visual Completada — Table Layout Fix en 1440px y 390px"
 status: ACTIVE
 confidence: HIGH

@@ -9,8 +9,8 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 
 - **Portabilidad:** Protocolo en `docs/agent-memory/` (no ~/.claude)
 - **Enforcement:** `pnpm check:learning` valida schema, refs, verdicts
-- **Recuperación:** Antes de planificar, RETRIEVE desde `docs/agent-memory/INDEX.md`
-- **Persistencia:** Lecciones en `lessons/LEARN-###.md`, runs en `runs/YYYY-MM-DD-*.run.json`
+- **Recuperación:** Antes de planificar, `pnpm memoria buscar "<síntoma, error, archivo, #issue>"`. Responde **RECUERDO**, **NO_ENCUENTRO** (puede estar: reformula y busca con `git log --all -S`) o **NO_RECUERDO** (se leyeron todos los nodos y ninguno comparte una pista; vale sólo para esta memoria). «No encuentro» no es «no sé» (LEARN-046)
+- **Persistencia:** Lecciones en `lessons/LEARN-###.md`, **siempre dadas de alta con `pnpm memoria nuevo`** (dos lecciones se perdieron por IDs puestos a mano); relaciones en el frontmatter (`relations:`); `INDEX.md` es **generado** (`pnpm memoria:indice`); runs en `runs/YYYY-MM-DD-*.run.json`. Tras un merge que toque lecciones: `pnpm memoria:salud`
 - **Ciclo cíclico:** `/loop <intervalo> <comando>` aplica el loop a tareas secuenciales
 
 **Verifica antes de afirmar:** `pnpm verify` + `pnpm check:learning` + tests.

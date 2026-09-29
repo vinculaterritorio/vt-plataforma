@@ -4,6 +4,7 @@ date: 2026-09-23
 task: Authority and autonomy boundaries (L-140, this conversation)
 component: Agent decision-making, instruction parsing, no re-request after explicit order
 type: RULE
+memory: procedimental
 title: Explicit Order From Owner ≠ Re-Ask for Confirmation
 status: ACTIVE
 confidence: HIGH

@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Verificar e integrar ONDA 2 (diseno/40-topbar, diseno/40-login) — hallazgo: ya integrada"
 component: "Backlog ONDA 2 — integración de ramas de diseño"
 type: LESSON
+memory: episodica
 title: "ONDA 2 Completada — TopBar y Login ya integrados en main (50f3b06, 2bc019e)"
 status: ACTIVE
 confidence: HIGH

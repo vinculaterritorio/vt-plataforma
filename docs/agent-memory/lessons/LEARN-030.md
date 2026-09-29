@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Auditoría completa UI/UX post-fix: validar TopBar grid placement en 3 breakpoints"
 component: "Shell + TopBar responsive architecture"
 type: LESSON
+memory: episodica
 title: "TopBar Grid Placement Fix Validated — 3 Breakpoints (1440, 1024, 390px)"
 status: ACTIVE
 confidence: HIGH
@@ -18,8 +19,11 @@ references:
   - "lesson:LEARN-029"
   - "lesson:LEARN-002"
   - "commit:2da9794"
-supersedes:
-  - "LEARN-029 (validación parcial — ahora con verification completa)"
+supersedes: []
+relations:
+  related_to:
+    - LEARN-002
+    - LEARN-029
 ---
 
 # TopBar Grid Placement — Auditoría Completa 3 Breakpoints

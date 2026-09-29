@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "#99: el total de /capabilities es un agregado entre instituciones sin umbral small-N"
 component: "apps/api/src/controllers/capabilities.controller.ts"
 type: LESSON
+memory: procedimental
 title: "Small-N Protection for Cross-Tenant Aggregates"
 status: ACTIVE
 confidence: MEDIUM

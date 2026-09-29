@@ -1,0 +1,73 @@
+{
+  "id": "run-2026-09-29-memory-graph",
+  "timestamp": "2026-09-29T12:00:00Z",
+  "task": "Memory Graph: ordenar la memoria de agentes para que «no recuerdo» y «no encuentro» sean respuestas distintas, con recuperación multiruta medida",
+  "task_id": "LEARN-046",
+  "scope": ["scripts/memoria.mjs", "scripts/retrieve.mjs", "scripts/pruebas/memoria.test.mjs", "docs/agent-memory/", "package.json", "CLAUDE.md"],
+  "phases": {
+    "observe": {
+      "status": "complete",
+      "summary": "retrieve.mjs: 0/10 en el golden set (nunca medido: baseline null), 9/41 lecciones parseadas y check:learning «L4-ready». Contrato v2 sólo valida lecciones .json y hay 0. INDEX.md a mano con significados que no casan con los ficheros. LEARN-014 (HIGH) y LEARN-035 sobrescritas en git. Memoria de usuario: 3 enlaces rotos y 6 ficheros huérfanos."
+    },
+    "retrieve": {
+      "status": "complete",
+      "lessons_consulted": [
+        { "id": "LEARN-042", "applied": true, "decision": "Tres estados también en la memoria: RECUERDO / NO_ENCUENTRO / NO_RECUERDO; un nodo ilegible nunca permite afirmar ausencia." },
+        { "id": "LEARN-008", "applied": true, "decision": "Controles de mutación: reintroducir cada defecto debe hacer fallar su prueba (pruebas 4 y 8)." },
+        { "id": "LEARN-041", "applied": true, "decision": "Contar con --test-reporter=tap cuántas pruebas corren, no el color." },
+        { "id": "LEARN-012", "applied": true, "decision": "Recibo con phases y links completos; verdict del enum." },
+        { "id": "LEARN-001", "applied": false, "decision": "No aplica: responsive, no memoria." }
+      ]
+    },
+    "plan": {
+      "status": "complete",
+      "steps": [
+        "Congelar golden v2 (consultas externas y negativas) ANTES de escribir el motor",
+        "Motor: BM25 por campos, conceptos ES/EN, ids exactos, un salto por el grafo, redirección de lo SUPERSEDED, tres estados",
+        "Medir el motor sin migrar; migrar después (memory, symptoms, relations; supersedes coherente)",
+        "Encargar un set ciego a otro agente, redactado desde HEAD; calibrar el umbral sólo con los otros splits",
+        "Restaurar desde git las lecciones sobrescritas; salud --git las detecta",
+        "INDEX.md generado y comprobado por prueba; retrieve.mjs como adaptador"
+      ]
+    },
+    "execute": {
+      "status": "complete",
+      "commands": [
+        "node scripts/memoria.mjs evaluar",
+        "node scripts/memoria.mjs salud --git",
+        "node --test --test-reporter=tap scripts/pruebas/memoria.test.mjs",
+        "node scripts/check-agent-learning.mjs",
+        "pnpm verify:quick"
+      ]
+    },
+    "verify": {
+      "status": "complete",
+      "validation": {
+        "golden_original": { "before": "retrieve.mjs 0/10", "after": "memoria.mjs 8/10 en el top 3", "status": "PASS" },
+        "set_ciego": { "before": "retrieve.mjs 0/20", "after": "20/20 en la medición ciega, falso recuerdo 2/6; tras la cobertura ponderada con umbral calibrado sin ese set, falso recuerdo 0/6; tras añadir LEARN-045/046, 19/20 (H018: gana LEARN-044, que no existía al redactarlo)", "status": "PARTIAL" },
+        "todas": { "result": "recall@3 0.941, MRR 0.852, falso recuerdo 0/10, RECUERDO en 37/51 positivas; fallos Q002, Q005 (inglés contra LEARN-008) y H018", "status": "PASS" },
+        "pruebas_memoria": { "result": "15/15; mutación nodos ilegibles → prueba 4 falla; mutación devolver SUPERSEDED → prueba 8 falla", "status": "PASS" },
+        "check_learning": { "result": "exit 0", "status": "PASS" },
+        "verify_quick": { "result": "Rápida: todo pasa (11 pasos)", "status": "PASS" },
+        "verify_full_and_gate": { "result": "NO MEDIDO: el cambio no toca api, web ni db; no se corrió pnpm verify completo ni pnpm gate", "status": "NOT_RUN" }
+      }
+    }
+  },
+  "links": { "commit": null, "issue": null, "pr": null, "spec": "S-011", "ledger_line": "L-156" },
+  "verdict": "KEEP",
+  "task_state": "PARTIAL",
+  "new_lessons_created": ["LEARN-044", "LEARN-045", "LEARN-046"],
+  "corrections": [
+    "LEARN-015 y LEARN-017 pasan a SUPERSEDED por LEARN-019 (019 ya reemplazaba a 017 y lo seguía ACTIVE).",
+    "LEARN-030: supersedes con texto libre sobre LEARN-029 pasa a related_to (una auditoría parcial no reemplaza la auditoría completa).",
+    "Golden N001 reclasificada: LEARN-022 sí trata Redis; la etiqueta negativa era errónea.",
+    "LEARN-046: el supervisor corrigió la cifra del set ciego a 19/20 tras incorporar LEARN-045/046."
+  ],
+  "open_findings": [
+    "Fase 4 (recorrido multi-salto) y fase 5 (pesos aprendidos del uso) sin implementar: sólo se avanzará si mejoran el golden set.",
+    "Contrato v2 (contracts.schema.json) sigue sin validar ninguna lección: todas son .md. Unificar v1/v2 queda pendiente.",
+    "22 lecciones activas sin relaciones explícitas; 14 episódicas activas (resúmenes de sesión) candidatas a ARCHIVED.",
+    "El LEDGER también tiene IDs fuera de orden (L-050..059 tras L-145): mismo riesgo de choque que las lecciones.",
+    "El split ciego ya no es ciego: el próximo set ciego lo debe redactar otro agente."
+  ]
+}

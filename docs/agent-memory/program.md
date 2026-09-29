@@ -28,9 +28,11 @@ Antes de que el agente inicie, el humano o el orquestador:
  2. NAIVE          Escribir naive_approach (1–3 líneas; NO se ejecuta)
                    Qué haría sin consultar lecciones previas
 
- 3. RETRIEVE       node scripts/retrieve.mjs --component <c> --tags <t> --vt <VT-IDs> --files <paths>
-                   Lecciones que aplican a esta tarea
-                   Registrar: qué consultas, qué se recuperó, cómo influyó decisiones
+ 3. RETRIEVE       pnpm memoria buscar "<síntoma, error, archivo, #issue, concepto>"
+                   Estado: RECUERDO → aplicar o descartar con motivo · NO_ENCUENTRO → reformular
+                   y git log --all -S · NO_RECUERDO → esta memoria no lo sabe (sólo ella)
+                   Registrar: qué consultas, estado, qué se recuperó, cómo influyó decisiones
+                   (retrieve.mjs sigue funcionando como adaptador)
 
  4. BASELINE       Medir el estado actual: commit, validation_cmd, métrica primaria
                    Ejemplo: "5/7 tests pass; TopBar breakpoint es 1023px"

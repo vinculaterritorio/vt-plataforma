@@ -4,6 +4,7 @@ date: 2026-09-25
 task: "#4 (T-TEST): el paso de tipos de pnpm verify fallaba con TS1016 en auth.controller.ts"
 component: "apps/api/src/modules/auth/auth.controller.ts"
 type: LESSON
+memory: falla
 title: "TypeScript Parameter Ordering in NestJS Controllers"
 status: ACTIVE
 confidence: MEDIUM

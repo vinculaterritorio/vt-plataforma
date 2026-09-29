@@ -4,6 +4,7 @@ date: 2026-09-23
 task: S-010 Escalas — access control for /admin/organizations (issue #199)
 component: apps/api/src/controllers/admin-memberships.controller.ts, apps/api/src/guards/policy.guard.ts
 type: LESSON
+memory: procedimental
 title: Contexto (organizationId) ≠ Autoridad (puesto); Validar Ambos Ejes
 status: ACTIVE
 confidence: HIGH
@@ -21,6 +22,9 @@ references:
   - "file:apps/api/src/guards/policy.guard.ts:82"
   - "ledger:L-141"
 supersedes: []
+symptoms:
+  - "un usuario con membresía en la organización A crea la organización B sin autorización"
+  - "handler duplicado que deniega siempre"
 ---
 
 # Contexto (organizationId) ≠ Autoridad (puesto) — Validar Ambos Ejes

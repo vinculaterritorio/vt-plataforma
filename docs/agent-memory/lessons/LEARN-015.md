@@ -4,8 +4,9 @@ date: 2026-09-24
 task: P-27 verification — Gemini API configuration status
 component: apps/api/src/modules/ai/, .env
 type: FACT
+memory: semantica
 title: Gemini API Key Configured — Rate Limiting Pending (P-27 Partial)
-status: ACTIVE
+status: SUPERSEDED
 confidence: HIGH
 tags:
   - gemini

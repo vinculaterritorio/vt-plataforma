@@ -6,22 +6,80 @@ Fuente de verdad versionada para experiencia acumulativa en VinculaTerritorio.
 
 ---
 
+## Memory Graph — cómo se recuerda (desde 2026-09-29, LEARN-046)
+
+```
+                 AGENTE
+        ┌──────────┴──────────┐
+  contexto de trabajo      memoria (docs/agent-memory/lessons/LEARN-###.md = nodos)
+                              │  memory: semantica | episodica | procedimental | falla
+                              │  relations: caused_by · solved_by · contradicts · evidence_for
+                              │             related_to · applies_to · promoted_to_skill · supersedes
+                    grafo de asociación (derivado, nunca a mano)
+                              │
+            pnpm memoria buscar "<pistas>"  → RECUERDO | NO_ENCUENTRO | NO_RECUERDO
+                              │
+        PLAN → BUILD → TEST → EVIDENCIA → REFLEXIÓN
+                              │
+     CONSOLIDAR: pnpm memoria nuevo · relations · supersedes · --esperaba
+                              │
+     pnpm memoria:indice · pnpm memoria:salud · pnpm memoria:evaluar   ↺
+```
+
+**Fuente única:** las lecciones. `INDEX.md` y el grafo se generan a partir de ellas. Si
+el índice no coincide con los ficheros, falla `scripts/pruebas/memoria.test.mjs`, y con
+ella `pnpm verify`.
+
+**Tres respuestas, no dos.** «No recuerdo» y «no encuentro» son afirmaciones distintas:
+
+| Estado | Afirma | Condición |
+|---|---|---|
+| `RECUERDO` | Hay conocimiento activo que coincide. | Una coincidencia directa cubre ≥ 45 % de la *información* de la consulta, o un id o una issue exactos. |
+| `NO_ENCUENTRO` | Puede estar, pero no lo puedo afirmar. | Hay pistas débiles o algún nodo ilegible. Reformula y busca en git. |
+| `NO_RECUERDO` | Esta memoria no lo sabe. | Se leyeron **todos** los nodos y ninguno comparte una pista. Sólo vale para esta memoria. |
+
+**Recuperación multiruta:** BM25 por campos (título, tags, `symptoms`, `aliases`, tarea,
+componente, archivos y cuerpo), una capa de conceptos ES↔EN, identificadores exactos
+(`LEARN-###`, `#issue`) y **un salto por el grafo**: `solved_by`, `caused_by`,
+`related_to`, archivos o componentes compartidos y menciones en el cuerpo. Lo que está
+SUPERSEDED no se devuelve: su coincidencia pasa a la lección que lo reemplaza
+(`--historia` lo muestra).
+
+| Orden | Para qué |
+|---|---|
+| `pnpm memoria buscar "<pistas>" [--json] [--historia]` | RETRIEVE, antes de planificar |
+| `pnpm memoria buscar "<consulta>" --esperaba LEARN-###` | Un fallo de recuperación se convierte en caso del golden set |
+| `pnpm memoria nuevo "<título>"` | Alta de una lección con el siguiente ID libre (cuenta la historia de git; nunca pisa un fichero) |
+| `pnpm memoria:indice` | Regenera `INDEX.md` |
+| `pnpm memoria:evaluar` | recall@3, MRR y falso recuerdo contra `golden/retrieval-set.json` |
+| `pnpm memoria:salud` | Olvido y consolidación: relaciones rotas, reemplazos incoherentes, posibles duplicados, episódicas activas, uso en recibos, candidatas a skill y lecciones **sobrescritas** en la historia de git |
+
+**Medido el 2026-09-29** (`golden/retrieval-set.json → evaluation.measured`):
+`retrieve.mjs` 0/10 y 0/20 en el set ciego. `memoria.mjs` 20/20 en el set ciego, con
+falso recuerdo 0/6 (el umbral se calibró sin mirar ese set). En total: recall@3 0.96,
+MRR 0.85, falso recuerdo 0/10.
+
+**Fases (se avanza sólo con medición):** 1 nodos estructurados ✅ · 2 índice ✅ ·
+3 recuperación híbrida ✅ · 4 ranking por recorrido del grafo: sólo un salto; más
+profundidad exige demostrar mejora en el golden set · 5 pesos aprendidos del uso: aún
+no. `salud` ya cuenta consultas y aplicaciones en los recibos; convertirlo en pesos
+espera a tener datos.
+
 ## Estructura
 
 ```
 docs/agent-memory/
 ├── README.md              (este archivo)
-├── SCHEMA.md              (contrato de lecciones)
-├── INDEX.md               (índice por componente/síntoma)
-├── lessons/               (base de conocimiento)
+├── SCHEMA.md              (contrato de lecciones; campos de grafo opcionales)
+├── INDEX.md               (GENERADO por pnpm memoria:indice — no editar)
+├── golden/
+│   └── retrieval-set.json (consultas con respuesta esperada; mide la recuperación)
+├── lessons/               (nodos: la única fuente)
 │   ├── LEARN-001.md
-│   ├── LEARN-002.md
 │   └── ...
-├── runs/                  (registro de ejecuciones)
-│   ├── 2026-09-23-topbar-responsive.run.json
-│   └── ...
-└── experiments/           (registro de experimentos)
-    └── (JSONL con cambios/tests/resultados)
+├── runs/                  (recibos de ejecución)
+│   └── YYYY-MM-DD-nombre.run.json
+└── evidence/              (salidas capturadas por agent-learning.mjs record)
 ```
 
 ---
@@ -241,12 +299,12 @@ Cuando clones el proyecto:
 # 1. Descubre el protocolo
 cat docs/agent-memory/README.md
 
-# 2. Consulta el índice
-cat docs/agent-memory/INDEX.md
+# 2. Recupera por pistas (síntoma, error, archivo, #issue, concepto)
+pnpm memoria buscar "<pistas>"
+#    RECUERDO → lee las lecciones · NO_ENCUENTRO → reformula / git log -S · NO_RECUERDO → esta memoria no lo sabe
 
-# 3. Lee lecciones relevantes
-ls docs/agent-memory/lessons/LEARN-*.md
-cat docs/agent-memory/lessons/LEARN-001.md
+# 3. Índice generado, para hojear
+cat docs/agent-memory/INDEX.md
 
 # 4. Revisa receipts de tareas pasadas
 ls docs/agent-memory/runs/

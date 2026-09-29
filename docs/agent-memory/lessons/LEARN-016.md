@@ -4,6 +4,7 @@ date: 2026-09-24
 task: P-16 resolution — verify rutas-sin-pantalla state
 component: scripts/check-rutas-huerfanas.mjs
 type: FACT
+memory: semantica
 title: Rutas Sin Pantalla — Gate Check Passes (Zero Orphan Routes)
 status: ACTIVE
 confidence: HIGH

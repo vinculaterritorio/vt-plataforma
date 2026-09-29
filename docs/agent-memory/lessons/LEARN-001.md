@@ -4,6 +4,7 @@ date: 2026-09-23
 task: SideNav responsive - align breakpoint to 768px (commit 0dab16f)
 component: apps/web/src/components/SideNav
 type: RULE
+memory: procedimental
 title: Responsive Breakpoint Rule — 768px as Single Threshold
 status: ACTIVE
 confidence: HIGH
@@ -20,6 +21,12 @@ references:
   - "issue:#199"
   - "file:apps/web/src/components/SideNav.module.css:150-160"
 supersedes: []
+symptoms:
+  - "breakpoint distinto entre componentes"
+  - "el componente aparece o se esconde en el ancho equivocado"
+relations:
+  related_to:
+    - LEARN-002
 ---
 
 # Responsive Breakpoint Rule — 768px as Single Threshold

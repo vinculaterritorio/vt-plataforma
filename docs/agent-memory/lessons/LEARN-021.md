@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "GD-1b verification: file_asset alimenta Gemini en estructura IA"
 component: "apps/api/src/modules/ai + needs.controller"
 type: LESSON
+memory: episodica
 title: "GD-1b: File Asset → Gemini Functionally Complete, Tests Refactor Pending"
 status: ACTIVE
 confidence: HIGH

@@ -4,6 +4,7 @@ date: 2026-09-28
 task: "#252: los triggers de auditoría de 0064 violaban la RLS de audit_event"
 component: "db/migrations (audit_event, membership)"
 type: RULE
+memory: falla
 title: "SECURITY DEFINER no salta FORCE RLS si el dueño no es superusuario"
 status: ACTIVE
 confidence: HIGH
@@ -20,6 +21,8 @@ references:
   - "file:db/migrations/0071_retirar_triggers_de_auditoria_de_membresia.sql"
   - "file:db/tests/m01-auditoria-de-membresia.sql"
 supersedes: []
+symptoms:
+  - "new row violates row-level security policy desde un trigger SECURITY DEFINER"
 ---
 
 # SECURITY DEFINER no salta FORCE RLS si el dueño no es superusuario

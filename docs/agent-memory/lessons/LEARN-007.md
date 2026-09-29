@@ -5,6 +5,7 @@ date: 2026-09-23
 task: "Refactor de H-01 GUC leak — `set_config(..., false)` filtraba tenant en pool"
 component: "packages/auth/src/request-context.middleware.ts, apps/api/src/audit.service.ts"
 type: RULE
+memory: falla
 status: ACTIVE
 confidence: HIGH
 tags:
@@ -19,6 +20,9 @@ references:
   - "file:apps/api/src/audit-guc-leak.test.ts"
   - "L-038 LEDGER"
 supersedes: []
+relations:
+  related_to:
+    - LEARN-040
 ---
 
 # RLS Fail-Open desde GUC Local a Conexión

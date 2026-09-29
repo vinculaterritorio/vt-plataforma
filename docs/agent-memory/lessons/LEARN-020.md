@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Sesión completa: resolución de 7+ issues con ciclo L4"
 component: "VinculaTerritorio"
 type: LESSON
+memory: episodica
 title: "Sesión Completa: Ciclo L4 Aplicado a 7+ Issues (P-27, S-011, AiPanel, ONDA1, Schema)"
 status: ACTIVE
 confidence: HIGH

@@ -4,6 +4,7 @@ date: 2026-09-24
 task: "Auditoría de usuario final: resumen ejecutivo de brechas encontradas y priorización"
 component: "VinculaTerritorio Full Platform"
 type: LESSON
+memory: episodica
 title: "Auditoría Completa 2026-09-24: Brechas Identificadas y Estado de Fixes"
 status: ACTIVE
 confidence: HIGH

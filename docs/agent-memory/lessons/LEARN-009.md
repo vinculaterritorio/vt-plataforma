@@ -5,6 +5,7 @@ date: 2026-09-23
 task: "Despliegue de producción de 20h sin identidad; resolución L-173..L-177"
 component: "scripts/desplegar-api.sh, apps/api/src/main.ts, apps/api/Dockerfile"
 type: RULE
+memory: procedimental
 status: ACTIVE
 confidence: HIGH
 tags:
