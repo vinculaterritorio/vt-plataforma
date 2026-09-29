@@ -1,0 +1,90 @@
+{
+  "id": "run-2026-09-28-datos-n2-d0",
+  "timestamp": "2026-09-28T15:30:00Z",
+  "task": "Datos nivel 2 — D0 (diagnóstico de madurez) + skill verificar-datos",
+  "task_id": "gobernanza/PROMPT_DATOS_NIVEL2.md v2",
+  "scope": {
+    "allowed_paths": [
+      "docs/datos/",
+      ".claude/skills/verificar-datos/",
+      "package.json",
+      "docs/agent-memory/",
+      "gobernanza/LEDGER.md"
+    ],
+    "vt_ids": []
+  },
+  "hypothesis": {
+    "statement": "VinculaTerritorio está en nivel 1 con piezas del 2",
+    "falsified_if": "D0 acredita los seis criterios (a)-(f) del nivel 2"
+  },
+  "phases": {
+    "observe": {
+      "status": "complete",
+      "summary": "E-1 rojo: pnpm gate sobre main 666c336 = 8 fallos (API 45 ✗ / 883 ✓ / 527 omitidas). E-2 rojo: el M10 falso sigue versionado. D1 no empieza; D0 y la skill sí."
+    },
+    "retrieve": {
+      "status": "complete",
+      "lessons_consulted": [
+        {
+          "id": "LEARN-008",
+          "applied": true,
+          "decision_impact": "cada control de la skill probado por los dos lados y verificado por mutación (V-11)"
+        },
+        {
+          "id": "LEARN-014",
+          "applied": true,
+          "decision_impact": "sin base, las pruebas fallan en vez de saltarse; cero contratos es rojo"
+        },
+        {
+          "id": "LEARN-037",
+          "applied": true,
+          "decision_impact": "k nunca se inventa; V-05 lo lee del propio API"
+        }
+      ]
+    },
+    "plan": {
+      "status": "complete",
+      "steps": [
+        "worktree aislado desde main",
+        "gate con BASE=vt_n2",
+        "D0 sobre vt_n2_modulos",
+        "consultas de producción de sólo agregados",
+        "issues propuestas",
+        "skill + pruebas + mutación",
+        "primera corrida contra API local"
+      ]
+    },
+    "execute": {
+      "status": "complete",
+      "commits": [
+        "94d7841",
+        "8769316"
+      ]
+    },
+    "verify": {
+      "status": "complete",
+      "validation": {
+        "gate_main": "8 fallos, igual que el 27-09",
+        "consultas_produccion": "16/16 corren sobre el esquema de main; la sesión rechaza INSERT (read-only)",
+        "skill_pruebas": "41/41",
+        "skill_mutacion": "8/8 mutaciones detectadas",
+        "primera_corrida": "ROJO: V-01/V-03/V-09/V-11 verdes; V-05 (byRegion con k nulo) y V-07 (82 %) rojos; V-02/V-04/V-06/V-08/V-10 NO MEDIDO",
+        "trazabilidad": "0 sin trazar",
+        "secretos": "sin credenciales en 1495 archivos"
+      }
+    }
+  },
+  "result": "Nivel 1 con piezas del 2. La hipótesis se sostiene. D0 entregado; skill instalada con un primer reporte en rojo honesto.",
+  "verdict": "PARTIAL",
+  "task_state": "BLOCKED",
+  "verdict_reason": "D1 bloqueado por la puerta roja (E-1) y el M10 falso (E-2); V-05 y V-07 esperan P-16 y P-03. Al 29-09: E-1/E-2 cumplidas (#257), P-03 y P-16 decididas (#244, #245); aplicarlas en el API es #264 y #265",
+  "new_lessons_created": [
+    "LEARN-048"
+  ],
+  "links": {
+    "commit": "8769316",
+    "issue": null,
+    "pr": null,
+    "ledger_line": "L-162"
+  }
+}

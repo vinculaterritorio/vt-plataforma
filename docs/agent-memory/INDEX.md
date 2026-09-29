@@ -18,7 +18,7 @@ La respuesta es uno de tres estados, y no son intercambiables:
 | `NO_ENCUENTRO` | No se puede afirmar ausencia: pistas débiles o nodos ilegibles. | Reformula con el vocabulario sugerido; busca en git lo borrado. |
 | `NO_RECUERDO` | Se leyeron **todos** los nodos y ninguno comparte una pista. | Vale sólo para esta memoria: consulta LEDGER, gobernanza/ y el código. |
 
-Nodos: **45** (43 activos) · aristas explícitas: **23**
+Nodos: **46** (44 activos) · aristas explícitas: **25**
 
 ## Por tipo de memoria
 
@@ -47,7 +47,7 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - **LEARN-034** — Evaluación Visual Completada — Table Layout Fix en 1440px y 390px
 - **LEARN-045** — L4 Medidas Exactas — Auditoría Componentes vs. Especificación
 
-### procedimental (17)
+### procedimental (18)
 
 - **LEARN-001** — Responsive Breakpoint Rule — 768px as Single Threshold
 - **LEARN-002** — Shell Grid Authority — Single Source of Truth for Column Widths
@@ -66,6 +66,7 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - **LEARN-044** — Una puerta que no corre no informa: el validador tiene que estar en verify y sus pruebas tienen que coleccionar
 - **LEARN-046** — No recuerdo no es lo mismo que no encuentro
 - **LEARN-047** — Una issue cerrada no es evidencia: el cierre se mide
+- **LEARN-048** — Un esquema fuera de public escapa a los tres controles de RLS de la puerta
 
 ### falla (7)
 
@@ -83,6 +84,7 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - «a test must fail when the code under test is removed» → LEARN-008
 - «ancho de columna inconsistente (240px vs 256px)» → LEARN-002
 - «breakpoint distinto entre componentes» → LEARN-001
+- «creo un esquema nuevo (analytics, staging…) y la puerta sigue igual» → LEARN-048
 - «el componente aparece o se esconde en el ancho equivocado» → LEARN-001
 - «el índice de lecciones no coincide con los ficheros» → LEARN-046
 - «el tablero dice hecho y el defecto sigue ahí» → LEARN-047
@@ -100,6 +102,7 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - «un archivo de pruebas no carga y la puerta lo cuenta como un solo fallo» → LEARN-044
 - «un usuario con membresía en la organización A crea la organización B sin autorización» → LEARN-003
 - «una lección citada en un recibo o en el índice dice otra cosa al abrirla» → LEARN-046
+- «una tabla con organization_id fuera de public no mueve contar_tablas ni huella_rls» → LEARN-048
 
 ## Relaciones explícitas
 
@@ -110,11 +113,13 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - LEARN-002 —related_to→ LEARN-045
 - LEARN-004 —related_to→ LEARN-009
 - LEARN-007 —related_to→ LEARN-040
+- LEARN-007 —related_to→ LEARN-048
 - LEARN-008 —related_to→ LEARN-038
 - LEARN-008 —related_to→ LEARN-041
 - LEARN-008 —related_to→ LEARN-043
 - LEARN-008 —related_to→ LEARN-044
 - LEARN-009 —related_to→ LEARN-004
+- LEARN-014 —related_to→ LEARN-048
 - LEARN-019 —supersedes→ LEARN-015
 - LEARN-019 —supersedes→ LEARN-017
 - LEARN-027 —solved_by→ LEARN-028
@@ -145,6 +150,8 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - LEARN-046 —related_to→ LEARN-047
 - LEARN-047 —related_to→ LEARN-042
 - LEARN-047 —related_to→ LEARN-046
+- LEARN-048 —related_to→ LEARN-007
+- LEARN-048 —related_to→ LEARN-014
 
 ## Por issue
 
@@ -187,6 +194,7 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - `agent-process` → LEARN-006
 - `agentes` → LEARN-043
 - `ai-panel-gd1b` → LEARN-027
+- `analytics` → LEARN-048
 - `anti-pattern` → LEARN-008
 - `api-endpoint` → LEARN-033
 - `architecture` → LEARN-002
@@ -214,13 +222,14 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - `css-fix` → LEARN-034
 - `css-grid-placement` → LEARN-030
 - `css-media` → LEARN-001
+- `datos-nivel-2` → LEARN-048
 - `decisions` → LEARN-006
 - `deployment` → LEARN-004, LEARN-009, LEARN-018
 - `entorno-local` → LEARN-043
 - `evidencia` → LEARN-047
 - `falso-verde` → LEARN-042, LEARN-046, LEARN-047
 - `file-asset` → LEARN-021
-- `gate` → LEARN-016
+- `gate` → LEARN-016, LEARN-048
 - `gates` → LEARN-044
 - `GD-1a` → LEARN-022
 - `GD-1b` → LEARN-021, LEARN-022
@@ -251,7 +260,7 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - `merge` → LEARN-041
 - `metrics` → LEARN-016
 - `migraciones` → LEARN-039
-- `multi-tenant` → LEARN-007
+- `multi-tenant` → LEARN-007, LEARN-048
 - `multitenant` → LEARN-003
 - `nestjs` → LEARN-035
 - `next-13-routing` → LEARN-028
@@ -285,7 +294,7 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 - `responsive-design` → LEARN-034
 - `responsive-verified` → LEARN-030
 - `retrieval` → LEARN-046
-- `rls` → LEARN-007, LEARN-040
+- `rls` → LEARN-007, LEARN-040, LEARN-048
 - `schema` → LEARN-012
 - `security` → LEARN-007, LEARN-011, LEARN-022
 - `security-definer` → LEARN-040
@@ -324,6 +333,7 @@ Nodos: **45** (43 activos) · aristas explícitas: **23**
 _Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso: dicen qué se intentó y con qué veredicto._
 
 - `run-2026-09-29-memory-graph` — [recibo · KEEP · PARTIAL] Memory Graph: ordenar la memoria de agentes para que «no recuerdo» y «no encuentro» sean respuestas distintas, con recuperación multiruta medida
+- `run-2026-09-28-datos-n2-d0` — [recibo · PARTIAL · BLOCKED] Datos nivel 2 — D0 (diagnóstico de madurez) + skill verificar-datos
 - `run-2026-09-24-check-learning-gate` — [recibo · KEEP · PARTIAL] Reparar la puerta del protocolo L4: check:learning rojo, prueba S-011 sin cargar, CLI de recuperación que salía al importar
 - `run-2026-09-24-fix-aipanel` — [recibo · KEEP · VERIFIED_DONE] Fix AiPanel test failures — apply LEARN-013 userEvent timing pattern
 - `run-2026-09-24-fix-run-receipts` — [recibo · KEEP · VERIFIED_DONE] L4 Agent Learning Loop — Fix broken run receipts schema
@@ -338,6 +348,6 @@ _Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso:
 
 ## Estado
 
-- **ACTIVE** (43): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047
+- **ACTIVE** (44): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048
 - **SUPERSEDED** (2): LEARN-015, LEARN-017
 - **INVALIDATED** (0): —
