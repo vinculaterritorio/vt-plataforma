@@ -37,6 +37,9 @@ import { concederMembresiasPendientes } from "../../db/membresia-pendiente.repos
 import {
   registrarSesionIniciada,
   registrarMembresiasPorInvitacion,
+  registrarInvitacionesNoAplicadas,
+  codigoDeError,
+  AVISO_INVITACION_NO_APLICADA,
 } from "../../auth/auth.events";
 
 function isInfraDbError(err: unknown): boolean {
@@ -536,22 +539,38 @@ export class AuthController {
        * Va aquí, ANTES de crear la sesión, porque si fuera después la persona
        * entraría una vez a un producto vacío y tendría que recargar. Que es
        * exactamente el paseo que esta función existe para quitar.
+       *
+       * #253: no tumbar el ingreso NO es callarse. Si la concesión falla, la
+       * persona entra igual --bloquearla por un paso secundario la dejaría fuera
+       * también de lo que ya tenía--, pero el fallo queda en la bitácora de la
+       * organización que invitó y la pantalla recibe `aviso=` para decirle qué
+       * pasó y qué hacer. Sólo se avisa si había invitación viva (o no se pudo
+       * saber): a quien no tenía ninguna no se le habla de una invitación.
        */
+      let invitacionNoAplicada = false;
+      let concedidas: Awaited<ReturnType<typeof concederMembresiasPendientes>> = [];
       try {
-        const concedidas = await concederMembresiasPendientes(
+        concedidas = await concederMembresiasPendientes(
           identity.vtIdentityId,
           claims.email,
           claims.emailVerified === true,
         );
-        // La constancia va APARTE de la concesión y no puede tumbarla: si la
-        // bitácora falla, la persona ya tiene su membresía y eso no se deshace.
-        await registrarMembresiasPorInvitacion(identity.vtIdentityId, concedidas);
       } catch (err) {
-        console.error(
-          "[auth] No se pudieron aplicar las invitaciones pendientes:",
-          (err as { code?: string } | null)?.code ?? "sin código",
+        const codigo = codigoDeError(err);
+        console.error("[auth] No se pudieron aplicar las invitaciones pendientes:", codigo);
+        const vivas = await registrarInvitacionesNoAplicadas(
+          identity.vtIdentityId,
+          claims.email,
+          claims.emailVerified === true,
+          codigo,
         );
+        invitacionNoAplicada = vivas !== 0;
       }
+      // La constancia va APARTE de la concesión y no puede tumbarla: si la
+      // bitácora falla, la persona ya tiene su membresía y eso no se deshace.
+      // No rechaza nunca; su fallo queda en el log (y no se avisa a la persona
+      // de algo que no le afecta: su membresía está).
+      await registrarMembresiasPorInvitacion(identity.vtIdentityId, concedidas);
 
       let vt_sid: string;
       try {
@@ -618,7 +637,11 @@ export class AuthController {
       const target = pkceData.redirectTo
         ? new URL(pkceData.redirectTo, appBase).toString()
         : `${appBase}/mi-trabajo`;
-      return res.redirect(target);
+      if (!invitacionNoAplicada) return res.redirect(target);
+      // #253: un código fijo que la web traduce (AvisoDeIngreso), nunca texto.
+      const conAviso = new URL(target);
+      conAviso.searchParams.set("aviso", AVISO_INVITACION_NO_APLICADA);
+      return res.redirect(conAviso.toString());
     } catch (error) {
       console.error("Callback error:", error instanceof Error ? error.message : "unknown");
       // Nada sale de aquí como JSON: esto es una navegación, y lo único que la
