@@ -1,6 +1,6 @@
 # Runbook · Desplegar a producción lo integrado el 28 y 29-09-2026
 
-> Escrito el 29-09-2026 (#257, #258, #244/#245), con `main` en las migraciones 0065–0072.
+> Escrito el 29-09-2026 (#257, #258, #244/#245), con `main` en las migraciones 0065–0073.
 
 **Quién lo ejecuta:** el dueño. El agente no toca producción.
 **Qué despliega:** el API de `main`. La web ya sale sola con cada mezcla (Vercel).
@@ -8,7 +8,8 @@
 
 - el controlador de cifras inventadas (`/metrics`, #257);
 - el alta duplicada de organizaciones y `dev-login` (#257);
-- el 500 al revocar o reactivar membresías (#252).
+- el 500 al revocar o reactivar membresías (#252);
+- `membership` sin RLS de escritura (#254, 0073).
 
 Con el despliegue llega también `/health` con el commit del API (#237).
 
@@ -50,6 +51,8 @@ SELECT count(*) AS triggers_0064 FROM pg_trigger
  WHERE tgname IN ('audit_membership_status_changed', 'audit_membership_revoked');
 SELECT count(*) AS columna_0069 FROM information_schema.columns
  WHERE table_name = 'need' AND column_name = 'commune_cut';
+SELECT relrowsecurity AS rls_0073, relforcerowsecurity AS force_0073
+  FROM pg_class WHERE oid = 'public.membership'::regclass;
 ROLLBACK;
 SQL
 ```
@@ -62,6 +65,7 @@ Qué se espera, según lo medido el 28-09 (cabeceras de 0070 y L-154):
 | `triggers_0064` | 2 (0064 aplicada) | 0071 los retira |
 | `metrics_fact` / `metric_aggregates` | `NULL` | Si existen, 0072 las borra |
 | Recibos `0066`/`0067` con sello `0` | ninguno | Ver el paso 3 |
+| `rls_0073` / `force_0073` | `f` / `f` | 0073 los pone en `t` |
 
 ## 3 · Aplicar las migraciones que falten
 
@@ -71,7 +75,7 @@ Primero, en ensayo: dice qué haría y no escribe.
 DATABASE_MIGRATION_URL=<url de vt_migrator hacia la base vt> node scripts/migrar.mjs
 ```
 
-Debe listar, en este orden, las que falten de: 0065 (ya no hace nada), 0069, 0070, 0071 y 0072. Si además hay otras anteriores pendientes, van por delante, en orden de nombre.
+Debe listar, en este orden, las que falten de: 0065 (ya no hace nada), 0069, 0070, 0071, 0072 y 0073. Si además hay otras anteriores pendientes, van por delante, en orden de nombre.
 
 **Si `migrar.mjs` se niega** con «la base dice que se aplicó y el repositorio ya no la tiene» por `0066_metrics_fact.sql` o `0067_metric_aggregates.sql`, esos ficheros escribían su propio recibo con sello `'0'`. En ese caso se aplica **sólo** la 0072 a mano, que borra las tablas y esos dos recibos, y se vuelve al ensayo:
 
