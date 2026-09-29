@@ -254,6 +254,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                     <span className={propio.formulario}>
                       <Textarea
                         id={`acuerdo-${m.id}`}
+                        required
                         label="A qué se comprometió alguien"
                         rows={2}
                         value={textoAcuerdo}
@@ -277,6 +278,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                     <span className={propio.formulario}>
                       <Textarea
                         id={`acta-${m.id}`}
+                        required
                         label={
                           d.actas.length === 0
                             ? 'Acta de la reunión'
@@ -316,6 +318,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
       <div className={propio.buscador}>
         <Input
           id="reunion-titulo"
+          required
           label="Nueva reunión"
           size="compact"
           value={titulo}
@@ -323,6 +326,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
         />
         <Input
           id="reunion-fecha"
+          required
           label="Cuándo se celebró"
           type="date"
           size="compact"

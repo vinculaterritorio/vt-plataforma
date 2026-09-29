@@ -18,7 +18,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import {
   getProject,
   changeProjectStatus,
@@ -295,6 +295,9 @@ export default function ProjectDetailPage() {
       {aviso && <div className={styles.notice}>{aviso}</div>}
 
       <div className={styles.content}>
+        {/* Una vez para toda la ficha: sus altas son de uno o dos campos y
+            una leyenda por cada una seria ruido (#223). */}
+        <RequiredLegend />
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Estado</h2>
           <p className={styles.meta}>
@@ -331,14 +334,16 @@ export default function ProjectDetailPage() {
             >
               <Textarea
                 id="project-closure"
+                required
                 label="Nota de cierre"
                 value={nota}
                 rows={3}
                 onChange={(e) => setNota(e.target.value)}
               />
               <p className={styles.caption}>
-                Cómo terminó el proyecto. Queda en el registro y no se puede
-                deshacer: un proyecto cerrado sólo pasa a evaluación.
+                Cómo terminó el proyecto, en al menos 10 caracteres. Queda en el
+                registro y no se puede deshacer: un proyecto cerrado sólo pasa a
+                evaluación.
               </p>
               <Button type="submit" variant="secondary">
                 Cerrar proyecto
@@ -397,6 +402,7 @@ export default function ProjectDetailPage() {
             <span className={propio.altaCampo}>
               <Input
                 id="hito-titulo"
+                required
                 label="Nuevo hito"
                 value={hitoTitulo}
                 onChange={(e) => setHitoTitulo(e.target.value)}
@@ -405,6 +411,7 @@ export default function ProjectDetailPage() {
             <span className={propio.altaCampo}>
               <Input
                 id="hito-fecha"
+                required
                 label="Fecha comprometida"
                 type="date"
                 value={hitoFecha}
@@ -466,6 +473,7 @@ export default function ProjectDetailPage() {
             <span className={propio.altaCampo}>
               <Input
                 id="ent-titulo"
+                required
                 label="Nuevo entregable"
                 value={entTitulo}
                 onChange={(e) => setEntTitulo(e.target.value)}
@@ -534,6 +542,7 @@ export default function ProjectDetailPage() {
             <span className={propio.altaAncho}>
               <Textarea
                 id="riesgo-texto"
+                required
                 label="Nuevo riesgo"
                 value={riesgoTexto}
                 rows={2}
@@ -610,6 +619,7 @@ export default function ProjectDetailPage() {
               <span className={propio.altaCampo}>
                 <Select
                   id="org-id"
+                  required
                   label="Sumar organización"
                   value={orgId}
                   onChange={(e) => setOrgId(e.target.value)}
@@ -681,6 +691,7 @@ export default function ProjectDetailPage() {
               <span className={propio.altaCampo}>
                 <Select
                   id="miembro-id"
+                  required
                   label="Asignar persona"
                   value={miembroId}
                   onChange={(e) => setMiembroId(e.target.value)}

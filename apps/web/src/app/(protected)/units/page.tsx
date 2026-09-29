@@ -15,7 +15,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { canManageUnits } from '@/services/roles';
 import {
@@ -169,6 +169,7 @@ export default function UnitsPage() {
 
       {puedeGestionar && (
         <form className={propio.formulario} onSubmit={crear}>
+          <RequiredLegend />
           <div className={propio.campo}>
             <Input
               id="unidad-nombre"

@@ -306,6 +306,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
       )}
 
       <BloqueAlta
+        obligatorios
         titulo="Nueva brecha formativa"
         descripcion="Queda dentro de tu institución salvo que la compartas con el ecosistema. Compartirla es lo que permite que otras la agrupen con las suyas."
         onSubmit={(e) => {
@@ -347,6 +348,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
       >
         <Input
           id="gap-titulo"
+          required
           label="Qué no se sabe hacer"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
@@ -366,6 +368,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         {ambito !== 'empresa' && (
           <Input
             id="gap-etiqueta"
+            required
             label={ambito === 'sector' ? 'Qué sector' : 'Qué territorio'}
             value={etiqueta}
             onChange={(e) => setEtiqueta(e.target.value)}
@@ -376,6 +379,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
             dice si vale la pena montar un curso es justo éste. */}
         <Input
           id="gap-headcount"
+          required
           label="A cuántas personas afecta"
           type="number"
           min={1}
@@ -424,6 +428,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
       >
         <Input
           id="grupo-titulo"
+          required
           label="Nombre del grupo"
           value={tituloGrupo}
           onChange={(e) => setTituloGrupo(e.target.value)}

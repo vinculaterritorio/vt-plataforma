@@ -279,6 +279,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                 <span className={propio.formulario}>
                   <Input
                     id={`descarte-${c.id}`}
+                    required
                     label="Por qué se descarta"
                     size="compact"
                     value={motivoDescarte}
@@ -393,6 +394,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   <span className={propio.formulario}>
                     <Textarea
                       id={`fundamento-${cap.capabilityId}`}
+                      required
                       label="Por qué esta capacidad sirve"
                       rows={2}
                       value={fundamento}

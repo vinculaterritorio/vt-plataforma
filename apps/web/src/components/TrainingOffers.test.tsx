@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { TrainingOffers } from "./TrainingOffers";
+import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
 import {
   listOffers,
   listEnrollments,
@@ -221,5 +222,16 @@ describe("TrainingOffers", () => {
 
     const fila = await screen.findByTestId("offer-o-1");
     expect(within(fila).queryByRole("button", { name: /relacionar/i })).toBeNull();
+  });
+});
+
+describe("#223 — obligatorio en el alta de oferta", () => {
+  it("el nombre sí (training.service «La oferta necesita un título»); la búsqueda no", async () => {
+    ofertas.mockResolvedValue({ ofertas: [], total: null } as never);
+    render(<TrainingOffers organizationId={MI_ORG} />);
+    const nombre = await screen.findByLabelText("Nombre de la oferta");
+    esperaObligatorio(nombre);
+    esperaOpcional(screen.getByLabelText("Buscar en la oferta"));
+    expect(leyendaEn(nombre.closest("section")!)).not.toBeNull();
   });
 });

@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { KnowledgeRepository } from "./KnowledgeRepository";
+import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
 import { listAssets } from "@/services/knowledge";
 
 vi.mock("@/services/knowledge", async () => {
@@ -174,5 +175,16 @@ describe("KnowledgeRepository", () => {
     render(<KnowledgeRepository organizationId={MI_ORG} />);
     const aviso = await screen.findByRole("alert");
     expect(aviso.textContent).toContain("No se pudo cargar.");
+  });
+});
+
+describe("#223 — obligatorio en el alta de activo", () => {
+  it("el título sí (knowledge.service «El activo necesita un título»); el tema del buscador no", async () => {
+    activos.mockResolvedValue({ activos: [], total: 0 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+    const titulo = await screen.findByLabelText("Título");
+    esperaObligatorio(titulo);
+    esperaOpcional(screen.getByLabelText("Tema"));
+    expect(leyendaEn(titulo.closest("section")!)).not.toBeNull();
   });
 });
