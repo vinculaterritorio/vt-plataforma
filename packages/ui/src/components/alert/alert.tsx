@@ -39,6 +39,57 @@ export interface AlertProps {
    * lo marca (`heading-order`, medido en `/admin/memberships`, la issue 255): ahí va 2.
    */
   headingLevel?: 2 | 3 | 4;
+  /**
+   * Adónde va el foco al cerrar el aviso con su botón (la issue 270). Un elemento o
+   * una ref. Úsalo cuando el aviso tiene un origen claro —el botón cuya acción
+   * lo produjo— y quieres que el foco vuelva ahí.
+   *
+   * Sin él, el destino es, por orden y sólo si sigue en el documento:
+   *  1. el elemento que tenía el foco justo antes de que entrara en el aviso;
+   *  2. el antepasado más cercano que admite foco (`tabindex`, como el
+   *     contenedor de avisos de `useAvisoConFoco`);
+   *  3. `main#contenido`, y si no existe, el primer `<main>`.
+   *
+   * El aviso nunca toma el foco al montarse: eso lo decide quien lo pinta.
+   */
+  returnFocusTo?: HTMLElement | React.RefObject<HTMLElement | null> | null;
+}
+
+type Destino = AlertProps["returnFocusTo"];
+
+function resolverDestino(destino: Destino): HTMLElement | null {
+  if (!destino) return null;
+  if (destino instanceof HTMLElement) return destino;
+  return destino.current ?? null;
+}
+
+/** ¿Sigue en el documento, fuera del aviso y puede recibir foco por programa? */
+function sirve(el: Element | null | undefined, aviso: HTMLElement | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (!el.isConnected) return false;
+  if (el === document.body || el === document.documentElement) return false;
+  if (aviso && aviso.contains(el)) return false;
+  if (el.closest("[inert]")) return false;
+  if (el.matches(":disabled")) return false;
+  return true;
+}
+
+function antepasadoEnfocable(aviso: HTMLElement): HTMLElement | null {
+  let el = aviso.parentElement;
+  while (el && el !== document.body) {
+    if (el.hasAttribute("tabindex")) return el;
+    el = el.parentElement;
+  }
+  return null;
+}
+
+function mezclarRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
+  return (valor: T | null) => {
+    for (const r of refs) {
+      if (typeof r === "function") r(valor);
+      else if (r) (r as React.MutableRefObject<T | null>).current = valor;
+    }
+  };
 }
 
 /**
@@ -79,12 +130,61 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
       onDismiss,
       role = "alert",
       headingLevel = 3,
+      returnFocusTo,
     },
     ref
   ) => {
     const [isDismissed, setIsDismissed] = React.useState(false);
+    const avisoRef = React.useRef<HTMLDivElement | null>(null);
+    const previoRef = React.useRef<HTMLElement | null>(null);
+    const refs = React.useMemo(() => mezclarRefs(ref, avisoRef), [ref]);
+
+    // `onFocus` de React burbujea (es `focusin`): se entera cuando el foco
+    // entra en cualquier hijo. `relatedTarget` es de dónde venía. Sólo se
+    // anota si venía de FUERA del aviso; moverse entre sus botones no cuenta.
+    const anotarPrevio = (e: React.FocusEvent<HTMLDivElement>) => {
+      const desde = e.relatedTarget;
+      if (desde instanceof HTMLElement && !e.currentTarget.contains(desde)) {
+        previoRef.current = desde;
+      }
+    };
+
+    /*
+     * La issue 270: el botón de cerrar tenía el foco y desaparecía con el aviso, así
+     * que el foco caía a `<body>` y el siguiente Tab empezaba desde el
+     * principio de la página. Se mueve ANTES de desmontar —y antes de
+     * `onDismiss`, porque hay pantallas que quitan el aviso desde ahí— y sólo
+     * si el foco estaba en el aviso (o ya perdido en `<body>`): si está en
+     * otra parte, no se le quita a nadie.
+     */
+    const devolverFoco = () => {
+      const aviso = avisoRef.current;
+      const activo = document.activeElement;
+      const focoEnAviso = !!aviso && !!activo && aviso.contains(activo);
+      const focoPerdido = !activo || activo === document.body;
+      if (!focoEnAviso && !focoPerdido) return;
+
+      const candidatos: Array<Element | null | undefined> = [
+        resolverDestino(returnFocusTo),
+        previoRef.current,
+        aviso ? antepasadoEnfocable(aviso) : null,
+        document.querySelector("main#contenido"),
+        document.querySelector("main"),
+      ];
+      for (const c of candidatos) {
+        if (!sirve(c, aviso)) continue;
+        // `<main>` sin tabindex no admite foco por programa: se le da -1, que
+        // lo hace enfocable sin meterlo en el orden de tabulación.
+        if (c.tagName === "MAIN" && !c.hasAttribute("tabindex")) {
+          c.setAttribute("tabindex", "-1");
+        }
+        c.focus();
+        if (document.activeElement === c) return;
+      }
+    };
 
     const handleDismiss = () => {
+      devolverFoco();
       setIsDismissed(true);
       onDismiss?.();
     };
@@ -96,7 +196,8 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
 
     return (
       <div
-        ref={ref}
+        ref={refs}
+        onFocus={anotarPrevio}
         className={`${styles.alert} ${styles[`variant-${variant}`]} ${styles[`size-${size}`]}`}
         role={role}
         data-vt-density={size === "compact" ? "compact" : undefined}
