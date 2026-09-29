@@ -412,7 +412,7 @@ L-115: /goal COMPLETADO — 30/30 issues resueltos o cerrados (2026-09-23 sesió
 
 
 L-116: SEGURIDAD CRÍTICA — Clave Gemini comprometida, revocada y rotada (2026-09-23)
-  Evento: Clave AQ.Ab8RN6JqgqUw0mplJgsQ7qEAOEULXjyT7tBR336nKHNZK_gsQQ
+  Evento: Clave [valor retirado del repositorio el 27-09-2026]
   Exposición: Transcript público (GitHub/sesión)
   Estado: ✅ REVOCADA en Google Cloud Console
   
