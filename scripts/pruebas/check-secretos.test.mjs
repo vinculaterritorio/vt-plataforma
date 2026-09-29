@@ -125,3 +125,19 @@ test("las otras familias también se ven", () => {
     );
   }
 });
+
+test("caza la clave de Google con formato AQ. (la que se coló el 23-09-2026)", () => {
+  const clave = "AQ" + "." + "Ab8" + RELLENO + RELLENO;
+  const hallazgos = buscarSecretos(["leccion.md"], desde({ "leccion.md": `GEMINI_API_KEY=${clave}` }));
+  assert.equal(hallazgos.length, 1, "no vio la clave AQ.");
+  assert.match(hallazgos[0].nombre, /AQ\./);
+});
+
+test("y deja pasar lo que sólo la nombra", () => {
+  const texto = [
+    "GEMINI_API_KEY=[valor retirado del repositorio el 27-09-2026]",
+    "La clave AQ.<REDACTED> se revocó.",
+    "Formato AQ.Ab8… (truncado)",
+  ].join("\n");
+  assert.deepEqual(buscarSecretos(["guia.md"], desde({ "guia.md": texto })), []);
+});

@@ -42,6 +42,10 @@ const RAIZ = resolve(import.meta.dirname, "..");
 const FORMAS = [
   { nombre: "secreto de cliente de Google OAuth", patron: /GOCSPX-[A-Za-z0-9_-]{20,}/g },
   { nombre: "clave de API de Google", patron: /AIza[A-Za-z0-9_-]{35}/g },
+  // El formato nuevo de Google para Gemini/Vertex. El 23-09-2026 una clave así
+  // entró en LEDGER.md y en una lección, y esta puerta dijo «sin credenciales»
+  // durante cuatro días porque sólo conocía `AIza…`.
+  { nombre: "clave de API de Google (formato AQ.)", patron: /\bAQ\.[A-Za-z0-9_-]{40,}/g },
   { nombre: "clave de OpenAI", patron: /\bsk-[A-Za-z0-9]{32,}/g },
   { nombre: "token de acceso de GitHub", patron: /\bgh[pousr]_[A-Za-z0-9]{36}/g },
   { nombre: "clave de AWS", patron: /\bAKIA[0-9A-Z]{16}\b/g },

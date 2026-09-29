@@ -28,7 +28,7 @@ supersedes: []
 P-27 authorization (from L-139, 2026-09-24) is for "Gemini API key versión gratuita + control de uso no abusivo" (free tier + abuse control).
 
 **Configuration status:**
-- ✅ API key present: `GEMINI_API_KEY=AQ.Ab8RN6JqgqUw0...`
+- ✅ API key present: `GEMINI_API_KEY=[valor retirado del repositorio el 27-09-2026]`
 - ✅ Tier configured: `GEMINI_TIER=free`
 - ✅ Data consent accepted: `GEMINI_ACEPTO_USO_DE_DATOS=true`
 - ✅ Code reads environment: `ai.registry.ts` + `gemini.adapter.ts` use `process.env.GEMINI_API_KEY`
@@ -38,7 +38,7 @@ P-27 authorization (from L-139, 2026-09-24) is for "Gemini API key versión grat
 
 ### Configuration (.env:170)
 ```
-GEMINI_API_KEY=AQ.Ab8RN6JqgqUw0mplJgsQ7qEAOEULXjyT7tBR336nKHNZK_gsQQ
+GEMINI_API_KEY=[valor retirado del repositorio el 27-09-2026]
 GEMINI_TIER=free
 GEMINI_ACEPTO_USO_DE_DATOS=true
 ```
