@@ -8,6 +8,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_NOTA_CIERRE_PROYECTO } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -202,6 +203,9 @@ describe("M05: proyectos por HTTP", () => {
       body: JSON.stringify({ closureNote: "ya" }),
     });
     expect(corta.status).toBe(400);
+    expect(((await corta.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_NOTA_CIERRE_PROYECTO} caracteres`,
+    );
 
     const bien = await pedir(`/projects/${creado.id}/actions/close`, SID_UNACH, {
       method: "POST",

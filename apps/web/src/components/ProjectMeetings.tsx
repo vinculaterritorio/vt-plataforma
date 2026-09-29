@@ -38,6 +38,8 @@ import {
   type MeetingMinutes,
 } from '@/services/meetings';
 import { Badge } from './Badge';
+import { MIN_ACTA, MIN_ACUERDO } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -250,33 +252,72 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                     </Button>
                   </span>
 
+                  {/* #280: el API pide `MIN_ACUERDO` y `MIN_ACTA` (10) y los
+                      dos botones se encendían con el campo vacío. */}
                   {acuerdoDe === m.id && (
-                    <span className={propio.formulario}>
+                    <form
+                      className={propio.formulario}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (esCorto(textoAcuerdo, MIN_ACUERDO)) {
+                          setError(avisoDelMinimo('El acuerdo', MIN_ACUERDO));
+                          return;
+                        }
+                        void accion(async () => {
+                          await createAgreement(m.id, { description: textoAcuerdo });
+                          setAcuerdoDe(null);
+                        });
+                      }}
+                    >
                       <Textarea
                         id={`acuerdo-${m.id}`}
+                        required
                         label="A qué se comprometió alguien"
                         rows={2}
                         value={textoAcuerdo}
                         onChange={(e) => setTextoAcuerdo(e.target.value)}
+                        aria-describedby={
+                          esCorto(textoAcuerdo, MIN_ACUERDO) ? `acuerdo-${m.id}-motivo` : undefined
+                        }
                       />
+                      {esCorto(textoAcuerdo, MIN_ACUERDO) && (
+                        <NotaDelMinimo
+                          id={`acuerdo-${m.id}-motivo`}
+                          minimo={MIN_ACUERDO}
+                          para="registrar el acuerdo"
+                        />
+                      )}
                       <Button
+                        type="submit"
                         variant="secondary"
-                        onClick={() =>
-                          accion(async () => {
-                            await createAgreement(m.id, { description: textoAcuerdo });
-                            setAcuerdoDe(null);
-                          })
+                        disabled={esCorto(textoAcuerdo, MIN_ACUERDO)}
+                        aria-describedby={
+                          esCorto(textoAcuerdo, MIN_ACUERDO) ? `acuerdo-${m.id}-motivo` : undefined
                         }
                       >
                         Registrar acuerdo
                       </Button>
-                    </span>
+                    </form>
                   )}
 
                   {actaDe === m.id && (
-                    <span className={propio.formulario}>
+                    <form
+                      className={propio.formulario}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (esCorto(textoActa, MIN_ACTA)) {
+                          setError(avisoDelMinimo('El acta', MIN_ACTA));
+                          return;
+                        }
+                        void accion(async () => {
+                          await issueMinutes(m.id, textoActa);
+                          setActaDe(null);
+                        });
+                      }}
+                    >
                       <Textarea
                         id={`acta-${m.id}`}
+                        required
                         label={
                           d.actas.length === 0
                             ? 'Acta de la reunión'
@@ -285,19 +326,28 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                         rows={4}
                         value={textoActa}
                         onChange={(e) => setTextoActa(e.target.value)}
+                        aria-describedby={
+                          esCorto(textoActa, MIN_ACTA) ? `acta-${m.id}-motivo` : undefined
+                        }
                       />
+                      {esCorto(textoActa, MIN_ACTA) && (
+                        <NotaDelMinimo
+                          id={`acta-${m.id}-motivo`}
+                          minimo={MIN_ACTA}
+                          para="emitir el acta"
+                        />
+                      )}
                       <Button
+                        type="submit"
                         variant="secondary"
-                        onClick={() =>
-                          accion(async () => {
-                            await issueMinutes(m.id, textoActa);
-                            setActaDe(null);
-                          })
+                        disabled={esCorto(textoActa, MIN_ACTA)}
+                        aria-describedby={
+                          esCorto(textoActa, MIN_ACTA) ? `acta-${m.id}-motivo` : undefined
                         }
                       >
                         Emitir
                       </Button>
-                    </span>
+                    </form>
                   )}
                 </span>
               </li>
@@ -316,6 +366,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
       <div className={propio.buscador}>
         <Input
           id="reunion-titulo"
+          required
           label="Nueva reunión"
           size="compact"
           value={titulo}
@@ -323,6 +374,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
         />
         <Input
           id="reunion-fecha"
+          required
           label="Cuándo se celebró"
           type="date"
           size="compact"

@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { InternshipsList } from "./InternshipsList";
+import { esperaObligatorio, leyendaEn } from "@/__tests__/obligatorio";
 import { listOpportunities, listApplications } from "@/services/internships";
 
 vi.mock("@/services/internships", () => ({
@@ -204,5 +205,15 @@ describe("InternshipsList — las postulaciones no se callan al fallar", () => {
       screen.queryByTestId("post-fallo-op-1"),
       "avisa de un fallo que no hubo",
     ).toBeNull();
+  });
+});
+
+describe("#223 — obligatorio en el alta de oportunidad", () => {
+  it("el nombre sí (internship.service «La oportunidad necesita un título»), con la leyenda", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+    const nombre = await screen.findByLabelText("Nombre de la oportunidad");
+    esperaObligatorio(nombre);
+    expect(leyendaEn(nombre.closest("section")!)).not.toBeNull();
   });
 });

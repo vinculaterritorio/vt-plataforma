@@ -58,6 +58,7 @@ export function SinContexto({ titulo, descripcion }: SinContextoProps) {
     <div className={styles.page}>
       <PageHeader titulo={titulo} />
       <EmptyState
+        headingLevel={2}
         icon={<Building2 aria-hidden="true" focusable="false" />}
         title="Elige en qué organización estás trabajando"
         description={descripcion}

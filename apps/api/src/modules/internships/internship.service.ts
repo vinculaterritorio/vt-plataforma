@@ -20,7 +20,13 @@
  * migración 0019 y la decisión 5 de gobernanza/DECISIONES_PENDIENTES.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_MOTIVO_DESCARTE_POSTULACION,
+  MIN_NOTA_CIERRE_PRACTICA,
+  MIN_RESUMEN_SEGUIMIENTO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 
@@ -41,8 +47,10 @@ export const TIPOS_DE_SEGUIMIENTO = [
 ] as const;
 export const CIERRES_DE_ASIGNACION = ["completada", "interrumpida"] as const;
 
-const MIN_MOTIVO = 10;
-const MIN_RESUMEN = 10;
+/*
+ * Los mínimos de motivo, nota de cierre y resumen viven en `@vt/contracts`
+ * (#280): la pantalla que los envía lee el mismo número.
+ */
 
 export interface OportunidadInput {
   kind?: string;
@@ -335,10 +343,10 @@ export const descartarPostulacion = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const limpio = String(motivo ?? "").trim();
-    if (limpio.length < MIN_MOTIVO) {
+    if (limpio.length < MIN_MOTIVO_DESCARTE_POSTULACION) {
       validacion(
-        "Descartar necesita un motivo. Sin él, quien postuló no sabe qué mejorar " +
-          "para la próxima.",
+        `Descartar necesita un motivo de al menos ${MIN_MOTIVO_DESCARTE_POSTULACION} caracteres. ` +
+          "Sin él, quien postuló no sabe qué mejorar para la próxima.",
       );
     }
     await exigirPostulacionDeMiOportunidad(t, ctx, id);
@@ -432,8 +440,10 @@ export const registrarSeguimiento = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const summary = String(input.summary ?? "").trim();
-    if (summary.length < MIN_RESUMEN) {
-      validacion("El seguimiento necesita decir qué se observó.");
+    if (summary.length < MIN_RESUMEN_SEGUIMIENTO) {
+      validacion(
+        `El seguimiento necesita decir qué se observó, en al menos ${MIN_RESUMEN_SEGUIMIENTO} caracteres.`,
+      );
     }
     if (!input.occurredOn) validacion("Falta la fecha del seguimiento.");
 
@@ -485,10 +495,10 @@ export const cerrarAsignacion = async (
       validacion(`Cierre inválido. Válidos: ${CIERRES_DE_ASIGNACION.join(", ")}.`);
     }
     const limpia = String(nota ?? "").trim();
-    if (limpia.length < MIN_MOTIVO) {
+    if (limpia.length < MIN_NOTA_CIERRE_PRACTICA) {
       validacion(
-        "Cerrar una práctica necesita decir cómo terminó: es lo que queda cuando " +
-          "alguien pida una referencia dentro de dos años.",
+        `Cerrar una práctica necesita decir cómo terminó, en al menos ${MIN_NOTA_CIERRE_PRACTICA} ` +
+          "caracteres: es lo que queda cuando alguien pida una referencia dentro de dos años.",
       );
     }
     const actual = await leerAsignacion(t, id);

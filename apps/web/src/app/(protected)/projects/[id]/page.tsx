@@ -8,7 +8,9 @@
  *
  * Dos cosas que la pantalla no inventa, porque no le tocan:
  *  - El cierre exige nota; el mínimo lo impone el API y su mensaje se muestra
- *    tal cual. Duplicar aquí el número «10» crearía dos versiones de la regla.
+ *    tal cual. La nota lo anuncia leyendo `MIN_NOTA_CIERRE_PROYECTO` de
+ *    `@vt/contracts` (#280), el mismo que compara el servicio: el «10» escrito
+ *    a mano era justo las dos versiones de la regla que esto quería evitar.
  *  - Un proyecto cerrado sólo admite «En evaluación». Se refleja recortando la
  *    lista de destinos, pero quien decide sigue siendo el servidor.
  */
@@ -18,7 +20,8 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
+import { MIN_NOTA_CIERRE_PROYECTO } from '@vt/contracts';
 import {
   getProject,
   changeProjectStatus,
@@ -295,6 +298,9 @@ export default function ProjectDetailPage() {
       {aviso && <div className={styles.notice}>{aviso}</div>}
 
       <div className={styles.content}>
+        {/* Una vez para toda la ficha: sus altas son de uno o dos campos y
+            una leyenda por cada una seria ruido (#223). */}
+        <RequiredLegend />
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Estado</h2>
           <p className={styles.meta}>
@@ -331,16 +337,19 @@ export default function ProjectDetailPage() {
             >
               <Textarea
                 id="project-closure"
+                required
                 label="Nota de cierre"
                 value={nota}
                 rows={3}
                 onChange={(e) => setNota(e.target.value)}
+                aria-describedby="project-closure-minimo"
               />
-              <p className={styles.caption}>
-                Cómo terminó el proyecto. Queda en el registro y no se puede
-                deshacer: un proyecto cerrado sólo pasa a evaluación.
+              <p id="project-closure-minimo" className={styles.caption}>
+                Cómo terminó el proyecto, en al menos {MIN_NOTA_CIERRE_PROYECTO} caracteres.
+                Queda en el registro y no se puede deshacer: un proyecto cerrado sólo pasa a
+                evaluación.
               </p>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="secondary" aria-describedby="project-closure-minimo">
                 Cerrar proyecto
               </Button>
             </form>
@@ -397,6 +406,7 @@ export default function ProjectDetailPage() {
             <span className={propio.altaCampo}>
               <Input
                 id="hito-titulo"
+                required
                 label="Nuevo hito"
                 value={hitoTitulo}
                 onChange={(e) => setHitoTitulo(e.target.value)}
@@ -405,6 +415,7 @@ export default function ProjectDetailPage() {
             <span className={propio.altaCampo}>
               <Input
                 id="hito-fecha"
+                required
                 label="Fecha comprometida"
                 type="date"
                 value={hitoFecha}
@@ -466,6 +477,7 @@ export default function ProjectDetailPage() {
             <span className={propio.altaCampo}>
               <Input
                 id="ent-titulo"
+                required
                 label="Nuevo entregable"
                 value={entTitulo}
                 onChange={(e) => setEntTitulo(e.target.value)}
@@ -534,6 +546,7 @@ export default function ProjectDetailPage() {
             <span className={propio.altaAncho}>
               <Textarea
                 id="riesgo-texto"
+                required
                 label="Nuevo riesgo"
                 value={riesgoTexto}
                 rows={2}
@@ -610,6 +623,7 @@ export default function ProjectDetailPage() {
               <span className={propio.altaCampo}>
                 <Select
                   id="org-id"
+                  required
                   label="Sumar organización"
                   value={orgId}
                   onChange={(e) => setOrgId(e.target.value)}
@@ -681,6 +695,7 @@ export default function ProjectDetailPage() {
               <span className={propio.altaCampo}>
                 <Select
                   id="miembro-id"
+                  required
                   label="Asignar persona"
                   value={miembroId}
                   onChange={(e) => setMiembroId(e.target.value)}

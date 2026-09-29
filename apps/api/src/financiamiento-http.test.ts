@@ -8,11 +8,13 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_FUNDAMENTO_PREEVALUACION } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
+import { MIN_ETIQUETA_ITEM_POSTULACION, MIN_NOMBRE_FINANCIAMIENTO } from "@vt/contracts";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -246,6 +248,23 @@ describe("M13: financiamiento por HTTP", () => {
     const cuerpo = (await res.json()) as { error: { message: string } };
     expect(cuerpo.error.message, "quien lo lee tiene que entender la regla").toMatch(
       /no es una decisión/i,
+    );
+  });
+
+  it("#280: un fundamento corto es 400 y dice el mínimo que anuncia la pantalla", async () => {
+    const res = await pedir(`/funding/calls/${convocatoria}/prescreens`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        subjectType: "project",
+        subjectId: proyecto,
+        origin: "ia",
+        outcome: "probable",
+        rationale: `  ${"x".repeat(MIN_FUNDAMENTO_PREEVALUACION - 1)}  `,
+      }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_FUNDAMENTO_PREEVALUACION} caracteres`,
     );
   });
 
@@ -585,6 +604,53 @@ describe("M13: financiamiento por HTTP", () => {
       });
       expect(res.status).toBe(409);
     });
+
+    it("#277: un nombre por debajo de MIN_NOMBRE_FINANCIAMIENTO es 400 y dice el mínimo; no escribe nada", async () => {
+      const corto = "Z".repeat(MIN_NOMBRE_FINANCIAMIENTO - 1);
+      const res = await pedir("/funding/sources", SID_ST_NUBLE, {
+        method: "POST",
+        body: JSON.stringify({
+          name: `  ${corto}  `,
+          kind: "estado",
+          officialUrl: "https://x.cl",
+          verifiedOn: "2026-09-04",
+        }),
+      });
+      expect(res.status, "los espacios no cuentan: se mide el texto recortado").toBe(400);
+      expect(((await res.json()) as any).error.message).toContain(
+        `al menos ${MIN_NOMBRE_FINANCIAMIENTO} caracteres`,
+      );
+      const cuenta = (
+        await migrador.sinTenant(`SELECT count(*)::int AS n FROM funding_source WHERE name = $1`, [
+          corto,
+        ])
+      ).rows[0] as { n: number };
+      expect(cuenta.n).toBe(0);
+    });
+  });
+
+  it("#277: el ítem de checklist mide contra MIN_ETIQUETA_ITEM_POSTULACION, a los dos lados del mínimo", async () => {
+    const app1 = (await (
+      await pedir(`/funding/calls/${convocatoria}/applications`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({ title: "Postulación con mínimo de ítem" }),
+      })
+    ).json()) as Postulacion;
+
+    const corto = await pedir(`/funding/applications/${app1.id}/items`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ label: "x".repeat(MIN_ETIQUETA_ITEM_POSTULACION - 1) }),
+    });
+    expect(corto.status).toBe(400);
+    expect(((await corto.json()) as any).error.message).toContain(
+      `al menos ${MIN_ETIQUETA_ITEM_POSTULACION} caracteres`,
+    );
+
+    const justo = await pedir(`/funding/applications/${app1.id}/items`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ label: "x".repeat(MIN_ETIQUETA_ITEM_POSTULACION) }),
+    });
+    expect(justo.status, "en el mínimo exacto el API y el CHECK de 0018 aceptan").toBe(201);
   });
 
   // ========================================================================

@@ -12,7 +12,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Combobox, Input, Select, EmptyState } from '@vt/ui';
+import { Button, Combobox, Input, RequiredLegend, Select, EmptyState } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
 import { organizationKindLabel } from '@/services/labels';
@@ -175,6 +175,7 @@ export default function PlatformOrganizationsPage() {
           </p>
           {visibles.length === 0 && !busqueda ? (
             <EmptyState
+              headingLevel={2}
               icon={<Building2 aria-hidden="true" focusable="false" />}
               title="Ninguna organización dada de alta"
               description="Da de alta la primera aquí abajo y luego acciona en ella."
@@ -191,6 +192,7 @@ export default function PlatformOrganizationsPage() {
             </EmptyState>
           ) : visibles.length === 0 ? (
             <EmptyState
+              headingLevel={2}
               icon={<Building2 aria-hidden="true" focusable="false" />}
               title="Ninguna organización coincide"
               description={`Ninguna organización tiene «${busqueda}» en su nombre o tipo.`}
@@ -210,7 +212,16 @@ export default function PlatformOrganizationsPage() {
                   <tr>
                     <th scope="col">Organización</th>
                     <th scope="col">Tipo</th>
-                    <th scope="col">Estado</th>
+                    {/*
+                     * Aquí hubo una columna «Estado» que decía «Activa» a
+                     * todas, escrita a mano (#273). No hay dato que la
+                     * sostenga: la tabla `organization` no tiene estado
+                     * (0001_identity_core.sql:47) y `GET /admin/organizations`
+                     * devuelve sólo id, nombre y tipo. Afirmar un estado que
+                     * no se consulta es peor que no mostrarlo; si algún día
+                     * una organización puede suspenderse, la columna vuelve
+                     * leyendo ese campo.
+                     */}
                   </tr>
                 </thead>
                 <tbody>
@@ -225,11 +236,6 @@ export default function PlatformOrganizationsPage() {
                         </a>
                       </td>
                       <td data-label="Tipo">{organizationKindLabel(o.kind)}</td>
-                      <td data-label="Estado">
-                        <span style={{ fontSize: '12px', color: 'var(--vt-sem-text-secondary)' }}>
-                          Activa
-                        </span>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -248,6 +254,7 @@ export default function PlatformOrganizationsPage() {
           Nombre legal (2-200 caracteres), tipo (universidad, empresa, estado, operador),
           y opcionalmente la comuna donde está ubicada.
         </p>
+        <RequiredLegend />
 
         <Input
           id="org-legal-name"

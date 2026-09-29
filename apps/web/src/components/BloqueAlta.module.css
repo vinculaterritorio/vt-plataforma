@@ -14,7 +14,9 @@
 
 .titulo {
   margin: 0 0 var(--vt-space-xs);
-  font-size: 15px;
+  /* Era `15px` escrito a mano (#277): el mismo valor que `--vt-type-body`, pero
+     fuera de tokens.css, así que un cambio de escala no lo alcanzaba. */
+  font-size: var(--vt-type-body);
   font-weight: 600;
   color: var(--vt-sem-text-primary);
 }
@@ -64,6 +66,10 @@
  */
 .campos > *:has(textarea) {
   grid-column: 1 / -1;
+}
+
+.leyenda {
+  margin-bottom: var(--vt-space-md);
 }
 
 .acciones {

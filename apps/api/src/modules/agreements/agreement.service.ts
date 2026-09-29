@@ -17,7 +17,11 @@
  */
 import { comoDia } from "../../bandeja/pendiente";
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_MOTIVO_TERMINO_CONVENIO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { isUuid } from "../../db/membership.repository";
@@ -54,8 +58,11 @@ export const PAPELES_DE_PARTE = ["firmante", "adherente", "patrocinador"] as con
  */
 export const DIAS_DE_AVISO_POR_DEFECTO = 60;
 
-/** Los mismos que la nota de cierre de un proyecto. Con cinco cabe «corto». */
-const MIN_MOTIVO = 10;
+/*
+ * El mínimo del motivo de término vive en `@vt/contracts`
+ * (`MIN_MOTIVO_TERMINO_CONVENIO`, #280): la pantalla lo lee de ahí. Diez, como
+ * la nota de cierre de un proyecto: con cinco cabe «corto».
+ */
 
 export interface ConvenioInput {
   title?: string;
@@ -312,10 +319,10 @@ export const terminarConvenio = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const limpio = String(motivo ?? "").trim();
-    if (limpio.length < MIN_MOTIVO) {
+    if (limpio.length < MIN_MOTIVO_TERMINO_CONVENIO) {
       validacion(
-        "Terminar un convenio necesita un motivo: sin él nadie sabrá por qué dejó " +
-          "de valer.",
+        `Terminar un convenio necesita un motivo de al menos ${MIN_MOTIVO_TERMINO_CONVENIO} ` +
+          "caracteres: sin él nadie sabrá por qué dejó de valer.",
       );
     }
     const actual = await leerConvenio(t, ctx, id);

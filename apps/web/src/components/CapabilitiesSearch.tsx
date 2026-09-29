@@ -161,12 +161,14 @@ export function CapabilitiesSearch() {
      */
     cuerpo = filtrando ? (
       <EmptyState
+        headingLevel={2}
         icon={<Wrench aria-hidden="true" focusable="false" />}
         title="Ninguna capacidad coincide con esa búsqueda"
         description="Sólo se ven las de tu organización y las que otras han compartido con el ecosistema. Prueba a quitar algún filtro."
       />
     ) : (
       <EmptyState
+        headingLevel={2}
         icon={<Wrench aria-hidden="true" focusable="false" />}
         title="Todavía no hay capacidades registradas"
         description="Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte."

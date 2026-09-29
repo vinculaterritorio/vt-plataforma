@@ -19,6 +19,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_FUENTE_MEDICION } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -194,6 +195,20 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
       // El lado que debe fallar: no ve la ajena.
       expect(serieMaria.map((x) => x.value)).not.toContain(7);
       expect(serieRodrigo.map((x) => x.value)).not.toContain(11);
+    });
+
+    it("#280: una fuente por debajo del mínimo es 400 y dice cuánto pide", async () => {
+      const res = await registrar(SID_UNACH, {
+        code: COD_CONTEO,
+        periodStart: "2026-04-01",
+        periodEnd: "2026-04-30",
+        value: 3,
+        source: ` ${"x".repeat(MIN_FUENTE_MEDICION - 1)} `,
+      });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+        `al menos ${MIN_FUENTE_MEDICION} caracteres`,
+      );
     });
 
     it("sin sesión no hay serie", async () => {

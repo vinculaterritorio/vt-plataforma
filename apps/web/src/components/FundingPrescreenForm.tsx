@@ -56,17 +56,18 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import {
   createPrescreen,
   PRESCREEN_OUTCOMES,
   PRESCREEN_ORIGINS,
   CRITERION_STATUSES,
-  MIN_FUNDAMENTO,
   type FundingCall,
   type PrescreenCriterionInput,
 } from '@/services/funding';
 import { prescreenOutcomeLabel, prescreenOriginLabel } from '@/services/labels';
+import { MIN_FUNDAMENTO_PREEVALUACION } from '@vt/contracts';
+import { avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import mio from './ProjectFunding.module.css';
@@ -140,7 +141,7 @@ export function FundingPrescreenForm({
     setCriterios([filaVacia()]);
   };
 
-  const fundamentoCorto = fundamento.trim().length < MIN_FUNDAMENTO;
+  const fundamentoCorto = esCorto(fundamento, MIN_FUNDAMENTO_PREEVALUACION);
 
   const registrar = async () => {
     setError(null);
@@ -224,6 +225,10 @@ export function FundingPrescreenForm({
         data-testid="preevaluacion-formulario"
         onSubmit={(e) => {
           e.preventDefault();
+          if (fundamentoCorto) {
+            setError(avisoDelMinimo('El fundamento', MIN_FUNDAMENTO_PREEVALUACION));
+            return;
+          }
           void registrar();
         }}
       >
@@ -235,6 +240,7 @@ export function FundingPrescreenForm({
           fundamento para poder discutirla.
         </p>
 
+        <RequiredLegend />
         <Select
           id="preeval-convocatoria"
           label="Convocatoria"
@@ -275,9 +281,11 @@ export function FundingPrescreenForm({
           value={fundamento}
           onChange={(e) => setFundamento(e.target.value)}
           required
+          // #280: la nota ya estaba, pero suelta; ahora se ata al campo (#276).
+          aria-describedby="preeval-fundamento-minimo"
         />
-        <p className={propio.meta}>
-          Al menos {MIN_FUNDAMENTO} caracteres. Una estimación sin fundamento no se
+        <p id="preeval-fundamento-minimo" className={propio.meta}>
+          Al menos {MIN_FUNDAMENTO_PREEVALUACION} caracteres. Una estimación sin fundamento no se
           puede discutir, y lo que no se puede discutir no se puede corregir.
         </p>
 
@@ -336,7 +344,11 @@ export function FundingPrescreenForm({
         </fieldset>
 
         <div className={propio.acciones}>
-          <Button type="submit" disabled={guardando || !callId || fundamentoCorto}>
+          <Button
+            type="submit"
+            disabled={guardando || !callId || fundamentoCorto}
+            aria-describedby={fundamentoCorto ? 'preeval-fundamento-minimo' : undefined}
+          >
             Registrar pre-evaluación (no vinculante)
           </Button>
           <Button

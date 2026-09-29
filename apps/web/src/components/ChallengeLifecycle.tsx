@@ -307,6 +307,7 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
           <>
             <Textarea
               id="ch-motivo-cierre"
+              required
               label="Motivo del cierre"
               helpText={`Queda en el historial. Mínimo ${MINIMO_DE_MOTIVO} caracteres.`}
               rows={2}
@@ -430,6 +431,7 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
             <div className={styles.altaCampo}>
               <Select
                 id="ch-taxonomy"
+                required
                 label="Añadir categoría"
                 value={nodoElegido}
                 placeholder={

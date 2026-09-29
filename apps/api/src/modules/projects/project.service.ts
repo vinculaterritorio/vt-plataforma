@@ -22,7 +22,11 @@
 import { comoDia } from "../../bandeja/pendiente";
 import { aConsulta } from "../../busqueda/consulta";
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_NOTA_CIERRE_PROYECTO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { validarCamposDeTexto } from "../../common/sanitize";
@@ -49,7 +53,7 @@ export const ESTADOS_DE_PROYECTO = [
 
 export const PAPELES_DE_MIEMBRO = ["responsable", "participante", "tutor", "contraparte"] as const;
 
-const MIN_NOTA_CIERRE = 10;
+/* El mínimo de la nota de cierre vive en `@vt/contracts` (#280). */
 
 export interface ProyectoInput {
   title?: string;
@@ -282,9 +286,9 @@ export const cerrarProyecto = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const limpia = String(nota ?? "").trim();
-    if (limpia.length < MIN_NOTA_CIERRE) {
+    if (limpia.length < MIN_NOTA_CIERRE_PROYECTO) {
       validacion(
-        `El cierre necesita una nota de al menos ${MIN_NOTA_CIERRE} caracteres que explique cómo terminó.`,
+        `El cierre necesita una nota de al menos ${MIN_NOTA_CIERRE_PROYECTO} caracteres que explique cómo terminó.`,
       );
     }
 

@@ -21,6 +21,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { ChallengeLifecycle } from './ChallengeLifecycle';
+import { esperaObligatorio, esperaOpcional } from '@/__tests__/obligatorio';
 import {
   listChallengeTaxonomies,
   setChallengePriority,
@@ -389,5 +390,15 @@ describe('challenge.review no es challenge.create: la pantalla los separa', () =
     await pintar(desafio({ status: 'submitted' }), false, false);
     expect(screen.getByText(/puedes consultar este desafío/i)).toBeDefined();
     expect(screen.queryByRole('button', { name: revisar })).toBeNull();
+  });
+});
+
+describe('#223 · el motivo del cierre es obligatorio; la nota de revisión, condicional', () => {
+  it('cierre marcado; la nota de revisión no lleva asterisco porque admisible no la pide', async () => {
+    await pintar(desafio({ status: 'submitted' }), true, true);
+    // challenge.service: cerrar exige motivo >= 10. Revisar sólo lo exige si
+    // no es «admisible»: eso lo dice el helpText, no un asterisco.
+    esperaObligatorio(screen.getByLabelText('Motivo del cierre'));
+    esperaOpcional(screen.getByLabelText('Qué falta, o por qué no es admisible'));
   });
 });

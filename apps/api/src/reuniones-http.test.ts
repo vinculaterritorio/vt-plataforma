@@ -8,6 +8,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_ACTA, MIN_ACUERDO } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -285,6 +286,9 @@ describe("M09: reuniones por HTTP", () => {
       body: JSON.stringify({ description: "hablar" }),
     });
     expect(corto.status, "un acuerdo sin enunciar no se puede exigir").toBe(400);
+    expect(((await corto.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_ACUERDO} caracteres`,
+    );
 
     const res = await pedir(`/meetings/${reunion.id}/agreements`, SID_UNACH, {
       method: "POST",
@@ -355,6 +359,16 @@ describe("M09: reuniones por HTTP", () => {
     const reunion = (await (
       await crearReunion(SID_UNACH, { title: "Con actas", heldAt: "2026-09-06T15:00:00.000Z" })
     ).json()) as Reunion;
+
+    // #280: un acta por debajo del mínimo dice cuánto falta, no sólo «necesita contenido».
+    const corta = await pedir(`/meetings/${reunion.id}/minutes`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ content: `  ${"x".repeat(MIN_ACTA - 1)}  ` }),
+    });
+    expect(corta.status).toBe(400);
+    expect(((await corta.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_ACTA} caracteres`,
+    );
 
     const v1 = await pedir(`/meetings/${reunion.id}/minutes`, SID_UNACH, {
       method: "POST",

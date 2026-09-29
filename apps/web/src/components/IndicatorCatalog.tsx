@@ -30,8 +30,10 @@ import {
   registrarMedicion,
 } from '@/services/indicator-catalog';
 import { Badge } from './Badge';
+import { MIN_FUENTE_MEDICION } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import propio from './IndicatorCatalog.module.css';
 
 /** Formatea según la unidad. Una tasa sin su denominador no se puede juzgar. */
@@ -213,8 +215,18 @@ export function IndicatorCatalog() {
           className={propio.medicion}
           onSubmit={async (e) => {
             e.preventDefault();
-            setGuardando(true);
             setAviso(null);
+            if (esCorto(fuente, MIN_FUENTE_MEDICION)) {
+              setFallo(avisoDelMinimo('De dónde sale la cifra', MIN_FUENTE_MEDICION));
+              return;
+            }
+            // Reparo de QA (29-09): `Number('')` es 0 y el API lo acepta, así que
+            // un valor en blanco se guardaba como un cero que nadie midió.
+            if (valor.trim() === '' || !Number.isFinite(Number(valor))) {
+              setFallo('Escribe el valor de la medición. En blanco se guardaría un cero que nadie midió.');
+              return;
+            }
+            setGuardando(true);
             setFallo(null);
             try {
               await registrarMedicion({
@@ -235,6 +247,7 @@ export function IndicatorCatalog() {
           }}
         >
           <h3 className={propio.nombre}>Registrar una medición</h3>
+          <RequiredLegend />
 
           <Select
             id="med-codigo"
@@ -242,7 +255,6 @@ export function IndicatorCatalog() {
             value={codigo}
             onChange={(e) => setCodigo(e.target.value)}
             options={alimentables.map((d) => ({ value: d.code, label: `${d.code} · ${d.name}` }))}
-            required
           />
           <Input
             id="med-desde"
@@ -280,8 +292,17 @@ export function IndicatorCatalog() {
             value={fuente}
             onChange={(e) => setFuente(e.target.value)}
             required
-            minLength={3}
+            // #280: el mínimo sale del contrato (`MIN_FUENTE_MEDICION`), no de un
+            // `minLength` con el tres escrito a mano, que no se anunciaba ni se medía recortado.
+            aria-describedby={esCorto(fuente, MIN_FUENTE_MEDICION) ? 'med-fuente-motivo' : undefined}
           />
+          {esCorto(fuente, MIN_FUENTE_MEDICION) && (
+            <NotaDelMinimo
+              id="med-fuente-motivo"
+              minimo={MIN_FUENTE_MEDICION}
+              para="registrar la medición"
+            />
+          )}
           <p className={propio.pie}>
             Una cifra sin decir de dónde sale no se puede auditar ni rehacer, así que
             no se guarda sin ello.
@@ -298,7 +319,12 @@ export function IndicatorCatalog() {
             </p>
           )}
 
-          <Button type="submit" loading={guardando}>
+          <Button
+            type="submit"
+            loading={guardando}
+            disabled={esCorto(fuente, MIN_FUENTE_MEDICION)}
+            aria-describedby={esCorto(fuente, MIN_FUENTE_MEDICION) ? 'med-fuente-motivo' : undefined}
+          >
             Registrar medición
           </Button>
         </form>

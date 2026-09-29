@@ -7,6 +7,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_MOTIVO_DESCARTE_POSTULACION, MIN_NOTA_CIERRE_PRACTICA, MIN_RESUMEN_SEGUIMIENTO } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -188,6 +189,22 @@ describe("M07: prácticas por HTTP", () => {
     await closePool();
   });
 
+  it("#280: descartar con un motivo corto es 400 y dice el mínimo", async () => {
+    // El motivo se valida antes de buscar la postulación: basta un id con forma.
+    const res = await pedir(
+      "/internships/applications/00000000-0000-4000-8000-0000000028a0/actions/discard",
+      SID_AGRICOLA,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: `  ${"x".repeat(MIN_MOTIVO_DESCARTE_POSTULACION - 1)}  ` }),
+      },
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_MOTIVO_DESCARTE_POSTULACION} caracteres`,
+    );
+  });
+
   it("una oportunidad nace en borrador y no se publica sin plazo (RF-001)", async () => {
     const res = await pedir("/internships/opportunities", SID_AGRICOLA, {
       method: "POST",
@@ -332,15 +349,25 @@ describe("M07: prácticas por HTTP", () => {
       ).status,
     ).toBe(400);
 
+    // Un seguimiento que no dice nada, tampoco (#280: y lo dice con el número).
+    const vacio = await pedir(`/internships/assignments/${a.id}/checkpoints`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ occurredOn: enDias(12), summary: "bien" }),
+    });
+    expect(vacio.status).toBe(400);
+    expect(((await vacio.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_RESUMEN_SEGUIMIENTO} caracteres`,
+    );
+
     // Cerrar sin decir cómo terminó, no.
-    expect(
-      (
-        await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
-          method: "POST",
-          body: JSON.stringify({ status: "completada", note: "ok" }),
-        })
-      ).status,
-    ).toBe(400);
+    const sinNota = await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({ status: "completada", note: "ok" }),
+    });
+    expect(sinNota.status).toBe(400);
+    expect(((await sinNota.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_NOTA_CIERRE_PRACTICA} caracteres`,
+    );
 
     const cierre = await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
       method: "POST",

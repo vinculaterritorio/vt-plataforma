@@ -37,6 +37,8 @@ import {
 } from '@/services/labels';
 import { Badge } from './Badge';
 import { BloqueAlta } from './BloqueAlta';
+import { MIN_MOTIVO_DESCARTE_POSTULACION } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -126,6 +128,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
 
       {oportunidades.length === 0 ? (
         <EmptyState
+          headingLevel={2}
           icon={<Briefcase aria-hidden="true" focusable="false" />}
           title="No hay oportunidades de práctica ni tesis"
           description="Se publican con un plazo para postular. Aquí se ven las tuyas y las que otras instituciones han publicado. La primera se crea en el bloque de abajo."
@@ -196,24 +199,55 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                           </Button>
                         </>
                       )}
+                      {/* #280: el mínimo es el del API
+                          (`MIN_MOTIVO_DESCARTE_POSTULACION`, 10). Hasta el
+                          29-09-2026 se encendía desde el tercer carácter. */}
                       {descartando === p.id && (
-                        <span className={propio.formulario}>
+                        <form
+                          className={propio.formulario}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)) {
+                              setError(
+                                avisoDelMinimo('El motivo del descarte', MIN_MOTIVO_DESCARTE_POSTULACION),
+                              );
+                              return;
+                            }
+                            void accion(async () => {
+                              await discardApplication(p.id, motivo.trim());
+                              setDescartando(null);
+                              setMotivo('');
+                            });
+                          }}
+                        >
                           <Input
                             id={`descarte-${p.id}`}
+                            required
                             label="Por qué se descarta"
                             size="compact"
                             value={motivo}
                             onChange={(e) => setMotivo(e.target.value)}
+                            aria-describedby={
+                              esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)
+                                ? `descarte-${p.id}-motivo`
+                                : undefined
+                            }
                           />
+                          {esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION) && (
+                            <NotaDelMinimo
+                              id={`descarte-${p.id}-motivo`}
+                              minimo={MIN_MOTIVO_DESCARTE_POSTULACION}
+                              para="descartar la postulación"
+                            />
+                          )}
                           <Button
+                            type="submit"
                             variant="secondary"
-                            disabled={motivo.trim().length < 3}
-                            onClick={() =>
-                              accion(async () => {
-                                await discardApplication(p.id, motivo.trim());
-                                setDescartando(null);
-                                setMotivo('');
-                              })
+                            disabled={esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)}
+                            aria-describedby={
+                              esCorto(motivo, MIN_MOTIVO_DESCARTE_POSTULACION)
+                                ? `descarte-${p.id}-motivo`
+                                : undefined
                             }
                           >
                             Descartar esta postulación
@@ -227,7 +261,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                           >
                             Dejarla como está
                           </Button>
-                        </span>
+                        </form>
                       )}
                     </span>
                   ))}
@@ -248,6 +282,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                   <span className={propio.formulario}>
                     <Input
                       id={`plazo-${o.id}`}
+                      required
                       label="Hasta cuándo se puede postular"
                       type="date"
                       size="compact"
@@ -277,6 +312,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
       )}
 
       <BloqueAlta
+        obligatorios
         titulo="Nueva oportunidad de práctica o tesis"
         descripcion="Nace en borrador y no la ve nadie fuera de tu institución. Publicarla pide una fecha límite para postular, y se hace desde su fila."
         onSubmit={(e) => {
@@ -306,6 +342,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
       >
         <Input
           id="op-titulo"
+          required
           label="Nombre de la oportunidad"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
