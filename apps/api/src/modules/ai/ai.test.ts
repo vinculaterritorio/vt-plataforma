@@ -19,19 +19,6 @@ const OPCIONES = {
   timeoutMs: 5_000,
 };
 
-// P-27: Factory para inyectar rateLimiter mock en tests (GD-1b)
-// Nota: usado en cuerpoDe() helper; bulk replace de otros tests pendiente (GD-1b refactor)
-const _crearAsistenteGemini = (opciones: typeof OPCIONES) => {
-  const mockRateLimiter = {
-    checkRequestLimit: () => {},
-    trackTokens: () => ({ ok: true, remaining: 1_500_000 }),
-    estimateTokens: (text: string) => Math.ceil(text.length / 4),
-    getStatus: () => ({ dailyTokens: 0, dailyLimit: 1_500_000 }),
-    resetForTesting: () => {},
-  };
-  return new AsistenteGemini(opciones, mockRateLimiter as any);
-};
-
 const ENTRADA = {
   title: "Pérdida post-cosecha de frambuesa",
   description: "Los productores pierden fruta por falta de frío.",

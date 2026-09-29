@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-28 (L-155 · cierre V1.0 readiness: 7 issues integradas en main 6f0d90c)",
+  "actualizado": "2026-09-29 (L-156 · #257 puerta verde: 28/28 en la rama fix/257-puerta-verde)",
   "modulo_en_curso": "Cierre V1.0 readiness (gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). Integrado en main 6f0d90c: #231, #232, #235, #236, #250, #252 y el andamiaje E0 (#246). Siguiente: #237 (SHA en /health), #238..#244, #253, #254, #255; re-medir #233.",
-  "fase_actual": "Readiness V1.0: main pasa verify:quick 10/10; pnpm gate 6/27 en rojo, todos preexistentes (metrics_fact/metric_aggregates, sellos 0065-0069, /metrics sin pantalla, 20 fallos de API: ai/Gemini, bootstrap, postura-de-seguridad…).",
+  "fase_actual": "Readiness V1.0: con #257, pnpm gate 28/28 en verde (M10 falso, POST /organizations y dev-login fuera; 0065 neutralizada; sellos completos). Siguen, por decisión del dueño del 28-09: #258 (clave de Gemini fuera del árbol), VT-06 (#217, nombre de comuna), registro de P-03 (#244) y P-16 (#245), y el PR del diagnóstico de datos sin mezclar.",
   "readiness_v1": {
     "prompt": "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "acta": "G-V1.0-READINESS corte 27-09 según el prompt (NO-GO, C 66 %, global 80,5 %); el fichero versionado en 666c336 es el corte 15-09",
@@ -289,5 +289,21 @@
     "ledger": "L-154",
     "pr": "Closes #252; sin merge (P-11)"
   },
-  "metodo_de_trabajo": "LEARN-043: agente de construcción (backend/frontend) + agente qa (.claude/agents/qa.md) por issue; el supervisor re-mide; integración a main sin ramas persistentes (orden del dueño 28-09)."
+  "metodo_de_trabajo": "LEARN-043: agente de construcción (backend/frontend) + agente qa (.claude/agents/qa.md) por issue; el supervisor re-mide; integración a main sin ramas persistentes (orden del dueño 28-09).",
+  "readiness_v1_257": {
+    "encargo": "#257 · decisiones del dueño del 28-09: retirar el M10 falso y POST /organizations; puerta verde",
+    "fecha": "2026-09-29 (America/Santiago)",
+    "rama": "fix/257-puerta-verde (desde origin/main 0271915)",
+    "sha_codigo": "6da5d07",
+    "autoria": "commits creados con la API de GitHub (gh api git/blobs, git/trees, git/commits): autor vinculaterritorio; árbol de cada commit comprobado igual al local",
+    "resultado": {
+      "pnpm gate": "28/28 «Todo pasa» (antes, en main: 6/27 en rojo)",
+      "contrato-openapi": "distancia 170 en origin/main → 168 (POST /organizations y GET /auth/dev-login fuera)",
+      "pruebas de los guiones": "236/240 en origin/main (macOS) → 240/240 (realpathSync en 4 guiones)"
+    },
+    "observado": "TrainingGaps.test.tsx falló una vez dentro de la puerta (suites en paralelo) y pasa 3×20/20 sola",
+    "no_medido": "e2e; producción (el despliegue es del dueño, con docs/operaciones/RUNBOOK_DESPLIEGUE_2026-09-29.md cuando se integre)",
+    "ledger": "L-156",
+    "pr": "Closes #257; mezcla por orden del dueño con la puerta verde (P-11 sigue abierta)"
+  }
 }

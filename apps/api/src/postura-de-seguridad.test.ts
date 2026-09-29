@@ -79,6 +79,9 @@ describe("GET /admin/security · postura de seguridad", () => {
     // arrancar, la prueba de no filtración seguiría siendo válida.
     process.env.AUTH0_CLIENT_ID = CENTINELA_ID;
     process.env.AUTH0_CLIENT_SECRET = CENTINELA_SECRETO;
+    // La cuarta de REQUERIDAS (oidc.config.ts). Sin ella, en un clon sin `.env`
+    // el modo sale «sin_configurar» y las ramas oidc/mock no se miden.
+    process.env.APP_BASE_URL ??= "http://localhost:3000";
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -120,6 +123,7 @@ describe("GET /admin/security · postura de seguridad", () => {
     }
     process.env.AUTH0_CLIENT_ID = CENTINELA_ID;
     process.env.AUTH0_CLIENT_SECRET = CENTINELA_SECRETO;
+    process.env.APP_BASE_URL ??= "http://localhost:3000";
   });
 
   afterAll(async () => {
