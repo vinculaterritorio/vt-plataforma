@@ -59,8 +59,6 @@ const DOMAIN_POLICIES = [
   // `need.export` es distinta de `need.view`, sólo que un grado más arriba:
   // exportar un catálogo saca una lista; esto saca la institución entera.
   "organization.export",
-  // Crear organización: solo platform_admin (LEARN-003: contexto vs puesto).
-  "organization.create",
   "challenge.view",
   "challenge.create",
   "challenge.export",

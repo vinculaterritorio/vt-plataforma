@@ -19,7 +19,7 @@ Arriba la cuenta y el diagrama de protección. Después, una fila por controlado
 | Prefijo global | `/api/v1` | `apps/api/src/main.ts:194` |
 | Clases `@Controller` | 36 (35 en producción + `TestSessionController`, sólo si `hayAcunacionDePruebas()`) | `app.module.ts:203-263` |
 | Rutas | **211** (210 en producción): 95 GET · 93 POST · 16 PATCH · 6 DELETE · 1 PUT | inventario |
-| Con `@RequirePolicy` | 196, repartidas en 42 políticas (el catálogo del guard tiene 43: `organization.create` quedó sin rutas en #209) | inventario |
+| Con `@RequirePolicy` | 196, repartidas en 42 políticas (el catálogo del guard tiene 42 desde que #257 retiró `organization.create` y el alta duplicada de `organizations.controller.ts`) | inventario |
 | Públicas por diseño (sin política, con motivo escrito) | 14 | `politicas-cableadas.test.ts:35-84` |
 | Abiertas sin justificar | **0** | inventario |
 | Duplicadas (mismo método y ruta) | **0** (la que había, `POST /admin/organizations`, se retiró en #209; lo vigila `politicas-cableadas.test.ts`) | inventario |

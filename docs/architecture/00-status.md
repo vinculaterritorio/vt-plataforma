@@ -16,7 +16,7 @@ Cada cifra sale de `generated/summary.json` (`pnpm docs:inventario`). «Explicad
 | Área | Descubierto | Inventariado | Explicado a mano | Sin resolver | Drift |
 |---|---|---|---|---|---|
 | API — rutas | 211 (210 en producción) | 211 | 36 (flujos y hallazgos) | 0 sin persistencia resuelta (207 trazadas a tablas, 4 verificadas sin tablas) · 0 abiertas sin justificar | 0 duplicadas (1 retirada en #209); 168 fuera de OpenAPI; 1 en OpenAPI sin implementar |
-| API — políticas | 42 en uso (43 en el catálogo del guard) | 43 | 43 (matriz en 08) | 0 | `organization.create` sin rutas desde #209; `internship.view` que escribe (NEEDS_DECISION) |
+| API — políticas | 42 en uso (42 en el catálogo del guard) | 42 | 42 (matriz en 08) | 0 | `organization.create` retirada con el alta duplicada de `organizations.controller.ts` (#257); `internship.view` que escribe (NEEDS_DECISION) |
 | BD — tablas | 73 | 73 (fichas en ATLAS) | 73 (MER 05/06, RLS 07) | 1 sin uso HTTP ni lector: `internship_requirement` (UNKNOWN si se usa) | 0 |
 | BD — FK | 155 | 155 (aristas con cardinalidad deducida) | por clúster en MER | 0 | — |
 | BD — vistas / funciones / triggers / índices / CHECK | 3 / 15 / 13 / 210 / 205 | todos | los relevantes para seguridad | 0 | 1 CHECK duplicado |
