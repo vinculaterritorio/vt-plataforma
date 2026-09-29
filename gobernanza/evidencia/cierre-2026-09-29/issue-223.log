@@ -1,0 +1,11 @@
+main c5cb396 · comando: vitest run src/__tests__/formularios-obligatorios.test.tsx (web) + src/components/required-mark (ui)
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+
+MUTACIÓN (RequiredMark → null, sin indicador):
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 1 passed (4)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 11 passed (15)
