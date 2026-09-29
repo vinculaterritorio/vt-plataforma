@@ -57,8 +57,8 @@
     "execute": {
       "status": "complete",
       "commits": [
-        "94d7841",
-        "8769316"
+        "fc2a2be",
+        "4ec07f3"
       ]
     },
     "verify": {
@@ -82,7 +82,7 @@
     "LEARN-048"
   ],
   "links": {
-    "commit": "8769316",
+    "commit": "4ec07f3",
     "issue": null,
     "pr": null,
     "ledger_line": "L-162"
