@@ -75,6 +75,8 @@ const AUDIT_LABEL: Record<string, string> = {
   MembershipInvited: "Invitación enviada",
   MembershipInvitationWithdrawn: "Invitación retirada",
   MembershipGrantedByInvitation: "Membresía por invitación",
+  // #253: el ingreso no pudo aplicar la invitación; se reintenta en el siguiente.
+  MembershipInvitationNotApplied: "Invitación no aplicada al entrar",
   DocumentAttached: "Documento adjunto",
   OrganizationCreated: "Organización dada de alta",
   // M05. Un test lee los eventType de project.service.ts y exige etiqueta para
