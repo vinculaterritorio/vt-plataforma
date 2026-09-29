@@ -117,9 +117,13 @@ describe("#253: la invitación que no se aplica al entrar no queda en silencio",
     }
   };
 
+  // Desde 0075 (#263) leer membership exige una autoridad explícita, también
+  // para vt_migrator (FORCE RLS, LEARN-040): se lee dentro de su organización.
   const membresiaEnOrg = async () =>
     (
-      await migrador.query<{ status: string }>(
+      await enOrganizacion<{ status: string }>(
+        migrador,
+        ORG,
         `SELECT status FROM membership WHERE organization_id = $1 AND vt_identity_id = $2`,
         [ORG, identidadMaria],
       )
