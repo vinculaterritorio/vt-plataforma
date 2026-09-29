@@ -109,6 +109,17 @@ const NO_CORREN: Record<string, string> = {
     "dentro de una prueba. Revivirlo es reescribir la entrada sobre `e2e/sesion.ts` " +
     "y las rutas sobre un patrón relativo. La pantalla que dice cubrir, " +
     "/admin/dashboard, entra en este merge sin ninguna prueba.",
+  "needs-flow.spec.ts":
+    "Seis casos que NUNCA midieron. Entró en testMatch el 23-09-2026 (b7410c2) sólo " +
+    "para que esta guardia no lo marcara, y no acuña sesión: cada caso abre /needs sin " +
+    "cookie, el guardia manda a /login y la prueba espera 30 s a una pantalla que no " +
+    "va a salir. Medido en #234 (29-09-2026): 6 rojos, 5 por tiempo agotado. Encima " +
+    "afirma sobre datos inventados —abre `/needs/test-id` y convierte `need-123`— y " +
+    "busca un campo «Buscar...» que la lista no tiene. Lo que dice cubrir lo miden de " +
+    "verdad vs01-aceptacion (lista por contexto y registro), m03-necesidades (lista, " +
+    "CSV filtrado y conversión), m12-ia (aplicar sugerencia, HITL), busqueda y " +
+    "roles/gestor-institucional (aplicar con edición y convertir por los 7 pasos). " +
+    "Revivirlo es reescribirlo sobre `e2e/sesion.ts` con ids reales; mejor borrarlo.",
   "release-real.spec.ts":
     "Tres casos escritos contra un esquema que no es el de esta rama: acuñan sesión " +
     "con `INSERT INTO session (sid, ...)` en texto plano, y la sesión que el " +
