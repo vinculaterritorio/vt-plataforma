@@ -22,10 +22,24 @@ import { PROJECT_STATUSES, projectStatusLabel } from '@/services/labels';
 import { EmptyState } from '@vt/ui';
 import { ListFilters } from './ListFilters';
 import { Badge } from './Badge';
+import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
 
 /** Los estados en los que un proyecto está vivo; el resto se pinta apagado. */
 const EN_MARCHA = new Set(['ejecucion', 'formulacion', 'aprobacion']);
+
+type ColumnaDeProyectos = 'title' | 'status' | 'updated';
+
+/**
+ * El estado, por el orden del flujo (`PROJECT_STATUSES`, el del CHECK de 0012),
+ * no por abecedario. Por defecto, «Última actividad, más reciente primero»: es
+ * el `ORDER BY updated_at DESC` de `project.service.ts`.
+ */
+const COLUMNAS_DE_PROYECTOS: Record<ColumnaDeProyectos, ColumnaOrdenable<Project>> = {
+  title: { valor: (p) => p.title },
+  status: { valor: (p) => puestoEnCiclo(PROJECT_STATUSES, p.status) },
+  updated: { valor: (p) => new Date(p.updatedAt).getTime(), primera: 'desc' },
+};
 
 export function ProjectsList() {
   const [rows, setRows] = useState<Project[]>([]);
@@ -35,6 +49,10 @@ export function ProjectsList() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
+  const { filas: ordenadas, orden, alternar } = useOrden(rows, COLUMNAS_DE_PROYECTOS, {
+    clave: 'updated',
+    direccion: 'desc',
+  });
 
   useEffect(() => {
     let vigente = true;
@@ -140,16 +158,22 @@ export function ProjectsList() {
     cuerpo = (
       <>
       <ListaCortada mostradas={rows.length} total={totalProyectos} tope={TOPE_DEL_LISTADO} />
-      <table className={styles.table}>
+      <table className={styles.table} aria-label="Proyectos">
         <thead>
           <tr>
-            <th scope="col">Título</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Última actividad</th>
+            <CabeceraOrdenable clave="title" orden={orden} alternar={alternar}>
+              Título
+            </CabeceraOrdenable>
+            <CabeceraOrdenable clave="status" orden={orden} alternar={alternar}>
+              Estado
+            </CabeceraOrdenable>
+            <CabeceraOrdenable clave="updated" orden={orden} alternar={alternar}>
+              Última actividad
+            </CabeceraOrdenable>
           </tr>
         </thead>
         <tbody>
-          {rows.map((p) => (
+          {ordenadas.map((p) => (
             <tr key={p.id}>
               <td data-label="Título">
                 <Link href={`/projects/${p.id}`} className={styles.titleLink}>

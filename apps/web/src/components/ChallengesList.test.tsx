@@ -13,6 +13,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { ChallengesList } from './ChallengesList';
 import { listChallenges, type Challenge } from '@/services/challenges';
 
@@ -42,9 +44,21 @@ const fila = (over: Partial<Challenge>): Challenge => ({
   ...over,
 });
 
+expect.extend(toHaveNoViolations);
+
 beforeEach(() => {
   vi.mocked(listChallenges).mockReset();
 });
+
+/** Los títulos de las filas, en el orden en que se pintan. */
+const titulos = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => within(r).getByRole('link').textContent);
+
+const cabecera = (nombre: string) => screen.getByRole('columnheader', { name: nombre });
+const botonDe = (nombre: string) => within(cabecera(nombre)).getByRole('button');
 
 describe('lista de desafíos', () => {
   it('estado y prioridad son dos columnas, no una', async () => {
@@ -99,5 +113,150 @@ describe('lista de desafíos', () => {
     for (const texto of ['Borrador', 'Enviado', 'Admisible', 'Publicado', 'Cerrado']) {
       expect(screen.getByText(texto, { selector: 'span' })).toBeDefined();
     }
+  });
+});
+
+describe('lista de desafíos — el vacío tiene salida (#224)', () => {
+  it('a quien puede convertir le ofrece un ENLACE real a las necesidades', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    render(<ChallengesList canConvert />);
+
+    const salida = await screen.findByRole('link', { name: 'Elegir una necesidad para convertir' });
+    // Un enlace y no un botón que navega: se abre en otra pestaña y se marca.
+    expect(salida.tagName).toBe('A');
+    expect(salida.getAttribute('href')).toBe('/needs');
+    // Dentro del vacío, que es un `status` con encabezado de nivel 2 (la página
+    // pone el h1): un h3 suelto bajo el h1 salta un nivel.
+    const vacio = screen.getByRole('status');
+    expect(within(vacio).getByRole('heading', { level: 2 }).textContent).toBe(
+      'No hay desafíos en esta organización',
+    );
+    expect(within(vacio).getByText(/Guardar no publica/)).toBeDefined();
+  });
+
+  it('a quien NO puede convertir no le ofrece el enlace, y le dice quién lo hace', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    render(<ChallengesList canConvert={false} />);
+
+    await screen.findByRole('status');
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(
+      screen.getByText(
+        'Convierte necesidades en desafíos quien tiene rol de Representante empresarial o Gestor institucional en esta organización.',
+      ),
+    ).toBeDefined();
+  });
+
+  it('el vacío con salida no tiene violaciones de axe', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    const { container } = render(<ChallengesList canConvert />);
+    await screen.findByRole('link', { name: 'Elegir una necesidad para convertir' });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('lista de desafíos — ordenar por columna (#225)', () => {
+  const cuatro = () => [
+    fila({ id: 'a', title: 'Riego tecnificado', status: 'published', priority: 'baja', createdAt: '2026-09-02T10:00:00.000Z' }),
+    fila({ id: 'b', title: 'Agua potable rural', status: 'draft', priority: null, createdAt: '2026-09-03T10:00:00.000Z' }),
+    fila({ id: 'c', title: 'Cadena de frío', status: 'submitted', priority: 'alta', createdAt: '2026-09-01T10:00:00.000Z' }),
+    fila({ id: 'd', title: 'Éxodo juvenil', status: 'closed', priority: 'media', createdAt: '2026-08-30T10:00:00.000Z' }),
+  ];
+
+  it('por defecto manda «Creado», más reciente primero, y lo dice con aria-sort', async () => {
+    // El API entrega en otro orden a propósito: si la lista no ordenara, esto
+    // lo delataría.
+    vi.mocked(listChallenges).mockResolvedValue(cuatro());
+    render(<ChallengesList />);
+    await screen.findByRole('table');
+
+    expect(cabecera('Creado').getAttribute('aria-sort')).toBe('descending');
+    // Sólo la columna que manda lleva aria-sort.
+    for (const otra of ['Título', 'Estado', 'Prioridad', 'Quién puede verlo']) {
+      expect(cabecera(otra).hasAttribute('aria-sort')).toBe(false);
+    }
+    expect(titulos()).toEqual(['Agua potable rural', 'Riego tecnificado', 'Cadena de frío', 'Éxodo juvenil']);
+  });
+
+  it('Título: A→Z al primer clic y Z→A al segundo, sin tropezar con las tildes', async () => {
+    vi.mocked(listChallenges).mockResolvedValue(cuatro());
+    const user = userEvent.setup();
+    render(<ChallengesList />);
+    await screen.findByRole('table');
+
+    await user.click(botonDe('Título'));
+    expect(cabecera('Título').getAttribute('aria-sort')).toBe('ascending');
+    expect(cabecera('Creado').hasAttribute('aria-sort')).toBe(false);
+    expect(titulos()).toEqual(['Agua potable rural', 'Cadena de frío', 'Éxodo juvenil', 'Riego tecnificado']);
+
+    await user.click(botonDe('Título'));
+    expect(cabecera('Título').getAttribute('aria-sort')).toBe('descending');
+    expect(titulos()).toEqual(['Riego tecnificado', 'Éxodo juvenil', 'Cadena de frío', 'Agua potable rural']);
+  });
+
+  it('Estado: por el ciclo de vida, no por abecedario', async () => {
+    vi.mocked(listChallenges).mockResolvedValue(cuatro());
+    const user = userEvent.setup();
+    render(<ChallengesList />);
+    await screen.findByRole('table');
+
+    await user.click(botonDe('Estado'));
+    expect(cabecera('Estado').getAttribute('aria-sort')).toBe('ascending');
+    // Borrador → Enviado → Publicado → Cerrado (el abecedario daría Borrador,
+    // Cerrado, Enviado, Publicado).
+    expect(titulos()).toEqual(['Agua potable rural', 'Cadena de frío', 'Riego tecnificado', 'Éxodo juvenil']);
+
+    await user.click(botonDe('Estado'));
+    expect(cabecera('Estado').getAttribute('aria-sort')).toBe('descending');
+    expect(titulos()).toEqual(['Éxodo juvenil', 'Riego tecnificado', 'Cadena de frío', 'Agua potable rural']);
+  });
+
+  it('Prioridad: primero lo más prioritario, y «Sin priorizar» al final en los dos sentidos', async () => {
+    vi.mocked(listChallenges).mockResolvedValue(cuatro());
+    const user = userEvent.setup();
+    render(<ChallengesList />);
+    await screen.findByRole('table');
+
+    await user.click(botonDe('Prioridad'));
+    expect(cabecera('Prioridad').getAttribute('aria-sort')).toBe('descending');
+    expect(titulos()).toEqual(['Cadena de frío', 'Éxodo juvenil', 'Riego tecnificado', 'Agua potable rural']);
+
+    await user.click(botonDe('Prioridad'));
+    expect(cabecera('Prioridad').getAttribute('aria-sort')).toBe('ascending');
+    expect(titulos()).toEqual(['Riego tecnificado', 'Éxodo juvenil', 'Cadena de frío', 'Agua potable rural']);
+  });
+
+  it('Creado: pulsar la columna que ya manda invierte el sentido', async () => {
+    vi.mocked(listChallenges).mockResolvedValue(cuatro());
+    const user = userEvent.setup();
+    render(<ChallengesList />);
+    await screen.findByRole('table');
+
+    await user.click(botonDe('Creado'));
+    expect(cabecera('Creado').getAttribute('aria-sort')).toBe('ascending');
+    expect(titulos()).toEqual(['Éxodo juvenil', 'Cadena de frío', 'Riego tecnificado', 'Agua potable rural']);
+  });
+
+  it('se ordena con el teclado: Tab llega al botón de la cabecera, Intro y Espacio lo activan', async () => {
+    vi.mocked(listChallenges).mockResolvedValue(cuatro());
+    const user = userEvent.setup();
+    render(<ChallengesList />);
+    await screen.findByRole('table');
+
+    // Sin descarga, lo primero tabulable es la cabecera «Título»: el orden de
+    // tabulación sigue al visual.
+    await user.tab();
+    expect(document.activeElement).toBe(botonDe('Título'));
+    await user.keyboard('{Enter}');
+    expect(cabecera('Título').getAttribute('aria-sort')).toBe('ascending');
+    await user.keyboard(' ');
+    expect(cabecera('Título').getAttribute('aria-sort')).toBe('descending');
+  });
+
+  it('la tabla ordenable no tiene violaciones de axe', async () => {
+    vi.mocked(listChallenges).mockResolvedValue(cuatro());
+    const { container } = render(<ChallengesList />);
+    await screen.findByRole('table');
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

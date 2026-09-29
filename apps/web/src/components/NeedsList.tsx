@@ -15,6 +15,7 @@ import { Download } from 'lucide-react';
 import { EnlaceAccion } from './EnlaceAccion';
 import { Badge } from './Badge';
 import { ListaCortada } from './ListaCortada';
+import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
 
 interface NeedsListProps {
@@ -60,6 +61,27 @@ interface NeedsListProps {
  */
 const ESTADOS_FILTRABLES = ['draft', 'structured', 'converted'] as const;
 
+/**
+ * El estado se ordena por el CICLO DE VIDA, no alfabéticamente: «Borrador,
+ * Convertida, Estructurada» —lo que da el abecedario— no es un orden que nadie
+ * use. Un estado desconocido no tiene puesto y va al final.
+ */
+const CICLO_DE_LA_NECESIDAD = ['draft', 'structured', 'converted', 'archived'] as const;
+
+type ColumnaDeNecesidades = 'title' | 'status' | 'territory' | 'updated';
+
+/**
+ * El orden por defecto es «Actualizado, más reciente primero», que es el
+ * `ORDER BY updated_at DESC` de `need.service.ts`: al entrar se ve la primera
+ * página del servidor tal cual llegó.
+ */
+const COLUMNAS_DE_NECESIDADES: Record<ColumnaDeNecesidades, ColumnaOrdenable<Need>> = {
+  title: { valor: (n) => n.title },
+  status: { valor: (n) => puestoEnCiclo(CICLO_DE_LA_NECESIDAD, n.status) },
+  territory: { valor: (n) => n.territory },
+  updated: { valor: (n) => new Date(n.updatedAt).getTime(), primera: 'desc' },
+};
+
 export function NeedsList({
   status,
   canRegister = false,
@@ -85,8 +107,10 @@ export function NeedsList({
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<'title' | 'status' | 'updated' | 'territory'>('updated');
-  const [sortDesc, setSortDesc] = useState(true);
+  const { filas: ordenadas, orden, alternar } = useOrden(needs, COLUMNAS_DE_NECESIDADES, {
+    clave: 'updated',
+    direccion: 'desc',
+  });
 
   useEffect(() => {
     (async () => {
@@ -194,38 +218,6 @@ export function NeedsList({
     );
   }
 
-  const sortedNeeds = [...needs].sort((a, b) => {
-    let aVal: string | number = '';
-    let bVal: string | number = '';
-
-    if (sortBy === 'title') {
-      aVal = (a.title || '').toLowerCase();
-      bVal = (b.title || '').toLowerCase();
-    } else if (sortBy === 'status') {
-      aVal = a.status || '';
-      bVal = b.status || '';
-    } else if (sortBy === 'updated') {
-      aVal = new Date(a.updatedAt).getTime();
-      bVal = new Date(b.updatedAt).getTime();
-    } else if (sortBy === 'territory') {
-      aVal = (a.territory || '').toLowerCase();
-      bVal = (b.territory || '').toLowerCase();
-    }
-
-    if (aVal < bVal) return sortDesc ? 1 : -1;
-    if (aVal > bVal) return sortDesc ? -1 : 1;
-    return 0;
-  });
-
-  const handleSort = (column: 'title' | 'status' | 'updated' | 'territory') => {
-    if (sortBy === column) {
-      setSortDesc(!sortDesc);
-    } else {
-      setSortBy(column);
-      setSortDesc(true);
-    }
-  };
-
   if (needs.length === 0) {
     /*
      * VACÍO POR FILTRO ≠ VACÍO DE VERDAD, y decirlo importa.
@@ -314,52 +306,28 @@ export function NeedsList({
       >
         <thead>
           <tr>
-            <th scope="col">
-              <button
-                type="button"
-                className={styles.sortButton}
-                onClick={() => handleSort('title')}
-              >
-                Título {sortBy === 'title' && (sortDesc ? '↓' : '↑')}
-              </button>
-            </th>
-            <th scope="col">
-              <button
-                type="button"
-                className={styles.sortButton}
-                onClick={() => handleSort('status')}
-              >
-                Estado {sortBy === 'status' && (sortDesc ? '↓' : '↑')}
-              </button>
-            </th>
+            <CabeceraOrdenable clave="title" orden={orden} alternar={alternar}>
+              Título
+            </CabeceraOrdenable>
+            <CabeceraOrdenable clave="status" orden={orden} alternar={alternar}>
+              Estado
+            </CabeceraOrdenable>
             {/* Territorio — lo pide la dirección 40 y el dato ya viajaba:
                 `comoNecesidadDeListado` lo devuelve y el tipo `Need` lo declara.
                 Era una columna de datos que nadie pintaba. En un producto cuyo
                 objeto es la vinculación con el TERRITORIO, ocultarlo en la lista
                 y enseñarlo sólo al abrir la ficha es esconder el eje. */}
-            <th scope="col">
-              <button
-                type="button"
-                className={styles.sortButton}
-                onClick={() => handleSort('territory')}
-              >
-                Territorio {sortBy === 'territory' && (sortDesc ? '↓' : '↑')}
-              </button>
-            </th>
-            <th scope="col">
-              <button
-                type="button"
-                className={styles.sortButton}
-                onClick={() => handleSort('updated')}
-              >
-                Actualizado {sortBy === 'updated' && (sortDesc ? '↓' : '↑')}
-              </button>
-            </th>
+            <CabeceraOrdenable clave="territory" orden={orden} alternar={alternar}>
+              Territorio
+            </CabeceraOrdenable>
+            <CabeceraOrdenable clave="updated" orden={orden} alternar={alternar}>
+              Actualizado
+            </CabeceraOrdenable>
             <th scope="col">Quién puede verlo</th>
           </tr>
         </thead>
         <tbody>
-          {sortedNeeds.map((need) => (
+          {ordenadas.map((need) => (
             <tr key={need.id}>
               <td data-label="Título">
                 <Link href={`/needs/${need.id}`} className={styles.titleLink}>
