@@ -1,0 +1,100 @@
+/**
+ * Membresías de una persona en una línea (#230).
+ *
+ * Cero literales: todo sale de tokens.css. Nada se anima: es contenido de datos.
+ */
+
+.celda {
+  min-width: 0;
+}
+
+/*
+ * Una sola línea, pase lo que pase: las pastillas encogen (con puntos
+ * suspensivos) antes que saltar de línea, y el botón «+N más» no encoge nunca.
+ * Así la fila plegada mide lo mismo con una membresía que con diez, y a 390 px
+ * no hay desborde horizontal: lo que no cabe se recorta, no empuja.
+ */
+.linea {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+.pastillas {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  min-width: 0;
+}
+
+/* El Badge de @vt/ui es inline-flex y no recorta: aquí se le deja encoger. */
+.pastilla {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.org,
+.rol {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* El nombre cede antes que el rol: el rol es corto y es lo que se decide aquí. */
+.org {
+  flex: 0 3 auto;
+}
+
+.rol {
+  flex: 0 1 auto;
+}
+
+.separador {
+  flex: none;
+}
+
+.mas {
+  flex: none;
+}
+
+/* El despliegue: todo, sin recortar, con el tipo que las pastillas no caben. */
+.detalle {
+  margin: var(--vt-space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.detalle li + li {
+  margin-top: var(--vt-space-hair);
+}
+
+.detalleOrg {
+  color: var(--vt-sem-text-primary);
+  font-weight: 600;
+}
+
+.soloLectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
