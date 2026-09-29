@@ -26,6 +26,7 @@ import { getPool, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { acunarSesion } from "./tools/acunar-sesion";
 import { CARLA_VT_IDENTITY, ORG_UBB, MEMBERSHIP_CARLA_UBB } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 /** Chillán Viejo (Ñuble). Una comuna real, con su CUT real. */
 const CHILLAN_VIEJO = "16103";
@@ -50,7 +51,7 @@ describe("una organización declara su comuna", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 
     // El alta de organización es de plataforma; Carla es la administradora.
