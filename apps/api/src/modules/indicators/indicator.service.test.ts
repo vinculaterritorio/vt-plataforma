@@ -193,17 +193,35 @@ describe("agregar (RF-006): lo que SÍ", () => {
 });
 
 describe("comparaciones (RF-007, RF-008)", () => {
-  it("sin umbral configurado NO se compara, y el mensaje nombra la decisión pendiente", async () => {
-    // El umbral small-N está [VACÍO] en data/privacidad.md §3, registrado como
-    // P-16: «fijarlos es decisión, no destilación». Inventar un 5 seria decidir
-    // por el dueño una cifra que protege a personas identificables. Denegar por
-    // defecto (ADR-027) deja la decisión visible en vez de esconderla.
-    const tx = fakeTx(() => []);
-    await expect(
-      compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
-        umbral: undefined,
-      }),
-    ).rejects.toThrow(/P-16|umbral/i);
+  /*
+   * P-16, decidida el 28-09-2026 (#245): k = 5. Hasta entonces, sin umbral se
+   * denegaba con 400 porque la cifra estaba [VACÍO]; ahora el suelo es 5 y
+   * ningún llamante lo rebaja. Frontera k-1 / k / k+1 sobre `sample_size`.
+   */
+  it("sin umbral, k = 5: n = 4 se esconde, n = 5 y n = 6 se publican (P-16)", async () => {
+    const tx = fakeTx(() => [
+      { organization_id: "org-4", legal_name: "Cuatro", value: 1, sample_size: 4 },
+      { organization_id: "org-5", legal_name: "Cinco", value: 1, sample_size: 5 },
+      { organization_id: "org-6", legal_name: "Seis", value: 1, sample_size: 6 },
+    ]);
+    const r = await compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
+      umbral: undefined,
+    });
+    expect(r.threshold).toBe(5);
+    expect(r.rows.map((x) => x.organizationId).sort()).toEqual(["org-5", "org-6"]);
+    expect(r.hiddenBySmallN).toBe(1);
+  });
+
+  it("un umbral menor que 5 NO rebaja la protección: con 1, n = 4 sigue escondida", async () => {
+    const tx = fakeTx(() => [
+      { organization_id: "org-4", legal_name: "Cuatro", value: 1, sample_size: 4 },
+    ]);
+    const r = await compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
+      umbral: 1,
+    });
+    expect(r.threshold).toBe(5);
+    expect(r.rows).toEqual([]);
+    expect(r.hiddenBySmallN).toBe(1);
   });
 
   it("con umbral, esconde las organizaciones por debajo y dice cuántas escondió", async () => {
@@ -254,20 +272,20 @@ describe("comparaciones (RF-007, RF-008)", () => {
   });
 });
 
-describe("umbralSmallN", () => {
-  it("no inventa un valor por defecto", async () => {
-    expect(umbralSmallN({})).toBeUndefined();
+describe("umbralSmallN — k = 5 (P-16, #245)", () => {
+  it("sin variable, rige k = 5, el valor que fijó el dueño", async () => {
+    expect(umbralSmallN({})).toBe(5);
   });
 
-  it("lee el entorno cuando está puesto", async () => {
+  it("la variable puede ENDURECERLO", async () => {
     expect(umbralSmallN({ VT_SMALL_N_THRESHOLD: "7" })).toBe(7);
   });
 
-  it("un valor absurdo se trata como no configurado, no como cero", async () => {
-    // Un umbral de 0 desactivaria la proteccion en silencio. Peor que no
-    // tenerla: parece configurada.
-    for (const v of ["0", "-3", "no", ""]) {
-      expect(umbralSmallN({ VT_SMALL_N_THRESHOLD: v }), v).toBeUndefined();
+  it("la variable NO puede rebajarlo: 4, 1, 0, negativo o basura dejan 5", async () => {
+    // Un 1 en una variable que nadie revisa desactivaría la protección que el
+    // dueño decidió. Por debajo de 5 es otra decisión (P-16), no configuración.
+    for (const v of ["4", "1", "0", "-3", "no", "", "4.5"]) {
+      expect(umbralSmallN({ VT_SMALL_N_THRESHOLD: v }), v).toBe(5);
     }
   });
 });

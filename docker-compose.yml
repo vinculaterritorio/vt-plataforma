@@ -110,6 +110,12 @@ services:
       GEMINI_TIER: ${GEMINI_TIER:-free}
       GEMINI_ACEPTO_USO_DE_DATOS: ${GEMINI_ACEPTO_USO_DE_DATOS:-true}
       AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      # k = 5, decisión del dueño del 28-09-2026 (P-16, #245): umbral small-N
+      # de toda vista comparativa o territorial, incluido /network.byRegion.
+      # Sin la variable rige 5 igual (apps/api/src/common/small-n.ts), y un
+      # valor menor NO la rebaja: sólo puede endurecerla. Va escrita para que
+      # el valor vigente se lea aquí y en Railway, no sólo en el código.
+      VT_SMALL_N_THRESHOLD: 5
       SESSION_IDLE_TTL_SECONDS: 3600
       SESSION_ABSOLUTE_TTL_SECONDS: 43200
       LOGIN_TRANSACTION_TTL_SECONDS: 600

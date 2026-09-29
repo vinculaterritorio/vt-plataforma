@@ -43,7 +43,8 @@ interface Arista {
 interface Red {
   nodes: Nodo[];
   edges: Arista[];
-  byRegion: { region: string | null; total: number }[];
+  byRegion: { region: string | null; total: number | null }[];
+  umbralSmallN: number;
   totalVinculos: number;
   truncado: boolean;
 }
@@ -210,19 +211,94 @@ describe("GET /network: la red de vínculos del contexto", () => {
   it("byRegion cuenta el ECOSISTEMA por región, esté vinculado o no", async () => {
     const res = await pedir(SID_UNACH);
     const red = (await res.json()) as Red;
-    const porRegion = Object.fromEntries(red.byRegion.map((r) => [r.region, r.total]));
 
-    // Las de la red siguen contándose…
-    expect(porRegion["Ñuble"]).toBeGreaterThanOrEqual(2);
-    expect(porRegion["Biobío"]).toBeGreaterThanOrEqual(1);
-
-    // …y la suma cuadra con cuántas organizaciones HAY, no con cuántas tienen
-    // vínculo. Si volviera a salir de `nodes`, esta suma sería menor.
-    const total = red.byRegion.reduce((a, r) => a + r.total, 0);
-    const cuantas = Number(
-      (await migrador.query(`SELECT count(*)::int AS n FROM organization`)).rows[0].n,
+    // Cada región del directorio sale como celda, publicada o suprimida: la
+    // lista de regiones cuadra con la de la base, no con la de los nodos.
+    const regionesEnLaBase = (
+      await migrador.query<{ region: string | null; n: number }>(
+        `SELECT COALESCE(r.nombre_corto, o.region) AS region, count(*)::int AS n
+           FROM organization o
+           LEFT JOIN comuna c ON c.cut = o.comuna_cut
+           LEFT JOIN region r ON r.codigo = c.region_codigo
+          GROUP BY 1`,
+      )
+    ).rows;
+    expect(red.byRegion.map((r) => r.region).sort()).toEqual(
+      regionesEnLaBase.map((r) => r.region).sort(),
     );
-    expect(total).toBe(cuantas);
+    // Biobío existe aunque su única organización (UBB) esté vinculada o no.
+    expect(red.byRegion.some((r) => r.region === "Biobío")).toBe(true);
+
+    // Y cada celda dice el número EXACTO de la base, o null si está bajo k.
+    for (const { region, n } of regionesEnLaBase) {
+      const celda = red.byRegion.find((r) => r.region === region)!;
+      expect(celda.total, `región ${region ?? "(sin ubicar)"} con ${n}`).toBe(
+        n >= red.umbralSmallN ? n : null,
+      );
+    }
+  });
+
+  /*
+   * P-16 — k = 5 también en `byRegion` (decisión del dueño del 28-09-2026,
+   * #245; `data/privacidad.md` §3). Frontera k-1 / k / k+1 en una región que el
+   * corpus deja vacía (Los Lagos, comuna 10101), sembrando organizaciones de
+   * una en una. `organization` no lleva RLS; se borran al terminar.
+   */
+  it("byRegion: una región con 4 organizaciones sale sin número; con 5 y con 6, con el exacto", async () => {
+    const creadas: string[] = [];
+    const losLagos = async () =>
+      ((await (await pedir(SID_UNACH)).json()) as Red).byRegion.find(
+        (r) => r.region === "Los Lagos",
+      );
+    try {
+      const antes = await losLagos();
+      expect(antes, "el supuesto: Los Lagos empieza vacía").toBeUndefined();
+
+      for (let i = 1; i <= 6; i++) {
+        const fila = (
+          await migrador.query<{ id: string }>(
+            `INSERT INTO organization (legal_name, kind, comuna_cut)
+             VALUES ($1, 'empresa', '10101') RETURNING id`,
+            [`Small-N #265 prueba ${i}`],
+          )
+        ).rows[0]!;
+        creadas.push(fila.id);
+
+        const celda = await losLagos();
+        const red = (await (await pedir(SID_UNACH)).json()) as Red;
+        expect(red.umbralSmallN, "k sale de common/small-n.ts").toBe(5);
+        if (i < 5) {
+          expect(celda, `con ${i} la celda existe`).toBeDefined();
+          expect(celda!.total, `con ${i} NO se publica el número`).toBeNull();
+        } else {
+          expect(celda!.total, `con ${i} se publica el exacto`).toBe(i);
+        }
+      }
+    } finally {
+      for (const id of creadas) {
+        await migrador
+          .query(`DELETE FROM organization WHERE id = $1`, [id])
+          .catch(() => undefined);
+      }
+    }
+  });
+
+  it("byRegion: VT_SMALL_N_THRESHOLD=1 no rebaja k; =7 lo endurece", async () => {
+    const previo = process.env.VT_SMALL_N_THRESHOLD;
+    try {
+      process.env.VT_SMALL_N_THRESHOLD = "1";
+      let red = (await (await pedir(SID_UNACH)).json()) as Red;
+      expect(red.umbralSmallN).toBe(5);
+      // Ñuble tiene 2 en el corpus: bajo 5, suprimida aunque la variable diga 1.
+      expect(red.byRegion.find((r) => r.region === "Ñuble")!.total).toBeNull();
+
+      process.env.VT_SMALL_N_THRESHOLD = "7";
+      red = (await (await pedir(SID_UNACH)).json()) as Red;
+      expect(red.umbralSmallN).toBe(7);
+    } finally {
+      if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
+      else process.env.VT_SMALL_N_THRESHOLD = previo;
+    }
   });
 
   it("el tope recorta los vínculos pero DICE cuántos hay (truncado), sin corte mudo", async () => {
@@ -292,13 +368,23 @@ describe("GET /network: la red de vínculos del contexto", () => {
     expect(red.edges.length, "el supuesto de este caso: no hay aristas").toBe(0);
     expect(red.nodes.length, "y por tanto tampoco nodos").toBe(0);
 
-    const total = red.byRegion.reduce((a, r) => a + r.total, 0);
-    expect(total, "pero el territorio existe igual").toBeGreaterThan(0);
-
-    const cuantas = Number(
-      (await migrador.query(`SELECT count(*)::int AS n FROM organization`)).rows[0].n,
+    // El territorio existe igual: hay celdas, publicadas o bajo k (P-16).
+    // Antes se comprobaba que la SUMA cuadrara con `count(organization)`; con
+    // k = 5 las celdas bajo el umbral no dicen su número, así que lo que se
+    // exige es que estén TODAS las regiones, no que sumen.
+    expect(red.byRegion.length, "pero el territorio existe igual").toBeGreaterThan(0);
+    const regiones = Number(
+      (
+        await migrador.query(
+          `SELECT count(DISTINCT COALESCE(r.nombre_corto, o.region))::int
+                  + (bool_or(COALESCE(r.nombre_corto, o.region) IS NULL))::int AS n
+             FROM organization o
+             LEFT JOIN comuna c ON c.cut = o.comuna_cut
+             LEFT JOIN region r ON r.codigo = c.region_codigo`,
+        )
+      ).rows[0].n,
     );
-    expect(total).toBe(cuantas);
+    expect(red.byRegion.length).toBe(regiones);
   });
 
   /*

@@ -9,6 +9,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import { IndicatorCatalog } from '@/components/IndicatorCatalog';
 import {
+  formatIndicatorValue,
   getIndicatorSnapshot,
   indicatorTitle,
   type IndicatorSnapshot,
@@ -16,16 +17,6 @@ import {
 import styles from '../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../needs/[id]/page.module.css';
-
-function formatValue(row: IndicatorSnapshot['indicators'][number]): string {
-  if (row.id === 'M-05' && row.denominador != null) {
-    return `${row.numerador} de ${row.denominador}`;
-  }
-  if (row.id === 'M-06') {
-    return row.nCelda === 0 ? 'Sin pares en el mes' : `${row.numerador} días`;
-  }
-  return String(row.numerador);
-}
 
 export default function IndicatorsPage() {
   const { session, loading: sessionLoading } = useSession();
@@ -117,7 +108,7 @@ export default function IndicatorsPage() {
                     {row.id} · {indicatorTitle(row.id)}
                     {row.propuesta ? ' · Propuesta' : ''}
                   </td>
-                  <td data-label="Valor">{formatValue(row)}</td>
+                  <td data-label="Valor">{formatIndicatorValue(row)}</td>
                   <td data-label="n de celda">{row.nCelda}</td>
                   <td data-label="Qué se contó">{row.predicado}</td>
                 </tr>

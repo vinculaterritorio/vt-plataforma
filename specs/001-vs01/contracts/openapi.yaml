@@ -18,7 +18,7 @@ tags:
   - {name: challenges, description: S-007}
   - {name: audit, description: S-008}
   - {name: admin, description: "R-2 membresías de la org del contexto (membership.manage) y C-16 capacidad de plataforma (platform.admin). NO es un 4º membership.role."}
-  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-conteos). PROPUESTA. No es warehouse M10."}
+  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-porcentaje/M-12; P-03 del 28-09-2026, #264). PROPUESTA. No es warehouse M10."}
 paths:
   /health:
     get:
@@ -612,9 +612,23 @@ paths:
                       type: object
                       required: [id, numerador, propuesta, nCelda, estado]
                       properties:
-                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08]}
+                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08, M-12]}
                         numerador: {type: number}
                         denominador: {type: number, nullable: true}
+                        valor:
+                          type: number
+                          nullable: true
+                          description: "M-08 porcentaje sobre sugerencias emitidas (ai_suggestion); M-12 mediana en días ChallengeSubmitted→reviewed_at admisible. null = sin valor (cero emitidas / cero admitidos), nunca 0. P-03, #264."
+                        desglose:
+                          type: array
+                          description: "Sólo M-08: una entrada por disposición, sobre las emitidas."
+                          items:
+                            type: object
+                            required: [disposicion, numerador, valor]
+                            properties:
+                              disposicion: {type: string, enum: [applied, applied_edited, discarded]}
+                              numerador: {type: integer}
+                              valor: {type: number, nullable: true}
                         propuesta: {type: boolean}
                         nCelda: {type: integer}
                         estado: {type: string, enum: [CALCULABLE-VS01]}

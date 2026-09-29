@@ -22,6 +22,7 @@
 import { withTenantContext, type Tx } from "@vt/auth";
 import { realzaCoberturaEnLaRed } from "../../territorio/alcance";
 import type { RequestContext } from "@vt/contracts";
+import { celdaPublicable, umbralSmallN } from "../../common/small-n";
 
 export interface NodoRed {
   id: string;
@@ -46,7 +47,14 @@ export interface AristaRed {
 export interface Red {
   nodes: NodoRed[];
   edges: AristaRed[];
-  byRegion: { region: string | null; total: number }[];
+  /**
+   * Organizaciones por región. `total` es `null` cuando la región tiene menos de
+   * `umbralSmallN` organizaciones (P-16, #245): la celda existe —hay al menos
+   * una—, y lo que se calla es cuántas.
+   */
+  byRegion: { region: string | null; total: number | null }[];
+  /** El k con el que se suprimió `byRegion`, para que la pantalla diga «menos de k». */
+  umbralSmallN: number;
   /** Cuántos vínculos hay en total (bajo RLS), antes de aplicar el tope. */
   totalVinculos: number;
   /** true si `edges` viene recortado al tope: no son todos. */
@@ -89,10 +97,21 @@ const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
  * todas a cualquiera con contexto. Contarlas por región no enseña nada que
  * `GET /organizations` no enseñe ya, y lo que cuelga de cada una sigue protegido.
  *
- * `region` NULL —sin comuna declarada— se cuenta aparte y no se esconde: es la
- * cifra que dice cuánto falta por ubicar.
+ * ─────────────────────────────────────────── SMALL-N: k = 5 (P-16, 28-09-2026)
+ *
+ * Aun así, el dueño decidió que este conteo ES una vista territorial y lleva el
+ * mismo umbral que las comparaciones (#245, `data/privacidad.md` §3): una región
+ * con menos de k organizaciones sale con `total: null`, nunca con el número
+ * exacto. `k` sale de `common/small-n.ts`, el mismo que usa M10; aquí no se
+ * escribe ningún 5.
+ *
+ * `region` NULL —sin comuna declarada— es una celda más y sigue la misma regla:
+ * es la cifra que dice cuánto falta por ubicar, y bajo k se dice «menos de k».
  */
-const contarPorRegion = async (t: Tx): Promise<{ region: string | null; total: number }[]> =>
+const contarPorRegion = async (
+  t: Tx,
+  k: number,
+): Promise<{ region: string | null; total: number | null }[]> =>
   filas<{ region: string | null; total: number }>(
     await t.query(
       `SELECT COALESCE(r.nombre_corto, o.region) AS region, count(*)::int AS total
@@ -102,7 +121,7 @@ const contarPorRegion = async (t: Tx): Promise<{ region: string | null; total: n
         GROUP BY 1
         ORDER BY total DESC`,
     ),
-  ).map((f) => ({ region: f.region, total: Number(f.total) }));
+  ).map((f) => ({ region: f.region, total: celdaPublicable(Number(f.total), k) }));
 
 /**
  * El tope de vínculos que /network devuelve, configurable por entorno.
@@ -167,6 +186,7 @@ const UNION_VINCULOS = `
 
 export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> =>
   withTenantContext(tx, ctx, async (t) => {
+    const k = umbralSmallN(process.env);
     /*
      * Las aristas, de las dos fuentes, ya acotadas por RLS. `agreement` y
      * `project` sólo devuelven las del tenant; sus tablas de partes también.
@@ -219,7 +239,8 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
          * aunque hubiera organizaciones ubicadas. Es el caso NORMAL de una
          * plataforma que empieza, no el raro.
          */
-        byRegion: await contarPorRegion(t),
+        byRegion: await contarPorRegion(t, k),
+        umbralSmallN: k,
         totalVinculos,
         truncado,
         // También aquí: la política es la misma con red y sin ella, y una salida
@@ -272,7 +293,8 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
     return {
       nodes,
       edges: aristas,
-      byRegion: await contarPorRegion(t),
+      byRegion: await contarPorRegion(t, k),
+      umbralSmallN: k,
       totalVinculos,
       truncado,
       realzaCobertura: realzaCoberturaEnLaRed(process.env),

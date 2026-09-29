@@ -579,7 +579,13 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
   // RF-007: comparaciones autorizadas
   // ==========================================================================
   describe("RF-007: comparación entre organizaciones", () => {
-    it("sin umbral configurado se deniega nombrando la decisión pendiente", async () => {
+    /*
+     * P-16, decidida el 28-09-2026 (#245): k = 5. Hasta entonces esta prueba
+     * exigía un 400 «decisión pendiente» sin la variable; con la decisión
+     * tomada, ese 400 sería una respuesta falsa. Ahora: sin variable rige 5, y
+     * una variable menor no lo rebaja.
+     */
+    it("sin variable de entorno compara con k = 5 (P-16), no con un 400 de decisión pendiente", async () => {
       const previo = process.env.VT_SMALL_N_THRESHOLD;
       delete process.env.VT_SMALL_N_THRESHOLD;
       try {
@@ -587,10 +593,26 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
           `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
           SID_UNACH,
         );
-        expect(res.status).toBe(400);
-        expect(await res.text()).toMatch(/P-16|umbral/i);
+        expect(res.status, await res.clone().text()).toBe(200);
+        expect(((await res.json()) as { threshold: number }).threshold).toBe(5);
       } finally {
         if (previo !== undefined) process.env.VT_SMALL_N_THRESHOLD = previo;
+      }
+    });
+
+    it("VT_SMALL_N_THRESHOLD=1 no rebaja k por debajo de 5", async () => {
+      const previo = process.env.VT_SMALL_N_THRESHOLD;
+      process.env.VT_SMALL_N_THRESHOLD = "1";
+      try {
+        const res = await pedir(
+          `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
+          SID_UNACH,
+        );
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as { threshold: number }).threshold).toBe(5);
+      } finally {
+        if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
+        else process.env.VT_SMALL_N_THRESHOLD = previo;
       }
     });
 
