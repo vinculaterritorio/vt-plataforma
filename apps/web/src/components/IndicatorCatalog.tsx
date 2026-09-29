@@ -31,7 +31,7 @@ import {
 } from '@/services/indicator-catalog';
 import { Badge } from './Badge';
 import styles from './NeedsList.module.css';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import propio from './IndicatorCatalog.module.css';
 
 /** Formatea según la unidad. Una tasa sin su denominador no se puede juzgar. */
@@ -235,6 +235,7 @@ export function IndicatorCatalog() {
           }}
         >
           <h3 className={propio.nombre}>Registrar una medición</h3>
+          <RequiredLegend />
 
           <Select
             id="med-codigo"
@@ -242,7 +243,6 @@ export function IndicatorCatalog() {
             value={codigo}
             onChange={(e) => setCodigo(e.target.value)}
             options={alimentables.map((d) => ({ value: d.code, label: `${d.code} · ${d.name}` }))}
-            required
           />
           <Input
             id="med-desde"

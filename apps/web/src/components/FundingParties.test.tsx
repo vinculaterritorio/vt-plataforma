@@ -21,6 +21,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { FundingParties } from "./FundingParties";
+import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
 import { listParties, addParty, removeParty } from "@/services/funding";
 import { listOrganizationDirectory } from "@/services/organizations";
 
@@ -228,5 +229,17 @@ describe("FundingParties — se declara con quién", () => {
     expect(boton.disabled).toBe(true);
     elegir(screen.getByLabelText(/organización/i), "org-2");
     expect(boton.disabled).toBe(false);
+  });
+});
+
+describe("#223 — obligatorio al sumar una parte", () => {
+  it("la organización sí, con la leyenda; el papel no tiene opción vacía y no se marca", async () => {
+    listar.mockResolvedValue([] as never);
+    render(<FundingParties applicationId="app-1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Sumar parte" }));
+    const org = screen.getByLabelText("Organización");
+    esperaObligatorio(org);
+    esperaOpcional(screen.getByLabelText("Papel en esta postulación"));
+    expect(leyendaEn(org.closest("form")!)).not.toBeNull();
   });
 });

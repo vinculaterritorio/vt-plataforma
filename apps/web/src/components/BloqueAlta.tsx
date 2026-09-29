@@ -38,6 +38,7 @@
 'use client';
 
 import React, { useId } from 'react';
+import { RequiredLegend } from '@vt/ui';
 import styles from './BloqueAlta.module.css';
 
 /** El campo que ocupa las dos columnas. Para textos largos. */
@@ -63,6 +64,13 @@ export interface BloqueAltaProps {
    * alta de un solo campo obliga a tabular hasta el botón.
    */
   onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void;
+  /**
+   * Si algún campo lleva `required`, la leyenda que explica el asterisco va
+   * arriba, una vez (#223). Sin ella el asterisco es una convención que hay que
+   * adivinar. Un alta de un solo campo no la necesita: el botón apagado ya dice
+   * qué falta en `nota`.
+   */
+  obligatorios?: boolean;
 }
 
 export function BloqueAlta({
@@ -72,11 +80,17 @@ export function BloqueAlta({
   acciones,
   nota,
   onSubmit,
+  obligatorios = false,
 }: BloqueAltaProps) {
   const id = useId();
 
   const cuerpo = (
     <>
+      {obligatorios && (
+        <div className={styles.leyenda}>
+          <RequiredLegend />
+        </div>
+      )}
       <div className={styles.campos}>{children}</div>
       {nota && <div className={styles.nota}>{nota}</div>}
       <div className={styles.acciones}>{acciones}</div>

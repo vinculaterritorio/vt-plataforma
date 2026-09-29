@@ -15,6 +15,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { FundingPrescreenForm } from "./FundingPrescreenForm";
+import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
 import { createPrescreen } from "@/services/funding";
 
 vi.mock("@/services/funding", async (original) => {
@@ -317,5 +318,15 @@ describe("FundingPrescreenForm — lo que el API rechazaría", () => {
     }) as HTMLButtonElement;
     expect(boton.disabled).toBe(true);
     expect(screen.getByText(/no hay convocatorias/i)).toBeDefined();
+  });
+});
+
+describe("#223 — obligatorio en la pre-evaluación", () => {
+  it("convocatoria y fundamento sí (funding.service); los criterios no", async () => {
+    const { formulario } = await abrir();
+    esperaObligatorio(within(formulario).getByLabelText("Convocatoria"));
+    esperaObligatorio(within(formulario).getByLabelText("Por qué se estima eso"));
+    esperaOpcional(within(formulario).getByLabelText("Criterio 1"));
+    expect(leyendaEn(formulario)).not.toBeNull();
   });
 });

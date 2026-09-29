@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import PlatformOrganizationsPage from './page';
+import { esperaObligatorio, esperaOpcional, leyendaEn } from '@/__tests__/obligatorio';
 
 interface SessionContextValue {
   session: { platformAdmin: boolean } | null;
@@ -94,5 +95,19 @@ describe('AdminOrganizationsPage', () => {
     render(<PlatformOrganizationsPage />);
     expect(screen.getByLabelText('Nombre legal')).toBeTruthy();
     expect(screen.getByLabelText('Tipo')).toBeTruthy();
+  });
+});
+
+describe('#223 · alta de organización', () => {
+  beforeEach(() => {
+    sessionContext = { session: { platformAdmin: true }, loading: false };
+  });
+
+  it('el nombre legal sí (platform-admin «2-200 caracteres»), con la leyenda; la búsqueda no', () => {
+    render(<PlatformOrganizationsPage />);
+    const nombre = screen.getByLabelText('Nombre legal');
+    esperaObligatorio(nombre);
+    esperaOpcional(screen.getByLabelText('Buscar por nombre o tipo'));
+    expect(leyendaEn(nombre.closest('form')!)).not.toBeNull();
   });
 });

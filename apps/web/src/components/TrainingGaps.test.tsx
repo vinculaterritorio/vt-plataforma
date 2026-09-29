@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { TrainingGaps } from "./TrainingGaps";
+import { esperaObligatorio, leyendaEn } from "@/__tests__/obligatorio";
 import {
   listGaps,
   createGap,
@@ -348,5 +349,20 @@ describe("TrainingGaps", () => {
     miembros.mockResolvedValue([]);
     render(<TrainingGaps organizationId={MI_ORG} />);
     await waitFor(() => expect(screen.getByText(/todavía no tiene brechas/i)).toBeDefined());
+  });
+});
+
+describe("#223 — obligatorio en el alta de brecha", () => {
+  it("título, etiqueta del ámbito y personas afectadas sí; con la leyenda", async () => {
+    brechas.mockResolvedValue({ brechas: [], total: 0 });
+    render(<TrainingGaps organizationId={MI_ORG} />);
+    const titulo = await screen.findByLabelText("Qué no se sabe hacer");
+    esperaObligatorio(titulo);
+    // training.service: «Una brecha de sector se identifica con una etiqueta».
+    esperaObligatorio(screen.getByLabelText("Qué sector"));
+    // Vacío llega como 0 y el API responde «un entero de 1 en adelante».
+    esperaObligatorio(screen.getByLabelText("A cuántas personas afecta"));
+    expect(leyendaEn(titulo.closest("section")!)).not.toBeNull();
+    esperaObligatorio(screen.getByLabelText("Nombre del grupo"));
   });
 });

@@ -34,7 +34,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import {
   listPrescreens,
   listCriteria,
@@ -172,6 +172,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             );
           }}
         >
+          <RequiredLegend />
           <Select
             id="nueva-postulacion-convocatoria"
             label="Convocatoria"
@@ -365,6 +366,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                       );
                     }}
                   >
+                    <RequiredLegend />
                     <Input
                       id={`entrega-fecha-${a.id}`}
                       label="Fecha en que se presentó"
@@ -409,6 +411,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                       Un resultado oficial se copia de donde se publicó. Una estimación
                       no puede rellenar esto.
                     </p>
+                    <RequiredLegend />
                     <Select
                       id={`resultado-tipo-${a.id}`}
                       label="Resultado publicado"

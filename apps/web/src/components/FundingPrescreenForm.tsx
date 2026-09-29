@@ -56,7 +56,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import {
   createPrescreen,
   PRESCREEN_OUTCOMES,
@@ -235,6 +235,7 @@ export function FundingPrescreenForm({
           fundamento para poder discutirla.
         </p>
 
+        <RequiredLegend />
         <Select
           id="preeval-convocatoria"
           label="Convocatoria"

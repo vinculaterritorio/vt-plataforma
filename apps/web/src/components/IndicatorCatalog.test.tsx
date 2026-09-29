@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { IndicatorCatalog } from "./IndicatorCatalog";
+import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
 import { listDefinitions, getAggregate } from "@/services/indicator-catalog";
 
 vi.mock("@/services/indicator-catalog", () => ({
@@ -175,5 +176,19 @@ describe("IndicatorCatalog", () => {
     definiciones.mockResolvedValue([]);
     render(<IndicatorCatalog />);
     await waitFor(() => expect(screen.getByText(/No hay indicadores/i)).toBeDefined());
+  });
+});
+
+describe("#223 — obligatorio al registrar una medición", () => {
+  it("ventana, valor y fuente sí; el indicador no se marca porque no tiene opción vacía", async () => {
+    definiciones.mockResolvedValue([def() as never]);
+    render(<IndicatorCatalog />);
+    const fuente = await screen.findByLabelText("De dónde sale");
+    esperaObligatorio(fuente);
+    esperaObligatorio(screen.getByLabelText("Desde"));
+    esperaObligatorio(screen.getByLabelText("Hasta"));
+    esperaObligatorio(screen.getByLabelText("Valor"));
+    esperaOpcional(screen.getByLabelText("Indicador"));
+    expect(leyendaEn(fuente.closest("form")!)).not.toBeNull();
   });
 });

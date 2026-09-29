@@ -200,6 +200,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                         <>
                           <Select
                             id={`resultado-${p.id}`}
+                            required
                             label="Cómo terminó"
                             size="compact"
                             value={resultados[p.id] ?? ''}
@@ -253,6 +254,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                   <span className={propio.formulario}>
                     <Select
                       id={`brecha-${o.id}`}
+                      required
                       label="Brecha que atiende"
                       size="compact"
                       value={brechaElegida[o.id] ?? ''}
@@ -283,6 +285,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                   <span className={propio.formulario}>
                     <Input
                       id={`persona-${o.id}`}
+                      required
                       label="A nombre de quién"
                       size="compact"
                       value={persona}
@@ -311,6 +314,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
       )}
 
       <BloqueAlta
+        obligatorios
         titulo="Nueva oferta formativa"
         descripcion="Nace en borrador: sólo la ve tu institución. Publicarla es el paso que la pone a la vista del resto del ecosistema."
         onSubmit={(e) => {
@@ -340,6 +344,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
       >
         <Input
           id="offer-titulo"
+          required
           label="Nombre de la oferta"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
