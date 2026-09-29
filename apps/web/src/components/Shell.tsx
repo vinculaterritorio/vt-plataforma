@@ -18,6 +18,7 @@ import { ReactNode, useState } from 'react';
 import { TopBar } from './TopBar';
 import { SideNav } from './SideNav';
 import { ContextSwitcher } from './ContextSwitcher';
+import { AvisoDeIngreso } from './AvisoDeIngreso';
 import styles from './Shell.module.css';
 
 interface ShellProps {
@@ -45,6 +46,8 @@ export function Shell({ children }: ShellProps) {
           * bajar la página sin ratón.
           */}
         <main id="contenido" tabIndex={0} className={styles.main}>
+          {/* #253: lo que el ingreso no pudo hacer, antes de la página. */}
+          <AvisoDeIngreso />
           {children}
         </main>
       </div>

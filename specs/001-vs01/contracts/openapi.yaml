@@ -114,7 +114,16 @@ paths:
           description: >-
             Redirect a la web app. Si el ingreso salió bien, al destino pedido
             (o /mi-trabajo) con Set-Cookie vt_sid. Si falló, a /login?reason=VT_AUTH_*
-            con el motivo que esa pantalla sabe traducir.
+            con el motivo que esa pantalla sabe traducir. Si el ingreso salió
+            bien pero no pudo aplicar una invitación pendiente (#253), el destino
+            lleva además ?aviso=VT_INVITATION_NOT_APPLIED, que la web traduce;
+            el fallo queda como MembershipInvitationNotApplied en la bitácora de
+            la organización que invitó. Si ni siquiera pudo leer las
+            invitaciones, el aviso es VT_INVITATION_UNCHECKED. Si no pudo
+            conceder un permiso de plataforma pendiente (#267), el aviso es
+            VT_PLATFORM_GRANT_NOT_APPLIED (o VT_PLATFORM_GRANT_UNCHECKED si no
+            pudo leerlo) y queda PlatformGrantNotApplied en auth_event. El
+            parámetro aviso puede repetirse; sin nada pendiente, no va.
           headers:
             Set-Cookie: {schema: {type: string}, description: "vt_sid=<uuid>; HttpOnly; SameSite=Lax (sólo en el caso de éxito)"}
   /auth/logout:
