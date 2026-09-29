@@ -194,6 +194,35 @@ describe('lista de desafíos — ordenar por columna (#225)', () => {
     expect(titulos()).toEqual(['Riego tecnificado', 'Éxodo juvenil', 'Cadena de frío', 'Agua potable rural']);
   });
 
+  it('Título ordena en castellano: Ñ tras N, «Lote 2» antes que «Lote 10», «árbol» con la A', async () => {
+    // Cada par separa el colador `es` + `numeric` de una alternativa que QA
+    // midió en verde con los datos de arriba: Collator('en'), localeCompare()
+    // sin idioma y un colador sin `numeric` (qa-224/mutacion-colador.txt).
+    vi.mocked(listChallenges).mockResolvedValue([
+      fila({ id: '1', title: 'Ñirres del Laja' }),
+      fila({ id: '2', title: 'Lote 10 de riego' }),
+      fila({ id: '3', title: 'Zanjas de infiltración' }),
+      fila({ id: '4', title: 'Nogales de secano' }),
+      fila({ id: '5', title: 'árbol urbano en Chillán' }),
+      fila({ id: '6', title: 'Lote 2 de riego' }),
+      fila({ id: '7', title: 'Agua potable rural' }),
+    ]);
+    const user = userEvent.setup();
+    render(<ChallengesList />);
+    await screen.findByRole('table');
+
+    await user.click(botonDe('Título'));
+    expect(titulos()).toEqual([
+      'Agua potable rural',
+      'árbol urbano en Chillán',
+      'Lote 2 de riego',
+      'Lote 10 de riego',
+      'Nogales de secano',
+      'Ñirres del Laja',
+      'Zanjas de infiltración',
+    ]);
+  });
+
   it('Estado: por el ciclo de vida, no por abecedario', async () => {
     vi.mocked(listChallenges).mockResolvedValue(cuatro());
     const user = userEvent.setup();
