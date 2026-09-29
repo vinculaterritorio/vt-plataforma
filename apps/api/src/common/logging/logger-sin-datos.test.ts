@@ -31,7 +31,6 @@ import {
 } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import type { AddressInfo } from "node:net";
 import { GlobalExceptionFilter } from "../../app.module";
 import { RequestContextMiddleware } from "../../request-context";
 import { LoggerMiddleware } from "./logger.middleware";

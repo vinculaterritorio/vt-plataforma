@@ -22,7 +22,6 @@ import { escucharEnLoopback } from "./pruebas/escuchar";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { Test } from "@nestjs/testing";
 import { BadRequestException, type INestApplication } from "@nestjs/common";
-import type { AddressInfo } from "node:net";
 import { closePool } from "@vt/auth";
 import { AppModule, GlobalExceptionFilter } from "./app.module";
 
