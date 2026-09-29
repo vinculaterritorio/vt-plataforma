@@ -15,6 +15,7 @@ import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 describe("C-17: GET /indicators/snapshot", () => {
   let app: INestApplication;
@@ -28,7 +29,7 @@ describe("C-17: GET /indicators/snapshot", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
     const sessionService = app.get(SessionService);

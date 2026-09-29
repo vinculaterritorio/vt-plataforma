@@ -14,6 +14,7 @@ import { closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { acunarSesion } from "./tools/acunar-sesion";
 import { MARIA_VT_IDENTITY, ORG_UNACH, MEMBERSHIP_MARIA_UNACH } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 describe("GET /territorio", () => {
   let app: INestApplication;
@@ -25,7 +26,7 @@ describe("GET /territorio", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     const s = await acunarSesion({
       identityId: MARIA_VT_IDENTITY,

@@ -28,6 +28,7 @@ import {
   ORG_AGRICOLA_LAS_VEGAS,
   MEMBERSHIP_MARIA_UNACH,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID = "eeee1111-2222-4333-8444-5555555500e1";
@@ -99,7 +100,7 @@ describe("GET /organizations?comuna= · domicilio y cobertura", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });

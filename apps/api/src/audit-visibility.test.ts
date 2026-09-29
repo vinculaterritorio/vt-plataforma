@@ -30,6 +30,7 @@ import {
   ORG_UNACH,
   NEED_MIEL_AGRICOLA,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const SID = "5f000000-0000-4000-8000-00000000a001";
 
@@ -50,7 +51,7 @@ describe("historial: el 404 mira la visibilidad, no el número de eventos", () =
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     await app.get(SessionService).registerFixture(SID, {

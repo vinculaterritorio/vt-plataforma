@@ -22,6 +22,7 @@ import {
   ORG_UNACH,
   RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const PERSON_CARLA = "00000000-0000-4000-8000-000000000023";
 
@@ -48,7 +49,7 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
     sessionService = app.get(SessionService);

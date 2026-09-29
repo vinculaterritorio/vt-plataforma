@@ -49,6 +49,7 @@ import { AppModule } from "./app.module";
 import { MARIA_VT_IDENTITY, RODRIGO_VT_IDENTITY } from "./mocks/mock-corpus";
 import { COLUMNAS_SERVIDAS } from "./modules/privacidad/datos-personales.service";
 import { INVENTARIO } from "./modules/privacidad/inventario-personal";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -107,7 +108,7 @@ describe("GET /mis-datos-personales", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });

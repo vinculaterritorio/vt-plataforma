@@ -54,6 +54,7 @@ import {
   RODRIGO_VT_IDENTITY,
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 /*
  * LAS CLAVES SE SORTEAN EN CADA CORRIDA, Y ESTO ERA UN DEFECTO DE LA PRUEBA.
@@ -124,7 +125,7 @@ describe("idempotencia · un handler que responde por su cuenta no puede tumbar 
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const sesiones = app.get(SessionService);

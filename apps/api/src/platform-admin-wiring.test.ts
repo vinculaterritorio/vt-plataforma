@@ -32,6 +32,7 @@ import {
   MEMBERSHIP_MARIA_UNACH,
   ORG_UNACH,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_ADMIN = "5f000000-0000-4000-8000-00000000b001";
@@ -65,7 +66,7 @@ describe("C-16: la capacidad de plataforma se resuelve por petición", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const svc = app.get(SessionService);

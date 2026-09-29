@@ -28,6 +28,7 @@ import { AppModule } from "../../app.module";
 import { startOIDCMockServer } from "./oidc-mock.server";
 import { MARIA_SUB } from "../../mocks/mock-corpus";
 import { vaciarPkceEnVuelo } from "./auth.controller";
+import { HOST_DE_PRUEBA, escucharEnLoopback } from "../../pruebas/escuchar";
 
 describe("el ingreso sobrevive a otra instancia (P-25)", () => {
   let app: INestApplication;
@@ -39,7 +40,7 @@ describe("el ingreso sobrevive a otra instancia (P-25)", () => {
     for (const k of ["AUTH0_DOMAIN", "OIDC_REDIRECT_URI", "AUTH0_CLIENT_ID", "AUTH0_CLIENT_SECRET"]) {
       envBackup[k] = process.env[k];
     }
-    oidc = startOIDCMockServer(0);
+    oidc = startOIDCMockServer(0, HOST_DE_PRUEBA);
     if (!oidc.listening) {
       await new Promise<void>((resolve, reject) => {
         oidc.once("listening", () => resolve());
@@ -54,7 +55,7 @@ describe("el ingreso sobrevive a otra instancia (P-25)", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     process.env.OIDC_REDIRECT_URI = `${baseUrl}/api/v1/auth/callback`;
   });
