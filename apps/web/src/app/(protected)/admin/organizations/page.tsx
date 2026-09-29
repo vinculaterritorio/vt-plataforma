@@ -210,7 +210,16 @@ export default function PlatformOrganizationsPage() {
                   <tr>
                     <th scope="col">Organización</th>
                     <th scope="col">Tipo</th>
-                    <th scope="col">Estado</th>
+                    {/*
+                     * Aquí hubo una columna «Estado» que decía «Activa» a
+                     * todas, escrita a mano (#273). No hay dato que la
+                     * sostenga: la tabla `organization` no tiene estado
+                     * (0001_identity_core.sql:47) y `GET /admin/organizations`
+                     * devuelve sólo id, nombre y tipo. Afirmar un estado que
+                     * no se consulta es peor que no mostrarlo; si algún día
+                     * una organización puede suspenderse, la columna vuelve
+                     * leyendo ese campo.
+                     */}
                   </tr>
                 </thead>
                 <tbody>
@@ -225,11 +234,6 @@ export default function PlatformOrganizationsPage() {
                         </a>
                       </td>
                       <td data-label="Tipo">{organizationKindLabel(o.kind)}</td>
-                      <td data-label="Estado">
-                        <span style={{ fontSize: '12px', color: 'var(--vt-sem-text-secondary)' }}>
-                          Activa
-                        </span>
-                      </td>
                     </tr>
                   ))}
                 </tbody>
