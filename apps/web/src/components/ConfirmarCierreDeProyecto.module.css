@@ -1,0 +1,70 @@
+/**
+ * Confirmar cierre de proyecto (#229). Misma construcción que
+ * `memberships/RevokeConfirmModal`, con tokens en vez de literales de tamaño.
+ * Nada se anima más allá de lo que ya hace el `Dialog` de @vt/ui.
+ */
+
+.cabecera {
+  padding: var(--vt-space-lg);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-default);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--vt-type-h2);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.contenido {
+  padding: var(--vt-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+}
+
+.mensaje {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  color: var(--vt-sem-text-primary);
+}
+
+/* Lo irreversible se dice con texto e icono, no sólo con el color. */
+.advertencia {
+  display: flex;
+  gap: var(--vt-space-md);
+  align-items: flex-start;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-sm);
+}
+
+.icono {
+  width: var(--vt-space-lg);
+  height: var(--vt-space-lg);
+  flex-shrink: 0;
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.lista {
+  margin: 0;
+  padding-left: var(--vt-space-lg);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.acciones {
+  display: flex;
+  gap: var(--vt-space-md);
+  justify-content: flex-end;
+  padding: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-default);
+}
+
+@media (max-width: 767px) {
+  .acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

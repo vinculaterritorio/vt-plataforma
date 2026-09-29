@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Button, Input, Select, Textarea } from '@vt/ui';
 import { AltaDesplegable } from '@/components/AltaDesplegable';
+import { ConfirmarCierreDeProyecto } from '@/components/ConfirmarCierreDeProyecto';
 import {
   getProject,
   changeProjectStatus,
@@ -268,6 +269,57 @@ export default function ProjectDetailPage() {
     }
   }, [trasCierre, cerradoAhora]);
 
+  /*
+   * Cierre en dos pasos (#229): la nota en el alta desplegable y la
+   * confirmación en un modal, que es lo único para lo que el sistema lo admite.
+   *
+   * El foco tras el modal se mueve en un efecto y no en el manejador: mientras
+   * el `<dialog>` sigue abierto el resto de la página es inerte y `focus()`
+   * fuera de él no hace nada. El efecto del `Dialog` (hijo) lo cierra antes de
+   * que corra éste.
+   *  - Cancelar → al botón que abrió la confirmación («Continuar al cierre»).
+   *  - Fallo → el modal se cierra, el mensaje del API queda en el formulario de
+   *    la nota y el foco va a la nota, que es lo que hay que corregir.
+   *  - Éxito → a «En evaluación» (ver `trasCierre`).
+   */
+  const [confirmandoCierre, setConfirmandoCierre] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
+  const [errorCierre, setErrorCierre] = useState<string | null>(null);
+  const [focoTrasDialogo, setFocoTrasDialogo] = useState<null | 'origen' | 'nota'>(null);
+  const origenDelCierre = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (confirmandoCierre || focoTrasDialogo === null) return;
+    const destino =
+      focoTrasDialogo === 'nota'
+        ? document.getElementById('project-closure')
+        : origenDelCierre.current?.isConnected
+          ? origenDelCierre.current
+          : document.getElementById('project-closure');
+    destino?.focus();
+    setFocoTrasDialogo(null);
+  }, [confirmandoCierre, focoTrasDialogo]);
+
+  const confirmarCierre = async () => {
+    setCerrando(true);
+    try {
+      await closeProject(id, nota);
+      setConfirmandoCierre(false);
+      setTrasCierre(true);
+      await recargarTrasGuardar('Proyecto cerrado. Sólo puede pasar a evaluación.');
+    } catch (err) {
+      setConfirmandoCierre(false);
+      setErrorCierre(
+        err instanceof Error && err.message
+          ? err.message
+          : 'No se pudo cerrar el proyecto. Revisa la nota y vuelve a intentarlo.',
+      );
+      setFocoTrasDialogo('nota');
+    } finally {
+      setCerrando(false);
+    }
+  };
+
   /** Ejecuta una acción, refresca y deja el error del API a la vista. */
   const accion = async (fn: () => Promise<unknown>, exito: string) => {
     setError(null);
@@ -366,12 +418,21 @@ export default function ProjectDetailPage() {
             <AltaDesplegable
               id="alta-cierre"
               abrir="Cerrar proyecto"
-              enviar="Confirmar cierre"
+              enviar="Continuar al cierre"
               exito="Proyecto cerrado."
+              error={errorCierre}
+              onCancelar={() => setErrorCierre(null)}
               onEnviar={async () => {
-                await closeProject(id, nota);
-                setTrasCierre(true);
-                await recargarTrasGuardar('Proyecto cerrado. Sólo puede pasar a evaluación.');
+                // Sin nota no se abre una confirmación que el API rechazaría.
+                // No se repite aquí el mínimo de caracteres: ése lo dice el
+                // API, y su mensaje vuelve a este formulario si no se cumple.
+                setErrorCierre(null);
+                if (!nota.trim()) {
+                  throw new Error('Escribe la nota de cierre: cómo terminó el proyecto.');
+                }
+                origenDelCierre.current = document.activeElement as HTMLElement | null;
+                setConfirmandoCierre(true);
+                return false;
               }}
             >
               <span className={propio.altaAncho}>
@@ -384,13 +445,25 @@ export default function ProjectDetailPage() {
                   onChange={(e) => setNota(e.target.value)}
                 />
                 <p className={styles.caption}>
-                  Cómo terminó el proyecto, en al menos 10 caracteres. Queda en el
-                  registro y no se puede deshacer: un proyecto cerrado sólo pasa a
-                  evaluación.
+                  Cómo terminó el proyecto, en al menos 10 caracteres. Antes de
+                  cerrar se pide confirmación: un proyecto cerrado no se reabre.
                 </p>
               </span>
             </AltaDesplegable>
           )}
+          {/* Fuera del formulario a propósito: un <dialog> dentro de un
+              <form> enviaría el formulario con sus botones, y su Escape
+              cerraría también el alta. */}
+          <ConfirmarCierreDeProyecto
+            open={confirmandoCierre}
+            tituloDelProyecto={row.title || 'Sin título'}
+            cerrando={cerrando}
+            onCancelar={() => {
+              setConfirmandoCierre(false);
+              setFocoTrasDialogo('origen');
+            }}
+            onConfirmar={() => void confirmarCierre()}
+          />
         </section>
 
         <section className={styles.section}>

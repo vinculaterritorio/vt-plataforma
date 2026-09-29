@@ -155,6 +155,19 @@ const candidatos = [
 ];
 
 beforeEach(() => {
+  /*
+   * jsdom no implementa `<dialog>` (ver `admin/memberships/page.test.tsx`): el
+   * apaño pone `open` y lleva el foco al primer botón, como `showModal()`. Lo
+   * que NO emula es devolver el foco al cerrar, y por eso sirve: si la ficha no
+   * lo devuelve ella, aquí se queda donde estaba.
+   */
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+    this.querySelector<HTMLElement>('button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+  };
   vi.mocked(getProject).mockResolvedValue(proyecto);
   vi.mocked(listMilestones).mockResolvedValue([hito]);
   vi.mocked(listDeliverables).mockResolvedValue([]);
@@ -306,6 +319,10 @@ describe('#229 · altas plegadas en la ficha de proyecto', () => {
     exito: string;
     /** A dónde vuelve el foco tras guardar bien; por defecto, al disparador. */
     focoTrasGuardar?: string;
+    /** El guardado pasa por un modal de confirmación (sólo el cierre). */
+    confirmar?: boolean;
+    /** A qué campo va el foco si el guardado falla; por defecto no se mueve. */
+    focoTrasError?: string;
   };
 
   const altas: Alta[] = [
@@ -378,6 +395,8 @@ describe('#229 · altas plegadas en la ficha de proyecto', () => {
       exito: 'Proyecto cerrado. Sólo puede pasar a evaluación.',
       // Cerrar retira el alta de cierre; queda una sola salida.
       focoTrasGuardar: 'En evaluación',
+      confirmar: true,
+      focoTrasError: 'Nota de cierre',
     },
   ];
 
@@ -387,6 +406,12 @@ describe('#229 · altas plegadas en la ficha de proyecto', () => {
     ]);
     for (const alta of altas) alta.servicio().mockResolvedValue({});
   });
+
+  /** Pulsa la confirmación del modal de cierre, si el alta la lleva. */
+  const confirmarSiHace = async (alta: Alta) => {
+    if (!alta.confirmar) return;
+    fireEvent.click(await screen.findByRole('button', { name: 'Sí, cerrar el proyecto' }));
+  };
 
   const disparador = async (nombre: string) =>
     (await screen.findByRole('button', { name: nombre })) as HTMLButtonElement;
@@ -447,6 +472,7 @@ describe('#229 · altas plegadas en la ficha de proyecto', () => {
         alta.rellenar();
         const form = screen.getByLabelText(alta.primerCampo).closest('form')!;
         fireEvent.submit(form);
+        await confirmarSiHace(alta);
 
         await waitFor(() => expect(alta.servicio()).toHaveBeenCalledTimes(1));
         await waitFor(() => expect(screen.queryByLabelText(alta.primerCampo)).toBeNull());
@@ -467,10 +493,16 @@ describe('#229 · altas plegadas en la ficha de proyecto', () => {
         alta.rellenar();
         const form = screen.getByLabelText(alta.primerCampo).closest('form')!;
         fireEvent.submit(form);
+        await confirmarSiHace(alta);
 
         const alerta = await within(form).findByRole('alert');
         expect(alerta.textContent).toContain('revisa el formulario');
         expect(screen.getByLabelText(alta.primerCampo), 'el formulario sigue abierto').toBeTruthy();
+        if (alta.focoTrasError) {
+          await waitFor(() =>
+            expect(document.activeElement).toBe(screen.getByLabelText(alta.focoTrasError!)),
+          );
+        }
       });
     });
   }
@@ -489,4 +521,103 @@ describe('#229 · altas plegadas en la ficha de proyecto', () => {
     // axe sobre la ficha entera, dos veces, tarda ~13 s en esta máquina: con
     // el tope de 15 s de la suite, una máquina cargada lo daría por fallido.
   }, 60_000);
+});
+
+/*
+ * #229 · cerrar el proyecto es irreversible, y lo irreversible se confirma en
+ * un modal (CLAUDE.md). La nota se escribe en el alta desplegable; «Continuar
+ * al cierre» abre la confirmación y NADA se manda al API hasta confirmar.
+ */
+describe('#229 · el cierre se confirma en un modal', () => {
+  const NOTA = 'Se entregó el informe final a la comunidad.';
+
+  const hastaElModal = async () => {
+    await cargada();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar proyecto' }));
+    fireEvent.change(screen.getByLabelText('Nota de cierre'), { target: { value: NOTA } });
+    const continuar = screen.getByRole('button', { name: 'Continuar al cierre' });
+    continuar.focus();
+    fireEvent.click(continuar);
+    const dialogo = await waitFor(() => {
+      const d = document.querySelector('dialog');
+      expect(d?.open, 'el modal no se abrió').toBe(true);
+      return d as HTMLDialogElement;
+    });
+    return { continuar, dialogo };
+  };
+
+  it('sin nota no abre el modal: lo dice en el formulario', async () => {
+    await cargada();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar proyecto' }));
+    const form = screen.getByLabelText('Nota de cierre').closest('form')!;
+    fireEvent.submit(form);
+    const alerta = await within(form).findByRole('alert');
+    expect(alerta.textContent).toMatch(/Escribe la nota de cierre/);
+    expect(document.querySelector('dialog')?.open).toBe(false);
+    expect(vi.mocked(closeProject)).not.toHaveBeenCalled();
+  });
+
+  it('abre el modal con el foco en «Cancelar» y sin mandar nada todavía', async () => {
+    const { dialogo } = await hastaElModal();
+    expect(document.activeElement).toBe(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(vi.mocked(closeProject)).not.toHaveBeenCalled();
+    // Lo que se vuelve imposible, dicho con la regla del servicio.
+    expect(dialogo.textContent).toMatch(/No se puede reabrir: después sólo podrá pasar a «En evaluación»/);
+    expect(dialogo.textContent).toMatch(/La nota de cierre no se podrá cambiar/);
+    // Y lo que sigue siendo posible, para no prometer de más.
+    expect(dialogo.textContent).toMatch(/Hitos, entregables y riesgos se podrán seguir registrando/);
+    const confirmar = within(dialogo).getByRole('button', { name: 'Sí, cerrar el proyecto' });
+    expect(confirmar.className, 'lo irreversible va en la variante de peligro').toMatch(/danger/);
+  });
+
+  it('«Cancelar» cierra el modal, no cierra el proyecto y devuelve el foco', async () => {
+    const { continuar, dialogo } = await hastaElModal();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(dialogo.open).toBe(false));
+    await waitFor(() => expect(document.activeElement).toBe(continuar));
+    expect(vi.mocked(closeProject)).not.toHaveBeenCalled();
+    // La nota sigue ahí: cancelar la confirmación no es tirar lo escrito.
+    expect((screen.getByLabelText('Nota de cierre') as HTMLTextAreaElement).value).toBe(NOTA);
+  });
+
+  it('Escape en el modal hace lo mismo que «Cancelar»', async () => {
+    const { continuar, dialogo } = await hastaElModal();
+    fireEvent.keyDown(dialogo, { key: 'Escape' });
+    await waitFor(() => expect(dialogo.open).toBe(false));
+    await waitFor(() => expect(document.activeElement).toBe(continuar));
+    expect(vi.mocked(closeProject)).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Nota de cierre'), 'el alta de la nota sigue abierta').toBeTruthy();
+  });
+
+  it('confirmar manda la nota, cierra el modal y lleva el foco a «En evaluación»', async () => {
+    vi.mocked(closeProject).mockResolvedValue({} as never);
+    vi.mocked(getProject)
+      .mockResolvedValueOnce(proyecto)
+      .mockResolvedValue({ ...proyecto, closedAt: '2026-09-29T12:00:00.000Z', closureNote: NOTA });
+    const { dialogo } = await hastaElModal();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, cerrar el proyecto' }));
+    await waitFor(() => expect(vi.mocked(closeProject)).toHaveBeenCalledWith('proj-1', NOTA));
+    await waitFor(() => expect(dialogo.open).toBe(false));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'En evaluación' })),
+    );
+  });
+
+  it('si el API rechaza, el modal se cierra y el motivo queda en el formulario con el foco en la nota', async () => {
+    vi.mocked(closeProject).mockRejectedValue(
+      new Error('El cierre necesita una nota de al menos 10 caracteres que explique cómo terminó.'),
+    );
+    const { dialogo } = await hastaElModal();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, cerrar el proyecto' }));
+    await waitFor(() => expect(dialogo.open).toBe(false));
+    const form = screen.getByLabelText('Nota de cierre').closest('form')!;
+    const alerta = await within(form).findByRole('alert');
+    expect(alerta.textContent).toMatch(/al menos 10 caracteres/);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Nota de cierre')));
+  });
+
+  it('sin violaciones de axe con el modal abierto', async () => {
+    const { dialogo } = await hastaElModal();
+    expect((await axe(dialogo)).violations).toEqual([]);
+  });
 });

@@ -60,9 +60,9 @@ import { Badge } from './Badge';
 import { FundingChecklist } from './FundingChecklist';
 import { FundingParties } from './FundingParties';
 import { FundingPrescreenForm } from './FundingPrescreenForm';
+import { AltaDesplegable } from './AltaDesplegable';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
-import mio from './ProjectFunding.module.css';
 
 /**
  * RF-011. El vocabulario oficial, y SÓLO el oficial. Que esta lista esté escrita
@@ -159,20 +159,35 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
 
   if (loading) return <div className={styles.loading}>Cargando financiamiento…</div>;
 
+  /*
+   * #229: el alta de postulación se comporta como las demás de la ficha
+   * (AltaDesplegable): foco al primer campo al abrir, de vuelta al botón al
+   * cancelar o guardar, y el error del API dentro del formulario, que no se
+   * cierra. Antes el botón desaparecía al abrir y el foco caía a `BODY`.
+   */
   const nuevaPostulacion = (
-    <div className={mio.bloqueAccion}>
-      {abierto === 'nueva' ? (
-        <form
-          className={propio.formulario}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void accion(
-              () => createApplication(callId, { title: titulo.trim(), projectId }),
-              'Postulación abierta. Se prepara aquí y se presenta fuera.',
-            );
-          }}
-        >
-          <RequiredLegend />
+    <div>
+      <AltaDesplegable
+        id="alta-postulacion"
+        abrir="Abrir postulación"
+        enviar="Guardar postulación"
+        exito="Postulación abierta. Se prepara aquí y se presenta fuera."
+        abrirDeshabilitado={convocatorias.length === 0}
+        enviarDeshabilitado={!callId || !titulo.trim()}
+        disposicion="columna"
+        onEnviar={async () => {
+          await createApplication(callId, { title: titulo.trim(), projectId });
+          setCallId('');
+          setTitulo('');
+          setError(null);
+          setAviso(null);
+          try {
+            await recargar();
+          } catch {
+            setError('Se guardó, pero no se pudo volver a cargar la lista. Recarga la página para verla.');
+          }
+        }}
+      >
           <Select
             id="nueva-postulacion-convocatoria"
             label="Convocatoria"
@@ -194,30 +209,8 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             onChange={(e) => setTitulo(e.target.value)}
             required
           />
-          <div className={propio.acciones}>
-            <Button type="submit" disabled={guardando || !callId || !titulo.trim()}>
-              Abrir postulación
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
-              Cancelar
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            setAbierto('nueva');
-            setCallId('');
-            setTitulo('');
-          }}
-          disabled={convocatorias.length === 0}
-        >
-          Abrir postulación
-        </Button>
-      )}
-      {convocatorias.length === 0 && abierto !== 'nueva' && (
+      </AltaDesplegable>
+      {convocatorias.length === 0 && (
         <p className={propio.meta}>
           No hay convocatorias abiertas en el catálogo. Lo mantiene la Secretaría
           Técnica regional.
