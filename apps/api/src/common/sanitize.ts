@@ -79,12 +79,25 @@ const ENTRE_ANGULOS_PERMITIDO = /<(?:[\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/[^\s<>"
  */
 const ESQUEMA_EJECUTABLE = /^(?:(?:javascript|vbscript)\s*:|data\s*:\s*text\/html\s*[;,])/i;
 
-/** Quita TAB, LF y CR de todo el valor, y del inicio todo carácter <= U+0020. */
+/**
+ * Invisibles que se quitan de TODO el valor antes de mirar el esquema: TAB, LF
+ * y CR (el analizador de URL los elimina) y los espacios Unicode y de ancho
+ * cero (U+0085, U+00A0, U+1680, U+2000–U+200B, U+2028, U+2029, U+202F,
+ * U+205F, U+3000, U+FEFF). Estos últimos no los quita el navegador —un href
+ * con «java» + U+200B + «script:» no ejecuta—, pero sin quitarlos la promesa
+ * «se rechaza javascript:» se sortea con un carácter que nadie ve (QA CONTRA
+ * it. 3, #219). Es defensa en profundidad para el día en que otro consumidor
+ * normalice el texto. Sólo afecta a la comprobación: el texto se guarda tal
+ * cual lo escribió la persona.
+ */
+const INVISIBLES = /[\t\n\r\u0085\u00a0\u1680\u2000-\u200b\u2028\u2029\u202f\u205f\u3000\ufeff]/g;
+
+/** Quita los INVISIBLES de todo el valor y, del inicio, todo carácter <= U+0020. */
 function sinPrefijoDeUrl(entrada: string): string {
-  const sinSaltos = entrada.replace(/[\t\n\r]/g, "");
+  const sinInvisibles = entrada.replace(INVISIBLES, "");
   let i = 0;
-  while (i < sinSaltos.length && sinSaltos.charCodeAt(i) <= 0x20) i++;
-  return sinSaltos.slice(i);
+  while (i < sinInvisibles.length && sinInvisibles.charCodeAt(i) <= 0x20) i++;
+  return sinInvisibles.slice(i);
 }
 
 /**

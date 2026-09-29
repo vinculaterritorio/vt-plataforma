@@ -174,6 +174,74 @@ describe("límites conocidos (documentados en sanitize.ts)", () => {
   });
 });
 
+// ── QA CONTRA iteración 3, sobre 3074bb0 ──────────────────────────────────
+// Origen: `F:/Code/qa-219/contra-219-it2.test.mjs`. Sobre 3074bb0 los dos
+// «ROMPE(defensa)» fallaban: `sinPrefijoDeUrl` sólo quitaba TAB/LF/CR y el
+// prefijo <= U+0020, así que un espacio Unicode o de ancho cero antes o dentro
+// de «javascript» pasaba.
+
+describe("it. 3 RESISTE: la lista blanca de ángulos no deja recombinar", () => {
+  it.each([
+    `<https://x.cl/"onmouseover=alert(1)>`,
+    `<javascript:alert(1)>`,
+    `<https://x.cl/\tonerror=1>`,
+    `<a@b.c onerror=1>`,
+    `<https://x.cl/=x><img src=y onerror=1>`,
+    `<https://x.cl/><script>`,
+    `<a@<b@c.dd>.ee>`,
+    `<https://a.cl><https://b.cl><svg onload=1>`,
+    `<HTTP://x.cl><IMG onerror=1>`,
+    `z<a@b.cc y <img src=x onerror=1>`,
+    `<https://x.cl/a>onmouseover=alert(1)`,
+  ])("rechaza %j", (v) => expect(esSeguro(v)).toBe(false));
+
+  it.each(["Juan <juan@ubb.cl>", "Ver <https://www.gore.cl>", "<a.b+c@d-e.cl>"])(
+    "admite %j",
+    (v) => expect(esSeguro(v)).toBe(true),
+  );
+});
+
+describe("it. 3 RESISTE: eventos fuera de la lista corta caen por el comodín", () => {
+  it.each([
+    "onpointerrawupdate",
+    "onbeforetoggle",
+    "oncontentvisibilityautostatechange",
+    "onsecuritypolicyviolation",
+    "onscrollend",
+    "onscrollsnapchanging",
+    "onbeforexrselect",
+  ])("rechaza «\" %s=alert(1)»", (ev) => expect(esSeguro(`" ${ev}=alert(1)`)).toBe(false));
+});
+
+describe("it. 3 RESISTE: profundidad 33 con <script> al fondo", () => {
+  it("se corta con VT_VALIDATION_FAILED", () => {
+    let v: unknown = "<script>";
+    for (let i = 0; i < 33; i++) v = { a: v };
+    expect(codigo(() => validarCuerpo({ z: v }))).toBe("VT_VALIDATION_FAILED");
+  });
+});
+
+describe("it. 3 ROMPÍA: espacio Unicode o de ancho cero antes o dentro de javascript:", () => {
+  it.each([
+    "\u00a0javascript:alert(1)",
+    "\u0085javascript:alert(1)",
+    "\u200bjavascript:alert(1)",
+    "\ufeffjavascript:alert(1)",
+    "\u3000javascript:alert(1)",
+    "\u2028vbscript:x",
+    "java\u200bscript:alert(1)",
+    "java\u00a0script:alert(1)",
+    "data:text/\u200bhtml,x",
+  ])("rechaza %j", (v) => expect(esSeguro(v)).toBe(false));
+
+  it.each([
+    "Curso de\u00a0JavaScript: fundamentos",
+    "\u00a0Data: text/html no aplica",
+    "Riego\u00a0en «Ñuble»\u200b",
+    "Precio:\u202f5\u00a0000 CLP",
+  ])("la prosa con esos caracteres sigue pasando: %j", (v) => expect(esSeguro(v)).toBe(true));
+});
+
 // ── Los mensajes nombran el campo en castellano ────────────────────────────
 
 describe("etiquetas de campo en castellano", () => {
