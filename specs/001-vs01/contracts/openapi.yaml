@@ -47,8 +47,12 @@ info:
       página fija en 1 de 100 y sin parámetros para pedir otra.
 
     · Identificadores en la ruta: uuid. Los módulos que no comprueban la forma
-      antes de consultar responden 500 VT_INTERNAL_ERROR a un id malformado en
-      vez de 404; donde se midió, la operación lo dice.
+      antes de consultar (proyectos, financiamiento, prácticas, formación,
+      conocimiento, matching, unidades, incidentes) responden 500
+      VT_INTERNAL_ERROR a un id malformado en vez del 404 de B3 §33; cada
+      operación afectada lo declara (hallazgo H-71-09). Se midió el 29-09-2026
+      contra una base desechable en 9 de ellas; el resto sale de leer el mismo
+      código. Declarar un 500 no lo legitima: dice lo que pasa hoy.
 servers:
   - url: /api/v1
 security:
@@ -77,6 +81,8 @@ tags:
   - {name: work-queue, description: "VT-CORE-RF-001 bandeja de trabajo"}
   - {name: territorio, description: "Catálogo territorial del Estado: 16 regiones, 346 comunas"}
   - {name: exports, description: "VT-SEC-EXP-001 / VT-INT-EXP-001 exportación masiva con permiso propio y bitácora"}
+  - {name: privacidad, description: "Ley 21.719: derecho de acceso de la persona a sus propios datos (ARCOP)"}
+  - {name: organizations, description: "M01 directorio de organizaciones (plano de identidad global, sin RLS de tenant; ADR-045), ficha propia y cobertura territorial (ADR-075)"}
 paths:
   /health:
     get:
@@ -710,7 +716,7 @@ paths:
       tags: [audit]
       summary: Historial de negocio de un objeto (WF-10; append-only; sin logs técnicos)
       parameters:
-        - {name: subjectType, in: path, required: true, schema: {type: string, enum: [need, challenge]}}
+        - {name: subjectType, in: path, required: true, schema: {type: string, enum: [need, challenge, project]}, description: "project añadido el 29-09-2026 (#71): audit.controller.ts lo acepta desde M05; otro valor da 400"}
         - {name: subjectId, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200": {description: Eventos, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AuditEvent"}}}}}
@@ -789,6 +795,9 @@ paths:
           description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/status:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -823,6 +832,9 @@ paths:
           description: "Proyecto cerrado: sólo puede pasar a 'evaluacion' — VT_CONFLICT"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/actions/close:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -855,6 +867,9 @@ paths:
           description: "Ya cerrado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/members:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -891,6 +906,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listProjectMembers
@@ -919,6 +937,9 @@ paths:
           description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/candidate-members:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
@@ -947,6 +968,9 @@ paths:
           description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/organizations:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -983,6 +1007,9 @@ paths:
           description: "Es la organización dueña — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listProjectOrganizations
@@ -1009,6 +1036,9 @@ paths:
           description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/milestones:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1043,6 +1073,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "plannedOn que no es una fecha: se pasa a PostgreSQL sin validar — VT_INTERNAL_ERROR (hallazgo H-71-05, medido). También: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listMilestones
@@ -1058,6 +1091,9 @@ paths:
           description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/deliverables:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1090,6 +1126,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listDeliverables
@@ -1105,6 +1144,9 @@ paths:
           description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /projects/{id}/risks:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1141,6 +1183,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [projects]
       operationId: listRisks
@@ -1156,6 +1201,9 @@ paths:
           description: El proyecto no existe o no es visible en el contexto — VT_NOT_FOUND (indistinguibles, B3 §33)
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /milestones/{id}/actions/meet:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1187,6 +1235,9 @@ paths:
           description: "Ya cumplido — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "metOn que no es una fecha: el ::date de la sentencia revienta — VT_INTERNAL_ERROR (hallazgo H-71-05, por lectura; no medido). También: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /deliverables/{id}/actions/deliver:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1222,6 +1273,9 @@ paths:
           description: "Ya entregado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /risks/{id}/status:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -1248,6 +1302,9 @@ paths:
           description: Riesgo inexistente o no visible — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M06 convenios — controllers/agreements.controller.ts · modules/agreements/agreement.service.ts, agreement-document.service.ts ───
   /agreements:
     post:
@@ -1500,6 +1557,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "projectId ausente o que no es uuid: se consulta sin comprobar la forma (22P02) — VT_INTERNAL_ERROR (hallazgo H-71-09, medido con cuerpo vacío)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [agreements]
       operationId: listAgreementProjects
@@ -1722,6 +1782,9 @@ paths:
           description: Otra fuente ya se llama así — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/instruments:
     get:
       tags: [funding]
@@ -1782,6 +1845,9 @@ paths:
           description: "La fuente ya tiene un instrumento con ese nombre — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/instruments/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -1821,6 +1887,9 @@ paths:
           description: Nombre repetido en la fuente — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/instruments/{id}/calls:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -1848,6 +1917,9 @@ paths:
           description: "El instrumento ya tiene una apertura con ese nombre — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/calls/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -1874,6 +1946,9 @@ paths:
           description: Nombre repetido en el instrumento — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/calls:
     get:
       tags: [funding]
@@ -1950,6 +2025,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/prescreens:
     get:
       tags: [funding]
@@ -1998,6 +2076,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/calls/{id}/applications:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2032,6 +2113,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications:
     get:
       tags: [funding]
@@ -2085,6 +2169,9 @@ paths:
           description: "Ya presentada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/actions/record-result:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2120,6 +2207,9 @@ paths:
           description: "Todavía en preparación: no puede tener resultado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/items:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2162,6 +2252,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [funding]
       operationId: listFundingApplicationItems
@@ -2189,6 +2282,9 @@ paths:
           description: Postulación inexistente o de otra organización — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/items/{itemId}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -2220,6 +2316,9 @@ paths:
           description: Postulación inexistente o de otra organización — VT_NOT_FOUND; o el ítem no es de esa postulación
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/items/{itemId}/document:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -2325,6 +2424,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [funding]
       operationId: listFundingApplicationParties
@@ -2351,6 +2453,9 @@ paths:
           description: Postulación inexistente o de otra organización — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /funding/applications/{id}/parties/{organizationId}/{role}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -2372,6 +2477,9 @@ paths:
           description: Postulación inexistente o de otra organización — VT_NOT_FOUND; o esa parte no existe
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M09 prácticas y tesis — controllers/internships.controller.ts · modules/internships/internship.service.ts ───
   /internships/opportunities:
     post:
@@ -2454,6 +2562,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/opportunities/{id}/applications:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2488,6 +2599,9 @@ paths:
           description: "No publicada, plazo vencido o la persona ya postuló — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [internships]
       operationId: listInternshipApplications
@@ -2501,6 +2615,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/applications/{id}/actions/select:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2525,6 +2642,9 @@ paths:
           description: "La postulación no está en 'postulada' — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/applications/{id}/actions/discard:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2553,6 +2673,9 @@ paths:
           description: "La postulación no está en 'postulada' — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/applications/{id}/assignment:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2588,6 +2711,9 @@ paths:
           description: "La postulación no está seleccionada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "Segunda asignación de la misma postulación: la UNIQUE internship_assignment_unica revienta sin traducir, en vez de 409 — VT_INTERNAL_ERROR (hallazgo H-71-05, medido). También: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/assignments:
     get:
       tags: [internships]
@@ -2649,6 +2775,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [internships]
       operationId: listInternshipCheckpoints
@@ -2676,6 +2805,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /internships/assignments/{id}/actions/close:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2708,6 +2840,9 @@ paths:
           description: "Ya cerrada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M08 formación continua — controllers/training.controller.ts · modules/training/training.service.ts ───
   /training/gaps:
     post:
@@ -2750,6 +2885,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "priority fuera de baja/media/alta: el servicio no la valida y el CHECK de 0021 revienta sin traducir — VT_INTERNAL_ERROR (hallazgo H-71-05, medido)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [training]
       operationId: listTrainingGaps
@@ -2791,6 +2929,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/gaps/{id}/actions/withdraw:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -2822,6 +2963,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/clusters:
     post:
       tags: [training]
@@ -2895,6 +3039,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [training]
       operationId: listTrainingClusterMembers
@@ -2910,6 +3057,9 @@ paths:
           description: Grupo inexistente o no visible — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/clusters/{id}/members/{gapId}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -2937,6 +3087,9 @@ paths:
           description: Grupo inexistente o no visible — VT_NOT_FOUND; o la brecha no está en el grupo
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/offers:
     post:
       tags: [training]
@@ -2977,6 +3130,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "visibility fuera de institucional/ecosistema: no se valida y el CHECK revienta sin traducir — VT_INTERNAL_ERROR (hallazgo H-71-05, medido)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [training]
       operationId: searchTrainingOffers
@@ -3025,6 +3181,9 @@ paths:
           description: "Oferta cerrada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/offers/{id}/gaps:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3058,6 +3217,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/offers/{id}/enrollments:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3092,6 +3254,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [training]
       operationId: listTrainingEnrollments
@@ -3105,6 +3270,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /training/enrollments/{id}/actions/complete:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3140,6 +3308,9 @@ paths:
           description: "Ya finalizada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M07 reuniones y acuerdos — controllers/meetings.controller.ts (MeetingsController, MeetingAgreementsController) · modules/meetings/meeting.service.ts ───
   /meetings:
     post:
@@ -3505,6 +3676,9 @@ paths:
           description: Activo inexistente o no visible — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     patch:
       tags: [knowledge]
       operationId: updateKnowledgeAsset
@@ -3535,6 +3709,9 @@ paths:
           description: Activo inexistente o de otra organización — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /knowledge/assets/{id}/actions/publish:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3569,6 +3746,9 @@ paths:
           description: "Ya publicado, o retirado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /knowledge/assets/{id}/actions/retire:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3597,6 +3777,9 @@ paths:
           description: "Sólo se retira lo publicado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /knowledge/assets/{id}/lessons:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -3639,6 +3822,9 @@ paths:
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [knowledge]
       operationId: listKnowledgeLessons
@@ -3664,6 +3850,9 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M02 capacidades y taxonomía — controllers/capabilities.controller.ts, capability-taxonomy.controller.ts · modules/capabilities/capability.service.ts, taxonomy.service.ts ───
   /capabilities:
     post:
@@ -3678,9 +3867,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [title]
+              required: [subjectType, title]
               properties:
-                subjectType: {type: string, enum: [organizacion, unidad, persona], default: organizacion}
+                subjectType:
+                  type: string
+                  enum: [organizacion, unidad, persona]
+                  description: "Obligatorio: no tiene valor por defecto (medido: ausente da 400)"
                 subjectPersonId:
                   type: string
                   format: uuid
@@ -3883,7 +4075,9 @@ paths:
           description: Código con otra forma o sin etiqueta — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "403":
+          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de platform.admin (hallazgo H-71-07, medido). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Categoría padre inexistente — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -3919,11 +4113,16 @@ paths:
           description: Colgarla de sí misma o de un descendiente (ciclo) — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "403":
+          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de platform.admin (hallazgo H-71-07, medido). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: Categoría o padre inexistente — VT_NOT_FOUND
+          description: Categoría inexistente — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "Padre (uuid) inexistente: la clave foránea revienta sin traducir — VT_INTERNAL_ERROR (hallazgo H-71-06, medido)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   # ─── M04 matching desafío ↔ capacidad — controllers/matching.controller.ts (MatchingController, MatchItemsController) · modules/matching/match.service.ts ───
   /challenges/{id}/compatible-capabilities:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -3961,12 +4160,15 @@ paths:
           description: Desafío inexistente o no visible — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /challenges/{id}/candidates:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
       tags: [matching]
       operationId: proposeMatchCandidate
-      summary: Proponer una capacidad como candidata, con fundamento
+      summary: Proponer una capacidad como candidata, con fundamento. El desafío tiene que estar enviado a matching
       x-vt-policy: match.manage
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -3997,6 +4199,9 @@ paths:
           description: "Esa capacidad ya es candidata del desafío — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "Desafío que todavía no se envió a matching: la FK match_candidate_desafio_enviado revienta sin traducir, en vez de 409 — VT_INTERNAL_ERROR (hallazgo H-71-05, medido). También: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     get:
       tags: [matching]
       operationId: listMatchCandidates
@@ -4012,6 +4217,9 @@ paths:
           description: Desafío inexistente o no visible — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /match-candidates/{id}/actions/shortlist:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4036,6 +4244,9 @@ paths:
           description: "Descartado, o ya en la lista corta — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /match-candidates/{id}/actions/discard:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4068,6 +4279,9 @@ paths:
           description: "Tiene una invitación enviada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /match-candidates/{id}/actions/invite:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4099,6 +4313,9 @@ paths:
           description: "El candidato no está en la lista corta, o ya tiene una invitación en curso — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /collaboration-invitations/{id}/actions/respond:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -4131,6 +4348,9 @@ paths:
           description: "Ya no está pendiente, o venció — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: Un id de ruta que no es uuid llega a PostgreSQL sin comprobar y el 22P02 sale como 500 VT_INTERNAL_ERROR, no como el 404 indistinguible de B3 §33 (hallazgo H-71-09)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /collaboration-invitations/actions/expire-overdue:
     post:
       tags: [matching]
@@ -4498,6 +4718,9 @@ paths:
           description: "Tiene unidades hijas activas — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: id que no es uuid (22P02 sin traducir) — VT_INTERNAL_ERROR (hallazgo H-71-09, medido)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
   /search:
     get:
       tags: [search]
@@ -4737,6 +4960,1072 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.challenge.export"}
         "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── M10 indicadores (definiciones y mediciones) — controllers/indicators-m10.controller.ts · modules/indicators/indicator.service.ts ───
+  /indicators/definitions:
+    get:
+      tags: [indicators]
+      operationId: listIndicatorDefinitions
+      summary: Definiciones de indicadores no retiradas, por código
+      x-vt-policy: indicator.view
+      responses:
+        "200":
+          description: Definiciones
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/IndicatorDefinition"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.indicator.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /indicators/definitions/{code}/actions/sign:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: {type: string, description: "Código del indicador (indicator_definition.code), no uuid"}
+    post:
+      tags: [indicators]
+      operationId: signIndicatorDefinition
+      summary: Firmar la fórmula de un indicador
+      description: "Además de platform.admin, el controlador llama a exigirContexto: sin organización en la sesión (propia o en act-as) responde 403 VT_CONTEXT_INVALID aunque la policy sea de plataforma (hallazgo H-71-07)."
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Definición 'firmada' con signedAt
+          content: {application/json: {schema: {$ref: "#/components/schemas/IndicatorDefinition"}}}
+        "400":
+          description: Sin fórmula de numerador o sin ventana — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403":
+          description: Sesión sin organización — VT_CONTEXT_INVALID. Sin capacidad de plataforma — VT_AUTH_FORBIDDEN
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "404":
+          description: No existe un indicador con ese código — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: Ya firmada — VT_CONFLICT
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /indicators/measurements:
+    post:
+      tags: [indicators]
+      operationId: recordIndicatorMeasurement
+      summary: Registrar una medición de un indicador de nivel organización
+      x-vt-policy: indicator.record
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, periodStart, periodEnd, value, source]
+              properties:
+                code: {type: string}
+                periodStart: {type: string, format: date}
+                periodEnd: {type: string, format: date}
+                value: {type: number}
+                denominator: {type: number, nullable: true}
+                sampleSize: {type: integer, nullable: true}
+                source: {type: string, minLength: 3, description: De dónde sale la cifra}
+      responses:
+        "201":
+          description: "Medición (code y definitionStatus salen null: la fila insertada no los trae)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/IndicatorMeasurement"}}}
+        "400":
+          description: "Fuente < 3, sin ventana o valor no numérico — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403":
+          description: "El indicador es de nivel plataforma: no se publica desde una sesión con contexto — VT_AUTH_FORBIDDEN (lo lanza el servicio). Sin contexto de organización activo — VT_CONTEXT_INVALID. `indicator.record` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "404":
+          description: No existe un indicador con ese código — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Indicador retirado — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /indicators/definitions/{code}/series:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: {type: string, description: "Código del indicador (indicator_definition.code), no uuid"}
+    get:
+      tags: [indicators]
+      operationId: getIndicatorSeries
+      summary: Serie de mediciones visibles del indicador, por inicio de periodo
+      x-vt-policy: indicator.view
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: {type: string, format: date}
+          description: period_start >= from
+        - name: to
+          in: query
+          required: false
+          schema: {type: string, format: date}
+          description: period_end <= to
+      responses:
+        "200":
+          description: Mediciones
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/IndicatorMeasurement"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.indicator.view"}
+        "404":
+          description: No existe un indicador con ese código — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /indicators/definitions/{code}/aggregate:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: {type: string, description: "Código del indicador (indicator_definition.code), no uuid"}
+    get:
+      tags: [indicators]
+      operationId: getIndicatorAggregate
+      summary: Agregado de la serie. Se niega (ok:false + reason) antes que sumar lo que no se suma
+      x-vt-policy: indicator.view
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: {type: string, format: date}
+          description: period_start >= from
+        - name: to
+          in: query
+          required: false
+          schema: {type: string, format: date}
+          description: period_end <= to
+      responses:
+        "200":
+          description: Agregado. ok:false con reason cuando no hay mediciones, mezclan definiciones o niveles, se solapan ventanas del mismo sujeto, falta denominador o la unidad no es agregable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: {type: boolean}
+                  reason: {type: string}
+                  value: {type: number}
+                  denominator: {type: number, nullable: true}
+                  sampleSize: {type: integer, nullable: true}
+                  parts: {type: integer}
+                  unit: {type: string, enum: [conteo, tasa, porcentaje, minutos]}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.indicator.view"}
+        "404":
+          description: No existe un indicador con ese código — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /indicators/definitions/{code}/comparison:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: {type: string, description: "Código del indicador (indicator_definition.code), no uuid"}
+    get:
+      tags: [indicators]
+      operationId: compareIndicatorAcrossOrganizations
+      summary: Comparación entre organizaciones con supresión small-N (P-16)
+      description: "Mientras VT_SMALL_N_THRESHOLD no esté configurada (P-16 abierta) responde SIEMPRE 400. Nunca ordena como ranking (ranked: false)."
+      x-vt-policy: indicator.view
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        "200":
+          description: Filas con sampleSize >= umbral y cuántas se ocultaron
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, periodStart, periodEnd, rows, hiddenBySmallN, ranked, threshold]
+                properties:
+                  code: {type: string}
+                  periodStart: {type: string}
+                  periodEnd: {type: string}
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [organizationId, organizationName, value, sampleSize]
+                      properties:
+                        organizationId: {type: string, format: uuid}
+                        organizationName: {type: string}
+                        value: {type: number}
+                        sampleSize: {type: integer, nullable: true}
+                  hiddenBySmallN: {type: integer, minimum: 0}
+                  ranked: {type: boolean, enum: [false]}
+                  threshold: {type: integer, minimum: 1}
+        "400":
+          description: Umbral small-N sin fijar (VT_SMALL_N_THRESHOLD, decisión P-16) — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.indicator.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── Auditoría, uso de IA y derechos sobre los propios datos — controllers/audit.controller.ts, needs.controller.ts (aiUsage), datos-personales.controller.ts · modules/audit/tiempos.ts, modules/privacidad/datos-personales.service.ts ───
+  /audit/{subjectType}/{subjectId}/times:
+    parameters:
+      - {name: subjectType, in: path, required: true, schema: {type: string, enum: [challenge]}}
+      - {name: subjectId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [audit]
+      operationId: getAuditTimes
+      summary: "Tiempo en cada estado (VT-BPM-008). Hoy sólo desafíos: los demás no registran desde qué estado cambian"
+      x-vt-policy: audit.view
+      responses:
+        "200":
+          description: Tramos por estado a partir de los eventos con detail.from/to; cicloHoras null si no hay transiciones
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cicloHoras, tramos]
+                properties:
+                  cicloHoras: {type: number, nullable: true}
+                  tramos:
+                    type: array
+                    items:
+                      type: object
+                      required: [estado, desde, hasta, horas, abierto]
+                      properties:
+                        estado: {type: string}
+                        desde: {type: string, format: date-time}
+                        hasta: {type: string, format: date-time, nullable: true}
+                        horas: {type: number}
+                        abierto: {type: boolean}
+        "400":
+          description: subjectType distinto de 'challenge' — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.audit.view"}
+        "404":
+          description: El desafío no existe en la organización activa o el id no es uuid — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /audit/exports:
+    get:
+      tags: [audit]
+      operationId: listExportAudit
+      summary: Bitácora de exportaciones masivas de la organización (las 200 más recientes)
+      x-vt-policy: audit.view
+      responses:
+        "200":
+          description: Eventos NeedsExported / ChallengesExported. Sin actor en el cable; tope fijo de 200, sin paginación
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [eventType, occurredAt, detail]
+                  properties:
+                    eventType: {type: string, enum: [NeedsExported, ChallengesExported]}
+                    occurredAt: {type: string, format: date-time}
+                    detail:
+                      type: object
+                      required: [rowCount, format, subjectId]
+                      properties:
+                        rowCount: {type: integer}
+                        format: {type: string, enum: [csv]}
+                        subjectId:
+                          type: string
+                          format: uuid
+                          description: La organización que exportó (registrarEvento lo copia al detalle)
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.audit.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /needs/ai/usage:
+    get:
+      tags: [needs]
+      operationId: getAiUsage
+      summary: Consumo de IA de la organización (VT-M12-RF-005), agregado por agente, proveedor, modelo y resultado
+      x-vt-policy: audit.view
+      responses:
+        "200":
+          description: Uso agregado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [usage]
+                properties:
+                  usage:
+                    type: array
+                    items:
+                      type: object
+                      required: [agentCode, agentName, provider, model, outcome, calls, tokens, latencyTotalMs, lastAt]
+                      properties:
+                        agentCode: {type: string, nullable: true}
+                        agentName: {type: string, nullable: true}
+                        provider: {type: string}
+                        model: {type: string}
+                        outcome: {type: string, enum: [ok, no_disponible]}
+                        calls: {type: integer}
+                        tokens: {type: integer, nullable: true}
+                        latencyTotalMs: {type: integer, nullable: true}
+                        lastAt: {type: string, format: date-time}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.audit.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /mis-datos-personales:
+    get:
+      tags: [privacidad]
+      operationId: getMyPersonalData
+      summary: "Derecho de acceso (Ley 21.719): todo lo que la plataforma guarda de la persona que pregunta"
+      description: "Exige identidad y NADA más: ni contexto ni membresía activa (una persona revocada conserva el derecho). La identidad sale de la sesión, nunca de un parámetro. Se sirve como descarga y cada ejercicio queda en privacy_request, en la misma transacción."
+      x-vt-policy: self.data.view
+      responses:
+        "200":
+          description: 'JSON indentado como descarga (Content-Disposition: attachment; filename="mis-datos-AAAA-MM-DD.json"). Cada sección se corta en 500 filas y el corte se dice en `cortadas`'
+          headers: {Content-Disposition: {schema: {type: string}}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - generadoEn
+                  - identidad
+                  - persona
+                  - accesos
+                  - membresias
+                  - concesionesDeRol
+                  - administraLaPlataforma
+                  - capacidades
+                  - formacion
+                  - practicas
+                  - sesiones
+                  - eventosDeAcceso
+                  - solicitudesDeVinculacion
+                  - solicitudesDeDerechos
+                  - cortadas
+                  - alcanceLimitadoA
+                  - pendientes
+                properties:
+                  generadoEn: {type: string, format: date-time}
+                  identidad: {type: string, format: uuid}
+                  persona: {type: object, additionalProperties: true, nullable: true}
+                  accesos: {type: array, items: {type: object, additionalProperties: true}}
+                  membresias: {type: array, items: {type: object, additionalProperties: true}}
+                  concesionesDeRol: {type: array, items: {type: object, additionalProperties: true}}
+                  administraLaPlataforma: {type: array, items: {type: object, additionalProperties: true}}
+                  capacidades: {type: array, items: {type: object, additionalProperties: true}}
+                  formacion: {type: array, items: {type: object, additionalProperties: true}}
+                  practicas: {type: array, items: {type: object, additionalProperties: true}}
+                  sesiones: {type: array, items: {type: object, additionalProperties: true}}
+                  eventosDeAcceso: {type: array, items: {type: object, additionalProperties: true}}
+                  solicitudesDeVinculacion: {type: array, items: {type: object, additionalProperties: true}}
+                  solicitudesDeDerechos: {type: array, items: {type: object, additionalProperties: true}}
+                  cortadas: {type: array, items: {type: string}}
+                  alcanceLimitadoA: {type: array, items: {type: string}}
+                  pendientes:
+                    type: object
+                    required: [columnasDeAutoria, sinIdentidadQueLasAlcance, porque]
+                    properties:
+                      columnasDeAutoria: {type: array, items: {type: string}}
+                      sinIdentidadQueLasAlcance: {type: array, items: {type: string}}
+                      porque: {type: string}
+                    additionalProperties: true
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── M01 directorio de organizaciones y ficha propia — controllers/organizations.controller.ts · db/platform-admin.repository.ts (updateOrganization), db/cobertura.repository.ts, territorio/alcance.ts ───
+  /organizations:
+    get:
+      tags: [organizations]
+      operationId: listOrganizations
+      summary: Directorio de organizaciones, con búsqueda y filtro territorial
+      description: Con filtro territorial, cada fila dice por qué casa (alcance). VT_ALCANCE_TERRITORIAL=solo_domicilio ignora la cobertura declarada.
+      x-vt-policy: organization.view
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: {type: string}
+          description: Texto completo sobre el nombre; si no deja tokens útiles, la lista sale vacía
+        - {name: region, in: query, required: false, schema: {type: string, pattern: "^[0-9]{2}$"}}
+        - name: comuna
+          in: query
+          required: false
+          schema: {type: string, pattern: "^[0-9]{5}$"}
+          description: CUT
+        - {$ref: "#/components/parameters/Limit"}
+        - {$ref: "#/components/parameters/Offset"}
+      responses:
+        "200":
+          description: Página del directorio, por nombre
+          headers:
+            X-Total-Count: {$ref: "#/components/headers/XTotalCount"}
+            X-Limit: {$ref: "#/components/headers/XLimit"}
+            X-Offset: {$ref: "#/components/headers/XOffset"}
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, legalName]
+                  properties:
+                    id: {type: string, format: uuid}
+                    legalName: {type: string}
+                    alcance:
+                      type: string
+                      enum: [domicilio, cobertura, ambas]
+                      description: Sólo presente con filtro territorial
+        "400":
+          description: region o comuna con otra forma, o códigos que no existen — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.organization.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /organizations/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [organizations]
+      operationId: getOrganization
+      summary: Ficha de una organización del directorio
+      x-vt-policy: organization.view
+      responses:
+        "200":
+          description: Ficha
+          content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationProfile"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.organization.view"}
+        "404":
+          description: No está en el directorio o el id no es uuid — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /organizations/mine:
+    patch:
+      tags: [organizations]
+      operationId: updateMyOrganization
+      summary: "Editar la ficha de la organización del CONTEXTO (ADR-026): nunca otra"
+      description: Campo ausente = se conserva; null o vacío = se borra. legalName, kind y region no se editan aquí (sólo platform.admin, PATCH /admin/organizations/{id}).
+      x-vt-policy: organization.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                abbreviation: {type: string, maxLength: 32, nullable: true}
+                email: {type: string, maxLength: 254, pattern: "^[^@\\s]+@[^@\\s]+$", nullable: true}
+                website: {type: string, maxLength: 400, nullable: true}
+                description: {type: string, maxLength: 2000, nullable: true}
+                comunaCut: {type: string, pattern: "^[0-9]{5}$", nullable: true}
+      responses:
+        "200":
+          description: Resumen; audita OrganizationUpdated con rowCount
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizationId, organizationName, kind]
+                properties:
+                  organizationId: {type: string, format: uuid}
+                  organizationName: {type: string}
+                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
+        "400":
+          description: Ningún campo editable, largo excedido, correo sin forma, CUT con otra forma o inexistente — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.organization.manage"}
+        "404":
+          description: La organización del contexto no existe — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /organizations/mine/cobertura:
+    get:
+      tags: [organizations]
+      operationId: getMyCoverage
+      summary: Cobertura territorial declarada por la organización del contexto
+      x-vt-policy: organization.view
+      responses:
+        "200":
+          description: Cobertura
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cobertura]
+                properties:
+                  cobertura:
+                    type: array
+                    items:
+                      type: object
+                      required: [regionCodigo, comunaCut]
+                      properties:
+                        regionCodigo: {type: string, pattern: "^[0-9]{2}$"}
+                        comunaCut: {type: string, pattern: "^[0-9]{5}$", description: null = la región entera, nullable: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.organization.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    put:
+      tags: [organizations]
+      operationId: setMyCoverage
+      summary: Reemplazar la cobertura (lista completa; vacía = no cubre nada)
+      description: Una comuna cuya región completa también se declara queda subsumida y se devuelve aparte.
+      x-vt-policy: organization.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cobertura]
+              properties:
+                cobertura:
+                  type: array
+                  maxItems: 400
+                  items:
+                    type: object
+                    required: [regionCodigo, comunaCut]
+                    properties:
+                      regionCodigo: {type: string, pattern: "^[0-9]{2}$"}
+                      comunaCut: {type: string, pattern: "^[0-9]{5}$", description: null = la región entera, nullable: true}
+      responses:
+        "200":
+          description: Cobertura guardada y lo subsumido; audita OrganizationCoverageSet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cobertura, subsumidas]
+                properties:
+                  cobertura:
+                    type: array
+                    items:
+                      type: object
+                      required: [regionCodigo, comunaCut]
+                      properties:
+                        regionCodigo: {type: string, pattern: "^[0-9]{2}$"}
+                        comunaCut: {type: string, pattern: "^[0-9]{5}$", description: null = la región entera, nullable: true}
+                  subsumidas:
+                    type: array
+                    items:
+                      type: object
+                      required: [regionCodigo, comunaCut]
+                      properties:
+                        regionCodigo: {type: string, pattern: "^[0-9]{2}$"}
+                        comunaCut: {type: string, pattern: "^[0-9]{5}$", description: null = la región entera, nullable: true}
+        "400":
+          description: cobertura no es lista, más de 400 entradas, códigos con otra forma, región inexistente o comuna que no es de esa región — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.organization.manage"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  # ─── Administración: membresías (invitaciones, sustituciones), plataforma e incidentes — controllers/admin-memberships.controller.ts, platform-admin.controller.ts, incidents.controller.ts · modules/organizations/substitution.service.ts, db/membresia-pendiente.repository.ts, modules/organizaciones/ingesta*.ts, modules/admin/admin.service.ts, modules/audit/incident.service.ts ───
+  /admin/memberships/{id}/actions/replace:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [admin]
+      operationId: replaceMembership
+      summary: "Sustituir a quien ocupa un puesto (VT-M01-RF-009): el sucesor hereda rol y permisos; el puesto nunca queda vacío"
+      x-vt-policy: membership.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [successorIdentityId, reason]
+              properties:
+                successorIdentityId: {type: string, format: uuid, description: vt_identity de quien sucede}
+                reason: {type: string, description: No vacío; queda en el registro}
+      responses:
+        "200":
+          description: Sustitución registrada
+          content: {application/json: {schema: {$ref: "#/components/schemas/MembershipSubstitution"}}}
+        "400":
+          description: "Sin motivo o sin sucesor — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
+        "404":
+          description: Membresía de otra organización o inexistente, o sucesor inexistente — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "La membresía no está activa, el sucesor es la misma persona, o hay permisos sobre objetos concretos sin revisar — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: "id o successorIdentityId que no son uuid: se consultan sin comprobar la forma — VT_INTERNAL_ERROR (hallazgo H-71-09, por lectura; no medido)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /admin/memberships/substitutions:
+    get:
+      tags: [admin]
+      operationId: listMembershipSubstitutions
+      summary: Historial de sustituciones de la organización con su motivo
+      x-vt-policy: membership.manage
+      responses:
+        "200":
+          description: Sustituciones
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, role, reason, performedAt, outgoingMembershipId, successorMembershipId, performedBy]
+                  properties:
+                    id: {type: string, format: uuid}
+                    role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+                    reason: {type: string}
+                    performedAt: {type: string, format: date-time}
+                    outgoingMembershipId: {type: string, format: uuid}
+                    successorMembershipId: {type: string, format: uuid}
+                    performedBy: {type: string, format: uuid, description: vt_identity}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/memberships/invitations:
+    post:
+      tags: [admin]
+      operationId: createMembershipInvitation
+      summary: Invitar por correo a la organización del contexto con un rol (VT-M01-RF-007)
+      description: La membresía se concede cuando esa persona entre con un correo VERIFICADO igual al invitado. Nadie se invita a sí mismo.
+      x-vt-policy: membership.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                  pattern: ^[^@\s]+@[^@\s]+$
+                  description: Se recorta y pasa a minúsculas
+                role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+      responses:
+        "201":
+          description: Invitación pendiente; audita MembershipInvited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, organizationId, email, role, invitadaPor, creadaEn]
+                properties:
+                  id: {type: string, format: uuid}
+                  organizationId: {type: string, format: uuid}
+                  email: {type: string, description: "PII: el correo invitado"}
+                  role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+                  invitadaPor: {type: string, format: uuid, description: vt_identity de quien invitó}
+                  creadaEn: {type: string, format: date-time}
+        "400":
+          description: "Rol fuera del catálogo o correo sin forma — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403":
+          description: No se pudo resolver la identidad de quien invita — código VT_FORBIDDEN, que NO está en el enum de Error (hallazgo H-71-03). Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `membership.manage` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Invitarse a sí mismo, o ya hay una pendiente para ese correo y rol — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    get:
+      tags: [admin]
+      operationId: listMembershipInvitations
+      summary: Invitaciones pendientes de la organización
+      x-vt-policy: membership.manage
+      responses:
+        "200":
+          description: Pendientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, organizationId, email, role, invitadaPor, creadaEn]
+                  properties:
+                    id: {type: string, format: uuid}
+                    organizationId: {type: string, format: uuid}
+                    email: {type: string, description: "PII: el correo invitado"}
+                    role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+                    invitadaPor: {type: string, format: uuid, description: vt_identity de quien invitó}
+                    creadaEn: {type: string, format: date-time}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/memberships/invitations/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    delete:
+      tags: [admin]
+      operationId: withdrawMembershipInvitation
+      summary: Retirar una invitación pendiente; audita MembershipInvitationWithdrawn
+      x-vt-policy: membership.manage
+      responses:
+        "200":
+          description: Retirada (200 con cuerpo)
+          content:
+            application/json:
+              schema: {type: object, required: [retirada], properties: {retirada: {type: boolean, enum: [true]}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
+        "404":
+          description: No existe, es de otra organización o ya se usó — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/metrics:
+    get:
+      tags: [admin]
+      operationId: getPlatformMetrics
+      summary: Conteos globales para el panel de plataforma
+      description: "Se calcula con withTx, SIN contexto de tenant, sobre tablas con RLS FORCE (need, challenge, membership): lo que el rol de la aplicación no ve sin tenant no se cuenta (hallazgo H-71-08). Sin prueba propia según el controlador."
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Conteos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [totalNeeds, totalChallenges, totalUsers, totalOrganizations]
+                properties:
+                  totalNeeds: {type: integer}
+                  totalChallenges: {type: integer}
+                  totalUsers: {type: integer}
+                  totalOrganizations: {type: integer}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/organizations/audit:
+    get:
+      tags: [admin]
+      operationId: listOrganizationsAudit
+      summary: Organizaciones con miembros activos y necesidades — PRIMERA página de 100, fija
+      description: "Envelope {data, meta}: la única forma de paginar distinta de X-Total-Count, y sin parámetros para pedir la página 2. Mismo aviso de RLS que /admin/metrics para totalNeeds y totalMembers (H-71-08)."
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Página 1 de 100
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [organizationId, organizationName, kind, totalMembers, totalNeeds]
+                      properties:
+                        organizationId: {type: string, format: uuid}
+                        organizationName: {type: string}
+                        kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                        totalMembers: {type: integer}
+                        totalNeeds: {type: integer}
+                  meta: {$ref: "#/components/schemas/PageMeta"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/memberships/audit:
+    get:
+      tags: [admin]
+      operationId: listMembershipsAudit
+      summary: Membresías de todas las organizaciones — PRIMERA página de 100, fija
+      description: Envelope {data, meta} sin parámetros de página. Mismo aviso de RLS (H-71-08).
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Página 1 de 100, más recientes primero. fullName es PII
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [membershipId, vtIdentityId, organizationId, organizationName, fullName, role, status, validFrom]
+                      properties:
+                        membershipId: {type: string, format: uuid}
+                        vtIdentityId: {type: string, format: uuid}
+                        organizationId: {type: string, format: uuid}
+                        organizationName: {type: string}
+                        fullName: {type: string}
+                        role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+                        status: {type: string, enum: [active, suspended, revoked]}
+                        validFrom: {type: string, format: date-time}
+                        validUntil: {type: string, format: date-time, nullable: true}
+                  meta: {$ref: "#/components/schemas/PageMeta"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/organizations/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      tags: [admin]
+      operationId: updateOrganizationAsAdmin
+      summary: Editar la ficha de cualquier organización (platform.admin)
+      description: Campo ausente = se conserva; null o vacío = se borra (salvo legalName y kind, que no se vacían).
+      x-vt-policy: platform.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                legalName: {type: string, minLength: 2, maxLength: 200}
+                kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                abbreviation: {type: string, maxLength: 32, nullable: true}
+                region:
+                  type: string
+                  maxLength: 120
+                  description: Texto libre heredado; la comuna la edita la propia organización
+                  nullable: true
+                email: {type: string, maxLength: 254, pattern: "^[^@\\s]+@[^@\\s]+$", nullable: true}
+                website: {type: string, maxLength: 400, nullable: true}
+                description: {type: string, maxLength: 2000, nullable: true}
+      responses:
+        "200":
+          description: Resumen; audita OrganizationUpdated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizationId, organizationName, kind]
+                properties:
+                  organizationId: {type: string, format: uuid}
+                  organizationName: {type: string}
+                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
+        "400":
+          description: Nombre fuera de 2..200, tipo fuera del catálogo, largo excedido o correo sin forma — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404":
+          description: No está en el directorio o el id no es uuid — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/organizations/import:
+    post:
+      tags: [admin]
+      operationId: importOrganizations
+      summary: Alta masiva desde CSV. Por defecto es un ENSAYO; sólo escribe con ?aplicar=1
+      description: "Responde 200 con el informe tanto en ensayo como aplicando. Si alguna fila se rechaza no se escribe ninguna (aplicado: false). Cabeceras reconocidas: nombre_legal, tipo y, opcional, cut (con alias). Máximo 400 filas."
+      x-vt-policy: platform.admin
+      parameters:
+        - name: aplicar
+          in: query
+          required: false
+          schema: {type: string, enum: ["1", "true"]}
+          description: Cualquier otro valor, o ausente, es un ensayo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [csv]
+              properties:
+                csv:
+                  type: string
+                  description: El listado como texto; se detecta el separador (coma o punto y coma) y la marca de orden de bytes
+      responses:
+        "200":
+          description: Informe fila a fila; audita OrganizationCreated por cada organización creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [separador, problemas, leidas, nuevas, yaExistian, rechazadas, sinTerritorio, aplicado, veredictos]
+                properties:
+                  separador: {type: string}
+                  problemas:
+                    type: array
+                    items: {type: string}
+                    description: Problemas del archivo entero; si hay alguno no se evalúa ninguna fila
+                  leidas: {type: integer}
+                  nuevas: {type: integer}
+                  yaExistian: {type: integer}
+                  rechazadas: {type: integer}
+                  sinTerritorio: {type: integer}
+                  aplicado: {type: boolean}
+                  veredictos:
+                    type: array
+                    items:
+                      type: object
+                      required: [estado, fila]
+                      properties:
+                        estado: {type: string, enum: [nueva, ya-existe, rechazada]}
+                        fila:
+                          type: object
+                          required: [numero, nombreLegal, tipo, cut]
+                          properties: {numero: {type: integer}, nombreLegal: {type: string}, tipo: {type: string}, cut: {type: string}}
+                        organizationId: {type: string, format: uuid, description: "En 'nueva' sólo si se aplicó; en 'ya-existe', la existente"}
+                        cutResuelto: {type: string, nullable: true}
+                        motivo: {type: string, description: Sólo en 'rechazada'}
+        "400":
+          description: Falta el campo csv como texto — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/incidents:
+    post:
+      tags: [admin]
+      operationId: createSecurityIncident
+      summary: Registrar un incidente de seguridad (VT-SEC-IR-001)
+      x-vt-policy: platform.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [severity, title, scope, impact, actions]
+              properties:
+                detectedAt: {type: string, format: date-time, description: "Por defecto, ahora. No puede ser futura"}
+                severity: {type: string, enum: [baja, media, alta, critica]}
+                title: {type: string, minLength: 8}
+                scope: {type: string, minLength: 8}
+                impact: {type: string, minLength: 8}
+                actions: {type: string, minLength: 8}
+                affectedOrganizations: {type: array, items: {type: string, format: uuid}}
+      responses:
+        "201":
+          description: Incidente en 'abierto'
+          content: {application/json: {schema: {$ref: "#/components/schemas/SecurityIncident"}}}
+        "400":
+          description: Severidad fuera del catálogo, texto < 8, fecha ilegible o futura — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403":
+          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    get:
+      tags: [admin]
+      operationId: listSecurityIncidents
+      summary: Incidentes de seguridad de la plataforma
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Incidentes
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/SecurityIncident"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403":
+          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/incidents/{id}/actions/decide-notification:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [admin]
+      operationId: decideIncidentNotification
+      summary: "Decidir la notificación regulatoria (Ley 21.719). Aparte de set-status: cerrar no decide notificar"
+      x-vt-policy: platform.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: {type: string, enum: [pendiente, no_corresponde, notificada]}
+                reason: {type: string, description: Obligatorio (>= 20) si no_corresponde}
+                notifiedAgencyAt: {type: string, format: date-time, description: Obligatorio si notificada}
+      responses:
+        "200":
+          description: Incidente con la decisión
+          content: {application/json: {schema: {$ref: "#/components/schemas/SecurityIncident"}}}
+        "400":
+          description: Decisión fuera del catálogo, motivo < 20 en no_corresponde, o sin fecha en notificada — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403":
+          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "404":
+          description: Incidente inexistente — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: La transición la rechaza el motor — VT_CONFLICT
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: id que no es uuid (22P02 sin traducir) — VT_INTERNAL_ERROR (hallazgo H-71-09; medido en set-status)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /admin/incidents/{id}/actions/set-status:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [admin]
+      operationId: setIncidentStatus
+      summary: "Cambiar el estado: abierto, contenido, cerrado (cerrar exige nota)"
+      x-vt-policy: platform.admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [abierto, contenido, cerrado]}
+                closureNote: {type: string, description: Obligatoria (>= 20) al cerrar}
+      responses:
+        "200":
+          description: Incidente
+          content: {application/json: {schema: {$ref: "#/components/schemas/SecurityIncident"}}}
+        "400":
+          description: Estado fuera del catálogo, nota de cierre < 20, o cerrar sin haber decidido la notificación (decide-notification) — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403":
+          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "404":
+          description: Incidente inexistente — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: La transición la rechaza el motor — VT_CONFLICT
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "500":
+          description: id que no es uuid (22P02 sin traducir) — VT_INTERNAL_ERROR (hallazgo H-71-09; medido en set-status)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  # ─── Salud del servicio (VT-NFR-OBS-001, VT-INT-OBS-001) — controllers/health.controller.ts ───
+  /health/live:
+    get:
+      tags: [health]
+      operationId: getHealthLive
+      summary: "Vivo: si el proceso contesta, está vivo. No consulta nada"
+      security: []
+      responses:
+        "200":
+          description: Siempre ok mientras el proceso atienda
+          content:
+            application/json: {schema: {type: object, required: [estado], properties: {estado: {type: string, enum: [ok]}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /health/ready:
+    get:
+      tags: [health]
+      operationId: getHealthReady
+      summary: "Listo para atender: base con las tablas mínimas e interruptor de IA. Mismo cuerpo que /health"
+      description: Respuesta cacheada unos segundos. 'degradado' (IA apagada) sigue siendo 200; sólo la base caída o sin esquema da 503.
+      security: []
+      responses:
+        "200":
+          description: ok o degradado
+          content: {application/json: {schema: {$ref: "#/components/schemas/HealthResponse"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+        "503":
+          description: "caido: la base no contesta o le faltan tablas mínimas"
+          content: {application/json: {schema: {$ref: "#/components/schemas/HealthResponse"}}}
 components:
   responses:
     RateLimited:
@@ -4751,6 +6040,9 @@ components:
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.agreement.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `agreement.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.audit.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `audit.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.capability.create:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -4778,6 +6070,9 @@ components:
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.funding.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.indicator.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `indicator.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.internship.apply:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.apply` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -4809,11 +6104,17 @@ components:
     Forbidden.meeting.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `meeting.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.membership.manage:
+      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `membership.manage` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.need.export:
       description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `need.export` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.need.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `need.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.organization.manage:
+      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `organization.manage` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.organization.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `organization.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -5525,3 +6826,111 @@ components:
         expiresAt: {type: string, format: date-time}
         respondedAt: {type: string, format: date-time, nullable: true}
         responseNote: {type: string, nullable: true}
+    IndicatorDefinition:
+      type: object
+      required: [code, name, unit, scopeLevel, status]
+      properties:
+        code: {type: string}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        formulaNumerator: {type: string, nullable: true}
+        formulaDenominator: {type: string, nullable: true}
+        exclusions: {type: string, nullable: true}
+        windowLabel: {type: string, nullable: true}
+        freshnessHours: {type: integer, nullable: true}
+        unit: {type: string, enum: [conteo, tasa, porcentaje, duracion_dias, minutos]}
+        scopeLevel: {type: string, enum: [organizacion, plataforma]}
+        sourceRef: {type: string, nullable: true}
+        status: {type: string, enum: [propuesta, firmada, retirada]}
+        signedAt: {type: string, format: date-time, nullable: true}
+    IndicatorMeasurement:
+      type: object
+      required: [id, scopeLevel, periodStart, periodEnd, value, source]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string, nullable: true}
+        scopeLevel: {type: string, enum: [organizacion, plataforma]}
+        periodStart:
+          type: string
+          description: Columna `date` serializada como instante UTC de la medianoche local del servidor (hallazgo H-71-02)
+        periodEnd:
+          type: string
+          description: Columna `date` serializada como instante UTC de la medianoche local del servidor (hallazgo H-71-02)
+        value: {type: number, nullable: true}
+        denominator: {type: number, nullable: true}
+        sampleSize: {type: integer, nullable: true}
+        source: {type: string}
+        definitionStatus: {type: string, enum: [propuesta, firmada, retirada], nullable: true}
+    OrganizationProfile:
+      type: object
+      required: [id, legalName, kind, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        legalName: {type: string}
+        kind: {type: string, enum: [universidad, empresa, estado, operador]}
+        abbreviation: {type: string, nullable: true}
+        region:
+          type: string
+          description: Nombre corto de la región de su comuna o, si no tiene, el texto libre heredado
+          nullable: true
+        comuna: {type: string, nullable: true}
+        comunaCut: {type: string, nullable: true}
+        email: {type: string, nullable: true}
+        website: {type: string, nullable: true}
+        description: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PageMeta:
+      type: object
+      required: [total, page, limit]
+      properties: {total: {type: integer}, page: {type: integer, enum: [1]}, limit: {type: integer, enum: [100]}}
+    MembershipSubstitution:
+      type: object
+      required:
+        - substitutionId
+        - role
+        - reason
+        - performedAt
+        - outgoingMembershipId
+        - successorMembershipId
+        - grantsTransferred
+      properties:
+        substitutionId: {type: string, format: uuid}
+        role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}
+        reason: {type: string}
+        performedAt: {type: string, format: date-time}
+        outgoingMembershipId: {type: string, format: uuid}
+        successorMembershipId: {type: string, format: uuid}
+        grantsTransferred: {type: integer, minimum: 0}
+    SecurityIncident:
+      type: object
+      required:
+        - id
+        - detectedAt
+        - severity
+        - title
+        - scope
+        - impact
+        - actions
+        - affectedOrganizations
+        - status
+        - notificationDecision
+        - createdAt
+      properties:
+        id: {type: string, format: uuid}
+        detectedAt: {type: string, format: date-time}
+        severity: {type: string, enum: [baja, media, alta, critica]}
+        title: {type: string}
+        scope: {type: string}
+        impact: {type: string}
+        actions: {type: string}
+        affectedOrganizations: {type: array, items: {type: string, format: uuid}}
+        status: {type: string, enum: [abierto, contenido, cerrado]}
+        closedAt: {type: string, format: date-time, nullable: true}
+        closureNote: {type: string, nullable: true}
+        notificationDecision: {type: string, enum: [pendiente, no_corresponde, notificada]}
+        notifiedAgencyAt: {type: string, format: date-time, nullable: true}
+        notifiedSubjectsAt: {type: string, format: date-time, nullable: true}
+        notifyBefore: {type: string, format: date-time, description: Plazo legal para notificar, nullable: true}
+        decisionReason: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
