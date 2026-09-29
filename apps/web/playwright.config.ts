@@ -12,8 +12,9 @@ import path from "node:path";
  *
  * Esta lista es la mitad de un par: la otra es NO_CORREN en
  * `src/__tests__/specs-declarados.test.ts`, que se ejecuta en `pnpm test` y exige
- * que TODO archivo de la raíz de `e2e/` esté en una de las dos. Hoy (29-09): 42 archivos
- * = 28 aquí + 14 allí. Un spec nuevo que no entre en ninguna pone eso en rojo.
+ * que TODO `*.spec.ts` bajo `e2e/` —a cualquier profundidad desde #234— esté en
+ * una de las dos. Hoy (29-09): 45 archivos = 30 aquí + 15 allí. Un spec nuevo que no
+ * entre en ninguna pone eso en rojo, también dentro de una subcarpeta.
  *
  * Del merge con origin/main (07-09-2026) NO entra ni un patrón nuevo. Los del
  * remoto llegan con dos formas distintas de no medir nada —la cookie inventada de
@@ -64,8 +65,12 @@ export default defineConfig({
     "**/apariencia-sin-fogonazo.spec.ts",
     "**/logout-vs-expiracion.spec.ts",
     "**/logout-metricas.spec.ts",
-    "**/needs-flow.spec.ts",
     "**/admin-users-ancho.spec.ts",
+    // La matriz rol × flujo de #234. Van con su carpeta en el patrón: la guardia
+    // de specs declarados recorre ya las subcarpetas de `e2e/`.
+    "**/roles/gestor-institucional.spec.ts",
+    "**/roles/platform-admin.spec.ts",
+    "**/roles/representante-empresarial.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

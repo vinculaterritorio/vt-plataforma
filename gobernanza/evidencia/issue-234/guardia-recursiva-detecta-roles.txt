@@ -1,0 +1,44 @@
+# GUARDIA RECURSIVA, antes de declarar e2e/roles/: los tres de la matriz salen como huérfanos
+
+ RUN  v3.2.7 F:/Code/VT/.claude/worktrees/agent-ac0918037dafae169/apps/web
+
+ ❯ src/__tests__/specs-declarados.test.ts (6 tests | 1 failed) 14ms
+   ✓ los specs de navegador están todos declarados > la búsqueda baja a las subcarpetas: si no, las de dentro son fantasmas 2ms
+   ✓ los specs de navegador están todos declarados > cada patrón de testMatch recoge algo: un patrón huérfano no mide nada 1ms
+   ✓ los specs de navegador están todos declarados > se leyeron los dos lados: si no, lo de abajo no mide nada 0ms
+   × los specs de navegador están todos declarados > ninguno se queda fuera sin decir por qué 9ms
+     → añádelo al testMatch de playwright.config.ts, o a NO_CORREN con el motivo: expected [ …(3) ] to deeply equal []
+   ✓ los specs de navegador están todos declarados > la lista de los que no corren no sobrevive a su motivo 0ms
+   ✓ los specs de navegador están todos declarados > cada motivo dice algo, no es un hueco relleno 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/__tests__/specs-declarados.test.ts > los specs de navegador están todos declarados > ninguno se queda fuera sin decir por qué
+AssertionError: añádelo al testMatch de playwright.config.ts, o a NO_CORREN con el motivo: expected [ …(3) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "roles/gestor-institucional.spec.ts",
++   "roles/platform-admin.spec.ts",
++   "roles/representante-empresarial.spec.ts",
++ ]
+
+ ❯ src/__tests__/specs-declarados.test.ts:209:7
+    207|       huerfanos,
+    208|       "añádelo al testMatch de playwright.config.ts, o a NO_CORREN con…
+    209|     ).toEqual([]);
+       |       ^
+    210|   });
+    211| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  12:42:48
+   Duration  2.40s (transform 475ms, setup 507ms, collect 324ms, tests 14ms, environment 862ms, prepare 158ms)
+

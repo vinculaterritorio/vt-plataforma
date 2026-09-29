@@ -1,0 +1,11 @@
+# ANTES (guardia no recursiva, HEAD ccc7e90) con e2e/mutante-234/fantasma.spec.ts presente
+
+ RUN  v3.2.7 F:/Code/VT/.claude/worktrees/agent-ac0918037dafae169/apps/web
+
+ ✓ src/__tests__/specs-declarados.test.ts (4 tests) 4ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  12:41:40
+   Duration  1.94s (transform 62ms, setup 280ms, collect 33ms, tests 4ms, environment 1.07s, prepare 205ms)
+
