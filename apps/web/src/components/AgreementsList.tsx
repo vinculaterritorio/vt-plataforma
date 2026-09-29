@@ -312,6 +312,7 @@ export function AgreementsList() {
                 <span className={propio.formulario}>
                   <Input
                     id={`desde-${c.id}`}
+                    required
                     label="Vigente desde"
                     type="date"
                     size="compact"
@@ -320,6 +321,7 @@ export function AgreementsList() {
                   />
                   <Input
                     id={`hasta-${c.id}`}
+                    required
                     label="Hasta"
                     type="date"
                     size="compact"
@@ -355,6 +357,7 @@ export function AgreementsList() {
                 <span className={propio.formulario}>
                   <Input
                     id={`termino-${c.id}`}
+                    required
                     label="Por qué se termina"
                     size="compact"
                     value={motivoTermino}
@@ -430,6 +433,7 @@ export function AgreementsList() {
                     <div className={detalleStyles.alta}>
                       <Select
                         id={`parte-org-${c.id}`}
+                        required
                         label="Organización"
                         size="compact"
                         placeholder="Elige una organización"
@@ -494,6 +498,7 @@ export function AgreementsList() {
                     <div className={detalleStyles.alta}>
                       <Select
                         id={`proyecto-${c.id}`}
+                        required
                         label="Proyecto"
                         size="compact"
                         placeholder="Elige un proyecto"
@@ -624,6 +629,7 @@ export function AgreementsList() {
         * envoltorio, que es lo único que la rejilla mira.
         */}
       <BloqueAlta
+        obligatorios
         titulo="Nuevo convenio"
         descripcion="Se registra en borrador: hasta que no lo pongas en vigencia, sólo lo ve tu organización. La fecha de firma y el resumen se piden aquí porque después no hay edición."
         onSubmit={(e) => {
@@ -664,6 +670,7 @@ export function AgreementsList() {
       >
         <Input
           id="conv-titulo"
+          required
           label="Nombre del convenio"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}

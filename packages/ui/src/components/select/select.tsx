@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
 import styles from "./select.module.css";
+import { FieldLabel } from "../required-mark/required-mark";
 
 type Variant = "primary" | "secondary" | "tertiary";
 type Size = "comfortable" | "compact";
@@ -83,9 +84,9 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className={styles.container}>
         {label && (
-          <label htmlFor={props.id} className={styles.label}>
+          <FieldLabel htmlFor={props.id} className={styles.label} required={props.required}>
             {label}
-          </label>
+          </FieldLabel>
         )}
         {/* `data-vt-density` re-declara `--vt-density-control` en este
             envoltorio, que es el mismo mecanismo que usa `Button`. Antes la

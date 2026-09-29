@@ -12,7 +12,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Combobox, Input, Select, EmptyState } from '@vt/ui';
+import { Button, Combobox, Input, RequiredLegend, Select, EmptyState } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
 import { organizationKindLabel } from '@/services/labels';
@@ -248,6 +248,7 @@ export default function PlatformOrganizationsPage() {
           Nombre legal (2-200 caracteres), tipo (universidad, empresa, estado, operador),
           y opcionalmente la comuna donde está ubicada.
         </p>
+        <RequiredLegend />
 
         <Input
           id="org-legal-name"

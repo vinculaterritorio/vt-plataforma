@@ -221,6 +221,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                   <span className={propio.formulario}>
                     <Input
                       id={`razon-${a.id}`}
+                      required
                       label="Por qué se publica"
                       size="compact"
                       value={razon}
@@ -252,6 +253,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                   <span className={propio.formulario}>
                     <Input
                       id={`retiro-${a.id}`}
+                      required
                       label="Por qué se retira"
                       size="compact"
                       value={motivoRetiro}
@@ -289,6 +291,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
       )}
 
       <BloqueAlta
+        obligatorios
         titulo="Nuevo activo de conocimiento"
         descripcion="Nace en borrador y sólo lo ve tu organización. Publicarlo es un paso aparte que pide decir quién autorizó y qué se revisó."
         onSubmit={(e) => {
@@ -318,6 +321,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
       >
         <Input
           id="k-titulo"
+          required
           label="Título"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
