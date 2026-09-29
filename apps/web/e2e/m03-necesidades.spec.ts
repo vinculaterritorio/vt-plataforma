@@ -175,4 +175,29 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     // Y el camino de vuelta, que sí existía: la cadena se recorre en los dos sentidos.
     await expect(page.getByRole("link", { name: "necesidad de origen" })).toBeVisible();
   });
+
+  test("VT-06: la comuna elegida se guarda por su nombre y no por su código", async ({
+    context,
+    page,
+  }) => {
+    await entrarComo(context, "rodrigo");
+
+    await page.goto("/needs/new");
+    await page.getByRole("textbox", { name: "Título" }).fill(`${MARCA} comuna por nombre`);
+    await page
+      .getByRole("textbox", { name: "Descripción" })
+      .fill("El territorio de la necesidad tiene que leerse como una comuna.");
+    await page.getByRole("combobox", { name: /Región/ }).fill("Ñuble");
+    await page.getByRole("option", { name: /Ñuble/ }).click();
+    await page.getByRole("combobox", { name: /Comuna/ }).fill("Chillán");
+    // Exacto: «Chillán Viejo» también contiene «Chillán».
+    await page.getByRole("option", { name: "Chillán", exact: true }).click();
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
+
+    await expect(
+      page.getByRole("textbox", { name: "Territorio" }),
+      "la necesidad guardaba el CUT de la comuna («16101») en vez de su nombre",
+    ).toHaveValue("Chillán");
+  });
 });

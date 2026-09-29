@@ -12,7 +12,7 @@ import { createNeed } from '@/services/needs';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
-import { getRegiones, getComunasParaCombobox } from '@/services/territorio';
+import { getRegiones, getComunasParaCombobox, nombreDeComunaElegida } from '@/services/territorio';
 import { PageHeader } from '@/components/PageHeader';
 import styles from './page.module.css';
 
@@ -119,7 +119,7 @@ export default function NewNeedPage() {
       const need = await createNeed({
         title: title || undefined,
         description: description || undefined,
-        territory: selectedCommuneCut || undefined,
+        territory: nombreDeComunaElegida(communes, selectedCommuneCut),
       });
       router.push(`/needs/${need.id}`);
     } catch (err) {
