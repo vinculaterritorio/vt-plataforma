@@ -28,6 +28,7 @@
  *     que lo hubiera (QA de #253, H1).
  */
 import "reflect-metadata";
+import { escucharEnLoopback, HOST_DE_PRUEBA } from "../../pruebas/escuchar";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
@@ -156,7 +157,7 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
     previas = (await migrador.query("SELECT vt_identity_id, granted_at FROM platform_admin")).rows;
     await limpiar();
 
-    oidc = startOIDCMockServer(0);
+    oidc = startOIDCMockServer(0, HOST_DE_PRUEBA);
     if (!oidc.listening) {
       await new Promise<void>((resolve, reject) => {
         oidc.once("listening", () => resolve());
@@ -171,8 +172,7 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
-    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+    baseUrl = await escucharEnLoopback(app);
     process.env.OIDC_REDIRECT_URI = `${baseUrl}/api/v1/auth/callback`;
   });
 

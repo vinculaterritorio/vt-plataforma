@@ -20,6 +20,7 @@
  * sigue guardando: una regla que rechaza texto legítimo es otro defecto.
  */
 import "reflect-metadata";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
@@ -137,8 +138,7 @@ describe("#219: texto de usuario sin marcas ejecutables, en todas las rutas", ()
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
-    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+    baseUrl = await escucharEnLoopback(app);
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_RODRIGO, {

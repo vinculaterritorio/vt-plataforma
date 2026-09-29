@@ -29,6 +29,7 @@
  *     también a quien no tenía ninguna).
  */
 import "reflect-metadata";
+import { escucharEnLoopback, HOST_DE_PRUEBA } from "../../pruebas/escuchar";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
@@ -162,7 +163,7 @@ describe("#253: la invitación que no se aplica al entrar no queda en silencio",
       [ORG],
     );
 
-    oidc = startOIDCMockServer(0);
+    oidc = startOIDCMockServer(0, HOST_DE_PRUEBA);
     if (!oidc.listening) {
       await new Promise<void>((resolve, reject) => {
         oidc.once("listening", () => resolve());
@@ -177,8 +178,7 @@ describe("#253: la invitación que no se aplica al entrar no queda en silencio",
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
-    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+    baseUrl = await escucharEnLoopback(app);
     process.env.OIDC_REDIRECT_URI = `${baseUrl}/api/v1/auth/callback`;
   });
 
