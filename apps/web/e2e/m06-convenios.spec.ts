@@ -286,12 +286,10 @@ test("el ciclo de la pantalla: registrar, poner en vigencia y terminar", async (
   // era un cuadro del sistema operativo dentro de una pantalla con tokens.
   await li.getByRole("button", { name: "Terminar", exact: true }).click();
   await li.getByRole("textbox", { name: /por qu[ée] se termina/i }).fill("corto");
-  await li.getByRole("button", { name: "Terminar este convenio" }).click();
-  // `getByRole("alert")` a secas casa DOS elementos: el error de la pantalla y
-  // el anunciador de rutas de Next, que está vacío. Se filtra por el texto.
-  await expect(
-    page.locator('div[role="alert"]', { hasText: "necesita un motivo" }),
-  ).toBeVisible();
+  // Desde #280 la pantalla no deja enviar lo que el API va a rechazar: el botón
+  // se apaga por debajo del mínimo del API (MIN_MOTIVO, 10) y la nota lo dice.
+  await expect(li.getByRole("button", { name: "Terminar este convenio" })).toBeDisabled();
+  await expect(li.getByText(/al menos 10 caracteres/i).first()).toBeVisible();
   await expect(li).toContainText("Vigente");
   expect(estadoGuardado(id)).toBe("vigente");
 

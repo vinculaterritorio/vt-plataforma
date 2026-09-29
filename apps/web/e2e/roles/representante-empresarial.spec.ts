@@ -140,9 +140,9 @@ test.describe("Rol · representante empresarial (Rodrigo, Agrícola Las Vegas)",
 
     await page.goto("/needs/new", { waitUntil: "networkidle" });
     await expect(page.getByText(/Guardar no publica/).first()).toBeVisible();
-    await page.getByRole("textbox", { name: "Título *" }).fill(titulo);
+    await page.getByRole("textbox", { name: "Título", exact: true }).fill(titulo);
     await page
-      .getByRole("textbox", { name: "Descripción *" })
+      .getByRole("textbox", { name: "Descripción", exact: true })
       .fill("Necesitamos rastrear el origen de cada lote de miel antes de exportar.");
     // El territorio se elige del catálogo oficial (región → comuna), no se
     // escribe a mano: así lo pide el formulario desde VT-06 (09aed41).
