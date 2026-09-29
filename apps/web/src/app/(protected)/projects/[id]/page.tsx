@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Button, Input, Select, Textarea } from '@vt/ui';
-import { AltaDesplegable } from '@/components/AltaDesplegable';
+import { AltaDesplegable, enfocarTrasError } from '@/components/AltaDesplegable';
 import { ConfirmarCierreDeProyecto } from '@/components/ConfirmarCierreDeProyecto';
 import {
   getProject,
@@ -290,13 +290,16 @@ export default function ProjectDetailPage() {
 
   useEffect(() => {
     if (confirmandoCierre || focoTrasDialogo === null) return;
-    const destino =
-      focoTrasDialogo === 'nota'
-        ? document.getElementById('project-closure')
-        : origenDelCierre.current?.isConnected
-          ? origenDelCierre.current
-          : document.getElementById('project-closure');
-    destino?.focus();
+    if (focoTrasDialogo === 'nota') {
+      // Mismo trato que cualquier error de un alta: foco a la nota sin
+      // desplazar y el mensaje a la vista (ver `enfocarTrasError`).
+      enfocarTrasError(document.getElementById('project-closure')?.closest('form'));
+    } else {
+      const destino = origenDelCierre.current?.isConnected
+        ? origenDelCierre.current
+        : document.getElementById('project-closure');
+      destino?.focus();
+    }
     setFocoTrasDialogo(null);
   }, [confirmandoCierre, focoTrasDialogo]);
 

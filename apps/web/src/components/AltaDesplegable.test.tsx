@@ -68,6 +68,50 @@ describe('AltaDesplegable', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Título')));
   });
 
+  it('tras un error: foco al primer campo SIN desplazar, y la vista va al mensaje (#229)', async () => {
+    // jsdom no mide el desplazamiento: se comprueba cómo se pide. QA midió en
+    // Chrome que `focus()` a secas llevaba la vista al campo y dejaba el
+    // mensaje bajo el borde en la pre-evaluación.
+    const desplazar = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = desplazar;
+    try {
+      render(<Arnes onEnviar={vi.fn(async () => Promise.reject(new Error('Falta la fecha.')))} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Añadir cosa' }));
+      const campo = screen.getByLabelText('Título') as HTMLInputElement;
+      fireEvent.change(campo, { target: { value: 'algo' } });
+      const enfocar = vi.spyOn(campo, 'focus');
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar cosa' }));
+
+      const alerta = await screen.findByRole('alert');
+      await waitFor(() => expect(enfocar).toHaveBeenCalledWith({ preventScroll: true }));
+      await waitFor(() => expect(desplazar).toHaveBeenCalledWith({ block: 'nearest' }));
+      expect(desplazar.mock.contexts.at(-1), 'se desplaza al MENSAJE, no al campo').toBe(alerta);
+      // El mensaje va antes del primer campo: con el campo enfocado justo
+      // debajo, desplazar hasta el mensaje deja a la vista los dos.
+      expect(
+        alerta.compareDocumentPosition(campo) & Node.DOCUMENT_POSITION_FOLLOWING,
+        'el mensaje tiene que ir ANTES de los campos',
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(campo);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('dos errores seguidos con el mismo texto vuelven a llevar el foco al campo', async () => {
+    render(<Arnes onEnviar={vi.fn(async () => Promise.reject(new Error('Otra vez.')))} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir cosa' }));
+    const campo = screen.getByLabelText('Título');
+    fireEvent.change(campo, { target: { value: 'algo' } });
+    const guardar = screen.getByRole('button', { name: 'Guardar cosa' });
+    fireEvent.click(guardar);
+    await waitFor(() => expect(document.activeElement).toBe(campo));
+    guardar.focus();
+    fireEvent.click(guardar);
+    await waitFor(() => expect(document.activeElement).toBe(campo));
+  });
+
   it('el icono del disparador se puede cambiar o quitar', () => {
     const { container } = render(
       <AltaDesplegable id="sin-icono" abrir="Cerrar algo" enviar="Seguir" exito="Hecho." onEnviar={async () => {}} icono={null}>

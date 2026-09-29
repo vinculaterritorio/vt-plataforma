@@ -25,8 +25,10 @@
  *  - Guardar bien cierra, devuelve el foco al disparador y deja un aviso en una
  *    región `role="status"` junto a él, que existe siempre para que el lector
  *    de pantalla lo anuncie.
- *  - Guardar mal NO cierra: el mensaje queda dentro del formulario, encima de
- *    los botones, a la vista y con `role="alert"`.
+ *  - Guardar mal NO cierra: el mensaje queda dentro del formulario, arriba,
+ *    justo antes de los campos, con `role="alert"`; el foco va al primer
+ *    campo sin desplazar y la vista se mueve lo justo para ver el mensaje
+ *    (ver `enfocarTrasError`).
  *  - Si `onEnviar` devuelve `false`, el guardado lo sigue otro paso (una
  *    confirmación): el alta queda abierta, sin aviso y sin mover el foco.
  *
@@ -84,6 +86,32 @@ export interface AltaDesplegableProps {
 
 const PRIMER_CAMPO = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
+/**
+ * Tras un error: el foco al primer campo y el mensaje a la vista, las dos cosas.
+ *
+ * Historia, medida por QA en Chrome (#229):
+ *  - Iteración 2: el foco caía a BODY porque «guardar» se deshabilita mientras
+ *    guarda y Chrome suelta el foco de un control deshabilitado.
+ *  - Iteración 3: se llevó el foco al primer campo con `focus()`, que DESPLAZA
+ *    la vista hasta él; en la pre-evaluación (aviso + 4 campos + criterios)
+ *    el mensaje, que iba encima de los botones, acababa bajo el borde
+ *    (top 979 de 900 a 1440; 1199 de 844 a 390).
+ *
+ * Ahora: el mensaje va ARRIBA del formulario, justo antes de los campos; el
+ * foco va al primer campo SIN desplazar (`preventScroll`) y luego se desplaza
+ * lo mínimo para ver el mensaje (`block: 'nearest'`). Como el primer campo
+ * está inmediatamente debajo del mensaje, quedan a la vista los dos, y el
+ * camino para corregir es cero Tab.
+ *
+ * Se exporta para el error que llega de fuera (el del modal de cierre), que
+ * la ficha pinta en este mismo sitio cuando el modal ya se cerró.
+ */
+export function enfocarTrasError(formulario: HTMLFormElement | null | undefined): void {
+  if (!formulario) return;
+  formulario.querySelector<HTMLElement>(PRIMER_CAMPO)?.focus({ preventScroll: true });
+  formulario.querySelector<HTMLElement>('[role="alert"]')?.scrollIntoView?.({ block: 'nearest' });
+}
+
 export function AltaDesplegable({
   id,
   abrir,
@@ -116,6 +144,13 @@ export function AltaDesplegable({
   useEffect(() => {
     if (abierto) enfocarPrimerCampo();
   }, [abierto]);
+
+  // Un contador y no un booleano: dos errores seguidos con el mismo texto no
+  // cambiarían ningún estado y el foco no volvería.
+  const [errorPedido, setErrorPedido] = useState(0);
+  useEffect(() => {
+    if (errorPedido > 0) enfocarTrasError(formulario.current);
+  }, [errorPedido]);
 
   const cerrar = () => {
     setAbierto(false);
@@ -150,12 +185,9 @@ export function AltaDesplegable({
           ? err.message
           : 'No se pudo guardar. Revisa los campos y vuelve a intentarlo.',
       );
-      // El botón de guardar está deshabilitado mientras se guarda, y Chrome
-      // saca el foco de un control que se deshabilita: medido por QA (#229),
-      // tras un error el foco caía a BODY en las nueve altas. Se lleva al
-      // primer campo, que es lo que hay que corregir; el mensaje (role=alert)
-      // queda justo encima de los botones.
-      enfocarPrimerCampo();
+      // El mensaje todavía no está pintado: se enfoca y se desplaza en un
+      // efecto, tras el render (ver `enfocarTrasError`).
+      setErrorPedido((n) => n + 1);
     } finally {
       setGuardando(false);
     }
@@ -199,13 +231,15 @@ export function AltaDesplegable({
           onKeyDown={alTeclear}
           noValidate
         >
-          {conObligatorios && <RequiredLegend />}
-          <div className={disposicion === 'columna' ? css.camposEnColumna : css.campos}>{children}</div>
+          {/* El mensaje va ANTES de los campos: así, con el foco en el primer
+              campo, los dos caben en la vista (ver `enfocarTrasError`). */}
           {error && (
             <p role="alert" className={css.error}>
               {error}
             </p>
           )}
+          {conObligatorios && <RequiredLegend />}
+          <div className={disposicion === 'columna' ? css.camposEnColumna : css.campos}>{children}</div>
           <div className={css.acciones}>
             <Button type="submit" loading={guardando} disabled={enviarDeshabilitado || guardando}>
               {enviar}
