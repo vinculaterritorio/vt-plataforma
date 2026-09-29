@@ -50,6 +50,26 @@ export function canEditNeedDraft(role: string | undefined): boolean {
 }
 
 /**
+ * Policy `need.convert`: quién convierte una necesidad en desafío. En
+ * `policy.guard.ts` comparte conjunto con `need.update` (`NEED_UPDATE_ROLES`:
+ * representante empresarial y gestor institucional), y por eso hoy devuelve lo
+ * mismo que `canEditNeedDraft`.
+ *
+ * Es una función aparte y no un alias en el sitio que la usa porque responde a
+ * OTRA policy del servidor: si mañana convertir y editar se separan en el
+ * guard, se cambia aquí y la pantalla de desafíos no vuelve a ofrecer un
+ * camino que el API rechaza (#224).
+ */
+export const ROLES_QUE_CONVIERTEN_NECESIDADES = [
+  'representante_empresarial',
+  'gestor_institucional',
+] as const;
+
+export function canConvertNeed(role: string | undefined): boolean {
+  return (ROLES_QUE_CONVIERTEN_NECESIDADES as readonly string[]).includes(role ?? '');
+}
+
+/**
  * Policy unit.manage — VT-M01-RF-002. Misma regla que administrar membresías, y
  * por el mismo motivo: la estructura interna de una institución la ordena quien
  * la gestiona. Es cortesía de interfaz; el control está en el guard del API.

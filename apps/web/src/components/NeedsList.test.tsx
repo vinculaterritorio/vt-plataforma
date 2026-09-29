@@ -13,8 +13,12 @@
  * una gestora institucional una pantalla que va a rechazarla.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe, toHaveNoViolations } from "jest-axe";
 import { NeedsList } from "./NeedsList";
+
+expect.extend(toHaveNoViolations);
 import { listNeeds } from "@/services/needs";
 
 // La fábrica del mock tiene que declarar TODO lo que el componente importa
@@ -262,5 +266,112 @@ describe("NeedsList — la dirección 40: territorio y filtro de estado", () => 
     expect(grupo).toBeTruthy();
     // `aria-pressed` dice CUÁL está aplicado sin abrir nada.
     expect(screen.getByRole("button", { name: "Todas" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("NeedsList — ordenar por columna (#225)", () => {
+  /*
+   * El orden existía aquí desde ceb71a1 y ninguna prueba lo tocaba, y no decía
+   * nada a quien usa lector de pantalla: sin `aria-sort` en ninguna cabecera.
+   * Ahora es el mismo `useOrden` que desafíos y proyectos.
+   *
+   * El API entrega las cuatro en un orden que no es ninguno de los probados.
+   */
+  const cuatro = () =>
+    [
+      necesidad({ id: "n-a", title: "Riego", status: "converted", territory: "Coihueco", updatedAt: "2026-09-02T12:00:00.000Z" }),
+      necesidad({ id: "n-b", title: "Agua potable", status: "structured", territory: null, updatedAt: "2026-09-04T12:00:00.000Z" }),
+      necesidad({ id: "n-c", title: "Éxodo juvenil", status: "draft", territory: "San Carlos", updatedAt: "2026-09-01T12:00:00.000Z" }),
+      necesidad({ id: "n-d", title: "Bodega fría", status: "draft", territory: "Bulnes", updatedAt: "2026-09-03T12:00:00.000Z" }),
+    ] as never[];
+
+  const titulos = () =>
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getByRole("link").textContent);
+  const cabecera = (nombre: string) => screen.getByRole("columnheader", { name: nombre });
+  const botonDe = (nombre: string) => within(cabecera(nombre)).getByRole("button");
+
+  it("por defecto manda «Actualizado», más reciente primero, y sólo esa cabecera lleva aria-sort", async () => {
+    mock.mockResolvedValue({ items: cuatro(), total: 4 });
+    render(<NeedsList />);
+    await screen.findByRole("table");
+
+    expect(cabecera("Actualizado").getAttribute("aria-sort")).toBe("descending");
+    for (const otra of ["Título", "Estado", "Territorio", "Quién puede verlo"]) {
+      expect(cabecera(otra).hasAttribute("aria-sort")).toBe(false);
+    }
+    expect(titulos()).toEqual(["Agua potable", "Bodega fría", "Riego", "Éxodo juvenil"]);
+  });
+
+  it("Título arranca A→Z, no Z→A, y al volver a pulsarlo invierte", async () => {
+    mock.mockResolvedValue({ items: cuatro(), total: 4 });
+    const user = userEvent.setup();
+    render(<NeedsList />);
+    await screen.findByRole("table");
+
+    await user.click(botonDe("Título"));
+    expect(cabecera("Título").getAttribute("aria-sort")).toBe("ascending");
+    expect(cabecera("Actualizado").hasAttribute("aria-sort")).toBe(false);
+    expect(titulos()).toEqual(["Agua potable", "Bodega fría", "Éxodo juvenil", "Riego"]);
+
+    await user.click(botonDe("Título"));
+    expect(cabecera("Título").getAttribute("aria-sort")).toBe("descending");
+    expect(titulos()).toEqual(["Riego", "Éxodo juvenil", "Bodega fría", "Agua potable"]);
+  });
+
+  it("Estado sigue el ciclo de la necesidad; a igual estado, conserva el orden del servidor", async () => {
+    mock.mockResolvedValue({ items: cuatro(), total: 4 });
+    const user = userEvent.setup();
+    render(<NeedsList />);
+    await screen.findByRole("table");
+
+    await user.click(botonDe("Estado"));
+    expect(cabecera("Estado").getAttribute("aria-sort")).toBe("ascending");
+    // Borrador (Éxodo, Bodega: en el orden en que llegaron) → Estructurada → Convertida.
+    expect(titulos()).toEqual(["Éxodo juvenil", "Bodega fría", "Agua potable", "Riego"]);
+
+    await user.click(botonDe("Estado"));
+    expect(cabecera("Estado").getAttribute("aria-sort")).toBe("descending");
+    expect(titulos()).toEqual(["Riego", "Agua potable", "Éxodo juvenil", "Bodega fría"]);
+  });
+
+  it("Territorio: A→Z y Z→A, y la que no lo indicó va al final en los dos sentidos", async () => {
+    mock.mockResolvedValue({ items: cuatro(), total: 4 });
+    const user = userEvent.setup();
+    render(<NeedsList />);
+    await screen.findByRole("table");
+
+    await user.click(botonDe("Territorio"));
+    expect(cabecera("Territorio").getAttribute("aria-sort")).toBe("ascending");
+    expect(titulos()).toEqual(["Bodega fría", "Riego", "Éxodo juvenil", "Agua potable"]);
+
+    await user.click(botonDe("Territorio"));
+    expect(cabecera("Territorio").getAttribute("aria-sort")).toBe("descending");
+    expect(titulos()).toEqual(["Éxodo juvenil", "Riego", "Bodega fría", "Agua potable"]);
+  });
+
+  it("se ordena con el teclado: Intro y Espacio sobre el botón de la cabecera", async () => {
+    mock.mockResolvedValue({ items: cuatro(), total: 4 });
+    const user = userEvent.setup();
+    render(<NeedsList />);
+    await screen.findByRole("table");
+
+    await user.tab();
+    expect(document.activeElement).toBe(botonDe("Título"));
+    await user.tab();
+    expect(document.activeElement).toBe(botonDe("Estado"));
+    await user.keyboard("{Enter}");
+    expect(cabecera("Estado").getAttribute("aria-sort")).toBe("ascending");
+    await user.keyboard(" ");
+    expect(cabecera("Estado").getAttribute("aria-sort")).toBe("descending");
+  });
+
+  it("la tabla ordenable no tiene violaciones de axe", async () => {
+    mock.mockResolvedValue({ items: cuatro(), total: 4 });
+    const { container } = render(<NeedsList conFiltroDeEstado />);
+    await screen.findByRole("table");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

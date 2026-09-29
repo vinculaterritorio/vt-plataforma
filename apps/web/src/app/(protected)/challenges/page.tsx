@@ -4,7 +4,7 @@
 
 'use client';
 
-import { canExportCatalogue } from '@/services/roles';
+import { canConvertNeed, canExportCatalogue } from '@/services/roles';
 import { ChallengesList } from '@/components/ChallengesList';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
@@ -47,7 +47,10 @@ export default function ChallengesPage() {
           Nacen de una necesidad convertida. Guardar un borrador no publica.
         </p>
       </div>
-      <ChallengesList canExport={canExportCatalogue(org.role)} />
+      <ChallengesList
+        canExport={canExportCatalogue(org.role)}
+        canConvert={canConvertNeed(org.role)}
+      />
     </div>
   );
 }
