@@ -40,6 +40,7 @@ import {
 } from "./identity.service";
 import { verificarIdToken, type ProveedorDeClaves } from "./id-token";
 import { registrarAuthEvent } from "./auth.events";
+import { nombreVisibleSeguro } from "../common/sanitize";
 
 /** Canje del código por tokens. Se inyecta para poder probar sin salir a la red. */
 export type CanjeDeCodigo = (parametros: {
@@ -187,7 +188,8 @@ export class AuthService {
       connection: connection ?? claims.sub.split("|")[0] ?? null,
       email: typeof claims.email === "string" ? claims.email : null,
       emailVerified: claims.email_verified === true,
-      displayName: typeof claims.name === "string" && claims.name.trim() ? claims.name.trim() : "Usuario",
+      // #219: el claim no pasa por el pipe de cuerpos; con marcas, el respaldo.
+      displayName: nombreVisibleSeguro(claims.name, "Usuario"),
     };
 
     const resolucion = await resolverIdentidad(this.deps.identidades, autenticada, {

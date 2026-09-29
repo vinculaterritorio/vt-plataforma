@@ -4,7 +4,7 @@
  * ADR-068: NestJS 10+ reemplaza Node.js nativo de demo (L-033).
  */
 import { Module, MiddlewareConsumer, NestModule, ExceptionFilter, Catch, ArgumentsHost } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { Response } from "express";
 import { randomUUID } from "crypto";
 import { RequestContextMiddleware } from "./request-context";
@@ -12,6 +12,7 @@ import { LimiteDePeticionesMiddleware } from "./guards/limite-de-peticiones.midd
 import { LoggerMiddleware } from "./common/logging";
 import { PolicyGuard } from "./guards/policy.guard";
 import { IdempotenciaInterceptor } from "./interceptors/idempotencia.interceptor";
+import { TextoSinMarcasPipe } from "./common/texto-sin-marcas.pipe";
 import { AuthModule } from "./modules/auth/auth.module";
 import { SessionController } from "./controllers/session.controller";
 import { ContextController } from "./controllers/context.controller";
@@ -74,6 +75,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let status = 500;
     let code = "VT_CONFLICT";
     let message = "Error interno del servidor.";
+    // Sólo los DomainError traen `details` (nombres de campo, nunca valores).
+    let details: ReadonlyArray<Record<string, string>> = [];
 
     if (exception instanceof DomainError) {
       // Tabla y no ternarios anidados: el anidamiento escondia que VT_CONFLICT
@@ -92,6 +95,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       status = POR_CODIGO[exception.code] ?? 403;
       code = exception.code;
       message = exception.message;
+      details = exception.details ?? [];
     } else if (exception.response) {
       // Excepciones de NestJS (BadRequestException, NotFoundException, etc.)
       status = exception.getStatus?.() || 500;
@@ -192,7 +196,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         code,
         message,
         correlationId,
-        details: [],
+        details,
       },
     });
   }
@@ -275,6 +279,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     // que alguien añada la número once sin acordarse. Sin cabecera
     // `Idempotency-Key` no hace nada, así que estar en todas no cuesta nada.
     { provide: APP_INTERCEPTOR, useClass: IdempotenciaInterceptor },
+    // #219 (VT-07): ningún cuerpo JSON con marcas HTML ejecutables llega a un
+    // servicio. Global por la misma razón que la idempotencia: por ruta, la
+    // ruta siguiente nace sin protección (fue lo que pasó con el PATCH).
+    { provide: APP_PIPE, useClass: TextoSinMarcasPipe },
   ],
 })
 export class AppModule implements NestModule {

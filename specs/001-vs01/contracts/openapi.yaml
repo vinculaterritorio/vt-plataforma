@@ -206,6 +206,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
         "201": {description: "Creada (status=draft, visibility=private)", content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "403": {description: Sin permiso need.create, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -222,6 +223,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: Conflicto de concurrencia (B-06/B3 §50), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}/actions/structure-with-ai:
     post:
@@ -241,6 +243,7 @@ paths:
         content: {application/json: {schema: {type: object, required: [suggestionId, finalText, disposition], properties: {suggestionId: {type: string}, finalText: {type: string, description: "Texto tal como quedó tras la edición humana"}, disposition: {type: string, enum: [applied, applied_edited, discarded]}}}}}
       responses:
         "200": {description: Registrada, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}/actions/convert:
     post:
       tags: [needs]
@@ -250,6 +253,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "201": {description: Challenge draft creado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}/documents:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -321,6 +325,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /admin/memberships:
     get:
       tags: [admin]

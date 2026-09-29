@@ -15,6 +15,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type ChallengeDraftInput } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { ES_UUID } from "../needs/need.service";
+import { validarCamposDeTexto } from "../../common/sanitize";
 
 /*
  * VT-AI-02-001 (P0): «el agente de admisibilidad no adopta por sí solo rechazos
@@ -47,6 +48,8 @@ const mandado = (input: object, clave: string): boolean =>
 
 export const crearDesafio = async (tx: Tx, ctx: RequestContext, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    // #219: texto o nada. Una lista llegaba a `pg` y se guardaba como `{"a","b"}`.
+    validarCamposDeTexto(input, ["title", "objective", "scope"]);
     if (!input.title) throw new DomainError(ErrorCodes.VALIDATION_FAILED, "El desafío requiere un título.");
     const res = await t.query(
       `INSERT INTO challenge (organization_id, need_id, created_by, title, objective, scope)
@@ -93,6 +96,7 @@ export const obtenerDesafio = async (tx: Tx, ctx: RequestContext, id: string): P
 
 export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["title", "objective", "scope"]);
     if (!ES_UUID.test(id)) noExiste();
     const challenge = rows(await t.query(`SELECT * FROM challenge WHERE id = $1`, [id]))[0];
     if (!challenge) noExiste();
