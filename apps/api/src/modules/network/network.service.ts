@@ -107,6 +107,9 @@ const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
  *
  * `region` NULL —sin comuna declarada— es una celda más y sigue la misma regla:
  * es la cifra que dice cuánto falta por ubicar, y bajo k se dice «menos de k».
+ *
+ * El orden es por NOMBRE y no por total: ordenar por el conteo real delataría,
+ * por la posición, cuál de dos regiones suprimidas tiene más organizaciones.
  */
 const contarPorRegion = async (
   t: Tx,
@@ -119,7 +122,7 @@ const contarPorRegion = async (
          LEFT JOIN comuna c ON c.cut = o.comuna_cut
          LEFT JOIN region r ON r.codigo = c.region_codigo
         GROUP BY 1
-        ORDER BY total DESC`,
+        ORDER BY 1 NULLS LAST`,
     ),
   ).map((f) => ({ region: f.region, total: celdaPublicable(Number(f.total), k) }));
 

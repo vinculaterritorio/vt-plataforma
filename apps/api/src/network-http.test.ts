@@ -229,6 +229,11 @@ describe("GET /network: la red de vínculos del contexto", () => {
     // Biobío existe aunque su única organización (UBB) esté vinculada o no.
     expect(red.byRegion.some((r) => r.region === "Biobío")).toBe(true);
 
+    // El orden es por nombre, no por el conteo: con celdas suprimidas, ordenar
+    // por total delataría cuál tiene más. Biobío (1) va antes que Ñuble (2).
+    const pos = (region: string) => red.byRegion.findIndex((r) => r.region === region);
+    expect(pos("Biobío")).toBeLessThan(pos("Ñuble"));
+
     // Y cada celda dice el número EXACTO de la base, o null si está bajo k.
     for (const { region, n } of regionesEnLaBase) {
       const celda = red.byRegion.find((r) => r.region === region)!;

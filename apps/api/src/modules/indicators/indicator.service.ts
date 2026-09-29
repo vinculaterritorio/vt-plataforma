@@ -424,6 +424,11 @@ export const compararEntreOrganizaciones = async (
   // el número estaba [VACÍO]. El dueño lo fijó (k = 5, #245), así que ahora el
   // suelo es ése y el llamante sólo puede ENDURECERLO: un `umbral` menor que 5
   // —de una prueba, de un llamante nuevo que se equivoque— no lo rebaja.
+  //
+  // Y VT-AI-07-001 (P0), «la narrativa analítica se basa sólo en datos
+  // autorizados y disponibles»: autorizados lo garantiza RLS, y disponibles es
+  // esto mismo —una celda bajo k no está disponible, y se cuenta como escondida
+  // (`hiddenBySmallN`) en vez de aparecer como dato—.
   const umbral = Math.max(K_SMALL_N, opciones.umbral ?? K_SMALL_N);
 
   return withTenantContext(tx, ctx, async (t) => {
