@@ -17,10 +17,12 @@
 
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
+import { Button, Input, Select, Textarea } from '@vt/ui';
+import { AltaDesplegable, enfocarTrasError } from '@/components/AltaDesplegable';
+import { ConfirmarCierreDeProyecto } from '@/components/ConfirmarCierreDeProyecto';
 import { MIN_NOTA_CIERRE_PROYECTO } from '@vt/contracts';
 import {
   getProject,
@@ -242,6 +244,88 @@ export default function ProjectDetailPage() {
     })();
   }, [recargar]);
 
+  /**
+   * Tras un alta que YA se guardó: recarga la ficha. Si la recarga falla, el
+   * alta no se da por fallida —el formulario se cerraría con un error sobre
+   * algo que sí ocurrió—; se dice arriba qué pasó y qué hacer.
+   */
+  const recargarTrasGuardar = async (avisoDePagina?: string) => {
+    setError(null);
+    setAviso(avisoDePagina ?? null);
+    try {
+      await recargar();
+    } catch {
+      setError('Se guardó, pero no se pudo volver a cargar la ficha. Recarga la página para verlo.');
+    }
+  };
+
+  // Cerrar el proyecto retira el alta de cierre con su disparador, así que el
+  // foco no tiene adónde volver. Se lleva a la única salida que queda,
+  // «En evaluación», que está en la misma sección y es un botón de verdad.
+  const primeraSalida = useRef<HTMLButtonElement>(null);
+  const [trasCierre, setTrasCierre] = useState(false);
+  const cerradoAhora = row?.closedAt != null;
+  useEffect(() => {
+    if (trasCierre && cerradoAhora) {
+      primeraSalida.current?.focus();
+      setTrasCierre(false);
+    }
+  }, [trasCierre, cerradoAhora]);
+
+  /*
+   * Cierre en dos pasos (#229): la nota en el alta desplegable y la
+   * confirmación en un modal, que es lo único para lo que el sistema lo admite.
+   *
+   * El foco tras el modal se mueve en un efecto y no en el manejador: mientras
+   * el `<dialog>` sigue abierto el resto de la página es inerte y `focus()`
+   * fuera de él no hace nada. El efecto del `Dialog` (hijo) lo cierra antes de
+   * que corra éste.
+   *  - Cancelar → al botón que abrió la confirmación («Continuar al cierre»).
+   *  - Fallo → el modal se cierra, el mensaje del API queda en el formulario de
+   *    la nota y el foco va a la nota, que es lo que hay que corregir.
+   *  - Éxito → a «En evaluación» (ver `trasCierre`).
+   */
+  const [confirmandoCierre, setConfirmandoCierre] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
+  const [errorCierre, setErrorCierre] = useState<string | null>(null);
+  const [focoTrasDialogo, setFocoTrasDialogo] = useState<null | 'origen' | 'nota'>(null);
+  const origenDelCierre = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (confirmandoCierre || focoTrasDialogo === null) return;
+    if (focoTrasDialogo === 'nota') {
+      // Mismo trato que cualquier error de un alta: foco a la nota sin
+      // desplazar y el mensaje a la vista (ver `enfocarTrasError`).
+      enfocarTrasError(document.getElementById('project-closure')?.closest('form'));
+    } else {
+      const destino = origenDelCierre.current?.isConnected
+        ? origenDelCierre.current
+        : document.getElementById('project-closure');
+      destino?.focus();
+    }
+    setFocoTrasDialogo(null);
+  }, [confirmandoCierre, focoTrasDialogo]);
+
+  const confirmarCierre = async () => {
+    setCerrando(true);
+    try {
+      await closeProject(id, nota);
+      setConfirmandoCierre(false);
+      setTrasCierre(true);
+      await recargarTrasGuardar('Proyecto cerrado. Sólo puede pasar a evaluación.');
+    } catch (err) {
+      setConfirmandoCierre(false);
+      setErrorCierre(
+        err instanceof Error && err.message
+          ? err.message
+          : 'No se pudo cerrar el proyecto. Revisa la nota y vuelve a intentarlo.',
+      );
+      setFocoTrasDialogo('nota');
+    } finally {
+      setCerrando(false);
+    }
+  };
+
   /** Ejecuta una acción, refresca y deja el error del API a la vista. */
   const accion = async (fn: () => Promise<unknown>, exito: string) => {
     setError(null);
@@ -295,12 +379,19 @@ export default function ProjectDetailPage() {
           {error}
         </div>
       )}
-      {aviso && <div className={styles.notice}>{aviso}</div>}
+      {/* Región siempre montada: si naciera con el aviso, el lector de
+          pantalla podría no anunciarlo. */}
+      <div role="status">{aviso && <p className={styles.notice}>{aviso}</p>}</div>
 
       <div className={styles.content}>
-        {/* Una vez para toda la ficha: sus altas son de uno o dos campos y
-            una leyenda por cada una seria ruido (#223). */}
-        <RequiredLegend />
+        {/* Guardar ≠ publicar. Medido en `0012_proyectos.sql`: proyecto,
+            hitos, entregables y riesgos sólo se leen con
+            `organization_id = vt_current_org()`; equipo y organizaciones,
+            a través del proyecto. Nadie fuera de la dueña los ve. */}
+        <p className={styles.caption}>
+          Lo que registres en esta ficha se guarda, no se publica: la ve sólo tu
+          organización, que es la dueña del proyecto.
+        </p>
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Estado</h2>
           <p className={styles.meta}>
@@ -310,9 +401,12 @@ export default function ProjectDetailPage() {
           {row.closureNote && <p className={styles.text}>{row.closureNote}</p>}
 
           <div className={propio.estados}>
-            {destinos.map((destino) => (
+            {destinos.map((destino, i) => (
               <Button
                 key={destino}
+                // Tras cerrar, el alta de cierre desaparece con su disparador;
+                // el foco cae en la única salida que queda (ver `trasCierre`).
+                ref={cerrado && i === 0 ? primeraSalida : undefined}
                 variant="secondary"
                 onClick={() =>
                   accion(
@@ -327,33 +421,57 @@ export default function ProjectDetailPage() {
           </div>
 
           {!cerrado && (
-            <form
-              className={propio.cierre}
-              onSubmit={(e: FormEvent) => {
-                e.preventDefault();
-                void accion(() => closeProject(id, nota), 'Proyecto cerrado.');
+            <AltaDesplegable
+              id="alta-cierre"
+              abrir="Cerrar proyecto"
+              icono={null}
+              enviar="Continuar al cierre"
+              exito="Proyecto cerrado."
+              error={errorCierre}
+              onCancelar={() => setErrorCierre(null)}
+              onEnviar={async () => {
+                // Sin nota no se abre una confirmación que el API rechazaría.
+                // No se repite aquí el mínimo de caracteres: ése lo dice el
+                // API, y su mensaje vuelve a este formulario si no se cumple.
+                setErrorCierre(null);
+                if (!nota.trim()) {
+                  throw new Error('Escribe la nota de cierre: cómo terminó el proyecto.');
+                }
+                origenDelCierre.current = document.activeElement as HTMLElement | null;
+                setConfirmandoCierre(true);
+                return false;
               }}
-              noValidate
             >
-              <Textarea
-                id="project-closure"
-                required
-                label="Nota de cierre"
-                value={nota}
-                rows={3}
-                onChange={(e) => setNota(e.target.value)}
-                aria-describedby="project-closure-minimo"
-              />
-              <p id="project-closure-minimo" className={styles.caption}>
-                Cómo terminó el proyecto, en al menos {MIN_NOTA_CIERRE_PROYECTO} caracteres.
-                Queda en el registro y no se puede deshacer: un proyecto cerrado sólo pasa a
-                evaluación.
-              </p>
-              <Button type="submit" variant="secondary" aria-describedby="project-closure-minimo">
-                Cerrar proyecto
-              </Button>
-            </form>
+              <span className={propio.altaAncho}>
+                <Textarea
+                  id="project-closure"
+                  required
+                  label="Nota de cierre"
+                  value={nota}
+                  rows={3}
+                  onChange={(e) => setNota(e.target.value)}
+                  aria-describedby="project-closure-minimo"
+                />
+                <p id="project-closure-minimo" className={styles.caption}>
+                  Cómo terminó el proyecto, en al menos {MIN_NOTA_CIERRE_PROYECTO} caracteres. Antes de
+                  cerrar se pide confirmación: un proyecto cerrado no se reabre.
+                </p>
+              </span>
+            </AltaDesplegable>
           )}
+          {/* Fuera del formulario a propósito: un <dialog> dentro de un
+              <form> enviaría el formulario con sus botones, y su Escape
+              cerraría también el alta. */}
+          <ConfirmarCierreDeProyecto
+            open={confirmandoCierre}
+            tituloDelProyecto={row.title || 'Sin título'}
+            cerrando={cerrando}
+            onCancelar={() => {
+              setConfirmandoCierre(false);
+              setFocoTrasDialogo('origen');
+            }}
+            onConfirmar={() => void confirmarCierre()}
+          />
         </section>
 
         <section className={styles.section}>
@@ -391,17 +509,17 @@ export default function ProjectDetailPage() {
             </ul>
           )}
 
-          <form
-            className={propio.alta}
-            onSubmit={(e: FormEvent) => {
-              e.preventDefault();
-              void accion(async () => {
-                await createMilestone(id, { title: hitoTitulo, plannedOn: hitoFecha });
-                setHitoTitulo('');
-                setHitoFecha('');
-              }, 'Hito añadido.');
+          <AltaDesplegable
+            id="alta-hito"
+            abrir="Añadir hito"
+            enviar="Guardar hito"
+            exito="Hito añadido."
+            onEnviar={async () => {
+              await createMilestone(id, { title: hitoTitulo, plannedOn: hitoFecha });
+              setHitoTitulo('');
+              setHitoFecha('');
+              await recargarTrasGuardar();
             }}
-            noValidate
           >
             <span className={propio.altaCampo}>
               <Input
@@ -422,10 +540,7 @@ export default function ProjectDetailPage() {
                 onChange={(e) => setHitoFecha(e.target.value)}
               />
             </span>
-            <Button type="submit" variant="secondary">
-              Añadir hito
-            </Button>
-          </form>
+          </AltaDesplegable>
         </section>
 
         <section className={styles.section}>
@@ -463,16 +578,16 @@ export default function ProjectDetailPage() {
             </ul>
           )}
 
-          <form
-            className={propio.alta}
-            onSubmit={(e: FormEvent) => {
-              e.preventDefault();
-              void accion(async () => {
-                await createDeliverable(id, { title: entTitulo });
-                setEntTitulo('');
-              }, 'Entregable añadido.');
+          <AltaDesplegable
+            id="alta-entregable"
+            abrir="Añadir entregable"
+            enviar="Guardar entregable"
+            exito="Entregable añadido."
+            onEnviar={async () => {
+              await createDeliverable(id, { title: entTitulo });
+              setEntTitulo('');
+              await recargarTrasGuardar();
             }}
-            noValidate
           >
             <span className={propio.altaCampo}>
               <Input
@@ -483,10 +598,7 @@ export default function ProjectDetailPage() {
                 onChange={(e) => setEntTitulo(e.target.value)}
               />
             </span>
-            <Button type="submit" variant="secondary">
-              Añadir entregable
-            </Button>
-          </form>
+          </AltaDesplegable>
         </section>
 
         <section className={styles.section}>
@@ -528,20 +640,20 @@ export default function ProjectDetailPage() {
             </ul>
           )}
 
-          <form
-            className={propio.alta}
-            onSubmit={(e: FormEvent) => {
-              e.preventDefault();
-              void accion(async () => {
-                await registerRisk(id, {
-                  description: riesgoTexto,
-                  likelihood: riesgoProb,
-                  impact: riesgoImpacto,
-                });
-                setRiesgoTexto('');
-              }, 'Riesgo registrado.');
+          <AltaDesplegable
+            id="alta-riesgo"
+            abrir="Registrar riesgo"
+            enviar="Guardar riesgo"
+            exito="Riesgo registrado."
+            onEnviar={async () => {
+              await registerRisk(id, {
+                description: riesgoTexto,
+                likelihood: riesgoProb,
+                impact: riesgoImpacto,
+              });
+              setRiesgoTexto('');
+              await recargarTrasGuardar();
             }}
-            noValidate
           >
             <span className={propio.altaAncho}>
               <Textarea
@@ -577,10 +689,7 @@ export default function ProjectDetailPage() {
                 }))}
               />
             </span>
-            <Button type="submit" variant="secondary">
-              Registrar riesgo
-            </Button>
-          </form>
+          </AltaDesplegable>
         </section>
 
         <section className={styles.section}>
@@ -609,16 +718,17 @@ export default function ProjectDetailPage() {
               No se pudo cargar el directorio de organizaciones desde este contexto.
             </p>
           ) : (
-            <form
-              className={propio.alta}
-              onSubmit={(e: FormEvent) => {
-                e.preventDefault();
-                void accion(
-                  () => addOrganization(id, orgId, orgPapel),
-                  'Organización sumada al proyecto.',
-                );
+            <AltaDesplegable
+              id="alta-organizacion"
+              abrir="Añadir organización"
+              enviar="Guardar organización"
+              exito="Organización sumada al proyecto."
+              enviarDeshabilitado={!orgId}
+              onEnviar={async () => {
+                await addOrganization(id, orgId, orgPapel);
+                setOrgId('');
+                await recargarTrasGuardar();
               }}
-              noValidate
             >
               <span className={propio.altaCampo}>
                 <Select
@@ -643,10 +753,7 @@ export default function ProjectDetailPage() {
                   }))}
                 />
               </span>
-              <Button type="submit" variant="secondary" disabled={!orgId}>
-                Sumar organización
-              </Button>
-            </form>
+            </AltaDesplegable>
           )}
         </section>
 
@@ -681,16 +788,17 @@ export default function ProjectDetailPage() {
               primero arriba.
             </p>
           ) : (
-            <form
-              className={propio.alta}
-              onSubmit={(e: FormEvent) => {
-                e.preventDefault();
-                void accion(
-                  () => addMember(id, miembroId, miembroPapel),
-                  'Persona sumada al equipo.',
-                );
+            <AltaDesplegable
+              id="alta-persona"
+              abrir="Añadir persona al equipo"
+              enviar="Guardar asignación"
+              exito="Persona sumada al equipo."
+              enviarDeshabilitado={!miembroId}
+              onEnviar={async () => {
+                await addMember(id, miembroId, miembroPapel);
+                setMiembroId('');
+                await recargarTrasGuardar();
               }}
-              noValidate
             >
               <span className={propio.altaCampo}>
                 <Select
@@ -731,10 +839,7 @@ export default function ProjectDetailPage() {
                   }))}
                 />
               </span>
-              <Button type="submit" variant="secondary" disabled={!miembroId}>
-                Asignar
-              </Button>
-            </form>
+            </AltaDesplegable>
           )}
         </section>
 
