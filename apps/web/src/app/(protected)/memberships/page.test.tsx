@@ -1,0 +1,262 @@
+/**
+ * `/memberships` — confirmación, foco, título y fila propia (#255).
+ *
+ * Lo que QA midió en #252 y estas pruebas fijan:
+ *
+ *  · «Revocar» revocaba al primer clic, sin confirmación.
+ *  · Tras reactivar la última fila el foco caía en «Sustituir a …», OTRA
+ *    acción: un segundo Enter abría la sustitución. Y el aviso quedaba a
+ *    -1026 px (1440 px de ancho) o -4048 px (390 px).
+ *  · El título «Membresías activas» encabezaba también las revocadas.
+ *  · «Revocar» salía en la fila propia, aunque la pantalla decía que no.
+ *  · Un 500 pintaba «Error interno del servidor.» sin qué hacer.
+ *
+ * jsdom no implementa `<dialog>`: el apaño pone `open` y lleva el foco al
+ * primer botón, como `showModal()`. No devuelve el foco al cerrar, y por eso
+ * mide si lo devuelve la página.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
+import MembershipsPage from './page';
+import {
+  listMemberships,
+  reactivateMembership,
+  revokeMembership,
+  type AdminMembership,
+} from '@/services/memberships';
+
+expect.extend(toHaveNoViolations);
+
+vi.mock('@/services/memberships', async (real) => ({
+  ...(await real<Record<string, unknown>>()),
+  listMemberships: vi.fn(),
+  revokeMembership: vi.fn(),
+  reactivateMembership: vi.fn(),
+  changeMembershipRole: vi.fn(),
+  createMembership: vi.fn(),
+  searchPersons: vi.fn(),
+  listSubstitutions: vi.fn().mockResolvedValue([]),
+  listInvitations: vi.fn().mockResolvedValue([]),
+  inviteByEmail: vi.fn(),
+  withdrawInvitation: vi.fn(),
+}));
+vi.mock('@/services/audit', () => ({
+  listarExportaciones: vi.fn().mockResolvedValue([]),
+}));
+
+/* La MISMA sesión en cada render, como el `useState` del SessionContext real. */
+const { SESION } = vi.hoisted(() => ({
+  SESION: {
+    session: {
+      identityId: 'id-carla',
+      displayName: 'Carla Muñoz',
+      activeContext: {
+        membershipId: 'm-carla',
+        organizationId: 'org-1',
+        organizationName: 'Universidad del Biobío',
+        // Regional y no institucional: así no se pinta el bloque de
+        // exportación, que no es de esta issue y alarga el recorrido.
+        role: 'gestor_regional',
+      },
+    },
+    loading: false,
+  },
+}));
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => SESION,
+}));
+
+const listar = vi.mocked(listMemberships);
+const revocar = vi.mocked(revokeMembership);
+const reactivar = vi.mocked(reactivateMembership);
+
+const fila = (
+  membershipId: string,
+  fullName: string,
+  status: string,
+  role = 'representante_empresarial',
+): AdminMembership => ({
+  membershipId,
+  personId: `p-${membershipId}`,
+  fullName,
+  role,
+  status,
+  validFrom: '2026-09-01T10:00:00Z',
+});
+
+const CARLA = fila('m-carla', 'Carla Muñoz', 'active', 'gestor_regional');
+const JUAN = fila('m-juan', 'Juan Pérez', 'active');
+const ANA = fila('m-ana', 'Ana Soto', 'revoked');
+
+const quinientos = () =>
+  Object.assign(new Error('Error interno del servidor.'), {
+    status: 500,
+    code: 'VT_INTERNAL',
+  });
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+    this.querySelector<HTMLElement>('button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+  };
+  listar.mockReset().mockResolvedValue([CARLA, JUAN, ANA]);
+  revocar.mockReset();
+  reactivar.mockReset();
+});
+
+const avisos = () => screen.getByTestId('avisos-membresias');
+const confirmacion = () =>
+  [...document.querySelectorAll('dialog')].find((d) =>
+    d.textContent?.includes('¿Revocar la membresía'),
+  ) as HTMLDialogElement;
+
+async function montar() {
+  const user = userEvent.setup();
+  const r = render(<MembershipsPage />);
+  await screen.findByText('Juan Pérez');
+  return { user, ...r };
+}
+
+describe('/memberships · revocar pide confirmación', () => {
+  it('el primer clic NO revoca: abre la confirmación', async () => {
+    const { user } = await montar();
+    await user.click(screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }));
+    expect(revocar).not.toHaveBeenCalled();
+    expect(confirmacion().open).toBe(true);
+    expect(confirmacion().textContent).toMatch(/no puede deshacerlo por su cuenta/);
+    // Aquí sí hay «Sustituir», así que se sugiere.
+    expect(confirmacion().textContent).toMatch(/usa «Sustituir»/);
+  });
+
+  it('confirmar revoca, cierra el modal y lleva el foco al aviso, que es status', async () => {
+    revocar.mockResolvedValue({ ...JUAN, status: 'revoked' });
+    const { user } = await montar();
+    listar.mockResolvedValue([CARLA, { ...JUAN, status: 'revoked' }, ANA]);
+
+    await user.click(screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }));
+    await user.click(within(confirmacion()).getByRole('button', { name: 'Revocar membresía' }));
+
+    await screen.findByRole('button', { name: 'Reactivar membresía de Juan Pérez' });
+    await waitFor(() => expect(document.activeElement).toBe(avisos()));
+    expect(revocar).toHaveBeenCalledWith('m-juan');
+    expect(confirmacion().open).toBe(false);
+    expect(within(avisos()).getByRole('status').textContent).toMatch(/Juan Pérez revocada/);
+    expect(within(avisos()).queryByRole('alert')).toBeNull();
+  });
+
+  it('un 500 cierra el modal y el error, con qué hacer, recibe el foco', async () => {
+    revocar.mockRejectedValue(quinientos());
+    const { user } = await montar();
+
+    await user.click(screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }));
+    await user.click(within(confirmacion()).getByRole('button', { name: 'Revocar membresía' }));
+
+    await waitFor(() => expect(confirmacion().open).toBe(false));
+    await waitFor(() => expect(document.activeElement).toBe(avisos()));
+    const alerta = within(avisos()).getByRole('alert');
+    expect(alerta.textContent).toMatch(/No se pudo revocar la membresía/);
+    expect(alerta.textContent).toMatch(/Recarga la página/);
+    expect(alerta.textContent).not.toMatch(/Error interno del servidor/);
+  });
+
+  it('cancelar devuelve el foco al «Revocar» que la abrió', async () => {
+    const { user } = await montar();
+    const disparador = screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' });
+    await user.click(disparador);
+    await user.click(within(confirmacion()).getByRole('button', { name: 'Cancelar' }));
+
+    expect(confirmacion().open).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(disparador));
+    expect(revocar).not.toHaveBeenCalled();
+  });
+});
+
+describe('/memberships · reactivar', () => {
+  it('tras reactivar la última fila, el foco va al aviso y NO a «Sustituir»', async () => {
+    reactivar.mockResolvedValue({ ...ANA, status: 'active' });
+    const { user } = await montar();
+    listar.mockResolvedValue([CARLA, JUAN, { ...ANA, status: 'active' }]);
+
+    await user.click(screen.getByRole('button', { name: 'Reactivar membresía de Ana Soto' }));
+
+    await screen.findByRole('button', { name: 'Sustituir a Ana Soto' });
+    await waitFor(() => expect(document.activeElement).toBe(avisos()));
+    expect(document.activeElement).not.toBe(
+      screen.getByRole('button', { name: 'Sustituir a Ana Soto' }),
+    );
+    expect(within(avisos()).getByRole('status').textContent).toMatch(/Ana Soto reactivada/);
+  });
+});
+
+describe('/memberships · lo que la pantalla promete', () => {
+  it('el título dice lo que lista: activas Y revocadas', async () => {
+    await montar();
+    expect(screen.queryByText('Membresías activas')).toBeNull();
+    const titulo = screen.getByRole('heading', { level: 2, name: /Membresías de Universidad del Biobío/ });
+    expect(screen.getByRole('table').getAttribute('aria-labelledby')).toBe(titulo.id);
+    expect(screen.getByText(/Activas y revocadas/)).toBeDefined();
+  });
+
+  it('la fila propia no ofrece «Revocar» ni cambiar el rol', async () => {
+    await montar();
+    expect(
+      screen.queryByRole('button', { name: 'Revocar membresía de Carla Muñoz' }),
+    ).toBeNull();
+    expect((document.getElementById('role-m-carla') as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.getByText('Tu membresía en este contexto')).toBeDefined();
+  });
+});
+
+describe('/memberships · teclado y axe', () => {
+  it('recorrido por teclado de la tabla: orden visual, sin paradas en la fila propia salvo «Sustituir»', async () => {
+    const { user } = await montar();
+    screen.getByRole('button', { name: 'Abrir diálogo para otorgar membresía' }).focus();
+
+    const paradas: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      await user.tab();
+      const el = document.activeElement as HTMLElement;
+      paradas.push(el.getAttribute('aria-label') ?? el.textContent ?? el.tagName);
+    }
+    expect(paradas).toEqual([
+      'Sustituir a Carla Muñoz',
+      'Cambiar rol de Juan Pérez',
+      'Sustituir a Juan Pérez',
+      'Revocar membresía de Juan Pérez',
+      'Cambiar rol de Ana Soto',
+      'Reactivar membresía de Ana Soto',
+    ]);
+
+    // Enter en «Revocar» abre la confirmación; Escape la cierra y el foco vuelve.
+    screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }).focus();
+    await user.keyboard('{Enter}');
+    expect(confirmacion().open).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(confirmacion().open).toBe(false);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }),
+      ),
+    );
+  });
+
+  it('axe sin violaciones, con una fila revocada', async () => {
+    const { container } = await montar();
+    expect(screen.getByRole('button', { name: 'Reactivar membresía de Ana Soto' })).toBeDefined();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('axe sin violaciones con el error a la vista', async () => {
+    revocar.mockRejectedValue(quinientos());
+    const { user, container } = await montar();
+    await user.click(screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }));
+    await user.click(within(confirmacion()).getByRole('button', { name: 'Revocar membresía' }));
+    await within(avisos()).findByRole('alert');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

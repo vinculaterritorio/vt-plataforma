@@ -11,6 +11,7 @@ import { Dialog, Input, Select, Button } from '@vt/ui';
 import { createMembership, searchPersons, TOPE_DE_PERSONAS, type PersonOption } from '@/services/memberships';
 import styles from './AddMembershipModal.module.css';
 import { ROLE_LABELS } from '@/services/roles';
+import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
 
 interface AddMembershipModalProps {
   open: boolean;
@@ -121,8 +122,8 @@ export function AddMembershipModal({
       onSuccess();
       onClose();
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Error creando membresía';
+      // Qué pasó y qué hacer, nunca el «Error interno del servidor.» a secas (#255).
+      const msg = mensajeDeErrorDeMembresia(err, 'otorgar');
       setSearchError(msg);
       onError(msg);
     } finally {
