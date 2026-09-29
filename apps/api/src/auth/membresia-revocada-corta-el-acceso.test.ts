@@ -28,6 +28,7 @@ import { describe, it, expect, afterAll } from "vitest";
 import { SessionService, getPool, closePool } from "@vt/auth";
 import { sessionStore } from "./session.store";
 import { hashHex } from "./pkce";
+import { enOrganizacion } from "../pruebas/en-organizacion";
 import { ORG_UBB, MEMBERSHIP_CARLA_UBB, CARLA_VT_IDENTITY } from "../mocks/mock-corpus";
 
 const CONTEXTO = {
@@ -39,8 +40,13 @@ const CONTEXTO = {
 const sessionService = new SessionService();
 const mios: string[] = [];
 
+/*
+ * Desde 0073 (#254) `membership` se escribe sólo con el inquilino de su
+ * organización: un UPDATE suelto sobre el pool, sin `vt.organization_id`,
+ * afecta a CERO filas sin error y esta prueba dejaba de revocar nada.
+ */
 const estadoDeLaMembresia = (estado: "active" | "revoked") =>
-  getPool().query(`UPDATE membership SET status = $2 WHERE id = $1`, [
+  enOrganizacion(getPool(), ORG_UBB, `UPDATE membership SET status = $2 WHERE id = $1`, [
     MEMBERSHIP_CARLA_UBB,
     estado,
   ]);

@@ -24,6 +24,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import { concederMembresiasPendientes } from "./db/membresia-pendiente.repository";
 import {
   MARIA_VT_IDENTITY,
@@ -96,6 +97,14 @@ describe("invitaciones por correo (HTTP)", () => {
     }
   };
 
+  /*
+   * Desde 0073 (#254) membership se escribe sólo con el inquilino de su
+   * organización, también para vt_migrator: sin él, el INSERT del fixture lo
+   * rechaza WITH CHECK y el DELETE de la limpieza borra cero filas sin error.
+   */
+  const enUnach = (sql: string, params: unknown[]) =>
+    enOrganizacion(migrador, ORG_UNACH, sql, params);
+
   const limpiar = async () => {
     await borrarEventosDe(ORG_UNACH);
     await borrarEventosDe(ORG_AGRICOLA_LAS_VEGAS);
@@ -111,7 +120,7 @@ describe("invitaciones por correo (HTTP)", () => {
     } finally {
       c.release();
     }
-    await migrador.query(`DELETE FROM membership WHERE id = $1`, [MEMB_F1]);
+    await enUnach(`DELETE FROM membership WHERE id = $1`, [MEMB_F1]);
     await migrador.query(`DELETE FROM authentication_identity WHERE vt_identity_id = $1`, [IDENT_F1]);
     await migrador.query(`DELETE FROM vt_identity WHERE id = $1`, [IDENT_F1]);
     await migrador.query(`DELETE FROM person WHERE id = $1`, [PERSONA_F1]);
@@ -281,7 +290,7 @@ describe("invitaciones por correo (HTTP)", () => {
        VALUES ($1, 'google-oauth2', 'prueba-f1-miembro', $2, true)`,
       [IDENT_F1, CORREO_F1],
     );
-    await migrador.query(
+    await enUnach(
       `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
        VALUES ($1, $2, $3, 'representante_empresarial', 'active')`,
       [MEMB_F1, IDENT_F1, ORG_UNACH],

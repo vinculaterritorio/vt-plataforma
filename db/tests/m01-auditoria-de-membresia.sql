@@ -3,11 +3,16 @@
 -- bitácora sigue cerrada fuera del inquilino.
 --
 -- Lo que se reproduce es lo que hace la aplicación, en su mismo orden:
---   · /admin/memberships abre la transacción con `withTx`, que NO fija el
---     inquilino, hace el UPDATE de membership y DESPUÉS `registrarEvento` fija
---     `vt.organization_id` e inserta la fila con actor;
---   · la administración de plataforma cambia la membresía de OTRA organización
---     con su propio inquilino puesto, y audita en la afectada.
+--   · /admin/memberships abre la transacción con `withTx` y, desde #254, fija
+--     el inquilino ANTES del UPDATE de membership; después `registrarEvento`
+--     inserta la fila con actor;
+--   · la administración de plataforma escribe la membresía de otra organización
+--     con el inquilino de la AFECTADA, y audita en ella.
+--
+-- #254 (0073): `membership` tiene RLS de escritura por organización. Hasta
+-- entonces los bloques (1) y (3) medían que un UPDATE sin inquilino, o con el
+-- de OTRA organización, se aplicaba: eso era justo el agujero. Ahora (1) fija
+-- el inquilino como la API y (3) mide que desde otra organización no cambia.
 --
 -- Con los triggers de la 0064 esto se rompía de dos formas, y las dos se miden
 -- aquí: el UPDATE sin inquilino (o con otro) violaba la RLS de audit_event, y el
@@ -39,11 +44,11 @@ VALUES (:'CARLA', :'UNACH', 'gestor_institucional', 'revoked', now())
 RETURNING id AS m3 \gset
 COMMIT;
 
-\echo '-- (1) revocar como /admin/memberships: UPDATE sin inquilino, luego la fila de la app'
+\echo '-- (1) revocar como /admin/memberships: inquilino, UPDATE y luego la fila de la app'
 BEGIN;
+SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
 UPDATE membership SET status = 'revoked', valid_until = now()
  WHERE id = :'m' AND organization_id = :'UNACH';
-SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
 INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
 VALUES (:'UNACH', :'MARIA', 'MembershipRevoked', 'membership', :'m',
         jsonb_build_object('subjectId', :'m', 'membershipId', :'m',
@@ -96,7 +101,7 @@ SELECT CASE
   FROM audit_event WHERE subject_type = 'membership' AND subject_id = :'m2';
 COMMIT;
 
-\echo '-- (3) reactivar con el inquilino de OTRA organizacion (plataforma): sin error, sin filas del motor'
+\echo '-- (3) reactivar con el inquilino de OTRA organizacion: no cambia nada y no hay filas del motor (#254)'
 BEGIN;
 SELECT set_config('vt.organization_id', :'AGRICOLA', true) \g /dev/null
 UPDATE membership SET status = 'active', valid_until = NULL
@@ -106,10 +111,10 @@ COMMIT;
 BEGIN;
 SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
 SELECT CASE
-    WHEN (SELECT status FROM membership WHERE id = :'m3') = 'active' AND count(*) = 0
-    THEN 'PASA  #252-3 (UPDATE con otro inquilino: aplicado y sin filas del motor)'
+    WHEN (SELECT status FROM membership WHERE id = :'m3') = 'revoked' AND count(*) = 0
+    THEN 'PASA  #252-3 (UPDATE con otro inquilino: 0 filas por RLS y sin filas del motor)'
     ELSE 'FALLA #252-3 (estado ' || coalesce((SELECT status FROM membership WHERE id = :'m3'), '?')
-         || ', ' || count(*) || ' filas; esperado active y 0: la constancia la escribe la app)'
+         || ', ' || count(*) || ' filas; esperado revoked y 0: desde Agricola no se toca UnACh)'
   END AS resultado
   FROM audit_event WHERE subject_type = 'membership' AND subject_id = :'m3';
 COMMIT;

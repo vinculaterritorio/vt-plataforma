@@ -98,8 +98,11 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
         [persona],
       )
     ).rows[0]!.id;
+    // comoOrg y no sinTenant: desde 0073 (#254) membership se escribe con el
+    // inquilino de su organización, también para vt_migrator.
     membresiaRevisora = (
-      await migrador.sinTenant<{ id: string }>(
+      await migrador.comoOrg<{ id: string }>(
+        ORG_UNACH,
         `INSERT INTO membership (vt_identity_id, organization_id, role)
          VALUES ($1, $2, 'gestor_institucional') RETURNING id`,
         [revisora, ORG_UNACH],
@@ -170,7 +173,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
       [ORG_UNACH],
     );
     await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [revisora]);
-    await migrador.sinTenant(`DELETE FROM membership WHERE id = $1`, [membresiaRevisora]);
+    await migrador.comoOrg(ORG_UNACH, `DELETE FROM membership WHERE id = $1`, [membresiaRevisora]);
     await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [revisora]);
     await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [persona]);
     await migrador.sinTenant(`DELETE FROM capability_taxonomy WHERE code LIKE $1`, [`${MARCA}%`]);

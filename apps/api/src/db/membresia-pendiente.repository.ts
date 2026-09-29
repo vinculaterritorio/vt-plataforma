@@ -240,6 +240,16 @@ export async function concederMembresiasPendientes(
        * `active` y limpiar `valid_until`, conservando el `valid_from` original como
        * historia del alta-- y no de otra forma inventada aquí.
        */
+      /*
+       * #254 (0073): `membership` se escribe sólo en la organización de
+       * `vt.organization_id`. Aquí todavía no hay inquilino de sesión, así que
+       * se fija el de la INVITACIÓN —leída de la base, no del cliente—, una por
+       * una: cada vuelta puede ser de otra organización. Sin esto el INSERT
+       * sería rechazado por WITH CHECK y la persona entraría sin su membresía.
+       */
+      await client.query("SELECT set_config('vt.organization_id', $1, true)", [
+        p.organization_id,
+      ]);
       const m = await client.query(
         `INSERT INTO membership (vt_identity_id, organization_id, role, status)
          VALUES ($1, $2, $3, 'active')

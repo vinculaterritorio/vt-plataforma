@@ -8,8 +8,10 @@
  * Invariantes:
  * - La organización administrada SIEMPRE es ctx.organizationId (ADR-026);
  *   ningún organizationId del cliente tiene autoridad.
- * - membership no tiene RLS: cada query del repositorio lleva
- *   WHERE organization_id = ctx.organizationId (segunda barrera tras el guard).
+ * - Cada query del repositorio lleva WHERE organization_id = ctx.organizationId
+ *   y, desde #254 (0073, ADR-076), la RLS de escritura de membership lo exige
+ *   también en la base: por eso toda transacción abre con el inquilino del
+ *   contexto (`enSuOrganizacion`).
  * - Revocar/reactivar = UPDATE de status; DELETE no existe (0005).
  * - Toda mutación audita (MembershipCreated/Revoked/Reactivated) en la MISMA
  *   transacción — si la evidencia no entra, el cambio no se comitea (CB3-1).
@@ -43,7 +45,7 @@ import {
 } from "@nestjs/common";
 import { Request, Response } from "express";
 import type { RequestContext } from "@vt/contracts";
-import { withTx } from "@vt/auth";
+import { withTenantContext, withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
@@ -83,6 +85,19 @@ const ROLE_CATALOG = [
 const cid = (req: Request): string =>
   ((req as unknown as { correlationId?: string }).correlationId as string) || "";
 
+/**
+ * `withTx` con el inquilino del contexto fijado ANTES de la primera sentencia.
+ *
+ * #254 (0073): `membership` se escribe sólo en la organización de
+ * `vt.organization_id`. Antes esta clase abría `withTx` sin inquilino, hacía el
+ * UPDATE y DESPUÉS `registrarEvento` fijaba el tenant para auditar: con la RLS
+ * nueva ese UPDATE afectaría a CERO filas sin error y se auditaría un cambio
+ * que no ocurrió. La organización es la del contexto (ADR-026), nunca del
+ * cliente.
+ */
+const enSuOrganizacion = <T>(ctx: RequestContext, fn: (tx: Tx) => Promise<T>): Promise<T> =>
+  withTx((tx) => withTenantContext(tx, ctx, fn));
+
 @Controller("admin")
 export class AdminMembershipsController {
   /** Todas las membresías (activas Y revocadas) de la org del contexto. */
@@ -90,7 +105,7 @@ export class AdminMembershipsController {
   @RequirePolicy("membership.manage")
   async listMemberships(@Req() req: Request) {
     const ctx = await domainCtx(req);
-    return withTx((tx) => listMembershipsOfOrg(tx, ctx.organizationId));
+    return enSuOrganizacion(ctx, (tx) => listMembershipsOfOrg(tx, ctx.organizationId));
   }
 
   /**
@@ -136,7 +151,7 @@ export class AdminMembershipsController {
       });
     }
 
-    return withTx(async (tx) => {
+    return enSuOrganizacion(ctx, async (tx) => {
       if (!(await identityExists(tx, vtIdentityId))) {
         throw new NotFoundException({
           error: {
@@ -185,7 +200,7 @@ export class AdminMembershipsController {
   @RequirePolicy("membership.manage")
   async revokeMembership(@Param("id") id: string, @Req() req: Request) {
     const ctx = await domainCtx(req);
-    return withTx(async (tx) => {
+    return enSuOrganizacion(ctx, async (tx) => {
       const m = await this.mustFindInOrg(tx, ctx, id, req);
       if (m.id === ctx.membershipId) {
         throw new ConflictException({
@@ -240,7 +255,7 @@ export class AdminMembershipsController {
     @Req() req: Request,
   ) {
     const ctx = await domainCtx(req);
-    return withTx(async (tx) => {
+    return enSuOrganizacion(ctx, async (tx) => {
       const r = await sustituirOperador(tx, ctx, id, body ?? {});
       return {
         substitutionId: r.substitution.id,
@@ -339,7 +354,7 @@ export class AdminMembershipsController {
       });
     }
 
-    return withTx(async (tx) => {
+    return enSuOrganizacion(ctx, async (tx) => {
       try {
         const creada = await invitar(tx, {
           organizationId: ctx.organizationId,
@@ -378,7 +393,7 @@ export class AdminMembershipsController {
   @RequirePolicy("membership.manage")
   async invitaciones(@Req() req: Request) {
     const ctx = await domainCtx(req);
-    return withTx((tx) => listarPendientes(tx, ctx.organizationId));
+    return enSuOrganizacion(ctx, (tx) => listarPendientes(tx, ctx.organizationId));
   }
 
   /**
@@ -399,7 +414,7 @@ export class AdminMembershipsController {
      * tres actos cuya huella desaparece de `membership_pendiente` --la fila se
      * borra--. Sin esta línea, sería el movimiento sin rastro de la pantalla.
      */
-    const retirada = await withTx(async (tx) => {
+    const retirada = await enSuOrganizacion(ctx, async (tx) => {
       const ok = await retirar(tx, ctx.organizationId, id);
       if (ok) await this.auditInvitacion(tx, ctx, "MembershipInvitationWithdrawn", id);
       return ok;
@@ -421,7 +436,7 @@ export class AdminMembershipsController {
   @RequirePolicy("membership.manage")
   async substitutions(@Req() req: Request) {
     const ctx = await domainCtx(req);
-    return withTx(async (tx) => {
+    return enSuOrganizacion(ctx, async (tx) => {
       const filas = await listarSustituciones(tx, ctx);
       return filas.map((f) => ({
         id: f.id,
@@ -458,7 +473,7 @@ export class AdminMembershipsController {
         },
       });
     }
-    return withTx(async (tx) => {
+    return enSuOrganizacion(ctx, async (tx) => {
       const m = await this.mustFindInOrg(tx, ctx, id, req);
       if (m.id === ctx.membershipId) {
         throw new ConflictException({
@@ -514,7 +529,7 @@ export class AdminMembershipsController {
   @RequirePolicy("membership.manage")
   async reactivateMembership(@Param("id") id: string, @Req() req: Request) {
     const ctx = await domainCtx(req);
-    return withTx(async (tx) => {
+    return enSuOrganizacion(ctx, async (tx) => {
       const m = await this.mustFindInOrg(tx, ctx, id, req);
       if (m.status === "active") {
         throw new ConflictException({
