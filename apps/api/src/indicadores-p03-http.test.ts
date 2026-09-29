@@ -22,6 +22,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 import { CARLA_VT_IDENTITY, RODRIGO_VT_IDENTITY } from "./mocks/mock-corpus";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
@@ -79,8 +80,7 @@ describe("#264: M-08 porcentaje y M-12 por HTTP", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
-    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+    baseUrl = await escucharEnLoopback(app);
     await app.get(SessionService).registerFixture(SID, {
       identityId: CARLA_VT_IDENTITY,
       organizationId: ORG,
