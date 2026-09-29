@@ -68,8 +68,22 @@ Componentes de Tanda 2 implementados para VS-01: **Combobox**, **Alert**, **Toas
   dismissible
   onDismiss={() => setShowAlert(false)}
   size="comfortable" // o "compact"
+  returnFocusTo={botonGuardarRef} // opcional: adónde va el foco al cerrar
 />
 ```
+
+### Foco al cerrar (issue 270)
+El botón de cerrar desaparece con el aviso; antes el foco caía a `<body>`.
+Ahora, al cerrar con el botón (clic, Enter o Espacio), el foco va a:
+1. `returnFocusTo` si se pasa (elemento o ref) y sigue en el documento;
+2. si no, el elemento que tenía el foco antes de entrar al aviso;
+3. si no, el antepasado más cercano con `tabindex` (p. ej. el contenedor de avisos de `useAvisoConFoco`);
+4. si no, `main#contenido`, y si no existe, el primer `<main>` (se le da `tabindex="-1"` si no tenía).
+
+Sólo se mueve si el foco estaba dentro del aviso o perdido en `<body>`. El aviso
+**nunca toma el foco al montarse**: si una pantalla quiere llevar el foco al aviso
+tras una acción, lo hace ella (`useAvisoConFoco`). Escape no cierra: un Alert no
+es modal; Escape es del Dialog.
 
 ### Variantes
 - **success** (verde, ✓)
