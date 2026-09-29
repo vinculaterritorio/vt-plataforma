@@ -1,0 +1,34 @@
+HEAD=b549431 · 2026-09-29T19:24:58Z
+GET /api/v1/session → 401
+GET /api/v1/needs → 401
+--- rama de éxito del callback (cookie HttpOnly):
+372:        httpOnly: true,
+453:          httpOnly: true,
+465:          httpOnly: true,
+625:      res.cookie("vt_sid", vt_sid, {
+712:    res.clearCookie("vt_sid", {
+730:      const sidMatch = /vt_sid=([a-f0-9-]+)/.exec(cookie);
+--- pnpm vigilar:
+portada=307
+✓ la raíz lleva a entrar (/login)
+sesion=401
+✓ el API responde por el proxy del front
+main=b5494310b35a32c8174ce318a753bf16883bb583  vercel=success
+✓ el HEAD de main está desplegado
+commit del API leído de log de Railway
+  (/health no dio SHA: /health no publica el campo `commit` (API anterior a #237))
+api=e243c6e9  main=b5494310
+✗ hay 68 fichero(s) del API sin desplegar
+    Dockerfile
+    apps/api/src/app.module.ts
+    apps/api/src/arranque-config.ts
+    apps/api/src/auth/auth.events.ts
+    apps/api/src/auth/auth.service.ts
+    … y 63 más
+  Mezclar a main NO despliega el API (#70). Corre:
+    bash scripts/desplegar-api.sh
+✓ producción sirve las 52 rutas que main declara
+✓ las 21 issues readiness-v1 cerradas traen «## Evidencia»
+
+════ 1 comprobación(es) en rojo ════
+vigilar exit=1
