@@ -11,6 +11,7 @@ import { Request, Response, NextFunction } from "express";
 import { LoggerService } from "./logger.service";
 import { requestContextNamespace } from "../../request-context/request-context.middleware";
 import type { RequestContext } from "@vt/contracts";
+import { caminoSinDatos, patronSinMetodo } from "./linea-de-error";
 
 @Injectable()
 export class LoggerMiddleware implements NestMiddleware {
@@ -41,9 +42,9 @@ export class LoggerMiddleware implements NestMiddleware {
      * de consulta porque una sonda con `?probe=1` no deja de ser una sonda —y
      * porque una consulta puede traer datos que no queremos en el log.
      *
-     * ESTO NO LO MIDE NINGUNA PRUEBA: `LoggerMiddleware` no aparece en ningún
-     * .test.ts del repositorio (medido con grep sobre apps, packages y scripts).
-     * Entra sin red.
+     * Desde #278 hay prueba del REGISTRO (`logger-sin-datos.test.ts`: código y
+     * patrón, nunca mensaje ni camino real). La exclusión de salud sigue sin
+     * prueba propia.
      */
     const ruta = (req.originalUrl || req.url || "").split("?")[0] ?? "";
 
@@ -72,15 +73,19 @@ export class LoggerMiddleware implements NestMiddleware {
         organizationId: ctx?.organizationId ?? null,
         userId: ctx?.identityId ?? null,
         method: req.method,
-        // La misma `ruta` de arriba y no `req.path`. Aquí `req.path` SÍ da el
-        // camino completo —para cuando corre este `send`, la petición ya está
-        // dentro del router del controlador—, pero que el filtro y el registro
-        // midieran propiedades distintas es justo lo que dejó pasar el defecto:
-        // el log decía "/api/v1/health/live" mientras el filtro veía "/".
-        endpoint: ruta,
+        // El PATRÓN de la ruta (`/api/v1/needs/:id`), no el camino real (#278).
+        // El camino lleva ids y lo que quien llama quiera poner —un correo en
+        // un parámetro—. Cuando no hubo ruta resuelta (404, cuerpo rechazado)
+        // se registra el camino reducido: palabras y versión, y `:param` en
+        // cualquier otro tramo. La exclusión de salud de arriba sigue mirando
+        // `originalUrl`, que es lo único que sobrevive al montaje; eso no se
+        // escribe en ningún sitio.
+        endpoint: patronSinMetodo(req) ?? caminoSinDatos(ruta),
         status,
         latencyMs,
-        errorMessage: status >= 400 ? extractErrorMessage(data) : null,
+        // El CÓDIGO del envelope y no su mensaje (#278, data/privacidad.md §2):
+        // el mensaje de un 4xx puede repetir lo que la persona escribió.
+        errorCode: status >= 400 ? extraerCodigoDeError(data) : null,
       });
 
       return originalSend.call(this, data);
@@ -90,28 +95,19 @@ export class LoggerMiddleware implements NestMiddleware {
   }
 }
 
-function extractErrorMessage(data: any): string | null {
-  if (!data) return null;
-
-  // Intenta parsear si es string JSON
-  if (typeof data === "string") {
+/**
+ * El `error.code` del envelope VT_*, validado por forma; `null` si la respuesta
+ * no es un envelope o el código no tiene forma de código. Nunca el mensaje.
+ */
+function extraerCodigoDeError(data: unknown): string | null {
+  let cuerpo = data;
+  if (typeof cuerpo === "string") {
     try {
-      data = JSON.parse(data);
+      cuerpo = JSON.parse(cuerpo);
     } catch {
       return null;
     }
   }
-
-  if (typeof data === "object") {
-    // Envelope VT_*
-    if (data.error?.code && data.error?.message) {
-      return data.error.message;
-    }
-    // Fallback a message
-    if (data.message) {
-      return data.message;
-    }
-  }
-
-  return null;
+  const code = (cuerpo as { error?: { code?: unknown } } | null)?.error?.code;
+  return typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code) ? code : null;
 }
