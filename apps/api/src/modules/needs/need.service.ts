@@ -95,7 +95,7 @@ export async function auditar(
   subjectType: string,
   subjectId: unknown,
   performedByAi = false,
-  detalle: Record<string, string | boolean | null> = {},
+  detalle: Record<string, unknown> = {},
 ): Promise<void> {
   validarDetalle(detalle);
   // audit_event está bajo RLS con FORCE: su política exige

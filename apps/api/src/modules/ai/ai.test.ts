@@ -168,7 +168,10 @@ describe("S-006 · adaptador de Gemini", () => {
   });
 
   it.each([
-    ["error HTTP", { ok: false, status: 429, json: async () => ({}) }],
+    ["error HTTP 429", { ok: false, status: 429, json: async () => ({}) }],
+    ["error HTTP 401", { ok: false, status: 401, json: async () => ({}) }],
+    ["error HTTP 403", { ok: false, status: 403, json: async () => ({}) }],
+    ["error HTTP 404", { ok: false, status: 404, json: async () => ({}) }],
     ["cuerpo sin candidatos", { ok: true, status: 200, json: async () => ({}) }],
     [
       "texto que no es JSON",
@@ -183,6 +186,44 @@ describe("S-006 · adaptador de Gemini", () => {
     await expect(new AsistenteGemini(OPCIONES).estructurar(ENTRADA)).rejects.toBeInstanceOf(
       AiNoDisponible,
     );
+  });
+
+  it("un timeout se convierte en indisponibilidad y no propaga detalles", async () => {
+    vi.stubGlobal("fetch", async () => {
+      const err = new Error("The operation was aborted");
+      err.name = "TimeoutError";
+      throw err;
+    });
+    await expect(new AsistenteGemini(OPCIONES).estructurar(ENTRADA)).rejects.toBeInstanceOf(
+      AiNoDisponible,
+    );
+  });
+
+  it("salida validada con proveedor real gemini, modelo efectivo y esquema sin mock", async () => {
+    vi.stubGlobal("fetch", async () =>
+      respuestaDeGemini({
+        suggestions: [
+          { kind: "Síntesis del problema", text: "Problema real estructurado" },
+          { kind: "Objetivo esperado", text: "Objetivo medible" },
+          { kind: "Antecedente faltante", text: "Falta antecedente" },
+          { kind: "Capacidad potencialmente necesaria", text: "Capacidad requerida" },
+        ],
+      }),
+    );
+
+    const asistente = new AsistenteGemini(OPCIONES);
+    const resultado = await asistente.estructurar(ENTRADA);
+
+    expect(resultado.provider).toBe("gemini");
+    expect(resultado.model).toBe(OPCIONES.model);
+    expect(resultado.suggestions).toHaveLength(4);
+    expect(resultado.suggestions[0]).toMatchObject({
+      suggestionId: "sug-1",
+      kind: "Síntesis del problema",
+      text: "Problema real estructurado",
+      field: "description",
+      destino: { entidad: "need", campo: "description" },
+    });
   });
 
   /**

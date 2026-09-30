@@ -18,6 +18,7 @@ Requisito: Node + npx. La primera vez Cursor pide aprobar cada servidor (Setting
 | **context7** | Docs actuales de Next/Nest/PG/Auth0 al escribir spec o código | Ninguna | |
 | **github** | Issues VS-01, PRs, protección de `main` (P-11) | OAuth GitHub | |
 | **burp** | Rescatar HTTP History de prod/local, Repeater, set de humo | Burp Suite + extensión MCP PortSwigger en `127.0.0.1:9876` | No arranca sin Burp abierto. Set versionado: `docs/api/smoke-prod-burp-set.json` + `node scripts/smoke-prod-burp-set.mjs` (`VT_SID` solo en env). |
+| **chrome-devtools** | Inspección a11y, consola, DOM, CSS tokens y red de pantalla real | Ninguna | `@chrome-devtools/mcp` / `chrome-devtools-mcp@latest`. Validación empírica obligatoria en el ciclo de QA y UI-UX |
 
 **shadcn MCP no se registra en Cursor.** P-15 resolvió tokens propios; el design system es `packages/ui` + `tokens.css`, no shadcn/Tailwind (L-025).
 

@@ -75,14 +75,14 @@ describe("C-17: GET /indicators/snapshot", () => {
     expect(body.propuesta).toBe(true);
     expect(body.aviso).toMatch(/No es warehouse/);
     const ids = body.indicators.map((i) => i.id);
-    expect(ids).toEqual(["M-03", "M-04", "M-05", "M-06", "M-08"]);
+    expect(ids).toEqual(["M-03", "M-04", "M-05", "M-06", "M-08", "M-12"]);
     expect(ids).not.toContain("M-07");
     expect(ids).not.toContain("M-14");
     expect(body.indicators.every((i) => i.propuesta)).toBe(true);
     expect(body.indicators.every((i) => i.ambito.organizationId === ORG_UNACH)).toBe(true);
     const m08 = body.indicators.find((i) => i.id === "M-08");
-    expect(m08?.denominador).toBeNull();
-    expect(m08?.exclusiones).toMatch(/No es tasa/);
+    expect(m08?.denominador).toBe(4);
+    expect(m08?.fuente).toContain("ai_suggestion");
     expect(JSON.stringify(body)).not.toMatch(/María|Fuentes|@/);
   });
 

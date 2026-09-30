@@ -92,8 +92,54 @@ const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
  * `region` NULL —sin comuna declarada— se cuenta aparte y no se esconde: es la
  * cifra que dice cuánto falta por ubicar.
  */
-const contarPorRegion = async (t: Tx): Promise<{ region: string | null; total: number }[]> =>
-  filas<{ region: string | null; total: number }>(
+/**
+ * Aplica el filtro small-N a los conteos territoriales por región (P-16, #245, #265).
+ * Celdas con total < k se suprimen para evitar re-identificación o reconstrucción
+ * en vistas agregadas del ecosistema.
+ */
+export const aplicarSmallNPorRegion = (
+  filas: { region: string | null; total: number }[],
+  umbral?: number,
+): { region: string | null; total: number }[] => {
+  if (umbral === undefined || umbral < 1) return filas;
+  return filas.filter((f) => f.total >= umbral);
+};
+
+/**
+ * Aplica el filtro small-N a los conteos por comuna (P-16, data/privacidad.md §3).
+ * Celdas con total < umbral (k=5) se agrupan en 'Otras comunas (< 5)' o se suprimen.
+ */
+export const aplicarSmallNPorComuna = (
+  filas: { comuna: string | null; total: number }[],
+  umbral = 5,
+): { comuna: string | null; total: number }[] => {
+  let acumuladoOtras = 0;
+  const visibles: { comuna: string | null; total: number }[] = [];
+
+  for (const f of filas) {
+    if (f.total >= umbral) {
+      visibles.push(f);
+    } else {
+      acumuladoOtras += f.total;
+    }
+  }
+
+  if (acumuladoOtras > 0) {
+    visibles.push({ comuna: "Otras comunas (< 5)", total: acumuladoOtras });
+  }
+
+  return visibles;
+};
+
+export const contarPorRegion = async (
+  t: Tx,
+  env: Record<string, string | undefined> = process.env,
+): Promise<{ region: string | null; total: number }[]> => {
+  const kRaw = env.VT_SMALL_N_THRESHOLD;
+  const k = kRaw ? Number.parseInt(kRaw, 10) : undefined;
+  const umbral = Number.isInteger(k) && (k as number) >= 1 ? (k as number) : undefined;
+
+  const resultado = filas<{ region: string | null; total: number }>(
     await t.query(
       `SELECT COALESCE(r.nombre_corto, o.region) AS region, count(*)::int AS total
          FROM organization o
@@ -103,6 +149,9 @@ const contarPorRegion = async (t: Tx): Promise<{ region: string | null; total: n
         ORDER BY total DESC`,
     ),
   ).map((f) => ({ region: f.region, total: Number(f.total) }));
+
+  return aplicarSmallNPorRegion(resultado, umbral);
+};
 
 /**
  * El tope de vínculos que /network devuelve, configurable por entorno.

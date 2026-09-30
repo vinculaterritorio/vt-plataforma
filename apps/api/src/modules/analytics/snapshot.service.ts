@@ -28,6 +28,7 @@ export interface IndicatorWire {
   nCelda: number;
   estado: "CALCULABLE-VS01";
   predicado: string;
+  suprimidoSmallN?: boolean;
 }
 
 export interface SnapshotWire {
@@ -36,7 +37,38 @@ export interface SnapshotWire {
   aviso: string;
   ventana: { tipo: "mes"; desde: string; hasta: string };
   indicators: IndicatorWire[];
+  porTerritorio: { territorio: string; total: number }[];
 }
+
+/**
+ * Agrupa celdas territoriales bajo el umbral small-N (k < 5, P-16, data/privacidad.md §3).
+ * Las comunas o territorios con menos de 5 registros se agrupan en "Otras comunas (< 5)"
+ * para prevenir re-identificación en vistas agregadas.
+ */
+export const aplicarSmallNTerritorial = (
+  filas: { territorio: string; total: number }[],
+  umbral = 5,
+): { territorio: string; total: number }[] => {
+  let acumuladoOtras = 0;
+  const visibles: { territorio: string; total: number }[] = [];
+
+  for (const f of filas) {
+    if (f.total >= umbral) {
+      visibles.push(f);
+    } else {
+      acumuladoOtras += f.total;
+    }
+  }
+
+  if (acumuladoOtras > 0) {
+    visibles.push({
+      territorio: "Otras comunas (< 5)",
+      total: acumuladoOtras,
+    });
+  }
+
+  return visibles;
+};
 
 function monthUtc(now = new Date()): { desde: Date; hasta: Date } {
   const desde = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -143,6 +175,56 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
     const discarded = n(byType.SuggestionDiscarded);
     const dispTotal = applied + edited + discarded;
 
+    // M-08: Sugerencias emitidas (ai_suggestion, migración 0055) en la ventana
+    const sugRow = rows(
+      await t.query(
+        `SELECT count(*)::int AS emitidas
+           FROM ai_suggestion
+          WHERE created_at >= $1 AND created_at <= $2`,
+        [desde, hasta],
+      ),
+    )[0];
+    const totalEmitidas = n(sugRow?.emitidas);
+
+    // M-12: Mediana de días desde ChallengeSubmitted hasta challenge.reviewed_at (admisible)
+    const m12Row = rows(
+      await t.query(
+        `SELECT percentile_cont(0.5) WITHIN GROUP (
+            ORDER BY EXTRACT(EPOCH FROM (c.reviewed_at - sub.submitted_at)) / 86400.0
+          ) AS dias_revision,
+          count(*)::int AS total_admisibles
+           FROM challenge c
+           JOIN (
+             SELECT subject_id, min(occurred_at) AS submitted_at
+               FROM audit_event
+              WHERE event_type = 'ChallengeSubmitted'
+              GROUP BY subject_id
+           ) sub ON sub.subject_id = c.id
+          WHERE c.reviewed_at IS NOT NULL
+            AND c.status = 'admissible'
+            AND c.reviewed_at >= $1 AND c.reviewed_at <= $2`,
+        [desde, hasta],
+      ),
+    )[0];
+    const diasM12 = m12Row?.dias_revision == null ? null : n(m12Row.dias_revision);
+    const totalM12 = n(m12Row?.total_admisibles);
+
+    // Agregación territorial con small-N (k < 5, P-16, data/privacidad.md §3)
+    const terrRows = rows(
+      await t.query(
+        `SELECT COALESCE(NULLIF(TRIM(territory), ''), 'Sin territorio') AS territorio,
+                count(*)::int AS total
+           FROM need
+          WHERE created_at >= $1 AND created_at <= $2
+          GROUP BY 1
+          ORDER BY total DESC`,
+        [desde, hasta],
+      ),
+    );
+    const porTerritorio = aplicarSmallNTerritorial(
+      terrRows.map((r) => ({ territorio: String(r.territorio), total: n(r.total) })),
+    );
+
     const m03 = n(needRow?.mes);
     const m03Activas = n(needRow?.mes_sin_archivadas);
     const m04 = n(challengeRow?.mes);
@@ -162,6 +244,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need",
         nCelda: m03,
         predicado: `need.created_at en el mes; activas_sin_archivadas=${m03Activas}`,
+        suprimidoSmallN: m03 < 5,
       },
       {
         ...base,
@@ -173,6 +256,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "challenge",
         nCelda: m04,
         predicado: "challenge.created_at en el mes",
+        suprimidoSmallN: m04 < 5,
       },
       {
         ...base,
@@ -183,6 +267,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need+challenge.need_id",
         nCelda: creadas,
         predicado: "needs creadas en ventana con EXISTS challenge.need_id / needs creadas en ventana",
+        suprimidoSmallN: creadas < 5,
       },
       {
         ...base,
@@ -192,27 +277,40 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         denominadorExplicito: "conteo",
         exclusiones: "Pares sin need_id. Umbral >90 días no firmado: mediana cruda, sin recorte.",
         fuente: "need+challenge",
-        // El merge del 07-09-2026 traía aquí `n(median?.pares)`, que calcula lo
-        // mismo pero recalculándolo en el sitio. Se queda `paresMediana`, la
-        // constante de arriba, porque es la que también usa el umbral small-N:
-        // con dos expresiones separadas, cambiar una y olvidar la otra deja el
-        // umbral juzgando una población distinta de la que se publica.
         nCelda: paresMediana,
         predicado: "mediana en días de challenge.created_at − need.created_at (pares del mes)",
+        suprimidoSmallN: paresMediana < 5,
       },
       {
         ...base,
         id: "M-08",
         numerador: dispTotal,
+        denominador: totalEmitidas > 0 ? totalEmitidas : null,
+        ...(totalEmitidas > 0 ? {} : { denominadorExplicito: "conteo" }),
+        exclusiones: totalEmitidas > 0
+          ? `Nº de sugerencias por disposición / total emitidas (ai_suggestion). applied=${applied}; withEdits=${edited}; discarded=${discarded}`
+          : `No es tasa sobre emitidas (ese evento no existe). applied=${applied}; withEdits=${edited}; discarded=${discarded}`,
+        fuente: "audit_event + ai_suggestion",
+        nCelda: totalEmitidas > 0 ? totalEmitidas : dispTotal,
+        predicado: totalEmitidas > 0
+          ? "porcentaje de disposición de sugerencias IA (dispuestas en ventana / emitidas en ventana)"
+          : "conteos de disposición HITL en el mes; prohibido % sobre emitidas",
+        suprimidoSmallN: (totalEmitidas > 0 ? totalEmitidas : dispTotal) < 5,
+      },
+      {
+        ...base,
+        id: "M-12",
+        numerador: diasM12 ?? 0,
         denominador: null,
-        denominadorExplicito: "conteo",
-        exclusiones: `No es tasa sobre emitidas (ese evento no existe). applied=${applied}; withEdits=${edited}; discarded=${discarded}`,
-        fuente: "audit_event event_type SuggestionApplied|SuggestionAppliedWithEdits|SuggestionDiscarded",
-        nCelda: dispTotal,
-        predicado: "conteos de disposición HITL en el mes; prohibido % sobre emitidas",
+        denominadorExplicito: "días",
+        exclusiones: "Mide sólo la espera desde ChallengeSubmitted hasta challenge.reviewed_at con decisión admisible.",
+        fuente: "challenge+audit_event",
+        nCelda: totalM12,
+        predicado: "mediana en días de challenge.reviewed_at − audit_event(ChallengeSubmitted).occurred_at (admisibles del mes)",
+        suprimidoSmallN: totalM12 < 5,
       },
     ];
 
-    return { kind: "operacional", propuesta: true, aviso, ventana, indicators };
+    return { kind: "operacional", propuesta: true, aviso, ventana, indicators, porTerritorio };
   });
 }

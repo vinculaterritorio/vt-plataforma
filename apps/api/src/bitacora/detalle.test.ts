@@ -49,6 +49,11 @@ describe("el contrato del detalle", () => {
         format: "csv",
         mimeType: "text/markdown",
         previous: null,
+        agentCode: "AI-01",
+        provider: "gemini",
+        model: "gemini-2.5-flash",
+        totalTokens: 120,
+        latencyMs: 450,
       }),
     ).not.toThrow();
   });
