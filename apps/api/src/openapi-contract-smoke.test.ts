@@ -515,5 +515,5 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     await migrator.query("SELECT set_config('vt.organization_id', $1, false)", [org.organizationId]);
     await migrator.query("DELETE FROM audit_event WHERE organization_id = $1", [org.organizationId]);
     await migrator.query("DELETE FROM organization WHERE id = $1", [org.organizationId]);
-  });
+  }, 60000);
 });

@@ -65,7 +65,7 @@ tags:
   - {name: challenges, description: S-007}
   - {name: audit, description: S-008}
   - {name: admin, description: "R-2 membresías de la org del contexto (membership.manage) y C-16 capacidad de plataforma (platform.admin). NO es un 4º membership.role."}
-  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-conteos). PROPUESTA. No es warehouse M10."}
+  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08/M-12). PROPUESTA. No es warehouse M10."}
   - {name: projects, description: "M05 proyectos: VT-M05-RF-001..RF-010. Hitos, entregables y riesgos cuelgan del proyecto; sus acciones van sobre el propio recurso"}
   - {name: agreements, description: "M06 convenios: VT-M06-RF-001..RF-005. El estado efectivo (por_comenzar, vencido) se calcula con el día de Chile"}
   - {name: funding, description: "M13 financiamiento: catálogo común (fuentes → instrumentos → convocatorias, sin RLS de tenant) y lo propio de cada organización (pre-evaluaciones no vinculantes, postulaciones con checklist y partes)"}
@@ -717,12 +717,22 @@ paths:
                       type: object
                       required: [id, numerador, propuesta, nCelda, estado]
                       properties:
-                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08]}
+                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08, M-12]}
                         numerador: {type: number}
                         denominador: {type: number, nullable: true}
+                        denominadorExplicito: {type: string}
                         propuesta: {type: boolean}
                         nCelda: {type: integer}
+                        suprimidoSmallN: {type: boolean}
                         estado: {type: string, enum: [CALCULABLE-VS01]}
+                  porTerritorio:
+                    type: array
+                    items:
+                      type: object
+                      required: [territorio, total]
+                      properties:
+                        territorio: {type: string}
+                        total: {type: integer}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin contexto, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /audit/{subjectType}/{subjectId}:

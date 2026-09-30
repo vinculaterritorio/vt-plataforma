@@ -15,7 +15,7 @@
   "dependencies": {
     "@vt/contracts": "workspace:*",
     "@vt/ui": "workspace:*",
-    "next": "^16.3.4",
+    "next": "^16.3.8",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
