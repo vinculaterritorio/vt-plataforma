@@ -225,7 +225,7 @@ async function pedirSinFugas(url: string, init: RequestInit): Promise<Response> 
 
 /** El error de una respuesta no-OK, legible aunque el cuerpo no sea el del API. */
 async function errorDeRespuesta(response: Response): Promise<Error> {
-  let datos: ApiError | null = null;
+  let datos: ApiError | null;
   try {
     datos = (await response.json()) as ApiError;
   } catch {
