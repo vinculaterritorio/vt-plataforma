@@ -57,7 +57,7 @@ $maxWait = 30
 $waited = 0
 $listo = $false
 while ($waited -lt $maxWait) {
-  docker compose exec -T postgres pg_isready -U vt_migrator -d vt_dev 2>$null | Out-Null
+  docker compose exec -T postgres pg_isready -U vt_migrator -d vt 2>$null | Out-Null
   if ($LASTEXITCODE -eq 0) { $listo = $true; break }
   Start-Sleep -Seconds 1
   $waited += 1
@@ -67,9 +67,9 @@ if (-not $listo) {
   exit 1
 }
 Write-Host "  PostgreSQL listo tras $waited s." -ForegroundColor Green
-docker compose exec -T postgres psql -U vt_app -d vt_dev -c "SELECT 1 AS ok;" | Out-Null
+docker compose exec -T postgres psql -U vt_app -d vt -c "SELECT 1 AS ok;" | Out-Null
 if ($LASTEXITCODE -ne 0) {
-  Write-Host "[ERROR] vt_app no pudo conectar a vt_dev. Revisa bootstrap de roles." -ForegroundColor Red
+  Write-Host "[ERROR] vt_app no pudo conectar a vt. Revisa bootstrap de roles." -ForegroundColor Red
   exit 1
 }
 Write-Host "[OK] Conexion de aplicacion validada (vt_app)." -ForegroundColor Green

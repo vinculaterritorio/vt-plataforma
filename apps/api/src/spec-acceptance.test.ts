@@ -4,7 +4,7 @@
  * supertest — P-21). Corpus C1 Ñuble/Biobío (data/roles.md §3); cero dato
  * sintético colombiano; cero roles admin/member; cero expect(true).
  *
- * BD COMPARTIDA (vt_dev :55432, en uso por el dueño):
+ * BD COMPARTIDA (vt :55432, en uso por el dueño):
  *  - Fixtures propios marcados con RUN único y rastreados por id exacto.
  *  - Limpieza en afterAll como vt_migrator FILTRANDO por esos ids. R2-F1:
  *    need/challenge/audit_event tienen FORCE RLS también para vt_migrator →

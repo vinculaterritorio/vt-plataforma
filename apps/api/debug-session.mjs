@@ -6,7 +6,7 @@ const pool = new Pool({
   port: 55432,
   user: 'vt_migrator',
   password: 'vt_password_dev',
-  database: 'vt_dev',
+  database: 'vt',
 });
 
 const MARIA_VT_IDENTITY = "00000000-0000-4000-8000-000000000031";

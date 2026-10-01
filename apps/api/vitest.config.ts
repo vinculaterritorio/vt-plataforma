@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 /**
  * Suite COMPLETA de la API: unidad + HTTP real (NestJS efimera + fetch) + PostgreSQL
- * real (vt_dev :55432 con RLS y el corpus Nuble/Biobio de db/seed-dev.sql).
+ * real (vt :55432 con RLS y el corpus Nuble/Biobio de db/seed-dev.sql).
  * Sin PostgreSQL, `pnpm test:unit` corre el subconjunto con vitest.unit.config.ts.
  *
  * De origin/main se toma SOLO esta cabecera. Sus dos cambios de comportamiento se

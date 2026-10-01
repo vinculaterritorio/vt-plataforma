@@ -24,7 +24,7 @@ const BASE = process.env.VT_BASE_URL ?? "http://localhost:3000";
 const PG_PORT = process.env.VT_PG_PORT ?? "55432";
 
 const sql = (q) =>
-  execFileSync("psql", ["-h", "127.0.0.1", "-p", PG_PORT, "-U", "vt_migrator", "-d", "vt_dev", "-tAc", q], {
+  execFileSync("psql", ["-h", "127.0.0.1", "-p", PG_PORT, "-U", "vt_migrator", "-d", "vt", "-tAc", q], {
     encoding: "utf8",
   })
     .split("\n")

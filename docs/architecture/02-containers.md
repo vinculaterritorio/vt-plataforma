@@ -55,7 +55,7 @@ flowchart TB
 | `@vt/auth` | cliente OIDC, `SessionService` (escribe `vt_session`), `withTenantContext` | — | `packages/auth/src/{oauth,session}.service.ts`, `db-context.ts` | VERIFIED_CODE |
 | `@vt/contracts` | tipos compartidos API ↔ web (p. ej. `RequestContext`) | — | `packages/contracts` | VERIFIED_CODE |
 | `@vt/ui` | tokens CSS y componentes | — | `packages/ui/src/styles/tokens.css` | VERIFIED_CODE |
-| PostgreSQL | una base por entorno: `vt_dev` local, `vt` en producción | 73 tablas, 3 vistas, 47 con RLS FORCE (en `vt_dev`) | [04](04-data-atlas.md) | VERIFIED_DB (local) |
+| PostgreSQL | una instancia por entorno, ambas con la base `vt` (local en `:55432`; producción en Railway) | 73 tablas, 3 vistas, 47 con RLS FORCE (medido el 23-09 en la local, que entonces se llamaba `vt_dev`) | [04](04-data-atlas.md) | VERIFIED_DB (local) |
 | Redis, colas, S3, workers | — | 0 | `docker-compose.yml`, `generated/runtime-inventory.json` | VERIFIED_CODE (no existen) |
 
 ## COMPONENTES DE LA API (límites, no archivos)

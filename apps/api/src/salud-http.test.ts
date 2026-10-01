@@ -130,7 +130,7 @@ describe("VT-NFR-OBS-001 · salud del servicio", () => {
     const espera = process.env.DATABASE_CONNECTION_TIMEOUT_MS;
 
     await cerrarPool();
-    process.env.DATABASE_URL = "postgresql://vt_app:x@127.0.0.1:1/vt_dev";
+    process.env.DATABASE_URL = "postgresql://vt_app:x@127.0.0.1:1/vt";
     process.env.DATABASE_CONNECTION_TIMEOUT_MS = "300";
     olvidarSalud();
 

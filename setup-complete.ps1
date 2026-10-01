@@ -122,7 +122,7 @@ if ($attempt -ge $maxAttempts) {
 Write-Host "`n[4/5] Verificando conectividad de base de datos..." -ForegroundColor Yellow
 
 try {
-    $dbCheck = docker-compose exec -T postgres psql -U vt_migrator -d vt_dev -c "SELECT 1;" 2>&1
+    $dbCheck = docker-compose exec -T postgres psql -U vt_migrator -d vt -c "SELECT 1;" 2>&1
     if ($LASTEXITCODE -eq 0) {
         Write-Host "OK Base de datos conectada" -ForegroundColor Green
     } else {

@@ -16,7 +16,7 @@ import type { Tx } from "@vt/auth";
 
 describe("GUC leak prevention (ADR-042)", () => {
   let pool: Pool;
-  const DATABASE_URL = process.env.DATABASE_URL || "postgresql://vt_app@127.0.0.1:55432/vt_dev";
+  const DATABASE_URL = process.env.DATABASE_URL || "postgresql://vt_app@127.0.0.1:55432/vt";
 
   beforeAll(() => {
     pool = new Pool({ connectionString: DATABASE_URL, max: 1 });

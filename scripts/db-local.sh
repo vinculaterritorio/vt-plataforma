@@ -21,7 +21,7 @@ set -euo pipefail
 PUERTO="${VT_PG_PORT:-55432}"
 DATOS="${VT_PG_DATA:-$HOME/.vinculaterritorio/pgdata}"
 SOCKET="${VT_PG_SOCKET:-/tmp/vtpg}"
-BASE="vt_dev"
+BASE="vt"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG="$(dirname "$DATOS")/postgres.log"
 

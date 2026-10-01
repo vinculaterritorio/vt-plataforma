@@ -11,7 +11,7 @@
  * DESPUÉS de evaluar los imports, así que aquí ya no llega: este módulo no
  * depende del .env raíz.
  * Default dev (PostgreSQL portable local, auth trust — no es secreto):
- *   postgresql://vt_app@127.0.0.1:55432/vt_dev
+ *   postgresql://vt_app@127.0.0.1:55432/vt
  *
  * ─── OJO: DESDE EL 07-09-2026 ESO PUEDE PARTIR LA CONFIGURACIÓN EN DOS ───────
  *
@@ -20,7 +20,7 @@
  * entorno, pasa esto y no hay quien lo avise:
  *
  *   · este módulo captura al importarse, ve `""`, y se queda con el DEFAULT de
- *     desarrollo (127.0.0.1:55432/vt_dev);
+ *     desarrollo (127.0.0.1:55432/vt);
  *   · `apps/api/src/db/pool.ts` la lee TARDE, dentro de `obtenerPool()`, cuando
  *     main.ts ya la rellenó desde el .env raíz — y se conecta a ESA otra base.
  *
@@ -35,7 +35,7 @@
 import { Pool } from "pg";
 import type { Tx } from "./db-context";
 
-const DEFAULT_DEV_DATABASE_URL = "postgresql://vt_app@127.0.0.1:55432/vt_dev";
+const DEFAULT_DEV_DATABASE_URL = "postgresql://vt_app@127.0.0.1:55432/vt";
 
 /** Capturada al evaluar el módulo, antes de que main.ts lea el .env raíz. */
 const DATABASE_URL: string = process.env.DATABASE_URL || DEFAULT_DEV_DATABASE_URL;

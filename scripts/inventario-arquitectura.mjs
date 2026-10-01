@@ -2,7 +2,7 @@
 // Genera los inventarios mecánicos de docs/architecture/generated/ desde el código,
 // las migraciones y el catálogo real de PostgreSQL. No explica nada: cuenta.
 // Uso: node scripts/inventario-arquitectura.mjs [--sin-bd]
-// Base consultada: VT_INV_PSQL (por defecto `docker exec -i vt_postgres psql -U postgres -d vt_dev -At`).
+// Base consultada: VT_INV_PSQL (por defecto `docker exec -i vt_postgres psql -U postgres -d vt -At`).
 import fs from "node:fs";
 import path from "node:path";
 import { execSync } from "node:child_process";
@@ -29,7 +29,7 @@ const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^
 // ─────────────────────────────────────────────── catálogo de BD
 function catalogo() {
   if (SIN_BD) return null;
-  const cmd = process.env.VT_INV_PSQL || "docker exec -i vt_postgres psql -U postgres -d vt_dev -At";
+  const cmd = process.env.VT_INV_PSQL || "docker exec -i vt_postgres psql -U postgres -d vt -At";
   const sql = read(path.join(ROOT, "scripts/inventario-catalogo.sql"));
   try {
     return JSON.parse(execSync(cmd, { input: sql, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim());

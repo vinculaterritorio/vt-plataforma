@@ -107,12 +107,12 @@ Write-Host ""
 # 5. PostgreSQL
 Write-Host "5. POSTGRESQL" -ForegroundColor Yellow
 
-$pgTest = docker-compose exec -T postgres pg_isready -U vt_migrator -d vt_dev 2>&1
+$pgTest = docker-compose exec -T postgres pg_isready -U vt_migrator -d vt 2>&1
 
 if ($pgTest -like "*accepting*") {
   Write-Host "   OK - PostgreSQL 18 activo" -ForegroundColor Green
   Write-Host "      Host: localhost:55432" -ForegroundColor Gray
-  Write-Host "      Database: vt_dev" -ForegroundColor Gray
+  Write-Host "      Database: vt" -ForegroundColor Gray
 } else {
   Write-Host "   ESTADO: $pgTest" -ForegroundColor Yellow
 }

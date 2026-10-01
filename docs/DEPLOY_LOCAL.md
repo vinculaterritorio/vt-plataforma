@@ -10,7 +10,7 @@ Este documento registra exactamente lo que está instalado y cómo operarlo. Nad
 | vt-web (Next.js dev) | `3000` | UI; proxea `/api/v1/*` → `:3001` (`next.config.js`) | `npx next dev -p 3000` en `apps/web` |
 | vt-api (NestJS) | `3001` | API REST del slice | `pnpm --dir apps/api exec tsx src/main.ts` (desde `vinculaterritorio-repo/`) |
 | Mock OIDC | `9090` | IdP local de desarrollo (RFC 7636 PKCE); lo levanta `main.ts` automáticamente en development | — (embebido en vt-api) |
-| PostgreSQL 18.1 | `55432` | Base `vt_dev` con RLS FORCE | ver §PostgreSQL |
+| PostgreSQL 18.1 | `55432` | Base `vt` con RLS FORCE | ver §PostgreSQL |
 
 Flujo de login dev: navegador → `:3000/login` → `/api/v1/auth/login` (proxy a `:3001`) → `:9090/authorize` → callback `:3001/api/v1/auth/callback` → cookie `vt_sid` HttpOnly → redirect a `:3000/`.
 
@@ -23,13 +23,13 @@ Binarios oficiales EDB **PostgreSQL 18.1**, instalación **user-space** (sin adm
   ```
   F:\tools\pgsql\bin\pg_ctl -D "F:\tools\pgdata" -o "-p 55432" -l "F:\tools\pg.log" start|stop|status
   ```
-- psql: `F:\tools\pgsql\bin\psql -h 127.0.0.1 -p 55432 -U vt_app -d vt_dev`
+- psql: `F:\tools\pgsql\bin\psql -h 127.0.0.1 -p 55432 -U vt_app -d vt`
 
 **Objetos creados (bootstrap, 2026-08-31):**
 ```sql
-CREATE ROLE vt_migrator LOGIN CREATEROLE;      -- corre migraciones; dueño de vt_dev
+CREATE ROLE vt_migrator LOGIN CREATEROLE;      -- corre migraciones; dueño de vt
 CREATE ROLE vt_app LOGIN NOBYPASSRLS;          -- login de la aplicación
-CREATE DATABASE vt_dev OWNER vt_migrator;
+CREATE DATABASE vt OWNER vt_migrator;
 -- tras aplicar 0001..0003 (que crea vt_app_runtime NOLOGIN NOBYPASSRLS):
 GRANT vt_app_runtime TO vt_app;
 GRANT SELECT ON active_membership TO vt_app_runtime;  -- DEUDA T03-F1: debe formalizarse en migración 0004
@@ -38,7 +38,7 @@ Migraciones aplicadas **tal cual**: `db/migrations/0001..0003` como `vt_migrator
 
 ## Variables de entorno relevantes (defaults dev en código; nada secreto)
 
-- `DATABASE_URL` → default `postgresql://vt_app@127.0.0.1:55432/vt_dev` (`packages/auth/src/db.ts`; el entorno del proceso gana).
+- `DATABASE_URL` → default `postgresql://vt_app@127.0.0.1:55432/vt` (`packages/auth/src/db.ts`; el entorno del proceso gana).
 - `OIDC_REDIRECT_URI` → default `http://localhost:3001/api/v1/auth/callback` · `APP_BASE_URL` → default `http://localhost:3000`.
 - Referencia completa: `docs/operaciones/VARIABLES-DE-ENTORNO.md`. El `.env` de la raíz es la única fuente (`CLAUDE.md`); sigue pendiente la rotación de credenciales del dueño (H-2, #16).
 
@@ -60,7 +60,7 @@ Login OAuth con selector de persona → elegir/cambiar contexto (chip con Etique
 
 - Sesión y PKCE en Map **in-process**: reiniciar la API invalida sesiones; en Vercel serverless no sobrevive (P-25 residual; alternativa sin Redis = decisión ARQ).
 - La firma del JWT del mock no se verifica fuera de production (CB-4 → A6).
-- La sonda de pruebas puede mutar datos del seed (T03-F4); para estado prístino: `DROP DATABASE vt_dev` + recrear + migrar + seed.
+- La sonda de pruebas puede mutar datos del seed (T03-F4); para estado prístino: `DROP DATABASE vt` + recrear + migrar + seed.
 
 ## Inspección administrativa de la BD (R2-F1 — léelo antes de declarar «tabla vacía»)
 
