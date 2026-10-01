@@ -115,6 +115,11 @@ const CON_ID_DE_RUTA = [
   "POST /admin/incidents/{id}/actions/decide-notification",
   "POST /admin/incidents/{id}/actions/set-status",
   "PATCH /capability-taxonomy/{id}/parent",
+  // 01-10-2026: la lectura de sugerencias vigentes, que nació con el guardián.
+  // Ojo con lo que mide esta lista: una ruta que NO existe también responde 404
+  // VT_NOT_FOUND, así que aquí sólo se caza el 500. Que la ruta exista y haga lo
+  // suyo lo mide `modules/ai/sugerencias-lectura-http.test.ts`.
+  "GET /needs/{id}/suggestions",
 ] as const;
 
 interface Envelope {
@@ -267,7 +272,7 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
   // ==========================================================================
   // #284 · H-71-09: un id de ruta que no es uuid es el 404 de B3 §33, no un 500
   // ==========================================================================
-  it("H-71-09: las 71 operaciones con id de ruta responden 404 VT_NOT_FOUND a un id malformado", async () => {
+  it("H-71-09: las 72 operaciones con id de ruta responden 404 VT_NOT_FOUND a un id malformado", async () => {
     const quinientos: string[] = [];
     const otros: string[] = [];
     for (const op of CON_ID_DE_RUTA) {
@@ -286,7 +291,7 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     }
     expect(quinientos, "un id malformado no es un error del servidor").toEqual([]);
     expect(otros, "y es el 404 indistinguible de B3 §33").toEqual([]);
-    // 71 peticiones en serie: con la base compartida por otra corrida pasaron de
+    // 72 peticiones en serie: con la base compartida por otra corrida pasaron de
     // los 20 s por defecto (medido el 29-09). El tope es holgura, no la medida.
   }, 90_000);
 

@@ -322,6 +322,19 @@ paths:
       responses:
         "200": {description: Sugerencias diferenciadas del original, content: {application/json: {schema: {$ref: "#/components/schemas/AiSuggestions"}}}}
         "503": {description: IA no disponible — VT_AI_PROVIDER_UNAVAILABLE; el guardado sigue operativo, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /needs/{id}/suggestions:
+    get:
+      tags: [needs]
+      operationId: listNeedSuggestions
+      summary: "Sugerencias VIGENTES de la necesidad con su disposición (AI-01). Sólo lee: no llama al proveedor, no audita ni registra consumo. Pedir asistencia otra vez reemplaza el juego"
+      x-vt-policy: need.update
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: "Juego vigente en orden natural de suggestionId (sug-1, sug-2, …, sug-10); lista vacía si nunca se pidió asistencia", content: {application/json: {schema: {$ref: "#/components/schemas/NeedSuggestions"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.update"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /needs/{id}/actions/apply-suggestion:
     post:
       tags: [needs]
@@ -6153,6 +6166,9 @@ components:
     Forbidden.need.export:
       description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `need.export` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.need.update:
+      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `need.update` (representante_empresarial, gestor_institucional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.need.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `need.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -6387,6 +6403,30 @@ components:
               suggestionId: {type: string}
               kind: {type: string, description: síntesis | objetivo | antecedente faltante | clasificación preliminar (WF-06)}
               text: {type: string}
+    NeedSuggestions:
+      type: object
+      description: "Juego vigente de sugerencias de una necesidad. `field` y `destino` NO se guardan: se derivan de `kind` con la misma regla que `structure-with-ai`. `disposition` sale de la bitácora: el último SuggestionApplied / SuggestionAppliedWithEdits / SuggestionDiscarded de esa sugerencia posterior a su emisión (un evento de un juego anterior no cuenta aunque el suggestionId se repita)"
+      required: [suggestions]
+      properties:
+        suggestions:
+          type: array
+          items:
+            type: object
+            required: [suggestionId, kind, text, field, destino, disposition]
+            properties:
+              suggestionId: {type: string, description: "Referencia dentro del juego (sug-1, sug-2, …); se reutiliza en cada petición de asistencia"}
+              kind: {type: string}
+              text: {type: string, description: Texto tal como lo propuso el asistente; aplicar con edición no lo cambia}
+              field: {type: string, nullable: true, enum: [title, description, territory, null], description: "Campo de la necesidad donde aterriza al aplicarla; null si no va a la necesidad"}
+              destino:
+                type: object
+                nullable: true
+                description: "Entidad y campo de destino; null si la sugerencia es orientativa"
+                required: [entidad, campo]
+                properties:
+                  entidad: {type: string, enum: [need, challenge]}
+                  campo: {type: string, enum: [title, description, territory, objective, scope]}
+              disposition: {type: string, nullable: true, enum: [applied, applied_edited, discarded, null], description: "null = pendiente"}
     AdminMembership:
       type: object
       description: "Fila del mantenedor R-2. fullName = person.full_name (PII) — visible SOLO a administradores de la propia organización (PROPUESTA ratificable)"

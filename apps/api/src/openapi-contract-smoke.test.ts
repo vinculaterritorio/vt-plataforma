@@ -417,6 +417,18 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
         })).status,
         [200],
       );
+      // La lectura del juego vigente (01-10-2026), DESPUÉS de aplicar: así el
+      // esquema `NeedSuggestions` se valida con una disposición que no es null
+      // y con las pendientes a la vez.
+      const vigentes = await send("GET", `/needs/${createdNeedId}/suggestions`, SID_RODRIGO_ACTIVO);
+      ok(vigentes.status, [200]);
+      const leidas = ((await vigentes.json()) as {
+        suggestions: { suggestionId: string; disposition: string | null }[];
+      }).suggestions;
+      expect(leidas.map((x) => x.suggestionId)).toEqual(cuerpo.suggestions.map((x) => x.suggestionId));
+      expect(leidas.find((x) => x.suggestionId === aplicable!.suggestionId)!.disposition).toBe(
+        "applied_edited",
+      );
     } else {
       console.warn("BLOQUEO EXTERNO IA: sin sugerencia propia, se salta apply-suggestion");
     }
