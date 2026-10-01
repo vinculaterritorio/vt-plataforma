@@ -18,7 +18,7 @@ describe("C-17 M-06: población de la mediana", () => {
     expect(result.indicators.find((row) => row.id === "M-05"))
       .toMatchObject({ numerador: 0, denominador: 0 });
     expect(result.indicators.find((row) => row.id === "M-06"))
-      .toMatchObject({ numerador: 40, valor: 40, nCelda: 2, suprimidoSmallN: true });
+      .toMatchObject({ numerador: 40, valor: 40, nCelda: 2, bajoUmbral: true });
   });
 
   it("sin pares en el mes no hay mediana: valor null, no «0 días»", async () => {
@@ -150,6 +150,61 @@ describe("C-17 M-08: porcentaje sobre emitidas (P-03, #264)", () => {
     expect(porcentaje(0, 0)).toBeNull();
     expect(porcentaje(1, 3)).toBe(33.3);
     expect(porcentaje(3, 3)).toBe(100);
+  });
+});
+
+describe("C-17 M-07: uso de la asistencia de IA (PROPUESTA, #315)", () => {
+  const ctx = { organizationId: "org-test" } as RequestContext;
+  const conM07 = (fila: Record<string, unknown>) => {
+    const consultas: string[] = [];
+    return {
+      consultas,
+      async query(sql: string) {
+        consultas.push(sql);
+        if (sql.includes("AiAssistanceRequested")) return [fila];
+        return [];
+      },
+    };
+  };
+
+  it("cero necesidades creadas: denominador 0 y SIN valor, no 0 %", async () => {
+    const r = await snapshotOperacional(conM07({ creadas: 0, asistidas: 0, eventos: 0 }), ctx);
+    const m07 = r.indicators.find((i) => i.id === "M-07")!;
+    expect(m07, "M-07 se sirve").toBeDefined();
+    expect([m07.numerador, m07.denominador, m07.valor]).toEqual([0, 0, null]);
+    expect(m07.nCelda).toBe(0);
+    expect(m07.propuesta).toBe(true);
+  });
+
+  it("3 necesidades asistidas de 8 creadas: 37,5 %, y los eventos no son el numerador", async () => {
+    // Siete eventos sobre tres necesidades: con eventos en el numerador saldría 87,5 %.
+    const r = await snapshotOperacional(conM07({ creadas: 8, asistidas: 3, eventos: 7 }), ctx);
+    const m07 = r.indicators.find((i) => i.id === "M-07")!;
+    expect([m07.numerador, m07.denominador, m07.valor]).toEqual([3, 8, 37.5]);
+    expect(m07.nCelda).toBe(8);
+    expect(m07.bajoUmbral).toBe(false);
+    // La lectura literal del diccionario queda a la vista para quien firme.
+    expect(m07.predicado).toContain("eventos AiAssistanceRequested del mes=7");
+    expect(m07.exclusiones).toMatch(/AiAssistanceUnavailable no es uso/);
+    expect(m07.exclusiones).toMatch(/no eventos/);
+    expect(m07.fuente).toContain("audit_event");
+  });
+
+  it("la consulta sólo cuenta AiAssistanceRequested: ni la caída ni las disposiciones", async () => {
+    const tx = conM07({ creadas: 1, asistidas: 1, eventos: 1 });
+    await snapshotOperacional(tx, ctx);
+    const sql = tx.consultas.find((q) => q.includes("AiAssistanceRequested"))!;
+    expect(sql).not.toContain("AiAssistanceUnavailable");
+    expect(sql).not.toContain("Suggestion");
+    expect(sql).not.toContain("performed_by_ai");
+  });
+
+  it("va entre M-06 y M-08, y el snapshot declara el k de porTerritorio", async () => {
+    const r = await snapshotOperacional(conM07({ creadas: 0, asistidas: 0, eventos: 0 }), ctx);
+    expect(r.indicators.map((i) => i.id)).toEqual([
+      "M-03", "M-04", "M-05", "M-06", "M-07", "M-08", "M-12",
+    ]);
+    expect(r.umbralSmallN).toBe(5);
   });
 });
 

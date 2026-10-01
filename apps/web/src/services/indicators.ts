@@ -15,8 +15,9 @@ export interface Indicator {
   denominadorExplicito?: string;
   /**
    * El valor tal como lo define el diccionario cuando no es el numerador: el
-   * porcentaje de M-08, los días de M-12. `null` = SIN VALOR (nada emitido,
-   * nada admitido), que no es 0 % ni 0 días. Ausente en API anteriores a #264.
+   * porcentaje de M-07 y M-08, los días de M-06 y M-12. `null` = SIN VALOR
+   * (nada creado, nada emitido, nada admitido), que no es 0 % ni 0 días.
+   * Ausente en API anteriores a #264.
    */
   valor?: number | null;
   desglose?: DesgloseDisposicion[];
@@ -38,6 +39,19 @@ export interface IndicatorSnapshot {
   aviso: string;
   ventana: { tipo: string; desde: string; hasta: string };
   indicators: Indicator[];
+  /** El k con el que el API agrupó `porTerritorio` (P-16). Ausente antes de #315. */
+  umbralSmallN?: number;
+  /**
+   * Necesidades del mes por territorio (desglose de M-03). `total: null` = el
+   * grupo de territorios bajo k no alcanza k ni agrupado: el API no publica
+   * cuántas. Opcional porque un API anterior puede no mandarlo.
+   */
+  porTerritorio?: TerritorioDelSnapshot[];
+}
+
+export interface TerritorioDelSnapshot {
+  territorio: string;
+  total: number | null;
 }
 
 export function getIndicatorSnapshot(): Promise<IndicatorSnapshot> {
@@ -49,6 +63,7 @@ const TITLES: Record<string, string> = {
   "M-04": "Desafíos creados",
   "M-05": "Conversión necesidad → desafío (cohorte)",
   "M-06": "Días (mediana) hasta convertir",
+  "M-07": "Uso de la asistencia de IA (% de las necesidades creadas)",
   "M-08": "Disposición de sugerencias de IA (% de las emitidas)",
   "M-12": "Días (mediana) de espera de revisión de admisibilidad",
 };
@@ -77,6 +92,14 @@ export function formatIndicatorValue(row: Indicator): string {
     // `valor: null` es «sin pares»; `nCelda` cubre a un API anterior a ese campo.
     if (row.valor === null || row.nCelda === 0) return "Sin pares en el mes";
     return `${row.valor ?? row.numerador} días`;
+  }
+  if (row.id === "M-07") {
+    // Sin necesidades creadas no hay tasa. «0 %» diría que se crearon y nadie
+    // usó la asistencia, que es otra cosa.
+    if (row.valor === null || row.valor === undefined || !row.denominador) {
+      return "Sin necesidades creadas en el mes";
+    }
+    return `${decimal.format(row.valor)} % (${row.numerador} de ${row.denominador} necesidades creadas)`;
   }
   if (row.id === "M-08") {
     if (row.valor === undefined) return String(row.numerador);

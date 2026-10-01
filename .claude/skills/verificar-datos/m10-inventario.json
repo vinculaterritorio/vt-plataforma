@@ -1,6 +1,7 @@
 {
-  "_origen": "docs/datos/DIAGNOSTICO_MADUREZ_2026-09-28.md §2. Lo absorbe docs/datos/METRICAS.yml cuando exista (D1-3).",
-  "_regla": "Un número que llega a una pantalla o sale de un endpoint del M10 real va aquí con sus métricas. `metricas: []` significa «sin métrica», y V-07 lo cuenta como hueco. `por_definicion` significa que el número ES la métrica de su :code.",
+  "_origen": "docs/datos/DIAGNOSTICO_MADUREZ_2026-09-28.md §2, ampliado el 01-10-2026 con el inventario del dictamen de analítica del concilio (gobernanza/evidencia/concilio-contrato-20261001/ACTA.md, #315). Lo absorbe docs/datos/METRICAS.yml cuando exista (D1-3).",
+  "_regla": "Un número que llega a una pantalla o sale de un endpoint va en `numeros` con sus métricas. `metricas: []` significa «sin métrica», y V-07 lo cuenta como hueco: es un hueco de verdad, no un descuido del inventario. `por_definicion` significa que el número ES la métrica de su :code. Lo que es número y NO puede ser indicador por naturaleza va aparte, con su motivo: los parámetros (el umbral k) en `excluidos` y los totales de paginación en `totales_de_listado`.",
+  "_alcance": "`controladores` y `endpoints` siguen siendo los del M10 real: V-07 exige que toda ruta de esos controladores esté declarada y V-09 mide su latencia. Los números de fuera del M10 (/admin/*, /needs/ai/usage, /work-queue) se declaran en `numeros` sin añadir sus controladores: esos ficheros sirven decenas de rutas que no publican cifras.",
   "controladores": [
     "apps/api/src/controllers/indicators-m10.controller.ts",
     "apps/api/src/controllers/indicators.controller.ts",
@@ -19,17 +20,52 @@
   "numeros": [
     { "id": "snapshot.M-03", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-03].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-03"] },
     { "id": "snapshot.M-04", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-04].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-04"] },
-    { "id": "snapshot.M-05", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-05].numerador/denominador", "widget": "/indicators · Cifras de operación", "metricas": ["M-05"], "nota": "Cohorte en el código, periodo en el diccionario (D0 §2.2)" },
-    { "id": "snapshot.M-06", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-06].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-06"] },
-    { "id": "snapshot.M-08", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-08].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-08"], "nota": "Conteo en el código, porcentaje en indicator_definition (D0 §2.2)" },
+    { "id": "snapshot.M-05", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-05].numerador/denominador", "widget": "/indicators · Cifras de operación", "metricas": ["M-05"], "nota": "Cohorte en el código y en el diccionario (P-03 del 28-09-2026). La nota anterior —«periodo en el diccionario»— quedó obsoleta con esa decisión" },
+    { "id": "snapshot.M-06", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-06].valor", "widget": "/indicators · Cifras de operación", "metricas": ["M-06"], "nota": "`valor` null = sin pares en el mes; el umbral de outliers (>90 días) sigue sin firma" },
+    { "id": "snapshot.M-07", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-07].valor (numerador/denominador)", "widget": "/indicators · Cifras de operación", "metricas": ["M-07"], "nota": "Servida desde #315 como PROPUESTA con lectura conservadora: necesidades asistidas (no eventos), sólo AiAssistanceRequested, cohorte del mes. La fórmula del diccionario está sin firma (data/metricas.md N-2)" },
+    { "id": "snapshot.M-08", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-08].valor y desglose[].valor", "widget": "/indicators · Cifras de operación", "metricas": ["M-08"], "nota": "Porcentaje sobre emitidas desde #264 (P-03 del 28-09-2026). La nota anterior —«conteo en el código»— quedó obsoleta" },
+    { "id": "snapshot.M-12", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-12].valor", "widget": "/indicators · Cifras de operación", "metricas": ["M-12"], "nota": "Servida desde #264; no estaba en este inventario" },
+    { "id": "snapshot.porTerritorio", "endpoint": "GET /indicators/snapshot", "campo": "porTerritorio[].total", "widget": "/indicators · IndicadoresPorTerritorio", "metricas": ["M-03"], "nota": "Desglose territorial de M-03 dentro del propio contexto. Agrupa bajo k (P-16); `total: null` cuando ni agrupado alcanza k. Pintado desde #315" },
     { "id": "catalogo.definiciones", "endpoint": "GET /indicators/definitions", "campo": "[].code", "widget": "IndicatorCatalog", "metricas": "por_definicion" },
     { "id": "catalogo.agregado", "endpoint": "GET /indicators/definitions/:code/aggregate", "campo": "value", "widget": "IndicatorCatalog", "metricas": "por_definicion" },
     { "id": "catalogo.serie", "endpoint": "GET /indicators/definitions/:code/series", "campo": "[].value", "widget": null, "metricas": "por_definicion" },
     { "id": "comparacion.filas", "endpoint": "GET /indicators/definitions/:code/comparison", "campo": "rows[].value", "widget": null, "metricas": "por_definicion", "celda_entre_instituciones": true },
-    { "id": "red.porRegion", "endpoint": "GET /network", "campo": "byRegion[].total", "widget": "CoropletaRegiones", "metricas": [], "celda_entre_instituciones": true, "nota": "Cuenta TODAS las organizaciones del país por región. P-16 decide si la regla de data/privacidad.md §3 la alcanza (H-D0-3)" },
-    { "id": "red.totalVinculos", "endpoint": "GET /network", "campo": "totalVinculos", "widget": "GrafoVinculos", "metricas": [] }
+    { "id": "comparacion.ocultas", "endpoint": "GET /indicators/definitions/:code/comparison", "campo": "hiddenBySmallN", "widget": null, "metricas": [], "nota": "Cuántas organizaciones quedaron fuera por estar bajo k. Es un número entre instituciones sin métrica; sin pantalla (RF-007 es decisión del dueño)" },
+    { "id": "red.porRegion", "endpoint": "GET /network", "campo": "byRegion[].total", "widget": "CoropletaRegiones", "metricas": [], "celda_entre_instituciones": true, "nota": "Cuenta TODAS las organizaciones del país por región. P-16 ya decidió (28-09-2026, #245): es una vista territorial y lleva k = 5; bajo k sale `total: null`. La nota anterior —«P-16 decide si la alcanza»— quedó obsoleta. Canales que reconstruyen lo suprimido: #281" },
+    { "id": "red.totalVinculos", "endpoint": "GET /network", "campo": "totalVinculos", "widget": "/red · VÍNCULOS", "metricas": [], "nota": "Total bajo RLS antes del tope. Desde #315 es lo que pinta «VÍNCULOS»; antes pintaba edges.length" },
+    { "id": "red.cifrasDeCliente", "endpoint": "GET /network", "campo": "(calculadas en el navegador desde nodes/edges: organizaciones vinculadas, regiones con red, convenios y proyectos, densidad, organización más conectada)", "widget": "/red · RedContexto", "metricas": [], "nota": "Cinco cifras que ningún endpoint sirve. Con la respuesta recortada no se pintan (#315). «Más conectada» es un ranking: nombrarla o retirarla es decisión del dueño (H-08)" },
+    { "id": "admin.metricas.totalNeeds", "endpoint": "GET /admin/metrics", "campo": "totalNeeds", "widget": "/admin/dashboard", "metricas": [], "nota": "Conteo bruto, sin ventana, archivadas incluidas. Se parece a M-03 y no lo es (#315)" },
+    { "id": "admin.metricas.totalChallenges", "endpoint": "GET /admin/metrics", "campo": "totalChallenges", "widget": "/admin/dashboard", "metricas": [], "nota": "Conteo bruto, sin ventana. Se parece a M-04 y no lo es (#315)" },
+    { "id": "admin.metricas.totalUsers", "endpoint": "GET /admin/metrics", "campo": "totalUsers", "widget": "/admin/dashboard", "metricas": [], "nota": "Identidades con alguna membresía en cualquier estado. NO es M-02: en vt_dev el 01-10-2026, 28 frente a 3 identidades con SessionStarted en 30 días (#315)" },
+    { "id": "admin.metricas.totalOrganizations", "endpoint": "GET /admin/metrics", "campo": "totalOrganizations", "widget": "/admin/dashboard", "metricas": [], "nota": "Todas las organizaciones, con o sin membresía activa. Se parece a M-01 y no lo es (#315)" },
+    { "id": "admin.organizaciones.auditoria", "endpoint": "GET /admin/organizations/audit", "campo": "data[].totalMembers, data[].totalNeeds, meta.total", "widget": "/admin/dashboard", "metricas": [], "celda_entre_instituciones": true, "nota": "Miembros activos y necesidades por organización, sin ventana. Sólo platform.admin; primera página de 100, fija" },
+    { "id": "admin.membresias.auditoria", "endpoint": "GET /admin/memberships/audit", "campo": "meta.total", "widget": "/admin/dashboard", "metricas": [], "nota": "Membresías de toda la plataforma, en cualquier estado. Sólo platform.admin" },
+    { "id": "ia.uso", "endpoint": "GET /needs/ai/usage", "campo": "usage[].calls, usage[].tokens, usage[].latencyTotalMs", "widget": "uso de IA de la organización", "metricas": [], "nota": "Llamadas, tokens y latencia por agente, del propio contexto y sin ventana. NO es M-13: M-13 es costo y la tabla no guarda precio (data/metricas.md N-3). `tokens` null = consumo desconocido, no cero" },
+    { "id": "bandeja.resumen", "endpoint": "GET /work-queue", "campo": "resumen.total, resumen.atrasados, resumen.porVencer", "widget": "Mi trabajo", "metricas": [], "nota": "Contadores operativos del propio contexto, calculados sobre la misma lista que se devuelve" }
   ],
+  "totales_de_listado": {
+    "_nota": "Cabecera X-Total-Count. Es el tamaño de un listado, no un indicador: V-07 no lo evalúa. Sí importa para small-N cuando el listado cruza organizaciones, porque el total puede reconstruir una celda suprimida. `cruza_instituciones` dice lo que se sabe; «no verificado» es eso, no un «no».",
+    "rutas": [
+      { "ruta": "GET /organizations", "cruza_instituciones": true, "nota": "Directorio sin RLS (ADR-045). Con ?region= reconstruye byRegion suprimido: decisión del dueño, #281" },
+      { "ruta": "GET /capabilities", "cruza_instituciones": true, "nota": "El total sólo viaja con onlyMine=true; entre instituciones se calla siempre (#99)" },
+      { "ruta": "GET /training/offers", "cruza_instituciones": "según el dictamen", "nota": "Umbral en este total: decisión del dueño (#315)" },
+      { "ruta": "GET /internships/opportunities", "cruza_instituciones": "según el dictamen", "nota": "Umbral en este total: decisión del dueño (#315)" },
+      { "ruta": "GET /knowledge/assets", "cruza_instituciones": "según el dictamen", "nota": "Umbral en este total: decisión del dueño (#315)" },
+      { "ruta": "GET /needs", "cruza_instituciones": "no verificado" },
+      { "ruta": "GET /challenges", "cruza_instituciones": "no verificado" },
+      { "ruta": "GET /projects", "cruza_instituciones": "no verificado" },
+      { "ruta": "GET /meetings", "cruza_instituciones": "no verificado" },
+      { "ruta": "GET /agreements", "cruza_instituciones": "no verificado" },
+      { "ruta": "GET /funding/calls", "cruza_instituciones": "no verificado" },
+      { "ruta": "GET /training/gaps", "cruza_instituciones": "no verificado" },
+      { "ruta": "GET /admin/persons", "cruza_instituciones": "no verificado" }
+    ]
+  },
   "excluidos": [
-    { "endpoint": "GET/PUT /organizations/mine/cobertura", "widget": "CoberturaTerritorial", "motivo": "Muestra la cobertura que declara la propia organización: es un dato de dominio, no un agregado" }
+    { "endpoint": "GET/PUT /organizations/mine/cobertura", "widget": "CoberturaTerritorial", "motivo": "Muestra la cobertura que declara la propia organización: es un dato de dominio, no un agregado" },
+    { "endpoint": "GET /network", "campo": "umbralSmallN", "widget": "CoropletaRegiones («menos de k»)", "motivo": "Parámetro de privacidad (k de P-16, common/small-n.ts), no una medida" },
+    { "endpoint": "GET /indicators/snapshot", "campo": "umbralSmallN", "widget": "IndicadoresPorTerritorio («menos de k»)", "motivo": "El mismo parámetro k; viaja desde #315 para que la pantalla no lo copie" },
+    { "endpoint": "GET /indicators/definitions/:code/comparison", "campo": "threshold", "widget": null, "motivo": "El mismo parámetro k" },
+    { "endpoint": "GET /indicators/snapshot", "campo": "indicators[].nCelda y bajoUmbral", "widget": "/indicators · n de celda", "motivo": "Tamaño de la celda de cada indicador y su aviso de umbral: acompañan a la métrica, no son otra" }
   ]
 }

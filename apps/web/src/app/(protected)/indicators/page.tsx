@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import { IndicatorCatalog } from '@/components/IndicatorCatalog';
+import { IndicadoresPorTerritorio } from '@/components/IndicadoresPorTerritorio';
 import {
   formatIndicatorValue,
   getIndicatorSnapshot,
@@ -116,6 +117,16 @@ export default function IndicatorsPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* El desglose territorial de M-03 se servía desde #265 y ninguna pantalla
+          lo pintaba (#315). Sólo cuando hay respuesta: sin ella no hay tabla
+          vacía que se lea como «cero necesidades». */}
+      {!loading && data?.porTerritorio && (
+        <IndicadoresPorTerritorio
+          filas={data.porTerritorio}
+          umbral={data.umbralSmallN}
+        />
       )}
 
       {/* Catalogo de M10. Va debajo y no en lugar de la tabla de arriba: son

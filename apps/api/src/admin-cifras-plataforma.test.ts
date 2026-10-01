@@ -11,9 +11,13 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, afterAll } from "vitest";
-import { closePool, withTx } from "@vt/auth";
-import { calculatePlatformMetrics, listOrganizationsAdmin } from "./modules/admin/admin.service";
-import { ORG_UNACH } from "./mocks/mock-corpus";
+import { closePool, withPlatformContext, withTx } from "@vt/auth";
+import {
+  calculatePlatformMetrics,
+  listOrganizationsAdmin,
+  DEFINICION_CONTEOS_PLATAFORMA,
+} from "./modules/admin/admin.service";
+import { MARIA_VT_IDENTITY, ORG_UNACH } from "./mocks/mock-corpus";
 
 describe("#286 · cifras de plataforma bajo RLS", () => {
   afterAll(async () => {
@@ -37,6 +41,55 @@ describe("#286 · cifras de plataforma bajo RLS", () => {
     expect(lista.meta.total).toBeLessThanOrEqual(100);
     const suma = lista.data.reduce((a, o) => a + (o.totalNeeds ?? 0), 0);
     expect(suma).toBe(metricas.totalNeeds);
+  });
+
+  /*
+   * #315 — los cuatro conteos se parecen a M-01…M-04 y no lo son. La respuesta
+   * lo dice ella misma, y lo que dice se comprueba contra la base: un texto
+   * que describe una consulta es tan falso como un rótulo si la consulta hace
+   * otra cosa.
+   */
+  it("la respuesta dice qué es cada conteo: bruto, sin ventana, sin exclusiones", async () => {
+    const metricas = await withTx((tx) => calculatePlatformMetrics(tx));
+    expect(metricas.definicion).toBe(DEFINICION_CONTEOS_PLATAFORMA);
+    expect(metricas.definicion).toMatchObject({
+      naturaleza: "conteo_bruto",
+      ventana: "ninguna",
+      exclusiones: "ninguna",
+    });
+    for (const [campo, metrica] of [
+      ["totalNeeds", "M-03"],
+      ["totalChallenges", "M-04"],
+      ["totalUsers", "M-02"],
+      ["totalOrganizations", "M-01"],
+    ] as const) {
+      expect(metricas.definicion[campo].toLowerCase(), campo).toContain(`no es ${metrica.toLowerCase()}`);
+    }
+    expect(metricas.definicion.totalUsers).toMatch(/revocadas/);
+  });
+
+  it("totalUsers es lo que su definición dice: identidades con membresía en CUALQUIER estado", async () => {
+    // Con la autoridad de plataforma, que es con la que corre la ruta: sin
+    // ella `membership` no se lee desde la 0075.
+    const { metricas, todas, activas } = await withTx((tx) =>
+      withPlatformContext(tx, MARIA_VT_IDENTITY, async (t) => {
+        const contar = async (sql: string) => {
+          const r = (await t.query(sql)) as unknown as { rows?: { n: number }[] } | { n: number }[];
+          return Number((Array.isArray(r) ? r : (r.rows ?? []))[0]?.n ?? 0);
+        };
+        return {
+          metricas: await calculatePlatformMetrics(t),
+          todas: await contar(`SELECT count(DISTINCT vt_identity_id)::int AS n FROM membership`),
+          activas: await contar(
+            `SELECT count(DISTINCT vt_identity_id)::int AS n FROM membership WHERE status = 'active'`,
+          ),
+        };
+      }),
+    );
+    expect(todas, "sin membresías legibles la prueba no mide nada").toBeGreaterThan(0);
+    expect(metricas.totalUsers).toBe(todas);
+    // No es «con membresía activa», y mucho menos «usuarios activos».
+    expect(metricas.totalUsers).toBeGreaterThanOrEqual(activas);
   });
 
   it("no deja el inquilino fijado al terminar", async () => {

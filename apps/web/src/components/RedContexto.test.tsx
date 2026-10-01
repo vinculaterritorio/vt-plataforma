@@ -273,6 +273,96 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
 });
 
 /*
+ * ─────────────── CON LA RED RECORTADA, LAS CIFRAS DERIVADAS NO SE PINTAN (#315)
+ *
+ * `/network` recorta a VT_RED_MAX_VINCULOS y manda una MUESTRA de aristas. La
+ * pantalla calculaba sobre ella la densidad y la organización más conectada, y
+ * pintaba «VÍNCULOS» con `edges.length` teniendo `totalVinculos` al lado. El
+ * fixture es una red donde la muestra miente en todo: tres aristas de 250.
+ */
+describe("RedContexto · recortada, no deriva cifras de la muestra", () => {
+  const recortada = {
+    nodes: [
+      { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
+      { id: "b", nombre: "Agrícola Las Vegas", kind: "empresa", region: "Ñuble" },
+      { id: "c", nombre: "Consultora Andes", kind: "empresa", region: "Biobío" },
+    ],
+    edges: [
+      { desde: "a", hasta: "b", tipo: "convenio" as const },
+      { desde: "a", hasta: "c", tipo: "proyecto" as const },
+      { desde: "b", hasta: "c", tipo: "convenio" as const },
+    ],
+    byRegion: [
+      { region: "Ñuble", total: 9 },
+      { region: "Biobío", total: 7 },
+    ],
+    totalVinculos: 250,
+    truncado: true,
+  };
+
+  it("VÍNCULOS es el total que declara el API, no las aristas que llegaron", async () => {
+    red.mockResolvedValue(recortada);
+    render(<RedContexto />);
+    const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
+    const texto = cifras.textContent ?? "";
+    expect(texto).toMatch(/250\s*VÍNCULOS/i);
+    expect(texto).not.toMatch(/\b3\s*VÍNCULOS/i);
+    // Organizaciones y regiones salen de los nodos de la muestra: no se afirman.
+    expect(texto).toMatch(/—\s*ORGANIZACIONES/i);
+    expect(texto).toMatch(/—\s*REGIONES CON RED/i);
+  });
+
+  it("no pinta densidad ni más conectada, y dice por qué; la tarjeta sigue ahí", async () => {
+    red.mockResolvedValue(recortada);
+    render(<RedContexto />);
+    const pie = await screen.findByRole("list", { name: /lectura de la red/i });
+    const texto = pie.textContent ?? "";
+    // Las cuatro tarjetas siguen: quitar la «más conectada» es decisión del dueño.
+    expect(within(pie).getAllByRole("listitem").length).toBe(4);
+    expect(texto).toMatch(/ORGANIZACIÓN MÁS CONECTADA/);
+    expect(texto).toMatch(/DENSIDAD DE LA RED/);
+    // Nadie es nombrado «la más conectada» por tener dos aristas de la muestra.
+    expect(texto).not.toMatch(/Universidad Adventista|Agrícola|Consultora/);
+    // Ni densidad (3/3 = 1.0 sobre la muestra) ni reparto por tipo (2 · 1).
+    expect(texto).not.toMatch(/vínc\/org/);
+    expect(texto).not.toMatch(/\d/);
+    expect(within(pie).getAllByText("calculada sobre una muestra: no se muestra").length).toBe(4);
+  });
+
+  it("el aviso dice cuántos de cuántos y que las cifras derivadas no se muestran", async () => {
+    red.mockResolvedValue(recortada);
+    render(<RedContexto />);
+    // Por su texto y no por `role="status"`: el grafo y la coropleta tienen el suyo.
+    const aviso = await screen.findByText(/Se muestran 3 de 250 vínculos/);
+    expect(aviso.getAttribute("role")).toBe("status");
+    expect(aviso.textContent ?? "").toMatch(/calculadas sobre una muestra: no se muestran/);
+  });
+
+  it("recorte DEDUCIDO (sin bandera): tampoco deriva", async () => {
+    const { truncado: _sinBandera, ...sinBandera } = recortada;
+    red.mockResolvedValue(sinBandera);
+    render(<RedContexto />);
+    const pie = await screen.findByRole("list", { name: /lectura de la red/i });
+    expect(pie.textContent ?? "").not.toMatch(/Universidad Adventista/);
+    const cifras = screen.getByRole("list", { name: /cifras de la red/i });
+    expect(cifras.textContent ?? "").toMatch(/250\s*VÍNCULOS/i);
+  });
+
+  it("completa, con total declarado: todo se pinta como antes", async () => {
+    red.mockResolvedValue({ ...recortada, totalVinculos: 3, truncado: false });
+    render(<RedContexto />);
+    const pie = await screen.findByRole("list", { name: /lectura de la red/i });
+    const texto = pie.textContent ?? "";
+    expect(texto).toMatch(/1\.0/); // 3 aristas entre 3 nodos
+    expect(texto).toMatch(/3 vínculos entre 3 organizaciones/);
+    expect(texto).not.toMatch(/muestra/);
+    const cifras = screen.getByRole("list", { name: /cifras de la red/i });
+    expect(cifras.textContent ?? "").toMatch(/3\s*ORGANIZACIONES/i);
+    expect(screen.queryByText(/Se muestran/)).toBeNull();
+  });
+});
+
+/*
  * ───────── EL AVISO DE RECORTE NO DEPENDE DE UN SOLO CAMPO (18-09-2026)
  *
  * `truncado` viaja OPCIONAL en la interfaz del front, y «ausente» se trataba como

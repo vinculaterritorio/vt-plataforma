@@ -1,0 +1,24 @@
+/* Desglose territorial de M-03 en /indicators. Sólo tokens. */
+
+.seccion {
+  margin-top: var(--vt-space-2xl);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-xs);
+  font-size: var(--vt-type-lead);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.nota {
+  margin: 0 0 var(--vt-space-md);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.vacio {
+  margin: 0;
+  padding: var(--vt-space-lg);
+  color: var(--vt-sem-text-secondary);
+}

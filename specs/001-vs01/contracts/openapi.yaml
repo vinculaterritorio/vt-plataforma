@@ -776,13 +776,13 @@ paths:
                       type: object
                       required: [id, numerador, propuesta, nCelda, estado]
                       properties:
-                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08, M-12]}
+                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-07, M-08, M-12]}
                         numerador: {type: number}
                         denominador: {type: number, nullable: true}
                         valor:
                           type: number
                           nullable: true
-                          description: "M-06 mediana en días challenge.created_at − need.created_at de los pares del mes; M-08 porcentaje sobre sugerencias emitidas (ai_suggestion); M-12 mediana en días ChallengeSubmitted→reviewed_at admisible. null = sin valor (cero pares / cero emitidas / cero admitidos), nunca 0. P-03, #264."
+                          description: "M-06 mediana en días challenge.created_at − need.created_at de los pares del mes; M-07 porcentaje de necesidades creadas en el mes con al menos un AiAssistanceRequested en el mes (PROPUESTA sin firma, lectura conservadora: cuenta necesidades, no eventos; AiAssistanceUnavailable no es uso; #315); M-08 porcentaje sobre sugerencias emitidas (ai_suggestion); M-12 mediana en días ChallengeSubmitted→reviewed_at admisible. null = sin valor (cero pares / cero necesidades creadas / cero emitidas / cero admitidos), nunca 0. P-03, #264."
                         desglose:
                           type: array
                           description: "Sólo M-08: una entrada por disposición, sobre las emitidas."
@@ -796,8 +796,9 @@ paths:
                         denominadorExplicito: {type: string}
                         propuesta: {type: boolean}
                         nCelda: {type: integer}
-                        suprimidoSmallN: {type: boolean, description: "nCelda bajo k. Aviso: en este snapshot del propio contexto la cifra se publica igual."}
+                        bajoUmbral: {type: boolean, description: "nCelda bajo k. Es un AVISO, no una supresión: en este snapshot del propio contexto la cifra se publica igual. Hasta #315 se llamaba suprimidoSmallN; ningún consumidor lo leía."}
                         estado: {type: string, enum: [CALCULABLE-VS01]}
+                  umbralSmallN: {type: integer, minimum: 1, description: "El k con el que se agrupó porTerritorio (P-16, common/small-n.ts). Viaja para que la pantalla diga «menos de k» sin copiar el umbral. #315."}
                   porTerritorio:
                     type: array
                     description: "Necesidades del mes por territorio. La celda es la COMUNA cuando la necesidad tiene commune_cut (etiqueta = nombre oficial del catálogo, #296); la que no la tiene se agrupa por su texto libre. Los que quedan bajo k (common/small-n.ts) se agrupan en una sola entrada; nunca sale una celda bajo k con su número. P-16, #265."
@@ -5724,8 +5725,8 @@ paths:
     get:
       tags: [admin]
       operationId: getPlatformMetrics
-      summary: Conteos globales para el panel de plataforma
-      description: "Se calcula con withTx, SIN contexto de tenant, sobre tablas con RLS FORCE (need, challenge, membership): lo que el rol de la aplicación no ve sin tenant no se cuenta (hallazgo H-71-08). Sin prueba propia según el controlador."
+      summary: Conteos BRUTOS de plataforma para el panel de administración — no son las métricas M-01…M-04
+      description: "Cuatro conteos de filas, acumulados y SIN ventana, sin exclusiones (entran las organizaciones y personas de prueba). Se parecen a M-01…M-04 de data/metricas.md y NO lo son: totalNeeds y totalChallenges cuentan todas las filas en cualquier estado (archivadas incluidas) y no las del mes; totalUsers cuenta identidades con alguna membresía en cualquier estado (suspendidas y revocadas incluidas), no personas con sesión en 30 días (M-02); totalOrganizations cuenta todas las organizaciones, tengan o no una membresía activa (M-01). El campo `definicion` lo dice en la propia respuesta (#315). Si deben convertirse en métricas con ventana y exclusiones es decisión del dueño (P-03). need y challenge llevan RLS FORCE: se cuentan organización por organización con el inquilino fijado en la transacción (#286, H-71-08; prueba en admin-cifras-plataforma.test.ts)."
       x-vt-policy: platform.admin
       responses:
         "200":
@@ -5736,10 +5737,22 @@ paths:
                 type: object
                 required: [totalNeeds, totalChallenges, totalUsers, totalOrganizations]
                 properties:
-                  totalNeeds: {type: integer}
-                  totalChallenges: {type: integer}
-                  totalUsers: {type: integer}
-                  totalOrganizations: {type: integer}
+                  totalNeeds: {type: integer, description: "Filas de need de todas las organizaciones, en cualquier estado (archivadas incluidas), sin ventana. No es M-03."}
+                  totalChallenges: {type: integer, description: "Filas de challenge de todas las organizaciones, en cualquier estado, sin ventana. No es M-04."}
+                  totalUsers: {type: integer, description: "Identidades distintas con alguna membresía en cualquier estado (suspendidas, revocadas y vencidas incluidas). No mide actividad: no es M-02 (usuarios activos)."}
+                  totalOrganizations: {type: integer, description: "Filas de organization, tengan o no una membresía activa. No es M-01."}
+                  definicion:
+                    type: object
+                    description: "Qué es cada conteo, dicho por el servidor para que ninguna pantalla lo rotule como métrica. Ausente en un API anterior a #315."
+                    required: [naturaleza, ventana, exclusiones, totalNeeds, totalChallenges, totalUsers, totalOrganizations]
+                    properties:
+                      naturaleza: {type: string, enum: [conteo_bruto]}
+                      ventana: {type: string, enum: [ninguna]}
+                      exclusiones: {type: string, enum: [ninguna]}
+                      totalNeeds: {type: string}
+                      totalChallenges: {type: string}
+                      totalUsers: {type: string}
+                      totalOrganizations: {type: string}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "429": {$ref: "#/components/responses/RateLimited"}

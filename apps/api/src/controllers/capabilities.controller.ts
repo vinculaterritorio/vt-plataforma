@@ -86,9 +86,14 @@ export class CapabilitiesController {
       }),
       /*
        * El total entre instituciones no se calcula (#99, data/privacidad.md).
-       * P-16 no fijó umbral. Mientras no lo haya, una comparación
-       * interinstitucional no se publica: un «1» diría que una sola capacidad
-       * —y, si es de persona, una sola persona— es todo el ecosistema.
+       * Este comentario decía «P-16 no fijó umbral»: ya lo fijó, k = 5, el
+       * 28-09-2026 (`common/small-n.ts`). El comportamiento NO se cambió con
+       * eso: aquí el total se sigue callando SIEMPRE, también cuando alcanza
+       * k, porque un «1» diría que una sola capacidad —y, si es de persona,
+       * una sola persona— es todo el ecosistema. Otros listados entre
+       * organizaciones publican su total sin umbral; unificar el criterio
+       * (callar siempre, callar bajo k o publicar) es decisión del dueño
+       * (#315), no de este controlador.
        * `onlyMine` es la casa propia: ahí el total no cruza instituciones.
        */
       total: filtros.onlyMine

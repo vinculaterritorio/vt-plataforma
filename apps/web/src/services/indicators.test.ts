@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatIndicatorValue, type Indicator } from "./indicators";
+import { formatIndicatorValue, indicatorTitle, type Indicator } from "./indicators";
 
 const base = {
   ventana: { tipo: "mes", desde: "", hasta: "" },
@@ -57,6 +57,30 @@ describe("formatIndicatorValue — M-08 y M-12 (P-03, #264)", () => {
     expect(formatIndicatorValue(fila({ id: "M-12", numerador: 2.5, valor: 2.5, nCelda: 2 }))).toBe(
       "2,5 días",
     );
+  });
+});
+
+describe("formatIndicatorValue — M-07 (PROPUESTA, #315)", () => {
+  it("sin necesidades creadas dice que no hay, no «0 %»", () => {
+    const t = formatIndicatorValue(fila({ id: "M-07", numerador: 0, denominador: 0, valor: null }));
+    expect(t).toBe("Sin necesidades creadas en el mes");
+    expect(t).not.toMatch(/%/);
+  });
+
+  it("con necesidades da el porcentaje y el cociente, con coma decimal", () => {
+    expect(
+      formatIndicatorValue(fila({ id: "M-07", numerador: 3, denominador: 8, valor: 37.5, nCelda: 8 })),
+    ).toBe("37,5 % (3 de 8 necesidades creadas)");
+  });
+
+  it("creadas y ninguna asistida SÍ es 0 %: ahí el cero es un dato", () => {
+    expect(
+      formatIndicatorValue(fila({ id: "M-07", numerador: 0, denominador: 4, valor: 0, nCelda: 4 })),
+    ).toBe("0 % (0 de 4 necesidades creadas)");
+  });
+
+  it("tiene título propio, no el código a secas", () => {
+    expect(indicatorTitle("M-07")).toBe("Uso de la asistencia de IA (% de las necesidades creadas)");
   });
 });
 

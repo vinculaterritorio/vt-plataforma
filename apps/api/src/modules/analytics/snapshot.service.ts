@@ -3,9 +3,16 @@
  * Métricas: data/metricas.md. Fórmulas PROPUESTA (P-03). Sin comparación
  * interinstitucional: todo es del contexto activo, así que el umbral small-N
  * (P-16) no suprime ningún indicador aquí —no hay celda de otra organización
- * que proteger—: `suprimidoSmallN` sólo avisa de que `nCelda` está bajo k. La
+ * que proteger—: `bajoUmbral` sólo avisa de que `nCelda` está bajo k. La
  * única vista territorial, `porTerritorio`, sí agrupa bajo k (`common/small-n.ts`).
- * Sin M-07 (no hay evento de emisión IA).
+ *
+ * `bajoUmbral` se llamó `suprimidoSmallN` hasta #315: decía «suprimido» de una
+ * cifra que se publica. Ningún consumidor lo leía (ni la web ni la skill de
+ * verificación), así que se renombró en el contrato sin periodo de convivencia.
+ *
+ * M-07 se sirve desde #315. Esta cabecera decía «Sin M-07 (no hay evento de
+ * emisión IA)» y la base lo desmentía: `AiAssistanceRequested` se escribe en
+ * `audit_event` cada vez que la asistencia responde (needs.controller.ts).
  *
  * M-08 y M-12 según las definiciones que el dueño fijó el 28-09-2026 (P-03,
  * #244; aplicadas en #264): M-08 es PORCENTAJE sobre las sugerencias emitidas
@@ -37,7 +44,7 @@ export interface IndicatorWire {
   denominador: number | null;
   /**
    * El valor del indicador tal como lo define el diccionario, cuando no es el
-   * numerador a secas: el porcentaje de M-08, los días de M-12. `null` = SIN
+   * numerador a secas: el porcentaje de M-07 y M-08, los días de M-06 y M-12. `null` = SIN
    * VALOR (denominador cero, ningún caso), que no es lo mismo que 0 % ni 0 días.
    */
   valor?: number | null;
@@ -57,7 +64,7 @@ export interface IndicatorWire {
    * `nCelda` está bajo k. Es un AVISO: aquí la cifra se publica igual, porque es
    * del propio contexto y no hay celda ajena que proteger (cabecera del fichero).
    */
-  suprimidoSmallN?: boolean;
+  bajoUmbral?: boolean;
 }
 
 export interface SnapshotWire {
@@ -66,6 +73,11 @@ export interface SnapshotWire {
   aviso: string;
   ventana: { tipo: "mes"; desde: string; hasta: string };
   indicators: IndicatorWire[];
+  /**
+   * El k con el que se agrupó `porTerritorio` (P-16), para que la pantalla diga
+   * «menos de k» sin llevar una copia del umbral. Igual que `/network`.
+   */
+  umbralSmallN: number;
   /**
    * Necesidades del mes por territorio. Bajo k se agrupan (P-16); el grupo sale
    * con `total: null` cuando ni agrupado alcanza k.
@@ -177,6 +189,57 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         [desde, hasta],
       ),
     )[0];
+
+    /*
+     * M-07 — uso de la asistencia de IA. PROPUESTA sin firma (P-03): el
+     * diccionario dice «Nº de `audit_event` con `event_type` de asistencia IA /
+     * Nº de `need` creadas (tasa de uso)», y eso admite más de una lectura.
+     * Aquí va la más conservadora, y cada elección está en `exclusiones`:
+     *
+     * · QUÉ evento: sólo `AiAssistanceRequested`, que se escribe cuando la
+     *   asistencia RESPONDIÓ. `AiAssistanceUnavailable` es un intento fallido
+     *   —la persona pidió ayuda y no la obtuvo—: no es uso. Los `Suggestion*`
+     *   son disposición y ya son M-08.
+     * · QUÉ se cuenta: NECESIDADES asistidas, no eventos. Pedir asistencia tres
+     *   veces sobre la misma necesidad son tres eventos y una necesidad; con
+     *   eventos en el numerador y necesidades en el denominador la «tasa» pasa
+     *   del 100 %. Mismo criterio que M-05 y M-08, que el dueño firmó como
+     *   cohorte.
+     * · COHORTE: necesidades CREADAS en la ventana con al menos una asistencia
+     *   en la ventana. Asistir en octubre una necesidad de septiembre no entra:
+     *   su necesidad no está en el denominador.
+     *
+     * La lectura literal —eventos del mes, sobre cualquier necesidad— se calcula
+     * también y va en `predicado`, sin ser el valor: es lo que el dueño necesita
+     * tener delante para firmar una u otra.
+     *
+     * La fuente es `audit_event`, que es la que nombra el diccionario, y no
+     * `ai_interaction`: esa fila se escribe en una transacción aparte y su
+     * fallo se traga a propósito (usage.service.ts), así que puede faltar.
+     */
+    const m07 = rows(
+      await t.query(
+        `SELECT count(*)::int AS creadas,
+                count(*) FILTER (
+                  WHERE EXISTS (
+                    SELECT 1 FROM audit_event e
+                     WHERE e.subject_type = 'need'
+                       AND e.subject_id = n.id
+                       AND e.event_type = 'AiAssistanceRequested'
+                       AND e.occurred_at >= $1 AND e.occurred_at <= $2)
+                )::int AS asistidas,
+                (SELECT count(*)::int FROM audit_event e
+                  WHERE e.subject_type = 'need'
+                    AND e.event_type = 'AiAssistanceRequested'
+                    AND e.occurred_at >= $1 AND e.occurred_at <= $2) AS eventos
+           FROM need n
+          WHERE n.created_at >= $1 AND n.created_at <= $2`,
+        [desde, hasta],
+      ),
+    )[0];
+    const creadasM07 = n(m07?.creadas);
+    const asistidasM07 = n(m07?.asistidas);
+    const eventosM07 = n(m07?.eventos);
 
     /*
      * M-08 — P-03 del 28-09-2026: «Nº de sugerencias por disposición / total de
@@ -332,7 +395,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need",
         nCelda: m03,
         predicado: `need.created_at en el mes; activas_sin_archivadas=${m03Activas}`,
-        suprimidoSmallN: m03 < k,
+        bajoUmbral: m03 < k,
       },
       {
         ...base,
@@ -344,7 +407,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "challenge",
         nCelda: m04,
         predicado: "challenge.created_at en el mes",
-        suprimidoSmallN: m04 < k,
+        bajoUmbral: m04 < k,
       },
       {
         ...base,
@@ -355,7 +418,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need+challenge.need_id",
         nCelda: creadas,
         predicado: "needs creadas en ventana con EXISTS challenge.need_id / needs creadas en ventana",
-        suprimidoSmallN: creadas < k,
+        bajoUmbral: creadas < k,
       },
       {
         ...base,
@@ -371,7 +434,26 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need+challenge",
         nCelda: paresMediana,
         predicado: "mediana en días de challenge.created_at − need.created_at (pares del mes)",
-        suprimidoSmallN: paresMediana < k,
+        bajoUmbral: paresMediana < k,
+      },
+      {
+        ...base,
+        id: "M-07",
+        numerador: asistidasM07,
+        denominador: creadasM07,
+        valor: porcentaje(asistidasM07, creadasM07),
+        exclusiones:
+          "Lectura conservadora de una definición sin firmar (P-03). Cuenta NECESIDADES asistidas, " +
+          "no eventos: varias asistencias sobre la misma necesidad cuentan una vez. Sólo " +
+          "AiAssistanceRequested (la asistencia respondió); AiAssistanceUnavailable no es uso. " +
+          "Cohorte: necesidades creadas en el mes; asistir una necesidad de un mes anterior no entra. " +
+          "Sin necesidades creadas no hay tasa (valor nulo, no 0 %).",
+        fuente: "need + audit_event AiAssistanceRequested (subject_type need)",
+        nCelda: creadasM07,
+        bajoUmbral: creadasM07 < k,
+        predicado:
+          "needs creadas en el mes con EXISTS AiAssistanceRequested en el mes / needs creadas en el mes; " +
+          `lectura literal del diccionario, eventos AiAssistanceRequested del mes=${eventosM07}`,
       },
       {
         ...base,
@@ -391,7 +473,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente:
           "ai_suggestion (emitidas) + audit_event SuggestionApplied|SuggestionAppliedWithEdits|SuggestionDiscarded (última por sugerencia)",
         nCelda: emitidas,
-        suprimidoSmallN: emitidas < k,
+        bajoUmbral: emitidas < k,
         predicado: "sugerencias por disposición / sugerencias emitidas en el mes (P-03, 28-09-2026)",
       },
       {
@@ -408,11 +490,19 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente:
           "audit_event ChallengeSubmitted (último antes de la revisión) → challenge.reviewed_at con ChallengeAdmitted",
         nCelda: casosM12,
-        suprimidoSmallN: casosM12 < k,
+        bajoUmbral: casosM12 < k,
         predicado: "mediana en días de reviewed_at − último ChallengeSubmitted, desafíos admitidos en el mes",
       },
     ];
 
-    return { kind: "operacional", propuesta: true, aviso, ventana, indicators, porTerritorio };
+    return {
+      kind: "operacional",
+      propuesta: true,
+      aviso,
+      ventana,
+      indicators,
+      umbralSmallN: k,
+      porTerritorio,
+    };
   });
 }
