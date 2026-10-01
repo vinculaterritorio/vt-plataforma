@@ -2,19 +2,17 @@
   "summary": {
     "tables": 73,
     "views": 3,
-    "columns": 670,
-    "foreign_keys": 155,
-    "fk_nullable": 65,
+    "columns": 675,
+    "foreign_keys": 159,
+    "fk_nullable": 69,
     "fk_one_to_one": 2,
     "unique_indexes": 109,
-    "check_constraints": 205,
-    "functions": 15,
+    "check_constraints": 209,
+    "functions": 16,
     "security_definer": [
-      "audit_membership_delete",
-      "audit_membership_update",
       "membership_reactivada_cierra_sustitucion"
     ],
-    "triggers": 13,
+    "triggers": 11,
     "indexes": 210,
     "roles": [
       {
@@ -50,7 +48,7 @@
         "member_of": null
       }
     ],
-    "migrations_applied": 58,
+    "migrations_applied": 67,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
@@ -122,7 +120,7 @@
       "name": "auth_event",
       "rls": false,
       "force": false,
-      "columns": 7,
+      "columns": 8,
       "has_org": false,
       "pk": "id",
       "indexes": 2
@@ -444,8 +442,8 @@
     },
     {
       "name": "membership",
-      "rls": false,
-      "force": false,
+      "rls": true,
+      "force": true,
       "columns": 9,
       "has_org": true,
       "pk": "id",
@@ -482,7 +480,7 @@
       "name": "need",
       "rls": true,
       "force": true,
-      "columns": 13,
+      "columns": 14,
       "has_org": true,
       "pk": "id",
       "indexes": 4
@@ -518,7 +516,7 @@
       "name": "platform_admin",
       "rls": false,
       "force": false,
-      "columns": 2,
+      "columns": 4,
       "has_org": false,
       "pk": "vt_identity_id",
       "indexes": 1
@@ -527,7 +525,7 @@
       "name": "platform_admin_pendiente",
       "rls": false,
       "force": false,
-      "columns": 4,
+      "columns": 5,
       "has_org": false,
       "pk": "email",
       "indexes": 1
@@ -1217,6 +1215,13 @@
       "type": "timestamp with time zone",
       "nullable": false,
       "default": "now()"
+    },
+    {
+      "table": "auth_event",
+      "column": "actor_identity",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
     },
     {
       "table": "auth_transaction",
@@ -4026,6 +4031,13 @@
       "default": "0"
     },
     {
+      "table": "need",
+      "column": "commune_cut",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
       "table": "organization",
       "column": "id",
       "type": "uuid",
@@ -4187,6 +4199,20 @@
       "default": "now()"
     },
     {
+      "table": "platform_admin",
+      "column": "granted_by",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "platform_admin",
+      "column": "origen",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
       "table": "platform_admin_pendiente",
       "column": "email",
       "type": "text",
@@ -4211,6 +4237,13 @@
       "table": "platform_admin_pendiente",
       "column": "concedida_en",
       "type": "timestamp with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "platform_admin_pendiente",
+      "column": "registrada_por",
+      "type": "uuid",
       "nullable": true,
       "default": null
     },
@@ -6269,9 +6302,32 @@
     },
     {
       "table": "auth_event",
+      "name": "auth_event_actor_identity_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (actor_identity) REFERENCES vt_identity(id)",
+      "cols": [
+        "actor_identity"
+      ],
+      "ref_table": "vt_identity",
+      "on_delete": "a"
+    },
+    {
+      "table": "auth_event",
+      "name": "auth_event_actor_solo_en_otorgamiento",
+      "type": "c",
+      "def": "CHECK (((actor_identity IS NULL) OR (event_type = 'PlatformAdminGranted'::text)))",
+      "cols": [
+        "actor_identity",
+        "event_type"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "auth_event",
       "name": "auth_event_event_type_check",
       "type": "c",
-      "def": "CHECK ((event_type = ANY (ARRAY['LoginStarted'::text, 'LoginSucceeded'::text, 'LoginFailed'::text, 'IdentityLinked'::text, 'LinkRequested'::text, 'ContextSwitched'::text, 'SessionRevoked'::text])))",
+      "def": "CHECK ((event_type = ANY (ARRAY['LoginStarted'::text, 'LoginSucceeded'::text, 'LoginFailed'::text, 'IdentityLinked'::text, 'LinkRequested'::text, 'ContextSwitched'::text, 'SessionRevoked'::text, 'PlatformGrantNotApplied'::text, 'PlatformAdminGranted'::text])))",
       "cols": [
         "event_type"
       ],
@@ -12166,6 +12222,17 @@
     },
     {
       "table": "need",
+      "name": "need_commune_cut_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (commune_cut) REFERENCES comuna(cut) ON DELETE SET NULL",
+      "cols": [
+        "commune_cut"
+      ],
+      "ref_table": "comuna",
+      "on_delete": "n"
+    },
+    {
+      "table": "need",
       "name": "need_created_at_not_null",
       "type": "n",
       "def": "NOT NULL created_at",
@@ -12630,10 +12697,57 @@
     },
     {
       "table": "platform_admin",
+      "name": "platform_admin_granted_by_con_origen",
+      "type": "c",
+      "def": "CHECK (((granted_by IS NULL) OR (origen IS NOT NULL)))",
+      "cols": [
+        "granted_by",
+        "origen"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "platform_admin",
+      "name": "platform_admin_granted_by_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (granted_by) REFERENCES vt_identity(id)",
+      "cols": [
+        "granted_by"
+      ],
+      "ref_table": "vt_identity",
+      "on_delete": "a"
+    },
+    {
+      "table": "platform_admin",
+      "name": "platform_admin_origen_check",
+      "type": "c",
+      "def": "CHECK ((origen = ANY (ARRAY['pendiente'::text, 'reclamo'::text])))",
+      "cols": [
+        "origen"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "platform_admin",
       "name": "platform_admin_pkey",
       "type": "p",
       "def": "PRIMARY KEY (vt_identity_id)",
       "cols": [
+        "vt_identity_id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "platform_admin",
+      "name": "platform_admin_reclamo_es_propio",
+      "type": "c",
+      "def": "CHECK (((origen IS DISTINCT FROM 'reclamo'::text) OR (granted_by = vt_identity_id)))",
+      "cols": [
+        "origen",
+        "granted_by",
         "vt_identity_id"
       ],
       "ref_table": null,
@@ -12727,6 +12841,17 @@
       ],
       "ref_table": null,
       "on_delete": " "
+    },
+    {
+      "table": "platform_admin_pendiente",
+      "name": "platform_admin_pendiente_registrada_por_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (registrada_por) REFERENCES vt_identity(id)",
+      "cols": [
+        "registrada_por"
+      ],
+      "ref_table": "vt_identity",
+      "on_delete": "a"
     },
     {
       "table": "privacy_request",
@@ -16446,20 +16571,6 @@
       "lang": "sql"
     },
     {
-      "name": "audit_membership_delete",
-      "args": "",
-      "secdef": true,
-      "volatility": "v",
-      "lang": "plpgsql"
-    },
-    {
-      "name": "audit_membership_update",
-      "args": "",
-      "secdef": true,
-      "volatility": "v",
-      "lang": "plpgsql"
-    },
-    {
       "name": "challenge_ciclo_de_vida",
       "args": "",
       "secdef": false,
@@ -16537,6 +16648,27 @@
       "lang": "plpgsql"
     },
     {
+      "name": "vt_alcance_de_plataforma",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_coejecuta_con_el_inquilino",
+      "args": "p_organization_id uuid",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_current_identity",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "sql"
+    },
+    {
       "name": "vt_current_org",
       "args": "",
       "secdef": false,
@@ -16559,16 +16691,6 @@
       "table": "indicator_definition",
       "name": "indicator_definition_firmada_es_inmutable_trg",
       "function": "indicator_definition_firmada_es_inmutable"
-    },
-    {
-      "table": "membership",
-      "name": "audit_membership_revoked",
-      "function": "audit_membership_delete"
-    },
-    {
-      "table": "membership",
-      "name": "audit_membership_status_changed",
-      "function": "audit_membership_update"
     },
     {
       "table": "membership",
@@ -17084,7 +17206,9 @@
     {
       "table": "ai_suggestion",
       "endpoints": [
+        "GET /api/v1/indicators/snapshot",
         "POST /api/v1/needs/:id/actions/structure-with-ai",
+        "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion"
       ],
       "referenced_in_code": true
@@ -17155,6 +17279,7 @@
         "POST /api/v1/needs",
         "PATCH /api/v1/needs/:id",
         "POST /api/v1/needs/:id/actions/structure-with-ai",
+        "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion",
         "POST /api/v1/needs/:id/actions/convert",
         "PATCH /api/v1/organizations/mine",
@@ -17196,7 +17321,9 @@
       "table": "auth_event",
       "endpoints": [
         "POST /api/v1/contexts/actions/activate",
-        "GET /api/v1/mis-datos-personales"
+        "GET /api/v1/mis-datos-personales",
+        "POST /api/v1/admin/platform/actions/claim",
+        "GET /api/v1/auth/callback"
       ],
       "referenced_in_code": true
     },
@@ -17222,10 +17349,17 @@
         "PATCH /api/v1/admin/memberships/:id/role",
         "POST /api/v1/admin/memberships/:id/actions/reactivate",
         "GET /api/v1/admin/persons",
+        "POST /api/v1/capability-taxonomy",
+        "PATCH /api/v1/capability-taxonomy/:id/parent",
         "GET /api/v1/mis-datos-personales",
         "POST /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents/:docId/content",
+        "POST /api/v1/admin/incidents",
+        "GET /api/v1/admin/incidents",
+        "POST /api/v1/admin/incidents/:id/actions/decide-notification",
+        "POST /api/v1/admin/incidents/:id/actions/set-status",
+        "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
         "GET /api/v1/admin/platform",
         "POST /api/v1/admin/platform/actions/claim",
@@ -17236,6 +17370,9 @@
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
         "POST /api/v1/admin/persons/:id/actions/reactivate",
+        "GET /api/v1/admin/metrics",
+        "GET /api/v1/admin/organizations/audit",
+        "GET /api/v1/admin/memberships/audit",
         "GET /api/v1/session",
         "POST /api/v1/test/session",
         "GET /api/v1/auth/callback",
@@ -17312,7 +17449,8 @@
       "endpoints": [
         "GET /api/v1/challenges/:id/taxonomies",
         "POST /api/v1/challenges/:id/taxonomies",
-        "DELETE /api/v1/challenges/:id/taxonomies/:taxonomyId"
+        "DELETE /api/v1/challenges/:id/taxonomies/:taxonomyId",
+        "GET /api/v1/challenges/:id/compatible-capabilities"
       ],
       "referenced_in_code": true
     },
@@ -17330,6 +17468,15 @@
     {
       "table": "comuna",
       "endpoints": [
+        "GET /api/v1/exports/needs.csv",
+        "GET /api/v1/indicators/snapshot",
+        "GET /api/v1/needs",
+        "POST /api/v1/needs",
+        "GET /api/v1/needs/:id",
+        "PATCH /api/v1/needs/:id",
+        "POST /api/v1/needs/:id/actions/structure-with-ai",
+        "GET /api/v1/needs/:id/suggestions",
+        "POST /api/v1/needs/:id/actions/apply-suggestion",
         "GET /api/v1/network",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
@@ -17709,11 +17856,13 @@
         "GET /api/v1/needs/:id/documents/:docId/content",
         "GET /api/v1/exports/needs.csv",
         "GET /api/v1/indicators/snapshot",
+        "GET /api/v1/challenges/:id/compatible-capabilities",
         "GET /api/v1/needs",
         "POST /api/v1/needs",
         "GET /api/v1/needs/:id",
         "PATCH /api/v1/needs/:id",
         "POST /api/v1/needs/:id/actions/structure-with-ai",
+        "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion",
         "POST /api/v1/needs/:id/actions/convert",
         "GET /api/v1/admin/metrics",
@@ -17780,6 +17929,7 @@
     {
       "table": "organization_cobertura",
       "endpoints": [
+        "GET /api/v1/challenges/:id/compatible-capabilities",
         "GET /api/v1/network",
         "GET /api/v1/organizations/mine/cobertura",
         "PUT /api/v1/organizations/mine/cobertura"
@@ -17807,11 +17957,18 @@
         "GET /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
+        "POST /api/v1/capability-taxonomy",
+        "PATCH /api/v1/capability-taxonomy/:id/parent",
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
         "POST /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents/:docId/content",
+        "POST /api/v1/admin/incidents",
+        "GET /api/v1/admin/incidents",
+        "POST /api/v1/admin/incidents/:id/actions/decide-notification",
+        "POST /api/v1/admin/incidents/:id/actions/set-status",
+        "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
         "POST /api/v1/internships/opportunities/:id/applications",
         "GET /api/v1/internships/opportunities/:id/applications",
@@ -17827,6 +17984,8 @@
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
         "POST /api/v1/admin/persons/:id/actions/reactivate",
+        "GET /api/v1/admin/metrics",
+        "GET /api/v1/admin/organizations/audit",
         "GET /api/v1/admin/memberships/audit",
         "GET /api/v1/projects/:id/members",
         "GET /api/v1/projects/:id/candidate-members",
@@ -17931,6 +18090,14 @@
     {
       "table": "region",
       "endpoints": [
+        "GET /api/v1/exports/needs.csv",
+        "GET /api/v1/needs",
+        "POST /api/v1/needs",
+        "GET /api/v1/needs/:id",
+        "PATCH /api/v1/needs/:id",
+        "POST /api/v1/needs/:id/actions/structure-with-ai",
+        "GET /api/v1/needs/:id/suggestions",
+        "POST /api/v1/needs/:id/actions/apply-suggestion",
         "GET /api/v1/network",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
@@ -18061,11 +18228,18 @@
         "GET /api/v1/audit/:subjectType/:subjectId",
         "GET /api/v1/audit/:subjectType/:subjectId/times",
         "POST /api/v1/capabilities",
+        "POST /api/v1/capability-taxonomy",
+        "PATCH /api/v1/capability-taxonomy/:id/parent",
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
         "POST /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents/:docId/content",
+        "POST /api/v1/admin/incidents",
+        "GET /api/v1/admin/incidents",
+        "POST /api/v1/admin/incidents/:id/actions/decide-notification",
+        "POST /api/v1/admin/incidents/:id/actions/set-status",
+        "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
@@ -18078,6 +18252,8 @@
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
         "POST /api/v1/admin/persons/:id/actions/reactivate",
+        "GET /api/v1/admin/metrics",
+        "GET /api/v1/admin/organizations/audit",
         "GET /api/v1/admin/memberships/audit",
         "GET /api/v1/projects/:id/members",
         "GET /api/v1/projects/:id/candidate-members",

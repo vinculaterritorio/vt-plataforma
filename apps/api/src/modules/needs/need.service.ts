@@ -247,8 +247,19 @@ const UNIR_COMUNA = `LEFT JOIN comuna c ON c.cut = n.commune_cut LEFT JOIN regio
  * profundidad para quien llame al servicio sin pasar por HTTP.
  */
 const CAMPOS_DE_TEXTO = ["title", "description", "territory"] as const;
+/** El tope que el contrato promete para el título (`NeedDraftInput.title maxLength`). */
+const TITULO_MAXIMO = 300;
 function validarTextosDeNecesidad(input: NeedDraftInput): void {
   for (const campo of CAMPOS_DE_TEXTO) validarCampoDeNecesidad(campo, input[campo]);
+  // El contrato dice 300 y hasta el 01-10-2026 sólo lo cumplía el `maxLength`
+  // del formulario: ni el DDL ni este servicio acotaban nada (dictamen BE, H-01).
+  if (typeof input.title === "string" && input.title.length > TITULO_MAXIMO) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      `El título no puede pasar de ${TITULO_MAXIMO} caracteres y no se guardó nada. Acórtalo y vuelve a guardar.`,
+      [{ field: "title" }],
+    );
+  }
 }
 
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */

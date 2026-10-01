@@ -723,6 +723,68 @@ describe("S-006 · el adaptador no repite lo que acaba de fallar", () => {
     expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-b"]);
   });
 
+  it("el caso del 503 real: un modelo LENTO se corta a su tope y no se repite en la petición siguiente", async () => {
+    // El doble respeta la señal de cancelación, como el `fetch` de verdad: sin
+    // eso `porIntentoMs` no se ejerce (dictamen QA, T-02).
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", (url: string, opciones: RequestInit) => {
+      const modelo = modeloDe(url);
+      pedidos.push(modelo);
+      if (modelo !== "gemini-a") return Promise.resolve(respuestaDeGemini(BUENA));
+      return new Promise<Response>((_ok, ko) => {
+        opciones.signal?.addEventListener("abort", () =>
+          ko(new DOMException("tardó demasiado", "TimeoutError")),
+        );
+      });
+    });
+    const asistente = new AsistenteGemini({ ...CADENA, porIntentoMs: 20, timeoutMs: 2_000 });
+
+    const primera = await asistente.estructurar(ENTRADA);
+    const segunda = await asistente.estructurar(ENTRADA);
+
+    expect(primera.model).toBe("gemini-b");
+    expect(segunda.model).toBe("gemini-b");
+    // El lento sólo se intentó una vez: la segunda petición fue directa al que responde.
+    expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-b"]);
+  });
+
+  it("la pausa por cuota dura lo que dice: a los 14 minutos sigue saltado (dictamen QA, T-01)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      return modeloDe(url) === "gemini-a" ? fallo(429) : respuestaDeGemini(BUENA);
+    });
+    const asistente = new AsistenteGemini(CADENA);
+
+    await asistente.estructurar(ENTRADA);
+    vi.setSystemTime(Date.now() + 14 * 60_000);
+    await asistente.estructurar(ENTRADA);
+
+    expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-b"]);
+  });
+
+  it("la pausa por saturación (503) es corta: a los 3 minutos se le vuelve a preguntar", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const pedidos: string[] = [];
+    let saturado = true;
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      return modeloDe(url) === "gemini-a" && saturado ? fallo(503) : respuestaDeGemini(BUENA);
+    });
+    const asistente = new AsistenteGemini(CADENA);
+
+    await asistente.estructurar(ENTRADA);
+    vi.setSystemTime(Date.now() + 60_000);
+    await asistente.estructurar(ENTRADA); // al minuto, todavía en pausa
+    saturado = false;
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    const r = await asistente.estructurar(ENTRADA); // a los tres, vuelve
+
+    expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-b", "gemini-a"]);
+    expect(r.model).toBe("gemini-a");
+  });
+
   it("pasada la pausa se le vuelve a dar la oportunidad", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const pedidos: string[] = [];

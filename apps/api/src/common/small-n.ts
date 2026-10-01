@@ -59,27 +59,34 @@ export function celdaPublicable(n: number, k: number): number | null {
  * supresión COMPLEMENTARIA.
  *
  * El ataque por diferencia: si el total del conjunto se puede saber por otra
- * vía (el país entero, por ejemplo) y sólo UNA celda está escondida, restar las
- * publicadas la revela exacta. Cuando eso pasa se esconde también la celda
- * publicada MÁS PEQUEÑA —empate: la primera en el orden recibido, que el
- * llamante fija por nombre para que sea determinista—. Con dos escondidas, la
- * resta sólo da su suma, y la complementaria tiene al menos k.
+ * vía (el país entero, por ejemplo), restar las publicadas da la SUMA de las
+ * escondidas. Con una sola escondida, eso la revela exacta. Y con varias que
+ * suman poco también: dos escondidas cuya suma es 2 valen 1 cada una.
  *
- * Con cero escondidas no hay nada que proteger; con dos o más, la resta ya no
- * aísla ninguna. Una sola celda en total no se complementa: no hay con qué.
+ * Por eso, mientras lo escondido no reúna al menos DOS celdas que sumen k o
+ * más, se esconde además la publicada MÁS PEQUEÑA —empate: la primera en el
+ * orden recibido, que el llamante fija por nombre para que sea determinista—.
+ * Es la misma regla que `agruparBajoUmbral`. Hasta el 01-10-2026 sólo se
+ * complementaba con UNA escondida y el caso 1 + 1 quedaba abierto (dictamen de
+ * BI, H-01).
+ *
+ * Con cero escondidas no hay nada que proteger. Si se acaban las publicadas,
+ * queda todo escondido: no hay con qué complementar.
  */
 export function suprimirConComplemento<T extends { total: number }>(
   celdas: readonly T[],
   k: number,
 ): (Omit<T, "total"> & { total: number | null })[] {
   const salida = celdas.map((c) => ({ ...c, total: celdaPublicable(c.total, k) }));
-  const escondidas = salida.filter((c) => c.total === null).length;
-  if (escondidas === 1 && salida.length > 1) {
+  const escondidas = () => salida.map((c, i) => ({ c, i })).filter(({ c }) => c.total === null);
+  const sumaEscondida = () => escondidas().reduce((a, { i }) => a + celdas[i]!.total, 0);
+  while (escondidas().length > 0 && (escondidas().length < 2 || sumaEscondida() < k)) {
     let menor = -1;
     salida.forEach((c, i) => {
       if (c.total !== null && (menor === -1 || c.total < (salida[menor]!.total as number))) menor = i;
     });
-    if (menor !== -1) salida[menor] = { ...salida[menor]!, total: null };
+    if (menor === -1) break;
+    salida[menor] = { ...salida[menor]!, total: null };
   }
   return salida;
 }

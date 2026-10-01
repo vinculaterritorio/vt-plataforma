@@ -1,14 +1,14 @@
 {
   "summary": {
     "tables": 73,
-    "rls_enabled": 47,
-    "force_rls": 47,
+    "rls_enabled": 48,
+    "force_rls": 48,
     "with_organization_id": 38,
-    "policies": 58,
-    "isolated_by_vt_current_org": 36,
+    "policies": 65,
+    "isolated_by_vt_current_org": 37,
     "isolated_via_parent": 11,
     "by_classification": {
-      "aislada por vt_current_org()": 36,
+      "aislada por vt_current_org()": 37,
       "aislada vía padre (agreement)": 2,
       "sin discriminador ni RLS": 22,
       "aislada vía padre (funding_application)": 2,
@@ -16,11 +16,10 @@
       "aislada vía padre (internship_application)": 1,
       "aislada vía padre (internship_assignment)": 1,
       "aislada vía padre (meeting)": 2,
-      "DISCRIMINADOR SIN RLS": 4,
+      "DISCRIMINADOR SIN RLS": 3,
       "aislada vía padre (project)": 2
     },
     "discriminator_without_rls": [
-      "membership",
       "membership_pendiente",
       "session",
       "vt_session"
@@ -827,12 +826,76 @@
     {
       "table": "membership",
       "has_organization_id": true,
-      "rls_enabled": false,
-      "force_rls": false,
-      "policies": [],
-      "tenant_policy": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "membership_se_borra_en_su_organizacion",
+          "cmd": "DELETE",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": null
+        },
+        {
+          "name": "membership_se_cambia_en_su_organizacion",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": "(organization_id = vt_current_org())"
+        },
+        {
+          "name": "membership_se_crea_en_su_organizacion",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "(organization_id = vt_current_org())"
+        },
+        {
+          "name": "membership_se_lee_en_plataforma",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_alcance_de_plataforma()",
+          "with_check": null
+        },
+        {
+          "name": "membership_se_lee_en_su_organizacion",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": null
+        },
+        {
+          "name": "membership_se_lee_la_de_coejecutoras",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_coejecuta_con_el_inquilino(organization_id)",
+          "with_check": null
+        },
+        {
+          "name": "membership_se_leen_las_propias",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "(vt_identity_id = vt_current_identity())",
+          "with_check": null
+        }
+      ],
+      "tenant_policy": true,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "DISCRIMINADOR SIN RLS"
+      "classification": "aislada por vt_current_org()"
     },
     {
       "table": "membership_pendiente",

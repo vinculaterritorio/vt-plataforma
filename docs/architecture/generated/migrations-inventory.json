@@ -1,6 +1,6 @@
 {
   "summary": {
-    "files": 58,
+    "files": 67,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -13,7 +13,10 @@
       29,
       30,
       31,
-      34
+      34,
+      66,
+      67,
+      68
     ],
     "tables_ever_created": 73,
     "tables_expected_after_replay": 73,
@@ -1490,240 +1493,476 @@
       "rls_enabled": [],
       "rls_forced": [],
       "dynamic_sql": false
+    },
+    {
+      "file": "0065_vt_session_unique_context.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0069_need_territory_structured.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0070_vt_session_sin_unicidad_de_contexto.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0071_retirar_triggers_de_auditoria_de_membresia.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [
+        "audit_membership_update",
+        "audit_membership_delete"
+      ],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [
+        "audit_membership_status_changed",
+        "audit_membership_revoked"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0072_retira_m10_falso.sql",
+      "tables_created": [],
+      "tables_dropped": [
+        "metric_aggregates",
+        "metrics_fact"
+      ],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0073_membership_rls_escritura_por_organizacion.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "membership_se_lee_en_el_plano_de_identidad",
+        "membership_se_crea_en_su_organizacion",
+        "membership_se_cambia_en_su_organizacion",
+        "membership_se_borra_en_su_organizacion"
+      ],
+      "policies_dropped": [
+        "membership_se_lee_en_el_plano_de_identidad",
+        "membership_se_crea_en_su_organizacion",
+        "membership_se_cambia_en_su_organizacion",
+        "membership_se_borra_en_su_organizacion"
+      ],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "membership"
+      ],
+      "rls_forced": [
+        "membership"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0074_auth_event_otorgamiento_no_aplicado.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0075_membership_lectura_con_autoridad_explicita.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "membership_se_lee_en_su_organizacion",
+        "membership_se_leen_las_propias",
+        "membership_se_lee_la_de_coejecutoras",
+        "membership_se_lee_en_plataforma"
+      ],
+      "policies_dropped": [
+        "membership_se_lee_en_el_plano_de_identidad",
+        "membership_se_lee_en_su_organizacion",
+        "membership_se_leen_las_propias",
+        "membership_se_lee_la_de_coejecutoras",
+        "membership_se_lee_en_plataforma"
+      ],
+      "functions": [
+        "vt_current_identity",
+        "vt_coejecuta_con_el_inquilino",
+        "vt_alcance_de_plataforma"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0076_platform_admin_quien_otorgo.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
     }
   ],
   "receipts": [
     {
       "name": "0001_identity_core.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0002_need_challenge_audit.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0003_roles_rls.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0004_bff_session_google.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0004_roles_check_grants.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0005_membership_admin_grants.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0005_role_grant_ambitos.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0007_file_asset.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0008_session_store.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0009_platform_admin.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0010_organization_create.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0011_membresia_de_su_organizacion.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0012_proyectos.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0013_capacidades.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0014_matching.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0015_indicadores.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0016_reuniones_y_acuerdos.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0017_convenios.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0018_financiamiento.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0019_practicas_y_tesis.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0020_repositorio_de_conocimiento.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0021_formacion_continua.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0022_registro_de_ia.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0023_catalogo_de_financiamiento.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0024_catalogo_de_agentes.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0025_formacion_resultados_y_retirada.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0032_indicadores.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0033_financiamiento_documentos.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0035_formacion_retirar_del_ecosistema.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0036_ciclo_del_desafio.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0037_candidato_solo_de_desafio_enviado.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0038_unidades_organizacionales.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0039_sustitucion_de_operador.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0040_bitacora_sin_texto_libre.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0041_idempotencia.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0042_limite_de_peticiones.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0043_incidentes_de_seguridad.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0044_origen_del_dato.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0045_jerarquia_activa_de_verdad.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0046_una_sustitucion_por_vez.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0047_busqueda_global.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0048_bloqueo_optimista_y_ultimo_contexto.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0049_vt_current_org_volatile.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0050_organizacion_ficha.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0051_organizacion_indices.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0052_platform_admin_varios.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0053_indices_de_inquilino.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0054_registro_de_migraciones.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0055_sugerencias_de_ia.sql",
-      "applied_at": "2026-09-23T18:15:14.55072+00:00"
+      "applied_at": "2026-10-01T14:25:44.205803+00:00"
     },
     {
       "name": "0056_registro_adhoc_obsoleto.sql",
-      "applied_at": "2026-09-23T18:15:14.728516+00:00"
+      "applied_at": "2026-10-01T14:25:44.519404+00:00"
     },
     {
       "name": "0057_territorio_de_chile.sql",
-      "applied_at": "2026-09-23T18:15:14.939797+00:00"
+      "applied_at": "2026-10-01T14:25:45.157925+00:00"
     },
     {
       "name": "0058_registro_de_solicitudes_arcop.sql",
-      "applied_at": "2026-09-23T18:15:15.139655+00:00"
+      "applied_at": "2026-10-01T14:25:45.49577+00:00"
     },
     {
       "name": "0059_incidente_notificacion_regulatoria.sql",
-      "applied_at": "2026-09-23T18:15:15.335861+00:00"
+      "applied_at": "2026-10-01T14:25:45.816676+00:00"
     },
     {
       "name": "0060_membresia_pendiente.sql",
-      "applied_at": "2026-09-23T18:15:15.536218+00:00"
+      "applied_at": "2026-10-01T14:25:46.211603+00:00"
     },
     {
       "name": "0061_nombres_de_comuna_segun_el_decreto.sql",
-      "applied_at": "2026-09-23T18:15:15.719279+00:00"
+      "applied_at": "2026-10-01T14:25:46.499191+00:00"
     },
     {
       "name": "0062_cobertura_territorial.sql",
-      "applied_at": "2026-09-23T18:15:15.91196+00:00"
+      "applied_at": "2026-10-01T14:25:46.7847+00:00"
     },
     {
       "name": "0063_membership_role_constraint.sql",
-      "applied_at": "2026-09-23T18:15:16.094333+00:00"
+      "applied_at": "2026-10-01T14:25:47.051444+00:00"
     },
     {
       "name": "0064_audit_membership_triggers.sql",
-      "applied_at": "2026-09-23T18:15:16.279451+00:00"
+      "applied_at": "2026-10-01T14:25:47.387972+00:00"
+    },
+    {
+      "name": "0065_vt_session_unique_context.sql",
+      "applied_at": "2026-10-01T14:25:47.721727+00:00"
+    },
+    {
+      "name": "0069_need_territory_structured.sql",
+      "applied_at": "2026-10-01T14:25:48.022492+00:00"
+    },
+    {
+      "name": "0070_vt_session_sin_unicidad_de_contexto.sql",
+      "applied_at": "2026-10-01T14:25:48.336167+00:00"
+    },
+    {
+      "name": "0071_retirar_triggers_de_auditoria_de_membresia.sql",
+      "applied_at": "2026-10-01T14:25:48.639905+00:00"
+    },
+    {
+      "name": "0072_retira_m10_falso.sql",
+      "applied_at": "2026-10-01T14:25:48.948182+00:00"
+    },
+    {
+      "name": "0073_membership_rls_escritura_por_organizacion.sql",
+      "applied_at": "2026-10-01T14:25:49.204993+00:00"
+    },
+    {
+      "name": "0074_auth_event_otorgamiento_no_aplicado.sql",
+      "applied_at": "2026-10-01T14:25:49.458292+00:00"
+    },
+    {
+      "name": "0075_membership_lectura_con_autoridad_explicita.sql",
+      "applied_at": "2026-10-01T14:25:49.705299+00:00"
+    },
+    {
+      "name": "0076_platform_admin_quien_otorgo.sql",
+      "applied_at": "2026-10-01T18:29:08.037323+00:00"
     }
   ]
 }

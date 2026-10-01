@@ -59,6 +59,8 @@ export function tipoLabel(tipo: string): string {
 export function rutaDe(p: Pendiente): string | null {
   if (p.tipo === "challenge") return `/challenges/${p.id}`;
   if (p.tipo === "project") return `/projects/${p.id}`;
-  if (p.tipo === "agreement") return `/agreements/${p.id}`;
+  // Los convenios no tienen ficha propia: `/agreements/<id>` no existe y el
+  // enlace llevaba a «Aquí no hay nada» (dictamen FE-02). Van a la lista.
+  if (p.tipo === "agreement") return "/agreements";
   return null;
 }

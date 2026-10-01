@@ -15,7 +15,7 @@
       "schema_migration"
     ],
     "tables_reaching_a_page": 61,
-    "routes_used_by_no_page": 29,
+    "routes_used_by_no_page": 28,
     "pages_calling_unknown_route": []
   },
   "tables": [
@@ -111,9 +111,12 @@
         "POST /api/v1/needs/:id/actions/structure-with-ai"
       ],
       "readers": [
+        "GET /api/v1/indicators/snapshot",
+        "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion"
       ],
       "pages": [
+        "/indicators",
         "/mi-trabajo",
         "/needs",
         "/needs/[id]",
@@ -221,7 +224,8 @@
         "GET /api/v1/audit/:subjectType/:subjectId",
         "GET /api/v1/audit/exports",
         "GET /api/v1/audit/:subjectType/:subjectId/times",
-        "GET /api/v1/indicators/snapshot"
+        "GET /api/v1/indicators/snapshot",
+        "GET /api/v1/needs/:id/suggestions"
       ],
       "pages": [
         "/admin/memberships",
@@ -253,7 +257,9 @@
     {
       "table": "auth_event",
       "writers": [
-        "POST /api/v1/contexts/actions/activate"
+        "POST /api/v1/contexts/actions/activate",
+        "POST /api/v1/admin/platform/actions/claim",
+        "GET /api/v1/auth/callback"
       ],
       "readers": [
         "GET /api/v1/mis-datos-personales"
@@ -286,10 +292,17 @@
         "PATCH /api/v1/admin/memberships/:id/role",
         "POST /api/v1/admin/memberships/:id/actions/reactivate",
         "GET /api/v1/admin/persons",
+        "POST /api/v1/capability-taxonomy",
+        "PATCH /api/v1/capability-taxonomy/:id/parent",
         "GET /api/v1/mis-datos-personales",
         "POST /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents/:docId/content",
+        "POST /api/v1/admin/incidents",
+        "GET /api/v1/admin/incidents",
+        "POST /api/v1/admin/incidents/:id/actions/decide-notification",
+        "POST /api/v1/admin/incidents/:id/actions/set-status",
+        "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
         "GET /api/v1/admin/platform",
         "POST /api/v1/admin/platform/actions/claim",
@@ -300,15 +313,20 @@
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
         "POST /api/v1/admin/persons/:id/actions/reactivate",
+        "GET /api/v1/admin/metrics",
+        "GET /api/v1/admin/organizations/audit",
+        "GET /api/v1/admin/memberships/audit",
         "GET /api/v1/session",
         "POST /api/v1/test/session",
         "GET /api/v1/auth/status"
       ],
       "pages": [
         "/admin/memberships",
+        "/admin/seguridad",
         "/indicators",
         "/memberships",
-        "/needs/[id]"
+        "/needs/[id]",
+        "/needs/new"
       ]
     },
     {
@@ -413,7 +431,8 @@
         "DELETE /api/v1/challenges/:id/taxonomies/:taxonomyId"
       ],
       "readers": [
-        "GET /api/v1/challenges/:id/taxonomies"
+        "GET /api/v1/challenges/:id/taxonomies",
+        "GET /api/v1/challenges/:id/compatible-capabilities"
       ],
       "pages": [
         "/challenges",
@@ -440,6 +459,15 @@
       "table": "comuna",
       "writers": [],
       "readers": [
+        "GET /api/v1/exports/needs.csv",
+        "GET /api/v1/indicators/snapshot",
+        "GET /api/v1/needs",
+        "POST /api/v1/needs",
+        "GET /api/v1/needs/:id",
+        "PATCH /api/v1/needs/:id",
+        "POST /api/v1/needs/:id/actions/structure-with-ai",
+        "GET /api/v1/needs/:id/suggestions",
+        "POST /api/v1/needs/:id/actions/apply-suggestion",
         "GET /api/v1/network",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
@@ -450,9 +478,15 @@
         "GET /api/v1/territorio/comunas"
       ],
       "pages": [
+        "/admin/organizations",
         "/admin/organizations/[id]",
         "/admin/users",
         "/agreements",
+        "/indicators",
+        "/mi-trabajo",
+        "/needs",
+        "/needs/[id]",
+        "/needs/new",
         "/organizations",
         "/organizations/[id]",
         "/projects/[id]",
@@ -1002,13 +1036,16 @@
         "GET /api/v1/needs/:id/documents/:docId/content",
         "GET /api/v1/exports/needs.csv",
         "GET /api/v1/indicators/snapshot",
+        "GET /api/v1/challenges/:id/compatible-capabilities",
         "GET /api/v1/needs",
         "GET /api/v1/needs/:id",
         "POST /api/v1/needs/:id/actions/structure-with-ai",
+        "GET /api/v1/needs/:id/suggestions",
         "GET /api/v1/admin/metrics",
         "GET /api/v1/admin/organizations/audit"
       ],
       "pages": [
+        "/challenges/[id]",
         "/indicators",
         "/mi-trabajo",
         "/needs",
@@ -1098,6 +1135,7 @@
         "PUT /api/v1/organizations/mine/cobertura"
       ],
       "readers": [
+        "GET /api/v1/challenges/:id/compatible-capabilities",
         "GET /api/v1/network",
         "GET /api/v1/organizations/mine/cobertura"
       ],
@@ -1105,6 +1143,7 @@
         "/admin/organizations/[id]",
         "/admin/users",
         "/agreements",
+        "/challenges/[id]",
         "/organizations",
         "/organizations/[id]",
         "/projects/[id]",
@@ -1137,11 +1176,18 @@
         "GET /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
+        "POST /api/v1/capability-taxonomy",
+        "PATCH /api/v1/capability-taxonomy/:id/parent",
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
         "POST /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents/:docId/content",
+        "POST /api/v1/admin/incidents",
+        "GET /api/v1/admin/incidents",
+        "POST /api/v1/admin/incidents/:id/actions/decide-notification",
+        "POST /api/v1/admin/incidents/:id/actions/set-status",
+        "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
         "POST /api/v1/internships/opportunities/:id/applications",
         "GET /api/v1/internships/opportunities/:id/applications",
@@ -1155,6 +1201,8 @@
         "PATCH /api/v1/admin/organizations/:id",
         "GET /api/v1/admin/persons/directory",
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
+        "GET /api/v1/admin/metrics",
+        "GET /api/v1/admin/organizations/audit",
         "GET /api/v1/admin/memberships/audit",
         "GET /api/v1/projects/:id/members",
         "GET /api/v1/projects/:id/candidate-members",
@@ -1163,6 +1211,7 @@
       ],
       "pages": [
         "/admin/memberships",
+        "/admin/seguridad",
         "/agreements",
         "/capabilities",
         "/capabilities/new",
@@ -1171,6 +1220,7 @@
         "/internships",
         "/memberships",
         "/needs/[id]",
+        "/needs/new",
         "/projects",
         "/projects/[id]",
         "/projects/new"
@@ -1316,6 +1366,14 @@
       "table": "region",
       "writers": [],
       "readers": [
+        "GET /api/v1/exports/needs.csv",
+        "GET /api/v1/needs",
+        "POST /api/v1/needs",
+        "GET /api/v1/needs/:id",
+        "PATCH /api/v1/needs/:id",
+        "POST /api/v1/needs/:id/actions/structure-with-ai",
+        "GET /api/v1/needs/:id/suggestions",
+        "POST /api/v1/needs/:id/actions/apply-suggestion",
         "GET /api/v1/network",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
@@ -1328,6 +1386,10 @@
         "/admin/organizations/[id]",
         "/admin/users",
         "/agreements",
+        "/mi-trabajo",
+        "/needs",
+        "/needs/[id]",
+        "/needs/new",
         "/organizations",
         "/organizations/[id]",
         "/projects/[id]",
@@ -1498,11 +1560,18 @@
         "GET /api/v1/audit/:subjectType/:subjectId",
         "GET /api/v1/audit/:subjectType/:subjectId/times",
         "POST /api/v1/capabilities",
+        "POST /api/v1/capability-taxonomy",
+        "PATCH /api/v1/capability-taxonomy/:id/parent",
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
         "POST /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents/:docId/content",
+        "POST /api/v1/admin/incidents",
+        "GET /api/v1/admin/incidents",
+        "POST /api/v1/admin/incidents/:id/actions/decide-notification",
+        "POST /api/v1/admin/incidents/:id/actions/set-status",
+        "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
@@ -1515,6 +1584,8 @@
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
         "POST /api/v1/admin/persons/:id/actions/reactivate",
+        "GET /api/v1/admin/metrics",
+        "GET /api/v1/admin/organizations/audit",
         "GET /api/v1/admin/memberships/audit",
         "GET /api/v1/projects/:id/members",
         "GET /api/v1/projects/:id/candidate-members",
@@ -1523,6 +1594,7 @@
       ],
       "pages": [
         "/admin/memberships",
+        "/admin/seguridad",
         "/agreements",
         "/capabilities",
         "/capabilities/new",
@@ -1530,6 +1602,7 @@
         "/indicators",
         "/memberships",
         "/needs/[id]",
+        "/needs/new",
         "/projects",
         "/projects/[id]",
         "/projects/new"
@@ -1585,6 +1658,7 @@
         "organization.view"
       ],
       "api_calls": [
+        "GET /api/v1/territorio/comunas",
         "GET /api/v1/territorio/regiones"
       ]
     },
@@ -1598,6 +1672,7 @@
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:p",
         "GET /api/v1/organizations/mine/cobertura",
+        "GET /api/v1/territorio/comunas",
         "GET /api/v1/territorio/regiones",
         "PATCH /api/v1/organizations/mine",
         "PUT /api/v1/organizations/mine/cobertura"
@@ -1947,6 +2022,7 @@
       "api_calls": [
         "GET /api/v1/needs",
         "GET /api/v1/needs/:p",
+        "GET /api/v1/needs/:p/suggestions",
         "GET /api/v1/work-queue",
         "PATCH /api/v1/needs/:p",
         "POST /api/v1/needs",
@@ -1961,11 +2037,17 @@
         "need.convert",
         "need.create",
         "need.update",
-        "need.view"
+        "need.view",
+        "organization.view"
       ],
       "api_calls": [
+        "? /api/v1/needs/:p/documents/:p/content",
         "GET /api/v1/needs",
         "GET /api/v1/needs/:p",
+        "GET /api/v1/needs/:p/documents",
+        "GET /api/v1/needs/:p/suggestions",
+        "GET /api/v1/territorio/comunas",
+        "GET /api/v1/territorio/regiones",
         "PATCH /api/v1/needs/:p",
         "POST /api/v1/needs",
         "POST /api/v1/needs/:p/actions/apply-suggestion",
@@ -1984,6 +2066,7 @@
       "api_calls": [
         "GET /api/v1/needs",
         "GET /api/v1/needs/:p",
+        "GET /api/v1/needs/:p/suggestions",
         "PATCH /api/v1/needs/:p",
         "POST /api/v1/needs",
         "POST /api/v1/needs/:p/actions/apply-suggestion",
@@ -1998,7 +2081,8 @@
         "need.convert",
         "need.create",
         "need.update",
-        "need.view"
+        "need.view",
+        "organization.view"
       ],
       "api_calls": [
         "? /api/v1/needs/:p/documents/:p/content",
@@ -2007,6 +2091,9 @@
         "GET /api/v1/needs",
         "GET /api/v1/needs/:p",
         "GET /api/v1/needs/:p/documents",
+        "GET /api/v1/needs/:p/suggestions",
+        "GET /api/v1/territorio/comunas",
+        "GET /api/v1/territorio/regiones",
         "PATCH /api/v1/needs/:p",
         "POST /api/v1/needs",
         "POST /api/v1/needs/:p/actions/apply-suggestion",
@@ -2050,6 +2137,7 @@
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:p",
         "GET /api/v1/organizations/mine/cobertura",
+        "GET /api/v1/territorio/comunas",
         "GET /api/v1/territorio/regiones",
         "PATCH /api/v1/funding/applications/:p/items/:p",
         "PATCH /api/v1/funding/calls/:p",
@@ -2221,6 +2309,7 @@
       ],
       "api_calls": [
         "GET /api/v1/network",
+        "GET /api/v1/territorio/comunas",
         "GET /api/v1/territorio/regiones"
       ]
     },

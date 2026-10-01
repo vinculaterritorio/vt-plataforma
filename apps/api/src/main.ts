@@ -107,7 +107,9 @@ async function bootstrap() {
 
   // El mock OIDC NO se levanta en el producto. Solo tests (aceptacion.qa) o
   // VT_OIDC_MOCK=1 lo arrancan. El dueño pidió Google real, no un picker.
-  if (process.env.VT_OIDC_MOCK === "1") {
+  // Y en producción nunca, diga lo que diga la variable: defensa en profundidad,
+  // igual que `dev-login.ts` (dictamen BE, H-10).
+  if (process.env.VT_OIDC_MOCK === "1" && process.env.NODE_ENV !== "production") {
     try {
       startOIDCMockServer(9090);
     } catch (err) {

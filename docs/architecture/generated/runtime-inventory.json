@@ -1,6 +1,6 @@
 {
   "summary": {
-    "env_vars": 31,
+    "env_vars": 34,
     "external_hosts": [
       "accounts.google.com",
       "generativelanguage.googleapis.com",
@@ -24,6 +24,7 @@
       "apps/web/src/app/login/page.tsx"
     ],
     "APP_BASE_URL": [
+      "apps/api/src/auth/oauth-validation.ts",
       "apps/api/src/modules/auth/oidc.config.ts",
       "packages/auth/src/oauth.service.ts"
     ],
@@ -43,6 +44,9 @@
     "DATABASE_CONNECTION_TIMEOUT_MS": [
       "apps/api/src/db/pool.ts"
     ],
+    "DATABASE_MIGRATION_URL": [
+      "apps/api/src/tools/aprovisionar-cuenta.ts"
+    ],
     "DATABASE_POOL_IDLE_TIMEOUT_MS": [
       "apps/api/src/db/pool.ts"
     ],
@@ -55,6 +59,8 @@
     "DATABASE_URL": [
       "apps/api/src/db/pool.ts",
       "apps/api/src/test-setup.ts",
+      "apps/api/src/tools/aprovisionar-cuenta.ts",
+      "apps/api/src/tools/conciliar-territorio.cli.ts",
       "packages/auth/src/db.ts"
     ],
     "GEMINI_ACEPTO_USO_DE_DATOS": [
@@ -63,7 +69,13 @@
     "GEMINI_API_KEY": [
       "apps/api/src/modules/ai/ai.registry.ts"
     ],
+    "GEMINI_FALLBACK_MODELS": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
     "GEMINI_MODEL": [
+      "apps/api/src/modules/ai/ai.registry.ts"
+    ],
+    "GEMINI_THINKING_BUDGET": [
       "apps/api/src/modules/ai/ai.registry.ts"
     ],
     "GEMINI_TIER": [
@@ -75,6 +87,7 @@
     ],
     "NODE_ENV": [
       "apps/api/src/auth/dev-login.ts",
+      "apps/api/src/auth/oauth-validation.ts",
       "apps/api/src/controllers/context.controller.ts",
       "apps/api/src/controllers/needs.controller.ts",
       "apps/api/src/controllers/test-session.controller.ts",
@@ -86,7 +99,11 @@
       "apps/api/src/tools/acunar-sesion.ts",
       "packages/auth/src/db.ts",
       "packages/auth/src/session.service.ts",
+      "packages/ui/src/components/button-link/button-link.tsx",
       "packages/ui/src/components/button/button.tsx"
+    ],
+    "OIDC_ALLOWED_ORIGINS": [
+      "apps/api/src/auth/oauth-validation.ts"
     ],
     "OIDC_REDIRECT_URI": [
       "apps/api/src/modules/auth/oidc.config.ts",
@@ -100,9 +117,6 @@
     ],
     "VT_AI_PROVIDER": [
       "apps/api/src/modules/ai/ai.registry.ts"
-    ],
-    "VT_COMMIT": [
-      "apps/api/src/main.ts"
     ],
     "VT_DIAS_HASTA_REVERIFICAR": [
       "apps/api/src/modules/funding/frescura.ts"

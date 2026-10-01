@@ -133,6 +133,17 @@
   },
   {
     "from": "auth_event",
+    "columns": "actor_identity",
+    "to": "vt_identity",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "auth_event_actor_identity_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "auth_event",
     "columns": "vt_identity_id",
     "to": "vt_identity",
     "nullable": true,
@@ -1211,6 +1222,17 @@
   },
   {
     "from": "need",
+    "columns": "commune_cut",
+    "to": "comuna",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "SET NULL",
+    "name": "need_commune_cut_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "need",
     "columns": "created_by",
     "to": "vt_identity",
     "nullable": false,
@@ -1277,6 +1299,17 @@
   },
   {
     "from": "platform_admin",
+    "columns": "granted_by",
+    "to": "vt_identity",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "platform_admin_granted_by_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "platform_admin",
     "columns": "vt_identity_id",
     "to": "vt_identity",
     "nullable": false,
@@ -1294,6 +1327,17 @@
     "unique": false,
     "on_delete": "NO ACTION",
     "name": "platform_admin_pendiente_concedida_a_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "platform_admin_pendiente",
+    "columns": "registrada_por",
+    "to": "vt_identity",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "platform_admin_pendiente_registrada_por_fkey",
     "cardinality": "0..N : 0..1 (hijo opcional)",
     "part_of_composite_pk": false
   },

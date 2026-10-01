@@ -1,6 +1,6 @@
 # Inventario generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-09-23T18:50:40.663Z. Base consultada: `vt_dev` (PostgreSQL 18.6).
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-01T19:55:33.038Z. Base consultada: `vt` (PostgreSQL 18.6).
 
 Todo lo de este archivo sale de código, migraciones o catálogo. La explicación curada vive en `docs/architecture/0*.md`.
 
@@ -8,25 +8,25 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 
 ```json
 {
-  "generated_at": "2026-09-23T18:50:40.663Z",
+  "generated_at": "2026-10-01T19:55:33.038Z",
   "database": {
-    "name": "vt_dev",
+    "name": "vt",
     "version": "18.6"
   },
   "api": {
     "controllers_with_decorator": 36,
-    "routes_total": 211,
-    "routes_registered_prod": 210,
+    "routes_total": 212,
+    "routes_registered_prod": 211,
     "routes_test_only": 1,
     "routes_not_registered": 0,
     "by_method": {
-      "GET": 95,
+      "GET": 96,
       "POST": 93,
       "DELETE": 6,
       "PATCH": 16,
       "PUT": 1
     },
-    "with_policy": 196,
+    "with_policy": 197,
     "public_by_design": 14,
     "checked_in_controller": 0,
     "open_unjustified": [],
@@ -75,35 +75,33 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
       "unit.manage",
       "unit.view"
     ],
-    "openapi_ops": 43,
-    "implemented_documented": 42,
-    "implemented_undocumented": 168,
+    "openapi_ops": 212,
+    "implemented_documented": 211,
+    "implemented_undocumented": 0,
     "documented_not_implemented": [
       "GET /api/v1/auth/login/google"
     ],
-    "persistence_traced": 207,
+    "persistence_traced": 208,
     "persistence_unknown": 4,
     "writes_audit_traced": 93,
-    "referenced_in_tests": 192,
-    "used_by_web": 182,
+    "referenced_in_tests": 196,
+    "used_by_web": 184,
     "web_calls_without_route": []
   },
   "db": {
     "tables": 73,
     "views": 3,
-    "columns": 670,
-    "foreign_keys": 155,
-    "fk_nullable": 65,
+    "columns": 675,
+    "foreign_keys": 159,
+    "fk_nullable": 69,
     "fk_one_to_one": 2,
     "unique_indexes": 109,
-    "check_constraints": 205,
-    "functions": 15,
+    "check_constraints": 209,
+    "functions": 16,
     "security_definer": [
-      "audit_membership_delete",
-      "audit_membership_update",
       "membership_reactivada_cierra_sustitucion"
     ],
-    "triggers": 13,
+    "triggers": 11,
     "indexes": 210,
     "roles": [
       {
@@ -139,20 +137,20 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
         "member_of": null
       }
     ],
-    "migrations_applied": 58,
+    "migrations_applied": 67,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
   "rls": {
     "tables": 73,
-    "rls_enabled": 47,
-    "force_rls": 47,
+    "rls_enabled": 48,
+    "force_rls": 48,
     "with_organization_id": 38,
-    "policies": 58,
-    "isolated_by_vt_current_org": 36,
+    "policies": 65,
+    "isolated_by_vt_current_org": 37,
     "isolated_via_parent": 11,
     "by_classification": {
-      "aislada por vt_current_org()": 36,
+      "aislada por vt_current_org()": 37,
       "aislada vía padre (agreement)": 2,
       "sin discriminador ni RLS": 22,
       "aislada vía padre (funding_application)": 2,
@@ -160,11 +158,10 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
       "aislada vía padre (internship_application)": 1,
       "aislada vía padre (internship_assignment)": 1,
       "aislada vía padre (meeting)": 2,
-      "DISCRIMINADOR SIN RLS": 4,
+      "DISCRIMINADOR SIN RLS": 3,
       "aislada vía padre (project)": 2
     },
     "discriminator_without_rls": [
-      "membership",
       "membership_pendiente",
       "session",
       "vt_session"
@@ -173,7 +170,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
     "rls_without_policies": []
   },
   "migrations": {
-    "files": 58,
+    "files": 67,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -186,7 +183,10 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
       29,
       30,
       31,
-      34
+      34,
+      66,
+      67,
+      68
     ],
     "tables_ever_created": 73,
     "tables_expected_after_replay": 73,
@@ -215,7 +215,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
     "pages": 33,
     "layouts": 2,
     "protected_pages": 30,
-    "distinct_api_calls": 181,
+    "distinct_api_calls": 183,
     "pages_without_api_calls": [
       "/admin/dashboard",
       "/admin",
@@ -226,7 +226,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
     ]
   },
   "runtime": {
-    "env_vars": 31,
+    "env_vars": 34,
     "external_hosts": [
       "accounts.google.com",
       "generativelanguage.googleapis.com",
@@ -251,7 +251,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
       "schema_migration"
     ],
     "tables_reaching_a_page": 61,
-    "routes_used_by_no_page": 29,
+    "routes_used_by_no_page": 28,
     "pages_calling_unknown_route": []
   },
   "atlas": {
@@ -267,217 +267,218 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 
 | método | ruta | política | acceso | OpenAPI | tablas (grafo estático) | audit | web | test | origen |
 |---|---|---|---|---|---|---|---|---|---|
-| GET | `/api/v1/admin/incidents` | platform.admin | sesión + política | no | security_incident | — | sí | sí | apps/api/src/controllers/incidents.controller.ts:64 |
-| POST | `/api/v1/admin/incidents` | platform.admin | sesión + política | no | security_incident | — | — | sí | apps/api/src/controllers/incidents.controller.ts:54 |
-| POST | `/api/v1/admin/incidents/:id/actions/decide-notification` | platform.admin | sesión + política | no | security_incident | — | — | sí | apps/api/src/controllers/incidents.controller.ts:85 |
-| POST | `/api/v1/admin/incidents/:id/actions/set-status` | platform.admin | sesión + política | no | security_incident | — | — | sí | apps/api/src/controllers/incidents.controller.ts:108 |
-| GET | `/api/v1/admin/memberships` | membership.manage | sesión + política | sí | authentication_identity, membership, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:91 |
-| POST | `/api/v1/admin/memberships` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:103 |
-| POST | `/api/v1/admin/memberships/:id/actions/reactivate` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:515 |
-| POST | `/api/v1/admin/memberships/:id/actions/replace` | membership.manage | sesión + política | no | audit_event, authentication_identity, membership, membership_pendiente, membership_substitution, person, project, role_grant, unit, vt_identity | sí | sí | — | apps/api/src/controllers/admin-memberships.controller.ts:237 |
-| POST | `/api/v1/admin/memberships/:id/actions/revoke` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:186 |
-| PATCH | `/api/v1/admin/memberships/:id/role` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:444 |
-| GET | `/api/v1/admin/memberships/audit` | platform.admin | sesión + política | no | membership, organization, person, vt_identity | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:831 |
-| GET | `/api/v1/admin/memberships/invitations` | membership.manage | sesión + política | no | authentication_identity, membership_pendiente, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:379 |
-| POST | `/api/v1/admin/memberships/invitations` | membership.manage | sesión + política | no | audit_event, authentication_identity, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:270 |
-| DELETE | `/api/v1/admin/memberships/invitations/:id` | membership.manage | sesión + política | no | audit_event, authentication_identity, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:394 |
-| GET | `/api/v1/admin/memberships/substitutions` | membership.manage | sesión + política | no | authentication_identity, membership_substitution, person, vt_identity | — | sí | — | apps/api/src/controllers/admin-memberships.controller.ts:422 |
-| GET | `/api/v1/admin/metrics` | platform.admin | sesión + política | no | challenge, membership, need, organization | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:817 |
-| GET | `/api/v1/admin/organizations` | platform.admin | sesión + política | sí | organization | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:221 |
-| POST | `/api/v1/admin/organizations` | platform.admin | sesión + política | sí | audit_event, authentication_identity, comuna, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:326 |
-| PATCH | `/api/v1/admin/organizations/:id` | platform.admin | sesión + política | no | audit_event, authentication_identity, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:508 |
-| POST | `/api/v1/admin/organizations/:id/actions/act-as` | platform.admin | sesión + política | sí | organization | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:606 |
-| GET | `/api/v1/admin/organizations/audit` | platform.admin | sesión + política | no | membership, need, organization | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:824 |
-| POST | `/api/v1/admin/organizations/import` | platform.admin | sesión + política | no | audit_event, authentication_identity, comuna, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:425 |
-| GET | `/api/v1/admin/persons` | membership.manage | sesión + política | sí | authentication_identity, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:552 |
-| POST | `/api/v1/admin/persons/:id/actions/assign-organization` | platform.admin | sesión + política | sí | audit_event, authentication_identity, membership, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:691 |
-| POST | `/api/v1/admin/persons/:id/actions/deactivate` | platform.admin | sesión + política | sí | active_membership, authentication_identity, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:789 |
-| POST | `/api/v1/admin/persons/:id/actions/reactivate` | platform.admin | sesión + política | sí | active_membership, authentication_identity, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:796 |
-| GET | `/api/v1/admin/persons/directory` | platform.admin | sesión + política | sí | active_membership, authentication_identity, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:654 |
-| GET | `/api/v1/admin/platform` | — | pública por diseño | sí | authentication_identity, person, platform_admin, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:168 |
-| POST | `/api/v1/admin/platform/actions/claim` | — | pública por diseño | sí | authentication_identity, membership, organization, person, platform_admin, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:182 |
-| GET | `/api/v1/admin/security` | platform.admin | sesión + política | sí | vt_session | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:255 |
-| GET | `/api/v1/agreements` | agreement.view | sesión + política | no | agreement | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:130 |
-| POST | `/api/v1/agreements` | agreement.manage | sesión + política | no | agreement, audit_event | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:110 |
-| POST | `/api/v1/agreements/:id/actions/activate` | agreement.manage | sesión + política | no | agreement, audit_event | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:172 |
-| POST | `/api/v1/agreements/:id/actions/terminate` | agreement.manage | sesión + política | no | agreement, audit_event | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:187 |
-| GET | `/api/v1/agreements/:id/documents` | agreement.view | sesión + política | no | agreement, file_asset | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:348 |
-| POST | `/api/v1/agreements/:id/documents` | agreement.manage | sesión + política | no | agreement, audit_event, file_asset | sí | — | sí | apps/api/src/controllers/agreements.controller.ts:333 |
-| GET | `/api/v1/agreements/:id/documents/:docId/content` | agreement.view | sesión + política | no | agreement, file_asset | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:357 |
-| GET | `/api/v1/agreements/:id/organizations` | agreement.view | sesión + política | no | agreement, agreement_organization, organization | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:231 |
-| POST | `/api/v1/agreements/:id/organizations` | agreement.manage | sesión + política | no | agreement, agreement_organization, audit_event, organization | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:205 |
-| DELETE | `/api/v1/agreements/:id/organizations/:organizationId` | agreement.manage | sesión + política | no | agreement, agreement_organization, audit_event, organization | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:251 |
-| GET | `/api/v1/agreements/:id/projects` | agreement.view | sesión + política | no | agreement, agreement_project, project | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:309 |
-| POST | `/api/v1/agreements/:id/projects` | agreement.manage | sesión + política | no | agreement, agreement_project, project | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:271 |
-| DELETE | `/api/v1/agreements/:id/projects/:projectId` | agreement.manage | sesión + política | no | agreement, agreement_project | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:292 |
-| GET | `/api/v1/agreements/expiring` | agreement.view | sesión + política | no | agreement | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:160 |
+| GET | `/api/v1/admin/incidents` | platform.admin | sesión + política | sí | authentication_identity, person, security_incident, vt_identity | — | sí | sí | apps/api/src/controllers/incidents.controller.ts:70 |
+| POST | `/api/v1/admin/incidents` | platform.admin | sesión + política | sí | authentication_identity, person, security_incident, vt_identity | — | — | sí | apps/api/src/controllers/incidents.controller.ts:62 |
+| POST | `/api/v1/admin/incidents/:id/actions/decide-notification` | platform.admin | sesión + política | sí | authentication_identity, person, security_incident, vt_identity | — | — | sí | apps/api/src/controllers/incidents.controller.ts:89 |
+| POST | `/api/v1/admin/incidents/:id/actions/set-status` | platform.admin | sesión + política | sí | authentication_identity, person, security_incident, vt_identity | — | — | sí | apps/api/src/controllers/incidents.controller.ts:110 |
+| GET | `/api/v1/admin/memberships` | membership.manage | sesión + política | sí | authentication_identity, membership, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:107 |
+| POST | `/api/v1/admin/memberships` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:119 |
+| POST | `/api/v1/admin/memberships/:id/actions/reactivate` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:534 |
+| POST | `/api/v1/admin/memberships/:id/actions/replace` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, membership_pendiente, membership_substitution, person, project, role_grant, unit, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:253 |
+| POST | `/api/v1/admin/memberships/:id/actions/revoke` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:202 |
+| PATCH | `/api/v1/admin/memberships/:id/role` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:463 |
+| GET | `/api/v1/admin/memberships/audit` | platform.admin | sesión + política | sí | authentication_identity, membership, organization, person, vt_identity | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:853 |
+| GET | `/api/v1/admin/memberships/invitations` | membership.manage | sesión + política | sí | authentication_identity, membership_pendiente, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:398 |
+| POST | `/api/v1/admin/memberships/invitations` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:286 |
+| DELETE | `/api/v1/admin/memberships/invitations/:id` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:413 |
+| GET | `/api/v1/admin/memberships/substitutions` | membership.manage | sesión + política | sí | authentication_identity, membership_substitution, person, vt_identity | — | sí | — | apps/api/src/controllers/admin-memberships.controller.ts:441 |
+| GET | `/api/v1/admin/metrics` | platform.admin | sesión + política | sí | authentication_identity, challenge, membership, need, organization, person, vt_identity | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:839 |
+| GET | `/api/v1/admin/organizations` | platform.admin | sesión + política | sí | organization | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:237 |
+| POST | `/api/v1/admin/organizations` | platform.admin | sesión + política | sí | audit_event, authentication_identity, comuna, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:342 |
+| PATCH | `/api/v1/admin/organizations/:id` | platform.admin | sesión + política | sí | audit_event, authentication_identity, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:524 |
+| POST | `/api/v1/admin/organizations/:id/actions/act-as` | platform.admin | sesión + política | sí | organization | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:622 |
+| GET | `/api/v1/admin/organizations/audit` | platform.admin | sesión + política | sí | authentication_identity, membership, need, organization, person, vt_identity | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:846 |
+| POST | `/api/v1/admin/organizations/import` | platform.admin | sesión + política | sí | audit_event, authentication_identity, comuna, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:441 |
+| GET | `/api/v1/admin/persons` | membership.manage | sesión + política | sí | authentication_identity, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:571 |
+| POST | `/api/v1/admin/persons/:id/actions/assign-organization` | platform.admin | sesión + política | sí | audit_event, authentication_identity, membership, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:708 |
+| POST | `/api/v1/admin/persons/:id/actions/deactivate` | platform.admin | sesión + política | sí | active_membership, authentication_identity, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:811 |
+| POST | `/api/v1/admin/persons/:id/actions/reactivate` | platform.admin | sesión + política | sí | active_membership, authentication_identity, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:818 |
+| GET | `/api/v1/admin/persons/directory` | platform.admin | sesión + política | sí | active_membership, authentication_identity, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:671 |
+| GET | `/api/v1/admin/platform` | — | pública por diseño | sí | authentication_identity, person, platform_admin, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:184 |
+| POST | `/api/v1/admin/platform/actions/claim` | — | pública por diseño | sí | auth_event, authentication_identity, membership, organization, person, platform_admin, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:198 |
+| GET | `/api/v1/admin/security` | platform.admin | sesión + política | sí | vt_session | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:271 |
+| GET | `/api/v1/agreements` | agreement.view | sesión + política | sí | agreement | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:135 |
+| POST | `/api/v1/agreements` | agreement.manage | sesión + política | sí | agreement, audit_event | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:115 |
+| POST | `/api/v1/agreements/:id/actions/activate` | agreement.manage | sesión + política | sí | agreement, audit_event | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:177 |
+| POST | `/api/v1/agreements/:id/actions/terminate` | agreement.manage | sesión + política | sí | agreement, audit_event | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:192 |
+| GET | `/api/v1/agreements/:id/documents` | agreement.view | sesión + política | sí | agreement, file_asset | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:353 |
+| POST | `/api/v1/agreements/:id/documents` | agreement.manage | sesión + política | sí | agreement, audit_event, file_asset | sí | — | sí | apps/api/src/controllers/agreements.controller.ts:338 |
+| GET | `/api/v1/agreements/:id/documents/:docId/content` | agreement.view | sesión + política | sí | agreement, file_asset | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:362 |
+| GET | `/api/v1/agreements/:id/organizations` | agreement.view | sesión + política | sí | agreement, agreement_organization, organization | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:236 |
+| POST | `/api/v1/agreements/:id/organizations` | agreement.manage | sesión + política | sí | agreement, agreement_organization, audit_event, organization | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:210 |
+| DELETE | `/api/v1/agreements/:id/organizations/:organizationId` | agreement.manage | sesión + política | sí | agreement, agreement_organization, audit_event, organization | sí | sí | sí | apps/api/src/controllers/agreements.controller.ts:256 |
+| GET | `/api/v1/agreements/:id/projects` | agreement.view | sesión + política | sí | agreement, agreement_project, project | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:314 |
+| POST | `/api/v1/agreements/:id/projects` | agreement.manage | sesión + política | sí | agreement, agreement_project, project | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:276 |
+| DELETE | `/api/v1/agreements/:id/projects/:projectId` | agreement.manage | sesión + política | sí | agreement, agreement_project | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:297 |
+| GET | `/api/v1/agreements/expiring` | agreement.view | sesión + política | sí | agreement | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:165 |
 | GET | `/api/v1/audit/:subjectType/:subjectId` | audit.view | sesión + política | sí | audit_event, capability_taxonomy, challenge, person, vt_identity | — | sí | sí | apps/api/src/controllers/audit.controller.ts:108 |
-| GET | `/api/v1/audit/:subjectType/:subjectId/times` | audit.view | sesión + política | no | audit_event, person, vt_identity | — | — | sí | apps/api/src/controllers/audit.controller.ts:207 |
-| GET | `/api/v1/audit/exports` | audit.view | sesión + política | no | audit_event | — | sí | sí | apps/api/src/controllers/audit.controller.ts:181 |
-| GET | `/api/v1/auth/callback` | — | pública por diseño | sí | active_membership, audit_event, auth_transaction, authentication_identity, membership, membership_pendiente, person, platform_admin, platform_admin_pendiente, vt_identity, vt_session | sí | — | sí | apps/api/src/modules/auth/auth.controller.ts:385 |
-| GET | `/api/v1/auth/login` | — | pública por diseño | sí | auth_transaction | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:297 |
-| GET | `/api/v1/auth/logout` | — | pública por diseño | sí | vt_session | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:675 |
-| POST | `/api/v1/auth/logout` | — | pública por diseño | sí | vt_session | — | sí | sí | apps/api/src/modules/auth/auth.controller.ts:632 |
-| GET | `/api/v1/auth/providers` | — | pública por diseño | sí | UNKNOWN | — | sí | sí | apps/api/src/modules/auth/auth.controller.ts:279 |
-| GET | `/api/v1/auth/status` | — | pública por diseño | sí | authentication_identity, membership, organization, person, platform_admin, vt_identity, vt_session | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:680 |
-| GET | `/api/v1/capabilities` | capability.view | sesión + política | no | capability, capability_taxonomy, organization, person | — | sí | — | apps/api/src/controllers/capabilities.controller.ts:60 |
-| POST | `/api/v1/capabilities` | capability.create | sesión + política | no | audit_event, capability, capability_taxonomy, membership, organization, person, vt_identity | sí | sí | — | apps/api/src/controllers/capabilities.controller.ts:35 |
-| GET | `/api/v1/capabilities/:id` | capability.view | sesión + política | no | capability, capability_taxonomy, organization, person | — | sí | sí | apps/api/src/controllers/capabilities.controller.ts:101 |
-| PATCH | `/api/v1/capabilities/:id/validation` | capability.update | sesión + política | no | audit_event, capability, capability_taxonomy, organization, person | sí | sí | sí | apps/api/src/controllers/capabilities.controller.ts:110 |
-| PATCH | `/api/v1/capabilities/:id/visibility` | capability.update | sesión + política | no | audit_event, capability, capability_taxonomy, organization, person | sí | sí | sí | apps/api/src/controllers/capabilities.controller.ts:126 |
-| GET | `/api/v1/capability-taxonomy` | capability.view | sesión + política | no | capability_taxonomy | — | sí | — | apps/api/src/controllers/capability-taxonomy.controller.ts:36 |
-| POST | `/api/v1/capability-taxonomy` | platform.admin | sesión + política | no | capability_taxonomy | — | — | — | apps/api/src/controllers/capability-taxonomy.controller.ts:46 |
-| PATCH | `/api/v1/capability-taxonomy/:id/parent` | platform.admin | sesión + política | no | capability_taxonomy | — | — | — | apps/api/src/controllers/capability-taxonomy.controller.ts:55 |
+| GET | `/api/v1/audit/:subjectType/:subjectId/times` | audit.view | sesión + política | sí | audit_event, person, vt_identity | — | — | sí | apps/api/src/controllers/audit.controller.ts:207 |
+| GET | `/api/v1/audit/exports` | audit.view | sesión + política | sí | audit_event | — | sí | sí | apps/api/src/controllers/audit.controller.ts:181 |
+| GET | `/api/v1/auth/callback` | — | pública por diseño | sí | active_membership, audit_event, auth_event, auth_transaction, authentication_identity, membership, membership_pendiente, person, platform_admin, platform_admin_pendiente, vt_identity, vt_session | sí | — | sí | apps/api/src/modules/auth/auth.controller.ts:392 |
+| GET | `/api/v1/auth/login` | — | pública por diseño | sí | auth_transaction | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:302 |
+| GET | `/api/v1/auth/logout` | — | pública por diseño | sí | vt_session | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:722 |
+| POST | `/api/v1/auth/logout` | — | pública por diseño | sí | vt_session | — | sí | sí | apps/api/src/modules/auth/auth.controller.ts:679 |
+| GET | `/api/v1/auth/providers` | — | pública por diseño | sí | UNKNOWN | — | sí | sí | apps/api/src/modules/auth/auth.controller.ts:284 |
+| GET | `/api/v1/auth/status` | — | pública por diseño | sí | authentication_identity, membership, organization, person, platform_admin, vt_identity, vt_session | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:727 |
+| GET | `/api/v1/capabilities` | capability.view | sesión + política | sí | capability, capability_taxonomy, organization, person | — | sí | — | apps/api/src/controllers/capabilities.controller.ts:60 |
+| POST | `/api/v1/capabilities` | capability.create | sesión + política | sí | audit_event, capability, capability_taxonomy, membership, organization, person, vt_identity | sí | sí | — | apps/api/src/controllers/capabilities.controller.ts:35 |
+| GET | `/api/v1/capabilities/:id` | capability.view | sesión + política | sí | capability, capability_taxonomy, organization, person | — | sí | sí | apps/api/src/controllers/capabilities.controller.ts:110 |
+| PATCH | `/api/v1/capabilities/:id/validation` | capability.update | sesión + política | sí | audit_event, capability, capability_taxonomy, organization, person | sí | sí | sí | apps/api/src/controllers/capabilities.controller.ts:119 |
+| PATCH | `/api/v1/capabilities/:id/visibility` | capability.update | sesión + política | sí | audit_event, capability, capability_taxonomy, organization, person | sí | sí | sí | apps/api/src/controllers/capabilities.controller.ts:135 |
+| GET | `/api/v1/capability-taxonomy` | capability.view | sesión + política | sí | capability_taxonomy | — | sí | — | apps/api/src/controllers/capability-taxonomy.controller.ts:46 |
+| POST | `/api/v1/capability-taxonomy` | platform.admin | sesión + política | sí | authentication_identity, capability_taxonomy, person, vt_identity | — | — | — | apps/api/src/controllers/capability-taxonomy.controller.ts:56 |
+| PATCH | `/api/v1/capability-taxonomy/:id/parent` | platform.admin | sesión + política | sí | authentication_identity, capability_taxonomy, person, vt_identity | — | — | sí | apps/api/src/controllers/capability-taxonomy.controller.ts:63 |
 | GET | `/api/v1/challenges` | challenge.view | sesión + política | sí | challenge | — | sí | sí | apps/api/src/controllers/challenges.controller.ts:121 |
-| POST | `/api/v1/challenges` | challenge.create | sesión + política | no | audit_event, challenge | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:111 |
-| GET | `/api/v1/challenges/:id` | challenge.view | sesión + política | sí | challenge | — | sí | sí | apps/api/src/controllers/challenges.controller.ts:139 |
-| PATCH | `/api/v1/challenges/:id` | challenge.create | sesión + política | sí | audit_event, challenge | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:148 |
-| POST | `/api/v1/challenges/:id/actions/close` | challenge.create | sesión + política | no | audit_event, challenge | sí | sí | — | apps/api/src/controllers/challenges.controller.ts:211 |
-| POST | `/api/v1/challenges/:id/actions/review` | challenge.review | sesión + política | no | audit_event, challenge | sí | sí | — | apps/api/src/controllers/challenges.controller.ts:180 |
-| POST | `/api/v1/challenges/:id/actions/send-to-matching` | challenge.create | sesión + política | no | audit_event, challenge | sí | sí | — | apps/api/src/controllers/challenges.controller.ts:201 |
-| POST | `/api/v1/challenges/:id/actions/submit` | challenge.create | sesión + política | no | audit_event, challenge | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:165 |
-| GET | `/api/v1/challenges/:id/candidates` | match.view | sesión + política | no | capability, challenge, collaboration_invitation, match_candidate, organization | — | sí | sí | apps/api/src/controllers/matching.controller.ts:103 |
-| POST | `/api/v1/challenges/:id/candidates` | match.manage | sesión + política | no | audit_event, capability, challenge, match_candidate | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:84 |
-| GET | `/api/v1/challenges/:id/compatible-capabilities` | match.view | sesión + política | no | capability, capability_taxonomy, challenge, match_candidate, organization | — | sí | sí | apps/api/src/controllers/matching.controller.ts:66 |
-| PATCH | `/api/v1/challenges/:id/priority` | challenge.create | sesión + política | no | audit_event, challenge | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:229 |
-| GET | `/api/v1/challenges/:id/taxonomies` | challenge.view | sesión + política | no | capability_taxonomy, challenge, challenge_taxonomy | — | sí | sí | apps/api/src/controllers/challenges.controller.ts:244 |
-| POST | `/api/v1/challenges/:id/taxonomies` | challenge.create | sesión + política | no | audit_event, capability_taxonomy, challenge, challenge_taxonomy | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:254 |
-| DELETE | `/api/v1/challenges/:id/taxonomies/:taxonomyId` | challenge.create | sesión + política | no | audit_event, capability_taxonomy, challenge, challenge_taxonomy | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:269 |
-| POST | `/api/v1/collaboration-invitations/:id/actions/respond` | match.manage | sesión + política | no | audit_event, collaboration_invitation | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:171 |
-| POST | `/api/v1/collaboration-invitations/actions/expire-overdue` | match.manage | sesión + política | no | collaboration_invitation | — | sí | sí | apps/api/src/controllers/matching.controller.ts:193 |
-| GET | `/api/v1/contexts` | — | pública por diseño | sí | active_membership, organization | — | sí | sí | apps/api/src/controllers/context.controller.ts:146 |
-| POST | `/api/v1/contexts/actions/activate` | — | pública por diseño | sí | active_membership, audit_event, auth_event, membership, organization, person, platform_admin, vt_identity, vt_session | sí | sí | sí | apps/api/src/controllers/context.controller.ts:153 |
-| POST | `/api/v1/deliverables/:id/actions/deliver` | project.update | sesión + política | no | audit_event, deliverable, file_asset, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:401 |
-| GET | `/api/v1/exports/challenges.csv` | challenge.export | sesión + política | no | audit_event, challenge | sí | — | sí | apps/api/src/controllers/exports.controller.ts:84 |
-| GET | `/api/v1/exports/needs.csv` | need.export | sesión + política | no | audit_event, need | sí | — | sí | apps/api/src/controllers/exports.controller.ts:57 |
-| GET | `/api/v1/funding/applications` | funding.view | sesión + política | no | funding_application, funding_call, funding_instrument | — | sí | sí | apps/api/src/controllers/funding.controller.ts:432 |
-| POST | `/api/v1/funding/applications/:id/actions/record-result` | funding.manage | sesión + política | no | audit_event, funding_application | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:461 |
-| POST | `/api/v1/funding/applications/:id/actions/submit` | funding.manage | sesión + política | no | audit_event, funding_application | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:445 |
-| GET | `/api/v1/funding/applications/:id/items` | funding.view | sesión + política | no | file_asset, funding_application, funding_application_item | — | sí | sí | apps/api/src/controllers/funding.controller.ts:495 |
-| POST | `/api/v1/funding/applications/:id/items` | funding.manage | sesión + política | no | funding_application, funding_application_item | — | sí | sí | apps/api/src/controllers/funding.controller.ts:479 |
-| PATCH | `/api/v1/funding/applications/:id/items/:itemId` | funding.manage | sesión + política | no | funding_application, funding_application_item | — | sí | sí | apps/api/src/controllers/funding.controller.ts:512 |
-| GET | `/api/v1/funding/applications/:id/items/:itemId/document` | funding.view | sesión + política | no | file_asset, funding_application, funding_application_item | — | sí | sí | apps/api/src/controllers/funding.controller.ts:565 |
-| POST | `/api/v1/funding/applications/:id/items/:itemId/document` | funding.manage | sesión + política | no | audit_event, file_asset, funding_application, funding_application_item | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:546 |
-| GET | `/api/v1/funding/applications/:id/parties` | funding.view | sesión + política | no | funding_application, funding_application_party, organization | — | sí | sí | apps/api/src/controllers/funding.controller.ts:613 |
-| POST | `/api/v1/funding/applications/:id/parties` | funding.manage | sesión + política | no | funding_application, funding_application_party, organization | — | sí | sí | apps/api/src/controllers/funding.controller.ts:587 |
-| DELETE | `/api/v1/funding/applications/:id/parties/:organizationId/:role` | funding.manage | sesión + política | no | funding_application, funding_application_party | — | sí | — | apps/api/src/controllers/funding.controller.ts:629 |
-| GET | `/api/v1/funding/calls` | funding.view | sesión + política | no | funding_call, funding_instrument, funding_source | — | sí | sí | apps/api/src/controllers/funding.controller.ts:347 |
-| PATCH | `/api/v1/funding/calls/:id` | funding.manage | sesión + política | no | audit_event, funding_call, funding_instrument, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:325 |
-| POST | `/api/v1/funding/calls/:id/applications` | funding.manage | sesión + política | no | audit_event, funding_application, funding_call, project | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:418 |
-| POST | `/api/v1/funding/calls/:id/prescreens` | funding.manage | sesión + política | no | audit_event, funding_call, funding_prescreen, funding_prescreen_criterion | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:378 |
-| GET | `/api/v1/funding/instruments` | funding.view | sesión + política | no | funding_instrument, funding_source | — | sí | sí | apps/api/src/controllers/funding.controller.ts:270 |
-| PATCH | `/api/v1/funding/instruments/:id` | funding.manage | sesión + política | no | audit_event, funding_instrument | sí | — | sí | apps/api/src/controllers/funding.controller.ts:296 |
-| POST | `/api/v1/funding/instruments/:id/calls` | funding.manage | sesión + política | no | audit_event, funding_call, funding_instrument, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:311 |
-| GET | `/api/v1/funding/prescreens` | funding.view | sesión + política | no | funding_call, funding_prescreen | — | sí | sí | apps/api/src/controllers/funding.controller.ts:392 |
-| GET | `/api/v1/funding/prescreens/:id/criteria` | funding.view | sesión + política | no | funding_prescreen_criterion | — | sí | sí | apps/api/src/controllers/funding.controller.ts:407 |
-| GET | `/api/v1/funding/sources` | funding.view | sesión + política | no | funding_instrument, funding_source | — | sí | sí | apps/api/src/controllers/funding.controller.ts:236 |
-| POST | `/api/v1/funding/sources` | funding.manage | sesión + política | no | audit_event, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:246 |
-| PATCH | `/api/v1/funding/sources/:id` | funding.manage | sesión + política | no | audit_event, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:256 |
-| POST | `/api/v1/funding/sources/:id/instruments` | funding.manage | sesión + política | no | audit_event, funding_instrument, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:282 |
-| GET | `/api/v1/health` | — | pública por diseño | sí | UNKNOWN | — | — | sí | apps/api/src/controllers/health.controller.ts:132 |
-| GET | `/api/v1/health/live` | — | pública por diseño | no | UNKNOWN | — | — | sí | apps/api/src/controllers/health.controller.ts:71 |
-| GET | `/api/v1/health/ready` | — | pública por diseño | no | UNKNOWN | — | — | sí | apps/api/src/controllers/health.controller.ts:76 |
-| GET | `/api/v1/indicators/definitions` | indicator.view | sesión + política | no | indicator_definition | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:57 |
-| POST | `/api/v1/indicators/definitions/:code/actions/sign` | platform.admin | sesión + política | no | indicator_definition | — | — | sí | apps/api/src/controllers/indicators-m10.controller.ts:71 |
-| GET | `/api/v1/indicators/definitions/:code/aggregate` | indicator.view | sesión + política | no | indicator_definition, indicator_measurement | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:112 |
-| GET | `/api/v1/indicators/definitions/:code/comparison` | indicator.view | sesión + política | no | indicator_definition, indicator_measurement, organization | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:130 |
-| GET | `/api/v1/indicators/definitions/:code/series` | indicator.view | sesión + política | no | indicator_definition, indicator_measurement | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:93 |
-| POST | `/api/v1/indicators/measurements` | indicator.record | sesión + política | no | indicator_definition, indicator_measurement | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:83 |
-| GET | `/api/v1/indicators/snapshot` | need.view | sesión + política | sí | audit_event, authentication_identity, challenge, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/indicators.controller.ts:16 |
-| POST | `/api/v1/internships/applications/:id/actions/discard` | internship.manage | sesión + política | no | internship_application, internship_opportunity | — | sí | — | apps/api/src/controllers/internships.controller.ts:170 |
-| POST | `/api/v1/internships/applications/:id/actions/select` | internship.manage | sesión + política | no | audit_event, internship_application, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:159 |
-| POST | `/api/v1/internships/applications/:id/assignment` | internship.manage | sesión + política | no | audit_event, internship_application, internship_assignment, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:188 |
-| GET | `/api/v1/internships/assignments` | internship.view | sesión + política | no | internship_application, internship_assignment, internship_opportunity, person | — | sí | sí | apps/api/src/controllers/internships.controller.ts:202 |
-| POST | `/api/v1/internships/assignments/:id/actions/close` | internship.manage | sesión + política | no | internship_assignment | — | — | sí | apps/api/src/controllers/internships.controller.ts:244 |
-| GET | `/api/v1/internships/assignments/:id/checkpoints` | internship.view | sesión + política | no | internship_checkpoint | — | — | sí | apps/api/src/controllers/internships.controller.ts:228 |
-| POST | `/api/v1/internships/assignments/:id/checkpoints` | internship.view | sesión + política | no | internship_assignment, internship_checkpoint | — | — | sí | apps/api/src/controllers/internships.controller.ts:213 |
-| GET | `/api/v1/internships/opportunities` | internship.view | sesión + política | no | internship_opportunity, organization | — | sí | sí | apps/api/src/controllers/internships.controller.ts:90 |
-| POST | `/api/v1/internships/opportunities` | internship.manage | sesión + política | no | audit_event, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:72 |
-| POST | `/api/v1/internships/opportunities/:id/actions/publish` | internship.manage | sesión + política | no | audit_event, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:117 |
-| GET | `/api/v1/internships/opportunities/:id/applications` | internship.view | sesión + política | no | internship_application, organization, person | — | sí | sí | apps/api/src/controllers/internships.controller.ts:148 |
-| POST | `/api/v1/internships/opportunities/:id/applications` | internship.apply | sesión + política | no | internship_application, internship_opportunity, organization, person | — | sí | sí | apps/api/src/controllers/internships.controller.ts:133 |
-| GET | `/api/v1/knowledge/assets` | knowledge.view | sesión + política | no | knowledge_asset, organization | — | sí | sí | apps/api/src/controllers/knowledge.controller.ts:87 |
-| POST | `/api/v1/knowledge/assets` | knowledge.manage | sesión + política | no | audit_event, knowledge_asset | sí | sí | sí | apps/api/src/controllers/knowledge.controller.ts:69 |
-| GET | `/api/v1/knowledge/assets/:id` | knowledge.view | sesión + política | no | knowledge_asset, organization | — | — | sí | apps/api/src/controllers/knowledge.controller.ts:116 |
-| PATCH | `/api/v1/knowledge/assets/:id` | knowledge.manage | sesión + política | no | knowledge_asset | — | — | sí | apps/api/src/controllers/knowledge.controller.ts:126 |
-| POST | `/api/v1/knowledge/assets/:id/actions/publish` | knowledge.publish | sesión + política | no | audit_event, knowledge_asset | sí | sí | sí | apps/api/src/controllers/knowledge.controller.ts:142 |
-| POST | `/api/v1/knowledge/assets/:id/actions/retire` | knowledge.publish | sesión + política | no | audit_event, knowledge_asset | sí | sí | sí | apps/api/src/controllers/knowledge.controller.ts:157 |
-| GET | `/api/v1/knowledge/assets/:id/lessons` | knowledge.view | sesión + política | no | knowledge_lesson | — | sí | sí | apps/api/src/controllers/knowledge.controller.ts:189 |
-| POST | `/api/v1/knowledge/assets/:id/lessons` | knowledge.manage | sesión + política | no | knowledge_asset, knowledge_lesson | — | sí | sí | apps/api/src/controllers/knowledge.controller.ts:175 |
-| POST | `/api/v1/match-candidates/:id/actions/discard` | match.manage | sesión + política | no | audit_event, collaboration_invitation, match_candidate | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:132 |
-| POST | `/api/v1/match-candidates/:id/actions/invite` | match.manage | sesión + política | no | audit_event, collaboration_invitation | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:150 |
-| POST | `/api/v1/match-candidates/:id/actions/shortlist` | match.manage | sesión + política | no | audit_event, match_candidate | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:121 |
-| POST | `/api/v1/meeting-agreements/:id/actions/close` | meeting.manage | sesión + política | no | audit_event, meeting, meeting_agreement, meeting_participant, membership | sí | sí | sí | apps/api/src/controllers/meetings.controller.ts:222 |
-| GET | `/api/v1/meetings` | meeting.view | sesión + política | no | meeting, meeting_participant, membership | — | sí | — | apps/api/src/controllers/meetings.controller.ts:116 |
-| POST | `/api/v1/meetings` | meeting.manage | sesión + política | no | audit_event, meeting | sí | sí | — | apps/api/src/controllers/meetings.controller.ts:97 |
-| GET | `/api/v1/meetings/:id/agreements` | meeting.view | sesión + política | no | meeting, meeting_agreement, meeting_participant, membership | — | sí | sí | apps/api/src/controllers/meetings.controller.ts:181 |
-| POST | `/api/v1/meetings/:id/agreements` | meeting.manage | sesión + política | no | audit_event, meeting, meeting_agreement, meeting_participant, membership | sí | sí | sí | apps/api/src/controllers/meetings.controller.ts:167 |
-| GET | `/api/v1/meetings/:id/minutes` | meeting.view | sesión + política | no | meeting, meeting_minutes, meeting_participant, membership | — | sí | sí | apps/api/src/controllers/meetings.controller.ts:208 |
-| POST | `/api/v1/meetings/:id/minutes` | meeting.manage | sesión + política | no | audit_event, meeting, meeting_minutes, meeting_participant, membership | sí | sí | sí | apps/api/src/controllers/meetings.controller.ts:192 |
-| GET | `/api/v1/meetings/:id/participants` | meeting.view | sesión + política | no | meeting, meeting_participant, membership, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/meetings.controller.ts:156 |
-| POST | `/api/v1/meetings/:id/participants` | meeting.manage | sesión + política | no | meeting, meeting_participant, membership, organization, person, project_organization, vt_identity | — | sí | sí | apps/api/src/controllers/meetings.controller.ts:142 |
+| POST | `/api/v1/challenges` | challenge.create | sesión + política | sí | audit_event, challenge | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:111 |
+| GET | `/api/v1/challenges/:id` | challenge.view | sesión + política | sí | challenge | — | sí | sí | apps/api/src/controllers/challenges.controller.ts:145 |
+| PATCH | `/api/v1/challenges/:id` | challenge.create | sesión + política | sí | audit_event, challenge | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:154 |
+| POST | `/api/v1/challenges/:id/actions/close` | challenge.create | sesión + política | sí | audit_event, challenge | sí | sí | — | apps/api/src/controllers/challenges.controller.ts:217 |
+| POST | `/api/v1/challenges/:id/actions/review` | challenge.review | sesión + política | sí | audit_event, challenge | sí | sí | — | apps/api/src/controllers/challenges.controller.ts:186 |
+| POST | `/api/v1/challenges/:id/actions/send-to-matching` | challenge.create | sesión + política | sí | audit_event, challenge | sí | sí | — | apps/api/src/controllers/challenges.controller.ts:207 |
+| POST | `/api/v1/challenges/:id/actions/submit` | challenge.create | sesión + política | sí | audit_event, challenge | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:171 |
+| GET | `/api/v1/challenges/:id/candidates` | match.view | sesión + política | sí | capability, challenge, collaboration_invitation, match_candidate, organization | — | sí | sí | apps/api/src/controllers/matching.controller.ts:114 |
+| POST | `/api/v1/challenges/:id/candidates` | match.manage | sesión + política | sí | audit_event, capability, challenge, match_candidate | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:87 |
+| GET | `/api/v1/challenges/:id/compatible-capabilities` | match.view | sesión + política | sí | capability, capability_taxonomy, challenge, challenge_taxonomy, match_candidate, need, organization, organization_cobertura | — | sí | sí | apps/api/src/controllers/matching.controller.ts:68 |
+| PATCH | `/api/v1/challenges/:id/priority` | challenge.create | sesión + política | sí | audit_event, challenge | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:235 |
+| GET | `/api/v1/challenges/:id/taxonomies` | challenge.view | sesión + política | sí | capability_taxonomy, challenge, challenge_taxonomy | — | sí | sí | apps/api/src/controllers/challenges.controller.ts:250 |
+| POST | `/api/v1/challenges/:id/taxonomies` | challenge.create | sesión + política | sí | audit_event, capability_taxonomy, challenge, challenge_taxonomy | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:260 |
+| DELETE | `/api/v1/challenges/:id/taxonomies/:taxonomyId` | challenge.create | sesión + política | sí | audit_event, capability_taxonomy, challenge, challenge_taxonomy | sí | sí | sí | apps/api/src/controllers/challenges.controller.ts:275 |
+| POST | `/api/v1/collaboration-invitations/:id/actions/respond` | match.manage | sesión + política | sí | audit_event, collaboration_invitation | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:182 |
+| POST | `/api/v1/collaboration-invitations/actions/expire-overdue` | match.manage | sesión + política | sí | collaboration_invitation | — | sí | sí | apps/api/src/controllers/matching.controller.ts:204 |
+| GET | `/api/v1/contexts` | — | pública por diseño | sí | active_membership, organization | — | sí | sí | apps/api/src/controllers/context.controller.ts:154 |
+| POST | `/api/v1/contexts/actions/activate` | — | pública por diseño | sí | active_membership, audit_event, auth_event, membership, organization, person, platform_admin, vt_identity, vt_session | sí | sí | sí | apps/api/src/controllers/context.controller.ts:161 |
+| POST | `/api/v1/deliverables/:id/actions/deliver` | project.update | sesión + política | sí | audit_event, deliverable, file_asset, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:400 |
+| GET | `/api/v1/exports/challenges.csv` | challenge.export | sesión + política | sí | audit_event, challenge | sí | — | sí | apps/api/src/controllers/exports.controller.ts:84 |
+| GET | `/api/v1/exports/needs.csv` | need.export | sesión + política | sí | audit_event, comuna, need, region | sí | — | sí | apps/api/src/controllers/exports.controller.ts:57 |
+| GET | `/api/v1/funding/applications` | funding.view | sesión + política | sí | funding_application, funding_call, funding_instrument | — | sí | sí | apps/api/src/controllers/funding.controller.ts:437 |
+| POST | `/api/v1/funding/applications/:id/actions/record-result` | funding.manage | sesión + política | sí | audit_event, funding_application | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:466 |
+| POST | `/api/v1/funding/applications/:id/actions/submit` | funding.manage | sesión + política | sí | audit_event, funding_application | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:450 |
+| GET | `/api/v1/funding/applications/:id/items` | funding.view | sesión + política | sí | file_asset, funding_application, funding_application_item | — | sí | sí | apps/api/src/controllers/funding.controller.ts:500 |
+| POST | `/api/v1/funding/applications/:id/items` | funding.manage | sesión + política | sí | funding_application, funding_application_item | — | sí | sí | apps/api/src/controllers/funding.controller.ts:484 |
+| PATCH | `/api/v1/funding/applications/:id/items/:itemId` | funding.manage | sesión + política | sí | funding_application, funding_application_item | — | sí | sí | apps/api/src/controllers/funding.controller.ts:517 |
+| GET | `/api/v1/funding/applications/:id/items/:itemId/document` | funding.view | sesión + política | sí | file_asset, funding_application, funding_application_item | — | sí | sí | apps/api/src/controllers/funding.controller.ts:570 |
+| POST | `/api/v1/funding/applications/:id/items/:itemId/document` | funding.manage | sesión + política | sí | audit_event, file_asset, funding_application, funding_application_item | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:551 |
+| GET | `/api/v1/funding/applications/:id/parties` | funding.view | sesión + política | sí | funding_application, funding_application_party, organization | — | sí | sí | apps/api/src/controllers/funding.controller.ts:618 |
+| POST | `/api/v1/funding/applications/:id/parties` | funding.manage | sesión + política | sí | funding_application, funding_application_party, organization | — | sí | sí | apps/api/src/controllers/funding.controller.ts:592 |
+| DELETE | `/api/v1/funding/applications/:id/parties/:organizationId/:role` | funding.manage | sesión + política | sí | funding_application, funding_application_party | — | sí | — | apps/api/src/controllers/funding.controller.ts:634 |
+| GET | `/api/v1/funding/calls` | funding.view | sesión + política | sí | funding_call, funding_instrument, funding_source | — | sí | sí | apps/api/src/controllers/funding.controller.ts:352 |
+| PATCH | `/api/v1/funding/calls/:id` | funding.manage | sesión + política | sí | audit_event, funding_call, funding_instrument, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:330 |
+| POST | `/api/v1/funding/calls/:id/applications` | funding.manage | sesión + política | sí | audit_event, funding_application, funding_call, project | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:423 |
+| POST | `/api/v1/funding/calls/:id/prescreens` | funding.manage | sesión + política | sí | audit_event, funding_call, funding_prescreen, funding_prescreen_criterion | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:383 |
+| GET | `/api/v1/funding/instruments` | funding.view | sesión + política | sí | funding_instrument, funding_source | — | sí | sí | apps/api/src/controllers/funding.controller.ts:275 |
+| PATCH | `/api/v1/funding/instruments/:id` | funding.manage | sesión + política | sí | audit_event, funding_instrument | sí | — | sí | apps/api/src/controllers/funding.controller.ts:301 |
+| POST | `/api/v1/funding/instruments/:id/calls` | funding.manage | sesión + política | sí | audit_event, funding_call, funding_instrument, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:316 |
+| GET | `/api/v1/funding/prescreens` | funding.view | sesión + política | sí | funding_call, funding_prescreen | — | sí | sí | apps/api/src/controllers/funding.controller.ts:397 |
+| GET | `/api/v1/funding/prescreens/:id/criteria` | funding.view | sesión + política | sí | funding_prescreen_criterion | — | sí | sí | apps/api/src/controllers/funding.controller.ts:412 |
+| GET | `/api/v1/funding/sources` | funding.view | sesión + política | sí | funding_instrument, funding_source | — | sí | sí | apps/api/src/controllers/funding.controller.ts:241 |
+| POST | `/api/v1/funding/sources` | funding.manage | sesión + política | sí | audit_event, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:251 |
+| PATCH | `/api/v1/funding/sources/:id` | funding.manage | sesión + política | sí | audit_event, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:261 |
+| POST | `/api/v1/funding/sources/:id/instruments` | funding.manage | sesión + política | sí | audit_event, funding_instrument, funding_source | sí | sí | sí | apps/api/src/controllers/funding.controller.ts:287 |
+| GET | `/api/v1/health` | — | pública por diseño | sí | UNKNOWN | — | — | sí | apps/api/src/controllers/health.controller.ts:154 |
+| GET | `/api/v1/health/live` | — | pública por diseño | sí | UNKNOWN | — | — | sí | apps/api/src/controllers/health.controller.ts:92 |
+| GET | `/api/v1/health/ready` | — | pública por diseño | sí | UNKNOWN | — | — | sí | apps/api/src/controllers/health.controller.ts:97 |
+| GET | `/api/v1/indicators/definitions` | indicator.view | sesión + política | sí | indicator_definition | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:59 |
+| POST | `/api/v1/indicators/definitions/:code/actions/sign` | platform.admin | sesión + política | sí | authentication_identity, indicator_definition, person, vt_identity | — | — | sí | apps/api/src/controllers/indicators-m10.controller.ts:79 |
+| GET | `/api/v1/indicators/definitions/:code/aggregate` | indicator.view | sesión + política | sí | indicator_definition, indicator_measurement | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:118 |
+| GET | `/api/v1/indicators/definitions/:code/comparison` | indicator.view | sesión + política | sí | indicator_definition, indicator_measurement, organization | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:136 |
+| GET | `/api/v1/indicators/definitions/:code/series` | indicator.view | sesión + política | sí | indicator_definition, indicator_measurement | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:99 |
+| POST | `/api/v1/indicators/measurements` | indicator.record | sesión + política | sí | indicator_definition, indicator_measurement | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:89 |
+| GET | `/api/v1/indicators/snapshot` | need.view | sesión + política | sí | ai_suggestion, audit_event, authentication_identity, challenge, comuna, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/indicators.controller.ts:16 |
+| POST | `/api/v1/internships/applications/:id/actions/discard` | internship.manage | sesión + política | sí | internship_application, internship_opportunity | — | sí | sí | apps/api/src/controllers/internships.controller.ts:172 |
+| POST | `/api/v1/internships/applications/:id/actions/select` | internship.manage | sesión + política | sí | audit_event, internship_application, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:161 |
+| POST | `/api/v1/internships/applications/:id/assignment` | internship.manage | sesión + política | sí | audit_event, internship_application, internship_assignment, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:190 |
+| GET | `/api/v1/internships/assignments` | internship.view | sesión + política | sí | internship_application, internship_assignment, internship_opportunity, person | — | sí | sí | apps/api/src/controllers/internships.controller.ts:204 |
+| POST | `/api/v1/internships/assignments/:id/actions/close` | internship.manage | sesión + política | sí | internship_assignment | — | — | sí | apps/api/src/controllers/internships.controller.ts:246 |
+| GET | `/api/v1/internships/assignments/:id/checkpoints` | internship.view | sesión + política | sí | internship_checkpoint | — | — | sí | apps/api/src/controllers/internships.controller.ts:230 |
+| POST | `/api/v1/internships/assignments/:id/checkpoints` | internship.view | sesión + política | sí | internship_assignment, internship_checkpoint | — | — | sí | apps/api/src/controllers/internships.controller.ts:215 |
+| GET | `/api/v1/internships/opportunities` | internship.view | sesión + política | sí | internship_opportunity, organization | — | sí | sí | apps/api/src/controllers/internships.controller.ts:92 |
+| POST | `/api/v1/internships/opportunities` | internship.manage | sesión + política | sí | audit_event, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:74 |
+| POST | `/api/v1/internships/opportunities/:id/actions/publish` | internship.manage | sesión + política | sí | audit_event, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:119 |
+| GET | `/api/v1/internships/opportunities/:id/applications` | internship.view | sesión + política | sí | internship_application, organization, person | — | sí | sí | apps/api/src/controllers/internships.controller.ts:150 |
+| POST | `/api/v1/internships/opportunities/:id/applications` | internship.apply | sesión + política | sí | internship_application, internship_opportunity, organization, person | — | sí | sí | apps/api/src/controllers/internships.controller.ts:135 |
+| GET | `/api/v1/knowledge/assets` | knowledge.view | sesión + política | sí | knowledge_asset, organization | — | sí | sí | apps/api/src/controllers/knowledge.controller.ts:88 |
+| POST | `/api/v1/knowledge/assets` | knowledge.manage | sesión + política | sí | audit_event, knowledge_asset | sí | sí | sí | apps/api/src/controllers/knowledge.controller.ts:70 |
+| GET | `/api/v1/knowledge/assets/:id` | knowledge.view | sesión + política | sí | knowledge_asset, organization | — | — | sí | apps/api/src/controllers/knowledge.controller.ts:117 |
+| PATCH | `/api/v1/knowledge/assets/:id` | knowledge.manage | sesión + política | sí | knowledge_asset | — | — | sí | apps/api/src/controllers/knowledge.controller.ts:127 |
+| POST | `/api/v1/knowledge/assets/:id/actions/publish` | knowledge.publish | sesión + política | sí | audit_event, knowledge_asset | sí | sí | sí | apps/api/src/controllers/knowledge.controller.ts:143 |
+| POST | `/api/v1/knowledge/assets/:id/actions/retire` | knowledge.publish | sesión + política | sí | audit_event, knowledge_asset | sí | sí | sí | apps/api/src/controllers/knowledge.controller.ts:158 |
+| GET | `/api/v1/knowledge/assets/:id/lessons` | knowledge.view | sesión + política | sí | knowledge_lesson | — | sí | sí | apps/api/src/controllers/knowledge.controller.ts:190 |
+| POST | `/api/v1/knowledge/assets/:id/lessons` | knowledge.manage | sesión + política | sí | knowledge_asset, knowledge_lesson | — | sí | sí | apps/api/src/controllers/knowledge.controller.ts:176 |
+| POST | `/api/v1/match-candidates/:id/actions/discard` | match.manage | sesión + política | sí | audit_event, collaboration_invitation, match_candidate | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:143 |
+| POST | `/api/v1/match-candidates/:id/actions/invite` | match.manage | sesión + política | sí | audit_event, collaboration_invitation | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:161 |
+| POST | `/api/v1/match-candidates/:id/actions/shortlist` | match.manage | sesión + política | sí | audit_event, match_candidate | sí | sí | sí | apps/api/src/controllers/matching.controller.ts:132 |
+| POST | `/api/v1/meeting-agreements/:id/actions/close` | meeting.manage | sesión + política | sí | audit_event, meeting, meeting_agreement, meeting_participant, membership | sí | sí | sí | apps/api/src/controllers/meetings.controller.ts:222 |
+| GET | `/api/v1/meetings` | meeting.view | sesión + política | sí | meeting, meeting_participant, membership | — | sí | — | apps/api/src/controllers/meetings.controller.ts:116 |
+| POST | `/api/v1/meetings` | meeting.manage | sesión + política | sí | audit_event, meeting | sí | sí | — | apps/api/src/controllers/meetings.controller.ts:97 |
+| GET | `/api/v1/meetings/:id/agreements` | meeting.view | sesión + política | sí | meeting, meeting_agreement, meeting_participant, membership | — | sí | sí | apps/api/src/controllers/meetings.controller.ts:181 |
+| POST | `/api/v1/meetings/:id/agreements` | meeting.manage | sesión + política | sí | audit_event, meeting, meeting_agreement, meeting_participant, membership | sí | sí | sí | apps/api/src/controllers/meetings.controller.ts:167 |
+| GET | `/api/v1/meetings/:id/minutes` | meeting.view | sesión + política | sí | meeting, meeting_minutes, meeting_participant, membership | — | sí | sí | apps/api/src/controllers/meetings.controller.ts:208 |
+| POST | `/api/v1/meetings/:id/minutes` | meeting.manage | sesión + política | sí | audit_event, meeting, meeting_minutes, meeting_participant, membership | sí | sí | sí | apps/api/src/controllers/meetings.controller.ts:192 |
+| GET | `/api/v1/meetings/:id/participants` | meeting.view | sesión + política | sí | meeting, meeting_participant, membership, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/meetings.controller.ts:156 |
+| POST | `/api/v1/meetings/:id/participants` | meeting.manage | sesión + política | sí | meeting, meeting_participant, membership, organization, person, project_organization, vt_identity | — | sí | sí | apps/api/src/controllers/meetings.controller.ts:142 |
 | GET | `/api/v1/mi-organizacion/datos` | organization.export | sesión + política | sí | audit_event | sí | — | sí | apps/api/src/controllers/portabilidad.controller.ts:43 |
-| POST | `/api/v1/milestones/:id/actions/meet` | project.update | sesión + política | no | audit_event, milestone, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:385 |
-| GET | `/api/v1/mis-datos-personales` | self.data.view | sesión + política | no | auth_event, authentication_identity, capability, identity_link_request, internship_application, membership, organization, person, platform_admin, privacy_request, role_grant, session, training_enrollment, vt_identity, vt_session | — | — | sí | apps/api/src/controllers/datos-personales.controller.ts:63 |
-| GET | `/api/v1/needs` | need.view | sesión + política | sí | need | — | sí | sí | apps/api/src/controllers/needs.controller.ts:257 |
-| POST | `/api/v1/needs` | need.create | sesión + política | sí | audit_event, field_origin, need | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:287 |
-| GET | `/api/v1/needs/:id` | need.view | sesión + política | sí | field_origin, need | — | sí | sí | apps/api/src/controllers/needs.controller.ts:351 |
-| PATCH | `/api/v1/needs/:id` | need.update | sesión + política | sí | audit_event, field_origin, need | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:366 |
-| POST | `/api/v1/needs/:id/actions/apply-suggestion` | need.update | sesión + política | sí | ai_suggestion, audit_event, field_origin, need | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:568 |
-| POST | `/api/v1/needs/:id/actions/convert` | need.convert | sesión + política | sí | audit_event, challenge, need | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:672 |
-| POST | `/api/v1/needs/:id/actions/structure-with-ai` | need.update | sesión + política | sí | ai_agent, ai_interaction, ai_suggestion, audit_event, file_asset, need | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:408 |
-| GET | `/api/v1/needs/:id/documents` | need.view | sesión + política | sí | authentication_identity, file_asset, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/documents.controller.ts:163 |
-| POST | `/api/v1/needs/:id/documents` | need.update | sesión + política | sí | audit_event, authentication_identity, file_asset, need, person, vt_identity | sí | — | sí | apps/api/src/controllers/documents.controller.ts:129 |
-| GET | `/api/v1/needs/:id/documents/:docId/content` | need.view | sesión + política | sí | authentication_identity, file_asset, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/documents.controller.ts:175 |
-| GET | `/api/v1/needs/ai/usage` | audit.view | sesión + política | no | ai_agent, ai_interaction | — | — | sí | apps/api/src/controllers/needs.controller.ts:319 |
-| GET | `/api/v1/network` | organization.view | sesión + política | no | agreement, agreement_organization, comuna, organization, organization_cobertura, project, project_organization, region | — | sí | sí | apps/api/src/controllers/network.controller.ts:21 |
-| GET | `/api/v1/organizations` | organization.view | sesión + política | no | comuna, organization, organization_cobertura_comuna, region | — | sí | sí | apps/api/src/controllers/organizations.controller.ts:117 |
-| GET | `/api/v1/organizations/:id` | organization.view | sesión + política | no | comuna, organization, region | — | sí | sí | apps/api/src/controllers/organizations.controller.ts:325 |
-| PATCH | `/api/v1/organizations/mine` | organization.manage | sesión + política | no | audit_event, comuna, organization | sí | sí | sí | apps/api/src/controllers/organizations.controller.ts:393 |
-| GET | `/api/v1/organizations/mine/cobertura` | organization.view | sesión + política | no | organization_cobertura | — | sí | sí | apps/api/src/controllers/organizations.controller.ts:504 |
-| PUT | `/api/v1/organizations/mine/cobertura` | organization.manage | sesión + política | no | audit_event, comuna, organization_cobertura, region | sí | sí | sí | apps/api/src/controllers/organizations.controller.ts:525 |
-| GET | `/api/v1/projects` | project.view | sesión + política | no | project | — | sí | sí | apps/api/src/controllers/projects.controller.ts:130 |
-| POST | `/api/v1/projects` | project.create | sesión + política | no | audit_event, challenge, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:107 |
-| GET | `/api/v1/projects/:id` | project.view | sesión + política | no | project | — | sí | sí | apps/api/src/controllers/projects.controller.ts:154 |
-| POST | `/api/v1/projects/:id/actions/close` | project.update | sesión + política | no | audit_event, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:180 |
-| GET | `/api/v1/projects/:id/candidate-members` | project.update | sesión + política | no | membership, organization, person, project, project_organization, vt_identity | — | sí | sí | apps/api/src/controllers/projects.controller.ts:280 |
-| GET | `/api/v1/projects/:id/deliverables` | project.view | sesión + política | no | deliverable, project | — | sí | sí | apps/api/src/controllers/projects.controller.ts:338 |
-| POST | `/api/v1/projects/:id/deliverables` | project.update | sesión + política | no | audit_event, deliverable, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:324 |
-| GET | `/api/v1/projects/:id/members` | project.view | sesión + política | no | membership, organization, person, project, project_member, vt_identity | — | sí | sí | apps/api/src/controllers/projects.controller.ts:263 |
-| POST | `/api/v1/projects/:id/members` | project.update | sesión + política | no | audit_event, membership, project, project_member, project_organization | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:197 |
-| GET | `/api/v1/projects/:id/milestones` | project.view | sesión + política | no | milestone, project | — | sí | sí | apps/api/src/controllers/projects.controller.ts:314 |
-| POST | `/api/v1/projects/:id/milestones` | project.update | sesión + política | no | audit_event, milestone, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:300 |
-| GET | `/api/v1/projects/:id/organizations` | project.view | sesión + política | no | organization, project, project_organization | — | sí | sí | apps/api/src/controllers/projects.controller.ts:246 |
-| POST | `/api/v1/projects/:id/organizations` | project.update | sesión + política | no | audit_event, organization, project, project_organization | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:225 |
-| GET | `/api/v1/projects/:id/risks` | project.view | sesión + política | no | project, project_risk | — | sí | sí | apps/api/src/controllers/projects.controller.ts:364 |
-| POST | `/api/v1/projects/:id/risks` | project.update | sesión + política | no | audit_event, project, project_risk | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:350 |
-| PATCH | `/api/v1/projects/:id/status` | project.update | sesión + política | no | audit_event, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:163 |
-| PATCH | `/api/v1/risks/:id/status` | project.update | sesión + política | no | audit_event, project, project_risk | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:418 |
-| GET | `/api/v1/search` | need.view | sesión + política | no | agreement, capability, challenge, internship_opportunity, knowledge_asset, need, organization, project, training_offer | — | sí | sí | apps/api/src/controllers/busqueda.controller.ts:31 |
+| POST | `/api/v1/milestones/:id/actions/meet` | project.update | sesión + política | sí | audit_event, milestone, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:384 |
+| GET | `/api/v1/mis-datos-personales` | self.data.view | sesión + política | sí | auth_event, authentication_identity, capability, identity_link_request, internship_application, membership, organization, person, platform_admin, privacy_request, role_grant, session, training_enrollment, vt_identity, vt_session | — | — | sí | apps/api/src/controllers/datos-personales.controller.ts:63 |
+| GET | `/api/v1/needs` | need.view | sesión + política | sí | comuna, need, region | — | sí | sí | apps/api/src/controllers/needs.controller.ts:270 |
+| POST | `/api/v1/needs` | need.create | sesión + política | sí | audit_event, comuna, field_origin, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:302 |
+| GET | `/api/v1/needs/:id` | need.view | sesión + política | sí | comuna, field_origin, need, region | — | sí | sí | apps/api/src/controllers/needs.controller.ts:366 |
+| PATCH | `/api/v1/needs/:id` | need.update | sesión + política | sí | audit_event, comuna, field_origin, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:381 |
+| POST | `/api/v1/needs/:id/actions/apply-suggestion` | need.update | sesión + política | sí | ai_suggestion, audit_event, comuna, field_origin, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:643 |
+| POST | `/api/v1/needs/:id/actions/convert` | need.convert | sesión + política | sí | audit_event, challenge, need | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:755 |
+| POST | `/api/v1/needs/:id/actions/structure-with-ai` | need.update | sesión + política | sí | ai_agent, ai_interaction, ai_suggestion, audit_event, comuna, file_asset, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:423 |
+| GET | `/api/v1/needs/:id/documents` | need.view | sesión + política | sí | authentication_identity, file_asset, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/documents.controller.ts:164 |
+| POST | `/api/v1/needs/:id/documents` | need.update | sesión + política | sí | audit_event, authentication_identity, file_asset, need, person, vt_identity | sí | — | sí | apps/api/src/controllers/documents.controller.ts:130 |
+| GET | `/api/v1/needs/:id/documents/:docId/content` | need.view | sesión + política | sí | authentication_identity, file_asset, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/documents.controller.ts:176 |
+| GET | `/api/v1/needs/:id/suggestions` | need.update | sesión + política | sí | ai_suggestion, audit_event, comuna, need, region | — | sí | sí | apps/api/src/controllers/needs.controller.ts:619 |
+| GET | `/api/v1/needs/ai/usage` | audit.view | sesión + política | sí | ai_agent, ai_interaction | — | — | sí | apps/api/src/controllers/needs.controller.ts:334 |
+| GET | `/api/v1/network` | organization.view | sesión + política | sí | agreement, agreement_organization, comuna, organization, organization_cobertura, project, project_organization, region | — | sí | sí | apps/api/src/controllers/network.controller.ts:21 |
+| GET | `/api/v1/organizations` | organization.view | sesión + política | sí | comuna, organization, organization_cobertura_comuna, region | — | sí | sí | apps/api/src/controllers/organizations.controller.ts:117 |
+| GET | `/api/v1/organizations/:id` | organization.view | sesión + política | sí | comuna, organization, region | — | sí | sí | apps/api/src/controllers/organizations.controller.ts:325 |
+| PATCH | `/api/v1/organizations/mine` | organization.manage | sesión + política | sí | audit_event, comuna, organization | sí | sí | sí | apps/api/src/controllers/organizations.controller.ts:393 |
+| GET | `/api/v1/organizations/mine/cobertura` | organization.view | sesión + política | sí | organization_cobertura | — | sí | sí | apps/api/src/controllers/organizations.controller.ts:504 |
+| PUT | `/api/v1/organizations/mine/cobertura` | organization.manage | sesión + política | sí | audit_event, comuna, organization_cobertura, region | sí | sí | sí | apps/api/src/controllers/organizations.controller.ts:525 |
+| GET | `/api/v1/projects` | project.view | sesión + política | sí | project | — | sí | sí | apps/api/src/controllers/projects.controller.ts:131 |
+| POST | `/api/v1/projects` | project.create | sesión + política | sí | audit_event, challenge, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:108 |
+| GET | `/api/v1/projects/:id` | project.view | sesión + política | sí | project | — | sí | sí | apps/api/src/controllers/projects.controller.ts:155 |
+| POST | `/api/v1/projects/:id/actions/close` | project.update | sesión + política | sí | audit_event, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:181 |
+| GET | `/api/v1/projects/:id/candidate-members` | project.update | sesión + política | sí | membership, organization, person, project, project_organization, vt_identity | — | sí | sí | apps/api/src/controllers/projects.controller.ts:279 |
+| GET | `/api/v1/projects/:id/deliverables` | project.view | sesión + política | sí | deliverable, project | — | sí | sí | apps/api/src/controllers/projects.controller.ts:337 |
+| POST | `/api/v1/projects/:id/deliverables` | project.update | sesión + política | sí | audit_event, deliverable, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:323 |
+| GET | `/api/v1/projects/:id/members` | project.view | sesión + política | sí | membership, organization, person, project, project_member, vt_identity | — | sí | sí | apps/api/src/controllers/projects.controller.ts:262 |
+| POST | `/api/v1/projects/:id/members` | project.update | sesión + política | sí | audit_event, membership, project, project_member, project_organization | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:198 |
+| GET | `/api/v1/projects/:id/milestones` | project.view | sesión + política | sí | milestone, project | — | sí | sí | apps/api/src/controllers/projects.controller.ts:313 |
+| POST | `/api/v1/projects/:id/milestones` | project.update | sesión + política | sí | audit_event, milestone, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:299 |
+| GET | `/api/v1/projects/:id/organizations` | project.view | sesión + política | sí | organization, project, project_organization | — | sí | sí | apps/api/src/controllers/projects.controller.ts:245 |
+| POST | `/api/v1/projects/:id/organizations` | project.update | sesión + política | sí | audit_event, organization, project, project_organization | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:225 |
+| GET | `/api/v1/projects/:id/risks` | project.view | sesión + política | sí | project, project_risk | — | sí | sí | apps/api/src/controllers/projects.controller.ts:363 |
+| POST | `/api/v1/projects/:id/risks` | project.update | sesión + política | sí | audit_event, project, project_risk | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:349 |
+| PATCH | `/api/v1/projects/:id/status` | project.update | sesión + política | sí | audit_event, project | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:164 |
+| PATCH | `/api/v1/risks/:id/status` | project.update | sesión + política | sí | audit_event, project, project_risk | sí | sí | sí | apps/api/src/controllers/projects.controller.ts:417 |
+| GET | `/api/v1/search` | need.view | sesión + política | sí | agreement, capability, challenge, internship_opportunity, knowledge_asset, need, organization, project, training_offer | — | sí | sí | apps/api/src/controllers/busqueda.controller.ts:31 |
 | GET | `/api/v1/session` | — | pública por diseño | sí | authentication_identity, membership, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/session.controller.ts:25 |
-| GET | `/api/v1/territorio/comunas` | organization.view | sesión + política | no | comuna, region | — | — | sí | apps/api/src/controllers/territorio.controller.ts:46 |
-| GET | `/api/v1/territorio/regiones` | organization.view | sesión + política | no | region | — | sí | sí | apps/api/src/controllers/territorio.controller.ts:38 |
+| GET | `/api/v1/territorio/comunas` | organization.view | sesión + política | sí | comuna, region | — | sí | sí | apps/api/src/controllers/territorio.controller.ts:46 |
+| GET | `/api/v1/territorio/regiones` | organization.view | sesión + política | sí | region | — | sí | sí | apps/api/src/controllers/territorio.controller.ts:38 |
 | POST | `/api/v1/test/session` | — | sólo pruebas | no | authentication_identity, vt_session | — | — | sí | apps/api/src/controllers/test-session.controller.ts:87 |
-| GET | `/api/v1/training/clusters` | training.view | sesión + política | no | training_gap_cluster, training_gap_cluster_member | — | sí | sí | apps/api/src/controllers/training.controller.ts:172 |
-| POST | `/api/v1/training/clusters` | training.manage | sesión + política | no | audit_event, training_gap_cluster | sí | sí | sí | apps/api/src/controllers/training.controller.ts:161 |
-| GET | `/api/v1/training/clusters/:id/members` | training.view | sesión + política | no | organization, training_gap, training_gap_cluster, training_gap_cluster_member | — | sí | sí | apps/api/src/controllers/training.controller.ts:201 |
-| POST | `/api/v1/training/clusters/:id/members` | training.manage | sesión + política | no | audit_event, training_gap, training_gap_cluster, training_gap_cluster_member | sí | sí | sí | apps/api/src/controllers/training.controller.ts:182 |
-| DELETE | `/api/v1/training/clusters/:id/members/:gapId` | training.manage | sesión + política | no | audit_event, training_gap_cluster, training_gap_cluster_member | sí | sí | sí | apps/api/src/controllers/training.controller.ts:211 |
-| POST | `/api/v1/training/enrollments/:id/actions/complete` | training.manage | sesión + política | no | audit_event, training_enrollment | sí | sí | sí | apps/api/src/controllers/training.controller.ts:320 |
-| GET | `/api/v1/training/gaps` | training.view | sesión + política | no | organization, training_gap | — | sí | sí | apps/api/src/controllers/training.controller.ts:104 |
-| POST | `/api/v1/training/gaps` | training.manage | sesión + política | no | audit_event, training_gap | sí | sí | sí | apps/api/src/controllers/training.controller.ts:87 |
-| POST | `/api/v1/training/gaps/:id/actions/share` | training.manage | sesión + política | no | audit_event, training_gap | sí | sí | sí | apps/api/src/controllers/training.controller.ts:131 |
-| POST | `/api/v1/training/gaps/:id/actions/withdraw` | training.manage | sesión + política | no | audit_event, training_gap, training_gap_cluster_member | sí | sí | sí | apps/api/src/controllers/training.controller.ts:148 |
-| GET | `/api/v1/training/offers` | training.view | sesión + política | no | organization, training_offer | — | sí | sí | apps/api/src/controllers/training.controller.ts:243 |
-| POST | `/api/v1/training/offers` | training.manage | sesión + política | no | audit_event, training_offer | sí | sí | sí | apps/api/src/controllers/training.controller.ts:226 |
-| POST | `/api/v1/training/offers/:id/actions/publish` | training.manage | sesión + política | no | audit_event, training_offer | sí | sí | sí | apps/api/src/controllers/training.controller.ts:268 |
-| GET | `/api/v1/training/offers/:id/enrollments` | training.view | sesión + política | no | training_enrollment | — | sí | sí | apps/api/src/controllers/training.controller.ts:309 |
-| POST | `/api/v1/training/offers/:id/enrollments` | training.manage | sesión + política | no | audit_event, training_enrollment, training_offer | sí | sí | sí | apps/api/src/controllers/training.controller.ts:295 |
-| POST | `/api/v1/training/offers/:id/gaps` | training.manage | sesión + política | no | audit_event, training_gap, training_offer, training_offer_gap | sí | sí | sí | apps/api/src/controllers/training.controller.ts:278 |
-| GET | `/api/v1/units` | unit.view | sesión + política | no | unit | — | sí | — | apps/api/src/controllers/units.controller.ts:36 |
-| POST | `/api/v1/units` | unit.manage | sesión + política | no | audit_event, unit | sí | sí | — | apps/api/src/controllers/units.controller.ts:46 |
-| POST | `/api/v1/units/:id/actions/deactivate` | unit.manage | sesión + política | no | audit_event, unit | sí | sí | sí | apps/api/src/controllers/units.controller.ts:54 |
-| GET | `/api/v1/work-queue` | need.view | sesión + política | no | agreement, challenge, meeting_agreement, project | — | sí | sí | apps/api/src/controllers/bandeja.controller.ts:61 |
+| GET | `/api/v1/training/clusters` | training.view | sesión + política | sí | training_gap_cluster, training_gap_cluster_member | — | sí | sí | apps/api/src/controllers/training.controller.ts:174 |
+| POST | `/api/v1/training/clusters` | training.manage | sesión + política | sí | audit_event, training_gap_cluster | sí | sí | sí | apps/api/src/controllers/training.controller.ts:163 |
+| GET | `/api/v1/training/clusters/:id/members` | training.view | sesión + política | sí | organization, training_gap, training_gap_cluster, training_gap_cluster_member | — | sí | sí | apps/api/src/controllers/training.controller.ts:203 |
+| POST | `/api/v1/training/clusters/:id/members` | training.manage | sesión + política | sí | audit_event, training_gap, training_gap_cluster, training_gap_cluster_member | sí | sí | sí | apps/api/src/controllers/training.controller.ts:184 |
+| DELETE | `/api/v1/training/clusters/:id/members/:gapId` | training.manage | sesión + política | sí | audit_event, training_gap_cluster, training_gap_cluster_member | sí | sí | sí | apps/api/src/controllers/training.controller.ts:213 |
+| POST | `/api/v1/training/enrollments/:id/actions/complete` | training.manage | sesión + política | sí | audit_event, training_enrollment | sí | sí | sí | apps/api/src/controllers/training.controller.ts:322 |
+| GET | `/api/v1/training/gaps` | training.view | sesión + política | sí | organization, training_gap | — | sí | sí | apps/api/src/controllers/training.controller.ts:106 |
+| POST | `/api/v1/training/gaps` | training.manage | sesión + política | sí | audit_event, training_gap | sí | sí | sí | apps/api/src/controllers/training.controller.ts:89 |
+| POST | `/api/v1/training/gaps/:id/actions/share` | training.manage | sesión + política | sí | audit_event, training_gap | sí | sí | sí | apps/api/src/controllers/training.controller.ts:133 |
+| POST | `/api/v1/training/gaps/:id/actions/withdraw` | training.manage | sesión + política | sí | audit_event, training_gap, training_gap_cluster_member | sí | sí | sí | apps/api/src/controllers/training.controller.ts:150 |
+| GET | `/api/v1/training/offers` | training.view | sesión + política | sí | organization, training_offer | — | sí | sí | apps/api/src/controllers/training.controller.ts:245 |
+| POST | `/api/v1/training/offers` | training.manage | sesión + política | sí | audit_event, training_offer | sí | sí | sí | apps/api/src/controllers/training.controller.ts:228 |
+| POST | `/api/v1/training/offers/:id/actions/publish` | training.manage | sesión + política | sí | audit_event, training_offer | sí | sí | sí | apps/api/src/controllers/training.controller.ts:270 |
+| GET | `/api/v1/training/offers/:id/enrollments` | training.view | sesión + política | sí | training_enrollment | — | sí | sí | apps/api/src/controllers/training.controller.ts:311 |
+| POST | `/api/v1/training/offers/:id/enrollments` | training.manage | sesión + política | sí | audit_event, training_enrollment, training_offer | sí | sí | sí | apps/api/src/controllers/training.controller.ts:297 |
+| POST | `/api/v1/training/offers/:id/gaps` | training.manage | sesión + política | sí | audit_event, training_gap, training_offer, training_offer_gap | sí | sí | sí | apps/api/src/controllers/training.controller.ts:280 |
+| GET | `/api/v1/units` | unit.view | sesión + política | sí | unit | — | sí | — | apps/api/src/controllers/units.controller.ts:37 |
+| POST | `/api/v1/units` | unit.manage | sesión + política | sí | audit_event, unit | sí | sí | — | apps/api/src/controllers/units.controller.ts:47 |
+| POST | `/api/v1/units/:id/actions/deactivate` | unit.manage | sesión + política | sí | audit_event, unit | sí | sí | sí | apps/api/src/controllers/units.controller.ts:60 |
+| GET | `/api/v1/work-queue` | need.view | sesión + política | sí | agreement, challenge, meeting_agreement, project | — | sí | sí | apps/api/src/controllers/bandeja.controller.ts:61 |
 
 ## API — rutas por política
 
@@ -513,7 +514,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 | need.convert | 1 | 0 | 1 | POST /needs/:id/actions/convert |
 | need.create | 1 | 0 | 1 | POST /needs |
 | need.export | 1 | 1 | 0 | GET /exports/needs.csv |
-| need.update | 4 | 0 | 4 | PATCH /needs/:id<br>POST /needs/:id/actions/apply-suggestion<br>POST /needs/:id/actions/structure-with-ai<br>POST /needs/:id/documents |
+| need.update | 5 | 1 | 4 | PATCH /needs/:id<br>POST /needs/:id/actions/apply-suggestion<br>POST /needs/:id/actions/structure-with-ai<br>POST /needs/:id/documents<br>GET /needs/:id/suggestions |
 | need.view | 7 | 7 | 0 | GET /indicators/snapshot<br>GET /needs<br>GET /needs/:id<br>GET /needs/:id/documents<br>GET /needs/:id/documents/:docId/content<br>GET /search<br>GET /work-queue |
 | organization.export | 1 | 1 | 0 | GET /mi-organizacion/datos |
 | organization.manage | 2 | 0 | 2 | PATCH /organizations/mine<br>PUT /organizations/mine/cobertura |
@@ -545,17 +546,17 @@ Ninguna.
 | agreement_project | agreement_id,project_id | 3 | — | sí | sí | 1 | aislada vía padre (agreement) | DELETE,INSERT,SELECT | 3 |
 | ai_agent | code | 9 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 2 |
 | ai_interaction | id | 16 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT | 2 |
-| ai_suggestion | id | 8 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT,UPDATE | 2 |
-| audit_event | id | 10 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT | 97 |
-| auth_event | id | 7 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT | 2 |
+| ai_suggestion | id | 8 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT,UPDATE | 4 |
+| audit_event | id | 10 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT | 98 |
+| auth_event | id | 8 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT | 4 |
 | auth_transaction | state_hash | 8 | — | — | — | 0 | sin discriminador ni RLS | DELETE,INSERT,SELECT,UPDATE | 2 |
-| authentication_identity | id | 9 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 29 |
+| authentication_identity | id | 9 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 39 |
 | capability | id | 17 | sí | sí | sí | 2 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 10 |
 | capability_taxonomy | id | 5 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 13 |
 | challenge | id | 23 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT,UPDATE | 23 |
-| challenge_taxonomy | challenge_id,taxonomy_id | 5 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT | 3 |
+| challenge_taxonomy | challenge_id,taxonomy_id | 5 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT | 4 |
 | collaboration_invitation | id | 11 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 5 |
-| comuna | cut | 3 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 8 |
+| comuna | cut | 3 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 17 |
 | deliverable | id | 9 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 3 |
 | field_origin | organization_id,subject_type,subject_id,field | 7 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 4 |
 | file_asset | id | 11 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT | 11 |
@@ -583,23 +584,23 @@ Ninguna.
 | meeting_agreement | id | 12 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 4 |
 | meeting_minutes | id | 6 | — | sí | sí | 1 | aislada vía padre (meeting) | INSERT,SELECT | 2 |
 | meeting_participant | id | 7 | — | sí | sí | 1 | aislada vía padre (meeting) | INSERT,SELECT,UPDATE | 8 |
-| membership | id | 9 | sí | — | — | 0 | DISCRIMINADOR SIN RLS | INSERT,SELECT,UPDATE | 28 |
+| membership | id | 9 | sí | sí | sí | 7 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 28 |
 | membership_pendiente | id | 8 | sí | — | — | 0 | DISCRIMINADOR SIN RLS | DELETE,INSERT,SELECT,UPDATE | 6 |
 | membership_substitution | id | 9 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT | 2 |
 | milestone | id | 7 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 3 |
-| need | id | 13 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT,UPDATE | 15 |
+| need | id | 14 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT,UPDATE | 17 |
 | organization | id | 13 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 50 |
-| organization_cobertura |  | 4 | sí | sí | sí | 3 | aislada por vt_current_org() | DELETE,INSERT,SELECT | 3 |
-| person | id | 4 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 44 |
-| platform_admin | vt_identity_id | 2 | — | — | — | 0 | sin discriminador ni RLS | DELETE,INSERT,SELECT | 6 |
-| platform_admin_pendiente | email | 4 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 1 |
+| organization_cobertura |  | 4 | sí | sí | sí | 3 | aislada por vt_current_org() | DELETE,INSERT,SELECT | 4 |
+| person | id | 4 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 53 |
+| platform_admin | vt_identity_id | 4 | — | — | — | 0 | sin discriminador ni RLS | DELETE,INSERT,SELECT | 6 |
+| platform_admin_pendiente | email | 5 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 1 |
 | privacy_request | id | 11 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT | 1 |
 | project | id | 14 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 26 |
 | project_member | project_id,membership_id | 4 | — | sí | sí | 1 | aislada vía padre (project) | INSERT,SELECT,UPDATE | 2 |
 | project_organization | project_id,organization_id | 4 | sí | sí | sí | 1 | aislada vía padre (project) | INSERT,SELECT,UPDATE | 6 |
 | project_risk | id | 9 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 3 |
 | rate_limit_counter | bucket,subject,window_start | 4 | — | — | — | 0 | sin discriminador ni RLS | DELETE,INSERT,SELECT,UPDATE | 0 |
-| region | codigo | 4 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 6 |
+| region | codigo | 4 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 14 |
 | role_grant | id | 12 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 2 |
 | schema_migration | nombre | 3 | — | — | — | 0 | sin discriminador ni RLS |  | 0 |
 | security_incident | id | 19 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 4 |
@@ -611,7 +612,7 @@ Ninguna.
 | training_offer | id | 15 | sí | sí | sí | 2 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 6 |
 | training_offer_gap | offer_id,gap_id | 3 | — | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT | 1 |
 | unit | id | 8 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 4 |
-| vt_identity | id | 3 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT | 37 |
+| vt_identity | id | 3 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT | 46 |
 | vt_session | id | 12 | sí | — | — | 0 | DISCRIMINADOR SIN RLS | INSERT,SELECT,UPDATE | 8 |
 
 ## BD — claves foráneas
@@ -630,6 +631,7 @@ Ninguna.
 | ai_suggestion | need_id,organization_id | need | no | no | CASCADE | 1..N : 1 (hijo obligatorio) |
 | audit_event | actor_identity | vt_identity | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | audit_event | organization_id | organization | no | no | NO ACTION | 1..N : 1 (hijo obligatorio) |
+| auth_event | actor_identity | vt_identity | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | auth_event | vt_identity_id | vt_identity | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | authentication_identity | vt_identity_id | vt_identity | no | no | NO ACTION | 1..N : 1 (hijo obligatorio) |
 | capability | created_by | vt_identity | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
@@ -728,14 +730,17 @@ Ninguna.
 | membership_substitution | successor_membership_id,organization_id,role | membership | no | no | NO ACTION | 1..N : 1 (hijo obligatorio) |
 | milestone | organization_id | organization | no | no | NO ACTION | 1..N : 1 (hijo obligatorio) |
 | milestone | project_id | project | no | no | CASCADE | 1..N : 1 (hijo obligatorio) |
+| need | commune_cut | comuna | sí | no | SET NULL | 0..N : 0..1 (hijo opcional) |
 | need | created_by | vt_identity | no | no | NO ACTION | 1..N : 1 (hijo obligatorio) |
 | need | organization_id | organization | no | no | NO ACTION | 1..N : 1 (hijo obligatorio) |
 | organization | comuna_cut | comuna | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | organization_cobertura | comuna_cut | comuna | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | organization_cobertura | organization_id | organization | no | no | CASCADE | 1..N : 1 (hijo obligatorio) |
 | organization_cobertura | region_codigo | region | no | no | NO ACTION | 1..N : 1 (hijo obligatorio) |
+| platform_admin | granted_by | vt_identity | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | platform_admin | vt_identity_id | vt_identity | no | sí | NO ACTION | 1 : 1 |
 | platform_admin_pendiente | concedida_a | vt_identity | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
+| platform_admin_pendiente | registrada_por | vt_identity | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | privacy_request | vt_identity_id | vt_identity | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | project | challenge_id | challenge | sí | no | NO ACTION | 0..N : 0..1 (hijo opcional) |
 | project | created_by | vt_identity | no | no | NO ACTION | 1..N : 1 (hijo obligatorio) |
@@ -815,6 +820,13 @@ Ninguna.
 | meeting_agreement | meeting_agreement_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | meeting_minutes | meeting_minutes_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM meeting m   WHERE (m.id = meeting_minutes.meeting_id))) | (EXISTS ( SELECT 1    FROM meeting m   WHERE (m.id = meeting_minutes.meeting_id))) |
 | meeting_participant | meeting_participant_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM meeting m   WHERE (m.id = meeting_participant.meeting_id))) | (EXISTS ( SELECT 1    FROM meeting m   WHERE (m.id = meeting_participant.meeting_id))) |
+| membership | membership_se_borra_en_su_organizacion | DELETE | public | (organization_id = vt_current_org()) |  |
+| membership | membership_se_cambia_en_su_organizacion | UPDATE | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
+| membership | membership_se_crea_en_su_organizacion | INSERT | public |  | (organization_id = vt_current_org()) |
+| membership | membership_se_lee_en_plataforma | SELECT | public | vt_alcance_de_plataforma() |  |
+| membership | membership_se_lee_en_su_organizacion | SELECT | public | (organization_id = vt_current_org()) |  |
+| membership | membership_se_lee_la_de_coejecutoras | SELECT | public | vt_coejecuta_con_el_inquilino(organization_id) |  |
+| membership | membership_se_leen_las_propias | SELECT | public | (vt_identity_id = vt_current_identity()) |  |
 | membership_substitution | membership_substitution_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | milestone | milestone_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | need | need_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
@@ -842,8 +854,6 @@ Ninguna.
 | función | args | SECURITY DEFINER | volatilidad | lenguaje |
 |---|---|---|---|---|
 | audit_detail_sin_texto_libre | d jsonb | no | i | sql |
-| audit_membership_delete |  | SÍ | v | plpgsql |
-| audit_membership_update |  | SÍ | v | plpgsql |
 | challenge_ciclo_de_vida |  | no | v | plpgsql |
 | challenge_taxonomy_no_toca_cerrado |  | no | v | plpgsql |
 | indicator_definition_firmada_es_inmutable |  | no | v | plpgsql |
@@ -855,6 +865,9 @@ Ninguna.
 | unit_desactivar_dice_de_las_hijas |  | no | v | plpgsql |
 | unit_jerarquia_no_se_mueve |  | no | v | plpgsql |
 | unit_no_cuelga_de_una_apagada |  | no | v | plpgsql |
+| vt_alcance_de_plataforma |  | no | v | plpgsql |
+| vt_coejecuta_con_el_inquilino | p_organization_id uuid | no | v | plpgsql |
+| vt_current_identity |  | no | v | sql |
 | vt_current_org |  | no | v | sql |
 
 ## BD — triggers
@@ -864,8 +877,6 @@ Ninguna.
 | challenge | challenge_el_ciclo_lo_manda_el_motor | challenge_ciclo_de_vida |
 | challenge_taxonomy | challenge_taxonomy_el_cierre_congela | challenge_taxonomy_no_toca_cerrado |
 | indicator_definition | indicator_definition_firmada_es_inmutable_trg | indicator_definition_firmada_es_inmutable |
-| membership | audit_membership_revoked | audit_membership_delete |
-| membership | audit_membership_status_changed | audit_membership_update |
 | membership | membership_vuelve_y_cierra_traspaso | membership_reactivada_cierra_sustitucion |
 | security_incident | security_incident_no_se_reescribe | security_incident_cerrado_no_se_edita |
 | training_enrollment | training_enrollment_finalizada_es_final | training_enrollment_finalizada_no_se_reescribe |
@@ -954,6 +965,15 @@ Ninguna.
 | 0062_cobertura_territorial.sql | organization_cobertura |  |  | 3/3 |  |  | 1/1 |  |
 | 0063_membership_role_constraint.sql |  |  |  | 0/0 |  |  | 0/0 |  |
 | 0064_audit_membership_triggers.sql |  |  |  | 0/0 | audit_membership_update, audit_membership_delete | audit_membership_status_changed, audit_membership_revoked | 0/0 |  |
+| 0065_vt_session_unique_context.sql |  |  |  | 0/0 |  |  | 0/0 |  |
+| 0069_need_territory_structured.sql |  |  |  | 0/0 |  |  | 0/0 |  |
+| 0070_vt_session_sin_unicidad_de_contexto.sql |  |  |  | 0/0 |  |  | 0/0 |  |
+| 0071_retirar_triggers_de_auditoria_de_membresia.sql |  |  |  | 0/0 |  |  | 0/0 |  |
+| 0072_retira_m10_falso.sql |  | metric_aggregates, metrics_fact |  | 0/0 |  |  | 0/0 |  |
+| 0073_membership_rls_escritura_por_organizacion.sql |  |  |  | 4/4 |  |  | 1/1 |  |
+| 0074_auth_event_otorgamiento_no_aplicado.sql |  |  |  | 0/0 |  |  | 0/0 |  |
+| 0075_membership_lectura_con_autoridad_explicita.sql |  |  |  | 4/5 | vt_current_identity, vt_coejecuta_con_el_inquilino, vt_alcance_de_plataforma |  | 0/0 |  |
+| 0076_platform_admin_quien_otorgo.sql |  |  |  | 0/0 |  |  | 0/0 |  |
 
 ## Front — páginas
 
@@ -962,8 +982,8 @@ Ninguna.
 | /admin | (protected) | — | apps/web/src/app/(protected)/admin/page.tsx |
 | /admin/dashboard | (protected) | — | apps/web/src/app/(protected)/admin/dashboard/page.tsx |
 | /admin/memberships | (protected) | DELETE /api/v1/admin/memberships/invitations/:p<br>GET /api/v1/admin/memberships<br>GET /api/v1/admin/memberships/invitations<br>GET /api/v1/admin/memberships/substitutions<br>GET /api/v1/admin/persons<br>PATCH /api/v1/admin/memberships/:p/role<br>POST /api/v1/admin/memberships<br>POST /api/v1/admin/memberships/:p/actions/reactivate<br>POST /api/v1/admin/memberships/:p/actions/replace<br>POST /api/v1/admin/memberships/:p/actions/revoke<br>POST /api/v1/admin/memberships/invitations | apps/web/src/app/(protected)/admin/memberships/page.tsx |
-| /admin/organizations | (protected) | GET /api/v1/territorio/regiones | apps/web/src/app/(protected)/admin/organizations/page.tsx |
-| /admin/organizations/[id] | (protected) | GET /api/v1/organizations<br>GET /api/v1/organizations/:p<br>GET /api/v1/organizations/mine/cobertura<br>GET /api/v1/territorio/regiones<br>PATCH /api/v1/organizations/mine<br>PUT /api/v1/organizations/mine/cobertura | apps/web/src/app/(protected)/admin/organizations/[id]/page.tsx |
+| /admin/organizations | (protected) | GET /api/v1/territorio/comunas<br>GET /api/v1/territorio/regiones | apps/web/src/app/(protected)/admin/organizations/page.tsx |
+| /admin/organizations/[id] | (protected) | GET /api/v1/organizations<br>GET /api/v1/organizations/:p<br>GET /api/v1/organizations/mine/cobertura<br>GET /api/v1/territorio/comunas<br>GET /api/v1/territorio/regiones<br>PATCH /api/v1/organizations/mine<br>PUT /api/v1/organizations/mine/cobertura | apps/web/src/app/(protected)/admin/organizations/[id]/page.tsx |
 | /admin/seguridad | (protected) | GET /api/v1/admin/incidents<br>GET /api/v1/admin/security | apps/web/src/app/(protected)/admin/seguridad/page.tsx |
 | /admin/users | (protected) | GET /api/v1/organizations<br>GET /api/v1/organizations/:p<br>GET /api/v1/organizations/mine/cobertura<br>PATCH /api/v1/organizations/mine<br>PUT /api/v1/organizations/mine/cobertura | apps/web/src/app/(protected)/admin/users/page.tsx |
 | /agreements | (protected) | ? /api/v1/agreements/:p/documents/:p/content<br>DELETE /api/v1/agreements/:p/organizations/:p<br>DELETE /api/v1/agreements/:p/projects/:p<br>GET /api/v1/agreements<br>GET /api/v1/agreements/:p/documents<br>GET /api/v1/agreements/:p/organizations<br>GET /api/v1/agreements/:p/projects<br>GET /api/v1/agreements/expiring<br>GET /api/v1/organizations<br>GET /api/v1/organizations/:p<br>GET /api/v1/organizations/mine/cobertura<br>GET /api/v1/projects<br>GET /api/v1/projects/:p<br>GET /api/v1/projects/:p/candidate-members<br>GET /api/v1/projects/:p/deliverables<br>GET /api/v1/projects/:p/members<br>GET /api/v1/projects/:p/milestones<br>GET /api/v1/projects/:p/organizations<br>GET /api/v1/projects/:p/risks<br>PATCH /api/v1/organizations/mine<br>PATCH /api/v1/projects/:p/status<br>PATCH /api/v1/risks/:p/status<br>POST /api/v1/agreements<br>POST /api/v1/agreements/:p/actions/activate<br>POST /api/v1/agreements/:p/actions/terminate<br>POST /api/v1/agreements/:p/organizations<br>POST /api/v1/agreements/:p/projects<br>POST /api/v1/deliverables/:p/actions/deliver<br>POST /api/v1/milestones/:p/actions/meet<br>POST /api/v1/projects<br>POST /api/v1/projects/:p/actions/close<br>POST /api/v1/projects/:p/deliverables<br>POST /api/v1/projects/:p/members<br>POST /api/v1/projects/:p/milestones<br>POST /api/v1/projects/:p/organizations<br>POST /api/v1/projects/:p/risks<br>PUT /api/v1/organizations/mine/cobertura | apps/web/src/app/(protected)/agreements/page.tsx |
@@ -980,16 +1000,16 @@ Ninguna.
 | /knowledge | (protected) | GET /api/v1/knowledge/assets<br>GET /api/v1/knowledge/assets/:p/lessons<br>POST /api/v1/knowledge/assets<br>POST /api/v1/knowledge/assets/:p/actions/publish<br>POST /api/v1/knowledge/assets/:p/actions/retire<br>POST /api/v1/knowledge/assets/:p/lessons | apps/web/src/app/(protected)/knowledge/page.tsx |
 | /login | (ninguno) | — | apps/web/src/app/login/page.tsx |
 | /memberships | (protected) | DELETE /api/v1/admin/memberships/invitations/:p<br>GET /api/v1/admin/memberships<br>GET /api/v1/admin/memberships/invitations<br>GET /api/v1/admin/memberships/substitutions<br>GET /api/v1/admin/persons<br>GET /api/v1/audit/:p/:p<br>GET /api/v1/audit/exports<br>PATCH /api/v1/admin/memberships/:p/role<br>POST /api/v1/admin/memberships<br>POST /api/v1/admin/memberships/:p/actions/reactivate<br>POST /api/v1/admin/memberships/:p/actions/replace<br>POST /api/v1/admin/memberships/:p/actions/revoke<br>POST /api/v1/admin/memberships/invitations | apps/web/src/app/(protected)/memberships/page.tsx |
-| /mi-trabajo | (protected) | GET /api/v1/needs<br>GET /api/v1/needs/:p<br>GET /api/v1/work-queue<br>PATCH /api/v1/needs/:p<br>POST /api/v1/needs<br>POST /api/v1/needs/:p/actions/apply-suggestion<br>POST /api/v1/needs/:p/actions/convert<br>POST /api/v1/needs/:p/actions/structure-with-ai | apps/web/src/app/(protected)/mi-trabajo/page.tsx |
-| /needs | (protected) | GET /api/v1/needs<br>GET /api/v1/needs/:p<br>PATCH /api/v1/needs/:p<br>POST /api/v1/needs<br>POST /api/v1/needs/:p/actions/apply-suggestion<br>POST /api/v1/needs/:p/actions/convert<br>POST /api/v1/needs/:p/actions/structure-with-ai | apps/web/src/app/(protected)/needs/page.tsx |
-| /needs/[id] | (protected) | ? /api/v1/needs/:p/documents/:p/content<br>GET /api/v1/audit/:p/:p<br>GET /api/v1/audit/exports<br>GET /api/v1/needs<br>GET /api/v1/needs/:p<br>GET /api/v1/needs/:p/documents<br>PATCH /api/v1/needs/:p<br>POST /api/v1/needs<br>POST /api/v1/needs/:p/actions/apply-suggestion<br>POST /api/v1/needs/:p/actions/convert<br>POST /api/v1/needs/:p/actions/structure-with-ai | apps/web/src/app/(protected)/needs/[id]/page.tsx |
-| /needs/new | (protected) | GET /api/v1/needs<br>GET /api/v1/needs/:p<br>PATCH /api/v1/needs/:p<br>POST /api/v1/needs<br>POST /api/v1/needs/:p/actions/apply-suggestion<br>POST /api/v1/needs/:p/actions/convert<br>POST /api/v1/needs/:p/actions/structure-with-ai | apps/web/src/app/(protected)/needs/new/page.tsx |
+| /mi-trabajo | (protected) | GET /api/v1/needs<br>GET /api/v1/needs/:p<br>GET /api/v1/needs/:p/suggestions<br>GET /api/v1/work-queue<br>PATCH /api/v1/needs/:p<br>POST /api/v1/needs<br>POST /api/v1/needs/:p/actions/apply-suggestion<br>POST /api/v1/needs/:p/actions/convert<br>POST /api/v1/needs/:p/actions/structure-with-ai | apps/web/src/app/(protected)/mi-trabajo/page.tsx |
+| /needs | (protected) | GET /api/v1/needs<br>GET /api/v1/needs/:p<br>GET /api/v1/needs/:p/suggestions<br>PATCH /api/v1/needs/:p<br>POST /api/v1/needs<br>POST /api/v1/needs/:p/actions/apply-suggestion<br>POST /api/v1/needs/:p/actions/convert<br>POST /api/v1/needs/:p/actions/structure-with-ai | apps/web/src/app/(protected)/needs/page.tsx |
+| /needs/[id] | (protected) | ? /api/v1/needs/:p/documents/:p/content<br>GET /api/v1/audit/:p/:p<br>GET /api/v1/audit/exports<br>GET /api/v1/needs<br>GET /api/v1/needs/:p<br>GET /api/v1/needs/:p/documents<br>GET /api/v1/needs/:p/suggestions<br>GET /api/v1/territorio/comunas<br>GET /api/v1/territorio/regiones<br>PATCH /api/v1/needs/:p<br>POST /api/v1/needs<br>POST /api/v1/needs/:p/actions/apply-suggestion<br>POST /api/v1/needs/:p/actions/convert<br>POST /api/v1/needs/:p/actions/structure-with-ai | apps/web/src/app/(protected)/needs/[id]/page.tsx |
+| /needs/new | (protected) | ? /api/v1/needs/:p/documents/:p/content<br>GET /api/v1/needs<br>GET /api/v1/needs/:p<br>GET /api/v1/needs/:p/documents<br>GET /api/v1/needs/:p/suggestions<br>GET /api/v1/territorio/comunas<br>GET /api/v1/territorio/regiones<br>PATCH /api/v1/needs/:p<br>POST /api/v1/needs<br>POST /api/v1/needs/:p/actions/apply-suggestion<br>POST /api/v1/needs/:p/actions/convert<br>POST /api/v1/needs/:p/actions/structure-with-ai | apps/web/src/app/(protected)/needs/new/page.tsx |
 | /organizations | (protected) | GET /api/v1/organizations<br>GET /api/v1/organizations/:p<br>GET /api/v1/organizations/mine/cobertura<br>PATCH /api/v1/organizations/mine<br>PUT /api/v1/organizations/mine/cobertura | apps/web/src/app/(protected)/organizations/page.tsx |
-| /organizations/[id] | (protected) | ? /api/v1/funding/applications/:p/items/:p/document<br>DELETE /api/v1/funding/applications/:p/parties/:p/:p<br>GET /api/v1/funding/applications<br>GET /api/v1/funding/applications/:p/items<br>GET /api/v1/funding/applications/:p/parties<br>GET /api/v1/funding/calls<br>GET /api/v1/funding/instruments<br>GET /api/v1/funding/prescreens<br>GET /api/v1/funding/prescreens/:p/criteria<br>GET /api/v1/funding/sources<br>GET /api/v1/organizations<br>GET /api/v1/organizations/:p<br>GET /api/v1/organizations/mine/cobertura<br>GET /api/v1/territorio/regiones<br>PATCH /api/v1/funding/applications/:p/items/:p<br>PATCH /api/v1/funding/calls/:p<br>PATCH /api/v1/funding/sources/:p<br>PATCH /api/v1/organizations/mine<br>POST /api/v1/funding/applications/:p/actions/record-result<br>POST /api/v1/funding/applications/:p/actions/submit<br>POST /api/v1/funding/applications/:p/items<br>POST /api/v1/funding/applications/:p/parties<br>POST /api/v1/funding/calls/:p/applications<br>POST /api/v1/funding/calls/:p/prescreens<br>POST /api/v1/funding/instruments/:p/calls<br>POST /api/v1/funding/sources<br>POST /api/v1/funding/sources/:p/instruments<br>PUT /api/v1/organizations/mine/cobertura | apps/web/src/app/(protected)/organizations/[id]/page.tsx |
+| /organizations/[id] | (protected) | ? /api/v1/funding/applications/:p/items/:p/document<br>DELETE /api/v1/funding/applications/:p/parties/:p/:p<br>GET /api/v1/funding/applications<br>GET /api/v1/funding/applications/:p/items<br>GET /api/v1/funding/applications/:p/parties<br>GET /api/v1/funding/calls<br>GET /api/v1/funding/instruments<br>GET /api/v1/funding/prescreens<br>GET /api/v1/funding/prescreens/:p/criteria<br>GET /api/v1/funding/sources<br>GET /api/v1/organizations<br>GET /api/v1/organizations/:p<br>GET /api/v1/organizations/mine/cobertura<br>GET /api/v1/territorio/comunas<br>GET /api/v1/territorio/regiones<br>PATCH /api/v1/funding/applications/:p/items/:p<br>PATCH /api/v1/funding/calls/:p<br>PATCH /api/v1/funding/sources/:p<br>PATCH /api/v1/organizations/mine<br>POST /api/v1/funding/applications/:p/actions/record-result<br>POST /api/v1/funding/applications/:p/actions/submit<br>POST /api/v1/funding/applications/:p/items<br>POST /api/v1/funding/applications/:p/parties<br>POST /api/v1/funding/calls/:p/applications<br>POST /api/v1/funding/calls/:p/prescreens<br>POST /api/v1/funding/instruments/:p/calls<br>POST /api/v1/funding/sources<br>POST /api/v1/funding/sources/:p/instruments<br>PUT /api/v1/organizations/mine/cobertura | apps/web/src/app/(protected)/organizations/[id]/page.tsx |
 | /projects | (protected) | GET /api/v1/projects<br>GET /api/v1/projects/:p<br>GET /api/v1/projects/:p/candidate-members<br>GET /api/v1/projects/:p/deliverables<br>GET /api/v1/projects/:p/members<br>GET /api/v1/projects/:p/milestones<br>GET /api/v1/projects/:p/organizations<br>GET /api/v1/projects/:p/risks<br>PATCH /api/v1/projects/:p/status<br>PATCH /api/v1/risks/:p/status<br>POST /api/v1/deliverables/:p/actions/deliver<br>POST /api/v1/milestones/:p/actions/meet<br>POST /api/v1/projects<br>POST /api/v1/projects/:p/actions/close<br>POST /api/v1/projects/:p/deliverables<br>POST /api/v1/projects/:p/members<br>POST /api/v1/projects/:p/milestones<br>POST /api/v1/projects/:p/organizations<br>POST /api/v1/projects/:p/risks | apps/web/src/app/(protected)/projects/page.tsx |
 | /projects/[id] | (protected) | ? /api/v1/funding/applications/:p/items/:p/document<br>DELETE /api/v1/challenges/:p/taxonomies/:p<br>DELETE /api/v1/funding/applications/:p/parties/:p/:p<br>GET /api/v1/audit/:p/:p<br>GET /api/v1/audit/exports<br>GET /api/v1/challenges<br>GET /api/v1/challenges/:p<br>GET /api/v1/challenges/:p/taxonomies<br>GET /api/v1/funding/applications<br>GET /api/v1/funding/applications/:p/items<br>GET /api/v1/funding/applications/:p/parties<br>GET /api/v1/funding/calls<br>GET /api/v1/funding/instruments<br>GET /api/v1/funding/prescreens<br>GET /api/v1/funding/prescreens/:p/criteria<br>GET /api/v1/funding/sources<br>GET /api/v1/meetings<br>GET /api/v1/meetings/:p/agreements<br>GET /api/v1/meetings/:p/minutes<br>GET /api/v1/meetings/:p/participants<br>GET /api/v1/organizations<br>GET /api/v1/organizations/:p<br>GET /api/v1/organizations/mine/cobertura<br>GET /api/v1/projects<br>GET /api/v1/projects/:p<br>GET /api/v1/projects/:p/candidate-members<br>GET /api/v1/projects/:p/deliverables<br>GET /api/v1/projects/:p/members<br>GET /api/v1/projects/:p/milestones<br>GET /api/v1/projects/:p/organizations<br>GET /api/v1/projects/:p/risks<br>PATCH /api/v1/challenges/:p<br>PATCH /api/v1/challenges/:p/priority<br>PATCH /api/v1/funding/applications/:p/items/:p<br>PATCH /api/v1/funding/calls/:p<br>PATCH /api/v1/funding/sources/:p<br>PATCH /api/v1/organizations/mine<br>PATCH /api/v1/projects/:p/status<br>PATCH /api/v1/risks/:p/status<br>POST /api/v1/challenges<br>POST /api/v1/challenges/:p/actions/close<br>POST /api/v1/challenges/:p/actions/review<br>POST /api/v1/challenges/:p/actions/send-to-matching<br>POST /api/v1/challenges/:p/actions/submit<br>POST /api/v1/challenges/:p/taxonomies<br>POST /api/v1/deliverables/:p/actions/deliver<br>POST /api/v1/funding/applications/:p/actions/record-result<br>POST /api/v1/funding/applications/:p/actions/submit<br>POST /api/v1/funding/applications/:p/items<br>POST /api/v1/funding/applications/:p/parties<br>POST /api/v1/funding/calls/:p/applications<br>POST /api/v1/funding/calls/:p/prescreens<br>POST /api/v1/funding/instruments/:p/calls<br>POST /api/v1/funding/sources<br>POST /api/v1/funding/sources/:p/instruments<br>POST /api/v1/meeting-agreements/:p/actions/close<br>POST /api/v1/meetings<br>POST /api/v1/meetings/:p/agreements<br>POST /api/v1/meetings/:p/minutes<br>POST /api/v1/meetings/:p/participants<br>POST /api/v1/milestones/:p/actions/meet<br>POST /api/v1/projects<br>POST /api/v1/projects/:p/actions/close<br>POST /api/v1/projects/:p/deliverables<br>POST /api/v1/projects/:p/members<br>POST /api/v1/projects/:p/milestones<br>POST /api/v1/projects/:p/organizations<br>POST /api/v1/projects/:p/risks<br>PUT /api/v1/organizations/mine/cobertura | apps/web/src/app/(protected)/projects/[id]/page.tsx |
 | /projects/new | (protected) | GET /api/v1/projects<br>GET /api/v1/projects/:p<br>GET /api/v1/projects/:p/candidate-members<br>GET /api/v1/projects/:p/deliverables<br>GET /api/v1/projects/:p/members<br>GET /api/v1/projects/:p/milestones<br>GET /api/v1/projects/:p/organizations<br>GET /api/v1/projects/:p/risks<br>PATCH /api/v1/projects/:p/status<br>PATCH /api/v1/risks/:p/status<br>POST /api/v1/deliverables/:p/actions/deliver<br>POST /api/v1/milestones/:p/actions/meet<br>POST /api/v1/projects<br>POST /api/v1/projects/:p/actions/close<br>POST /api/v1/projects/:p/deliverables<br>POST /api/v1/projects/:p/members<br>POST /api/v1/projects/:p/milestones<br>POST /api/v1/projects/:p/organizations<br>POST /api/v1/projects/:p/risks | apps/web/src/app/(protected)/projects/new/page.tsx |
-| /red | (protected) | GET /api/v1/network<br>GET /api/v1/territorio/regiones | apps/web/src/app/(protected)/red/page.tsx |
+| /red | (protected) | GET /api/v1/network<br>GET /api/v1/territorio/comunas<br>GET /api/v1/territorio/regiones | apps/web/src/app/(protected)/red/page.tsx |
 | /training | (protected) | DELETE /api/v1/training/clusters/:p/members/:p<br>GET /api/v1/training/clusters<br>GET /api/v1/training/clusters/:p/members<br>GET /api/v1/training/gaps<br>GET /api/v1/training/offers<br>GET /api/v1/training/offers/:p/enrollments<br>POST /api/v1/training/clusters<br>POST /api/v1/training/clusters/:p/members<br>POST /api/v1/training/enrollments/:p/actions/complete<br>POST /api/v1/training/gaps<br>POST /api/v1/training/gaps/:p/actions/share<br>POST /api/v1/training/gaps/:p/actions/withdraw<br>POST /api/v1/training/offers<br>POST /api/v1/training/offers/:p/actions/publish<br>POST /api/v1/training/offers/:p/enrollments<br>POST /api/v1/training/offers/:p/gaps | apps/web/src/app/(protected)/training/page.tsx |
 | /units | (protected) | GET /api/v1/units<br>POST /api/v1/units<br>POST /api/v1/units/:p/actions/deactivate | apps/web/src/app/(protected)/units/page.tsx |
 
@@ -1001,27 +1021,30 @@ Ninguna.
 | AI_PROVIDER | apps/api/src/modules/ai/ai.registry.ts |
 | AI_TIMEOUT_MS | apps/api/src/modules/ai/ai.registry.ts |
 | API_ORIGIN | apps/web/src/app/api/v1/[...path]/route.ts, apps/web/src/app/login/page.tsx |
-| APP_BASE_URL | apps/api/src/modules/auth/oidc.config.ts, packages/auth/src/oauth.service.ts |
+| APP_BASE_URL | apps/api/src/auth/oauth-validation.ts, apps/api/src/modules/auth/oidc.config.ts, packages/auth/src/oauth.service.ts |
 | AUTH0_CLIENT_ID | apps/api/src/modules/auth/oidc.config.ts |
 | AUTH0_CLIENT_SECRET | apps/api/src/modules/auth/oidc.config.ts |
 | AUTH0_DOMAIN | apps/api/src/modules/auth/oidc.config.ts |
 | AUTH_DEV_LOGIN | apps/api/src/auth/dev-login.ts, apps/api/src/controllers/context.controller.ts |
 | DATABASE_CONNECTION_TIMEOUT_MS | apps/api/src/db/pool.ts |
+| DATABASE_MIGRATION_URL | apps/api/src/tools/aprovisionar-cuenta.ts |
 | DATABASE_POOL_IDLE_TIMEOUT_MS | apps/api/src/db/pool.ts |
 | DATABASE_POOL_MAX | apps/api/src/db/pool.ts |
 | DATABASE_RUNTIME_ROLE | apps/api/src/db/pool.ts |
-| DATABASE_URL | apps/api/src/db/pool.ts, apps/api/src/test-setup.ts, packages/auth/src/db.ts |
+| DATABASE_URL | apps/api/src/db/pool.ts, apps/api/src/test-setup.ts, apps/api/src/tools/aprovisionar-cuenta.ts, apps/api/src/tools/conciliar-territorio.cli.ts, packages/auth/src/db.ts |
 | GEMINI_ACEPTO_USO_DE_DATOS | apps/api/src/modules/ai/ai.registry.ts |
 | GEMINI_API_KEY | apps/api/src/modules/ai/ai.registry.ts |
+| GEMINI_FALLBACK_MODELS | apps/api/src/modules/ai/ai.registry.ts |
 | GEMINI_MODEL | apps/api/src/modules/ai/ai.registry.ts |
+| GEMINI_THINKING_BUDGET | apps/api/src/modules/ai/ai.registry.ts |
 | GEMINI_TIER | apps/api/src/modules/ai/ai.registry.ts |
 | NEXT_PUBLIC_API_BASE_URL | apps/web/src/app/api/v1/[...path]/route.ts, apps/web/src/app/login/page.tsx |
-| NODE_ENV | apps/api/src/auth/dev-login.ts, apps/api/src/controllers/context.controller.ts, apps/api/src/controllers/needs.controller.ts, apps/api/src/controllers/test-session.controller.ts, apps/api/src/env.ts, apps/api/src/main.ts, apps/api/src/modules/auth/auth.controller.ts, apps/api/src/modules/auth/oidc.config.ts, apps/api/src/test-setup.ts, apps/api/src/tools/acunar-sesion.ts, packages/auth/src/db.ts, packages/auth/src/session.service.ts, packages/ui/src/components/button/button.tsx |
+| NODE_ENV | apps/api/src/auth/dev-login.ts, apps/api/src/auth/oauth-validation.ts, apps/api/src/controllers/context.controller.ts, apps/api/src/controllers/needs.controller.ts, apps/api/src/controllers/test-session.controller.ts, apps/api/src/env.ts, apps/api/src/main.ts, apps/api/src/modules/auth/auth.controller.ts, apps/api/src/modules/auth/oidc.config.ts, apps/api/src/test-setup.ts, apps/api/src/tools/acunar-sesion.ts, packages/auth/src/db.ts, packages/auth/src/session.service.ts, packages/ui/src/components/button-link/button-link.tsx, packages/ui/src/components/button/button.tsx |
+| OIDC_ALLOWED_ORIGINS | apps/api/src/auth/oauth-validation.ts |
 | OIDC_REDIRECT_URI | apps/api/src/modules/auth/oidc.config.ts, packages/auth/src/oauth.service.ts |
 | PGSSLMODE | apps/api/src/db/pool.ts |
 | PORT | apps/api/src/main.ts |
 | VT_AI_PROVIDER | apps/api/src/modules/ai/ai.registry.ts |
-| VT_COMMIT | apps/api/src/main.ts |
 | VT_DIAS_HASTA_REVERIFICAR | apps/api/src/modules/funding/frescura.ts |
 | VT_LIMITE_AUTH_POR_MINUTO | apps/api/src/guards/limite-de-peticiones.middleware.ts |
 | VT_LIMITE_PETICIONES_POR_MINUTO | apps/api/src/guards/limite-de-peticiones.middleware.ts |

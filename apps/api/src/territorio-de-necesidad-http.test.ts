@@ -333,6 +333,21 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
     });
   });
 
+  describe("el título cumple el tope que promete el contrato (dictamen BE, H-01)", () => {
+    it("301 caracteres: 400 con el campo, y no se crea nada", async () => {
+      const res = await crear({ title: "x".repeat(301), description: `${RUN} título largo` });
+      expect(res.status).toBe(400);
+      const cuerpo = (await res.json()) as { error: { code: string; details?: { field?: string }[] } };
+      expect(cuerpo.error.code).toBe("VT_VALIDATION_FAILED");
+      expect(cuerpo.error.details?.[0]?.field).toBe("title");
+    });
+
+    it("300 caracteres exactos sí entran", async () => {
+      const res = await crear({ title: "y".repeat(300), description: `${RUN} título justo` });
+      expect(res.status).toBe(201);
+    });
+  });
+
   describe("T-5: la lectura trae el código y lo que se deriva del catálogo", () => {
     it("GET /needs/:id con comuna: communeCut, communeName, regionCode y regionName", async () => {
       const n = await crearBien({ communeCut: sanCarlos.cut });

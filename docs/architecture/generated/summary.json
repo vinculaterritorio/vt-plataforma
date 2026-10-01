@@ -1,23 +1,23 @@
 {
-  "generated_at": "2026-09-23T18:50:40.663Z",
+  "generated_at": "2026-10-01T19:55:33.038Z",
   "database": {
-    "name": "vt_dev",
+    "name": "vt",
     "version": "18.6"
   },
   "api": {
     "controllers_with_decorator": 36,
-    "routes_total": 211,
-    "routes_registered_prod": 210,
+    "routes_total": 212,
+    "routes_registered_prod": 211,
     "routes_test_only": 1,
     "routes_not_registered": 0,
     "by_method": {
-      "GET": 95,
+      "GET": 96,
       "POST": 93,
       "DELETE": 6,
       "PATCH": 16,
       "PUT": 1
     },
-    "with_policy": 196,
+    "with_policy": 197,
     "public_by_design": 14,
     "checked_in_controller": 0,
     "open_unjustified": [],
@@ -66,35 +66,33 @@
       "unit.manage",
       "unit.view"
     ],
-    "openapi_ops": 43,
-    "implemented_documented": 42,
-    "implemented_undocumented": 168,
+    "openapi_ops": 212,
+    "implemented_documented": 211,
+    "implemented_undocumented": 0,
     "documented_not_implemented": [
       "GET /api/v1/auth/login/google"
     ],
-    "persistence_traced": 207,
+    "persistence_traced": 208,
     "persistence_unknown": 4,
     "writes_audit_traced": 93,
-    "referenced_in_tests": 192,
-    "used_by_web": 182,
+    "referenced_in_tests": 196,
+    "used_by_web": 184,
     "web_calls_without_route": []
   },
   "db": {
     "tables": 73,
     "views": 3,
-    "columns": 670,
-    "foreign_keys": 155,
-    "fk_nullable": 65,
+    "columns": 675,
+    "foreign_keys": 159,
+    "fk_nullable": 69,
     "fk_one_to_one": 2,
     "unique_indexes": 109,
-    "check_constraints": 205,
-    "functions": 15,
+    "check_constraints": 209,
+    "functions": 16,
     "security_definer": [
-      "audit_membership_delete",
-      "audit_membership_update",
       "membership_reactivada_cierra_sustitucion"
     ],
-    "triggers": 13,
+    "triggers": 11,
     "indexes": 210,
     "roles": [
       {
@@ -130,20 +128,20 @@
         "member_of": null
       }
     ],
-    "migrations_applied": 58,
+    "migrations_applied": 67,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
   "rls": {
     "tables": 73,
-    "rls_enabled": 47,
-    "force_rls": 47,
+    "rls_enabled": 48,
+    "force_rls": 48,
     "with_organization_id": 38,
-    "policies": 58,
-    "isolated_by_vt_current_org": 36,
+    "policies": 65,
+    "isolated_by_vt_current_org": 37,
     "isolated_via_parent": 11,
     "by_classification": {
-      "aislada por vt_current_org()": 36,
+      "aislada por vt_current_org()": 37,
       "aislada vía padre (agreement)": 2,
       "sin discriminador ni RLS": 22,
       "aislada vía padre (funding_application)": 2,
@@ -151,11 +149,10 @@
       "aislada vía padre (internship_application)": 1,
       "aislada vía padre (internship_assignment)": 1,
       "aislada vía padre (meeting)": 2,
-      "DISCRIMINADOR SIN RLS": 4,
+      "DISCRIMINADOR SIN RLS": 3,
       "aislada vía padre (project)": 2
     },
     "discriminator_without_rls": [
-      "membership",
       "membership_pendiente",
       "session",
       "vt_session"
@@ -164,7 +161,7 @@
     "rls_without_policies": []
   },
   "migrations": {
-    "files": 58,
+    "files": 67,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -177,7 +174,10 @@
       29,
       30,
       31,
-      34
+      34,
+      66,
+      67,
+      68
     ],
     "tables_ever_created": 73,
     "tables_expected_after_replay": 73,
@@ -206,7 +206,7 @@
     "pages": 33,
     "layouts": 2,
     "protected_pages": 30,
-    "distinct_api_calls": 181,
+    "distinct_api_calls": 183,
     "pages_without_api_calls": [
       "/admin/dashboard",
       "/admin",
@@ -217,7 +217,7 @@
     ]
   },
   "runtime": {
-    "env_vars": 31,
+    "env_vars": 34,
     "external_hosts": [
       "accounts.google.com",
       "generativelanguage.googleapis.com",
@@ -242,7 +242,7 @@
       "schema_migration"
     ],
     "tables_reaching_a_page": 61,
-    "routes_used_by_no_page": 29,
+    "routes_used_by_no_page": 28,
     "pages_calling_unknown_route": []
   },
   "atlas": {

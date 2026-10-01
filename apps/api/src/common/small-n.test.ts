@@ -26,12 +26,40 @@ describe("small-N: k = 5 (P-16, #245)", () => {
     expect(r.map((c) => c.total)).toEqual([7, null, null, 5]);
   });
 
-  it("complementaria: con cero o con dos escondidas no toca nada; una celda sola tampoco", () => {
+  it("complementaria: con cero escondidas no toca nada; una celda sola se calla", () => {
     expect(suprimirConComplemento([{ total: 5 }, { total: 6 }], 5).map((c) => c.total)).toEqual([5, 6]);
+    expect(suprimirConComplemento([{ total: 3 }], 5).map((c) => c.total)).toEqual([null]);
+  });
+
+  it("complementaria: dos escondidas que suman k o más ya no necesitan complemento", () => {
+    // 3 + 2 = 5: la resta sólo da la suma, y esa suma alcanza k.
+    expect(
+      suprimirConComplemento([{ total: 3 }, { total: 2 }, { total: 9 }], 5).map((c) => c.total),
+    ).toEqual([null, null, 9]);
+  });
+
+  it("complementaria: varias escondidas que suman MENOS de k también se complementan (dictamen BI H-01)", () => {
+    // 1 + 2 = 3 < 5: restando al total se sabe que entre las dos hay 3. Antes se
+    // dejaba pasar; ahora se esconde además la publicada menor.
     expect(
       suprimirConComplemento([{ total: 1 }, { total: 2 }, { total: 9 }], 5).map((c) => c.total),
-    ).toEqual([null, null, 9]);
-    expect(suprimirConComplemento([{ total: 3 }], 5).map((c) => c.total)).toEqual([null]);
+    ).toEqual([null, null, null]);
+    // El caso que lo destapó: 1 + 1 = 2, y cada una vale exactamente 1.
+    expect(
+      suprimirConComplemento([{ total: 1 }, { total: 1 }, { total: 6 }, { total: 8 }], 5).map((c) => c.total),
+    ).toEqual([null, null, null, 8]);
+  });
+
+  it("complementaria: lo escondido reúne siempre dos o más celdas que suman al menos k, o no se publica nada", () => {
+    const casos = [[1, 1, 1, 2, 5], [4, 9, 12], [1, 6], [2, 2, 2], [1, 1, 1, 1, 7, 7], [3, 3, 20]];
+    for (const totales of casos) {
+      const r = suprimirConComplemento(totales.map((total) => ({ total })), 5);
+      const escondidas = totales.filter((_, i) => r[i]!.total === null);
+      const publicadas = r.filter((c) => c.total !== null);
+      if (escondidas.length === 0) continue;
+      const cumple = escondidas.length >= 2 && escondidas.reduce((a, b) => a + b, 0) >= 5;
+      expect(cumple || publicadas.length === 0, `falla con ${totales.join("+")}`).toBe(true);
+    }
   });
 
   it("la variable sólo endurece", () => {
