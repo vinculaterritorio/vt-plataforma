@@ -167,7 +167,8 @@ export async function getNeedSuggestions(id: string): Promise<AiSuggestions> {
 }
 
 /**
- * Apply suggestion (text as edited by person; audits with performed_by_ai) — S-006
+ * Apply suggestion (text as edited by person). El evento queda como acto de la
+ * persona: `performed_by_ai=false` (C-19, #299) — S-006
  */
 export async function applySuggestion(
   id: string,

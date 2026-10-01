@@ -555,7 +555,9 @@ export class NeedsController {
       // Se registra que se intentó y no se pudo: el historial no puede mentir por
       // omisión. El motivo va como código, no como el mensaje del proveedor.
       await enTransaccion((tx) =>
-        needService.auditar(tx, ctx, "AiAssistanceUnavailable", "need", id, true, {
+        // `false`: la IA no llegó a correr (C-19, #299). El acto es de la persona
+        // que pidió asistencia y no la obtuvo.
+        needService.auditar(tx, ctx, "AiAssistanceUnavailable", "need", id, false, {
           outcomeCode: "VT_AI_PROVIDER_UNAVAILABLE",
         }),
       );
@@ -724,7 +726,15 @@ export class NeedsController {
 
       // performed_by_ai distingue lo propuesto por IA de lo hecho por una persona
       // (HITL, DMR §32). En `detail` sólo van identificadores y códigos.
-      await needService.auditar(tx, ctx, eventType, "need", id, true, {
+      /*
+       * `performed_by_ai = false` (C-19, #299, decisión del dueño del 01-10-2026).
+       * El campo dice QUIÉN EJECUTÓ el acto, y aplicar, editar o descartar lo
+       * decide una persona. Que el contenido venga de la IA lo dice el propio
+       * tipo de evento y `detail.suggestionId`. Con `true` un descarte salía en
+       * el historial como «Aplicada con IA», y quien sólo dispuso sugerencias no
+       * contaba como persona activa en M-02.
+       */
+      await needService.auditar(tx, ctx, eventType, "need", id, false, {
         suggestionId: ref,
         disposition: disposicion,
       });

@@ -526,7 +526,7 @@ export default function NeedDetailPage() {
                           {new Date(event.occurredAt).toLocaleString('es-CL')}
                         </span>
                         {event.performedByAi && (
-                          <span className={styles.aiMarker}>Aplicada con IA</span>
+                          <span className={styles.aiMarker}>Generado por IA</span>
                         )}
                       </li>
                     ))}

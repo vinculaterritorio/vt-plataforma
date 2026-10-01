@@ -706,7 +706,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(fila[0].original_text).toBe(ORIGINAL);
       expect(fila[0].description).toBe(FINAL);
 
-      // Evento en PG: SuggestionAppliedWithEdits, performed_by_ai=true,
+      // Evento en PG: SuggestionAppliedWithEdits, performed_by_ai=false (lo
+      // decide una persona: C-19, #299),
       // detail EXACTAMENTE {subjectId, suggestionId, disposition} — cero texto libre.
       const events = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query(
@@ -716,7 +717,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
         ),
       ));
       expect(events).toHaveLength(1);
-      expect(events[0].performed_by_ai).toBe(true);
+      expect(events[0].performed_by_ai).toBe(false);
       const detail = events[0].detail as Row;
       expect(Object.keys(detail).sort()).toEqual(["disposition", "subjectId", "suggestionId"]);
       expect(detail.disposition).toBe("applied_edited");
@@ -809,7 +810,10 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       const events = (await res.json()) as { eventType: string; occurredAt: string; performedByAi: boolean }[];
       expect(events.length).toBeGreaterThanOrEqual(3);
       expect(events[0].eventType).toBe("NeedCreated");
-      expect(events.some((e) => e.eventType === "SuggestionAppliedWithEdits" && e.performedByAi)).toBe(true);
+      // Aplicar con edición es un acto de la persona (C-19, #299)…
+      expect(events.some((e) => e.eventType === "SuggestionAppliedWithEdits" && !e.performedByAi)).toBe(true);
+      // …y lo que SÍ hizo la IA es producir las sugerencias.
+      expect(events.some((e) => e.eventType === "AiAssistanceRequested" && e.performedByAi)).toBe(true);
       const times = events.map((e) => new Date(e.occurredAt).getTime());
       expect([...times].sort((a, b) => a - b)).toEqual(times); // cronológico ascendente
     });
