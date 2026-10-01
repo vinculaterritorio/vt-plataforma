@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-30 (Concilio 3 Núcleos: Backend, IA y BI Territorial)",
+  "actualizado": "2026-10-01 (L-164 · asistente AI-01 acreditado por el adaptador real; #264, #265 y #288 integradas)",
   "rama": "main",
-  "sha": "e625c547c3ff3cab794cc5efc0814f449b1e999c",
+  "sha": "5449efc59da01b86377c4e8201ed1d19d6c3ae4f",
   "pr": null,
-  "modulo_en_curso": "Cierre de 3 Núcleos Prioritarios: Gemini/Completitud (#219/#224), Matching Territorial (#280/#281) y Analítica Territorial Small-N (#264/#265).",
-  "fase_actual": "VERIFICADO_11_DE_11: 1) Gemini adapter enriquecido con evaluación de completitud (territorio/comuna, alcance, beneficiarios) y linaje completo auditado (agentCode, model, provider, totalTokens, latencyMs) persistido en ai_suggestion; 2) Algoritmo de Compatibility Score (0.00 a 1.00) en buscarCompatibles ponderando taxonomía (0.40), afinidad regional Ñuble (0.35) y validación (0.25); 3) M-08 (% adopción IA sobre ai_suggestion), M-12 (mediana días a admisibilidad) y small-N (k < 5) territorial operativo en snapshot y red.",
+  "modulo_en_curso": "Asistente de estructuración (AI-01) y ciencia de datos: small-N k = 5, M-08/M-12 y skill verificar-datos.",
+  "fase_actual": "Asistente: adaptador real y catálogo vivo medidos (5 de 5 en 2,4-3,7 s con reloj de 20 s; por HTTP 200 en 4,4 s con linaje en ai_suggestion, audit_event y ai_interaction). Datos: #264 y #265 integradas desde su rama con QA, una sola fuente de k (apps/api/src/common/small-n.ts); #288 corregida. pnpm verify 16/16. Evidencia: gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "CONCILIO_CERRADO_OK",
+  "estado_fase": "INTEGRADO_EN_MAIN_LOCAL; producción NO MEDIDA y sin desplegar.",
   "fuentes": [
     "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "gobernanza/LEDGER.md",
@@ -31,6 +31,10 @@
     "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
   ],
   "siguientes": [
+    284,
+    285,
+    286,
+    290,
     242
   ],
   "bloqueos": [
@@ -52,9 +56,12 @@
     "base_final_codigo": "apps/ + packages/"
   },
   "incertidumbres": [
-    "Producción no medida hoy.",
-    "No se ha acreditado cierre global V1.0.",
-    "Cuatro commits locales previos y tres archivos modificados por otro trabajo se conservan."
+    "Producción no medida: el API desplegado no lleva estos cambios (despliegue del dueño).",
+    "El nivel gratuito de Gemini sólo admite datos sintéticos; datos reales dependen de P-27 (#14).",
+    "El canal /organizations?region reconstruye lo que byRegion suprime: decisión del dueño (#281).",
+    "M-08 pierde las emisiones reemplazadas: decisión del dueño (#283).",
+    "Calidad de las sugerencias con el razonamiento apagado: no evaluada.",
+    "No se ha acreditado cierre global V1.0."
   ],
   "historial_sesiones": [
     {
@@ -749,6 +756,45 @@
         "Produccion y metricas territoriales"
       ],
       "siguiente": "WIP=1: corregir diagnostico Gemini en la sesion existente antes del foco BI"
+    },
+    {
+      "fecha": "2026-09-30T22:37:49.302755+00:00",
+      "sha": "ffdc372cbb0b69e0a2090a4b31058549625bda00",
+      "estado": "REVISION_PARCIAL_INDEPENDIENTE",
+      "evidencia": "gobernanza/evidencia/supervision-agy-revision-20260930/recibo.json",
+      "observado": [
+        "44/44 offline: 33 IA, 11 small-N",
+        "smoke-gemini-live.mjs usa fetch propio y puede cambiar a un modelo alternativo; no ejecuta AsistenteGemini ni obtenerAsistentePara",
+        "Leer el seed de ai_agent no acredita la fila viva del catálogo"
+      ],
+      "no_medido": [
+        "generateContent por el adaptador real",
+        "catalogo vivo",
+        "resistencia global a reconstruccion por filtros/totales",
+        "produccion"
+      ],
+      "siguiente": "Antes del cierre, comprobar adaptador y catálogo efectivos; no equiparar el smoke directo con integración completa."
+    },
+    {
+      "fecha": "2026-10-01",
+      "sha": "5449efc59da01b86377c4e8201ed1d19d6c3ae4f",
+      "estado": "ADAPTADOR_Y_CATALOGO_ACREDITADOS_LOCAL",
+      "evidencia": "gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json",
+      "observado": [
+        "Catálogo vivo: AI-01 enabled=true, hereda proveedor y modelo; AI-02..AI-11 apagados",
+        "Adaptador real sin acotar: timeout a 20 s, 65,9 s, 503 y 10 s; ~1150 tokens de razonamiento por llamada",
+        "Con thinkingBudget=0: 5 de 5 entre 2,4 y 3,7 s",
+        "structure-with-ai por HTTP sobre vt_dev: 200 en 4,4 s, 4 sugerencias, linaje en tres tablas",
+        "contra-small-n por HTTP: 8 pasan, 0 omitidas, 1 TODO (#281)",
+        "Stack de Docker: base vt a medio migrar e imagen con packages viejos (#290)"
+      ],
+      "no_medido": [
+        "produccion",
+        "calidad de las sugerencias",
+        "adjuntos binarios y textos largos",
+        "pnpm e2e"
+      ],
+      "siguiente": "#284/#285 (rama sin integrar, 65 commits detrás), #286 y #290."
     }
   ]
 }
