@@ -373,39 +373,46 @@ export const serie = async (
     );
   });
 
-/** RF-001. Firmar es un acto con nombre y fecha. */
+/**
+ * RF-001. Firmar es un acto con nombre y fecha.
+ *
+ * NO va dentro de `withTenantContext`, a diferencia del resto del servicio: es
+ * un acto de plataforma (#286, H-71-07). `indicator_definition` no lleva
+ * `organization_id` ni RLS, y quien firma puede no tener organización activa.
+ * El alcance lo declara quien llama (`enPlataforma`); de `ctx` sólo se toma la
+ * identidad.
+ */
 export const firmarDefinicion = async (
   tx: Tx,
   ctx: RequestContext,
   code: string,
-): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
-    const def = await leerDefinicion(t, code);
-    if (def.status === "firmada") {
-      throw new DomainError(ErrorCodes.CONFLICT, "Ese indicador ya está firmado.");
-    }
-    // El CHECK de la base ya lo impide, pero reventaría con el nombre de la
-    // restricción dentro (B3 §32). Aquí se dice qué falta.
-    if (!def.formula_numerator) {
-      validacion(
-        "No se firma una fórmula sin numerador: sin él dos personas calcularían " +
-          "números distintos y ambas creerían tener razón.",
-      );
-    }
-    if (!def.window_label) {
-      validacion("No se firma una fórmula sin ventana: «12» no significa nada sin «al mes».");
-    }
+): Promise<Row> => {
+  const def = await leerDefinicion(tx, code);
+  if (def.status === "firmada") {
+    throw new DomainError(ErrorCodes.CONFLICT, "Ese indicador ya está firmado.");
+  }
+  // El CHECK de la base ya lo impide, pero reventaría con el nombre de la
+  // restricción dentro (B3 §32). Aquí se dice qué falta.
+  if (!def.formula_numerator) {
+    validacion(
+      "No se firma una fórmula sin numerador: sin él dos personas calcularían " +
+        "números distintos y ambas creerían tener razón.",
+    );
+  }
+  if (!def.window_label) {
+    validacion("No se firma una fórmula sin ventana: «12» no significa nada sin «al mes».");
+  }
 
-    return rows(
-      await t.query(
-        `UPDATE indicator_definition
-            SET status = 'firmada', signed_by = $2, signed_at = now(), updated_at = now()
-          WHERE code = $1
-        RETURNING *`,
-        [code, ctx.identityId],
-      ),
-    )[0]!;
-  });
+  return rows(
+    await tx.query(
+      `UPDATE indicator_definition
+          SET status = 'firmada', signed_by = $2, signed_at = now(), updated_at = now()
+        WHERE code = $1
+      RETURNING *`,
+      [code, ctx.identityId],
+    ),
+  )[0]!;
+};
 
 export interface FilaComparada {
   organizationId: string;

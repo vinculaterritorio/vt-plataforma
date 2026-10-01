@@ -4107,7 +4107,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de platform.admin (hallazgo H-71-07, medido). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN. No exige contexto de organización: basta la sesión de quien administra la plataforma (#286, H-71-07)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Categoría padre inexistente, o parentId que no es uuid (#284) — VT_NOT_FOUND
@@ -4147,7 +4147,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de platform.admin (hallazgo H-71-07, medido). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN. No exige contexto de organización: basta la sesión de quien administra la plataforma (#286, H-71-07)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: "Categoría inexistente o id de ruta que no es uuid; o categoría padre inexistente o con id que no es uuid, con un mensaje que dice que se elija otra del árbol (antes 500 por la clave foránea, H-71-06; #284) — VT_NOT_FOUND"
@@ -5010,7 +5010,7 @@ paths:
       tags: [indicators]
       operationId: signIndicatorDefinition
       summary: Firmar la fórmula de un indicador
-      description: "Además de platform.admin, el controlador llama a exigirContexto: sin organización en la sesión (propia o en act-as) responde 403 VT_CONTEXT_INVALID aunque la policy sea de plataforma (hallazgo H-71-07)."
+      description: "Acto de plataforma: la definición no pertenece a ninguna organización y la firma guarda la identidad de la sesión. No exige contexto de organización (#286, H-71-07)."
       x-vt-policy: platform.admin
       responses:
         "200":
@@ -5021,7 +5021,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: Sesión sin organización — VT_CONTEXT_INVALID. Sin capacidad de plataforma — VT_AUTH_FORBIDDEN
+          description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN. No exige contexto de organización: basta la sesión de quien administra la plataforma (#286, H-71-07)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: No existe un indicador con ese código — VT_NOT_FOUND
@@ -5941,7 +5941,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN. No exige contexto de organización: basta la sesión de quien administra la plataforma (#286, H-71-07)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -5957,7 +5957,7 @@ paths:
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/SecurityIncident"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN. No exige contexto de organización: basta la sesión de quien administra la plataforma (#286, H-71-07)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/incidents/{id}/actions/decide-notification:
@@ -5987,7 +5987,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN. No exige contexto de organización: basta la sesión de quien administra la plataforma (#286, H-71-07)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Incidente inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
@@ -6024,7 +6024,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Sesión sin organización (propia o en act-as) — VT_CONTEXT_INVALID: el controlador llama a exigirContexto además de la policy de plataforma (hallazgo H-71-07). Sin capacidad de plataforma — VT_AUTH_FORBIDDEN"
+          description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN. No exige contexto de organización: basta la sesión de quien administra la plataforma (#286, H-71-07)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Incidente inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
