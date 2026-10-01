@@ -1,0 +1,40 @@
+{
+  "fecha": "2026-10-01",
+  "sha": "29bc5fd (main)",
+  "guion": "Validación operativa de punta a punta de AI-01 (orden del dueño)",
+  "por_http_no_por_pantalla": "Las disposiciones se ejecutaron contra las mismas rutas que usa la pantalla; no se pulsó en el navegador.",
+  "paso_1_crear": {
+    "gestor_institucional": "403 VT_AUTH_FORBIDDEN: «El ingreso de necesidades corresponde a la industria…». El guion lo daba por posible; NEED_CREATE_ROLES sólo admite representante_empresarial.",
+    "representante_empresarial": "201, estado draft"
+  },
+  "paso_2_proveedor_real": {
+    "resultado": "NO MEDIDO: Gemini respondió 429 (cuota del nivel gratuito agotada). pnpm smoke:ia: «el proveedor respondió 429».",
+    "lo_que_si_se_vio": "503 VT_AI_PROVIDER_UNAVAILABLE en 0,4 s, fila ai_interaction outcome=no_disponible, y la necesidad siguió en draft sin cambios",
+    "expectativas_del_guion_que_no_existen_en_el_producto": [
+      "sugerencia de título",
+      "detección de comuna con código CUT"
+    ]
+  },
+  "paso_3_disposiciones": {
+    "adaptador": "SIMULADO (AI_PROVIDER=mock, API temporal en :3101 sobre vt_dev). No acredita la calidad del asistente real.",
+    "aplicada": "200 · SuggestionApplied (sug-1)",
+    "aplicada_con_edicion": "200 · el cliente mandó «applied» con el texto cambiado y el servidor registró SuggestionAppliedWithEdits",
+    "descartada": "200 · SuggestionDiscarded (sug-3, Antecedente faltante)",
+    "necesidad": "la descripción editada quedó guardada; original_text conservado en las dos"
+  },
+  "paso_4_linaje": {
+    "ai_interaction": "2 filas ok, agent_code AI-01, prompt_version v1 (tokens NULL: el simulado no consume)",
+    "ai_suggestion": "8 filas (4 por necesidad), agent_code AI-01",
+    "audit_event": "AiAssistanceRequested (performed_by_ai=true, agentCode AI-01) + SuggestionApplied, SuggestionDiscarded, SuggestionAppliedWithEdits",
+    "nota_sql": "Las consultas del guion usan columnas que no existen (ai_interaction.need_id/input_tokens; ai_suggestion.class/status/applied_value). La disposición vive en audit_event."
+  },
+  "m08": { "antes": "0 de 4 (0 %)", "despues": "3 de 12 (25 %): aplicada 1, con edición 1, descartada 1" },
+  "degradacion": "Caída simulada: 503 con «Puedes seguir trabajando y guardar con normalidad»; PATCH posterior 200 y el texto quedó guardado. Además se observó la caída REAL (429) con el mismo desenlace.",
+  "observaciones": [
+    "Los eventos de disposición (aplicar, descartar) quedan con performed_by_ai=true aunque los decide una persona: revisar si es lo que se quiere.",
+    "El 429 se sirve como 503 genérico: el log del API no dice que fue cuota.",
+    "Posible origen del agotamiento: las corridas de e2e y de humo de hoy llaman al proveedor real."
+  ],
+  "datos_de_prueba_creados": "3 necesidades en vt (org Agrícola Las Vegas) y 3 en vt_dev, tituladas «(validación AI-01)»; no se borraron",
+  "e2e_completo": "240 pasan, 2 fallan, 1 sin correr (243). Durante la corrida otra sesión ejecutó pruebas del API contra vt_dev (ráfagas de membresías 12:28-12:34); los 2 fallos (12:33 y 12:37) no se pueden atribuir al código. NO MEDIDO en limpio."
+}
