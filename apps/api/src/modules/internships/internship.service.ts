@@ -29,6 +29,9 @@ import {
 } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { esFecha, esFechaOVacia } from "../../common/fecha";
+import { ES_UUID } from "../../common/uuid";
+import { traducirRestricciones } from "../../common/errores-pg";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -392,6 +395,12 @@ export const crearAsignacion = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     if (!input.startsOn) validacion("La asignación necesita la fecha en que empieza.");
+    if (!esFecha(String(input.startsOn)) || !esFechaOVacia(input.endsOn)) {
+      validacion("Las fechas de la asignación se escriben como aaaa-mm-dd.");
+    }
+    if (input.tutorMembershipId != null && !ES_UUID.test(String(input.tutorMembershipId))) {
+      validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+    }
     const actual = await exigirPostulacionDeMiOportunidad(t, ctx, applicationId);
     if (actual.status !== "seleccionada") {
       // La clave foránea compuesta ya lo impide, pero reventaría con un 500 y el
@@ -403,12 +412,24 @@ export const crearAsignacion = async (
       );
     }
 
+    // Una postulación, una asignación: lo impone la UNIQUE de 0019. Sin traducir,
+    // la segunda asignación salía 500 (H-71-05, #284).
     const fila = rows(
-      await t.query(
-        `INSERT INTO internship_assignment
-           (application_id, tutor_membership_id, starts_on, ends_on)
-         VALUES ($1, $2, $3, $4) RETURNING *`,
-        [applicationId, input.tutorMembershipId ?? null, input.startsOn, input.endsOn ?? null],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO internship_assignment
+               (application_id, tutor_membership_id, starts_on, ends_on)
+             VALUES ($1, $2, $3, $4) RETURNING *`,
+            [applicationId, input.tutorMembershipId ?? null, input.startsOn, input.endsOn || null],
+          ),
+        {
+          internship_assignment_unica: {
+            mensaje:
+              "Esa postulación ya tiene una asignación. Búscala en «Asignaciones» y registra " +
+              "allí el seguimiento; si hay que cambiarla, ciérrala primero.",
+          },
+        },
       ),
     )[0];
 
@@ -446,6 +467,9 @@ export const registrarSeguimiento = async (
       );
     }
     if (!input.occurredOn) validacion("Falta la fecha del seguimiento.");
+    if (!esFecha(String(input.occurredOn))) {
+      validacion("La fecha del seguimiento se escribe como aaaa-mm-dd.");
+    }
 
     const kind = input.kind ?? "seguimiento";
     if (!(TIPOS_DE_SEGUIMIENTO as readonly string[]).includes(kind)) {

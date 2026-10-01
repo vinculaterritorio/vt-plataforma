@@ -27,6 +27,7 @@ import * as conocimiento from "../modules/knowledge/knowledge.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -113,7 +114,7 @@ export class KnowledgeController {
 
   @Get("assets/:id")
   @RequirePolicy("knowledge.view")
-  async obtener(@Param("id") id: string, @Req() req: Request) {
+  async obtener(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return comoActivo(await enTransaccion((tx) => conocimiento.obtenerActivo(tx, ctx, id)));
@@ -124,7 +125,7 @@ export class KnowledgeController {
   @HttpCode(200)
   @RequirePolicy("knowledge.manage")
   async actualizar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: conocimiento.ActivoInput,
     @Req() req: Request,
   ) {
@@ -140,7 +141,7 @@ export class KnowledgeController {
   @HttpCode(200)
   @RequirePolicy("knowledge.publish")
   async publicar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { rationale?: string; visibility?: string },
     @Req() req: Request,
   ) {
@@ -155,7 +156,7 @@ export class KnowledgeController {
   @HttpCode(200)
   @RequirePolicy("knowledge.publish")
   async retirar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { reason?: string },
     @Req() req: Request,
   ) {
@@ -173,7 +174,7 @@ export class KnowledgeController {
   @HttpCode(201)
   @RequirePolicy("knowledge.manage")
   async aprender(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { statement?: string; context?: string },
     @Req() req: Request,
   ) {
@@ -186,7 +187,7 @@ export class KnowledgeController {
 
   @Get("assets/:id/lessons")
   @RequirePolicy("knowledge.view")
-  async aprendizajes(@Param("id") id: string, @Req() req: Request) {
+  async aprendizajes(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => conocimiento.listarAprendizajes(tx, ctx, id));

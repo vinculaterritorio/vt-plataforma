@@ -57,6 +57,7 @@ import { BloqueAlta, BLOQUE_ANCHO } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import detalleStyles from './AgreementsList.module.css';
+import { fechaDeCalendario } from '@/lib/fechaDeCalendario';
 
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
@@ -243,7 +244,7 @@ export function AgreementsList() {
                 (a) =>
                   `${a.title} — ${
                     a.effectiveStatus === 'vencido' ? 'venció' : 'vence'
-                  } el ${fecha(a.validUntil)}`,
+                  } el ${fechaDeCalendario(a.validUntil)}`,
               )
               .join(' · ')}
           </p>
@@ -270,9 +271,9 @@ export function AgreementsList() {
                   {/* Sólo se prometen fechas cuando las hay. Un borrador sin
                       vigencia no dice «hasta». */}
                   {c.validFrom && c.validUntil
-                    ? `Del ${fecha(c.validFrom)} al ${fecha(c.validUntil)}`
+                    ? `Del ${fechaDeCalendario(c.validFrom)} al ${fechaDeCalendario(c.validUntil)}`
                     : 'Sin vigencia definida'}
-                  {c.signedOn ? ` · firmado el ${fecha(c.signedOn)}` : ''}
+                  {c.signedOn ? ` · firmado el ${fechaDeCalendario(c.signedOn)}` : ''}
                 </span>
                 {c.summary && <span className={propio.fundamento}>{c.summary}</span>}
                 {c.terminationNote && (

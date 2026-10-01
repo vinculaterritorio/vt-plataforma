@@ -81,10 +81,10 @@ import { TOPE_DEL_LISTADO } from "./listado";
 export { TOPE_DEL_LISTADO };
 
 /**
- * `/challenges` NO emite `X-Total-Count` —hoy solo lo hace `/needs`—, asi que
- * aqui no se puede decir cuantos hay en total: solo si la lista llego al tope.
- * Anadir la cabecera a este endpoint es trabajo de API, y la forma de paginar
- * es una decision del dueno que sigue abierta.
+ * Desde #285 (H-71-10) `/challenges` SI emite `X-Total-Count`, como `/needs` y
+ * `/projects`. Esta funcion todavia no la lee: la pantalla sigue diciendo solo
+ * si la lista llego al tope. Leerla con `getConTotal` es trabajo de frontend
+ * aparte; la forma de paginar la pantalla es una decision del dueno abierta.
  */
 export function listChallenges(): Promise<Challenge[]> {
   return apiClient.get<Challenge[]>(`/challenges?limit=${TOPE_DEL_LISTADO}`);

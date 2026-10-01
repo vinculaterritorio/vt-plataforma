@@ -191,6 +191,25 @@ describe("AgreementsList", () => {
     expect(within(aviso).queryByText(/vencen pronto/i)).toBeNull();
   });
 
+  it("las fechas del convenio se pintan como el día guardado, también al oeste de UTC (#285)", async () => {
+    // Desde #285 el API manda `validFrom: "2026-02-01"`, no un instante. Con
+    // `new Date(...).toLocaleDateString` eso se corría a la víspera en Chile.
+    // El huso se fija aquí para que la prueba no dependa de la máquina.
+    const antes = process.env.TZ;
+    process.env.TZ = "America/Santiago";
+    try {
+      porVencer.mockResolvedValue([]);
+      todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
+      render(<AgreementsList />);
+      const fila = await screen.findByTestId("ag-ag-1");
+      expect(fila.textContent).toContain("Del 01-02-2026 al 31-12-2026");
+      expect(fila.textContent).toContain("firmado el 10-01-2026");
+    } finally {
+      if (antes === undefined) delete process.env.TZ;
+      else process.env.TZ = antes;
+    }
+  });
+
   it("sin vencimientos próximos no se pinta un aviso vacío", async () => {
     porVencer.mockResolvedValue([]);
     todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });

@@ -32,6 +32,7 @@ import * as papeles from "../modules/funding/funding-document.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -258,7 +259,7 @@ export class FundingController {
   @Patch("sources/:id")
   @RequirePolicy("funding.manage")
   async editarFuente(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: financiamiento.FuenteInput,
     @Req() req: Request,
   ) {
@@ -284,7 +285,7 @@ export class FundingController {
   @HttpCode(201)
   @RequirePolicy("funding.manage")
   async crearInstrumento(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: financiamiento.InstrumentoInput,
     @Req() req: Request,
   ) {
@@ -298,7 +299,7 @@ export class FundingController {
   @Patch("instruments/:id")
   @RequirePolicy("funding.manage")
   async editarInstrumento(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: financiamiento.InstrumentoInput,
     @Req() req: Request,
   ) {
@@ -313,7 +314,7 @@ export class FundingController {
   @HttpCode(201)
   @RequirePolicy("funding.manage")
   async crearConvocatoria(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: financiamiento.ConvocatoriaInput,
     @Req() req: Request,
   ) {
@@ -327,7 +328,7 @@ export class FundingController {
   @Patch("calls/:id")
   @RequirePolicy("funding.manage")
   async editarConvocatoria(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: financiamiento.ConvocatoriaInput,
     @Req() req: Request,
   ) {
@@ -380,7 +381,7 @@ export class FundingController {
   @HttpCode(201)
   @RequirePolicy("funding.manage")
   async preEvaluar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: financiamiento.PreEvaluacionInput,
     @Req() req: Request,
   ) {
@@ -408,7 +409,7 @@ export class FundingController {
 
   @Get("prescreens/:id/criteria")
   @RequirePolicy("funding.view")
-  async criterios(@Param("id") id: string, @Req() req: Request) {
+  async criterios(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => financiamiento.listarCriterios(tx, ctx, id));
@@ -420,7 +421,7 @@ export class FundingController {
   @HttpCode(201)
   @RequirePolicy("funding.manage")
   async crearPostulacion(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { title?: string; projectId?: string },
     @Req() req: Request,
   ) {
@@ -447,7 +448,7 @@ export class FundingController {
   @HttpCode(200)
   @RequirePolicy("funding.manage")
   async presentar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { submittedOn?: string; reference?: string },
     @Req() req: Request,
   ) {
@@ -463,7 +464,7 @@ export class FundingController {
   @HttpCode(200)
   @RequirePolicy("funding.manage")
   async resultado(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: financiamiento.ResultadoInput,
     @Req() req: Request,
   ) {
@@ -481,7 +482,7 @@ export class FundingController {
   @HttpCode(201)
   @RequirePolicy("funding.manage")
   async agregarItem(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { label?: string; required?: boolean },
     @Req() req: Request,
   ) {
@@ -496,7 +497,7 @@ export class FundingController {
 
   @Get("applications/:id/items")
   @RequirePolicy("funding.view")
-  async items(@Param("id") id: string, @Req() req: Request) {
+  async items(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => financiamiento.listarItems(tx, ctx, id));
@@ -514,8 +515,8 @@ export class FundingController {
   @Patch("applications/:id/items/:itemId")
   @RequirePolicy("funding.manage")
   async marcarItem(
-    @Param("id") id: string,
-    @Param("itemId") itemId: string,
+    @Param("id", IdDeRuta) id: string,
+    @Param("itemId", IdDeRuta) itemId: string,
     @Body() body: { done?: boolean },
     @Req() req: Request,
   ) {
@@ -548,8 +549,8 @@ export class FundingController {
     FileInterceptor("file", { limits: { fileSize: LIMITE_DURO_MULTER, files: 1 } }),
   )
   async adjuntarDocumentoDeItem(
-    @Param("id") id: string,
-    @Param("itemId") itemId: string,
+    @Param("id", IdDeRuta) id: string,
+    @Param("itemId", IdDeRuta) itemId: string,
     @UploadedFile() file: ArchivoSubido | undefined,
     @Body() body: CuerpoJson | undefined,
     @Req() req: Request,
@@ -567,8 +568,8 @@ export class FundingController {
   @Get("applications/:id/items/:itemId/document")
   @RequirePolicy("funding.view")
   async descargarDocumentoDeItem(
-    @Param("id") id: string,
-    @Param("itemId") itemId: string,
+    @Param("id", IdDeRuta) id: string,
+    @Param("itemId", IdDeRuta) itemId: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
@@ -589,7 +590,7 @@ export class FundingController {
   @HttpCode(201)
   @RequirePolicy("funding.manage")
   async sumarParte(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { organizationId?: string; role?: string },
     @Req() req: Request,
   ) {
@@ -614,7 +615,7 @@ export class FundingController {
    */
   @Get("applications/:id/parties")
   @RequirePolicy("funding.view")
-  async partes(@Param("id") id: string, @Req() req: Request) {
+  async partes(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => financiamiento.listarPartes(tx, ctx, id));
@@ -631,8 +632,8 @@ export class FundingController {
   @HttpCode(204)
   @RequirePolicy("funding.manage")
   async quitarParte(
-    @Param("id") id: string,
-    @Param("organizationId") organizationId: string,
+    @Param("id", IdDeRuta) id: string,
+    @Param("organizationId", IdDeRuta) organizationId: string,
     @Param("role") role: string,
     @Req() req: Request,
   ) {

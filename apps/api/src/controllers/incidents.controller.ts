@@ -14,6 +14,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import * as incidentes from "../modules/audit/incident.service";
@@ -83,7 +84,7 @@ export class IncidentsController {
   @HttpCode(200)
   @RequirePolicy("platform.admin")
   async decidirNotificacion(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { decision?: string; reason?: string; notifiedAgencyAt?: string },
     @Req() req: Request,
   ) {
@@ -106,7 +107,7 @@ export class IncidentsController {
   @HttpCode(200)
   @RequirePolicy("platform.admin")
   async cambiarEstado(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { status?: string; closureNote?: string },
     @Req() req: Request,
   ) {

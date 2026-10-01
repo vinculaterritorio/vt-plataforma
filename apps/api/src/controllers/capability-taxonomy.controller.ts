@@ -19,6 +19,7 @@ import * as taxonomia from "../modules/capabilities/taxonomy.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -53,7 +54,7 @@ export class CapabilityTaxonomyController {
   @Patch(":id/parent")
   @RequirePolicy("platform.admin")
   async mover(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { parentId?: string | null },
     @Req() req: Request,
   ) {

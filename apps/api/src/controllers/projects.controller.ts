@@ -24,6 +24,7 @@ import * as projectService from "../modules/projects/project.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta, exigirIdDelCuerpo } from "../common/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -151,7 +152,7 @@ export class ProjectsController {
 
   @Get(":id")
   @RequirePolicy("project.view")
-  async obtener(@Param("id") id: string, @Req() req: Request) {
+  async obtener(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return comoProyecto(await enTransaccion((tx) => projectService.obtenerProyecto(tx, ctx, id)));
@@ -161,7 +162,7 @@ export class ProjectsController {
   @Patch(":id/status")
   @RequirePolicy("project.update")
   async cambiarEstado(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { status?: string },
     @Req() req: Request,
   ) {
@@ -178,7 +179,7 @@ export class ProjectsController {
   @HttpCode(200)
   @RequirePolicy("project.update")
   async cerrar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { closureNote?: string },
     @Req() req: Request,
   ) {
@@ -195,20 +196,19 @@ export class ProjectsController {
   @HttpCode(201)
   @RequirePolicy("project.update")
   async agregarMiembro(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { membershipId?: string; role?: string },
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
+    // Vacía o malformada reventaba el SELECT del servicio con 22P02 (QA de #223; #284).
+    const membershipId = exigirIdDelCuerpo(body?.membershipId, {
+      falta: "Falta la persona (membershipId): elígela entre las candidatas del proyecto.",
+      noExiste: "Esa membresía no existe.",
+    });
     await enTransaccion((tx) =>
-      projectService.agregarMiembro(
-        tx,
-        ctx,
-        id,
-        String(body?.membershipId ?? ""),
-        String(body?.role ?? ""),
-      ),
+      projectService.agregarMiembro(tx, ctx, id, membershipId, String(body?.role ?? "")),
     );
     return { ok: true };
   }
@@ -223,27 +223,26 @@ export class ProjectsController {
   @HttpCode(201)
   @RequirePolicy("project.update")
   async sumarOrganizacion(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { organizationId?: string; role?: string },
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
+    // Vacía o malformada reventaba el SELECT del servicio con 22P02 (QA de #223; #284).
+    const organizationId = exigirIdDelCuerpo(body?.organizationId, {
+      falta: "Falta la organización (organizationId): elige la que se suma al proyecto.",
+      noExiste: "Esa organización no existe.",
+    });
     await enTransaccion((tx) =>
-      projectService.sumarOrganizacion(
-        tx,
-        ctx,
-        id,
-        String(body?.organizationId ?? ""),
-        String(body?.role ?? ""),
-      ),
+      projectService.sumarOrganizacion(tx, ctx, id, organizationId, String(body?.role ?? "")),
     );
     return { ok: true };
   }
 
   @Get(":id/organizations")
   @RequirePolicy("project.view")
-  async listarOrganizaciones(@Param("id") id: string, @Req() req: Request) {
+  async listarOrganizaciones(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) =>
@@ -260,7 +259,7 @@ export class ProjectsController {
   /** RF-004, lado lectura. */
   @Get(":id/members")
   @RequirePolicy("project.view")
-  async listarMiembros(@Param("id") id: string, @Req() req: Request) {
+  async listarMiembros(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => projectService.listarMiembros(tx, ctx, id));
@@ -277,7 +276,7 @@ export class ProjectsController {
   /** Quien PUEDE entrar: duena mas las organizaciones ya sumadas (RF-004). */
   @Get(":id/candidate-members")
   @RequirePolicy("project.update")
-  async listarCandidatos(@Param("id") id: string, @Req() req: Request) {
+  async listarCandidatos(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => projectService.listarCandidatos(tx, ctx, id));
@@ -298,7 +297,7 @@ export class ProjectsController {
   @HttpCode(201)
   @RequirePolicy("project.update")
   async crearHito(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: projectService.HitoInput,
     @Req() req: Request,
   ) {
@@ -311,7 +310,7 @@ export class ProjectsController {
 
   @Get(":id/milestones")
   @RequirePolicy("project.view")
-  async listarHitos(@Param("id") id: string, @Req() req: Request) {
+  async listarHitos(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return (await enTransaccion((tx) => projectService.listarHitos(tx, ctx, id))).map(comoHito);
@@ -322,7 +321,7 @@ export class ProjectsController {
   @HttpCode(201)
   @RequirePolicy("project.update")
   async crearEntregable(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: projectService.EntregableInput,
     @Req() req: Request,
   ) {
@@ -335,7 +334,7 @@ export class ProjectsController {
 
   @Get(":id/deliverables")
   @RequirePolicy("project.view")
-  async listarEntregables(@Param("id") id: string, @Req() req: Request) {
+  async listarEntregables(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return (await enTransaccion((tx) => projectService.listarEntregables(tx, ctx, id))).map(
@@ -348,7 +347,7 @@ export class ProjectsController {
   @HttpCode(201)
   @RequirePolicy("project.update")
   async registrarRiesgo(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: projectService.RiesgoInput,
     @Req() req: Request,
   ) {
@@ -361,7 +360,7 @@ export class ProjectsController {
 
   @Get(":id/risks")
   @RequirePolicy("project.view")
-  async listarRiesgos(@Param("id") id: string, @Req() req: Request) {
+  async listarRiesgos(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return (await enTransaccion((tx) => projectService.listarRiesgos(tx, ctx, id))).map(comoRiesgo);
@@ -383,7 +382,7 @@ export class ProjectItemsController {
   @HttpCode(200)
   @RequirePolicy("project.update")
   async cumplirHito(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { metOn?: string },
     @Req() req: Request,
   ) {
@@ -399,7 +398,7 @@ export class ProjectItemsController {
   @HttpCode(200)
   @RequirePolicy("project.update")
   async entregar(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { evidenceFileId?: string },
     @Req() req: Request,
   ) {
@@ -416,7 +415,7 @@ export class ProjectItemsController {
   @Patch("risks/:id/status")
   @RequirePolicy("project.update")
   async cambiarEstadoRiesgo(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { status?: string },
     @Req() req: Request,
   ) {

@@ -33,8 +33,8 @@
  * rol, porque en este mismo corpus María tiene dos membresías activas en UnACh
  * con roles distintos: una regla de rol la esquivaría cambiando de contexto.
  */
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, HttpCode } from "@nestjs/common";
-import { Request } from "express";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, Res, HttpCode } from "@nestjs/common";
+import { Request, Response } from "express";
 import type { ChallengeDraftInput } from "@vt/contracts";
 import * as challengeService from "../modules/challenges/challenge.service";
 import { enTransaccion } from "../db/pool";
@@ -120,17 +120,23 @@ export class ChallengesController {
   @RequirePolicy("challenge.view")
   async listChallenges(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Query("limit") limit?: string,
     @Query("offset") offset?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const filas = await enTransaccion((tx) =>
-      challengeService.listarDesafios(tx, ctx, {
-        limite: acotarLimite(limit),
-        desplazamiento: acotarDesplazamiento(offset),
-      }),
-    );
+    const limite = acotarLimite(limit);
+    const desplazamiento = acotarDesplazamiento(offset);
+    // La misma forma que /needs y /projects (H-71-10, #285): el total va en la
+    // cabecera, contado con el mismo alcance que la página.
+    const { filas, total } = await enTransaccion(async (tx) => ({
+      filas: await challengeService.listarDesafios(tx, ctx, { limite, desplazamiento }),
+      total: await challengeService.contarDesafios(tx, ctx),
+    }));
+    res.setHeader("X-Total-Count", String(total));
+    res.setHeader("X-Limit", String(limite));
+    res.setHeader("X-Offset", String(desplazamiento));
     return filas.map(comoDesafio);
   }
 

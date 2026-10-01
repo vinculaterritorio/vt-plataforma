@@ -47,6 +47,7 @@ import { Request, Response } from "express";
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 import { domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
 import {
@@ -250,7 +251,7 @@ export class AdminMembershipsController {
   @HttpCode(200)
   @RequirePolicy("membership.manage")
   async replaceMembership(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: SustitucionInput,
     @Req() req: Request,
   ) {
@@ -334,9 +335,12 @@ export class AdminMembershipsController {
      * coincide, y la regla de no auto-invitarse se apagaria en silencio.
      */
     if (!actor?.vtIdentityId) {
+      // VT_AUTH_FORBIDDEN y no VT_FORBIDDEN, que no existe en el enum de Error
+      // del contrato (hallazgo H-71-03, #285): un cliente que decide por código
+      // no lo reconocía.
       throw new ForbiddenException({
         error: {
-          code: "VT_FORBIDDEN",
+          code: "VT_AUTH_FORBIDDEN",
           message: "No se pudo identificar a quien invita.",
           correlationId: cid(req),
         },

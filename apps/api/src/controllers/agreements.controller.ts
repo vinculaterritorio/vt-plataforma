@@ -30,6 +30,7 @@ import * as papeles from "../modules/agreements/agreement-document.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { comoDia } from "../bandeja/pendiente";
 
 /**
  * Corte duro de multer, por encima del tope de negocio. Un archivo de entre 10
@@ -91,16 +92,16 @@ const comoConvenio = (f: Row) => ({
   title: f.title,
   kind: f.kind,
   summary: f.summary ?? null,
-  signedOn: f.signed_on ?? null,
-  validFrom: f.valid_from ?? null,
-  validUntil: f.valid_until ?? null,
+  signedOn: comoDia(f.signed_on),
+  validFrom: comoDia(f.valid_from),
+  validUntil: comoDia(f.valid_until),
   status: f.status,
   // Se calcula al responder. Ver la cabecera del servicio.
   effectiveStatus: convenios.estadoEfectivo(
     { status: String(f.status), valid_from: f.valid_from, valid_until: f.valid_until },
     new Date(),
   ),
-  terminatedOn: f.terminated_on ?? null,
+  terminatedOn: comoDia(f.terminated_on),
   terminationNote: f.termination_note ?? null,
   createdAt: f.created_at,
 });

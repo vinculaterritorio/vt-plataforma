@@ -25,6 +25,7 @@ import {
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { isUuid } from "../../db/membership.repository";
+import { exigirIdDelCuerpo } from "../../common/uuid";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -365,6 +366,11 @@ export const sumarParte = async (
       validacion(`Papel inválido. Válidos: ${PAPELES_DE_PARTE.join(", ")}.`);
     }
     await leerConvenio(t, ctx, id);
+    // Vacía o malformada reventaba el SELECT de abajo con 22P02 (QA de #223; #284).
+    exigirIdDelCuerpo(organizationId, {
+      falta: "Falta la organización (organizationId): elige la que se suma al convenio.",
+      noExiste: "Esa organización no existe o no está disponible.",
+    });
 
     // `organization` no está bajo RLS, así que se comprueba a mano para
     // responder 404 en vez de dejar reventar la clave foránea.
@@ -464,6 +470,12 @@ export const relacionarProyecto = async (
 ): Promise<void> =>
   withTenantContext(tx, ctx, async (t) => {
     await leerConvenio(t, ctx, id);
+    // Sin proyecto, o con uno que no es un uuid, el SELECT de abajo reventaba
+    // con 22P02 y salía 500 (hallazgo H-71-09 y QA de #223; #284).
+    exigirIdDelCuerpo(projectId, {
+      falta: "Falta el proyecto (projectId): elige el que quieres relacionar con el convenio.",
+      noExiste: "Ese proyecto no existe o no está disponible.",
+    });
     const proyecto = rows(await t.query(`SELECT 1 FROM project WHERE id = $1`, [projectId]));
     if (proyecto.length === 0) noEncontrado("Ese proyecto");
 

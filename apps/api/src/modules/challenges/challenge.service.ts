@@ -86,6 +86,16 @@ export const listarDesafios = async (
     ),
   );
 
+/**
+ * El total del listado, con el mismo alcance que `listarDesafios`: RLS y nada
+ * más. Sin él, `GET /challenges` era el único listado paginado que no mandaba
+ * `X-Total-Count` y la pantalla sólo podía decir «llegó al tope» (H-71-10, #285).
+ */
+export const contarDesafios = async (tx: Tx, ctx: RequestContext): Promise<number> =>
+  withTenantContext(tx, ctx, async (t) =>
+    Number(rows(await t.query(`SELECT count(*)::int AS n FROM challenge`, []))[0]?.n ?? 0),
+  );
+
 export const obtenerDesafio = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
