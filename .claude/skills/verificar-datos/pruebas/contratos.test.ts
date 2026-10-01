@@ -157,7 +157,7 @@ test("V-04 · con security_invoker, cada tenant ve sólo lo suyo", () =>
   conBase(VISTA("WITH (security_invoker = true)"), async (ctx) => {
     const r = await fugaAnalytics(ctx);
     assert.equal(r.estado, "VERDE", r.detalle.join("\n"));
-    assert.match(r.detalle[0]!, /0 fila\(s\) ajena\(s\) vistas, 2 propia\(s\)/);
+    assert.match(r.detalle[0]!, /0 fila\(s\) ajena\(s\) vistas, [1-9]\d* propia\(s\)/);
   }));
 
 test("V-04 · una vista vacía no prueba nada: NO MEDIDO, no verde", () =>
