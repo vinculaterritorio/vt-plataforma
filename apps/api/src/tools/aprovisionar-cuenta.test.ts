@@ -16,7 +16,16 @@ import { closePool } from "@vt/auth";
 import { concederPlataformaPendiente } from "../db/platform-admin.repository";
 import { concederMembresiasPendientes } from "../db/membresia-pendiente.repository";
 import { registrarMembresiasPorInvitacion } from "../auth/auth.events";
-import { aprovisionar, leerArgumentos, redactar, enmascararCorreo, ORIGEN, type Informe } from "./aprovisionar-cuenta";
+import {
+  aprovisionar,
+  leerArgumentos,
+  redactar,
+  enmascararCorreo,
+  ORIGEN,
+  AVISO_SIN_ACTOR,
+  SIN_REGISTRO_DE_OTORGAMIENTO,
+  type Informe,
+} from "./aprovisionar-cuenta";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -36,7 +45,9 @@ const SIN_IDENTIDAD = "p295-cinco" + MARCA;
 /** La identidad que el INGRESO crearía para ese correo; la pone la prueba del ingreso. */
 const NUEVA = { persona: "00000000-0000-4000-8000-0000002950b5", identidad: "00000000-0000-4000-8000-0000002950c5", correo: SIN_IDENTIDAD };
 const TODAS = [...GENTE, NUEVA];
-const CORREOS = [...GENTE.map((g) => g.correo), SIN_IDENTIDAD];
+/** Nunca entró y se le deja la plataforma SIN actor: el caso del primer administrador. */
+const SIN_NADIE_ANTES = "p295-seis" + MARCA;
+const CORREOS = [...GENTE.map((g) => g.correo), SIN_IDENTIDAD, SIN_NADIE_ANTES];
 
 const base = { aplicar: false, verificar: false, regularizar: false };
 
@@ -98,6 +109,8 @@ describe("aprovisionar una cuenta real, con rastro (#295)", () => {
     await migrador.query("DELETE FROM platform_admin_pendiente WHERE email = ANY($1::text[])", [CORREOS]);
     const identidades = TODAS.map((g) => g.identidad);
     await migrador.query("DELETE FROM platform_admin WHERE vt_identity_id = ANY($1::uuid[])", [identidades]);
+    // 0076: el otorgamiento deja `PlatformAdminGranted`, que referencia identidades.
+    await migrador.query("DELETE FROM auth_event WHERE vt_identity_id = ANY($1::uuid[]) OR actor_identity = ANY($1::uuid[])", [identidades]);
     await migrador.query("DELETE FROM authentication_identity WHERE vt_identity_id = ANY($1::uuid[])", [identidades]);
     await migrador.query("DELETE FROM vt_identity WHERE id = ANY($1::uuid[])", [identidades]);
     await migrador.query("DELETE FROM person WHERE id = ANY($1::uuid[])", [TODAS.map((g) => g.persona)]);
@@ -231,6 +244,11 @@ describe("aprovisionar una cuenta real, con rastro (#295)", () => {
     expect(await eventosDe(ORG_B)).toMatchObject([
       { event_type: "MembershipInvited", actor_identity: ACTOR.identidad, subject_id: invitacion.id, detail: { organizationId: ORG_B, role: "gestor_regional", origin: ORIGEN } },
     ]);
+    // 0076 (H-295-01): el pendiente de plataforma guarda QUIÉN lo otorgó, y la salida lo dice.
+    const pendiente = (await migrador.query("SELECT registrada_por, concedida_a FROM platform_admin_pendiente WHERE email = $1", [SIN_IDENTIDAD])).rows[0];
+    expect(pendiente).toEqual({ registrada_por: ACTOR.identidad, concedida_a: null });
+    expect(primera.cuentas[0]!.estado.plataformaOtorgadaPor).toEqual({ quien: ACTOR.identidad, via: "pendiente" });
+    expect(redactar(primera)).toContain(`plataforma: pendiente — otorgada por la identidad ${ACTOR.identidad} (pendiente)`);
     // No se fabricó una identidad para ese correo (ADR-045): la crea su ingreso.
     expect((await migrador.query("SELECT 1 FROM authentication_identity WHERE lower(email) = $1", [SIN_IDENTIDAD])).rowCount).toBe(0);
 
@@ -261,11 +279,52 @@ describe("aprovisionar una cuenta real, con rastro (#295)", () => {
       invitacionesVivas: [],
       membresias: [{ organizationId: ORG_B, role: "gestor_regional", status: "active", sinRastroDeAlta: false, eventos: ["MembershipGrantedByInvitation"] }],
     });
+    // 0076 (H-295-01): la capacidad dice quién la otorgó, hay evento, y --verificar lo muestra.
+    expect((await migrador.query("SELECT granted_by, origen FROM platform_admin WHERE vt_identity_id = $1", [NUEVA.identidad])).rows).toEqual([
+      { granted_by: ACTOR.identidad, origen: "pendiente" },
+    ]);
+    expect(
+      (await migrador.query("SELECT event_type, actor_identity, outcome_code FROM auth_event WHERE vt_identity_id = $1", [NUEVA.identidad])).rows,
+    ).toEqual([{ event_type: "PlatformAdminGranted", actor_identity: ACTOR.identidad, outcome_code: "VT_PLATFORM_GRANT_PENDIENTE" }]);
+    expect(visto.cuentas[0]!.estado.plataformaOtorgadaPor).toEqual({ quien: ACTOR.identidad, via: "pendiente" });
+    expect(redactar(visto)).toContain(`plataforma: vigente — otorgada por la identidad ${ACTOR.identidad} (pendiente)`);
     // Y volver a pedir lo mismo ya no escribe nada.
     const antes = await foto();
     const otra = await correr(pedido({ aplicar: true, cuentas: [{ correo: NUEVA.correo, plataforma: true, membresias: [{ organizationId: ORG_B, role: "gestor_regional" }] }] }));
     expect(otra.cuentas[0]!.acciones.map((a) => a.resultado)).toEqual(["ya_vigente", "ya_existia"]);
     expect(await foto()).toEqual(antes);
+  });
+
+  it("--verificar dice «sin registro» de una capacidad anterior a la 0076, y no inventa quién", async () => {
+    // La del actor de esta suite se insertó como las de antes: sin quién ni vía.
+    const visto = await correr({ ...base, verificar: true, cuentas: [{ correo: ACTOR.correo, plataforma: false, membresias: [] }, { correo: CUALQUIERA.correo, plataforma: false, membresias: [] }] });
+    expect(visto.cuentas[0]!.estado).toMatchObject({ plataforma: "vigente", plataformaOtorgadaPor: { quien: null, via: null } });
+    expect(redactar(visto)).toContain(`plataforma: vigente — otorgada por: ${SIN_REGISTRO_DE_OTORGAMIENTO}`);
+    expect(SIN_REGISTRO_DE_OTORGAMIENTO).toBe("sin registro (anterior a 0076)");
+    // Quien no tiene capacidad ni otorgamiento no recibe ninguna frase sobre quién.
+    expect(visto.cuentas[1]!.estado).toMatchObject({ plataforma: "no", plataformaOtorgadaPor: null });
+    expect(redactar(visto)).toMatch(/plataforma: no\n/);
+  });
+
+  it("plataforma sin actor válido: el pendiente queda, con registrada_por NULL, y la salida lo avisa", async () => {
+    // El primer administrador de una base nueva no tiene a nadie antes. Se
+    // prueba con los tres «no actores»: ausente, sin capacidad y sin identidad.
+    const cuentas = [{ correo: SIN_NADIE_ANTES, plataforma: true, membresias: [] }];
+    const ensayo = await correr(pedido({ actor: undefined, cuentas }));
+    expect(ensayo.cuentas[0]!.acciones).toMatchObject([{ resultado: "pendiente_creada", escrito: false }]);
+    expect(redactar(ensayo)).toContain(AVISO_SIN_ACTOR);
+
+    const informe = await correr(pedido({ aplicar: true, actor: CUALQUIERA.correo, cuentas }));
+    expect(informe.cuentas[0]!.acciones).toMatchObject([{ sobre: "plataforma", resultado: "pendiente_creada", escrito: true }]);
+    expect(informe.cuentas[0]!.acciones[0]!.nota).toContain(AVISO_SIN_ACTOR);
+    // Quien NO administra la plataforma no queda como otorgante: NULL, no su identidad.
+    expect((await migrador.query("SELECT registrada_por FROM platform_admin_pendiente WHERE email = $1", [SIN_NADIE_ANTES])).rows).toEqual([{ registrada_por: null }]);
+    expect(informe.cuentas[0]!.estado.plataformaOtorgadaPor).toEqual({ quien: null, via: "pendiente" });
+    expect(redactar(informe)).toContain("plataforma: pendiente — otorgada por: sin registro de quién");
+    // Repetirla CON actor no reescribe quién la registró: la fila ya existe.
+    const otra = await correr(pedido({ aplicar: true, cuentas }));
+    expect(otra.cuentas[0]!.acciones).toMatchObject([{ resultado: "ya_pendiente", escrito: false }]);
+    expect((await migrador.query("SELECT registrada_por FROM platform_admin_pendiente WHERE email = $1", [SIN_NADIE_ANTES])).rows).toEqual([{ registrada_por: null }]);
   });
 
   it("--verificar detecta la membresía insertada por SQL sin evento, y --regularizar le pone rastro", async () => {
@@ -319,6 +378,18 @@ describe("aprovisionar una cuenta real, con rastro (#295)", () => {
     for (const d of detalles) {
       expect(d).not.toContain("@");
       expect(d).not.toContain("invalid");
+    }
+    // Y el evento del otorgamiento de plataforma (auth_event, 0076): la fila ENTERA.
+    const otorgamientos = (
+      await migrador.query(
+        "SELECT to_jsonb(e) AS fila FROM auth_event e WHERE e.event_type = 'PlatformAdminGranted' AND e.vt_identity_id = ANY($1::uuid[])",
+        [TODAS.map((g) => g.identidad)],
+      )
+    ).rows.map((r) => JSON.stringify(r.fila));
+    expect(otorgamientos).toHaveLength(1);
+    for (const o of otorgamientos) {
+      expect(o).not.toContain("@");
+      expect(o).not.toContain("invalid");
     }
   });
 

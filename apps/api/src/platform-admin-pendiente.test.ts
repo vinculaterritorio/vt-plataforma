@@ -27,7 +27,7 @@ const CORREO_SIN_VERIFICAR = "prueba-0052-sin-verificar@vt.invalid";
 
 describe("0052: varias personas con capacidad de plataforma", () => {
   let migrador: Pool;
-  let previas: { vt_identity_id: string; granted_at: Date }[] = [];
+  let previas: { vt_identity_id: string; granted_at: Date; granted_by: string | null; origen: string | null }[] = [];
 
   const limpiar = async () => {
     await migrador.query(
@@ -38,6 +38,11 @@ describe("0052: varias personas con capacidad de plataforma", () => {
       IDENTIDAD_A,
       IDENTIDAD_B,
     ]);
+    // 0076: la concesión deja `PlatformAdminGranted`, que referencia la identidad.
+    await migrador.query(`DELETE FROM auth_event WHERE vt_identity_id IN ($1, $2)`, [
+      IDENTIDAD_A,
+      IDENTIDAD_B,
+    ]);
     await migrador.query(`DELETE FROM vt_identity WHERE id IN ($1, $2)`, [IDENTIDAD_A, IDENTIDAD_B]);
     await migrador.query(`DELETE FROM person WHERE id IN ($1, $2)`, [PERSONA_A, PERSONA_B]);
   };
@@ -45,7 +50,7 @@ describe("0052: varias personas con capacidad de plataforma", () => {
   beforeAll(async () => {
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
     await migrador.query("SELECT pg_advisory_lock(909001)");
-    previas = (await migrador.query("SELECT vt_identity_id, granted_at FROM platform_admin")).rows;
+    previas = (await migrador.query("SELECT vt_identity_id, granted_at, granted_by, origen FROM platform_admin")).rows;
     await limpiar();
     await migrador.query(
       `INSERT INTO person (id, full_name) VALUES ($1, 'Prueba 0052 A'), ($2, 'Prueba 0052 B')`,
@@ -65,9 +70,9 @@ describe("0052: varias personas con capacidad de plataforma", () => {
       await migrador.query("DELETE FROM platform_admin");
       for (const fila of previas) {
         await migrador.query(
-          `INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, $2)
+          `INSERT INTO platform_admin (vt_identity_id, granted_at, granted_by, origen) VALUES ($1, $2, $3, $4)
            ON CONFLICT (vt_identity_id) DO NOTHING`,
-          [fila.vt_identity_id, fila.granted_at],
+          [fila.vt_identity_id, fila.granted_at, fila.granted_by, fila.origen],
         );
       }
     } finally {

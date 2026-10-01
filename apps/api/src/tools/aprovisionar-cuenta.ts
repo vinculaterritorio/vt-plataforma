@@ -43,11 +43,14 @@
  * `origin: "ops.aprovisionar-cuenta"`, para que la bitácora distinga un acto de
  * operación de uno hecho con sesión.
  *
- * La capacidad de plataforma NO lleva actor: `platform_admin_pendiente` no
- * tiene columna para él y `audit_event` exige una organización que la
- * plataforma no tiene. Su rastro es la propia fila (`creado_en`, y
- * `concedida_a`/`concedida_en` al consumirse). Es un vacío del modelo, no de
- * esta herramienta, y se informa en vez de taparlo.
+ * La capacidad de plataforma lleva actor desde la migración 0076 (H-295-01):
+ * el pendiente guarda quién lo registró (`registrada_por`), el ingreso lo copia
+ * a `platform_admin.granted_by` al consumirlo y deja `PlatformAdminGranted` en
+ * `auth_event` (no en `audit_event`, que exige una organización que la
+ * plataforma no tiene). Aquí se escribe `registrada_por` con el MISMO actor
+ * válido que otorga las membresías. Sin actor válido el pendiente se registra
+ * igual, con `registrada_por` NULL, y la salida lo dice en voz alta: es el caso
+ * del primer administrador de una base nueva, que no tiene a nadie antes.
  *
  * ──────────────────────────────────────────────────────────────── LA BASE
  *
@@ -81,6 +84,13 @@ import { registrarEvento } from "../modules/audit/audit.service";
 
 /** Cómo se reconoce en la bitácora un acto hecho con esta herramienta. */
 export const ORIGEN = "ops.aprovisionar-cuenta";
+
+/** Lo que se dice cuando el pendiente de plataforma se registra sin actor válido. */
+export const AVISO_SIN_ACTOR =
+  "SIN ACTOR válido: queda sin registro de quién la otorga (sólo debería pasar con el primer administrador)";
+
+/** Lo que `--verificar` dice de una capacidad sin rastro de quién ni de cómo. */
+export const SIN_REGISTRO_DE_OTORGAMIENTO = "sin registro (anterior a 0076)";
 
 /** Los eventos que cuentan como «esta membresía tiene alta con rastro». */
 /*
@@ -170,6 +180,12 @@ export interface EstadoDeCuenta {
   vtIdentityId: string | null;
   deshabilitada: boolean;
   plataforma: "vigente" | "pendiente" | "consumida_no_vigente" | "no";
+  /**
+   * Quién otorgó la capacidad (0076), cuando hay capacidad u otorgamiento del
+   * que hablar; `null` si no hay ninguno. `quien` es un `vt_identity.id`, nunca
+   * un correo, y es `null` cuando no hay registro de quién.
+   */
+  plataformaOtorgadaPor: { quien: string | null; via: "pendiente" | "reclamo" | null } | null;
   membresias: MembresiaVista[];
   invitacionesVivas: { organizationId: string; role: string }[];
 }
@@ -231,11 +247,13 @@ const USO = `uso: tsx src/tools/aprovisionar-cuenta.cli.ts
   --actor      quien otorga las membresías: ya entró, correo verificado y
                administra la plataforma. Sin actor válido se posponen.
   --plataforma deja el otorgamiento pendiente; se aplica en el siguiente ingreso
-               de esa persona con correo verificado.
+               de esa persona con correo verificado. Queda registrado que lo
+               otorga --actor; sin actor válido queda sin registro de quién.
   --regularizar  las membresías pedidas que existen SIN evento de alta se revocan
                y se vuelven a otorgar en una transacción, con sus dos eventos.
-  --verificar  sólo lee: identidad, plataforma, membresías y cuáles no tienen
-               evento de alta en la bitácora.
+  --verificar  sólo lee: identidad, plataforma (y quién la otorgó, si quedó
+               registrado), membresías y cuáles no tienen evento de alta en la
+               bitácora.
   roles: ${rolesDelCatalogo().join(" | ")}`;
 
 export const textoDeUso = (): string => USO;
@@ -397,13 +415,31 @@ async function leerEstado(correo: string): Promise<EstadoDeCuenta> {
   const identidad = await identidadVerificada(correo);
   const vtIdentityId = identidad?.vtIdentityId ?? null;
 
-  const pendiente = filas<{ viva: boolean }>(
+  const pendiente = filas<{ viva: boolean; registrada_por: string | null }>(
     await getPool().query(
-      `SELECT concedida_a IS NULL AS viva FROM platform_admin_pendiente WHERE email = $1`,
+      `SELECT concedida_a IS NULL AS viva, registrada_por
+         FROM platform_admin_pendiente WHERE email = $1`,
       [correo],
     ),
   )[0];
   const vigente = vtIdentityId ? await isPlatformAdmin(vtIdentityId) : false;
+  // Quién la otorgó: de la capacidad vigente si la hay; si no, del pendiente.
+  const capacidad = vigente
+    ? filas<{ granted_by: string | null; origen: string | null }>(
+        await getPool().query(
+          `SELECT granted_by, origen FROM platform_admin WHERE vt_identity_id = $1`,
+          [vtIdentityId],
+        ),
+      )[0]
+    : undefined;
+  const plataformaOtorgadaPor: EstadoDeCuenta["plataformaOtorgadaPor"] = capacidad
+    ? {
+        quien: capacidad.granted_by == null ? null : String(capacidad.granted_by),
+        via: capacidad.origen === "pendiente" || capacidad.origen === "reclamo" ? capacidad.origen : null,
+      }
+    : pendiente !== undefined
+      ? { quien: pendiente.registrada_por == null ? null : String(pendiente.registrada_por), via: "pendiente" }
+      : null;
   const plataforma: EstadoDeCuenta["plataforma"] = vigente
     ? "vigente"
     : pendiente === undefined
@@ -427,6 +463,7 @@ async function leerEstado(correo: string): Promise<EstadoDeCuenta> {
     vtIdentityId,
     deshabilitada: identidad?.deshabilitada ?? false,
     plataforma,
+    plataformaOtorgadaPor,
     membresias: vtIdentityId ? await membresiasDe(vtIdentityId) : [],
     invitacionesVivas,
   };
@@ -548,7 +585,7 @@ async function resolverActor(
  * niega si la cadena del migrador no apunta a la MISMA base que el pool: dejar
  * el otorgamiento en una base y las membresías en otra sería un fallo mudo.
  */
-async function precargarPlataforma(correo: string): Promise<boolean> {
+async function precargarPlataforma(correo: string, registradaPor: string | null): Promise<boolean> {
   const url = process.env.DATABASE_MIGRATION_URL?.trim();
   if (!url) {
     rechaza(
@@ -566,10 +603,10 @@ async function precargarPlataforma(correo: string): Promise<boolean> {
   const migrador = new Pool({ connectionString: url, max: 1 });
   try {
     const res = await migrador.query(
-      `INSERT INTO platform_admin_pendiente (email) VALUES ($1)
+      `INSERT INTO platform_admin_pendiente (email, registrada_por) VALUES ($1, $2)
        ON CONFLICT (email) DO NOTHING
        RETURNING email`,
-      [correo],
+      [correo, registradaPor],
     );
     return (res.rowCount ?? 0) > 0;
   } finally {
@@ -577,7 +614,12 @@ async function precargarPlataforma(correo: string): Promise<boolean> {
   }
 }
 
-async function tratarPlataforma(estado: EstadoDeCuenta, aplicar: boolean): Promise<Accion> {
+/**
+ * `actor` es la identidad de `--actor` si puede otorgar, o `null`. Con `null` el
+ * pendiente se registra igual —el primer administrador no tiene a nadie antes—,
+ * pero queda sin registro de quién, y la nota lo dice: no se calla.
+ */
+async function tratarPlataforma(estado: EstadoDeCuenta, aplicar: boolean, actor: string | null): Promise<Accion> {
   const base = { sobre: "plataforma" as const };
   if (estado.plataforma === "vigente") return { ...base, resultado: "ya_vigente", escrito: false };
   if (estado.plataforma === "pendiente") {
@@ -598,12 +640,13 @@ async function tratarPlataforma(estado: EstadoDeCuenta, aplicar: boolean): Promi
       nota: "su otorgamiento ya se consumió y la capacidad se retiró después: lo decide una persona",
     };
   }
-  const nota =
+  const cuando =
     estado.identidad === "verificada"
       ? "ya tiene identidad: tiene que volver a entrar para que se aplique"
       : "se aplica en su primer ingreso con correo verificado";
+  const nota = actor === null ? `${cuando}; ${AVISO_SIN_ACTOR}` : `${cuando}; otorga ${actor}`;
   if (!aplicar) return { ...base, resultado: "pendiente_creada", escrito: false, nota };
-  const escrito = await precargarPlataforma(estado.correo);
+  const escrito = await precargarPlataforma(estado.correo, actor);
   return { ...base, resultado: escrito ? "pendiente_creada" : "ya_pendiente", escrito, nota };
 }
 
@@ -764,7 +807,11 @@ export async function aprovisionar(entrada: Peticion): Promise<Informe> {
         acciones.push({ sobre: "membresia", ...m, resultado: "pospuesta", escrito: false, nota });
       }
     } else {
-      if (c.plataforma) acciones.push(await tratarPlataforma(estado, peticion.aplicar));
+      if (c.plataforma) {
+        acciones.push(
+          await tratarPlataforma(estado, peticion.aplicar, "motivo" in actor ? null : actor.vtIdentityId),
+        );
+      }
       for (const m of c.membresias) {
         if ("motivo" in actor) {
           acciones.push({ sobre: "membresia", ...m, resultado: "pospuesta", escrito: false, nota: actor.motivo });
@@ -812,6 +859,23 @@ const VERBO: Record<Resultado, [ensayo: string, hecho: string]> = {
   pospuesta: ["NO SE PUEDE todavía", "NO SE HIZO"],
 };
 
+/**
+ * Quién otorgó la capacidad de plataforma, para la línea `plataforma:`. Un
+ * identificador de identidad, nunca un correo.
+ *
+ *   · sin vía ni actor → anterior a la 0076: no hay nada que mostrar, y se dice;
+ *   · reclamo          → la propia persona (primer administrador);
+ *   · pendiente        → quien lo registró, o que no quedó registro de quién.
+ */
+function redactarOtorgamiento(o: EstadoDeCuenta["plataformaOtorgadaPor"]): string {
+  if (o === null) return "";
+  if (o.via === null) return ` — otorgada por: ${SIN_REGISTRO_DE_OTORGAMIENTO}`;
+  if (o.via === "reclamo") return " — reclamo del primer administrador (la propia persona)";
+  return o.quien === null
+    ? " — otorgada por: sin registro de quién (pendiente anterior a 0076 o registrado sin actor)"
+    : ` — otorgada por la identidad ${o.quien} (pendiente)`;
+}
+
 /** El texto que imprime la CLI. Aquí, y no en la CLI, para poder probarlo. */
 export function redactar(informe: Informe): string {
   const ensayo = informe.modo === "ensayo";
@@ -828,7 +892,7 @@ export function redactar(informe: Informe): string {
       `  identidad: ${e.identidad}${e.vtIdentityId ? ` (${e.vtIdentityId})` : ""}` +
         (e.deshabilitada ? " — DESHABILITADA" : ""),
     );
-    lineas.push(`  plataforma: ${e.plataforma}`);
+    lineas.push(`  plataforma: ${e.plataforma}${redactarOtorgamiento(e.plataformaOtorgadaPor)}`);
     if (e.membresias.length === 0) lineas.push("  membresías: ninguna");
     for (const m of e.membresias) {
       lineas.push(

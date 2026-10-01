@@ -95,6 +95,8 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   "published_by",
   "recorded_by",
   "registered_by",
+  // 0076: quién dejó un otorgamiento de plataforma pendiente (#295, H-295-01).
+  "registrada_por",
   "reported_by",
   "requested_by",
   "resolved_by",
