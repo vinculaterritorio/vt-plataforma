@@ -3,9 +3,6 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
@@ -23,8 +20,22 @@ import {
   RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { contrato, validarContraContrato } from "./pruebas/contrato";
 
 const PERSON_CARLA = "00000000-0000-4000-8000-000000000023";
+const LECTURAS_SIN_OTRA_SUITE = [
+  "/admin/metrics",
+  "/admin/organizations/audit",
+  "/admin/memberships/audit",
+  "/admin/memberships/substitutions",
+  "/units",
+  "/capability-taxonomy",
+  "/funding/sources",
+  "/funding/instruments",
+  "/training/clusters",
+] as const;
+/** Operaciones cuyo 2xx valida el recorrido con sesión. Se afirma al final de esa prueba. */
+const RECORRIDAS = 44;
 
 describe("OpenAPI contract smoke: endpoint por endpoint", () => {
   let app: INestApplication;
@@ -90,7 +101,24 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
      * Medido: correr la suite contra `vt_dev` dejaba `platform_admin` en cero
      * pese a que los cuatro ficheros guardan y reponen.
      */
-    restaurarAdmins = await aislarPlatformAdmin(migrator, [MARIA_VT_IDENTITY]);
+    /*
+     * NADIE administra la plataforma al empezar (antes: María). Con María ya
+     * administradora, `claim` respondía siempre 409 y su 200 —el esquema
+     * `Session` con `platformAdmin: true`— no se validaba nunca; la prueba lo
+     * tapaba aceptando `[200, 409]`. Ahora María la reclama dentro del
+     * recorrido. Los dos bloques anteriores no necesitan administrador: uno
+     * espera 401 y el otro 403.
+     */
+    restaurarAdmins = await aislarPlatformAdmin(migrator, []);
+    // Restos de una corrida que murió a medias: con ellos, crear la membresía de
+    // Carla sería 200 (reactivada) o 409, y deshabilitarla, 409.
+    await enOrganizacion(
+      migrator,
+      ORG_UNACH,
+      "DELETE FROM membership WHERE vt_identity_id = $1 AND organization_id = $2",
+      [CARLA_VT_IDENTITY, ORG_UNACH],
+    );
+    await migrator.query("UPDATE person SET deactivated_at = NULL WHERE id = $1", [PERSON_CARLA]);
   });
 
   afterAll(async () => {
@@ -142,81 +170,36 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     expect(status, `HTTP esperado ${allowed.join("|")}`).toBeOneOf(allowed);
   };
 
-  const document = parse(readFileSync(resolve(__dirname, "../../../specs/001-vs01/contracts/openapi.yaml"), "utf8"));
-  const dereference = (schema: any): any => schema?.$ref
-    ? schema.$ref.slice(2).split("/").reduce((value: any, key: string) => value[key], document) : schema;
-  const validateSchema = (value: any, raw: any, label: string): void => {
-    const schema = dereference(raw);
-    if (!schema || (value === null && schema.nullable)) return;
-    if (schema.enum) expect(schema.enum, label).toContain(value);
-    if (schema.type === "object") {
-      expect(value, label).toBeTypeOf("object");
-      expect(value, label).not.toBeNull();
-      expect(Array.isArray(value), label).toBe(false);
-      for (const key of schema.required ?? []) expect(value, `${label}.${key}`).toHaveProperty(key);
-      for (const [key, child] of Object.entries(schema.properties ?? {})) {
-        if (key in value) validateSchema(value[key], child, `${label}.${key}`);
-      }
-    } else if (schema.type === "array") {
-      expect(Array.isArray(value), label).toBe(true);
-      value.forEach((item: any, i: number) => validateSchema(item, schema.items, `${label}[${i}]`));
-    } else if (schema.type === "integer") {
-      expect(Number.isInteger(value), label).toBe(true);
-    } else if (schema.type) expect(typeof value, label).toBe(schema.type);
-    if (schema.format === "uuid") expect(value, label).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
-    if (schema.format === "date-time") expect(Number.isFinite(Date.parse(value)), label).toBe(true);
-    // Un `date` es un día, no un instante (#285, H-71-02): «2026-12-01T03:00:00.000Z»
-    // pasaba el `typeof string` de arriba y se leía la víspera en Chile.
-    if (schema.format === "date") expect(value, label).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  };
+  /*
+   * TODA respuesta que pasa por `send` se compara con el contrato (#312), no
+   * sólo las 2xx: la operación tiene que existir, el ESTADO devuelto tiene que
+   * estar declarado para ella y el cuerpo tiene que cumplir el esquema de ese
+   * estado. Lo valida `ajv` sobre el documento entero (`pruebas/contrato.ts`).
+   *
+   * Hasta el 01-10-2026 esto lo hacía un validador de veinte líneas escrito
+   * aquí, que ignoraba `additionalProperties`, `allOf`/`oneOf`, `minimum` y
+   * `pattern`, y que sólo exigía el estado declarado si era 2xx: un 401, un 403
+   * o un 404 que el contrato no nombraba pasaban igual. Veintiocho operaciones
+   * con sesión no declaraban su 401 y nada lo decía.
+   */
   const validateResponse = async (method: string, path: string, response: Response) => {
-    /*
-     * Se comparan SEGMENTOS, no una expresión regular construida con el texto de
-     * la plantilla. La versión anterior hacía
-     * `new RegExp('^' + template.replace(/\{[^}]+\}/g, "[^/]+") + '$')`, y eso
-     * tiene dos problemas: el lint de seguridad lo marca con razón —una regex
-     * armada con una cadena que viene de un archivo— y, sobre todo, cualquier
-     * carácter con significado en una expresión regular dentro de una ruta del
-     * contrato (un punto basta) haría que la plantilla casara de más. Comparar
-     * segmento a segmento dice exactamente lo mismo y no puede sorprender.
-     */
-    const casa = (template: string, ruta: string) => {
-      const t = template.split("/");
-      const r = ruta.split("/");
-      if (t.length !== r.length) return false;
-      return t.every((seg, i) =>
-        seg.startsWith("{") && seg.endsWith("}") ? r[i]!.length > 0 : seg === r[i]);
-    };
-    const sinQuery = path.split("?")[0]!;
-    /*
-     * La plantilla MÁS LITERAL que declara ese verbo, no la primera que case
-     * (#71, 29-09-2026). Con el contrato completo hay plantillas que se pisan
-     * —`/organizations/mine` y `/organizations/{id}`, `/admin/organizations/import`
-     * y `/admin/organizations/{id}`— y quedarse con la primera validaba la
-     * respuesta contra la operación equivocada. Es lo que hace el router: un
-     * segmento literal gana a un parámetro.
-     */
-    const parametros = (template: string) => (template.match(/\{/g) ?? []).length;
-    const route = Object.keys(document.paths)
-      .filter((template) => casa(template, sinQuery) && document.paths[template][method.toLowerCase()])
-      .sort((a, b) => parametros(a) - parametros(b))[0];
-    expect(route, `${method} ${path} in OpenAPI`).toBeDefined();
-    const operation = document.paths[route!][method.toLowerCase()];
-    expect(operation, `${method} ${route}`).toBeDefined();
-    const declared = dereference(operation.responses[String(response.status)]);
-    const label = `${method} ${route} HTTP ${response.status}`;
-    if (response.status < 300) expect(declared, `${label} documented status`).toBeDefined();
-    if (response.headers.get("content-type")?.includes("application/json")) {
-      const body = await response.clone().json();
-      const schema = declared?.content?.["application/json"]?.schema;
-      if (schema) validateSchema(body, schema, label);
-      else if (response.status >= 400) validateSchema(body, document.components.schemas.Error, label);
-      else expect(body, `${label} nonempty body`).not.toEqual({});
-    }
+    const tipo = response.headers.get("content-type");
+    const cuerpo = tipo?.includes("application/json") ? await response.clone().json() : undefined;
+    const revision = validarContraContrato(method, path.split("?")[0]!, response.status, cuerpo, tipo);
+    if (response.status >= 200 && response.status < 300) recorridas.add(revision.operacion!);
   };
-  const operations = Object.entries(document.paths).flatMap(([path, methods]: [string, any]) =>
-    Object.keys(methods).filter((method) => ["get", "post", "patch", "put", "delete"].includes(method))
-      .map((method) => ({ method: method.toUpperCase(), path })));
+  /** Operaciones cuyo 2xx se validó contra su esquema en esta suite. */
+  const recorridas = new Set<string>();
+  /** Un listado que el corpus sembrado garantiza: `[]` validaría cero ítems. */
+  const filas = async (response: Response, queEs: string): Promise<unknown[]> => {
+    const cuerpo = (await response.clone().json()) as unknown[];
+    expect(Array.isArray(cuerpo), `${queEs}: se esperaba un listado`).toBe(true);
+    expect(cuerpo.length, `${queEs}: un listado vacío no valida ningún ítem contra el esquema`).toBeGreaterThan(0);
+    return cuerpo;
+  };
+  const operations = contrato()
+    .operaciones()
+    .map((op) => ({ method: op.slice(0, op.indexOf(" ")), path: op.slice(op.indexOf(" ") + 1) }));
   /*
    * Qué operaciones son públicas lo dice el CONTRATO, no una lista de aquí
    * (#71, 29-09-2026). Desde que el contrato declara `security` —global
@@ -229,10 +212,7 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
    * derivada, marcar pública en el papel una ruta que pide sesión también sale
    * rojo.
    */
-  const esPublica = (path: string, method: string): boolean => {
-    const security = document.paths[path]?.[method.toLowerCase()]?.security;
-    return Array.isArray(security) && (security.length === 0 || security.some((s: object) => Object.keys(s).length === 0));
-  };
+  const esPublica = (path: string, method: string): boolean => contrato().esPublica(`${method} ${path}`);
   const publicas = operations.filter(({ method, path }) => esPublica(path, method));
   it("el contrato declara públicas al menos las cinco de acceso y salud de siempre", () => {
     // Si `security` dejara de leerse, `publicas` saldría vacía y el bucle de
@@ -241,7 +221,20 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       expect(publicas.some((op) => op.path === path), `${path} pública`).toBe(true);
     }
   });
+  /*
+   * La única operación que el contrato declara y el router NO sirve (#287,
+   * `ROTURAS_CONOCIDAS` en `contrato-openapi.test.ts`). Responde el 404 del
+   * router, que su contrato no declara —declararlo sería contratar la rotura—,
+   * así que no pasa por `send`. Se afirma el 404: el día que se sirva o se
+   * retire, esto se pone rojo y la excepción se va con su motivo.
+   */
+  const DECLARADA_Y_NO_SERVIDA = "GET /auth/login/google";
   it.each(publicas)("$method $path es pública: no contesta 401 al anónimo", async ({ method, path }) => {
+    if (`${method} ${path}` === DECLARADA_Y_NO_SERVIDA) {
+      const directa = await fetch(`${baseUrl}/api/v1${path}`, { method, redirect: "manual" });
+      expect(directa.status, "declarada y no servida: sigue siendo el 404 del router").toBe(404);
+      return;
+    }
     const response = await send(method, path.replace(/\{[^}]+\}/g, NEED_MIEL_AGRICOLA));
     expect(response.status).not.toBe(401);
   });
@@ -301,7 +294,15 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     }
   });
 
-  it("recorre todos los endpoints del contrato con estados esperados", async () => {
+  /*
+   * El nombre decía «recorre todos los endpoints del contrato» y recorría 38
+   * de 212 (#312, QA C-01). Ahora dice su cifra y la afirma al final: si se
+   * añade o se quita una llamada, el número del título deja de ser verdad y la
+   * prueba lo dice. El resto de la cobertura de FORMA la ponen las suites de
+   * cada módulo y la suma `contrato-cobertura-de-respuestas.test.ts`.
+   */
+  it(`recorre ${RECORRIDAS} de las ${operations.length} operaciones del contrato con sesión, datos y un único estado admitido`, async () => {
+    recorridas.clear(); // sólo cuenta lo que recorre ESTA prueba, no los bucles de arriba
     // Session/Auth
     const health = await send("GET", "/health");
     expect(health.status).toBe(200);
@@ -329,7 +330,9 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     ok((await send("GET", "/session", SID_RODRIGO)).status, [200]);
 
     // Context
-    ok((await send("GET", "/contexts", SID_RODRIGO)).status, [200]);
+    const contextos = await send("GET", "/contexts", SID_RODRIGO);
+    ok(contextos.status, [200]);
+    await filas(contextos, "contextos de Rodrigo");
 
     /*
      * ACTIVAR CONTEXTO ROTA EL SID, y a partir de aquí hay que usar el nuevo.
@@ -355,7 +358,9 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     const SID_RODRIGO_ACTIVO = rotado!;
 
     // Needs base and creation
-    ok((await send("GET", "/needs", SID_RODRIGO_ACTIVO)).status, [200]);
+    const necesidades = await send("GET", "/needs", SID_RODRIGO_ACTIVO);
+    ok(necesidades.status, [200]);
+    await filas(necesidades, "necesidades de Agrícola Las Vegas");
     const createdNeedRes = await send("POST", "/needs", SID_RODRIGO_ACTIVO, {
       title: `Smoke contrato ${Date.now().toString(36)}`,
       description: "Cobertura endpoint a endpoint",
@@ -371,16 +376,19 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       [200],
     );
 
+    /*
+     * 200 y nada más. Hasta el 01-10-2026 esto admitía `[200, 503]` y, con el
+     * 503, se saltaba aplicar la sugerencia: la mitad del recorrido podía no
+     * correr con la prueba en verde (QA C-05). Dentro de la suite la IA es el
+     * adaptador de pruebas (`test-setup.ts` impone `AI_PROVIDER=mock`), que no
+     * tiene proveedor que se caiga: un 503 aquí es un fallo, no un bloqueo
+     * externo.
+     */
     const ai = await send("POST", `/needs/${NEED_MIEL_AGRICOLA}/actions/structure-with-ai`, SID_RODRIGO_ACTIVO);
-    ok(ai.status, [200, 503]);
-    const aiBody = await ai.json();
-    if (ai.status === 503) {
-      expect(aiBody).toMatchObject({ error: { code: "VT_AI_PROVIDER_UNAVAILABLE" } });
-      console.warn("BLOQUEO EXTERNO IA: HTTP 503 VT_AI_PROVIDER_UNAVAILABLE; proveedor no acreditado");
-    } else {
-      expect(aiBody.suggestions).toBeInstanceOf(Array);
-      expect(aiBody.suggestions.length).toBeGreaterThan(0);
-    }
+    ok(ai.status, [200]);
+    const aiBody = (await ai.json()) as { suggestions: unknown[] };
+    expect(aiBody.suggestions).toBeInstanceOf(Array);
+    expect(aiBody.suggestions.length).toBeGreaterThan(0);
     /*
      * Aplicar exige que la sugerencia EXISTA para ESTA necesidad.
      *
@@ -391,47 +399,41 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
      * deducir si la persona lo edito— y responde 404 si no hay nada suyo.
      *
      * Asi que se pide asistencia para la MISMA necesidad y se aplica una
-     * sugerencia REAL. Si el proveedor no esta disponible no hay sugerencia que
-     * aplicar y el paso se salta: dar por rojo el contrato porque falta una
-     * clave de Gemini seria medir otra cosa.
+     * sugerencia REAL.
      */
     const aiPropia = await send(
       "POST",
       `/needs/${createdNeedId}/actions/structure-with-ai`,
       SID_RODRIGO_ACTIVO,
     );
-    ok(aiPropia.status, [200, 503]);
-    if (aiPropia.status === 200) {
-      const cuerpo = (await aiPropia.json()) as {
-        suggestions: { suggestionId: string; text: string; field: string | null }[];
-      };
-      // Sólo las que declaran campo destino se pueden aplicar; las orientativas
-      // devuelven 400 a proposito. Ver CAMPO_POR_CLASE en modules/ai/ai.port.ts.
-      const aplicable = cuerpo.suggestions.find((x) => x.field !== null);
-      expect(aplicable, "el contrato promete al menos una sugerencia aplicable").toBeDefined();
-      ok(
-        (await send("POST", `/needs/${createdNeedId}/actions/apply-suggestion`, SID_RODRIGO_ACTIVO, {
-          suggestionId: aplicable!.suggestionId,
-          finalText: `${aplicable!.text} Texto final aplicado por persona.`,
-          disposition: "applied_edited",
-        })).status,
-        [200],
-      );
-      // La lectura del juego vigente (01-10-2026), DESPUÉS de aplicar: así el
-      // esquema `NeedSuggestions` se valida con una disposición que no es null
-      // y con las pendientes a la vez.
-      const vigentes = await send("GET", `/needs/${createdNeedId}/suggestions`, SID_RODRIGO_ACTIVO);
-      ok(vigentes.status, [200]);
-      const leidas = ((await vigentes.json()) as {
-        suggestions: { suggestionId: string; disposition: string | null }[];
-      }).suggestions;
-      expect(leidas.map((x) => x.suggestionId)).toEqual(cuerpo.suggestions.map((x) => x.suggestionId));
-      expect(leidas.find((x) => x.suggestionId === aplicable!.suggestionId)!.disposition).toBe(
-        "applied_edited",
-      );
-    } else {
-      console.warn("BLOQUEO EXTERNO IA: sin sugerencia propia, se salta apply-suggestion");
-    }
+    ok(aiPropia.status, [200]);
+    const propias = (await aiPropia.json()) as {
+      suggestions: { suggestionId: string; text: string; field: string | null }[];
+    };
+    // Sólo las que declaran campo destino se pueden aplicar; las orientativas
+    // devuelven 400 a proposito. Ver CAMPO_POR_CLASE en modules/ai/ai.port.ts.
+    const aplicable = propias.suggestions.find((x) => x.field !== null);
+    expect(aplicable, "el contrato promete al menos una sugerencia aplicable").toBeDefined();
+    ok(
+      (await send("POST", `/needs/${createdNeedId}/actions/apply-suggestion`, SID_RODRIGO_ACTIVO, {
+        suggestionId: aplicable!.suggestionId,
+        finalText: `${aplicable!.text} Texto final aplicado por persona.`,
+        disposition: "applied_edited",
+      })).status,
+      [200],
+    );
+    // La lectura del juego vigente (01-10-2026), DESPUÉS de aplicar: así el
+    // esquema `NeedSuggestions` se valida con una disposición que no es null
+    // y con las pendientes a la vez.
+    const vigentes = await send("GET", `/needs/${createdNeedId}/suggestions`, SID_RODRIGO_ACTIVO);
+    ok(vigentes.status, [200]);
+    const leidas = ((await vigentes.json()) as {
+      suggestions: { suggestionId: string; disposition: string | null }[];
+    }).suggestions;
+    expect(leidas.map((x) => x.suggestionId)).toEqual(propias.suggestions.map((x) => x.suggestionId));
+    expect(leidas.find((x) => x.suggestionId === aplicable!.suggestionId)!.disposition).toBe(
+      "applied_edited",
+    );
 
     const convertRes = await send("POST", `/needs/${createdNeedId}/actions/convert`, SID_RODRIGO_ACTIVO, {
       title: "Desafío de smoke contractual",
@@ -452,42 +454,55 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     await validateResponse("POST", `/needs/${NEED_MIEL_AGRICOLA}/documents`, upload);
     createdDocId = ((await upload.json()) as { id: string }).id;
 
-    ok((await send("GET", `/needs/${NEED_MIEL_AGRICOLA}/documents`, SID_RODRIGO_ACTIVO)).status, [200]);
+    const documentos = await send("GET", `/needs/${NEED_MIEL_AGRICOLA}/documents`, SID_RODRIGO_ACTIVO);
+    ok(documentos.status, [200]);
+    await filas(documentos, "documentos de la necesidad, recién adjuntado uno");
     ok((await send("GET", `/needs/${NEED_MIEL_AGRICOLA}/documents/${createdDocId}/content`, SID_RODRIGO_ACTIVO)).status, [200]);
 
     // Challenges
-    ok((await send("GET", "/challenges", SID_RODRIGO_ACTIVO)).status, [200]);
+    const desafios = await send("GET", "/challenges", SID_RODRIGO_ACTIVO);
+    ok(desafios.status, [200]);
+    await filas(desafios, "desafíos, recién convertido uno");
     ok((await send("GET", `/challenges/${createdChallengeId}`, SID_RODRIGO_ACTIVO)).status, [200]);
     ok((await send("PATCH", `/challenges/${createdChallengeId}`, SID_RODRIGO_ACTIVO, { title: "Challenge actualizado" })).status, [200]);
 
     // Admin memberships and persons (org-admin)
-    ok((await send("GET", "/admin/memberships", SID_MARIA)).status, [200]);
+    const membresias = await send("GET", "/admin/memberships", SID_MARIA);
+    ok(membresias.status, [200]);
+    await filas(membresias, "membresías de UnACh");
+    /*
+     * Un único estado por operación (QA C-05). Antes: crear admitía
+     * `[200, 201, 409]`, y revocar, reactivar y cambiar el rol `[200, 409]`
+     * —con lo que el cambio de rol, que pedía el MISMO rol, era siempre un 409
+     * y su 200 no se validó nunca—. El estado se prepara en `beforeAll`: Carla
+     * llega sin membresía en UnACh y habilitada, y nadie administra la
+     * plataforma hasta que María la reclama.
+     */
     const createMembership = await send("POST", "/admin/memberships", SID_MARIA, {
       vtIdentityId: CARLA_VT_IDENTITY,
       role: "representante_empresarial",
     });
-    ok(createMembership.status, [200, 201, 409]);
-    if (createMembership.status === 200 || createMembership.status === 201) {
-      managedMembershipId = ((await createMembership.json()) as { membershipId: string }).membershipId;
-    } else {
-      const list = (await (await send("GET", "/admin/memberships", SID_MARIA)).json()) as Array<{
-        membershipId: string;
-        vtIdentityId: string;
-      }>;
-      managedMembershipId = list.find((m) => m.vtIdentityId === CARLA_VT_IDENTITY)?.membershipId ?? "";
-    }
+    ok(createMembership.status, [201]);
+    managedMembershipId = ((await createMembership.json()) as { membershipId: string }).membershipId;
 
-    ok((await send("POST", `/admin/memberships/${managedMembershipId}/actions/revoke`, SID_MARIA)).status, [200, 409]);
-    ok((await send("POST", `/admin/memberships/${managedMembershipId}/actions/reactivate`, SID_MARIA)).status, [200, 409]);
-    ok((await send("PATCH", `/admin/memberships/${managedMembershipId}/role`, SID_MARIA, { role: "representante_empresarial" })).status, [200, 409]);
+    ok((await send("POST", `/admin/memberships/${managedMembershipId}/actions/revoke`, SID_MARIA)).status, [200]);
+    ok((await send("POST", `/admin/memberships/${managedMembershipId}/actions/reactivate`, SID_MARIA)).status, [200]);
+    ok((await send("PATCH", `/admin/memberships/${managedMembershipId}/role`, SID_MARIA, { role: "gestor_institucional" })).status, [200]);
 
-    ok((await send("GET", "/admin/persons?q=ca", SID_MARIA)).status, [200]);
+    const personas = await send("GET", "/admin/persons?q=ca", SID_MARIA);
+    ok(personas.status, [200]);
+    await filas(personas, "personas que casan con «ca»");
 
-    // Platform-admin
-    ok((await send("GET", "/admin/platform", SID_MARIA)).status, [200]);
-    ok((await send("POST", "/admin/platform/actions/claim", SID_MARIA)).status, [200, 409]);
+    // Platform-admin: nadie lo es todavía (beforeAll), así que reclamar es 200
+    // y deja a María como administradora para lo que sigue.
+    const plataforma = await send("GET", "/admin/platform", SID_MARIA);
+    ok(plataforma.status, [200]);
+    expect(await plataforma.json()).toMatchObject({ claimed: false, youAreAdmin: false, count: 0 });
+    ok((await send("POST", "/admin/platform/actions/claim", SID_MARIA)).status, [200]);
 
-    ok((await send("GET", "/admin/organizations", SID_MARIA)).status, [200]);
+    const organizaciones = await send("GET", "/admin/organizations", SID_MARIA);
+    ok(organizaciones.status, [200]);
+    await filas(organizaciones, "organizaciones de la plataforma");
     const createdOrg = await send("POST", "/admin/organizations", SID_MARIA, {
       legalName: `Org Smoke ${Date.now().toString(36)}`,
       kind: "empresa",
@@ -518,17 +533,37 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     ok((await send("POST", `/admin/organizations/${org.organizationId}/actions/act-as`, SID_MARIA)).status, [403]);
 
     // Persons directory and disable/enable
-    ok((await send("GET", "/admin/persons/directory", SID_MARIA)).status, [200]);
-    ok((await send("POST", `/admin/persons/${PERSON_CARLA}/actions/deactivate`, SID_MARIA)).status, [200, 409]);
-    ok((await send("POST", `/admin/persons/${PERSON_CARLA}/actions/reactivate`, SID_MARIA)).status, [200, 409]);
+    const directorio = await send("GET", "/admin/persons/directory", SID_MARIA);
+    ok(directorio.status, [200]);
+    await filas(directorio, "directorio de personas");
+    ok((await send("POST", `/admin/persons/${PERSON_CARLA}/actions/deactivate`, SID_MARIA)).status, [200]);
+    ok((await send("POST", `/admin/persons/${PERSON_CARLA}/actions/reactivate`, SID_MARIA)).status, [200]);
+
+    /*
+     * Lecturas que NINGUNA otra suite pide por HTTP (medido el 01-10-2026 con
+     * el contador de `contrato-cobertura-de-respuestas.test.ts`): sin estas
+     * líneas su forma no se compara con el contrato en ninguna parte. Aquí se
+     * afirma el 200 y el esquema; si el corpus no trae filas, el contador las
+     * deja como «sólo vacías» y no las cuenta como validadas.
+     */
+    for (const lectura of LECTURAS_SIN_OTRA_SUITE) {
+      ok((await send("GET", lectura, SID_MARIA)).status, [200]);
+    }
 
     // Indicators and audit
     ok((await send("GET", "/indicators/snapshot", SID_RODRIGO_ACTIVO)).status, [200]);
-    ok((await send("GET", `/audit/need/${createdNeedId}`, SID_RODRIGO_ACTIVO)).status, [200]);
+    const historial = await send("GET", `/audit/need/${createdNeedId}`, SID_RODRIGO_ACTIVO);
+    ok(historial.status, [200]);
+    await filas(historial, "historial de la necesidad recién creada");
 
     // cleanup org created in test
     await migrator.query("SELECT set_config('vt.organization_id', $1, false)", [org.organizationId]);
     await migrator.query("DELETE FROM audit_event WHERE organization_id = $1", [org.organizationId]);
     await migrator.query("DELETE FROM organization WHERE id = $1", [org.organizationId]);
+
+    expect(
+      recorridas.size,
+      `el título dice ${RECORRIDAS} y se validó el 2xx de ${recorridas.size}: ${[...recorridas].sort().join(" · ")}`,
+    ).toBe(RECORRIDAS);
   }, 60000);
 });
