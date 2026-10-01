@@ -690,3 +690,101 @@ describe("#292 · sin proveedor real no hay asistencia simulada", () => {
   });
 });
 
+/*
+ * El 503 que vio el dueño el 01-10-2026: la cadena repetía en CADA petición el
+ * mismo recorrido perdedor (un 429 y dos modelos lentos de 8 s) y el reloj de
+ * 20 s se acababa antes de llegar al que sí respondía. El adaptador recuerda
+ * ahora lo que midió, y no decide nada por el nombre del modelo.
+ */
+describe("S-006 · el adaptador no repite lo que acaba de fallar", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    reiniciarAsistente();
+  });
+
+  const BUENA = { suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] };
+  const fallo = (status: number) => ({ ok: false, status, json: async () => ({}) }) as unknown as Response;
+  const modeloDe = (url: string) => decodeURIComponent(url.split("/models/")[1]!.split(":")[0]!);
+  const CADENA = { ...OPCIONES, model: "gemini-a", modelosDeRespaldo: ["gemini-b", "gemini-c"] };
+
+  it("un modelo con la cuota agotada no se vuelve a probar en la petición siguiente", async () => {
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      return modeloDe(url) === "gemini-a" ? fallo(429) : respuestaDeGemini(BUENA);
+    });
+    const asistente = new AsistenteGemini(CADENA);
+
+    await asistente.estructurar(ENTRADA);
+    await asistente.estructurar(ENTRADA);
+
+    // Primera: a (429) y b. Segunda: directo a b, sin gastar tiempo en a.
+    expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-b"]);
+  });
+
+  it("pasada la pausa se le vuelve a dar la oportunidad", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const pedidos: string[] = [];
+    let agotado = true;
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      return modeloDe(url) === "gemini-a" && agotado ? fallo(429) : respuestaDeGemini(BUENA);
+    });
+    const asistente = new AsistenteGemini(CADENA);
+
+    await asistente.estructurar(ENTRADA);
+    agotado = false;
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    const r = await asistente.estructurar(ENTRADA);
+
+    expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-a"]);
+    expect(r.model).toBe("gemini-a");
+  });
+
+  it("si TODOS están en pausa se prueban igual: antes un intento de más que la asistencia apagada", async () => {
+    let caidos = true;
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      return caidos ? fallo(503) : respuestaDeGemini(BUENA);
+    });
+    const asistente = new AsistenteGemini(CADENA);
+
+    await expect(asistente.estructurar(ENTRADA)).rejects.toBeInstanceOf(AiNoDisponible);
+    caidos = false;
+    const r = await asistente.estructurar(ENTRADA);
+
+    expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-c", "gemini-a"]);
+    expect(r.model).toBe("gemini-a");
+  });
+
+  it("un modelo que rechazó thinkingConfig no vuelve a recibirlo: una ida y vuelta menos por petición", async () => {
+    const formas: boolean[] = [];
+    vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
+      const lleva = "thinkingConfig" in JSON.parse(String(opciones.body)).generationConfig;
+      formas.push(lleva);
+      return lleva ? fallo(400) : respuestaDeGemini(BUENA);
+    });
+    const asistente = new AsistenteGemini({ ...OPCIONES, model: "modelo-cualquiera" });
+
+    await asistente.estructurar(ENTRADA);
+    await asistente.estructurar(ENTRADA);
+
+    // Primera: con el campo (400) y sin él. Segunda: directamente sin él.
+    expect(formas).toEqual([true, false, false]);
+  });
+
+  it("lo recordado es de lo MEDIDO, no del nombre: un «lite» que acepta el campo lo sigue recibiendo", async () => {
+    const formas: boolean[] = [];
+    vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
+      formas.push("thinkingConfig" in JSON.parse(String(opciones.body)).generationConfig);
+      return respuestaDeGemini(BUENA);
+    });
+    const asistente = new AsistenteGemini({ ...OPCIONES, model: "gemini-9-flash-lite" });
+    await asistente.estructurar(ENTRADA);
+    await asistente.estructurar(ENTRADA);
+    expect(formas).toEqual([true, true]);
+  });
+});
+

@@ -133,6 +133,40 @@ const ESQUEMA = {
   required: ["suggestions"],
 };
 
+/*
+ * ─────────────────────────────────────── LO QUE EL ADAPTADOR RECUERDA
+ *
+ * Medido el 01-10-2026, con el dueño delante de la pantalla: la asistencia dio
+ * 503 con el proveedor funcionando. La cadena probaba SIEMPRE en el mismo
+ * orden —uno con la cuota agotada (429) y dos lentos que agotaban 8 s cada
+ * uno— y el reloj de 20 s se acababa antes de llegar al modelo que sí
+ * respondía. Cada petición repetía el mismo recorrido perdedor.
+ *
+ * Por eso el proceso recuerda dos cosas, y sólo lo que MIDIÓ, nunca por el
+ * nombre del modelo:
+ *
+ *  · `enPausa`: un modelo que acaba de responder 429, 503, 404 o que no
+ *    contestó a tiempo se salta durante un rato. Si todos están en pausa se
+ *    prueban igual: antes un intento de más que una asistencia apagada.
+ *  · `sinRazonamiento`: un modelo que rechazó `thinkingConfig` con 400 y luego
+ *    contestó sin él. La siguiente vez se le habla directamente sin el campo,
+ *    y se ahorra una ida y vuelta por petición.
+ *
+ * Es memoria de proceso: se pierde al reiniciar, que es lo correcto —la cuota
+ * diaria vuelve, y un modelo retirado puede volver a estar—.
+ */
+const PAUSA_POR_CUOTA_MS = 15 * 60_000;
+const PAUSA_POR_LENTITUD_MS = 2 * 60_000;
+const PAUSA_POR_RETIRADO_MS = 6 * 60 * 60_000;
+const enPausa = new Map<string, number>();
+const sinRazonamiento = new Set<string>();
+
+/** Sólo para pruebas: olvida lo aprendido sobre los modelos. */
+export function olvidarEstadoDeModelos(): void {
+  enPausa.clear();
+  sinRazonamiento.clear();
+}
+
 export interface OpcionesGemini {
   apiKey: string;
   model: string;
@@ -324,12 +358,19 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
         },
       );
 
-    for (let i = 0; i < cadena.length && !respuesta; i += 1) {
-      const modelo = cadena[i]!;
-      const quedanMas = i < cadena.length - 1;
-      // Hay modelos (gemini-3.5-flash-lite) que rechazan `thinkingBudget: 0`
-      // con 400. El rechazo no genera nada: se repite UNA vez sin el campo.
-      for (const conRazonamiento of [true, false]) {
+    // Los que están en pausa se saltan… salvo que lo estén todos.
+    const ahora = Date.now();
+    const disponibles = cadena.filter((m) => (enPausa.get(m) ?? 0) <= ahora);
+    const orden = disponibles.length > 0 ? disponibles : cadena;
+
+    for (let i = 0; i < orden.length && !respuesta; i += 1) {
+      const modelo = orden[i]!;
+      const quedanMas = i < orden.length - 1;
+      // Un modelo puede rechazar `thinkingBudget` con 400 (medido con
+      // gemini-3.5-flash-lite). El rechazo no genera nada: se repite UNA vez sin
+      // el campo, y se recuerda para no volver a preguntarlo.
+      const formas = sinRazonamiento.has(modelo) || presupuesto === null ? [false] : [true, false];
+      for (const conRazonamiento of formas) {
         const restante = limite - Date.now();
         if (restante <= 0) break;
         let r: Response;
@@ -338,14 +379,17 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
         } catch (error) {
           // Caída, timeout o DNS de ESTE intento.
           intentos.push(`${modelo}: ${(error as Error).name}`);
+          enPausa.set(modelo, Date.now() + PAUSA_POR_LENTITUD_MS);
           break;
         }
         if (r.ok) {
           respuesta = r;
           modeloQueRespondio = modelo;
+          enPausa.delete(modelo);
+          if (!conRazonamiento && presupuesto !== null) sinRazonamiento.add(modelo);
           break;
         }
-        if (r.status === 400 && conRazonamiento && presupuesto !== null) continue;
+        if (r.status === 400 && conRazonamiento) continue;
         intentos.push(`${modelo}: ${r.status}`);
         // Sólo estos tres pasan al siguiente modelo. Un 401 o un 403 son de la
         // clave, y un 400 de la petición: otro modelo no los arregla.
@@ -353,10 +397,19 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
           // El cuerpo del error puede traer detalles del proveedor: no se propaga.
           throw new AiNoDisponible(`el proveedor respondió ${r.status}`);
         }
+        enPausa.set(
+          modelo,
+          Date.now() +
+            (r.status === 429
+              ? PAUSA_POR_CUOTA_MS
+              : r.status === 404
+                ? PAUSA_POR_RETIRADO_MS
+                : PAUSA_POR_LENTITUD_MS),
+        );
         break;
       }
       if (!respuesta && quedanMas && limite - Date.now() > 0) {
-        console.warn(`[ia] ${intentos.at(-1)}; se prueba ${cadena[i + 1]}`);
+        console.warn(`[ia] ${intentos.at(-1)}; se prueba ${orden[i + 1]}`);
       }
     }
 

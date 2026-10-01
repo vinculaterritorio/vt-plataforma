@@ -41,7 +41,7 @@
 import type { AsistenteDeEstructuracion } from "./ai.port";
 import { AiNoDisponible } from "./ai.port";
 import { AsistenteMock } from "./mock.adapter";
-import { AsistenteGemini } from "./gemini.adapter";
+import { AsistenteGemini, olvidarEstadoDeModelos } from "./gemini.adapter";
 import { GeminiRateLimiter } from "./rate-limiter.service";
 import type { AgenteConfigurado } from "./agentes.service";
 
@@ -250,6 +250,7 @@ export function obtenerAsistentePara(agente: AgenteConfigurado): AsistenteDeEstr
 export function reiniciarAsistente(): void {
   asistentes.clear();
   erroresDeConfiguracion.clear();
+  olvidarEstadoDeModelos();
   avisadaVariableVieja = false;
   avisadoKillSwitchRaro = null;
 }
