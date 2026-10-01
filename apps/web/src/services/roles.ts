@@ -40,9 +40,23 @@ export function canRegisterNeed(role: string | undefined): boolean {
   return role === 'representante_empresarial';
 }
 
-/** C1 Brief L36: la universidad estructura (WF-06/07). Act-as no finge gestor. */
+/**
+ * Quién puede pedir asistencia y aplicar sugerencias sobre una necesidad.
+ *
+ * Es la policy `need.update` del servidor (`NEED_UPDATE_ROLES` en
+ * `policy.guard.ts`): representante empresarial y gestor institucional. Hasta
+ * el 01-10-2026 aquí sólo estaba el gestor, así que quien ESCRIBE la necesidad
+ * —el representante— no veía el asistente aunque el API se lo aceptaba: la
+ * interfaz era más estricta que el servidor y dejaba sin ayuda justo a quien
+ * redacta. Act-as de plataforma (sin rol de catálogo) sigue sin fingir ninguno.
+ */
+export const ROLES_QUE_ESTRUCTURAN_NECESIDADES = [
+  'representante_empresarial',
+  'gestor_institucional',
+] as const;
+
 export function canStructureNeed(role: string | undefined): boolean {
-  return role === 'gestor_institucional';
+  return (ROLES_QUE_ESTRUCTURAN_NECESIDADES as readonly string[]).includes(role ?? '');
 }
 
 export function canEditNeedDraft(role: string | undefined): boolean {

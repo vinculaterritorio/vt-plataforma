@@ -22,7 +22,10 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canRegisterNeed("gestor_institucional")).toBe(false);
     expect(canRegisterNeed("gestor_regional")).toBe(false);
     expect(canStructureNeed("gestor_institucional")).toBe(true);
-    expect(canStructureNeed("representante_empresarial")).toBe(false);
+    // Coincide con `NEED_UPDATE_ROLES` del servidor: quien escribe la necesidad
+    // también puede pedir asistencia (rediseño del 01-10-2026).
+    expect(canStructureNeed("representante_empresarial")).toBe(true);
+    expect(canStructureNeed("gestor_regional")).toBe(false);
     expect(canEditNeedDraft("gestor_regional")).toBe(false);
     expect(canManageMemberships("gestor_institucional")).toBe(true);
     expect(canManageMemberships("gestor_regional")).toBe(true);

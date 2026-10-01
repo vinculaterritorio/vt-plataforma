@@ -246,8 +246,8 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
     await page.goto(`/needs/${necesidad.id}`, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1, name: necesidad.titulo })).toBeVisible();
 
-    await page.getByRole("button", { name: /ay.dame a estructurar/i }).click();
-    const aplicar = page.getByRole("button", { name: "Aplicar" }).first();
+    await page.getByRole("button", { name: "Pedir revisión al asistente" }).click();
+    const aplicar = page.getByRole("button", { name: "Aplicar", exact: true });
     await expect(aplicar).toBeVisible({ timeout: 20_000 });
 
     // Nada entra sin acción de la persona: con la sugerencia en pantalla, la
@@ -256,12 +256,15 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
       necesidad.original,
     );
 
-    const editor = page.locator("textarea#edit-sug-1");
+    // El cuadro de edición sólo aparece cuando ella lo pide.
+    await expect(page.locator('textarea[id^="edit-"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Editar antes de aplicar" }).click();
+    const editor = page.getByRole("textbox", { name: "Tu edición de la propuesta" });
     const propuesto = await editor.inputValue();
     expect(propuesto.length, "no llegó ninguna sugerencia").toBeGreaterThan(0);
     const editado = `${propuesto} Ajuste de la gestora: acopio en frío en San Carlos.`;
     await editor.fill(editado);
-    await aplicar.click();
+    await page.getByRole("button", { name: "Aplicar con mi edición" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: /sugerencia aplicada/i }),
     ).toBeVisible();
@@ -295,7 +298,9 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
     const necesidad = necesidadDeLaUnach("convertir");
     await entrarComo(context, "maria");
     await page.goto(`/needs/${necesidad.id}`, { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: "Convertir en desafío" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Convierte en desafío/ })).toBeVisible();
+    // El paso 3 arranca recogido: el stepper se abre cuando ella lo pide.
+    await page.getByRole("button", { name: "Empezar la conversión" }).click();
 
     const objetivo = "Reducir la pérdida de fruta en el acopio a la mitad en dos temporadas.";
     // Paso 1 → 2: el problema viene del título; el objetivo lo escribe ella.
@@ -321,7 +326,7 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
 
     // Y la ficha convertida ya no ofrece editar ni volver a convertir.
     await expect(page.getByRole("button", { name: "Guardar borrador" })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Convertir en desafío" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /Convierte en desafío/ })).toHaveCount(0);
   });
 
   test("administra las membresías de SU organización, y sólo esas", async ({ page, context }) => {

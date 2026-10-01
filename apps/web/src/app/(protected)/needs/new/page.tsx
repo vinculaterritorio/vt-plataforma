@@ -1,75 +1,41 @@
 /**
- * Registrar necesidad — WF-04/05 (S-005). Consume @vt/ui Tanda 1.
- * Guardar ≠ publicar: visibilidad private por defecto (el texto lo enuncia).
+ * Registrar necesidad — WF-04/05 (S-005).
+ *
+ * Es el paso 1 del flujo de la ficha, con el MISMO formulario (`NeedForm`) que
+ * se usa al editar. Guardar ≠ publicar: nace privada y el texto lo enuncia.
  */
 
 'use client';
 
-import { FormEvent, useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Input, Textarea, Combobox } from '@vt/ui';
+import { Button } from '@vt/ui';
 import { createNeed } from '@/services/needs';
+import { attachNeedDocument } from '@/services/documents';
 import { useSession } from '@/contexts/SessionContext';
-import { canRegisterNeed } from '@/services/roles';
+import { canRegisterNeed, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
-import { getRegiones, getComunasParaCombobox, nombreDeComunaElegida } from '@/services/territorio';
 import { PageHeader } from '@/components/PageHeader';
+import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import styles from './page.module.css';
 
 export default function NewNeedPage() {
   const router = useRouter();
   const { session, loading } = useSession();
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [selectedRegion, setSelectedRegion] = useState('');
-  const [selectedCommuneCut, setSelectedCommuneCut] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [valores, setValores] = useState<ValoresDeNecesidad>({
+    title: '',
+    description: '',
+    territory: null,
+  });
+  /*
+   * Los documentos se eligen aquí y se suben al guardar: la necesidad todavía no
+   * existe, así que no hay a qué adjuntarlos. Van en el formulario porque
+   * alimentan al asistente, y «Guardar y revisar con el asistente» sin ellos
+   * revisaría menos de lo que la persona tiene.
+   */
+  const [archivos, setArchivos] = useState<File[]>([]);
+  const [guardando, setGuardando] = useState<'borrador' | 'asistente' | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // Para combobox de regiones y comunas
-  const [regions, setRegions] = useState<{ value: string; label: string }[]>([]);
-  const [communes, setCommunes] = useState<{ value: string; label: string }[]>([]);
-  const [loadingTerritories, setLoadingTerritories] = useState(true);
-
-  // Cargar regiones al montar
-  useEffect(() => {
-    getRegiones()
-      .then((data) => {
-        setRegions(
-          data.map((r) => ({
-            value: r.codigo,
-            label: r.nombreCorto || r.nombre,
-          }))
-        );
-      })
-      .catch(() => {
-        setError('No se pudieron cargar las regiones');
-      })
-      .finally(() => setLoadingTerritories(false));
-  }, []);
-
-  // Cargar comunas cuando cambia la región
-  useEffect(() => {
-    if (selectedRegion) {
-      setLoadingTerritories(true);
-      getComunasParaCombobox(selectedRegion)
-        .then((data) => {
-          setCommunes(
-            data.map((c) => ({
-              value: c.cut,
-              label: c.nombre,
-            }))
-          );
-          setSelectedCommuneCut(''); // Reset comune cuando cambia region
-        })
-        .catch(() => {
-          setCommunes([]);
-        })
-        .finally(() => setLoadingTerritories(false));
-    } else {
-      setCommunes([]);
-    }
-  }, [selectedRegion]);
 
   if (loading) {
     return <div className={styles.loading}>Cargando…</div>;
@@ -111,24 +77,40 @@ export default function NewNeedPage() {
     );
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setSaving(true);
+  async function guardar(conAsistente: boolean) {
+    setGuardando(conAsistente ? 'asistente' : 'borrador');
     setError(null);
     try {
       const need = await createNeed({
-        title: title || undefined,
-        description: description || undefined,
-        territory: nombreDeComunaElegida(communes, selectedCommuneCut),
+        title: valores.title || undefined,
+        description: valores.description || undefined,
+        territory: valores.territory || undefined,
       });
-      router.push(`/needs/${need.id}`);
+      /*
+       * El borrador YA existe. Si un adjunto no sube no se vuelve atrás ni se
+       * reintenta aquí —repetir el envío crearía una segunda necesidad—: se va a
+       * la ficha, que lo dice y deja adjuntarlo de nuevo.
+       */
+      let adjuntosFallidos = false;
+      for (const archivo of archivos) {
+        try {
+          await attachNeedDocument(need.id, archivo);
+        } catch {
+          adjuntosFallidos = true;
+        }
+      }
+      const consulta = new URLSearchParams();
+      if (conAsistente) consulta.set('asistente', '1');
+      if (adjuntosFallidos) consulta.set('adjuntos', 'fallo');
+      const sufijo = consulta.toString();
+      router.push(`/needs/${need.id}${sufijo ? `?${sufijo}` : ''}`);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : 'No se pudo guardar el borrador. Revisa tu conexión e intenta nuevamente.',
       );
-      setSaving(false);
+      setGuardando(null);
     }
   }
 
@@ -146,60 +128,45 @@ export default function NewNeedPage() {
         </div>
       )}
 
-      <form className={styles.form} onSubmit={onSubmit} noValidate>
-        <Input
-          id="need-title"
-          label="Título"
-          value={title}
-          maxLength={300}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <p className={styles.hint}>Puedes guardarlo incompleto y seguir después.</p>
-
-        <Textarea
-          id="need-description"
-          label="Descripción"
-          value={description}
-          rows={6}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-
-        <Combobox
-          id="need-region"
-          label="Región (opcional)"
-          placeholder="Selecciona una región"
-          value={selectedRegion}
-          onValueChange={setSelectedRegion}
-          options={regions}
-          disabled={loadingTerritories}
-        />
-        <p className={styles.hint}>
-          Selecciona tu región para elegir la comuna.
+      <section className={styles.paso} aria-labelledby="paso-formulario">
+        <h2 id="paso-formulario" className={styles.pasoTitulo}>
+          <span className={styles.pasoNumero}>Paso 1</span> Cuenta la necesidad
+        </h2>
+        <p className={styles.pasoAyuda}>
+          Después podrás revisarla con el asistente (paso 2) y convertirla en un
+          desafío (paso 3). Puedes guardar en cualquier momento y seguir más tarde.
         </p>
-
-        {selectedRegion && (
-          <>
-            <Combobox
-              id="need-commune"
-              label="Comuna (opcional)"
-              placeholder="Selecciona una comuna"
-              value={selectedCommuneCut}
-              onValueChange={setSelectedCommuneCut}
-              options={communes}
-              disabled={loadingTerritories || communes.length === 0}
-            />
-            <p className={styles.hint}>
-              Comunas de la región seleccionada.
-            </p>
-          </>
-        )}
-
-        <div className={styles.actions}>
-          <Button type="submit" loading={saving}>
-            Guardar borrador
-          </Button>
-        </div>
-      </form>
+        <NeedForm
+          valores={valores}
+          onCambio={(parcial) => setValores((prev) => ({ ...prev, ...parcial }))}
+          onGuardar={() => void guardar(false)}
+          orgName={ctx.organizationName}
+          guardando={guardando === 'borrador'}
+          documentos={archivos.map((archivo, i) => ({
+            clave: `${archivo.name}-${i}`,
+            nombre: archivo.name,
+            bytes: archivo.size,
+            onQuitar: () => setArchivos((prev) => prev.filter((_, j) => j !== i)),
+          }))}
+          onAdjuntar={(archivo) => setArchivos((prev) => [...prev, archivo])}
+          adjuntando={guardando !== null}
+          notaDeDocumentos={
+            archivos.length > 0 ? 'Se suben al guardar el borrador.' : undefined
+          }
+          accionPrincipal={
+            canStructureNeed(ctx.role) ? (
+              <Button
+                type="button"
+                loading={guardando === 'asistente'}
+                disabled={guardando === 'borrador'}
+                onClick={() => void guardar(true)}
+              >
+                Guardar y revisar con el asistente
+              </Button>
+            ) : undefined
+          }
+        />
+      </section>
     </div>
   );
 }

@@ -152,7 +152,9 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
 
-    // Los siete pasos del stepper, hasta la confirmación de dos toques.
+    // El paso 3 arranca recogido. Luego, los siete pasos del stepper, hasta la
+    // confirmación de dos toques.
+    await page.getByRole("button", { name: "Empezar la conversión" }).click();
     for (let i = 0; i < 6; i++) {
       await page.getByRole("button", { name: "Continuar" }).click();
     }
@@ -196,7 +198,7 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
 
     await expect(
-      page.getByRole("textbox", { name: "Territorio" }),
+      page.getByRole("combobox", { name: /Comuna/ }),
       "la necesidad guardaba el CUT de la comuna («16101») en vez de su nombre",
     ).toHaveValue("Chillán");
   });

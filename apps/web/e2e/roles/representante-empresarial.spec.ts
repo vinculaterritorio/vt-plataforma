@@ -177,7 +177,10 @@ test.describe("Rol · representante empresarial (Rodrigo, Agrícola Las Vegas)",
     ).toContainText("Necesidad creada");
   });
 
-  test("no estructura con IA: la ficha no le ofrece el asistente", async ({ page, context }) => {
+  test("revisa con el asistente: quien escribe la necesidad lo tiene en la ficha", async ({
+    page,
+    context,
+  }) => {
     await entrarComo(context, "rodrigo");
     const miel = valor(
       `select id from need where title = ${lit(MIEL)} and organization_id = ${lit(AGRICOLA)}`,
@@ -187,11 +190,13 @@ test.describe("Rol · representante empresarial (Rodrigo, Agrícola Las Vegas)",
 
     // Lo que sí tiene: editar su borrador.
     await expect(page.getByRole("button", { name: "Guardar borrador" })).toBeVisible();
-    // Lo que no: el asistente es de quien estructura (canStructureNeed).
-    await expect(page.getByRole("button", { name: /ay.dame a estructurar/i })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Asistencia de estructuración" })).toHaveCount(
-      0,
-    );
+    // Y el asistente: `need.update` es suyo en el servidor (NEED_UPDATE_ROLES), y
+    // desde el 01-10-2026 la ficha se lo ofrece, como paso 2 y antes de convertir.
+    await expect(page.getByRole("heading", { name: /Revisa con el asistente/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pedir revisión al asistente" })).toBeVisible();
+    // El servidor está de acuerdo: recuperar sus sugerencias no es un 403.
+    const r = await page.request.get(`/api/v1/needs/${miel}/suggestions`);
+    expect(r.status()).toBe(200);
   });
 
   test("no administra membresías: la pantalla lo explica y el API dice 403", async ({

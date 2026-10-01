@@ -1,9 +1,26 @@
 /**
- * Need detail page — S-005/S-006/S-008
+ * Ficha de necesidad — S-005/S-006/S-007/S-008. Sólo tokens semánticos: cero
+ * literales de color y cero --vt-p-*.
  */
 
 .page {
   width: 100%;
+}
+
+/*
+ * UNA columna de lectura. Dos medidas de formulario de ancho: caben Región y
+ * Comuna lado a lado, y lo actual junto a lo propuesto en el paso 2, sin que un
+ * renglón de prosa se haga más largo de lo que se lee cómodo.
+ *
+ * El orden del marcado es el orden visual y el de tabulación: paso 1, paso 2,
+ * paso 3, historial, información. No hay `order` ni columnas que lo alteren.
+ */
+.columna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xl);
+  width: 100%;
+  max-width: calc(var(--vt-measure-form) * 2);
 }
 
 .loading,
@@ -20,196 +37,101 @@
   border-radius: var(--vt-radius-md);
 }
 
-.header {
-  margin-bottom: var(--vt-space-lg);
-}
-
-.breadcrumb {
-  margin: 0 0 var(--vt-space-md);
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--vt-sem-text-tertiary);
-}
-
-.banner {
-  margin-bottom: var(--vt-space-lg);
-  padding: var(--vt-space-md) var(--vt-space-lg);
-  background: var(--vt-sem-fb-warning-surface);
-  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
-  color: var(--vt-sem-fb-warning-text);
-  border-radius: var(--vt-radius-md);
-}
-
-.caption {
-  margin: 0 0 var(--vt-space-md);
-  font-size: 13px;
-  color: var(--vt-sem-text-secondary);
+.columna .error {
+  padding: var(--vt-space-lg);
+  text-align: left;
 }
 
 .notice {
-  margin: 0 0 var(--vt-space-lg);
+  margin: 0;
   padding: var(--vt-space-md);
   background: var(--vt-sem-bg-sunken);
   border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   border-radius: var(--vt-radius-md);
-  font-size: 13px;
+  font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
 }
 
-.title {
-  margin: 0 0 var(--vt-space-md);
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--vt-sem-text-primary);
-  line-height: 1.2;
-}
-
-.meta {
-  display: flex;
-  gap: var(--vt-space-md);
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.visibility {
-  font-size: 13px;
-  color: var(--vt-sem-text-tertiary);
-}
-
-/*
- * 420px para el panel de asistencia, no 320 — direccion 40, seccion 06.
- *
- * Con 320 la sugerencia de la IA se lee en columna estrecha justo al lado del
- * campo ancho que va a reemplazar, y comparar los dos textos obliga a saltar de
- * medida. 420 es el ancho al que la sugerencia y la descripcion se leen igual,
- * que es lo unico que hace util tenerlas a la vista a la vez.
- *
- * `minmax(0,1fr)` y no `1fr`: sin el minimo en cero, un texto largo sin espacios
- * en el formulario estira la columna y empuja el panel fuera de la pantalla.
- */
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 420px;
-  gap: var(--vt-space-2xl);
-}
-
-/* Bajo el riel el panel no cabe al lado: baja y ocupa el ancho. Va DESPUES del
-   formulario en el marcado, asi que el orden visual y el de teclado coinciden
-   sin tocar `order`. */
-@media (max-width: 1279px) {
-  .grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.content {
-  width: 100%;
-}
-
-.form {
+/* Cada paso es una superficie con borde: se ve dónde empieza y dónde acaba. */
+.paso {
   display: flex;
   flex-direction: column;
   gap: var(--vt-space-lg);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--vt-space-sm);
-}
-
-.aiHelp {
-  margin: 0 0 var(--vt-space-md);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--vt-sem-text-secondary);
-}
-
-.suggestion {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vt-space-sm);
-  margin-bottom: var(--vt-space-lg);
-  padding: var(--vt-space-md);
-  background: var(--vt-sem-ai-surface);
-  border: var(--vt-border-thick) dashed var(--vt-sem-ai-border);
+  padding: var(--vt-space-xl);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
   border-radius: var(--vt-radius-md);
 }
 
-.sugKind {
+.pasoTitulo {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--vt-type-h2);
   font-weight: 700;
+  line-height: 1.3;
+  color: var(--vt-sem-text-primary);
+}
+
+/* «Paso 1»: el número va escrito, no en un círculo de color. */
+.pasoNumero {
+  display: block;
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--vt-sem-ai-text);
-}
-
-.sugOrig {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
   color: var(--vt-sem-text-secondary);
-  border-left: var(--vt-space-xs) solid var(--vt-sem-border-strong);
-  padding-left: var(--vt-space-sm);
 }
 
-.sugActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--vt-space-sm);
+.pasoAyuda {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: 1.55;
+  color: var(--vt-sem-text-secondary);
 }
 
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vt-space-2xl);
-}
-
-.section {
+/* Historial e Información: de consulta, plegados al final. */
+.plegado {
+  padding: 0 var(--vt-space-lg);
   background: var(--vt-sem-bg-surface);
   border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   border-radius: var(--vt-radius-md);
-  padding: var(--vt-space-lg);
-  box-shadow: var(--vt-sem-elev-raised);
 }
 
-.sectionTitle {
-  margin: 0 0 var(--vt-space-md);
-  font-size: 14px;
+.plegado details[open] {
+  padding-bottom: var(--vt-space-lg);
+}
+
+.plegadoResumen {
+  /* `list-item`: conserva el triángulo, que es la forma que dice «se abre». */
+  display: list-item;
+  padding: var(--vt-space-md) 0;
+  cursor: pointer;
+  color: var(--vt-sem-text-primary);
+}
+
+.plegadoResumen:focus-visible {
+  outline: var(--vt-border-thick) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-space-hair);
+}
+
+.plegadoTitulo {
+  display: inline;
+  margin: 0;
+  font-size: var(--vt-type-body);
   font-weight: 600;
   color: var(--vt-sem-text-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
-.text {
-  margin: 0;
-  font-size: 14px;
-  color: var(--vt-sem-text-primary);
-  line-height: 1.6;
+.plegadoDato {
+  margin-left: var(--vt-space-sm);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
 }
 
 .empty {
   margin: 0;
-  font-size: 13px;
-  color: var(--vt-sem-text-tertiary);
-  font-style: italic;
-}
-
-.fileLabel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vt-space-xs);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--vt-sem-text-primary);
-}
-
-.fileLabel input[type="file"] {
-  min-height: var(--vt-density-control);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
 }
 
 .details {
@@ -222,15 +144,15 @@
 
 .details dt {
   font-weight: 600;
-  font-size: 11px;
+  font-size: var(--vt-type-micro);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--vt-sem-text-tertiary);
+  color: var(--vt-sem-text-secondary);
 }
 
 .details dd {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
   font-family: var(--vt-font-mono);
 }
@@ -247,7 +169,7 @@
   gap: var(--vt-space-xs);
   padding: var(--vt-space-sm) 0;
   border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
-  font-size: 12px;
+  font-size: var(--vt-type-caption);
 }
 
 .timelineItem:last-child {
@@ -260,17 +182,18 @@
 }
 
 .timelineDate {
-  font-size: 11px;
-  color: var(--vt-sem-text-tertiary);
+  font-size: var(--vt-type-micro);
+  color: var(--vt-sem-text-secondary);
   font-family: var(--vt-font-mono);
 }
 
 .aiMarker {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   margin-top: var(--vt-space-xs);
   padding: var(--vt-space-xs) var(--vt-space-sm);
-  font-size: 12px;
+  font-size: var(--vt-type-caption);
   font-weight: 600;
   color: var(--vt-sem-ai-text);
   background: var(--vt-sem-ai-surface);
@@ -279,73 +202,12 @@
   border-radius: var(--vt-radius-xs);
 }
 
-.original {
-  background: var(--vt-sem-bg-sunken);
-  border-style: dashed;
-}
-
-.sugEdit {
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 3px;
-}
-
-/* Mobile */
 @media (max-width: 767px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .title {
-    font-size: 22px;
+  .paso {
+    padding: var(--vt-space-lg);
   }
 
   .details {
     grid-template-columns: 1fr;
   }
-}
-
-/*
- * El destino de una sugerencia, escrito al lado de su clase.
- *
- * Va en la misma línea que el `kind` porque son la misma pregunta partida en
- * dos: qué es esto y dónde cae. Separarlos obligaba a leer dos sitios para
- * decidir si pulsar.
- */
-.sugDestino {
-  margin-left: var(--vt-space-sm);
-  font-weight: 600;
-  color: var(--vt-sem-ai-text);
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-/*
- * «Orientativa» no es un adorno ni un color: es la palabra que explica por qué
- * esta tarjeta no tiene botón de aplicar. Sin ella, la ausencia del botón
- * parecería un fallo de carga.
- */
-.sugOrientativa {
-  margin-left: var(--vt-space-sm);
-  padding: 0 var(--vt-space-xs);
-  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
-  border-radius: var(--vt-radius-xs);
-  font-weight: 600;
-  color: var(--vt-sem-text-secondary);
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-/* El texto de una orientativa se lee, no se edita: no hay dónde aplicarlo. */
-.sugTextoOrientativo {
-  margin: var(--vt-space-sm) 0;
-  color: var(--vt-sem-text-primary);
-  line-height: 1.55;
-}
-
-.sugAviso {
-  margin: 0;
-  flex: 1;
-  color: var(--vt-sem-text-secondary);
-  line-height: 1.45;
 }
