@@ -3,6 +3,13 @@
 Procedimiento para que tres personas entren con su cuenta de Google y muestren
 flujos reales del producto, sobre datos de producción y no sobre localhost.
 
+> **Desde el 01-10-2026 (#295):** para dar capacidad de plataforma y membresías
+> a una cuenta real se usa [`APROVISIONAR-CUENTAS.md`](APROVISIONAR-CUENTAS.md),
+> que otorga por las funciones del producto y deja evento en la bitácora. Las
+> membresías que inserta `db/seed-demo-operadores.sql` (bloque 3) **no dejan
+> ningún evento**: lo que sigue se conserva como historia del 14-09 y para el
+> contenido de demostración, no como forma de dar acceso.
+
 Este documento **no contiene los correos ni ninguna contraseña**. Los pone quien
 ejecuta, en la línea de comandos. La migración `0052` lo dice de su propia
 tabla: «los correos NO viven en el código».
