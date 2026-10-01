@@ -159,6 +159,8 @@ export default function NeedDetailPage() {
       title: needData.title ?? '',
       description: needData.description ?? '',
       territory: needData.territory || null,
+      // `undefined` cuando la necesidad aún guarda texto libre sin código.
+      communeCut: needData.communeCut ?? undefined,
     });
     const auditEvents = await getAuditLog('need', params.id);
     setEvents(auditEvents);
@@ -217,7 +219,17 @@ export default function NeedDetailPage() {
       await updateNeed(need.id, {
         title: valores.title,
         description: valores.description,
-        territory: valores.territory || null,
+        /*
+         * #296. Con comuna elegida viaja el CÓDIGO y el servidor deriva el
+         * nombre oficial. Si se quitó el territorio se limpian los dos. Y si la
+         * necesidad sigue con texto libre de antes del catálogo (código
+         * desconocido), se manda el texto como hasta ahora, sin inventar código.
+         */
+        ...(valores.communeCut
+          ? { communeCut: valores.communeCut }
+          : valores.territory
+            ? { territory: valores.territory }
+            : { communeCut: null, territory: null }),
       });
       await reload();
       setNotice(`Borrador guardado. Sigue siendo privado. Nadie fuera de ${orgName} lo ve.`);

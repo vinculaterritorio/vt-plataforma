@@ -28,6 +28,11 @@ export interface ValoresDeNecesidad {
   description: string;
   /** Nombre de la comuna, o `null` si no se indicó. */
   territory: string | null;
+  /**
+   * Código de la comuna elegida (#296). `undefined` = no se sabe (territorio
+   * antiguo en texto libre, aún sin casar con el catálogo): no se manda.
+   */
+  communeCut?: string | null;
 }
 
 export interface DocumentoDelFormulario {
@@ -184,7 +189,7 @@ export function NeedForm({
     // Una comuna de la región anterior ya no vale: lo que se ve es lo que se guarda.
     if (elegida) {
       setElegida(null);
-      onCambio({ territory: null });
+      onCambio({ territory: null, communeCut: null });
     }
   }
 
@@ -193,14 +198,14 @@ export function NeedForm({
     if (!opcion) return;
     setElegida({ cut, nombre: opcion.label });
     setFueraDeCatalogo(false);
-    onCambio({ territory: opcion.label });
+    onCambio({ territory: opcion.label, communeCut: cut });
   }
 
   function quitarTerritorio() {
     setElegida(null);
     setRegion('');
     setFueraDeCatalogo(false);
-    onCambio({ territory: null });
+    onCambio({ territory: null, communeCut: null });
   }
 
   function alEnviar(e: FormEvent) {

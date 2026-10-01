@@ -84,7 +84,11 @@ export default function NewNeedPage() {
       const need = await createNeed({
         title: valores.title || undefined,
         description: valores.description || undefined,
-        territory: valores.territory || undefined,
+        // Con comuna elegida viaja su código y el servidor deriva el nombre
+        // oficial (#296); sin ella no se manda territorio.
+        ...(valores.communeCut
+          ? { communeCut: valores.communeCut }
+          : { territory: valores.territory || undefined }),
       });
       /*
        * El borrador YA existe. Si un adjunto no sube no se vuelve atrás ni se

@@ -14,6 +14,11 @@ export interface Need {
   description?: string;
   originalText?: string | null; // Immutable from creation
   territory?: string | null;
+  /** Código único territorial de la comuna (#296); `territory` es su nombre oficial. */
+  communeCut?: string | null;
+  communeName?: string | null;
+  regionCode?: string | null;
+  regionName?: string | null;
   status: NeedStatus;
   visibility: NeedVisibility;
   createdAt: string; // ISO 8601
@@ -24,6 +29,8 @@ export interface NeedDraftInput {
   title?: string;
   description?: string;
   territory?: string | null;
+  /** Con código, el servidor valida contra el catálogo y deriva `territory` (#296). */
+  communeCut?: string | null;
   expectedVersion?: number; // Optimistic locking (B-06)
 }
 

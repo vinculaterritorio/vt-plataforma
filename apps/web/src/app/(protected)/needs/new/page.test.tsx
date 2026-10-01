@@ -85,14 +85,15 @@ describe('registrar necesidad · paso 1 del flujo', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('«Guardar borrador» crea con el NOMBRE de la comuna y va a la ficha sin pedir asistencia', async () => {
+  it('«Guardar borrador» crea con el CÓDIGO de la comuna (#296) y va a la ficha sin pedir asistencia', async () => {
     await rellenar();
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
     expect(createNeed).toHaveBeenCalledWith({
       title: 'Riego',
       description: 'Se pierde agua.',
-      territory: 'Chillán',
+      // El nombre lo deriva el servidor del catálogo; aquí viaja el código.
+      communeCut: '16101',
     });
   });
 
