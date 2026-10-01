@@ -48,6 +48,11 @@ export interface AuthEvent {
     | "SessionRevoked"
     // #267, migración 0074: el ingreso no pudo conceder la capacidad de plataforma.
     | "PlatformGrantNotApplied";
+  // El noveno tipo del CHECK, `PlatformAdminGranted` (#295, migración 0076), NO
+  // está en esta unión a propósito: se escribe dentro de la transacción de la
+  // concesión, con su actor (`registrarOtorgamiento`, en
+  // db/platform-admin.repository.ts). Por aquí saldría sin actor, por otra
+  // conexión y sin poder rechazar: un otorgamiento con evento a medias.
   vtIdentityId?: string | null;
   connection?: string | null;
   outcomeCode?: string | null;

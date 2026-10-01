@@ -50,7 +50,7 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
   let oidc: ReturnType<typeof startOIDCMockServer>;
   let migrador: Pool;
   let identidadMaria: string;
-  let previas: { vt_identity_id: string; granted_at: Date }[] = [];
+  let previas: { vt_identity_id: string; granted_at: Date; granted_by: string | null; origen: string | null }[] = [];
   const envBackup: Record<string, string | undefined> = {};
 
   const quitarTrigger = async () => {
@@ -85,7 +85,11 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
     await restaurarPermisos();
     await migrador.query(`DELETE FROM platform_admin_pendiente WHERE email = $1`, [CORREO_MARIA]);
     if (identidadMaria) {
-      await migrador.query(`DELETE FROM auth_event WHERE vt_identity_id = $1 AND event_type = 'PlatformGrantNotApplied'`, [identidadMaria]);
+      await migrador.query(
+        `DELETE FROM auth_event WHERE vt_identity_id = $1
+            AND event_type IN ('PlatformGrantNotApplied', 'PlatformAdminGranted')`,
+        [identidadMaria],
+      );
       await migrador.query(`DELETE FROM platform_admin WHERE vt_identity_id = $1`, [identidadMaria]);
     }
   };
@@ -110,6 +114,17 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
       await migrador.query<{ outcome_code: string | null; connection: string | null }>(
         `SELECT outcome_code, connection FROM auth_event
           WHERE vt_identity_id = $1 AND event_type = 'PlatformGrantNotApplied'
+          ORDER BY id`,
+        [identidadMaria],
+      )
+    ).rows;
+
+  /** Los otorgamientos SÍ concedidos a María (0076): quién y por qué vía. */
+  const otorgados = async () =>
+    (
+      await migrador.query<{ actor_identity: string | null; outcome_code: string | null }>(
+        `SELECT actor_identity, outcome_code FROM auth_event
+          WHERE vt_identity_id = $1 AND event_type = 'PlatformAdminGranted'
           ORDER BY id`,
         [identidadMaria],
       )
@@ -154,7 +169,7 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
     );
     expect(r.rowCount, "María no está en el corpus sembrado").toBe(1);
     identidadMaria = r.rows[0]!.vt_identity_id;
-    previas = (await migrador.query("SELECT vt_identity_id, granted_at FROM platform_admin")).rows;
+    previas = (await migrador.query("SELECT vt_identity_id, granted_at, granted_by, origen FROM platform_admin")).rows;
     await limpiar();
 
     oidc = startOIDCMockServer(0, HOST_DE_PRUEBA);
@@ -182,9 +197,9 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
       // platform_admin como estaba: la prueba 2 hace a María de plataforma.
       for (const fila of previas) {
         await migrador.query(
-          `INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, $2)
+          `INSERT INTO platform_admin (vt_identity_id, granted_at, granted_by, origen) VALUES ($1, $2, $3, $4)
            ON CONFLICT (vt_identity_id) DO NOTHING`,
-          [fila.vt_identity_id, fila.granted_at],
+          [fila.vt_identity_id, fila.granted_at, fila.granted_by, fila.origen],
         );
       }
     } finally {
@@ -220,6 +235,8 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
     // El otorgamiento sigue vivo (se reintenta) y no hay capacidad a medias.
     expect((await otorgamiento())?.concedida_a).toBeNull();
     expect(await esDePlataforma()).toBe(false);
+    // Ni evento de un otorgamiento que no ocurrió (0076: misma transacción).
+    expect(await otorgados()).toEqual([]);
 
     // Constancia en auth_event: identidad y código, nada más.
     expect(await eventos()).toEqual([
@@ -242,6 +259,17 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
     expect((await otorgamiento())?.concedida_a).toBe(identidadMaria);
     // El intento fallido de antes sigue ahí; éste no añade otro.
     expect(await eventos()).toHaveLength(1);
+    // 0076 (#295): el ingreso real deja el evento del otorgamiento. Este
+    // pendiente se registró sin actor, como los anteriores a la 0076: el evento
+    // está igual, con el actor en NULL.
+    expect(await otorgados()).toEqual([
+      { actor_identity: null, outcome_code: "VT_PLATFORM_GRANT_PENDIENTE" },
+    ]);
+    const capacidad = await migrador.query(
+      `SELECT granted_by, origen FROM platform_admin WHERE vt_identity_id = $1`,
+      [identidadMaria],
+    );
+    expect(capacidad.rows).toEqual([{ granted_by: null, origen: "pendiente" }]);
   });
 
   it("si falla sin otorgamiento vivo, no avisa ni escribe: no había nada que conceder", async () => {

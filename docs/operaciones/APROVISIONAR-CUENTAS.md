@@ -62,10 +62,43 @@ pnpm exec tsx src/tools/aprovisionar-cuenta.cli.ts --desde <ruta-fuera-del-repo.
 |---|---|---|
 | Membresía, la persona **ya entró** | el de «asignar organización» del directorio de personas | `MembershipCreated` (o `MembershipReactivated` si estaba revocada) en la organización afectada, con actor |
 | Membresía, la persona **aún no entra** | invitación por correo (migración `0060`) | `MembershipInvited` con actor; al entrar con correo verificado, `MembershipGrantedByInvitation` |
-| Capacidad de plataforma | otorgamiento pendiente (migración `0052`); se aplica en el **siguiente ingreso** con correo verificado, también si la persona ya tenía identidad | la fila de `platform_admin_pendiente`: cuándo se registró, a quién y cuándo se concedió. **Sin actor y sin evento**: ver «Lo que no se puede» |
+| Capacidad de plataforma | otorgamiento pendiente (migración `0052`); se aplica en el **siguiente ingreso** con correo verificado, también si la persona ya tenía identidad | la fila de `platform_admin_pendiente` guarda **quién la registró** (`registrada_por`, el `--actor`); al concederse, `platform_admin.granted_by` y `origen = pendiente`, y el evento `PlatformAdminGranted` en `auth_event` con ese actor (migración `0076`) |
 
-Todos los eventos llevan `origin: ops.aprovisionar-cuenta` y el `correlation_id`
-que la corrida imprime, para distinguirlos de lo hecho con sesión.
+Los eventos de membresía llevan `origin: ops.aprovisionar-cuenta` y el
+`correlation_id` que la corrida imprime, para distinguirlos de lo hecho con
+sesión.
+
+### Quién otorgó la capacidad de plataforma (migración `0076`, H-295-01)
+
+Decisión del dueño del 01-10-2026: otorgar la capacidad de plataforma deja
+registrado **quién** la otorgó y **un evento**.
+
+- **Al registrar el pendiente**, la herramienta escribe `registrada_por` con la
+  identidad de `--actor`, si ese actor puede otorgar (ya entró, correo
+  verificado, administra la plataforma). Sin actor válido el pendiente se
+  registra igual, con `registrada_por` vacío, y la salida lo avisa con
+  «SIN ACTOR válido»: es el caso del primer administrador de una base nueva,
+  que no tiene a nadie antes. Fuera de ese caso, da siempre `--actor`.
+- **Al entrar la persona**, el ingreso copia ese actor a
+  `platform_admin.granted_by`, marca `origen = pendiente` y escribe
+  `PlatformAdminGranted` en `auth_event`, **en la misma transacción**: si el
+  evento no entra, la capacidad tampoco, y se reintenta en el siguiente ingreso.
+- **El reclamo del primer administrador** (`POST /admin/platform/actions/claim`,
+  sólo con la tabla vacía) deja `origen = reclamo`, `granted_by` = la propia
+  identidad y el mismo evento con ella como actor: nadie se la otorga, la
+  reclama.
+- **El evento va en `auth_event`**, no en `audit_event`: la plataforma no
+  pertenece a ninguna organización y `audit_event` exige una. Lleva a quién
+  (`vt_identity_id`), quién (`actor_identity`) y la vía (`outcome_code`:
+  `VT_PLATFORM_GRANT_PENDIENTE` o `VT_PLATFORM_GRANT_RECLAMO`). Identificadores
+  y un código; nunca el correo.
+
+Para leerlo: `--verificar` (abajo), o en la base
+
+```sql
+SELECT vt_identity_id, actor_identity, outcome_code, occurred_at
+  FROM auth_event WHERE event_type = 'PlatformAdminGranted' ORDER BY occurred_at;
+```
 
 ## Tras reconstruir la base local (el caso del dueño)
 
@@ -75,7 +108,9 @@ tiempos. Es **la misma orden las dos veces**:
 
 1. `… --correo <correo> --plataforma --membresia <organizationId>:<rol> --actor <correo> --aplicar`
    Deja pendiente la capacidad de plataforma. Las membresías salen «NO SE HIZO»:
-   todavía no hay actor con autoridad. Salida `3`.
+   todavía no hay actor con autoridad. Salida `3`. Este pendiente queda **sin
+   registro de quién** (el actor aún no puede otorgar) y la salida lo avisa: es
+   el único caso en que eso es correcto.
 2. Entrar al producto (o volver a entrar) con esa cuenta: el ingreso concede la
    capacidad.
 3. La misma orden otra vez. Ahora el actor administra la plataforma y las
@@ -90,6 +125,17 @@ pnpm exec tsx src/tools/aprovisionar-cuenta.cli.ts --correo <correo> --verificar
 Sólo lee. Lista si existe la identidad, la capacidad de plataforma
 (`vigente` / `pendiente` / `no`), cada membresía con su estado, las invitaciones
 vivas y **qué membresías no tienen evento de alta en la bitácora**.
+
+Junto a la capacidad de plataforma dice **quién la otorgó**, por identificador
+de identidad (nunca por correo):
+
+- `otorgada por la identidad <id> (pendiente)`: la registró ese actor;
+- `reclamo del primer administrador (la propia persona)`;
+- `otorgada por: sin registro de quién (…)`: un pendiente anterior a la `0076`
+  o registrado sin actor;
+- `otorgada por: sin registro (anterior a 0076)`: la capacidad se dio antes de
+  que existiera dónde anotarlo. No se rellena hacia atrás: no se inventa un
+  actor para algo que nadie registró.
 
 ## Regularizar membresías sin rastro
 
@@ -107,9 +153,12 @@ Hay dos salidas, y la decide una persona:
 
 ## Lo que no se puede hacer con rastro hoy
 
-- **Quién otorgó la capacidad de plataforma.** `platform_admin_pendiente` no
-  tiene columna de actor y `audit_event` exige una organización, que la
-  plataforma no tiene. Queda cuándo y a quién, no quién.
+- **Saber quién otorgó una capacidad de plataforma anterior a la `0076`.** Las
+  filas que ya existían quedan sin actor y sin vía, y no tienen evento. Desde la
+  `0076` sí queda (ver arriba).
+- **Un evento al REGISTRAR el pendiente.** El rastro de ese momento es la fila
+  (`creado_en`, `registrada_por`); el evento se escribe cuando la capacidad se
+  concede de verdad, en el ingreso.
 - **Dejar membresías pendientes sin un actor que ya exista.** La invitación
   guarda quién invitó y ese dato es obligatorio. Por eso el primer actor de una
   base nueva necesita los dos tiempos de arriba.
@@ -122,3 +171,8 @@ No se ejecuta contra producción sin decisión del dueño, respaldo previo y
 confirmar la línea `destino:` en un ensayo. La escritura del otorgamiento
 pendiente usa el rol migrador (`DATABASE_MIGRATION_URL`), que es lo que la
 migración `0052` prevé; todo lo demás va por el rol de la aplicación, con RLS.
+
+La migración `0076` va **antes** que el API que la usa: con el API nuevo sobre
+el esquema viejo, el ingreso no concede la capacidad (la persona entra con el
+aviso `VT_PLATFORM_GRANT_NOT_APPLIED` y se reintenta) y el reclamo falla. Al
+revés no pasa nada: el API anterior sigue funcionando sobre el esquema nuevo.
