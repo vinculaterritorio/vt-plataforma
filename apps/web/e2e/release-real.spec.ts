@@ -49,7 +49,10 @@ test('industry DB session → context → create/edit/private draft → challeng
   await expect(page.getByText(/Guardar no publica/)).toBeVisible();
   await page.locator('#need-title').fill('Trazabilidad de origen en miel');
   await page.locator('#need-description').fill('Sólo Agrícola Las Vegas debe verla');
-  await page.locator('#need-territory').fill('Quillón');
+  await page.getByRole('combobox', { name: /Región/ }).fill('Ñuble');
+  await page.getByRole('option', { name: 'Ñuble', exact: true }).click();
+  await page.getByRole('combobox', { name: /Comuna/ }).fill('Quillón');
+  await page.getByRole('option', { name: 'Quillón', exact: true }).click();
   const created = page.waitForResponse(r => r.url().endsWith('/api/v1/needs') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
   const response = await created;
@@ -60,21 +63,27 @@ test('industry DB session → context → create/edit/private draft → challeng
   // con `endsWith` dice exactamente lo mismo sin construir un patrón con un
   // identificador que viene de la respuesta del API.
   await expect(page).toHaveURL((url) => url.pathname.endsWith(`/needs/${need.id}`));
-  await expect(page.locator('#need-original')).toHaveValue('Sólo Agrícola Las Vegas debe verla');
+  // Recién creada, el texto original ES la descripción: no hay nada que consultar aparte.
+  await expect(page.getByText('Ver el texto original')).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /Comuna/ })).toHaveValue('Quillón');
   await page.locator('#need-description').fill('Sólo Agrícola Las Vegas debe verla. Quillón.');
   const saved = page.waitForResponse(r => r.url().endsWith(`/needs/${need.id}`) && r.request().method() === 'PATCH');
   await page.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
   expect((await saved).status()).toBe(200);
   await expect(page.getByRole('status').filter({ hasText: 'Borrador guardado' })).toBeVisible();
-  await expect(page.locator('#need-original')).toHaveValue('Sólo Agrícola Las Vegas debe verla');
-  await expect(page.getByRole('button', { name: 'Ayúdame a estructurar' })).toHaveCount(0);
+  // Ahora difieren: el original se conserva y se consulta en un desplegable.
+  await page.getByText('Ver el texto original').click();
+  await expect(page.locator('#need-original')).toHaveText('Sólo Agrícola Las Vegas debe verla');
+  // Quien escribe la necesidad tiene el asistente (NEED_UPDATE_ROLES).
+  await expect(page.getByRole('button', { name: 'Pedir revisión al asistente' })).toBeVisible();
   const attached = page.waitForResponse(r => r.url().endsWith(`/needs/${need.id}/documents`) && r.request().method() === 'POST');
   await page.locator('#need-doc').setInputFiles({ name: 'corpus-miel.txt', mimeType: 'text/plain', buffer: Buffer.from('Trazabilidad de origen en miel. Sólo Agrícola Las Vegas debe verla.') });
   expect((await attached).status()).toBe(201);
   await expect(page.getByText('corpus-miel.txt', { exact: true })).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Descargar', exact: true }).click();
+  await page.getByRole('button', { name: 'Descargar corpus-miel.txt' }).click();
   expect((await download).suggestedFilename()).toBe('corpus-miel.txt');
+  await page.getByRole('button', { name: 'Empezar la conversión' }).click();
   await page.getByRole('button', { name: 'Paso 2 de 7: Objetivo' }).click();
   await page.locator('#conv-objective').fill('Trazabilidad de origen en miel');
   await page.getByRole('button', { name: 'Paso 7 de 7: Revisión' }).click();

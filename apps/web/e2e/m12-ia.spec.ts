@@ -7,7 +7,7 @@
  * M12 — Inteligencia artificial. Lo que la IA deja escrito, y lo que no deja tocar.
  *
  * M12 no tiene pantalla propia: se usa desde el detalle de una necesidad, con el
- * botón «Ayúdame a estructurar». Por eso todo lo que se mide aquí se dispara
+ * botón «Pedir revisión al asistente» (paso 2 de la ficha). Por eso todo lo que se mide aquí se dispara
  * desde el navegador y se comprueba en PostgreSQL, que es donde el registro de
  * consumo vive. Desde VT-M12-RF-005 ya hay endpoint que lo lee
  * (`GET /needs/ai/usage`), pero no pantalla que lo muestre: la comprobación
@@ -176,10 +176,10 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     await page.goto(`/needs/${necesidad.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("M12-AUD");
 
-    await page.getByRole("button", { name: /ay.dame a estructurar/i }).click();
+    await page.getByRole("button", { name: "Pedir revisión al asistente" }).click();
     // La respuesta llega con las sugerencias; el INSERT del consumo ocurre antes
     // de responder, así que cuando aparece «Aplicar» la fila ya está escrita.
-    await expect(page.getByRole("button", { name: "Aplicar" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Aplicar", exact: true })).toBeVisible();
 
     expect(filasDeConsumo(necesidad.id), "usar la IA no dejó fila de consumo").toBe(1);
 
@@ -220,8 +220,8 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
 
     await page.goto(`/needs/${necesidad.id}`);
-    await page.getByRole("button", { name: /ay.dame a estructurar/i }).click();
-    await expect(page.getByRole("button", { name: "Aplicar" }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Pedir revisión al asistente" }).click();
+    await expect(page.getByRole("button", { name: "Aplicar", exact: true })).toBeVisible();
 
     // Lado que debe pasar: hay sugerencias en pantalla y la necesidad NO cambió.
     let [descripcion, original] = necesidadEnBase(necesidad.id);
@@ -231,10 +231,11 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     expect(original).toBe(necesidad.original);
 
     // Lado que debe cambiar: la acción de la persona.
-    const sugerido = await page.locator("textarea#edit-sug-1").inputValue();
+    // La redacción propuesta se LEE (no hay textarea hasta que se pide editar).
+    const sugerido = (await page.locator('[id^="propuesta-"]').first().textContent()) ?? "";
     expect(sugerido.length, "no hay sugerencia que aplicar").toBeGreaterThan(0);
 
-    await page.getByRole("button", { name: "Aplicar" }).first().click();
+    await page.getByRole("button", { name: "Aplicar", exact: true }).click();
     // El aviso de la pantalla, no la línea del historial: ambos dicen lo mismo y
     // `getByText` en modo estricto se niega a elegir por su cuenta.
     await expect(page.getByRole("status").filter({ hasText: /sugerencia aplicada/i })).toBeVisible();
@@ -263,8 +264,8 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
 
     await page.goto(`/needs/${necesidad.id}`);
-    await page.getByRole("button", { name: /ay.dame a estructurar/i }).click();
-    await expect(page.getByRole("button", { name: "Aplicar" }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Pedir revisión al asistente" }).click();
+    await expect(page.getByRole("button", { name: "Aplicar", exact: true })).toBeVisible();
 
     const filaId = valor(
       `select id from ai_interaction where subject_id = ${lit(necesidad.id)};`,
@@ -315,7 +316,7 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
 
     // 4. Y después de usar la pantalla entera —aplicar y descartar— la fila sigue
     //    siendo la misma fila, campo por campo.
-    await page.getByRole("button", { name: "Aplicar" }).first().click();
+    await page.getByRole("button", { name: "Aplicar", exact: true }).click();
     // El aviso de la pantalla, no la línea del historial: ambos dicen lo mismo y
     // `getByText` en modo estricto se niega a elegir por su cuenta.
     await expect(page.getByRole("status").filter({ hasText: /sugerencia aplicada/i })).toBeVisible();

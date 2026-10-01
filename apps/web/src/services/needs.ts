@@ -67,7 +67,16 @@ export interface AiSuggestion {
    * (se lee y ya).
    */
   destino: DestinoDeSugerencia | null;
+  /**
+   * Qué hizo la persona con ella. `null` (o ausente, en la respuesta de
+   * `structure-with-ai`, que las acaba de crear) es PENDIENTE: sigue a la vista.
+   * Lo manda `GET /needs/:id/suggestions`, que es lo que permite recuperar las
+   * sugerencias al recargar la ficha en vez de perderlas con el estado de React.
+   */
+  disposition?: DisposicionDeSugerencia | null;
 }
+
+export type DisposicionDeSugerencia = 'applied' | 'applied_edited' | 'discarded';
 
 export interface AiSuggestions {
   suggestions: AiSuggestion[];
@@ -138,6 +147,16 @@ export async function updateNeed(id: string, input: NeedDraftInput): Promise<Nee
  */
 export async function requestAiSuggestions(id: string): Promise<AiSuggestions> {
   return apiClient.post<AiSuggestions>(`/needs/${id}/actions/structure-with-ai`);
+}
+
+/**
+ * Las sugerencias vigentes de una necesidad, con lo que se hizo con cada una.
+ *
+ * 200 con lista vacía si no hay; 403 sin `need.update`; 404 si la necesidad es
+ * de otra organización. La pantalla enseña las pendientes (`disposition` nulo).
+ */
+export async function getNeedSuggestions(id: string): Promise<AiSuggestions> {
+  return apiClient.get<AiSuggestions>(`/needs/${id}/suggestions`);
 }
 
 /**

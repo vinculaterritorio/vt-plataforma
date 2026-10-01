@@ -1,18 +1,34 @@
 /**
- * #219 en la ficha de una necesidad: cuando el servidor rechaza un campo por
- * traer etiquetas HTML, la persona se entera y sabe cuál es.
+ * La ficha de una necesidad como UN flujo: paso 1 (formulario), paso 2
+ * (asistente), paso 3 (conversión). Rediseño del 01-10-2026.
  *
- * Medido por QA en 390 px sobre dd01932: el aviso `role="alert"` quedaba a
- * y=-387, fuera de la pantalla, y el foco caía en BODY. Con lector de pantalla
- * o sólo teclado no había forma de saber que no se había guardado nada.
+ * Cada prueba mide algo que cambia para la persona, y sale del diagnóstico
+ * medido ese día: quien escribe la necesidad no veía el asistente; el botón y su
+ * resultado estaban en sitios distintos; había 9 cuadros de texto; las
+ * sugerencias se perdían al recargar; y los antecedentes que faltan se pintaban
+ * como tarjetas editables.
  *
- * Se mide lo que cambia para esa persona: el aviso recibe el foco y el campo
- * que nombra `error.details[0].field` queda `aria-invalid`, y los otros no.
+ * Conserva las dos pruebas de #219: cuando el servidor rechaza un campo, el
+ * aviso recibe el foco y SÓLO ese campo queda `aria-invalid`.
+ *
+ * Ninguna prueba llama a un proveedor de IA: `@/services/needs` está doblado.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import NeedDetailPage from './page';
-import { getNeed, updateNeed } from '@/services/needs';
+import {
+  applySuggestion,
+  getNeed,
+  getNeedSuggestions,
+  requestAiSuggestions,
+  updateNeed,
+} from '@/services/needs';
+
+expect.extend(toHaveNoViolations);
+
+const sesion = vi.hoisted(() => ({ role: 'representante_empresarial' }));
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'need-219' }),
@@ -25,6 +41,7 @@ vi.mock('@/services/needs', () => ({
   applySuggestion: vi.fn(),
   convertNeedToChallenge: vi.fn(),
   requestAiSuggestions: vi.fn(),
+  getNeedSuggestions: vi.fn(),
 }));
 
 vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn(async () => []) }));
@@ -34,13 +51,24 @@ vi.mock('@/services/documents', () => ({
   listNeedDocuments: vi.fn(async () => []),
 }));
 
+vi.mock('@/services/territorio', () => ({
+  getRegiones: vi.fn(async () => [
+    { codigo: '16', nombre: 'Ñuble', nombreCorto: 'Ñuble', orden: 10 },
+  ]),
+  getComunas: vi.fn(async () => [{ cut: '16301', nombre: 'San Carlos', region: '16' }]),
+  getComunasParaCombobox: vi.fn(async () => [
+    { cut: '16301', nombre: 'San Carlos', region: '16' },
+    { cut: '16101', nombre: 'Chillán', region: '16' },
+  ]),
+}));
+
 vi.mock('@/contexts/SessionContext', () => ({
   useSession: () => ({
     session: {
       activeContext: {
         organizationId: 'org-1',
         organizationName: 'Agrícola Las Vegas',
-        role: 'representante_empresarial',
+        role: sesion.role,
       },
       platformAdmin: false,
     },
@@ -61,6 +89,45 @@ const necesidad = {
   updatedAt: '2026-09-29T00:00:00.000Z',
 };
 
+const REDACCION = 'Los productores de San Carlos pierden agua por riego tendido.';
+const OBJETIVO = 'Reducir a la mitad el consumo de agua en dos temporadas.';
+
+/** Las cuatro clases que entrega el asistente, tal como las manda el servidor. */
+const sugerencias = [
+  {
+    suggestionId: 'sug-1',
+    kind: 'Síntesis del problema',
+    text: REDACCION,
+    field: 'description',
+    destino: { entidad: 'need', campo: 'description' },
+    disposition: null,
+  },
+  {
+    suggestionId: 'sug-2',
+    kind: 'Objetivo esperado',
+    text: OBJETIVO,
+    field: null,
+    destino: { entidad: 'challenge', campo: 'objective' },
+    disposition: null,
+  },
+  {
+    suggestionId: 'sug-3',
+    kind: 'Antecedente faltante',
+    text: 'No se indica cuántas hectáreas están afectadas.',
+    field: null,
+    destino: null,
+    disposition: null,
+  },
+  {
+    suggestionId: 'sug-4',
+    kind: 'Capacidad potencialmente necesaria',
+    text: 'Ingeniería hidráulica.',
+    field: null,
+    destino: null,
+    disposition: null,
+  },
+];
+
 const rechazo = (field: string) =>
   Object.assign(
     new Error(
@@ -69,34 +136,480 @@ const rechazo = (field: string) =>
     { code: 'VT_VALIDATION_FAILED', status: 400, details: [{ field }] },
   );
 
-describe('ficha de necesidad: rechazo del servidor por marcas HTML (#219)', () => {
-  beforeEach(() => {
-    vi.mocked(getNeed).mockResolvedValue(necesidad as never);
-    vi.mocked(updateNeed).mockReset();
-  });
+beforeEach(() => {
+  sesion.role = 'representante_empresarial';
+  window.history.replaceState(null, '', '/needs/need-219');
+  vi.mocked(getNeed).mockReset().mockResolvedValue(necesidad as never);
+  vi.mocked(updateNeed).mockReset().mockResolvedValue(necesidad as never);
+  vi.mocked(applySuggestion).mockReset().mockResolvedValue(necesidad as never);
+  vi.mocked(requestAiSuggestions).mockReset().mockResolvedValue({ suggestions: [] });
+  vi.mocked(getNeedSuggestions).mockReset().mockResolvedValue({ suggestions: [] });
+});
 
+/** La ficha montada, con las cuatro sugerencias pendientes ya recuperadas. */
+async function fichaConSugerencias() {
+  vi.mocked(getNeedSuggestions).mockResolvedValue({ suggestions: sugerencias } as never);
+  const vista = render(<NeedDetailPage />);
+  await screen.findByRole('heading', { level: 3, name: 'Redacción propuesta' });
+  return vista;
+}
+
+const pasoDelAsistente = () =>
+  screen.getByRole('region', { name: /Paso 2\s+Revisa con el asistente/ });
+
+describe('ficha de necesidad: rechazo del servidor por marcas HTML (#219)', () => {
   it('el aviso recibe el foco y SÓLO el campo rechazado queda aria-invalid', async () => {
     vi.mocked(updateNeed).mockRejectedValue(rechazo('territory'));
     render(<NeedDetailPage />);
-    const territorio = await screen.findByLabelText('Territorio');
-    fireEvent.change(territorio, { target: { value: '<img src=x onerror=alert(1)>' } });
-    fireEvent.click(screen.getByRole('button', { name: /guardar borrador/i }));
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
     const aviso = await screen.findByRole('alert');
     expect(aviso.textContent).toContain('no se guardó nada');
     await waitFor(() => expect(document.activeElement).toBe(aviso));
 
-    expect(screen.getByLabelText('Territorio').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Comuna (opcional)').getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByLabelText('Título').getAttribute('aria-invalid')).toBe('false');
   });
 
   it('un error sin campo no marca ninguno, pero el aviso igual recibe el foco', async () => {
     vi.mocked(updateNeed).mockRejectedValue(new Error('No se pudo guardar.'));
     render(<NeedDetailPage />);
-    await screen.findByLabelText('Territorio');
-    fireEvent.click(screen.getByRole('button', { name: /guardar borrador/i }));
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     const aviso = await screen.findByRole('alert');
     await waitFor(() => expect(document.activeElement).toBe(aviso));
-    expect(screen.getByLabelText('Territorio').getAttribute('aria-invalid')).toBe('false');
+    expect(screen.getByLabelText('Comuna (opcional)').getAttribute('aria-invalid')).toBe('false');
+  });
+});
+
+describe('paso 1 · el mismo formulario que al registrar', () => {
+  it('usa los rótulos y controles de registrar: sin «Organización», sin «Territorio» libre, sin cuadro de texto original', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    expect(screen.getByLabelText('Descripción')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Región (opcional)' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Comuna (opcional)' })).toBeTruthy();
+    expect(screen.queryByLabelText('Organización')).toBeNull();
+    expect(screen.queryByLabelText('Territorio')).toBeNull();
+    expect(screen.queryByLabelText('Texto original')).toBeNull();
+    expect(screen.queryByLabelText('Descripción (estructura)')).toBeNull();
+  });
+
+  it('precarga Región y Comuna desde el territorio guardado', async () => {
+    render(<NeedDetailPage />);
+    const comuna = await screen.findByRole('combobox', { name: 'Comuna (opcional)' });
+    await waitFor(() => expect((comuna as HTMLInputElement).value).toBe('San Carlos'));
+    expect(
+      (screen.getByRole('combobox', { name: 'Región (opcional)' }) as HTMLInputElement).value,
+    ).toBe('Ñuble');
+  });
+
+  it('un territorio que no es una comuna del catálogo se dice y se conserva al guardar', async () => {
+    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, territory: 'Valle del Itata' } as never);
+    render(<NeedDetailPage />);
+    expect(await screen.findByText(/Territorio guardado: «Valle del Itata»/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(updateNeed).toHaveBeenCalled());
+    expect(vi.mocked(updateNeed).mock.calls[0][1].territory).toBe('Valle del Itata');
+  });
+
+  it('el texto original no se ofrece si es igual a la descripción, y es un desplegable si difiere', async () => {
+    const { unmount } = render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    expect(screen.queryByText('Ver el texto original')).toBeNull();
+    unmount();
+
+    vi.mocked(getNeed).mockResolvedValue({
+      ...necesidad,
+      description: 'Descripción ya trabajada.',
+      originalText: 'lo que se escribió el primer día',
+    } as never);
+    render(<NeedDetailPage />);
+    const resumen = await screen.findByText('Ver el texto original');
+    expect(resumen.tagName).toBe('SUMMARY');
+    expect((resumen.parentElement as HTMLDetailsElement).open).toBe(false);
+    expect(resumen.parentElement?.textContent).toContain('lo que se escribió el primer día');
+  });
+
+  it('dice quién puede verlo: guardar no publica', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    expect(
+      screen.getByText(/Se guarda como borrador privado: sólo Agrícola Las Vegas lo ve/),
+    ).toBeTruthy();
+  });
+});
+
+describe('paso 2 · quién ve el asistente', () => {
+  it('el representante empresarial, que es quien escribe la necesidad, lo ve', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    expect(pasoDelAsistente()).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pedir revisión al asistente' })).toBeTruthy();
+  });
+
+  it('el gestor institucional también', async () => {
+    sesion.role = 'gestor_institucional';
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    expect(screen.getByRole('button', { name: 'Pedir revisión al asistente' })).toBeTruthy();
+  });
+
+  it('un rol sin need.update no lo ve, ni se piden sus sugerencias', async () => {
+    sesion.role = 'gestor_regional';
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    expect(screen.queryByRole('heading', { name: /Revisa con el asistente/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /asistente/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull();
+    expect(getNeedSuggestions).not.toHaveBeenCalled();
+  });
+
+  it('una necesidad convertida no ofrece asistente ni conversión', async () => {
+    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, status: 'converted' } as never);
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    expect(screen.queryByRole('heading', { name: /Revisa con el asistente/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Convierte en desafío/ })).toBeNull();
+    expect(screen.getByLabelText('Título').hasAttribute('readonly')).toBe(true);
+  });
+});
+
+describe('paso 2 · sugerencias', () => {
+  it('al cargar recupera las vigentes y muestra SÓLO las pendientes', async () => {
+    vi.mocked(getNeedSuggestions).mockResolvedValue({
+      suggestions: [
+        sugerencias[0],
+        { ...sugerencias[2], disposition: 'discarded' },
+        { ...sugerencias[3], disposition: 'applied' },
+      ],
+    } as never);
+    render(<NeedDetailPage />);
+    await screen.findByRole('heading', { level: 3, name: 'Redacción propuesta' });
+    expect(getNeedSuggestions).toHaveBeenCalledWith('need-219');
+    expect(screen.getByText(REDACCION)).toBeTruthy();
+    expect(screen.queryByText('No se indica cuántas hectáreas están afectadas.')).toBeNull();
+    expect(screen.queryByText('Ingeniería hidráulica.')).toBeNull();
+    // No hubo que pedir nada para verlas.
+    expect(requestAiSuggestions).not.toHaveBeenCalled();
+  });
+
+  it('si la ruta de recuperación falla, la ficha sigue y se puede pedir', async () => {
+    vi.mocked(getNeedSuggestions).mockRejectedValue(new Error('404'));
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pedir revisión al asistente' })).toBeTruthy();
+  });
+
+  it('el botón de pedir y su resultado están en el mismo paso, y el paso va antes de convertir', async () => {
+    vi.mocked(requestAiSuggestions).mockResolvedValue({ suggestions: sugerencias } as never);
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    const paso = pasoDelAsistente();
+    fireEvent.click(within(paso).getByRole('button', { name: 'Pedir revisión al asistente' }));
+    await within(paso).findByRole('heading', { level: 3, name: 'Redacción propuesta' });
+    expect(within(paso).getByText(REDACCION)).toBeTruthy();
+    expect(within(paso).getByRole('status').textContent).toContain('4 sugerencias');
+
+    const encabezados = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(encabezados).toEqual([
+      'Paso 1 Cuenta la necesidad',
+      'Paso 2 Revisa con el asistente',
+      'Paso 3 Convierte en desafío',
+      'Historial',
+      'Información',
+    ]);
+  });
+
+  it('pedir con cambios sin guardar guarda antes: el asistente lee lo guardado', async () => {
+    const orden: string[] = [];
+    vi.mocked(updateNeed).mockImplementation(async () => {
+      orden.push('guardar');
+      return necesidad as never;
+    });
+    vi.mocked(requestAiSuggestions).mockImplementation(async () => {
+      orden.push('pedir');
+      return { suggestions: [] };
+    });
+    render(<NeedDetailPage />);
+    fireEvent.change(await screen.findByLabelText('Descripción'), {
+      target: { value: 'texto nuevo sin guardar' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir revisión al asistente' }));
+    await waitFor(() => expect(orden).toEqual(['guardar', 'pedir']));
+    expect(vi.mocked(updateNeed).mock.calls[0][1].description).toBe('texto nuevo sin guardar');
+  });
+
+  it('«Aplicar» cambia la descripción del paso 1 a la vista y lo anuncia', async () => {
+    await fichaConSugerencias();
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await waitFor(() =>
+      expect(applySuggestion).toHaveBeenCalledWith('need-219', 'sug-1', REDACCION, 'applied'),
+    );
+    await waitFor(() =>
+      expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toBe(REDACCION),
+    );
+    expect(within(pasoDelAsistente()).getByRole('status').textContent).toMatch(
+      /Sugerencia aplicada: cambió la descripción del paso 1/,
+    );
+    expect(screen.queryByRole('heading', { name: 'Redacción propuesta' })).toBeNull();
+  });
+
+  it('aplicar no se lleva lo que había a medio escribir en otro campo', async () => {
+    await fichaConSugerencias();
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Título a medias' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await waitFor(() =>
+      expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toBe(REDACCION),
+    );
+    expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe('Título a medias');
+  });
+
+  it('«Editar antes de aplicar» abre el único cuadro de edición y manda el texto EDITADO', async () => {
+    await fichaConSugerencias();
+    expect(screen.queryByLabelText('Tu edición de la propuesta')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar antes de aplicar' }));
+    const editor = screen.getByLabelText('Tu edición de la propuesta') as HTMLTextAreaElement;
+    expect(editor.value).toBe(REDACCION);
+    const editado = `${REDACCION} Son 40 hectáreas.`;
+    fireEvent.change(editor, { target: { value: editado } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar con mi edición' }));
+    await waitFor(() =>
+      expect(applySuggestion).toHaveBeenCalledWith('need-219', 'sug-1', editado, 'applied_edited'),
+    );
+    await waitFor(() =>
+      expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toBe(editado),
+    );
+    expect(within(pasoDelAsistente()).getByRole('status').textContent).toMatch(
+      /aplicada con tu edición/,
+    );
+  });
+
+  it('lo actual y lo propuesto se distinguen con texto, no sólo con color', async () => {
+    await fichaConSugerencias();
+    const bloque = screen.getByRole('article', { name: 'Redacción propuesta' });
+    expect(within(bloque).getByText('Tu descripción actual')).toBeTruthy();
+    expect(within(bloque).getByText('Propuesta del asistente')).toBeTruthy();
+    expect(within(bloque).getByText('texto')).toBeTruthy();
+  });
+
+  it('los antecedentes que faltan son una LISTA sin cuadros de texto', async () => {
+    await fichaConSugerencias();
+    const grupo = screen.getByRole('group', { name: 'Te falta precisar' });
+    expect(within(grupo).getByRole('list')).toBeTruthy();
+    expect(within(grupo).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(grupo).queryByRole('textbox')).toBeNull();
+
+    const capacidades = screen.getByRole('group', { name: 'Capacidades que podrían hacer falta' });
+    expect(within(capacidades).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(capacidades).queryByRole('textbox')).toBeNull();
+  });
+
+  it('descartar un antecedente lo quita y registra `discarded`', async () => {
+    await fichaConSugerencias();
+    const grupo = screen.getByRole('group', { name: 'Te falta precisar' });
+    fireEvent.click(within(grupo).getByRole('button', { name: /^Ya lo tengo/ }));
+    await waitFor(() =>
+      expect(applySuggestion).toHaveBeenCalledWith(
+        'need-219',
+        'sug-3',
+        'No se indica cuántas hectáreas están afectadas.',
+        'discarded',
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: 'Te falta precisar' })).toBeNull(),
+    );
+    // Y las demás siguen ahí.
+    expect(screen.getByText(REDACCION)).toBeTruthy();
+  });
+
+  it('el objetivo no se guarda en la necesidad: viaja al paso 3, editado', async () => {
+    await fichaConSugerencias();
+    const objetivo = screen.getByLabelText('Objetivo propuesto (puedes editarlo)');
+    const editado = `${OBJETIVO} Medido por caudal.`;
+    fireEvent.change(objetivo, { target: { value: editado } });
+    fireEvent.click(screen.getByRole('button', { name: 'Usar en el desafío' }));
+    expect(applySuggestion).not.toHaveBeenCalled();
+    expect(updateNeed).not.toHaveBeenCalled();
+    // El paso 3 se abre solo y trae el objetivo.
+    fireEvent.click(await screen.findByRole('button', { name: 'Paso 2 de 7: Objetivo' }));
+    expect((screen.getByLabelText('Objetivo') as HTMLTextAreaElement).value).toBe(editado);
+  });
+
+  it('con el proveedor caído se dice lo que manda el servidor y se puede seguir guardando', async () => {
+    const mensaje =
+      'La asistencia de IA no está disponible ahora. Puedes seguir trabajando y guardar con normalidad.';
+    vi.mocked(requestAiSuggestions).mockRejectedValue(
+      Object.assign(new Error(mensaje), { code: 'VT_AI_PROVIDER_UNAVAILABLE', status: 503 }),
+    );
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir revisión al asistente' }));
+    expect(await screen.findByText(mensaje)).toBeTruthy();
+    // No es un error que interrumpa: no hay `alert`.
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Descripción'), { target: { value: 'sigo escribiendo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(updateNeed).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Borrador guardado/)).toBeTruthy();
+  });
+
+  it('mientras pide, el paso queda aria-busy y lo dice', async () => {
+    let soltar: (_v: { suggestions: never[] }) => void = () => {};
+    vi.mocked(requestAiSuggestions).mockReturnValue(
+      new Promise((resolve) => {
+        soltar = resolve;
+      }) as never,
+    );
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir revisión al asistente' }));
+    await waitFor(() => expect(pasoDelAsistente().getAttribute('aria-busy')).toBe('true'));
+    expect(within(pasoDelAsistente()).getByRole('status').textContent).toMatch(/está leyendo/);
+    soltar({ suggestions: [] });
+    await waitFor(() => expect(pasoDelAsistente().getAttribute('aria-busy')).toBe('false'));
+  });
+
+  it('cuando ya se dispuso de todas, lo dice y ofrece una nueva revisión', async () => {
+    vi.mocked(getNeedSuggestions).mockResolvedValue({
+      suggestions: [{ ...sugerencias[0], disposition: 'applied' }],
+    } as never);
+    render(<NeedDetailPage />);
+    expect(await screen.findByText(/No quedan sugerencias por revisar/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pedir una nueva revisión' })).toBeTruthy();
+  });
+
+  it('llegar con ?asistente=1 pide la revisión sola, una vez, y limpia la URL', async () => {
+    window.history.replaceState(null, '', '/needs/need-219?asistente=1');
+    vi.mocked(requestAiSuggestions).mockResolvedValue({ suggestions: sugerencias } as never);
+    render(<NeedDetailPage />);
+    await screen.findByRole('heading', { level: 3, name: 'Redacción propuesta' });
+    expect(requestAiSuggestions).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe('');
+  });
+});
+
+describe('medida del rediseño: cuadros de texto y botones', () => {
+  it('con las cuatro sugerencias a la vista hay 3 cuadros de texto; 4 sólo si se pidió editar', async () => {
+    await fichaConSugerencias();
+    const cuadros = () => screen.getAllByRole('textbox').map((c) => c.id);
+    expect(cuadros()).toEqual(['need-title', 'need-description', 'objetivo-sug-2']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar antes de aplicar' }));
+    expect(cuadros()).toEqual(['need-title', 'need-description', 'edit-sug-1', 'objetivo-sug-2']);
+    expect(cuadros().length).toBeLessThanOrEqual(4);
+
+    // Lo que NO son cuadros de texto libre: los dos selectores de territorio.
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+  });
+
+  it('con las cuatro sugerencias a la vista hay 11 botones (eran 19)', async () => {
+    await fichaConSugerencias();
+    const botones = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(botones).toEqual([
+      'Quitar el territorio',
+      'Guardar borrador',
+      'Pedir una nueva revisión',
+      'Aplicar',
+      'Editar antes de aplicar',
+      'Descartar',
+      'Ya lo tengo',
+      'Descartar',
+      'Usar en el desafío',
+      'Descartar',
+      'Empezar la conversión',
+    ]);
+  });
+});
+
+describe('accesibilidad', () => {
+  it('axe sin violaciones con las cuatro sugerencias a la vista', async () => {
+    const { container } = await fichaConSugerencias();
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement).value,
+      ).toBe('San Carlos'),
+    );
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('axe sin violaciones con el editor abierto y el aviso de proveedor caído', async () => {
+    vi.mocked(requestAiSuggestions).mockRejectedValue(
+      Object.assign(new Error('La asistencia de IA no está disponible ahora.'), { status: 503 }),
+    );
+    const { container } = await fichaConSugerencias();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar antes de aplicar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir una nueva revisión' }));
+    await screen.findByText('La asistencia de IA no está disponible ahora.');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('el orden de tabulación es el orden visual: paso 1, paso 2, paso 3', async () => {
+    const usuario = userEvent.setup();
+    await fichaConSugerencias();
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement).value,
+      ).toBe('San Carlos'),
+    );
+    const recorrido: string[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      await usuario.tab();
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) break;
+      // El texto VISIBLE del control (o su etiqueta), que es lo que ve quien tabula.
+      const nombre =
+        (el.id ? document.querySelector(`label[for="${el.id}"]`)?.textContent : null) ||
+        el.textContent ||
+        el.getAttribute('aria-label') ||
+        '';
+      recorrido.push(nombre.trim());
+      if (nombre.trim() === 'Empezar la conversión') break;
+    }
+    const posicion = (nombre: string) => {
+      const i = recorrido.findIndex((r) => r.startsWith(nombre));
+      expect(i, `«${nombre}» no recibió el foco. Recorrido: ${recorrido.join(' → ')}`).toBeGreaterThanOrEqual(0);
+      return i;
+    };
+    const esperado = [
+      'Título',
+      'Descripción',
+      'Región (opcional)',
+      'Comuna (opcional)',
+      'Guardar borrador',
+      'Pedir una nueva revisión',
+      'Aplicar',
+      'Editar antes de aplicar',
+      'Ya lo tengo',
+      'Objetivo propuesto',
+      'Usar en el desafío',
+      'Empezar la conversión',
+    ].map(posicion);
+    expect(esperado).toEqual([...esperado].sort((a, b) => a - b));
+  });
+
+  it('con teclado: Enter sobre «Editar antes de aplicar» abre el editor y Enter sobre «Aplicar con mi edición» aplica', async () => {
+    const usuario = userEvent.setup();
+    await fichaConSugerencias();
+    screen.getByRole('button', { name: 'Editar antes de aplicar' }).focus();
+    await usuario.keyboard('{Enter}');
+    const editor = screen.getByLabelText('Tu edición de la propuesta');
+    await usuario.click(editor);
+    await usuario.keyboard(' Fin.');
+    await usuario.tab();
+    expect(document.activeElement?.textContent).toBe('Aplicar con mi edición');
+    await usuario.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(applySuggestion).toHaveBeenCalledWith(
+        'need-219',
+        'sug-1',
+        `${REDACCION} Fin.`,
+        'applied_edited',
+      ),
+    );
   });
 });
