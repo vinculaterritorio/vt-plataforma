@@ -167,7 +167,11 @@ services:
       - ./packages/contracts/src:/app/packages/contracts/src
     networks:
       - vt_network
-    command: pnpm --dir apps/web dev
+    # La caché de compilación se borra al arrancar. Medido el 01-10-2026: tras
+    # el cambio de marca el contenedor seguía sirviendo CSS compilado que pedía
+    # una fuente y un icono ya borrados (404 en la consola de cada pantalla),
+    # porque `.next` vive dentro del contenedor y sobrevive a los reinicios.
+    command: sh -c "rm -rf apps/web/.next && pnpm --dir apps/web dev"
 
 volumes:
   postgres_data:
