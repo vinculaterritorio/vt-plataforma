@@ -118,6 +118,9 @@ export default defineConfig({
         AUTH0_CLIENT_SECRET: "vt-local-dev-secret",
         OIDC_REDIRECT_URI: "http://localhost:3001/api/v1/auth/callback",
         AI_PROVIDER: "mock",
+        // El adaptador de pruebas sólo responde si el proceso se declara arnés
+        // (#292): fuera de las suites, pedir «mock» es asistencia no disponible.
+        VT_ARNES_DE_PRUEBAS: "true",
         /*
          * El límite de peticiones, subido para la suite — VT-INT-API-002.
          *

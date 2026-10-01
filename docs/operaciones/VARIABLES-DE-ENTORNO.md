@@ -223,11 +223,15 @@ AUTH_DEV_LOGIN=false
 # productos**. En el nivel de pago y en Vertex AI, no. Por eso el nivel gratuito
 # exige declararlo explícitamente y sólo debe verse con datos sintéticos.
 
-# [LEÍDA] mock | gemini. Es la ÚNICA variable que elige proveedor.
+# [LEÍDA] gemini. Es la ÚNICA variable que elige proveedor. Ausente = la
+# asistencia no está disponible (503), NO un proveedor simulado (#292). El valor
+# `mock` sólo lo aceptan las suites automáticas (NODE_ENV=test, o el arnés de
+# Playwright con VT_ARNES_DE_PRUEBAS=true); en cualquier otro proceso es una
+# configuración rota. En producción nunca.
 # VT_AI_PROVIDER existió y NO se leía: el despliegue la ponía en "gemini" y la
 # asistencia corría en mock. Se eliminó el 04-09-2026; si sigue en el entorno,
 # la API avisa por consola y la ignora.
-AI_PROVIDER=mock
+AI_PROVIDER=gemini
 
 # [LEÍDA] Corta la asistencia en caliente, sin desplegar (ADR-006 §5).
 AI_KILL_SWITCH=false

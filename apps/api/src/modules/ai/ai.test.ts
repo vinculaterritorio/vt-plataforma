@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { AsistenteGemini } from "./gemini.adapter";
 import { AsistenteMock } from "./mock.adapter";
 import { AiNoDisponible } from "./ai.port";
-import { obtenerAsistente, reiniciarAsistente } from "./ai.registry";
+import { adaptadorDePruebasPermitido, obtenerAsistente, obtenerAsistentePara, reiniciarAsistente } from "./ai.registry";
 
 const OPCIONES = {
   apiKey: "clave-de-prueba",
@@ -286,7 +286,8 @@ describe("S-006 · registro de asistentes (ADR-006 §1 y §5)", () => {
     reiniciarAsistente();
   });
 
-  it("sin configurar nada, el asistente es el mock: ningún proveedor se enciende solo", () => {
+  it("dentro de la suite (AI_PROVIDER=mock del test-setup) responde el adaptador de pruebas", () => {
+    // Fuera de las suites esto es asistencia no disponible: ver el bloque #292.
     expect(obtenerAsistente()).toBeInstanceOf(AsistenteMock);
   });
 
@@ -332,7 +333,9 @@ describe("S-006 · un solo nombre para el proveedor", () => {
     vi.stubEnv("AI_PROVIDER", "");
     vi.stubEnv("VT_AI_PROVIDER", "gemini");
     vi.stubEnv("GEMINI_API_KEY", "clave-que-no-debe-usarse");
-    expect(obtenerAsistente()).toBeInstanceOf(AsistenteMock);
+    // Ni gemini (la variable vieja no se lee) ni el simulado (#292): sin
+    // AI_PROVIDER no hay asistencia.
+    expect(() => obtenerAsistente()).toThrow(/AI_PROVIDER no está configurado/);
   });
 
   it("VT_AI_PROVIDER no se ignora en silencio: el aviso la nombra", () => {
@@ -616,6 +619,74 @@ describe("S-006 · cadena de modelos de Gemini", () => {
     await expect(obtenerAsistente().estructurar(ENTRADA)).rejects.toBeInstanceOf(AiNoDisponible);
     expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-c"]);
     vi.unstubAllEnvs();
+  });
+});
+
+/*
+ * #292 — orden del dueño del 01-10-2026: «no se usa mock, se espera realidad».
+ * El adaptador de pruebas sólo existe dentro de las suites. Fuera de ellas,
+ * pedirlo (por entorno o por catálogo) o no configurar nada es asistencia NO
+ * DISPONIBLE, nunca texto fijo presentado como IA.
+ */
+describe("#292 · sin proveedor real no hay asistencia simulada", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    reiniciarAsistente();
+  });
+
+  const AGENTE = {
+    code: "AI-01" as const,
+    name: "Estructuración",
+    purpose: "",
+    enabled: true,
+    provider: null as string | null,
+    model: null as string | null,
+    hitlLevel: "HITL-1/2",
+    promptVersion: "v1",
+  };
+
+  it("el permiso es sólo de las suites, y producción nunca lo tiene", () => {
+    expect(adaptadorDePruebasPermitido({ NODE_ENV: "test" })).toBe(true);
+    expect(adaptadorDePruebasPermitido({ NODE_ENV: "development", VT_ARNES_DE_PRUEBAS: "true" })).toBe(true);
+    expect(adaptadorDePruebasPermitido({ NODE_ENV: "development" })).toBe(false);
+    expect(adaptadorDePruebasPermitido({})).toBe(false);
+    expect(adaptadorDePruebasPermitido({ NODE_ENV: "production" })).toBe(false);
+    expect(adaptadorDePruebasPermitido({ NODE_ENV: "production", VT_ARNES_DE_PRUEBAS: "true" })).toBe(false);
+  });
+
+  for (const entorno of ["development", "production"]) {
+    it(`en ${entorno}, AI_PROVIDER=mock es asistencia no disponible`, () => {
+      vi.stubEnv("NODE_ENV", entorno);
+      vi.stubEnv("VT_ARNES_DE_PRUEBAS", "");
+      vi.stubEnv("AI_KILL_SWITCH", "false");
+      vi.stubEnv("AI_PROVIDER", "mock");
+      expect(() => obtenerAsistente()).toThrow(AiNoDisponible);
+    });
+
+    it(`en ${entorno}, sin AI_PROVIDER tampoco se sustituye por el simulado`, () => {
+      vi.stubEnv("NODE_ENV", entorno);
+      vi.stubEnv("VT_ARNES_DE_PRUEBAS", "");
+      vi.stubEnv("AI_KILL_SWITCH", "false");
+      vi.stubEnv("AI_PROVIDER", "");
+      expect(() => obtenerAsistente()).toThrow(/AI_PROVIDER no está configurado/);
+    });
+
+    it(`en ${entorno}, un catálogo con provider «mock» no enciende el simulado`, () => {
+      vi.stubEnv("NODE_ENV", entorno);
+      vi.stubEnv("VT_ARNES_DE_PRUEBAS", "");
+      vi.stubEnv("AI_KILL_SWITCH", "false");
+      vi.stubEnv("AI_PROVIDER", "gemini");
+      expect(() => obtenerAsistentePara({ ...AGENTE, provider: "mock", model: "fijo" })).toThrow(
+        /sólo existe dentro de las suites/,
+      );
+    });
+  }
+
+  it("dentro de las suites el adaptador de pruebas sigue disponible", () => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("AI_KILL_SWITCH", "false");
+    vi.stubEnv("AI_PROVIDER", "mock");
+    expect(obtenerAsistente().provider).toBe("mock");
   });
 });
 
