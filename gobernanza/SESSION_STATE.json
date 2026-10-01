@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-01 (L-167 · M-06 sin pares en null; matriz AI-01 por rol; e2e re-medido por partes)",
+  "actualizado": "2026-10-01 (L-168 · acta de certificación AI-01/M10 no firmada: catálogo local en mock y Gemini en 429)",
   "rama": "main",
-  "sha": "7e656bfc74bd0af74340455556c5a171673d0089",
+  "sha": "ad3a9bad8ca9b5a326c2de0bb9bc9eb18838498b",
   "pr": null,
   "modulo_en_curso": "Asistente de estructuración (AI-01) y ciencia de datos: small-N k = 5, M-08/M-12 y skill verificar-datos.",
   "fase_actual": "Asistente: adaptador real y catálogo vivo medidos (5 de 5 en 2,4-3,7 s con reloj de 20 s; por HTTP 200 en 4,4 s con linaje en ai_suggestion, audit_event y ai_interaction). Datos: #264 y #265 integradas desde su rama con QA, una sola fuente de k (apps/api/src/common/small-n.ts); #288 corregida. pnpm verify 16/16. Evidencia: gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json. Después (L-165): #284 y #285 integradas; lista de organizaciones de plataforma con cifras reales (#286, queda H-71-07). pnpm gate 28/28.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "PUBLICADO_EN_MAIN; producción NO MEDIDA y API sin desplegar (e243c6e).",
+  "estado_fase": "PUBLICADO_EN_MAIN (gate 28/28). SIN CERTIFICAR el ciclo con IA real: Gemini en 429 y ai_agent AI-01 de la base vt en provider=mock desde las 12:58.",
   "fuentes": [
     "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "gobernanza/LEDGER.md",
@@ -53,14 +53,12 @@
     "base_final_codigo": "apps/ + packages/"
   },
   "incertidumbres": [
-    "pnpm e2e completo en una sola corrida limpia: NO MEDIDO (216/243 en corrida contaminada + 31/31 de los ficheros afectados a solas). Deja el stack de Docker detenido mientras corre: acordar el momento con el dueño.",
-    "postgres-init/00-vt-roles.sql y 20-local-roles.sql modificados por otra sesión (agy), sin confirmar; no se tocaron.",
-    "Producción no medida: el API desplegado no lleva estos cambios (despliegue del dueño).",
-    "El nivel gratuito de Gemini sólo admite datos sintéticos; datos reales dependen de P-27 (#14).",
-    "El canal /organizations?region reconstruye lo que byRegion suprime: decisión del dueño (#281).",
-    "M-08 pierde las emisiones reemplazadas: decisión del dueño (#283).",
-    "Calidad de las sugerencias con el razonamiento apagado: no evaluada.",
-    "No se ha acreditado cierre global V1.0."
+    "La base local vt tiene AI-01 con provider=mock: la pantalla muestra sugerencias de texto fijo. Decisión del dueño si vuelve a heredar Gemini.",
+    "Cuota del nivel gratuito de Gemini agotada (429) el 01-10: calidad de sugerencias con el texto del guion sin medir.",
+    "Base local: 02a290c declara vt, el .env sigue en vt_dev. Decisión del dueño (#290).",
+    "pnpm e2e en limpio sin medir: dos sesiones corriendo suites a la vez.",
+    "Producción no medida: API desplegado en e243c6e.",
+    "Decisiones abiertas: #281, #283, P-27 (#14)."
   ],
   "historial_sesiones": [
     {
