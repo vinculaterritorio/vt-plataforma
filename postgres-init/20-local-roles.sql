@@ -49,5 +49,14 @@ $$;
 ALTER ROLE vt_app WITH PASSWORD 'vt_password_dev';
 
 GRANT vt_app_runtime TO vt_app;
-GRANT CONNECT ON DATABASE vt_dev TO vt_app;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_database WHERE datname = 'vt') THEN
+    EXECUTE 'GRANT CONNECT ON DATABASE vt TO vt_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_database WHERE datname = 'vt_dev') THEN
+    EXECUTE 'GRANT CONNECT ON DATABASE vt_dev TO vt_app';
+  END IF;
+END
+$$;
 

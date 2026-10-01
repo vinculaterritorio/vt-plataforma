@@ -48,7 +48,16 @@ CREATE ROLE vt_app_runtime NOLOGIN NOBYPASSRLS;
 
 CREATE ROLE vt_migrator LOGIN PASSWORD 'vt_password_dev';
 
-ALTER DATABASE vt_dev OWNER TO vt_migrator;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_database WHERE datname = 'vt') THEN
+    EXECUTE 'ALTER DATABASE vt OWNER TO vt_migrator';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_database WHERE datname = 'vt_dev') THEN
+    EXECUTE 'ALTER DATABASE vt_dev OWNER TO vt_migrator';
+  END IF;
+END
+$$;
 
 -- Para que `postgres` pueda adoptar su identidad durante el arranque.
 GRANT vt_migrator TO postgres;
