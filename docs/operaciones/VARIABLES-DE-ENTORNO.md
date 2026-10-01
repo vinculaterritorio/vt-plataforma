@@ -239,7 +239,19 @@ AI_TIMEOUT_MS=20000
 GEMINI_API_KEY=
 
 # [LEÍDA] La lista de modelos vigentes está en la documentación de Google.
-GEMINI_MODEL=gemini-2.5-flash-lite
+# (gemini-2.5-* dejó de aceptar usuarios nuevos: 404 medido el 01-10-2026.)
+GEMINI_MODEL=gemini-3.5-flash
+
+# [LEÍDA] Modelos REALES de Gemini, separados por coma, a los que se pasa en
+# orden cuando el principal responde 429 (cuota), 503 (saturado) o 404
+# (retirado). El nivel gratuito da 20 peticiones al día POR MODELO: sin esta
+# lista la asistencia se apaga a media mañana. Sólo nombres `gemini-*`; nunca
+# el simulado. El linaje guarda el modelo que contestó.
+GEMINI_FALLBACK_MODELS=gemini-3.6-flash,gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite
+
+# [LEÍDA] Tokens de razonamiento por llamada. Ausente = 0 (apagado, que es lo
+# que cabe en AI_TIMEOUT_MS); `auto` = decide el modelo; un entero = ese tope.
+GEMINI_THINKING_BUDGET=
 
 # [LEÍDA] free | paid. Determina si el contenido enviado alimenta al proveedor.
 GEMINI_TIER=free

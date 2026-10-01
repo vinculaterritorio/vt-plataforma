@@ -483,3 +483,139 @@ describe("VT-AI-SEC-003 · el texto del tenant es dato, no instrucción", () => 
     expect(texto).not.toContain("< < <");
   });
 });
+
+/*
+ * Cadena de modelos reales. Medido el 01-10-2026: el nivel gratuito da 20
+ * peticiones al día POR MODELO, y con uno solo la asistencia se apagaba a media
+ * mañana. Lo que se prueba es que se pasa a otro modelo REAL, que el linaje dice
+ * cuál contestó y que nada de esto alarga la espera ni tapa un error de clave.
+ */
+describe("S-006 · cadena de modelos de Gemini", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    reiniciarAsistente();
+  });
+
+  const BUENA = { suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] };
+  const fallo = (status: number) => ({ ok: false, status, json: async () => ({}) }) as unknown as Response;
+  const modeloDe = (url: string) => decodeURIComponent(url.split("/models/")[1]!.split(":")[0]!);
+  const CON_CADENA = { ...OPCIONES, model: "gemini-a", modelosDeRespaldo: ["gemini-b", "gemini-c"] };
+
+  it("con la cuota del principal agotada (429) contesta el siguiente, y el resultado dice cuál", async () => {
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      return modeloDe(url) === "gemini-a" ? fallo(429) : respuestaDeGemini(BUENA);
+    });
+
+    const r = await new AsistenteGemini(CON_CADENA).estructurar(ENTRADA);
+
+    expect(pedidos).toEqual(["gemini-a", "gemini-b"]);
+    expect(r.provider).toBe("gemini");
+    // El linaje guarda el que contestó, no el configurado.
+    expect(r.model).toBe("gemini-b");
+  });
+
+  it("salta también el 503 y el modelo retirado (404), y no llama a más de los necesarios", async () => {
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const m = modeloDe(url);
+      pedidos.push(m);
+      if (m === "gemini-a") return fallo(503);
+      if (m === "gemini-b") return fallo(404);
+      return respuestaDeGemini(BUENA);
+    });
+
+    const r = await new AsistenteGemini(CON_CADENA).estructurar(ENTRADA);
+    expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-c"]);
+    expect(r.model).toBe("gemini-c");
+  });
+
+  it("si el principal contesta, los de respaldo no se tocan", async () => {
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      return respuestaDeGemini(BUENA);
+    });
+    const r = await new AsistenteGemini(CON_CADENA).estructurar(ENTRADA);
+    expect(pedidos).toEqual(["gemini-a"]);
+    expect(r.model).toBe("gemini-a");
+  });
+
+  it("toda la cadena caída es indisponibilidad, y el motivo nombra cada intento", async () => {
+    vi.stubGlobal("fetch", async () => fallo(429));
+    await expect(new AsistenteGemini(CON_CADENA).estructurar(ENTRADA)).rejects.toThrow(
+      /gemini-a: 429, gemini-b: 429, gemini-c: 429/,
+    );
+    await expect(new AsistenteGemini(CON_CADENA).estructurar(ENTRADA)).rejects.toBeInstanceOf(
+      AiNoDisponible,
+    );
+  });
+
+  it("un 401 o un 403 son de la clave: no se prueba otro modelo", async () => {
+    for (const status of [401, 403]) {
+      const pedidos: string[] = [];
+      vi.stubGlobal("fetch", async (url: string) => {
+        pedidos.push(modeloDe(url));
+        return fallo(status);
+      });
+      await expect(new AsistenteGemini(CON_CADENA).estructurar(ENTRADA)).rejects.toThrow(
+        new RegExp(`respondió ${status}`),
+      );
+      expect(pedidos).toEqual(["gemini-a"]);
+    }
+  });
+
+  it("un modelo que rechaza thinkingBudget con 400 se repite UNA vez sin el campo", async () => {
+    const cuerpos: Array<Record<string, unknown>> = [];
+    vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
+      const config = JSON.parse(String(opciones.body)).generationConfig;
+      cuerpos.push(config);
+      return "thinkingConfig" in config ? fallo(400) : respuestaDeGemini(BUENA);
+    });
+    const r = await new AsistenteGemini({ ...OPCIONES, model: "gemini-lite" }).estructurar(ENTRADA);
+    expect(cuerpos).toHaveLength(2);
+    expect(cuerpos[0]).toHaveProperty("thinkingConfig");
+    expect(cuerpos[1]).not.toHaveProperty("thinkingConfig");
+    expect(r.model).toBe("gemini-lite");
+  });
+
+  it("el reloj es uno para toda la cadena: agotado, no se llama al siguiente", async () => {
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      await new Promise((ok) => setTimeout(ok, 60));
+      return fallo(503);
+    });
+    await expect(
+      new AsistenteGemini({ ...CON_CADENA, timeoutMs: 50 }).estructurar(ENTRADA),
+    ).rejects.toBeInstanceOf(AiNoDisponible);
+    expect(pedidos).toEqual(["gemini-a"]);
+  });
+
+  it("sin cadena declarada se comporta como antes: un 429 es «el proveedor respondió 429»", async () => {
+    vi.stubGlobal("fetch", async () => fallo(429));
+    await expect(new AsistenteGemini(OPCIONES).estructurar(ENTRADA)).rejects.toThrow(
+      "el proveedor respondió 429",
+    );
+  });
+
+  it("GEMINI_FALLBACK_MODELS sólo admite nombres de modelo de Gemini: ni «mock» ni otro proveedor", async () => {
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "clave-de-prueba");
+    vi.stubEnv("GEMINI_TIER", "free");
+    vi.stubEnv("GEMINI_ACEPTO_USO_DE_DATOS", "true");
+    vi.stubEnv("GEMINI_MODEL", "gemini-a");
+    vi.stubEnv("GEMINI_FALLBACK_MODELS", "mock, gemini-b ,gpt-x,, gemini-c");
+    vi.stubEnv("AI_KILL_SWITCH", "false");
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      pedidos.push(modeloDe(url));
+      return fallo(429);
+    });
+    await expect(obtenerAsistente().estructurar(ENTRADA)).rejects.toBeInstanceOf(AiNoDisponible);
+    expect(pedidos).toEqual(["gemini-a", "gemini-b", "gemini-c"]);
+    vi.unstubAllEnvs();
+  });
+});
+

@@ -145,6 +145,14 @@ export interface OpcionesGemini {
    * envía y decide el modelo. Ver la nota en `estructurar`.
    */
   presupuestoDeRazonamiento?: number | null;
+  /**
+   * Modelos REALES del mismo proveedor a los que se pasa, en orden, cuando el
+   * principal responde 429 (cuota), 503 (saturado) o 404 (retirado). Vacío o
+   * ausente: no hay cadena. Ver `CADENA DE MODELOS` en `estructurar`.
+   */
+  modelosDeRespaldo?: string[];
+  /** Tope de espera por intento mientras queden modelos por probar. */
+  porIntentoMs?: number;
 }
 
 export class AsistenteGemini implements AsistenteDeEstructuracion {
@@ -248,14 +256,46 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
       this.opciones.presupuestoDeRazonamiento === undefined
         ? 0
         : this.opciones.presupuestoDeRazonamiento;
-    const control = AbortSignal.timeout(this.opciones.timeoutMs);
-    let respuesta: Response;
-    try {
-      respuesta = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,
+
+    /*
+     * ─────────────────────────────────────────────────── CADENA DE MODELOS
+     *
+     * Medido el 01-10-2026: el nivel gratuito limita a **20 peticiones por día
+     * POR MODELO** (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`). Con un
+     * solo modelo, la asistencia se apagaba a media mañana y quedaba apagada
+     * hasta el día siguiente; y aparte los modelos responden 503 «high demand»
+     * por ratos. En las dos situaciones otros modelos del mismo proveedor sí
+     * contestaban.
+     *
+     * Por eso, ante 429, 503 o 404 del modelo se pasa al siguiente de una lista
+     * DECLARADA en la configuración (`GEMINI_FALLBACK_MODELS`). No contradice la
+     * nota de abajo sobre no reintentar: una respuesta 429/503/404 no generó
+     * nada y no se factura; lo que no se repite es una generación que sí corrió.
+     *
+     * Tres reglas que no se negocian:
+     *  · Sólo modelos reales del proveedor configurado. Nunca el simulado: una
+     *    sugerencia que no viene de un modelo no se presenta como asistencia.
+     *  · El reloj es UNO (`timeoutMs`) para toda la cadena: la persona no espera
+     *    más por haber cadena. Mientras queden modelos, cada intento tiene su
+     *    propio tope, porque un 503 puede tardar 30 s en llegar.
+     *  · El resultado dice QUÉ modelo contestó, y eso es lo que va al linaje
+     *    (`ai_interaction.model`, `audit_event.detail.model`).
+     */
+    const cadena = [this.model, ...(this.opciones.modelosDeRespaldo ?? [])].filter(
+      (m, i, todos) => m && todos.indexOf(m) === i,
+    );
+    const limite = Date.now() + this.opciones.timeoutMs;
+    const porIntento = this.opciones.porIntentoMs ?? 8_000;
+    const intentos: string[] = [];
+    let respuesta: Response | null = null;
+    let modeloQueRespondio = this.model;
+
+    const pedir = (modelo: string, conRazonamiento: boolean, esperaMs: number) =>
+      fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
         {
           method: "POST",
-          signal: control,
+          signal: AbortSignal.timeout(esperaMs),
           headers: {
             "content-type": "application/json",
             "x-goog-api-key": this.opciones.apiKey,
@@ -276,19 +316,61 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
                * un texto en cuatro clases cerradas no necesita razonamiento
                * extendido, y esos tokens también cuentan contra la cuota diaria.
                */
-              ...(presupuesto === null ? {} : { thinkingConfig: { thinkingBudget: presupuesto } }),
+              ...(conRazonamiento && presupuesto !== null
+                ? { thinkingConfig: { thinkingBudget: presupuesto } }
+                : {}),
             },
           }),
         },
       );
-    } catch (error) {
-      // Caída, timeout o DNS: para el producto es lo mismo — la IA no está.
-      throw new AiNoDisponible(`no se pudo contactar al proveedor: ${(error as Error).name}`);
+
+    for (let i = 0; i < cadena.length && !respuesta; i += 1) {
+      const modelo = cadena[i]!;
+      const quedanMas = i < cadena.length - 1;
+      // Hay modelos (gemini-3.5-flash-lite) que rechazan `thinkingBudget: 0`
+      // con 400. El rechazo no genera nada: se repite UNA vez sin el campo.
+      for (const conRazonamiento of [true, false]) {
+        const restante = limite - Date.now();
+        if (restante <= 0) break;
+        let r: Response;
+        try {
+          r = await pedir(modelo, conRazonamiento, quedanMas ? Math.min(restante, porIntento) : restante);
+        } catch (error) {
+          // Caída, timeout o DNS de ESTE intento.
+          intentos.push(`${modelo}: ${(error as Error).name}`);
+          break;
+        }
+        if (r.ok) {
+          respuesta = r;
+          modeloQueRespondio = modelo;
+          break;
+        }
+        if (r.status === 400 && conRazonamiento && presupuesto !== null) continue;
+        intentos.push(`${modelo}: ${r.status}`);
+        // Sólo estos tres pasan al siguiente modelo. Un 401 o un 403 son de la
+        // clave, y un 400 de la petición: otro modelo no los arregla.
+        if (![429, 503, 404].includes(r.status)) {
+          // El cuerpo del error puede traer detalles del proveedor: no se propaga.
+          throw new AiNoDisponible(`el proveedor respondió ${r.status}`);
+        }
+        break;
+      }
+      if (!respuesta && quedanMas && limite - Date.now() > 0) {
+        console.warn(`[ia] ${intentos.at(-1)}; se prueba ${cadena[i + 1]}`);
+      }
     }
 
-    if (!respuesta.ok) {
-      // El cuerpo del error puede traer detalles del proveedor: no se propaga.
-      throw new AiNoDisponible(`el proveedor respondió ${respuesta.status}`);
+    if (!respuesta) {
+      const unico = intentos.length === 1 ? intentos[0]! : null;
+      if (unico && /: \d+$/.test(unico)) {
+        throw new AiNoDisponible(`el proveedor respondió ${unico.split(": ")[1]}`);
+      }
+      if (unico) throw new AiNoDisponible(`no se pudo contactar al proveedor: ${unico.split(": ")[1]}`);
+      throw new AiNoDisponible(
+        intentos.length
+          ? `ningún modelo respondió a tiempo (${intentos.join(", ")})`
+          : "no se pudo contactar al proveedor: TimeoutError",
+      );
     }
 
     // `json()` estaba SIN envolver, y ahí se colaba el único fallo del proveedor
@@ -385,7 +467,8 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
     return {
       suggestions,
       provider: this.provider,
-      model: this.model,
+      // El que contestó, no el configurado: es lo que el linaje tiene que decir.
+      model: modeloQueRespondio,
       ...(usage ? { usage } : {}),
     };
   }

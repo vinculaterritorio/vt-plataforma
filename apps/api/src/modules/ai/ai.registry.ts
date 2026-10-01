@@ -92,6 +92,18 @@ const clave = (provider: string | null, model: string | null) =>
  * lo que cabe en el reloj de la llamada); `auto` = no se envía y decide el
  * modelo; un entero >= 0 = ese presupuesto.
  */
+/**
+ * `GEMINI_FALLBACK_MODELS`: modelos reales de Gemini, separados por coma, a los
+ * que se pasa cuando el principal responde 429, 503 o 404. Ausente = sin cadena.
+ * Aquí no cabe otro proveedor ni el simulado: son nombres de modelo de Gemini.
+ */
+function modelosDeRespaldo(): string[] {
+  return (process.env.GEMINI_FALLBACK_MODELS ?? "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter((m) => /^gemini-[a-z0-9.-]+$/i.test(m));
+}
+
 function presupuestoDeRazonamiento(): number | null {
   const crudo = process.env.GEMINI_THINKING_BUDGET?.trim().toLowerCase();
   if (crudo === "auto") return null;
@@ -132,6 +144,7 @@ function construir(provider: string | null, model: string | null): AsistenteDeEs
         aceptoUsoDeDatos: process.env.GEMINI_ACEPTO_USO_DE_DATOS === "true",
         timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 20_000,
         presupuestoDeRazonamiento: presupuestoDeRazonamiento(),
+        modelosDeRespaldo: modelosDeRespaldo(),
       },
       rateLimiter, // P-27: inyectar rate limiter
     );

@@ -528,6 +528,11 @@ export class NeedsController {
         console.error(`[ia] CONFIGURACIÓN ROTA: ${error.message}`);
       } else if (!(error instanceof AiNoDisponible)) {
         throw error;
+      } else {
+        // El motivo se queda en el log: hasta el 01-10-2026 un 429 de cuota y
+        // una caída de red eran indistinguibles para quien operaba. No lleva
+        // texto del proveedor ni de la necesidad, sólo códigos y nombres de modelo.
+        console.warn(`[ia] asistencia no disponible (${agente?.code ?? AGENTE_ESTRUCTURACION}): ${error.message}`);
       }
       // VT-NFR-RES-001, «aislar fallas según criticidad del componente», y
       // VT-BPM-003, «los procesos deben degradarse de manera controlada cuando

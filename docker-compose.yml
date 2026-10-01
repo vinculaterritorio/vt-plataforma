@@ -107,6 +107,10 @@ services:
       VT_OIDC_MOCK: "0"
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash}
+      # Modelos reales a los que se pasa con 429/503/404 del principal. El nivel
+      # gratuito da 20 peticiones al día POR MODELO (medido el 01-10-2026).
+      GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS:-}
+      GEMINI_THINKING_BUDGET: ${GEMINI_THINKING_BUDGET:-}
       GEMINI_TIER: ${GEMINI_TIER:-free}
       GEMINI_ACEPTO_USO_DE_DATOS: ${GEMINI_ACEPTO_USO_DE_DATOS:-true}
       AI_PROVIDER: ${AI_PROVIDER:-gemini}
