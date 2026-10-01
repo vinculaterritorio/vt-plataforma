@@ -26,11 +26,11 @@ import { entrarComo } from "./sesion";
 
 const API = "/api/v1";
 /**
- * Prefijo reconocible: estos datos QUEDAN en `vt_dev`, que es compartido, y
+ * Prefijo reconocible: estos datos QUEDAN en `vt`, que es compartido, y
  * algunos quedan compartidos con el ecosistema, así que los ve todo el mundo.
  * Para retirarlos:
  *
- *   docker exec vt_postgres psql -U postgres -d vt_dev \
+ *   docker exec vt_postgres psql -U postgres -d vt \
  *     -c "delete from audit_event where subject_type='capability'
  *          and subject_id in (select id from capability where title like 'VTQA-M02-%');" \
  *     -c "delete from capability where title like 'VTQA-M02-%';"

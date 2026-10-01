@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
 function sql(query: string) {
-  return execFileSync('docker', ['exec', 'vt_postgres', 'psql', '-U', 'vt_migrator', '-d', 'vt_dev', '-v', 'ON_ERROR_STOP=1', '-At', '-c', query], { encoding: 'utf8' }).trim();
+  return execFileSync('docker', ['exec', 'vt_postgres', 'psql', '-U', 'vt_migrator', '-d', 'vt', '-v', 'ON_ERROR_STOP=1', '-At', '-c', query], { encoding: 'utf8' }).trim();
 }
 const sessions: string[] = [];
 async function session(page: Page, identity: '031' | '032') {

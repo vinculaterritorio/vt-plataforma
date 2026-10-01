@@ -11,7 +11,7 @@ Lee antes: `CLAUDE.md` (reglas de producto, accesibilidad y el aviso sobre Chrom
 ## Restricciones duras
 
 - **No modificas el repositorio**: sin ediciones, sin commits y sin `git switch`. Los artefactos van en `F:/Code/qa-<issue>/`.
-- **Nunca `vt_dev` ni producción.** Base desechable: `CREATE DATABASE vt_qa<n> TEMPLATE vt_dev` en el contenedor `vt_postgres` (`docker exec vt_postgres psql -U postgres`). Si hay conexiones abiertas que lo impiden, no las mates: construye la base con las migraciones como hace `scripts/verificacion-autoritativa.sh`. Al terminar, di que la base quedó creada para que el supervisor la borre.
+- **Nunca la `vt` local (compartida: la usa el stack) ni la de producción, que también se llama `vt`: confirma host y puerto (local = 55432).** Base desechable: `CREATE DATABASE vt_qa<n> TEMPLATE vt` en el contenedor `vt_postgres` (`docker exec vt_postgres psql -U postgres`). Si hay conexiones abiertas que lo impiden, no las mates: construye la base con las migraciones como hace `scripts/verificacion-autoritativa.sh`. Al terminar, di que la base quedó creada para que el supervisor la borre.
 - **El stack Docker (3000/3001) no se toca.** Levantas tu propia API (3101) y web (3100) contra tu base con `DATABASE_URL` en la variable del proceso. **Nunca crees archivos `.env`.**
 - **Ingreso sin Google**: dev-login o sesión acuñada del repo (`apps/api/src/tools/acunar-sesion*`), con `AUTH_DEV_LOGIN` sólo en la variable del proceso. El ingreso con Google en un Chrome automatizado no es un uso adecuado (CLAUDE.md).
 - Sin secretos en los artefactos. Pasa un grep por `vt_sid=`, `set-cookie`, `Bearer`, `eyJ`, `ghp_`, `password` y `sk-` antes de entregar.

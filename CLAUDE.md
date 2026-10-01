@@ -15,7 +15,7 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 
 **Verifica antes de afirmar:** `pnpm verify` + `pnpm check:learning` + tests.
 
-**Regla de oro del dueño — el entorno antes que las pruebas (LEARN-050):** antes de lanzar cualquier suite, `pnpm preflight` (stack Docker: base, API `/health`, web), `--e2e` (3000/3001/9090 libres, `vt_dev`) o `--gate`; además mide la carga (CPU y conexiones de otras corridas). **Sólo LISTO permite probar**; `pnpm e2e` y `pnpm gate` ya lo ejecutan y se niegan si no. NO LISTO se arregla antes, no se reintenta. **WIP=1 también para agentes:** una suite pesada a la vez; el 29-09 diez agentes en paralelo dieron CPU al 99 %, un e2e de 73 min con 28/30 fallos de ruido y Docker caído dos horas.
+**Regla de oro del dueño — el entorno antes que las pruebas (LEARN-050):** antes de lanzar cualquier suite, `pnpm preflight` (stack Docker: base, API `/health`, web), `--e2e` (3000/3001/9090 libres, `vt`) o `--gate`; además mide la carga (CPU y conexiones de otras corridas). **Sólo LISTO permite probar**; `pnpm e2e` y `pnpm gate` ya lo ejecutan y se niegan si no. NO LISTO se arregla antes, no se reintenta. **WIP=1 también para agentes:** una suite pesada a la vez; el 29-09 diez agentes en paralelo dieron CPU al 99 %, un e2e de 73 min con 28/30 fallos de ruido y Docker caído dos horas.
 
 Referencia completa: `docs/agent-memory/README.md` (SCHEMA.md para validadores).
 
@@ -54,6 +54,7 @@ bash docker-setup.sh               # Linux/Mac/Git Bash
 ```
 
 Acceso: http://localhost:3000 · API: http://localhost:3001/api/v1  
+Base local: **`vt`** en `localhost:55432`. **Se llama igual que la de producción** (Railway); son instancias distintas, así que antes de operar sobre una base `vt` confirma host y puerto.  
 Comandos: `docker-compose logs -f` · `docker-compose down`  
 Guía completa: `docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md` (`DOCKER_SETUP.md` no existe desde el aplanado; corregido 13-09-2026, L-115)
 
@@ -195,7 +196,7 @@ propio, no llama al proveedor.
 | **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
 | **Tanda 2 UI** | ✅ Completado | Combobox, Alert, Toast, Card, Skeleton, Empty State — los seis en `packages/ui/src/components/` |
 | **CODE-03** | ✅ Completado | 29 controladores en `apps/api/src/controllers/`, `policy.guard.ts`, 1192 pruebas en 93 ficheros. Gate G-CODE-03 cerrado (L-051) |
-| **E2E Tests** | ⚠️ Suite completa sin re-medir | Los 6 de **#168** y los 10 que arrastraban: **25/25 en dos corridas seguidas** (23-09, rama `fix/209-168-alta-organizacion`, con #209). Requiere `vt_dev` sembrada y **`api`/`web` de Docker detenidos**: Playwright levanta los suyos en 3000/3001. La suite completa (181 + 6 del 17-09) no se volvió a medir |
+| **E2E Tests** | ⚠️ Suite completa sin re-medir | Los 6 de **#168** y los 10 que arrastraban: **25/25 en dos corridas seguidas** (23-09, rama `fix/209-168-alta-organizacion`, con #209). Requiere `vt` sembrada y **`api`/`web` de Docker detenidos**: Playwright levanta los suyos en 3000/3001. La suite completa (181 + 6 del 17-09) no se volvió a medir |
 | **Tokens** | ✅ Verificado | 56/56 contraste AA (medido 14-09-2026), `tokens.css` centralizado. Escala tipográfica `--vt-type-*` publicada (#102); tema y densidad conmutables (#103, cerrada 17-09) |
 | **Producción** | ✅ Persistencia demostrada | Auditoría del 17-09: cadena escritura → fila → lectura → auditoría acreditada en PostgreSQL **y** en el log del API; RLS verificada bajo `vt_app_runtime` (sin tenant → 0 filas). Acta: `gobernanza/evidencia/AUDITORIA_PERSISTENCIA_PRODUCCION_2026-09-17.md` |
 

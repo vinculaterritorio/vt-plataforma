@@ -21,7 +21,7 @@
  * `claim()` es TOFU: la PRIMERA sesión autenticada se queda el puesto de
  * administrador de plataforma y sólo puede existir UNO —no hay endpoint para
  * soltarlo—. Estas pruebas corren contra los servidores compartidos (3000/3001
- * sobre `vt_dev`), así que reclamar de verdad deja la base tocada para todos.
+ * sobre `vt`), así que reclamar de verdad deja la base tocada para todos.
  *
  * El trato es explícito:
  *  - `beforeAll` exige el puesto LIBRE. Si estaba ocupado no borra a nadie:

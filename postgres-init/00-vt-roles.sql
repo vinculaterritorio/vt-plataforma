@@ -48,7 +48,7 @@ CREATE ROLE vt_app_runtime NOLOGIN NOBYPASSRLS;
 
 CREATE ROLE vt_migrator LOGIN PASSWORD 'vt_password_dev';
 
-ALTER DATABASE vt_dev OWNER TO vt_migrator;
+ALTER DATABASE vt OWNER TO vt_migrator;
 
 -- Para que `postgres` pueda adoptar su identidad durante el arranque.
 GRANT vt_migrator TO postgres;

@@ -287,7 +287,7 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
     });
 
     // R-2 (2026-09-01): la aserción original `needs.toEqual([])` era frágil en
-    // vt_dev COMPARTIDA (sesiones manuales legítimas crean drafts en ST Ñuble).
+    // vt COMPARTIDA (sesiones manuales legítimas crean drafts en ST Ñuble).
     // El intento de CB2-6 es NO-FUGA cross-tenant, no "cero filas": se afirma
     // que las needs del seed de UnACh y Agrícola jamás aparecen bajo ST.
     it("ST Ñuble → GET /needs sin fuga cross-tenant (CB2-6)", async () => {

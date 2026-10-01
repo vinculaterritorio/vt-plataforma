@@ -11,7 +11,7 @@
  *
  * Modos:
  *   (sin modo)  el stack local de Docker responde: base, API /health y web.
- *   --e2e       base sana, vt_dev presente y 3000/3001/9090 LIBRES: con
+ *   --e2e       base sana, vt presente y 3000/3001/9090 LIBRES: con
  *               `reuseExistingServer`, Playwright probaría los servidores que
  *               estén ahí (p. ej. los de Docker) y no el código de esta corrida.
  *   --gate      base sana.
@@ -207,8 +207,8 @@ export async function medir(modo) {
 
   if (modo === 'e2e') {
     if (baseOk) {
-      const dev = await psql("select count(*) from pg_database where datname='vt_dev'").catch(() => null);
-      m.push({ nombre: 'vt_dev', estado: dev === '1' ? LISTO : NO_LISTO, detalle: dev === '1' ? 'vt_dev presente' : 'falta vt_dev sembrada: el e2e la necesita' });
+      const dev = await psql("select count(*) from pg_database where datname='vt'").catch(() => null);
+      m.push({ nombre: 'vt', estado: dev === '1' ? LISTO : NO_LISTO, detalle: dev === '1' ? 'vt presente' : 'falta vt sembrada: el e2e la necesita' });
     }
     const ocupados = [];
     for (const p of [3000, 3001, 9090]) if (!(await puertoLibre(p))) ocupados.push(p);

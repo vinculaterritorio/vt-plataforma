@@ -99,10 +99,10 @@ LOG_LEVEL=debug
 # [DECLARADA] Conexión de la aplicación.
 # vt_app_runtime es NOLOGIN: el rol que conecta es vt_app, y SET ROLE lo asume.
 # El puerto es el que publica docker-compose (55432), no el 5432 del contenedor.
-DATABASE_URL=postgresql://vt_app:vt_password_dev@localhost:55432/vt_dev
+DATABASE_URL=postgresql://vt_app:vt_password_dev@localhost:55432/vt
 
 # [DECLARADA] Conexión de migraciones. Sólo la usan los scripts, nunca el runtime.
-DATABASE_MIGRATION_URL=postgresql://vt_migrator:vt_password_dev@localhost:55432/vt_dev
+DATABASE_MIGRATION_URL=postgresql://vt_migrator:vt_password_dev@localhost:55432/vt
 
 # [DECLARADA] TLS. En local suele ser 'disable'; contra un host gestionado,
 # 'require' como mínimo y 'verify-full' si hay CA que verificar.

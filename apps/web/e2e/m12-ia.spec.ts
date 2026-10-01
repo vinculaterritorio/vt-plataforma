@@ -14,7 +14,7 @@
  * sigue haciéndose contra la base, que es el oráculo externo.
  *
  * OJO: desde la migración 0024 esta suite necesita la tabla `ai_agent` en la
- * base contra la que corre (`vt_dev`). Sin ella, pedir ayuda responde 503.
+ * base contra la que corre (`vt`). Sin ella, pedir ayuda responde 503.
  *
  * Qué se comprueba, y por los dos lados en cada caso:
  *

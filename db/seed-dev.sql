@@ -4,7 +4,7 @@
 -- Cero dato sintético fuera del corpus. Cero Zipaquirá. Cero títulos inventados.
 --
 -- Ejecutar como vt_migrator:
---   psql -h 127.0.0.1 -p 55432 -U vt_migrator -d vt_dev -v ON_ERROR_STOP=1 -f db/seed-dev.sql
+--   psql -h 127.0.0.1 -p 55432 -U vt_migrator -d vt -v ON_ERROR_STOP=1 -f db/seed-dev.sql
 -- Idempotente: ON CONFLICT DO NOTHING sobre PKs deterministas.
 --
 -- UUIDs deterministas (convención mock-corpus.ts 00000000-0000-4000-8000-0000000000NN):

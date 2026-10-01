@@ -76,7 +76,7 @@ bash docker-setup.sh
 | Aplicación | http://localhost:3000 |
 | API (`/api/v1`) | http://localhost:3001/api/v1 |
 | Health | http://localhost:3001/api/v1/health |
-| PostgreSQL | `localhost:55432` · base `vt_dev` |
+| PostgreSQL | `localhost:55432` · base `vt` |
 
 ```bash
 docker compose logs -f     # seguir logs

@@ -21,7 +21,7 @@
  *     el de esta corrida—. Su propio comentario ya lo avisaba: «un servidor ya
  *     levantado apunta a OTRA base».
  *   · `apps/api/.env` rellena `DATABASE_URL` cuando el entorno real no la trae.
- *     Un proceso sin la variable no falla: se va a 55432/vt_dev en silencio. Es
+ *     Un proceso sin la variable no falla: se va a 55432/vt en silencio. Es
  *     el mismo defecto que ya midió `scripts/verificacion-autoritativa.sh` con
  *     `turbo run test` —«todo verde, midiendo otra cosa»— y por eso ese guion
  *     comprueba su huella en `audit_event`.
@@ -277,6 +277,6 @@ export default async function arnesListo(config: FullConfig): Promise<void> {
       "  2. ¿Coincide esa DATABASE_URL con el contenedor que sembraste?\n" +
       "     `docker ps` y el `app→db` que imprime verificacion-autoritativa.sh.\n" +
       "  3. Sin DATABASE_URL en el entorno manda `apps/api/.env`, que apunta a\n" +
-      "     127.0.0.1:55432/vt_dev. No falla: se va a otra base.",
+      "     127.0.0.1:55432/vt. No falla: se va a otra base.",
   );
 }

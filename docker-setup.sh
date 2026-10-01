@@ -40,13 +40,13 @@ docker compose up -d
 
 echo ""
 echo "⏳ Esperando a que PostgreSQL esté listo..."
-docker compose exec -T postgres pg_isready -U vt_migrator -d vt_dev > /dev/null 2>&1 || {
+docker compose exec -T postgres pg_isready -U vt_migrator -d vt > /dev/null 2>&1 || {
   echo "Aguardando conexión..."
   sleep 10
 }
 
-if ! docker compose exec -T postgres psql -U vt_app -d vt_dev -c "SELECT 1" > /dev/null 2>&1; then
-  echo "❌ vt_app no pudo conectar a vt_dev. Revisa bootstrap de roles."
+if ! docker compose exec -T postgres psql -U vt_app -d vt -c "SELECT 1" > /dev/null 2>&1; then
+  echo "❌ vt_app no pudo conectar a vt. Revisa bootstrap de roles."
   exit 1
 fi
 

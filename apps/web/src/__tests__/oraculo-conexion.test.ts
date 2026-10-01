@@ -39,7 +39,7 @@ describe('resolverConexion · el oráculo sigue a la aplicación', () => {
 
   it('sin puerto en la URL usa el 5432, que es el que PostgreSQL publica por omisión', () => {
     const visto: string[] = [];
-    resolverConexion({ DATABASE_URL: 'postgresql://postgres:x@db/vt_dev' }, (p) => {
+    resolverConexion({ DATABASE_URL: 'postgresql://postgres:x@db/vt' }, (p) => {
       visto.push(p);
       return 'el-de-siempre';
     });
@@ -64,19 +64,19 @@ describe('resolverConexion · el oráculo sigue a la aplicación', () => {
     const c = resolverConexion(
       {
         DATABASE_URL: 'postgresql://postgres:x@127.0.0.1:55433/vt_ci',
-        VT_PG_BASE: 'vt_dev',
+        VT_PG_BASE: 'vt',
         VT_PG_CONTENEDOR: 'vt_postgres',
       },
       nadiePublica,
     );
 
-    expect(c.previos).toContain('vt_dev');
+    expect(c.previos).toContain('vt');
     expect(c.previos).toContain('vt_postgres');
   });
 
   /*
    * El lado que debe fallar. Sin esto, un `resolverConexion` que devolviera
-   * siempre `vt_dev` pasaría las cuatro de arriba: son justo el caso en que hay
+   * siempre `vt` pasaría las cuatro de arriba: son justo el caso en que hay
    * respuesta. Lo que costó la corrida perdida no fue una respuesta mala, fue
    * una respuesta por omisión donde tenía que haber un error.
    */
