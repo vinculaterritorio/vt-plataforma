@@ -24,6 +24,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { Request, Response } from "express";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { DomainError, ErrorCodes } from "@vt/contracts";
+import { validarTextoLibre } from "../common/sanitize";
 import * as convenios from "../modules/agreements/agreement.service";
 import * as papeles from "../modules/agreements/agreement-document.service";
 import { enTransaccion } from "../db/pool";
@@ -62,8 +63,11 @@ function extraerArchivo(
   cuerpo: CuerpoJson | undefined,
 ): { fileName: string; mimeType: string; content: Buffer } {
   if (archivo?.buffer) {
+    const fileName = String(archivo.originalname ?? "");
+    // El nombre multipart no pasa por el pipe global de cuerpos (#219).
+    validarTextoLibre("fileName", fileName);
     return {
-      fileName: String(archivo.originalname ?? ""),
+      fileName,
       mimeType: String(archivo.mimetype ?? ""),
       content: archivo.buffer,
     };

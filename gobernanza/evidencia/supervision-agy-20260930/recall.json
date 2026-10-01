@@ -1,0 +1,61 @@
+{
+  "estado": "NO_ENCUENTRO",
+  "queries": [
+    "text:Gemini proveedor modelo catalogo datos gratuitos small-N territorial"
+  ],
+  "retrieved_lessons": [
+    {
+      "id": "LEARN-022",
+      "title": "Storage & Security Audit: PostgreSQL vs Alternatives, Validation Complete, Prompt Injection Mitigated",
+      "score": 10.48,
+      "pistas": [
+        "gemini",
+        "modelo",
+        "dato"
+      ],
+      "via": [],
+      "path": "docs/agent-memory/lessons/LEARN-022.md"
+    },
+    {
+      "id": "LEARN-019",
+      "title": "Gemini Rate Limiting Fully Integrated",
+      "score": 10.34,
+      "pistas": [
+        "gemini",
+        "dato"
+      ],
+      "via": [
+        {
+          "from": "LEARN-015",
+          "rel": "reemplaza a"
+        },
+        {
+          "from": "LEARN-017",
+          "rel": "reemplaza a"
+        }
+      ],
+      "path": "docs/agent-memory/lessons/LEARN-019.md"
+    },
+    {
+      "id": "LEARN-020",
+      "title": "Sesión Completa: Ciclo L4 Aplicado a 7+ Issues (P-27, S-011, AiPanel, ONDA1, Schema)",
+      "score": 6.22,
+      "pistas": [
+        "gemini",
+        "dato",
+        "small"
+      ],
+      "via": [],
+      "path": "docs/agent-memory/lessons/LEARN-020.md"
+    }
+  ],
+  "retrieved_count": 3,
+  "total_lessons": 61,
+  "leidas": 61,
+  "sugerencias": [
+    "vocabulario de lo más cercano: GD-1a, GD-1b, security, storage, validation, prompt-injection, P-27, rate-limiting",
+    "pistas que ningún nodo usa: gratuito, territorial",
+    "memoria borrada o sobrescrita: git log --all -S'gratuito' --oneline -- docs/agent-memory",
+    "fuera de esta memoria: grep -n -i 'gratuito' gobernanza/LEDGER.md gobernanza/CONCILIACIONES.md CLAUDE.md"
+  ]
+}

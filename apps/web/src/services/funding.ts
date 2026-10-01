@@ -186,13 +186,11 @@ export const PRESCREEN_ORIGINS = ["manual", "ia"] as const;
 /** RF-007. «Dudoso» es el que hace honesta la lista. */
 export const CRITERION_STATUSES = ["cumplido", "faltante", "dudoso"] as const;
 
-/**
- * RF-005. El fundamento mínimo que exige el API (`MIN_FUNDAMENTO` en
- * funding.service.ts). Se repite aquí para poder decirlo ANTES de enviar, no
- * para sustituir al control: el servidor sigue siendo quien lo impone y la
- * pantalla sólo evita un viaje que iba a volver en 400.
+/*
+ * RF-005. El fundamento mínimo de una preevaluación ya no se repite aquí: vive
+ * en `@vt/contracts` (`MIN_FUNDAMENTO_PREEVALUACION`, #280), que es lo mismo
+ * que lee funding.service.ts.
  */
-export const MIN_FUNDAMENTO = 20;
 
 export interface PrescreenCriterionInput {
   label: string;

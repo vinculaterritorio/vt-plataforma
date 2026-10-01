@@ -222,3 +222,73 @@ describe("CoropletaRegiones · la celda se lee sola", () => {
     expect(conteo?.textContent).toBe("40");
   });
 });
+
+/*
+ * SMALL-N (P-16, k = 5, #245): el API manda `total: null` para una región con
+ * menos de k organizaciones. La pantalla no puede convertirlo en cero ni en un
+ * número: lo dice con palabras, sin puntos que lo cuenten, y con una forma
+ * (borde discontinuo) además del tono.
+ */
+describe("CoropletaRegiones · celda bajo el umbral small-N", () => {
+  const byRegion = [
+    { region: "Ñuble", total: null },
+    { region: "Biobío", total: 6 },
+  ];
+
+  it("una región protegida dice «menos de 5» (nombre accesible), no 0 ni un número", () => {
+    render(<CoropletaRegiones regiones={CATALOGO_REGIONES} byRegion={byRegion} umbral={5} />);
+    // El nombre accesible del botón lleva la frase entera…
+    expect(screen.getByRole("button", { name: /Ñuble\s*menos de 5/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Biobío/ }).textContent).toMatch(/6/);
+    expect(screen.getByText(/por privacidad, una región con menos de 5/)).toBeDefined();
+  });
+
+  it("en la columna se VE «< 5», corto, para no cortar el nombre de la región", () => {
+    // «menos de 5» a la vista cortaba «Metropolitana» en 1440 (QA, 29-09).
+    render(<CoropletaRegiones regiones={CATALOGO_REGIONES} byRegion={byRegion} umbral={5} />);
+    const total = screen
+      .getByRole("button", { name: /Ñuble/ })
+      .querySelector('[data-protegida="true"]')!;
+    const visible = total.querySelector('[aria-hidden="true"]')!;
+    expect(visible.textContent).toBe("< 5");
+    expect(total.textContent!.replace(visible.textContent!, "")).toBe("menos de 5");
+  });
+
+  it("el borde discontinuo es de 1 unidad con el token de 3:1, no border-subtle a 0.6", () => {
+    render(<CoropletaRegiones regiones={CATALOGO_REGIONES} byRegion={byRegion} umbral={5} />);
+    const nuble = screen.getByRole("img").querySelector('path[data-region="Ñuble"]')!;
+    expect(nuble.getAttribute("stroke")).toBe("var(--vt-sem-border-control)");
+    expect(Number(nuble.getAttribute("stroke-width"))).toBeGreaterThanOrEqual(1);
+  });
+
+  it("sin puntos que la cuenten, con forma distinta y sin pasar por región vacía", () => {
+    render(<CoropletaRegiones regiones={CATALOGO_REGIONES} byRegion={byRegion} umbral={5} />);
+    const svg = screen.getByRole("img");
+    const nuble = svg.querySelector('path[data-region="Ñuble"]')!;
+    expect(nuble.getAttribute("data-protegida")).toBe("true");
+    expect(nuble.getAttribute("stroke-dasharray")).toBeTruthy();
+    expect(nuble.getAttribute("fill")).not.toBe("var(--vt-sem-bg-sunken)");
+    expect(svg.querySelectorAll('[data-punto][data-region="Ñuble"]').length).toBe(0);
+    // Una región de verdad vacía sigue siendo cero y hundida.
+    expect(svg.querySelector('path[data-region="Aysén"]')?.getAttribute("fill")).toBe(
+      "var(--vt-sem-bg-sunken)",
+    );
+  });
+
+  it("al señalarla, el aviso dice «menos de 5 organizaciones»", () => {
+    render(<CoropletaRegiones regiones={CATALOGO_REGIONES} byRegion={byRegion} umbral={5} />);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /Ñuble/ }));
+    expect(screen.getByRole("status").textContent).toBe("Ñuble: menos de 5 organizaciones.");
+  });
+
+  it("«sin ubicar» protegido tampoco dice su número", () => {
+    render(
+      <CoropletaRegiones
+        regiones={CATALOGO_REGIONES}
+        byRegion={[{ region: null, total: null }]}
+        umbral={5}
+      />,
+    );
+    expect(screen.getByText(/menos de 5 organizaciones sin ubicar/)).toBeDefined();
+  });
+});

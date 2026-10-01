@@ -10,10 +10,15 @@
  * Las reglas vienen de `data/dimensiones.md` §2 y no se inventan aquí.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_FUENTE_MEDICION,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { esFecha } from "../../common/fecha";
 import { traducirRestricciones } from "../../common/errores-pg";
+import { K_SMALL_N } from "../../common/small-n";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -212,24 +217,12 @@ export function agregar(mediciones: Row[]): Agregado {
 }
 
 /**
- * Umbral small-N. **No tiene valor por defecto y es deliberado.**
- *
- * `data/privacidad.md` §3 lo deja `[VACÍO]` y lo registra como **P-16**: «B4 §90
- * exige umbral según indicador y contexto — fijarlos es decisión, no
- * destilación». Elegir un 5 aquí sería decidir por el dueño una cifra que
- * protege a personas identificables, y hacerlo en silencio.
- *
- * Un valor absurdo —0, negativo, no numérico— se trata como NO configurado y no
- * como cero: un umbral de 0 desactivaría la protección pareciendo configurada,
- * que es peor que no tenerla.
+ * Umbral small-N: se reexporta desde `common/small-n.ts`, que es la única
+ * fuente de `k` del API (P-16, decidida el 28-09-2026: k = 5). Vive allí y no
+ * aquí porque `/network.byRegion` aplica el MISMO umbral, y dos copias serían
+ * dos umbrales.
  */
-export function umbralSmallN(env: Record<string, string | undefined>): number | undefined {
-  const crudo = env.VT_SMALL_N_THRESHOLD;
-  if (!crudo) return undefined;
-  const n = Number(crudo);
-  if (!Number.isInteger(n) || n < 1) return undefined;
-  return n;
-}
+export { umbralSmallN } from "../../common/small-n";
 
 const leerDefinicion = async (t: Tx, code: string): Promise<Row> => {
   const fila = rows(
@@ -259,10 +252,10 @@ export const registrarMedicion = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const source = String(input.source ?? "").trim();
-    if (source.length < 3) {
+    if (source.length < MIN_FUENTE_MEDICION) {
       validacion(
-        "Toda medición necesita decir de dónde sale. Una cifra sin fuente no se " +
-          "puede auditar ni rehacer.",
+        `Toda medición necesita decir de dónde sale, en al menos ${MIN_FUENTE_MEDICION} ` +
+          "caracteres. Una cifra sin fuente no se puede auditar ni rehacer.",
       );
     }
     if (!input.periodStart || !input.periodEnd) {
@@ -454,27 +447,20 @@ export const compararEntreOrganizaciones = async (
   periodEnd: string,
   opciones: { umbral?: number | undefined } = {},
 ): Promise<Comparacion> => {
-  const umbral = opciones.umbral;
-  if (umbral === undefined) {
-    // Denegar por defecto (ADR-027). El umbral está [VACÍO] y registrado como
-    // P-16; inventarlo aquí escondería la decisión en vez de dejarla a la vista.
-    //
-    // Y VT-AI-07-001 (P0), «la narrativa analítica se basa sólo en datos
-    // autorizados y disponibles»: autorizados lo garantiza RLS, y disponibles es
-    // esto mismo —sin umbral acordado no hay comparación, en vez de una cifra
-    // que parezca un dato—.
-    //
-    // Esto es VT-PRIV-AGG-001, «diseñar agregación o anonimización para reducir
-    // razonablemente el riesgo de identificación». El diseño está: la
-    // comparación entre organizaciones no sale sin un mínimo de casos por celda.
-    // Lo que falta es el NÚMERO, y es del dueño; mientras no esté, no se compara.
-    throw new DomainError(
-      ErrorCodes.VALIDATION_FAILED,
-      "Las comparaciones entre organizaciones necesitan un umbral mínimo de casos " +
-        "para no identificar a personas, y todavía no está fijado (decisión P-16, " +
-        "data/privacidad.md §3). Configura VT_SMALL_N_THRESHOLD cuando esté acordado.",
-    );
-  }
+  // VT-PRIV-AGG-001, «diseñar agregación o anonimización para reducir
+  // razonablemente el riesgo de identificación»: la comparación entre
+  // organizaciones no sale sin un mínimo de casos por celda.
+  //
+  // Hasta el 29-09-2026, sin umbral se denegaba con 400 nombrando P-16, porque
+  // el número estaba [VACÍO]. El dueño lo fijó (k = 5, #245), así que ahora el
+  // suelo es ése y el llamante sólo puede ENDURECERLO: un `umbral` menor que 5
+  // —de una prueba, de un llamante nuevo que se equivoque— no lo rebaja.
+  //
+  // Y VT-AI-07-001 (P0), «la narrativa analítica se basa sólo en datos
+  // autorizados y disponibles»: autorizados lo garantiza RLS, y disponibles es
+  // esto mismo —una celda bajo k no está disponible, y se cuenta como escondida
+  // (`hiddenBySmallN`) en vez de aparecer como dato—.
+  const umbral = Math.max(K_SMALL_N, opciones.umbral ?? K_SMALL_N);
 
   return withTenantContext(tx, ctx, async (t) => {
     const todas = rows(

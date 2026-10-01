@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-09-29 (en curso: 12 issues con constructor/QA)",
+  "actualizado": "2026-10-01 (L-164 · asistente AI-01 acreditado por el adaptador real; #264, #265 y #288 integradas)",
   "rama": "main",
-  "sha": "ccc7e9001c90426b074ee13d5069849a28c0909c",
+  "sha": "5449efc59da01b86377c4e8201ed1d19d6c3ae4f",
   "pr": null,
-  "modulo_en_curso": "Cierre V1.0 por ciclo L4. EN CURSO en esta sesión (no duplicar): #219 #224 #225 #223 #230 #253 #267 #263 #270 #71 #234 #264 #265 #266. Cerradas hoy: #178 #217 #218 #220 #221 #222 #226 #227 #228 #233 #239 #240 #241 #255. Bloqueadas por el dueño: #238 (facturación), #237 (despliegue). Tablero (Project nº 1): NO MEDIDO con la cuenta gh activa (cherrera0001), no se cambia de cuenta.",
-  "fase_actual": "P-03 (#244) y P-16 (#245) decididas por el dueño y registradas en PREGUNTAS_ABIERTAS, data/metricas.md, data/privacidad.md y el seed de indicadores; runbook de despliegue en docs/operaciones con 0065–0073. pnpm gate 28/28 sobre main 18520ba. Aplicación en el API: #264 (M-08/M-12) y #265 (k = 5). Flaky abierto: #266.",
+  "modulo_en_curso": "Asistente de estructuración (AI-01) y ciencia de datos: small-N k = 5, M-08/M-12 y skill verificar-datos.",
+  "fase_actual": "Asistente: adaptador real y catálogo vivo medidos (5 de 5 en 2,4-3,7 s con reloj de 20 s; por HTTP 200 en 4,4 s con linaje en ai_suggestion, audit_event y ai_interaction). Datos: #264 y #265 integradas desde su rama con QA, una sola fuente de k (apps/api/src/common/small-n.ts); #288 corregida. pnpm verify 16/16. Evidencia: gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "EVIDENCIA_LOCAL",
+  "estado_fase": "INTEGRADO_EN_MAIN_LOCAL; producción NO MEDIDA y sin desplegar.",
   "fuentes": [
     "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "gobernanza/LEDGER.md",
@@ -31,7 +31,10 @@
     "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
   ],
   "siguientes": [
-    229,
+    284,
+    285,
+    286,
+    290,
     242
   ],
   "bloqueos": [
@@ -53,9 +56,12 @@
     "base_final_codigo": "apps/ + packages/"
   },
   "incertidumbres": [
-    "Producción no medida hoy.",
-    "No se ha acreditado cierre global V1.0.",
-    "Cuatro commits locales previos y tres archivos modificados por otro trabajo se conservan."
+    "Producción no medida: el API desplegado no lleva estos cambios (despliegue del dueño).",
+    "El nivel gratuito de Gemini sólo admite datos sintéticos; datos reales dependen de P-27 (#14).",
+    "El canal /organizations?region reconstruye lo que byRegion suprime: decisión del dueño (#281).",
+    "M-08 pierde las emisiones reemplazadas: decisión del dueño (#283).",
+    "Calidad de las sugerencias con el razonamiento apagado: no evaluada.",
+    "No se ha acreditado cierre global V1.0."
   ],
   "historial_sesiones": [
     {
@@ -692,6 +698,103 @@
         "ledger": "L-161",
         "no_medido": "producción; firma de las definiciones (acto del dueño en el producto)"
       }
+    }
+  ],
+  "supervisiones_agy": [
+    {
+      "fecha": "2026-09-30T16:30:00.000000+00:00",
+      "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
+      "estado": "DEV_LOGIN_HABILITADO_LOCAL",
+      "evidencia": "apps/api/src/auth/dev-login-flow.test.ts; apps/api/src/modules/auth/dev-login.controller.ts; apps/api/src/sin-entrada-de-desarrollo.test.ts",
+      "observado": [
+        "Foco Dev-Login: GET /api/v1/auth/providers devuelve arreglo desarrollo cuando AUTH_DEV_LOGIN=true y NODE_ENV!=production.",
+        "Acuñación de sesión: DevLoginController montado condicionalmente en AuthModule; endpoints GET/POST /api/v1/auth/dev-login/:identityId acuñan vt_sid y redirigen a /mi-trabajo.",
+        "Verificación de estado: GET /api/v1/auth/status devuelve HTTP 200 OK con identidad activa y displayName María Fuentes al presentar cookie vt_sid.",
+        "Defensa en profundidad: sin-entrada-de-desarrollo.test.ts 2/2 verde (en producción o con AUTH_DEV_LOGIN=false el controlador no se registra en el router).",
+        "Frontend: apps/web/src/app/login/page.tsx renderiza tarjetas de acceso directo para las personas sembradas (Admin, Universidad, Empresa) con estilos y tokens validados.",
+        "Suites: dev-login-flow.test.ts 5/5 verde; auth.test.ts 46/46 verde; web tests 837/837 verde; verify:quick 11/11 verde."
+      ],
+      "no_medido": [
+        "Produccion real en GCP (reservado al dueno)",
+        "pnpm e2e y gate full en entorno Docker"
+      ],
+      "siguiente": "WIP=1: levantar docker compose y recorrer flujo visual en http://localhost:3000"
+    },
+    {
+      "fecha": "2026-09-30T16:04:00.000000+00:00",
+      "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
+      "estado": "RESOLUCION_COMPLETA_LOCAL",
+      "evidencia": "scripts/smoke-gemini-live.mjs; apps/api/src/modules/ai/ai.test.ts; apps/api/src/modules/network/network-small-n.test.ts",
+      "observado": [
+        "Foco Gemini: API key autentica; modelos 1.5/2.0 retirados (404), 3.6 con picos 503; modelo estable en vivo con HTTP 200 y structured output es gemini-3.5-flash. Actualizado .env raiz y fallback en ai.registry.ts.",
+        "Adapter unit test: ai.test.ts ampliado con 33/33 tests pasando (cubre 401, 403, 404, 429, timeout y respuesta 200 con provider gemini sin mock silencioso).",
+        "Smoke test en vivo: scripts/smoke-gemini-live.mjs ejecuta con datos sinteticos, obteniendo HTTP 200 y 4 sugerencias estructuradas.",
+        "Catalogo de agentes: 0024_catalogo_de_agentes.sql verificado con AI-01 enabled=true y herencia limpia provider/model de .env.",
+        "Foco Ciencia de Datos: small-N k=5 (#245, #265) implementado en network.service.ts y suite unitaria network-small-n.test.ts con 10/10 pasando.",
+        "Matching territorial: auditado match.service.ts; cumple aislamiento RLS, determinismo y conservacion estricta del sello humano antes de invitacion.",
+        "Verificacion repo: pnpm verify:quick ejecutado 11/11 ok; network-http.test.ts 8/8 ok."
+      ],
+      "no_medido": [
+        "Produccion real en GCP (reservado al dueno)",
+        "pnpm e2e y gate full en entorno Docker"
+      ],
+      "siguiente": "WIP=1: dictamen de concilio emitido; aguardar instrucciones de integracion del dueno"
+    },
+    {
+      "fecha": "2026-09-30T15:32:51.002195+00:00",
+      "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
+      "estado": "DIAGNOSTICO_PARCIAL",
+      "evidencia": "gobernanza/evidencia/supervision-agy-20260930/recibo.json",
+      "observado": [
+        "GET models Google 200: clave local autentica; no prueba cuota generateContent",
+        "Unitarias AI 28/28; verify:quick 10/10",
+        "Catalogo no medido: PostgreSQL ECONNREFUSED, Docker no responde"
+      ],
+      "no_medido": [
+        "Generacion real por adaptador",
+        "ai_agent en DB",
+        "Produccion y metricas territoriales"
+      ],
+      "siguiente": "WIP=1: corregir diagnostico Gemini en la sesion existente antes del foco BI"
+    },
+    {
+      "fecha": "2026-09-30T22:37:49.302755+00:00",
+      "sha": "ffdc372cbb0b69e0a2090a4b31058549625bda00",
+      "estado": "REVISION_PARCIAL_INDEPENDIENTE",
+      "evidencia": "gobernanza/evidencia/supervision-agy-revision-20260930/recibo.json",
+      "observado": [
+        "44/44 offline: 33 IA, 11 small-N",
+        "smoke-gemini-live.mjs usa fetch propio y puede cambiar a un modelo alternativo; no ejecuta AsistenteGemini ni obtenerAsistentePara",
+        "Leer el seed de ai_agent no acredita la fila viva del catálogo"
+      ],
+      "no_medido": [
+        "generateContent por el adaptador real",
+        "catalogo vivo",
+        "resistencia global a reconstruccion por filtros/totales",
+        "produccion"
+      ],
+      "siguiente": "Antes del cierre, comprobar adaptador y catálogo efectivos; no equiparar el smoke directo con integración completa."
+    },
+    {
+      "fecha": "2026-10-01",
+      "sha": "5449efc59da01b86377c4e8201ed1d19d6c3ae4f",
+      "estado": "ADAPTADOR_Y_CATALOGO_ACREDITADOS_LOCAL",
+      "evidencia": "gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json",
+      "observado": [
+        "Catálogo vivo: AI-01 enabled=true, hereda proveedor y modelo; AI-02..AI-11 apagados",
+        "Adaptador real sin acotar: timeout a 20 s, 65,9 s, 503 y 10 s; ~1150 tokens de razonamiento por llamada",
+        "Con thinkingBudget=0: 5 de 5 entre 2,4 y 3,7 s",
+        "structure-with-ai por HTTP sobre vt_dev: 200 en 4,4 s, 4 sugerencias, linaje en tres tablas",
+        "contra-small-n por HTTP: 8 pasan, 0 omitidas, 1 TODO (#281)",
+        "Stack de Docker: base vt a medio migrar e imagen con packages viejos (#290)"
+      ],
+      "no_medido": [
+        "produccion",
+        "calidad de las sugerencias",
+        "adjuntos binarios y textos largos",
+        "pnpm e2e"
+      ],
+      "siguiente": "#284/#285 (rama sin integrar, 65 commits detrás), #286 y #290."
     }
   ]
 }

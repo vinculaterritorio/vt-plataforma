@@ -8,6 +8,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_ACTA, MIN_ACUERDO } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -21,6 +22,7 @@ import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000a001";
@@ -73,7 +75,7 @@ describe("M09: reuniones por HTTP", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const svc = app.get(SessionService);
@@ -221,7 +223,8 @@ describe("M09: reuniones por HTTP", () => {
     // reunión de UnACh.
     const suelta = (
       /*
-       * `membership` no está bajo RLS: sin tenant, para poder ver una de fuera.
+       * Una de fuera: desde la 0075 (#263) `membership` no se lee sin
+       * autoridad, así que se pregunta a cada organización con su inquilino.
        *
        * VIGENTE y con `ORDER BY`, añadido el 08-09-2026. Sin lo primero podía
        * tocarle la membresía REVOCADA del corpus, y entonces esta prueba pasaba
@@ -231,7 +234,7 @@ describe("M09: reuniones por HTTP", () => {
        * filas — su hermana de `practicas-http.test.ts` se puso roja justo así el
        * día que una escritura nueva sobre `membership` movió esas filas de sitio.
        */
-      await migrador.sinTenant<{ id: string }>(
+      await migrador.leerEnCadaOrganizacion<{ id: string }>(
         `SELECT id FROM membership
           WHERE organization_id NOT IN ($1, $2)
             AND status = 'active'
@@ -241,7 +244,7 @@ describe("M09: reuniones por HTTP", () => {
           LIMIT 1`,
         [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
       )
-    ).rows[0] as { id: string } | undefined;
+    ).sort((a, b) => a.id.localeCompare(b.id))[0] as { id: string } | undefined;
     expect(suelta?.id, "hace falta una membresía VIGENTE de otra organización").toBeTruthy();
 
     const reunion = (await (
@@ -252,7 +255,10 @@ describe("M09: reuniones por HTTP", () => {
       method: "POST",
       body: JSON.stringify({ membershipId: suelta!.id }),
     });
-    expect(res.status).toBe(400);
+    // 404 y no 400 desde la 0075 (#263, ADR-077): sin proyecto que la
+    // relacione, la base no deja ver esa membresía, y la respuesta es la misma
+    // que ante una que no existe. Sigue diciendo qué hacer.
+    expect(res.status).toBe(404);
     expect(((await res.json()) as any).error.message).toMatch(/nombre/i);
   });
 
@@ -284,6 +290,9 @@ describe("M09: reuniones por HTTP", () => {
       body: JSON.stringify({ description: "hablar" }),
     });
     expect(corto.status, "un acuerdo sin enunciar no se puede exigir").toBe(400);
+    expect(((await corto.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_ACUERDO} caracteres`,
+    );
 
     const res = await pedir(`/meetings/${reunion.id}/agreements`, SID_UNACH, {
       method: "POST",
@@ -354,6 +363,16 @@ describe("M09: reuniones por HTTP", () => {
     const reunion = (await (
       await crearReunion(SID_UNACH, { title: "Con actas", heldAt: "2026-09-06T15:00:00.000Z" })
     ).json()) as Reunion;
+
+    // #280: un acta por debajo del mínimo dice cuánto falta, no sólo «necesita contenido».
+    const corta = await pedir(`/meetings/${reunion.id}/minutes`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ content: `  ${"x".repeat(MIN_ACTA - 1)}  ` }),
+    });
+    expect(corta.status).toBe(400);
+    expect(((await corta.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_ACTA} caracteres`,
+    );
 
     const v1 = await pedir(`/meetings/${reunion.id}/minutes`, SID_UNACH, {
       method: "POST",

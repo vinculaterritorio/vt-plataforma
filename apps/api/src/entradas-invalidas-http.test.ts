@@ -310,8 +310,12 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     });
     expect(res.status).toBe(404);
     expect((await envelope(res)).error.code).toBe("VT_NOT_FOUND");
+    // comoOrg y no sinTenant: desde 0073 (#254) membership está bajo FORCE RLS
+    // también para vt_migrator, y sin inquilino la lectura devuelve cero filas.
     const m = (
-      await migrador.sinTenant(`SELECT status FROM membership WHERE id = $1`, [MEMBERSHIP_MARIA_UNACH])
+      await migrador.comoOrg(ORG_UNACH, `SELECT status FROM membership WHERE id = $1`, [
+        MEMBERSHIP_MARIA_UNACH,
+      ])
     ).rows[0] as { status: string };
     expect(m.status).toBe("active");
   });

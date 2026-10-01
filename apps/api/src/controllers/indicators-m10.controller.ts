@@ -123,8 +123,8 @@ export class IndicatorsM10Controller {
   }
 
   /**
-   * RF-007 y RF-008. El umbral sale del entorno y NO tiene valor por defecto:
-   * sin él la comparación se deniega nombrando la decisión pendiente (P-16).
+   * RF-007 y RF-008. El umbral es k = 5 (P-16, decidida el 28-09-2026, #245);
+   * `VT_SMALL_N_THRESHOLD` sólo puede endurecerlo (`common/small-n.ts`).
    */
   @Get("definitions/:code/comparison")
   @RequirePolicy("indicator.view")

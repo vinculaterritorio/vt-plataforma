@@ -171,6 +171,7 @@ export default function OrganizationsDirectoryPage() {
          * acción que termina en 403 es el defecto que esta pantalla evita.
          */
         <EmptyState
+          headingLevel={2}
           icon={<Building2 aria-hidden="true" focusable="false" />}
           title={
             consulta

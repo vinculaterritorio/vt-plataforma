@@ -149,21 +149,19 @@ export default function NewNeedPage() {
       <form className={styles.form} onSubmit={onSubmit} noValidate>
         <Input
           id="need-title"
-          label="Título *"
+          label="Título"
           value={title}
           maxLength={300}
           onChange={(e) => setTitle(e.target.value)}
-          required
         />
         <p className={styles.hint}>Puedes guardarlo incompleto y seguir después.</p>
 
         <Textarea
           id="need-description"
-          label="Descripción *"
+          label="Descripción"
           value={description}
           rows={6}
           onChange={(e) => setDescription(e.target.value)}
-          required
         />
 
         <Combobox

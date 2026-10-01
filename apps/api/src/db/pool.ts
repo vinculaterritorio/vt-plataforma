@@ -98,8 +98,12 @@ export async function enTransaccion<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
 export async function consultar<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {
   const p = obtenerPool();
   if (!p) throw new Error("No hay base de datos configurada");
-  const resultado = await p.query(sql, params);
-  return resultado.rows as T[];
+  const resultado = (await p.query(sql, params)) as unknown;
+  // Varias sentencias sin parámetros (protocolo simple) devuelven un resultado
+  // por sentencia. Manda la ÚLTIMA: las anteriores preparan su contexto (#263,
+  // `session.store.ts`, identidad de la sesión en la misma ida y vuelta).
+  const ultimo = Array.isArray(resultado) ? resultado[resultado.length - 1] : resultado;
+  return ((ultimo as { rows?: T[] } | undefined)?.rows ?? []) as T[];
 }
 
 export async function cerrarPool(): Promise<void> {

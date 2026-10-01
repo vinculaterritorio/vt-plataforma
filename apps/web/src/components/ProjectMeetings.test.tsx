@@ -11,9 +11,11 @@
  *     pasada y estado «abierto» es exactamente lo que hay que mirar.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { axe } from "jest-axe";
 import { ProjectMeetings } from "./ProjectMeetings";
 import {
+  createMeeting,
   listMeetings,
   listParticipants,
   listAgreements,
@@ -258,4 +260,78 @@ describe("ProjectMeetings", () => {
     expect(screen.queryByText(/se muestran/i)).toBeNull();
   });
 
+});
+
+// #229: el alta de reunión va plegada, como las demás de la ficha de proyecto.
+describe("ProjectMeetings · alta plegada (#229)", () => {
+  const crear = vi.mocked(createMeeting);
+
+  const abrir = async () => {
+    render(<ProjectMeetings projectId="proj-1" />);
+    const boton = await screen.findByRole("button", { name: "Registrar reunión" });
+    return boton as HTMLButtonElement;
+  };
+
+  const rellenar = () => {
+    fireEvent.change(screen.getByLabelText("Nueva reunión"), { target: { value: "Mesa técnica" } });
+    fireEvent.change(screen.getByLabelText("Cuándo se celebró"), { target: { value: "2026-09-20" } });
+  };
+
+  it("plegada por defecto; al abrir, el foco en el primer campo; Escape lo devuelve", async () => {
+    const boton = await abrir();
+    expect(boton.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByLabelText("Nueva reunión")).toBeNull();
+
+    fireEvent.click(boton);
+    const campo = screen.getByLabelText("Nueva reunión");
+    await waitFor(() => expect(document.activeElement).toBe(campo));
+
+    fireEvent.keyDown(campo, { key: "Escape" });
+    expect(screen.queryByLabelText("Nueva reunión")).toBeNull();
+    expect(document.activeElement).toBe(boton);
+  });
+
+  it("«Cancelar» cierra y devuelve el foco", async () => {
+    const boton = await abrir();
+    fireEvent.click(boton);
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByLabelText("Nueva reunión")).toBeNull();
+    expect(document.activeElement).toBe(boton);
+  });
+
+  it("guardar bien cierra, devuelve el foco y lo anuncia", async () => {
+    crear.mockResolvedValue({} as never);
+    const boton = await abrir();
+    fireEvent.click(boton);
+    rellenar();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar reunión" }));
+    await waitFor(() => expect(crear).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByLabelText("Nueva reunión")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(boton));
+    expect(screen.getByRole("status").textContent).toBe("Reunión registrada.");
+  });
+
+  it("guardar mal no cierra y el mensaje queda dentro del formulario", async () => {
+    crear.mockRejectedValueOnce(new Error("La reunión necesita un título: escríbelo y vuelve a guardar."));
+    const boton = await abrir();
+    fireEvent.click(boton);
+    rellenar();
+    const guardar = screen.getByRole("button", { name: "Guardar reunión" });
+    guardar.focus();
+    fireEvent.click(guardar);
+    const form = screen.getByLabelText("Nueva reunión").closest("form")!;
+    const alerta = await within(form).findByRole("alert");
+    expect(alerta.textContent).toContain("vuelve a guardar");
+    expect(screen.getByLabelText("Nueva reunión")).toBeTruthy();
+    // Destino explícito (#229): Chrome suelta el foco del botón deshabilitado.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Nueva reunión")));
+  });
+
+  it("sin violaciones de axe, plegada y desplegada", async () => {
+    const boton = await abrir();
+    const contenedor = boton.closest("div")!.parentElement!;
+    expect((await axe(contenedor)).violations).toEqual([]);
+    fireEvent.click(boton);
+    expect((await axe(contenedor)).violations).toEqual([]);
+  });
 });

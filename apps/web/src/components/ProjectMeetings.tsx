@@ -23,6 +23,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Input, Textarea } from '@vt/ui';
+import { AltaDesplegable } from './AltaDesplegable';
 import {
   listMeetings,
   createMeeting,
@@ -38,6 +39,8 @@ import {
   type MeetingMinutes,
 } from '@/services/meetings';
 import { Badge } from './Badge';
+import { MIN_ACTA, MIN_ACUERDO } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -250,33 +253,72 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                     </Button>
                   </span>
 
+                  {/* #280: el API pide `MIN_ACUERDO` y `MIN_ACTA` (10) y los
+                      dos botones se encendían con el campo vacío. */}
                   {acuerdoDe === m.id && (
-                    <span className={propio.formulario}>
+                    <form
+                      className={propio.formulario}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (esCorto(textoAcuerdo, MIN_ACUERDO)) {
+                          setError(avisoDelMinimo('El acuerdo', MIN_ACUERDO));
+                          return;
+                        }
+                        void accion(async () => {
+                          await createAgreement(m.id, { description: textoAcuerdo });
+                          setAcuerdoDe(null);
+                        });
+                      }}
+                    >
                       <Textarea
                         id={`acuerdo-${m.id}`}
+                        required
                         label="A qué se comprometió alguien"
                         rows={2}
                         value={textoAcuerdo}
                         onChange={(e) => setTextoAcuerdo(e.target.value)}
+                        aria-describedby={
+                          esCorto(textoAcuerdo, MIN_ACUERDO) ? `acuerdo-${m.id}-motivo` : undefined
+                        }
                       />
+                      {esCorto(textoAcuerdo, MIN_ACUERDO) && (
+                        <NotaDelMinimo
+                          id={`acuerdo-${m.id}-motivo`}
+                          minimo={MIN_ACUERDO}
+                          para="registrar el acuerdo"
+                        />
+                      )}
                       <Button
+                        type="submit"
                         variant="secondary"
-                        onClick={() =>
-                          accion(async () => {
-                            await createAgreement(m.id, { description: textoAcuerdo });
-                            setAcuerdoDe(null);
-                          })
+                        disabled={esCorto(textoAcuerdo, MIN_ACUERDO)}
+                        aria-describedby={
+                          esCorto(textoAcuerdo, MIN_ACUERDO) ? `acuerdo-${m.id}-motivo` : undefined
                         }
                       >
                         Registrar acuerdo
                       </Button>
-                    </span>
+                    </form>
                   )}
 
                   {actaDe === m.id && (
-                    <span className={propio.formulario}>
+                    <form
+                      className={propio.formulario}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (esCorto(textoActa, MIN_ACTA)) {
+                          setError(avisoDelMinimo('El acta', MIN_ACTA));
+                          return;
+                        }
+                        void accion(async () => {
+                          await issueMinutes(m.id, textoActa);
+                          setActaDe(null);
+                        });
+                      }}
+                    >
                       <Textarea
                         id={`acta-${m.id}`}
+                        required
                         label={
                           d.actas.length === 0
                             ? 'Acta de la reunión'
@@ -285,19 +327,28 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                         rows={4}
                         value={textoActa}
                         onChange={(e) => setTextoActa(e.target.value)}
+                        aria-describedby={
+                          esCorto(textoActa, MIN_ACTA) ? `acta-${m.id}-motivo` : undefined
+                        }
                       />
+                      {esCorto(textoActa, MIN_ACTA) && (
+                        <NotaDelMinimo
+                          id={`acta-${m.id}-motivo`}
+                          minimo={MIN_ACTA}
+                          para="emitir el acta"
+                        />
+                      )}
                       <Button
+                        type="submit"
                         variant="secondary"
-                        onClick={() =>
-                          accion(async () => {
-                            await issueMinutes(m.id, textoActa);
-                            setActaDe(null);
-                          })
+                        disabled={esCorto(textoActa, MIN_ACTA)}
+                        aria-describedby={
+                          esCorto(textoActa, MIN_ACTA) ? `acta-${m.id}-motivo` : undefined
                         }
                       >
                         Emitir
                       </Button>
-                    </span>
+                    </form>
                   )}
                 </span>
               </li>
@@ -313,9 +364,37 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <div className={propio.buscador}>
+      {/* #229: plegada como las demás altas de la ficha de proyecto. El
+          fallo lo lanza `onEnviar` y lo pinta el propio formulario, que no se
+          cierra; por eso no pasa por `accion`, que lo dejaría arriba. */}
+      <AltaDesplegable
+        id="alta-reunion"
+        abrir="Registrar reunión"
+        enviar="Guardar reunión"
+        exito="Reunión registrada."
+        enviarDeshabilitado={!titulo || !cuando}
+        onEnviar={async () => {
+          await createMeeting({
+            title: titulo,
+            // El campo de fecha da un día; se registra a mediodía para que
+            // el desfase horario no la mueva al día anterior.
+            heldAt: new Date(`${cuando}T12:00:00`).toISOString(),
+            subjectType: 'project',
+            subjectId: projectId,
+          });
+          setTitulo('');
+          setCuando('');
+          setError(null);
+          try {
+            await recargar();
+          } catch {
+            setError('Se guardó, pero no se pudo volver a cargar la lista. Recarga la página para verla.');
+          }
+        }}
+      >
         <Input
           id="reunion-titulo"
+          required
           label="Nueva reunión"
           size="compact"
           value={titulo}
@@ -323,33 +402,14 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
         />
         <Input
           id="reunion-fecha"
+          required
           label="Cuándo se celebró"
           type="date"
           size="compact"
           value={cuando}
           onChange={(e) => setCuando(e.target.value)}
         />
-        <Button
-          variant="secondary"
-          disabled={!titulo || !cuando}
-          onClick={() =>
-            accion(async () => {
-              await createMeeting({
-                title: titulo,
-                // El campo de fecha da un día; se registra a mediodía para que
-                // el desfase horario no la mueva al día anterior.
-                heldAt: new Date(`${cuando}T12:00:00`).toISOString(),
-                subjectType: 'project',
-                subjectId: projectId,
-              });
-              setTitulo('');
-              setCuando('');
-            })
-          }
-        >
-          Registrar reunión
-        </Button>
-      </div>
+      </AltaDesplegable>
     </div>
   );
 }

@@ -1,0 +1,22 @@
+
+> vinculaterritorio@ verify:quick F:\Code\VT
+> node scripts/correr-bash.mjs scripts/verify.sh --rapido
+
+════ Verificación rápida ════
+
+▸ estado de sesión vigente          ok
+▸ lint (api·web·ui)                ok
+▸ tipos (api·web)                   ok
+▸ fronteras (ADR-001)                ok
+▸ un solo .env                       ok
+▸ contraste AA                       ok
+▸ tokens existen                     ok
+▸ memoria de aprendizaje             ok
+▸ pruebas de los guiones             ok
+▸ tests · web                       ok
+▸ tests · ui                        ok
+
+════ Rápida: todo pasa ════
+     No se han corrido: auditoría de dependencias, tests de la API, builds,
+     contrato OpenAPI, suites SQL ni navegador. Eso es «pnpm verify».
+exit=0

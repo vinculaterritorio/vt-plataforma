@@ -25,6 +25,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { closePool } from "@vt/auth";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const SECRETO = "secreto-de-la-suite-0123456789";
 
@@ -41,7 +42,7 @@ async function levantar(secreto: string | undefined): Promise<string> {
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix("api/v1");
   await app.init();
-  await app.listen(0);
+  await escucharEnLoopback(app);
   return `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 }
 

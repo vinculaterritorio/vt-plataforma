@@ -22,13 +22,11 @@ import {
   Req,
   Res,
   HttpCode,
-  UsePipes,
   UnauthorizedException,
   ServiceUnavailableException,
   NotFoundException,
   BadRequestException,
 } from "@nestjs/common";
-import { SanitizePipe } from "../common/sanitize.pipe";
 import { Request, Response } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
@@ -156,6 +154,7 @@ const camposMandados = (input: object | undefined | null): string[] =>
 
 import {
   guardarSugerencias,
+  sugerenciasSinMarcas,
   sugerenciaGuardada,
   disposicionMedida,
 } from "../modules/ai/sugerencias.repo";
@@ -286,7 +285,8 @@ export class NeedsController {
   @Post()
   @HttpCode(201)
   @RequirePolicy("need.create")
-  @UsePipes(new SanitizePipe())
+  // Las marcas HTML las rechaza `TextoSinMarcasPipe`, global (#219): la misma
+  // regla para POST y PATCH, y para toda ruta que venga después.
   async createNeed(@Body() input: NeedDraftInput, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -447,13 +447,21 @@ export class NeedsController {
       asistenteUsado = { provider: asistente.provider, model: asistente.model };
       // Contexto mínimo: texto + adjuntos de ESTA necesidad (VT-AI-PRIV-001).
       // P-27: Pasar userId para rate limiting por usuario (15 req/min).
-      const resultado = await asistente.estructurar({
+      const crudo = await asistente.estructurar({
         title: String(necesidad.title ?? ""),
         description: String(necesidad.description ?? ""),
         territory: (necesidad.territory as string | null) ?? null,
         adjuntos,
         userId: ctx.identityId, // Para rate limiting de Gemini
       });
+      // #219: lo que escribe el modelo tampoco se guarda ni se muestra con
+      // marcas HTML. Se filtra ANTES de guardar y de responder, para que la
+      // pantalla no ofrezca una sugerencia que `apply-suggestion` no encuentra.
+      const { conservadas, descartadas } = sugerenciasSinMarcas(crudo.suggestions);
+      if (descartadas > 0) {
+        console.warn(`[ia] ${descartadas} sugerencia(s) descartada(s) por traer marcas HTML`);
+      }
+      const resultado = { ...crudo, suggestions: conservadas };
 
       // Linaje: qué produjo la sugerencia. Códigos estables, nunca texto libre.
       //
@@ -463,11 +471,16 @@ export class NeedsController {
       // sobre el mismo modelo con prompts distintos. La lista blanca existe para
       // que un descuido no deje texto libre en una tabla que no admite UPDATE, y
       // 'AI-01' es un código del catálogo, no texto libre.
+      const duracionMs = Date.now() - empezo;
       await enTransaccion(async (tx) => {
         await needService.auditar(tx, ctx, "AiAssistanceRequested", "need", id, true, {
           agentCode: elAgente.code,
           provider: resultado.provider,
           model: resultado.model,
+          ...(resultado.usage?.totalTokens != null
+            ? { totalTokens: resultado.usage.totalTokens }
+            : {}),
+          latencyMs: duracionMs,
         });
         /*
          * Se guarda lo propuesto, y no por gusto de archivar.

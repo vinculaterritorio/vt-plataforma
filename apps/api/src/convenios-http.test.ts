@@ -8,6 +8,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_MOTIVO_TERMINO_CONVENIO } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -22,6 +23,7 @@ import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000b001";
@@ -84,7 +86,7 @@ describe("M06: convenios por HTTP", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const svc = app.get(SessionService);
@@ -202,6 +204,16 @@ describe("M06: convenios por HTTP", () => {
       body: JSON.stringify({ reason: "corto" }),
     });
     expect(corto.status).toBe(400);
+    // #280: el mensaje dice el mínimo, el mismo número que anuncia la pantalla.
+    expect(((await corto.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_MOTIVO_TERMINO_CONVENIO} caracteres`,
+    );
+    // Y se mide recortado: relleno de espacios no llega.
+    const relleno = await pedir(`/agreements/${c.id}/actions/terminate`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ reason: `   ${"x".repeat(MIN_MOTIVO_TERMINO_CONVENIO - 1)}   ` }),
+    });
+    expect(relleno.status).toBe(400);
 
     const bien = await pedir(`/agreements/${c.id}/actions/terminate`, SID_UNACH, {
       method: "POST",

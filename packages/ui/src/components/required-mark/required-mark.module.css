@@ -1,0 +1,23 @@
+/* Marca de obligatorio — forma (asterisco) + leyenda; el color no es el portador.
+   No interactiva: sin hover/active/focus. No se anima.
+   Cero literales: todo sale de tokens.css. */
+
+.fila {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--vt-space-xs);
+}
+
+.marca {
+  font-family: var(--vt-font-ui);
+  font-weight: 700;
+  /* Secundario y no peligro: un campo vacio todavia no es un error. */
+  color: var(--vt-sem-text-secondary);
+}
+
+.leyenda {
+  margin: 0;
+  font-family: var(--vt-font-ui);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}

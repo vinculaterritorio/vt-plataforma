@@ -16,7 +16,12 @@
  * otra y vería su título al listar sus propios candidatos.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_FUNDAMENTO_CANDIDATO,
+  MIN_MOTIVO_DESCARTE_CANDIDATO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { traducirRestricciones } from "../../common/errores-pg";
@@ -48,11 +53,11 @@ const RESPUESTAS = ["aceptada", "rechazada"] as const;
 /** Dos semanas. No sale del backlog congelado: es un valor operativo, cambiable. */
 export const DIAS_DE_VIGENCIA_POR_DEFECTO = 14;
 
-/**
+/*
  * Un fundamento tiene que decir algo. El CHECK de la base exige 10 caracteres
- * sin espacios; aquí se pide algo más para poder dar un mensaje útil antes.
+ * sin espacios; aquí se pide algo más para poder dar un mensaje útil antes. El
+ * número vive en `@vt/contracts` (`MIN_FUNDAMENTO_CANDIDATO`, #280).
  */
-const MIN_FUNDAMENTO = 20;
 
 /**
  * Cuántas capacidades compatibles se devuelven como mucho. Es un TOP-N de
@@ -130,32 +135,75 @@ export const buscarCompatibles = async (
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
     const desafio = rows(
-      await t.query(`SELECT * FROM challenge WHERE id = $1`, [challengeId]),
+      await t.query(
+        `SELECT c.*, n.territory AS need_territory
+           FROM challenge c
+           LEFT JOIN need n ON n.id = c.need_id
+          WHERE c.id = $1`,
+        [challengeId],
+      ),
     )[0];
     if (!desafio) noEncontrado("Ese desafío");
 
-    // Sin texto explícito se usa el título del desafío. No es un algoritmo: es
-    // un punto de partida honesto para que una persona empiece a mirar.
-    const texto = (q ?? String(desafio!.title ?? "")).trim();
-    const params: unknown[] = [challengeId];
+    const tituloDesafio = String(desafio!.title ?? "");
+    const params: unknown[] = [challengeId, tituloDesafio];
     let filtro = "";
-    if (texto) {
-      // El mismo escape que el buscador de capacidades (`capability.service.ts`,
-      // el gemelo ya firmado el 05-09): sin él, «%» y «_» del usuario son
-      // comodines, y `?q=%` devolvía el catálogo visible ENTERO — un filtro que
-      // dice filtrar y no filtra. Medido en el test HTTP: 7 filas donde el
-      // título pedía una.
-      const literal = texto.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+    // Filtro de texto opcional cuando la persona lo especifica
+    if (q && q.trim().length > 0) {
+      const literal = q.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
       params.push(`%${literal}%`);
       filtro = ` AND (c.title ILIKE $${params.length} ESCAPE '\\' OR c.description ILIKE $${params.length} ESCAPE '\\')`;
     }
 
-    // Se excluyen las ya propuestas: volver a ofrecer lo que ya está en la lista
-    // hace perder el tiempo y esconde lo que falta por mirar.
+    // Algoritmo de Score de Compatibilidad (0.00 a 1.00):
+    // a) Taxonomía (peso 0.40): coincidencia con taxonomía del desafío (challenge_taxonomy o jerarquía).
+    // b) Afinidad territorial (peso 0.35): institución y capacidades ubicadas en Región de Ñuble.
+    // c) Validación institucional (peso 0.25): validada (1.0) > en_revision (0.6) > declarada (0.3).
     return rows(
       await t.query(
         `SELECT c.id, c.title, c.description, c.organization_id, c.validation_status,
-                o.legal_name, tx.label AS taxonomy_label
+                o.legal_name, tx.label AS taxonomy_label,
+                ROUND((
+                  -- a) Coincidencia de taxonomía (0.40)
+                  (CASE
+                    WHEN c.taxonomy_id IS NOT NULL AND EXISTS (
+                      SELECT 1 FROM challenge_taxonomy ct
+                       WHERE ct.challenge_id = $1 AND ct.taxonomy_id = c.taxonomy_id
+                    ) THEN 1.0
+                    WHEN c.taxonomy_id IS NOT NULL AND EXISTS (
+                      SELECT 1 FROM challenge_taxonomy ct
+                       JOIN capability_taxonomy ctx_tax ON ctx_tax.id = ct.taxonomy_id
+                      WHERE ct.challenge_id = $1
+                        AND (ctx_tax.parent_id = c.taxonomy_id OR c.taxonomy_id = ctx_tax.parent_id)
+                    ) THEN 0.75
+                    WHEN tx.label IS NOT NULL AND $2 <> '' AND (
+                      POSITION(LOWER(tx.label) IN LOWER($2)) > 0
+                      OR POSITION(LOWER($2) IN LOWER(tx.label)) > 0
+                    ) THEN 0.50
+                    ELSE 0.0
+                  END) * 0.40
+                  +
+                  -- b) Afinidad territorial con Región de Ñuble (0.35)
+                  (CASE
+                    WHEN o.region ILIKE '%Ñuble%' OR o.region ILIKE '%Nuble%' OR o.region = '16'
+                      OR LEFT(COALESCE(o.comuna_cut, ''), 2) = '16'
+                      OR EXISTS (
+                        SELECT 1 FROM organization_cobertura oc
+                         WHERE oc.organization_id = o.id
+                           AND (oc.region_codigo = '16' OR LEFT(COALESCE(oc.comuna_cut, ''), 2) = '16')
+                      ) THEN 1.0
+                    ELSE 0.20
+                  END) * 0.35
+                  +
+                  -- c) Nivel de validación institucional (0.25)
+                  (CASE c.validation_status
+                    WHEN 'validada' THEN 1.0
+                    WHEN 'en_revision' THEN 0.60
+                    WHEN 'declarada' THEN 0.30
+                    ELSE 0.0
+                  END) * 0.25
+                )::numeric, 2)::float AS score
            FROM capability c
            JOIN organization o ON o.id = c.organization_id
            LEFT JOIN capability_taxonomy tx ON tx.id = c.taxonomy_id
@@ -163,14 +211,7 @@ export const buscarCompatibles = async (
                   SELECT 1 FROM match_candidate mc
                    WHERE mc.challenge_id = $1 AND mc.capability_id = c.id)
                 ${filtro}
-          -- c.id cierra el orden: validation_status, legal_name y title empatan
-          -- a menudo —dos capacidades de la misma organización con el mismo
-          -- estado—, y sin desempate PostgreSQL no promete un orden estable
-          -- entre filas iguales, así que dos búsquedas idénticas podían devolver
-          -- los 50 en distinto orden. El tope va nombrado desde
-          -- TOPE_DE_COMPATIBLES; su gemelo en el front (services/matching.ts) es
-          -- quien avisa cuando la lista llega a este borde.
-          ORDER BY c.validation_status DESC, o.legal_name, c.title, c.id
+          ORDER BY score DESC, c.validation_status DESC, o.legal_name, c.title, c.id
           LIMIT ${TOPE_DE_COMPATIBLES}`,
         params,
       ),
@@ -190,9 +231,9 @@ export const proponerCandidato = async (
       validacion(`Origen inválido. Válidos: ${ORIGENES.join(", ")}.`);
     }
     const rationale = String(input.rationale ?? "").trim();
-    if (rationale.length < MIN_FUNDAMENTO) {
+    if (rationale.length < MIN_FUNDAMENTO_CANDIDATO) {
       validacion(
-        `El fundamento necesita al menos ${MIN_FUNDAMENTO} caracteres que expliquen ` +
+        `El fundamento necesita al menos ${MIN_FUNDAMENTO_CANDIDATO} caracteres que expliquen ` +
           "por qué esta capacidad sirve para este desafío. Sin eso el match no se " +
           "puede discutir, y lo que no se puede discutir no se puede rechazar.",
       );
@@ -313,9 +354,11 @@ export const descartarCandidato = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const limpio = String(motivo ?? "").trim();
-    if (!limpio) {
+    // Hasta #280 bastaba con «no vacío» y la pantalla pedía 3 por su cuenta.
+    if (limpio.length < MIN_MOTIVO_DESCARTE_CANDIDATO) {
       validacion(
-        "Descartar sin decir por qué deja un hueco que nadie puede revisar después.",
+        `Descartar necesita un motivo de al menos ${MIN_MOTIVO_DESCARTE_CANDIDATO} caracteres: ` +
+          "sin decir por qué queda un hueco que nadie puede revisar después.",
       );
     }
     const actual = await exigirPropia(t, ctx, "match_candidate", candidateId, "Ese candidato");

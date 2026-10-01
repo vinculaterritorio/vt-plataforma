@@ -180,11 +180,16 @@ export async function fugaAnalytics(ctx: Contexto): Promise<Resultado> {
 
 // ─────────────────────────────────────────────────────────────────── V-05
 
+/** Todos los códigos de definición que el API sirve. */
+async function codigos(api: Api): Promise<string[]> {
+  const r = await pedir(api, "/indicators/definitions");
+  if (r.status !== 200 || !Array.isArray(r.cuerpo)) return [];
+  return (r.cuerpo as { code?: string }[]).map((d) => d.code).filter((c): c is string => !!c);
+}
+
 /** Primer código de definición que el API sirve, para las rutas con :code. */
 async function primerCodigo(api: Api): Promise<string | null> {
-  const r = await pedir(api, "/indicators/definitions");
-  if (r.status !== 200 || !Array.isArray(r.cuerpo)) return null;
-  return (r.cuerpo[0] as { code?: string } | undefined)?.code ?? null;
+  return (await codigos(api))[0] ?? null;
 }
 
 /**
@@ -192,6 +197,12 @@ async function primerCodigo(api: Api): Promise<string | null> {
  * no se inventa ni se lee del entorno de la skill: se le pregunta al propio
  * API, porque es el suyo el que manda. Con k nulo, la comparación responde 400
  * nombrando P-16; con k, responde `threshold`.
+ *
+ * Una comparación que responde 200 con CERO filas no prueba nada (#288): hasta
+ * el 01-10-2026 se probaba sólo el primer código —M-01, de ámbito plataforma,
+ * que nunca tiene filas por organización— y «0 filas, 0 bajo k» salía verde.
+ * Ahora se recorren todos los códigos y, si ninguno trae filas, el control es
+ * NO MEDIDO: hay que sembrar mediciones por organización para poder afirmarlo.
  */
 export async function smallN(ctx: Contexto): Promise<Resultado> {
   const id = "V-05";
@@ -200,40 +211,69 @@ export async function smallN(ctx: Contexto): Promise<Resultado> {
   const detalle: string[] = [];
   let k: number | null = null;
   let violaciones = 0;
+  let filasComparadas = 0;
+  let comparacionesVacias = 0;
+  // Fallar cerrado SÍ es una medición: no publica nada, y lo dice.
+  let fallaCerrado = false;
 
-  const code = await primerCodigo(ctx.api);
-  if (code) {
+  const todos = await codigos(ctx.api);
+  for (const code of todos) {
     const r = await pedir(ctx.api, `/indicators/definitions/${code}/comparison?from=2000-01-01&to=2100-12-31`);
     const cuerpo = r.cuerpo as { threshold?: number; rows?: { sampleSize: number | null }[] };
     if (r.status === 200 && typeof cuerpo?.threshold === "number") {
       k = cuerpo.threshold;
-      const bajo = (cuerpo.rows ?? []).filter((f) => f.sampleSize == null || f.sampleSize < k!).length;
+      const filas = cuerpo.rows ?? [];
+      if (filas.length === 0) {
+        comparacionesVacias++;
+        continue;
+      }
+      const bajo = filas.filter((f) => f.sampleSize == null || f.sampleSize < k!).length;
       violaciones += bajo;
-      detalle.push(`${bajo === 0 ? "✓" : "✗"} comparison (${code}): k=${k}, ${cuerpo.rows?.length ?? 0} fila(s), ${bajo} con n < k`);
+      filasComparadas += filas.length;
+      detalle.push(`${bajo === 0 ? "✓" : "✗"} comparison (${code}): k=${k}, ${filas.length} fila(s), ${bajo} con n < k`);
     } else if (r.status === 400 && /P-16|umbral/i.test(JSON.stringify(r.cuerpo))) {
+      fallaCerrado = true;
       detalle.push(`✓ comparison (${code}): 400 sin k, nombra P-16 — falla cerrado`);
+      break;
     } else {
       violaciones += 1;
       detalle.push(`✗ comparison (${code}): respuesta inesperada ${r.status} — no se puede afirmar que falle cerrado`);
+      break;
     }
-  } else {
-    detalle.push("ℹ sin definiciones: no hay comparación que probar; se toma k = nulo");
+  }
+  const comparacionSinMedir = filasComparadas === 0 && !fallaCerrado && violaciones === 0;
+  if (todos.length === 0) {
+    detalle.push("~ sin definiciones: no hay comparación que probar");
+  } else if (comparacionSinMedir) {
+    detalle.push(
+      `~ comparison: ${comparacionesVacias} código(s) probados y ninguno trae filas por organización — NO MEDIDO`,
+    );
   }
 
   // Las demás celdas entre instituciones que declara el inventario.
   for (const n of ctx.inventario.numeros.filter((x) => x.celda_entre_instituciones && x.campo === "byRegion[].total")) {
     const r = await pedir(ctx.api, "/network");
-    const celdas = ((r.cuerpo as { byRegion?: { region: string | null; total: number }[] })?.byRegion ?? [])
-      .filter((c) => Number(c.total) > 0);
+    const todas = (r.cuerpo as { byRegion?: { region: string | null; total: number | null }[] })?.byRegion ?? [];
+    // Desde #265 una celda bajo k sale con `total: null`: existe y se calla.
+    const suprimidas = todas.filter((c) => c.total === null).length;
+    const celdas = todas.filter((c) => Number(c.total) > 0);
     const malas = k === null ? celdas.length : celdas.filter((c) => Number(c.total) < k!).length;
     violaciones += malas;
     detalle.push(
       `${malas === 0 ? "✓" : "✗"} ${n.id} (${n.endpoint} → ${n.campo}): ${celdas.length} celda(s) publicadas, ` +
+        `${suprimidas} suprimida(s), ` +
         (k === null ? `${malas} con k nulo` : `${malas} con n < ${k}`),
     );
   }
-  return base(ctx, id, violaciones === 0 ? "VERDE" : "ROJO",
-    `${violaciones} celda(s) indebidas · k = ${k ?? "nulo"}`, detalle);
+  // El canal que reconstruye lo suprimido sigue abierto por decisión pendiente.
+  detalle.push("ℹ GET /organizations?region=… con X-Total-Count no se evalúa: decisión del dueño, #281");
+
+  const valor = `${violaciones} celda(s) indebidas · k = ${k ?? "nulo"}`;
+  if (violaciones > 0) return base(ctx, id, "ROJO", valor, detalle);
+  if (comparacionSinMedir) {
+    return base(ctx, id, "NO MEDIDO", "la comparación no devolvió ninguna fila: sin datos no hay prueba", detalle);
+  }
+  return base(ctx, id, "VERDE", valor, detalle);
 }
 
 // ─────────────────────────────────────────────────────────────────── V-06

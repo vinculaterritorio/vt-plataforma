@@ -16,6 +16,7 @@ import { describe, it, expect } from "vitest";
 import type { RequestContext } from "@vt/contracts";
 import {
   proponerCandidato,
+  buscarCompatibles,
   ponerEnShortlist,
   descartarCandidato,
   invitar,
@@ -387,5 +388,64 @@ describe("invitaciones (RF-006, RF-007)", () => {
     expect(upd.sql, "no debe sellar responded_at: no la respondió nadie").not.toContain(
       "responded_at =",
     );
+  });
+});
+
+describe("buscarCompatibles con Score de Compatibilidad Territorial (0.00 a 1.00)", () => {
+  it("desafío no encontrado lanza 404", async () => {
+    const tx = fakeTx(base((sql) => (/FROM challenge/.test(sql) ? [] : null)));
+    await expect(buscarCompatibles(tx, ctx, "ch-inexistente")).rejects.toMatchObject({
+      code: "VT_NOT_FOUND",
+    });
+  });
+
+  it("calcula score ponderado (taxonomía 0.40, afinidad Ñuble 0.35, validación 0.25) y ordena por score DESC", async () => {
+    const tx = fakeTx(base((sql) => {
+      if (/FROM capability/i.test(sql)) {
+        return [
+          {
+            id: "cap-1",
+            title: "Laboratorio de Suelos",
+            validation_status: "validada",
+            legal_name: "Universidad Adventista de Chile",
+            score: 0.95,
+          },
+          {
+            id: "cap-2",
+            title: "Asistencia de Riego",
+            validation_status: "declarada",
+            legal_name: "Empresa Externa",
+            score: 0.28,
+          },
+        ];
+      }
+      if (/FROM challenge/i.test(sql)) return [desafio];
+      return null;
+    }));
+
+    const resultado = await buscarCompatibles(tx, ctx, "ch-1");
+    expect(resultado).toHaveLength(2);
+    expect(resultado[0].score).toBe(0.95);
+    expect(resultado[1].score).toBe(0.28);
+
+    const llamadaSelect = tx.calls.find((c) => /FROM capability c/.test(c.sql))!;
+    expect(llamadaSelect.sql).toContain("score DESC");
+    expect(llamadaSelect.sql).toContain("* 0.40");
+    expect(llamadaSelect.sql).toContain("* 0.35");
+    expect(llamadaSelect.sql).toContain("* 0.25");
+    expect(llamadaSelect.sql).toContain("Región de Ñuble");
+  });
+
+  it("aplica filtro q con escape de comodines cuando viene especificado", async () => {
+    const tx = fakeTx(base((sql) => {
+      if (/FROM challenge/.test(sql)) return [desafio];
+      if (/FROM capability c/.test(sql)) return [];
+      return [];
+    }));
+
+    await buscarCompatibles(tx, ctx, "ch-1", "frio%");
+    const llamada = tx.calls.find((c) => /FROM capability c/.test(c.sql))!;
+    expect(llamada.sql).toContain("c.title ILIKE $3 ESCAPE '\\'");
+    expect(llamada.params[2]).toBe("%frio\\%%");
   });
 });

@@ -46,6 +46,7 @@ import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { analizarArchivo } from "../archivos/analisis";
+import { validarTextoLibre } from "../common/sanitize";
 import { domainCtx } from "./support";
 import { isUuid } from "../db/membership.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
@@ -223,6 +224,9 @@ export class DocumentsController {
     }
 
     if (!fileName) validationError("Indica el nombre del archivo (fileName).");
+    // El nombre de un multipart no viaja en el cuerpo JSON y el pipe global no
+    // lo ve: se valida aquí con la misma regla (#219). Se lista y se muestra.
+    validarTextoLibre("fileName", fileName);
     if (!(ALLOWED_MIMES as readonly string[]).includes(mimeType)) {
       validationError(
         `Tipo de archivo no admitido. Usa PDF, texto plano, Markdown, PNG o JPEG (${ALLOWED_MIMES.join(", ")}).`,

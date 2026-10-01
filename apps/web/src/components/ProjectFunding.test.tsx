@@ -8,8 +8,10 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { axe } from "jest-axe";
 import { ProjectFunding } from "./ProjectFunding";
 import {
+  createPrescreen,
   listPrescreens,
   listApplications,
   listCriteria,
@@ -339,7 +341,8 @@ describe("ProjectFunding — lo que la pantalla tiraba y ahora enseña", () => {
 
     elegir(screen.getByLabelText(/Convocatoria/i), "call-1");
     escribir(screen.getByLabelText(/Título de la postulación/i), "Postulación nueva");
-    fireEvent.click(screen.getByRole("button", { name: /^Abrir postulación$/i }));
+    // #229: el disparador sigue a la vista con aria-expanded; guardar es otro botón.
+    fireEvent.click(screen.getByRole("button", { name: /^Guardar postulación$/i }));
 
     await waitFor(() =>
       expect(abrir).toHaveBeenCalledWith("call-1", {
@@ -429,4 +432,138 @@ describe("ProjectFunding — los tres requisitos que se cerraron tienen dónde e
     await screen.findByTestId("pre-pre-1");
     expect(screen.getByRole("button", { name: /Registrar pre-evaluación/i })).toBeDefined();
   });
+});
+
+/*
+ * #229: las dos altas de Financiamiento («Abrir postulación» y «Registrar
+ * pre-evaluación») se comportan como las demás de la ficha de proyecto. Antes
+ * el botón desaparecía al abrir y, al cancelar o guardar, el foco caía a BODY;
+ * el error de la postulación salía arriba, fuera del formulario.
+ */
+describe("ProjectFunding — altas plegadas como el resto de la ficha (#229)", () => {
+  const altas = [
+    {
+      nombre: "postulación",
+      abrir: "Abrir postulación",
+      primerCampo: /^Convocatoria/,
+      servicio: () => abrir,
+      rellenar: () => {
+        elegir(screen.getByLabelText(/^Convocatoria/), "call-1");
+        escribir(screen.getByLabelText(/Título de la postulación/i), "Postulación nueva");
+      },
+      guardar: /^Guardar postulación$/,
+      exito: "Postulación abierta. Se prepara aquí y se presenta fuera.",
+    },
+    {
+      nombre: "pre-evaluación",
+      abrir: "Registrar pre-evaluación",
+      primerCampo: /^Convocatoria/,
+      servicio: () => vi.mocked(createPrescreen),
+      rellenar: () => {
+        elegir(screen.getByLabelText(/^Convocatoria/), "call-1");
+        escribir(
+          screen.getByLabelText(/Por qué se estima eso/i),
+          "Tiene inicio de actividades y ventas del último año.",
+        );
+      },
+      guardar: /^Registrar pre-evaluación \(no vinculante\)$/,
+      exito: "Pre-evaluación registrada. Es una estimación: no vincula a nadie.",
+    },
+  ];
+
+  const disparador = async (nombre: string) =>
+    (await screen.findByRole("button", { name: nombre })) as HTMLButtonElement;
+
+  for (const alta of altas) {
+    describe(alta.nombre, () => {
+      it("plegada por defecto; al abrir, foco al primer campo; Escape lo devuelve", async () => {
+        render(<ProjectFunding projectId="proj-1" />);
+        const boton = await disparador(alta.abrir);
+        expect(boton.getAttribute("aria-expanded")).toBe("false");
+        expect(screen.queryByLabelText(alta.primerCampo)).toBeNull();
+
+        fireEvent.click(boton);
+        const campo = screen.getByLabelText(alta.primerCampo);
+        await waitFor(() => expect(document.activeElement).toBe(campo));
+        // El botón no desaparece al abrir: es a donde vuelve el foco.
+        expect(boton.isConnected).toBe(true);
+
+        fireEvent.keyDown(campo, { key: "Escape" });
+        expect(screen.queryByLabelText(alta.primerCampo)).toBeNull();
+        expect(document.activeElement).toBe(boton);
+      });
+
+      it("«Cancelar» cierra y devuelve el foco", async () => {
+        render(<ProjectFunding projectId="proj-1" />);
+        const boton = await disparador(alta.abrir);
+        fireEvent.click(boton);
+        fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+        expect(screen.queryByLabelText(alta.primerCampo)).toBeNull();
+        expect(document.activeElement).toBe(boton);
+      });
+
+      it("guardar bien cierra, devuelve el foco y lo anuncia", async () => {
+        alta.servicio().mockResolvedValue({} as never);
+        render(<ProjectFunding projectId="proj-1" />);
+        const boton = await disparador(alta.abrir);
+        fireEvent.click(boton);
+        alta.rellenar();
+        fireEvent.click(screen.getByRole("button", { name: alta.guardar }));
+        await waitFor(() => expect(alta.servicio()).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(screen.queryByLabelText(alta.primerCampo)).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(boton));
+        const avisos = screen.getAllByRole("status").map((s) => s.textContent);
+        expect(avisos).toContain(alta.exito);
+      });
+
+      it("guardar mal no cierra y el motivo queda dentro del formulario", async () => {
+        alta.servicio().mockRejectedValue(new Error("La convocatoria ya cerró: elige otra abierta."));
+        render(<ProjectFunding projectId="proj-1" />);
+        fireEvent.click(await disparador(alta.abrir));
+        alta.rellenar();
+        const form = screen.getByLabelText(alta.primerCampo).closest("form")!;
+        const guardar = within(form).getByRole("button", { name: alta.guardar });
+        guardar.focus();
+        fireEvent.click(guardar);
+        const alerta = await within(form).findByRole("alert");
+        expect(alerta.textContent).toContain("elige otra abierta");
+        expect(screen.getByLabelText(alta.primerCampo)).toBeTruthy();
+        // Destino explícito: jsdom no suelta el foco de un botón deshabilitado.
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(alta.primerCampo)));
+      });
+
+      it("la PRIMERA alta del proyecto (de vacío a una fila) avisa y devuelve el foco", async () => {
+        // QA en Chrome: la sección vacía y la sección con filas eran dos
+        // árboles distintos; la primera alta desmontaba el formulario y el
+        // aviso, y el foco caía a BODY aunque el API respondiera 201.
+        alta.servicio().mockResolvedValue({} as never);
+        if (alta.nombre === "postulación") {
+          postul.mockReset().mockResolvedValueOnce([]).mockResolvedValue([
+            app({ status: "preparacion", officialResult: null, resultSourceUrl: null }) as never,
+          ]);
+        } else {
+          preeval.mockReset().mockResolvedValueOnce([]).mockResolvedValue([pre() as never]);
+        }
+        render(<ProjectFunding projectId="proj-1" />);
+        await screen.findByText(/Todavía no hay financiamiento/i);
+        const boton = await disparador(alta.abrir);
+        fireEvent.click(boton);
+        alta.rellenar();
+        fireEvent.click(screen.getByRole("button", { name: alta.guardar }));
+
+        await waitFor(() => expect(screen.queryByText(/Todavía no hay financiamiento/i)).toBeNull());
+        expect(boton.isConnected, "el disparador se desmontó al pasar de vacío a lista").toBe(true);
+        await waitFor(() => expect(document.activeElement).toBe(boton));
+        const avisos = screen.getAllByRole("status").map((s) => s.textContent);
+        expect(avisos).toContain(alta.exito);
+      });
+    });
+  }
+
+  it("sin violaciones de axe, con las dos altas abiertas", async () => {
+    const { container } = render(<ProjectFunding projectId="proj-1" />);
+    fireEvent.click(await disparador("Abrir postulación"));
+    fireEvent.click(await disparador("Registrar pre-evaluación"));
+    expect((await axe(container)).violations).toEqual([]);
+  }, 30_000);
 });

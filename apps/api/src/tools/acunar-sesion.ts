@@ -29,7 +29,7 @@
  * stderr.
  */
 import { randomBytes } from "node:crypto";
-import { SessionService, getPool } from "@vt/auth";
+import { SessionService, getPool, withIdentityContext, withTx } from "@vt/auth";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -142,11 +142,15 @@ export async function acunarSesion(opciones: OpcionesAcunar): Promise<SesionAcun
   let membershipId: string | null = null;
   let role: string | null = null;
   if (organizationId) {
-    const membresia = await getPool().query<{ id: string; role: string }>(MEMBRESIA_ACTIVA, [
-      identityId,
-      organizationId,
-      opciones.role ?? null,
-    ]);
+    // #263 (0075, ADR-077): `membership` no se lee sin autoridad. La de aquí
+    // es la de la persona por la que se acuña la sesión, que es exactamente
+    // lo que esta herramienta hace (y que en producción no existe).
+    const filas = (await withTx((tx) =>
+      withIdentityContext(tx, identityId, (t) =>
+        t.query(MEMBRESIA_ACTIVA, [identityId, organizationId, opciones.role ?? null]),
+      ),
+    )) as { id: string; role: string }[];
+    const membresia = { rowCount: filas.length, rows: filas };
     if (membresia.rowCount === 0) {
       throw new Error(
         `no hay membresía activa de ${displayName} en la organización ${organizationId}` +

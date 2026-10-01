@@ -17,7 +17,14 @@
  * correcto: decir «prohibido» confirmaría que esa brecha existe.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_NOMBRE_INSCRIPCION,
+  MIN_TITULO_BRECHA,
+  MIN_TITULO_GRUPO,
+  MIN_TITULO_OFERTA,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { esFecha } from "../../common/fecha";
@@ -106,7 +113,9 @@ export const crearBrecha = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
-    if (title.length < 3) validacion("La brecha necesita un título.");
+    if (title.length < MIN_TITULO_BRECHA) {
+      validacion(`La brecha necesita un título de al menos ${MIN_TITULO_BRECHA} caracteres.`);
+    }
 
     const scopeType = input.scopeType ?? "empresa";
     if (!(AMBITOS as readonly string[]).includes(scopeType)) {
@@ -352,7 +361,9 @@ export const crearGrupo = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
-    if (title.length < 3) validacion("El grupo necesita un título.");
+    if (title.length < MIN_TITULO_GRUPO) {
+      validacion(`El grupo necesita un título de al menos ${MIN_TITULO_GRUPO} caracteres.`);
+    }
     const fila = rows(
       await t.query(
         `INSERT INTO training_gap_cluster (organization_id, created_by, title, rationale)
@@ -519,7 +530,9 @@ export const crearOferta = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
-    if (title.length < 3) validacion("La oferta necesita un título.");
+    if (title.length < MIN_TITULO_OFERTA) {
+      validacion(`La oferta necesita un título de al menos ${MIN_TITULO_OFERTA} caracteres.`);
+    }
 
     const modality = input.modality ?? "presencial";
     if (!(MODALIDADES as readonly string[]).includes(modality)) {
@@ -729,7 +742,11 @@ export const inscribir = async (
     if (!oferta) noEncontrado("Esa oferta");
 
     const label = String(input.personLabel ?? "").trim();
-    if (label.length < 2) validacion("Hace falta a nombre de quién va la inscripción.");
+    if (label.length < MIN_NOMBRE_INSCRIPCION) {
+      validacion(
+        `Hace falta a nombre de quién va la inscripción (al menos ${MIN_NOMBRE_INSCRIPCION} caracteres).`,
+      );
+    }
 
     const fila = rows(
       await t.query(

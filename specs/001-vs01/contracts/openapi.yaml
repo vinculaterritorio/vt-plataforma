@@ -76,7 +76,7 @@ tags:
   - {name: challenges, description: S-007}
   - {name: audit, description: S-008}
   - {name: admin, description: "R-2 membresías de la org del contexto (membership.manage) y C-16 capacidad de plataforma (platform.admin). NO es un 4º membership.role."}
-  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-conteos). PROPUESTA. No es warehouse M10."}
+  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-porcentaje/M-12; P-03 del 28-09-2026, #264). PROPUESTA. No es warehouse M10."}
   - {name: projects, description: "M05 proyectos: VT-M05-RF-001..RF-010. Hitos, entregables y riesgos cuelgan del proyecto; sus acciones van sobre el propio recurso"}
   - {name: agreements, description: "M06 convenios: VT-M06-RF-001..RF-005. El estado efectivo (por_comenzar, vencido) se calcula con el día de Chile"}
   - {name: funding, description: "M13 financiamiento: catálogo común (fuentes → instrumentos → convocatorias, sin RLS de tenant) y lo propio de cada organización (pre-evaluaciones no vinculantes, postulaciones con checklist y partes)"}
@@ -195,7 +195,16 @@ paths:
           description: >-
             Redirect a la web app. Si el ingreso salió bien, al destino pedido
             (o /mi-trabajo) con Set-Cookie vt_sid. Si falló, a /login?reason=VT_AUTH_*
-            con el motivo que esa pantalla sabe traducir.
+            con el motivo que esa pantalla sabe traducir. Si el ingreso salió
+            bien pero no pudo aplicar una invitación pendiente (#253), el destino
+            lleva además ?aviso=VT_INVITATION_NOT_APPLIED, que la web traduce;
+            el fallo queda como MembershipInvitationNotApplied en la bitácora de
+            la organización que invitó. Si ni siquiera pudo leer las
+            invitaciones, el aviso es VT_INVITATION_UNCHECKED. Si no pudo
+            conceder un permiso de plataforma pendiente (#267), el aviso es
+            VT_PLATFORM_GRANT_NOT_APPLIED (o VT_PLATFORM_GRANT_UNCHECKED si no
+            pudo leerlo) y queda PlatformGrantNotApplied en auth_event. El
+            parámetro aviso puede repetirse; sin nada pendiente, no va.
           headers:
             Set-Cookie: {schema: {type: string}, description: "vt_sid=<uuid>; HttpOnly; SameSite=Lax (sólo en el caso de éxito)"}
   /auth/logout:
@@ -282,6 +291,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
         "201": {description: "Creada (status=draft, visibility=private)", content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "403": {description: Sin permiso need.create, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -300,6 +310,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: Conflicto de concurrencia (B-06/B3 §50), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -321,6 +332,7 @@ paths:
         content: {application/json: {schema: {type: object, required: [suggestionId, finalText, disposition], properties: {suggestionId: {type: string}, finalText: {type: string, description: "Texto tal como quedó tras la edición humana"}, disposition: {type: string, enum: [applied, applied_edited, discarded]}}}}}
       responses:
         "200": {description: Registrada, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
   /needs/{id}/actions/convert:
@@ -332,6 +344,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "201": {description: Challenge draft creado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -439,6 +452,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
   /admin/memberships:
@@ -749,12 +763,37 @@ paths:
                       type: object
                       required: [id, numerador, propuesta, nCelda, estado]
                       properties:
-                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08]}
+                        id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08, M-12]}
                         numerador: {type: number}
                         denominador: {type: number, nullable: true}
+                        valor:
+                          type: number
+                          nullable: true
+                          description: "M-08 porcentaje sobre sugerencias emitidas (ai_suggestion); M-12 mediana en días ChallengeSubmitted→reviewed_at admisible. null = sin valor (cero emitidas / cero admitidos), nunca 0. P-03, #264."
+                        desglose:
+                          type: array
+                          description: "Sólo M-08: una entrada por disposición, sobre las emitidas."
+                          items:
+                            type: object
+                            required: [disposicion, numerador, valor]
+                            properties:
+                              disposicion: {type: string, enum: [applied, applied_edited, discarded]}
+                              numerador: {type: integer}
+                              valor: {type: number, nullable: true}
+                        denominadorExplicito: {type: string}
                         propuesta: {type: boolean}
                         nCelda: {type: integer}
+                        suprimidoSmallN: {type: boolean, description: "nCelda bajo k. Aviso: en este snapshot del propio contexto la cifra se publica igual."}
                         estado: {type: string, enum: [CALCULABLE-VS01]}
+                  porTerritorio:
+                    type: array
+                    description: "Necesidades del mes por territorio. Los que quedan bajo k (common/small-n.ts) se agrupan en una sola entrada; nunca sale una celda bajo k con su número. P-16, #265."
+                    items:
+                      type: object
+                      required: [territorio, total]
+                      properties:
+                        territorio: {type: string}
+                        total: {type: integer, nullable: true, description: "null = el grupo de territorios bajo k no alcanza k ni agrupado (P-16)."}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin contexto, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /audit/{subjectType}/{subjectId}:

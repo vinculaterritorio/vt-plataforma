@@ -10,10 +10,12 @@ export interface OperationalLogEntry {
   organizationId: string | null;
   userId: string | null;
   method: string;
+  /** Patrón de la ruta (`/api/v1/needs/:id`), nunca el camino real (#278). */
   endpoint: string;
   status: number;
   latencyMs: number;
-  errorMessage: string | null;
+  /** `error.code` del envelope en un 4xx/5xx. El mensaje no se registra (#278). */
+  errorCode: string | null;
 }
 
 export class LoggerService {

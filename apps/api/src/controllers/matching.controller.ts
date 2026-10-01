@@ -76,6 +76,7 @@ export class MatchingController {
       organizationName: f.legal_name,
       taxonomyLabel: f.taxonomy_label ?? null,
       validationStatus: f.validation_status,
+      score: f.score != null ? Number(f.score) : 0,
     }));
   }
 

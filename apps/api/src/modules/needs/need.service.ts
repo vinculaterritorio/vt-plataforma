@@ -11,7 +11,7 @@
 import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import { aConsulta } from "../../busqueda/consulta";
-import { validarCampoDeNecesidad } from "../../common/sanitize";
+import { validarCampoDeNecesidad, validarCamposDeTexto } from "../../common/sanitize";
 import { validarAccesoATenant, validarActualizacionAhora } from "../../common/tenant-access";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
@@ -95,7 +95,7 @@ export async function auditar(
   subjectType: string,
   subjectId: unknown,
   performedByAi = false,
-  detalle: Record<string, string | boolean | null> = {},
+  detalle: Record<string, unknown> = {},
 ): Promise<void> {
   validarDetalle(detalle);
   // audit_event está bajo RLS con FORCE: su política exige
@@ -164,10 +164,26 @@ function territorioComoNombre(crudo: string | null | undefined): string | null {
   return crudo.trim();
 }
 
+/**
+ * Los tres campos de texto que escribe una necesidad, validados por el MISMO
+ * código al crear y al guardar (#219). Antes cada camino tenía su lista y
+ * ninguna incluía `territory`: el PATCH guardaba `<img onerror>` con 200.
+ *
+ * `territory` NO se valida contra el catálogo `comuna`: sigue siendo texto
+ * (brecha B-02 abierta, `boundary.test.ts` B-TERR-3) y la ficha lo edita con
+ * un campo libre. Cerrarlo es una decisión de producto, no de esta capa.
+ *
+ * El pipe global ya rechaza estas marcas en el cuerpo; esto es defensa en
+ * profundidad para quien llame al servicio sin pasar por HTTP.
+ */
+const CAMPOS_DE_TEXTO = ["title", "description", "territory"] as const;
+function validarTextosDeNecesidad(input: NeedDraftInput): void {
+  for (const campo of CAMPOS_DE_TEXTO) validarCampoDeNecesidad(campo, input[campo]);
+}
+
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
 export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> => {
-  validarCampoDeNecesidad("title", input.title);
-  validarCampoDeNecesidad("description", input.description);
+  validarTextosDeNecesidad(input);
 
   return withTenantContext(tx, ctx, async (t) => {
     const res = await t.query(
@@ -336,8 +352,7 @@ const NO_EDITABLES = new Set(["converted", "archived"]);
  *  B-06 (de `origin/main`): validación optimista de versión como precondición.
  */
 export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> => {
-  if (mandado(input, "title")) validarCampoDeNecesidad("title", input.title);
-  if (mandado(input, "description")) validarCampoDeNecesidad("description", input.description);
+  validarTextosDeNecesidad(input);
 
   return withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
@@ -398,6 +413,7 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
 /** Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002). */
 export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["title", "objective", "scope"]);
     if (!ES_UUID.test(needId)) noExiste();
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1 FOR UPDATE`, [needId]))[0];
     if (!need) noExiste();

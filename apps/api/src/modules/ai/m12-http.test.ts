@@ -45,6 +45,7 @@ import {
 } from "../../mocks/mock-corpus";
 import { caidaSimuladaPedida } from "../../controllers/needs.controller";
 import type { Request } from "express";
+import { escucharEnLoopback } from "../../pruebas/escuchar";
 
 const RUN = `m12-http-${Date.now().toString(36)}`;
 
@@ -103,7 +104,7 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const sessions = app.get(SessionService);
@@ -224,6 +225,30 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
       const filas = await consumoDe(needAgricola, ORG_AGRICOLA_LAS_VEGAS);
       expect(filas).toHaveLength(1);
       expect(filas[0]!.outcome).toBe("ok");
+
+      // Persistencia en ai_suggestion (0055)
+      const sugerenciasPersistidas = await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `SELECT * FROM ai_suggestion WHERE need_id = $1`,
+        [needAgricola],
+      );
+      expect(sugerenciasPersistidas.rows.length).toBeGreaterThan(0);
+      expect(sugerenciasPersistidas.rows[0].agent_code).toBe("AI-01");
+
+      // Auditoría con linaje completo (agentCode, model, provider, latencyMs)
+      const eventosAudit = await migrador.comoOrg(
+        ORG_AGRICOLA_LAS_VEGAS,
+        `SELECT * FROM audit_event WHERE subject_id = $1 AND event_type = 'AiAssistanceRequested'`,
+        [needAgricola],
+      );
+      expect(eventosAudit.rows.length).toBeGreaterThan(0);
+      const ev = eventosAudit.rows[0];
+      expect(ev.detail).toMatchObject({
+        agentCode: "AI-01",
+        provider: "mock",
+        model: "fijo",
+      });
+      expect(typeof ev.detail.latencyMs).toBe("number");
     });
 
     it("gestor institucional: 200 — es quien estructura (C1 Brief L36)", async () => {

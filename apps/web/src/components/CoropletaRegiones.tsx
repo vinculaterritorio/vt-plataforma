@@ -13,6 +13,11 @@
  *
  * Las 16 se pintan SIEMPRE, tengan datos o no: una región en cero es
  * información («aquí no hay»), no una ausencia que esconder.
+ *
+ * SMALL-N (P-16, k = 5, #245): el API manda `total: null` para una región con
+ * menos de k organizaciones. Esa región NO es cero —hay alguna— ni tiene número:
+ * se escribe «menos de k», se pinta con el tono mínimo y un borde discontinuo
+ * (forma, no sólo color), y no lleva puntos, que contarían lo que se calla.
  */
 import { useMemo, useState } from 'react';
 import { SIN_REGION, crearCanon } from '@/lib/regionesChile';
@@ -221,8 +226,12 @@ export function CoropletaRegiones({
   onSelectRegion,
   regionExterna,
   onRegionHover,
+  umbral,
 }: {
-  byRegion: { region: string | null; total: number }[];
+  /** `total: null` = región bajo el umbral small-N: existe, sin número (P-16). */
+  byRegion: { region: string | null; total: number | null }[];
+  /** El k con el que el API suprimió (`umbralSmallN` de /network). */
+  umbral?: number;
   /**
    * El catálogo del Estado, tal como lo sirve el API. Llega por props y no se
    * pide aquí: quien pinta el mapa y quien pinta el grafo tienen que canonizar
@@ -241,24 +250,50 @@ export function CoropletaRegiones({
   const geo = useMemo(() => crearGeometria(regiones), [regiones]);
   const canonRegion = useMemo(() => crearCanon(regiones), [regiones]);
 
-  const { totales, sinUbicar } = useMemo(() => {
+  const { totales, protegidas, sinUbicar, sinUbicarProtegida } = useMemo(() => {
     const totales = new Map<string, number>(regiones.map((r) => [r.nombreCorto, 0]));
+    // Regiones con al menos una celda bajo el umbral: su número NO se conoce.
+    const protegidas = new Set<string>();
     let sinUbicar = 0;
+    let sinUbicarProtegida = false;
     for (const { region, total } of byRegion) {
       const canon = canonRegion(region);
-      if (canon) totales.set(canon, (totales.get(canon) ?? 0) + total);
-      else sinUbicar += total; // null o un nombre que no casa ninguna del catálogo
+      if (canon) {
+        if (total === null) protegidas.add(canon);
+        else totales.set(canon, (totales.get(canon) ?? 0) + total);
+      } else if (total === null) {
+        sinUbicarProtegida = true; // null o un nombre que no casa ninguna del catálogo
+      } else {
+        sinUbicar += total;
+      }
     }
-    return { totales, sinUbicar };
+    return { totales, protegidas, sinUbicar, sinUbicarProtegida };
   }, [byRegion, regiones, canonRegion]);
+
+  const menosDe = umbral != null ? `menos de ${umbral}` : 'menos del mínimo publicable';
+  /**
+   * La cifra en texto. Protegida y sin parte exacta: «menos de k». Protegida
+   * CON parte exacta (una región que llega por dos nombres, uno bajo k): «más
+   * de N», que es cierto sin decir cuánto más.
+   */
+  const cifra = (exacto: number, protegida: boolean): string =>
+    !protegida ? String(exacto) : exacto > 0 ? `más de ${exacto}` : menosDe;
+  /**
+   * La forma CORTA de la misma cifra, para la columna estrecha de la lista:
+   * «menos de 5» no cabe en 1440 sin cortar «Metropolitana» (QA, 29-09). Lo
+   * que se ve es «< 5»; lo que se lee con lector de pantalla es la frase entera
+   * (`cifra`), y el aviso de debajo explica el signo.
+   */
+  const cifraCorta = (exacto: number, protegida: boolean): string =>
+    !protegida ? String(exacto) : exacto > 0 ? `> ${exacto}` : umbral != null ? `< ${umbral}` : '< k';
 
   const max = Math.max(1, ...totales.values());
 
   // Intensidad por total, con tokens: 0 = fondo hundido; >0 interpola el acento
   // sobre la superficie. Arranca en 30% para que un solo vínculo ya se vea. No
   // hay literales de color.
-  const relleno = (total: number) =>
-    total === 0
+  const relleno = (total: number, protegida = false) =>
+    total === 0 && !protegida
       ? 'var(--vt-sem-bg-sunken)'
       : `color-mix(in srgb, var(--vt-sem-int-rest) ${30 + (total / max) * 60}%, var(--vt-sem-bg-surface))`;
 
@@ -287,6 +322,8 @@ export function CoropletaRegiones({
   const foco = resaltadaEfectiva ?? seleccion;
   const focoEsSinUbicar = foco === SIN_REGION;
   const focoTotal = focoEsSinUbicar ? sinUbicar : foco ? (totales.get(foco) ?? 0) : 0;
+  const focoProtegida = focoEsSinUbicar ? sinUbicarProtegida : foco ? protegidas.has(foco) : false;
+  const hayProtegidas = protegidas.size > 0 || sinUbicarProtegida;
 
   return (
     <figure className={styles.figura}>
@@ -299,6 +336,7 @@ export function CoropletaRegiones({
         >
           {geo.bandas.map((b) => {
             const total = totales.get(b.nombre) ?? 0;
+            const protegida = protegidas.has(b.nombre);
             const sel = seleccion === b.nombre;
             const hov = resaltadaEfectiva === b.nombre;
             const atenuada = resaltadaEfectiva != null && !hov;
@@ -307,12 +345,27 @@ export function CoropletaRegiones({
                 key={b.nombre}
                 data-region={b.nombre}
                 data-total={String(total)}
+                data-protegida={protegida ? 'true' : undefined}
                 data-selected={sel ? 'true' : undefined}
                 data-hover={hov ? 'true' : undefined}
                 d={geo.cellPath(b)}
-                fill={relleno(total)}
-                stroke={sel ? 'var(--vt-sem-int-rest)' : 'var(--vt-sem-border-subtle)'}
-                strokeWidth={sel ? 1.8 : 0.6}
+                fill={relleno(total, protegida)}
+                /*
+                 * La celda protegida lleva borde DISCONTINUO de 1 unidad con
+                 * `border-control`, el token que check:contrast garantiza a
+                 * 3:1 sobre la superficie en los dos temas. Con `border-subtle`
+                 * a 0.6 la raya no se veía en oscuro, y entonces sólo el tono
+                 * decía que la cifra falta.
+                 */
+                stroke={
+                  sel
+                    ? 'var(--vt-sem-int-rest)'
+                    : protegida
+                      ? 'var(--vt-sem-border-control)'
+                      : 'var(--vt-sem-border-subtle)'
+                }
+                strokeWidth={sel ? 1.8 : protegida ? 1 : 0.6}
+                strokeDasharray={protegida ? '2.5 1.5' : undefined}
                 className={atenuada ? `${styles.celda} ${styles.atenuada}` : styles.celda}
                 onClick={() => elegir(b.nombre)}
                 onMouseEnter={() => entra(b.nombre)}
@@ -379,6 +432,7 @@ export function CoropletaRegiones({
         <ol className={styles.barras}>
           {geo.bandas.map((b) => {
             const total = totales.get(b.nombre) ?? 0;
+            const protegida = protegidas.has(b.nombre);
             const sel = seleccion === b.nombre;
             const hov = resaltadaEfectiva === b.nombre;
             const pct = Math.round((total / max) * 100);
@@ -402,10 +456,19 @@ export function CoropletaRegiones({
                   <span className={styles.track} aria-hidden="true">
                     <span
                       className={styles.barra}
-                      style={{ width: `${pct}%`, background: relleno(total) }}
+                      style={{ width: `${pct}%`, background: relleno(total, protegida) }}
                     />
                   </span>
-                  <span className={styles.filaTotal}>{total}</span>
+                  <span className={styles.filaTotal} data-protegida={protegida ? 'true' : undefined}>
+                    {protegida ? (
+                      <>
+                        <span aria-hidden="true">{cifraCorta(total, protegida)}</span>
+                        <span className={styles.oculto}>{cifra(total, protegida)}</span>
+                      </>
+                    ) : (
+                      total
+                    )}
+                  </span>
                 </button>
               </li>
             );
@@ -425,12 +488,23 @@ export function CoropletaRegiones({
       <figcaption role="status" aria-live="polite" className={styles.aviso}>
         {foco
           ? focoEsSinUbicar
-            ? `Sin ubicar: ${sinUbicar} ${plural(sinUbicar)}.`
-            : `${foco}: ${focoTotal} ${plural(focoTotal)}.`
+            ? `Sin ubicar: ${cifra(sinUbicar, focoProtegida)} ${focoProtegida ? 'organizaciones' : plural(sinUbicar)}.`
+            : `${foco}: ${cifra(focoTotal, focoProtegida)} ${focoProtegida ? 'organizaciones' : plural(focoTotal)}.`
           : 'Pasa el cursor o elige una región.'}
       </figcaption>
 
-      {sinUbicar > 0 && (
+      {hayProtegidas && (
+        /*
+         * Por qué falta un número, dicho en la pantalla. Sin esto «menos de 5»
+         * parece un dato impreciso en vez de una protección deliberada.
+         */
+        <p className={styles.aviso} data-small-n="">
+          «{umbral != null ? `< ${umbral}` : '< k'}»: por privacidad, una región con {menosDe}{' '}
+          organizaciones no muestra su número exacto.
+        </p>
+      )}
+
+      {(sinUbicar > 0 || sinUbicarProtegida) && (
         /*
          * «Sin ubicar» es un vínculo vivo, no un pie de página: se puede enfocar
          * con teclado y al señalarlo cruza con el grafo —ilumina allí los nodos
@@ -453,8 +527,8 @@ export function CoropletaRegiones({
           onFocus={() => entra(SIN_REGION)}
           onBlur={() => sale(SIN_REGION)}
         >
-          {sinUbicar}{' '}
-          {sinUbicar === 1 ? 'organización' : 'organizaciones'} sin ubicar: su
+          {cifra(sinUbicar, sinUbicarProtegida)}{' '}
+          {!sinUbicarProtegida && sinUbicar === 1 ? 'organización' : 'organizaciones'} sin ubicar: su
           región no coincide con ninguna de las dieciséis (o está sin declarar).
         </button>
       )}

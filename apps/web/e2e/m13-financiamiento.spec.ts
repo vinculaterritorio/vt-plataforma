@@ -851,4 +851,55 @@ test.describe('M13 — RF-005: registrar una pre-evaluación desde la pantalla',
     // Y sigue sin enlace: lo que se puede comprobar es un resultado oficial.
     expect(await nueva.getByRole('link').count()).toBe(0);
   });
+
+  /*
+   * #229, QA en Chrome. La pre-evaluación es el alta más alta de la ficha
+   * (aviso + cuatro campos + criterios). Con el mensaje de error encima de los
+   * botones y el foco llevado al primer campo con `focus()`, la vista subía al
+   * campo y el mensaje quedaba bajo el borde: top 979 de 900 a 1440, 1199 de
+   * 844 a 390. Se fuerza un 4xx para no depender de qué rechace el API hoy, y
+   * se mide en los dos anchos.
+   */
+  for (const ancho of [
+    { nombre: '1440', width: 1440, height: 900 },
+    { nombre: '390', width: 390, height: 844 },
+  ]) {
+    test(`un rechazo del API deja el mensaje a la vista y el foco en el primer campo (${ancho.nombre})`, async ({
+      page,
+      context,
+    }) => {
+      await page.setViewportSize({ width: ancho.width, height: ancho.height });
+      await entrarComo(context, 'rodrigo', { baseURL: BASE });
+      await page.route('**/api/v1/funding/calls/*/prescreens', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 400,
+              contentType: 'application/json',
+              body: JSON.stringify({
+                error: {
+                  code: 'VT_VALIDATION',
+                  message: 'El fundamento necesita más detalle: explica por qué se estima eso.',
+                },
+              }),
+            })
+          : route.continue(),
+      );
+      await page.goto(`/projects/${proyectoId}`, { waitUntil: 'networkidle' });
+
+      await page.getByRole('button', { name: /^Registrar pre-evaluación$/ }).click();
+      const formulario = page.getByTestId('preevaluacion-formulario');
+      await expect(formulario).toBeVisible();
+      await formulario.getByLabel('Convocatoria').selectOption({ index: 1 });
+      await formulario
+        .getByLabel(/Por qué se estima eso/i)
+        .fill(`${PREFIJO} fundamento que el API simulado rechaza ${Date.now()}`);
+      await formulario.getByRole('button', { name: /^Registrar pre-evaluación/ }).click();
+
+      const alerta = formulario.getByRole('alert');
+      await expect(alerta).toContainText('explica por qué se estima eso');
+      await expect(alerta, 'el mensaje de error quedó fuera de la vista').toBeInViewport();
+      await expect(formulario.getByLabel('Convocatoria')).toBeFocused();
+      await expect(formulario.getByLabel('Convocatoria')).toBeInViewport();
+    });
+  }
 });

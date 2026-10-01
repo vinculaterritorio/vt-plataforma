@@ -31,7 +31,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Select } from '@vt/ui';
+import { Button, RequiredLegend, Select } from '@vt/ui';
 import {
   listParties,
   addParty,
@@ -163,6 +163,7 @@ export function FundingParties({ applicationId }: { applicationId: string }) {
             });
           }}
         >
+          <RequiredLegend />
           <Select
             id={`parte-organizacion-${applicationId}`}
             label="Organización"

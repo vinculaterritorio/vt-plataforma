@@ -33,7 +33,11 @@ async function abrirElDialogo(page: Page) {
     timeout: 15_000,
   });
   await disparador.click();
-  const dialogo = page.locator("dialog");
+  // Por SU título y no `locator("dialog")` a secas: desde que `/memberships`
+  // monta también el de confirmar la revocación (cerrado, pero en el DOM), el
+  // selector genérico casaba con dos y el modo estricto lo rechazaba —medido en
+  // #234: cinco rojos que no decían nada del modal—.
+  const dialogo = page.locator('dialog[aria-labelledby="grant-membership-title"]');
   await expect(dialogo).toBeVisible();
   return { disparador, dialogo };
 }

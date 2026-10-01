@@ -35,6 +35,7 @@ import {
   ORG_UNACH,
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_PRIMERA = "b0400000-0000-4000-8000-00000000b001";
@@ -70,7 +71,7 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
@@ -169,7 +170,11 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
 
     // Y la de UnACh dejó de ser la última: se comprueba por el lado que debe
     // fallar, no sólo por el que debe pasar.
-    const cuantas = await migrador.query<{ n: string }>(
+    // Con la identidad (0075, #263): el máximo es sobre TODAS sus membresías;
+    // con el inquilino de la UnACh sólo vería las de la UnACh y el cero no
+    // mediría nada.
+    const cuantas = await migrador.comoIdentidad<{ n: string }>(
+      MARIA_VT_IDENTITY,
       `SELECT count(*)::text AS n FROM membership
         WHERE vt_identity_id = $1 AND last_organization_id = $2
           AND last_used_at = (SELECT max(last_used_at) FROM membership WHERE vt_identity_id = $1)`,

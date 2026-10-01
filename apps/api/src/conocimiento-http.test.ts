@@ -13,6 +13,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_APRENDIZAJE, MIN_RAZON_ACTIVO } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
@@ -26,6 +27,7 @@ import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000f201"; // dueña del activo
@@ -64,7 +66,7 @@ describe("M11: repositorio de conocimiento por HTTP", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
@@ -151,6 +153,19 @@ describe("M11: repositorio de conocimiento por HTTP", () => {
     });
     expect(sinRazon.status).toBe(400);
 
+    // #280: una razón corta tampoco, y el mensaje dice cuánto pide.
+    const corta = await pedir(`/knowledge/assets/${activo}/actions/publish`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({
+        visibility: "ecosistema",
+        rationale: `  ${"x".repeat(MIN_RAZON_ACTIVO - 1)}  `,
+      }),
+    });
+    expect(corta.status).toBe(400);
+    expect(((await corta.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_RAZON_ACTIVO} caracteres`,
+    );
+
     const conRazon = await pedir(`/knowledge/assets/${activo}/actions/publish`, SID_UNACH, {
       method: "POST",
       body: JSON.stringify({
@@ -224,6 +239,9 @@ describe("M11: repositorio de conocimiento por HTTP", () => {
       body: JSON.stringify({ statement: "ok" }),
     });
     expect(corto.status).toBe(400);
+    expect(((await corto.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_APRENDIZAJE} caracteres`,
+    );
 
     const res = await pedir(`/knowledge/assets/${activo}/lessons`, SID_UNACH, {
       method: "POST",

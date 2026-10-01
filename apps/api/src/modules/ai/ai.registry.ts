@@ -87,6 +87,18 @@ export function killSwitchActivo(): boolean {
 const clave = (provider: string | null, model: string | null) =>
   `${provider ?? "(entorno)"}|${model ?? "(entorno)"}`;
 
+/**
+ * `GEMINI_THINKING_BUDGET`: ausente o ilegible = 0 (razonamiento apagado, que es
+ * lo que cabe en el reloj de la llamada); `auto` = no se envía y decide el
+ * modelo; un entero >= 0 = ese presupuesto.
+ */
+function presupuestoDeRazonamiento(): number | null {
+  const crudo = process.env.GEMINI_THINKING_BUDGET?.trim().toLowerCase();
+  if (crudo === "auto") return null;
+  const n = Number(crudo);
+  return crudo && Number.isInteger(n) && n >= 0 ? n : 0;
+}
+
 function construir(provider: string | null, model: string | null): AsistenteDeEstructuracion {
   // Una sola variable decide el proveedor. Hubo dos —este registro leia
   // AI_PROVIDER y structure.adapter leia VT_AI_PROVIDER— y el entorno real
@@ -115,10 +127,11 @@ function construir(provider: string | null, model: string | null): AsistenteDeEs
     return new AsistenteGemini(
       {
         apiKey,
-        model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash",
+        model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash",
         tier: process.env.GEMINI_TIER === "paid" ? "paid" : "free",
         aceptoUsoDeDatos: process.env.GEMINI_ACEPTO_USO_DE_DATOS === "true",
         timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 20_000,
+        presupuestoDeRazonamiento: presupuestoDeRazonamiento(),
       },
       rateLimiter, // P-27: inyectar rate limiter
     );

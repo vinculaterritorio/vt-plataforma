@@ -34,6 +34,7 @@ import {
   RODRIGO_VT_IDENTITY,
   MARIA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const RUN = `stress-${Date.now().toString(36)}`;
 type Row = Record<string, unknown>;
@@ -106,7 +107,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
 
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
@@ -115,7 +116,10 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
 
     // Evita depender de un ID fijo del seed: requiere membresía ACTIVA con
     // permiso de ingreso para need.create.
-    const membershipRow = await getPool().query<{ id: string }>(
+    // Con el inquilino de UnACh (0075, #263): sin autoridad, cero filas.
+    const membershipRow = await enOrganizacion<{ id: string }>(
+      getPool(),
+      ORG_UNACH,
       `SELECT id
          FROM active_membership
         WHERE vt_identity_id = $1

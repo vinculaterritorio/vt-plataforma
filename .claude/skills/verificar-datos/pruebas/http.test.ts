@@ -77,6 +77,48 @@ test("V-05 · con k fijado y todas las celdas ≥ k, verde", () =>
     },
   ));
 
+test("V-05 · una comparación sin filas no es verde: es NO MEDIDO (#288)", () =>
+  conApi(
+    {
+      ...DEFINICIONES,
+      "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [] } },
+      "/network": { cuerpo: { byRegion: [{ region: "Ñuble", total: 7 }] } },
+    },
+    async (ctx) => {
+      const r = await smallN(ctx);
+      assert.equal(r.estado, "NO MEDIDO", r.detalle.join("\n"));
+    },
+  ));
+
+test("V-05 · busca filas en todos los códigos, no sólo en el primero (#288)", () =>
+  conApi(
+    {
+      "/indicators/definitions": { cuerpo: [{ code: "M-01" }, { code: "M-03" }] },
+      "/indicators/definitions/M-01/comparison": { cuerpo: { threshold: 5, rows: [] } },
+      "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [{ sampleSize: 3 }] } },
+      "/network": { cuerpo: { byRegion: [] } },
+    },
+    async (ctx) => {
+      const r = await smallN(ctx);
+      assert.equal(r.estado, "ROJO", r.detalle.join("\n"));
+      assert.match(r.valor, /^1 celda/);
+    },
+  ));
+
+test("V-05 · una celda suprimida (total null) no cuenta como publicada", () =>
+  conApi(
+    {
+      ...DEFINICIONES,
+      "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [{ sampleSize: 6 }] } },
+      "/network": { cuerpo: { byRegion: [{ region: "Ñuble", total: null }, { region: "Biobío", total: null }] } },
+    },
+    async (ctx) => {
+      const r = await smallN(ctx);
+      assert.equal(r.estado, "VERDE", r.detalle.join("\n"));
+      assert.ok(r.detalle.some((d) => d.includes("2 suprimida(s)")));
+    },
+  ));
+
 test("V-05 · una comparación que responde 500 no demuestra que falle cerrado", () =>
   conApi(
     {

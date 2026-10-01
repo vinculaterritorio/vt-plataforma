@@ -90,3 +90,12 @@ La regla también vale en verde. `pnpm gate` y `pnpm verify` imprimían «ok» s
 decir cuántas pruebas corrieron; sólo al fallar guardaban la salida. Desde
 `2f477d8` y el PR #262 ambos publican los recuentos de vitest y node:test en cada
 paso que los tenga (p. ej. api 1468 passed | 1 failed | 1 skipped; guiones 293).
+
+## Actualización 2026-09-29 · un push tras una puerta roja (UPDATE)
+
+El orquestador encadenó `pnpm verify:quick 2>&1 | grep …; git push`. La puerta
+FALLÓ en lint, pero el `grep` salió con 0 y el `;` dejó correr el push:
+`origin/main` recibió un commit con 3 errores de lint. Se corrigió en el commit
+siguiente. Regla: el push va **condicionado** al código de salida de la puerta
+(`pnpm verify:quick && git push`), nunca detrás de un `;` ni de un filtro
+(`| grep` se come el código de salida; en bash, usar `set -o pipefail`).

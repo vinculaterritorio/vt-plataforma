@@ -30,7 +30,13 @@ export interface AristaRed {
 export interface Red {
   nodes: NodoRed[];
   edges: AristaRed[];
-  byRegion: { region: string | null; total: number }[];
+  /**
+   * Organizaciones por región. `total: null` = la región tiene menos de
+   * `umbralSmallN` organizaciones y el API no publica cuántas (P-16, #245).
+   */
+  byRegion: { region: string | null; total: number | null }[];
+  /** El k con el que se suprimió `byRegion`. Ausente en un API anterior a #265. */
+  umbralSmallN?: number;
   /** Total real de vínculos bajo RLS, antes del tope de /network. Opcional por
    *  compatibilidad; ausente se trata como «no recortada». */
   totalVinculos?: number;

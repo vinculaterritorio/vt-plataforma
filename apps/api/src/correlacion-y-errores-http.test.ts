@@ -17,6 +17,7 @@ import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 describe("correlación y forma de los errores", () => {
   let app: INestApplication;
@@ -27,7 +28,7 @@ describe("correlación y forma de los errores", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
   });
 

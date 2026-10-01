@@ -15,7 +15,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { createCapability, listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
@@ -101,6 +101,7 @@ export default function NewCapabilityPage() {
       )}
 
       <form className={styles.form} onSubmit={onSubmit} noValidate>
+        <RequiredLegend />
         <Select
           id="cap-tipo"
           label="¿De quién es la capacidad?"
@@ -120,6 +121,7 @@ export default function NewCapabilityPage() {
         {subjectType === 'unidad' && (
           <Input
             id="cap-unidad"
+            required
             label="Nombre de la unidad"
             value={subjectUnit}
             onChange={(e) => setSubjectUnit(e.target.value)}
@@ -128,6 +130,7 @@ export default function NewCapabilityPage() {
 
         <Input
           id="cap-titulo"
+          required
           label="Capacidad"
           value={title}
           maxLength={300}

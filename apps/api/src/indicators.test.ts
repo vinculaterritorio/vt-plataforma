@@ -15,6 +15,7 @@ import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 describe("C-17: GET /indicators/snapshot", () => {
   let app: INestApplication;
@@ -28,7 +29,7 @@ describe("C-17: GET /indicators/snapshot", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
     const sessionService = app.get(SessionService);
@@ -61,27 +62,40 @@ describe("C-17: GET /indicators/snapshot", () => {
     expect(res.status).toBe(401);
   });
 
-  it("María UnACh: contrato M-03..M-08 sin M-07 ni PII ni tasa inventada", async () => {
+  it("María UnACh: contrato M-03..M-12 sin M-07 ni PII; M-08 es porcentaje sobre emitidas (P-03)", async () => {
     const res = await get(SID_MARIA);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       kind: string;
       propuesta: boolean;
       aviso: string;
-      indicators: { id: string; propuesta: boolean; denominador: number | null; exclusiones: string; ambito: { organizationId: string } }[];
+      indicators: {
+        id: string;
+        propuesta: boolean;
+        numerador: number;
+        denominador: number | null;
+        valor?: number | null;
+        nCelda: number;
+        exclusiones: string;
+        ambito: { organizationId: string };
+      }[];
     };
     expect(body.kind).toBe("operacional");
     expect(body.propuesta).toBe(true);
     expect(body.aviso).toMatch(/No es warehouse/);
     const ids = body.indicators.map((i) => i.id);
-    expect(ids).toEqual(["M-03", "M-04", "M-05", "M-06", "M-08"]);
+    expect(ids).toEqual(["M-03", "M-04", "M-05", "M-06", "M-08", "M-12"]);
     expect(ids).not.toContain("M-07");
     expect(ids).not.toContain("M-14");
     expect(body.indicators.every((i) => i.propuesta)).toBe(true);
     expect(body.indicators.every((i) => i.ambito.organizationId === ORG_UNACH)).toBe(true);
     const m08 = body.indicators.find((i) => i.id === "M-08");
-    expect(m08?.denominador).toBeNull();
-    expect(m08?.exclusiones).toMatch(/No es tasa/);
+    // P-03 (28-09-2026, #264): el denominador son las emitidas, nunca null, y
+    // el valor es un porcentaje o null si no hay emitidas —jamás 0 % inventado—.
+    expect(typeof m08?.denominador).toBe("number");
+    expect(m08?.nCelda).toBe(m08?.denominador);
+    if (m08!.denominador === 0) expect(m08?.valor).toBeNull();
+    else expect(m08?.valor).toBeCloseTo((100 * m08!.numerador) / m08!.denominador!, 0);
     expect(JSON.stringify(body)).not.toMatch(/María|Fuentes|@/);
   });
 

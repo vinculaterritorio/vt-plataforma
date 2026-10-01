@@ -47,6 +47,9 @@ const ctx = {
  * mide la prueba sí corre por el camino de la aplicación: `withTx`.
  */
 let migrador: MigradorConTenant;
+// Sin inquilino ni identidad. Desde la 0075 (#263) NO sirve para leer
+// `membership`: las comprobaciones de estado van por `migrador.query`, con el
+// inquilino de la UnACh, que es donde vive la membresía saliente.
 const sql = (texto: string, params: unknown[] = []) => getPool().query(texto, params);
 const sessionService = new SessionService();
 const sids: string[] = [];
@@ -163,7 +166,7 @@ describe("VT-US-0014 · lo que NO se puede hacer, que es lo que protege la conti
         String(reason),
       ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
     }
-    const m = await sql(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
+    const m = await migrador.query(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
     expect(m.rows[0].status, "se revocó al saliente sin llegar a designar sucesor").toBe("active");
   });
 
@@ -171,7 +174,7 @@ describe("VT-US-0014 · lo que NO se puede hacer, que es lo que protege la conti
     await expect(sustituir({ reason: "prueba sin sucesor" })).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
-    const m = await sql(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
+    const m = await migrador.query(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
     expect(m.rows[0].status).toBe("active");
   });
 
@@ -179,7 +182,7 @@ describe("VT-US-0014 · lo que NO se puede hacer, que es lo que protege la conti
     await expect(
       sustituir({ successorIdentityId: P("99"), reason: "prueba fantasma" }),
     ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
-    const m = await sql(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
+    const m = await migrador.query(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
     expect(m.rows[0].status, "revocó al saliente designando a nadie").toBe("active");
   });
 

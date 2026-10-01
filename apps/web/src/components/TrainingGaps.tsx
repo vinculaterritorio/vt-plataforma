@@ -31,6 +31,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { MIN_TITULO_BRECHA, MIN_TITULO_GRUPO } from '@vt/contracts';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, EmptyState, Input, Select } from '@vt/ui';
@@ -154,8 +155,11 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
    * del botón y el texto que dice por qué: escribirlo dos veces es cómo se
    * llega a un botón apagado cuya explicación ya no es cierta.
    */
+  // Los mínimos de título son los del API, leídos del contrato compartido (#274).
+  const tituloBrechaCorto = titulo.trim().length < MIN_TITULO_BRECHA;
+  const tituloGrupoCorto = tituloGrupo.trim().length < MIN_TITULO_GRUPO;
   const brechaLista =
-    titulo.trim() !== '' &&
+    !tituloBrechaCorto &&
     (ambito === 'empresa' || etiqueta.trim() !== '') &&
     Number.isInteger(Number(cuantas)) &&
     Number(cuantas) >= 1;
@@ -222,6 +226,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
 
       {brechas.length === 0 ? (
         <EmptyState
+          headingLevel={3}
           icon={<GraduationCap aria-hidden="true" focusable="false" />}
           title="No hay brechas formativas"
           description="Una brecha dice qué no se sabe hacer y a cuántas personas afecta. Compartirla con el ecosistema permite agruparla con las de otras instituciones; sin compartirla, se queda dentro. Se registra en el bloque de abajo."
@@ -306,10 +311,17 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
       )}
 
       <BloqueAlta
+        obligatorios
         titulo="Nueva brecha formativa"
         descripcion="Queda dentro de tu institución salvo que la compartas con el ecosistema. Compartirla es lo que permite que otras la agrupen con las suyas."
         onSubmit={(e) => {
           e.preventDefault();
+          if (tituloBrechaCorto) {
+            setError(
+              `El título de la brecha necesita al menos ${MIN_TITULO_BRECHA} caracteres. Escríbelo más largo y vuelve a registrarla.`,
+            );
+            return;
+          }
           void accion(async () => {
             await createGap({
               title: titulo.trim(),
@@ -328,7 +340,8 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         nota={
           !brechaLista && (
             <p id="gap-registrar-motivo">
-              Falta por rellenar: el título de la brecha
+              Falta por rellenar: el título de la brecha (al menos {MIN_TITULO_BRECHA}{' '}
+              caracteres)
               {ambito !== 'empresa' ? ', a qué sector o territorio se refiere' : ''} y
               a cuántas personas afecta (un número entero, uno o más).
             </p>
@@ -347,7 +360,10 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
       >
         <Input
           id="gap-titulo"
+          required
           label="Qué no se sabe hacer"
+          // La nota, que dice el mínimo, se ata también al CAMPO (#276).
+          aria-describedby={tituloBrechaCorto ? 'gap-registrar-motivo' : undefined}
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />
@@ -366,6 +382,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         {ambito !== 'empresa' && (
           <Input
             id="gap-etiqueta"
+            required
             label={ambito === 'sector' ? 'Qué sector' : 'Qué territorio'}
             value={etiqueta}
             onChange={(e) => setEtiqueta(e.target.value)}
@@ -376,6 +393,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
             dice si vale la pena montar un curso es justo éste. */}
         <Input
           id="gap-headcount"
+          required
           label="A cuántas personas afecta"
           type="number"
           min={1}
@@ -399,15 +417,22 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         descripcion="Un grupo junta brechas parecidas de varias instituciones para que una misma oferta formativa las atienda. Sólo entran las que sus dueñas compartieron."
         onSubmit={(e) => {
           e.preventDefault();
+          if (tituloGrupoCorto) {
+            setError(
+              `El nombre del grupo necesita al menos ${MIN_TITULO_GRUPO} caracteres. Escríbelo más largo y vuelve a crearlo.`,
+            );
+            return;
+          }
           void accion(async () => {
             await createCluster(tituloGrupo.trim());
             setTituloGrupo('');
           });
         }}
         nota={
-          !tituloGrupo.trim() && (
+          tituloGrupoCorto && (
             <p id="grupo-crear-motivo">
-              Escribe cómo se llama el grupo para poder crearlo.
+              Escribe un nombre de al menos {MIN_TITULO_GRUPO} caracteres para poder
+              crear el grupo.
             </p>
           )
         }
@@ -415,8 +440,8 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           <Button
             type="submit"
             variant="secondary"
-            disabled={!tituloGrupo.trim()}
-            aria-describedby={!tituloGrupo.trim() ? 'grupo-crear-motivo' : undefined}
+            disabled={tituloGrupoCorto}
+            aria-describedby={tituloGrupoCorto ? 'grupo-crear-motivo' : undefined}
           >
             Crear grupo
           </Button>
@@ -424,7 +449,10 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
       >
         <Input
           id="grupo-titulo"
+          required
           label="Nombre del grupo"
+          // La nota del mínimo se ata también al CAMPO (#276).
+          aria-describedby={tituloGrupoCorto ? 'grupo-crear-motivo' : undefined}
           value={tituloGrupo}
           onChange={(e) => setTituloGrupo(e.target.value)}
         />
