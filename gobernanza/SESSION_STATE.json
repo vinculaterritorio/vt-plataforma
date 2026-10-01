@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-01 (L-164 · asistente AI-01 acreditado por el adaptador real; #264, #265 y #288 integradas)",
+  "actualizado": "2026-10-01 (L-165 · #284 y #285 integradas; #286 a medias)",
   "rama": "main",
-  "sha": "5449efc59da01b86377c4e8201ed1d19d6c3ae4f",
+  "sha": "d3eaa7bd12a4f3bd5ba10c3db4b8f5e3b1232a46",
   "pr": null,
   "modulo_en_curso": "Asistente de estructuración (AI-01) y ciencia de datos: small-N k = 5, M-08/M-12 y skill verificar-datos.",
-  "fase_actual": "Asistente: adaptador real y catálogo vivo medidos (5 de 5 en 2,4-3,7 s con reloj de 20 s; por HTTP 200 en 4,4 s con linaje en ai_suggestion, audit_event y ai_interaction). Datos: #264 y #265 integradas desde su rama con QA, una sola fuente de k (apps/api/src/common/small-n.ts); #288 corregida. pnpm verify 16/16. Evidencia: gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json.",
+  "fase_actual": "Asistente: adaptador real y catálogo vivo medidos (5 de 5 en 2,4-3,7 s con reloj de 20 s; por HTTP 200 en 4,4 s con linaje en ai_suggestion, audit_event y ai_interaction). Datos: #264 y #265 integradas desde su rama con QA, una sola fuente de k (apps/api/src/common/small-n.ts); #288 corregida. pnpm verify 16/16. Evidencia: gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json. Después (L-165): #284 y #285 integradas; lista de organizaciones de plataforma con cifras reales (#286, queda H-71-07). pnpm gate 28/28.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "INTEGRADO_EN_MAIN_LOCAL; producción NO MEDIDA y sin desplegar.",
+  "estado_fase": "PUBLICADO_EN_MAIN; producción NO MEDIDA y API sin desplegar (e243c6e).",
   "fuentes": [
     "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "gobernanza/LEDGER.md",
@@ -31,8 +31,6 @@
     "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
   ],
   "siguientes": [
-    284,
-    285,
     286,
     290,
     242
