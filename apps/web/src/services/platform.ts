@@ -182,12 +182,27 @@ export function assignPersonToOrganization(
   );
 }
 
-/** Dashboard metrics — global platform statistics. */
+/**
+ * Conteos BRUTOS de plataforma. No son las métricas M-01…M-04 del diccionario:
+ * no tienen ventana ni exclusiones, y `totalUsers` cuenta identidades con
+ * alguna membresía (revocadas incluidas), no personas activas. `definicion`
+ * trae del servidor qué es cada uno, para rotularlos sin inventar (#315).
+ */
 export interface PlatformMetrics {
   totalNeeds: number;
   totalChallenges: number;
   totalUsers: number;
   totalOrganizations: number;
+  /** Ausente en un API anterior a #315. */
+  definicion?: {
+    naturaleza: string;
+    ventana: string;
+    exclusiones: string;
+    totalNeeds: string;
+    totalChallenges: string;
+    totalUsers: string;
+    totalOrganizations: string;
+  };
 }
 
 export interface AdminOrganization {

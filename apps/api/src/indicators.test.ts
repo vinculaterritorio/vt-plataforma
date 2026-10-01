@@ -62,7 +62,7 @@ describe("C-17: GET /indicators/snapshot", () => {
     expect(res.status).toBe(401);
   });
 
-  it("María UnACh: contrato M-03..M-12 sin M-07 ni PII; M-08 es porcentaje sobre emitidas (P-03)", async () => {
+  it("María UnACh: contrato M-03..M-12 con M-07 y sin PII; M-08 es porcentaje sobre emitidas (P-03)", async () => {
     const res = await get(SID_MARIA);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -84,9 +84,18 @@ describe("C-17: GET /indicators/snapshot", () => {
     expect(body.propuesta).toBe(true);
     expect(body.aviso).toMatch(/No es warehouse/);
     const ids = body.indicators.map((i) => i.id);
-    expect(ids).toEqual(["M-03", "M-04", "M-05", "M-06", "M-08", "M-12"]);
-    expect(ids).not.toContain("M-07");
+    // M-07 entra en #315. Hasta entonces esta prueba exigía que NO estuviera
+    // («no hay evento de emisión IA»), y el evento existía desde antes.
+    expect(ids).toEqual(["M-03", "M-04", "M-05", "M-06", "M-07", "M-08", "M-12"]);
     expect(ids).not.toContain("M-14");
+    const m07 = body.indicators.find((i) => i.id === "M-07")!;
+    const m03 = body.indicators.find((i) => i.id === "M-03")!;
+    // El denominador de M-07 son las necesidades creadas en el mes: el mismo
+    // número que M-03, salido de otra consulta.
+    expect(m07.denominador).toBe(m03.numerador);
+    expect(m07.numerador).toBeLessThanOrEqual(m07.denominador!);
+    if (m07.denominador === 0) expect(m07.valor).toBeNull();
+    else expect(m07.valor).toBeCloseTo((100 * m07.numerador) / m07.denominador!, 0);
     expect(body.indicators.every((i) => i.propuesta)).toBe(true);
     expect(body.indicators.every((i) => i.ambito.organizationId === ORG_UNACH)).toBe(true);
     const m08 = body.indicators.find((i) => i.id === "M-08");

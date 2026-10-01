@@ -19,12 +19,40 @@ const n = (v: unknown): number => {
   return Number.isFinite(x) ? x : 0;
 };
 
-/** Métricas globales de plataforma (solo PLATFORM_ADMIN). */
+/**
+ * Qué ES cada conteo de `/admin/metrics`, dicho en la propia respuesta (#315).
+ *
+ * Los cuatro se parecen a M-01…M-04 de `data/metricas.md` y no lo son: no
+ * tienen ventana ni exclusiones. La pantalla llegó a rotular `totalUsers` como
+ * «Usuarios activos» (28 identidades con membresía frente a 3 personas con
+ * sesión en 30 días, medido en la base de desarrollo). Cada texto describe la
+ * consulta que hay debajo, en `calculatePlatformMetrics`: si la consulta
+ * cambia, cambia el texto.
+ *
+ * Convertirlos en métricas —con ventana, exclusiones y firma— es decisión del
+ * dueño (P-03). Esto no la toma: sólo impide que el conteo se lea como métrica.
+ */
+export const DEFINICION_CONTEOS_PLATAFORMA = {
+  naturaleza: "conteo_bruto",
+  ventana: "ninguna",
+  exclusiones: "ninguna",
+  totalNeeds:
+    "Necesidades de todas las organizaciones, en cualquier estado (archivadas incluidas), desde el inicio. No es M-03.",
+  totalChallenges:
+    "Desafíos de todas las organizaciones, en cualquier estado, desde el inicio. No es M-04.",
+  totalUsers:
+    "Identidades con alguna membresía, en cualquier estado (suspendidas, revocadas y vencidas incluidas). No mide actividad: no es M-02.",
+  totalOrganizations:
+    "Organizaciones registradas, tengan o no una membresía activa. No es M-01.",
+} as const;
+
+/** Conteos brutos de plataforma (solo PLATFORM_ADMIN). No son métricas M-xx. */
 export interface PlatformMetrics {
   totalNeeds: number;
   totalChallenges: number;
   totalUsers: number;
   totalOrganizations: number;
+  definicion: typeof DEFINICION_CONTEOS_PLATAFORMA;
 }
 
 /** Fila de organización para admin. */
@@ -47,7 +75,8 @@ export interface PaginatedResponse<T> {
 }
 
 /**
- * Calcula métricas globales de plataforma (sin tenant).
+ * Cuenta filas de plataforma (sin tenant). Son conteos brutos, no las métricas
+ * del diccionario: ver `DEFINICION_CONTEOS_PLATAFORMA`.
  * Acceso: PLATFORM_ADMIN solamente.
  */
 export async function calculatePlatformMetrics(tx: Tx): Promise<PlatformMetrics> {
@@ -72,6 +101,7 @@ export async function calculatePlatformMetrics(tx: Tx): Promise<PlatformMetrics>
     totalChallenges: challenges,
     totalUsers: n(userCount?.n),
     totalOrganizations: orgIds.length,
+    definicion: DEFINICION_CONTEOS_PLATAFORMA,
   };
 }
 

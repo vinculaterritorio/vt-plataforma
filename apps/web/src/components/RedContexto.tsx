@@ -22,6 +22,24 @@
  * Las cifras se CALCULAN de la misma `Red` que se pinta, nunca llegan aparte:
  * una cifra que no cuadra con el dibujo que tiene al lado es peor que no
  * ponerla, porque las dos se leen como la misma verdad.
+ *
+ * ───────────────────────────── …SALVO CUANDO LO QUE SE PINTA ES UN RECORTE (#315)
+ *
+ * Esa regla tiene un límite que no estaba escrito. `/network` recorta a
+ * `VT_RED_MAX_VINCULOS` (500) y entonces `edges` y `nodes` son una MUESTRA —las
+ * primeras aristas por orden de identificador, no las más importantes—. Todo
+ * lo que se derive de ella es de la muestra: «VÍNCULOS» pintaba `edges.length`
+ * con el total real viajando al lado en `totalVinculos`, y la densidad y la
+ * «más conectada» nombraban a quien más aristas tuviera DENTRO del recorte.
+ *
+ * Con la respuesta recortada:
+ *   · VÍNCULOS es `totalVinculos`, que el API cuenta antes del tope.
+ *   · Lo demás —organizaciones, regiones con red, reparto por tipo, densidad y
+ *     más conectada— NO se pinta: sale «—» y se dice por qué. Ninguna de esas
+ *     cifras la sirve el API sobre el total; inventarlas desde la muestra es
+ *     lo que se quita.
+ * La tarjeta de la más conectada sigue en su sitio: nombrarla o retirarla es
+ * decisión del dueño (H-08), no de este arreglo.
  */
 'use client';
 
@@ -164,7 +182,12 @@ export function RedContexto() {
 
     return {
       nOrgs: red.nodes.length,
-      nVinculos: red.edges.length,
+      /*
+       * El total es el que DECLARA el API, contado antes del tope. `edges.length`
+       * sólo cuando no lo manda (un API anterior): ahí no hay otra cosa, y sin
+       * total declarado tampoco hay forma de saber que hubo recorte.
+       */
+      nVinculos: typeof red.totalVinculos === 'number' ? red.totalVinculos : red.edges.length,
       nConv,
       nProy,
       regionesConRed,
@@ -198,18 +221,28 @@ export function RedContexto() {
     red.truncado === true ||
     (typeof red.totalVinculos === 'number' && red.totalVinculos > red.edges.length);
 
+  /*
+   * Lo derivado de `nodes` y `edges` sólo vale si están todos. Recortada, cada
+   * una de estas cifras describe la muestra y no la red (#315).
+   */
+  const SIN_CIFRA = '—';
+  const PIE_MUESTRA = 'calculada sobre una muestra: no se muestra';
+  const derivada = (valor: string) => (recortada ? SIN_CIFRA : valor);
+
   return (
     <>
       <ul className={styles.cifras} aria-label="Cifras de la red">
-        <Cifra valor={String(cifras.nOrgs)} etiqueta="ORGANIZACIONES VINCULADAS" />
+        <Cifra valor={derivada(String(cifras.nOrgs))} etiqueta="ORGANIZACIONES VINCULADAS" />
         <Cifra valor={String(cifras.nVinculos)} etiqueta="VÍNCULOS" />
-        <Cifra valor={String(cifras.regionesConRed)} etiqueta="REGIONES CON RED" />
+        <Cifra valor={derivada(String(cifras.regionesConRed))} etiqueta="REGIONES CON RED" />
       </ul>
 
       {recortada && (
         <p role="status" className={styles.avisoTope}>
           Se muestran {red.edges.length} de {red.totalVinculos} vínculos. Afina el
-          contexto para ver el resto.
+          contexto para ver el resto. Las cifras que dependen de la red completa
+          —organizaciones, regiones, reparto por tipo, densidad y organización
+          más conectada— saldrían calculadas sobre una muestra: no se muestran.
         </p>
       )}
 
@@ -262,37 +295,48 @@ export function RedContexto() {
       </div>
 
       <ul className={styles.lecturas} aria-label="Lectura de la red">
-        <Lectura
-          etiqueta="REGIONES CON RED"
-          dato={String(cifras.regionesConRed)}
-          sufijo="/ 16"
-          pie="de Arica a Magallanes"
-        />
-        <Lectura
-          etiqueta="CONVENIOS Y PROYECTOS"
-          dato={String(cifras.nConv)}
-          sufijo={`· ${cifras.nProy}`}
-          pie="acuerdos formales y trabajos activos"
-        />
-        <Lectura
-          etiqueta="ORGANIZACIÓN MÁS CONECTADA"
-          dato={cifras.masConectada?.nombre ?? '—'}
-          pie={
-            cifras.masConectada
-              ? `${cifras.masConectada.grado} ${
-                  cifras.masConectada.grado === 1 ? 'vínculo' : 'vínculos'
-                }`
-              : 'sin vínculos que contar'
-          }
-        />
-        <Lectura
-          etiqueta="DENSIDAD DE LA RED"
-          dato={cifras.densidad === null ? '—' : cifras.densidad.toFixed(1)}
-          sufijo={cifras.densidad === null ? undefined : 'vínc/org'}
-          pie={`${cifras.nVinculos} ${
-            cifras.nVinculos === 1 ? 'vínculo' : 'vínculos'
-          } entre ${cifras.nOrgs} ${cifras.nOrgs === 1 ? 'organización' : 'organizaciones'}`}
-        />
+        {recortada ? (
+          <>
+            <Lectura etiqueta="REGIONES CON RED" dato={SIN_CIFRA} pie={PIE_MUESTRA} />
+            <Lectura etiqueta="CONVENIOS Y PROYECTOS" dato={SIN_CIFRA} pie={PIE_MUESTRA} />
+            <Lectura etiqueta="ORGANIZACIÓN MÁS CONECTADA" dato={SIN_CIFRA} pie={PIE_MUESTRA} />
+            <Lectura etiqueta="DENSIDAD DE LA RED" dato={SIN_CIFRA} pie={PIE_MUESTRA} />
+          </>
+        ) : (
+          <>
+            <Lectura
+              etiqueta="REGIONES CON RED"
+              dato={String(cifras.regionesConRed)}
+              sufijo="/ 16"
+              pie="de Arica a Magallanes"
+            />
+            <Lectura
+              etiqueta="CONVENIOS Y PROYECTOS"
+              dato={String(cifras.nConv)}
+              sufijo={`· ${cifras.nProy}`}
+              pie="acuerdos formales y trabajos activos"
+            />
+            <Lectura
+              etiqueta="ORGANIZACIÓN MÁS CONECTADA"
+              dato={cifras.masConectada?.nombre ?? '—'}
+              pie={
+                cifras.masConectada
+                  ? `${cifras.masConectada.grado} ${
+                      cifras.masConectada.grado === 1 ? 'vínculo' : 'vínculos'
+                    }`
+                  : 'sin vínculos que contar'
+              }
+            />
+            <Lectura
+              etiqueta="DENSIDAD DE LA RED"
+              dato={cifras.densidad === null ? '—' : cifras.densidad.toFixed(1)}
+              sufijo={cifras.densidad === null ? undefined : 'vínc/org'}
+              pie={`${cifras.nVinculos} ${
+                cifras.nVinculos === 1 ? 'vínculo' : 'vínculos'
+              } entre ${cifras.nOrgs} ${cifras.nOrgs === 1 ? 'organización' : 'organizaciones'}`}
+            />
+          </>
+        )}
       </ul>
     </>
   );
