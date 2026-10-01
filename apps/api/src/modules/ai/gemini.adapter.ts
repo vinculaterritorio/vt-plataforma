@@ -285,7 +285,7 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
       (m, i, todos) => m && todos.indexOf(m) === i,
     );
     const limite = Date.now() + this.opciones.timeoutMs;
-    const porIntento = this.opciones.porIntentoMs ?? 8_000;
+    const porIntento = this.opciones.porIntentoMs ?? 5_000;
     const intentos: string[] = [];
     let respuesta: Response | null = null;
     let modeloQueRespondio = this.model;
@@ -327,9 +327,10 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
     for (let i = 0; i < cadena.length && !respuesta; i += 1) {
       const modelo = cadena[i]!;
       const quedanMas = i < cadena.length - 1;
-      // Hay modelos (gemini-3.5-flash-lite) que rechazan `thinkingBudget: 0`
-      // con 400. El rechazo no genera nada: se repite UNA vez sin el campo.
-      for (const conRazonamiento of [true, false]) {
+      // Los modelos lite no admiten thinkingConfig (dan 400).
+      // Para ellos vamos directo a false para no perder una ida y vuelta HTTP.
+      const intentosRazonamiento = modelo.includes("lite") ? [false] : [true, false];
+      for (const conRazonamiento of intentosRazonamiento) {
         const restante = limite - Date.now();
         if (restante <= 0) break;
         let r: Response;
