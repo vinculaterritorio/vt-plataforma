@@ -16,5 +16,21 @@
     "model-list.json": "210c674edbfa449d1bd91826698d28de41b699ed4807a57d505debb2ab787a58",
     "recall.json": "40f5a1ed8ae6151ea88762a11fbc7fdab03685efb682d08e42fa35c3fc11426c",
     "verify-quick.log": "f897eabab96407e70e2b4ebfad950bafbea6db27e05e4e89caac0a31916e4bad"
+  },
+  "recodificado": {
+    "fecha": "2026-10-01",
+    "motivo": "estaba en UTF-16 (bytes NUL) y la puerta «sin bytes de control» fallaba; se pasó a UTF-8 sin cambiar el texto",
+    "ficheros": [
+      {
+        "fichero": "recall.json",
+        "sha256_original_utf16": "40f5a1ed8ae6151ea88762a11fbc7fdab03685efb682d08e42fa35c3fc11426c",
+        "sha256_utf8": "4c7a2692f7532436515f1884da6ce1267f568bc97484e9446931f504f22a79e3"
+      },
+      {
+        "fichero": "model-list.json",
+        "sha256_original_utf16": "210c674edbfa449d1bd91826698d28de41b699ed4807a57d505debb2ab787a58",
+        "sha256_utf8": "d15186c930cddba4eb83dadd7c73b9dbfcd86defbc94ecd42c594bce564e078f"
+      }
+    ]
   }
 }
