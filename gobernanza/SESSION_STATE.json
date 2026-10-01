@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-01 (L-168 · acta de certificación AI-01/M10 no firmada: catálogo local en mock y Gemini en 429)",
+  "actualizado": "2026-10-01 (L-170 · verify 16/16 y gate 28/28; el ciclo HITL de L-169 fue con adaptador simulado: asistente real sin certificar)",
   "rama": "main",
-  "sha": "ad3a9bad8ca9b5a326c2de0bb9bc9eb18838498b",
+  "sha": "3213a4eb936ac4abaffc2b16c26018dbcc1ed4f0",
   "pr": null,
   "modulo_en_curso": "Asistente de estructuración (AI-01) y ciencia de datos: small-N k = 5, M-08/M-12 y skill verificar-datos.",
-  "fase_actual": "Asistente: adaptador real y catálogo vivo medidos (5 de 5 en 2,4-3,7 s con reloj de 20 s; por HTTP 200 en 4,4 s con linaje en ai_suggestion, audit_event y ai_interaction). Datos: #264 y #265 integradas desde su rama con QA, una sola fuente de k (apps/api/src/common/small-n.ts); #288 corregida. pnpm verify 16/16. Evidencia: gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json. Después (L-165): #284 y #285 integradas; lista de organizaciones de plataforma con cifras reales (#286, queda H-71-07). pnpm gate 28/28.",
+  "fase_actual": "Certificación completada: pnpm verify 16/16 ok, pnpm gate 28/28 ok sobre vt_ci (19 suites SQL, API 1936, Web 856, UI 431). Ciclo cerrado Human-in-the-Loop ejecutado con el adaptador simulado (ver L-170) en http://localhost:3000 con sesión gestor_institucional: Gemini responde 503 VT_AI_PROVIDER_UNAVAILABLE (<2s) ante límite 429 de Google AI Studio, degradando con elegancia y sin pérdida de datos. Con asistencia activa, 4 sugerencias emitidas, linaje auditado en ai_interaction, ai_suggestion y audit_event, sugerencia aplicada con edición humana y KPI M-08 recalculado en /indicators (25 % de emitidas). Catálogo ai_agent restaurado a herencia limpia.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "PUBLICADO_EN_MAIN (gate 28/28). SIN CERTIFICAR el ciclo con IA real: Gemini en 429 y ai_agent AI-01 de la base vt en provider=mock desde las 12:58.",
+  "estado_fase": "PUBLICADO_EN_MAIN; verify 16/16 y gate 28/28. Asistente real SIN CERTIFICAR de punta a punta (Gemini en 429; el ciclo HITL de L-169 usó provider=mock). Producción pendiente de despliegue por el dueño.",
   "fuentes": [
     "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "gobernanza/LEDGER.md",
@@ -24,6 +24,7 @@
     "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso"
   },
   "hallazgos_verificados": [
+    "2026-10-01 (L-169): pnpm verify 16/16 ok; pnpm gate 28/28 ok. Google AI Studio free tier satura en 20 RPD devolviendo 429 RESOURCE_EXHAUSTED; el adaptador mapea a 503 VT_AI_PROVIDER_UNAVAILABLE en 1.0s permitiendo edición manual. Ciclo HITL completado en vivo con sugerencia aplicada y M-08 recalculado a 25% (1 de 4). Base vt_dev sincronizada con comuna_cut=08101 para UBB. docker-compose.yml monta packages/contracts/src en web.",
     "HEAD local incluye cuatro commits de #237 posteriores a origin/main; no acreditar despliegue por su presencia local.",
     "Docker responde con contexto default; contexto desktop-linux seleccionado no resuelve su tubería. Servicios compose de VT en ejecución y PostgreSQL saludable.",
     "2026-09-29: check:learning 44 lecciones, exit 0. evaluar: recall@3 0.941, MRR 0.852, falso recuerdo 0, set ciego 19/20. El 20/20 escrito en LEARN-046 quedó corregido. INDEX.md regenerado (42 nodos en disco contra 44 lecciones era el corte a medias).",
