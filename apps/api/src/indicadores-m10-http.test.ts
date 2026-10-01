@@ -535,11 +535,16 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
         )
       ).rows[0] as { id: string };
 
+      // «Este mes» tiene que ser además PASADO: la ventana del snapshot acaba en
+      // el instante de la petición. Con «día 1 + 1 día» a secas, el día 1 de cada
+      // mes el desafío quedaba en el futuro y las dos pruebas de abajo caían en
+      // rojo (medido el 01-10-2026, también sobre main).
       await migrador.comoOrg(
         ORG_ST_NUBLE,
         `INSERT INTO challenge (organization_id, created_by, need_id, title, created_at)
          VALUES ($1, $2, $3, 'ZQ-M10 desafio de este mes',
-                 date_trunc('month', now()) + interval '1 day')`,
+                 LEAST(date_trunc('month', now()) + interval '1 day',
+                       now() - interval '5 seconds'))`,
         [ORG_ST_NUBLE, MARIA_VT_IDENTITY, need.id],
       );
     };
