@@ -156,14 +156,10 @@ import {
   guardarSugerencias,
   sugerenciasSinMarcas,
   sugerenciaGuardada,
+  sugerenciasVigentes,
   disposicionMedida,
+  EVENTO_POR_DISPOSICION,
 } from "../modules/ai/sugerencias.repo";
-
-const EVENTO_POR_DISPOSICION: Record<string, string> = {
-  applied: "SuggestionApplied",
-  applied_edited: "SuggestionAppliedWithEdits",
-  discarded: "SuggestionDiscarded",
-};
 
 const AI_ATTACHMENTS_MAX_BYTES = 2_000_000;
 const TEXT_MIMES = new Set(["text/plain", "text/markdown"]);
@@ -583,6 +579,44 @@ export class NeedsController {
         },
       });
     }
+  }
+
+  /**
+   * Las sugerencias VIGENTES de la necesidad, con lo que se hizo con cada una.
+   *
+   * Existe porque recargar la ficha las perdía (medido el 01-10-2026: cuatro en
+   * pantalla, cero tras recargar): estaban guardadas y no había ruta para
+   * leerlas. Devuelve la misma forma que `structure-with-ai` más `disposition`.
+   *
+   * `need.update`, como las dos rutas vecinas: quien no puede pedir ni aplicar
+   * sugerencias tampoco las lee, y la pantalla no le ofrece el panel. La
+   * necesidad se busca PRIMERO y bajo RLS: una ajena, una inexistente y un id
+   * malformado responden el mismo 404, y no «lista vacía», que diría que ahí
+   * hay una necesidad.
+   *
+   * Sólo lee: no llama al proveedor, no audita y no registra consumo.
+   */
+  @Get(":id/suggestions")
+  @RequirePolicy("need.update")
+  async listSuggestions(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+
+    const vigentes = await enTransaccion(async (tx) => {
+      await needService.obtenerNecesidad(tx, ctx, id);
+      return sugerenciasVigentes(tx, ctx, id);
+    });
+
+    return {
+      suggestions: vigentes.map((s) => ({
+        suggestionId: s.ref,
+        kind: s.kind,
+        text: s.text,
+        field: s.field,
+        destino: s.destino,
+        disposition: s.disposition,
+      })),
+    };
   }
 
   @Post(":id/actions/apply-suggestion")

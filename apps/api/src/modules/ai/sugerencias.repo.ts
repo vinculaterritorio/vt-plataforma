@@ -189,6 +189,112 @@ export async function sugerenciaGuardada(
   });
 }
 
+/** Lo que una persona hizo con una sugerencia. */
+export type DisposicionDeSugerencia = "applied" | "applied_edited" | "discarded";
+
+/**
+ * El evento de bitácora de cada disposición. UNA sola tabla para los dos
+ * sentidos: `apply-suggestion` la usa para escribir el evento y la lectura de
+ * abajo para traducirlo de vuelta. Con dos listas, un cuarto estado añadido en
+ * una sola se escribiría y no se leería nunca.
+ */
+export const EVENTO_POR_DISPOSICION: Readonly<Record<DisposicionDeSugerencia, string>> = {
+  applied: "SuggestionApplied",
+  applied_edited: "SuggestionAppliedWithEdits",
+  discarded: "SuggestionDiscarded",
+};
+
+const DISPOSICION_POR_EVENTO = new Map<string, DisposicionDeSugerencia>(
+  (Object.entries(EVENTO_POR_DISPOSICION) as [DisposicionDeSugerencia, string][]).map(
+    ([disposicion, evento]) => [evento, disposicion],
+  ),
+);
+
+export interface SugerenciaVigente extends SugerenciaGuardada {
+  /** `null` = pendiente: nadie la aplicó ni la descartó todavía. */
+  disposition: DisposicionDeSugerencia | null;
+}
+
+/**
+ * El juego VIGENTE de sugerencias de una necesidad, cada una con su disposición.
+ *
+ * ─────────────────────────────────────────────── EL DEFECTO QUE ESTO CIERRA
+ *
+ * Medido el 01-10-2026 en la ficha de una necesidad: cuatro sugerencias en
+ * pantalla y cero tras recargar. Estaban guardadas —la 0055 las guarda para que
+ * `apply-suggestion` tenga contra qué comparar— pero sólo se podían leer de una
+ * en una y sabiendo su `ref`; el juego entero existía únicamente en la respuesta
+ * del POST que lo pidió.
+ *
+ * ──────────────────────────────────────────── DE DÓNDE SALE LA DISPOSICIÓN
+ *
+ * De la bitácora, que es donde consta: `ai_suggestion` no tiene columna de
+ * estado y no se le añade una. Dos fuentes para el mismo hecho acaban
+ * discrepando, y la que no admite UPDATE es la que manda.
+ *
+ * Es la misma lectura que M-08 (`analytics/snapshot.service.ts`, «última por
+ * sugerencia»), a propósito: si la ficha y el indicador contaran distinto, uno
+ * de los dos mentiría.
+ *
+ *  · se cruza por (necesidad, `ref`);
+ *  · gana el ÚLTIMO evento —una sugerencia aplicada tal cual y luego aplicada
+ *    con edición queda «con edición»—;
+ *  · y el evento debe ser POSTERIOR a la emisión. `ref` se reutiliza en cada
+ *    petición («sug-1», «sug-2»…) y pedir asistencia otra vez reemplaza el
+ *    juego: sin esa condición, haber descartado la «sug-1» de ayer marcaría
+ *    como descartada la «sug-1» de hoy, que nadie ha mirado.
+ *
+ * ─────────────────────────────────────────────────────────────── EL ORDEN
+ *
+ * Natural por `ref`: «sug-10» después de «sug-9». Alfabético, la décima se
+ * colaría entre la primera y la segunda. El número se compara como `numeric`
+ * para que un `ref` con muchos dígitos no reviente un `int`; un `ref` sin
+ * número al final va detrás, por orden alfabético.
+ *
+ * Sólo lee. No llama a ningún proveedor ni registra consumo.
+ */
+export async function sugerenciasVigentes(
+  tx: Tx,
+  ctx: RequestContext,
+  needId: string,
+): Promise<SugerenciaVigente[]> {
+  // Mismo guardián que `sugerenciaGuardada`: un id malformado no llega al motor.
+  if (!ES_UUID.test(needId)) return [];
+
+  return withTenantContext(tx, ctx, async () => {
+    const resultado = await tx.query(
+      `SELECT s.ref, s.kind, s.text, d.event_type
+         FROM ai_suggestion s
+         LEFT JOIN LATERAL (
+           SELECT e.event_type
+             FROM audit_event e
+            WHERE e.subject_type = 'need'
+              AND e.subject_id = s.need_id
+              AND e.event_type = ANY($2::text[])
+              AND e.detail->>'suggestionId' = s.ref
+              AND e.occurred_at >= s.created_at
+            ORDER BY e.occurred_at DESC, e.id DESC
+            LIMIT 1
+         ) d ON true
+        WHERE s.need_id = $1
+        ORDER BY (substring(s.ref from '([0-9]+)$'))::numeric NULLS LAST, s.ref`,
+      [needId, [...DISPOSICION_POR_EVENTO.keys()]],
+    );
+    type Fila = { ref: string; kind: string; text: string; event_type: string | null };
+    const filas: Fila[] = Array.isArray(resultado)
+      ? (resultado as Fila[])
+      : ((resultado as { rows?: Fila[] })?.rows ?? []);
+    return filas.map((fila) => ({
+      ref: fila.ref,
+      kind: fila.kind,
+      text: fila.text,
+      field: campoDeLaClase(fila.kind),
+      destino: destinoDeLaClase(fila.kind),
+      disposition: (fila.event_type && DISPOSICION_POR_EVENTO.get(fila.event_type)) || null,
+    }));
+  });
+}
+
 /**
  * Compara el texto final con el propuesto para decidir la disposición.
  *
