@@ -14,6 +14,7 @@ import { Request } from "express";
 import * as indicadores from "../modules/indicators/indicator.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { enPlataforma } from "./plataforma";
 import { RequirePolicy } from "../guards/policy.guard";
 import { comoDia } from "../bandeja/pendiente";
 
@@ -65,15 +66,19 @@ export class IndicatorsM10Controller {
   /**
    * RF-001. Firmar es de plataforma: una fórmula acordada lo es para todo el
    * ecosistema, o las comparaciones dejan de significar nada.
+   *
+   * Por eso NO exige contexto de organización (#286, H-71-07): la definición
+   * no es de ninguna —`indicator_definition` no lleva `organization_id` ni
+   * RLS— y la firma guarda QUIÉN (`signed_by`, la identidad de la sesión), no
+   * desde dónde. Es la única ruta de este controlador que va por
+   * `enPlataforma`; las demás son de dominio y sí piden contexto.
    */
   @Post("definitions/:code/actions/sign")
   @HttpCode(200)
   @RequirePolicy("platform.admin")
   async firmar(@Param("code") code: string, @Req() req: Request) {
-    const ctx = exigirContexto(req);
-    exigirBaseDeDatos(req);
     return comoDefinicion(
-      await enTransaccion((tx) => indicadores.firmarDefinicion(tx, ctx, code)),
+      await enPlataforma(req, (tx, ctx) => indicadores.firmarDefinicion(tx, ctx, code)),
     );
   }
 
