@@ -87,8 +87,8 @@ export const CLAVES_DE_DETALLE = new Set([
   // `format`.
   "rowCount", "sizeBytes", "grantsTransferred", "groupingsUndone", "version", "subsumidas",
   "tablas",
-  // Linaje de IA (B2 §54): qué produjo una sugerencia.
-  "provider", "model", "agentCode",
+  // Linaje de IA (B2 §54, RF-005): qué produjo una sugerencia y telemetría de consumo.
+  "provider", "model", "agentCode", "totalTokens", "latencyMs",
   // Del archivo, nunca su nombre.
   "mimeType",
 ]);

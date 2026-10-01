@@ -2,7 +2,9 @@
  * Snapshot operacional del tenant — no es warehouse M10 (VT-INT-BI-001).
  * Métricas: data/metricas.md. Fórmulas PROPUESTA (P-03). Sin comparación
  * interinstitucional: todo es del contexto activo, así que el umbral small-N
- * (P-16) no suprime nada aquí —no hay celda de otra organización que proteger—.
+ * (P-16) no suprime ningún indicador aquí —no hay celda de otra organización
+ * que proteger—: `suprimidoSmallN` sólo avisa de que `nCelda` está bajo k. La
+ * única vista territorial, `porTerritorio`, sí agrupa bajo k (`common/small-n.ts`).
  * Sin M-07 (no hay evento de emisión IA).
  *
  * M-08 y M-12 según las definiciones que el dueño fijó el 28-09-2026 (P-03,
@@ -12,6 +14,7 @@
  */
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
+import { agruparBajoUmbral, umbralSmallN } from "../../common/small-n";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -50,6 +53,11 @@ export interface IndicatorWire {
   nCelda: number;
   estado: "CALCULABLE-VS01";
   predicado: string;
+  /**
+   * `nCelda` está bajo k. Es un AVISO: aquí la cifra se publica igual, porque es
+   * del propio contexto y no hay celda ajena que proteger (cabecera del fichero).
+   */
+  suprimidoSmallN?: boolean;
 }
 
 export interface SnapshotWire {
@@ -58,7 +66,19 @@ export interface SnapshotWire {
   aviso: string;
   ventana: { tipo: "mes"; desde: string; hasta: string };
   indicators: IndicatorWire[];
+  /**
+   * Necesidades del mes por territorio. Bajo k se agrupan (P-16); el grupo sale
+   * con `total: null` cuando ni agrupado alcanza k.
+   */
+  porTerritorio: { territorio: string; total: number | null }[];
 }
+
+/**
+ * Nombre del grupo que reúne los territorios bajo el umbral. No lleva el «< 5»
+ * que traía: k sale de `common/small-n.ts` y puede ser mayor, y el grupo puede
+ * incluir un territorio que sí alcanza k (supresión complementaria).
+ */
+export const OTROS_TERRITORIOS = "Otros territorios (agrupados)";
 
 function monthUtc(now = new Date()): { desde: Date; hasta: Date } {
   const desde = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -79,6 +99,7 @@ const aviso =
 export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<SnapshotWire> {
   return withTenantContext(tx, ctx, async (t) => {
     const { desde, hasta } = monthUtc();
+    const k = umbralSmallN(process.env);
     const desdeIso = desde.toISOString();
     const hastaIso = hasta.toISOString();
     const ventana = { tipo: "mes" as const, desde: desdeIso, hasta: hastaIso };
@@ -256,6 +277,28 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
     const diasM12 =
       casosM12 === 0 || m12?.dias == null ? null : Math.round(n(m12.dias) * 10) / 10;
 
+    // Agregación territorial con small-N (P-16, data/privacidad.md §3): k y la
+    // regla de agrupación salen de common/small-n.ts.
+    const terrRows = rows(
+      await t.query(
+        `SELECT COALESCE(NULLIF(TRIM(territory), ''), 'Sin territorio') AS territorio,
+                count(*)::int AS total
+           FROM need
+          WHERE created_at >= $1 AND created_at <= $2
+          GROUP BY 1
+          ORDER BY total DESC`,
+        [desde, hasta],
+      ),
+    );
+    const grupos = agruparBajoUmbral(
+      terrRows.map((r) => ({ territorio: String(r.territorio), total: n(r.total) })),
+      k,
+    );
+    const porTerritorio: SnapshotWire["porTerritorio"] = [
+      ...grupos.visibles,
+      ...(grupos.resto ? [{ territorio: OTROS_TERRITORIOS, total: grupos.resto.total }] : []),
+    ];
+
     const m03 = n(needRow?.mes);
     const m03Activas = n(needRow?.mes_sin_archivadas);
     const m04 = n(challengeRow?.mes);
@@ -275,6 +318,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need",
         nCelda: m03,
         predicado: `need.created_at en el mes; activas_sin_archivadas=${m03Activas}`,
+        suprimidoSmallN: m03 < k,
       },
       {
         ...base,
@@ -286,6 +330,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "challenge",
         nCelda: m04,
         predicado: "challenge.created_at en el mes",
+        suprimidoSmallN: m04 < k,
       },
       {
         ...base,
@@ -296,6 +341,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need+challenge.need_id",
         nCelda: creadas,
         predicado: "needs creadas en ventana con EXISTS challenge.need_id / needs creadas en ventana",
+        suprimidoSmallN: creadas < k,
       },
       {
         ...base,
@@ -305,13 +351,9 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         denominadorExplicito: "conteo",
         exclusiones: "Pares sin need_id. Umbral >90 días no firmado: mediana cruda, sin recorte.",
         fuente: "need+challenge",
-        // El merge del 07-09-2026 traía aquí `n(median?.pares)`, que calcula lo
-        // mismo pero recalculándolo en el sitio. Se queda `paresMediana`, la
-        // constante de arriba, porque es la que también usa el umbral small-N:
-        // con dos expresiones separadas, cambiar una y olvidar la otra deja el
-        // umbral juzgando una población distinta de la que se publica.
         nCelda: paresMediana,
         predicado: "mediana en días de challenge.created_at − need.created_at (pares del mes)",
+        suprimidoSmallN: paresMediana < k,
       },
       {
         ...base,
@@ -331,6 +373,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente:
           "ai_suggestion (emitidas) + audit_event SuggestionApplied|SuggestionAppliedWithEdits|SuggestionDiscarded (última por sugerencia)",
         nCelda: emitidas,
+        suprimidoSmallN: emitidas < k,
         predicado: "sugerencias por disposición / sugerencias emitidas en el mes (P-03, 28-09-2026)",
       },
       {
@@ -347,10 +390,11 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente:
           "audit_event ChallengeSubmitted (último antes de la revisión) → challenge.reviewed_at con ChallengeAdmitted",
         nCelda: casosM12,
+        suprimidoSmallN: casosM12 < k,
         predicado: "mediana en días de reviewed_at − último ChallengeSubmitted, desafíos admitidos en el mes",
       },
     ];
 
-    return { kind: "operacional", propuesta: true, aviso, ventana, indicators };
+    return { kind: "operacional", propuesta: true, aviso, ventana, indicators, porTerritorio };
   });
 }

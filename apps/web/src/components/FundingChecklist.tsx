@@ -46,7 +46,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Checkbox, Input } from '@vt/ui';
+import { Button, Checkbox, Input, RequiredLegend } from '@vt/ui';
+import { MIN_ETIQUETA_ITEM_POSTULACION } from '@vt/contracts';
 import {
   listApplicationItems,
   addApplicationItem,
@@ -61,11 +62,12 @@ import mio from './ProjectFunding.module.css';
 import doc from './FundingChecklist.module.css';
 
 /**
- * El CHECK de 0018 exige `length(btrim(label)) >= 3`. Se repite aquí para poder
- * decirlo antes de enviar; el control sigue siendo el de la base, y por eso el
- * botón deshabilitado no sustituye a nada: sólo evita un viaje que volvería 400.
+ * El CHECK de 0018 exige `length(btrim(label)) >= 3`, y el API lo mide antes con
+ * la misma constante. Hasta #277 aquí había un `3` propio; ahora sale del
+ * contrato compartido. El control sigue siendo del servidor y de la base: el
+ * botón deshabilitado no sustituye a nada, sólo evita un viaje que volvería 400.
  */
-const MIN_ETIQUETA = 3;
+const MIN_ETIQUETA = MIN_ETIQUETA_ITEM_POSTULACION;
 
 /**
  * Lo que el API admite (`MIMES_ADMITIDOS` en funding-document.service.ts). Va en
@@ -152,6 +154,10 @@ export function FundingChecklist({ applicationId }: { applicationId: string }) {
   };
 
   if (loading) return <p className={propio.meta}>Cargando checklist…</p>;
+
+  // Sobre el texto recortado, como el API y el CHECK de la base.
+  const etiquetaCorta = etiqueta.trim().length < MIN_ETIQUETA;
+  const motivoId = `checklist-nuevo-${applicationId}-motivo`;
 
   return (
     <div className={mio.checklist}>
@@ -267,6 +273,15 @@ export function FundingChecklist({ applicationId }: { applicationId: string }) {
           className={propio.formulario}
           onSubmit={(e) => {
             e.preventDefault();
+            // El botón está apagado por debajo del mínimo, pero un envío puede
+            // llegar por otro camino (Intro con el botón aún no repintado): se
+            // dice qué hacer y no se viaja (#277, como #274).
+            if (etiquetaCorta) {
+              setError(
+                `El ítem necesita un nombre de al menos ${MIN_ETIQUETA} caracteres. Escríbelo más largo y vuelve a añadirlo.`,
+              );
+              return;
+            }
             void accion(async () => {
               await addApplicationItem(applicationId, {
                 label: etiqueta.trim(),
@@ -278,6 +293,7 @@ export function FundingChecklist({ applicationId }: { applicationId: string }) {
             });
           }}
         >
+          <RequiredLegend />
           <Input
             id={`checklist-nuevo-${applicationId}`}
             label="Qué hace falta"
@@ -285,6 +301,7 @@ export function FundingChecklist({ applicationId }: { applicationId: string }) {
             onChange={(e) => setEtiqueta(e.target.value)}
             placeholder="Carta de compromiso, cotización, inicio de actividades…"
             required
+            aria-describedby={etiquetaCorta ? motivoId : undefined}
           />
           <Checkbox
             id={`checklist-obligatorio-${applicationId}`}
@@ -292,10 +309,17 @@ export function FundingChecklist({ applicationId }: { applicationId: string }) {
             checked={obligatorio}
             onChange={(e) => setObligatorio(e.target.checked)}
           />
+          {etiquetaCorta && (
+            <p id={motivoId} className={propio.meta}>
+              Escribe un nombre de al menos {MIN_ETIQUETA} caracteres para poder añadir
+              el ítem.
+            </p>
+          )}
           <div className={propio.acciones}>
             <Button
               type="submit"
-              disabled={guardando || etiqueta.trim().length < MIN_ETIQUETA}
+              disabled={guardando || etiquetaCorta}
+              aria-describedby={etiquetaCorta ? motivoId : undefined}
             >
               Añadir a la checklist
             </Button>

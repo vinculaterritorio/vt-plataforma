@@ -36,6 +36,7 @@ Se priorizaron los que gobiernan el VS-01.
 | [ADR-054](ADR-054-memoria-ia.md) | Memoria de IA desactivada por defecto | Aceptado |
 | [ADR-072](ADR-072-roll-forward.md) | El esquema sólo avanza: no hay migraciones de vuelta | Aceptado |
 | [ADR-073](ADR-073-purga-de-tablas-de-servicio.md) | Las tablas de servicio se purgan solas, colgadas del tráfico | Aceptado |
-| [ADR-076](ADR-076-membership-rls-escritura-por-organizacion.md) | `membership`: RLS que acota la escritura por organización y declara abierta la lectura | Aceptado |
+| [ADR-076](ADR-076-membership-rls-escritura-por-organizacion.md) | `membership`: RLS que acota la escritura por organización y declara abierta la lectura | Aceptado; lectura enmendada por ADR-077 |
+| [ADR-077](ADR-077-membership-lectura-con-autoridad-explicita.md) | `membership`: la lectura también necesita una autoridad explícita (inquilino, identidad, co-ejecutora, plataforma) | Aceptado |
 
 Pendientes de formalizar: el resto de los 60, conforme se necesiten en los siguientes vertical slices.

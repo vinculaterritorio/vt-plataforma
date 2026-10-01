@@ -24,7 +24,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { Request } from "express";
-import { SessionService, withTenantContext, withTx } from "@vt/auth";
+import { SessionService, withPlatformContext, withTenantContext, withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { requireCtx, sessionWire, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
@@ -157,6 +157,22 @@ function soloHost(dominio: string): string {
     .trim()
     .replace(/^https?:\/\//, "")
     .replace(/\/.*$/, "");
+}
+
+/**
+ * Transacción con el alcance de PLATAFORMA declarado — #263 (0075, ADR-077).
+ *
+ * Las lecturas de consola que cruzan organizaciones (directorio de personas
+ * con sus membresías, métricas, auditoría de membresías) ya no ven
+ * `membership` sin una autoridad. Ésta es la suya, y sólo va en rutas con
+ * `@RequirePolicy("platform.admin")`. La identidad sale de la sesión
+ * (`domainCtx`), y la base comprueba por su cuenta que esté en
+ * `platform_admin` y habilitada: el guard y la política son dos barreras
+ * independientes (ADR-042).
+ */
+async function comoPlataforma<T>(req: Request, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const ctx = await domainCtx(req);
+  return withTx((tx) => withPlatformContext(tx, String(ctx.identityId), fn));
 }
 
 @Controller("admin")
@@ -651,8 +667,8 @@ export class PlatformAdminController {
 
   @Get("persons/directory")
   @RequirePolicy("platform.admin")
-  async directory() {
-    return withTx((tx) => listPersonsAll(tx));
+  async directory(@Req() req: Request) {
+    return comoPlataforma(req, (tx) => listPersonsAll(tx));
   }
 
   /**
@@ -819,22 +835,22 @@ export class PlatformAdminController {
   /** Métricas globales de plataforma para el panel de administración. */
   @Get("metrics")
   @RequirePolicy("platform.admin")
-  async metrics() {
-    return withTx((tx) => calculatePlatformMetrics(tx));
+  async metrics(@Req() req: Request) {
+    return comoPlataforma(req, (tx) => calculatePlatformMetrics(tx));
   }
 
   /** Listado de organizaciones con detalle. Primera página de 100, ver nota. */
   @Get("organizations/audit")
   @RequirePolicy("platform.admin")
-  async organizationsAudit() {
-    return withTx((tx) => listOrganizationsAdmin(tx, 1, 100));
+  async organizationsAudit(@Req() req: Request) {
+    return comoPlataforma(req, (tx) => listOrganizationsAdmin(tx, 1, 100));
   }
 
   /** Membresías de todas las organizaciones. Primera página de 100, ver nota. */
   @Get("memberships/audit")
   @RequirePolicy("platform.admin")
-  async membershipsAudit() {
-    return withTx((tx) => auditMemberships(tx, 1, 100));
+  async membershipsAudit(@Req() req: Request) {
+    return comoPlataforma(req, (tx) => auditMemberships(tx, 1, 100));
   }
 
   private async togglePerson(personId: string, req: Request, deactivated: boolean) {
@@ -851,7 +867,7 @@ export class PlatformAdminController {
         },
       });
     }
-    return withTx(async (tx) => {
+    return comoPlataforma(req, async (tx) => {
       const ok = await setPersonDeactivated(tx, personId, deactivated);
       if (!ok) {
         throw new ConflictException({

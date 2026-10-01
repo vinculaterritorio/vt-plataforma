@@ -135,6 +135,7 @@ export function ProjectsList() {
      */
     cuerpo = filtrando ? (
       <EmptyState
+        headingLevel={2}
         title="Ningún proyecto coincide con ese filtro"
         description="Prueba con «Todos» en Estado, o borra el texto de búsqueda."
       />
@@ -150,6 +151,7 @@ export function ProjectsList() {
        * duplica.
        */
       <EmptyState
+        headingLevel={2}
         title="No hay proyectos en esta organización"
         description="Un proyecto nace de un desafío o se crea directamente con «Crear un proyecto», arriba. Empieza en revisión y avanza por el flujo hasta el cierre."
       />

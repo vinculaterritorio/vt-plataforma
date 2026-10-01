@@ -51,16 +51,27 @@ export interface PaginatedResponse<T> {
  * Acceso: PLATFORM_ADMIN solamente.
  */
 export async function calculatePlatformMetrics(tx: Tx): Promise<PlatformMetrics> {
-  const needCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM need`))[0];
-  const challengeCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM challenge`))[0];
+  // `need` y `challenge` tienen FORCE RLS por organización: contadas sin contexto
+  // daban 0 (#286, H-71-08; lo destapó el e2e de roles de #234). Se cuenta
+  // organización por organización con el inquilino fijado sólo en esta
+  // transacción (set_config(..., true), LEARN-007), sin saltarse la RLS, y
+  // filtrando por organization_id para no sumar dos veces una fila compartida.
+  const orgIds = rows(await tx.query(`SELECT id FROM organization`)).map((o) => String(o.id));
+  let needs = 0;
+  let challenges = 0;
+  for (const orgId of orgIds) {
+    await tx.query(`SELECT set_config('vt.organization_id', $1, true)`, [orgId]);
+    needs += n(rows(await tx.query(`SELECT COUNT(*)::int AS n FROM need WHERE organization_id = $1`, [orgId]))[0]?.n);
+    challenges += n(rows(await tx.query(`SELECT COUNT(*)::int AS n FROM challenge WHERE organization_id = $1`, [orgId]))[0]?.n);
+  }
+  await tx.query(`SELECT set_config('vt.organization_id', '', true)`);
   const userCount = rows(await tx.query(`SELECT COUNT(DISTINCT vt_identity_id)::int AS n FROM membership`))[0];
-  const orgCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM organization`))[0];
 
   return {
-    totalNeeds: n(needCount?.n),
-    totalChallenges: n(challengeCount?.n),
+    totalNeeds: needs,
+    totalChallenges: challenges,
     totalUsers: n(userCount?.n),
-    totalOrganizations: n(orgCount?.n),
+    totalOrganizations: orgIds.length,
   };
 }
 

@@ -115,7 +115,7 @@ function construir(provider: string | null, model: string | null): AsistenteDeEs
     return new AsistenteGemini(
       {
         apiKey,
-        model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash",
+        model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash",
         tier: process.env.GEMINI_TIER === "paid" ? "paid" : "free",
         aceptoUsoDeDatos: process.env.GEMINI_ACEPTO_USO_DE_DATOS === "true",
         timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 20_000,

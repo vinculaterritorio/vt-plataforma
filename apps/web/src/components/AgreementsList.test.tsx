@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { AgreementsList } from "./AgreementsList";
+import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
 import {
   listAgreements,
   listExpiring,
@@ -552,4 +553,53 @@ describe("AgreementsList — los vencimientos no se callan al fallar", () => {
     expect(screen.queryByText(/se muestran/i)).toBeNull();
   });
 
+});
+
+describe("#223 — obligatorio en el alta de convenio", () => {
+  it("nombre sí (agreement.service «El convenio necesita un título»); firma y resumen no", async () => {
+    todos.mockResolvedValue({ convenios: [], total: 0 });
+    render(<AgreementsList />);
+    const nombre = await screen.findByLabelText("Nombre del convenio");
+    esperaObligatorio(nombre);
+    esperaOpcional(screen.getByLabelText("Fecha de firma"));
+    esperaOpcional(screen.getByLabelText("Resumen"));
+    expect(leyendaEn(nombre.closest("section")!)).not.toBeNull();
+  });
+});
+
+describe("#223 (reparo de QA) — cada bloque con obligatorios lleva su leyenda", () => {
+  const leyendas = (donde: HTMLElement) =>
+    Array.from(donde.querySelectorAll("p")).filter((p) =>
+      /Los campos marcados con \* son obligatorios\./.test(p.textContent ?? ""),
+    );
+
+  it("poner en vigencia: aparece con el bloque", async () => {
+    todos.mockResolvedValue({ convenios: [conv({ status: "borrador", effectiveStatus: "borrador" }) as never], total: 1 });
+    render(<AgreementsList />);
+    const fila = await screen.findByTestId("ag-ag-1");
+    expect(leyendas(fila)).toHaveLength(0);
+    fireEvent.click(within(fila).getByRole("button", { name: "Poner en vigencia" }));
+    esperaObligatorio(screen.getByLabelText("Vigente desde"));
+    expect(leyendas(fila)).toHaveLength(1);
+  });
+
+  it("terminar: la leyenda va dentro de su formulario", async () => {
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
+    render(<AgreementsList />);
+    const fila = await screen.findByTestId("ag-ag-1");
+    fireEvent.click(within(fila).getByRole("button", { name: "Terminar" }));
+    const motivo = screen.getByLabelText(/Por qué se termina/);
+    esperaObligatorio(motivo);
+    expect(leyendaEn(motivo.closest("form")!)).not.toBeNull();
+  });
+
+  it("partes y proyectos: una leyenda por bloque en el detalle", async () => {
+    todos.mockResolvedValue({ convenios: [conv() as never], total: 1 });
+    render(<AgreementsList />);
+    const detalle = await abrirDetalle();
+    await waitFor(() => expect(within(detalle).getByLabelText(/^Organización/)).toBeDefined());
+    esperaObligatorio(within(detalle).getByLabelText(/^Organización/));
+    esperaObligatorio(within(detalle).getByLabelText(/^Proyecto/));
+    expect(leyendas(detalle)).toHaveLength(2);
+  });
 });

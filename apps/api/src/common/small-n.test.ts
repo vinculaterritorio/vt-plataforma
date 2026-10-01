@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { K_SMALL_N, celdaPublicable, suprimirConComplemento, umbralSmallN } from "./small-n";
+import { K_SMALL_N, celdaPublicable, suprimirConComplemento, umbralSmallN, agruparBajoUmbral } from "./small-n";
 
 describe("small-N: k = 5 (P-16, #245)", () => {
   it("k es 5", () => {
@@ -37,5 +37,42 @@ describe("small-N: k = 5 (P-16, #245)", () => {
   it("la variable sólo endurece", () => {
     expect(umbralSmallN({ VT_SMALL_N_THRESHOLD: "3" })).toBe(5);
     expect(umbralSmallN({ VT_SMALL_N_THRESHOLD: "9" })).toBe(9);
+  });
+});
+
+describe("agruparBajoUmbral: agregar hacia arriba sin dejar una celda reconstruible", () => {
+  const c = (...ns: number[]) => ns.map((total, i) => ({ id: i, total }));
+
+  it("nada bajo k: sin resto", () => {
+    expect(agruparBajoUmbral(c(9, 5), 5)).toEqual({ visibles: c(9, 5), resto: null });
+  });
+
+  it("dos bajo k que suman k: se publican agrupadas", () => {
+    const r = agruparBajoUmbral(c(9, 3, 2), 5);
+    expect(r.visibles.map((x) => x.total)).toEqual([9]);
+    expect(r.resto).toEqual({ celdas: 2, total: 5 });
+  });
+
+  it.each([1, 2, 3, 4])("una sola celda de n=%i bajo k=5 nunca sale con su número", (n) => {
+    const r = agruparBajoUmbral(c(12, 8, n), 5);
+    expect(r.visibles.map((x) => x.total)).toEqual([12]);
+    expect(r.resto).toEqual({ celdas: 2, total: 8 + n });
+  });
+
+  it("varias que no suman k: absorben la publicada más pequeña", () => {
+    const r = agruparBajoUmbral(c(12, 6, 2, 1), 5);
+    expect(r.visibles.map((x) => x.total)).toEqual([12]);
+    expect(r.resto).toEqual({ celdas: 3, total: 9 });
+  });
+
+  it("sin publicadas que absorber: el resto existe y no dice cuánto", () => {
+    expect(agruparBajoUmbral(c(3), 5).resto).toEqual({ celdas: 1, total: null });
+    expect(agruparBajoUmbral(c(2, 1), 5).resto).toEqual({ celdas: 2, total: null });
+  });
+
+  it("no toca el arreglo recibido", () => {
+    const entrada = c(12, 8, 3);
+    agruparBajoUmbral(entrada, 5);
+    expect(entrada.map((x) => x.total)).toEqual([12, 8, 3]);
   });
 });

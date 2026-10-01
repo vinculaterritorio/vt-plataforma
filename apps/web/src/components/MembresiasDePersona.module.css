@@ -1,0 +1,161 @@
+/**
+ * Membresías de una persona en una línea (#230).
+ *
+ * Cero literales de color: todo sale de tokens.css. Nada se anima: es contenido
+ * de datos.
+ */
+
+/*
+ * La columna. En una tabla `table-layout: auto` el ancho de cada columna lo
+ * negocia el contenido; ésta es la que más necesita, y se le da explícitamente.
+ * Bajo 768 px la tabla es una tarjeta por persona y el ancho no aplica.
+ */
+.columna {
+  width: 45%;
+}
+
+/*
+ * `width: 0` hace que la celda no aporte ANCHO MÍNIMO a la tabla —en el cálculo
+ * intrínseco el porcentaje de `min-width` se resuelve contra nada—, y
+ * `min-width: 100%` le devuelve todo el ancho de la columna al pintar. Con sólo
+ * `min-width: 0` el `nowrap` de dentro fijaba el mínimo al texto entero y la
+ * tabla desbordaba (1775 px a 1440, medido por QA el 29-09).
+ */
+.celda {
+  width: 0;
+  min-width: 100%;
+}
+
+/*
+ * Una sola línea en escritorio: la pastilla encoge (con puntos suspensivos)
+ * antes que saltar de línea, y el botón «+N más» no encoge nunca.
+ */
+.linea {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+.pastillas {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  min-width: 0;
+}
+
+/*
+ * Pastilla neutra, no el Badge de estado: sin mayúsculas ni glifo, al cuerpo de
+ * leyenda. Mismo par de colores que el tono neutro del Badge (texto secundario
+ * sobre lienzo), ya medido por `check:contrast`; el nombre va en texto
+ * principal.
+ */
+.pastilla {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: var(--vt-space-hair) var(--vt-space-sm);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-xs);
+  background: var(--vt-sem-bg-canvas);
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+  line-height: 1.4;
+}
+
+.org,
+.rol {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * El rol es corto y cede primero sólo lo justo; el nombre se lleva el resto.
+ * (Antes el nombre cedía antes que el rol y a 390 px quedaba en cero.)
+ */
+.org {
+  flex: 1 1 auto;
+  color: var(--vt-sem-text-primary);
+}
+
+.rol {
+  flex: 0 1 auto;
+}
+
+.separador {
+  flex: none;
+}
+
+.mas {
+  flex: none;
+}
+
+/*
+ * Bajo 768 px la fila de la tabla es una tarjeta a todo el ancho: no hay
+ * columnas que proteger. Las pastillas se apilan y el texto parte línea en vez
+ * de recortarse, que a 390 px era dejar el nombre en «· GESTOR R…».
+ */
+@media (max-width: 767px) {
+  .linea {
+    flex-wrap: wrap;
+  }
+
+  .pastillas {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .pastilla {
+    flex-wrap: wrap;
+  }
+
+  .org,
+  .rol {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* El despliegue: todo, sin recortar, con el tipo que las pastillas no caben. */
+.detalle {
+  margin: var(--vt-space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.detalle li + li {
+  margin-top: var(--vt-space-hair);
+}
+
+.detalleOrg {
+  color: var(--vt-sem-text-primary);
+  font-weight: 600;
+}
+
+.soloLectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

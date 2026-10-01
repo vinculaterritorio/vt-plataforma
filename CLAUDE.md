@@ -15,6 +15,8 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 
 **Verifica antes de afirmar:** `pnpm verify` + `pnpm check:learning` + tests.
 
+**Regla de oro del dueño — el entorno antes que las pruebas (LEARN-050):** antes de lanzar cualquier suite, `pnpm preflight` (stack Docker: base, API `/health`, web), `--e2e` (3000/3001/9090 libres, `vt_dev`) o `--gate`; además mide la carga (CPU y conexiones de otras corridas). **Sólo LISTO permite probar**; `pnpm e2e` y `pnpm gate` ya lo ejecutan y se niegan si no. NO LISTO se arregla antes, no se reintenta. **WIP=1 también para agentes:** una suite pesada a la vez; el 29-09 diez agentes en paralelo dieron CPU al 99 %, un e2e de 73 min con 28/30 fallos de ruido y Docker caído dos horas.
+
 Referencia completa: `docs/agent-memory/README.md` (SCHEMA.md para validadores).
 
 ---

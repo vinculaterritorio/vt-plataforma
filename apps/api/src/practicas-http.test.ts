@@ -7,6 +7,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_MOTIVO_DESCARTE_POSTULACION, MIN_NOTA_CIERRE_PRACTICA, MIN_RESUMEN_SEGUIMIENTO } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -115,10 +116,10 @@ describe("M07: prácticas por HTTP", () => {
      * nada; para eso su sesión tiene que ser utilizable.
      */
     const t = (
-      await migrador.sinTenant(
-        // `membership` no lleva RLS (es identidad, no dato de tenant) y aquí se
-        // busca justo la organización que NO es el tenant por defecto: con el
-        // tenant puesto esto no encontraría nada.
+      await migrador.leerEnCadaOrganizacion<{ membership_id: string }>(
+        // Se busca justo una organización que NO es el tenant por defecto.
+        // Desde la 0075 (#263) `membership` no se lee sin autoridad, así que
+        // se pregunta a cada organización con su inquilino y se ordena aquí.
         `SELECT m.id AS membership_id, m.organization_id, m.vt_identity_id
            FROM membership m
           WHERE m.organization_id NOT IN ($1, $2)
@@ -129,9 +130,11 @@ describe("M07: prácticas por HTTP", () => {
           LIMIT 1`,
         [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
       )
-    ).rows[0] as { membership_id: string; organization_id: string; vt_identity_id: string };
+    ).sort((a, b) => a.membership_id.localeCompare(b.membership_id))[0] as
+      | { membership_id: string; organization_id: string; vt_identity_id: string }
+      | undefined;
     expect(t, "no hay ninguna membresía vigente en una tercera organización").toBeTruthy();
-    tercera = t.organization_id;
+    tercera = t!.organization_id;
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_AGRICOLA, {
@@ -145,9 +148,9 @@ describe("M07: prácticas por HTTP", () => {
       membershipId: MEMBERSHIP_MARIA_UNACH,
     });
     await svc.registerFixture(SID_TERCERA, {
-      identityId: t.vt_identity_id,
-      organizationId: t.organization_id,
-      membershipId: t.membership_id,
+      identityId: t!.vt_identity_id,
+      organizationId: t!.organization_id,
+      membershipId: t!.membership_id,
     });
 
     // `person` tampoco lleva RLS.
@@ -186,6 +189,22 @@ describe("M07: prácticas por HTTP", () => {
     await migrador.end();
     await app.close();
     await closePool();
+  });
+
+  it("#280: descartar con un motivo corto es 400 y dice el mínimo", async () => {
+    // El motivo se valida antes de buscar la postulación: basta un id con forma.
+    const res = await pedir(
+      "/internships/applications/00000000-0000-4000-8000-0000000028a0/actions/discard",
+      SID_AGRICOLA,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason: `  ${"x".repeat(MIN_MOTIVO_DESCARTE_POSTULACION - 1)}  ` }),
+      },
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_MOTIVO_DESCARTE_POSTULACION} caracteres`,
+    );
   });
 
   it("una oportunidad nace en borrador y no se publica sin plazo (RF-001)", async () => {
@@ -332,15 +351,25 @@ describe("M07: prácticas por HTTP", () => {
       ).status,
     ).toBe(400);
 
+    // Un seguimiento que no dice nada, tampoco (#280: y lo dice con el número).
+    const vacio = await pedir(`/internships/assignments/${a.id}/checkpoints`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ occurredOn: enDias(12), summary: "bien" }),
+    });
+    expect(vacio.status).toBe(400);
+    expect(((await vacio.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_RESUMEN_SEGUIMIENTO} caracteres`,
+    );
+
     // Cerrar sin decir cómo terminó, no.
-    expect(
-      (
-        await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
-          method: "POST",
-          body: JSON.stringify({ status: "completada", note: "ok" }),
-        })
-      ).status,
-    ).toBe(400);
+    const sinNota = await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({ status: "completada", note: "ok" }),
+    });
+    expect(sinNota.status).toBe(400);
+    expect(((await sinNota.json()) as { error: { message: string } }).error.message).toContain(
+      `al menos ${MIN_NOTA_CIERRE_PRACTICA} caracteres`,
+    );
 
     const cierre = await pedir(`/internships/assignments/${a.id}/actions/close`, SID_AGRICOLA, {
       method: "POST",

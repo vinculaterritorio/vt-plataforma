@@ -87,3 +87,6 @@ export type { AppShellProps } from "./components/app-shell/app-shell";
 export { TopBar } from "./components/top-bar/top-bar";
 
 export { SideNav } from "./components/side-nav/side-nav";
+
+export { RequiredMark, RequiredLegend, FieldLabel } from "./components/required-mark/required-mark";
+export type { RequiredLegendProps, FieldLabelProps } from "./components/required-mark/required-mark";

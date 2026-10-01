@@ -1,7 +1,7 @@
 # ADR-076 · `membership`: RLS que acota la escritura por organización y declara abierta la lectura
 
 - **Fecha:** 2026-09-29
-- **Estado:** aceptada
+- **Estado:** aceptada. **La decisión sobre la LECTURA está enmendada por ADR-077** (#263, migración 0075): ya no es `USING (true)`.
 - **Origen:** issue #254 (P1). Migración `0073_membership_rls_escritura_por_organizacion.sql`.
 - **Requisitos:** VT-SEC-TEN-001 · VT-SEC-TEN-004 · VT-IAM-RF-003
 - **Relación:** aplica ADR-042 (RLS como segunda barrera) a una tabla que había

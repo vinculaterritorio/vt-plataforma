@@ -2,6 +2,8 @@
 
 import React from "react";
 import styles from "./textarea.module.css";
+import { FieldLabel } from "../required-mark/required-mark";
+import { describedBy } from "../required-mark/described-by";
 
 type Variant = "primary" | "secondary" | "tertiary";
 type Size = "comfortable" | "compact";
@@ -45,6 +47,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       value,
       onChange,
       className,
+      "aria-describedby": ariaDescribedByConsumidor,
       ...props
     },
     ref
@@ -72,9 +75,9 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       <div className={styles.container}>
         <div className={styles.labelContainer}>
           {label && (
-            <label htmlFor={props.id} className={styles.label}>
+            <FieldLabel htmlFor={props.id} className={styles.label} required={props.required}>
               {label}
-            </label>
+            </FieldLabel>
           )}
           {showCharCount && (
             <span className={styles.charCount} aria-live="polite">
@@ -98,9 +101,11 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             aria-describedby={
               /* Mismo defecto que en Select: el `helpText` se pintaba con un id
                  que nadie apuntaba, asi que no llegaba al lector de pantalla. */
-              [hasError ? `${props.id}-error` : null, helpText && !hasError ? `${props.id}-help` : null]
-                .filter(Boolean)
-                .join(" ") || undefined
+              describedBy(
+                ariaDescribedByConsumidor,
+                helpText && !hasError && `${props.id}-help`,
+                hasError && `${props.id}-error`,
+              )
             }
             {...props}
           />

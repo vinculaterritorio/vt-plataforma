@@ -30,7 +30,13 @@
  * palabras sería declarar cumplido lo que no lo está.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_APRENDIZAJE,
+  MIN_RAZON_ACTIVO,
+  MIN_TITULO_ACTIVO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 
@@ -52,16 +58,14 @@ export const VISIBILIDADES = ["institucional", "ecosistema"] as const;
 /** De dónde puede venir un activo. `externo` cubre lo que no nació aquí. */
 export const PROCEDENCIAS = ["project", "challenge", "need", "meeting", "externo"] as const;
 
-/**
- * El mínimo de la razón de publicación y del motivo de retiro. Veinte, y no
- * cinco: con cinco cabe «ok», y una razón que no dice nada deja el requisito
- * cumplido sobre el papel y roto en la práctica. Es la misma lección que la nota
- * de término de M06, donde con cinco cabía «corto».
+/*
+ * El mínimo de la razón de publicación y del motivo de retiro
+ * (`MIN_RAZON_ACTIVO`) y el del aprendizaje (`MIN_APRENDIZAJE`) viven en
+ * `@vt/contracts` (#280). Veinte, y no cinco: con cinco cabe «ok», y una razón
+ * que no dice nada deja el requisito cumplido sobre el papel y roto en la
+ * práctica. Es la misma lección que la nota de término de M06, donde con cinco
+ * cabía «corto». Un aprendizaje de menos de diez caracteres no es un aprendizaje.
  */
-export const MIN_RAZON = 20;
-
-/** Un aprendizaje de menos de diez caracteres no es un aprendizaje. */
-const MIN_APRENDIZAJE = 10;
 
 export interface ActivoInput {
   kind?: string;
@@ -113,7 +117,9 @@ export const crearActivo = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
-    if (title.length < 3) validacion("El activo necesita un título.");
+    if (title.length < MIN_TITULO_ACTIVO) {
+      validacion(`El activo necesita un título de al menos ${MIN_TITULO_ACTIVO} caracteres.`);
+    }
 
     const kind = input.kind ?? "otro";
     if (!(TIPOS_DE_ACTIVO as readonly string[]).includes(kind)) {
@@ -182,9 +188,9 @@ export const publicarActivo = async (
     const actual = await leerPropio(t, ctx, id);
 
     const razon = String(input.rationale ?? "").trim();
-    if (razon.length < MIN_RAZON) {
+    if (razon.length < MIN_RAZON_ACTIVO) {
       validacion(
-        `Publicar necesita una razón de al menos ${MIN_RAZON} caracteres: quién autorizó ` +
+        `Publicar necesita una razón de al menos ${MIN_RAZON_ACTIVO} caracteres: quién autorizó ` +
           `y qué se revisó antes de que esto salga de la organización.`,
       );
     }
@@ -239,9 +245,9 @@ export const retirarActivo = async (
     const actual = await leerPropio(t, ctx, id);
 
     const limpio = String(motivo ?? "").trim();
-    if (limpio.length < MIN_RAZON) {
+    if (limpio.length < MIN_RAZON_ACTIVO) {
       validacion(
-        `Retirar necesita un motivo de al menos ${MIN_RAZON} caracteres: quien lo estuviera ` +
+        `Retirar necesita un motivo de al menos ${MIN_RAZON_ACTIVO} caracteres: quien lo estuviera ` +
           `usando merece saber por qué dejó de estar.`,
       );
     }
@@ -282,7 +288,9 @@ export const actualizarActivo = async (
     const actual = await leerPropio(t, ctx, id);
 
     const title = input.title === undefined ? String(actual.title) : String(input.title).trim();
-    if (title.length < 3) validacion("El activo necesita un título.");
+    if (title.length < MIN_TITULO_ACTIVO) {
+      validacion(`El activo necesita un título de al menos ${MIN_TITULO_ACTIVO} caracteres.`);
+    }
 
     const visibility =
       input.visibility === undefined ? String(actual.visibility) : input.visibility;

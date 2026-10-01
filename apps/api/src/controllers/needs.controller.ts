@@ -471,11 +471,16 @@ export class NeedsController {
       // sobre el mismo modelo con prompts distintos. La lista blanca existe para
       // que un descuido no deje texto libre en una tabla que no admite UPDATE, y
       // 'AI-01' es un código del catálogo, no texto libre.
+      const duracionMs = Date.now() - empezo;
       await enTransaccion(async (tx) => {
         await needService.auditar(tx, ctx, "AiAssistanceRequested", "need", id, true, {
           agentCode: elAgente.code,
           provider: resultado.provider,
           model: resultado.model,
+          ...(resultado.usage?.totalTokens != null
+            ? { totalTokens: resultado.usage.totalTokens }
+            : {}),
+          latencyMs: duracionMs,
         });
         /*
          * Se guarda lo propuesto, y no por gusto de archivar.

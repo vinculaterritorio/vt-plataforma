@@ -1,0 +1,15 @@
+ANTES (main b43a335, prueba de la rama worktree-agent-ad2ee8641e32a990e con DISTANCIA_MAXIMA=0):
+   ✓ contrato OpenAPI · la distancia con el código no crece > se leyeron operaciones de los dos lados: si no, lo de abajo no mide nada 2ms
+   ✓ contrato OpenAPI · la distancia con el código no crece > no aparece una segunda operación prometida y no servida 2ms
+   ✓ contrato OpenAPI · la distancia con el código no crece > la rotura conocida sigue siendo exactamente la que se anotó 0ms
+   × contrato OpenAPI · la distancia con el código no crece > la distancia no crece: operaciones servidas que el contrato no declara 11ms
+     → la distancia con el contrato creció. Sin declarar:
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+
+(una primera corrida DESPUÉS se hizo sin redirigir la base, contra vt_dev; se descarta)
+DESPUÉS (main c36c486, misma prueba, base vt_ci):
+{"timestamp":"2026-09-29T19:28:56.305Z","correlationId":"712d7fc1-2c9e-40ca-93e9-3fb63a424743","organizationId":null,"userId":null,"method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":400,"latencyMs":3,"errorCode":"VT_VALIDATION_FAILED"}
+ Test Files  2 passed (2)
+      Tests  220 passed (220)
+../../specs/001-vs01/contracts/openapi.yaml is valid

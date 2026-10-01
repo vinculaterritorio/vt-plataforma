@@ -1,0 +1,5 @@
+cmd: vitest run src/admin-memberships.test.ts src/auth/jit.test.ts src/auth/membresia-revocada-corta-el-acceso.test.ts src/membresia-pendiente.test.ts src/modules/auth/oidc.config.test.ts src/policy (+ ls policy.guard.ts) · HEAD=b549431
+src/guards/policy.guard.ts
+{"timestamp":"2026-09-29T19:24:20.016Z","correlationId":"b07419a2-c1e9-42f0-93c5-0c9df374f5eb","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons","status":400,"latencyMs":2,"errorCode":"VT_VALIDATION_FAILED"}
+ Test Files  5 passed (5)
+      Tests  37 passed (37)

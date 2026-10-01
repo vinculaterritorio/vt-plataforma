@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { RequestContext } from "@vt/contracts";
-import { porcentaje, snapshotOperacional } from "./snapshot.service";
+import { OTROS_TERRITORIOS, porcentaje, snapshotOperacional } from "./snapshot.service";
 
 describe("C-17 M-06: población de la mediana", () => {
   it("cuenta los pares del mes aunque sus necesidades sean de meses anteriores", async () => {
     const ctx = { organizationId: "org-test" } as RequestContext;
     const tx = {
       async query(sql: string) {
-        if (sql.includes("percentile_cont")) return [{ pares: "2", dias: 40 }];
+        if (sql.includes("percentile_cont") && sql.includes("pares")) {
+          return [{ pares: "2", dias: 40 }];
+        }
         if (sql.includes("AS convertidas")) return [{ creadas: "0", convertidas: "0" }];
         return [];
       },
@@ -16,7 +18,86 @@ describe("C-17 M-06: población de la mediana", () => {
     expect(result.indicators.find((row) => row.id === "M-05"))
       .toMatchObject({ numerador: 0, denominador: 0 });
     expect(result.indicators.find((row) => row.id === "M-06"))
-      .toMatchObject({ numerador: 40, nCelda: 2 });
+      .toMatchObject({ numerador: 40, nCelda: 2, suprimidoSmallN: true });
+  });
+
+});
+
+describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #265)", () => {
+  const ctx = { organizationId: "org-test" } as RequestContext;
+  const conTerritorios = (filas: { territorio: string; total: string }[]) => ({
+    async query(sql: string) {
+      if (sql.includes("territory")) return filas;
+      return [];
+    },
+  });
+  const OTROS = OTROS_TERRITORIOS;
+
+  it("dos o más celdas bajo k que suman k o más: se agrupan y sale la suma", async () => {
+    const r = await snapshotOperacional(
+      conTerritorios([
+        { territorio: "San Carlos", total: "12" },
+        { territorio: "Chillán", total: "8" },
+        { territorio: "Quirihue", total: "3" },
+        { territorio: "Trehuaco", total: "2" },
+      ]),
+      ctx,
+    );
+    expect(r.porTerritorio).toEqual([
+      { territorio: "San Carlos", total: 12 },
+      { territorio: "Chillán", total: 8 },
+      { territorio: OTROS, total: 5 },
+    ]);
+  });
+
+  it("UNA sola celda bajo k: su número exacto no sale con otro nombre", async () => {
+    const r = await snapshotOperacional(
+      conTerritorios([
+        { territorio: "San Carlos", total: "12" },
+        { territorio: "Chillán", total: "8" },
+        { territorio: "Quirihue", total: "3" },
+      ]),
+      ctx,
+    );
+    // Se le suma la publicada más pequeña (supresión complementaria): 8 + 3.
+    expect(r.porTerritorio).toEqual([
+      { territorio: "San Carlos", total: 12 },
+      { territorio: OTROS, total: 11 },
+    ]);
+    expect(r.porTerritorio.some((c) => c.total === 3)).toBe(false);
+  });
+
+  it("el grupo que no llega a k tampoco se publica: 2 + 1 no sale como 3", async () => {
+    const r = await snapshotOperacional(
+      conTerritorios([
+        { territorio: "Quirihue", total: "2" },
+        { territorio: "Trehuaco", total: "1" },
+      ]),
+      ctx,
+    );
+    expect(r.porTerritorio).toEqual([{ territorio: OTROS, total: null }]);
+  });
+
+  it("el umbral es el común: VT_SMALL_N_THRESHOLD=10 lo endurece, no hay un 5 escrito aquí", async () => {
+    const previo = process.env.VT_SMALL_N_THRESHOLD;
+    process.env.VT_SMALL_N_THRESHOLD = "10";
+    try {
+      const r = await snapshotOperacional(
+        conTerritorios([
+          { territorio: "San Carlos", total: "12" },
+          { territorio: "Chillán", total: "8" },
+          { territorio: "Quirihue", total: "7" },
+        ]),
+        ctx,
+      );
+      expect(r.porTerritorio).toEqual([
+        { territorio: "San Carlos", total: 12 },
+        { territorio: OTROS, total: 15 },
+      ]);
+    } finally {
+      if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
+      else process.env.VT_SMALL_N_THRESHOLD = previo;
+    }
   });
 });
 

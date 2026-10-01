@@ -9,7 +9,7 @@
  */
 import { validarDetalle } from "../../bitacora/detalle";
 import type { RequestContext } from "@vt/contracts";
-import { withTenantContext, type Tx } from "@vt/auth";
+import { withIdentityContext, withTenantContext, type Tx } from "@vt/auth";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -107,14 +107,19 @@ export const registrarEventoSesion = async (
 ): Promise<void> => {
   validarDetalle(detail ?? {});
 
+  // #263 (0075, ADR-077): sin inquilino, sólo se ven las membresías de la
+  // identidad fijada. `identityId` es la que acaba de autenticarse en el login
+  // (auth.events.ts), no un dato del cliente.
   const membershipRow = rows(
-    await tx.query(
-      `SELECT organization_id
-         FROM active_membership
-        WHERE vt_identity_id = $1
-        ORDER BY valid_from ASC
-        LIMIT 1`,
-      [identityId],
+    await withIdentityContext(tx, identityId, (t) =>
+      t.query(
+        `SELECT organization_id
+           FROM active_membership
+          WHERE vt_identity_id = $1
+          ORDER BY valid_from ASC
+          LIMIT 1`,
+        [identityId],
+      ),
     ),
   )[0];
 

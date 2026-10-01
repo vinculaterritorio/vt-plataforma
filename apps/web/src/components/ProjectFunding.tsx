@@ -34,7 +34,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Input, Select } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import {
   listPrescreens,
   listCriteria,
@@ -60,9 +60,9 @@ import { Badge } from './Badge';
 import { FundingChecklist } from './FundingChecklist';
 import { FundingParties } from './FundingParties';
 import { FundingPrescreenForm } from './FundingPrescreenForm';
+import { AltaDesplegable } from './AltaDesplegable';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
-import mio from './ProjectFunding.module.css';
 
 /**
  * RF-011. El vocabulario oficial, y SÓLO el oficial. Que esta lista esté escrita
@@ -159,19 +159,35 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
 
   if (loading) return <div className={styles.loading}>Cargando financiamiento…</div>;
 
+  /*
+   * #229: el alta de postulación se comporta como las demás de la ficha
+   * (AltaDesplegable): foco al primer campo al abrir, de vuelta al botón al
+   * cancelar o guardar, y el error del API dentro del formulario, que no se
+   * cierra. Antes el botón desaparecía al abrir y el foco caía a `BODY`.
+   */
   const nuevaPostulacion = (
-    <div className={mio.bloqueAccion}>
-      {abierto === 'nueva' ? (
-        <form
-          className={propio.formulario}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void accion(
-              () => createApplication(callId, { title: titulo.trim(), projectId }),
-              'Postulación abierta. Se prepara aquí y se presenta fuera.',
-            );
-          }}
-        >
+    <div>
+      <AltaDesplegable
+        id="alta-postulacion"
+        abrir="Abrir postulación"
+        enviar="Guardar postulación"
+        exito="Postulación abierta. Se prepara aquí y se presenta fuera."
+        abrirDeshabilitado={convocatorias.length === 0}
+        enviarDeshabilitado={!callId || !titulo.trim()}
+        disposicion="columna"
+        onEnviar={async () => {
+          await createApplication(callId, { title: titulo.trim(), projectId });
+          setCallId('');
+          setTitulo('');
+          setError(null);
+          setAviso(null);
+          try {
+            await recargar();
+          } catch {
+            setError('Se guardó, pero no se pudo volver a cargar la lista. Recarga la página para verla.');
+          }
+        }}
+      >
           <Select
             id="nueva-postulacion-convocatoria"
             label="Convocatoria"
@@ -193,30 +209,8 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             onChange={(e) => setTitulo(e.target.value)}
             required
           />
-          <div className={propio.acciones}>
-            <Button type="submit" disabled={guardando || !callId || !titulo.trim()}>
-              Abrir postulación
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
-              Cancelar
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => {
-            setAbierto('nueva');
-            setCallId('');
-            setTitulo('');
-          }}
-          disabled={convocatorias.length === 0}
-        >
-          Abrir postulación
-        </Button>
-      )}
-      {convocatorias.length === 0 && abierto !== 'nueva' && (
+      </AltaDesplegable>
+      {convocatorias.length === 0 && (
         <p className={propio.meta}>
           No hay convocatorias abiertas en el catálogo. Lo mantiene la Secretaría
           Técnica regional.
@@ -259,10 +253,21 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
     </>
   );
 
-  if (preevaluaciones.length === 0 && postulaciones.length === 0) {
-    return (
-      <div>
-        {avisos}
+  const vacio = preevaluaciones.length === 0 && postulaciones.length === 0;
+
+  /*
+   * UN solo árbol, con las altas siempre en el mismo sitio (#229, QA en
+   * Chrome). Antes había dos `return` —uno para la sección vacía y otro con
+   * filas— y el primer alta de un proyecto pasaba de uno a otro: React
+   * desmontaba las AltaDesplegable y con ellas su aviso y su foco, que caía a
+   * BODY aunque el API hubiera respondido 201. Lo que cambia (vacío o lista)
+   * es un hermano condicional; `bloqueDeAcciones` no se mueve.
+   */
+  return (
+    <div>
+      {avisos}
+
+      {vacio ? (
         <div className={styles.empty}>
           <p>Todavía no hay financiamiento asociado a este proyecto</p>
           <p className={styles.emptyHint}>
@@ -271,15 +276,8 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             la dirección donde se publicó.
           </p>
         </div>
-        {bloqueDeAcciones}
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      {avisos}
-
+      ) : (
+        <>
       {preevaluaciones.length > 0 && (
         <>
           <p className={propio.aviso}>
@@ -365,6 +363,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                       );
                     }}
                   >
+                    <RequiredLegend />
                     <Input
                       id={`entrega-fecha-${a.id}`}
                       label="Fecha en que se presentó"
@@ -409,6 +408,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                       Un resultado oficial se copia de donde se publicó. Una estimación
                       no puede rellenar esto.
                     </p>
+                    <RequiredLegend />
                     <Select
                       id={`resultado-tipo-${a.id}`}
                       label="Resultado publicado"
@@ -508,6 +508,8 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             </li>
           ))}
         </ul>
+      )}
+        </>
       )}
 
       {bloqueDeAcciones}

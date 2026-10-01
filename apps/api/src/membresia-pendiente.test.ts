@@ -134,9 +134,12 @@ describe("0060: invitar por correo a quien todavia no ha entrado", () => {
     }
   });
 
+  // Con el inquilino de ORG: desde la 0075 (#263) `membership` tampoco se
+  // LEE sin autoridad, y sin ella esto devolvería siempre `undefined`.
   const membresia = async () =>
     (
-      await migrador.query(
+      await enOrg(
+        ORG,
         `SELECT status, valid_until FROM membership
           WHERE vt_identity_id = $1 AND organization_id = $2 AND role = $3`,
         [IDENTIDAD, ORG, ROL],
