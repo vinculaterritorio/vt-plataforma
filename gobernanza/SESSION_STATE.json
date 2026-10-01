@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-01 (L-171 · producción desplegada y verificada en 97e40dc; asistente real con cadena de modelos)",
+  "actualizado": "2026-10-01 (L-172 · ficha de necesidad en un solo flujo con asistente; sin simulado fuera de suites; plan por sprints)",
   "rama": "main",
-  "sha": "97e40dcb683f5b92cb2a2ad9a940e0a857561c98",
+  "sha": "c6154654c2358c7d7bd59fe2117d0b3c85ca23f6",
   "pr": null,
-  "modulo_en_curso": "Asistente de estructuración (AI-01) y ciencia de datos: small-N k = 5, M-08/M-12 y skill verificar-datos.",
+  "modulo_en_curso": "Sprint 1 · Asistente real en el flujo de necesidades (EP-1 #304, EP-2 #305). Plan: gobernanza/PLAN_SPRINTS_2026-10.md.",
   "fase_actual": "Certificación completada: pnpm verify 16/16 ok, pnpm gate 28/28 ok sobre vt_ci (19 suites SQL, API 1936, Web 856, UI 431). Ciclo cerrado Human-in-the-Loop ejecutado con el adaptador simulado (ver L-170) en http://localhost:3000 con sesión gestor_institucional: Gemini responde 503 VT_AI_PROVIDER_UNAVAILABLE (<2s) ante límite 429 de Google AI Studio, degradando con elegancia y sin pérdida de datos. Con asistencia activa, 4 sugerencias emitidas, linaje auditado en ai_interaction, ai_suggestion y audit_event, sugerencia aplicada con edición humana y KPI M-08 recalculado en /indicators (25 % de emitidas). Catálogo ai_agent restaurado a herencia limpia.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "PRODUCCIÓN AL DÍA: api=97e40dc=main, 66/66 migraciones, pnpm vigilar en verde. Asistente real respondiendo en local con cadena de modelos de Gemini.",
+  "estado_fase": "main con gate 28/28. Producción: web al día; API en 97e40dc, sin #292 ni #294 hasta desplegar.",
   "fuentes": [
     "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "gobernanza/LEDGER.md",
@@ -32,8 +32,11 @@
     "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
   ],
   "siguientes": [
-    290,
-    242
+    291,
+    295,
+    299,
+    296,
+    298
   ],
   "bloqueos": [
     "A6: Auth0 tenant real",
@@ -54,6 +57,8 @@
     "base_final_codigo": "apps/ + packages/"
   },
   "incertidumbres": [
+    "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión del dueño.",
+    "pnpm e2e sin correr con los cinco specs actualizados por el rediseño.",
     "Producción: falta un ingreso real de una persona tras el despliegue. GEMINI_FALLBACK_MODELS no fijada en Railway (P-27).",
     "Base local: 02a290c declara vt, el .env sigue en vt_dev. Decisión del dueño (#290).",
     "pnpm e2e en limpio sin medir: dos sesiones corriendo suites a la vez.",
