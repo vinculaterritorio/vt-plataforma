@@ -41,7 +41,7 @@ Funciones y triggers suben de 13/11 a 15/13 respecto del primer inventario: son 
 | Autenticación | `auth.controller.ts`, `packages/auth`, middleware | 12 transiciones | VERIFIED_CODE | runtime con Google real |
 | Dominio | servicios + DDL | 17 entidades | VERIFIED_CODE + VERIFIED_DB | — |
 | Front | `apps/web/src/app`, `services/` | 33 páginas | VERIFIED_CODE; alcance INFERRED_STATIC | qué proxy atiende en producción |
-| Contrato | `specs/001-vs01/contracts/openapi.yaml` | 212 operaciones (211 implementadas; falta `GET /auth/login/google`, #287) | comparación método+ruta | esquemas no comparados |
+| Contrato | `specs/001-vs01/contracts/openapi.yaml` | 212 operaciones (211 implementadas; falta el inicio directo con Google, #287) | comparación método+ruta | esquemas no comparados |
 | Infraestructura | `docker-compose.yml`, `vercel.json` | 3 contenedores locales | VERIFIED_CODE | producción |
 
 ## DOCUMENTOS
