@@ -560,7 +560,7 @@ describe("S-006 · cadena de modelos de Gemini", () => {
         return fallo(status);
       });
       await expect(new AsistenteGemini(CON_CADENA).estructurar(ENTRADA)).rejects.toThrow(
-        new RegExp(`respondió ${status}`),
+        `el proveedor respondió ${status}`,
       );
       expect(pedidos).toEqual(["gemini-a"]);
     }
