@@ -70,6 +70,24 @@ describe("S-006 · adaptador de Gemini", () => {
     expect(cuerpoEnviado).not.toMatch(/identityId|organizationId|membershipId|vt_identity/);
   });
 
+  it("apaga el razonamiento extendido por defecto, y sólo lo cede si se declara", async () => {
+    const enviados: Array<{ thinkingConfig?: { thinkingBudget: number } }> = [];
+    vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
+      enviados.push(JSON.parse(String(opciones.body)).generationConfig);
+      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] });
+    });
+
+    await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
+    await new AsistenteGemini({ ...OPCIONES, presupuestoDeRazonamiento: 512 }).estructurar(ENTRADA);
+    await new AsistenteGemini({ ...OPCIONES, presupuestoDeRazonamiento: null }).estructurar(ENTRADA);
+
+    // Sin declarar nada: 0. Medido: sin esto la llamada no cabe en AI_TIMEOUT_MS.
+    expect(enviados[0]?.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(enviados[1]?.thinkingConfig).toEqual({ thinkingBudget: 512 });
+    // `null` = decide el modelo: el campo no viaja.
+    expect(enviados[2]).not.toHaveProperty("thinkingConfig");
+  });
+
   it("GD-1b: manda bytes/mime del adjunto y nunca fileName ni identidad", async () => {
     let cuerpoEnviado = "";
     vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {

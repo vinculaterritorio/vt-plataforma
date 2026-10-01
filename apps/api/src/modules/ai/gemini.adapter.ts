@@ -139,6 +139,12 @@ export interface OpcionesGemini {
   tier: "free" | "paid";
   aceptoUsoDeDatos: boolean;
   timeoutMs: number;
+  /**
+   * Tokens que el modelo puede gastar «pensando» antes de responder
+   * (`thinkingConfig.thinkingBudget`). Sin declarar: 0, apagado. `null`: no se
+   * envía y decide el modelo. Ver la nota en `estructurar`.
+   */
+  presupuestoDeRazonamiento?: number | null;
 }
 
 export class AsistenteGemini implements AsistenteDeEstructuracion {
@@ -238,6 +244,10 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
       throw e;
     }
 
+    const presupuesto =
+      this.opciones.presupuestoDeRazonamiento === undefined
+        ? 0
+        : this.opciones.presupuestoDeRazonamiento;
     const control = AbortSignal.timeout(this.opciones.timeoutMs);
     let respuesta: Response;
     try {
@@ -257,6 +267,16 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
               responseMimeType: "application/json",
               responseSchema: ESQUEMA,
               temperature: 0.2,
+              /*
+               * Medido el 01-10-2026 con gemini-3.5-flash y texto sintético: sin
+               * esto el modelo gasta ~700-1.150 tokens de razonamiento por llamada
+               * y tarda entre 10 y 66 s, contra un reloj de 20 s (AI_TIMEOUT_MS):
+               * la asistencia caía por timeout con el proveedor sano. Con el
+               * presupuesto en 0 responde en 2-5 s y consume un tercio. Clasificar
+               * un texto en cuatro clases cerradas no necesita razonamiento
+               * extendido, y esos tokens también cuentan contra la cuota diaria.
+               */
+              ...(presupuesto === null ? {} : { thinkingConfig: { thinkingBudget: presupuesto } }),
             },
           }),
         },

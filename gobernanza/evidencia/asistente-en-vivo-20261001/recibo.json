@@ -1,0 +1,47 @@
+{
+  "fecha": "2026-10-01",
+  "sha_base": "106d3150 (main) + cambios de esta sesión",
+  "alcance": "Entorno local. Texto sintético o de la semilla; nivel gratuito de Gemini. Producción NO medida.",
+  "cierra_no_medidos_de": "gobernanza/evidencia/supervision-agy-revision-20260930/recibo.json",
+  "catalogo_vivo": {
+    "consulta": "select code, enabled, provider, model from ai_agent (vt_dev y vt)",
+    "resultado": "AI-01 enabled=true, provider y model NULL (hereda del entorno), prompt v1; AI-02..AI-11 enabled=false"
+  },
+  "adaptador_real": {
+    "herramienta": "apps/api/src/tools/smoke-asistente.cli.ts (obtenerAgente -> obtenerAsistentePara -> AsistenteGemini.estructurar), sin modelo alternativo",
+    "antes": [
+      "reloj 20 s: NO DISPONIBLE, TimeoutError a los 20004 ms",
+      "reloj 90 s: 65860 ms (1826 tokens: 407 entrada + 262 salida + ~1150 de razonamiento)",
+      "reloj 90 s: 503 del proveedor a los 49169 ms",
+      "reloj 90 s: 9977 ms (1831 tokens)"
+    ],
+    "sonda_thinkingConfig": {
+      "sin-config": "200 · 19163 ms · thoughts=695 · total=859",
+      "thinkingBudget=0": "200 · 5429 ms · total=248",
+      "thinkingLevel=minimal": "200 · 2008 ms · total=238",
+      "thinkingLevel=low": "200 · 4175 ms · thoughts=461 · total=662"
+    },
+    "despues_reloj_20s": [
+      "3666 ms · 745 tokens", "2373 ms · 750", "2989 ms · 732", "3086 ms · 781", "2912 ms · 726"
+    ],
+    "resumen": "5 de 5 acreditadas, 6 sugerencias cada una, 0 fuera de la lista cerrada de clases"
+  },
+  "por_http": {
+    "ruta": "POST /api/v1/needs/00000000-0000-4000-8000-000000000051/actions/structure-with-ai (API en :3101 sobre vt_dev, sesión acuñada con acunar-sesion.cli.ts)",
+    "respuesta": "HTTP 200 en 4,44 s, 4 sugerencias",
+    "ai_suggestion": "4 filas, agent_code AI-01",
+    "audit_event": "AiAssistanceRequested {provider: gemini, model: gemini-3.5-flash, agentCode: AI-01, latencyMs: 4363, totalTokens: 661}",
+    "ai_interaction": "outcome ok, prompt 407, salida 254, total 661, latency 4390 ms, prompt_version v1"
+  },
+  "pruebas": "apps/api/src/modules/ai/ai.test.ts 34/34 (una nueva: thinkingBudget por defecto 0, declarado y null)",
+  "hallazgos_de_entorno": [
+    "La imagen vt_api llevaba packages/auth del 24-09 (sin withIdentityContext) con apps/api/src montado en vivo: reconstruida con docker compose up -d --build api",
+    "La base vt del stack de Docker tiene 2 recibos en schema_migration y conserva vt_session_identity_context_unique (retirada por 0070); vt_dev tiene 66/66. Por eso el HTTP se midió sobre vt_dev"
+  ],
+  "no_medido": [
+    "producción",
+    "calidad de las sugerencias (no se evalúa el contenido, sólo forma y linaje)",
+    "comportamiento con adjuntos binarios y con textos largos",
+    "pnpm e2e"
+  ]
+}

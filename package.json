@@ -20,6 +20,7 @@
     "verify:quick": "node scripts/correr-bash.mjs scripts/verify.sh --rapido",
     "check:learning": "node scripts/check-agent-learning.mjs",
     "preflight": "node scripts/preflight-entorno.mjs",
+    "smoke:ia": "pnpm -C apps/api exec tsx src/tools/smoke-asistente.cli.ts",
     "verificar:datos": "node .claude/skills/verificar-datos/scripts/run.ts",
     "check:cierres": "node scripts/check-cierres.mjs",
     "memoria": "node scripts/memoria.mjs",
