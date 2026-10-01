@@ -29,6 +29,7 @@ import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 /*
  * H-71-03 necesita que la identidad deje de resolverse ENTRE `domainCtx` —que
@@ -78,8 +79,7 @@ describe("#285: conformidad con el contrato de #71", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
-    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+    baseUrl = await escucharEnLoopback(app);
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_MARIA, {
