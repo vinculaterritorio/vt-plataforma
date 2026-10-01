@@ -306,12 +306,22 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
       expect(await enBase(n.id)).toEqual({ territory: "Chillan", commune_cut: null });
     });
 
-    it("PATCH sólo con territory: cambia el texto y no toca commune_cut", async () => {
+    it("PATCH sólo con un texto DISTINTO: cambia el texto y suelta el código, que ya no lo describe", async () => {
       const n = await crearBien({ communeCut: sanCarlos.cut });
       const res = await guardar(n.id, { territory: "sector norte" });
 
       expect(res.status).toBe(200);
-      expect(await enBase(n.id)).toEqual({ territory: "sector norte", commune_cut: sanCarlos.cut });
+      // Antes conservaba el código: la ficha decía «sector norte» y el snapshot
+      // seguía contando San Carlos.
+      expect(await enBase(n.id)).toEqual({ territory: "sector norte", commune_cut: null });
+    });
+
+    it("PATCH sólo con el MISMO nombre oficial: no pierde el código", async () => {
+      const n = await crearBien({ communeCut: sanCarlos.cut });
+      const res = await guardar(n.id, { territory: sanCarlos.nombre });
+
+      expect(res.status).toBe(200);
+      expect(await enBase(n.id)).toEqual({ territory: sanCarlos.nombre, commune_cut: sanCarlos.cut });
     });
 
     it("PATCH que no nombra el territorio no lo toca (guardado progresivo)", async () => {

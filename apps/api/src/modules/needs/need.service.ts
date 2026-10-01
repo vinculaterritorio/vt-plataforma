@@ -494,7 +494,13 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
       if (mandado(input, "territory")) poner("territory", territorioComoNombre(input.territory));
       else if (need!.commune_cut != null) poner("territory", null);
     } else if (mandado(input, "territory")) {
-      poner("territory", territorioComoNombre(input.territory));
+      const texto = territorioComoNombre(input.territory);
+      poner("territory", texto);
+      // Con comuna guardada, `territory` ES su nombre oficial. Si llega sólo un
+      // texto distinto (cliente antiguo), ese código ya no describe lo que la
+      // ficha dice: se suelta. Conservarlo dejaba la ficha con un territorio y
+      // el snapshot contando otra comuna.
+      if (need!.commune_cut != null && texto !== need!.territory) poner("commune_cut", null);
     }
 
     const res = await t.query(
