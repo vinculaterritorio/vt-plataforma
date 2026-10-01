@@ -54,7 +54,10 @@ info:
       Hasta #284 proyectos, financiamiento, prácticas, formación,
       conocimiento, matching, unidades, incidentes y la sustitución de
       membresías respondían 500 (hallazgo H-71-09); la prueba que lo cierra
-      recorre las 71 operaciones (`entradas-invalidas-http.test.ts`). Un id
+      (`entradas-invalidas-http.test.ts`) recorre, desde #313, TODAS las
+      operaciones con parámetro de ruta de este documento, y anota las que
+      no responden 404: deshabilitar o habilitar a una persona que no existe
+      da 409, y cinco listados de un padre inexistente dan 200 con []. Un id
       que viaja en el CUERPO (organizationId, membershipId, projectId…) vacío
       es 400 que nombra el campo; con otra forma, 404.
 
@@ -612,6 +615,7 @@ paths:
         "200": {description: Rol actualizado, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
+        "404": {description: "Inexistente o de OTRA organización — indistinguibles (B3 §33)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: "Propio contexto, mismo rol o UNIQUE — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -732,6 +736,7 @@ paths:
         "200": {description: Persona habilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "409": {description: "Ya habilitada — VT_CONFLICT. Hoy lo responde también una persona que no existe, igual que deactivate (hallazgo de #313): lo que corresponde es 404", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/security:
     get:

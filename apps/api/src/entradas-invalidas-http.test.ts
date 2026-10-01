@@ -31,6 +31,8 @@ import {
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { sinObservar } from "./pruebas/contrato-en-fetch";
+import { ARCHIVO_DE_EJEMPLO, contrato } from "./pruebas/contrato";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_MARIA = "28400000-0000-4000-8000-000000000001"; // UnACh, gestora, y admin de plataforma
@@ -39,88 +41,134 @@ const NO_UUID = "no-es-un-uuid";
 const CODIGO_INDICADOR = "ZQ-284-CONTEO";
 
 /**
- * Las 70 operaciones que el contrato de #71 declaraba con 500 por un id de ruta
- * malformado (hallazgo H-71-09), copiadas del contrato de ese commit, más la de
- * taxonomía (H-71-06), que tenía el mismo defecto sin anotarlo.
+ * Las operaciones con parámetro de ruta salen del CONTRATO, no de una lista
+ * (#313). Hasta el 01-10-2026 aquí había 72 escritas a mano —las 70 que #71
+ * anotó con 500 (H-71-09), la de taxonomía (H-71-06) y la lectura de
+ * sugerencias— de las 128 que el contrato tiene: las otras 56 no se probaban.
+ * Y como una ruta que NO existe también responde 404 VT_NOT_FOUND, la lista
+ * podía nombrar una ruta inventada y seguir en verde.
  */
-const CON_ID_DE_RUTA = [
-  "GET /projects/{id}",
-  "PATCH /projects/{id}/status",
-  "POST /projects/{id}/actions/close",
-  "POST /projects/{id}/members",
-  "GET /projects/{id}/members",
-  "GET /projects/{id}/candidate-members",
-  "POST /projects/{id}/organizations",
-  "GET /projects/{id}/organizations",
-  "POST /projects/{id}/milestones",
-  "GET /projects/{id}/milestones",
-  "POST /projects/{id}/deliverables",
-  "GET /projects/{id}/deliverables",
-  "POST /projects/{id}/risks",
-  "GET /projects/{id}/risks",
-  "POST /milestones/{id}/actions/meet",
-  "POST /deliverables/{id}/actions/deliver",
-  "PATCH /risks/{id}/status",
-  "POST /agreements/{id}/projects",
-  "PATCH /funding/sources/{id}",
-  "POST /funding/sources/{id}/instruments",
-  "PATCH /funding/instruments/{id}",
-  "POST /funding/instruments/{id}/calls",
-  "PATCH /funding/calls/{id}",
-  "POST /funding/calls/{id}/prescreens",
-  "GET /funding/prescreens/{id}/criteria",
-  "POST /funding/calls/{id}/applications",
-  "POST /funding/applications/{id}/actions/submit",
-  "POST /funding/applications/{id}/actions/record-result",
-  "POST /funding/applications/{id}/items",
-  "GET /funding/applications/{id}/items",
-  "PATCH /funding/applications/{id}/items/{itemId}",
-  "POST /funding/applications/{id}/parties",
-  "GET /funding/applications/{id}/parties",
-  "DELETE /funding/applications/{id}/parties/{organizationId}/{role}",
-  "POST /internships/opportunities/{id}/actions/publish",
-  "POST /internships/opportunities/{id}/applications",
-  "GET /internships/opportunities/{id}/applications",
-  "POST /internships/applications/{id}/actions/select",
-  "POST /internships/applications/{id}/actions/discard",
-  "POST /internships/applications/{id}/assignment",
-  "POST /internships/assignments/{id}/checkpoints",
-  "GET /internships/assignments/{id}/checkpoints",
-  "POST /internships/assignments/{id}/actions/close",
-  "POST /training/gaps/{id}/actions/share",
-  "POST /training/gaps/{id}/actions/withdraw",
-  "POST /training/clusters/{id}/members",
-  "GET /training/clusters/{id}/members",
-  "DELETE /training/clusters/{id}/members/{gapId}",
-  "POST /training/offers/{id}/actions/publish",
-  "POST /training/offers/{id}/gaps",
-  "POST /training/offers/{id}/enrollments",
-  "GET /training/offers/{id}/enrollments",
-  "POST /training/enrollments/{id}/actions/complete",
-  "GET /knowledge/assets/{id}",
-  "PATCH /knowledge/assets/{id}",
-  "POST /knowledge/assets/{id}/actions/publish",
-  "POST /knowledge/assets/{id}/actions/retire",
-  "POST /knowledge/assets/{id}/lessons",
-  "GET /knowledge/assets/{id}/lessons",
-  "GET /challenges/{id}/compatible-capabilities",
-  "POST /challenges/{id}/candidates",
-  "GET /challenges/{id}/candidates",
-  "POST /match-candidates/{id}/actions/shortlist",
-  "POST /match-candidates/{id}/actions/discard",
-  "POST /match-candidates/{id}/actions/invite",
-  "POST /collaboration-invitations/{id}/actions/respond",
-  "POST /units/{id}/actions/deactivate",
-  "POST /admin/memberships/{id}/actions/replace",
-  "POST /admin/incidents/{id}/actions/decide-notification",
-  "POST /admin/incidents/{id}/actions/set-status",
-  "PATCH /capability-taxonomy/{id}/parent",
-  // 01-10-2026: la lectura de sugerencias vigentes, que nació con el guardián.
-  // Ojo con lo que mide esta lista: una ruta que NO existe también responde 404
-  // VT_NOT_FOUND, así que aquí sólo se caza el 500. Que la ruta exista y haga lo
-  // suyo lo mide `modules/ai/sugerencias-lectura-http.test.ts`.
-  "GET /needs/{id}/suggestions",
-] as const;
+const CON_PARAMETRO = contrato()
+  .operaciones()
+  .filter((op) => op.includes("{"));
+
+/**
+ * La ruta concreta de una operación: `uuid` en cada parámetro uuid de la ruta
+ * y, en el resto, el primer valor de su `enum` o un texto cualquiera. Los
+ * parámetros de consulta que el contrato declara OBLIGATORIOS también van, con
+ * un valor de su tipo: sin ellos la petición sería inválida por otro motivo.
+ */
+function rutaConcreta(op: string, uuid: string): string {
+  const parametros = contrato().parametros(op);
+  const deRuta = new Map(parametros.filter((p) => p.in === "path").map((p) => [p.name, p.schema]));
+  const camino = op.slice(op.indexOf(" ") + 1).replace(/\{([^}]+)\}/g, (_, nombre: string) => {
+    const esquema = deRuta.get(nombre);
+    if (!esquema) throw new Error(`${op}: el contrato no declara el parámetro de ruta «${nombre}»`);
+    if (esquema.format === "uuid") return uuid;
+    return String(esquema.enum?.[0] ?? "zq-313-no-existe");
+  });
+  const consulta = parametros
+    .filter((p) => p.in === "query" && p.required)
+    .map((p) => `${p.name}=${p.schema.format === "date" ? "2026-01-01" : (p.schema.enum?.[0] ?? "zq")}`);
+  return consulta.length > 0 ? `${camino}?${consulta.join("&")}` : camino;
+}
+
+/**
+ * El cuerpo de la petición, sacado del esquema que el contrato declara para la
+ * operación: sólo lo obligatorio, con valores de su tipo. Con `{}` (lo que se
+ * mandaba hasta el 01-10-2026) trece operaciones respondían el 400 del cuerpo
+ * ANTES de mirar el id, y de ellas no se medía nada: un 500 por el id
+ * malformado habría quedado detrás de ese 400.
+ */
+function peticion(op: string): RequestInit {
+  const verbo = op.slice(0, op.indexOf(" "));
+  if (op in CUERPO_PROPIO) return { method: verbo, body: JSON.stringify(CUERPO_PROPIO[op]) };
+  const ejemplo = contrato().peticionDeEjemplo(op);
+  if (!ejemplo) return { method: verbo, ...(verbo === "GET" || verbo === "DELETE" ? {} : { body: "{}" }) };
+  if (ejemplo.tipo !== "multipart/form-data") return { method: verbo, body: JSON.stringify(ejemplo.cuerpo) };
+  const formulario = new FormData();
+  for (const [campo, valor] of Object.entries(ejemplo.cuerpo as Record<string, unknown>)) {
+    if (valor === ARCHIVO_DE_EJEMPLO) {
+      formulario.append(campo, new Blob(["zq-313 documento de prueba"], { type: "text/plain" }), "zq-313.txt");
+    } else formulario.append(campo, String(valor));
+  }
+  // El content-type lo pone `fetch`, con el límite del multipart: ver `pedirOperacion`.
+  return { method: verbo, body: formulario };
+}
+
+/** `/api/v1/needs/:id` y `/needs/{id}` son la misma ruta con dos vestidos. */
+const sinNombres = (ruta: string) =>
+  ruta
+    .replace(/^\/api\/v1/, "")
+    .replace(/\{[^}]+\}/g, ":p")
+    .replace(/:[A-Za-z0-9_]+/g, ":p");
+
+/** Las operaciones que NO están en la tabla de rutas del router. */
+function noServidas(operaciones: readonly string[], servidas: ReadonlySet<string>): string[] {
+  return operaciones.filter((op) => !servidas.has(sinNombres(op)));
+}
+
+/**
+ * Lo que el recorrido de las 128 destapó el 01-10-2026 (#313) y NO es un 5xx:
+ * respuestas que se apartan del «404 VT_NOT_FOUND indistinguible» de B3 §33.
+ * Se anotan con lo que responden HOY para que sigan siendo una afirmación —si
+ * cambian, la prueba se pone roja y la entrada se va— y no un permiso. Decidir
+ * si se corrigen es de la issue que se propone en la entrega de #313.
+ */
+interface Excepcion {
+  status: number;
+  porque: string;
+}
+
+const PERSONA_QUE_NO_EXISTE: Excepcion = {
+  status: 409,
+  porque:
+    "togglePerson responde «ya está deshabilitada/habilitada» cuando el UPDATE no toca filas, " +
+    "y una persona que no existe tampoco las toca: 409 VT_CONFLICT donde corresponde 404",
+};
+const COMPARACION_DE_CODIGO_INEXISTENTE: Excepcion = {
+  status: 200,
+  porque:
+    "comparar un indicador cuyo código no existe responde 200 con cero filas; " +
+    "series y sign, con el mismo código, responden 404",
+};
+const LISTADO_DE_PADRE_INEXISTENTE = (padre: string): Excepcion => ({
+  status: 200,
+  porque: `lista lo que cuelga de ${padre} sin comprobar que exista: 200 con [] en vez de 404`,
+});
+
+/** Operaciones que a un id MALFORMADO no responden 404, con lo que responden. */
+const OTRA_RESPUESTA_AL_ID_MALFORMADO: Readonly<Record<string, Excepcion>> = {
+  "POST /admin/persons/{id}/actions/deactivate": PERSONA_QUE_NO_EXISTE,
+  "POST /admin/persons/{id}/actions/reactivate": PERSONA_QUE_NO_EXISTE,
+  // `code` no es un uuid: aquí «malformado» no aplica y se mide lo mismo que abajo.
+  "GET /indicators/definitions/{code}/comparison": COMPARACION_DE_CODIGO_INEXISTENTE,
+};
+
+/**
+ * Operaciones que a un uuid válido e INEXISTENTE no responden 404, 400 ni 403,
+ * con lo que responden.
+ */
+const OTRA_RESPUESTA_AL_INEXISTENTE: Readonly<Record<string, Excepcion>> = {
+  "POST /admin/persons/{id}/actions/deactivate": PERSONA_QUE_NO_EXISTE,
+  "POST /admin/persons/{id}/actions/reactivate": PERSONA_QUE_NO_EXISTE,
+  "GET /indicators/definitions/{code}/comparison": COMPARACION_DE_CODIGO_INEXISTENTE,
+  "GET /funding/prescreens/{id}/criteria": LISTADO_DE_PADRE_INEXISTENTE("una preevaluación"),
+  "GET /internships/opportunities/{id}/applications": LISTADO_DE_PADRE_INEXISTENTE("una oportunidad"),
+  "GET /internships/assignments/{id}/checkpoints": LISTADO_DE_PADRE_INEXISTENTE("una asignación"),
+  "GET /training/offers/{id}/enrollments": LISTADO_DE_PADRE_INEXISTENTE("una oferta"),
+  "GET /knowledge/assets/{id}/lessons": LISTADO_DE_PADRE_INEXISTENTE("un activo"),
+};
+
+/**
+ * Cuerpos que el `required` del contrato no alcanza a describir. El resto sale
+ * del esquema de la operación (`peticionDeEjemplo`).
+ */
+const CUERPO_PROPIO: Readonly<Record<string, unknown>> = {
+  // «una membresía o una etiqueta externa, nunca ambas»: una de las dos es
+  // obligatoria y el esquema sólo marca `role`.
+  "POST /meetings/{id}/participants": { role: "asistente", externalLabel: "ZQ-313 invitada externa" },
+};
 
 interface Envelope {
   error: { code: string; message: string };
@@ -272,18 +320,70 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
   // ==========================================================================
   // #284 · H-71-09: un id de ruta que no es uuid es el 404 de B3 §33, no un 500
   // ==========================================================================
-  it("H-71-09: las 72 operaciones con id de ruta responden 404 VT_NOT_FOUND a un id malformado", async () => {
+  /** Las operaciones que el router de Express tiene registradas, `VERBO /ruta/:p`. */
+  const servidas = (): Set<string> => {
+    const servidor = app.getHttpAdapter().getInstance();
+    const pila = (servidor._router?.stack ?? servidor.router?.stack ?? []) as Array<{
+      route?: { path: string; methods: Record<string, boolean> };
+    }>;
+    const ops = new Set<string>();
+    for (const capa of pila) {
+      if (!capa.route) continue;
+      for (const metodo of Object.keys(capa.route.methods)) {
+        ops.add(`${metodo.toUpperCase()} ${sinNombres(capa.route.path)}`);
+      }
+    }
+    return ops;
+  };
+
+  /** Pide la operación y, si el rol de María no llega al handler (403), con Rodrigo. */
+  const pedirOperacion = async (op: string, uuid: string) => {
+    const ruta = rutaConcreta(op, uuid);
+    const enviar = (sid: string) => {
+      const init = peticion(op);
+      return init.body instanceof FormData
+        ? fetch(`${baseUrl}/api/v1${ruta}`, { ...init, headers: { cookie: `vt_sid=${sid}` } })
+        : pedir(ruta, sid, init);
+    };
+    const deMaria = await enviar(SID_MARIA);
+    return deMaria.status === 403 ? enviar(SID_RODRIGO) : deMaria;
+  };
+
+  it("el contrato tiene las operaciones con parámetro que se van a probar", () => {
+    // Si el lector del contrato se rompiera, los bucles de abajo recorrerían
+    // cero operaciones y saldrían en verde. 128 el 01-10-2026.
+    expect(CON_PARAMETRO.length).toBeGreaterThanOrEqual(128);
+  });
+
+  it("#313: cada operación con parámetro del contrato EXISTE en el router", () => {
+    /*
+     * Es lo que separa «404 porque el recurso no existe» de «404 porque la
+     * ruta no existe»: los dos llegan con VT_NOT_FOUND y los bucles de abajo
+     * no los distinguen. Aquí se mira la tabla de rutas de la aplicación.
+     */
+    const tabla = servidas();
+    expect(tabla.size, "el router no devolvió operaciones").toBeGreaterThan(100);
+    expect(noServidas(CON_PARAMETRO, tabla), "operaciones del contrato que el router no sirve").toEqual([]);
+    // El control del control: una ruta inventada, y una real con el verbo
+    // equivocado, SÍ salen como no servidas.
+    expect(
+      noServidas(
+        [...CON_PARAMETRO, "DELETE /needs/{id}/actions/borrar-todo", "DELETE /needs/{id}"],
+        tabla,
+      ),
+    ).toEqual(["DELETE /needs/{id}/actions/borrar-todo", "DELETE /needs/{id}"]);
+  });
+
+  it(`H-71-09: las ${CON_PARAMETRO.length} operaciones con parámetro de ruta responden 404 VT_NOT_FOUND a un id malformado, nunca 5xx`, async () => {
     const quinientos: string[] = [];
     const otros: string[] = [];
-    for (const op of CON_ID_DE_RUTA) {
-      const [verbo, plantilla] = op.split(" ") as [string, string];
-      const ruta = plantilla.replace("{role}", "postulante").replace(/\{[^}]+\}/g, NO_UUID);
-      const res = await pedir(ruta, SID_MARIA, {
-        method: verbo,
-        ...(verbo === "GET" || verbo === "DELETE" ? {} : { body: "{}" }),
-      });
+    for (const op of CON_PARAMETRO) {
+      const res = await pedirOperacion(op, NO_UUID);
+      const esperada = OTRA_RESPUESTA_AL_ID_MALFORMADO[op]?.status;
       if (res.status >= 500) quinientos.push(`${op} → ${res.status}`);
-      else if (res.status !== 404) otros.push(`${op} → ${res.status}`);
+      else if (esperada !== undefined) {
+        if (res.status !== esperada) otros.push(`${op} → ${res.status}, y la excepción anotada dice ${esperada}`);
+      } else if (res.status !== 404) otros.push(`${op} → ${res.status}`);
       else {
         const { error } = await envelope(res);
         if (error.code !== "VT_NOT_FOUND") otros.push(`${op} → 404 con ${error.code}`);
@@ -291,9 +391,56 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     }
     expect(quinientos, "un id malformado no es un error del servidor").toEqual([]);
     expect(otros, "y es el 404 indistinguible de B3 §33").toEqual([]);
-    // 72 peticiones en serie: con la base compartida por otra corrida pasaron de
-    // los 20 s por defecto (medido el 29-09). El tope es holgura, no la medida.
-  }, 90_000);
+    expect(
+      Object.keys(OTRA_RESPUESTA_AL_ID_MALFORMADO).filter((op) => !CON_PARAMETRO.includes(op)),
+      "excepciones que nombran una operación que el contrato ya no tiene",
+    ).toEqual([]);
+    // Peticiones en serie: con la base compartida por otra corrida, 72 pasaron
+    // de los 20 s por defecto (medido el 29-09). El tope es holgura, no la medida.
+  }, 180_000);
+
+  it(`#313: con un uuid VÁLIDO que no existe, las ${CON_PARAMETRO.length} responden su 404 de negocio (o el 400/403 de una validación previa), nunca 5xx`, async () => {
+    /*
+     * El id malformado lo para un pipe antes del handler. Éste llega al
+     * servicio y a la base: mide que «no está» sea un 404 y no un 500 por una
+     * fila que se da por supuesta, ni un 2xx que afirma haber hecho algo sobre
+     * un recurso que no existe.
+     */
+    const inexistente = randomUUID();
+    const quinientos: string[] = [];
+    const otros: string[] = [];
+    for (const op of CON_PARAMETRO) {
+      const res = await pedirOperacion(op, inexistente);
+      const esperada = OTRA_RESPUESTA_AL_INEXISTENTE[op]?.status;
+      if (res.status >= 500) quinientos.push(`${op} → ${res.status}`);
+      else if (esperada !== undefined) {
+        if (res.status !== esperada) otros.push(`${op} → ${res.status}, y la excepción anotada dice ${esperada}`);
+      } else if (res.status === 404) {
+        const { error } = await envelope(res);
+        if (error.code !== "VT_NOT_FOUND") otros.push(`${op} → 404 con ${error.code}`);
+      } else if (res.status !== 400 && res.status !== 403) otros.push(`${op} → ${res.status}`);
+    }
+    expect(quinientos, "un recurso inexistente no es un error del servidor").toEqual([]);
+    expect(otros, "ni un 2xx sobre algo que no existe").toEqual([]);
+    expect(
+      Object.keys(OTRA_RESPUESTA_AL_INEXISTENTE).filter((op) => !CON_PARAMETRO.includes(op)),
+      "excepciones que nombran una operación que el contrato ya no tiene",
+    ).toEqual([]);
+  }, 180_000);
+
+  /*
+   * Defecto del API, escrito como prueba que HOY falla (#312/#313): el contrato
+   * declara `from` y `to` obligatorios y el servicio no los exige. Sin ellos
+   * responde 200 con un cuerpo al que le faltan `periodStart` y `periodEnd`
+   * —que su esquema marca obligatorios—, en vez del 400 que dice qué falta.
+   * El día que se arregle, `it.fails` se pone rojo y se le quita el `.fails`.
+   */
+  it.fails("DEFECTO: la comparación de un indicador sin from ni to debería ser 400, y es 200", async () => {
+    const res = await sinObservar(() =>
+      pedir(`/indicators/definitions/${CODIGO_INDICADOR}/comparison`, SID_MARIA),
+    );
+    expect(res.status).toBe(400);
+  });
 
   it("H-71-09: el mensaje del 404 dice qué hacer y no filtra nada del esquema", async () => {
     const res = await pedir(`/projects/${NO_UUID}`, SID_MARIA);
