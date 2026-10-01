@@ -153,25 +153,95 @@ export const listarAuditoria = async (
   );
 
 /**
- * El nombre se queda en `territory`. `commune_cut` no se escribe.
- *
- * Medido el 25-09-2026 en `vt_dev`: `SELECT commune_cut FROM need` falla con
- * `column "commune_cut" does not exist`. El INSERT que nombraba esa columna
- * impedía guardar, también con territorio «San Carlos». La columna sigue vacía.
+ * El texto libre de territorio, recortado. Es el camino del cliente que no
+ * manda `communeCut`; con comuna, `territory` no sale de aquí sino del catálogo.
  */
 function territorioComoNombre(crudo: string | null | undefined): string | null {
   if (crudo == null || crudo.trim() === "") return null;
   return crudo.trim();
 }
 
+/*
+ * ─────────────────────────────────────────── El territorio es una COMUNA (#296)
+ *
+ * `need.commune_cut` (0069) lleva el Código Único Territorial y tiene clave
+ * foránea a `comuna`. Hasta el 01-10-2026 no se escribía: la pantalla elegía
+ * la comuna de una lista y mandaba sólo el NOMBRE, así que «Chillán» y
+ * «Chillan» eran dos territorios en los indicadores.
+ *
+ * Las reglas, que son las mismas al crear y al guardar:
+ *
+ *  · Viene `communeCut` con un código → se comprueba contra el catálogo, se
+ *    guarda, y `territory` pasa a ser el nombre OFICIAL de esa comuna.
+ *  · Vienen `communeCut` y `territory` y no casan → MANDA EL CUT. El texto del
+ *    cliente se descarta: es el dato que se puede escribir mal, y el código no.
+ *    No es un 400 porque la pantalla de hoy manda los dos y un error ahí
+ *    bloquearía un guardado que tiene una lectura inequívoca.
+ *  · Viene `communeCut: null` → se quita la comuna. Si la necesidad TENÍA
+ *    comuna, `territory` era su nombre derivado y se va con ella; si no la
+ *    tenía, `territory` es texto libre anterior a #296 y no se toca: un null
+ *    no borra lo que no puso. Con `territory` al lado, queda ese texto.
+ *  · Sólo viene `territory` (cliente antiguo) → texto libre, como siempre, y
+ *    `commune_cut` no se toca.
+ *  · No viene ninguno → no se toca nada (guardado progresivo, S-005).
+ *
+ * El catálogo se consulta ANTES de escribir: la clave foránea rechazaría un
+ * código inexistente con 23503, que el filtro global no traduce y saldría como
+ * un 500 por un dato del cliente.
+ */
+const ES_CUT = /^[0-9]{5}$/;
+
+const errorDeComuna = (que: string): DomainError =>
+  new DomainError(
+    ErrorCodes.VALIDATION_FAILED,
+    `${que} y no se guardó nada. Vuelve a elegir la comuna de la lista.`,
+    // Sólo el nombre del campo, nunca el valor rechazado (#219).
+    [{ field: "communeCut" }],
+  );
+
+/**
+ * Qué pidió el cliente sobre la comuna: `undefined` no la nombró, `null` la
+ * quita, y una cadena es un CUT con la forma correcta (falta ver si existe).
+ * No necesita base, así que se llama antes de abrir la transacción.
+ */
+function comunaPedida(input: NeedDraftInput): string | null | undefined {
+  if (!mandado(input, "communeCut")) return undefined;
+  const crudo: unknown = input.communeCut;
+  if (crudo === null) return null;
+  if (typeof crudo === "string") {
+    const cut = crudo.trim();
+    // Vacío es «sin comuna», igual que en la ficha de organización (`comunaCut`).
+    if (cut === "") return null;
+    if (ES_CUT.test(cut)) return cut;
+  }
+  throw errorDeComuna("La comuna se identifica con su código territorial de 5 dígitos");
+}
+
+/** La comuna del catálogo, o el 400 de «no existe». Va dentro de la transacción. */
+async function comunaDelCatalogo(t: Tx, cut: string): Promise<{ cut: string; nombre: string }> {
+  const fila = rows(await t.query(`SELECT cut, nombre FROM comuna WHERE cut = $1`, [cut]))[0];
+  if (!fila) throw errorDeComuna("La comuna elegida no está en el catálogo de comunas");
+  return { cut: String(fila.cut), nombre: String(fila.nombre) };
+}
+
+/**
+ * Lo que la lectura añade a la fila de `need`: el nombre de la comuna y su
+ * región, DERIVADOS del catálogo en cada lectura y no guardados aparte. Si el
+ * Estado renombra una comuna, la ficha lo dice sin migrar nada. `n` es el alias
+ * de la fila de necesidad en la consulta que lo use.
+ */
+const CON_COMUNA = `n.*, c.nombre AS commune_name, r.codigo AS region_code, r.nombre_corto AS region_name`;
+const UNIR_COMUNA = `LEFT JOIN comuna c ON c.cut = n.commune_cut LEFT JOIN region r ON r.codigo = c.region_codigo`;
+
 /**
  * Los tres campos de texto que escribe una necesidad, validados por el MISMO
  * código al crear y al guardar (#219). Antes cada camino tenía su lista y
  * ninguna incluía `territory`: el PATCH guardaba `<img onerror>` con 200.
  *
- * `territory` NO se valida contra el catálogo `comuna`: sigue siendo texto
- * (brecha B-02 abierta, `boundary.test.ts` B-TERR-3) y la ficha lo edita con
- * un campo libre. Cerrarlo es una decisión de producto, no de esta capa.
+ * `territory` NO se valida contra el catálogo `comuna`: mandado solo, sigue
+ * siendo texto (`boundary.test.ts` B-TERR-3). Lo que sí se valida contra el
+ * catálogo es `communeCut` (#296, `comunaPedida`), y cuando viene, `territory`
+ * se deriva de él. Rechazar el texto libre es una decisión de producto.
  *
  * El pipe global ya rechaza estas marcas en el cuerpo; esto es defensa en
  * profundidad para quien llame al servicio sin pasar por HTTP.
@@ -184,18 +254,25 @@ function validarTextosDeNecesidad(input: NeedDraftInput): void {
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
 export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> => {
   validarTextosDeNecesidad(input);
+  const pedida = comunaPedida(input);
 
   return withTenantContext(tx, ctx, async (t) => {
+    const comuna = typeof pedida === "string" ? await comunaDelCatalogo(t, pedida) : null;
     const res = await t.query(
-      `INSERT INTO need (organization_id, created_by, title, description, original_text, territory)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      `WITH n AS (
+         INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
+       )
+       SELECT ${CON_COMUNA} FROM n ${UNIR_COMUNA}`,
       [
         ctx.organizationId, // nunca de input
         ctx.identityId,
         input.title ?? "",
         input.description ?? "",
         input.description ?? null, // texto original preservado desde el primer guardado (WF-06)
-        territorioComoNombre(input.territory),
+        // Con comuna, el nombre sale del catálogo y no del cuerpo (#296).
+        comuna ? comuna.nombre : territorioComoNombre(input.territory),
+        comuna ? comuna.cut : null,
       ],
     );
     const need = rows(res)[0];
@@ -288,7 +365,13 @@ export const listarNecesidades = async (
   return withTenantContext(tx, ctx, async (t) =>
     rows(
       await t.query(
-        `SELECT * FROM need${donde} ORDER BY updated_at DESC, id DESC LIMIT ${limite} OFFSET ${desplazamiento}`,
+        // La página se corta DENTRO (filtros, orden y tope sobre `need`) y la
+        // comuna se une después: así el WHERE compartido con `contarNecesidades`
+        // no necesita alias y el catálogo se consulta sólo para las filas que salen.
+        `SELECT ${CON_COMUNA}
+           FROM (SELECT * FROM need${donde} ORDER BY updated_at DESC, id DESC LIMIT ${limite} OFFSET ${desplazamiento}) n
+           ${UNIR_COMUNA}
+          ORDER BY n.updated_at DESC, n.id DESC`,
         params,
       ),
     ),
@@ -325,7 +408,9 @@ export const contarNecesidades = async (
 export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
-    const need = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
+    const need = rows(
+      await t.query(`SELECT ${CON_COMUNA} FROM need n ${UNIR_COMUNA} WHERE n.id = $1`, [id]),
+    )[0];
     // RLS ya filtró: inexistente y no-autorizado son indistinguibles (B3 §33).
     if (!need) noExiste();
     // Validación explícita de tenant (VT-08: IDOR prevention, defensa en profundidad)
@@ -353,6 +438,10 @@ const NO_EDITABLES = new Set(["converted", "archived"]);
  */
 export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: NeedDraftInput): Promise<Row> => {
   validarTextosDeNecesidad(input);
+  // La FORMA del código se mira antes de abrir nada. Si EXISTE se mira después
+  // de encontrar la necesidad: sobre una ajena, un «esa comuna no existe» diría
+  // que la necesidad sí (B3 §33).
+  const pedida = comunaPedida(input);
 
   return withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
@@ -395,10 +484,24 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
     };
     if (mandado(input, "title")) poner("title", input.title ?? "");
     if (mandado(input, "description")) poner("description", input.description ?? "");
-    if (mandado(input, "territory")) poner("territory", territorioComoNombre(input.territory));
+    // El territorio: las cinco reglas de «El territorio es una COMUNA» (#296).
+    if (typeof pedida === "string") {
+      const comuna = await comunaDelCatalogo(t, pedida);
+      poner("commune_cut", comuna.cut);
+      poner("territory", comuna.nombre);
+    } else if (pedida === null) {
+      poner("commune_cut", null);
+      if (mandado(input, "territory")) poner("territory", territorioComoNombre(input.territory));
+      else if (need!.commune_cut != null) poner("territory", null);
+    } else if (mandado(input, "territory")) {
+      poner("territory", territorioComoNombre(input.territory));
+    }
 
     const res = await t.query(
-      `UPDATE need SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
+      `WITH n AS (
+         UPDATE need SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *
+       )
+       SELECT ${CON_COMUNA} FROM n ${UNIR_COMUNA}`,
       params,
     );
     const updated = rows(res)[0];
