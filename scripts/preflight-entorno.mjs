@@ -24,7 +24,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createConnection } from 'node:net';
 import { cpus } from 'node:os';
-import { realpathSync, existsSync, readFileSync } from 'node:fs';
+import { realpathSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, resolve, dirname } from 'node:path';
 
@@ -60,6 +60,60 @@ export function evaluarCarga({ conexionesAjenas, cpuOcupada }) {
     detalle: `CPU ocupada ${cpuOcupada}% (tope ${TOPE_CPU}%)${cpuOcupada > TOPE_CPU ? ': la máquina está saturada; los tiempos de las pruebas no significan nada' : ''}`,
   });
   return out;
+}
+
+/**
+ * ¿La base que usa el API tiene aplicado lo que hay en `db/migrations/`? (#290)
+ *
+ * El 01-10-2026 el stack daba LISTO con el API sobre una base con 2 recibos de
+ * 66: `/health` sólo comprueba siete tablas mínimas. Esa base conservaba una
+ * restricción retirada (0070) y tenía `membership` sin RLS (0073, 0075), así que
+ * lo que se probaba a mano en el navegador no era el esquema de `main`.
+ *
+ * `aplicadas` null = no se pudo leer `schema_migration`: NO MEDIDO, nunca LISTO.
+ */
+export function evaluarEsquema({ base, enDisco, aplicadas }) {
+  const nombre = 'esquema';
+  if (!base || aplicadas === null) {
+    return { nombre, estado: NO_MEDIDO, detalle: `no se pudieron leer los recibos de migración de la base del API${base ? ` (${base})` : ''}` };
+  }
+  const hechas = new Set(aplicadas);
+  const faltan = enDisco.filter((f) => !hechas.has(f));
+  if (faltan.length === 0) {
+    return { nombre, estado: LISTO, detalle: `${base}: ${enDisco.length} de ${enDisco.length} migraciones con recibo` };
+  }
+  return {
+    nombre,
+    estado: NO_LISTO,
+    detalle:
+      `${base}: faltan ${faltan.length} de ${enDisco.length} migraciones (la primera, ${faltan[0]}): ` +
+      'el API no corre sobre el esquema de este árbol. Aplica las que faltan con ' +
+      '`node scripts/migrar.mjs --aplicar` (DATABASE_MIGRATION_URL a esa base) o reconstrúyela',
+  };
+}
+
+/** Las migraciones del árbol, en el orden que es su contrato. `raiz` sólo para probarlo. */
+export function migracionesEnDisco(raiz = RAIZ_REPO) {
+  return readdirSync(join(raiz, 'db', 'migrations')).filter((f) => f.endsWith('.sql')).sort();
+}
+
+/** Nombre de la base a la que apunta el contenedor del API. Nunca devuelve la URL: lleva la contraseña. */
+async function baseDelApi() {
+  const { stdout } = await ejecutar('docker', ['inspect', '-f', '{{range .Config.Env}}{{println .}}{{end}}', 'vt_api'], { timeout: 10_000 });
+  const linea = stdout.split(/\r?\n/).find((l) => l.startsWith('DATABASE_URL='));
+  const nombre = linea?.trim().split('/').pop()?.split('?')[0];
+  return nombre && /^[A-Za-z0-9_]+$/.test(nombre) ? nombre : null;
+}
+
+async function esquemaDelStack() {
+  try {
+    const base = await baseDelApi();
+    if (!base) return evaluarEsquema({ base: null, enDisco: [], aplicadas: null });
+    const { stdout } = await ejecutar('docker', ['exec', 'vt_postgres', 'psql', '-U', 'postgres', '-d', base, '-Atc', 'select nombre from schema_migration'], { timeout: 15_000 });
+    return evaluarEsquema({ base, enDisco: migracionesEnDisco(), aplicadas: stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) });
+  } catch {
+    return evaluarEsquema({ base: 'la del API', enDisco: [], aplicadas: null });
+  }
 }
 
 // ─────────────────────────────── mediciones reales
@@ -141,6 +195,7 @@ export async function medir(modo) {
     } catch {
       m.push({ nombre: 'api', estado: NO_LISTO, detalle: 'el API no responde en :3001 → docker start vt_api' });
     }
+    if (baseOk) m.push(await esquemaDelStack());
     try {
       const w = await pedir('http://localhost:3000/');
       const ok = w.status === 200 || (w.status >= 300 && w.status < 400);

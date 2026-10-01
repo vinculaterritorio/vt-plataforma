@@ -1,7 +1,7 @@
 /** LEARN-050: el veredicto del control previo. Sin red ni Docker: la lógica es pura. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { veredicto, evaluarCarga, LISTO, NO_LISTO, NO_MEDIDO, TOPE_CONEXIONES_AJENAS, TOPE_CPU } from '../preflight-entorno.mjs';
+import { veredicto, evaluarCarga, evaluarEsquema, migracionesEnDisco, LISTO, NO_LISTO, NO_MEDIDO, TOPE_CONEXIONES_AJENAS, TOPE_CPU } from '../preflight-entorno.mjs';
 
 const ok = (nombre) => ({ nombre, estado: LISTO, detalle: '' });
 
@@ -47,4 +47,29 @@ test('artefactos de Next que importan páginas retiradas cuentan como entorno NO
   assert.equal(faltan.length, 2, faltan.join(' | '));
   assert.match(faltan.join(' '), /conversion/);
   assert.match(faltan.join(' '), /borrada/);
+});
+
+// #290: el 01-10-2026 el stack daba LISTO con el API sobre una base con 2 recibos de 66.
+test('una base a la que le faltan migraciones es NO LISTO, y dice cuántas y cuál', () => {
+  const enDisco = ['0001_a.sql', '0002_b.sql', '0003_c.sql'];
+  const falta = evaluarEsquema({ base: 'vt', enDisco, aplicadas: ['0001_a.sql', '0003_c.sql'] });
+  assert.equal(falta.estado, NO_LISTO);
+  assert.match(falta.detalle, /faltan 1 de 3/);
+  assert.match(falta.detalle, /0002_b\.sql/);
+  assert.equal(veredicto([ok('base'), ok('api'), falta]).codigo, 1);
+
+  const completa = evaluarEsquema({ base: 'vt', enDisco, aplicadas: [...enDisco, '9999_sobra.sql'] });
+  assert.equal(completa.estado, LISTO);
+});
+
+test('sin poder leer los recibos el esquema es NO MEDIDO, no LISTO', () => {
+  assert.equal(evaluarEsquema({ base: 'vt', enDisco: ['0001_a.sql'], aplicadas: null }).estado, NO_MEDIDO);
+  assert.equal(evaluarEsquema({ base: null, enDisco: [], aplicadas: null }).estado, NO_MEDIDO);
+});
+
+test('las migraciones del árbol se leen ordenadas y sólo los .sql', () => {
+  const todas = migracionesEnDisco();
+  assert.ok(todas.length > 60);
+  assert.deepEqual(todas, [...todas].sort());
+  assert.ok(todas.every((f) => f.endsWith('.sql')));
 });
