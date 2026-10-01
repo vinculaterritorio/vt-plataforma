@@ -658,8 +658,9 @@ export class PlatformAdminController {
       error: {
         code: "VT_AUTH_FORBIDDEN",
         message:
-          "El modo soporte no esta disponible todavia. Para operar en otra " +
-          "organizacion hace falta una membresia en ella.",
+          "El modo soporte no está disponible todavía. Para operar en otra " +
+          "organización hace falta una membresía en ella: se asigna desde el " +
+          "directorio de personas de Administración.",
         correlationId: cid(req),
       },
     });

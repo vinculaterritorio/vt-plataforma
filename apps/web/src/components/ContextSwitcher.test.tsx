@@ -11,9 +11,11 @@ import { render, screen, act } from '@testing-library/react';
 import { ContextSwitcher } from './ContextSwitcher';
 import type { ContextOption } from '@/services/session';
 
+const sesion = { platformAdmin: false, activeContext: null };
+
 vi.mock('@/contexts/SessionContext', () => ({
   useSession: () => ({
-    session: { platformAdmin: false, activeContext: null },
+    session: sesion,
     activateContext: vi.fn(),
     actAsOrganization: vi.fn(),
     loading: false,
@@ -33,7 +35,10 @@ vi.mock('@/services/session', () => ({
   ),
 }));
 
-vi.mock('@/services/platform', () => ({ listOrganizations: vi.fn(async () => []) }));
+const listOrganizations = vi.fn(async () => [
+  { organizationId: 'o-9', organizationName: 'Agrícola Las Vegas Ltda.', kind: 'empresa' },
+]);
+vi.mock('@/services/platform', () => ({ listOrganizations: () => listOrganizations() }));
 
 const VACIO = /No tienes organizaciones asignadas/;
 
@@ -47,6 +52,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  sesion.platformAdmin = false;
+  listOrganizations.mockClear();
   resolver = () => {};
   rechazar = () => {};
 });
@@ -101,5 +108,36 @@ describe('ContextSwitcher · carga de contextos', () => {
     );
     expect(screen.queryByText(VACIO)).toBeNull();
     expect(screen.queryByText('Cargando tus contextos…')).toBeNull();
+  });
+});
+
+/*
+ * `act-as` está cerrado en el API a propósito (VT-US-0017, decisión del
+ * 05-09-2026) y responde siempre 403. El selector ofrecía un botón por
+ * organización que no podía salir bien. Medido el 01-10-2026 en el stack local.
+ */
+describe('ContextSwitcher · administración de plataforma', () => {
+  it('no ofrece «Actuar como administración» y dice cómo operar en una organización', async () => {
+    sesion.platformAdmin = true;
+    render(<ContextSwitcher onClose={() => {}} />);
+    await act(async () => {
+      resolver([]);
+    });
+    expect(screen.queryByText(/Actuar como administración/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /administración de plataforma/, hidden: true }),
+    ).toBeNull();
+    const enlace = screen.getByRole('link', { name: 'directorio de personas', hidden: true });
+    expect(enlace.getAttribute('href')).toBe('/admin/users');
+    // Ya no se pide la lista de organizaciones para pintar botones muertos.
+    expect(listOrganizations).not.toHaveBeenCalled();
+  });
+
+  it('a quien no administra la plataforma no se le habla de administración', async () => {
+    render(<ContextSwitcher onClose={() => {}} />);
+    await act(async () => {
+      resolver([]);
+    });
+    expect(screen.queryByRole('link', { name: 'directorio de personas', hidden: true })).toBeNull();
   });
 });
