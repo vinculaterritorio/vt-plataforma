@@ -22,6 +22,7 @@
 import { withTenantContext, type Tx } from "@vt/auth";
 import { realzaCoberturaEnLaRed } from "../../territorio/alcance";
 import type { RequestContext } from "@vt/contracts";
+import { suprimirConComplemento, umbralSmallN } from "../../common/small-n";
 
 export interface NodoRed {
   id: string;
@@ -46,7 +47,14 @@ export interface AristaRed {
 export interface Red {
   nodes: NodoRed[];
   edges: AristaRed[];
-  byRegion: { region: string | null; total: number }[];
+  /**
+   * Organizaciones por región. `total` es `null` cuando la región tiene menos de
+   * `umbralSmallN` organizaciones (P-16, #245): la celda existe —hay al menos
+   * una—, y lo que se calla es cuántas.
+   */
+  byRegion: { region: string | null; total: number | null }[];
+  /** El k con el que se suprimió `byRegion`, para que la pantalla diga «menos de k». */
+  umbralSmallN: number;
   /** Cuántos vínculos hay en total (bajo RLS), antes de aplicar el tope. */
   totalVinculos: number;
   /** true si `edges` viene recortado al tope: no son todos. */
@@ -89,69 +97,70 @@ const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
  * todas a cualquiera con contexto. Contarlas por región no enseña nada que
  * `GET /organizations` no enseñe ya, y lo que cuelga de cada una sigue protegido.
  *
- * `region` NULL —sin comuna declarada— se cuenta aparte y no se esconde: es la
- * cifra que dice cuánto falta por ubicar.
+ * ─────────────────────────────────────────── SMALL-N: k = 5 (P-16, 28-09-2026)
+ *
+ * Aun así, el dueño decidió que este conteo ES una vista territorial y lleva el
+ * mismo umbral que las comparaciones (#245, `data/privacidad.md` §3): una región
+ * con menos de k organizaciones sale con `total: null`, nunca con el número
+ * exacto. `k` sale de `common/small-n.ts`, el mismo que usa M10; aquí no se
+ * escribe ningún 5.
+ *
+ * `region` NULL —sin comuna declarada— es una celda más y sigue la misma regla:
+ * es la cifra que dice cuánto falta por ubicar, y bajo k se dice «menos de k».
+ *
+ * El orden es por NOMBRE y no por total: ordenar por el conteo real delataría,
+ * por la posición, cuál de dos regiones suprimidas tiene más organizaciones.
+ *
+ * ──────────────── LA REGIÓN SE CANONIZA AQUÍ, ANTES DE AGRUPAR Y SUPRIMIR (#265)
+ *
+ * Agrupaba por `COALESCE(r.nombre_corto, o.region)`: una organización con
+ * comuna caía en «Ñuble» y otra sin comuna con el texto libre «Nuble» caía en
+ * una celda APARTE. Con k = 5, Ñuble (4) y «Nuble» (1) salían las dos
+ * suprimidas, la pantalla las fundía con su canonizador y escribía «Ñuble:
+ * menos de 5» de una región que tiene CINCO. Medido por QA el 29-09.
+ *
+ * El umbral se aplica a la celda que se PUBLICA, así que la región tiene que
+ * ser la canónica antes de contar. El texto libre se casa contra el catálogo
+ * `region` igual que `crearCanon` del frontend (apps/web/src/lib/regionesChile.ts):
+ * por código, o por nombre corto u oficial sin tildes, sin mayúsculas y sin
+ * «región/de/del». Lo que no casa con ninguna región es «sin ubicar» (NULL):
+ * una sola celda, no una por cada forma de escribir mal un nombre.
  */
-/**
- * Aplica el filtro small-N a los conteos territoriales por región (P-16, #245, #265).
- * Celdas con total < k se suprimen para evitar re-identificación o reconstrucción
- * en vistas agregadas del ecosistema.
- */
-export const aplicarSmallNPorRegion = (
-  filas: { region: string | null; total: number }[],
-  umbral?: number,
-): { region: string | null; total: number }[] => {
-  if (umbral === undefined || umbral < 1) return filas;
-  return filas.filter((f) => f.total >= umbral);
-};
+const NORMALIZA = (x: string) => `regexp_replace(
+         regexp_replace(
+           lower(translate(${x}, 'ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇáàäâéèëêíìïîóòöôúùüûñç',
+                                 'aaaaeeeeiiiioooouuuuncaaaaeeeeiiiioooouuuunc')),
+           '\\m(regiones|region|del|de)\\M', '', 'g'),
+         '[^a-z0-9]', '', 'g')`;
 
-/**
- * Aplica el filtro small-N a los conteos por comuna (P-16, data/privacidad.md §3).
- * Celdas con total < umbral (k=5) se agrupan en 'Otras comunas (< 5)' o se suprimen.
- */
-export const aplicarSmallNPorComuna = (
-  filas: { comuna: string | null; total: number }[],
-  umbral = 5,
-): { comuna: string | null; total: number }[] => {
-  let acumuladoOtras = 0;
-  const visibles: { comuna: string | null; total: number }[] = [];
-
-  for (const f of filas) {
-    if (f.total >= umbral) {
-      visibles.push(f);
-    } else {
-      acumuladoOtras += f.total;
-    }
-  }
-
-  if (acumuladoOtras > 0) {
-    visibles.push({ comuna: "Otras comunas (< 5)", total: acumuladoOtras });
-  }
-
-  return visibles;
-};
-
-export const contarPorRegion = async (
+const contarPorRegion = async (
   t: Tx,
-  env: Record<string, string | undefined> = process.env,
-): Promise<{ region: string | null; total: number }[]> => {
-  const kRaw = env.VT_SMALL_N_THRESHOLD;
-  const k = kRaw ? Number.parseInt(kRaw, 10) : undefined;
-  const umbral = Number.isInteger(k) && (k as number) >= 1 ? (k as number) : undefined;
-
-  const resultado = filas<{ region: string | null; total: number }>(
-    await t.query(
-      `SELECT COALESCE(r.nombre_corto, o.region) AS region, count(*)::int AS total
-         FROM organization o
-         LEFT JOIN comuna c ON c.cut = o.comuna_cut
-         LEFT JOIN region r ON r.codigo = c.region_codigo
-        GROUP BY 1
-        ORDER BY total DESC`,
-    ),
-  ).map((f) => ({ region: f.region, total: Number(f.total) }));
-
-  return aplicarSmallNPorRegion(resultado, umbral);
-};
+  k: number,
+): Promise<{ region: string | null; total: number | null }[]> =>
+  suprimirConComplemento(
+    filas<{ region: string | null; total: number }>(
+      await t.query(
+        `SELECT COALESCE(rc.nombre_corto, rt.nombre_corto) AS region, count(*)::int AS total
+           FROM organization o
+           LEFT JOIN comuna c  ON c.cut = o.comuna_cut
+           LEFT JOIN region rc ON rc.codigo = c.region_codigo
+           LEFT JOIN LATERAL (
+             SELECT r.nombre_corto
+               FROM region r
+              WHERE rc.codigo IS NULL
+                AND o.region IS NOT NULL
+                AND (r.codigo = btrim(o.region)
+                     OR ${NORMALIZA("r.nombre_corto")} = ${NORMALIZA("o.region")}
+                     OR ${NORMALIZA("r.nombre")} = ${NORMALIZA("o.region")})
+              ORDER BY r.codigo
+              LIMIT 1
+           ) rt ON true
+          GROUP BY 1
+          ORDER BY COALESCE(rc.nombre_corto, rt.nombre_corto) COLLATE "es-CL-x-icu" NULLS LAST`,
+      ),
+    ).map((f) => ({ region: f.region, total: Number(f.total) })),
+    k,
+  );
 
 /**
  * El tope de vínculos que /network devuelve, configurable por entorno.
@@ -216,6 +225,7 @@ const UNION_VINCULOS = `
 
 export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> =>
   withTenantContext(tx, ctx, async (t) => {
+    const k = umbralSmallN(process.env);
     /*
      * Las aristas, de las dos fuentes, ya acotadas por RLS. `agreement` y
      * `project` sólo devuelven las del tenant; sus tablas de partes también.
@@ -268,7 +278,8 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
          * aunque hubiera organizaciones ubicadas. Es el caso NORMAL de una
          * plataforma que empieza, no el raro.
          */
-        byRegion: await contarPorRegion(t),
+        byRegion: await contarPorRegion(t, k),
+        umbralSmallN: k,
         totalVinculos,
         truncado,
         // También aquí: la política es la misma con red y sin ella, y una salida
@@ -321,7 +332,8 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
     return {
       nodes,
       edges: aristas,
-      byRegion: await contarPorRegion(t),
+      byRegion: await contarPorRegion(t, k),
+      umbralSmallN: k,
       totalVinculos,
       truncado,
       realzaCobertura: realzaCoberturaEnLaRed(process.env),

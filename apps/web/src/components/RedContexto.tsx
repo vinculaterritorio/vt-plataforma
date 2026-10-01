@@ -231,6 +231,7 @@ export function RedContexto() {
           </header>
           <CoropletaRegiones
             byRegion={red.byRegion}
+            umbral={red.umbralSmallN}
             regiones={regiones}
             regionExterna={regionActiva}
             onRegionHover={setRegionActiva}
