@@ -14,6 +14,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { logout } from '@/services/session';
 import { getRoleLabel } from '@/services/roles';
 import { BuscadorGlobal } from './BuscadorGlobal';
+import { Marca } from './Marca';
 
 /**
  * Dos letras a partir de un nombre. Sin inventar: si sólo hay una palabra, sale
@@ -62,10 +63,7 @@ export function TopBar({ onContextClick }: TopBarProps) {
   if (loading) {
     return (
       <header className={styles.topBar} role="banner">
-        <span className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true" />
-          VinculaTerritorio
-        </span>
+        <Marca className={styles.brand} />
         <div className={styles.spacer} />
       </header>
     );
@@ -74,10 +72,7 @@ export function TopBar({ onContextClick }: TopBarProps) {
   if (!session) {
     return (
       <header className={styles.topBar} role="banner">
-        <span className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true" />
-          VinculaTerritorio
-        </span>
+        <Marca className={styles.brand} />
         <div className={styles.spacer} />
       </header>
     );
@@ -115,10 +110,7 @@ export function TopBar({ onContextClick }: TopBarProps) {
 
   return (
     <header className={styles.topBar} role="banner">
-      <span className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true" />
-          VinculaTerritorio
-        </span>
+      <Marca className={styles.brand} />
       <button
         type="button"
         className={styles.chip}

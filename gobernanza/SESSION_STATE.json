@@ -1,7 +1,7 @@
 {
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-10-01 (L-172 · ficha de necesidad en un solo flujo con asistente; sin simulado fuera de suites; plan por sprints)",
-  "rama": "main",
+  "rama": "diseno/marca-landing",
   "sha": "c6154654c2358c7d7bd59fe2117d0b3c85ca23f6",
   "pr": null,
   "modulo_en_curso": "Sprint 1 · Asistente real en el flujo de necesidades (EP-1 #304, EP-2 #305). Plan: gobernanza/PLAN_SPRINTS_2026-10.md.",

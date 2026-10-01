@@ -16,7 +16,9 @@
 
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import Image from 'next/image';
 import { TriangleAlert } from 'lucide-react';
+import { Marca } from '@/components/Marca';
 import styles from './page.module.css';
 /*
  * Los motivos salen de `motivos.ts`, que tiene prueba y respaldo para un
@@ -168,23 +170,49 @@ export default async function LoginPage({
           * recalculan al cambiar de contexto.
           */}
         <aside className={styles.marcaPanel}>
-          <span className={styles.marca}>
-            <span className={styles.marcaCuadro} aria-hidden="true" />
-            VinculaTerritorio
-          </span>
-
-          <div className={styles.promesa}>
-            <h2 className={styles.promesaTitulo}>
-              Una necesidad nace privada. Tú decides cuándo deja de serlo.
-            </h2>
-            <p className={styles.promesaTexto}>
-              Lo que ves y haces lo define la membresía que te asigna tu organización.
-              Cambiar de contexto recalcula tus permisos; nunca otorga nuevos.
-            </p>
+          {/*
+            * La fotografía de territorio de la landing (orden del dueño,
+            * 01-10-2026): el mismo volcán de su portada, para que quien llega
+            * desde vinculaterritorio.cl reconozca dónde está.
+            *
+            * DECORATIVA, y por eso `alt=""`: nada de lo que hay que entender
+            * vive en ella. A sangre y con borde nítido: la landing la funde con
+            * una máscara degradada y una bruma, y aquí no, porque CLAUDE.md
+            * prohíbe los gradientes decorativos. Por la misma razón ningún texto
+            * va encima: la promesa va debajo, sobre superficie sólida, y su
+            * contraste no depende de la zona de la foto que toque.
+            *
+            * `fetchPriority` y `loading="eager"` y no `priority`, que Next 16
+            * da por obsoleto: es la imagen más grande de la pantalla (LCP).
+            */}
+          <div className={styles.foto}>
+            <Image
+              src="/brand/territorio-volcan.jpg"
+              alt=""
+              fill
+              sizes="(max-width: 1023px) 100vw, 584px"
+              loading="eager"
+              fetchPriority="high"
+              className={styles.fotoImagen}
+            />
           </div>
 
-          {/* El territorio es un contexto del producto, no su marca. */}
-          <p className={styles.piloto}>Plataforma multi-territorio · Piloto en curso: Ñuble</p>
+          <div className={styles.marcaContenido}>
+            <Marca tamano="acceso" />
+
+            <div className={styles.promesa}>
+              <h2 className={styles.promesaTitulo}>
+                Una necesidad nace privada. Tú decides cuándo deja de serlo.
+              </h2>
+              <p className={styles.promesaTexto}>
+                Lo que ves y haces lo define la membresía que te asigna tu organización.
+                Cambiar de contexto recalcula tus permisos; nunca otorga nuevos.
+              </p>
+            </div>
+
+            {/* El territorio es un contexto del producto, no su marca. */}
+            <p className={styles.piloto}>Plataforma multi-territorio · Piloto en curso: Ñuble</p>
+          </div>
         </aside>
 
         <div className={styles.acceso}>

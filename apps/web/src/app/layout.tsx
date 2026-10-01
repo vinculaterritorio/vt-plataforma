@@ -102,9 +102,16 @@ export default function RootLayout({
           de cada página pedía un recurso inexistente y el navegador escribía un
           404 en la consola. Lo cazó `red.spec.ts` al exigir la consola limpia —el
           ruido constante enseña a no mirarla, y entonces el error que sí importa
-          pasa desapercibido—.
+          pasa desapercibido—. Después vino `/icono.svg`, el cuadro provisional.
+
+          Desde el 01-10-2026 son los iconos de la landing (vt-landing/public),
+          los mismos archivos, con el isotipo que entregó el dueño: la pestaña de
+          la plataforma y la de vinculaterritorio.cl tienen que verse iguales.
+          Los tres EXISTEN en `public/`; si se quita uno, vuelve el 404.
         */}
-        <link rel="icon" type="image/svg+xml" href="/icono.svg" />
+        <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <script dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }} />
       </head>
       <body>

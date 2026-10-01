@@ -1,0 +1,8 @@
+Manrope-latin.woff2 and Manrope-latin-ext.woff2
+
+Manrope — Copyright 2019 The Manrope Project Authors
+(https://github.com/sharanda/manrope).
+Licensed under the SIL Open Font License, Version 1.1 (see OFL.txt in this folder).
+
+Variable font, weight axis 200–800. Files copied unchanged from Google Fonts
+(fonts.gstatic.com/s/manrope/v20), latin and latin-ext subsets, to self-host them.
