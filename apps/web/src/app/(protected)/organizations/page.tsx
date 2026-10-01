@@ -42,6 +42,8 @@ import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { ListaCortada } from '@/components/ListaCortada';
 import { ListFilters } from '@/components/ListFilters';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import Link from 'next/link';
 import { Building2 } from 'lucide-react';
 import { Button, EmptyState, Input } from '@vt/ui';
@@ -78,7 +80,14 @@ export default function OrganizationsDirectoryPage() {
   // Texto escrito pero demasiado corto para buscar: no se pregunta, se explica.
   const [muyCorto, setMuyCorto] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  /**
+   * La consulta falló. Es una RAMA, no un aviso encima de la lista (#310):
+   * antes se pintaban a la vez «no se pudo cargar» y «el directorio del
+   * ecosistema está vacío», y la segunda frase era falsa.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+  /** Sube con «Reintentar»: vuelve a lanzar la misma consulta. */
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -89,16 +98,14 @@ export default function OrganizationsDirectoryPage() {
         );
         setFilas(d.filas);
         setTotal(d.total);
-        setError(null);
+        setFallo(null);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'No se pudo cargar el directorio.',
-        );
+        setFallo({ detalle: detalleDelFallo(err) });
       } finally {
         setLoading(false);
       }
     })();
-  }, [consulta]);
+  }, [consulta, intento]);
 
   return (
     <div className={styles.page}>
@@ -153,14 +160,15 @@ export default function OrganizationsDirectoryPage() {
         </p>
       )}
 
-      {error && (
-        <div className={lista.error} role="alert">
-          {error}
-        </div>
-      )}
-
+      {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
       {loading ? (
-        <div className={styles.loading}>Cargando organizaciones…</div>
+        <Cargando>Cargando organizaciones…</Cargando>
+      ) : fallo ? (
+        <FalloDeCarga
+          que="No se pudo cargar el directorio de organizaciones."
+          detalle={fallo.detalle}
+          onReintentar={() => setIntento((n) => n + 1)}
+        />
       ) : filas.length === 0 ? (
         /*
          * El vacío distingue los dos casos, porque la salida no es la misma:

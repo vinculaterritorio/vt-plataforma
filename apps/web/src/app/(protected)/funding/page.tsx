@@ -52,6 +52,8 @@ import {
 } from '@/services/funding';
 import { ListFilters } from '@/components/ListFilters';
 import { PageHeader } from '@/components/PageHeader';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from '../needs/page.module.css';
 import lista from '@/components/NeedsList.module.css';
 import propio from '@/components/ChallengeMatching.module.css';
@@ -79,6 +81,13 @@ export default function FundingPage() {
   const [instrumentos, setInstrumentos] = useState<FundingInstrument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * El catálogo no se pudo leer. Es una RAMA, no un aviso encima (#310): antes
+   * se pintaban a la vez el error y «No hay convocatorias que coincidan», y la
+   * segunda frase afirmaba algo del catálogo que nadie había podido leer.
+   * `error` queda para lo que falla al GUARDAR, que sí va arriba con el foco.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   /*
    * Reparo de QA (29-09): el aviso de error vive arriba, bajo el encabezado, y
@@ -127,21 +136,22 @@ export default function FundingPage() {
     setInstrumentos(i);
   }, [consulta, soloAbiertas]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        setError(null);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'No se pudo cargar el catálogo de financiamiento.',
-        );
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   const accion = async (fn: () => Promise<unknown>, exito: string) => {
     setError(null);
@@ -166,7 +176,8 @@ export default function FundingPage() {
     [instrumentos, fuenteElegida],
   );
 
-  if (sessionLoading) return <div className={styles.loading}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa: cambiar de contexto no desmonta.
+  if (sessionLoading && !session) return <Cargando />;
 
   /*
    * El mismo mínimo que el API (`exigirNombre` en funding.service.ts), leído del
@@ -252,8 +263,15 @@ export default function FundingPage() {
         />
       </ListFilters>
 
+      {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
       {loading ? (
-        <div className={styles.loading}>Cargando convocatorias…</div>
+        <Cargando>Cargando convocatorias…</Cargando>
+      ) : fallo ? (
+        <FalloDeCarga
+          que="No se pudo cargar el catálogo de convocatorias."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
       ) : convocatorias.length === 0 ? (
         <EmptyState
           headingLevel={2}
@@ -389,7 +407,10 @@ export default function FundingPage() {
       )}
 
       {/* ------------------------------------------------------- RF-001 */}
-      {mantieneElCatalogo ? (
+      {/* Sin haber podido leer el catálogo no se ofrece mantenerlo: los
+          desplegables de fuente e instrumento saldrían vacíos, como si no
+          existiera ninguno. */}
+      {fallo ? null : mantieneElCatalogo ? (
         <section className={mio.bloqueAccion} aria-label="Mantener el catálogo">
           <h2 className={styles.title}>Mantener el catálogo</h2>
           <p className={propio.aviso}>

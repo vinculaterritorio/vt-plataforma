@@ -60,6 +60,7 @@ import {
 import { listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { getAuditLog, type AuditEvent } from '@/services/audit';
 import { auditEventLabel, challengeStatusLabel } from '@/services/labels';
+import { FalloDeCarga } from './FalloDeCarga';
 import styles from './ChallengeLifecycle.module.css';
 
 interface Props {
@@ -120,14 +121,19 @@ function detalleLegible(evento: AuditEvent): string | null {
 }
 
 export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: Props) {
-  const [etiquetas, setEtiquetas] = useState<ChallengeTaxonomy[]>([]);
-  const [catalogo, setCatalogo] = useState<TaxonomyNode[]>([]);
   /**
-   * El historial. `null` significa «no se pudo leer», y NO es lo mismo que un
-   * array vacío, que significa «no ha pasado nada todavía». En un producto
-   * cuyo propósito es la trazabilidad, confundirlos es afirmar sobre el
-   * registro algo que no se sabe.
+   * `null` significa «no se pudo leer», y NO es lo mismo que un array vacío,
+   * que significa «no hay». En un producto cuyo propósito es la trazabilidad,
+   * confundirlos es afirmar sobre el registro algo que no se sabe.
+   *
+   * Vale para los tres (#310). Hasta el 01-10-2026 sólo el historial lo
+   * cumplía: un fallo al leer la clasificación decía «Todavía sin clasificar»
+   * —y alguien volvía a clasificar lo ya clasificado—, y un fallo del catálogo
+   * decía «No queda ninguna por añadir», que es una afirmación sobre el
+   * catálogo y no sobre la red.
    */
+  const [etiquetas, setEtiquetas] = useState<ChallengeTaxonomy[] | null>([]);
+  const [catalogo, setCatalogo] = useState<TaxonomyNode[] | null>([]);
   const [eventos, setEventos] = useState<AuditEvent[] | null>([]);
   const [nodoElegido, setNodoElegido] = useState('');
   const [nota, setNota] = useState('');
@@ -145,7 +151,7 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
   const recargarApoyo = useCallback(async () => {
     // Que falle no puede impedir operar el ciclo: son datos de apoyo.
     await Promise.all([
-      listChallengeTaxonomies(id).then(setEtiquetas).catch(() => setEtiquetas([])),
+      listChallengeTaxonomies(id).then(setEtiquetas).catch(() => setEtiquetas(null)),
       // Que falle no impide operar el ciclo —siguen siendo datos de apoyo— pero
       // el fallo se RECUERDA: antes se guardaba un array vacío y la pantalla
       // afirmaba «aún no hay eventos», que es una declaración FALSA sobre la
@@ -158,11 +164,15 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
     void recargarApoyo();
   }, [recargarApoyo, challenge.status, challenge.priority]);
 
-  useEffect(() => {
+  const cargarCatalogo = useCallback(() => {
     void listTaxonomy()
       .then(setCatalogo)
-      .catch(() => setCatalogo([]));
+      .catch(() => setCatalogo(null));
   }, []);
+
+  useEffect(() => {
+    cargarCatalogo();
+  }, [cargarCatalogo]);
 
   /**
    * Envuelve cada acto: un solo sitio donde se pone el «ocupado», se limpia el
@@ -186,8 +196,8 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
     }
   };
 
-  const opcionesDeCatalogo = catalogo
-    .filter((n) => !etiquetas.some((e) => e.taxonomyId === n.id))
+  const opcionesDeCatalogo = (catalogo ?? [])
+    .filter((n) => !(etiquetas ?? []).some((e) => e.taxonomyId === n.id))
     .map((n) => ({ value: n.id, label: n.label }));
 
   return (
@@ -397,7 +407,13 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
           cambia el estado ni la prioridad.
         </p>
 
-        {etiquetas.length === 0 ? (
+        {etiquetas === null ? (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudo leer la clasificación de este desafío."
+            onReintentar={() => void recargarApoyo()}
+          />
+        ) : etiquetas.length === 0 ? (
           <p className={styles.vacio}>Todavía sin clasificar.</p>
         ) : (
           <ul className={styles.etiquetas}>
@@ -426,7 +442,17 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
           </ul>
         )}
 
-        {puedeObrar && (
+        {/* Sin catálogo no hay desplegable que ofrecer, y se DICE: un selector
+            vacío con «No queda ninguna por añadir» afirmaría algo del catálogo. */}
+        {puedeObrar && catalogo === null && (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudo cargar el catálogo de categorías, así que ahora no se puede añadir ninguna."
+            onReintentar={cargarCatalogo}
+          />
+        )}
+
+        {puedeObrar && catalogo !== null && (
           <div className={styles.alta}>
             <div className={styles.altaCampo}>
               <Select
@@ -467,10 +493,13 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
           Historial
         </h3>
         {eventos === null ? (
-          <p className={styles.vacio} role="status" data-testid="historial-sin-leer">
-            No se pudo leer el historial. Vuelve a cargar la página para
-            intentarlo de nuevo.
-          </p>
+          <div data-testid="historial-sin-leer">
+            <FalloDeCarga
+              tono="nota"
+              que="No se pudo leer el historial."
+              onReintentar={() => void recargarApoyo()}
+            />
+          </div>
         ) : eventos.length === 0 ? (
           <p className={styles.vacio}>Aún no hay eventos de negocio en este desafío.</p>
         ) : (

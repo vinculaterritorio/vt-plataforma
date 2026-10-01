@@ -61,6 +61,8 @@ import { FundingChecklist } from './FundingChecklist';
 import { FundingParties } from './FundingParties';
 import { FundingPrescreenForm } from './FundingPrescreenForm';
 import { AltaDesplegable } from './AltaDesplegable';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -84,9 +86,17 @@ const hoy = () => {
 
 export function ProjectFunding({ projectId }: { projectId: string }) {
   const [preevaluaciones, setPreevaluaciones] = useState<FundingPrescreen[]>([]);
-  const [criterios, setCriterios] = useState<Record<string, PrescreenCriterion[]>>({});
+  /** Por estimación. `null` = no se pudieron leer, que no es «sin criterios». */
+  const [criterios, setCriterios] = useState<Record<string, PrescreenCriterion[] | null>>({});
   const [postulaciones, setPostulaciones] = useState<FundingApplication[]>([]);
-  const [convocatorias, setConvocatorias] = useState<FundingCall[]>([]);
+  /**
+   * El catálogo de convocatorias abiertas. `null` = no se pudo leer (#310): con
+   * `[]` la sección decía «No hay convocatorias abiertas en el catálogo», que
+   * es una afirmación sobre el catálogo y no sobre la consulta.
+   */
+  const [convocatorias, setConvocatorias] = useState<FundingCall[] | null>([]);
+  /** La carga de la sección falló: ni filas ni vacío. */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -112,31 +122,36 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
     setPostulaciones(apps);
 
     const pares = await Promise.all(
-      pre.map(async (p) => [p.id, await listCriteria(p.id).catch(() => [])] as const),
+      pre.map(async (p) => [p.id, await listCriteria(p.id).catch(() => null)] as const),
     );
     setCriterios(Object.fromEntries(pares));
   }, [projectId]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        // El catálogo es común y de lectura para todos. Si esta llamada falla,
-        // la sección sigue sirviendo para todo lo demás y sólo se pierde «abrir
-        // postulación»: no se tumba la pantalla por eso.
-        setConvocatorias(
-          (await listCalls(undefined, true).catch(() => ({ convocatorias: [], total: null })))
-            .convocatorias,
-        );
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudo cargar el financiamiento.');
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      // El catálogo es común y de lectura para todos. Si esta llamada falla,
+      // la sección sigue sirviendo para todo lo demás y sólo se pierde «abrir
+      // postulación»: no se tumba la pantalla por eso. Pero se RECUERDA que
+      // falló, para no decir que el catálogo está vacío.
+      setConvocatorias(
+        await listCalls(undefined, true)
+          .then((r) => r.convocatorias)
+          .catch(() => null),
+      );
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   const accion = async (fn: () => Promise<unknown>, exito: string) => {
     setError(null);
@@ -157,7 +172,21 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando financiamiento…</div>;
+  if (loading) return <Cargando>Cargando financiamiento…</Cargando>;
+
+  // Sin poder leer lo que ya hay no se ofrece dar de alta encima: la persona
+  // no puede ver si lo que va a registrar ya existe.
+  if (fallo) {
+    return (
+      <FalloDeCarga
+        que="No se pudo cargar el financiamiento de este proyecto."
+        detalle={fallo.detalle}
+        onReintentar={() => void cargar()}
+      />
+    );
+  }
+
+  const convocatoriasLeidas = convocatorias ?? [];
 
   /*
    * #229: el alta de postulación se comporta como las demás de la ficha
@@ -172,7 +201,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
         abrir="Abrir postulación"
         enviar="Guardar postulación"
         exito="Postulación abierta. Se prepara aquí y se presenta fuera."
-        abrirDeshabilitado={convocatorias.length === 0}
+        abrirDeshabilitado={convocatoriasLeidas.length === 0}
         enviarDeshabilitado={!callId || !titulo.trim()}
         disposicion="columna"
         onEnviar={async () => {
@@ -196,7 +225,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             required
             options={[
               { value: '', label: 'Elige una convocatoria abierta' },
-              ...convocatorias.map((c) => ({
+              ...convocatoriasLeidas.map((c) => ({
                 value: c.id,
                 label: `${c.name}${c.sourceName ? ` · ${c.sourceName}` : ''}`,
               })),
@@ -210,11 +239,19 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
             required
           />
       </AltaDesplegable>
-      {convocatorias.length === 0 && (
-        <p className={propio.meta}>
-          No hay convocatorias abiertas en el catálogo. Lo mantiene la Secretaría
-          Técnica regional.
-        </p>
+      {convocatorias === null ? (
+        <FalloDeCarga
+          tono="nota"
+          que="No se pudo cargar el catálogo de convocatorias, así que ahora no se puede abrir una postulación ni registrar una estimación."
+          onReintentar={() => void cargar()}
+        />
+      ) : (
+        convocatorias.length === 0 && (
+          <p className={propio.meta}>
+            No hay convocatorias abiertas en el catálogo. Lo mantiene la Secretaría
+            Técnica regional.
+          </p>
+        )
       )}
     </div>
   );
@@ -232,7 +269,8 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
       <FundingPrescreenForm
         subjectType="project"
         subjectId={projectId}
-        calls={convocatorias}
+        calls={convocatoriasLeidas}
+        catalogoSinLeer={convocatorias === null}
         onRegistered={recargar}
       />
     </>
@@ -294,6 +332,7 @@ export function ProjectFunding({ projectId }: { projectId: string }) {
                   <span className={propio.fundamento}>{p.rationale}</span>
                   <span className={propio.meta}>
                     {prescreenOriginLabel(p.origin)} · {formatDay(p.createdAt.slice(0, 10))}
+                    {criterios[p.id] === null && ' · No se pudieron leer sus criterios'}
                     {(criterios[p.id] ?? []).length > 0 &&
                       ` · ${(criterios[p.id] ?? [])
                         .map((c) => `${c.label}: ${criterionStatusLabel(c.status)}`)

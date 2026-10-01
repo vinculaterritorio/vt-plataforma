@@ -25,6 +25,7 @@ import {
   requestAiSuggestions,
   updateNeed,
 } from '@/services/needs';
+import { listNeedDocuments } from '@/services/documents';
 
 expect.extend(toHaveNoViolations);
 
@@ -611,5 +612,62 @@ describe('accesibilidad', () => {
         'applied_edited',
       ),
     );
+  });
+});
+
+describe('#310 · documentos de la necesidad: un fallo no es «no hay»', () => {
+  const SIN_DOCUMENTOS = /No hay documentos adjuntos todavía/;
+  const FALLO = /No se pudieron cargar los documentos adjuntos/;
+
+  it('si la consulta FALLA no dice «no hay documentos adjuntos»', async () => {
+    vi.mocked(listNeedDocuments).mockRejectedValueOnce(new Error('caído'));
+    const { container } = render(<NeedDetailPage />);
+    expect(await screen.findByText(FALLO)).toBeDefined();
+    expect(container.textContent ?? '').not.toMatch(SIN_DOCUMENTOS);
+    // El borrador se sigue pudiendo trabajar: es un dato de apoyo.
+    expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeDefined();
+  });
+
+  it('si responde vacía sí lo dice', async () => {
+    const { container } = render(<NeedDetailPage />);
+    expect(await screen.findByText(SIN_DOCUMENTOS)).toBeDefined();
+    expect(container.textContent ?? '').not.toMatch(FALLO);
+  });
+
+  it('reintentar pide sólo los documentos: no relee la necesidad ni pisa lo escrito', async () => {
+    vi.mocked(listNeedDocuments).mockRejectedValueOnce(new Error('caído'));
+    render(<NeedDetailPage />);
+    const nota = await screen.findByText(FALLO);
+    const titulo = screen.getByLabelText('Título') as HTMLInputElement;
+    fireEvent.change(titulo, { target: { value: 'Riego tecnificado, a medio escribir' } });
+    const lecturas = vi.mocked(getNeed).mock.calls.length;
+
+    fireEvent.click(
+      nota.closest('[data-fallo-de-carga]')!.querySelector('button') as HTMLButtonElement,
+    );
+    expect(await screen.findByText(SIN_DOCUMENTOS)).toBeDefined();
+    expect(vi.mocked(getNeed).mock.calls.length).toBe(lecturas);
+    expect(titulo.value).toBe('Riego tecnificado, a medio escribir');
+  });
+
+  it('la carga de la ficha es una región de estado', () => {
+    vi.mocked(getNeed).mockReturnValueOnce(new Promise(() => {}));
+    render(<NeedDetailPage />);
+    expect(screen.getByRole('status').textContent).toBe('Cargando detalle…');
+  });
+});
+
+describe('#311 · el selector de archivo es del producto, no del navegador', () => {
+  it('el rótulo es «Adjuntar archivo» y el input sigue en el árbol y con foco', async () => {
+    render(<NeedDetailPage />);
+    const entrada = (await screen.findByLabelText('Adjuntar archivo')) as HTMLInputElement;
+    expect(entrada.type).toBe('file');
+    // Sigue siendo enfocable: recortado, nunca `display:none` ni `hidden`.
+    expect(entrada.hidden).toBe(false);
+    expect(entrada.getAttribute('tabindex')).not.toBe('-1');
+    entrada.focus();
+    expect(document.activeElement).toBe(entrada);
+    // Y el rótulo lo envuelve: `:focus-within` puede pintar el anillo en él.
+    expect(entrada.closest('label')?.textContent).toBe('Adjuntar archivo');
   });
 });

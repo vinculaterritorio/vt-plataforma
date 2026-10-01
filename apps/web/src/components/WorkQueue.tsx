@@ -32,6 +32,7 @@ import {
   type Pendiente,
 } from "@/services/bandeja";
 import styles from "./WorkQueue.module.css";
+import { Cargando } from './Cargando';
 
 function Fila({ p }: { p: Pendiente }) {
   const ruta = rutaDe(p);
@@ -90,7 +91,18 @@ export function WorkQueue() {
     );
   }
 
-  if (!bandeja) return null;
+  // «Todavía no sé» se dice (#311). Antes no se pintaba NADA mientras llegaba
+  // la bandeja: ni el título de la sección, y la pantalla saltaba al llegar.
+  if (!bandeja) {
+    return (
+      <section className={styles.seccion} aria-labelledby="bandeja-titulo">
+        <h2 id="bandeja-titulo" className={styles.tituloSeccion}>
+          Pendientes
+        </h2>
+        <Cargando variante="linea">Cargando tus pendientes…</Cargando>
+      </section>
+    );
+  }
 
   const { items, resumen } = bandeja;
 

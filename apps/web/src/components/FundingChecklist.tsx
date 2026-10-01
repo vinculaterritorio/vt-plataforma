@@ -60,6 +60,8 @@ import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import mio from './ProjectFunding.module.css';
 import doc from './FundingChecklist.module.css';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
 /**
  * El CHECK de 0018 exige `length(btrim(label)) >= 3`, y el API lo mide antes con
@@ -117,19 +119,29 @@ export function FundingChecklist({ applicationId }: { applicationId: string }) {
     setItems(await listApplicationItems(applicationId));
   }, [applicationId]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudo cargar la checklist.');
-      } finally {
-        setLoading(false);
-      }
-    })();
+  /**
+   * La carga falló. Es una RAMA, no un aviso encima de la lista (#310): antes
+   * se pintaban a la vez el error y el texto de vacío, y el segundo afirmaba
+   * «no hay» sobre algo que no se había podido leer.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   /**
    * No hay actualización optimista, y es deliberado: si el servidor rechaza el
@@ -153,7 +165,22 @@ export function FundingChecklist({ applicationId }: { applicationId: string }) {
     }
   };
 
-  if (loading) return <p className={propio.meta}>Cargando checklist…</p>;
+  if (loading) return <Cargando variante="linea">Cargando checklist…</Cargando>;
+
+  // Sin haber leído la checklist no se ofrece añadir requisitos encima: no se
+  // puede ver si el que se va a escribir ya está.
+  if (fallo) {
+    return (
+      <div className={mio.checklist}>
+        <p className={mio.subtitulo}>Checklist</p>
+        <FalloDeCarga
+          que="No se pudo cargar la checklist de esta postulación."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
+      </div>
+    );
+  }
 
   // Sobre el texto recortado, como el API y el CHECK de la base.
   const etiquetaCorta = etiqueta.trim().length < MIN_ETIQUETA;

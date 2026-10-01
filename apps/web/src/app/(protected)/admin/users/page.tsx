@@ -65,6 +65,7 @@ import {
 import styles from '../../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../../needs/[id]/page.module.css';
+import { Cargando } from '@/components/Cargando';
 
 /** El catálogo de `data/roles.md`, que es el mismo CHECK que impone la base. */
 const ROLES = [
@@ -192,8 +193,11 @@ export default function PlatformUsersPage() {
     }
   }
 
-  if (sessionLoading) {
-    return <div className={styles.loading}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
+  // poner `loading` en true con la sesión ya presente, y tapar entonces
+  // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
+  if (sessionLoading && !session) {
+    return <Cargando />;
   }
 
   if (!session?.platformAdmin) {

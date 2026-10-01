@@ -15,16 +15,26 @@ import {
   indicatorTitle,
   type IndicatorSnapshot,
 } from '@/services/indicators';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from '../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../needs/[id]/page.module.css';
+import propio from './page.module.css';
 
 export default function IndicatorsPage() {
   const { session, loading: sessionLoading } = useSession();
   const org = workingOrganization(session);
   const [data, setData] = useState<IndicatorSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  /**
+   * La lectura falló. Es una RAMA, no un aviso encima (#310): antes se pintaba
+   * el error y, debajo, la tabla con sus cabeceras y ninguna fila —que se lee
+   * «esta organización no tiene cifras»—.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+  /** Sube con «Reintentar»: vuelve a pedir la foto. */
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     if (!org) {
@@ -35,21 +45,22 @@ export default function IndicatorsPage() {
       try {
         setLoading(true);
         setData(await getIndicatorSnapshot());
-        setError(null);
+        setFallo(null);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'No se pudieron cargar los indicadores.',
-        );
+        setFallo({ detalle: detalleDelFallo(err) });
         setData(null);
       } finally {
         setLoading(false);
       }
     })();
-  }, [org?.organizationId]);
+  }, [org?.organizationId, intento]);
 
-  if (sessionLoading) {
-    return <div className={styles.loading}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa: cambiar de contexto no desmonta.
+  if (sessionLoading && !session) {
+    return <Cargando />;
   }
+
+  const filas = data?.indicators ?? [];
 
   if (!org) {
     return (
@@ -74,14 +85,19 @@ export default function IndicatorsPage() {
         </p>
       </div>
 
-      {error && (
-        <div className={listStyles.error} role="alert">
-          {error}
-        </div>
-      )}
-
+      {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
       {loading ? (
-        <div className={listStyles.loading}>Cargando indicadores…</div>
+        <Cargando>Cargando indicadores…</Cargando>
+      ) : fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar las cifras de operación."
+          detalle={fallo.detalle}
+          onReintentar={() => setIntento((n) => n + 1)}
+        />
+      ) : filas.length === 0 ? (
+        <p className={formStyles.caption}>
+          Todavía no hay cifras de operación para {org.organizationName}.
+        </p>
       ) : (
         <div className={listStyles.list}>
           <table className={listStyles.table}>
@@ -103,7 +119,7 @@ export default function IndicatorsPage() {
                   toHaveText(String(ind.nCelda)). Traia ademas color '#666' y
                   opacity 0.6 en estilo inline, que ni check-contrast.mjs ni el axe
                   de /indicators (tope: 0) saben mirar. */}
-              {(data?.indicators ?? []).map((row) => (
+              {filas.map((row) => (
                 <tr key={row.id}>
                   <td data-label="Indicador">
                     {row.id} · {indicatorTitle(row.id)}
@@ -133,7 +149,7 @@ export default function IndicatorsPage() {
           cosas distintas. Arriba, la foto de operacion calculada al vuelo;
           aqui, el catalogo con su estado de firma y las mediciones registradas,
           que es lo que RF-001 a RF-008 piden. */}
-      <div className={styles.header} style={{ marginTop: '2rem' }}>
+      <div className={`${styles.header} ${propio.catalogo}`}>
         <h2 className={styles.title}>Catálogo de indicadores</h2>
         {/* Cuántas están firmadas lo dice `IndicatorCatalog`, que es quien tiene
             los datos delante. Aquí estaba escrito a mano —«ninguna fórmula está

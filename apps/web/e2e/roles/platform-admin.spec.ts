@@ -163,7 +163,8 @@ test.describe("Rol · administración de plataforma (Carla, capacidad C-16)", ()
     ).toBe(verdad);
 
     await page.goto("/admin/dashboard", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { level: 1, name: "Admin Dashboard" })).toBeVisible();
+    // #311: la pantalla se llama como el menú que lleva a ella.
+    await expect(page.getByRole("heading", { level: 1, name: "Panel de plataforma" })).toBeVisible();
     const [necesidades] = verdad.split("|");
     // La tarjeta es el abuelo del <h3> (tarjeta > cabecera > h3), y la cifra
     // vive en la tarjeta, no en la cabecera.
@@ -216,7 +217,10 @@ test.describe("Rol · administración de plataforma (Carla, capacidad C-16)", ()
   }) => {
     await entrarComo(context, "maria");
     await page.goto("/admin/dashboard", { waitUntil: "networkidle" });
-    await expect(page.getByText("No tienes acceso a esta pantalla.")).toBeVisible();
+    // #311: el mismo texto que `/admin` — de quién es la pantalla y qué hacer.
+    await expect(
+      page.getByText(/Esta pantalla es de quien administra la plataforma/),
+    ).toBeVisible();
     await expect(page.getByRole("heading", { name: "Total Necesidades" })).toHaveCount(0);
     await expect(menu(page).getByRole("link", { name: "Panel de plataforma" })).toHaveCount(0);
 

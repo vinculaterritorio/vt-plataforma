@@ -1,0 +1,19 @@
+/**
+ * Cargando — sólo tokens semánticos. Cero literales de color, cero --vt-p-*.
+ * Las medidas son las que ya tenía `.loading` en las hojas de listado, para que
+ * migrar una pantalla no le mueva nada de sitio.
+ */
+
+.bloque {
+  margin: 0;
+  padding: var(--vt-space-2xl) var(--vt-space-lg);
+  text-align: center;
+  font-size: var(--vt-type-body);
+  color: var(--vt-sem-text-secondary);
+}
+
+.linea {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}

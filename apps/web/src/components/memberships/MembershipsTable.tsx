@@ -11,6 +11,7 @@ import { Badge, Button } from '@vt/ui';
 import type { AdminMembership } from '@/services/memberships';
 import { getRoleLabel } from '@/services/roles';
 import styles from './MembershipsTable.module.css';
+import { Cargando } from '../Cargando';
 
 /*
  * Aquí NO hay `onRefresh`. Llegaba de origin/main declarada en la interfaz y
@@ -86,7 +87,7 @@ export function MembershipsTable({
   ownMembershipId = null,
 }: MembershipsTableProps) {
   if (loading) {
-    return <div className={styles.loading}>Cargando membresías…</div>;
+    return <Cargando>Cargando membresías…</Cargando>;
   }
 
   if (memberships.length === 0) {

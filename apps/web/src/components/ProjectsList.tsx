@@ -24,6 +24,7 @@ import { ListFilters } from './ListFilters';
 import { Badge } from './Badge';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
+import { Cargando } from './Cargando';
 
 /** Los estados en los que un proyecto está vivo; el resto se pinta apagado. */
 const EN_MARCHA = new Set(['ejecucion', 'formulacion', 'aprobacion']);
@@ -116,7 +117,7 @@ export function ProjectsList() {
   let cuerpo: React.ReactNode;
 
   if (loading) {
-    cuerpo = <div className={styles.loading}>Cargando proyectos…</div>;
+    cuerpo = <Cargando>Cargando proyectos…</Cargando>;
   } else if (error) {
     cuerpo = (
       <div className={styles.error} role="alert">

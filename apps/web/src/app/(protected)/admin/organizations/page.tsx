@@ -24,6 +24,8 @@ import {
 import { getComunas, getRegiones } from '@/services/territorio';
 import { ImportarOrganizaciones } from '@/components/ImportarOrganizaciones';
 import { Building2 } from 'lucide-react';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from '../../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../../needs/[id]/page.module.css';
@@ -33,13 +35,25 @@ export default function PlatformOrganizationsPage() {
   const [rows, setRows] = useState<PlatformOrganization[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * El listado no se pudo leer. Es una RAMA, no un aviso encima (#310): antes
+   * se pintaban a la vez el error, «0 organizaciones» y «Ninguna organización
+   * dada de alta», y alguien daba de alta una que ya existía. `error` queda
+   * para lo que falla al dar de alta.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
 
   // Alta de organización
   const [legalName, setLegalName] = useState('');
   const [kind, setKind] = useState<'universidad' | 'empresa' | 'estado' | 'operador'>('empresa');
-  const [comunas, setComunas] = useState<{ value: string; label: string }[]>([]);
+  // `undefined` = todavía no sé; `null` = no se pudo cargar; lista = respuesta.
+  // Antes era `[]` para los tres casos y el formulario decía «No se pudo cargar
+  // el catálogo de comunas» también MIENTRAS cargaba.
+  const [comunas, setComunas] = useState<
+    { value: string; label: string }[] | null | undefined
+  >(undefined);
   const [comunaCut, setComunaCut] = useState('');
   const [creando, setCreando] = useState(false);
 
@@ -48,22 +62,17 @@ export default function PlatformOrganizationsPage() {
       setLoading(true);
       const result = await listOrganizations();
       setRows(result);
-      setError(null);
+      setFallo(null);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudieron cargar las organizaciones.',
-      );
+      setFallo({ detalle: detalleDelFallo(err) });
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    if (!session?.platformAdmin) {
-      setLoading(false);
-      return;
-    }
-    // Cargar comunas para el formulario de alta
+  /** El catálogo de comunas para el formulario de alta. */
+  const cargarComunas = useCallback(() => {
+    setComunas(undefined);
     Promise.all([getRegiones(), getComunas()])
       .then(([regiones, todas]) => {
         const nombreDeRegion = new Map(regiones.map((r) => [r.codigo, r.nombreCorto]));
@@ -74,10 +83,17 @@ export default function PlatformOrganizationsPage() {
           })),
         );
       })
-      .catch(() => setComunas([]));
+      .catch(() => setComunas(null));
+  }, []);
 
+  useEffect(() => {
+    if (!session?.platformAdmin) {
+      setLoading(false);
+      return;
+    }
+    cargarComunas();
     reload();
-  }, [session?.platformAdmin, reload]);
+  }, [session?.platformAdmin, reload, cargarComunas]);
 
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -117,8 +133,9 @@ export default function PlatformOrganizationsPage() {
     }
   }
 
-  if (sessionLoading) {
-    return <div className={styles.loading}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa: cambiar de contexto no desmonta.
+  if (sessionLoading && !session) {
+    return <Cargando />;
   }
 
   if (!session?.platformAdmin) {
@@ -165,8 +182,15 @@ export default function PlatformOrganizationsPage() {
         />
       </ListFilters>
 
+      {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
       {loading ? (
-        <div className={listStyles.loading}>Cargando organizaciones…</div>
+        <Cargando>Cargando organizaciones…</Cargando>
+      ) : fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar las organizaciones."
+          detalle={fallo.detalle}
+          onReintentar={() => void reload()}
+        />
       ) : (
         <>
           <p className={listStyles.recuento}>
@@ -278,7 +302,19 @@ export default function PlatformOrganizationsPage() {
             { value: 'operador', label: 'Operador' },
           ]}
         />
-        {comunas.length > 0 ? (
+        {comunas === undefined ? (
+          <Cargando variante="linea">Cargando el catálogo de comunas…</Cargando>
+        ) : comunas === null ? (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudo cargar el catálogo de comunas, así que el selector de comuna no está disponible ahora. Puedes dar de alta la organización igual; quedará sin ubicar."
+            onReintentar={cargarComunas}
+          />
+        ) : comunas.length === 0 ? (
+          <p className={styles.subtitle}>
+            El catálogo de comunas está vacío: la organización quedará sin ubicar.
+          </p>
+        ) : (
           <Combobox
             id="org-comuna"
             label="Comuna (opcional)"
@@ -288,11 +324,6 @@ export default function PlatformOrganizationsPage() {
             onValueChange={setComunaCut}
             clearable
           />
-        ) : (
-          <p className={styles.subtitle}>
-            No se pudo cargar el catálogo de comunas. Puedes dar de alta la
-            organización igual; quedará sin ubicar.
-          </p>
         )}
 
         <div className={formStyles.actions}>

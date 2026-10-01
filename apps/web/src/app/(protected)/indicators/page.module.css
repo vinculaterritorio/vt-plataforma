@@ -1,0 +1,10 @@
+/**
+ * Cifras de operación — sólo lo que esta pantalla tiene de propio. Sólo tokens.
+ *
+ * La separación del catálogo era `style={{ marginTop: '2rem' }}`: una medida
+ * escrita a mano en el JSX, fuera de la escala de espaciado (#311).
+ */
+
+.catalogo {
+  margin-top: var(--vt-space-2xl);
+}

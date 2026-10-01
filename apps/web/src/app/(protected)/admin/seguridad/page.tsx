@@ -51,6 +51,7 @@ import {
   type Incidente,
 } from '@/services/security';
 import styles from './page.module.css';
+import { Cargando } from '@/components/Cargando';
 
 type Tono = 'info' | 'aviso' | 'peligro' | 'neutro';
 
@@ -226,8 +227,11 @@ export default function SeguridadPage() {
     };
   }, [session?.platformAdmin]);
 
-  if (loading) {
-    return <div className={styles.cargando}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
+  // poner `loading` en true con la sesión ya presente, y tapar entonces
+  // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
+  if (loading && !session) {
+    return <Cargando />;
   }
 
   if (!session?.platformAdmin) {

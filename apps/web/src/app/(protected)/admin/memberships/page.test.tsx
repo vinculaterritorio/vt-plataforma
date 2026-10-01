@@ -20,7 +20,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import AdminMembershipsPage from './page';
@@ -263,6 +263,46 @@ describe('/admin/memberships · teclado y axe', () => {
     await user.click(screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }));
     await user.click(within(dialogo()).getByRole('button', { name: 'Revocar membresía' }));
     await within(avisos()).findByRole('alert');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('/admin/memberships · un fallo de carga no es «no hay membresías» (#310)', () => {
+  const VACIO = /No hay membresías en esta organización/;
+  const FALLO = /No se pudieron cargar las membresías de Universidad del Biobío/;
+
+  it('si la primera carga FALLA no pinta el vacío: dice que no se pudo cargar', async () => {
+    listar.mockRejectedValue(quinientos());
+    const { container } = render(<AdminMembershipsPage />);
+
+    expect(await screen.findByText(FALLO)).toBeDefined();
+    expect(container.textContent ?? '', 'pinta el error y el vacío a la vez').not.toMatch(VACIO);
+    // Qué pasó, con las palabras del API; nunca su código.
+    expect(container.textContent ?? '').toContain('Error interno del servidor.');
+    expect(container.textContent ?? '').not.toMatch(/VT_INTERNAL|\b500\b/);
+  });
+
+  it('si responde vacía sí lo dice, y no habla de fallo', async () => {
+    listar.mockResolvedValue([]);
+    const { container } = render(<AdminMembershipsPage />);
+    expect(await screen.findByText(VACIO)).toBeDefined();
+    expect(container.textContent ?? '').not.toMatch(FALLO);
+  });
+
+  it('«Reintentar» vuelve a preguntar y pinta la tabla', async () => {
+    listar.mockRejectedValueOnce(quinientos());
+    render(<AdminMembershipsPage />);
+    await screen.findByText(FALLO);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Juan Pérez')).toBeDefined();
+    expect(screen.queryByText(FALLO)).toBeNull();
+  });
+
+  it('axe sin violaciones con el fallo de carga a la vista', async () => {
+    listar.mockRejectedValue(quinientos());
+    const { container } = render(<AdminMembershipsPage />);
+    await screen.findByText(FALLO);
     expect(await axe(container)).toHaveNoViolations();
   });
 });

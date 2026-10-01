@@ -43,6 +43,8 @@ import { MIN_FUNDAMENTO_CANDIDATO, MIN_MOTIVO_DESCARTE_CANDIDATO } from '@vt/con
 import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
@@ -83,30 +85,37 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
   // pantalla y se arregla en la pantalla.
   const [enVuelo, setEnVuelo] = useState(false);
 
+  /**
+   * La carga falló. Es una RAMA, no un aviso encima de la lista (#310): antes
+   * se pintaban a la vez el error y el texto de vacío, y el segundo afirmaba
+   * «no hay» sobre algo que no se había podido leer.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+
   const recargar = useCallback(async () => {
     setCandidatos(await listCandidates(challengeId));
   }, [challengeId]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        // Antes de pintar: una invitación vencida hace semanas se mostraría como
-        // «enviada» y alguien esperaría una respuesta que ya no puede llegar. Es
-        // mantenimiento, así que si falla no se detiene nada.
-        await expireOverdueInvitations().catch(() => undefined);
-        await recargar();
-        setError(null);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'No se pudieron cargar los candidatos.',
-        );
-        setCandidatos([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      // Antes de pintar: una invitación vencida hace semanas se mostraría como
+      // «enviada» y alguien esperaría una respuesta que ya no puede llegar. Es
+      // mantenimiento, así que si falla no se detiene nada.
+      await expireOverdueInvitations().catch(() => undefined);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   const accion = async (fn: () => Promise<unknown>, exito: string) => {
     // El `disabled` de los botones ya lo impide; esta guarda cubre el clic que
@@ -137,7 +146,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando candidatos…</div>;
+  if (loading) return <Cargando>Cargando candidatos…</Cargando>;
 
   return (
     <div>
@@ -148,7 +157,13 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
       )}
       {aviso && <p className={propio.aviso}>{aviso}</p>}
 
-      {candidatos.length === 0 ? (
+      {fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar los candidatos de este desafío."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
+      ) : candidatos.length === 0 ? (
         <div className={styles.empty}>
           <p>Todavía no hay candidatos para este desafío</p>
           <p className={styles.emptyHint}>

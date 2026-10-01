@@ -22,6 +22,7 @@ import ProjectDetailPage from './page';
 import { esperaObligatorio, esperaOpcional, leyendaEn } from '@/__tests__/obligatorio';
 import { axe } from 'jest-axe';
 import { listOrganizationDirectory } from '@/services/organizations';
+import { getAuditLog } from '@/services/audit';
 import {
   getProject,
   closeProject,
@@ -673,5 +674,61 @@ describe('#229 · el cierre se confirma en un modal', () => {
   it('sin violaciones de axe con el modal abierto', async () => {
     const { dialogo } = await hastaElModal();
     expect((await axe(dialogo)).violations).toEqual([]);
+  });
+});
+
+describe('#310 · un fallo de carga no se pinta como «no hay nada»', () => {
+  const SIN_EVENTOS = /Sin eventos registrados todavía/;
+
+  it('si el historial FALLA no dice «sin eventos registrados»', async () => {
+    vi.mocked(getAuditLog).mockRejectedValueOnce(new Error('caído'));
+    render(<ProjectDetailPage />);
+    await waitFor(() => expect(screen.getByText('Riego tecnificado en San Carlos')).toBeTruthy());
+
+    expect(screen.getByText(/No se pudo leer el historial/)).toBeDefined();
+    expect(screen.queryByText(SIN_EVENTOS)).toBeNull();
+  });
+
+  it('si el historial responde vacío sí lo dice', async () => {
+    await cargada();
+    expect(screen.getByText(SIN_EVENTOS)).toBeDefined();
+    expect(screen.queryByText(/No se pudo leer el historial/)).toBeNull();
+  });
+
+  it('reintentar el historial lo vuelve a pedir sin releer la ficha', async () => {
+    vi.mocked(getAuditLog).mockRejectedValueOnce(new Error('caído'));
+    render(<ProjectDetailPage />);
+    const nota = await screen.findByText(/No se pudo leer el historial/);
+    const fichas = vi.mocked(getProject).mock.calls.length;
+
+    fireEvent.click(
+      nota.closest('[data-fallo-de-carga]')!.querySelector('button') as HTMLButtonElement,
+    );
+    expect(await screen.findByText(SIN_EVENTOS)).toBeDefined();
+    expect(vi.mocked(getProject).mock.calls.length, 'releyó la ficha entera').toBe(fichas);
+  });
+
+  it('si el directorio FALLA lo dice; no lo confunde con un directorio vacío', async () => {
+    vi.mocked(listOrganizationDirectory).mockRejectedValueOnce(new Error('caído'));
+    await cargada();
+    expect(
+      await screen.findByText(/No se pudo cargar el directorio de organizaciones/),
+    ).toBeDefined();
+    expect(screen.queryByText(/El directorio no tiene ninguna organización/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Añadir organización' })).toBeNull();
+  });
+
+  it('un directorio que responde vacío no dice que falló', async () => {
+    // Explícito: otra prueba de este archivo deja el doble con organizaciones.
+    vi.mocked(listOrganizationDirectory).mockResolvedValueOnce([]);
+    await cargada();
+    expect(await screen.findByText(/El directorio no tiene ninguna organización/)).toBeDefined();
+    expect(screen.queryByText(/No se pudo cargar el directorio/)).toBeNull();
+  });
+
+  it('la carga de la ficha es una región de estado', () => {
+    vi.mocked(getProject).mockReturnValueOnce(new Promise(() => {}));
+    render(<ProjectDetailPage />);
+    expect(screen.getByRole('status').textContent).toBe('Cargando proyecto…');
   });
 });

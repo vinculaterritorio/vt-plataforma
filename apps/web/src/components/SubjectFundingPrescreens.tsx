@@ -53,7 +53,8 @@ import {
 } from '@/services/labels';
 import { Badge } from './Badge';
 import { FundingPrescreenForm } from './FundingPrescreenForm';
-import styles from './NeedsList.module.css';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import propio from './ChallengeMatching.module.css';
 
 export function SubjectFundingPrescreens({
@@ -64,10 +65,13 @@ export function SubjectFundingPrescreens({
   subjectId: string;
 }) {
   const [preevaluaciones, setPreevaluaciones] = useState<FundingPrescreen[]>([]);
-  const [criterios, setCriterios] = useState<Record<string, PrescreenCriterion[]>>({});
-  const [convocatorias, setConvocatorias] = useState<FundingCall[]>([]);
+  /** Por estimación. `null` = no se pudieron leer, que no es «sin criterios». */
+  const [criterios, setCriterios] = useState<Record<string, PrescreenCriterion[] | null>>({});
+  /** `null` = el catálogo no se pudo leer (#310), que no es «no hay convocatorias». */
+  const [convocatorias, setConvocatorias] = useState<FundingCall[] | null>([]);
+  /** La carga falló: ni filas ni «todavía no hay ninguna estimación». */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     // El par (tipo, id) sale de las props y NUNCA de una constante local: fijar
@@ -76,44 +80,51 @@ export function SubjectFundingPrescreens({
     setPreevaluaciones(filas);
 
     const pares = await Promise.all(
-      filas.map(async (p) => [p.id, await listCriteria(p.id).catch(() => [])] as const),
+      filas.map(async (p) => [p.id, await listCriteria(p.id).catch(() => null)] as const),
     );
     setCriterios(Object.fromEntries(pares));
   }, [subjectType, subjectId]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        // El catálogo es común y de lectura. Si esta llamada falla se pierde
-        // «registrar», no la lista: tumbar la sección entera escondería
-        // estimaciones que ya existen y que sí se pudieron leer.
-        setConvocatorias(
-          (await listCalls(undefined, true).catch(() => ({ convocatorias: [], total: null })))
-            .convocatorias,
-        );
-        setError(null);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'No se pudieron cargar las estimaciones.',
-        );
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      // El catálogo es común y de lectura. Si esta llamada falla se pierde
+      // «registrar», no la lista: tumbar la sección entera escondería
+      // estimaciones que ya existen y que sí se pudieron leer. Pero el fallo se
+      // RECUERDA, para no decir que el catálogo está vacío.
+      setConvocatorias(
+        await listCalls(undefined, true)
+          .then((r) => r.convocatorias)
+          .catch(() => null),
+      );
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
 
-  if (loading) return <div className={styles.loading}>Cargando estimaciones…</div>;
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  if (loading) return <Cargando>Cargando estimaciones…</Cargando>;
+
+  // Sin poder leer las que ya hay no se ofrece registrar otra encima.
+  if (fallo) {
+    return (
+      <FalloDeCarga
+        que="No se pudieron cargar las estimaciones."
+        detalle={fallo.detalle}
+        onReintentar={() => void cargar()}
+      />
+    );
+  }
 
   return (
     <div>
-      {error && (
-        <div className={styles.error} role="alert">
-          {error}
-        </div>
-      )}
-
       {preevaluaciones.length === 0 ? (
         <p className={propio.aviso}>
           Todavía no hay ninguna estimación registrada. Una pre-evaluación estima
@@ -135,6 +146,7 @@ export function SubjectFundingPrescreens({
                   <span className={propio.meta}>
                     {/* RF-012. De dónde salió: la IA sugiere, no decide. */}
                     {prescreenOriginLabel(p.origin)} · {formatDay(p.createdAt.slice(0, 10))}
+                    {criterios[p.id] === null && ' · No se pudieron leer sus criterios'}
                     {(criterios[p.id] ?? []).length > 0 &&
                       ` · ${(criterios[p.id] ?? [])
                         .map((c) => `${c.label}: ${criterionStatusLabel(c.status)}`)
@@ -152,10 +164,19 @@ export function SubjectFundingPrescreens({
         </>
       )}
 
+      {convocatorias === null && (
+        <FalloDeCarga
+          tono="nota"
+          que="No se pudo cargar el catálogo de convocatorias, así que ahora no se puede registrar una estimación."
+          onReintentar={() => void cargar()}
+        />
+      )}
+
       <FundingPrescreenForm
         subjectType={subjectType}
         subjectId={subjectId}
-        calls={convocatorias}
+        calls={convocatorias ?? []}
+        catalogoSinLeer={convocatorias === null}
         onRegistered={recargar}
       />
     </div>

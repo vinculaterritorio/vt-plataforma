@@ -38,6 +38,8 @@ import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
 import { getRoleLabel } from '@/services/roles';
 import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
 import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAvisoConFoco';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 
 /** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
 const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
@@ -79,15 +81,25 @@ export default function AdminMembershipsPage() {
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'esta organización';
 
+  /**
+   * La PRIMERA carga falló: no hay tabla que pintar. Es una rama, no un aviso
+   * encima (#310): antes se guardaba `[]` y, bajo el aviso de error, la tabla
+   * decía «No hay membresías en esta organización» —que es falso si no se pudo
+   * preguntar—. Un fallo al RECARGAR tras una acción sigue yendo al aviso: la
+   * tabla que ya estaba en pantalla sigue siendo lo último que se supo.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+
   // Cargar membresías
   const loadMemberships = async (primeraVez = false) => {
     if (primeraVez) setCargandoPrimeraVez(true);
     try {
       const data = await listMemberships();
       setMemberships(data);
+      setFallo(null);
     } catch (err) {
-      setError(mensajeDeErrorDeMembresia(err, 'cargar'));
-      if (primeraVez) setMemberships([]);
+      if (primeraVez) setFallo({ detalle: detalleDelFallo(err) });
+      else setError(mensajeDeErrorDeMembresia(err, 'cargar'));
     } finally {
       if (primeraVez) setCargandoPrimeraVez(false);
     }
@@ -172,8 +184,11 @@ export default function AdminMembershipsPage() {
     enfocarAviso();
   };
 
-  if (loading) {
-    return <div className={styles.loading}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
+  // poner `loading` en true con la sesión ya presente, y tapar entonces
+  // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
+  if (loading && !session) {
+    return <Cargando />;
   }
 
   if (!session) {
@@ -277,6 +292,13 @@ export default function AdminMembershipsPage() {
         </Button>
       </div>
 
+      {fallo ? (
+        <FalloDeCarga
+          que={`No se pudieron cargar las membresías de ${orgName}.`}
+          detalle={fallo.detalle}
+          onReintentar={() => void loadMemberships(true)}
+        />
+      ) : (
       <MembershipsTable
         memberships={memberships}
         loading={cargandoPrimeraVez && memberships.length === 0}
@@ -288,6 +310,7 @@ export default function AdminMembershipsPage() {
         }}
         onReactivate={(id, name) => void handleReactivate(id, name)}
       />
+      )}
 
       <AddMembershipModal
         open={addModalOpen}

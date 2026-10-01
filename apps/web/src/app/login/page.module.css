@@ -51,7 +51,7 @@
   flex: 0 0 auto;
   width: 18px;
   height: 18px;
-  margin-top: 2px;
+  margin-top: var(--vt-space-hair);
   stroke: currentColor;
   fill: none;
   stroke-width: 2;
@@ -117,7 +117,9 @@
 
 .promesaTitulo {
   margin: 0;
-  font-size: 34px;
+  /* Era 34px, fuera de la escala (#311). Va al paso más cercano, `h1`, y no a
+     `display` (56px): en una columna de 44ch un titular de 56px no cabe. */
+  font-size: var(--vt-type-h1);
   line-height: var(--vt-leading-tight);
   letter-spacing: var(--vt-tracking-tight);
   font-weight: 700;
@@ -156,7 +158,9 @@
 
 .titulo {
   margin: 0;
-  font-size: 24px;
+  /* Era 24px, fuera de la escala (#311); `tokens.css` lo absorbe en
+     `--vt-type-h1` («absorbe 28, 26, 24»). */
+  font-size: var(--vt-type-h1);
   line-height: var(--vt-leading-tight);
   letter-spacing: -0.01em;
   font-weight: 700;

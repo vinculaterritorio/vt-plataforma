@@ -12,12 +12,16 @@ import { useSession } from '@/contexts/SessionContext';
 import { AiUsagePanel } from '@/components/AiUsagePanel';
 import styles from '../needs/page.module.css';
 import formStyles from '../needs/[id]/page.module.css';
+import { Cargando } from '@/components/Cargando';
 
 export default function PlatformAdminPage() {
   const { session, loading } = useSession();
 
-  if (loading) {
-    return <div className={styles.loading}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
+  // poner `loading` en true con la sesión ya presente, y tapar entonces
+  // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
+  if (loading && !session) {
+    return <Cargando />;
   }
 
   if (!session?.platformAdmin) {

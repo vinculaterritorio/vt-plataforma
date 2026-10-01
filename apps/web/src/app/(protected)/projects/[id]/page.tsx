@@ -57,6 +57,8 @@ import { getChallenge, type Challenge } from '@/services/challenges';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { ProjectMeetings } from '@/components/ProjectMeetings';
 import { ProjectFunding } from '@/components/ProjectFunding';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga } from '@/components/FalloDeCarga';
 import {
   PROJECT_STATUSES,
   projectStatusLabel,
@@ -154,12 +156,18 @@ export default function ProjectDetailPage() {
   const [riesgos, setRiesgos] = useState<Risk[]>([]);
   const [equipo, setEquipo] = useState<ProjectMember[]>([]);
   const [organizaciones, setOrganizaciones] = useState<ProjectOrganization[]>([]);
-  const [historial, setHistorial] = useState<AuditEvent[]>([]);
+  // `null` = no se pudo leer. No es lo mismo que una lista vacía, que dice «no
+  // ha pasado nada»: afirmar eso sobre la bitácora sin haberla leído es falso
+  // (#310, el mismo criterio que `ChallengeLifecycle`).
+  const [historial, setHistorial] = useState<AuditEvent[] | null>([]);
   // Candidatos para los dos selectores. Se cargan una vez y pueden fallar sin
   // tumbar la ficha: quien no administre membresías no puede listarlas, y esa
   // sección se limita a decirlo en vez de reventar.
   const [candidatos, setCandidatos] = useState<MemberCandidate[]>([]);
-  const [directorio, setDirectorio] = useState<OrganizationOption[]>([]);
+  // `undefined` = todavía no sé; `null` = no se pudo cargar; lista = respuesta.
+  const [directorio, setDirectorio] = useState<OrganizationOption[] | null | undefined>(
+    undefined,
+  );
   // El desafío de origen se pide aparte y por su nombre: la fila del proyecto
   // sólo trae el identificador, y «nace del desafío 8f3a-...» no lo lee nadie.
   const [desafio, setDesafio] = useState<Challenge | null>(null);
@@ -209,7 +217,7 @@ export default function ProjectDetailPage() {
     try {
       setHistorial(await getAuditLog('project', id));
     } catch {
-      setHistorial([]);
+      setHistorial(null);
     }
     if (p.challengeId) {
       // Puede haber dejado de ser visible; el proyecto sigue existiendo igual.
@@ -223,11 +231,23 @@ export default function ProjectDetailPage() {
 
   // El directorio no depende del proyecto y se carga una vez, aparte: que falle
   // no debe impedir ver la ficha.
-  useEffect(() => {
+  const cargarDirectorio = useCallback(() => {
+    setDirectorio(undefined);
     void listOrganizationDirectory()
       .then(setDirectorio)
-      .catch(() => setDirectorio([]));
+      .catch(() => setDirectorio(null));
   }, []);
+
+  useEffect(() => {
+    cargarDirectorio();
+  }, [cargarDirectorio]);
+
+  /** Sólo el historial: reintentarlo no tiene por qué releer la ficha entera. */
+  const releerHistorial = useCallback(() => {
+    void getAuditLog('project', id)
+      .then(setHistorial)
+      .catch(() => setHistorial(null));
+  }, [id]);
 
   useEffect(() => {
     (async () => {
@@ -339,7 +359,7 @@ export default function ProjectDetailPage() {
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando proyecto…</div>;
+  if (loading) return <Cargando>Cargando proyecto…</Cargando>;
 
   if (!row) {
     return (
@@ -713,9 +733,17 @@ export default function ProjectDetailPage() {
             </ul>
           )}
 
-          {directorio.length === 0 ? (
+          {directorio === undefined ? (
+            <Cargando variante="linea">Cargando el directorio de organizaciones…</Cargando>
+          ) : directorio === null ? (
+            <FalloDeCarga
+              tono="nota"
+              que="No se pudo cargar el directorio de organizaciones, así que ahora no se puede sumar ninguna."
+              onReintentar={cargarDirectorio}
+            />
+          ) : directorio.length === 0 ? (
             <p className={styles.caption}>
-              No se pudo cargar el directorio de organizaciones desde este contexto.
+              El directorio no tiene ninguna organización que sumar.
             </p>
           ) : (
             <AltaDesplegable
@@ -859,7 +887,13 @@ export default function ProjectDetailPage() {
 
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Historial</h2>
-          {historial.length === 0 ? (
+          {historial === null ? (
+            <FalloDeCarga
+              tono="nota"
+              que="No se pudo leer el historial."
+              onReintentar={releerHistorial}
+            />
+          ) : historial.length === 0 ? (
             <p className={styles.empty}>Sin eventos registrados todavía.</p>
           ) : (
             <ul className={styles.timeline}>

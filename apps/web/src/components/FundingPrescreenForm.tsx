@@ -116,11 +116,18 @@ export function FundingPrescreenForm({
   subjectType,
   subjectId,
   calls,
+  catalogoSinLeer = false,
   onRegistered,
 }: {
   subjectType: string;
   subjectId: string;
   calls: FundingCall[];
+  /**
+   * El catálogo NO SE PUDO LEER (#310). Con la lista vacía el alta sigue
+   * apagada, pero este formulario deja de afirmar «no hay convocatorias»: eso
+   * no se sabe, y quien lo monta ya dice que la consulta falló.
+   */
+  catalogoSinLeer?: boolean;
   onRegistered: () => void | Promise<void>;
 }) {
   const [callId, setCallId] = useState('');
@@ -304,7 +311,7 @@ export function FundingPrescreenForm({
         </div>
       </fieldset>
       </AltaDesplegable>
-      {calls.length === 0 && (
+      {calls.length === 0 && !catalogoSinLeer && (
         <p className={propio.meta}>
           No hay convocatorias en el catálogo contra las que estimar. Lo mantiene
           la Secretaría Técnica regional.

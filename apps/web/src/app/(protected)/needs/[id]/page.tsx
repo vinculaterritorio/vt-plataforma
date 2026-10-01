@@ -49,6 +49,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { ConvertStepper } from '@/components/ConvertStepper';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import { NeedAssistant } from '@/components/NeedAssistant';
+import { Cargando } from '@/components/Cargando';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canStructureNeed } from '@/services/roles';
@@ -116,7 +117,8 @@ export default function NeedDetailPage() {
   useEffect(() => {
     if (error) avisoRef.current?.focus();
   }, [error]);
-  const [documents, setDocuments] = useState<NeedDocument[]>([]);
+  // `null` = no se pudieron leer, que no es «no hay documentos» (#310).
+  const [documents, setDocuments] = useState<NeedDocument[] | null>([]);
   const [uploading, setUploading] = useState(false);
   /**
    * El desafío que acaba de nacer de esta necesidad: `convertNeedToChallenge`
@@ -167,9 +169,19 @@ export default function NeedDetailPage() {
     try {
       setDocuments(await listNeedDocuments(params.id));
     } catch {
-      setDocuments([]);
+      // Que falle no impide trabajar el borrador, pero se RECUERDA: con `[]` el
+      // formulario decía «No hay documentos adjuntos todavía» y el asistente
+      // parecía leer menos de lo que la persona le había dado.
+      setDocuments(null);
     }
   }, [params.id, claveDeContexto]);
+
+  /** Sólo los documentos: reintentarlos no relee la necesidad ni pisa lo escrito. */
+  const releerDocumentos = useCallback(() => {
+    listNeedDocuments(params.id)
+      .then(setDocuments)
+      .catch(() => setDocuments(null));
+  }, [params.id]);
 
   /*
    * Conmutar de contexto OLVIDA lo que se había llevado al paso 3 y recoge lo
@@ -290,7 +302,7 @@ export default function NeedDetailPage() {
   }, []);
 
   if (loading) {
-    return <div className={styles.loading}>Cargando detalle…</div>;
+    return <Cargando>Cargando detalle…</Cargando>;
   }
 
   if (error && !need) {
@@ -387,20 +399,27 @@ export default function NeedDetailPage() {
             guardando={saving}
             campoRechazado={campoRechazado}
             textoOriginal={need.originalText}
-            documentos={documents.map((doc) => ({
-              clave: doc.id,
-              nombre: doc.fileName,
-              bytes: doc.sizeBytes,
-              onDescargar: async () => {
-                try {
-                  await downloadNeedDocument(need.id, doc);
-                } catch (err) {
-                  setError(
-                    err instanceof Error ? err.message : 'No se pudo descargar el documento.',
-                  );
-                }
-              },
-            }))}
+            documentos={
+              documents === null
+                ? null
+                : documents.map((doc) => ({
+                    clave: doc.id,
+                    nombre: doc.fileName,
+                    bytes: doc.sizeBytes,
+                    onDescargar: async () => {
+                      try {
+                        await downloadNeedDocument(need.id, doc);
+                      } catch (err) {
+                        setError(
+                          err instanceof Error
+                            ? err.message
+                            : 'No se pudo descargar el documento.',
+                        );
+                      }
+                    },
+                  }))
+            }
+            onReintentarDocumentos={releerDocumentos}
             adjuntando={uploading}
             onAdjuntar={async (archivo) => {
               setUploading(true);

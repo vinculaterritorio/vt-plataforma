@@ -47,7 +47,7 @@
   border: var(--vt-border-hair) solid var(--vt-sem-border-default);
   border-radius: var(--vt-radius-pill);
   font-family: var(--vt-font-ui);
-  font-size: 13px;
+  font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
   cursor: pointer;
   transition: background-color var(--vt-motion-fast) var(--vt-ease-standard),
@@ -88,13 +88,13 @@
 .role {
   font-weight: 400;
   color: var(--vt-sem-text-tertiary);
-  font-size: 12px;
+  font-size: var(--vt-type-caption);
 }
 
 .helper {
   font-weight: 600;
   color: var(--vt-sem-int-rest);
-  font-size: 12px;
+  font-size: var(--vt-type-caption);
 }
 
 /*
@@ -104,8 +104,6 @@
  * por encima. Lucide por CLAUDE.md; la ratificacion del set es P-20 y sigue
  * abierta (aqui se cita, no se decide).
  */
-.chipIcon,
-.personaIcon,
 
 /*
  * El chevron del chip: 14px y apagado en reposo. Anuncia «esto se abre» sin
@@ -173,7 +171,7 @@
     order: 3;
     width: 100%;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: var(--vt-type-caption);
     padding: var(--vt-space-xs) var(--vt-space-sm);
   }
 
@@ -199,7 +197,7 @@
 @media (max-width: 1279px) {
   .chip {
     padding: var(--vt-space-xs) var(--vt-space-sm);
-    font-size: 12px;
+    font-size: var(--vt-type-caption);
   }
 
   .org {
@@ -283,13 +281,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* Bajo el corte estrecho la barra va apretada: el nombre se cae y quedan las
-   iniciales, que siguen siendo un objetivo tactil de 28px dentro de un enlace
-   que la regla de 44px cubre por su padding. */
-@media (max-width: 767px) {
-  .personaNombre {
-    display: none;
-  }
 }

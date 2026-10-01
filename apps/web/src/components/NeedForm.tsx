@@ -21,6 +21,7 @@
 import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Button, Combobox, Input, Textarea } from '@vt/ui';
 import { getComunas, getComunasParaCombobox, getRegiones } from '@/services/territorio';
+import { FalloDeCarga } from './FalloDeCarga';
 import styles from './NeedForm.module.css';
 
 export interface ValoresDeNecesidad {
@@ -55,7 +56,14 @@ export interface NeedFormProps {
   campoRechazado?: string | null;
   /** Texto con que se creó la necesidad. Sólo se ofrece si difiere de la descripción. */
   textoOriginal?: string | null;
-  documentos: DocumentoDelFormulario[];
+  /**
+   * `null` = no se pudieron leer (#310). No es lo mismo que `[]`: con una lista
+   * vacía el formulario dice «No hay documentos adjuntos todavía», y eso sólo
+   * se puede afirmar cuando la consulta respondió.
+   */
+  documentos: DocumentoDelFormulario[] | null;
+  /** Vuelve a pedir los documentos. Sólo se usa cuando `documentos` es `null`. */
+  onReintentarDocumentos?: () => void;
   /** Sin esto no se ofrece adjuntar. */
   onAdjuntar?: (_archivo: File) => void;
   adjuntando?: boolean;
@@ -86,6 +94,7 @@ export function NeedForm({
   campoRechazado = null,
   textoOriginal = null,
   documentos,
+  onReintentarDocumentos,
   onAdjuntar,
   adjuntando = false,
   notaDeDocumentos,
@@ -99,6 +108,12 @@ export function NeedForm({
   const [cargandoRegiones, setCargandoRegiones] = useState(true);
   const [cargandoComunas, setCargandoComunas] = useState(false);
   const [sinCatalogo, setSinCatalogo] = useState(false);
+  /**
+   * Las comunas de la región elegida no se pudieron leer. Antes el fallo
+   * dejaba `[]` y el desplegable se apagaba sin decir nada: quien había elegido
+   * región no sabía por qué no podía elegir comuna.
+   */
+  const [sinComunas, setSinComunas] = useState(false);
   /** El territorio guardado no es el nombre de una comuna (texto libre antiguo). */
   const [fueraDeCatalogo, setFueraDeCatalogo] = useState(false);
   const vivo = useRef(true);
@@ -125,6 +140,7 @@ export function NeedForm({
   }, [soloLectura]);
 
   useEffect(() => {
+    setSinComunas(false);
     if (!region) {
       setComunas([]);
       return;
@@ -136,7 +152,9 @@ export function NeedForm({
         if (vigente) setComunas(data.map((c) => ({ value: c.cut, label: c.nombre })));
       })
       .catch(() => {
-        if (vigente) setComunas([]);
+        if (!vigente) return;
+        setComunas([]);
+        setSinComunas(true);
       })
       .finally(() => {
         if (vigente) setCargandoComunas(false);
@@ -296,9 +314,11 @@ export function NeedForm({
               aria-describedby="need-commune-ayuda"
             />
             <p id="need-commune-ayuda" className={styles.ayuda}>
-              {fueraDeCatalogo && territorio
-                ? `Territorio guardado: «${territorio}». No coincide con una comuna del listado; se conserva hasta que elijas otra.`
-                : 'Se guarda el nombre de la comuna como territorio de la necesidad.'}
+              {sinComunas
+                ? 'No se pudo cargar el listado de comunas de esa región. Puedes guardar igual y elegir la comuna más tarde, o volver a elegir la región para intentarlo de nuevo.'
+                : fueraDeCatalogo && territorio
+                  ? `Territorio guardado: «${territorio}». No coincide con una comuna del listado; se conserva hasta que elijas otra.`
+                  : 'Se guarda el nombre de la comuna como territorio de la necesidad.'}
             </p>
           </div>
           {territorio && (
@@ -319,7 +339,13 @@ export function NeedForm({
           Sólo {orgName} los ve; adjuntar no publica. El asistente los lee junto con
           el texto cuando le pides revisar. PDF, texto, Markdown, PNG o JPEG, hasta 10 MB.
         </p>
-        {documentos.length === 0 ? (
+        {documentos === null ? (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudieron cargar los documentos adjuntos."
+            onReintentar={onReintentarDocumentos}
+          />
+        ) : documentos.length === 0 ? (
           <p className={styles.vacio}>No hay documentos adjuntos todavía.</p>
         ) : (
           <ul className={styles.lista}>
@@ -355,8 +381,22 @@ export function NeedForm({
         )}
         {notaDeDocumentos && <p className={styles.ayuda}>{notaDeDocumentos}</p>}
         {!soloLectura && onAdjuntar && (
-          <label htmlFor="need-doc" className={styles.archivo}>
-            Adjuntar archivo
+          /*
+           * El `<input type="file">` nativo se veía tal cual: «Choose File / No
+           * file chosen», dibujado por el navegador Y EN SU IDIOMA, dentro de
+           * un formulario en español (#311). No se puede sustituir —abrir el
+           * diálogo de archivos exige uno de verdad— así que el input queda en
+           * el árbol y recibe el foco, pero recortado fuera de la vista (nunca
+           * `display:none`, que lo sacaría del teclado), y lo que se ve es su
+           * `<label>` con aspecto de botón secundario. El anillo de foco se
+           * traslada al rótulo con `:focus-within`.
+           */
+          <label
+            htmlFor="need-doc"
+            className={styles.archivo}
+            data-ocupado={adjuntando ? '' : undefined}
+          >
+            {adjuntando ? 'Subiendo…' : 'Adjuntar archivo'}
             <input
               id="need-doc"
               type="file"

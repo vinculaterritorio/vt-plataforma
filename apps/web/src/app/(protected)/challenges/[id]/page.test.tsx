@@ -20,9 +20,10 @@
  *     publicara nada.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import ChallengeDetailPage from './page';
 import { getChallenge } from '@/services/challenges';
+import { listProjects } from '@/services/projects';
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'ch-77' }),
@@ -38,7 +39,10 @@ vi.mock('@/services/challenges', () => ({
 }));
 
 vi.mock('@/services/projects', () => ({
-  listProjects: vi.fn(async () => []),
+  // La forma REAL del servicio: `{ proyectos, total }`. Hasta #310 este doble
+  // devolvía `[]`, la página reventaba al desestructurarlo y su
+  // `.catch(() => [])` lo tapaba: la suite pasaba sobre un fallo.
+  listProjects: vi.fn(async () => ({ proyectos: [], total: 0 })),
   createProject: vi.fn(),
 }));
 
@@ -96,6 +100,7 @@ const desafio = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.mocked(getChallenge).mockReset().mockResolvedValue(desafio() as never);
+  vi.mocked(listProjects).mockReset().mockResolvedValue({ proyectos: [], total: 0 });
 });
 
 describe('Ficha de desafío — RF-005 de M13', () => {
@@ -114,5 +119,60 @@ describe('Ficha de desafío — RF-005 de M13', () => {
     await waitFor(() => expect(screen.getByTestId('m13-sujeto')).toBeDefined());
     // Y sigue sin ofrecer edición: las dos cosas a la vez.
     expect(screen.queryByRole('button', { name: /guardar borrador/i })).toBeNull();
+  });
+});
+
+describe('Ficha de desafío — los proyectos derivados (#310)', () => {
+  const VACIO = /Todavía no hay ningún proyecto formulado a partir de este desafío/;
+  const FALLO = /No se pudieron cargar los proyectos de este desafío/;
+
+  it('si la consulta FALLA no dice «todavía no hay ningún proyecto»', async () => {
+    // Justo encima del botón «Formular proyecto»: con el vacío falso delante,
+    // alguien formula uno que ya existía.
+    vi.mocked(listProjects).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+    const { container } = render(<ChallengeDetailPage />);
+    expect(await screen.findByText(FALLO)).toBeDefined();
+    expect(container.textContent ?? '').not.toMatch(VACIO);
+  });
+
+  it('si responde vacía sí lo dice, y no habla de fallo', async () => {
+    const { container } = render(<ChallengeDetailPage />);
+    expect(await screen.findByText(VACIO)).toBeDefined();
+    expect(container.textContent ?? '').not.toMatch(FALLO);
+  });
+
+  it('mientras llega no afirma nada: dice que está cargando', async () => {
+    vi.mocked(listProjects).mockReturnValue(new Promise(() => {}));
+    const { container } = render(<ChallengeDetailPage />);
+    expect(await screen.findByText(/Cargando los proyectos de este desafío/)).toBeDefined();
+    expect(container.textContent ?? '').not.toMatch(VACIO);
+  });
+
+  it('enseña sólo los que nacieron de ESTE desafío', async () => {
+    vi.mocked(listProjects).mockResolvedValue({
+      proyectos: [
+        { id: 'p-1', title: 'Revestimiento de canales', challengeId: 'ch-77' },
+        { id: 'p-2', title: 'Otro proyecto', challengeId: 'ch-otro' },
+      ],
+      total: 2,
+    } as never);
+    render(<ChallengeDetailPage />);
+    expect(await screen.findByRole('link', { name: 'Revestimiento de canales' })).toBeDefined();
+    expect(screen.queryByText('Otro proyecto')).toBeNull();
+  });
+
+  it('«Reintentar» vuelve a preguntar', async () => {
+    vi.mocked(listProjects).mockRejectedValue(new Error('caído'));
+    render(<ChallengeDetailPage />);
+    await screen.findByText(FALLO);
+    vi.mocked(listProjects).mockResolvedValue({ proyectos: [], total: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText(VACIO)).toBeDefined();
+  });
+
+  it('la carga de la ficha es una región de estado', () => {
+    vi.mocked(getChallenge).mockReturnValue(new Promise(() => {}));
+    render(<ChallengeDetailPage />);
+    expect(screen.getByRole('status').textContent).toBe('Cargando desafío…');
   });
 });

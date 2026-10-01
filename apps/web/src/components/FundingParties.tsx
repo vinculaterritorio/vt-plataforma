@@ -41,6 +41,8 @@ import {
   type FundingParty,
 } from '@/services/funding';
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import mio from './ProjectFunding.module.css';
@@ -49,7 +51,14 @@ const OPCIONES_DE_PAPEL = PARTY_ROLES.map((r) => ({ value: r, label: partyRoleLa
 
 export function FundingParties({ applicationId }: { applicationId: string }) {
   const [partes, setPartes] = useState<FundingParty[]>([]);
-  const [organizaciones, setOrganizaciones] = useState<OrganizationOption[]>([]);
+  /**
+   * El directorio para ELEGIR contraparte. `null` = no se pudo leer (#310): con
+   * `[]` el desplegable salía con una sola opción —«Elige la organización»— y
+   * nada decía por qué no había ninguna que elegir.
+   */
+  const [organizaciones, setOrganizaciones] = useState<OrganizationOption[] | null>([]);
+  /** La carga de las partes falló: ni lista ni «todavía no se ha declarado». */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -61,23 +70,31 @@ export function FundingParties({ applicationId }: { applicationId: string }) {
     setPartes(await listParties(applicationId));
   }, [applicationId]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        // El directorio sólo sirve para ELEGIR una contraparte. Si falla, lo que
-        // ya está declarado se sigue viendo: perder el alta es menos que perder
-        // la lista.
-        setOrganizaciones(await listOrganizationDirectory().catch(() => []));
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudo cargar quién participa.');
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
+    // El directorio sólo sirve para ELEGIR una contraparte, y va APARTE: si
+    // falla, lo que ya está declarado se sigue viendo —perder el alta es menos
+    // que perder la lista—. El fallo se recuerda (`null`), no se disfraza de
+    // vacío.
+    try {
+      setOrganizaciones(await listOrganizationDirectory());
+    } catch {
+      setOrganizaciones(null);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -101,9 +118,23 @@ export function FundingParties({ applicationId }: { applicationId: string }) {
   );
 
   const nombreElegido =
-    organizaciones.find((o) => o.id === organizacion)?.legalName ?? 'Esa organización';
+    (organizaciones ?? []).find((o) => o.id === organizacion)?.legalName ??
+    'Esa organización';
 
-  if (loading) return <p className={propio.meta}>Cargando quién participa…</p>;
+  if (loading) return <Cargando variante="linea">Cargando quién participa…</Cargando>;
+
+  if (fallo) {
+    return (
+      <div className={mio.checklist}>
+        <p className={mio.subtitulo}>Con quién se postula</p>
+        <FalloDeCarga
+          que="No se pudo cargar con quién se postula."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={mio.checklist}>
@@ -150,7 +181,13 @@ export function FundingParties({ applicationId }: { applicationId: string }) {
         </ul>
       )}
 
-      {abierto ? (
+      {organizaciones === null ? (
+        <FalloDeCarga
+          tono="nota"
+          que="No se pudo cargar el directorio de organizaciones, así que ahora no se puede sumar una parte."
+          onReintentar={() => void cargar()}
+        />
+      ) : abierto ? (
         <form
           className={propio.formulario}
           onSubmit={(e) => {

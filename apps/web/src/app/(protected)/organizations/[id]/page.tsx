@@ -21,9 +21,25 @@
  *
  * ─── El nombre es adorno, el id es el sujeto ────────────────────────────────
  *
- * La pantalla se pinta ENTERA aunque la ficha no llegue: lo que la sección de
- * financiamiento necesita es el id de la ruta. Si el nombre fuera condición, la
+ * Si la ficha FALLA (servidor, red), la sección de financiamiento se pinta
+ * igual: lo que necesita es el id de la ruta, y si el nombre fuera condición la
  * pre-evaluación desaparecería cuando fallara una consulta de apoyo.
+ *
+ * ─── Cuatro estados, no una ficha para todo (#310) ──────────────────────────
+ *
+ * Hasta el 01-10-2026 el fallo guardaba `null` y la pantalla pintaba una ficha
+ * «válida» —«Organización del ecosistema», «Sin territorio declarado: no
+ * aparece en el mapa»— MIENTRAS cargaba, cuando el servidor fallaba y cuando la
+ * organización no existía. Tres afirmaciones falsas sobre el territorio de
+ * alguien. Ahora:
+ *
+ *   · cargando  → se dice que se está cargando, y nada más;
+ *   · no existe → sólo un 404 del API. Mensaje en sitio, como las fichas
+ *                 vecinas de necesidad, desafío y proyecto, y SIN sección de
+ *                 financiamiento: no se estima sobre una organización que no hay;
+ *   · falló     → «no se pudo cargar» con reintento, sin afirmar nada del
+ *                 territorio; la pre-evaluación sigue estando;
+ *   · ficha     → lo de siempre.
  *
  * ESTE ENCABEZADO DECÍA «no hay GET /organizations/:id» hasta el 19-09-2026, y
  * era falso: la ruta existe y el cuerpo de este archivo la llama desde que se
@@ -40,6 +56,8 @@ import { obtenerOrganizacion, type OrganizationFicha } from '@/services/organiza
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { FichaDeMiOrganizacion } from '@/components/FichaDeMiOrganizacion';
 import { CoberturaTerritorial } from '@/components/CoberturaTerritorial';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
@@ -47,9 +65,19 @@ import styles from '../../needs/[id]/page.module.css';
 /** Los del catálogo que mantienen la ficha, los mismos que el guard del API. */
 const ROLES_QUE_MANTIENEN = ['gestor_institucional', 'gestor_regional'];
 
+type Resultado =
+  | { id: string; tipo: 'ficha'; ficha: OrganizationFicha }
+  | { id: string; tipo: 'no-existe' }
+  | { id: string; tipo: 'fallo'; detalle: string | null };
+
 export default function OrganizationDetailPage() {
   const params = useParams() as { id: string };
-  const [ficha, setFicha] = useState<OrganizationFicha | null>(null);
+  /**
+   * Lo que se sabe de la organización `id`. Sin resultado para el id de la
+   * ruta, se está cargando: por eso lleva el id dentro, para que navegar de una
+   * ficha a otra no enseñe un instante los datos de la anterior.
+   */
+  const [resultado, setResultado] = useState<Resultado | null>(null);
   const [recarga, setRecarga] = useState(0);
   const { session } = useSession();
   const contexto = workingOrganization(session);
@@ -70,19 +98,75 @@ export default function OrganizationDetailPage() {
     //
     // Que falle no debe impedir pre-evaluar —es información de apoyo—, pero
     // tampoco puede disfrazarse: si no se sabe el nombre, la pantalla lo dice.
-    void obtenerOrganizacion(params.id)
-      .then(setFicha)
-      .catch(() => setFicha(null));
+    const id = params.id;
+    let vigente = true;
+    void obtenerOrganizacion(id)
+      .then((f) => {
+        if (vigente) setResultado({ id, tipo: 'ficha', ficha: f });
+      })
+      .catch((err) => {
+        if (!vigente) return;
+        // Sólo un 404 del API es «no existe». Lo demás es «no lo sé».
+        if ((err as { status?: number })?.status === 404) {
+          setResultado({ id, tipo: 'no-existe' });
+          return;
+        }
+        // Si la ficha ya estaba en pantalla y lo que falló fue RELEERLA tras
+        // guardar, se conserva: quitarla desmontaría el formulario con su aviso.
+        setResultado((previo) =>
+          previo?.id === id && previo.tipo === 'ficha'
+            ? previo
+            : { id, tipo: 'fallo', detalle: detalleDelFallo(err) },
+        );
+      });
+    return () => {
+      vigente = false;
+    };
   }, [params.id, recarga]);
 
-  const nombre = ficha?.legalName ?? null;
+  const estado = resultado?.id === params.id ? resultado : null;
+  const ficha = estado?.tipo === 'ficha' ? estado.ficha : null;
+
+  if (estado === null) {
+    return (
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/organizations">Organizaciones</Link>
+        </p>
+        <Cargando>Cargando organización…</Cargando>
+      </div>
+    );
+  }
+
+  if (estado.tipo === 'no-existe') {
+    return (
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/organizations">Organizaciones</Link>
+        </p>
+        <h1 className={styles.title}>Organización no encontrada</h1>
+        <div className={styles.error} role="alert">
+          Esta organización no existe en el directorio del ecosistema. Vuelve al
+          directorio y búscala por su nombre.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.page}>
       <p className={styles.breadcrumb}>
         <Link href="/organizations">Organizaciones</Link>
       </p>
-      <h1 className={styles.title}>{nombre ?? 'Organización del ecosistema'}</h1>
+      <h1 className={styles.title}>{ficha?.legalName ?? 'Organización del ecosistema'}</h1>
+      {estado.tipo === 'fallo' ? (
+        // Nada sobre su territorio: no se sabe. Se dice qué pasó y cómo salir.
+        <FalloDeCarga
+          que="No se pudo cargar la ficha de esta organización."
+          detalle={estado.detalle}
+          onReintentar={() => setRecarga((n) => n + 1)}
+        />
+      ) : (
       <p className={styles.caption}>
         {ficha?.comuna
           ? `${ficha.comuna}, ${ficha.region ?? ''} · ${ficha.kind}`
@@ -96,6 +180,7 @@ export default function OrganizationDetailPage() {
                */
               'Sin territorio declarado: no aparece en el mapa.'}
       </p>
+      )}
       <p className={styles.caption}>
         Directorio del ecosistema. Lo que cada organización tiene dentro no se ve
         desde aquí.

@@ -19,7 +19,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Checkbox, EmptyState, Input, Select } from '@vt/ui';
@@ -41,6 +41,8 @@ import {
 } from '@/services/labels';
 import { Badge } from './Badge';
 import { ListFilters, CAMPO_EN_BANDA } from './ListFilters';
+import { Cargando } from './Cargando';
+import { FalloDeCarga } from './FalloDeCarga';
 import styles from './NeedsList.module.css';
 
 /** Cómo se nombra el sujeto de una capacidad, con el recorte de RF-006 dentro. */
@@ -62,9 +64,13 @@ export function CapabilitiesSearch() {
   const [rows, setRows] = useState<Capability[]>([]);
   /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
   const [totalCapacidades, setTotalCapacidades] = useState<number | null>(null);
-  const [taxonomia, setTaxonomia] = useState<TaxonomyNode[]>([]);
+  // `null` = no se pudieron leer las categorías (#310): el filtro no está
+  // disponible y se dice, en vez de desaparecer como si no hubiera categorías.
+  const [taxonomia, setTaxonomia] = useState<TaxonomyNode[] | null>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Sube con «Reintentar»: vuelve a lanzar la misma búsqueda. */
+  const [intento, setIntento] = useState(0);
 
   const [q, setQ] = useState('');
   const [taxonomyId, setTaxonomyId] = useState('');
@@ -96,13 +102,17 @@ export function CapabilitiesSearch() {
     }
   };
 
-  useEffect(() => {
+  const cargarTaxonomia = useCallback(() => {
     // Puede estar vacía —nace así— y puede fallar sin que la búsqueda deje de
     // servir: es un filtro, no el contenido.
     void listTaxonomy()
       .then(setTaxonomia)
-      .catch(() => setTaxonomia([]));
+      .catch(() => setTaxonomia(null));
   }, []);
+
+  useEffect(() => {
+    cargarTaxonomia();
+  }, [cargarTaxonomia]);
 
   useEffect(() => {
     let vigente = true;
@@ -137,7 +147,7 @@ export function CapabilitiesSearch() {
     return () => {
       vigente = false;
     };
-  }, [q, taxonomyId, validationStatus, subjectType, onlyMine]);
+  }, [q, taxonomyId, validationStatus, subjectType, onlyMine, intento]);
 
   const filtrando =
     q !== '' || taxonomyId !== '' || validationStatus !== '' || subjectType !== '' || onlyMine;
@@ -145,12 +155,14 @@ export function CapabilitiesSearch() {
   let cuerpo: React.ReactNode;
 
   if (loading) {
-    cuerpo = <div className={styles.loading}>Buscando capacidades…</div>;
+    cuerpo = <Cargando>Buscando capacidades…</Cargando>;
   } else if (error) {
     cuerpo = (
-      <div className={styles.error} role="alert">
-        {error}
-      </div>
+      <FalloDeCarga
+        que="No se pudieron buscar las capacidades."
+        detalle={error}
+        onReintentar={() => setIntento((n) => n + 1)}
+      />
     );
   } else if (rows.length === 0) {
     /*
@@ -304,7 +316,7 @@ export function CapabilitiesSearch() {
             })),
           ]}
         />
-        {taxonomia.length > 0 && (
+        {taxonomia !== null && taxonomia.length > 0 && (
           <Select
             id="cap-taxonomia"
             label="Categoría"
@@ -329,6 +341,13 @@ export function CapabilitiesSearch() {
           />
         </div>
       </ListFilters>
+      {taxonomia === null && (
+        <FalloDeCarga
+          tono="nota"
+          que="No se pudieron cargar las categorías, así que el filtro por categoría no está disponible ahora."
+          onReintentar={cargarTaxonomia}
+        />
+      )}
       {errorAccion && (
         <div className={styles.error} role="alert">
           {errorAccion}

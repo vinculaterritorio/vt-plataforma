@@ -8,13 +8,15 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Button, Input, Combobox } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { obtenerOrganizacion, type OrganizationFicha } from '@/services/organizations';
 import { updateOrganizationAdmin } from '@/services/platform';
 import { getComunas, getRegiones } from '@/services/territorio';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from '../../../needs/[id]/page.module.css';
 import formStyles from '../../../needs/[id]/page.module.css';
 
@@ -24,6 +26,15 @@ export default function AdminOrganizationDetailPage() {
   const [ficha, setFicha] = useState<OrganizationFicha | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Por qué no hay ficha (#310). «No existe» y «no se pudo leer» no son lo
+   * mismo: antes cualquier fallo —también un 500 o la red caída— se pintaba
+   * como «Organización no encontrada», y quien administra concluía que la
+   * organización se había borrado.
+   */
+  const [sinFicha, setSinFicha] = useState<
+    { tipo: 'no-existe' } | { tipo: 'fallo'; detalle: string | null } | null
+  >(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -32,24 +43,38 @@ export default function AdminOrganizationDetailPage() {
   const [email, setEmail] = useState('');
   const [website, setWebsite] = useState('');
   const [description, setDescription] = useState('');
-  const [comunas, setComunas] = useState<{ value: string; label: string }[]>([]);
+  // `undefined` = todavía no sé; `null` = no se pudo cargar; lista = respuesta.
+  const [comunas, setComunas] = useState<
+    { value: string; label: string }[] | null | undefined
+  >(undefined);
   const [comunaCut, setComunaCut] = useState('');
 
-  useEffect(() => {
-    void obtenerOrganizacion(params.id).then((f) => {
-      setFicha(f);
-      setAbbreviation(f?.abbreviation ?? '');
-      setEmail(f?.email ?? '');
-      setWebsite(f?.website ?? '');
-      setDescription(f?.description ?? '');
-      setComunaCut(f?.comunaCut ?? '');
-      setLoading(false);
-    }).catch((err) => {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar la organización.');
-      setLoading(false);
-    });
+  const cargarFicha = useCallback(() => {
+    setLoading(true);
+    setSinFicha(null);
+    void obtenerOrganizacion(params.id)
+      .then((f) => {
+        setFicha(f);
+        setAbbreviation(f?.abbreviation ?? '');
+        setEmail(f?.email ?? '');
+        setWebsite(f?.website ?? '');
+        setDescription(f?.description ?? '');
+        setComunaCut(f?.comunaCut ?? '');
+      })
+      .catch((err) => {
+        setFicha(null);
+        // Sólo un 404 del API es «no existe». Lo demás es «no lo sé».
+        setSinFicha(
+          (err as { status?: number })?.status === 404
+            ? { tipo: 'no-existe' }
+            : { tipo: 'fallo', detalle: detalleDelFallo(err) },
+        );
+      })
+      .finally(() => setLoading(false));
+  }, [params.id]);
 
-    // Cargar catálogo de comunas
+  const cargarComunas = useCallback(() => {
+    setComunas(undefined);
     Promise.all([getRegiones(), getComunas()])
       .then(([regiones, todas]) => {
         const nombreDeRegion = new Map(regiones.map((r) => [r.codigo, r.nombreCorto]));
@@ -60,8 +85,13 @@ export default function AdminOrganizationDetailPage() {
           })),
         );
       })
-      .catch(() => setComunas([]));
-  }, [params.id]);
+      .catch(() => setComunas(null));
+  }, []);
+
+  useEffect(() => {
+    cargarFicha();
+    cargarComunas();
+  }, [cargarFicha, cargarComunas]);
 
   async function onSave() {
     if (!session?.platformAdmin || !ficha) return;
@@ -98,7 +128,23 @@ export default function AdminOrganizationDetailPage() {
   }
 
   if (loading) {
-    return <div className={styles.loading}>Cargando organización…</div>;
+    return <Cargando>Cargando organización…</Cargando>;
+  }
+
+  if (sinFicha?.tipo === 'fallo') {
+    return (
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <a href="/admin/organizations">Organizaciones</a>
+        </p>
+        <h1 className={styles.title}>Organización</h1>
+        <FalloDeCarga
+          que="No se pudo cargar la ficha de esta organización."
+          detalle={sinFicha.detalle}
+          onReintentar={cargarFicha}
+        />
+      </div>
+    );
   }
 
   if (!ficha) {
@@ -182,7 +228,19 @@ export default function AdminOrganizationDetailPage() {
           rows={4}
         />
 
-        {comunas.length > 0 ? (
+        {comunas === undefined ? (
+          <Cargando variante="linea">Cargando el catálogo de comunas…</Cargando>
+        ) : comunas === null ? (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudo cargar el catálogo de comunas, así que ahora no se puede cambiar la ubicación. Lo demás se puede guardar igual."
+            onReintentar={cargarComunas}
+          />
+        ) : comunas.length === 0 ? (
+          <p className={formStyles.caption}>
+            El catálogo de comunas está vacío: no hay ubicación que elegir.
+          </p>
+        ) : (
           <Combobox
             id="org-comuna-edit"
             label="Comuna (opcional)"
@@ -192,10 +250,6 @@ export default function AdminOrganizationDetailPage() {
             onValueChange={setComunaCut}
             clearable
           />
-        ) : (
-          <p className={formStyles.caption}>
-            No se pudo cargar el catálogo de comunas. Recarga si es necesario cambiar la ubicación.
-          </p>
         )}
 
         <div className={formStyles.actions}>

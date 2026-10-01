@@ -1,6 +1,13 @@
 /**
- * Admin Dashboard — Ciclo 2
+ * Panel de plataforma — Ciclo 2
  * Pantalla de administración de plataforma con métricas, organizaciones y membresías.
+ *
+ * Se llama «Panel de plataforma» porque así la nombra el menú que lleva a ella
+ * (`SideNav`). Hasta el 01-10-2026 el título decía «Admin Dashboard» y el error
+ * llevaba el prefijo «Error:», en inglés los dos, en un producto en español
+ * (#311). Y la tarjeta «Usuarios Activos» cuenta OTRA cosa: personas distintas
+ * con alguna membresía (`COUNT(DISTINCT vt_identity_id) FROM membership`), sin
+ * mirar si la membresía está activa ni si la persona ha entrado alguna vez.
  * Acceso: PLATFORM_ADMIN solamente
  *
  * Estructura:
@@ -26,6 +33,8 @@ import {
   type AdminOrganization,
   type AdminMembership,
 } from '@/services/platform';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from './page.module.css';
 
 export default function AdminDashboardPage() {
@@ -33,8 +42,15 @@ export default function AdminDashboardPage() {
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
   const [organizations, setOrganizations] = useState<AdminOrganization[]>([]);
   const [memberships, setMemberships] = useState<AdminMembership[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  /**
+   * La carga falló. Es una RAMA, no un aviso encima (#310): antes se pintaba el
+   * error y, debajo, las dos tablas con «No hay organizaciones registradas» y
+   * «No hay membresías registradas», que es falso si no se pudo preguntar.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
+  /** Sube con «Reintentar»: vuelve a pedir las tres lecturas. */
+  const [intento, setIntento] = useState(0);
 
   // Filtros
   const [roleFilter, setRoleFilter] = useState<string>('');
@@ -45,7 +61,6 @@ export default function AdminDashboardPage() {
 
     const loadData = async () => {
       setDataLoading(true);
-      setError(null);
       try {
         const [metricsData, orgsData, membershipsData] = await Promise.all([
           getMetrics(),
@@ -56,19 +71,16 @@ export default function AdminDashboardPage() {
         setMetrics(metricsData);
         setOrganizations(orgsData.data);
         setMemberships(membershipsData.data);
+        setFallo(null);
       } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron cargar los datos del dashboard.'
-        );
+        setFallo({ detalle: detalleDelFallo(err) });
       } finally {
         setDataLoading(false);
       }
     };
 
     loadData();
-  }, [session?.platformAdmin]);
+  }, [session?.platformAdmin, intento]);
 
   // Filtrar membresías
   const filteredMemberships = memberships.filter((m) => {
@@ -77,10 +89,11 @@ export default function AdminDashboardPage() {
     return true;
   });
 
-  if (loading) {
+  // Sólo la PRIMERA carga de sesión tapa (#311): cambiar de contexto no desmonta.
+  if (loading && !session) {
     return (
       <div className={styles.page}>
-        <div className={styles.skeleton}>Cargando…</div>
+        <Cargando />
       </div>
     );
   }
@@ -89,13 +102,36 @@ export default function AdminDashboardPage() {
     return (
       <div className={styles.page}>
         <div className={styles.header}>
-          <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+          <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
             <Link href="/needs">Inicio</Link>
-            <span>Admin</span>
+            <span>Panel de plataforma</span>
           </nav>
-          <h1>Admin Dashboard</h1>
+          <h1>Panel de plataforma</h1>
         </div>
-        <p>No tienes acceso a esta pantalla.</p>
+        {/* El mismo texto que `/admin`: dice de quién es y qué se puede hacer. */}
+        <p>
+          Esta pantalla es de quien administra la plataforma. Si el puesto está
+          libre, reclámalo desde Inicio.
+        </p>
+      </div>
+    );
+  }
+
+  if (fallo) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.header}>
+          <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
+            <Link href="/needs">Inicio</Link>
+            <span>Panel de plataforma</span>
+          </nav>
+          <h1>Panel de plataforma</h1>
+        </div>
+        <FalloDeCarga
+          que="No se pudieron cargar los datos del panel."
+          detalle={fallo.detalle}
+          onReintentar={() => setIntento((n) => n + 1)}
+        />
       </div>
     );
   }
@@ -104,20 +140,13 @@ export default function AdminDashboardPage() {
     <div className={styles.page}>
       {/* Header */}
       <div className={styles.header}>
-        <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+        <nav className={styles.breadcrumb} aria-label="Ruta de navegación">
           <Link href="/needs">Inicio</Link>
-          <span>Admin Dashboard</span>
+          <span>Panel de plataforma</span>
         </nav>
-        <h1>Admin Dashboard</h1>
+        <h1>Panel de plataforma</h1>
         <p className={styles.subtitle}>Administración global de la plataforma</p>
       </div>
-
-      {/* Error State */}
-      {error && (
-        <div className={styles.alert} role="alert">
-          <strong>Error:</strong> {error}
-        </div>
-      )}
 
       {/* Metric Cards */}
       {!dataLoading && metrics && (
@@ -140,10 +169,10 @@ export default function AdminDashboardPage() {
 
           <div className={styles.card}>
             <div className={styles.cardHeader}>
-              <h3>Usuarios Activos</h3>
+              <h3>Personas con membresía</h3>
             </div>
             <div className={styles.cardValue}>{metrics.totalUsers}</div>
-            <div className={styles.cardCaption}>usuarios con membresías</div>
+            <div className={styles.cardCaption}>personas distintas con alguna membresía</div>
           </div>
 
           <div className={styles.card}>
@@ -160,7 +189,7 @@ export default function AdminDashboardPage() {
       <div className={styles.section}>
         <h2>Organizaciones</h2>
         {dataLoading ? (
-          <div className={styles.skeleton}>Cargando organizaciones…</div>
+          <Cargando>Cargando organizaciones…</Cargando>
         ) : (
           <div className={styles.tableContainer}>
             <table className={styles.table}>
@@ -274,7 +303,7 @@ export default function AdminDashboardPage() {
 
         {/* Memberships Table */}
         {dataLoading ? (
-          <div className={styles.skeleton}>Cargando membresías…</div>
+          <Cargando>Cargando membresías…</Cargando>
         ) : (
           <div className={styles.tableContainer}>
             <table className={styles.table}>
