@@ -14,7 +14,17 @@ export interface Need {
   description: string;
   /** Inmutable desde que existe — la IA nunca lo sobrescribe (VT-AI-01-001). */
   originalText: string | null;
+  /**
+   * Texto que se muestra. Con comuna (`communeCut`) es SIEMPRE el nombre oficial
+   * del catálogo; sin ella, el texto libre de las necesidades anteriores a #296.
+   */
   territory: string | null;
+  /** CUT de la comuna (5 dígitos, catálogo `comuna`), o null. #296, DDL 0069. */
+  communeCut: string | null;
+  /** Derivados del catálogo a partir de `communeCut`; null si no hay comuna. */
+  communeName: string | null;
+  regionCode: string | null;
+  regionName: string | null;
   status: NeedStatus;
   visibility: Visibility;
   createdAt: string;
@@ -27,6 +37,12 @@ export interface NeedDraftInput {
   title?: string;
   description?: string;
   territory?: string | null;
+  /**
+   * CUT de la comuna (#296). Si viene, MANDA sobre `territory`: el servidor
+   * guarda el código y deriva el nombre del catálogo. `null` quita la comuna;
+   * ausente no la toca.
+   */
+  communeCut?: string | null;
   /** B-06: precondición optimista (opcional en VS-01). */
   expectedVersion?: number;
 }

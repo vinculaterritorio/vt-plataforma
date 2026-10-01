@@ -279,14 +279,28 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
 
     // Agregación territorial con small-N (P-16, data/privacidad.md §3): k y la
     // regla de agrupación salen de common/small-n.ts.
+    //
+    // La celda es la COMUNA cuando la necesidad la tiene (#296): se agrupa por
+    // el nombre oficial que da el catálogo para `commune_cut`, no por lo que
+    // alguien escribió en `territory`. «Chillán» y «Chillan» con el mismo CUT
+    // son una celda; antes eran dos, y cada una podía quedar bajo k por una
+    // tilde. La necesidad sin comuna sigue agrupándose por su texto, como
+    // siempre, y si ese texto es letra por letra el nombre oficial cae en la
+    // misma celda —dos filas con la misma etiqueta no se podrían leer—. No se
+    // normaliza nada más aquí: casar textos con comunas es de la conciliación
+    // (`tools/conciliar-territorio`), que lo hace una vez y deja constancia.
+    //
+    // El desempate por nombre hace el orden determinista: `agruparBajoUmbral`
+    // elige por posición cuando hay empate.
     const terrRows = rows(
       await t.query(
-        `SELECT COALESCE(NULLIF(TRIM(territory), ''), 'Sin territorio') AS territorio,
+        `SELECT COALESCE(c.nombre, NULLIF(TRIM(n.territory), ''), 'Sin territorio') AS territorio,
                 count(*)::int AS total
-           FROM need
-          WHERE created_at >= $1 AND created_at <= $2
+           FROM need n
+           LEFT JOIN comuna c ON c.cut = n.commune_cut
+          WHERE n.created_at >= $1 AND n.created_at <= $2
           GROUP BY 1
-          ORDER BY total DESC`,
+          ORDER BY total DESC, territorio`,
         [desde, hasta],
       ),
     );

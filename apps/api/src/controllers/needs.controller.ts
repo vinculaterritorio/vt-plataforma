@@ -115,6 +115,18 @@ export function comoNecesidad(fila: Fila) {
     description: fila.description,
     originalText: fila.original_text ?? null,
     territory: fila.territory ?? null,
+    /*
+     * #296: el territorio como DATO. `communeCut` es lo que se guarda
+     * (`need.commune_cut`, 0069) y los otros tres se derivan del catálogo en la
+     * consulta (`CON_COMUNA` en need.service). Sin comuna van los cuatro en
+     * null y `territory` conserva el texto libre de antes; con comuna,
+     * `territory` es el mismo nombre que `communeName`, y sigue saliendo para
+     * no romper a quien aún no lee los campos nuevos.
+     */
+    communeCut: fila.commune_cut ?? null,
+    communeName: fila.commune_name ?? null,
+    regionCode: fila.region_code ?? null,
+    regionName: fila.region_name ?? null,
     status: fila.status,
     visibility: fila.visibility,
     createdAt: fila.created_at,
@@ -149,8 +161,12 @@ export function comoNecesidad(fila: Fila) {
 const CAMPOS_DE_NECESIDAD = ["title", "description", "territory"] as const;
 
 /** Los que el cliente mandó de verdad: ausente ≠ vacío (guardado progresivo). */
-const camposMandados = (input: object | undefined | null): string[] =>
-  CAMPOS_DE_NECESIDAD.filter((c) => input != null && Object.prototype.hasOwnProperty.call(input, c));
+const camposMandados = (input: object | undefined | null): string[] => {
+  const trae = (c: string) => input != null && Object.prototype.hasOwnProperty.call(input, c);
+  // Elegir la comuna ES escribir el territorio (#296): `communeCut` no es un
+  // campo aparte para el origen del dato, cambia `territory`.
+  return CAMPOS_DE_NECESIDAD.filter((c) => trae(c) || (c === "territory" && trae("communeCut")));
+};
 
 import {
   guardarSugerencias,

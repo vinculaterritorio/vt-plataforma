@@ -133,7 +133,7 @@ const ETIQUETAS: Record<string, string> = {
   closureNote: "nota de cierre", priority: "prioridad", status: "estado",
   // organización
   legalName: "razón social", name: "nombre", abbreviation: "sigla", email: "correo",
-  website: "sitio web", comunaCut: "comuna", cobertura: "cobertura", kind: "tipo",
+  website: "sitio web", comunaCut: "comuna", communeCut: "comuna", cobertura: "cobertura", kind: "tipo",
   // archivos
   fileName: "nombre del archivo", mimeType: "tipo de archivo", contentBase64: "contenido del archivo",
   csv: "planilla CSV",

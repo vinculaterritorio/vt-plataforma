@@ -291,7 +291,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
         "201": {description: "Creada (status=draft, visibility=private)", content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
-        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "403": {description: Sin permiso need.create, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -310,7 +310,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
-        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: Conflicto de concurrencia (B-06/B3 §50), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -345,7 +345,7 @@ paths:
         content: {application/json: {schema: {type: object, required: [suggestionId, finalText, disposition], properties: {suggestionId: {type: string}, finalText: {type: string, description: "Texto tal como quedó tras la edición humana"}, disposition: {type: string, enum: [applied, applied_edited, discarded]}}}}}
       responses:
         "200": {description: Registrada, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
-        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
   /needs/{id}/actions/convert:
@@ -357,7 +357,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "201": {description: Challenge draft creado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
-        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -465,7 +465,7 @@ paths:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
-        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) — VT_VALIDATION_FAILED; no se guarda nada (#219)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
   /admin/memberships:
@@ -800,7 +800,7 @@ paths:
                         estado: {type: string, enum: [CALCULABLE-VS01]}
                   porTerritorio:
                     type: array
-                    description: "Necesidades del mes por territorio. Los que quedan bajo k (common/small-n.ts) se agrupan en una sola entrada; nunca sale una celda bajo k con su número. P-16, #265."
+                    description: "Necesidades del mes por territorio. La celda es la COMUNA cuando la necesidad tiene commune_cut (etiqueta = nombre oficial del catálogo, #296); la que no la tiene se agrupa por su texto libre. Los que quedan bajo k (common/small-n.ts) se agrupan en una sola entrada; nunca sale una celda bajo k con su número. P-16, #265."
                     items:
                       type: object
                       required: [territorio, total]
@@ -6343,7 +6343,8 @@ components:
       properties:
         title: {type: string, maxLength: 300}
         description: {type: string}
-        territory: {type: string, nullable: true, description: Debe pertenecer a la lista controlada del ecosistema activo (UI-05/B-02)}
+        territory: {type: string, nullable: true, description: "Texto libre, sólo para el cliente que aún no manda communeCut. Si viene communeCut, este campo se IGNORA: el servidor guarda el nombre oficial de la comuna (#296)."}
+        communeCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna (catálogo GET /territorio/comunas). Con un código: se valida contra el catálogo (inexistente o mal formado → 400 VT_VALIDATION_FAILED con details[0].field = communeCut), se guarda y territory pasa a ser el nombre oficial. null (o cadena vacía): quita la comuna; si la necesidad la tenía, territory queda en null salvo que se mande otro texto. Ausente: no se toca. #296, need.commune_cut (0069)."}
         expectedVersion: {type: integer, description: Precondición optimista (B-06); opcional en VS-01}
     Need:
       type: object
@@ -6353,7 +6354,11 @@ components:
         title: {type: string}
         description: {type: string}
         originalText: {type: string, nullable: true, readOnly: true, description: Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001)}
-        territory: {type: string, nullable: true}
+        territory: {type: string, nullable: true, description: "Texto que se muestra. Con comuna es el nombre oficial (igual a communeName); sin ella, el texto libre de las necesidades anteriores a #296."}
+        communeCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna, o null si la necesidad no tiene comuna (#296)."}
+        communeName: {type: string, nullable: true, readOnly: true, description: "Nombre oficial de la comuna, derivado del catálogo a partir de communeCut; null sin comuna."}
+        regionCode: {type: string, nullable: true, readOnly: true, pattern: "^[0-9]{2}$", description: "Código de la región de la comuna (los dos primeros dígitos del CUT); null sin comuna."}
+        regionName: {type: string, nullable: true, readOnly: true, description: "Nombre corto de la región (region.nombre_corto, el mismo nombreCorto de GET /territorio/regiones); null sin comuna."}
         status: {type: string, enum: [draft, structured, converted, archived]}
         visibility: {type: string, enum: [private, ecosystem, public], description: private por defecto; cambiar visibilidad es acción explícita futura (VT-SEC-VIS-001)}
         createdAt: {type: string, format: date-time}

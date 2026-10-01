@@ -84,7 +84,8 @@ Fuente: `db/migrations/0002_need_challenge_audit.sql:9-26`
 | `title` | text | NOT NULL | |
 | `description` | text | NOT NULL default `''` | |
 | `original_text` | text | nullable | Texto original preservado — la IA nunca lo sobrescribe (VT-AI-01-001, WF-06) |
-| `territory` | text | nullable | ⚠️ Brecha B-02: texto libre vs lista controlada del prototipo |
+| `territory` | text | nullable | Texto que se muestra. Con `commune_cut` es el nombre oficial de la comuna, escrito por el API desde el catálogo (#296); sin él, texto libre anterior a #296 — ⚠️ Brecha B-02 abierta sólo para ese resto: el API aún acepta `territory` sin `communeCut` |
+| `commune_cut` | text | nullable FK→`comuna.cut` ON DELETE SET NULL | CUT de la comuna (`0069_need_territory_structured.sql`; catálogo `comuna`/`region` en `0057`). Lo escribe el API desde #296 (`communeCut`), validado contra el catálogo. Sin índice propio. Las filas anteriores se concilian con `apps/api/src/tools/conciliar-territorio.cli.ts` |
 | `status` | text | CHECK IN (`draft`,`structured`,`converted`,`archived`) | |
 | `visibility` | text | NOT NULL default `'private'`, CHECK IN (`private`,`ecosystem`,`public`) | Privada por defecto (VT-SEC-DAT-001) |
 | `created_at`/`updated_at` | timestamptz | NOT NULL | ⚠️ B-06: sin trigger de `updated_at` |
