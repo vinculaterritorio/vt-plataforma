@@ -20,7 +20,7 @@
  *     la organización número 51 sin que nadie supiera por qué.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import OrganizationDetailPage from './page';
 import { obtenerOrganizacion } from '@/services/organizations';
 import { useSession } from '@/contexts/SessionContext';
@@ -147,19 +147,84 @@ describe('Ficha de organización — RF-005 de M13', () => {
     ).toBeDefined();
   });
 
-  it('si la ficha no existe (404) la pre-evaluación sigue estando', async () => {
-    // Que no se sepa el nombre no puede esconder el requisito. Y ahora es un
-    // 404 de verdad, no «no estaba en las primeras 50».
-    ficha.mockRejectedValue(new Error('404'));
+  /*
+   * ─── Cuatro estados, no una ficha para todo (#310) ───────────────────────
+   *
+   * Hasta el 01-10-2026 el fallo guardaba `null` y la pantalla pintaba una
+   * ficha «válida» —«Organización del ecosistema · Sin territorio declarado:
+   * no aparece en el mapa»— mientras cargaba, cuando el servidor fallaba y
+   * cuando la organización no existía. Las dos pruebas que había aquí daban
+   * las dos por buenas: sólo miraban que la pre-evaluación siguiera montada.
+   */
+  const SIN_TERRITORIO = /Sin territorio declarado|no aparece en el mapa/;
+  const comoError = (status: number, mensaje: string) =>
+    Object.assign(new Error(mensaje), { status });
+
+  it('mientras carga dice que está cargando, y NO afirma nada del territorio', () => {
+    ficha.mockReturnValue(new Promise(() => {}));
+    const { container } = render(<OrganizationDetailPage />);
+    expect(screen.getByRole('status').textContent).toBe('Cargando organización…');
+    expect(container.textContent ?? '').not.toMatch(SIN_TERRITORIO);
+    expect(screen.queryByRole('heading', { name: /Organización del ecosistema/ })).toBeNull();
+  });
+
+  it('si la organización NO EXISTE (404) lo dice en sitio y no pinta una ficha', async () => {
+    ficha.mockRejectedValue(comoError(404, 'La organización no existe.'));
+    const { container } = render(<OrganizationDetailPage />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Organización no encontrada' }),
+    ).toBeDefined();
+    expect(screen.getByRole('alert').textContent).toMatch(/no existe en el directorio/);
+    expect(container.textContent ?? '').not.toMatch(SIN_TERRITORIO);
+    // No se estima financiamiento sobre una organización que no hay.
+    expect(screen.queryByTestId('m13-sujeto')).toBeNull();
+    // Y hay por dónde salir: de vuelta al directorio.
+    expect(screen.getByRole('link', { name: 'Organizaciones' })).toBeDefined();
+  });
+
+  it('si la ficha FALLA dice que no se pudo cargar: ni «no existe» ni «sin territorio»', async () => {
+    ficha.mockRejectedValue(
+      comoError(500, 'El servidor no pudo atender la solicitud en este momento.'),
+    );
+    const { container } = render(<OrganizationDetailPage />);
+
+    expect(
+      await screen.findByText(/No se pudo cargar la ficha de esta organización/),
+    ).toBeDefined();
+    expect(container.textContent ?? '').toContain('El servidor no pudo atender la solicitud');
+    expect(container.textContent ?? '').not.toMatch(SIN_TERRITORIO);
+    expect(container.textContent ?? '').not.toMatch(/no encontrada|no existe/i);
+  });
+
+  it('si la ficha falla la pre-evaluación sigue estando', async () => {
+    // Que no se sepa el nombre no puede esconder el requisito: la sección sólo
+    // necesita el id de la ruta.
+    ficha.mockRejectedValue(comoError(500, 'caído'));
     render(<OrganizationDetailPage />);
     await waitFor(() => expect(screen.getByTestId('m13-sujeto')).toBeDefined());
     expect(screen.getByTestId('m13-sujeto').getAttribute('data-id')).toBe('org-42');
   });
 
-  it('si la ficha falla la pre-evaluación sigue estando', async () => {
-    ficha.mockRejectedValue(new Error('500'));
+  it('un fallo de red (sin estado HTTP) tampoco se lee como «no existe»', async () => {
+    ficha.mockRejectedValue(comoError(0, 'No se pudo conectar con el servidor.'));
+    const { container } = render(<OrganizationDetailPage />);
+    expect(
+      await screen.findByText(/No se pudo cargar la ficha de esta organización/),
+    ).toBeDefined();
+    expect(container.textContent ?? '').not.toMatch(/no encontrada/i);
+  });
+
+  it('«Reintentar» vuelve a pedir la ficha y, si llega, la pinta', async () => {
+    ficha.mockRejectedValueOnce(comoError(503, 'caído'));
     render(<OrganizationDetailPage />);
-    await waitFor(() => expect(screen.getByTestId('m13-sujeto')).toBeDefined());
+    await screen.findByText(/No se pudo cargar la ficha de esta organización/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(
+      await screen.findByRole('heading', { name: /Agrícola Las Vegas Ltda\./ }),
+    ).toBeDefined();
+    expect(screen.queryByText(/No se pudo cargar la ficha/)).toBeNull();
   });
 
   it('el vocabulario es el de una estimación, no el de una decisión', async () => {

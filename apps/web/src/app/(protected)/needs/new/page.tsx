@@ -18,6 +18,7 @@ import { workingOrganization } from '@/services/session';
 import { PageHeader } from '@/components/PageHeader';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import styles from './page.module.css';
+import { Cargando } from '@/components/Cargando';
 
 export default function NewNeedPage() {
   const router = useRouter();
@@ -37,8 +38,11 @@ export default function NewNeedPage() {
   const [guardando, setGuardando] = useState<'borrador' | 'asistente' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (loading) {
-    return <div className={styles.loading}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
+  // poner `loading` en true con la sesión ya presente, y tapar entonces
+  // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
+  if (loading && !session) {
+    return <Cargando />;
   }
 
   const org = workingOrganization(session);

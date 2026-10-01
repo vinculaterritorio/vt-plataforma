@@ -17,12 +17,16 @@ import { PageHeader } from '@/components/PageHeader';
 import styles from '../capabilities/page.module.css';
 import lista from '@/components/NeedsList.module.css';
 import { SinContexto } from '@/components/SinContexto';
+import { Cargando } from '@/components/Cargando';
 
 export default function TrainingPage() {
   const { session, loading } = useSession();
 
-  if (loading) {
-    return <div className={styles.loading}>Cargando formación…</div>;
+  // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
+  // poner `loading` en true con la sesión ya presente, y tapar entonces
+  // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
+  if (loading && !session) {
+    return <Cargando>Cargando formación…</Cargando>;
   }
 
   if (!session) {

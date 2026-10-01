@@ -14,6 +14,8 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
 import { hayCierreVoluntarioEnCurso } from '@/services/api';
+import { Cargando } from './Cargando';
+import { TopBar } from './TopBar';
 import styles from './SessionGuard.module.css';
 
 interface SessionGuardProps {
@@ -43,8 +45,20 @@ export function SessionGuard({ children }: SessionGuardProps) {
   // de cero y el `setError` del catch se pierde por el camino. Medido: «Actuar
   // aquí» responde 403 con su mensaje y quien lo pulsa no ve absolutamente
   // nada. Con la sesión ya cargada, refrescar no debe tapar nada.
+  //
+  // Y lo que pinta es el MARCO, no un texto suelto en mitad de la ventana
+  // (#311): la barra con la marca —`TopBar` sin sesión es exactamente eso— y la
+  // carga dentro de `<main>`. Así la primera pantalla y la siguiente comparten
+  // la barra y lo único que cambia es el contenido.
   if (loading && !session) {
-    return <div className={styles.frame}>Cargando sesión…</div>;
+    return (
+      <div className={styles.marco}>
+        <TopBar />
+        <main className={styles.frame}>
+          <Cargando>Cargando tu sesión…</Cargando>
+        </main>
+      </div>
+    );
   }
 
   if (error && !session) {

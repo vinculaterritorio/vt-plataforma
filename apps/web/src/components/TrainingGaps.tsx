@@ -53,6 +53,8 @@ import { gapScopeLabel } from '@/services/labels';
 import { Badge } from './Badge';
 import { ListFilters } from './ListFilters';
 import { BloqueAlta } from './BloqueAlta';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -71,9 +73,19 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
   const [brechas, setBrechas] = useState<TrainingGap[]>([]);
   /** Cuantos hay en total. `null` es «no lo se», y no es cero. */
   const [totalBrechas, setTotalBrechas] = useState<number | null>(null);
-  const [grupos, setGrupos] = useState<TrainingCluster[]>([]);
+  /**
+   * `null` = no se pudieron leer (#310). Con `[]` el selector de grupo y el
+   * botón «Agrupar» desaparecían en silencio, como si no existiera ningún grupo.
+   */
+  const [grupos, setGrupos] = useState<TrainingCluster[] | null>([]);
   const [grupoElegido, setGrupoElegido] = useState('');
-  const [miembros, setMiembros] = useState<TrainingGap[]>([]);
+  /**
+   * Qué hay dentro del grupo elegido. `undefined` = todavía no sé, `null` = no
+   * se pudo leer. Ninguno de los dos es «este grupo no tiene brechas dentro».
+   */
+  const [miembros, setMiembros] = useState<TrainingGap[] | null | undefined>(undefined);
+  /** La carga de la lista falló: ni lista ni vacío. */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [titulo, setTitulo] = useState('');
@@ -92,35 +104,37 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
   const [nota, setNota] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
-    const [bs, g] = await Promise.all([listGaps(), listClusters().catch(() => [])]);
+    const [bs, g] = await Promise.all([listGaps(), listClusters().catch(() => null)]);
     const b = bs.brechas;
     setTotalBrechas(bs.total);
     setBrechas(b);
     setGrupos(g);
-    setGrupoElegido((actual) => actual || (g[0]?.id ?? ''));
+    setGrupoElegido((actual) => actual || (g?.[0]?.id ?? ''));
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudieron cargar las brechas.');
-        setBrechas([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   // Los miembros van aparte porque dependen del grupo elegido, no de la carga
   // general. `vivo` evita pintar la respuesta de un grupo que ya no está
   // seleccionado, que es lo que pasa al cambiar de grupo dos veces seguidas.
   useEffect(() => {
     if (!grupoElegido) {
-      setMiembros([]);
+      setMiembros(undefined);
       return;
     }
     let vivo = true;
@@ -129,7 +143,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         if (vivo) setMiembros(m);
       })
       .catch(() => {
-        if (vivo) setMiembros([]);
+        if (vivo) setMiembros(null);
       });
     return () => {
       vivo = false;
@@ -148,7 +162,9 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando brechas…</div>;
+  if (loading) return <Cargando>Cargando brechas…</Cargando>;
+
+  const gruposLeidos = grupos ?? [];
 
   /*
    * Qué falta para poder registrar. Se calcula una vez y lo usan el `disabled`
@@ -178,7 +194,15 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
         </p>
       )}
 
-      {grupos.length > 0 && (
+      {grupos === null && (
+        <FalloDeCarga
+          tono="nota"
+          que="No se pudieron cargar los grupos de brechas, así que ahora no se puede agrupar."
+          onReintentar={() => void cargar()}
+        />
+      )}
+
+      {gruposLeidos.length > 0 && (
         <ListFilters etiqueta="Grupo de brechas en el que se trabaja">
           <Select
             id="grupo-destino"
@@ -186,7 +210,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
             size="compact"
             value={grupoElegido}
             onChange={(e) => setGrupoElegido(e.target.value)}
-            options={grupos.map((g) => ({
+            options={gruposLeidos.map((g) => ({
               value: g.id,
               label: `${g.title} (${g.members})`,
             }))}
@@ -198,7 +222,15 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           agrupar mal no tenía vuelta atrás, aunque la base concediera el
           borrado justo para eso. */}
       {grupoElegido &&
-        (miembros.length === 0 ? (
+        (miembros === undefined ? (
+          <Cargando variante="linea">Cargando las brechas del grupo…</Cargando>
+        ) : miembros === null ? (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudo leer qué brechas tiene este grupo."
+            onReintentar={() => setVersion((v) => v + 1)}
+          />
+        ) : miembros.length === 0 ? (
           <p className={propio.fundamento}>Este grupo todavía no tiene brechas dentro.</p>
         ) : (
           <ul className={propio.lista}>
@@ -224,7 +256,13 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
           </ul>
         ))}
 
-      {brechas.length === 0 ? (
+      {fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar las brechas formativas."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
+      ) : brechas.length === 0 ? (
         <EmptyState
           headingLevel={3}
           icon={<GraduationCap aria-hidden="true" focusable="false" />}
@@ -294,7 +332,7 @@ export function TrainingGaps({ organizationId }: { organizationId: string }) {
                       Retirar del ecosistema
                     </Button>
                   )}
-                  {b.clusterable && grupos.length > 0 && grupoElegido && (
+                  {b.clusterable && gruposLeidos.length > 0 && grupoElegido && (
                     <Button
                       variant="tertiary"
                       onClick={() => accion(() => addToCluster(grupoElegido, b.id))}

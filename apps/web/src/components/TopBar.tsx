@@ -39,7 +39,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ onContextClick }: TopBarProps) {
-  const { session, loading } = useSession();
+  const { session } = useSession();
   const [saliendo, setSaliendo] = useState(false);
 
   /**
@@ -60,15 +60,15 @@ export function TopBar({ onContextClick }: TopBarProps) {
     }
   };
 
-  if (loading) {
-    return (
-      <header className={styles.topBar} role="banner">
-        <Marca className={styles.brand} />
-        <div className={styles.spacer} />
-      </header>
-    );
-  }
-
+  /*
+   * NO hay rama `if (loading)` (#311). La hubo, y vaciaba la barra cada vez que
+   * `loading` pasaba a true: activar un contexto lo pone en true con la sesión
+   * YA presente, así que cambiar de contexto borraba el chip, el nombre y
+   * «Cerrar sesión» y los volvía a pintar. El cambio de contexto no se anima
+   * ni parpadea (CLAUDE.md § Movimiento): mientras llega la sesión nueva se
+   * sigue viendo la anterior, que sigue siendo cierta hasta que el servidor
+   * conteste. Sólo sin sesión —la primera carga— la barra va con la marca sola.
+   */
   if (!session) {
     return (
       <header className={styles.topBar} role="banner">

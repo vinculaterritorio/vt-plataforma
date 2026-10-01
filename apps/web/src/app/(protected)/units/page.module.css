@@ -13,7 +13,7 @@
 
 .arbol .arbol {
   padding-inline-start: 1.5rem;
-  border-inline-start: 1px solid var(--vt-sem-border-subtle, #d7dae0);
+  border-inline-start: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   margin-inline-start: 0.5rem;
 }
 
@@ -37,18 +37,18 @@
  * El gris es el refuerzo, no el mensaje.
  */
 .inactiva .nombre {
-  color: var(--vt-sem-text-tertiary, #646974);
+  color: var(--vt-sem-text-tertiary);
   text-decoration: line-through;
 }
 
 .estado {
   font-size: 0.8125rem;
-  color: var(--vt-sem-text-tertiary, #646974);
+  color: var(--vt-sem-text-tertiary);
 }
 
 .nivel {
   font-size: 0.8125rem;
-  color: var(--vt-sem-text-tertiary, #646974);
+  color: var(--vt-sem-text-tertiary);
 }
 
 .formulario {
@@ -64,5 +64,5 @@
 }
 
 .vacio {
-  color: var(--vt-sem-text-tertiary, #646974);
+  color: var(--vt-sem-text-tertiary);
 }

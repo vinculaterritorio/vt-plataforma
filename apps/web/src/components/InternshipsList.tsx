@@ -44,6 +44,8 @@ import propio from './ChallengeMatching.module.css';
 // El plazo es un DÍA (`AAAA-MM-DD`) desde #285: `new Date` lo correría a la
 // víspera en Chile.
 import { fechaDeCalendario } from '@/lib/fechaDeCalendario';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
 /** El plazo se compara por día: una práctica que cierra «el 15» admite el 15. */
 const plazoCerrado = (o: Opportunity): boolean =>
@@ -91,20 +93,29 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
     setPostulaciones(Object.fromEntries(pares));
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudieron cargar las prácticas.');
-        setOportunidades([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  /**
+   * La carga falló. Es una RAMA, no un aviso encima de la lista (#310): antes
+   * se pintaban a la vez el error y el texto de vacío, y el segundo afirmaba
+   * «no hay» sobre algo que no se había podido leer.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -116,7 +127,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando oportunidades…</div>;
+  if (loading) return <Cargando>Cargando oportunidades…</Cargando>;
 
   return (
     <div>
@@ -126,7 +137,13 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
         </div>
       )}
 
-      {oportunidades.length === 0 ? (
+      {fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar las oportunidades de práctica y tesis."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
+      ) : oportunidades.length === 0 ? (
         <EmptyState
           headingLevel={2}
           icon={<Briefcase aria-hidden="true" focusable="false" />}

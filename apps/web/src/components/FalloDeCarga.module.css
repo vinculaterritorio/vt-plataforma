@@ -1,0 +1,41 @@
+/**
+ * FalloDeCarga — sólo tokens semánticos. Cero literales de color, cero
+ * --vt-p-*. Los colores de `.alerta` son los mismos que ya usaba `.error` en
+ * las hojas de listado (`--vt-sem-fb-danger-*`), que `check:contrast` vigila.
+ */
+
+.alerta,
+.nota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-sm) var(--vt-space-md);
+}
+
+.alerta {
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+/* Dato de apoyo: lo principal sí se leyó, así que no grita. El borde lateral
+   lo separa del texto corrido sin depender del color. */
+.nota {
+  padding-inline-start: var(--vt-space-md);
+  border-inline-start: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  color: var(--vt-sem-text-secondary);
+}
+
+.texto {
+  margin: 0;
+  flex: 1 1 24ch;
+  min-width: 0;
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+.que {
+  font-weight: 600;
+}

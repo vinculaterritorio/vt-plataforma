@@ -11,12 +11,16 @@ import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed, canExportCatalogue } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
+import { Cargando } from '@/components/Cargando';
 
 export default function NeedsPage() {
   const { session, loading } = useSession();
 
-  if (loading) {
-    return <div className={styles.loading}>Cargando necesidades...</div>;
+  // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
+  // poner `loading` en true con la sesión ya presente, y tapar entonces
+  // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
+  if (loading && !session) {
+    return <Cargando>Cargando necesidades…</Cargando>;
   }
 
   if (!session) {

@@ -132,19 +132,70 @@
   color: var(--vt-sem-text-secondary);
 }
 
+/*
+ * El selector de archivo: un `<label>` con el lenguaje del botón secundario.
+ * Mismos tokens que `EnlaceAccion.module.css` (`.enlace` + `.secundario`), a
+ * propósito: si el botón cambia, cambian los dos.
+ */
 .archivo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vt-space-xs);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  box-sizing: border-box;
+  min-height: var(--vt-density-control);
+  padding-block: 0;
+  padding-inline: var(--vt-density-cell-x);
+  background: var(--vt-sem-int-subtle-rest);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  font-family: var(--vt-font-ui);
   font-size: var(--vt-type-ui);
   font-weight: 600;
   color: var(--vt-sem-text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
+.archivo:hover {
+  background: var(--vt-sem-int-subtle-hover);
+}
+
+.archivo:active {
+  background: var(--vt-sem-int-subtle-active);
+}
+
+/* El foco está en el input recortado; el anillo se pinta en lo que se ve. */
+.archivo:focus-within {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/* Mientras sube: el rótulo dice «Subiendo…» y el control no responde. El
+   estado lo porta el texto; el color sólo lo acompaña. */
+.archivo[data-ocupado] {
+  background: var(--vt-sem-int-disabled-bg);
+  border-color: var(--vt-sem-int-disabled-border);
+  color: var(--vt-sem-int-disabled-text);
+  cursor: not-allowed;
+}
+
+/*
+ * El patrón de recorte de la casa (el de `Marca.module.css`): sigue en el
+ * árbol y en el orden de tabulación. `display:none` lo quitaría del teclado.
+ */
 .archivo input[type='file'] {
-  min-height: var(--vt-density-control);
-  max-width: 100%;
-  color: var(--vt-sem-text-primary);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .pie {
@@ -171,13 +222,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Objetivo táctil de 44 px: el resumen desplegable (12 + renglón + 12)... */
+  /* Objetivo táctil de 44 px: el resumen desplegable (12 + renglón + 12). El
+     selector de archivo ya lo cumple: `--vt-density-control` vale 44px aquí. */
   .originalResumen {
     padding: var(--vt-space-md) 0;
   }
+}
 
-  /* ...y el selector de archivo. */
-  .archivo input[type='file'] {
-    min-height: var(--vt-density-row);
+@media (prefers-reduced-motion: reduce) {
+  .archivo {
+    transition: none;
   }
 }

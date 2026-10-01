@@ -13,7 +13,7 @@
 
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { createCapability, listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
@@ -22,6 +22,8 @@ import { workingOrganization } from '@/services/session';
 import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel } from '@/services/labels';
 import styles from '../../needs/new/page.module.css';
 import { SinContexto } from '@/components/SinContexto';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga } from '@/components/FalloDeCarga';
 
 export default function NewCapabilityPage() {
   const router = useRouter();
@@ -31,20 +33,29 @@ export default function NewCapabilityPage() {
   const [description, setDescription] = useState('');
   const [subjectUnit, setSubjectUnit] = useState('');
   const [taxonomyId, setTaxonomyId] = useState('');
-  const [taxonomia, setTaxonomia] = useState<TaxonomyNode[]>([]);
+  // `null` = no se pudieron leer las categorías (#310). No es lo mismo que una
+  // taxonomía vacía —que nace así—: con `[]` el selector desaparecía en silencio
+  // y la capacidad quedaba sin clasificar sin que nadie lo hubiera decidido.
+  const [taxonomia, setTaxonomia] = useState<TaxonomyNode[] | null>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const cargarTaxonomia = useCallback(() => {
     // Nace vacía y puede fallar sin que el formulario deje de servir: la
-    // categoría es opcional.
+    // categoría es opcional. Pero si falla se dice, no se esconde el selector.
     void listTaxonomy()
       .then(setTaxonomia)
-      .catch(() => setTaxonomia([]));
+      .catch(() => setTaxonomia(null));
   }, []);
 
-  if (loading) {
-    return <div className={styles.loading}>Cargando…</div>;
+  useEffect(() => {
+    cargarTaxonomia();
+  }, [cargarTaxonomia]);
+
+  // Sólo la PRIMERA carga: con la sesión ya presente, cambiar de contexto pone
+  // `loading` en true y tapar aquí desmontaría el formulario a medio escribir.
+  if (loading && !session) {
+    return <Cargando />;
   }
 
   const org = workingOrganization(session);
@@ -145,7 +156,15 @@ export default function NewCapabilityPage() {
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        {taxonomia.length > 0 && (
+        {taxonomia === null && (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudieron cargar las categorías, así que el selector de categoría no está disponible ahora. Puedes registrar la capacidad sin clasificar."
+            onReintentar={cargarTaxonomia}
+          />
+        )}
+
+        {taxonomia !== null && taxonomia.length > 0 && (
           <Select
             id="cap-categoria"
             label="Categoría"

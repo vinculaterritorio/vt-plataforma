@@ -41,6 +41,8 @@ import { ListFilters } from './ListFilters';
 import { BloqueAlta } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
@@ -72,20 +74,29 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
     setActivos(lista);
   }, []);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await cargar();
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudieron cargar los activos.');
-        setActivos([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  /**
+   * La carga falló. Es una RAMA, no un aviso encima de la lista (#310): antes
+   * se pintaban a la vez el error y el texto de vacío, y el segundo afirmaba
+   * «no hay» sobre algo que no se había podido leer.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+
+  const cargarAlEntrar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await cargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [cargar]);
+
+  useEffect(() => {
+    void cargarAlEntrar();
+  }, [cargarAlEntrar]);
 
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -114,7 +125,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando activos…</div>;
+  if (loading) return <Cargando>Cargando activos…</Cargando>;
 
   /*
    * El mismo mínimo que el API (#274), leído del contrato compartido: con el
@@ -151,7 +162,13 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
         />
       </ListFilters>
 
-      {activos.length === 0 ? (
+      {fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar los activos de conocimiento."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargarAlEntrar()}
+        />
+      ) : activos.length === 0 ? (
         /*
          * El `EmptyState` del sistema, no un `div` con dos párrafos. Trae
          * `role="status"` —así el cambio se anuncia a quien usa lector de

@@ -28,6 +28,7 @@ import styles from './page.module.css';
  * Lo midió logout-vs-expiracion.spec.ts en #234.
  */
 import { avisoDe } from './motivos';
+import { consultarEstadoDeAcceso, textoSinAcceso, type EstadoAcceso } from './estado-de-acceso';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,18 +67,6 @@ function rutaDeAcceso(destino: string | null): string {
   return destino ? `${base}?redirect_to=${encodeURIComponent(destino)}` : base;
 }
 
-interface EntradaDesarrollo {
-  identityId: string;
-  displayName: string;
-  contextos: number;
-  ruta: string;
-}
-
-interface EstadoAcceso {
-  disponible: boolean;
-  desarrollo: EntradaDesarrollo[];
-}
-
 async function estadoDeAcceso(): Promise<EstadoAcceso> {
   /*
    * SE PREGUNTA SIEMPRE. El atajo de aquí se quitó el 07-09-2026.
@@ -99,24 +88,14 @@ async function estadoDeAcceso(): Promise<EstadoAcceso> {
    * Tampoco se pregunta a `/auth/status`: exige sesión, y su 401 se leía como
    * «acceso no habilitado». La que responde esto sin sesión es `/auth/providers`.
    */
-  try {
-    const cabeceras = await headers();
-    const host = cabeceras.get('host');
-    const esquema = cabeceras.get('x-forwarded-proto') ?? 'http';
-    const origenApi = process.env.API_ORIGIN?.replace(/\/+$/, '');
-    const base = origenApi || `${esquema}://${host}`;
-    const respuesta = await fetch(`${base}/api/v1/auth/providers`, {
-      cache: 'no-store',
-    });
-    if (!respuesta.ok) return { disponible: false, desarrollo: [] };
-    const estado = (await respuesta.json()) as Partial<EstadoAcceso> & { mode?: string };
-    return {
-      disponible: estado.disponible === true || estado.mode === 'google',
-      desarrollo: estado.desarrollo ?? [],
-    };
-  } catch {
-    return { disponible: false, desarrollo: [] };
-  }
+  const cabeceras = await headers();
+  const host = cabeceras.get('host');
+  const esquema = cabeceras.get('x-forwarded-proto') ?? 'http';
+  const origenApi = process.env.API_ORIGIN?.replace(/\/+$/, '');
+  const base = origenApi || `${esquema}://${host}`;
+  // La consulta, y la diferencia entre «no responde» y «no está configurado»,
+  // viven en `estado-de-acceso.ts`, que tiene prueba (#310).
+  return consultarEstadoDeAcceso(base);
 }
 
 export default async function LoginPage({
@@ -132,7 +111,9 @@ export default async function LoginPage({
 
   const destino = rutaInterna(leer('redirect_to'));
   const motivo = leer('reason');
-  const { disponible, desarrollo } = await estadoDeAcceso();
+  const estado = await estadoDeAcceso();
+  const { disponible, desarrollo } = estado;
+  const sinAcceso = textoSinAcceso(estado);
 
   if (disponible && !motivo) {
     // El caso normal: nada que decir, se entra.
@@ -219,12 +200,22 @@ export default async function LoginPage({
           {!disponible ? (
             <>
               <div className={styles.encabezado}>
-                <h1 className={styles.titulo}>El acceso todavía no está habilitado</h1>
-                <p className={styles.subtitulo}>
-                  Este entorno aún no tiene configurado el acceso con cuenta
-                  institucional. Avisa a quien administra la plataforma.
-                </p>
+                <h1 className={styles.titulo}>{sinAcceso.titulo}</h1>
+                <p className={styles.subtitulo}>{sinAcceso.mensaje}</p>
               </div>
+              {/* Reintentar es volver a pedir esta misma página: la pregunta
+                  al API se hace en el servidor, antes de pintar. Es un enlace
+                  porque navega. */}
+              {sinAcceso.reintentar && (
+                <a
+                  href={
+                    destino ? `/login?redirect_to=${encodeURIComponent(destino)}` : '/login'
+                  }
+                  className={styles.botonSecundario}
+                >
+                  Volver a intentarlo
+                </a>
+              )}
             </>
           ) : (
             <>

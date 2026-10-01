@@ -380,3 +380,8 @@
 .avisos p.notice {
   margin-top: 0;
 }
+
+/* La acción del estado vacío. Era un `style` escrito en el JSX (#311). */
+.vacioAccion {
+  margin: var(--vt-space-md) 0 0;
+}

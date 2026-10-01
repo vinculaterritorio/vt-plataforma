@@ -67,6 +67,8 @@ import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAviso
 import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
 import styles from './page.module.css';
 import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 
 /** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
 const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
@@ -147,6 +149,27 @@ export default function MembershipsPage() {
     setRows(await listMemberships());
   }, []);
 
+  /**
+   * La tabla no se pudo leer. Es una RAMA, no un aviso encima (#310): antes se
+   * pintaban a la vez el error y «No hay membresías en … aún» con el botón
+   * «Otorgar la primera», sobre una organización que quizá tenía veinte.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+
+  /** La carga de la tabla, también para «Reintentar». */
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await reload();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
+  }, [reload]);
+
   /** `null` = no se pudo preguntar; `[]` = no ha habido ninguna. */
   const [sustituciones, setSustituciones] = useState<Sustitucion[] | null>(null);
   /** Ídem: `null` es «no se pudo preguntar», no «nadie descargó». */
@@ -185,18 +208,8 @@ export default function MembershipsPage() {
       .then(setInvitaciones)
       .catch(() => setInvitaciones(null));
 
-    (async () => {
-      try {
-        setLoading(true);
-        await reload();
-        setError(null);
-      } catch (err) {
-        setError(mensajeDeErrorDeMembresia(err, 'cargar'));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [allowed, reload]);
+    void cargar();
+  }, [allowed, cargar]);
 
   async function onSearch(e: FormEvent) {
     e.preventDefault();
@@ -406,8 +419,9 @@ export default function MembershipsPage() {
     }
   }
 
-  if (sessionLoading) {
-    return <div className={styles.loading}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa: cambiar de contexto no desmonta.
+  if (sessionLoading && !session) {
+    return <Cargando />;
   }
 
   if (!org) {
@@ -695,12 +709,19 @@ export default function MembershipsPage() {
           Activas y revocadas; la columna Estado dice cuál es cada una.
         </p>
 
+        {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
         {loading ? (
-          <div className={styles.loading}>Cargando membresías…</div>
+          <Cargando>Cargando membresías…</Cargando>
+        ) : fallo ? (
+          <FalloDeCarga
+            que={`No se pudieron cargar las membresías de ${orgName}.`}
+            detalle={fallo.detalle}
+            onReintentar={() => void cargar()}
+          />
         ) : rows.length === 0 ? (
           <div className={styles.empty}>
             <p>No hay membresías en {orgName} aún.</p>
-            <p style={{ marginTop: 'var(--vt-space-md)' }}>
+            <p className={styles.vacioAccion}>
               <Button variant="secondary" onClick={openModal}>
                 Otorgar la primera
               </Button>

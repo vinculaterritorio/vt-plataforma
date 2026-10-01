@@ -23,6 +23,8 @@ import {
 import { createProject, listProjects, type Project } from '@/services/projects';
 import { ChallengeMatching } from '@/components/ChallengeMatching';
 import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga } from '@/components/FalloDeCarga';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
@@ -49,7 +51,12 @@ export default function ChallengeDetailPage() {
   // Proyectos que ya nacieron de este desafío. Se consultan para no ofrecer
   // «crear» a ciegas: un desafío puede dar más de un proyecto, pero quien mira
   // tiene que ver los que ya existen antes de decidir.
-  const [derivados, setDerivados] = useState<Project[]>([]);
+  //
+  // Tres estados y no dos (#310): `undefined` es «todavía no sé», `null` es «no
+  // se pudo preguntar» y sólo una lista —aunque venga vacía— es una respuesta.
+  // Antes el fallo guardaba `[]` y la pantalla decía «todavía no hay ningún
+  // proyecto» justo encima del botón de formular uno: así se duplica.
+  const [derivados, setDerivados] = useState<Project[] | null | undefined>(undefined);
   const [creando, setCreando] = useState(false);
 
   const org = workingOrganization(session);
@@ -69,14 +76,20 @@ export default function ChallengeDetailPage() {
     setScope(data.scope ?? '');
   }, [params.id, claveDeContexto]);
 
-  useEffect(() => {
-    // Que falle no debe impedir ver el desafío: es información de apoyo.
+  const cargarDerivados = useCallback(() => {
+    setDerivados(undefined);
+    // Que falle no debe impedir ver el desafío: es información de apoyo. Pero
+    // el fallo se RECUERDA (`null`), no se disfraza de lista vacía.
     void listProjects()
       .then(({ proyectos }) =>
         setDerivados(proyectos.filter((p) => p.challengeId === params.id)),
       )
-      .catch(() => setDerivados([]));
+      .catch(() => setDerivados(null));
   }, [params.id]);
+
+  useEffect(() => {
+    cargarDerivados();
+  }, [cargarDerivados]);
 
   useEffect(() => {
     (async () => {
@@ -123,7 +136,7 @@ export default function ChallengeDetailPage() {
   }
 
   if (loading) {
-    return <div className={styles.loading}>Cargando desafío…</div>;
+    return <Cargando>Cargando desafío…</Cargando>;
   }
 
   if (error && !row) {
@@ -216,7 +229,15 @@ export default function ChallengeDetailPage() {
           rota para una persona. */}
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Proyectos</h2>
-        {derivados.length === 0 ? (
+        {derivados === undefined ? (
+          <Cargando variante="linea">Cargando los proyectos de este desafío…</Cargando>
+        ) : derivados === null ? (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudieron cargar los proyectos de este desafío."
+            onReintentar={cargarDerivados}
+          />
+        ) : derivados.length === 0 ? (
           <p className={styles.caption}>
             Todavía no hay ningún proyecto formulado a partir de este desafío.
           </p>

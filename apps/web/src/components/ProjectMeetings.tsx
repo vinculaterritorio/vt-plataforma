@@ -41,6 +41,8 @@ import {
 import { Badge } from './Badge';
 import { MIN_ACTA, MIN_ACUERDO } from '@vt/contracts';
 import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -103,14 +105,37 @@ export const vencido = (a: MeetingAgreement, ahora: Date = new Date()): boolean 
   return diaEnChile(ahora) > a.dueOn.slice(0, 10);
 };
 
+/**
+ * Lo que cuelga de una reunión. Cada lista es `null` cuando NO SE PUDO LEER,
+ * que no es lo mismo que vacía (#310): hasta el 01-10-2026 el fallo guardaba
+ * `[]` y la fila decía, sin saberlo, que la reunión no tenía acuerdos ni acta
+ * —y ofrecía «Redactar acta» sobre una reunión que quizá ya tenía tres—.
+ */
 interface Detalle {
-  participantes: MeetingParticipant[];
-  acuerdos: MeetingAgreement[];
-  actas: MeetingMinutes[];
+  participantes: MeetingParticipant[] | null;
+  acuerdos: MeetingAgreement[] | null;
+  actas: MeetingMinutes[] | null;
 }
+
+/** Qué partes del detalle no se pudieron leer, dichas para una persona. */
+const sinLeer = (d: Detalle): string | null => {
+  const partes = [
+    d.participantes === null ? 'quién participó' : null,
+    d.acuerdos === null ? 'los acuerdos' : null,
+    d.actas === null ? 'las actas' : null,
+  ].filter((x): x is string => x !== null);
+  if (partes.length === 0) return null;
+  const lista =
+    partes.length === 1
+      ? partes[0]
+      : `${partes.slice(0, -1).join(', ')} ni ${partes[partes.length - 1]}`;
+  return `No se pudo leer ${lista} de esta reunión.`;
+};
 
 export function ProjectMeetings({ projectId }: { projectId: string }) {
   const [reuniones, setReuniones] = useState<Meeting[]>([]);
+  /** La carga falló: ni lista ni vacío, se dice que no se pudo leer. */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
   const [totalReuniones, setTotalReuniones] = useState<number | null>(null);
   const [detalle, setDetalle] = useState<Record<string, Detalle>>({});
@@ -135,9 +160,9 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
         // Cada bloque tolera su propio fallo: que no se puedan leer los acuerdos
         // de una reunión no debe esconder las demás.
         const [ps, ags, ms] = await Promise.all([
-          listParticipants(m.id).catch(() => []),
-          listAgreements(m.id).catch(() => []),
-          listMinutes(m.id).catch(() => []),
+          listParticipants(m.id).catch(() => null),
+          listAgreements(m.id).catch(() => null),
+          listMinutes(m.id).catch(() => null),
         ]);
         return [m.id, { participantes: ps, acuerdos: ags, actas: ms }] as const;
       }),
@@ -145,20 +170,24 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
     setDetalle(Object.fromEntries(pares));
   }, [projectId]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudieron cargar las reuniones.');
-        setReuniones([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      // «No se pudo preguntar» no es «no hay reuniones»: se recuerda el fallo
+      // y la pantalla pinta eso, no el texto de vacío.
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -170,7 +199,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando reuniones…</div>;
+  if (loading) return <Cargando>Cargando reuniones…</Cargando>;
 
   return (
     <div>
@@ -180,7 +209,13 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {reuniones.length === 0 ? (
+      {fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar las reuniones."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
+      ) : reuniones.length === 0 ? (
         <div className={styles.empty}>
           <p>Todavía no hay reuniones registradas</p>
           <p className={styles.emptyHint}>
@@ -193,6 +228,10 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
           <ul className={propio.lista}>
           {reuniones.map((m) => {
             const d = detalle[m.id] ?? { participantes: [], acuerdos: [], actas: [] };
+            const noLeido = sinLeer(d);
+            const participantes = d.participantes ?? [];
+            const acuerdos = d.acuerdos ?? [];
+            const actas = d.actas ?? [];
             return (
               <li key={m.id} className={propio.fila} data-testid={`mt-${m.id}`}>
                 <span className={propio.texto}>
@@ -200,13 +239,21 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                     {m.title} · {fecha(m.heldAt)}
                   </span>
 
-                  {d.participantes.length > 0 && (
+                  {participantes.length > 0 && (
                     <span className={propio.meta}>
-                      {d.participantes.map(participante).join(' · ')}
+                      {participantes.map(participante).join(' · ')}
                     </span>
                   )}
 
-                  {d.acuerdos.map((a) => (
+                  {noLeido && (
+                    <FalloDeCarga
+                      tono="nota"
+                      que={noLeido}
+                      onReintentar={() => void cargar()}
+                    />
+                  )}
+
+                  {acuerdos.map((a) => (
                     <span key={a.id} className={propio.fundamento}>
                       {a.description}{' '}
                       <Badge status={a.status === 'cumplido' ? 'converted' : 'draft'}>
@@ -226,7 +273,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                   {/* Todas las versiones, la más nueva primero. Ninguna se
                       esconde: la base no deja reescribir un acta y esta
                       pantalla no puede aparentar que sí. */}
-                  {d.actas.map((a) => (
+                  {actas.map((a) => (
                     <span key={a.id} className={propio.meta}>
                       Acta, versión {a.version} · {fecha(a.createdAt)} — {a.content}
                     </span>
@@ -249,7 +296,13 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                         setTextoActa('');
                       }}
                     >
-                      {d.actas.length === 0 ? 'Redactar acta' : 'Emitir nueva versión'}
+                      {/* Sin haber podido leer las actas no se afirma que sea
+                          la primera ni que haya anteriores. */}
+                      {d.actas === null
+                        ? 'Emitir acta'
+                        : actas.length === 0
+                          ? 'Redactar acta'
+                          : 'Emitir nueva versión'}
                     </Button>
                   </span>
 
@@ -320,9 +373,9 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                         id={`acta-${m.id}`}
                         required
                         label={
-                          d.actas.length === 0
+                          d.actas === null || actas.length === 0
                             ? 'Acta de la reunión'
-                            : `Nueva versión (la ${d.actas.length + 1}); las anteriores se conservan`
+                            : `Nueva versión (la ${actas.length + 1}); las anteriores se conservan`
                         }
                         rows={4}
                         value={textoActa}

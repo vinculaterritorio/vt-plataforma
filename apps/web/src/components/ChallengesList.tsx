@@ -27,6 +27,7 @@ import { getRoleLabel, ROLES_QUE_CONVIERTEN_NECESIDADES } from '@/services/roles
 import { Badge } from './Badge';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
+import { Cargando } from './Cargando';
 
 /**
  * Los CINCO estados del CHECK de 0002, cada uno con su tono. Antes eran dos
@@ -114,7 +115,7 @@ export function ChallengesList({
   }, []);
 
   if (loading) {
-    return <div className={styles.loading}>Cargando desafíos…</div>;
+    return <Cargando>Cargando desafíos…</Cargando>;
   }
 
   if (error) {

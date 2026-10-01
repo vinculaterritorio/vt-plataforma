@@ -17,6 +17,7 @@ import { Badge } from './Badge';
 import { ListaCortada } from './ListaCortada';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
+import { Cargando } from './Cargando';
 
 interface NeedsListProps {
   status?: 'draft' | 'structured' | 'converted' | 'archived';
@@ -207,7 +208,7 @@ export function NeedsList({
   ) : null;
 
   if (loading) {
-    return <div className={styles.loading}>Cargando necesidades…</div>;
+    return <Cargando>Cargando necesidades…</Cargando>;
   }
 
   if (error) {

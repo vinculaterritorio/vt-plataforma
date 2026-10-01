@@ -50,6 +50,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { getAuthStatus, logout, type EstadoDeAcceso } from '@/services/session';
 import { canManageMemberships, getRoleLabel } from '@/services/roles';
 import styles from './page.module.css';
+import { Cargando } from '@/components/Cargando';
 
 /**
  * Hora local legible. Devuelve `null` —no una cadena— cuando no hay nada que
@@ -113,8 +114,11 @@ export default function CuentaPage() {
     }
   };
 
-  if (loading) {
-    return <div className={styles.page}>Cargando…</div>;
+  // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
+  // poner `loading` en true con la sesión ya presente, y tapar entonces
+  // desmontaría la pantalla entera. Mismo criterio que `SessionGuard`.
+  if (loading && !session) {
+    return <Cargando />;
   }
 
   if (!session) {

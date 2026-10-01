@@ -39,6 +39,7 @@ import {
   type PersonOption,
 } from '@/services/memberships';
 import { getRoleLabel } from '@/services/roles';
+import { FalloDeCarga } from './FalloDeCarga';
 
 const TITULO_ID = 'sustituir-membresia-titulo';
 
@@ -55,6 +56,11 @@ export function SubstituteMembership({
   const [personas, setPersonas] = useState<PersonOption[]>([]);
   /** Cuántas casan en total. `null` es «no lo sé», y no es cero. */
   const [totalPersonas, setTotalPersonas] = useState<number | null>(null);
+  /**
+   * La búsqueda falló. Antes el fallo dejaba la lista vacía y no decía nada:
+   * quien buscaba a la sustituta concluía que esa persona no existía (#310).
+   */
+  const [busquedaFallida, setBusquedaFallida] = useState(false);
   const [sucesora, setSucesora] = useState<PersonOption | null>(null);
   const [motivo, setMotivo] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -62,6 +68,7 @@ export function SubstituteMembership({
 
   useEffect(() => {
     const texto = busqueda.trim();
+    setBusquedaFallida(false);
     if (texto.length < 2) {
       setPersonas([]);
       return;
@@ -75,7 +82,9 @@ export function SubstituteMembership({
           setTotalPersonas(r.total);
         }
       } catch {
-        if (vigente) setPersonas([]);
+        if (!vigente) return;
+        setPersonas([]);
+        setBusquedaFallida(true);
       }
     }, 250);
     return () => {
@@ -141,6 +150,14 @@ export function SubstituteMembership({
           aria-describedby="sustituta-busqueda-ayuda"
         />
         <p id="sustituta-busqueda-ayuda">Escribe al menos dos letras del nombre.</p>
+
+        {busquedaFallida && !sucesora && (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudo buscar personas."
+            detalle="No significa que no exista: cambia el texto de la búsqueda para volver a intentarlo."
+          />
+        )}
 
         {personas.length > 0 && !sucesora && (
           <>

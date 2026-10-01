@@ -41,7 +41,8 @@ test.describe('Admin Dashboard', () => {
 
     // Debe mostrar mensaje de acceso denegado
     const content = await page.textContent('[role="main"]');
-    expect(content).toContain('No tienes acceso');
+    // #311: el mismo texto que `/admin` — de quién es la pantalla y qué hacer.
+    expect(content).toContain('Esta pantalla es de quien administra la plataforma');
   });
 
   test('debería mostrar 4 cards de métricas como platform admin', async ({ page }) => {

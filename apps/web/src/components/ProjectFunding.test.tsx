@@ -49,7 +49,11 @@ vi.mock("@/services/funding", async (original) => {
   };
 });
 
-vi.mock("@/services/organizations", () => ({ listOrganizationDirectory: vi.fn() }));
+// La forma REAL del servicio: una lista. Hasta #310 este doble devolvía
+// `undefined`, `FundingParties` reventaba al leerlo y su `catch` lo tapaba.
+vi.mock("@/services/organizations", () => ({
+  listOrganizationDirectory: vi.fn(async () => []),
+}));
 
 const preeval = vi.mocked(listPrescreens);
 const postul = vi.mocked(listApplications);

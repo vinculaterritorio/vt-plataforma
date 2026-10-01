@@ -54,6 +54,8 @@ import { MIN_MOTIVO_TERMINO_CONVENIO } from '@vt/contracts';
 import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import { Badge } from './Badge';
 import { BloqueAlta, BLOQUE_ANCHO } from './BloqueAlta';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import detalleStyles from './AgreementsList.module.css';
@@ -98,6 +100,8 @@ export function AgreementsList() {
   const [avisos, setAvisos] = useState<Agreement[] | null>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** La carga de la lista falló: ni lista ni «no hay convenios registrados». */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [titulo, setTitulo] = useState('');
   const [tipo, setTipo] = useState('marco');
   const [resumen, setResumen] = useState('');
@@ -112,10 +116,22 @@ export function AgreementsList() {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [detalle, setDetalle] = useState<Detalle>(DETALLE_VACIO);
   const [cargandoDetalle, setCargandoDetalle] = useState(false);
-  const [organizaciones, setOrganizaciones] = useState<OrganizationOption[]>([]);
+  /**
+   * El detalle del convenio abierto no se pudo leer. Sin esto las tres listas
+   * se quedaban vacías y decían «Sin otras partes», «Ningún proyecto se ampara»
+   * y «Sin documentos adjuntos» sobre un convenio que quizá tenía de todo (#310).
+   */
+  const [falloDetalle, setFalloDetalle] = useState<{ detalle: string | null } | null>(null);
+  /**
+   * Los dos catálogos para elegir. `undefined` = todavía no se han pedido,
+   * `null` = no se pudieron leer, lista = respuesta (aunque venga vacía).
+   */
+  const [organizaciones, setOrganizaciones] = useState<
+    OrganizationOption[] | null | undefined
+  >(undefined);
   const [proyectosDelSistema, setProyectosDelSistema] = useState<
-    { id: string; title: string }[]
-  >([]);
+    { id: string; title: string }[] | null | undefined
+  >(undefined);
   const [orgElegida, setOrgElegida] = useState('');
   const [papelElegido, setPapelElegido] = useState('firmante');
   const [proyectoElegido, setProyectoElegido] = useState('');
@@ -131,19 +147,22 @@ export function AgreementsList() {
     setAvisos(await listExpiring().catch(() => null));
   };
 
+  const cargar = async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudieron cargar los convenios.');
-        setConvenios([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void cargar();
+    // Una vez al montar: `recargar` no depende de nada que cambie.
   }, []);
 
   const accion = async (fn: () => Promise<unknown>) => {
@@ -174,26 +193,43 @@ export function AgreementsList() {
       return;
     }
     setAbierto(id);
-    setDetalle(DETALLE_VACIO);
     setOrgElegida('');
     setProyectoElegido('');
     setError(null);
+    await cargarDetalle(id);
+  };
+
+  /** Lee el detalle del convenio y, si hacen falta, los catálogos para elegir. */
+  const cargarDetalle = async (id: string) => {
+    setDetalle(DETALLE_VACIO);
+    setFalloDetalle(null);
     setCargandoDetalle(true);
     try {
       await recargarDetalle(id);
-      // Los catálogos para elegir contraparte y proyecto se piden UNA vez y no
-      // por convenio: son los mismos para todos.
-      if (organizaciones.length === 0) {
-        setOrganizaciones(await listOrganizationDirectory().catch(() => []));
-      }
-      if (proyectosDelSistema.length === 0) {
-        const ps = await listAllProjects().catch(() => ({ proyectos: [], total: null }));
-        setProyectosDelSistema(ps.proyectos.map((p) => ({ id: p.id, title: p.title })));
-      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar el detalle.');
+      setFalloDetalle({ detalle: detalleDelFallo(err) });
     } finally {
       setCargandoDetalle(false);
+    }
+    await cargarCatalogos();
+  };
+
+  /**
+   * Los catálogos para elegir contraparte y proyecto se piden UNA vez y no por
+   * convenio: son los mismos para todos. Si alguno falló se vuelve a pedir al
+   * abrir otro detalle; el fallo se recuerda (`null`) y no se pinta como un
+   * desplegable vacío.
+   */
+  const cargarCatalogos = async () => {
+    if (organizaciones == null) {
+      setOrganizaciones(await listOrganizationDirectory().catch(() => null));
+    }
+    if (proyectosDelSistema == null) {
+      setProyectosDelSistema(
+        await listAllProjects()
+          .then((ps) => ps.proyectos.map((p) => ({ id: p.id, title: p.title })))
+          .catch(() => null),
+      );
     }
   };
 
@@ -208,7 +244,7 @@ export function AgreementsList() {
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando convenios…</div>;
+  if (loading) return <Cargando>Cargando convenios…</Cargando>;
 
   return (
     <div>
@@ -218,7 +254,7 @@ export function AgreementsList() {
         </div>
       )}
 
-      {avisos === null && (
+      {!fallo && avisos === null && (
         // Ni alarma ni silencio: se dice que no se sabe. Un fallo al comprobar
         // los vencimientos no puede leerse igual que «no vence ninguno».
         <p className={styles.emptyHint} role="status" data-testid="avisos-sin-comprobar">
@@ -251,7 +287,13 @@ export function AgreementsList() {
         </div>
       )}
 
-      {convenios.length === 0 ? (
+      {fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar los convenios."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
+      ) : convenios.length === 0 ? (
         <EmptyState
           headingLevel={2}
           title="No hay convenios registrados"
@@ -426,6 +468,14 @@ export function AgreementsList() {
 
               {abierto === c.id && (
                 <section className={detalleStyles.detalle} data-testid={`detalle-${c.id}`}>
+                  {falloDetalle ? (
+                    <FalloDeCarga
+                      que="No se pudo cargar el detalle de este convenio."
+                      detalle={falloDetalle.detalle}
+                      onReintentar={() => void cargarDetalle(c.id)}
+                    />
+                  ) : (
+                  <>
                   {/* ------------------------------------------------- RF-002 */}
                   <div className={detalleStyles.bloque}>
                     <p className={detalleStyles.rotulo}>Partes</p>
@@ -466,6 +516,14 @@ export function AgreementsList() {
                       </ul>
                     )}
 
+                    {organizaciones === null ? (
+                      <FalloDeCarga
+                        tono="nota"
+                        que="No se pudo cargar el directorio de organizaciones, así que ahora no se puede sumar una parte."
+                        onReintentar={() => void cargarCatalogos()}
+                      />
+                    ) : (
+                    <>
                     <RequiredLegend />
                     <div className={detalleStyles.alta}>
                       <Select
@@ -476,7 +534,7 @@ export function AgreementsList() {
                         placeholder="Elige una organización"
                         value={orgElegida}
                         onChange={(e) => setOrgElegida(e.target.value)}
-                        options={organizaciones.map((o) => ({
+                        options={(organizaciones ?? []).map((o) => ({
                           value: o.id,
                           label: o.legalName,
                         }))}
@@ -502,6 +560,8 @@ export function AgreementsList() {
                         Sumar parte
                       </Button>
                     </div>
+                    </>
+                    )}
                   </div>
 
                   {/* ------------------------------------------------- RF-005 */}
@@ -532,6 +592,14 @@ export function AgreementsList() {
                       </ul>
                     )}
 
+                    {proyectosDelSistema === null ? (
+                      <FalloDeCarga
+                        tono="nota"
+                        que="No se pudieron cargar los proyectos, así que ahora no se puede relacionar ninguno."
+                        onReintentar={() => void cargarCatalogos()}
+                      />
+                    ) : (
+                    <>
                     <RequiredLegend />
                     <div className={detalleStyles.alta}>
                       <Select
@@ -542,7 +610,7 @@ export function AgreementsList() {
                         placeholder="Elige un proyecto"
                         value={proyectoElegido}
                         onChange={(e) => setProyectoElegido(e.target.value)}
-                        options={proyectosDelSistema.map((p) => ({
+                        options={(proyectosDelSistema ?? []).map((p) => ({
                           value: p.id,
                           label: p.title,
                         }))}
@@ -560,6 +628,8 @@ export function AgreementsList() {
                         Relacionar proyecto
                       </Button>
                     </div>
+                    </>
+                    )}
                   </div>
 
                   {/* ------------------------------------------------- RF-004 */}
@@ -647,6 +717,8 @@ export function AgreementsList() {
                       </p>
                     </div>
                   </div>
+                  </>
+                  )}
                 </section>
               )}
             </li>

@@ -26,6 +26,8 @@ import {
   type Unit,
   type UnitNode,
 } from '@/services/units';
+import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from '../needs/page.module.css';
 import formStyles from '../needs/[id]/page.module.css';
 import propio from './page.module.css';
@@ -91,6 +93,13 @@ export default function UnitsPage() {
   const [filas, setFilas] = useState<Unit[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * La estructura no se pudo leer. Es una RAMA, no un aviso encima (#310):
+   * antes se pintaban a la vez el error y «Esta organización todavía no tiene
+   * unidades», que es falso si no se pudo preguntar. `error` queda para lo que
+   * falla al crear o desactivar.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [nombre, setNombre] = useState('');
   const [padre, setPadre] = useState('');
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -99,11 +108,9 @@ export default function UnitsPage() {
     setCargando(true);
     try {
       setFilas(await listUnits());
-      setError(null);
+      setFallo(null);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo cargar la estructura.',
-      );
+      setFallo({ detalle: detalleDelFallo(err) });
     } finally {
       setCargando(false);
     }
@@ -167,7 +174,9 @@ export default function UnitsPage() {
         </p>
       )}
 
-      {puedeGestionar && (
+      {/* Sin la estructura leída no se ofrece crear: «Cuelga de» saldría sólo
+          con «es una raíz», como si no existiera ninguna unidad. */}
+      {puedeGestionar && !fallo && (
         <form className={propio.formulario} onSubmit={crear}>
           <RequiredLegend />
           <div className={propio.campo}>
@@ -202,8 +211,15 @@ export default function UnitsPage() {
         </form>
       )}
 
+      {/* Rama única: cargando / fallo / vacío / datos. Nunca dos a la vez. */}
       {cargando ? (
-        <p>Cargando la estructura…</p>
+        <Cargando>Cargando la estructura…</Cargando>
+      ) : fallo ? (
+        <FalloDeCarga
+          que="No se pudo cargar la estructura de la organización."
+          detalle={fallo.detalle}
+          onReintentar={() => void recargar()}
+        />
       ) : arbol.length === 0 ? (
         <p className={propio.vacio}>
           Esta organización todavía no tiene unidades.

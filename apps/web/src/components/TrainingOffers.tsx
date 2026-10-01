@@ -50,6 +50,8 @@ import {
 import { Badge } from './Badge';
 import { ListFilters } from './ListFilters';
 import { BloqueAlta } from './BloqueAlta';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -59,9 +61,16 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
   const [ofertas, setOfertas] = useState<TrainingOffer[]>([]);
   /** Cuántas hay en total. `null` = la cabecera no llegó, que no es cero. */
   const [totalOfertas, setTotalOfertas] = useState<number | null>(null);
+  /**
+   * Las inscripciones de cada oferta. `null` = no se pudieron leer, que no es
+   * «nadie inscrito» (#310): con `[]` la oferta se veía sin participantes y
+   * alguien volvía a inscribir a quien ya estaba.
+   */
   const [participaciones, setParticipaciones] = useState<
-    Record<string, TrainingEnrollment[]>
+    Record<string, TrainingEnrollment[] | null>
   >({});
+  /** La carga de la lista falló: ni lista ni vacío. */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [resultados, setResultados] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +78,8 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
   const [modalidad, setModalidad] = useState('presencial');
   const [inscribiendo, setInscribiendo] = useState<string | null>(null);
   const [persona, setPersona] = useState('');
-  const [brechas, setBrechas] = useState<TrainingGap[]>([]);
+  /** `null` = no se pudieron leer: «relacionar» no se ofrece y se dice por qué. */
+  const [brechas, setBrechas] = useState<TrainingGap[] | null>([]);
   const [brechaElegida, setBrechaElegida] = useState<Record<string, string>>({});
   /** Lo que se escribe, y lo que se ha pedido de verdad: no son lo mismo. */
   const [busqueda, setBusqueda] = useState('');
@@ -83,29 +93,36 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
     const pares = await Promise.all(
       // Que no se puedan leer las de una no debe esconder el resto: la lista de
       // participantes es privada de quien inscribió.
-      lista.map(async (o) => [o.id, await listEnrollments(o.id).catch(() => [])] as const),
+      lista.map(async (o) => [o.id, await listEnrollments(o.id).catch(() => null)] as const),
     );
     setParticipaciones(Object.fromEntries(pares));
     // Para RF-005. Si no se pueden leer, la pantalla sigue sirviendo para lo
-    // demás y simplemente no ofrece relacionar.
-    setBrechas((await listGaps().catch(() => ({ brechas: [], total: null }))).brechas);
+    // demás y no ofrece relacionar; pero lo DICE, en vez de callar como si la
+    // institución no tuviera brechas.
+    setBrechas(
+      await listGaps()
+        .then((r) => r.brechas)
+        .catch(() => null),
+    );
   }, [consulta]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        await recargar();
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'No se pudo cargar la oferta.');
-        setOfertas([]);
-        setTotalOfertas(null);
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await recargar();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+      setTotalOfertas(null);
+    } finally {
+      setLoading(false);
+    }
   }, [recargar]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -117,7 +134,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
     }
   };
 
-  if (loading) return <div className={styles.loading}>Cargando oferta formativa…</div>;
+  if (loading) return <Cargando>Cargando oferta formativa…</Cargando>;
 
   // El mismo mínimo que el API, leído del contrato compartido (#274).
   const tituloCorto = titulo.trim().length < MIN_TITULO_OFERTA;
@@ -154,7 +171,13 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
         />
       </ListFilters>
 
-      {ofertas.length === 0 ? (
+      {fallo ? (
+        <FalloDeCarga
+          que="No se pudo cargar la oferta formativa."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
+      ) : ofertas.length === 0 ? (
         <EmptyState
           headingLevel={3}
           icon={<BookOpenCheck aria-hidden="true" focusable="false" />}
@@ -178,10 +201,18 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
           * existe.
           */}
         <ListaCortada mostradas={ofertas.length} total={totalOfertas} tope={TOPE_DEL_LISTADO} />
+        {brechas === null && ofertas.some((o) => o.organizationId === organizationId) && (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudieron cargar las brechas formativas, así que ahora no se puede relacionar una oferta con una brecha."
+            onReintentar={() => void cargar()}
+          />
+        )}
         <ul className={propio.lista}>
           {ofertas.map((o) => {
             const mia = o.organizationId === organizationId;
-            const suyas = participaciones[o.id] ?? [];
+            const inscripciones = participaciones[o.id];
+            const suyas = inscripciones ?? [];
             return (
               <li key={o.id} className={propio.fila} data-testid={`offer-${o.id}`}>
                 <span className={propio.texto}>
@@ -192,6 +223,14 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                     {o.organizationName}
                     {o.hours ? ` · ${o.hours} horas` : ''}
                   </span>
+
+                  {inscripciones === null && (
+                    <FalloDeCarga
+                      tono="nota"
+                      que="No se pudieron leer las inscripciones de esta oferta."
+                      onReintentar={() => void cargar()}
+                    />
+                  )}
 
                   {suyas.map((p) => (
                     <span key={p.id} className={propio.fundamento}>
@@ -256,7 +295,7 @@ export function TrainingOffers({ organizationId }: { organizationId: string }) {
                     para la oferta de otra, así que ofrecerlo sería enseñar un
                     camino que no existe. Y sólo si hay brechas: un desplegable
                     vacío con un botón al lado no lleva a ninguna parte. */}
-                {mia && brechas.length > 0 && (
+                {mia && brechas !== null && brechas.length > 0 && (
                   <span className={propio.formulario}>
                     <Select
                       id={`brecha-${o.id}`}
