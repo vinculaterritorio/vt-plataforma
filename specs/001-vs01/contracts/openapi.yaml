@@ -31,7 +31,8 @@ info:
 
     · Límite de peticiones (VT-INT-API-002). Con sesión se cuenta la identidad y
       sin ella la IP; al pasarse, 429 VT_RATE_LIMITED con `Retry-After`. Aplica a
-      todas las rutas, por eso sólo se declara en las que se añadieron el 29-09.
+      todas las rutas —el middleware va delante de todo— y desde el 01-10-2026
+      (#312) cada operación lo declara.
 
     · Idempotencia (VT-INT-ARCH-004). Todo POST con contexto de organización
       acepta `Idempotency-Key`: repetir la clave con el mismo cuerpo devuelve la
@@ -107,6 +108,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/HealthResponse"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "503":
           description: API unhealthy (BD no disponible)
           content:
@@ -124,10 +126,22 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [mode]
+                required: [mode, disponible, mecanismos]
                 properties:
                   mode: {type: string, enum: [google, mock]}
                   jitProvisioning: {type: boolean}
+                  disponible: {type: boolean, description: "false cuando el proveedor es el OIDC simulado: la pantalla de acceso no ofrece entrar. #312: el API lo servía y el contrato no lo declaraba"}
+                  mecanismos:
+                    type: array
+                    description: "Formas de entrar que la pantalla de acceso puede ofrecer; vacío si disponible es false"
+                    items:
+                      type: object
+                      required: [id, etiqueta, ruta]
+                      properties:
+                        id: {type: string}
+                        etiqueta: {type: string}
+                        ruta: {type: string, description: Ruta a la que navega el botón}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /auth/login:
     get:
       tags: [session]
@@ -149,6 +163,7 @@ paths:
             que un enlace de acceso preparado por un tercero acabe llevando fuera.
       responses:
         "302": {description: Redirect al endpoint /authorize del proveedor OIDC}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /auth/login/google:
     get:
       tags: [session]
@@ -174,6 +189,7 @@ paths:
           schema: {type: string}
       responses:
         "302": {description: Redireccion a Google a traves del tenant}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "503": {$ref: "#/components/responses/AuthUnavailable"}
   /auth/callback:
     get:
@@ -207,6 +223,7 @@ paths:
             parámetro aviso puede repetirse; sin nada pendiente, no va.
           headers:
             Set-Cookie: {schema: {type: string}, description: "vt_sid=<uuid>; HttpOnly; SameSite=Lax (sólo en el caso de éxito)"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /auth/logout:
     get:
       tags: [session]
@@ -214,6 +231,7 @@ paths:
       summary: Destruye la sesión server-side y borra la cookie vt_sid (navegación directa)
       responses:
         "302": {description: Redirect a la web app}
+        "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [session]
       # Restaurado el 07-09-2026. El merge dejó sólo el GET, y el que usa el
@@ -234,6 +252,7 @@ paths:
                 required: [logoutUrl]
                 properties:
                   logoutUrl: {type: string, description: "Destino al que la interfaz debe navegar"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /auth/status:
     get:
       tags: [session]
@@ -243,6 +262,7 @@ paths:
           description: Sesión activa
           content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /session:
     get:
       tags: [session]
@@ -252,6 +272,7 @@ paths:
           description: Sesión activa
           content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /contexts:
     get:
       tags: [context]
@@ -261,6 +282,7 @@ paths:
           description: Lista de contextos disponibles; nunca incluye revocadas como utilizables
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/ContextOption"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /contexts/actions/activate:
     post:
       tags: [context]
@@ -270,9 +292,12 @@ paths:
         content: {application/json: {schema: {type: object, required: [membershipId], properties: {membershipId: {type: string, format: uuid}}}}}
       responses:
         "200": {description: Contexto activado, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "400": {description: "Falta membershipId — VT_VALIDATION_FAILED. El cuerpo se valida ANTES que la sesión: un anónimo con el cuerpo vacío recibe este 400 y no el 401", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Membresía inválida o revocada — VT_CONTEXT_INVALID, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /needs:
     get:
       tags: [needs]
@@ -282,7 +307,10 @@ paths:
         - {name: q, in: query, schema: {type: string}, description: Búsqueda por título}
       responses:
         "200": {description: Lista, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Need"}}}}}
+        "400": {description: "status fuera del catálogo — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [needs]
       summary: Crear necesidad en borrador (organización derivada del contexto; privada por defecto)
@@ -292,9 +320,12 @@ paths:
       responses:
         "201": {description: "Creada (status=draft, visibility=private)", content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin permiso need.create, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /needs/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
@@ -302,7 +333,10 @@ paths:
       summary: Detalle (404 si no existe o no es visible — política B3 §33)
       responses:
         "200": {description: Detalle, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.view"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
     patch:
       tags: [needs]
       summary: Guardado progresivo del borrador (no publica; original_text inmutable)
@@ -311,9 +345,13 @@ paths:
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.update"}
+        "404": {$ref: "#/components/responses/NotFound"}
         "409": {description: Conflicto de concurrencia (B-06/B3 §50), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /needs/{id}/actions/structure-with-ai:
     post:
       tags: [needs]
@@ -321,6 +359,10 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Sugerencias diferenciadas del original, content: {application/json: {schema: {$ref: "#/components/schemas/AiSuggestions"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.update"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
         "503": {description: IA no disponible — VT_AI_PROVIDER_UNAVAILABLE; el guardado sigue operativo, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /needs/{id}/suggestions:
     get:
@@ -346,8 +388,12 @@ paths:
       responses:
         "200": {description: Registrada, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.update"}
+        "404": {description: "La necesidad no existe o no es visible, o no hay una sugerencia vigente con ese suggestionId para ESTA necesidad — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /needs/{id}/actions/convert:
     post:
       tags: [needs]
@@ -358,9 +404,13 @@ paths:
       responses:
         "201": {description: Challenge draft creado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
         "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: "Sin contexto activo (VT_CONTEXT_INVALID) o rol sin need.convert (VT_AUTH_FORBIDDEN)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
         "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /needs/{id}/documents:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
@@ -387,15 +437,21 @@ paths:
       responses:
         "201": {description: "Adjuntado (audita DocumentAttached; detail sin file_name — puede llevar PII). Nunca devuelve content", content: {application/json: {schema: {$ref: "#/components/schemas/FileAssetMeta"}}}}
         "400": {description: "MIME fuera de la whitelist, archivo vacío o >10 MiB — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.update"}
         "404": {$ref: "#/components/responses/NotFound"}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
     get:
       tags: [needs]
       summary: Documentos de la necesidad (metadatos; jamás content)
       responses:
         "200": {description: Lista cronológica, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/FileAssetMeta"}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.view"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /needs/{id}/documents/{docId}/content:
     get:
       tags: [needs]
@@ -412,7 +468,10 @@ paths:
             text/markdown: {schema: {type: string}}
             image/png: {schema: {type: string, format: binary}}
             image/jpeg: {schema: {type: string, format: binary}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.need.view"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /challenges:
     get:
       tags: [challenges]
@@ -430,6 +489,9 @@ paths:
             X-Limit: {$ref: "#/components/headers/XLimit"}
             X-Offset: {$ref: "#/components/headers/XOffset"}
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Challenge"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
     # Añadida el 29-09-2026 (#71), leída de ChallengesController.createChallenge
     # y challenge.service.crearDesafio: creación DIRECTA (VT-M03-RF-003), sin
     # necesidad de origen.
@@ -457,7 +519,10 @@ paths:
       tags: [challenges]
       responses:
         "200": {description: Detalle con need de origen, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.view"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
     patch:
       tags: [challenges]
       summary: Editar borrador (no publica)
@@ -466,8 +531,13 @@ paths:
       responses:
         "200": {description: Guardado, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
         "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {description: "El desafío ya no está en borrador: sólo un borrador se edita — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/memberships:
     get:
       tags: [admin]
@@ -476,6 +546,7 @@ paths:
         "200": {description: "Lista. fullName (PII) visible SOLO para administradores de la propia org — PROPUESTA R-2 pendiente de ratificación", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AdminMembership"}}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: "Sin contexto (VT_CONTEXT_INVALID) o rol sin membership.manage (VT_AUTH_FORBIDDEN)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [admin]
       summary: Alta de membresía activa (org derivada del contexto, ADR-026). Revocada del mismo rol → se REACTIVA (200), no se duplica (UNIQUE identidad-org-rol)
@@ -486,10 +557,13 @@ paths:
         "201": {description: Creada (audita MembershipCreated), content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
         "200": {description: Reactivada en su lugar (audita MembershipReactivated), content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
         "400": {description: Rol fuera del catálogo — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
         "404": {description: Identidad inexistente, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: Ya existe activa con ese rol — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/memberships/{id}/actions/revoke:
     post:
       tags: [admin]
@@ -497,8 +571,11 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Revocada, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
         "404": {description: "Inexistente o de OTRA organización — indistinguibles (B3 §33)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: "Propia membresía del contexto activo (te dejarías fuera) o ya revocada — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/memberships/{id}/actions/reactivate:
     post:
       tags: [admin]
@@ -506,8 +583,11 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Reactivada, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
         "404": {description: Inexistente o de otra organización, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: Ya activa — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons:
     get:
       tags: [admin]
@@ -517,6 +597,9 @@ paths:
       responses:
         "200": {description: Coincidencias, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/PersonOption"}}}}}
         "400": {description: q ausente o menor a 2 caracteres — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/memberships/{id}/role:
     patch:
       tags: [admin]
@@ -527,9 +610,12 @@ paths:
         content: {application/json: {schema: {type: object, required: [role], properties: {role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
       responses:
         "200": {description: Rol actualizado, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
         "409": {description: "Propio contexto, mismo rol o UNIQUE — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/platform:
     get:
       tags: [admin]
@@ -537,20 +623,25 @@ paths:
       responses:
         "200": {description: Estado, content: {application/json: {schema: {type: object, required: [claimed, youAreAdmin, count], properties: {claimed: {type: boolean}, youAreAdmin: {type: boolean}, count: {type: integer}}}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/platform/actions/claim:
     post:
       tags: [admin]
       summary: Si la tabla está vacía, esta identidad reclama el puesto (C-16). No merge por email
       responses:
         "200": {description: Sesión con platformAdmin true, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "409": {description: Ya hay administrador — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations:
     get:
       tags: [admin]
       summary: Organizaciones para act-as (solo platform.admin)
       responses:
         "200": {description: Lista id + nombre + kind, content: {application/json: {schema: {type: array, items: {type: object, required: [organizationId, organizationName, kind], properties: {organizationId: {type: string, format: uuid}, organizationName: {type: string}, kind: {type: string}}}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [admin]
       summary: Alta de organización (R-3 residual). Solo platform.admin. No siembra GORE/CORFO/SERCOTEC
@@ -576,10 +667,13 @@ paths:
                   organizationId: {type: string, format: uuid}
                   organizationName: {type: string}
                   kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                  comunaCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna con que se creó, o null. #312: el API lo servía y el contrato no lo declaraba"}
         "400": {description: Nombre o tipo inválido — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/{id}/actions/act-as:
     post:
       tags: [admin]
@@ -587,13 +681,19 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Sesión con actingOrganization, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: "Sin capacidad de plataforma, o —con ella— modo soporte no disponible: el acceso act-as está cerrado y responde 403 diciéndolo — VT_AUTH_FORBIDDEN. Hoy NINGUNA petición obtiene el 200", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/directory:
     get:
       tags: [admin]
       summary: Directorio de personas (incl. deshabilitadas) — platform.admin
       responses:
         "200": {description: "Persona con su correo (de authentication_identity, nunca duplicado en person) y sus membresias vigentes. memberships vacio = sin organizacion, que es un estado valido", content: {application/json: {schema: {type: array, items: {type: object, required: [personId, vtIdentityId, fullName, deactivated, email, memberships], properties: {personId: {type: string, format: uuid}, vtIdentityId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}, email: {type: string, nullable: true, description: "El del proveedor OIDC. Se muestra para distinguir personas; jamas autoriza"}, memberships: {type: array, items: {type: object, required: [membershipId, organizationId, organizationName, organizationKind, role], properties: {membershipId: {type: string, format: uuid}, organizationId: {type: string, format: uuid}, organizationName: {type: string}, organizationKind: {type: string, enum: [universidad, empresa, estado, operador]}, role: {type: string}}}}}}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/{id}/actions/assign-organization:
     post:
       tags: [admin]
@@ -606,10 +706,12 @@ paths:
       responses:
         "200": {description: "Asignada. resultado dice que paso de verdad", content: {application/json: {schema: {type: object, required: [membershipId, resultado, personId, organizationId, role], properties: {membershipId: {type: string, format: uuid}, resultado: {type: string, enum: [creada, reactivada, ya_existia]}, personId: {type: string, format: uuid}, organizationId: {type: string, format: uuid}, organizationName: {type: string, nullable: true}, organizationKind: {type: string, nullable: true}, role: {type: string}}}}}}
         "400": {description: "Rol fuera del catalogo — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "404": {description: "La persona o la organizacion no existen — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/{id}/actions/deactivate:
     post:
       tags: [admin]
@@ -617,7 +719,10 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Persona deshabilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "409": {description: Ya deshabilitada o es el actor, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/{id}/actions/reactivate:
     post:
       tags: [admin]
@@ -625,6 +730,9 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Persona habilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/security:
     get:
       tags: [admin]
@@ -676,7 +784,9 @@ paths:
                     properties:
                       habilitado: {type: boolean}
                       variable: {type: string, enum: [AUTH_DEV_LOGIN]}
+        "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /mi-organizacion/datos:
     get:
       tags: [portabilidad]
@@ -747,6 +857,7 @@ paths:
             El rol no alcanza. Llevarse la copia completa corresponde a quien
             gestiona la institucion, y es mas estrecho que exportar un catalogo.
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /indicators/snapshot:
     get:
       tags: [indicators]
@@ -774,7 +885,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, numerador, propuesta, nCelda, estado]
+                      required: [id, numerador, propuesta, nCelda, estado, ventana, frescura, exclusiones, fuente, ambito, grano, predicado]
                       properties:
                         id: {type: string, enum: [M-03, M-04, M-05, M-06, M-08, M-12]}
                         numerador: {type: number}
@@ -798,6 +909,28 @@ paths:
                         nCelda: {type: integer}
                         suprimidoSmallN: {type: boolean, description: "nCelda bajo k. Aviso: en este snapshot del propio contexto la cifra se publica igual."}
                         estado: {type: string, enum: [CALCULABLE-VS01]}
+                        ventana:
+                          type: object
+                          description: "La ventana del indicador: la misma del snapshot. Ésta y las seis que siguen son la ficha de cómo se calculó la cifra; el API las servía y el contrato no las declaraba (#312)"
+                          required: [tipo, desde, hasta]
+                          properties:
+                            tipo: {type: string, enum: [mes]}
+                            desde: {type: string, format: date-time}
+                            hasta: {type: string, format: date-time}
+                        frescura:
+                          type: object
+                          required: [corte, modo]
+                          properties:
+                            corte: {type: string, format: date-time}
+                            modo: {type: string, enum: [live]}
+                        exclusiones: {type: string, description: Qué queda fuera del numerador o del denominador}
+                        fuente: {type: string, description: Tablas de las que sale}
+                        ambito:
+                          type: object
+                          required: [organizationId]
+                          properties: {organizationId: {type: string, format: uuid, description: La organización del contexto activo}}
+                        grano: {type: string}
+                        predicado: {type: string, description: "La condición que cuenta, en palabras"}
                   porTerritorio:
                     type: array
                     description: "Necesidades del mes por territorio. La celda es la COMUNA cuando la necesidad tiene commune_cut (etiqueta = nombre oficial del catálogo, #296); la que no la tiene se agrupa por su texto libre. Los que quedan bajo k (common/small-n.ts) se agrupan en una sola entrada; nunca sale una celda bajo k con su número. P-16, #265."
@@ -809,6 +942,7 @@ paths:
                         total: {type: integer, nullable: true, description: "null = el grupo de territorios bajo k no alcanza k ni agrupado (P-16)."}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin contexto, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /audit/{subjectType}/{subjectId}:
     get:
       tags: [audit]
@@ -818,7 +952,11 @@ paths:
         - {name: subjectId, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         "200": {description: Eventos, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AuditEvent"}}}}}
+        "400": {description: "subjectType fuera del catálogo de tipos auditables — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.audit.view"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   # ─── M05 proyectos — controllers/projects.controller.ts (ProjectsController, ProjectItemsController) · modules/projects/project.service.ts ───
   /projects:
     post:
@@ -4199,6 +4337,7 @@ paths:
                     organizationName: {type: string}
                     taxonomyLabel: {type: string, nullable: true}
                     validationStatus: {type: string, enum: [declarada, en_revision, validada, rechazada]}
+                    score: {type: number, description: "Puntaje de compatibilidad con que se ordena; 0 si la búsqueda no lo calcula. #312: el API lo servía y el contrato no lo declaraba"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.view"}
         "404":
@@ -4851,10 +4990,13 @@ paths:
                     items:
                       type: object
                       required: [region, total]
-                      properties: {region: {type: string, nullable: true}, total: {type: integer}}
+                      properties:
+                        region: {type: string, nullable: true}
+                        total: {type: integer, nullable: true, description: "null = celda suprimida por small-N: la región tiene menos organizaciones que el umbral (o es la celda complementaria que permitiría deducirla). El contrato decía integer a secas y el API responde null desde que existe la supresión (#312)"}
                   totalVinculos: {type: integer}
                   truncado: {type: boolean}
                   realzaCobertura: {type: boolean}
+                  umbralSmallN: {type: integer, minimum: 1, description: "El k con que se suprimieron las celdas de byRegion (common/small-n.ts): la pantalla lo usa para decir «menos de k». #312: el API lo servía y el contrato no lo declaraba"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.organization.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -6327,6 +6469,8 @@ components:
             organizationId: {type: string, format: uuid}
             organizationName: {type: string}
             kind: {type: string}
+        expiresAt: {type: string, format: date-time, description: "Caducidad por inactividad de la sesión. SÓLO la trae GET /session; las operaciones que devuelven Session tras activar contexto, reclamar plataforma o act-as no la incluyen (#312: el API la servía y el contrato no la declaraba)"}
+        absoluteExpiresAt: {type: string, format: date-time, description: "Caducidad absoluta de la sesión, haya o no actividad. Sólo en GET /session, como expiresAt"}
     ContextOption:
       type: object
       required: [membershipId, organizationId, organizationName, role]
@@ -6350,6 +6494,10 @@ components:
       type: object
       required: [id, title, status, visibility, createdAt, version]
       properties:
+        fieldOrigins:
+          type: object
+          description: "SÓLO en GET /needs/{id}: de dónde vino el valor actual de cada campo (campo → origen). Un campo sin entrada es anterior al registro: origen desconocido. #312: el API lo servía y el contrato no lo declaraba"
+          additionalProperties: {type: string, enum: [manual, ia, ia_editado]}
         id: {type: string, format: uuid}
         title: {type: string}
         description: {type: string}
@@ -6403,11 +6551,20 @@ components:
           type: array
           items:
             type: object
-            required: [suggestionId, kind, text]
+            required: [suggestionId, kind, text, field, destino]
             properties:
               suggestionId: {type: string}
               kind: {type: string, description: síntesis | objetivo | antecedente faltante | clasificación preliminar (WF-06)}
               text: {type: string}
+              field: {type: string, nullable: true, enum: [title, description, territory, null], description: "Campo de la necesidad donde aterriza al aplicarla; null si no va a la necesidad. Se deriva de kind, igual que en NeedSuggestions (#312: el API lo servía y el contrato no lo declaraba)"}
+              destino:
+                type: object
+                nullable: true
+                description: "Entidad y campo de destino; null si la sugerencia es orientativa"
+                required: [entidad, campo]
+                properties:
+                  entidad: {type: string, enum: [need, challenge]}
+                  campo: {type: string, enum: [title, description, territory, objective, scope]}
     NeedSuggestions:
       type: object
       description: "Juego vigente de sugerencias de una necesidad. `field` y `destino` NO se guardan: se derivan de `kind` con la misma regla que `structure-with-ai`. `disposition` sale de la bitácora: el último SuggestionApplied / SuggestionAppliedWithEdits / SuggestionDiscarded de esa sugerencia posterior a su emisión (un evento de un juego anterior no cuenta aunque el suggestionId se repita)"

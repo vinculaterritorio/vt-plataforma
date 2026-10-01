@@ -1,5 +1,36 @@
 import { defineConfig } from "vitest/config";
+import { BaseSequencer, type TestSpecification } from "vitest/node";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+
+/**
+ * La cobertura de FORMA del contrato se suma al final (#312).
+ *
+ * Cada fichero de prueba corre en su propio contexto y deja en
+ * `node_modules/.vt-contrato/` qué operaciones vio responder conforme a su
+ * esquema (`src/pruebas/contrato-en-fetch.ts`). Quien las suma es
+ * `contrato-cobertura-de-respuestas.test.ts`, y para eso tiene que correr el
+ * ÚLTIMO: este secuenciador lo pone ahí, vacía el directorio antes de empezar
+ * —una parte de la corrida anterior contaría como cobertura de ésta— y deja
+ * escrito qué ficheros entran en la corrida, que es como el cierre distingue
+ * la suite completa de un fichero suelto y no exige el trinquete a medias.
+ */
+const DIRECTORIO_DE_COBERTURA = resolve(__dirname, "node_modules/.vt-contrato");
+const CIERRE_DE_COBERTURA = "contrato-cobertura-de-respuestas.test.ts";
+
+class ConCoberturaAlFinal extends BaseSequencer {
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    const ordenados = await super.sort(files);
+    const esCierre = (f: TestSpecification) => f.moduleId.endsWith(CIERRE_DE_COBERTURA);
+    rmSync(DIRECTORIO_DE_COBERTURA, { recursive: true, force: true });
+    mkdirSync(DIRECTORIO_DE_COBERTURA, { recursive: true });
+    writeFileSync(
+      resolve(DIRECTORIO_DE_COBERTURA, "_corrida.json"),
+      JSON.stringify({ archivos: ordenados.map((f) => f.moduleId) }),
+    );
+    return [...ordenados.filter((f) => !esCierre(f)), ...ordenados.filter(esCierre)];
+  }
+}
 
 /**
  * Suite COMPLETA de la API: unidad + HTTP real (NestJS efimera + fetch) + PostgreSQL
@@ -67,7 +98,9 @@ export default defineConfig({
      */
     testTimeout: 20_000,
     hookTimeout: 20_000,
-    // Carga .env antes de cualquier test
-    setupFiles: ["src/test-setup.ts"],
+    // Carga .env antes de cualquier test; después envuelve `fetch` para comparar
+    // con el contrato toda respuesta 2xx del API (#312).
+    setupFiles: ["src/test-setup.ts", "src/pruebas/contrato-en-fetch.ts"],
+    sequence: { sequencer: ConCoberturaAlFinal },
   },
 });
