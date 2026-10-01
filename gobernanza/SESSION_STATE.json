@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-01 (L-170 · verify 16/16 y gate 28/28; el ciclo HITL de L-169 fue con adaptador simulado: asistente real sin certificar)",
+  "actualizado": "2026-10-01 (L-171 · producción desplegada y verificada en 97e40dc; asistente real con cadena de modelos)",
   "rama": "main",
-  "sha": "3213a4eb936ac4abaffc2b16c26018dbcc1ed4f0",
+  "sha": "97e40dcb683f5b92cb2a2ad9a940e0a857561c98",
   "pr": null,
   "modulo_en_curso": "Asistente de estructuración (AI-01) y ciencia de datos: small-N k = 5, M-08/M-12 y skill verificar-datos.",
   "fase_actual": "Certificación completada: pnpm verify 16/16 ok, pnpm gate 28/28 ok sobre vt_ci (19 suites SQL, API 1936, Web 856, UI 431). Ciclo cerrado Human-in-the-Loop ejecutado con el adaptador simulado (ver L-170) en http://localhost:3000 con sesión gestor_institucional: Gemini responde 503 VT_AI_PROVIDER_UNAVAILABLE (<2s) ante límite 429 de Google AI Studio, degradando con elegancia y sin pérdida de datos. Con asistencia activa, 4 sugerencias emitidas, linaje auditado en ai_interaction, ai_suggestion y audit_event, sugerencia aplicada con edición humana y KPI M-08 recalculado en /indicators (25 % de emitidas). Catálogo ai_agent restaurado a herencia limpia.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "PUBLICADO_EN_MAIN; verify 16/16 y gate 28/28. Asistente real SIN CERTIFICAR de punta a punta (Gemini en 429; el ciclo HITL de L-169 usó provider=mock). Producción pendiente de despliegue por el dueño.",
+  "estado_fase": "PRODUCCIÓN AL DÍA: api=97e40dc=main, 66/66 migraciones, pnpm vigilar en verde. Asistente real respondiendo en local con cadena de modelos de Gemini.",
   "fuentes": [
     "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "gobernanza/LEDGER.md",
@@ -54,11 +54,9 @@
     "base_final_codigo": "apps/ + packages/"
   },
   "incertidumbres": [
-    "La base local vt tiene AI-01 con provider=mock: la pantalla muestra sugerencias de texto fijo. Decisión del dueño si vuelve a heredar Gemini.",
-    "Cuota del nivel gratuito de Gemini agotada (429) el 01-10: calidad de sugerencias con el texto del guion sin medir.",
+    "Producción: falta un ingreso real de una persona tras el despliegue. GEMINI_FALLBACK_MODELS no fijada en Railway (P-27).",
     "Base local: 02a290c declara vt, el .env sigue en vt_dev. Decisión del dueño (#290).",
     "pnpm e2e en limpio sin medir: dos sesiones corriendo suites a la vez.",
-    "Producción no medida: API desplegado en e243c6e.",
     "Decisiones abiertas: #281, #283, P-27 (#14)."
   ],
   "historial_sesiones": [
