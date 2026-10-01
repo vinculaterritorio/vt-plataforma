@@ -83,7 +83,19 @@ import { registrarEvento } from "../modules/audit/audit.service";
 export const ORIGEN = "ops.aprovisionar-cuenta";
 
 /** Los eventos que cuentan como «esta membresía tiene alta con rastro». */
-const EVENTOS_DE_ALTA = ["MembershipCreated", "MembershipGrantedByInvitation", "MembershipSubstituted"];
+/*
+ * Qué cuenta como RASTRO de que alguien otorgó la membresía. Incluye
+ * `MembershipReactivated`: una reactivación es un otorgamiento explícito, con
+ * actor, y es justo lo que deja `--regularizar`. Sin ella, una membresía recién
+ * regularizada seguía saliendo «SIN RASTRO» en `--verificar` (medido el
+ * 01-10-2026 sobre la base local: tres regularizadas y las tres señaladas).
+ */
+const EVENTOS_DE_ALTA = [
+  "MembershipCreated",
+  "MembershipGrantedByInvitation",
+  "MembershipSubstituted",
+  "MembershipReactivated",
+];
 
 /** El catálogo, leído de donde vive (`packages/contracts/src/roles.ts`). */
 const rolesDelCatalogo = (): string[] => Object.keys(ROLE_LABELS);

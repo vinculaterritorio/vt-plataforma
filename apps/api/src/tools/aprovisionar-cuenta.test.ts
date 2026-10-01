@@ -296,6 +296,12 @@ describe("aprovisionar una cuenta real, con rastro (#295)", () => {
     expect(suyos.every((e) => e.actor_identity === ACTOR.identidad && e.detail.origin === ORIGEN)).toBe(true);
     // Misma fila, activa: no se duplicó ni quedó revocada.
     expect(await enOrg(ORG_B, "SELECT id, status FROM membership WHERE vt_identity_id = $1", [A_MANO.identidad])).toEqual([{ id: fila!.id, status: "active" }]);
+    // Y el detector deja de señalarla: regularizar que no apaga el aviso no sirve.
+    const despues = await correr({ ...base, verificar: true, cuentas: [{ correo: A_MANO.correo, plataforma: false, membresias: [] }] });
+    expect(despues.cuentas[0]!.estado.membresias).toMatchObject([{ membershipId: fila!.id, sinRastroDeAlta: false }]);
+    // Segunda regularización: ya tiene rastro, no se vuelve a revocar.
+    const otraVez = await correr(pedido({ aplicar: true, regularizar: true, cuentas: aMano }));
+    expect(otraVez.cuentas[0]!.acciones.every((x) => x.escrito === false)).toBe(true);
   });
 
   it("el correo no sale entero por la salida ni entra en audit_event.detail", async () => {
