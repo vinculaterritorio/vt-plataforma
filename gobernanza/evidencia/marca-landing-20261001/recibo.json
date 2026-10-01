@@ -1,0 +1,64 @@
+{
+  "fecha": "2026-10-01",
+  "rama": "diseno/marca-landing",
+  "guion": "Llevar la marca de vinculaterritorio.cl a plataforma.vinculaterritorio.cl: sólo capa de marca (tokens, fuentes, barra superior, acceso). Orden del dueño.",
+  "fuente_de_la_landing": {
+    "repositorio": "vinculaterritorio/vt-landing",
+    "commit": "9fd5854c (HEAD del 30-09-2026)",
+    "leido_de": "pages/index.tsx (styled-jsx), components/BrandMark.tsx, components/Layout.tsx, public/assets, public/fonts",
+    "ojo": "public/tokens.css de vt-landing es una copia vieja de los tokens de la plataforma (Libre Franklin, marca-600 #4569C9); no es lo que pinta la landing."
+  },
+  "recursos_copiados_sin_modificar": {
+    "apps/web/public/brand/vt-isotipo.webp": "8280 bytes, 269x180",
+    "apps/web/public/brand/territorio-volcan.jpg": "97942 bytes, 800x599",
+    "apps/web/public/fonts/Manrope-latin.woff2": "24836 bytes",
+    "apps/web/public/fonts/Manrope-latin-ext.woff2": "15120 bytes",
+    "apps/web/public/fonts/Manrope-COPYRIGHT.txt y OFL.txt": "licencia OFL",
+    "apps/web/public/favicon.ico, icon-192.png, apple-touch-icon.png": "5006, 19565 y 10646 bytes"
+  },
+  "decisiones_del_dueno": {
+    "tabla_de_tokens": "aprobada tal cual",
+    "foto": "en /login tal como está el flujo (sin quitar la redirección automática al proveedor)",
+    "borde_de_la_foto": "nítido, sin degradado"
+  },
+  "contraste": {
+    "check_contrast": "56 de 56 pares en verde, claro y oscuro",
+    "pares_mas_justos": {
+      "entrada activa de la navegación": "4.80 → 4.53 (mínimo 4.5)",
+      "texto blanco sobre azul": "5.10 → 4.83 (mínimo 4.5)",
+      "enlace sobre lienzo": "6.34 → 5.98 (mínimo 4.5)",
+      "borde de control": "3.29 → 3.32 (mínimo 3)"
+    },
+    "defecto_que_el_guion_no_vio": "«Territorio» en --vt-sem-int-rest (#0066FF) sobre el lienzo del acceso: axe color-contrast en /login. Corregido a --vt-sem-text-link (#0052CC). Ver LEARN-052."
+  },
+  "verificacion": {
+    "pnpm_verify": "16 de 16 pasos antes de reubicar la rama",
+    "tests_web": "856 de 856 en 73 ficheros",
+    "tests_ui": "431 pasan, 7 omitidas; 23 ficheros y 1 omitido",
+    "tests_api": "1945 pasan, 1 omitida (1946), dos corridas seguidas sobre la base local resembrada",
+    "e2e_accesibilidad_y_apariencia": "antes del arreglo 48 de 50 (2 rojos en /login); después 50 de 50",
+    "e2e_red_logout_pantallas_aceptacion_404": "47 de 47",
+    "e2e_suite_completa": "NO MEDIDO",
+    "pnpm_gate": "NO MEDIDO",
+    "lcp_y_cls_de_la_foto": "NO MEDIDO",
+    "tests_api_dos_rojos_intermedios": "Tras correr red.spec.ts, organizations.test.ts y network-http.test.ts fallaron (2 de 1946): ese spec deja comuna_cut en NULL en dos organizaciones al limpiar (apps/web/e2e/red.spec.ts:107) en vez de restaurar el valor. Con db/seed-dev.sql reaplicado, verde. Defecto previo, ajeno a este cambio; no se tocó.",
+    "pnpm_verify_final": "16 de 16 pasos sobre la rama reubicada en e9801a0 (origin/main del 01-10-2026, con la ficha de necesidad en un solo flujo, #293), base local vt, pasando sólo DATABASE_URL por entorno. Antes, 16 de 16 sobre a4f6f82.",
+    "pnpm_verify_falsos_rojos_del_camino": "Dos corridas intermedias fallaron por la invocación, no por el código: una en «tests · api» por los datos que dejó red.spec.ts, otra en «build · web» por exportar NODE_ENV=development del .env a next build.",
+    "e2e_tras_reubicar_en_e9801a0": "NO MEDIDO: los e2e se corrieron sobre a4f6f82; main trajo después la ficha de necesidad nueva."
+  },
+  "entorno": {
+    "navegador_e2e": "Chromium de Playwright con CI=1; playwright.config.ts pide channel msedge y este Mac no tiene Edge (50 de 50 fallaban al lanzar, sin medir nada)",
+    "base_local": "sembrada con db/seed-dev.sql (estaba sin membresías)",
+    "env": "El .env no trae DATABASE_URL (la suya se llama DATABASE_URL_LOCALHOST). El dueño pidió cambiar vt_dev por vt en sus dos URLs locales y se hizo (01-10-2026); la base vt_dev no existe en el Postgres local."
+  },
+  "capturas": {
+    "antes": "antes/ — landing (sólo claro), /login?reason=cerrada y /mi-trabajo a 1440, 1024 y 390, claro y oscuro",
+    "despues": "despues/ — /login?reason=cerrada y /mi-trabajo a 1440, 1024 y 390, claro y oscuro"
+  },
+  "lo_que_queda_fuera": [
+    "A 390 la barra superior recorta la fila del chip de contexto y de «Cerrar sesión»: ya pasaba antes del cambio y contradice D-03; no se tocó.",
+    "Bajo 768px la barra muestra sólo el isotipo: con el wordmark el buscador dejaba de caber en la primera fila.",
+    "La foto mide 800x599: en pantallas de doble densidad el panel de 584px la amplía.",
+    "apps/web/e2e/ui-ux-visual.spec.ts-snapshots (9 capturas win32) quedan obsoletas; ese spec no está en testMatch."
+  ]
+}

@@ -31,12 +31,10 @@
   grid-row: 1;
 }
 
+/* Tamaño, pesos y colores los pone `Marca` (la de la landing); aquí sólo que
+   no se encoja cuando la barra va llena. */
 .brand {
-  font-weight: 700;
-  font-size: 16px;
-  letter-spacing: -0.01em;
-  color: var(--vt-sem-text-primary);
-  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .chip {
@@ -77,7 +75,11 @@
 .org {
   font-weight: 600;
   color: var(--vt-sem-text-secondary);
-  max-width: 22ch;
+  /* 24ch y no 22 desde Manrope (01-10-2026): su «0», que es lo que mide un
+     `ch`, es más estrecho en proporción que el de Libre Franklin, y con 22ch
+     «Universidad Adventista de Chile» —23,6ch medidos— pasó a truncarse a 1440,
+     donde antes cabía entero. */
+  max-width: 24ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -167,10 +169,6 @@
     row-gap: var(--vt-space-sm);
   }
 
-  .brand {
-    font-size: 13px;
-  }
-
   .chip {
     order: 3;
     width: 100%;
@@ -225,17 +223,11 @@
 /* ── Direccion 40 ────────────────────────────────────────────────────── */
 
 /*
- * Marca provisional: un cuadro solido del color interactivo, el mismo que en la
- * pantalla de acceso. No hay logotipo licenciado y un glifo inventado seria peor
- * que una forma neutra; cuando lo haya, se cambia en dos sitios.
+ * La marca provisional (un cuadro sólido del color interactivo) se retiró el
+ * 01-10-2026: el dueño entregó el isotipo y vive en `Marca.tsx`, compartido con
+ * la pantalla de acceso. Además el cuadro no se veía: `.brand` no era flex y
+ * un <span> vacío en línea mide cero aunque declare 20×20.
  */
-.brandMark {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-  border-radius: var(--vt-radius-xs);
-  background: var(--vt-sem-int-rest);
-}
 
 /*
  * Las iniciales de la organizacion activa. Fondo y borde de «seleccionado»

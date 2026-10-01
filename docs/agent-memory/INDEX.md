@@ -18,7 +18,7 @@ La respuesta es uno de tres estados, y no son intercambiables:
 | `NO_ENCUENTRO` | No se puede afirmar ausencia: pistas débiles o nodos ilegibles. | Reformula con el vocabulario sugerido; busca en git lo borrado. |
 | `NO_RECUERDO` | Se leyeron **todos** los nodos y ninguno comparte una pista. | Vale sólo para esta memoria: consulta LEDGER, gobernanza/ y el código. |
 
-Nodos: **49** (47 activos) · aristas explícitas: **33**
+Nodos: **50** (48 activos) · aristas explícitas: **35**
 
 ## Por tipo de memoria
 
@@ -29,7 +29,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - **LEARN-019** — Gemini Rate Limiting Fully Integrated
 - **LEARN-022** — Storage & Security Audit: PostgreSQL vs Alternatives, Validation Complete, Prompt Injection Mitigated
 
-### episodica (15)
+### episodica (16)
 
 - **LEARN-018** — ONDA 1 Merged to Main — Web Deployed, API Deployment Pending
 - **LEARN-020** — Sesión Completa: Ciclo L4 Aplicado a 7+ Issues (P-27, S-011, AiPanel, ONDA1, Schema)
@@ -46,6 +46,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - **LEARN-033** — R-3 Parcialmente Implementado — POST /organizations para operador
 - **LEARN-034** — Evaluación Visual Completada — Table Layout Fix en 1440px y 390px
 - **LEARN-045** — L4 Medidas Exactas — Auditoría Componentes vs. Especificación
+- **LEARN-052** — Un token usado como texto sobre un fondo que check:contrast no mide falla en axe con el guion en verde (marca de la landing)
 
 ### procedimental (20)
 
@@ -87,7 +88,9 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - «a test must fail when the code under test is removed» → LEARN-008
 - «ancho de columna inconsistente (240px vs 256px)» → LEARN-002
 - «breakpoint distinto entre componentes» → LEARN-001
+- «check:contrast en verde 56/56 y axe marca color-contrast en una pantalla» → LEARN-052
 - «comentarios o cierres de issues firmados por la cuenta equivocada» → LEARN-049
+- «con la tipografía nueva un texto que cabía pasa a truncarse con el mismo max-width en ch» → LEARN-052
 - «Could not resolve to a ProjectV2 with the number 1» → LEARN-049
 - «CPU al 99 % con varios agentes corriendo suites a la vez» → LEARN-050
 - «creo un esquema nuevo (analytics, staging…) y la puerta sigue igual» → LEARN-048
@@ -99,6 +102,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - «el smoke de Gemini pasa y la asistencia en el producto no llega» → LEARN-051
 - «el tablero dice hecho y el defecto sigue ahí» → LEARN-047
 - «el tablero queda NO MEDIDO por falta de acceso» → LEARN-049
+- «en móvil un elemento de la barra superior desaparece tras ensanchar la marca» → LEARN-052
 - «fallos que al repetirlos aislados pasan» → LEARN-050
 - «gh api user devuelve cherrera0001 u otra cuenta que no es vinculaterritorio» → LEARN-049
 - «gh project list sale vacío» → LEARN-049
@@ -111,6 +115,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - «los tamaños saltan cuando cambia el breakpoint del Shell» → LEARN-002
 - «new row violates row-level security policy desde un trigger SECURITY DEFINER» → LEARN-040
 - «no se pudo contactar al proveedor: TimeoutError a los 20 s» → LEARN-051
+- «playwright falla en todas las pruebas con Chromium distribution msedge is not found» → LEARN-052
 - «Playwright probó los servidores de otro (reuseExistingServer)» → LEARN-050
 - «pnpm check:learning en rojo y nadie se enteró» → LEARN-044
 - «pruebas que no llaman al sistema bajo prueba y sólo comparan constantes» → LEARN-008
@@ -118,6 +123,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - «stubs donde había implementación tras un merge» → LEARN-041
 - «totalTokens triplica la suma de entrada y salida (tokens de razonamiento)» → LEARN-051
 - «un archivo de pruebas no carga y la puerta lo cuenta como un solo fallo» → LEARN-044
+- «un color de la landing no pasa AA al ponerlo sobre el lienzo de la plataforma» → LEARN-052
 - «un usuario con membresía en la organización A crea la organización B sin autorización» → LEARN-003
 - «una lección citada en un recibo o en el índice dice otra cosa al abrirla» → LEARN-046
 - «una tabla con organization_id fuera de public no mueve contar_tablas ni huella_rls» → LEARN-048
@@ -159,6 +165,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - LEARN-042 —related_to→ LEARN-047
 - LEARN-042 —related_to→ LEARN-050
 - LEARN-042 —related_to→ LEARN-051
+- LEARN-042 —related_to→ LEARN-052
 - LEARN-043 —related_to→ LEARN-008
 - LEARN-043 —related_to→ LEARN-050
 - LEARN-044 —related_to→ LEARN-008
@@ -184,9 +191,12 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - LEARN-050 —related_to→ LEARN-042
 - LEARN-050 —related_to→ LEARN-044
 - LEARN-050 —related_to→ LEARN-051
+- LEARN-050 —related_to→ LEARN-052
 - LEARN-051 —related_to→ LEARN-019
 - LEARN-051 —related_to→ LEARN-042
 - LEARN-051 —related_to→ LEARN-050
+- LEARN-052 —related_to→ LEARN-042
+- LEARN-052 —related_to→ LEARN-050
 
 ## Por issue
 
@@ -221,6 +231,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 ## Por tag
 
 - `#185` → LEARN-018
+- `accesibilidad` → LEARN-052
 - `access-control` → LEARN-003
 - `accessibility` → LEARN-025
 - `accessibility-real` → LEARN-026
@@ -252,6 +263,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - `configuration` → LEARN-011
 - `constraints` → LEARN-039
 - `conteo-de-pruebas` → LEARN-041
+- `contraste` → LEARN-052
 - `credenciales` → LEARN-049
 - `critical-blocker` → LEARN-027
 - `critical-fix` → LEARN-028
@@ -266,7 +278,7 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - `entorno` → LEARN-050, LEARN-051
 - `entorno-local` → LEARN-043
 - `evidencia` → LEARN-047
-- `falso-verde` → LEARN-042, LEARN-046, LEARN-047, LEARN-050, LEARN-051
+- `falso-verde` → LEARN-042, LEARN-046, LEARN-047, LEARN-050, LEARN-051, LEARN-052
 - `file-asset` → LEARN-021
 - `gate` → LEARN-016, LEARN-048
 - `gates` → LEARN-044
@@ -290,15 +302,18 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - `integracion` → LEARN-043
 - `integration` → LEARN-024
 - `integration-verification` → LEARN-031
+- `isotipo` → LEARN-052
 - `issues` → LEARN-047
 - `L4` → LEARN-020
 - `l4-completion` → LEARN-032
 - `l4-cycle` → LEARN-045
 - `L4-cycle` → LEARN-023
+- `landing` → LEARN-052
 - `latencia` → LEARN-051
 - `layout` → LEARN-002
 - `learning-loop` → LEARN-020
 - `lucide` → LEARN-014
+- `marca` → LEARN-052
 - `memory-graph` → LEARN-046
 - `merge` → LEARN-041
 - `metrics` → LEARN-016
@@ -358,7 +373,8 @@ Nodos: **49** (47 activos) · aristas explícitas: **33**
 - `test-refactor` → LEARN-021
 - `testing` → LEARN-008, LEARN-013
 - `timing` → LEARN-013
-- `tokens` → LEARN-036
+- `tipografia` → LEARN-052
+- `tokens` → LEARN-036, LEARN-052
 - `topbar` → LEARN-001, LEARN-002
 - `topbar-search-fixes` → LEARN-045
 - `triggers` → LEARN-040
@@ -396,6 +412,6 @@ _Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso:
 
 ## Estado
 
-- **ACTIVE** (47): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049, LEARN-050, LEARN-051
+- **ACTIVE** (48): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049, LEARN-050, LEARN-051, LEARN-052
 - **SUPERSEDED** (2): LEARN-015, LEARN-017
 - **INVALIDATED** (0): —

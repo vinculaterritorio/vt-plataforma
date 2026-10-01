@@ -22,7 +22,9 @@
    */
   padding-inline: var(--vt-density-cell-x);
   font-family: var(--vt-font-ui);
-  font-weight: 600;
+  /* 700, el de los botones de la landing (01-10-2026). Con Manrope, 600 se lee
+     más ligero que el mismo botón en vinculaterritorio.cl. */
+  font-weight: 700;
   /* El rótulo pesa un punto menos que el texto corrido, no dos. El TBD que
      estuvo aquí desde el primer commit —«¿token --vt-type-label?»— ya tiene
      respuesta: la escala vive en tokens.css desde el 14-09-2026. */

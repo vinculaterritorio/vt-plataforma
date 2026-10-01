@@ -137,6 +137,45 @@ lleva a ninguna parte es exactamente lo que la orden prohíbe inventar.
 `vs01-aceptacion.spec.ts` lo exige desde la barra, y en una máquina compartida
 —que es el caso de la demostración— cerrar sesión en un clic no es un lujo.
 
+### D-06 · El acceso lleva fotografía de territorio
+
+**Mockup:** «vista previa del producto, sin ilustración» (40, pantalla 1).
+**Producto:** el panel de marca de `/login` lleva arriba, a sangre, la foto del
+hero de la landing (`/brand/territorio-volcan.jpg`, el archivo de vt-landing).
+
+Orden del dueño del 01-10-2026, posterior al 40, y por eso manda: quien llega
+desde vinculaterritorio.cl tiene que reconocer dónde está. Lo que se conserva
+del 40 y de CLAUDE.md:
+
+  · **Sin degradado.** La landing la funde con una máscara `linear-gradient` y
+    una bruma; aquí el borde es nítido (gradientes decorativos prohibidos).
+  · **Ningún texto encima.** La promesa va debajo, sobre el lienzo, y su
+    contraste no depende de la zona de la foto que toque.
+  · **Decorativa:** `alt=""`. Franja de 160px apilada (<1024) y de 120px a 390,
+    donde «Continuar con Google» sigue sobre el pliegue (≈654 de 844).
+
+Alcance real, medido en `page.tsx:135-138`: `/login` sólo se pinta cuando hay
+algo que decir —sesión cerrada o caducada, error, acceso no habilitado—; con
+el acceso disponible y sin motivo redirige al proveedor antes de pintar nada.
+
+### D-07 · Marca, tipografía y azul de la landing
+
+**Mockup:** Libre Franklin, rampa azul apagada (marca-600 #4569C9) y un cuadro
+sólido como marca provisional.
+**Producto:** Manrope, marca-600 #0066FF / 700 #0052CC y el isotipo del dueño
+con el wordmark bicolor de la landing (`components/Marca.tsx`).
+
+Orden del dueño del 01-10-2026. Las rampas conservan la luminosidad OkLCh de
+cada paso —el detalle está en `tokens.css`—, así que los 56 pares de
+`check:contrast` siguen en verde; el más justo es la entrada activa de la
+navegación, 4.53 (mínimo 4.5).
+
+Una diferencia con la landing, medida: «Territorio» va en `--vt-sem-text-link`
+(#0052CC) y no en #0066FF. Sobre el lienzo del acceso el #0066FF da ~4.2:1 y
+axe lo marcó en `/login` con `check:contrast` en verde (LEARN-052). Y bajo
+768px la barra muestra sólo el isotipo: con el wordmark, el buscador dejaba de
+caber en la primera fila.
+
 ---
 
 ## Deuda previa que el gate de pureza destapa
