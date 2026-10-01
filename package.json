@@ -22,6 +22,7 @@
     "preflight": "node scripts/preflight-entorno.mjs",
     "smoke:ia": "pnpm -C apps/api exec tsx src/tools/smoke-asistente.cli.ts",
     "verificar:datos": "node .claude/skills/verificar-datos/scripts/run.ts",
+    "test:skill-verificar-datos": "node --test --test-concurrency=1 .claude/skills/verificar-datos/pruebas/*.test.ts",
     "check:cierres": "node scripts/check-cierres.mjs",
     "memoria": "node scripts/memoria.mjs",
     "memoria:evaluar": "node scripts/memoria.mjs evaluar",

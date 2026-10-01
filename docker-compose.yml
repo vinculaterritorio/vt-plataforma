@@ -160,6 +160,7 @@ services:
       # navegador seguia pintando la version vieja del componente mientras las
       # pruebas de `packages/ui` pasaban con la nueva.
       - ./packages/ui/src:/app/packages/ui/src
+      - ./packages/contracts/src:/app/packages/contracts/src
     networks:
       - vt_network
     command: pnpm --dir apps/web dev

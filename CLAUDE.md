@@ -203,6 +203,17 @@ propio, no llama al proveedor.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
+### Retomar aquí (01-10-2026) — asistente AI-01 y datos
+
+`main` lleva `pnpm gate` 28/28 (L-164..L-168). Cerradas con evidencia: #264, #265, #284, #285, #286 y #288. Abierta: #290.
+
+- **Asistente:** se mide con `pnpm smoke:ia` (catálogo → registro → adaptador, sin modelo de repuesto; falla si resuelve el mock). El adaptador va con `thinkingBudget: 0` (`GEMINI_THINKING_BUDGET` lo cede): sin eso no cabía en el reloj de 20 s (LEARN-051). Sólo `AI-01` está habilitado e implementado.
+- **La cuota gratuita de Gemini se agota en un día de pruebas** (429 el 01-10): el producto responde 503 `VT_AI_PROVIDER_UNAVAILABLE` y deja guardar. **No se pone `provider = mock` en `ai_agent` para «arreglarlo»:** la pantalla mostraría texto fijo como si fuera de IA. Calidad con datos reales: P-27 (#14).
+- **Datos:** el umbral small-N vive sólo en `apps/api/src/common/small-n.ts` (k = 5 como suelo). M-06, M-08 y M-12 llevan `valor: null` cuando no hay dato, nunca 0. Las rutas `platform.admin` pasan por `enPlataforma` y no exigen contexto.
+- **Entorno:** `pnpm preflight` mide `esquema` (recibos de la base del API contra `db/migrations`). `pnpm e2e` detiene `vt_api` y `vt_web` mientras corre: avisar al dueño antes. **Una sola sesión corriendo suites a la vez**: el 01-10 dos sesiones contaminaron dos corridas de e2e (240 de 243, sin medir en limpio).
+- **Sin decidir (dueño):** base local única (`vt`) o dos; `02a290c` declara `vt` pero el `.env` sigue en `vt_dev`. #281, #283. Desplegar el API: producción sigue en `e243c6e`.
+- Antes de empezar, mirar `git branch --no-merged main` y `git worktree list`: el 01-10 había dos trabajos con QA sin integrar desde hacía días.
+
 ### Retomar aquí (28-09-2026) — cierre V1.0 readiness
 
 `main` `6f0d90c` integra #231, #232, #235, #236, #250 y #252 (L-155): `verify:quick` 10/10; `pnpm gate` 6/27 en rojo, todos preexistentes. **Pendiente del dueño: desplegar el API**, que en producción corre `e243c6e`. La `0071` corrige el 500 que hoy da revocar o reactivar una membresía en producción. Orden: respaldo → migraciones en `vt` → `bash scripts/desplegar-api.sh` → `pnpm vigilar`. Siguiente trabajo: #237 y #238..#244 del prompt de cierre, más #253, #254 y #255.
