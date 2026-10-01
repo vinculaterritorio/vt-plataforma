@@ -59,3 +59,19 @@ describe("formatIndicatorValue — M-08 y M-12 (P-03, #264)", () => {
     );
   });
 });
+
+describe("formatIndicatorValue — M-06 sin pares", () => {
+  it("valor null dice que no hubo pares, no «0 días»", () => {
+    const t = formatIndicatorValue(fila({ id: "M-06", numerador: 0, valor: null, nCelda: 0 }));
+    expect(t).toBe("Sin pares en el mes");
+  });
+
+  it("con pares muestra la mediana", () => {
+    expect(formatIndicatorValue(fila({ id: "M-06", numerador: 21, valor: 21, nCelda: 3 }))).toBe("21 días");
+  });
+
+  it("un API anterior, sin `valor`, sigue leyéndose por nCelda", () => {
+    expect(formatIndicatorValue(fila({ id: "M-06", numerador: 0, nCelda: 0 }))).toBe("Sin pares en el mes");
+    expect(formatIndicatorValue(fila({ id: "M-06", numerador: 9, nCelda: 2 }))).toBe("9 días");
+  });
+});

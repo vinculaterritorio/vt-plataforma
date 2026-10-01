@@ -54,6 +54,7 @@ const SID_RODRIGO = "beef1200-0001-4000-8000-000000000001"; // representante_emp
 const SID_MARIA_ST = "beef1200-0002-4000-8000-000000000002"; // gestor_regional (ST Ñuble)
 const SID_MARIA_UNACH = "beef1200-0003-4000-8000-000000000003"; // gestor_institucional
 const SID_CARLA = "beef1200-0004-4000-8000-000000000004"; // gestor_institucional (UBB)
+const SID_SIN_CONTEXTO = "beef1200-0005-4000-8000-000000000005"; // sesión sin contexto elegido
 
 /** El consumo que la UBB ya tenía antes de que este archivo llamara a nada. */
 let usoDeLaUbbAlEmpezar: unknown[] = [];
@@ -114,6 +115,10 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
       organizationId: ORG_AGRICOLA_LAS_VEGAS,
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
+    });
+    await sessions.registerFixture(SID_SIN_CONTEXTO, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
     });
     await sessions.registerFixture(SID_MARIA_ST, {
       identityId: MARIA_VT_IDENTITY,
@@ -257,6 +262,19 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
         SID_MARIA_UNACH,
       );
       expect(res.status).toBe(200);
+    });
+
+    it("sesión sin contexto elegido: 403 VT_CONTEXT_INVALID y CERO consumo", async () => {
+      // Hay identidad, pero no organización ni rol: no hay contra qué evaluar
+      // `need.update`. María tiene membresías vigentes; lo que falta es elegir.
+      const antes = (await consumoDe(NEED_FRAMBUESA_UNACH, ORG_UNACH)).length;
+      const res = await post(
+        `/needs/${NEED_FRAMBUESA_UNACH}/actions/structure-with-ai`,
+        SID_SIN_CONTEXTO,
+      );
+      expect(res.status).toBe(403);
+      expect(((await res.json()) as any).error.code).toBe("VT_CONTEXT_INVALID");
+      expect(await consumoDe(NEED_FRAMBUESA_UNACH, ORG_UNACH), "se gastó IA sin contexto").toHaveLength(antes);
     });
   });
 

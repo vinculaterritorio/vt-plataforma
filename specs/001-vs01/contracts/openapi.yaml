@@ -769,7 +769,7 @@ paths:
                         valor:
                           type: number
                           nullable: true
-                          description: "M-08 porcentaje sobre sugerencias emitidas (ai_suggestion); M-12 mediana en días ChallengeSubmitted→reviewed_at admisible. null = sin valor (cero emitidas / cero admitidos), nunca 0. P-03, #264."
+                          description: "M-06 mediana en días challenge.created_at − need.created_at de los pares del mes; M-08 porcentaje sobre sugerencias emitidas (ai_suggestion); M-12 mediana en días ChallengeSubmitted→reviewed_at admisible. null = sin valor (cero pares / cero emitidas / cero admitidos), nunca 0. P-03, #264."
                         desglose:
                           type: array
                           description: "Sólo M-08: una entrada por disposición, sobre las emitidas."

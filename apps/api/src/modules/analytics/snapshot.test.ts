@@ -18,7 +18,22 @@ describe("C-17 M-06: población de la mediana", () => {
     expect(result.indicators.find((row) => row.id === "M-05"))
       .toMatchObject({ numerador: 0, denominador: 0 });
     expect(result.indicators.find((row) => row.id === "M-06"))
-      .toMatchObject({ numerador: 40, nCelda: 2, suprimidoSmallN: true });
+      .toMatchObject({ numerador: 40, valor: 40, nCelda: 2, suprimidoSmallN: true });
+  });
+
+  it("sin pares en el mes no hay mediana: valor null, no «0 días»", async () => {
+    const ctx = { organizationId: "org-test" } as RequestContext;
+    const tx = {
+      async query(sql: string) {
+        // Lo que devuelve PostgreSQL con cero filas: percentile_cont es NULL.
+        if (sql.includes("percentile_cont") && sql.includes("pares")) {
+          return [{ pares: "0", dias: null }];
+        }
+        return [];
+      },
+    };
+    const m06 = (await snapshotOperacional(tx, ctx)).indicators.find((row) => row.id === "M-06");
+    expect(m06).toMatchObject({ valor: null, nCelda: 0 });
   });
 
 });

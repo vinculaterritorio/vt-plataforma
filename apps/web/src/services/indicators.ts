@@ -74,7 +74,9 @@ export function formatIndicatorValue(row: Indicator): string {
     return `${row.numerador} de ${row.denominador}`;
   }
   if (row.id === "M-06") {
-    return row.nCelda === 0 ? "Sin pares en el mes" : `${row.numerador} días`;
+    // `valor: null` es «sin pares»; `nCelda` cubre a un API anterior a ese campo.
+    if (row.valor === null || row.nCelda === 0) return "Sin pares en el mes";
+    return `${row.valor ?? row.numerador} días`;
   }
   if (row.id === "M-08") {
     if (row.valor === undefined) return String(row.numerador);

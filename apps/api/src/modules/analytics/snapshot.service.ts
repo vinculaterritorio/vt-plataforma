@@ -349,6 +349,10 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         numerador: dias ?? 0,
         denominador: null,
         denominadorExplicito: "conteo",
+        // Sin pares en el mes no hay mediana: `valor` va en null. El numerador
+        // sigue en 0 porque el contrato lo exige numérico, pero un «0 días» es
+        // una conversión instantánea y aquí no hubo ninguna. Igual que M-12.
+        valor: dias,
         exclusiones: "Pares sin need_id. Umbral >90 días no firmado: mediana cruda, sin recorte.",
         fuente: "need+challenge",
         nCelda: paresMediana,
