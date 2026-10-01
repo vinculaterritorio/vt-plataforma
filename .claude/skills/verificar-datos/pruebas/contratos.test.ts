@@ -59,6 +59,25 @@ for (const [contrato, defecto] of DEFECTOS) {
     }));
 }
 
+// #288: «pedir antecedentes» también escribe `reviewed_at` (challenge.service.ts),
+// y su evento es ChallengeInfoRequested. Exigir ChallengeAdmitted era un falso rojo.
+test("V-01 · pedir antecedentes deja reviewed_at y no es una marca sin evento", () =>
+  conBase(
+    `WITH c AS (
+       INSERT INTO challenge (organization_id, need_id, created_by, title, status,
+                              info_request, info_requested_at, reviewed_by, reviewed_at)
+       VALUES ('${ORG_1}', '${NEED_ORG_1}', '${IDENTIDAD_1}', 'con antecedentes pedidos', 'draft',
+               'falta el alcance', now(), '${IDENTIDAD_2}', now())
+       RETURNING id)
+     INSERT INTO audit_event (organization_id, event_type, subject_type, subject_id)
+     SELECT '${ORG_1}', 'ChallengeInfoRequested', 'challenge', id FROM c;`,
+    async (ctx) => {
+      const r = await contratos(ctx);
+      const linea = r.detalle.find((d) => d.includes("v01-marca-de-transicion-con-evento"));
+      assert.ok(linea?.startsWith("✓"), `falso rojo: ${linea}`);
+    },
+  ));
+
 // ─────────────────────────────────────────────────────────────── V-03
 
 test("V-03 · la semilla no tiene CUT inválidos", () =>
