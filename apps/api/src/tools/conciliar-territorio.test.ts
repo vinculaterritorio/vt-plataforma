@@ -27,7 +27,51 @@ import {
   conciliarTerritorios,
   indiceDeComunas,
   normalizarTerritorio,
+  redactarInforme,
+  type InformeDeConciliacion,
 } from "./conciliar-territorio";
+
+describe("el informe en texto: las que no se conciliaron no se pierden en un «ejemplos»", () => {
+  const sinCasar = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      needId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      organizationId: "c2960000-0000-4000-8000-000000000001",
+    }));
+  const informe = (listadas: number, total: number): InformeDeConciliacion => ({
+    aplicado: false,
+    organizaciones: 1,
+    candidatas: total + 1,
+    casan: 1,
+    ambiguas: 0,
+    sinCoincidencia: total,
+    escritas: 0,
+    porComuna: [{ cut: "16301", nombre: "San Carlos", necesidades: 1, grafias: ["san carlos"] }],
+    ejemplos: { ambiguas: [], sinCoincidencia: sinCasar(listadas) },
+  });
+
+  it("con las 12 listadas salen las 12, con su identificador, y no dice que falte ninguna", () => {
+    const texto = redactarInforme(informe(12, 12));
+    expect(texto).toContain("sin coincidencia (12 de 12):");
+    for (const e of sinCasar(12)) expect(texto).toContain(e.needId);
+    expect(texto).not.toContain("más que NO están");
+  });
+
+  it("si la lista viene cortada lo DICE, con cuántas faltan y cómo pedirlas", () => {
+    const texto = redactarInforme(informe(10, 12));
+    expect(texto).toContain("sin coincidencia (10 de 12):");
+    expect(texto).toContain("… y 2 más que NO están en esta lista: repite con --ejemplos=12");
+  });
+
+  it("dice qué hacer con las que no casan, y no lo dice cuando casaron todas", () => {
+    expect(redactarInforme(informe(12, 12))).toContain("elegir la comuna de la lista");
+    expect(redactarInforme(informe(0, 0))).not.toContain("elegir la comuna de la lista");
+  });
+
+  it("un ensayo no dice que escribió, y una aplicación dice cuántas", () => {
+    expect(redactarInforme(informe(0, 0))).toContain("escritas: 0 (ensayo)");
+    expect(redactarInforme({ ...informe(0, 0), aplicado: true, escritas: 1 })).toContain("escritas: 1");
+  });
+});
 
 describe("casar un texto con el catálogo: exactamente una comuna, o nada", () => {
   const indice = indiceDeComunas([

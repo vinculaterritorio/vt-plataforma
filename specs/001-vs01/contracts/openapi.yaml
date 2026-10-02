@@ -319,9 +319,11 @@ paths:
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [draft, structured, converted, archived]}}
         - {name: q, in: query, schema: {type: string}, description: Búsqueda por título}
+        - {name: communeCut, in: query, schema: {type: string, pattern: "^[0-9]{5}$"}, description: "Sólo las de esa comuna, por su CUT (#296)"}
+        - {name: territorio, in: query, schema: {type: string, enum: [comuna, texto, ninguno]}, description: "comuna = con código; texto = texto libre sin conciliar; ninguno = no se indicó (#296)"}
       responses:
         "200": {description: Lista, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Need"}}}}}
-        "400": {description: "status fuera del catálogo — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400": {description: "status o territorio fuera del catálogo, o communeCut mal formado o que no está en el catálogo de comunas (details[0].field) — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -983,9 +985,10 @@ paths:
                     description: "Necesidades del mes por territorio. La celda es la COMUNA cuando la necesidad tiene commune_cut (etiqueta = nombre oficial del catálogo, #296); la que no la tiene se agrupa por su texto libre. Los que quedan bajo k (common/small-n.ts) se agrupan en una sola entrada; nunca sale una celda bajo k con su número. P-16, #265."
                     items:
                       type: object
-                      required: [territorio, total]
+                      required: [territorio, communeCut, total]
                       properties:
                         territorio: {type: string}
+                        communeCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna cuando la celda es una comuna del catálogo; null si es texto libre sin conciliar, «Sin territorio» o el grupo (#296)."}
                         total: {type: integer, nullable: true, description: "null = el grupo de territorios bajo k no alcanza k ni agrupado (P-16)."}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin contexto, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
@@ -5149,6 +5152,8 @@ paths:
           required: false
           schema: {type: string}
           description: Mismo filtro que GET /needs
+        - {name: communeCut, in: query, required: false, schema: {type: string, pattern: "^[0-9]{5}$"}, description: "Mismo filtro que GET /needs (#296)"}
+        - {name: territorio, in: query, required: false, schema: {type: string, enum: [comuna, texto, ninguno]}, description: "Mismo filtro que GET /needs (#296)"}
       responses:
         "200":
           description: Archivo CSV
@@ -5159,9 +5164,9 @@ paths:
             text/csv:
               schema:
                 type: string
-                description: "CSV UTF-8 con BOM, separado por comas. Columnas: id, titulo, descripcion, territorio, estado, visibilidad, creada_en, actualizada_en. Las celdas que empiezan por = + - @ tab o retorno se prefijan con ' (inyección de fórmulas)"
+                description: "CSV UTF-8 con BOM, separado por comas. Columnas: id, titulo, descripcion, territorio, comuna_cut, region_codigo, region, estado, visibilidad, creada_en, actualizada_en (las tres de comuna van vacías si el territorio es texto libre, #296). Las celdas que empiezan por = + - @ tab o retorno se prefijan con ' (inyección de fórmulas)"
         "400":
-          description: Más de 5000 filas (filtra y repite) o status inválido — VT_VALIDATION_FAILED
+          description: Más de 5000 filas (filtra y repite) o status, communeCut o territorio inválidos — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.export"}

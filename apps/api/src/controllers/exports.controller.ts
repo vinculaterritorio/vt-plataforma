@@ -32,6 +32,16 @@ const COLUMNAS_NECESIDAD: readonly ColumnaExportada[] = [
   { clave: "title", cabecera: "titulo" },
   { clave: "description", cabecera: "descripcion" },
   { clave: "territory", cabecera: "territorio" },
+  /*
+   * #296: el territorio como DATO, no sólo como texto. Con comuna, `territorio`
+   * es su nombre oficial y estas tres columnas dicen cuál es sin ambigüedad;
+   * sin comuna van vacías, y eso distingue en la hoja de cálculo un texto libre
+   * sin conciliar de una comuna del catálogo. Las tres salen del catálogo
+   * público del Estado: ninguna es dato de una persona.
+   */
+  { clave: "commune_cut", cabecera: "comuna_cut" },
+  { clave: "region_code", cabecera: "region_codigo" },
+  { clave: "region_name", cabecera: "region" },
   { clave: "status", cabecera: "estado" },
   { clave: "visibility", cabecera: "visibilidad" },
   { clave: "created_at", cabecera: "creada_en" },
@@ -59,6 +69,8 @@ export class ExportsController {
     @Res() res: Response,
     @Query("status") status?: string,
     @Query("q") q?: string,
+    @Query("communeCut") communeCut?: string,
+    @Query("territorio") territorio?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -73,7 +85,13 @@ export class ExportsController {
         // catálogo entero para descartarlo. Antes se leía todo y luego se
         // rechazaba, que es el trabajo hecho y tirado.
         leer: (t, c) =>
-          needService.listarNecesidades(t, c, { status, q, limite: FILAS_MAXIMAS + 1 }),
+          needService.listarNecesidades(t, c, {
+            status,
+            q,
+            communeCut,
+            territorio,
+            limite: FILAS_MAXIMAS + 1,
+          }),
       }),
     );
     this.servir(res, salida.csv, salida.nombreDeArchivo);

@@ -59,9 +59,9 @@ describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #
       ctx,
     );
     expect(r.porTerritorio).toEqual([
-      { territorio: "San Carlos", total: 12 },
-      { territorio: "Chillán", total: 8 },
-      { territorio: OTROS, total: 5 },
+      { territorio: "San Carlos", communeCut: null, total: 12 },
+      { territorio: "Chillán", communeCut: null, total: 8 },
+      { territorio: OTROS, communeCut: null, total: 5 },
     ]);
   });
 
@@ -76,8 +76,8 @@ describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #
     );
     // Se le suma la publicada más pequeña (supresión complementaria): 8 + 3.
     expect(r.porTerritorio).toEqual([
-      { territorio: "San Carlos", total: 12 },
-      { territorio: OTROS, total: 11 },
+      { territorio: "San Carlos", communeCut: null, total: 12 },
+      { territorio: OTROS, communeCut: null, total: 11 },
     ]);
     expect(r.porTerritorio.some((c) => c.total === 3)).toBe(false);
   });
@@ -90,7 +90,7 @@ describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #
       ]),
       ctx,
     );
-    expect(r.porTerritorio).toEqual([{ territorio: OTROS, total: null }]);
+    expect(r.porTerritorio).toEqual([{ territorio: OTROS, communeCut: null, total: null }]);
   });
 
   it("el umbral es el común: VT_SMALL_N_THRESHOLD=10 lo endurece, no hay un 5 escrito aquí", async () => {
@@ -106,8 +106,8 @@ describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #
         ctx,
       );
       expect(r.porTerritorio).toEqual([
-        { territorio: "San Carlos", total: 12 },
-        { territorio: OTROS, total: 15 },
+        { territorio: "San Carlos", communeCut: null, total: 12 },
+        { territorio: OTROS, communeCut: null, total: 15 },
       ]);
     } finally {
       if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;

@@ -299,10 +299,46 @@ const ESTADOS_DE_NECESIDAD = ["draft", "structured", "converted", "archived"] as
 export interface FiltrosDeListado {
   status?: string | undefined;
   q?: string | undefined;
+  /**
+   * Sólo las de esta comuna, por su CUT (#296). Se filtra por el CÓDIGO y no
+   * por el nombre: «Chillán» y «Chillan» son la misma comuna y un filtro por
+   * texto las separaría otra vez.
+   */
+  communeCut?: string | undefined;
+  /** Qué clase de territorio tiene la necesidad. Ver `TIPOS_DE_TERRITORIO`. */
+  territorio?: string | undefined;
   /** Cuántas filas como mucho. Ver TOPE_DEL_LISTADO. */
   limite?: number | undefined;
   desplazamiento?: number | undefined;
 }
+
+/**
+ * Las tres situaciones del territorio de una necesidad, que parten el listado
+ * sin solaparse (#296):
+ *
+ *  · `comuna`  — tiene código: es una comuna del catálogo.
+ *  · `texto`   — tiene texto y no tiene código: se escribió antes de que la
+ *                comuna se eligiera de la lista y la conciliación no la pudo
+ *                casar. Es la bandeja de «falta que una persona elija la comuna».
+ *  · `ninguno` — no se indicó territorio.
+ *
+ * El predicado de `texto` es, letra por letra, el de las candidatas de
+ * `tools/conciliar-territorio`: lo que el informe cuenta como «sin conciliar»
+ * es lo que este filtro enseña.
+ */
+const TIPOS_DE_TERRITORIO: Record<string, string> = {
+  comuna: `commune_cut IS NOT NULL`,
+  texto: `commune_cut IS NULL AND NULLIF(TRIM(territory), '') IS NOT NULL`,
+  ninguno: `commune_cut IS NULL AND NULLIF(TRIM(territory), '') IS NULL`,
+};
+
+/** El 400 del filtro de comuna. Como el de escritura, nombra el campo y no repite el valor. */
+const errorDeFiltroDeComuna = (que: string): DomainError =>
+  new DomainError(
+    ErrorCodes.VALIDATION_FAILED,
+    `${que}. Elige la comuna de la lista para filtrar.`,
+    [{ field: "communeCut" }],
+  );
 
 
 /**
@@ -354,6 +390,30 @@ const condicionesDeListado = (filtros: FiltrosDeListado) => {
     condiciones.push(`busqueda @@ to_tsquery('spanish', $${params.length})`);
   }
 
+  if (filtros.communeCut !== undefined && filtros.communeCut !== "") {
+    // La FORMA se mira aquí, sin base. Que EXISTA lo mira `exigirComunaDelFiltro`.
+    if (!ES_CUT.test(filtros.communeCut)) {
+      throw errorDeFiltroDeComuna("La comuna se filtra por su código territorial de 5 dígitos");
+    }
+    params.push(filtros.communeCut);
+    condiciones.push(`commune_cut = $${params.length}`);
+  }
+
+  if (filtros.territorio !== undefined && filtros.territorio !== "") {
+    const condicion = Object.prototype.hasOwnProperty.call(TIPOS_DE_TERRITORIO, filtros.territorio)
+      ? TIPOS_DE_TERRITORIO[filtros.territorio]
+      : undefined;
+    if (!condicion) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        `Ese filtro de territorio no existe. Usa uno de: ${Object.keys(TIPOS_DE_TERRITORIO).join(", ")}.`,
+        [{ field: "territorio" }],
+      );
+    }
+    // Texto constante de la tabla de arriba: nada del cliente llega al SQL.
+    condiciones.push(`(${condicion})`);
+  }
+
   return { donde: condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "", params };
 };
 
@@ -373,8 +433,19 @@ export const listarNecesidades = async (
   params.push(filtros.desplazamiento ?? 0);
   const desplazamiento = `$${params.length}`;
 
-  return withTenantContext(tx, ctx, async (t) =>
-    rows(
+  return withTenantContext(tx, ctx, async (t) => {
+    /*
+     * Un CUT bien formado que el catálogo no tiene es un **400**, no una lista
+     * vacía: la lista vacía se lee «no hay necesidades en esa comuna» y esconde
+     * la errata de quien llama, que es la misma razón por la que un `status`
+     * inexistente no devuelve `[]`. El catálogo es público y no depende del
+     * inquilino, así que la respuesta no dice nada de las necesidades de nadie.
+     */
+    if (filtros.communeCut !== undefined && filtros.communeCut !== "") {
+      const existe = rows(await t.query(`SELECT 1 FROM comuna WHERE cut = $1`, [filtros.communeCut]))[0];
+      if (!existe) throw errorDeFiltroDeComuna("Esa comuna no está en el catálogo de comunas");
+    }
+    return rows(
       await t.query(
         // La página se corta DENTRO (filtros, orden y tope sobre `need`) y la
         // comuna se une después: así el WHERE compartido con `contarNecesidades`
@@ -385,8 +456,8 @@ export const listarNecesidades = async (
           ORDER BY n.updated_at DESC, n.id DESC`,
         params,
       ),
-    ),
-  );
+    );
+  });
 };
 
 /**

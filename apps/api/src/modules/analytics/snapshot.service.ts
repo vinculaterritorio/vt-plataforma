@@ -81,8 +81,13 @@ export interface SnapshotWire {
   /**
    * Necesidades del mes por territorio. Bajo k se agrupan (P-16); el grupo sale
    * con `total: null` cuando ni agrupado alcanza k.
+   *
+   * `communeCut` (#296) es el código de la comuna cuando la celda ES una comuna
+   * del catálogo, y `null` cuando es texto libre sin conciliar, «Sin
+   * territorio» o el grupo. Con él la pantalla distingue una comuna oficial de
+   * «lo que alguien escribió», y quien consume la cifra la cruza por código.
    */
-  porTerritorio: { territorio: string; total: number | null }[];
+  porTerritorio: { territorio: string; communeCut: string | null; total: number | null }[];
 }
 
 /**
@@ -358,6 +363,12 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
     const terrRows = rows(
       await t.query(
         `SELECT COALESCE(c.nombre, NULLIF(TRIM(n.territory), ''), 'Sin territorio') AS territorio,
+                -- El CUT de la celda. La etiqueta de una comuna es su nombre
+                -- oficial y en el catálogo no hay dos con el mismo nombre
+                -- (lo vigila T-10 de territorio-de-necesidad-http.test.ts), así
+                -- que agrupar por etiqueta ES agrupar por CUT y este min() no
+                -- elige entre varios: hay uno, o ninguno si la celda es texto.
+                min(c.cut) AS commune_cut,
                 count(*)::int AS total
            FROM need n
            LEFT JOIN comuna c ON c.cut = n.commune_cut
@@ -368,12 +379,19 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
       ),
     );
     const grupos = agruparBajoUmbral(
-      terrRows.map((r) => ({ territorio: String(r.territorio), total: n(r.total) })),
+      terrRows.map((r) => ({
+        territorio: String(r.territorio),
+        communeCut: r.commune_cut == null ? null : String(r.commune_cut),
+        total: n(r.total),
+      })),
       k,
     );
     const porTerritorio: SnapshotWire["porTerritorio"] = [
       ...grupos.visibles,
-      ...(grupos.resto ? [{ territorio: OTROS_TERRITORIOS, total: grupos.resto.total }] : []),
+      // El grupo no es una comuna: su código es null aunque dentro haya comunas.
+      ...(grupos.resto
+        ? [{ territorio: OTROS_TERRITORIOS, communeCut: null, total: grupos.resto.total }]
+        : []),
     ];
 
     const m03 = n(needRow?.mes);

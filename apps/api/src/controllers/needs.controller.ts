@@ -274,6 +274,9 @@ export class NeedsController {
     @Query("q") q?: string,
     @Query("limit") limit?: string,
     @Query("offset") offset?: string,
+    // #296: por comuna (CUT) y por clase de territorio. Los valida el servicio.
+    @Query("communeCut") communeCut?: string,
+    @Query("territorio") territorio?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -283,10 +286,12 @@ export class NeedsController {
       filas: await needService.listarNecesidades(tx, ctx, {
         status,
         q,
+        communeCut,
+        territorio,
         limite,
         desplazamiento,
       }),
-      total: await needService.contarNecesidades(tx, ctx, { status, q }),
+      total: await needService.contarNecesidades(tx, ctx, { status, q, communeCut, territorio }),
     }));
     res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
