@@ -12,7 +12,7 @@
 import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes, type ChallengeDraftInput } from "@vt/contracts";
+import { DomainError, ErrorCodes, MIN_MOTIVO_DESAFIO, type ChallengeDraftInput } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { ES_UUID } from "../needs/need.service";
 import { validarCamposDeTexto } from "../../common/sanitize";
@@ -196,8 +196,11 @@ export interface RevisionInput {
   note?: string | null;
 }
 
-/** Longitud mínima de un motivo, la misma que exigen los CHECK de 0036. */
-const MINIMO_DE_MOTIVO = 10;
+/*
+ * La longitud mínima de un motivo es `MIN_MOTIVO_DESAFIO`, de `@vt/contracts`:
+ * la misma que exigen los CHECK de 0036 y la que anuncia ChallengeLifecycle.
+ * Hasta el 02-10-2026 era un `10` declarado aquí, y la pantalla llevaba su copia.
+ */
 
 /**
  * Traducción del error del motor al envelope de dominio.
@@ -213,7 +216,7 @@ const MINIMO_DE_MOTIVO = 10;
  */
 const POR_RESTRICCION: Record<string, string> = {
   challenge_cierre_coherente:
-    `Cerrar un desafío exige un motivo de al menos ${MINIMO_DE_MOTIVO} caracteres: es lo que ` +
+    `Cerrar un desafío exige un motivo de al menos ${MIN_MOTIVO_DESAFIO} caracteres: es lo que ` +
     `queda en el historial explicando por qué se cerró.`,
   challenge_revision_no_es_autorrevision:
     "La revisión de admisibilidad no la puede hacer quien creó el desafío. Que la haga otra " +
@@ -222,7 +225,7 @@ const POR_RESTRICCION: Record<string, string> = {
     "Un desafío admisible conserva constancia de quién lo revisó y cuándo; esa constancia no " +
     "se puede borrar.",
   challenge_antecedentes_coherentes:
-    `La solicitud de antecedentes tiene que decir qué falta, con al menos ${MINIMO_DE_MOTIVO} ` +
+    `La solicitud de antecedentes tiene que decir qué falta, con al menos ${MIN_MOTIVO_DESAFIO} ` +
     `caracteres.`,
   challenge_visibilidad_sigue_al_estado:
     "La visibilidad de un desafío la fija su estado: privada mientras no se envía a matching, " +
@@ -374,7 +377,7 @@ export const registrarRevision = async (
         );
       }
       const nota = (input.note ?? "").trim();
-      if (outcome !== "admisible" && nota.length < MINIMO_DE_MOTIVO) {
+      if (outcome !== "admisible" && nota.length < MIN_MOTIVO_DESAFIO) {
         // El motor también lo impide; aquí se dice CUÁL de las dos cosas falta,
         // que desde el CHECK no se distingue.
         throw new DomainError(
@@ -462,10 +465,10 @@ export const cerrarDesafio = async (
   withTenantContext(tx, ctx, (t) =>
     conTraduccion(async () => {
       const razon = (motivo ?? "").trim();
-      if (razon.length < MINIMO_DE_MOTIVO) {
+      if (razon.length < MIN_MOTIVO_DESAFIO) {
         throw new DomainError(
           ErrorCodes.VALIDATION_FAILED,
-          `Cerrar un desafío exige decir por qué, con al menos ${MINIMO_DE_MOTIVO} caracteres. ` +
+          `Cerrar un desafío exige decir por qué, con al menos ${MIN_MOTIVO_DESAFIO} caracteres. ` +
             `Es lo que queda en el historial.`,
         );
       }

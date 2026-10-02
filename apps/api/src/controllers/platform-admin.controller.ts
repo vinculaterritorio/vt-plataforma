@@ -26,6 +26,7 @@ import {
 import { Request } from "express";
 import { SessionService, withPlatformContext, withTenantContext, withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
+import { MIN_NOMBRE_LEGAL_ORGANIZACION } from "@vt/contracts";
 import { requireCtx, sessionWire, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
@@ -345,11 +346,11 @@ export class PlatformAdminController {
   ) {
     const legalName = String(body?.legalName ?? "").trim();
     const kind = String(body?.kind ?? "").trim();
-    if (legalName.length < 2 || legalName.length > 200) {
+    if (legalName.length < MIN_NOMBRE_LEGAL_ORGANIZACION || legalName.length > 200) {
       throw new BadRequestException({
         error: {
           code: "VT_VALIDATION_FAILED",
-          message: "Indica el nombre legal de la organización (entre 2 y 200 caracteres).",
+          message: `Indica el nombre legal de la organización (entre ${MIN_NOMBRE_LEGAL_ORGANIZACION} y 200 caracteres).`,
           correlationId: cid(req),
         },
       });
@@ -560,8 +561,8 @@ export class PlatformAdminController {
 
     if ("legalName" in body) {
       const v = String(body.legalName ?? "").trim();
-      if (v.length < 2 || v.length > 200) {
-        malo("Indica el nombre legal de la organización (entre 2 y 200 caracteres).");
+      if (v.length < MIN_NOMBRE_LEGAL_ORGANIZACION || v.length > 200) {
+        malo(`Indica el nombre legal de la organización (entre ${MIN_NOMBRE_LEGAL_ORGANIZACION} y 200 caracteres).`);
       }
       ficha.legalName = v;
     }

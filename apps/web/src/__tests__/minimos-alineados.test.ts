@@ -25,9 +25,14 @@
  * challenge.service.ts, que ChallengeLifecycle copiaba a mano y con los botones
  * encendidos desde el campo vacío; y el `2` del nombre legal en
  * platform-admin.controller.ts, con «Dar de alta organización» encendido desde
- * el primer carácter. El API no se tocó en esa pasada, así que no importa la
- * constante: son ESPEJOS, y aquí se comprueba que el número que el API tiene
- * escrito sea el del contrato. Si uno cambia sin el otro, esto se pone rojo.
+ * el primer carácter. El API no se tocó en esa pasada, así que no importaba la
+ * constante: eran ESPEJOS, y aquí se comprobaba que el número que el API tenía
+ * escrito fuera el del contrato.
+ *
+ * Tercera pasada (02-10-2026): el API ya IMPORTA las dos. Dejaron de ser
+ * espejos y pasaron a la tabla de CASOS, que es lo que la segunda pasada dejó
+ * escrito que había que hacer. La lista de espejos se borró: vacía, sería sitio
+ * libre para el siguiente número a mano.
  */
 import { describe, it, expect } from 'vitest';
 import * as contrato from '@vt/contracts';
@@ -56,6 +61,9 @@ const FUENTE = {
   meetings: API('meetings/meeting.service.ts'),
   projects: API('projects/project.service.ts'),
   indicators: API('indicators/indicator.service.ts'),
+  // Tercera pasada de #280: los dos que eran espejos.
+  challenges: API('challenges/challenge.service.ts'),
+  'platform-admin.controller': API('../controllers/platform-admin.controller.ts'),
 } as const;
 
 /** Las pantallas que anuncian esos mínimos, con la constante que deben leer. */
@@ -85,28 +93,6 @@ const PANTALLAS: Array<{ ruta: string; constantes: string[] }> = [
   {
     ruta: 'app/(protected)/admin/organizations/page.tsx',
     constantes: ['MIN_NOMBRE_LEGAL_ORGANIZACION'],
-  },
-];
-
-/**
- * Mínimos que el API todavía declara en su propio fichero. `numero` saca de la
- * fuente del API cada número contra el que compara; `veces` es cuántas
- * comparaciones hay, para que una nueva con otro número no pase sin verse.
- */
-const ESPEJOS: Array<{ constante: string; fuente: string; numero: RegExp; veces: number }> = [
-  {
-    constante: 'MIN_MOTIVO_DESAFIO',
-    fuente: API('challenges/challenge.service.ts'),
-    // Una declaración: las dos comparaciones (revisar y cerrar) la leen.
-    numero: /const MINIMO_DE_MOTIVO = (\d+);/g,
-    veces: 1,
-  },
-  {
-    constante: 'MIN_NOMBRE_LEGAL_ORGANIZACION',
-    fuente: API('../controllers/platform-admin.controller.ts'),
-    // Dos números sueltos: el alta y la corrección de la ficha.
-    numero: /\b(?:legalName|v)\.length < (\d+) \|\| (?:legalName|v)\.length > 200/g,
-    veces: 2,
   },
 ];
 
@@ -230,11 +216,22 @@ const CASOS: Array<{ servicio: keyof typeof FUENTE; constante: string; mensaje: 
     constante: 'MIN_FUENTE_MEDICION',
     mensaje: 'en al menos ${MIN_FUENTE_MEDICION} ',
   },
+  // #280, tercera pasada — eran espejos hasta que el API los importó.
+  {
+    servicio: 'challenges',
+    constante: 'MIN_MOTIVO_DESAFIO',
+    mensaje: 'con al menos ${MIN_MOTIVO_DESAFIO} caracteres',
+  },
+  {
+    servicio: 'platform-admin.controller',
+    constante: 'MIN_NOMBRE_LEGAL_ORGANIZACION',
+    mensaje: '(entre ${MIN_NOMBRE_LEGAL_ORGANIZACION} y 200 caracteres)',
+  },
 ];
 
 describe('#274/#277 · el API mide con la constante compartida', () => {
   for (const { servicio, constante, mensaje } of CASOS) {
-    it(`${constante} en ${servicio}.service.ts`, () => {
+    it(`${constante} en ${servicio}`, () => {
       const fuente = FUENTE[servicio];
       // Se lee el servicio de verdad: si la ruta o el mensaje se movieran, esto lo dice.
       expect(fuente).toContain(mensaje);
@@ -260,23 +257,16 @@ describe('#274/#277 · el API mide con la constante compartida', () => {
     const nombres = [...contrato.matchAll(/export const (MIN_[A-Z_]+) =/g)].map((m) => m[1]!);
     expect(nombres.length).toBeGreaterThanOrEqual(21);
     const todo = Object.values(FUENTE).join('\n');
-    const espejos = ESPEJOS.map((e) => e.constante);
-    const sinUso = nombres.filter((n) => !espejos.includes(n) && !todo.includes(`.length < ${n}`));
+    const sinUso = nombres.filter((n) => !todo.includes(`.length < ${n}`));
     expect(sinUso).toEqual([]);
   });
-});
 
-describe('#280 · los mínimos que el API aún declara por su cuenta son los del contrato', () => {
-  for (const { constante, fuente, numero, veces } of ESPEJOS) {
-    it(`${constante} vale lo que el API compara`, () => {
-      const delContrato = (contrato as Record<string, unknown>)[constante];
-      expect(typeof delContrato).toBe('number');
-      // Si el API cambia de forma (p. ej. pasa a importar la constante), esto
-      // deja de casar: entonces el espejo se muda a CASOS y se borra de aquí.
-      const delApi = [...fuente.matchAll(numero)].map((m) => Number(m[1]));
-      expect(delApi).toEqual(Array.from({ length: veces }, () => delContrato));
-    });
-  }
+  it('#280 · las dos comparaciones del nombre legal (alta y corrección) leen la constante', () => {
+    // Una sola daría por buena la otra con el número a mano en otra forma.
+    const veces = FUENTE['platform-admin.controller'].split('.length < MIN_NOMBRE_LEGAL_ORGANIZACION').length - 1;
+    expect(veces).toBe(2);
+    expect(typeof contrato.MIN_NOMBRE_LEGAL_ORGANIZACION).toBe('number');
+  });
 });
 
 describe('#277 · la pantalla lee el mismo número, no uno propio', () => {

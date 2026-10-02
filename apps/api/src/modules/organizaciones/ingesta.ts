@@ -38,6 +38,8 @@
  *   de cada fila termina en un retorno de carro invisible y ningún CUT valida.
  */
 
+import { MIN_NOMBRE_LEGAL_ORGANIZACION } from "@vt/contracts";
+
 /** Los cuatro tipos que la base admite (CHECK `organization_kind_check`). */
 export const TIPOS = ["universidad", "empresa", "estado", "operador"] as const;
 export type TipoOrganizacion = (typeof TIPOS)[number];
@@ -275,8 +277,11 @@ export function leerListado(texto: string): LecturaDelListado {
  */
 export function motivoDeRechazo(fila: FilaLeida): string | null {
   const nombre = fila.nombreLegal.trim();
-  if (nombre.length < 2 || nombre.length > 200) {
-    return "El nombre legal tiene que medir entre 2 y 200 caracteres.";
+  // El mismo mínimo que el alta de una en una (`platform-admin.controller.ts`):
+  // una organización no puede entrar por el listado con un nombre que la
+  // pantalla de alta rechazaría.
+  if (nombre.length < MIN_NOMBRE_LEGAL_ORGANIZACION || nombre.length > 200) {
+    return `El nombre legal tiene que medir entre ${MIN_NOMBRE_LEGAL_ORGANIZACION} y 200 caracteres.`;
   }
   if (!(TIPOS as readonly string[]).includes(fila.tipo)) {
     return `«${fila.tipo || "(vacío)"}» no es un tipo. Los válidos son: ${TIPOS.join(", ")}.`;
