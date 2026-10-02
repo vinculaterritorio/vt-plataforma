@@ -84,9 +84,9 @@ test('industry DB session → context → create/edit/private draft → challeng
   await page.getByRole('button', { name: 'Descargar corpus-miel.txt' }).click();
   expect((await download).suggestedFilename()).toBe('corpus-miel.txt');
   await page.getByRole('button', { name: 'Empezar la conversión' }).click();
-  await page.getByRole('button', { name: 'Paso 2 de 7: Objetivo' }).click();
+  await page.getByRole('button', { name: 'Paso 2 de 4: Objetivo' }).click();
   await page.locator('#conv-objective').fill('Trazabilidad de origen en miel');
-  await page.getByRole('button', { name: 'Paso 7 de 7: Revisión' }).click();
+  await page.getByRole('button', { name: 'Paso 4 de 4: Revisión' }).click();
   await page.getByRole('button', { name: 'Revisar y confirmar' }).click();
   const converted = page.waitForResponse(r => r.url().endsWith('/actions/convert'));
   await page.getByRole('button', { name: 'Crear desafío en borrador' }).click();

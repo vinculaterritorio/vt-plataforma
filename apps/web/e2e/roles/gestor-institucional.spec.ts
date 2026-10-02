@@ -21,7 +21,7 @@
  *     `console.log("⚠️ …")` y la prueba pasaba;
  *   · «Membresía revocada: 403 esperado» imprimía el estado y no afirmaba nada;
  *   · «Convertir a desafío» buscaba un botón «Convertir»; la conversión es un
- *     asistente de siete pasos (`ConvertStepper`, S-007) y el botón no existe:
+ *     asistente de cuatro pasos (`ConvertStepper`, S-007) y el botón no existe:
  *     rama `else`, aviso, verde.
  *
  * Aquí cada flujo se afirma por la pantalla y se contrasta con PostgreSQL como
@@ -291,7 +291,7 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
     ).toBe("ia_editado");
   });
 
-  test("convierte una necesidad en desafío por los siete pasos: nace en borrador y privado", async ({
+  test("convierte una necesidad en desafío por los cuatro pasos: nace en borrador y privado", async ({
     page,
     context,
   }) => {
@@ -306,7 +306,7 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
     // Paso 1 → 2: el problema viene del título; el objetivo lo escribe ella.
     await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByRole("textbox", { name: "Objetivo" }).fill(objetivo);
-    for (let paso = 2; paso < 7; paso += 1) {
+    for (let paso = 2; paso < 4; paso += 1) {
       await page.getByRole("button", { name: "Continuar" }).click();
     }
     await page.getByRole("button", { name: "Revisar y confirmar" }).click();

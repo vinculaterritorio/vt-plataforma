@@ -1,7 +1,11 @@
 /**
- * WF-08 — stepper de 7 pasos (S-007, VT-M03-RF-002).
- * Reutiliza lo ingresado en la necesidad. No inventa columnas (actores /
- * confidencialidad ST = P-05). El desafío nace privado y no publicado.
+ * WF-08 — conversión de la necesidad en desafío (S-007).
+ *
+ * Los pasos son los que tienen campo: problema, objetivo, alcance y revisión.
+ * Actores, territorio y confidencialidad no son pasos: no hay columna de
+ * actores (P-05), el territorio se queda en la necesidad y la visibilidad nace
+ * privada. Esos tres hechos se leen en la revisión, dentro de esta tarjeta.
+ * El desafío nace privado y no publicado.
  */
 
 'use client';
@@ -11,15 +15,7 @@ import { Button, Input, Textarea } from '@vt/ui';
 import type { Need } from '@/services/needs';
 import styles from './ConvertStepper.module.css';
 
-const STEPS = [
-  'Problema',
-  'Objetivo',
-  'Alcance',
-  'Actores',
-  'Territorio',
-  'Confidencialidad',
-  'Revisión',
-] as const;
+const STEPS = ['Problema', 'Objetivo', 'Alcance', 'Revisión'] as const;
 
 export function ConvertStepper({
   need,
@@ -62,6 +58,44 @@ export function ConvertStepper({
   const [confirming, setConfirming] = useState(false);
 
   /*
+   * Lo escrito aquí se MANTIENE al recargar o al ir y volver de la ficha.
+   *
+   * El objetivo y el alcance no existen en ninguna tabla hasta que se crea el
+   * desafío: vivían sólo en la memoria de esta pantalla, y recargar a mitad de
+   * la conversión los perdía sin aviso. Se guardan en `sessionStorage` por
+   * necesidad —no salen del navegador ni sobreviven a cerrar la pestaña— y se
+   * borran al convertir.
+   */
+  const clave = `vt:conversion:${need.id}`;
+  const [recuperado, setRecuperado] = useState(false);
+  useEffect(() => {
+    try {
+      const guardado = JSON.parse(window.sessionStorage.getItem(clave) ?? 'null') as {
+        title?: unknown;
+        objective?: unknown;
+        scope?: unknown;
+      } | null;
+      if (guardado) {
+        if (typeof guardado.title === 'string') setTitle(guardado.title);
+        if (typeof guardado.objective === 'string') setObjective(guardado.objective);
+        if (typeof guardado.scope === 'string') setScope(guardado.scope);
+      }
+    } catch {
+      // Sin almacenamiento, o con algo ilegible: se parte de la necesidad.
+    }
+    setRecuperado(true);
+  }, [clave]);
+  useEffect(() => {
+    // Hasta haber leído lo guardado no se escribe: se pisaría con los valores iniciales.
+    if (!recuperado) return;
+    try {
+      window.sessionStorage.setItem(clave, JSON.stringify({ title, objective, scope }));
+    } catch {
+      // Sin almacenamiento la conversión funciona igual; sólo no se recuerda.
+    }
+  }, [clave, recuperado, title, objective, scope]);
+
+  /*
    * Cuando llega una propuesta nueva se adopta, pero NUNCA pisa lo que la
    * persona haya escrito ya: `objective` sólo se rellena si está vacío. Quien
    * escribió su objetivo a mano y luego pulsa «Usar en el desafío» esperaría un
@@ -81,6 +115,11 @@ export function ConvertStepper({
     }
     await onConvert({ title: title || need.title, objective, scope });
     setConfirming(false);
+    try {
+      window.sessionStorage.removeItem(clave);
+    } catch {
+      // Nada que limpiar.
+    }
   }
 
   return (
@@ -91,8 +130,10 @@ export function ConvertStepper({
         </h2>
       )}
       <p className={styles.help}>
-        Siete pasos. Reutiliza lo ya ingresado. La necesidad no se elimina. El
-        desafío nace en borrador, privado, no publicado.
+        Cuatro pasos, dentro de este recuadro. Reutiliza lo ya ingresado. La
+        necesidad no se elimina. El desafío nace en borrador y privado: el
+        territorio sigue en la necesidad y quienes participan se describen en
+        el alcance.
       </p>
 
       <ol className={styles.steps} role="list">
@@ -102,7 +143,7 @@ export function ConvertStepper({
               type="button"
               className={i === step ? styles.current : i < step ? styles.done : styles.todo}
               aria-current={i === step ? 'step' : undefined}
-              aria-label={`Paso ${i + 1} de 7: ${label}`}
+              aria-label={`Paso ${i + 1} de ${STEPS.length}: ${label}`}
               onClick={() => {
                 setConfirming(false);
                 setStep(i);
@@ -149,29 +190,6 @@ export function ConvertStepper({
       )}
 
       {step === 3 && (
-        <p className={styles.help}>
-          Organización responsable: <strong>{orgName}</strong>. El modelo VS-01
-          no tiene una columna de actores; no se inventa. Quienes participan se
-          describen en el alcance si hace falta.
-        </p>
-      )}
-
-      {step === 4 && (
-        <p className={styles.help}>
-          Territorio de la necesidad:{' '}
-          <strong>{need.territory || 'no indicado'}</strong>. Queda en la
-          necesidad de origen; el desafío no duplica esa columna.
-        </p>
-      )}
-
-      {step === 5 && (
-        <p className={styles.help}>
-          El desafío nace <strong>privado</strong>. Solo {orgName} lo ve.
-          Guardar no publica. En VS-01 no hay compartir con Secretaría Técnica.
-        </p>
-      )}
-
-      {step === 6 && (
         <div className={styles.pane}>
           <dl className={styles.review}>
             <div>
@@ -203,7 +221,7 @@ export function ConvertStepper({
             <p className={styles.notice} role="status">
               Se crea un desafío en borrador vinculado a esta necesidad. La
               necesidad se conserva y deja de ser editable como borrador. Nada
-              se publica. El envío a revisión no está en VS-01.
+              se publica: el desafío se envía a revisión después, desde su ficha.
             </p>
           )}
         </div>

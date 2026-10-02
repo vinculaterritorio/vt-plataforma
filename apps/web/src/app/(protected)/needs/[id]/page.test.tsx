@@ -139,6 +139,7 @@ const rechazo = (field: string) =>
 
 beforeEach(() => {
   sesion.role = 'representante_empresarial';
+  window.sessionStorage.clear();
   window.history.replaceState(null, '', '/needs/need-219');
   vi.mocked(getNeed).mockReset().mockResolvedValue(necesidad as never);
   vi.mocked(updateNeed).mockReset().mockResolvedValue(necesidad as never);
@@ -436,8 +437,22 @@ describe('paso 2 · sugerencias', () => {
     expect(applySuggestion).not.toHaveBeenCalled();
     expect(updateNeed).not.toHaveBeenCalled();
     // El paso 3 se abre solo y trae el objetivo.
-    fireEvent.click(await screen.findByRole('button', { name: 'Paso 2 de 7: Objetivo' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Paso 2 de 4: Objetivo' }));
     expect((screen.getByLabelText('Objetivo') as HTMLTextAreaElement).value).toBe(editado);
+  });
+
+  it('el paso 3 tiene cuatro pasos con campo; territorio y privacidad se leen en la revisión', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar la conversión' }));
+    expect(screen.getByRole('button', { name: 'Paso 1 de 4: Problema' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Paso 4 de 4: Revisión' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Actores|Territorio|Confidencialidad/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Paso 4 de 4: Revisión' }));
+    const revision = screen.getByText('Privado · no publicado').closest('dl');
+    expect(revision?.textContent).toContain('San Carlos');
+    expect(revision?.textContent).toContain('Agrícola Las Vegas');
+    expect(revision?.textContent).toContain('Privado · no publicado');
   });
 
   it('con el proveedor caído se dice lo que manda el servidor y se puede seguir guardando', async () => {
@@ -654,6 +669,40 @@ describe('#310 · documentos de la necesidad: un fallo no es «no hay»', () => 
     vi.mocked(getNeed).mockReturnValueOnce(new Promise(() => {}));
     render(<NeedDetailPage />);
     expect(screen.getByRole('status').textContent).toBe('Cargando detalle…');
+  });
+});
+
+describe('paso 3 · lo escrito en la conversión se mantiene', () => {
+  it('recargar a mitad de la conversión no pierde el objetivo', async () => {
+    const primera = render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar la conversión' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Paso 2 de 4: Objetivo' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Objetivo' }), {
+      target: { value: 'Bajar la merma de 12 % a 5 % en dos temporadas.' },
+    });
+    primera.unmount();
+
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar la conversión' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Paso 2 de 4: Objetivo' }));
+    await waitFor(() =>
+      expect((screen.getByRole('textbox', { name: 'Objetivo' }) as HTMLTextAreaElement).value).toBe(
+        'Bajar la merma de 12 % a 5 % en dos temporadas.',
+      ),
+    );
+  });
+
+  it('la confirmación no nombra versiones internas del producto', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar la conversión' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Paso 4 de 4: Revisión' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar y confirmar' }));
+    const aviso = await screen.findByText(/Se crea un desafío en borrador/);
+    expect(aviso.textContent).not.toMatch(/VS-01/);
+    expect(aviso.textContent).toMatch(/se envía a revisión después, desde su ficha/);
   });
 });
 

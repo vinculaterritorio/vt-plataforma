@@ -118,7 +118,7 @@ const NO_CORREN: Record<string, string> = {
     "busca un campo «Buscar...» que la lista no tiene. Lo que dice cubrir lo miden de " +
     "verdad vs01-aceptacion (lista por contexto y registro), m03-necesidades (lista, " +
     "CSV filtrado y conversión), m12-ia (aplicar sugerencia, HITL), busqueda y " +
-    "roles/gestor-institucional (aplicar con edición y convertir por los 7 pasos). " +
+    "roles/gestor-institucional (aplicar con edición y convertir por los 4 pasos). " +
     "Revivirlo es reescribirlo sobre `e2e/sesion.ts` con ids reales; mejor borrarlo.",
   "release-real.spec.ts":
     "Tres casos escritos contra un esquema que no es el de esta rama: acuñan sesión " +

@@ -152,10 +152,10 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
     await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
 
-    // El paso 3 arranca recogido. Luego, los siete pasos del stepper, hasta la
+    // El paso 3 arranca recogido. Luego, los cuatro pasos del stepper, hasta la
     // confirmación de dos toques.
     await page.getByRole("button", { name: "Empezar la conversión" }).click();
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
       await page.getByRole("button", { name: "Continuar" }).click();
     }
     await page.getByRole("button", { name: "Revisar y confirmar" }).click();
