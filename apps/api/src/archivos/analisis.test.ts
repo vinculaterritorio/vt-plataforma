@@ -6,6 +6,7 @@
  * alguien apaga a la semana.
  */
 import { describe, it, expect } from "vitest";
+import { deflateSync } from "node:zlib";
 import { analizarArchivo } from "./analisis";
 
 /** Cabeceras reales, escritas por código para no depender de escapes. */
@@ -111,13 +112,76 @@ describe("VT-INT-SEC-001 · las tres puertas de subida llaman al análisis", () 
   });
 });
 
-describe("VT-INT-SEC-001 · un PDF con acciones automáticas", () => {
-  const pdfCon = (dentro: string) => Buffer.concat([PDF, Buffer.from(dentro, "latin1")]);
+describe("VT-INT-SEC-001 · un PDF con una carga dentro", () => {
+  const pdfCon = (dentro: string | Buffer) =>
+    Buffer.concat([PDF, typeof dentro === "string" ? Buffer.from(dentro, "latin1") : dentro]);
+  /** Un flujo binario con esos bytes dentro, como una imagen o un texto comprimido. */
+  const flujo = (bytes: Buffer, diccionario = "<< /Length 1 >>") =>
+    Buffer.concat([
+      Buffer.from(`4 0 obj ${diccionario}\nstream\n`, "latin1"),
+      bytes,
+      Buffer.from("\nendstream\nendobj\n", "latin1"),
+    ]);
 
-  it("se rechaza el que ejecuta algo al abrirse", () => {
-    for (const accion of ["/JavaScript", "/OpenAction", "/Launch", "/EmbeddedFile", "/AA"]) {
-      expect(analizarArchivo("application/pdf", pdfCon(accion)), accion).not.toBeNull();
+  it("se rechaza el que lleva código, lanza un programa, incrusta un archivo o saca datos", () => {
+    for (const carga of [
+      "<< /S /JavaScript /JS (app.alert(1)) >>",
+      "<< /OpenAction << /S /Launch /F (cmd.exe) >> >>",
+      "<< /Names << /EmbeddedFiles 9 0 R >> /Type /EmbeddedFile >>",
+      "<< /S /SubmitForm /F (http://ejemplo.invalid) >>",
+      "<< /S /ImportData >>",
+      "<< /S /GoToR /F (otro.pdf) >>",
+      "<< /S /GoToE >>",
+    ]) {
+      expect(analizarArchivo("application/pdf", pdfCon(carga)), carga).not.toBeNull();
     }
+  });
+
+  it("el nombre escrito con escape no engaña: /J#61vaScript es /JavaScript", () => {
+    expect(analizarArchivo("application/pdf", pdfCon("<< /S /J#61vaScript >>"))).not.toBeNull();
+    expect(analizarArchivo("application/pdf", pdfCon("<< /#4aS (x) >>"))).not.toBeNull();
+  });
+
+  it("la carga escondida en un flujo de objetos comprimido también se ve", () => {
+    // Desde PDF 1.5 los diccionarios viven comprimidos en `/ObjStm`. Hasta el
+    // 02-10-2026 no se miraban: la acción escondida ahí pasaba siempre.
+    const dentro = deflateSync(Buffer.from("7 0 << /S /JavaScript /JS (app.alert(1)) >>", "latin1"));
+    const pdf = pdfCon(flujo(dentro, "<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode >>"));
+    expect(analizarArchivo("application/pdf", pdf)).not.toBeNull();
+    // Y el mismo flujo con contenido inocente pasa.
+    const limpio = deflateSync(Buffer.from("7 0 << /Type /Catalog /Pages 2 0 R >>", "latin1"));
+    expect(
+      analizarArchivo("application/pdf", pdfCon(flujo(limpio, "<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode >>"))),
+    ).toBeNull();
+  });
+
+  it("EL LADO QUE DEBE PASAR: «abre en la página 1», que es lo que escribe Word al exportar", () => {
+    // `/OpenAction` y `/AA` son disparadores, no cargas. Rechazarlos dejaba fuera
+    // a casi todo PDF exportado de una oficina: medido el 02-10-2026, 10 de 50.
+    const deWord = pdfCon(
+      "1 0 obj << /Type /Catalog /Pages 2 0 R /OpenAction [3 0 R /XYZ null null 0] >> endobj\n" +
+        "5 0 obj << /Type /Annot /AA << /E 6 0 R >> >> endobj\n" +
+        "6 0 obj << /S /GoTo /D [3 0 R /Fit] >> endobj\n",
+    );
+    expect(analizarArchivo("application/pdf", deWord)).toBeNull();
+  });
+
+  it("EL LADO QUE DEBE PASAR: los bytes de una imagen no son una acción", () => {
+    // `/AA` y `/JS` son tres bytes y dentro de un flujo comprimido salen por
+    // azar. Medido el 02-10-2026: 23 de 50 PDF reales rechazados sólo por eso.
+    const imagen = Buffer.from("\x00\x9c/AA\xff/JS\x01/JavaScript\x02/Launch\x03", "latin1");
+    expect(analizarArchivo("application/pdf", pdfCon(flujo(imagen)))).toBeNull();
+  });
+
+  it("EL LADO QUE DEBE PASAR: un nombre que sólo EMPIEZA igual no es la carga", () => {
+    expect(analizarArchivo("application/pdf", pdfCon("<< /JSONData 4 0 R /Launcher 5 0 R >>"))).toBeNull();
+  });
+
+  it("EL LADO QUE DEBE PASAR: un informe largo tiene cientos de flujos y no es una bomba", () => {
+    // Hasta el 02-10-2026 «más de cien flujos» se rechazaba como compresión
+    // extrema. No mide compresión: mide páginas, fuentes e imágenes.
+    const paginas = Buffer.concat(Array.from({ length: 300 }, () => flujo(Buffer.from("BT (texto) Tj ET", "latin1"))));
+    expect(analizarArchivo("application/pdf", pdfCon(paginas))).toBeNull();
   });
 
   it("EL LADO QUE DEBE PASAR: un PDF normal con texto dentro", () => {
@@ -132,38 +196,12 @@ describe("VT-INT-SEC-001 · un PDF con acciones automáticas", () => {
     const nota = Buffer.from("Necesitamos capacitacion en /JavaScript para el equipo.", "utf8");
     expect(analizarArchivo("text/plain", nota)).toBeNull();
   });
-});
 
-describe("VT-INT-SEC-001 · detección de compression bomb (baja severidad)", () => {
-  const pdfCon = (dentro: string) => Buffer.concat([PDF, Buffer.from(dentro, "latin1")]);
-
-  it("un PDF con muchos streams comprimidos es sospechoso", () => {
-    // Simula un PDF con >100 streams (anormal para un documento pequeño)
-    const malicioso = pdfCon(
-      Array(101)
-        .fill("stream ")
-        .join("") +
-        "Está aquí el contenido real pero muy pequeño en bytes.",
-    );
-    expect(malicioso.length).toBeLessThan(5_000_000); // Condición para el check
-    expect(analizarArchivo("application/pdf", malicioso)).not.toBeNull();
-  });
-
-  it("EL LADO QUE DEBE PASAR: un PDF normal tiene pocos streams", () => {
-    const normal = pdfCon(
-      "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\nstream\ncontenido\nendstream\n",
-    );
-    expect(analizarArchivo("application/pdf", normal)).toBeNull();
-  });
-
-  it("un PDF grande no es sospechoso aunque tenga muchos streams (fuera del rango)", () => {
-    // Un PDF >5MB con streams no activa la heurística
-    const grande = Buffer.concat([
-      PDF,
-      Buffer.alloc(6_000_000, 0x20), // 6MB de relleno
-      Buffer.from(Array(101).fill("stream ").join(""), "utf8"),
-    ]);
+  it("diez megas se revisan sin colgar la petición", () => {
+    const grande = pdfCon(flujo(Buffer.alloc(10_000_000, 0x41)));
+    const inicio = Date.now();
     expect(analizarArchivo("application/pdf", grande)).toBeNull();
+    expect(Date.now() - inicio).toBeLessThan(2000);
   });
 });
 

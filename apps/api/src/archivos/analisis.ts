@@ -44,12 +44,35 @@
  * el análisis de verdad exige un servicio externo, y eso es infraestructura, no
  * código de esta aplicación.
  *
- * También hay un límite honesto en la comprobación 2: se busca sobre los bytes
- * del PDF sin descomprimir sus flujos, así que un PDF que esconda la acción
- * dentro de un objeto comprimido no se detecta. Se acepta a sabiendas: rechazar
- * lo que se ve barato es mejor que no rechazar nada, y descomprimir aquí
- * significaría escribir medio lector de PDF.
+ * ------------------------------------------- DÓNDE SE BUSCA, Y POR QUÉ (02-10-2026)
+ *
+ * Hasta el 02-10-2026 la comprobación 2 buscaba seis cadenas sobre TODOS los
+ * bytes del PDF, y rechazaba además cualquier PDF con más de cien flujos.
+ * Medido ese día con 50 PDF reales de un equipo de trabajo: 35 rechazados (70 %)
+ * y ninguno llevaba nada. Tres causas:
+ *
+ *   · `/AA` y `/JS` son tres bytes. Dentro de una imagen o de un texto
+ *     comprimido aparecen por azar: en un PDF de 5 MB, casi una vez de cada tres.
+ *   · `/OpenAction` no es una carga: es el disparador con el que Word, LaTeX y
+ *     casi todo exportador dicen «abre en la página 1». Lo que importa es QUÉ
+ *     dispara, y eso se detecta por su nombre (`/JavaScript`, `/Launch`).
+ *   · «Más de cien flujos» no mide compresión: mide páginas, fuentes e imágenes.
+ *     Un informe de treinta páginas los supera.
+ *
+ * Un control que rechaza siete de cada diez documentos legítimos no protege: deja
+ * a la persona sin poder adjuntar y sin saber por qué. Ahora:
+ *
+ *   · Se busca sólo en la ESTRUCTURA del PDF —fuera de los flujos binarios— y
+ *     como nombre completo, no como subcadena.
+ *   · Los flujos de objetos comprimidos (`/ObjStm`), donde un PDF moderno guarda
+ *     sus diccionarios, SE DESCOMPRIMEN y se revisan igual. Antes no se miraban:
+ *     la acción escondida ahí pasaba, y era el caso normal desde PDF 1.5.
+ *   · Los nombres escritos con escape (`/J#61vaScript`) se normalizan antes.
+ *
+ * Límite que queda, dicho: un PDF cifrado no se puede inspeccionar, y un flujo
+ * de objetos con un filtro distinto de Flate tampoco.
  */
+import { inflateSync } from "node:zlib";
 
 /**
  * Firmas por tipo. Cada una es la secuencia con la que EMPIEZA el formato de
@@ -81,8 +104,52 @@ const FIRMAS_AJENAS: [string, number[]][] = [
 const empiezaPor = (contenido: Buffer, firma: number[]): boolean =>
   contenido.length >= firma.length && firma.every((byte, i) => contenido[i] === byte);
 
-/** Estructuras con las que un PDF hace algo solo al abrirse. */
-const ACCIONES_DE_PDF = ["/JavaScript", "/JS", "/OpenAction", "/AA", "/Launch", "/EmbeddedFile"];
+/**
+ * Nombres que delatan una carga dentro de un PDF: código, lanzar un programa,
+ * un archivo incrustado, o una acción que saca datos o abre otro documento.
+ * `/OpenAction` y `/AA` NO están: son disparadores, y solos no hacen nada.
+ */
+const NOMBRES_CON_CARGA =
+  /\/(?:JavaScript|JS|Launch|EmbeddedFile|SubmitForm|ImportData|GoToR|GoToE)(?![A-Za-z0-9_.#-])/;
+
+/** Un flujo: de `stream` + fin de línea a `endstream`. */
+const FLUJO = /stream\r?\n([\s\S]*?)\r?\n?endstream/g;
+
+/** Tope al descomprimir un flujo de objetos: lo que pase de aquí no se revisa. */
+const TOPE_DESCOMPRESION = 20 * 1024 * 1024;
+
+/**
+ * La estructura del PDF: lo que queda al quitar el contenido de los flujos, más
+ * el interior de los flujos de objetos comprimidos. `latin1` conserva un byte
+ * por carácter, así que los índices del texto son los del archivo.
+ */
+function estructuraDePdf(pdf: string): string {
+  const partes: string[] = [];
+  let desde = 0;
+  for (const flujo of pdf.matchAll(FLUJO)) {
+    const antes = pdf.slice(desde, flujo.index);
+    partes.push(antes);
+    // El diccionario del flujo es lo último que hay antes de `stream`.
+    const diccionario = antes.slice(-600);
+    if (/\/Type\s*\/ObjStm/.test(diccionario) && /\/FlateDecode/.test(diccionario)) {
+      try {
+        partes.push(
+          inflateSync(Buffer.from(flujo[1] ?? "", "latin1"), {
+            maxOutputLength: TOPE_DESCOMPRESION,
+          }).toString("latin1"),
+        );
+      } catch {
+        // Un flujo que no se deja descomprimir no se puede revisar; el resto sí.
+      }
+    }
+    desde = (flujo.index ?? 0) + flujo[0].length;
+  }
+  partes.push(pdf.slice(desde));
+  // `/J#61vaScript` es `/JavaScript` para un lector de PDF.
+  return partes
+    .join("\n")
+    .replace(/#([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+}
 
 export interface Rechazo {
   motivo: string;
@@ -130,29 +197,10 @@ export const analizarArchivo = (mimeDeclarado: string, contenido: Buffer): Recha
     // `latin1` y no `utf8`: la estructura de un PDF es ASCII sobre bytes
     // arbitrarios, y decodificar como UTF-8 sustituye lo que no encaja, que es
     // justo donde podría estar la palabra buscada.
-    const texto = contenido.toString("latin1");
-    const encontrada = ACCIONES_DE_PDF.find((accion) => texto.includes(accion));
-    if (encontrada) {
+    if (NOMBRES_CON_CARGA.test(estructuraDePdf(contenido.toString("latin1")))) {
       return {
         motivo:
           "Ese PDF lleva acciones automáticas dentro (código, adjuntos o apertura automática) y no se admite. Vuelve a exportarlo como PDF simple, sin formularios ni contenido incrustado.",
-      };
-    }
-  }
-
-  // Detección simple de compression bomb: PDF que comprime más de 100x
-  // (un PDF normal comprime ~2-5x; más es sospechoso)
-  // Nota: esto no descomprime completamente (que sería costoso), solo estima
-  // basándose en longitud de objetos PDF simples.
-  if (mimeDeclarado === "application/pdf" && contenido.length < 5_000_000) {
-    // Solo si el archivo es pequeño en bytes pero declarado como PDF
-    // Heurística: contar "stream" y "endstream" para estimar volumen
-    const streamMatches = contenido.toString("latin1").match(/stream\s+/g);
-    if (streamMatches && streamMatches.length > 100) {
-      // Más de 100 streams en < 5MB es altamente sospechoso
-      return {
-        motivo:
-          "El PDF parece estar comprimido de forma muy agresiva (posible compression bomb). Vuelve a exportarlo sin optimización extrema.",
       };
     }
   }
