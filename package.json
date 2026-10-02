@@ -35,6 +35,7 @@
     "gate": "node scripts/candado-suite.mjs gate -- node scripts/preflight-entorno.mjs --gate ++ node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh",
     "e2e": "node scripts/candado-suite.mjs e2e -- node scripts/e2e.mjs",
     "vigilar": "node scripts/vigilar-produccion.mjs",
+    "informe": "node scripts/informe-inteligente.mjs",
     "hooks:instalar": "git config core.hooksPath .githooks",
     "probe:rutas": "node scripts/probe-rutas.mjs",
     "probe:acceso": "node scripts/probe-acceso.mjs"
