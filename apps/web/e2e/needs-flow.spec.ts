@@ -34,12 +34,10 @@ test.describe("Needs Flow", () => {
     await expect(page.getByText("Editado")).toBeVisible();
   });
 
-  test("should create challenge from need", async ({ page }) => {
-    await page.goto("/conversion");
-    await page.getByPlaceholder("ID de necesidad").fill("need-123");
-    await page.getByPlaceholder("Título del desafío").fill("Nuevo desafío");
-    await page.getByRole("button", { name: /Crear desafío/i }).click();
-    // Verify redirect
-    await expect(page).toHaveURL(/\/challenges\/\w+/);
-  });
+  /*
+   * Aquí había «should create challenge from need» sobre la pantalla de conversión suelta, una
+   * pantalla que pedía un ID interno y cuyo `needId` el API ignoraba. Se retiró
+   * con la pantalla (#272): la conversión vive en la ficha de la necesidad
+   * (`POST /needs/:id/actions/convert`). Lo fija `src/__tests__/conversion-retirada.test.ts`.
+   */
 });

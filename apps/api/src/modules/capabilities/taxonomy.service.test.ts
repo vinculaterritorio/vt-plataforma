@@ -64,6 +64,15 @@ describe("crear categoría (RF-002)", () => {
 });
 
 describe("mover categoría: los ciclos", () => {
+  /*
+   * Ids con forma de uuid desde #284: el padre se comprueba con el guardián de
+   * `common/uuid`, y un «z» no es un id que pueda existir.
+   */
+  const a = "00000000-0000-4000-8000-00000000000a";
+  const b = "00000000-0000-4000-8000-00000000000b";
+  const c = "00000000-0000-4000-8000-00000000000c";
+  const z = "00000000-0000-4000-8000-00000000000f";
+
   /** Responde como la base para un árbol dado por su mapa de padres. */
   const arbol = (padres: Record<string, string | null>) =>
     fakeTx((sql, params) => {
@@ -77,36 +86,48 @@ describe("mover categoría: los ciclos", () => {
     });
 
   it("colgar de sí misma es 400", async () => {
-    const tx = arbol({ a: null });
-    await expect(moverNodo(tx, ctx, "a", "a")).rejects.toMatchObject({
+    const tx = arbol({ [a]: null });
+    await expect(moverNodo(tx, ctx, a, a)).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
   });
 
   it("colgar de una descendiente es 400: el CHECK no lo ve", async () => {
     // a es padre de b, y b de c. Mover a bajo c cerraría el ciclo a -> b -> c -> a.
-    const tx = arbol({ a: null, b: "a", c: "b" });
-    await expect(moverNodo(tx, ctx, "a", "c")).rejects.toMatchObject({
+    const tx = arbol({ [a]: null, [b]: a, [c]: b });
+    await expect(moverNodo(tx, ctx, a, c)).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
   });
 
   it("mover a una rama que no es suya sí se puede", async () => {
     // El lado que debe pasar: sin él, lo anterior se cumpliría prohibiendo mover.
-    const tx = arbol({ a: null, b: "a", c: "b", z: null });
-    await expect(moverNodo(tx, ctx, "c", "z")).resolves.toBeDefined();
+    const tx = arbol({ [a]: null, [b]: a, [c]: b, [z]: null });
+    await expect(moverNodo(tx, ctx, c, z)).resolves.toBeDefined();
   });
 
   it("desprender del padre —parentId null— siempre se puede", async () => {
-    const tx = arbol({ a: null, b: "a" });
-    await expect(moverNodo(tx, ctx, "b", null)).resolves.toBeDefined();
+    const tx = arbol({ [a]: null, [b]: a });
+    await expect(moverNodo(tx, ctx, b, null)).resolves.toBeDefined();
   });
 
   it("mover una categoría que no existe es 404", async () => {
-    const tx = arbol({ a: null });
+    const tx = arbol({ [a]: null });
     await expect(moverNodo(tx, ctx, "fantasma", null)).rejects.toMatchObject({
       code: "VT_NOT_FOUND",
     });
+  });
+
+  it("colgar de un padre que no existe es 404 y no llega al UPDATE (H-71-06, #284)", async () => {
+    const fantasma = "00000000-0000-4000-8000-0000000000ee";
+    for (const padre of [fantasma, "no-es-un-uuid"]) {
+      const tx = arbol({ [a]: null, [b]: a });
+      await expect(moverNodo(tx, ctx, b, padre), padre).rejects.toMatchObject({
+        code: "VT_NOT_FOUND",
+        message: expect.stringMatching(/Elige otra/),
+      });
+      expect(tx.calls.some((llamada) => llamada.sql.includes("UPDATE"))).toBe(false);
+    }
   });
 });
 

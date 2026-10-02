@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+/**
+ * Regla de oro del dueño (29-09, LEARN-050): comprobar la conexión y el entorno
+ * ANTES de lanzar pruebas. Probar contra algo caído o saturado no mide el
+ * código: mide el entorno, y gasta horas en ruido.
+ *
+ * Ese día se corrió el e2e durante 73 minutos con la máquina saturada (hasta
+ * diez agentes, cada uno con su base y sus servidores): 30 fallos, de los que
+ * 28 pasaron al repetirlos aislados. Y el stack de Docker quedó dos horas caído
+ * sin que nadie lo comprobara.
+ *
+ * Modos:
+ *   (sin modo)  el stack local de Docker responde: base, API /health y web.
+ *   --e2e       base sana, vt presente y 3000/3001/9090 LIBRES: con
+ *               `reuseExistingServer`, Playwright probaría los servidores que
+ *               estén ahí (p. ej. los de Docker) y no el código de esta corrida.
+ *   --gate      base sana.
+ *   Todos miden además la carga: conexiones de otras corridas de prueba a la
+ *   base y CPU ocupada. Una puerta sobre una máquina saturada da falsos rojos.
+ *
+ * Salida: 0 LISTO · 1 NO LISTO (dice qué arreglar) · 2 NO MEDIDO.
+ */
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createConnection } from 'node:net';
+import { cpus } from 'node:os';
+import { realpathSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join, resolve, dirname } from 'node:path';
+
+const RAIZ_REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+const ejecutar = promisify(execFile);
+export const LISTO = 'LISTO';
+export const NO_LISTO = 'NO LISTO';
+export const NO_MEDIDO = 'NO MEDIDO';
+export const TOPE_CONEXIONES_AJENAS = 15;
+export const TOPE_CPU = 85;
+
+/** Puro: de las mediciones al veredicto. Cada medición es { nombre, estado, detalle }. */
+export function veredicto(mediciones) {
+  if (!mediciones.length) return { estado: NO_MEDIDO, codigo: 2 };
+  if (mediciones.some((m) => m.estado === NO_LISTO)) return { estado: NO_LISTO, codigo: 1 };
+  if (mediciones.some((m) => m.estado === NO_MEDIDO)) return { estado: NO_MEDIDO, codigo: 2 };
+  return { estado: LISTO, codigo: 0 };
+}
+
+export function evaluarCarga({ conexionesAjenas, cpuOcupada }) {
+  const out = [];
+  if (conexionesAjenas == null) out.push({ nombre: 'carga-base', estado: NO_MEDIDO, detalle: 'no se pudo contar conexiones de otras corridas' });
+  else out.push({
+    nombre: 'carga-base',
+    estado: conexionesAjenas > TOPE_CONEXIONES_AJENAS ? NO_LISTO : LISTO,
+    detalle: `${conexionesAjenas} conexiones de otras corridas de prueba (tope ${TOPE_CONEXIONES_AJENAS})${conexionesAjenas > TOPE_CONEXIONES_AJENAS ? ': espera a que terminen o páralas' : ''}`,
+  });
+  if (cpuOcupada == null) out.push({ nombre: 'cpu', estado: NO_MEDIDO, detalle: 'no se pudo medir la CPU' });
+  else out.push({
+    nombre: 'cpu',
+    estado: cpuOcupada > TOPE_CPU ? NO_LISTO : LISTO,
+    detalle: `CPU ocupada ${cpuOcupada}% (tope ${TOPE_CPU}%)${cpuOcupada > TOPE_CPU ? ': la máquina está saturada; los tiempos de las pruebas no significan nada' : ''}`,
+  });
+  return out;
+}
+
+/**
+ * ¿La base que usa el API tiene aplicado lo que hay en `db/migrations/`? (#290)
+ *
+ * El 01-10-2026 el stack daba LISTO con el API sobre una base con 2 recibos de
+ * 66: `/health` sólo comprueba siete tablas mínimas. Esa base conservaba una
+ * restricción retirada (0070) y tenía `membership` sin RLS (0073, 0075), así que
+ * lo que se probaba a mano en el navegador no era el esquema de `main`.
+ *
+ * `aplicadas` null = no se pudo leer `schema_migration`: NO MEDIDO, nunca LISTO.
+ */
+export function evaluarEsquema({ base, enDisco, aplicadas }) {
+  const nombre = 'esquema';
+  if (!base || aplicadas === null) {
+    return { nombre, estado: NO_MEDIDO, detalle: `no se pudieron leer los recibos de migración de la base del API${base ? ` (${base})` : ''}` };
+  }
+  const hechas = new Set(aplicadas);
+  const faltan = enDisco.filter((f) => !hechas.has(f));
+  if (faltan.length === 0) {
+    return { nombre, estado: LISTO, detalle: `${base}: ${enDisco.length} de ${enDisco.length} migraciones con recibo` };
+  }
+  return {
+    nombre,
+    estado: NO_LISTO,
+    detalle:
+      `${base}: faltan ${faltan.length} de ${enDisco.length} migraciones (la primera, ${faltan[0]}): ` +
+      'el API no corre sobre el esquema de este árbol. Aplica las que faltan con ' +
+      '`node scripts/migrar.mjs --aplicar` (DATABASE_MIGRATION_URL a esa base) o reconstrúyela',
+  };
+}
+
+/** Las migraciones del árbol, en el orden que es su contrato. `raiz` sólo para probarlo. */
+export function migracionesEnDisco(raiz = RAIZ_REPO) {
+  return readdirSync(join(raiz, 'db', 'migrations')).filter((f) => f.endsWith('.sql')).sort();
+}
+
+/** Nombre de la base a la que apunta el contenedor del API. Nunca devuelve la URL: lleva la contraseña. */
+async function baseDelApi() {
+  const { stdout } = await ejecutar('docker', ['inspect', '-f', '{{range .Config.Env}}{{println .}}{{end}}', 'vt_api'], { timeout: 10_000 });
+  const linea = stdout.split(/\r?\n/).find((l) => l.startsWith('DATABASE_URL='));
+  const nombre = linea?.trim().split('/').pop()?.split('?')[0];
+  return nombre && /^[A-Za-z0-9_]+$/.test(nombre) ? nombre : null;
+}
+
+async function esquemaDelStack() {
+  try {
+    const base = await baseDelApi();
+    if (!base) return evaluarEsquema({ base: null, enDisco: [], aplicadas: null });
+    const { stdout } = await ejecutar('docker', ['exec', 'vt_postgres', 'psql', '-U', 'postgres', '-d', base, '-Atc', 'select nombre from schema_migration'], { timeout: 15_000 });
+    return evaluarEsquema({ base, enDisco: migracionesEnDisco(), aplicadas: stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) });
+  } catch {
+    return evaluarEsquema({ base: 'la del API', enDisco: [], aplicadas: null });
+  }
+}
+
+// ─────────────────────────────── mediciones reales
+async function psql(sql) {
+  const { stdout } = await ejecutar('docker', ['exec', 'vt_postgres', 'psql', '-U', 'postgres', '-Atc', sql], { timeout: 15_000 });
+  return stdout.trim();
+}
+
+function puertoLibre(puerto) {
+  return new Promise((resolve) => {
+    const s = createConnection({ port: puerto, host: '127.0.0.1' });
+    s.setTimeout(1000);
+    s.on('connect', () => { s.destroy(); resolve(false); });
+    s.on('error', () => resolve(true));
+    s.on('timeout', () => { s.destroy(); resolve(true); });
+  });
+}
+
+async function pedir(url) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch(url, { redirect: 'manual', signal: c.signal });
+    return { status: r.status, cuerpo: await r.text() };
+  } finally { clearTimeout(t); }
+}
+
+async function cpuOcupada(ms = 1000) {
+  const muestra = () => cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y, 0); return { total: a.total + t, idle: a.idle + c.times.idle }; }, { total: 0, idle: 0 });
+  const a = muestra();
+  await new Promise((r) => setTimeout(r, ms));
+  const b = muestra();
+  const total = b.total - a.total;
+  return total > 0 ? Math.round(100 * (1 - (b.idle - a.idle) / total)) : null;
+}
+
+/** Imports de páginas en los validator.ts generados cuyo fuente ya no existe. `raiz` sólo para probarlo. */
+export function paginasFantasma(raiz = RAIZ_REPO) {
+  const faltan = [];
+  for (const rel of ['apps/web/.next/types/validator.ts', 'apps/web/.next/dev/types/validator.ts']) {
+    const ruta = join(raiz, rel);
+    if (!existsSync(ruta)) continue;
+    for (const [, imp] of readFileSync(ruta, 'utf8').matchAll(/["']([^"']*\/src\/app\/[^"']+)\.js["']/g)) {
+      const base = resolve(dirname(ruta), imp);
+      if (!['.tsx', '.ts', '.jsx', '.js'].some((ext) => existsSync(base + ext))) faltan.push(`${rel} → ${imp}`);
+    }
+  }
+  return faltan;
+}
+
+function artefactosDeNext() {
+  try {
+    const faltan = paginasFantasma();
+    return faltan.length
+      ? { nombre: 'artefactos-next', estado: NO_LISTO, detalle: `${faltan.length} import(s) generados a páginas que ya no existen (p. ej. ${faltan[0]}): borra apps/web/.next` }
+      : { nombre: 'artefactos-next', estado: LISTO, detalle: 'los tipos generados de Next corresponden al código' };
+  } catch (e) {
+    return { nombre: 'artefactos-next', estado: NO_MEDIDO, detalle: `no se pudieron leer (${String(e.message).slice(0, 80)})` };
+  }
+}
+
+export async function medir(modo) {
+  const m = [];
+  let baseOk = false;
+  try {
+    const salud = (await ejecutar('docker', ['inspect', '-f', '{{.State.Health.Status}}', 'vt_postgres'], { timeout: 10_000 })).stdout.trim();
+    const uno = await psql('select 1');
+    baseOk = salud === 'healthy' && uno === '1';
+    m.push({ nombre: 'base', estado: baseOk ? LISTO : NO_LISTO, detalle: `vt_postgres ${salud}, select 1 → ${uno || 'nada'}${baseOk ? '' : ': levanta la base (docker compose up -d postgres)'}` });
+  } catch (e) {
+    m.push({ nombre: 'base', estado: NO_LISTO, detalle: `vt_postgres no responde (${String(e.message).split('\n')[0].slice(0, 100)}): docker compose up -d postgres` });
+  }
+
+  if (modo === 'stack') {
+    try {
+      const h = await pedir('http://localhost:3001/api/v1/health');
+      const ok = h.status === 200 && /"base-de-datos","estado":"ok"/.test(h.cuerpo);
+      m.push({ nombre: 'api', estado: ok ? LISTO : NO_LISTO, detalle: `/api/v1/health → ${h.status}${ok ? ', base ok' : ': el API no está sano (docker start vt_api y revisa docker logs vt_api)'}` });
+    } catch {
+      m.push({ nombre: 'api', estado: NO_LISTO, detalle: 'el API no responde en :3001 → docker start vt_api' });
+    }
+    if (baseOk) m.push(await esquemaDelStack());
+    try {
+      const w = await pedir('http://localhost:3000/');
+      const ok = w.status === 200 || (w.status >= 300 && w.status < 400);
+      m.push({ nombre: 'web', estado: ok ? LISTO : NO_LISTO, detalle: `/ → ${w.status}${ok ? '' : ': la web no está sana (docker start vt_web)'}` });
+    } catch {
+      m.push({ nombre: 'web', estado: NO_LISTO, detalle: 'la web no responde en :3000 → docker start vt_web' });
+    }
+  }
+
+  if (modo === 'e2e') {
+    if (baseOk) {
+      const dev = await psql("select count(*) from pg_database where datname='vt'").catch(() => null);
+      m.push({ nombre: 'vt', estado: dev === '1' ? LISTO : NO_LISTO, detalle: dev === '1' ? 'vt presente' : 'falta vt sembrada: el e2e la necesita' });
+    }
+    const ocupados = [];
+    for (const p of [3000, 3001, 9090]) if (!(await puertoLibre(p))) ocupados.push(p);
+    m.push({
+      nombre: 'puertos-e2e',
+      estado: ocupados.length ? NO_LISTO : LISTO,
+      detalle: ocupados.length
+        ? `ocupados ${ocupados.join(', ')}: Playwright reutilizaría esos servidores (reuseExistingServer) y no probaría el código de esta corrida → docker stop vt_api vt_web (y restáuralos al terminar)`
+        : '3000, 3001 y 9090 libres',
+    });
+  }
+
+  // Artefactos generados que ya no corresponden al código (29-09): Next genera
+  // .next/types/validator.ts con un import por página, y tsconfig lo incluye.
+  // Tras retirar /conversion (#272) el validator viejo seguía importándola y la
+  // puerta falló en tipos y build por un fichero que nadie versiona.
+  if (modo === 'gate' || modo === 'e2e') m.push(artefactosDeNext());
+
+  let ajenas = null;
+  if (baseOk) {
+    const n = await psql("select count(*) from pg_stat_activity where datname ~ '^vt_(qa|b|e2e|ci)' and pid <> pg_backend_pid()").catch(() => null);
+    ajenas = n == null ? null : Number(n);
+  }
+  m.push(...evaluarCarga({ conexionesAjenas: ajenas, cpuOcupada: await cpuOcupada().catch(() => null) }));
+  return m;
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const modo = process.argv.includes('--e2e') ? 'e2e' : process.argv.includes('--gate') ? 'gate' : 'stack';
+  const mediciones = await medir(modo);
+  for (const x of mediciones) console.log(`${x.estado === LISTO ? '✓' : x.estado === NO_LISTO ? '✗' : '~'} ${x.nombre}: ${x.detalle}`);
+  const v = veredicto(mediciones);
+  console.log(`\nentorno (${modo}): ${v.estado}${v.codigo ? ' — no se prueba hasta arreglarlo' : ''}`);
+  process.exit(v.codigo);
+}

@@ -10,12 +10,20 @@
  * organización afectada es la condición de `VT-US-0017` que no existe, y está
  * escrita en `DECISIONES_PENDIENTES` como parte de CR-VT-0001. Cuando se decida,
  * la columna `affected_organizations` ya guarda a quién hay que avisar.
+ *
+ * Por eso mismo NINGUNA ruta exige contexto de organización (#286, H-71-07):
+ * la autoridad es el puesto (`platform.admin`) y lo único que el registro
+ * necesita de la sesión es la identidad, para `reported_by`. Hasta el 01-10-2026
+ * las cuatro llamaban además a `exigirContexto`, y quien administra la
+ * plataforma sin haber elegido organización recibía 403 `VT_CONTEXT_INVALID`
+ * al declarar un incidente. Van por `enPlataforma` (ADR-077). Lo prueba
+ * `plataforma-sin-contexto-http.test.ts`.
  */
 import { Body, Controller, Get, HttpCode, Param, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { RequirePolicy } from "../guards/policy.guard";
-import { enTransaccion } from "../db/pool";
-import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { IdDeRuta } from "../common/uuid";
+import { enPlataforma } from "./plataforma";
 import * as incidentes from "../modules/audit/incident.service";
 
 type Fila = Record<string, unknown>;
@@ -52,19 +60,15 @@ export class IncidentsController {
   @HttpCode(201)
   @RequirePolicy("platform.admin")
   async registrar(@Body() body: incidentes.IncidenteInput, @Req() req: Request) {
-    const ctx = exigirContexto(req);
-    exigirBaseDeDatos(req);
     return comoIncidente(
-      await enTransaccion((tx) => incidentes.registrarIncidente(tx, ctx, body ?? {})),
+      await enPlataforma(req, (tx, ctx) => incidentes.registrarIncidente(tx, ctx, body ?? {})),
     );
   }
 
   @Get()
   @RequirePolicy("platform.admin")
   async listar(@Req() req: Request) {
-    exigirContexto(req);
-    exigirBaseDeDatos(req);
-    return (await enTransaccion((tx) => incidentes.listarIncidentes(tx))).map(comoIncidente);
+    return (await enPlataforma(req, (tx) => incidentes.listarIncidentes(tx))).map(comoIncidente);
   }
 
   /**
@@ -83,14 +87,12 @@ export class IncidentsController {
   @HttpCode(200)
   @RequirePolicy("platform.admin")
   async decidirNotificacion(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { decision?: string; reason?: string; notifiedAgencyAt?: string },
     @Req() req: Request,
   ) {
-    exigirContexto(req);
-    exigirBaseDeDatos(req);
     return comoIncidente(
-      await enTransaccion((tx) =>
+      await enPlataforma(req, (tx) =>
         incidentes.decidirNotificacion(
           tx,
           id,
@@ -106,14 +108,12 @@ export class IncidentsController {
   @HttpCode(200)
   @RequirePolicy("platform.admin")
   async cambiarEstado(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { status?: string; closureNote?: string },
     @Req() req: Request,
   ) {
-    exigirContexto(req);
-    exigirBaseDeDatos(req);
     return comoIncidente(
-      await enTransaccion((tx) =>
+      await enPlataforma(req, (tx) =>
         incidentes.cambiarEstado(tx, id, String(body?.status ?? ""), String(body?.closureNote ?? "")),
       ),
     );

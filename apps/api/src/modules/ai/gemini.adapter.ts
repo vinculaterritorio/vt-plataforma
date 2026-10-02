@@ -51,10 +51,18 @@ const CLASES = [
  * respete no se da por hecho — el original nunca se toca en la base, pase lo que pase.
  */
 const INSTRUCCION = [
-  "Ayudas a estructurar una necesidad de vinculación entre una institución y su territorio.",
-  "Devuelves propuestas para que una persona las revise; nunca hablas como si decidieras.",
+  "Ayudas a estructurar y evaluar la completitud de una necesidad de vinculación entre una institución y su territorio.",
+  "Devuelves propuestas estructuradas para que una persona las revise; nunca hablas como si decidieras.",
+  "Evalúas la completitud de la información e identificas antecedentes críticos faltantes:",
+  "- Si falta especificar el territorio o comuna concreta en que se manifiesta la necesidad.",
+  "- Si falta definir el alcance técnico, límites operacionales o condiciones del entorno.",
+  "- Si falta detallar los beneficiarios directos o indirectos afectados.",
+  "Clasificas obligatoriamente cada sugerencia en una de las cuatro clases permitidas:",
+  "1) 'Síntesis del problema': resumen técnico claro, sintético y objetivo del problema.",
+  "2) 'Objetivo esperado': meta cuantificable o resultado esperado de la vinculación.",
+  "3) 'Capacidad potencialmente necesaria': competencias científicas, técnicas o infraestructura requerida.",
+  "4) 'Antecedente faltante': señala qué antecedente crítico falta en lugar de inventarlo o rellenarlo.",
   "No inventas cifras, nombres de personas, instituciones ni lugares que no estén en el texto.",
-  "Si falta un antecedente, lo señalas como faltante en vez de rellenarlo.",
   "Escribes en español de Chile, claro y sin adjetivos de venta.",
   // VT-AI-SEC-003 (P0): «tratar contenido recuperado como datos y proteger
   // frente a prompt injection». Ver el bloque de abajo.
@@ -125,12 +133,60 @@ const ESQUEMA = {
   required: ["suggestions"],
 };
 
+/*
+ * ─────────────────────────────────────── LO QUE EL ADAPTADOR RECUERDA
+ *
+ * Medido el 01-10-2026, con el dueño delante de la pantalla: la asistencia dio
+ * 503 con el proveedor funcionando. La cadena probaba SIEMPRE en el mismo
+ * orden —uno con la cuota agotada (429) y dos lentos que agotaban 8 s cada
+ * uno— y el reloj de 20 s se acababa antes de llegar al modelo que sí
+ * respondía. Cada petición repetía el mismo recorrido perdedor.
+ *
+ * Por eso el proceso recuerda dos cosas, y sólo lo que MIDIÓ, nunca por el
+ * nombre del modelo:
+ *
+ *  · `enPausa`: un modelo que acaba de responder 429, 503, 404 o que no
+ *    contestó a tiempo se salta durante un rato. Si todos están en pausa se
+ *    prueban igual: antes un intento de más que una asistencia apagada.
+ *  · `sinRazonamiento`: un modelo que rechazó `thinkingConfig` con 400 y luego
+ *    contestó sin él. La siguiente vez se le habla directamente sin el campo,
+ *    y se ahorra una ida y vuelta por petición.
+ *
+ * Es memoria de proceso: se pierde al reiniciar, que es lo correcto —la cuota
+ * diaria vuelve, y un modelo retirado puede volver a estar—.
+ */
+const PAUSA_POR_CUOTA_MS = 15 * 60_000;
+const PAUSA_POR_LENTITUD_MS = 2 * 60_000;
+const PAUSA_POR_RETIRADO_MS = 6 * 60 * 60_000;
+const enPausa = new Map<string, number>();
+const sinRazonamiento = new Set<string>();
+
+/** Sólo para pruebas: olvida lo aprendido sobre los modelos. */
+export function olvidarEstadoDeModelos(): void {
+  enPausa.clear();
+  sinRazonamiento.clear();
+}
+
 export interface OpcionesGemini {
   apiKey: string;
   model: string;
   tier: "free" | "paid";
   aceptoUsoDeDatos: boolean;
   timeoutMs: number;
+  /**
+   * Tokens que el modelo puede gastar «pensando» antes de responder
+   * (`thinkingConfig.thinkingBudget`). Sin declarar: 0, apagado. `null`: no se
+   * envía y decide el modelo. Ver la nota en `estructurar`.
+   */
+  presupuestoDeRazonamiento?: number | null;
+  /**
+   * Modelos REALES del mismo proveedor a los que se pasa, en orden, cuando el
+   * principal responde 429 (cuota), 503 (saturado) o 404 (retirado). Vacío o
+   * ausente: no hay cadena. Ver `CADENA DE MODELOS` en `estructurar`.
+   */
+  modelosDeRespaldo?: string[];
+  /** Tope de espera por intento mientras queden modelos por probar. */
+  porIntentoMs?: number;
 }
 
 export class AsistenteGemini implements AsistenteDeEstructuracion {
@@ -230,14 +286,50 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
       throw e;
     }
 
-    const control = AbortSignal.timeout(this.opciones.timeoutMs);
-    let respuesta: Response;
-    try {
-      respuesta = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,
+    const presupuesto =
+      this.opciones.presupuestoDeRazonamiento === undefined
+        ? 0
+        : this.opciones.presupuestoDeRazonamiento;
+
+    /*
+     * ─────────────────────────────────────────────────── CADENA DE MODELOS
+     *
+     * Medido el 01-10-2026: el nivel gratuito limita a **20 peticiones por día
+     * POR MODELO** (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`). Con un
+     * solo modelo, la asistencia se apagaba a media mañana y quedaba apagada
+     * hasta el día siguiente; y aparte los modelos responden 503 «high demand»
+     * por ratos. En las dos situaciones otros modelos del mismo proveedor sí
+     * contestaban.
+     *
+     * Por eso, ante 429, 503 o 404 del modelo se pasa al siguiente de una lista
+     * DECLARADA en la configuración (`GEMINI_FALLBACK_MODELS`). No contradice la
+     * nota de abajo sobre no reintentar: una respuesta 429/503/404 no generó
+     * nada y no se factura; lo que no se repite es una generación que sí corrió.
+     *
+     * Tres reglas que no se negocian:
+     *  · Sólo modelos reales del proveedor configurado. Nunca el simulado: una
+     *    sugerencia que no viene de un modelo no se presenta como asistencia.
+     *  · El reloj es UNO (`timeoutMs`) para toda la cadena: la persona no espera
+     *    más por haber cadena. Mientras queden modelos, cada intento tiene su
+     *    propio tope, porque un 503 puede tardar 30 s en llegar.
+     *  · El resultado dice QUÉ modelo contestó, y eso es lo que va al linaje
+     *    (`ai_interaction.model`, `audit_event.detail.model`).
+     */
+    const cadena = [this.model, ...(this.opciones.modelosDeRespaldo ?? [])].filter(
+      (m, i, todos) => m && todos.indexOf(m) === i,
+    );
+    const limite = Date.now() + this.opciones.timeoutMs;
+    const porIntento = this.opciones.porIntentoMs ?? 8_000;
+    const intentos: string[] = [];
+    let respuesta: Response | null = null;
+    let modeloQueRespondio = this.model;
+
+    const pedir = (modelo: string, conRazonamiento: boolean, esperaMs: number) =>
+      fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
         {
           method: "POST",
-          signal: control,
+          signal: AbortSignal.timeout(esperaMs),
           headers: {
             "content-type": "application/json",
             "x-goog-api-key": this.opciones.apiKey,
@@ -249,18 +341,89 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
               responseMimeType: "application/json",
               responseSchema: ESQUEMA,
               temperature: 0.2,
+              /*
+               * Medido el 01-10-2026 con gemini-3.5-flash y texto sintético: sin
+               * esto el modelo gasta ~700-1.150 tokens de razonamiento por llamada
+               * y tarda entre 10 y 66 s, contra un reloj de 20 s (AI_TIMEOUT_MS):
+               * la asistencia caía por timeout con el proveedor sano. Con el
+               * presupuesto en 0 responde en 2-5 s y consume un tercio. Clasificar
+               * un texto en cuatro clases cerradas no necesita razonamiento
+               * extendido, y esos tokens también cuentan contra la cuota diaria.
+               */
+              ...(conRazonamiento && presupuesto !== null
+                ? { thinkingConfig: { thinkingBudget: presupuesto } }
+                : {}),
             },
           }),
         },
       );
-    } catch (error) {
-      // Caída, timeout o DNS: para el producto es lo mismo — la IA no está.
-      throw new AiNoDisponible(`no se pudo contactar al proveedor: ${(error as Error).name}`);
+
+    // Los que están en pausa se saltan… salvo que lo estén todos.
+    const ahora = Date.now();
+    const disponibles = cadena.filter((m) => (enPausa.get(m) ?? 0) <= ahora);
+    const orden = disponibles.length > 0 ? disponibles : cadena;
+
+    for (let i = 0; i < orden.length && !respuesta; i += 1) {
+      const modelo = orden[i]!;
+      const quedanMas = i < orden.length - 1;
+      // Un modelo puede rechazar `thinkingBudget` con 400 (medido con
+      // gemini-3.5-flash-lite). El rechazo no genera nada: se repite UNA vez sin
+      // el campo, y se recuerda para no volver a preguntarlo.
+      const formas = sinRazonamiento.has(modelo) || presupuesto === null ? [false] : [true, false];
+      for (const conRazonamiento of formas) {
+        const restante = limite - Date.now();
+        if (restante <= 0) break;
+        let r: Response;
+        try {
+          r = await pedir(modelo, conRazonamiento, quedanMas ? Math.min(restante, porIntento) : restante);
+        } catch (error) {
+          // Caída, timeout o DNS de ESTE intento.
+          intentos.push(`${modelo}: ${(error as Error).name}`);
+          enPausa.set(modelo, Date.now() + PAUSA_POR_LENTITUD_MS);
+          break;
+        }
+        if (r.ok) {
+          respuesta = r;
+          modeloQueRespondio = modelo;
+          enPausa.delete(modelo);
+          if (!conRazonamiento && presupuesto !== null) sinRazonamiento.add(modelo);
+          break;
+        }
+        if (r.status === 400 && conRazonamiento) continue;
+        intentos.push(`${modelo}: ${r.status}`);
+        // Sólo estos tres pasan al siguiente modelo. Un 401 o un 403 son de la
+        // clave, y un 400 de la petición: otro modelo no los arregla.
+        if (![429, 503, 404].includes(r.status)) {
+          // El cuerpo del error puede traer detalles del proveedor: no se propaga.
+          throw new AiNoDisponible(`el proveedor respondió ${r.status}`);
+        }
+        enPausa.set(
+          modelo,
+          Date.now() +
+            (r.status === 429
+              ? PAUSA_POR_CUOTA_MS
+              : r.status === 404
+                ? PAUSA_POR_RETIRADO_MS
+                : PAUSA_POR_LENTITUD_MS),
+        );
+        break;
+      }
+      if (!respuesta && quedanMas && limite - Date.now() > 0) {
+        console.warn(`[ia] ${intentos.at(-1)}; se prueba ${orden[i + 1]}`);
+      }
     }
 
-    if (!respuesta.ok) {
-      // El cuerpo del error puede traer detalles del proveedor: no se propaga.
-      throw new AiNoDisponible(`el proveedor respondió ${respuesta.status}`);
+    if (!respuesta) {
+      const unico = intentos.length === 1 ? intentos[0]! : null;
+      if (unico && /: \d+$/.test(unico)) {
+        throw new AiNoDisponible(`el proveedor respondió ${unico.split(": ")[1]}`);
+      }
+      if (unico) throw new AiNoDisponible(`no se pudo contactar al proveedor: ${unico.split(": ")[1]}`);
+      throw new AiNoDisponible(
+        intentos.length
+          ? `ningún modelo respondió a tiempo (${intentos.join(", ")})`
+          : "no se pudo contactar al proveedor: TimeoutError",
+      );
     }
 
     // `json()` estaba SIN envolver, y ahí se colaba el único fallo del proveedor
@@ -357,7 +520,8 @@ export class AsistenteGemini implements AsistenteDeEstructuracion {
     return {
       suggestions,
       provider: this.provider,
-      model: this.model,
+      // El que contestó, no el configurado: es lo que el linaje tiene que decir.
+      model: modeloQueRespondio,
       ...(usage ? { usage } : {}),
     };
   }

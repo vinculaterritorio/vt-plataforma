@@ -31,17 +31,17 @@ Hogar del repo: `F:\Code\VT`. **El monorepo está en la raíz** (`apps/`, `packa
 
 - **Nunca se edita una migración que puede estar aplicada.** Se corrige con una nueva e idempotente (`IF EXISTS` / `IF NOT EXISTS`).
 - **Sellado:** `git add` de la migración y DESPUÉS `node scripts/check-migraciones-selladas.mjs --sellar`. En `SELLOS.txt` sólo entra la línea de TU migración; revierte cualquier otra que añada el sellador.
-- Una UNIQUE, CHECK o NOT NULL sobre una tabla con historia (revocadas o cerradas) se aplica antes sobre una copia con datos (`CREATE DATABASE x TEMPLATE vt_dev`) y se contrasta con cada `INSERT`/`UPDATE` que escribe la tabla.
+- Una UNIQUE, CHECK o NOT NULL sobre una tabla con historia (revocadas o cerradas) se aplica antes sobre una copia con datos (`CREATE DATABASE x TEMPLATE vt`) y se contrasta con cada `INSERT`/`UPDATE` que escribe la tabla.
 - `SECURITY DEFINER` no salta FORCE RLS si el dueño no es superusuario. Mide `pg_get_userbyid(proowner)`, `rolsuper`, `rolbypassrls` y `relforcerowsecurity`.
 - Si la API ya audita una acción, no se añade auditoría en la base (triggers). Jamás `USING (true)` ni BYPASSRLS para «arreglar» una RLS.
 
 ## Protocolo de construcción
 
-1. **Diagnóstico con evidencia antes de tocar nada**: cita `archivo:línea` y reproduce en una base DESECHABLE (copia de `vt_ci_modulos` o de `vt_dev`); nunca `vt_dev` ni producción. Verifica en el código la premisa de la issue («la app asume X»).
+1. **Diagnóstico con evidencia antes de tocar nada**: cita `archivo:línea` y reproduce en una base DESECHABLE (copia de `vt_ci_modulos` o de la `vt` local); nunca la `vt` local compartida ni producción, que también se llama `vt`: confirma host y puerto (local = 55432). Verifica en el código la premisa de la issue («la app asume X»).
 2. Si el arreglo correcto exige una decisión de producto, **detente** y entrega opciones con coste y riesgo, más una recomendación.
 3. **Arreglo mínimo** y **prueba que falle sin él**, siguiendo el camino REAL de la API (p. ej. un `UPDATE` sin tenant si `withTx` no lo fija). Demuéstralo: sin arreglo en rojo y con arreglo en verde, con el juez `node scripts/juzgar-suite-sql.mjs <archivo> <stderr>` para SQL.
 4. CONTRA: ¿el OpenAPI promete lo que el DDL no tiene? (patrón X-01). ¿Qué haría falso este verde? Haz al menos una mutación de control.
-5. **Nunca corras la suite del API sin redirigir la base:** el `.env` raíz apunta a `vt_dev`, y las pruebas dejan filas que después tumban otras pruebas (medido el 28-09 en #237: `organizations` e `indicadores-m10` quedaron en rojo sobre HEAD). Un fichero suelto va con `DATABASE_URL`/`DATABASE_MIGRATION_URL` en la variable del proceso, apuntando a una base desechable (`vt_ci`, que construye la puerta, o una copia). La suite completa sólo se corre con `pnpm gate`.
+5. **Nunca corras la suite del API sin redirigir la base:** el `.env` raíz apunta a la `vt` local, y las pruebas dejan filas que después tumban otras pruebas (medido el 28-09 en #237: `organizations` e `indicadores-m10` quedaron en rojo sobre HEAD). Un fichero suelto va con `DATABASE_URL`/`DATABASE_MIGRATION_URL` en la variable del proceso, apuntando a una base desechable (`vt_ci`, que construye la puerta, o una copia). La suite completa sólo se corre con `pnpm gate`.
 6. Verificar ejecutando desde la raíz:
    - `node scripts/correr-bash.mjs scripts/verify.sh --rapido --seguir`
    - `pnpm gate`: fuera de `F:\Code\VT`, con `COMPOSE_PROJECT_NAME=vt`.

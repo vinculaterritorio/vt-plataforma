@@ -22,13 +22,11 @@ import {
   Req,
   Res,
   HttpCode,
-  UsePipes,
   UnauthorizedException,
   ServiceUnavailableException,
   NotFoundException,
   BadRequestException,
 } from "@nestjs/common";
-import { SanitizePipe } from "../common/sanitize.pipe";
 import { Request, Response } from "express";
 import type { RequestContext, NeedDraftInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
@@ -117,6 +115,18 @@ export function comoNecesidad(fila: Fila) {
     description: fila.description,
     originalText: fila.original_text ?? null,
     territory: fila.territory ?? null,
+    /*
+     * #296: el territorio como DATO. `communeCut` es lo que se guarda
+     * (`need.commune_cut`, 0069) y los otros tres se derivan del catálogo en la
+     * consulta (`CON_COMUNA` en need.service). Sin comuna van los cuatro en
+     * null y `territory` conserva el texto libre de antes; con comuna,
+     * `territory` es el mismo nombre que `communeName`, y sigue saliendo para
+     * no romper a quien aún no lee los campos nuevos.
+     */
+    communeCut: fila.commune_cut ?? null,
+    communeName: fila.commune_name ?? null,
+    regionCode: fila.region_code ?? null,
+    regionName: fila.region_name ?? null,
     status: fila.status,
     visibility: fila.visibility,
     createdAt: fila.created_at,
@@ -151,20 +161,21 @@ export function comoNecesidad(fila: Fila) {
 const CAMPOS_DE_NECESIDAD = ["title", "description", "territory"] as const;
 
 /** Los que el cliente mandó de verdad: ausente ≠ vacío (guardado progresivo). */
-const camposMandados = (input: object | undefined | null): string[] =>
-  CAMPOS_DE_NECESIDAD.filter((c) => input != null && Object.prototype.hasOwnProperty.call(input, c));
+const camposMandados = (input: object | undefined | null): string[] => {
+  const trae = (c: string) => input != null && Object.prototype.hasOwnProperty.call(input, c);
+  // Elegir la comuna ES escribir el territorio (#296): `communeCut` no es un
+  // campo aparte para el origen del dato, cambia `territory`.
+  return CAMPOS_DE_NECESIDAD.filter((c) => trae(c) || (c === "territory" && trae("communeCut")));
+};
 
 import {
   guardarSugerencias,
+  sugerenciasSinMarcas,
   sugerenciaGuardada,
+  sugerenciasVigentes,
   disposicionMedida,
+  EVENTO_POR_DISPOSICION,
 } from "../modules/ai/sugerencias.repo";
-
-const EVENTO_POR_DISPOSICION: Record<string, string> = {
-  applied: "SuggestionApplied",
-  applied_edited: "SuggestionAppliedWithEdits",
-  discarded: "SuggestionDiscarded",
-};
 
 const AI_ATTACHMENTS_MAX_BYTES = 2_000_000;
 const TEXT_MIMES = new Set(["text/plain", "text/markdown"]);
@@ -286,7 +297,8 @@ export class NeedsController {
   @Post()
   @HttpCode(201)
   @RequirePolicy("need.create")
-  @UsePipes(new SanitizePipe())
+  // Las marcas HTML las rechaza `TextoSinMarcasPipe`, global (#219): la misma
+  // regla para POST y PATCH, y para toda ruta que venga después.
   async createNeed(@Body() input: NeedDraftInput, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -447,13 +459,21 @@ export class NeedsController {
       asistenteUsado = { provider: asistente.provider, model: asistente.model };
       // Contexto mínimo: texto + adjuntos de ESTA necesidad (VT-AI-PRIV-001).
       // P-27: Pasar userId para rate limiting por usuario (15 req/min).
-      const resultado = await asistente.estructurar({
+      const crudo = await asistente.estructurar({
         title: String(necesidad.title ?? ""),
         description: String(necesidad.description ?? ""),
         territory: (necesidad.territory as string | null) ?? null,
         adjuntos,
         userId: ctx.identityId, // Para rate limiting de Gemini
       });
+      // #219: lo que escribe el modelo tampoco se guarda ni se muestra con
+      // marcas HTML. Se filtra ANTES de guardar y de responder, para que la
+      // pantalla no ofrezca una sugerencia que `apply-suggestion` no encuentra.
+      const { conservadas, descartadas } = sugerenciasSinMarcas(crudo.suggestions);
+      if (descartadas > 0) {
+        console.warn(`[ia] ${descartadas} sugerencia(s) descartada(s) por traer marcas HTML`);
+      }
+      const resultado = { ...crudo, suggestions: conservadas };
 
       // Linaje: qué produjo la sugerencia. Códigos estables, nunca texto libre.
       //
@@ -463,11 +483,16 @@ export class NeedsController {
       // sobre el mismo modelo con prompts distintos. La lista blanca existe para
       // que un descuido no deje texto libre en una tabla que no admite UPDATE, y
       // 'AI-01' es un código del catálogo, no texto libre.
+      const duracionMs = Date.now() - empezo;
       await enTransaccion(async (tx) => {
         await needService.auditar(tx, ctx, "AiAssistanceRequested", "need", id, true, {
           agentCode: elAgente.code,
           provider: resultado.provider,
           model: resultado.model,
+          ...(resultado.usage?.totalTokens != null
+            ? { totalTokens: resultado.usage.totalTokens }
+            : {}),
+          latencyMs: duracionMs,
         });
         /*
          * Se guarda lo propuesto, y no por gusto de archivar.
@@ -515,6 +540,11 @@ export class NeedsController {
         console.error(`[ia] CONFIGURACIÓN ROTA: ${error.message}`);
       } else if (!(error instanceof AiNoDisponible)) {
         throw error;
+      } else {
+        // El motivo se queda en el log: hasta el 01-10-2026 un 429 de cuota y
+        // una caída de red eran indistinguibles para quien operaba. No lleva
+        // texto del proveedor ni de la necesidad, sólo códigos y nombres de modelo.
+        console.warn(`[ia] asistencia no disponible (${agente?.code ?? AGENTE_ESTRUCTURACION}): ${error.message}`);
       }
       // VT-NFR-RES-001, «aislar fallas según criticidad del componente», y
       // VT-BPM-003, «los procesos deben degradarse de manera controlada cuando
@@ -525,7 +555,9 @@ export class NeedsController {
       // Se registra que se intentó y no se pudo: el historial no puede mentir por
       // omisión. El motivo va como código, no como el mensaje del proveedor.
       await enTransaccion((tx) =>
-        needService.auditar(tx, ctx, "AiAssistanceUnavailable", "need", id, true, {
+        // `false`: la IA no llegó a correr (C-19, #299). El acto es de la persona
+        // que pidió asistencia y no la obtuvo.
+        needService.auditar(tx, ctx, "AiAssistanceUnavailable", "need", id, false, {
           outcomeCode: "VT_AI_PROVIDER_UNAVAILABLE",
         }),
       );
@@ -565,6 +597,44 @@ export class NeedsController {
         },
       });
     }
+  }
+
+  /**
+   * Las sugerencias VIGENTES de la necesidad, con lo que se hizo con cada una.
+   *
+   * Existe porque recargar la ficha las perdía (medido el 01-10-2026: cuatro en
+   * pantalla, cero tras recargar): estaban guardadas y no había ruta para
+   * leerlas. Devuelve la misma forma que `structure-with-ai` más `disposition`.
+   *
+   * `need.update`, como las dos rutas vecinas: quien no puede pedir ni aplicar
+   * sugerencias tampoco las lee, y la pantalla no le ofrece el panel. La
+   * necesidad se busca PRIMERO y bajo RLS: una ajena, una inexistente y un id
+   * malformado responden el mismo 404, y no «lista vacía», que diría que ahí
+   * hay una necesidad.
+   *
+   * Sólo lee: no llama al proveedor, no audita y no registra consumo.
+   */
+  @Get(":id/suggestions")
+  @RequirePolicy("need.update")
+  async listSuggestions(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+
+    const vigentes = await enTransaccion(async (tx) => {
+      await needService.obtenerNecesidad(tx, ctx, id);
+      return sugerenciasVigentes(tx, ctx, id);
+    });
+
+    return {
+      suggestions: vigentes.map((s) => ({
+        suggestionId: s.ref,
+        kind: s.kind,
+        text: s.text,
+        field: s.field,
+        destino: s.destino,
+        disposition: s.disposition,
+      })),
+    };
   }
 
   @Post(":id/actions/apply-suggestion")
@@ -656,7 +726,15 @@ export class NeedsController {
 
       // performed_by_ai distingue lo propuesto por IA de lo hecho por una persona
       // (HITL, DMR §32). En `detail` sólo van identificadores y códigos.
-      await needService.auditar(tx, ctx, eventType, "need", id, true, {
+      /*
+       * `performed_by_ai = false` (C-19, #299, decisión del dueño del 01-10-2026).
+       * El campo dice QUIÉN EJECUTÓ el acto, y aplicar, editar o descartar lo
+       * decide una persona. Que el contenido venga de la IA lo dice el propio
+       * tipo de evento y `detail.suggestionId`. Con `true` un descarte salía en
+       * el historial como «Aplicada con IA», y quien sólo dispuso sugerencias no
+       * contaba como persona activa en M-02.
+       */
+      await needService.auditar(tx, ctx, eventType, "need", id, false, {
         suggestionId: ref,
         disposition: disposicion,
       });

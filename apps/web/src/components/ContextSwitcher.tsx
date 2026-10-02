@@ -7,11 +7,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useSession } from '@/contexts/SessionContext';
 import { getContexts } from '@/services/session';
 import type { ContextOption } from '@/services/session';
 import { getRoleLabel } from '@/services/roles';
-import { listOrganizations, type PlatformOrganization } from '@/services/platform';
 import styles from './ContextSwitcher.module.css';
 import { X } from 'lucide-react';
 import { Button } from '@vt/ui';
@@ -21,10 +21,17 @@ interface ContextSwitcherProps {
 }
 
 export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
-  const { session, activateContext, actAsOrganization, loading } = useSession();
+  const { session, activateContext, loading } = useSession();
   const [contexts, setContexts] = useState<ContextOption[]>([]);
-  const [orgs, setOrgs] = useState<PlatformOrganization[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /*
+   * «Todavía no sé» no es «no tienes». Sin esto, mientras `GET /contexts` estaba
+   * en vuelo la lista vacía de arranque se leía como respuesta, y a una persona
+   * con tres membresías se le decía «No tienes organizaciones asignadas» y que
+   * pidiera una a un gestor. Medido el 29-09-2026 en #234: más de cinco segundos
+   * con ese texto delante de María antes de que llegaran sus contextos.
+   */
+  const [cargados, setCargados] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -53,9 +60,6 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
       try {
         const data = await getContexts();
         setContexts(data);
-        if (session?.platformAdmin) {
-          setOrgs(await listOrganizations());
-        }
         setError(null);
       } catch (err) {
         setError(
@@ -63,9 +67,11 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             ? err.message
             : 'No se pudieron cargar los contextos. Cierra e inténtalo de nuevo.',
         );
+      } finally {
+        setCargados(true);
       }
     })();
-  }, [session?.platformAdmin]);
+  }, []);
 
   const handleActivate = async (membershipId: string) => {
     try {
@@ -76,17 +82,6 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
         err instanceof Error
           ? err.message
           : 'No se pudo activar el contexto. Revisa tu conexión e inténtalo de nuevo.',
-      );
-    }
-  };
-
-  const handleActAs = async (organizationId: string) => {
-    try {
-      await actAsOrganization(organizationId);
-      onClose();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo actuar en esa organización.',
       );
     }
   };
@@ -136,7 +131,12 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
       )}
 
       <div className={styles.options}>
-        {contexts.length === 0 && !session?.platformAdmin && !error && (
+        {!cargados && !error && (
+          <p className={styles.emptyHint} role="status">
+            Cargando tus contextos…
+          </p>
+        )}
+        {cargados && contexts.length === 0 && !session?.platformAdmin && !error && (
           <p className={styles.emptyHint}>
             No tienes organizaciones asignadas. Un gestor institucional debe
             darte una membresía en el mantenedor de su organización. Si
@@ -172,35 +172,23 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             </div>
           </button>
         ))}
-        {session?.platformAdmin && orgs.length > 0 && (
-          <>
-            <p className={styles.emptyHint}>
-              Administración de plataforma: actuar en una organización no
-              inventa un rol de membresía.
-            </p>
-            {orgs.map((org) => (
-              <button
-                key={org.organizationId}
-                type="button"
-                className={`${styles.option} ${
-                  session.actingOrganization?.organizationId === org.organizationId
-                    ? styles.active
-                    : ''
-                }`}
-                onClick={() => handleActAs(org.organizationId)}
-                disabled={loading}
-                aria-label={`${org.organizationName}, administración de plataforma`}
-                aria-pressed={
-                  session.actingOrganization?.organizationId === org.organizationId
-                }
-              >
-                <div className={styles.optionContent}>
-                  <div className={styles.optionName}>{org.organizationName}</div>
-                  <div className={styles.optionRole}>Actuar como administración</div>
-                </div>
-              </button>
-            ))}
-          </>
+        {/*
+          Aquí hubo un botón «Actuar como administración» por cada organización.
+          Llamaba a `act-as`, que el API deniega SIEMPRE y a propósito: el modo
+          soporte exige cinco garantías (VT-US-0017) y dos no existen todavía
+          (decisión del dueño, 05-09-2026). Ofrecer una acción que no puede
+          salir bien es peor que no ofrecerla: se dice qué hacer en su lugar.
+        */}
+        {session?.platformAdmin && (
+          <p className={styles.emptyHint}>
+            Como administración de plataforma no necesitas cambiar de contexto
+            para las pantallas de Administración. Para trabajar dentro de una
+            organización hace falta una membresía en ella: asígnala desde el{' '}
+            <Link href="/admin/users" onClick={onClose}>
+              directorio de personas
+            </Link>
+            .
+          </p>
         )}
       </div>
     </dialog>

@@ -36,6 +36,7 @@ import {
   ORG_UNACH,
 } from "./mocks/mock-corpus";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID = "5f000000-0000-4000-8000-0000000098a1";
@@ -59,7 +60,7 @@ describe("#98 · paginar no repite ni pierde filas", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);

@@ -14,6 +14,11 @@ export interface Need {
   description?: string;
   originalText?: string | null; // Immutable from creation
   territory?: string | null;
+  /** Código único territorial de la comuna (#296); `territory` es su nombre oficial. */
+  communeCut?: string | null;
+  communeName?: string | null;
+  regionCode?: string | null;
+  regionName?: string | null;
   status: NeedStatus;
   visibility: NeedVisibility;
   createdAt: string; // ISO 8601
@@ -24,6 +29,8 @@ export interface NeedDraftInput {
   title?: string;
   description?: string;
   territory?: string | null;
+  /** Con código, el servidor valida contra el catálogo y deriva `territory` (#296). */
+  communeCut?: string | null;
   expectedVersion?: number; // Optimistic locking (B-06)
 }
 
@@ -67,7 +74,16 @@ export interface AiSuggestion {
    * (se lee y ya).
    */
   destino: DestinoDeSugerencia | null;
+  /**
+   * Qué hizo la persona con ella. `null` (o ausente, en la respuesta de
+   * `structure-with-ai`, que las acaba de crear) es PENDIENTE: sigue a la vista.
+   * Lo manda `GET /needs/:id/suggestions`, que es lo que permite recuperar las
+   * sugerencias al recargar la ficha en vez de perderlas con el estado de React.
+   */
+  disposition?: DisposicionDeSugerencia | null;
 }
+
+export type DisposicionDeSugerencia = 'applied' | 'applied_edited' | 'discarded';
 
 export interface AiSuggestions {
   suggestions: AiSuggestion[];
@@ -141,7 +157,18 @@ export async function requestAiSuggestions(id: string): Promise<AiSuggestions> {
 }
 
 /**
- * Apply suggestion (text as edited by person; audits with performed_by_ai) — S-006
+ * Las sugerencias vigentes de una necesidad, con lo que se hizo con cada una.
+ *
+ * 200 con lista vacía si no hay; 403 sin `need.update`; 404 si la necesidad es
+ * de otra organización. La pantalla enseña las pendientes (`disposition` nulo).
+ */
+export async function getNeedSuggestions(id: string): Promise<AiSuggestions> {
+  return apiClient.get<AiSuggestions>(`/needs/${id}/suggestions`);
+}
+
+/**
+ * Apply suggestion (text as edited by person). El evento queda como acto de la
+ * persona: `performed_by_ai=false` (C-19, #299) — S-006
  */
 export async function applySuggestion(
   id: string,

@@ -1,0 +1,149 @@
+HEAD=6c13abf02bd5104e264c659d40cf7c6713a5860c · 2026-09-29T19:09:09Z · máquina sin otros agentes (WIP=1)
+
+> vinculaterritorio@ gate F:\Code\VT
+> node scripts/preflight-entorno.mjs --gate && node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh
+
+✓ base: vt_postgres healthy, select 1 → 1
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 58% (tope 85%)
+
+entorno (gate): LISTO
+════ Verificación autoritativa ════
+  bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
+  psql   : docker exec -i d769675100f34873a478f824e1ab52f116116894e50186a1956bd2591e80e100 psql  (psql dentro del contenedor)
+  app→db : 127.0.0.1:55432
+
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 65 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         ok  · 73 tablas y 3 vistas
+▸ huella RLS del esquema                   ok  · 73 tablas, huella RLS sin cambios
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     ok  · 19 suites, todas en verde
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 25 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   ok  · ℹ duration_ms 16668.2543
+    │ ℹ tests 303
+    │ ℹ pass 303
+    │ ℹ fail 0
+▸ memoria de aprendizaje                   ok  · Status: 48 active lessons
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      ok  · 16 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 10 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               ok  · 38 tabla(s) de organización (35 servidas, 3 omitidas con motivo) · 12 colgada(s) de segundo nivel (12 servidas) · 1 columna(s) excluida(s) con motivo
+▸ sin credenciales dentro                  ok  · Sin credenciales: 1702 archivos versionados revisados.
+▸ migraciones selladas                     ok  · 65 migraciones selladas y sin cambios.
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 281 citados en el código · 86 declarados con motivo · 0 sin trazar (tope 0) · P0: 125/156 citados · 1088 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato no declara ninguna, y esa deriva sigue abierta
+▸ rutas sin pantalla                       ok  · 205 rutas servidas · 4 declaradas sin pantalla · 0 huérfanas (tope 0).
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            ok  · Severity: 3 low | 12 moderate
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 536 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      FALLÓ
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mclasificar no cambia el estado ni la prioridad
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:47.932Z","correlationId":"7301c0eb-a80d-412a-aead-b3b74ec71509","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/taxonomies","status":200,"latencyMs":26,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mclasificar no cambia el estado ni la prioridad
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.001Z","correlationId":"bec705ea-64a0-481a-be22-3e469599cb22","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":8,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mun desafío cerrado no se reclasifica
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.038Z","correlationId":"286d658e-23b9-40bc-a79a-db5c63e1fbf5","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":9,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mun desafío cerrado no se reclasifica
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.074Z","correlationId":"593add96-a606-40d6-9a01-6ce98dc0eeda","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":12,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/web:typecheck: .next/dev/types/validator.ts(161,39): error TS2307: Cannot find module '../../../src/app/(protected)/conversion/page.js' or its corresponding type declarations.
+    │ @vt/web:typecheck: .next/types/validator.ts(161,39): error TS2307: Cannot find module '../../src/app/(protected)/conversion/page.js' or its corresponding type declarations.
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mun desafío cerrado no se reclasifica
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.163Z","correlationId":"10019402-91c3-471c-b84d-77606f17159b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/taxonomies","status":409,"latencyMs":9,"errorCode":"VT_CONFLICT"}
+    │ @vt/api:test: 
+    │ @vt/web:typecheck:  ELIFECYCLE  Command failed with exit code 2.
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mse puede clasificar en cualquier estado abierto: no depende de la admisibilidad
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.244Z","correlationId":"ebb82238-39eb-449f-9f0d-d3b10f6afe75","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":10,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mse puede clasificar en cualquier estado abierto: no depende de la admisibilidad
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.337Z","correlationId":"d422fb36-6e7a-43c3-99b8-6762581bbbdf","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":12,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mse puede clasificar en cualquier estado abierto: no depende de la admisibilidad
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.370Z","correlationId":"2f06d36a-ba7d-484b-8597-082eba26b3ff","organizationId":"00000000-0000-4000-8000-000000000001","userId":"cb9dd057-5eaf-40c0-b31a-ecba13a068b7","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":18,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-006 · clasificación por taxonomías[2m > [22m[2mse puede clasificar en cualquier estado abierto: no depende de la admisibilidad
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.463Z","correlationId":"877b4ce7-8d4d-4602-8e9b-9b2848a448b6","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/taxonomies","status":200,"latencyMs":15,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-010 · el motivo y el historial[2m > [22m[2mcerrar sin motivo devuelve 400 y no cierra
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.498Z","correlationId":"46e7f95a-1005-4d78-ae55-876e16ddef11","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":10,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-010 · el motivo y el historial[2m > [22m[2mcerrar sin motivo devuelve 400 y no cierra
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.523Z","correlationId":"ebc0bb90-5ee4-4b91-bb8b-a70171c1e6d2","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":400,"latencyMs":4,"errorCode":"VT_VALIDATION_FAILED"}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-010 · el motivo y el historial[2m > [22m[2mcerrar sin motivo devuelve 400 y no cierra
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.609Z","correlationId":"88e9ed73-e538-469a-b5c7-b26ce52f5785","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":9,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-010 · el motivo y el historial[2m > [22m[2mun motivo de dos letras tampoco vale
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.634Z","correlationId":"f1185d1e-81ff-45c4-87ba-ce74a0bcb22c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":10,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-010 · el motivo y el historial[2m > [22m[2mun motivo de dos letras tampoco vale
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.661Z","correlationId":"3f9e6735-72a8-4363-908c-a6980deadca4","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":400,"latencyMs":5,"errorCode":"VT_VALIDATION_FAILED"}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-010 · el motivo y el historial[2m > [22m[2mel historial cuenta el ciclo completo y el motivo se lee entero
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.696Z","correlationId":"51f94d49-3884-4870-9ff9-51c3865af9cf","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":9,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/m03-ciclo-del-desafio-http.test.ts[2m > [22m[2mM03: el ciclo del desafío por HTTP[2m > [22m[2mRF-010 · el motivo y el historial[2m > [22m[2mel historial cuenta el ciclo completo y el motivo se lee entero
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T19:12:48.734Z","correlationId":"04e6bd10-7ff0-4324-b324-e9550fd6538d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":11,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/web#typecheck:  ERROR  command (F:\Code\VT\apps\web) C:\Program Files\nodejs\pnpm.CMD run typecheck exited (2)
+    │ 
+    │  Tasks:    14 successful, 16 total
+    │ Cached:    0 cached, 16 total
+    │   Time:    1m49.729s 
+    │ Failed:    @vt/web#typecheck
+    │ 
+    │  ERROR  run failed: command  exited (2)
+    └ salida completa: /tmp/vt-puerta-14/tests--tipos-y-lint.log
+▸ la suite corrió contra ESTA base        ok  · 81 eventos nuevos
+▸ build del front                          FALLÓ
+    │ npm notice run npx
+    │ npm notice run turbo run build --filter=@vt/web --force
+    │ • turbo 2.10.12
+    │ 
+    │    • Packages in scope: @vt/web
+    │    • Running build in 1 packages
+    │    • Remote caching disabled
+    │ 
+    │ @vt/web:build: cache bypass, force executing 74ebc075f6557ac3
+    │ @vt/web:build: 
+    │ @vt/web:build: > @vt/web@0.1.0 build F:\Code\VT\apps\web
+    │ @vt/web:build: > next build
+    │ @vt/web:build: 
+    │ @vt/web:build: ▲ Next.js 16.3.4 (Turbopack)
+    │ @vt/web:build: ✓ Running next.config.js took 38ms
+    │ @vt/web:build: 
+    │ @vt/web:build: ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+    │ @vt/web:build: 
+    │ @vt/web:build:   To migrate automatically, run:
+    │ @vt/web:build:   npx @next/codemod@canary middleware-to-proxy .
+    │ @vt/web:build: 
+    │ @vt/web:build:   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+    │ @vt/web:build:   Creating an optimized production build ...
+    │ @vt/web:build: ✓ Compiled successfully in 11.9s
+    │ @vt/web:build:   Running TypeScript ...
+    │ @vt/web:build: .next/dev/types/validator.ts(161,39): error TS2307: Cannot find module '../../../src/app/(protected)/conversion/page.js' or its corresponding type declarations.
+    │ @vt/web:build: Failed to type check.
+    │ @vt/web:build: 
+    │ @vt/web:build:  ELIFECYCLE  Command failed with exit code 1.
+    │ @vt/web#build:  ERROR  command (F:\Code\VT\apps\web) C:\Program Files\nodejs\pnpm.CMD run build exited (1)
+    │ 
+    │  Tasks:    0 successful, 1 total
+    │ Cached:    0 cached, 1 total
+    │   Time:    27.132s 
+    │ Failed:    @vt/web#build
+    │ 
+    │  ERROR  run failed: command  exited (1)
+    └ salida completa: /tmp/vt-puerta-14/build-del-front.log
+
+════ 2 comprobación(es) fallida(s) ════
+ ELIFECYCLE  Command failed with exit code 2.
+exit=2

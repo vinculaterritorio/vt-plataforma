@@ -40,10 +40,11 @@
  *
  * Lo hace RLS: se lee bajo `withTenantContext` y 34 de las 35 tablas servidas
  * llevan política por organización. Aun así CADA consulta filtra además por
- * `organization_id = $1` explícito, y no es redundancia inútil: `membership`,
- * `membership_pendiente` y `membership_substitution` NO tienen RLS —medido en
- * `pg_class`—, así que sin el filtro esta exportación entregaría las membresías
- * de toda la plataforma. Cinturón y tirantes donde el cinturón no existe.
+ * `organization_id = $1` explícito, y no es redundancia inútil. `membership`
+ * lleva RLS desde 0073/0075 (#254, #263), pero con el inquilino puesto deja ver
+ * también las membresías de las co-ejecutoras de un proyecto propio (RF-004),
+ * que no son de este cliente: sin el filtro saldrían en su archivo. Cinturón y
+ * tirantes.
  *
  * ───────────────────────────────────────────────────── LO QUE NO SALE, Y SE DICE
  *

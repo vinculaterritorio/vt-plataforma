@@ -20,9 +20,18 @@
  * migración 0019 y la decisión 5 de gobernanza/DECISIONES_PENDIENTES.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_MOTIVO_DESCARTE_POSTULACION,
+  MIN_NOTA_CIERRE_PRACTICA,
+  MIN_RESUMEN_SEGUIMIENTO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { esFecha, esFechaOVacia } from "../../common/fecha";
+import { ES_UUID } from "../../common/uuid";
+import { traducirRestricciones } from "../../common/errores-pg";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -41,8 +50,10 @@ export const TIPOS_DE_SEGUIMIENTO = [
 ] as const;
 export const CIERRES_DE_ASIGNACION = ["completada", "interrumpida"] as const;
 
-const MIN_MOTIVO = 10;
-const MIN_RESUMEN = 10;
+/*
+ * Los mínimos de motivo, nota de cierre y resumen viven en `@vt/contracts`
+ * (#280): la pantalla que los envía lee el mismo número.
+ */
 
 export interface OportunidadInput {
   kind?: string;
@@ -335,10 +346,10 @@ export const descartarPostulacion = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const limpio = String(motivo ?? "").trim();
-    if (limpio.length < MIN_MOTIVO) {
+    if (limpio.length < MIN_MOTIVO_DESCARTE_POSTULACION) {
       validacion(
-        "Descartar necesita un motivo. Sin él, quien postuló no sabe qué mejorar " +
-          "para la próxima.",
+        `Descartar necesita un motivo de al menos ${MIN_MOTIVO_DESCARTE_POSTULACION} caracteres. ` +
+          "Sin él, quien postuló no sabe qué mejorar para la próxima.",
       );
     }
     await exigirPostulacionDeMiOportunidad(t, ctx, id);
@@ -384,6 +395,12 @@ export const crearAsignacion = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     if (!input.startsOn) validacion("La asignación necesita la fecha en que empieza.");
+    if (!esFecha(String(input.startsOn)) || !esFechaOVacia(input.endsOn)) {
+      validacion("Las fechas de la asignación se escriben como aaaa-mm-dd.");
+    }
+    if (input.tutorMembershipId != null && !ES_UUID.test(String(input.tutorMembershipId))) {
+      validacion("La persona tutora no es válida: elígela de la lista de tu organización.");
+    }
     const actual = await exigirPostulacionDeMiOportunidad(t, ctx, applicationId);
     if (actual.status !== "seleccionada") {
       // La clave foránea compuesta ya lo impide, pero reventaría con un 500 y el
@@ -395,12 +412,24 @@ export const crearAsignacion = async (
       );
     }
 
+    // Una postulación, una asignación: lo impone la UNIQUE de 0019. Sin traducir,
+    // la segunda asignación salía 500 (H-71-05, #284).
     const fila = rows(
-      await t.query(
-        `INSERT INTO internship_assignment
-           (application_id, tutor_membership_id, starts_on, ends_on)
-         VALUES ($1, $2, $3, $4) RETURNING *`,
-        [applicationId, input.tutorMembershipId ?? null, input.startsOn, input.endsOn ?? null],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO internship_assignment
+               (application_id, tutor_membership_id, starts_on, ends_on)
+             VALUES ($1, $2, $3, $4) RETURNING *`,
+            [applicationId, input.tutorMembershipId ?? null, input.startsOn, input.endsOn || null],
+          ),
+        {
+          internship_assignment_unica: {
+            mensaje:
+              "Esa postulación ya tiene una asignación. Búscala en «Asignaciones» y registra " +
+              "allí el seguimiento; si hay que cambiarla, ciérrala primero.",
+          },
+        },
       ),
     )[0];
 
@@ -432,10 +461,15 @@ export const registrarSeguimiento = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const summary = String(input.summary ?? "").trim();
-    if (summary.length < MIN_RESUMEN) {
-      validacion("El seguimiento necesita decir qué se observó.");
+    if (summary.length < MIN_RESUMEN_SEGUIMIENTO) {
+      validacion(
+        `El seguimiento necesita decir qué se observó, en al menos ${MIN_RESUMEN_SEGUIMIENTO} caracteres.`,
+      );
     }
     if (!input.occurredOn) validacion("Falta la fecha del seguimiento.");
+    if (!esFecha(String(input.occurredOn))) {
+      validacion("La fecha del seguimiento se escribe como aaaa-mm-dd.");
+    }
 
     const kind = input.kind ?? "seguimiento";
     if (!(TIPOS_DE_SEGUIMIENTO as readonly string[]).includes(kind)) {
@@ -485,10 +519,10 @@ export const cerrarAsignacion = async (
       validacion(`Cierre inválido. Válidos: ${CIERRES_DE_ASIGNACION.join(", ")}.`);
     }
     const limpia = String(nota ?? "").trim();
-    if (limpia.length < MIN_MOTIVO) {
+    if (limpia.length < MIN_NOTA_CIERRE_PRACTICA) {
       validacion(
-        "Cerrar una práctica necesita decir cómo terminó: es lo que queda cuando " +
-          "alguien pida una referencia dentro de dos años.",
+        `Cerrar una práctica necesita decir cómo terminó, en al menos ${MIN_NOTA_CIERRE_PRACTICA} ` +
+          "caracteres: es lo que queda cuando alguien pida una referencia dentro de dos años.",
       );
     }
     const actual = await leerAsignacion(t, id);

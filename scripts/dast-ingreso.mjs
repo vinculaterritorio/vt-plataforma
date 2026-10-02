@@ -44,7 +44,7 @@ const di = (t) => {
 
 function psql(consulta) {
   return execSync(
-    `docker exec vt_postgres psql -U postgres -d vt_dev -tAF"|" -c "${consulta.replace(/"/g, '\\"')}"`,
+    `docker exec vt_postgres psql -U postgres -d vt -tAF"|" -c "${consulta.replace(/"/g, '\\"')}"`,
     { encoding: "utf8", maxBuffer: 8e6 },
   ).trim();
 }

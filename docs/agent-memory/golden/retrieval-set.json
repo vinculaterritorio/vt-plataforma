@@ -625,6 +625,36 @@
       "split": "ciego-2026-09-29",
       "rationale": "Ninguna lección trata rendimiento de consultas ni índices",
       "source": "agente independiente, redactado desde git HEAD sin ver memoria.mjs ni los cambios de la migración"
+    },
+    {
+      "id": "F001",
+      "text": "Could not resolve to a ProjectV2 with the number 1",
+      "expected_lessons": [
+        "LEARN-049"
+      ],
+      "split": "fallo-registrado",
+      "date": "2026-09-29",
+      "source": "El dueño recordó la regla tras declararse «tablero NO MEDIDO» sin buscar la credencial en la memoria (SESSION_STATE, L-130)."
+    },
+    {
+      "id": "F002",
+      "text": "gh project view falla, no tengo acceso al tablero",
+      "expected_lessons": [
+        "LEARN-049"
+      ],
+      "split": "fallo-registrado",
+      "date": "2026-09-29",
+      "source": "El dueño recordó la regla tras declararse «tablero NO MEDIDO» sin buscar la credencial en la memoria (SESSION_STATE, L-130)."
+    },
+    {
+      "id": "F003",
+      "text": "qué token uso para GitHub",
+      "expected_lessons": [
+        "LEARN-049"
+      ],
+      "split": "fallo-registrado",
+      "date": "2026-09-29",
+      "source": "El dueño recordó la regla tras declararse «tablero NO MEDIDO» sin buscar la credencial en la memoria (SESSION_STATE, L-130)."
     }
   ],
   "evaluation": {
@@ -704,6 +734,20 @@
         "mrr": 0.852,
         "falso_recuerdo": "0/10",
         "recuerdo_en_positivas": "37/51",
+        "fallos": [
+          "Q002",
+          "Q005",
+          "H018"
+        ]
+      },
+      {
+        "date": "2026-09-29",
+        "tool": "scripts/memoria.mjs (+12 recibos como nodos episódicos, sólo valores del JSON, una arista por par semilla-destino)",
+        "split": "todas",
+        "recall_at_3": 0.941,
+        "mrr": 0.875,
+        "falso_recuerdo": "0/10",
+        "recuerdo_en_positivas": "39/51",
         "fallos": [
           "Q002",
           "Q005",

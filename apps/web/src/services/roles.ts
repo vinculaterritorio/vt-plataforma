@@ -40,13 +40,47 @@ export function canRegisterNeed(role: string | undefined): boolean {
   return role === 'representante_empresarial';
 }
 
-/** C1 Brief L36: la universidad estructura (WF-06/07). Act-as no finge gestor. */
+/**
+ * Quién puede pedir asistencia y aplicar sugerencias sobre una necesidad.
+ *
+ * Es la policy `need.update` del servidor (`NEED_UPDATE_ROLES` en
+ * `policy.guard.ts`): representante empresarial y gestor institucional. Hasta
+ * el 01-10-2026 aquí sólo estaba el gestor, así que quien ESCRIBE la necesidad
+ * —el representante— no veía el asistente aunque el API se lo aceptaba: la
+ * interfaz era más estricta que el servidor y dejaba sin ayuda justo a quien
+ * redacta. Act-as de plataforma (sin rol de catálogo) sigue sin fingir ninguno.
+ */
+export const ROLES_QUE_ESTRUCTURAN_NECESIDADES = [
+  'representante_empresarial',
+  'gestor_institucional',
+] as const;
+
 export function canStructureNeed(role: string | undefined): boolean {
-  return role === 'gestor_institucional';
+  return (ROLES_QUE_ESTRUCTURAN_NECESIDADES as readonly string[]).includes(role ?? '');
 }
 
 export function canEditNeedDraft(role: string | undefined): boolean {
   return canRegisterNeed(role) || canStructureNeed(role);
+}
+
+/**
+ * Policy `need.convert`: quién convierte una necesidad en desafío. En
+ * `policy.guard.ts` comparte conjunto con `need.update` (`NEED_UPDATE_ROLES`:
+ * representante empresarial y gestor institucional), y por eso hoy devuelve lo
+ * mismo que `canEditNeedDraft`.
+ *
+ * Es una función aparte y no un alias en el sitio que la usa porque responde a
+ * OTRA policy del servidor: si mañana convertir y editar se separan en el
+ * guard, se cambia aquí y la pantalla de desafíos no vuelve a ofrecer un
+ * camino que el API rechaza (#224).
+ */
+export const ROLES_QUE_CONVIERTEN_NECESIDADES = [
+  'representante_empresarial',
+  'gestor_institucional',
+] as const;
+
+export function canConvertNeed(role: string | undefined): boolean {
+  return (ROLES_QUE_CONVIERTEN_NECESIDADES as readonly string[]).includes(role ?? '');
 }
 
 /**

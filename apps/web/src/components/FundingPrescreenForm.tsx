@@ -56,18 +56,19 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
+import { AltaDesplegable } from './AltaDesplegable';
 import {
   createPrescreen,
   PRESCREEN_OUTCOMES,
   PRESCREEN_ORIGINS,
   CRITERION_STATUSES,
-  MIN_FUNDAMENTO,
   type FundingCall,
   type PrescreenCriterionInput,
 } from '@/services/funding';
 import { prescreenOutcomeLabel, prescreenOriginLabel } from '@/services/labels';
-import styles from './NeedsList.module.css';
+import { MIN_FUNDAMENTO_PREEVALUACION } from '@vt/contracts';
+import { avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import propio from './ChallengeMatching.module.css';
 import mio from './ProjectFunding.module.css';
 
@@ -122,10 +123,6 @@ export function FundingPrescreenForm({
   calls: FundingCall[];
   onRegistered: () => void | Promise<void>;
 }) {
-  const [abierto, setAbierto] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState(false);
-
   const [callId, setCallId] = useState('');
   const [origen, setOrigen] = useState<string>(PRESCREEN_ORIGINS[0]);
   const [conclusion, setConclusion] = useState<string>(CONCLUSION_POR_OMISION);
@@ -140,217 +137,179 @@ export function FundingPrescreenForm({
     setCriterios([filaVacia()]);
   };
 
-  const fundamentoCorto = fundamento.trim().length < MIN_FUNDAMENTO;
+  const fundamentoCorto = esCorto(fundamento, MIN_FUNDAMENTO_PREEVALUACION);
 
+  /*
+   * #229: el formulario se despliega con AltaDesplegable, como las demás altas
+   * de la ficha de proyecto: foco al primer campo, de vuelta al botón al
+   * cancelar o guardar, y el motivo del API DENTRO del formulario, que no se
+   * cierra. Por eso `registrar` lanza en vez de guardar el error.
+   */
   const registrar = async () => {
-    setError(null);
-    setGuardando(true);
-    try {
-      // Una fila en blanco es una fila que nadie rellenó, no un criterio sin
-      // nombre: mandarla haría aparecer en la lista un criterio vacío en estado
-      // «dudoso» que nadie escribió.
-      const criteria: PrescreenCriterionInput[] = criterios
-        .filter((c) => c.label.trim().length > 0)
-        .map((c) => ({
-          label: c.label.trim(),
-          status: c.status,
-          ...(c.note.trim() ? { note: c.note.trim() } : {}),
-        }));
+    // Una fila en blanco es una fila que nadie rellenó, no un criterio sin
+    // nombre: mandarla haría aparecer en la lista un criterio vacío en estado
+    // «dudoso» que nadie escribió.
+    const criteria: PrescreenCriterionInput[] = criterios
+      .filter((c) => c.label.trim().length > 0)
+      .map((c) => ({
+        label: c.label.trim(),
+        status: c.status,
+        ...(c.note.trim() ? { note: c.note.trim() } : {}),
+      }));
 
-      await createPrescreen(callId, {
-        subjectType,
-        subjectId,
-        origin: origen,
-        outcome: conclusion,
-        rationale: fundamento.trim(),
-        criteria,
-      });
-      setAbierto(false);
-      reiniciar();
-      // Sólo después de que el API haya aceptado: avisar antes haría que el
-      // padre volviera a listar y no encontrara nada nuevo, y quien mira
-      // pensaría que se perdió.
-      await onRegistered();
-    } catch (err) {
-      // El mensaje del API explica la REGLA —«una pre-evaluación no es una
-      // decisión y no vincula a nadie»— mejor de lo que puede hacerlo esta
-      // pantalla, así que se muestra tal cual.
-      setError(err instanceof Error ? err.message : 'No se pudo registrar la estimación.');
-    } finally {
-      setGuardando(false);
-    }
+    // El mensaje del API explica la REGLA —«una pre-evaluación no es una
+    // decisión y no vincula a nadie»— mejor de lo que puede hacerlo esta
+    // pantalla: si lanza, AltaDesplegable lo muestra tal cual.
+    await createPrescreen(callId, {
+      subjectType,
+      subjectId,
+      origin: origen,
+      outcome: conclusion,
+      rationale: fundamento.trim(),
+      criteria,
+    });
+    reiniciar();
+    // Sólo después de que el API haya aceptado: avisar antes haría que el
+    // padre volviera a listar y no encontrara nada nuevo, y quien mira
+    // pensaría que se perdió.
+    await onRegistered();
   };
 
-  if (!abierto) {
-    return (
-      <div className={mio.bloqueAccion}>
-        {error && (
-          <div className={styles.error} role="alert">
-            {error}
-          </div>
-        )}
-        <div className={propio.acciones}>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={calls.length === 0}
-            onClick={() => {
-              reiniciar();
-              setAbierto(true);
-            }}
-          >
-            Registrar pre-evaluación
-          </Button>
-        </div>
-        {calls.length === 0 && (
-          <p className={propio.meta}>
-            No hay convocatorias en el catálogo contra las que estimar. Lo mantiene
-            la Secretaría Técnica regional.
-          </p>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div className={mio.bloqueAccion}>
-      {error && (
-        <div className={styles.error} role="alert">
-          {error}
-        </div>
-      )}
-      <form
-        className={propio.formulario}
-        data-testid="preevaluacion-formulario"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void registrar();
+    <div>
+      <AltaDesplegable
+        id={`alta-preevaluacion-${subjectType}-${subjectId}`}
+        abrir="Registrar pre-evaluación"
+        enviar="Registrar pre-evaluación (no vinculante)"
+        exito="Pre-evaluación registrada. Es una estimación: no vincula a nadie."
+        abrirDeshabilitado={calls.length === 0}
+        enviarDeshabilitado={!callId || fundamentoCorto}
+        enviarDescritoPor={fundamentoCorto ? 'preeval-fundamento-minimo' : undefined}
+        conObligatorios={false}
+        disposicion="columna"
+        formTestId="preevaluacion-formulario"
+        onEnviar={async () => {
+          // #280: un envío forzado por debajo del mínimo no llega al API; el aviso sale en el formulario.
+          if (fundamentoCorto) throw new Error(avisoDelMinimo('El fundamento', MIN_FUNDAMENTO_PREEVALUACION));
+          return registrar();
         }}
       >
-        {/* RF-006, dicho ANTES de rellenar nada: quien está a punto de escribir
-            tiene que saber qué es lo que va a quedar registrado. */}
-        <p className={propio.aviso}>
-          Esto es una <strong>estimación</strong>: no vincula a nadie y no
-          sustituye la evaluación de quien financia. Queda registrada con su
-          fundamento para poder discutirla.
-        </p>
+      {/* RF-006, dicho ANTES de rellenar nada: quien está a punto de escribir
+          tiene que saber qué es lo que va a quedar registrado. */}
+      <p className={propio.aviso}>
+        Esto es una <strong>estimación</strong>: no vincula a nadie y no
+        sustituye la evaluación de quien financia. Queda registrada con su
+        fundamento para poder discutirla.
+      </p>
 
-        <Select
-          id="preeval-convocatoria"
-          label="Convocatoria"
-          value={callId}
-          onChange={(e) => setCallId(e.target.value)}
-          required
-          options={[
-            { value: '', label: 'Elige la convocatoria' },
-            ...calls.map((c) => ({
-              value: c.id,
-              label: `${c.name}${c.sourceName ? ` · ${c.sourceName}` : ''}`,
-            })),
-          ]}
-        />
+      <RequiredLegend />
+      <Select
+        id="preeval-convocatoria"
+        label="Convocatoria"
+        value={callId}
+        onChange={(e) => setCallId(e.target.value)}
+        required
+        options={[
+          { value: '', label: 'Elige la convocatoria' },
+          ...calls.map((c) => ({
+            value: c.id,
+            label: `${c.name}${c.sourceName ? ` · ${c.sourceName}` : ''}`,
+          })),
+        ]}
+      />
 
-        {/* RF-012. La IA sugiere; no decide. Y se dice cuál de las dos cosas es
-            en el momento de escribirlo, porque después no hay forma de saberlo. */}
-        <Select
-          id="preeval-origen"
-          label="De dónde sale la estimación"
-          value={origen}
-          onChange={(e) => setOrigen(e.target.value)}
-          options={OPCIONES_DE_ORIGEN}
-        />
+      {/* RF-012. La IA sugiere; no decide. Y se dice cuál de las dos cosas es
+          en el momento de escribirlo, porque después no hay forma de saberlo. */}
+      <Select
+        id="preeval-origen"
+        label="De dónde sale la estimación"
+        value={origen}
+        onChange={(e) => setOrigen(e.target.value)}
+        options={OPCIONES_DE_ORIGEN}
+      />
 
-        <Select
-          id="preeval-conclusion"
-          label="Qué se concluye"
-          value={conclusion}
-          onChange={(e) => setConclusion(e.target.value)}
-          options={OPCIONES_DE_CONCLUSION}
-        />
+      <Select
+        id="preeval-conclusion"
+        label="Qué se concluye"
+        value={conclusion}
+        onChange={(e) => setConclusion(e.target.value)}
+        options={OPCIONES_DE_CONCLUSION}
+      />
 
-        <Textarea
-          id="preeval-fundamento"
-          label="Por qué se estima eso"
-          rows={3}
-          value={fundamento}
-          onChange={(e) => setFundamento(e.target.value)}
-          required
-        />
-        <p className={propio.meta}>
-          Al menos {MIN_FUNDAMENTO} caracteres. Una estimación sin fundamento no se
-          puede discutir, y lo que no se puede discutir no se puede corregir.
-        </p>
+      <Textarea
+        id="preeval-fundamento"
+        label="Por qué se estima eso"
+        rows={3}
+        value={fundamento}
+        onChange={(e) => setFundamento(e.target.value)}
+        required
+        aria-describedby="preeval-fundamento-minimo"
+      />
+      <p id="preeval-fundamento-minimo" className={propio.meta}>
+        Al menos {MIN_FUNDAMENTO_PREEVALUACION} caracteres. Una estimación sin fundamento no se
+        puede discutir, y lo que no se puede discutir no se puede corregir.
+      </p>
 
-        {/* RF-007. Los tres estados se escriben aquí; la lista los pinta. */}
-        <fieldset className={mio.criterios}>
-          <legend className={propio.meta}>
-            Criterios, si los hay. Lo que no se haya comprobado se queda en
-            «dudoso»: es lo que hace honesta la lista.
-          </legend>
-          {criterios.map((c, i) => (
-            <div key={i} className={mio.criterio}>
-              <Input
-                id={`preeval-criterio-${i}`}
-                label={`Criterio ${i + 1}`}
-                value={c.label}
-                onChange={(e) =>
-                  setCriterios((prev) =>
-                    prev.map((f, j) => (j === i ? { ...f, label: e.target.value } : f)),
-                  )
-                }
-                placeholder="Inicio de actividades, tamaño de empresa…"
-              />
-              <Select
-                id={`preeval-estado-${i}`}
-                label={`Estado del criterio ${i + 1}`}
-                value={c.status}
-                onChange={(e) =>
-                  setCriterios((prev) =>
-                    prev.map((f, j) => (j === i ? { ...f, status: e.target.value } : f)),
-                  )
-                }
-                options={OPCIONES_DE_ESTADO}
-              />
-              <Input
-                id={`preeval-nota-${i}`}
-                label={`Nota del criterio ${i + 1}`}
-                value={c.note}
-                onChange={(e) =>
-                  setCriterios((prev) =>
-                    prev.map((f, j) => (j === i ? { ...f, note: e.target.value } : f)),
-                  )
-                }
-                placeholder="Opcional"
-              />
-            </div>
-          ))}
-          <div className={propio.acciones}>
-            <Button
-              type="button"
-              variant="tertiary"
-              onClick={() => setCriterios((prev) => [...prev, filaVacia()])}
-            >
-              Añadir criterio
-            </Button>
+      {/* RF-007. Los tres estados se escriben aquí; la lista los pinta. */}
+      <fieldset className={mio.criterios}>
+        <legend className={propio.meta}>
+          Criterios, si los hay. Lo que no se haya comprobado se queda en
+          «dudoso»: es lo que hace honesta la lista.
+        </legend>
+        {criterios.map((c, i) => (
+          <div key={i} className={mio.criterio}>
+            <Input
+              id={`preeval-criterio-${i}`}
+              label={`Criterio ${i + 1}`}
+              value={c.label}
+              onChange={(e) =>
+                setCriterios((prev) =>
+                  prev.map((f, j) => (j === i ? { ...f, label: e.target.value } : f)),
+                )
+              }
+              placeholder="Inicio de actividades, tamaño de empresa…"
+            />
+            <Select
+              id={`preeval-estado-${i}`}
+              label={`Estado del criterio ${i + 1}`}
+              value={c.status}
+              onChange={(e) =>
+                setCriterios((prev) =>
+                  prev.map((f, j) => (j === i ? { ...f, status: e.target.value } : f)),
+                )
+              }
+              options={OPCIONES_DE_ESTADO}
+            />
+            <Input
+              id={`preeval-nota-${i}`}
+              label={`Nota del criterio ${i + 1}`}
+              value={c.note}
+              onChange={(e) =>
+                setCriterios((prev) =>
+                  prev.map((f, j) => (j === i ? { ...f, note: e.target.value } : f)),
+                )
+              }
+              placeholder="Opcional"
+            />
           </div>
-        </fieldset>
-
+        ))}
         <div className={propio.acciones}>
-          <Button type="submit" disabled={guardando || !callId || fundamentoCorto}>
-            Registrar pre-evaluación (no vinculante)
-          </Button>
           <Button
             type="button"
-            variant="secondary"
-            onClick={() => {
-              setAbierto(false);
-              reiniciar();
-            }}
+            variant="tertiary"
+            onClick={() => setCriterios((prev) => [...prev, filaVacia()])}
           >
-            Cancelar
+            Añadir criterio
           </Button>
         </div>
-      </form>
+      </fieldset>
+      </AltaDesplegable>
+      {calls.length === 0 && (
+        <p className={propio.meta}>
+          No hay convocatorias en el catálogo contra las que estimar. Lo mantiene
+          la Secretaría Técnica regional.
+        </p>
+      )}
     </div>
   );
 }

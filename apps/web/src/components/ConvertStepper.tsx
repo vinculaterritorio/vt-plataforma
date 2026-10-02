@@ -27,6 +27,7 @@ export function ConvertStepper({
   converting,
   onConvert,
   objetivoPropuesto,
+  tituloExterno,
 }: {
   need: Need;
   orgName: string;
@@ -45,6 +46,14 @@ export function ConvertStepper({
    * guarda nada hasta que la persona convierte. HITL, igual que en el panel.
    */
   objetivoPropuesto?: string | null;
+  /**
+   * `id` del encabezado que YA nombra este bloque en la pantalla que lo aloja.
+   *
+   * En la ficha de necesidad la conversión es el «Paso 3» de un flujo numerado y
+   * su `h2` lo pone la ficha. Con esto el stepper no pinta un segundo `h2` con
+   * otro nombre para lo mismo, y se etiqueta con el de fuera.
+   */
+  tituloExterno?: string;
 }) {
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState(need.title || '');
@@ -75,10 +84,12 @@ export function ConvertStepper({
   }
 
   return (
-    <section className={styles.wrap} aria-labelledby="convert-title">
-      <h2 id="convert-title" className={styles.heading}>
-        Convertir en desafío
-      </h2>
+    <section className={styles.wrap} aria-labelledby={tituloExterno ?? 'convert-title'}>
+      {!tituloExterno && (
+        <h2 id="convert-title" className={styles.heading}>
+          Convertir en desafío
+        </h2>
+      )}
       <p className={styles.help}>
         Siete pasos. Reutiliza lo ya ingresado. La necesidad no se elimina. El
         desafío nace en borrador, privado, no publicado.

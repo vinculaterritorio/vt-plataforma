@@ -93,8 +93,12 @@ describe("bitácora de autenticación · el hecho queda cuando el proceso ya no 
     );
     const columnas = rows.map((r) => r.column_name);
 
+    // `actor_identity` entró con la 0076 (#295): quién otorgó la capacidad de
+    // plataforma. Es una llave a `vt_identity`, no un dato libre: sigue sin
+    // haber dónde escribir un correo, un nombre o un mensaje.
     expect(columnas.sort()).toEqual(
       [
+        "actor_identity",
         "connection",
         "correlation_id",
         "event_type",

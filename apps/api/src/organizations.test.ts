@@ -21,6 +21,7 @@ import {
   MEMBERSHIP_MARIA_UNACH,
   ORG_UNACH,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const SID = "5f000000-0000-4000-8000-00000000f001";
 const SID_SIN_CONTEXTO = "5f000000-0000-4000-8000-00000000f002";
@@ -37,7 +38,7 @@ describe("GET /organizations", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const svc = app.get(SessionService);

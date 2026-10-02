@@ -45,6 +45,7 @@ import type { RequestContext } from "@vt/contracts";
 import { almacenEnMemoria, sessionStore, type NuevaSesion, type TtlSesion } from "../auth/session.store";
 import { isPlatformAdmin } from "../db/platform-admin.repository";
 import { readSessionCookie } from "@vt/auth";
+import { codigoDeError } from "../common/logging/codigo-de-error";
 
 /**
  * El namespace guarda el contexto bajo la clave "ctx", así que su tipo es el del
@@ -98,11 +99,27 @@ function avisarSesionIlegible(error: unknown): void {
   avisosCallados = 0;
   console.error(
     `[sesión] no se pudo LEER la sesión (${cuantos} ${cuantos === 1 ? "vez" : "veces"} desde el ` +
-      `aviso anterior): ${(error as Error)?.message ?? String(error)}. ` +
+      // El código y no el mensaje (#278): ECONNREFUSED, 57P01 o 28P01 dicen
+      // hacia dónde mirar; el mensaje de pg puede repetir valores de la fila.
+      `aviso anterior): código=${codigoDeError(error)}. ` +
       "La petición sigue como anónima y el cliente ve un 401 idéntico al de una sesión " +
       "caducada. Si esto se repite, el problema no es de nadie que haya perdido la sesión: " +
       "mira DATABASE_URL y que la base conteste.",
   );
+}
+
+/**
+ * El id de correlación de una petición: el `x-correlation-id` que trae, si
+ * tiene forma de id, o uno nuevo. Lo que no encaja se descarta en silencio (ver
+ * el comentario en `use`). Exportado desde #278 para el filtro global: un
+ * cuerpo demasiado grande o mal formado lo rechaza el lector del cuerpo ANTES
+ * de este middleware, y sin esto la respuesta salía sin cabecera y con un id
+ * que no era el que mandó el cliente.
+ */
+export function correlacionDeLaPeticion(req: { headers?: Request["headers"] }): string {
+  const entrante = req.headers?.["x-correlation-id"];
+  const propuesto = Array.isArray(entrante) ? entrante[0] : entrante;
+  return propuesto && /^[A-Za-z0-9_.:-]{8,64}$/.test(propuesto) ? propuesto : randomUUID();
 }
 
 /** Sólo para pruebas: olvida el último aviso para poder medir el siguiente. */
@@ -127,10 +144,7 @@ export class RequestContextMiddleware implements NestMiddleware {
      * se descarta en silencio y se genera uno propio: un identificador de
      * traza no es autoridad de nada, y rechazar la petición por él sería peor.
      */
-    const entrante = req.headers["x-correlation-id"];
-    const propuesto = Array.isArray(entrante) ? entrante[0] : entrante;
-    const correlationId =
-      propuesto && /^[A-Za-z0-9_.:-]{8,64}$/.test(propuesto) ? propuesto : randomUUID();
+    const correlationId = correlacionDeLaPeticion(req);
 
     /*
      * Y sale en cabecera SIEMPRE, no sólo cuando algo falla.
@@ -201,7 +215,7 @@ export class RequestContextMiddleware implements NestMiddleware {
         // fallo de infraestructura no tendría dónde mirar.
         console.warn(
           `[c16] no se pudo resolver la capacidad de plataforma; se deniega. ` +
-            `correlationId=${correlationId} motivo=${(error as Error)?.message ?? "desconocido"}`,
+            `correlationId=${correlationId} código=${codigoDeError(error)}`,
         );
         platformAdmin = false;
       }

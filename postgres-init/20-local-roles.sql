@@ -49,5 +49,5 @@ $$;
 ALTER ROLE vt_app WITH PASSWORD 'vt_password_dev';
 
 GRANT vt_app_runtime TO vt_app;
-GRANT CONNECT ON DATABASE vt_dev TO vt_app;
+GRANT CONNECT ON DATABASE vt TO vt_app;
 

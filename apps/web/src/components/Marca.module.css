@@ -1,0 +1,78 @@
+/**
+ * Marca — isotipo + wordmark bicolor de la landing (BrandMark.tsx de
+ * vt-landing): «Vincula» en 700 y «Territorio» en 500, tracking -.02em.
+ * Sólo tokens; el alto del isotipo lo fija el tamaño de la marca.
+ */
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-family: var(--vt-font-ui);
+  letter-spacing: var(--vt-tracking-tight);
+  line-height: 1;
+}
+
+.isotipo {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.vincula {
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+}
+
+/*
+ * `text-link` (#0052CC en claro) y NO `int-rest` (#0066FF), aunque la landing
+ * pinta «Territorio» con el segundo. Allí va sobre blanco (4.83:1); aquí la
+ * marca también se pinta sobre el LIENZO del panel de acceso, donde #0066FF da
+ * ~4.2:1 y a 20px en peso 500 no es texto grande: axe lo marcó `color-contrast`
+ * en /login (accesibilidad.spec.ts, 01-10-2026) con `check:contrast` en verde,
+ * porque ese par no estaba en su lista. `text-link` sí tiene medidos los dos
+ * fondos: 5.98 sobre lienzo y 6.82 sobre superficie. El #0066FF exacto sigue
+ * estando en el isotipo y en los botones.
+ */
+.territorio {
+  font-weight: 500;
+  color: var(--vt-sem-text-link);
+}
+
+.barra {
+  font-size: var(--vt-type-lead);
+}
+
+.barra .isotipo {
+  height: 24px;
+}
+
+.acceso {
+  font-size: var(--vt-type-h2);
+}
+
+.acceso .isotipo {
+  height: 32px;
+}
+
+/*
+ * Bajo 768px la barra muestra SÓLO el isotipo. Medido a 390: isotipo + wordmark
+ * ocupan 151px y el texto solo ocupaba ~104; con 151 el buscador deja de caber
+ * en la primera fila y cae a la que la barra recorta. El nombre no se pierde:
+ * sigue en el DOM para quien usa lector de pantalla (`clip`, el patrón
+ * `.soloLectores` de la casa, y no `display:none`, que lo quitaría).
+ */
+@media (max-width: 767px) {
+  .barra .wordmark {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}

@@ -99,10 +99,10 @@ LOG_LEVEL=debug
 # [DECLARADA] Conexión de la aplicación.
 # vt_app_runtime es NOLOGIN: el rol que conecta es vt_app, y SET ROLE lo asume.
 # El puerto es el que publica docker-compose (55432), no el 5432 del contenedor.
-DATABASE_URL=postgresql://vt_app:vt_password_dev@localhost:55432/vt_dev
+DATABASE_URL=postgresql://vt_app:vt_password_dev@localhost:55432/vt
 
 # [DECLARADA] Conexión de migraciones. Sólo la usan los scripts, nunca el runtime.
-DATABASE_MIGRATION_URL=postgresql://vt_migrator:vt_password_dev@localhost:55432/vt_dev
+DATABASE_MIGRATION_URL=postgresql://vt_migrator:vt_password_dev@localhost:55432/vt
 
 # [DECLARADA] TLS. En local suele ser 'disable'; contra un host gestionado,
 # 'require' como mínimo y 'verify-full' si hay CA que verificar.
@@ -223,11 +223,15 @@ AUTH_DEV_LOGIN=false
 # productos**. En el nivel de pago y en Vertex AI, no. Por eso el nivel gratuito
 # exige declararlo explícitamente y sólo debe verse con datos sintéticos.
 
-# [LEÍDA] mock | gemini. Es la ÚNICA variable que elige proveedor.
+# [LEÍDA] gemini. Es la ÚNICA variable que elige proveedor. Ausente = la
+# asistencia no está disponible (503), NO un proveedor simulado (#292). El valor
+# `mock` sólo lo aceptan las suites automáticas (NODE_ENV=test, o el arnés de
+# Playwright con VT_ARNES_DE_PRUEBAS=true); en cualquier otro proceso es una
+# configuración rota. En producción nunca.
 # VT_AI_PROVIDER existió y NO se leía: el despliegue la ponía en "gemini" y la
 # asistencia corría en mock. Se eliminó el 04-09-2026; si sigue en el entorno,
 # la API avisa por consola y la ignora.
-AI_PROVIDER=mock
+AI_PROVIDER=gemini
 
 # [LEÍDA] Corta la asistencia en caliente, sin desplegar (ADR-006 §5).
 AI_KILL_SWITCH=false
@@ -239,7 +243,19 @@ AI_TIMEOUT_MS=20000
 GEMINI_API_KEY=
 
 # [LEÍDA] La lista de modelos vigentes está en la documentación de Google.
-GEMINI_MODEL=gemini-2.5-flash-lite
+# (gemini-2.5-* dejó de aceptar usuarios nuevos: 404 medido el 01-10-2026.)
+GEMINI_MODEL=gemini-3.5-flash
+
+# [LEÍDA] Modelos REALES de Gemini, separados por coma, a los que se pasa en
+# orden cuando el principal responde 429 (cuota), 503 (saturado) o 404
+# (retirado). El nivel gratuito da 20 peticiones al día POR MODELO: sin esta
+# lista la asistencia se apaga a media mañana. Sólo nombres `gemini-*`; nunca
+# el simulado. El linaje guarda el modelo que contestó.
+GEMINI_FALLBACK_MODELS=gemini-3.6-flash,gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite
+
+# [LEÍDA] Tokens de razonamiento por llamada. Ausente = 0 (apagado, que es lo
+# que cabe en AI_TIMEOUT_MS); `auto` = decide el modelo; un entero = ese tope.
+GEMINI_THINKING_BUDGET=
 
 # [LEÍDA] free | paid. Determina si el contenido enviado alimenta al proveedor.
 GEMINI_TIER=free

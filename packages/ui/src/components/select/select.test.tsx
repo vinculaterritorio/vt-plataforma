@@ -1,3 +1,4 @@
+import React from "react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render, screen } from '@testing-library/react';
@@ -357,4 +358,69 @@ describe("Select — chevron real y ayuda que se anuncia", () => {
       expect(reglas).not.toMatch(/max-width:\s*768px/);
     });
   });
+});
+
+/* #276: el `aria-describedby` de quien usa el campo se conserva y se une al del
+   error (y al de la ayuda, si la hay), sin duplicar. Antes se perdía uno de los
+   dos: la nota de la pantalla («al menos 3 caracteres») o el propio error. */
+describe("Select · aria-describedby del consumidor (#276)", () => {
+  const nota = <p id="nota-minimo">Al menos 3 caracteres.</p>;
+  const campo = (extra: Record<string, unknown> = {}) => (
+    <>
+      {nota}
+      <Select id="campo" label="Título" options={[{ value: "a", label: "A" }]} aria-describedby="nota-minimo" {...extra} />
+    </>
+  );
+  const describedBy = (c: HTMLElement) =>
+    (c.querySelector("#campo") as HTMLElement).getAttribute("aria-describedby");
+
+  it("sin error conserva el id del consumidor", () => {
+    const { container } = render(campo());
+    expect(describedBy(container)).toBe("nota-minimo");
+  });
+
+  it("con error une el del consumidor y el del error, en ese orden", () => {
+    const { container } = render(campo({ error: "Falta el título." }));
+    expect(describedBy(container)).toBe("nota-minimo campo-error");
+    expect(container.querySelector("#campo-error")).not.toBeNull();
+  });
+
+  it("no duplica un id que el consumidor ya apunta", () => {
+    const { container } = render(
+      campo({ error: "Falta el título.", "aria-describedby": "nota-minimo campo-error nota-minimo" }),
+    );
+    expect(describedBy(container)).toBe("nota-minimo campo-error");
+  });
+
+  it("sin nada que describir no pinta el atributo", () => {
+    const { container } = render(<Select id="campo" label="Título" options={[{ value: "a", label: "A" }]} />);
+    expect(describedBy(container)).toBeNull();
+  });
+
+  it("con ayuda propia une el del consumidor y el de la ayuda", () => {
+    const { container } = render(campo({ helpText: "Se ve en el catálogo." }));
+    expect(describedBy(container)).toBe("nota-minimo campo-help");
+  });
+
+  for (const size of ["comfortable", "compact"] as const) {
+    for (const tema of ["light", "dark"] as const) {
+      it(`axe sin violaciones con nota y error · ${size} · ${tema}`, async () => {
+        const { container } = render(
+          <div data-vt-theme={tema}>
+            {nota}
+            <Select
+              id="campo"
+              label="Título"
+              options={[{ value: "a", label: "A" }]}
+              size={size}
+              error="Falta el título."
+              aria-describedby="nota-minimo"
+            />
+          </div>,
+        );
+        expect(describedBy(container)).toBe("nota-minimo campo-error");
+        expect(await axe(container)).toHaveNoViolations();
+      });
+    }
+  }
 });

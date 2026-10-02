@@ -4,7 +4,7 @@
  * supertest — P-21). Corpus C1 Ñuble/Biobío (data/roles.md §3); cero dato
  * sintético colombiano; cero roles admin/member; cero expect(true).
  *
- * BD COMPARTIDA (vt_dev :55432, en uso por el dueño):
+ * BD COMPARTIDA (vt :55432, en uso por el dueño):
  *  - Fixtures propios marcados con RUN único y rastreados por id exacto.
  *  - Limpieza en afterAll como vt_migrator FILTRANDO por esos ids. R2-F1:
  *    need/challenge/audit_event tienen FORCE RLS también para vt_migrator →
@@ -22,6 +22,7 @@ import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx 
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import { resolveOrProvisionIdentity } from "./db/identity.repository";
 import {
   ORG_UNACH,
@@ -39,6 +40,7 @@ import {
   RODRIGO_VT_IDENTITY,
   CARLA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 /** Marcador único de esta corrida: identifica las filas propias (minúsculas → filtro q=). */
 /**
@@ -111,7 +113,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
     sessionService = app.get(SessionService);
@@ -186,8 +188,12 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
          ON CONFLICT (id) DO NOTHING`,
         [MARIA_VT_IDENTITY, MARIA_VT_IDENTITY]
       );
-      // 3. Insertar membership (requerido para findActiveMembership)
-      await fixtureClient.query(
+      // 3. Insertar membership (requerido para findActiveMembership). Con el
+      // inquilino de ST Ñuble: desde 0073 (#254) membership se escribe sólo en
+      // la organización del contexto, y WITH CHECK rechaza la fila sin él.
+      await enOrganizacion(
+        pool,
+        ORG_ST_NUBLE,
         `INSERT INTO membership (id, vt_identity_id, organization_id, role, status, valid_from, valid_until)
          VALUES ($1, $2, $3, $4, 'active', now(), NULL)
          ON CONFLICT (id) DO NOTHING`,
@@ -700,7 +706,8 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       expect(fila[0].original_text).toBe(ORIGINAL);
       expect(fila[0].description).toBe(FINAL);
 
-      // Evento en PG: SuggestionAppliedWithEdits, performed_by_ai=true,
+      // Evento en PG: SuggestionAppliedWithEdits, performed_by_ai=false (lo
+      // decide una persona: C-19, #299),
       // detail EXACTAMENTE {subjectId, suggestionId, disposition} — cero texto libre.
       const events = rows(await pgTenant(ORG_AGRICOLA_LAS_VEGAS, async (t) =>
         t.query(
@@ -710,7 +717,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
         ),
       ));
       expect(events).toHaveLength(1);
-      expect(events[0].performed_by_ai).toBe(true);
+      expect(events[0].performed_by_ai).toBe(false);
       const detail = events[0].detail as Row;
       expect(Object.keys(detail).sort()).toEqual(["disposition", "subjectId", "suggestionId"]);
       expect(detail.disposition).toBe("applied_edited");
@@ -803,7 +810,10 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       const events = (await res.json()) as { eventType: string; occurredAt: string; performedByAi: boolean }[];
       expect(events.length).toBeGreaterThanOrEqual(3);
       expect(events[0].eventType).toBe("NeedCreated");
-      expect(events.some((e) => e.eventType === "SuggestionAppliedWithEdits" && e.performedByAi)).toBe(true);
+      // Aplicar con edición es un acto de la persona (C-19, #299)…
+      expect(events.some((e) => e.eventType === "SuggestionAppliedWithEdits" && !e.performedByAi)).toBe(true);
+      // …y lo que SÍ hizo la IA es producir las sugerencias.
+      expect(events.some((e) => e.eventType === "AiAssistanceRequested" && e.performedByAi)).toBe(true);
       const times = events.map((e) => new Date(e.occurredAt).getTime());
       expect([...times].sort((a, b) => a - b)).toEqual(times); // cronológico ascendente
     });

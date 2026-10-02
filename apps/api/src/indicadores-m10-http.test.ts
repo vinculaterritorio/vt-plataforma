@@ -19,6 +19,7 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { MIN_FUENTE_MEDICION } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -34,6 +35,7 @@ import {
   ORG_AGRICOLA_LAS_VEGAS,
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -94,7 +96,7 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const svc = app.get(SessionService);
@@ -193,6 +195,20 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
       // El lado que debe fallar: no ve la ajena.
       expect(serieMaria.map((x) => x.value)).not.toContain(7);
       expect(serieRodrigo.map((x) => x.value)).not.toContain(11);
+    });
+
+    it("#280: una fuente por debajo del mínimo es 400 y dice cuánto pide", async () => {
+      const res = await registrar(SID_UNACH, {
+        code: COD_CONTEO,
+        periodStart: "2026-04-01",
+        periodEnd: "2026-04-30",
+        value: 3,
+        source: ` ${"x".repeat(MIN_FUENTE_MEDICION - 1)} `,
+      });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+        `al menos ${MIN_FUENTE_MEDICION} caracteres`,
+      );
     });
 
     it("sin sesión no hay serie", async () => {
@@ -519,11 +535,16 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
         )
       ).rows[0] as { id: string };
 
+      // «Este mes» tiene que ser además PASADO: la ventana del snapshot acaba en
+      // el instante de la petición. Con «día 1 + 1 día» a secas, el día 1 de cada
+      // mes el desafío quedaba en el futuro y las dos pruebas de abajo caían en
+      // rojo (medido el 01-10-2026, también sobre main).
       await migrador.comoOrg(
         ORG_ST_NUBLE,
         `INSERT INTO challenge (organization_id, created_by, need_id, title, created_at)
          VALUES ($1, $2, $3, 'ZQ-M10 desafio de este mes',
-                 date_trunc('month', now()) + interval '1 day')`,
+                 LEAST(date_trunc('month', now()) + interval '1 day',
+                       now() - interval '5 seconds'))`,
         [ORG_ST_NUBLE, MARIA_VT_IDENTITY, need.id],
       );
     };
@@ -579,7 +600,13 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
   // RF-007: comparaciones autorizadas
   // ==========================================================================
   describe("RF-007: comparación entre organizaciones", () => {
-    it("sin umbral configurado se deniega nombrando la decisión pendiente", async () => {
+    /*
+     * P-16, decidida el 28-09-2026 (#245): k = 5. Hasta entonces esta prueba
+     * exigía un 400 «decisión pendiente» sin la variable; con la decisión
+     * tomada, ese 400 sería una respuesta falsa. Ahora: sin variable rige 5, y
+     * una variable menor no lo rebaja.
+     */
+    it("sin variable de entorno compara con k = 5 (P-16), no con un 400 de decisión pendiente", async () => {
       const previo = process.env.VT_SMALL_N_THRESHOLD;
       delete process.env.VT_SMALL_N_THRESHOLD;
       try {
@@ -587,10 +614,26 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
           `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
           SID_UNACH,
         );
-        expect(res.status).toBe(400);
-        expect(await res.text()).toMatch(/P-16|umbral/i);
+        expect(res.status, await res.clone().text()).toBe(200);
+        expect(((await res.json()) as { threshold: number }).threshold).toBe(5);
       } finally {
         if (previo !== undefined) process.env.VT_SMALL_N_THRESHOLD = previo;
+      }
+    });
+
+    it("VT_SMALL_N_THRESHOLD=1 no rebaja k por debajo de 5", async () => {
+      const previo = process.env.VT_SMALL_N_THRESHOLD;
+      process.env.VT_SMALL_N_THRESHOLD = "1";
+      try {
+        const res = await pedir(
+          `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
+          SID_UNACH,
+        );
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as { threshold: number }).threshold).toBe(5);
+      } finally {
+        if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
+        else process.env.VT_SMALL_N_THRESHOLD = previo;
       }
     });
 

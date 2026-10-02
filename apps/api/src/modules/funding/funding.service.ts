@@ -11,7 +11,13 @@
  * y quien la topa tiene que entenderla a la primera.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_ETIQUETA_ITEM_POSTULACION,
+  MIN_FUNDAMENTO_PREEVALUACION,
+  MIN_NOMBRE_FINANCIAMIENTO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 
@@ -86,7 +92,6 @@ const TABLA_DE_SUJETO: Record<string, string> = {
   organization: "organization",
 };
 
-const MIN_FUNDAMENTO = 20;
 const URL_VALIDA = /^https?:\/\/\S+$/;
 const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -146,7 +151,11 @@ const exigirDiaOpcional = (valor: unknown, que: string): string | null => {
 
 const exigirNombre = (valor: unknown, que: string): string => {
   const v = String(valor ?? "").trim();
-  if (v.length < 3) validacion(`${que} necesita un nombre de al menos 3 caracteres.`);
+  // El mínimo es contrato con la pantalla del catálogo (#277): sale de
+  // `@vt/contracts` para que los dos lados no lleven cada uno su número.
+  if (v.length < MIN_NOMBRE_FINANCIAMIENTO) {
+    validacion(`${que} necesita un nombre de al menos ${MIN_NOMBRE_FINANCIAMIENTO} caracteres.`);
+  }
   return v;
 };
 
@@ -299,9 +308,9 @@ export const crearPreEvaluacion = async (
     }
 
     const rationale = String(input.rationale ?? "").trim();
-    if (rationale.length < MIN_FUNDAMENTO) {
+    if (rationale.length < MIN_FUNDAMENTO_PREEVALUACION) {
       validacion(
-        `El fundamento necesita al menos ${MIN_FUNDAMENTO} caracteres. Una ` +
+        `El fundamento necesita al menos ${MIN_FUNDAMENTO_PREEVALUACION} caracteres. Una ` +
           "estimación sin fundamento no se puede discutir, y lo que no se puede " +
           "discutir no se puede corregir.",
       );
@@ -588,7 +597,14 @@ export const agregarItem = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const label = String(input.label ?? "").trim();
-    if (label.length < 3) validacion("El ítem necesita un nombre.");
+    // Mismo mínimo que el CHECK de 0018 y que la checklist en pantalla (#277).
+    // El mensaje dice cuántos: «necesita un nombre» a secas no explicaba por qué
+    // «CV» se rechazaba.
+    if (label.length < MIN_ETIQUETA_ITEM_POSTULACION) {
+      validacion(
+        `El ítem necesita un nombre de al menos ${MIN_ETIQUETA_ITEM_POSTULACION} caracteres.`,
+      );
+    }
     await leerPostulacion(t, ctx, id);
     return rows(
       await t.query(

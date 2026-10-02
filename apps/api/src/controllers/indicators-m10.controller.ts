@@ -14,7 +14,9 @@ import { Request } from "express";
 import * as indicadores from "../modules/indicators/indicator.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { enPlataforma } from "./plataforma";
 import { RequirePolicy } from "../guards/policy.guard";
+import { comoDia } from "../bandeja/pendiente";
 
 type Row = Record<string, unknown>;
 
@@ -40,8 +42,8 @@ const comoMedicion = (f: Row) => ({
   id: f.id,
   code: f.code ?? null,
   scopeLevel: f.scope_level,
-  periodStart: f.period_start,
-  periodEnd: f.period_end,
+  periodStart: comoDia(f.period_start),
+  periodEnd: comoDia(f.period_end),
   value: f.value === null ? null : Number(f.value),
   denominator: f.denominator === null ? null : Number(f.denominator),
   sampleSize: f.sample_size ?? null,
@@ -64,15 +66,19 @@ export class IndicatorsM10Controller {
   /**
    * RF-001. Firmar es de plataforma: una fórmula acordada lo es para todo el
    * ecosistema, o las comparaciones dejan de significar nada.
+   *
+   * Por eso NO exige contexto de organización (#286, H-71-07): la definición
+   * no es de ninguna —`indicator_definition` no lleva `organization_id` ni
+   * RLS— y la firma guarda QUIÉN (`signed_by`, la identidad de la sesión), no
+   * desde dónde. Es la única ruta de este controlador que va por
+   * `enPlataforma`; las demás son de dominio y sí piden contexto.
    */
   @Post("definitions/:code/actions/sign")
   @HttpCode(200)
   @RequirePolicy("platform.admin")
   async firmar(@Param("code") code: string, @Req() req: Request) {
-    const ctx = exigirContexto(req);
-    exigirBaseDeDatos(req);
     return comoDefinicion(
-      await enTransaccion((tx) => indicadores.firmarDefinicion(tx, ctx, code)),
+      await enPlataforma(req, (tx, ctx) => indicadores.firmarDefinicion(tx, ctx, code)),
     );
   }
 
@@ -122,8 +128,8 @@ export class IndicatorsM10Controller {
   }
 
   /**
-   * RF-007 y RF-008. El umbral sale del entorno y NO tiene valor por defecto:
-   * sin él la comparación se deniega nombrando la decisión pendiente (P-16).
+   * RF-007 y RF-008. El umbral es k = 5 (P-16, decidida el 28-09-2026, #245);
+   * `VT_SMALL_N_THRESHOLD` sólo puede endurecerlo (`common/small-n.ts`).
    */
   @Get("definitions/:code/comparison")
   @RequirePolicy("indicator.view")

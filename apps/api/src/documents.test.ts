@@ -1,6 +1,6 @@
 /**
  * GD-1a — documentos de la necesidad: tests HTTP reales (Nest efímera + fetch,
- * patrón admin-memberships.test.ts; PG real :55432/vt_dev).
+ * patrón admin-memberships.test.ts; PG real :55432/vt).
  *
  * LIMPIEZA: los file_asset creados por esta suite se ELIMINAN en afterAll como
  * postgres (superusuario BYPASSRLS): vt_app_runtime NO tiene DELETE sobre
@@ -27,6 +27,7 @@ import {
   MEMBERSHIP_RODRIGO_AGRICOLA,
   NEED_MIEL_AGRICOLA,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 /** uuids canónicos de vt_identity del seed (db/seed-dev.sql NN=31..33) —
  *  registerFixture exige uuid (FK física session.vt_identity_id, 0008). */
@@ -70,7 +71,7 @@ describe("GD-1a: /needs/:id/documents (HTTP real, PG real)", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
     sessionService = app.get(SessionService);

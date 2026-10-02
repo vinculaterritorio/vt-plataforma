@@ -1,7 +1,19 @@
 /**
- * Detalle de necesidad — S-005 (edición) + S-006 (IA HITL) + S-008 (historial).
- * Original y sugerencia se distinguen por superficie, borde y subrayado punteado.
- * Aplicar usa el texto editado. Guardar no publica. P-05: no se ofrece ST.
+ * Ficha de necesidad — S-005 (edición) + S-006 (IA HITL) + S-007 (conversión) +
+ * S-008 (historial). UN flujo, en orden, en UNA columna de lectura:
+ *
+ *   Paso 1 · Cuenta la necesidad      (`NeedForm`, el mismo que al registrar)
+ *   Paso 2 · Revisa con el asistente  (`NeedAssistant`: el botón y su resultado, juntos)
+ *   Paso 3 · Convierte en desafío     (`ConvertStepper`)
+ *   y al final, plegados: Historial e Información.
+ *
+ * Rediseñado el 01-10-2026. Antes el formulario iba a la izquierda y todo lo
+ * demás en una barra lateral: el botón de asistencia quedaba al pie del
+ * formulario y su resultado arriba a la derecha; con sugerencias había 9
+ * cuadros de texto y 19 botones; y «Convertir en desafío», que es el paso
+ * siguiente, quedaba al fondo tras Información, Documentos e Historial.
+ *
+ * Guardar no publica. P-05: no se ofrece compartir con Secretaría Técnica.
  */
 
 /*
@@ -13,16 +25,14 @@
 
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Button, Input, Textarea } from '@vt/ui';
+import { Alert, Button } from '@vt/ui';
 import {
-  applySuggestion,
   convertNeedToChallenge,
   getNeed,
-  requestAiSuggestions,
   updateNeed,
-  type AiSuggestion,
+  type CampoDeNecesidad,
   type Need,
 } from '@/services/needs';
 import { getAuditLog } from '@/services/audit';
@@ -37,6 +47,8 @@ import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/la
 import { Badge } from '@/components/Badge';
 import { PageHeader } from '@/components/PageHeader';
 import { ConvertStepper } from '@/components/ConvertStepper';
+import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
+import { NeedAssistant } from '@/components/NeedAssistant';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canStructureNeed } from '@/services/roles';
@@ -45,33 +57,13 @@ import { useParams } from 'next/navigation';
 import styles from './page.module.css';
 
 /**
- * Cómo se llama en pantalla cada campo destino.
+ * Cuántos movimientos se ven al abrir el historial.
  *
- * Los rótulos son los MISMOS que llevan los campos del formulario de la
- * izquierda —«Título», «Descripción (estructura)», «Territorio»— para que
- * «Aplicar a Descripción» señale sin ambigüedad al recuadro que va a cambiar.
- */
-const NOMBRE_DEL_CAMPO: Record<string, string> = {
-  title: 'Título',
-  description: 'Descripción (estructura)',
-  territory: 'Territorio',
-};
-
-/**
- * Cuántos movimientos se ven sin desplegar.
- *
- * Cinco porque es lo que cabe sin empujar lo siguiente fuera de la pantalla y
- * porque cubre lo que alguien acaba de hacer: pedir asistencia, aplicar, guardar.
+ * Cinco cubre lo que alguien acaba de hacer: pedir asistencia, aplicar, guardar.
  * Más allá de eso ya no es «qué pasó recién», es consulta, y para eso está el
  * historial completo.
  */
 const ULTIMOS_DEL_HISTORIAL = 5;
-
-/** Los del desafío, que se rellenan al convertir (S-007). */
-const NOMBRE_DEL_CAMPO_DESAFIO: Record<string, string> = {
-  objective: 'Objetivo',
-  scope: 'Alcance',
-};
 
 export default function NeedDetailPage() {
   const params = useParams() as { id: string };
@@ -81,54 +73,76 @@ export default function NeedDetailPage() {
   const claveDeContexto = useClaveDeContexto();
   const [need, setNeed] = useState<Need | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [territory, setTerritory] = useState('');
+  const [valores, setValores] = useState<ValoresDeNecesidad>({
+    title: '',
+    description: '',
+    territory: null,
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [converting, setConverting] = useState(false);
   /*
-   * Objetivo que la persona decidio llevarse al desafio.
+   * Objetivo que la persona decidió llevarse al desafío.
    *
-   * No se guarda en la necesidad —no hay donde, y meterlo en `description` es
-   * exactamente el defecto que costo una descripcion el 13-09-2026—. Viaja al
-   * paso de conversion, sigue siendo editable alli y se persiste cuando la
-   * persona convierte, que es el acto que crea el desafio (S-007).
+   * No se guarda en la necesidad —no hay dónde, y meterlo en `description` es
+   * exactamente el defecto que costó una descripción el 13-09-2026—. Viaja al
+   * paso de conversión, sigue siendo editable allí y se persiste cuando la
+   * persona convierte, que es el acto que crea el desafío (S-007).
    */
   const [objetivoParaDesafio, setObjetivoParaDesafio] = useState<string | null>(null);
   /*
-   * El historial arranca RECOGIDO, y no es una preferencia estetica.
-   *
-   * Medido el 13-09-2026 sobre esta misma pantalla con una necesidad de trabajo
-   * normal: el contenedor que desplaza medía 7.432 px —7,9 pantallas— y el
-   * historial se llevaba 6.035 de ellos, el 81 %, con 75 filas. Cada vez que
-   * alguien pide asistencia o aplica una sugerencia se añaden filas, asi que la
-   * pantalla de EDITAR una necesidad crecia sin tope por usarla.
-   *
-   * S-008 exige trazabilidad, no una pagina interminable: el historial completo
-   * sigue estando entero a un clic, y los ultimos movimientos —que son los que
-   * alguien mira mientras trabaja— siguen a la vista sin desplegar nada.
+   * El paso 3 arranca RECOGIDO. Abierto añade su propio campo y siete botones de
+   * sub-paso a una pantalla en la que la persona todavía está escribiendo o
+   * revisando; se abre cuando ella lo pide o cuando lleva un objetivo desde el
+   * paso 2. El stepper sigue montado, así que lo escrito en él no se pierde.
+   */
+  const [conversionAbierta, setConversionAbierta] = useState(false);
+  /*
+   * S-008 exige trazabilidad, no una página interminable. Medido el 13-09-2026:
+   * el historial se llevaba el 81 % del alto de esta pantalla, con 75 filas.
    */
   const [historialCompleto, setHistorialCompleto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [aiDown, setAiDown] = useState(false);
-  const [suggestions, setSuggestions] = useState<AiSuggestion[]>([]);
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  /*
+   * #219. El campo que el servidor rechazó (`error.details[0].field`) y el
+   * aviso que lo explica. Medido por QA en 390 px: el aviso quedaba a y=-387,
+   * fuera de la pantalla, y el foco caía en BODY; quien usa lector o sólo
+   * teclado no se enteraba de que no se había guardado nada. Ahora el aviso
+   * recibe el foco y el campo culpable queda marcado (`aria-invalid`).
+   */
+  const [campoRechazado, setCampoRechazado] = useState<string | null>(null);
+  const avisoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) avisoRef.current?.focus();
+  }, [error]);
   const [documents, setDocuments] = useState<NeedDocument[]>([]);
   const [uploading, setUploading] = useState(false);
   /**
-   * El desafío que acaba de nacer de esta necesidad.
-   *
-   * `convertNeedToChallenge` devuelve el desafío entero —con su id— y la
-   * pantalla lo tiraba: decía «Desafío creado en borrador» y, como la necesidad
-   * pasaba a `converted`, el stepper desaparecía y no quedaba ni un enlace.
-   * Para seguir la cadena había que irse a «Desafíos» y adivinar cuál de ellos
-   * era. El desafío sí enlaza de vuelta a su necesidad de origen; faltaba el
-   * camino de ida, que es justo el que recorre la demo.
+   * El desafío que acaba de nacer de esta necesidad: `convertNeedToChallenge`
+   * lo devuelve entero y sin este enlace había que irse a «Desafíos» y adivinar
+   * cuál era.
    */
   const [desafioCreado, setDesafioCreado] = useState<{ id: string; title: string } | null>(null);
+  /*
+   * Lo que trae la URL al llegar desde «Registrar necesidad»:
+   *   ?asistente=1     → se pulsó «Guardar y revisar con el asistente»;
+   *   ?adjuntos=fallo  → el borrador se creó pero algún documento no subió.
+   * Se lee una vez y se retira de la URL: recargar no vuelve a pedir asistencia.
+   */
+  const [pedirAlLlegar, setPedirAlLlegar] = useState(false);
+  const [adjuntosFallidos, setAdjuntosFallidos] = useState(false);
+  useEffect(() => {
+    const consulta = new URLSearchParams(window.location.search);
+    const pide = consulta.get('asistente') === '1';
+    const fallo = consulta.get('adjuntos') === 'fallo';
+    if (!pide && !fallo) return;
+    setAdjuntosFallidos(fallo);
+    // Con un adjunto sin subir no se pide sola: el asistente leería menos de lo
+    // que la persona cree haberle dado.
+    setPedirAlLlegar(pide && !fallo);
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, []);
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
@@ -136,14 +150,18 @@ export default function NeedDetailPage() {
   const canEdit = canEditNeedDraft(role);
   const canStructure = canStructureNeed(role);
   const locked = need?.status === 'converted' || need?.status === 'archived';
-  const fieldsReadOnly = locked || !canEdit;
+  const soloLectura = locked || !canEdit;
 
   const reload = useCallback(async () => {
     const needData = await getNeed(params.id);
     setNeed(needData);
-    setTitle(needData.title ?? '');
-    setDescription(needData.description ?? '');
-    setTerritory(needData.territory ?? '');
+    setValores({
+      title: needData.title ?? '',
+      description: needData.description ?? '',
+      territory: needData.territory || null,
+      // `undefined` cuando la necesidad aún guarda texto libre sin código.
+      communeCut: needData.communeCut ?? undefined,
+    });
     const auditEvents = await getAuditLog('need', params.id);
     setEvents(auditEvents);
     try {
@@ -154,28 +172,14 @@ export default function NeedDetailPage() {
   }, [params.id, claveDeContexto]);
 
   /*
-   * Conmutar de contexto TIRA las sugerencias que había en pantalla.
-   *
-   * `reload` ya se rehace cuando cambia `claveDeContexto`, pero sólo volvía a
-   * pedir la necesidad y los documentos: las sugerencias y las ediciones a medias
-   * seguían vivas en el estado de React. Quedaban a la vista, con su botón
-   * «Aplicar», sugerencias generadas bajo OTRA membresía.
-   *
-   * El servidor no las habría aplicado —la RLS de `ai_suggestion` (0055) las
-   * busca en la organización del contexto activo y no las encuentra—, así que no
-   * era una fuga de datos: era peor de lo que parece y mejor de lo que asusta.
-   * La persona ve texto que ya no le corresponde y, si pulsa, recibe un error
-   * que no explica nada. Cambiar de contexto recalcula permisos; la pantalla
-   * tiene que comportarse como si acabara de entrar.
-   *
-   * Va en un efecto propio y no dentro de `reload` porque esto NO es recargar:
-   * es olvidar. Si mañana `reload` se llama por otro motivo —guardar, por
-   * ejemplo— no debe llevarse por delante lo que la persona estaba editando.
+   * Conmutar de contexto OLVIDA lo que se había llevado al paso 3 y recoge lo
+   * desplegado. Las sugerencias las olvida `NeedAssistant`, que recibe la misma
+   * clave: cambiar de contexto recalcula permisos, y la pantalla tiene que
+   * comportarse como si acabara de entrar.
    */
   useEffect(() => {
-    setSuggestions([]);
-    setEdits({});
     setObjetivoParaDesafio(null);
+    setConversionAbierta(false);
     setHistorialCompleto(false);
   }, [claveDeContexto]);
 
@@ -196,91 +200,94 @@ export default function NeedDetailPage() {
     })();
   }, [reload]);
 
-  async function onSave(e: FormEvent) {
-    e.preventDefault();
-    if (!need || locked || !canEdit) return;
+  const refrescarHistorial = useCallback(() => {
+    getAuditLog('need', params.id)
+      .then(setEvents)
+      .catch(() => {
+        /* el historial se vuelve a pedir en la próxima carga */
+      });
+  }, [params.id]);
+
+  /** Guarda el borrador. Devuelve si se guardó. */
+  const guardar = useCallback(async (): Promise<boolean> => {
+    if (!need || locked || !canEdit) return false;
     setSaving(true);
     setError(null);
     setNotice(null);
+    setCampoRechazado(null);
     try {
       await updateNeed(need.id, {
-        title,
-        description,
-        territory: territory || null,
+        title: valores.title,
+        description: valores.description,
+        /*
+         * #296. Con comuna elegida viaja el CÓDIGO y el servidor deriva el
+         * nombre oficial. Si se quitó el territorio se limpian los dos. Y si la
+         * necesidad sigue con texto libre de antes del catálogo (código
+         * desconocido), se manda el texto como hasta ahora, sin inventar código.
+         */
+        ...(valores.communeCut
+          ? { communeCut: valores.communeCut }
+          : valores.territory
+            ? { territory: valores.territory }
+            : { communeCut: null, territory: null }),
       });
       await reload();
       setNotice(`Borrador guardado. Sigue siendo privado. Nadie fuera de ${orgName} lo ve.`);
+      return true;
     } catch (err) {
+      const detalles = (err as { details?: Array<{ field?: unknown }> }).details;
+      const campo = detalles?.[0]?.field;
+      setCampoRechazado(typeof campo === 'string' ? campo : null);
       setError(
         err instanceof Error
           ? err.message
           : 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.',
       );
+      return false;
     } finally {
       setSaving(false);
     }
-  }
+  }, [need, locked, canEdit, valores, reload, orgName]);
 
-  async function onAskAi() {
-    if (!need || locked || !canStructure) return;
-    setAsking(true);
-    setAiDown(false);
-    setError(null);
-    try {
-      const res = await requestAiSuggestions(need.id);
-      setSuggestions(res.suggestions);
-      const next: Record<string, string> = {};
-      for (const s of res.suggestions) next[s.suggestionId] = s.text;
-      setEdits(next);
-    } catch (err) {
-      const code = (err as { code?: string }).code;
-      if (code === 'VT_AI_PROVIDER_UNAVAILABLE' || (err as { status?: number }).status === 503) {
-        setAiDown(true);
-        setSuggestions([]);
-      } else {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'No se pudo pedir asistencia. Puedes seguir guardando el borrador.',
-        );
-      }
-    } finally {
-      setAsking(false);
-    }
-  }
+  const hayCambiosSinGuardar =
+    need !== null &&
+    (valores.title !== (need.title ?? '') ||
+      valores.description !== (need.description ?? '') ||
+      (valores.territory || null) !== (need.territory || null));
 
-  async function onApply(s: AiSuggestion) {
-    if (!need || !canStructure) return;
-    const finalText = edits[s.suggestionId] ?? s.text;
-    const disposition = finalText === s.text ? 'applied' : 'applied_edited';
-    setError(null);
-    try {
-      await applySuggestion(need.id, s.suggestionId, finalText, disposition);
-      await reload();
-      setNotice(
-        disposition === 'applied_edited'
-          ? 'Sugerencia aplicada con tu edición. El texto original no se modificó.'
-          : 'Sugerencia aplicada. El texto original no se modificó.',
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo aplicar la sugerencia.',
-      );
-    }
-  }
+  /*
+   * El asistente lee lo GUARDADO, no lo que hay en pantalla. Si la persona
+   * escribió y pide revisión sin guardar, le revisaría un texto viejo: por eso
+   * antes de pedir se guarda, y el paso 2 lo dice junto al botón.
+   */
+  const antesDePedir = useCallback(
+    async () => (hayCambiosSinGuardar ? guardar() : true),
+    [hayCambiosSinGuardar, guardar],
+  );
 
-  async function onDiscard(s: AiSuggestion) {
-    if (!need || !canStructure) return;
-    try {
-      await applySuggestion(need.id, s.suggestionId, s.text, 'discarded');
-      setSuggestions((prev) => prev.filter((x) => x.suggestionId !== s.suggestionId));
-      await reload();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo descartar la sugerencia.',
-      );
-    }
-  }
+  /*
+   * La sugerencia ya está escrita en el servidor. Aquí sólo se pone a la vista
+   * en su campo, sin recargar el formulario entero: recargar se llevaría por
+   * delante lo que la persona tuviera a medio escribir en los otros campos.
+   */
+  const alAplicar = useCallback((campo: CampoDeNecesidad, texto: string, aplicada?: Need) => {
+    setValores((prev) => ({ ...prev, [campo]: texto }));
+    setNeed((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: aplicada?.status ?? prev.status,
+            updatedAt: aplicada?.updatedAt ?? prev.updatedAt,
+            [campo]: texto,
+          }
+        : prev,
+    );
+  }, []);
+
+  const alLlevarObjetivo = useCallback((texto: string) => {
+    setObjetivoParaDesafio(texto);
+    setConversionAbierta(true);
+  }, []);
 
   if (loading) {
     return <div className={styles.loading}>Cargando detalle…</div>;
@@ -302,25 +309,12 @@ export default function NeedDetailPage() {
     );
   }
 
-  const original = need.originalText ?? '';
-
   return (
     <div className={styles.page}>
-      {aiDown && (
-        <div className={styles.banner} role="status">
-          La asistencia de IA no está disponible ahora. Puedes seguir trabajando y
-          guardar con normalidad; el texto original no se pierde.
-        </div>
-      )}
-
       {/*
-        * La cabecera del flujo, también aquí. Tenía su propio `<h1>` de 28px y
-        * su propia miga: al recorrer login → shell → necesidades → detalle, el
-        * titular cambiaba de tamaño en el último paso.
-        *
-        * El estado va en la ACCIÓN de la cabecera y no suelto debajo: el mockup
-        * lo pone a la derecha del título porque es lo que califica a la
-        * necesidad, no un dato más del cuerpo.
+        * La cabecera del flujo, también aquí. El estado va en la ACCIÓN de la
+        * cabecera: es lo que califica a la necesidad, no un dato más del cuerpo.
+        * La organización se lee aquí; el formulario ya no la repite en un campo.
         */}
       <PageHeader
         organizacion={orgName}
@@ -338,299 +332,188 @@ export default function NeedDetailPage() {
         }
       />
 
-      {error && (
-        <div className={styles.error} role="alert">
-          {error}
-        </div>
-      )}
-      {notice && (
-        <p className={styles.notice} role="status">
-          {notice}
-        </p>
-      )}
-      {desafioCreado && (
-        <p className={styles.notice}>
-          Sigue aquí:{' '}
-          <Link href={`/challenges/${desafioCreado.id}`}>
-            {desafioCreado.title || 'el desafío recién creado'}
-          </Link>
-        </p>
-      )}
-
-      <div className={styles.grid}>
-        <form className={styles.form} onSubmit={onSave} noValidate>
-          <Input
-            id="need-org"
-            label="Organización"
-            value={`${orgName} — deriva del contexto, no es editable`}
-            readOnly
+      <div className={styles.columna}>
+        {error && (
+          <div className={styles.error} role="alert" tabIndex={-1} ref={avisoRef}>
+            {error}
+          </div>
+        )}
+        {adjuntosFallidos && (
+          <Alert
+            variant="warning"
+            role="status"
+            headingLevel={2}
+            title="El borrador se guardó, pero algún documento no se pudo adjuntar"
+            description="Revisa la lista de documentos del paso 1 y vuelve a adjuntar el que falte antes de pedir la revisión."
           />
-          <Input
-            id="need-title"
-            label="Título"
-            value={title}
-            maxLength={300}
-            readOnly={fieldsReadOnly}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <Textarea
-            id="need-original"
-            label="Texto original"
-            value={original}
-            readOnly
-            rows={4}
-            helpText="Inmutable. La IA no lo sobrescribe."
-            className={styles.original}
-          />
-          <Textarea
-            id="need-description"
-            label="Descripción (estructura)"
-            value={description}
-            rows={6}
-            readOnly={fieldsReadOnly}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-          <Input
-            id="need-territory"
-            label="Territorio"
-            value={territory}
-            readOnly={fieldsReadOnly}
-            onChange={(e) => setTerritory(e.target.value)}
-          />
+        )}
+        {notice && (
+          <p className={styles.notice} role="status">
+            {notice}
+          </p>
+        )}
+        {desafioCreado && (
+          <p className={styles.notice}>
+            Sigue aquí:{' '}
+            <Link href={`/challenges/${desafioCreado.id}`}>
+              {desafioCreado.title || 'el desafío recién creado'}
+            </Link>
+          </p>
+        )}
 
-          {canEdit && !locked && (
-            <div className={styles.actions}>
-              <Button type="submit" variant="secondary" loading={saving}>
-                Guardar borrador
-              </Button>
-              {canStructure && (
-                <Button type="button" onClick={onAskAi} loading={asking}>
-                  Ayúdame a estructurar
-                </Button>
-              )}
-            </div>
-          )}
-        </form>
-
-        <aside className={styles.sidebar}>
-          {canStructure && !locked && (
-            <section className={styles.section} aria-labelledby="ai-title">
-            <h2 id="ai-title" className={styles.sectionTitle}>
-              Asistencia de estructuración
-            </h2>
-            <p className={styles.aiHelp}>
-              Original y sugerencia se distinguen por superficie, borde y subrayado
-              punteado — no solo por color. Nada se incorpora sin tu acción. Aplicar
-              usa el texto que hayas editado. Los documentos adjuntos de esta
-              necesidad se envían a la asistencia (no se publican).
-            </p>
-            {suggestions.length === 0 && !asking && (
-              <p className={styles.empty}>
-                Pide asistencia cuando el borrador tenga título, descripción o un
-                documento adjunto.
-              </p>
-            )}
-            {suggestions.map((s) => {
-              /*
-               * Una sugerencia sin campo destino es ORIENTATIVA: sirve para
-               * decidir qué escribir, no se escribe sola en ninguna parte.
-               *
-               * Hasta el 13-09-2026 las cuatro traían «Aplicar» y las cuatro
-               * escribían en la descripción, así que pulsar el de «Objetivo
-               * esperado» borraba lo que había escrito la persona. Ahora el
-               * servidor lo rechaza con 400; esta pantalla, además, no ofrece el
-               * botón — un control que existe para ser rechazado es una trampa.
-               */
-              const destino = s.field ? NOMBRE_DEL_CAMPO[s.field] : null;
-              // Tres situaciones, no dos: va a la necesidad (se aplica aquí),
-              // va al desafío (se usa al convertir), o no va a ninguna parte.
-              const paraDesafio = s.destino?.entidad === 'challenge';
-              return (
-                <article key={s.suggestionId} className={styles.suggestion}>
-                  <p className={styles.sugKind}>
-                    {s.kind}
-                    {/*
-                      * El destino va escrito, no insinuado: quien lee tiene que
-                      * saber ANTES de pulsar en qué campo va a caer esto.
-                      */}
-                    {destino ? (
-                      <span className={styles.sugDestino}>→ {destino}</span>
-                    ) : paraDesafio ? (
-                      <span className={styles.sugDestino}>
-                        → Desafío · {NOMBRE_DEL_CAMPO_DESAFIO[s.destino!.campo]}
-                      </span>
-                    ) : (
-                      <span className={styles.sugOrientativa}>Orientativa</span>
-                    )}
-                  </p>
-                  {original && (
-                    <p className={styles.sugOrig}>
-                      Original (extracto): «{original.slice(0, 140)}
-                      {original.length > 140 ? '…' : ''}»
-                    </p>
-                  )}
-                  {destino || paraDesafio ? (
-                    <Textarea
-                      id={`edit-${s.suggestionId}`}
-                      label={
-                        destino
-                          ? `Sugerencia para «${destino}» (editable)`
-                          : `Sugerencia para el desafío (editable)`
-                      }
-                      value={edits[s.suggestionId] ?? s.text}
-                      rows={4}
-                      className={styles.sugEdit}
-                      onChange={(e) =>
-                        setEdits((prev) => ({ ...prev, [s.suggestionId]: e.target.value }))
-                      }
-                    />
-                  ) : (
-                    <p className={styles.sugTextoOrientativo}>{s.text}</p>
-                  )}
-                  <div className={styles.sugActions}>
-                    {destino ? (
-                      <Button type="button" onClick={() => onApply(s)}>
-                        Aplicar a «{destino}»
-                      </Button>
-                    ) : paraDesafio ? (
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          /*
-                           * NO llama al API: no hay nada que guardar todavia. El
-                           * desafio no existe hasta que la persona convierta, y
-                           * escribir esto en la necesidad seria meterlo en el
-                           * campo equivocado, que es el defecto que se arreglo.
-                           */
-                          setObjetivoParaDesafio(edits[s.suggestionId] ?? s.text);
-                          setNotice(
-                            'Objetivo llevado al paso «Convertir en desafío». Todavía no se guarda nada.',
-                          );
-                        }}
-                      >
-                        Usar en el desafío
-                      </Button>
-                    ) : (
-                      <p className={styles.sugAviso}>
-                        No se escribe en ningún campo: úsala para decidir qué escribir tú.
-                      </p>
-                    )}
-                    <Button type="button" variant="secondary" onClick={() => onDiscard(s)}>
-                      Descartar
-                    </Button>
-                  </div>
-                </article>
-              );
-            })}
-          </section>
-          )}
-
-          <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>Información</h2>
-            <dl className={styles.details}>
-              <dt>Creado</dt>
-              <dd>{new Date(need.createdAt).toLocaleString('es-CL')}</dd>
-              <dt>Actualizado</dt>
-              <dd>{new Date(need.updatedAt).toLocaleString('es-CL')}</dd>
-            </dl>
-          </section>
-
-          <section className={styles.section} aria-labelledby="docs-title">
-            <h2 id="docs-title" className={styles.sectionTitle}>
-              Documentos
-            </h2>
-            <p className={styles.aiHelp}>
-              El adjunto queda en esta necesidad, visible solo para tu
-              organización. Guardar no publica. PDF, texto, Markdown, PNG o JPEG
-              hasta 10 MB.
-            </p>
-            {documents.length === 0 ? (
-              <p className={styles.empty}>No hay documentos adjuntos todavía.</p>
-            ) : (
-              <ul className={styles.timeline}>
-                {documents.map((doc) => (
-                  <li key={doc.id} className={styles.timelineItem}>
-                    <span className={styles.timelineEvent}>{doc.fileName}</span>
-                    <span className={styles.timelineDate}>
-                      {(doc.sizeBytes / 1024).toFixed(1)} KB
-                    </span>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="compact"
-                      onClick={async () => {
-                        try {
-                          await downloadNeedDocument(need.id, doc);
-                        } catch (err) {
-                          setError(
-                            err instanceof Error
-                              ? err.message
-                              : 'No se pudo descargar el documento.',
-                          );
-                        }
-                      }}
-                    >
-                      Descargar
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {canEdit && !locked && (
-              <div className={styles.actions}>
-                <label htmlFor="need-doc" className={styles.fileLabel}>
-                  Adjuntar archivo
-                  <input
-                    id="need-doc"
-                    type="file"
-                    accept="application/pdf,text/plain,text/markdown,image/png,image/jpeg,.pdf,.txt,.md,.png,.jpg,.jpeg"
-                    disabled={uploading}
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      setUploading(true);
-                      setError(null);
-                      try {
-                        await attachNeedDocument(need.id, file);
-                        await reload();
-                        setNotice(
-                          'Documento adjunto. Solo tu organización lo ve. Guardar no publica.',
-                        );
-                      } catch (err) {
-                        setError(
-                          err instanceof Error
-                            ? err.message
-                            : 'No se pudo adjuntar el documento.',
-                        );
-                      } finally {
-                        setUploading(false);
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-            )}
-          </section>
-
-          <section className={styles.section} aria-labelledby="hist-title">
-            <h2 id="hist-title" className={styles.sectionTitle}>
-              Historial
-            </h2>
-            {events.length === 0 ? (
-              <p className={styles.empty}>
-                Aún no hay eventos de negocio en esta necesidad.
-              </p>
+        <section className={styles.paso} aria-labelledby="paso-formulario">
+          <h2 id="paso-formulario" className={styles.pasoTitulo}>
+            {soloLectura ? (
+              'Lo que se registró'
             ) : (
               <>
-                <ul className={styles.timeline}>
-                  {/*
-                    * Los MÁS RECIENTES primero y sólo los últimos cinco. Quien
-                    * está editando quiere saber qué acaba de pasar, no leer la
-                    * biografía de la necesidad; y el orden inverso evita que
-                    * abrir el historial completo mueva de sitio lo que ya estaba
-                    * leyendo.
-                    */}
+                <span className={styles.pasoNumero}>Paso 1</span> Cuenta la necesidad
+              </>
+            )}
+          </h2>
+          {locked && (
+            <p className={styles.pasoAyuda}>
+              {need.status === 'converted'
+                ? 'Esta necesidad ya se convirtió en desafío y no admite cambios.'
+                : 'Esta necesidad está archivada y no admite cambios.'}
+            </p>
+          )}
+          <NeedForm
+            valores={valores}
+            onCambio={(parcial) => setValores((prev) => ({ ...prev, ...parcial }))}
+            onGuardar={() => void guardar()}
+            orgName={orgName}
+            soloLectura={soloLectura}
+            guardando={saving}
+            campoRechazado={campoRechazado}
+            textoOriginal={need.originalText}
+            documentos={documents.map((doc) => ({
+              clave: doc.id,
+              nombre: doc.fileName,
+              bytes: doc.sizeBytes,
+              onDescargar: async () => {
+                try {
+                  await downloadNeedDocument(need.id, doc);
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : 'No se pudo descargar el documento.',
+                  );
+                }
+              },
+            }))}
+            adjuntando={uploading}
+            onAdjuntar={async (archivo) => {
+              setUploading(true);
+              setError(null);
+              try {
+                await attachNeedDocument(need.id, archivo);
+                setDocuments(await listNeedDocuments(need.id));
+                refrescarHistorial();
+                setAdjuntosFallidos(false);
+                setNotice('Documento adjunto. Solo tu organización lo ve. Guardar no publica.');
+              } catch (err) {
+                setError(
+                  err instanceof Error ? err.message : 'No se pudo adjuntar el documento.',
+                );
+              } finally {
+                setUploading(false);
+              }
+            }}
+          />
+        </section>
+
+        {canStructure && !locked && (
+          <div className={styles.paso}>
+            <NeedAssistant
+              needId={need.id}
+              claveDeContexto={claveDeContexto}
+              valoresActuales={{
+                title: valores.title,
+                description: valores.description,
+                territory: valores.territory ?? '',
+              }}
+              antesDePedir={antesDePedir}
+              onAplicada={alAplicar}
+              onObjetivo={alLlevarObjetivo}
+              onMovimiento={refrescarHistorial}
+              pedirAlMontar={pedirAlLlegar}
+            />
+          </div>
+        )}
+
+        {canEdit && !locked && (
+          <section className={styles.paso} aria-labelledby="paso-conversion">
+            <h2 id="paso-conversion" className={styles.pasoTitulo}>
+              <span className={styles.pasoNumero}>Paso 3</span> Convierte en desafío
+            </h2>
+            <p className={styles.pasoAyuda}>
+              Cuando la necesidad esté clara, conviértela en un desafío. Reutiliza lo
+              ya escrito; la necesidad se conserva y el desafío nace en borrador,
+              privado: sólo {orgName} lo ve.
+            </p>
+            <div>
+              <Button
+                type="button"
+                variant="secondary"
+                aria-expanded={conversionAbierta}
+                aria-controls="conversion"
+                onClick={() => setConversionAbierta((v) => !v)}
+              >
+                {conversionAbierta ? 'Ocultar la conversión' : 'Empezar la conversión'}
+              </Button>
+            </div>
+            <div id="conversion" hidden={!conversionAbierta}>
+              <ConvertStepper
+                need={need}
+                orgName={orgName}
+                converting={converting}
+                objetivoPropuesto={objetivoParaDesafio}
+                tituloExterno="paso-conversion"
+                onConvert={async (input) => {
+                  setConverting(true);
+                  setError(null);
+                  try {
+                    const creado = await convertNeedToChallenge(need.id, input);
+                    setDesafioCreado({ id: creado.id, title: creado.title });
+                    await reload();
+                    setNotice(
+                      'Desafío creado en borrador. No está publicado. La necesidad quedó convertida.',
+                    );
+                  } catch (err) {
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : 'No se pudo convertir. Si ya estaba convertida, recarga la página.',
+                    );
+                  } finally {
+                    setConverting(false);
+                  }
+                }}
+              />
+            </div>
+          </section>
+        )}
+
+        <section className={styles.plegado} aria-labelledby="hist-title">
+          <details>
+            <summary className={styles.plegadoResumen}>
+              <h2 id="hist-title" className={styles.plegadoTitulo}>
+                Historial
+              </h2>
+              <span className={styles.plegadoDato}>
+                {events.length === 1 ? '1 movimiento' : `${events.length} movimientos`}
+              </span>
+            </summary>
+            {events.length === 0 ? (
+              <p className={styles.empty}>Aún no hay eventos de negocio en esta necesidad.</p>
+            ) : (
+              <>
+                {/*
+                  * Los MÁS RECIENTES primero y sólo los últimos cinco: quien está
+                  * editando quiere saber qué acaba de pasar, no leer la biografía
+                  * de la necesidad.
+                  */}
+                <ul id="hist-lista" className={styles.timeline}>
                   {[...events]
                     .reverse()
                     .slice(0, historialCompleto ? undefined : ULTIMOS_DEL_HISTORIAL)
@@ -643,7 +526,7 @@ export default function NeedDetailPage() {
                           {new Date(event.occurredAt).toLocaleString('es-CL')}
                         </span>
                         {event.performedByAi && (
-                          <span className={styles.aiMarker}>Aplicada con IA</span>
+                          <span className={styles.aiMarker}>Generado por IA</span>
                         )}
                       </li>
                     ))}
@@ -654,7 +537,7 @@ export default function NeedDetailPage() {
                     variant="tertiary"
                     size="compact"
                     aria-expanded={historialCompleto}
-                    aria-controls="hist-title"
+                    aria-controls="hist-lista"
                     onClick={() => setHistorialCompleto((v) => !v)}
                   >
                     {historialCompleto
@@ -664,37 +547,24 @@ export default function NeedDetailPage() {
                 )}
               </>
             )}
-          </section>
+          </details>
+        </section>
 
-          {canEdit && !locked && (
-            <ConvertStepper
-              need={need}
-              orgName={orgName}
-              converting={converting}
-              objetivoPropuesto={objetivoParaDesafio}
-              onConvert={async (input) => {
-                setConverting(true);
-                setError(null);
-                try {
-                  const creado = await convertNeedToChallenge(need.id, input);
-                  setDesafioCreado({ id: creado.id, title: creado.title });
-                  await reload();
-                  setNotice(
-                    'Desafío creado en borrador. No está publicado. La necesidad quedó convertida.',
-                  );
-                } catch (err) {
-                  setError(
-                    err instanceof Error
-                      ? err.message
-                      : 'No se pudo convertir. Si ya estaba convertida, recarga la página.',
-                  );
-                } finally {
-                  setConverting(false);
-                }
-              }}
-            />
-          )}
-        </aside>
+        <section className={styles.plegado} aria-labelledby="info-title">
+          <details>
+            <summary className={styles.plegadoResumen}>
+              <h2 id="info-title" className={styles.plegadoTitulo}>
+                Información
+              </h2>
+            </summary>
+            <dl className={styles.details}>
+              <dt>Creado</dt>
+              <dd>{new Date(need.createdAt).toLocaleString('es-CL')}</dd>
+              <dt>Actualizado</dt>
+              <dd>{new Date(need.updatedAt).toLocaleString('es-CL')}</dd>
+            </dl>
+          </details>
+        </section>
       </div>
     </div>
   );

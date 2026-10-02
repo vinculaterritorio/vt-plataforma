@@ -8,9 +8,19 @@
 :root{
 /* ── CAPA 1 · PRIMITIVOS ─────────────────────────────────────────────
    Rampas generadas en OkLCh a luminosidad perceptual fija por paso.
-   Ningún componente los consume directamente. */
---vt-p-neutral-50:#F8F8FA;--vt-p-neutral-100:#EFF0F3;--vt-p-neutral-200:#DEE1E7;--vt-p-neutral-300:#C9CDD6;--vt-p-neutral-400:#ABB0BA;--vt-p-neutral-500:#888E99;--vt-p-neutral-600:#6B707B;--vt-p-neutral-650:#646974;--vt-p-neutral-700:#545962;--vt-p-neutral-800:#41444C;--vt-p-neutral-900:#2F3238;--vt-p-neutral-950:#1E2025;--vt-p-neutral-1000:#111316;
---vt-p-brand-50:#F2F9FF;--vt-p-brand-100:#E3F0FF;--vt-p-brand-200:#CAE0FF;--vt-p-brand-300:#ACCCFF;--vt-p-brand-400:#86ACFF;--vt-p-brand-500:#6188EB;--vt-p-brand-600:#4569C9;--vt-p-brand-700:#3352A7;--vt-p-brand-800:#253E86;--vt-p-brand-900:#192D65;--vt-p-brand-950:#0E1D46;
+   Ningún componente los consume directamente.
+
+   MARCA DE LA LANDING (01-10-2026, orden del dueño): la plataforma tiene que
+   reconocerse como la misma marca que vinculaterritorio.cl. Neutros y marca
+   CONSERVAN la luminosidad OkLCh de cada paso —por eso los contrastes apenas se
+   mueven— y toman el matiz y el croma medidos en vt-landing (pages/index.tsx):
+   · marca: H 261, el del azul #0066FF; 600 y 700 son EXACTOS (#0066FF botón,
+     #0052CC su hover). Los pasos oscuros se templan hacia el marino #082D5B y
+     la tinta #0A1352 en vez de un azul eléctrico.
+   · neutros: H 268, croma por la curva de la landing (tinte .98/.007, línea
+     .93/.015, texto .52/.056). neutral-650 = #5D6886 ≈ texto #5B6789. */
+--vt-p-neutral-50:#F6F8FD;--vt-p-neutral-100:#EDF0F8;--vt-p-neutral-200:#DCE1EC;--vt-p-neutral-300:#C7CDDC;--vt-p-neutral-400:#A8B0C3;--vt-p-neutral-500:#848DA5;--vt-p-neutral-600:#646F8C;--vt-p-neutral-650:#5D6886;--vt-p-neutral-700:#4D5875;--vt-p-neutral-800:#39435F;--vt-p-neutral-900:#27314C;--vt-p-neutral-950:#191F31;--vt-p-neutral-1000:#0E121E;
+--vt-p-brand-50:#F3F8FF;--vt-p-brand-100:#E5EFFF;--vt-p-brand-200:#CCDFFF;--vt-p-brand-300:#AECCFD;--vt-p-brand-400:#82AEFB;--vt-p-brand-500:#4A89F9;--vt-p-brand-600:#0066FF;--vt-p-brand-700:#0052CC;--vt-p-brand-800:#00399F;--vt-p-brand-900:#002978;--vt-p-brand-950:#001A54;
 --vt-p-accent-50:#FFF5EC;--vt-p-accent-100:#FFEADA;--vt-p-accent-200:#FFD6B7;--vt-p-accent-300:#FFBC8F;--vt-p-accent-400:#ED995D;--vt-p-accent-500:#CD732B;--vt-p-accent-600:#AC5500;--vt-p-accent-700:#8D3F00;--vt-p-accent-800:#702F00;--vt-p-accent-900:#532100;--vt-p-accent-950:#391400;
 --vt-p-success-50:#F0FCF3;--vt-p-success-100:#E0F7E7;--vt-p-success-200:#C2EDD0;--vt-p-success-300:#9FDFB4;--vt-p-success-400:#71C590;--vt-p-success-500:#43A46B;--vt-p-success-600:#1B854F;--vt-p-success-700:#006B3B;--vt-p-success-800:#00532B;--vt-p-success-900:#003D1E;--vt-p-success-950:#002912;
 --vt-p-warning-50:#FFF7EB;--vt-p-warning-100:#FDEED6;--vt-p-warning-200:#F8DDB0;--vt-p-warning-300:#EEC785;--vt-p-warning-400:#D8A64C;--vt-p-warning-500:#B88300;--vt-p-warning-600:#986400;--vt-p-warning-700:#7C4E00;--vt-p-warning-800:#623B00;--vt-p-warning-900:#492A00;--vt-p-warning-950:#311B00;
@@ -19,8 +29,8 @@
 --vt-p-white:#FFFFFF;
 /* ── CAPA 1b · TENANT (marca conmutable) ─────────────────────────────
    Único punto de personalización por organización. La marca por defecto
-   es «Cobre y grafito». El acento cobre NO es conmutable: identifica a
-   la plataforma y a la asistencia de IA en todos los tenants. */
+   es el azul de VinculaTerritorio (el de la landing). El acento cobre NO es
+   conmutable: identifica a la asistencia de IA en todos los tenants. */
 --vt-tenant-brand-50:var(--vt-p-brand-50);--vt-tenant-brand-100:var(--vt-p-brand-100);--vt-tenant-brand-200:var(--vt-p-brand-200);--vt-tenant-brand-300:var(--vt-p-brand-300);--vt-tenant-brand-400:var(--vt-p-brand-400);--vt-tenant-brand-500:var(--vt-p-brand-500);--vt-tenant-brand-600:var(--vt-p-brand-600);--vt-tenant-brand-700:var(--vt-p-brand-700);--vt-tenant-brand-800:var(--vt-p-brand-800);--vt-tenant-brand-900:var(--vt-p-brand-900);--vt-tenant-brand-950:var(--vt-p-brand-950);
 /* ── CAPA 2 · SEMÁNTICOS · MODO CLARO ────────────────────────────────
    Lo único que consume un componente. */
@@ -58,12 +68,16 @@
 --vt-sem-fb-danger-surface:var(--vt-p-danger-50);--vt-sem-fb-danger-border:var(--vt-p-danger-300);--vt-sem-fb-danger-text:var(--vt-p-danger-800);--vt-sem-fb-danger-solid:var(--vt-p-danger-600);
 --vt-sem-fb-info-surface:var(--vt-p-info-50);--vt-sem-fb-info-border:var(--vt-p-info-300);--vt-sem-fb-info-text:var(--vt-p-info-800);--vt-sem-fb-info-solid:var(--vt-p-info-700);
 --vt-sem-ai-surface:var(--vt-p-accent-50);--vt-sem-ai-border:var(--vt-p-accent-200);--vt-sem-ai-text:var(--vt-p-accent-700);--vt-sem-ai-marker:var(--vt-p-accent-600);
---vt-sem-elev-raised:0 1px 2px rgba(30,32,37,.07);
---vt-sem-elev-overlay:0 4px 10px -3px rgba(30,32,37,.13),0 1px 3px rgba(30,32,37,.07);
---vt-sem-elev-modal:0 20px 40px -12px rgba(30,32,37,.28),0 2px 6px rgba(30,32,37,.10);
---vt-sem-elev-popover:0 8px 18px -6px rgba(30,32,37,.20),0 1px 3px rgba(30,32,37,.09);
+/* Sombras con el tinte azul marino de las tarjetas de la landing
+   (rgba(16,40,90,…)); mismas alfas y mismas geometrías que antes. */
+--vt-sem-elev-raised:0 1px 2px rgba(16,40,90,.07);
+--vt-sem-elev-overlay:0 4px 10px -3px rgba(16,40,90,.13),0 1px 3px rgba(16,40,90,.07);
+--vt-sem-elev-modal:0 20px 40px -12px rgba(16,40,90,.28),0 2px 6px rgba(16,40,90,.10);
+--vt-sem-elev-popover:0 8px 18px -6px rgba(16,40,90,.20),0 1px 3px rgba(16,40,90,.09);
 /* ── TIPOGRAFÍA ─────────────────────────────────────────────────────── */
---vt-font-ui:"Libre Franklin","Segoe UI",system-ui,sans-serif;
+/* Manrope, la de la landing y la del wordmark (01-10-2026). Autoalojada en
+   apps/web/public/fonts con su licencia OFL; sustituye a Libre Franklin. */
+--vt-font-ui:"Manrope","Segoe UI",system-ui,sans-serif;
 --vt-font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,monospace;
 /*
  * ESCALA — publicada el 14-09-2026. Cierra la issue #102.
@@ -125,9 +139,10 @@
 [data-vt-theme="dark"]{
 --vt-sem-bg-canvas:var(--vt-p-neutral-1000);
 --vt-sem-bg-sunken:var(--vt-p-neutral-1000);
---vt-sem-bg-surface:#18191E;
---vt-sem-bg-raised:#222429;
---vt-sem-bg-overlay:#2C2F35;
+/* Mismas luminosidades que antes, con el matiz de los neutros (H 268). */
+--vt-sem-bg-surface:#151924;
+--vt-sem-bg-raised:#1F242F;
+--vt-sem-bg-overlay:#2A2F3A;
 --vt-sem-bg-scrim:rgba(8,9,11,.68);
 --vt-sem-text-primary:var(--vt-p-neutral-50);
 --vt-sem-text-secondary:var(--vt-p-neutral-300);
@@ -143,12 +158,12 @@
 --vt-sem-int-hover:var(--vt-tenant-brand-200);
 --vt-sem-int-active:var(--vt-tenant-brand-100);
 --vt-sem-int-on-fill:var(--vt-p-neutral-1000);
---vt-sem-int-subtle-rest:#222429;
---vt-sem-int-subtle-hover:#2C2F35;
---vt-sem-int-subtle-active:#363940;
---vt-sem-int-selected-bg:#1B2436;
+--vt-sem-int-subtle-rest:#1F242F;
+--vt-sem-int-subtle-hover:#2A2F3A;
+--vt-sem-int-subtle-active:#343945;
+--vt-sem-int-selected-bg:#1D2436;
 --vt-sem-int-selected-border:var(--vt-tenant-brand-400);
---vt-sem-int-disabled-bg:#222429;
+--vt-sem-int-disabled-bg:#1F242F;
 --vt-sem-int-disabled-text:var(--vt-p-neutral-600);
 --vt-sem-int-disabled-border:var(--vt-p-neutral-700);
 --vt-sem-focus-ring:var(--vt-tenant-brand-500);

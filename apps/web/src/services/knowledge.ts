@@ -45,8 +45,10 @@ export interface KnowledgeLesson {
   recordedAt: string;
 }
 
-/** El mínimo que exige el API. La pantalla lo usa para no ofrecer lo que rechaza. */
-export const MIN_RAZON = 20;
+/*
+ * El mínimo de la razón de publicación y del motivo de retiro vive en
+ * `@vt/contracts` (`MIN_RAZON_ACTIVO`, #280), el mismo que compara el API.
+ */
 
 /**
  * Desde el 12-09-2026 el API respeta el `limit` que este servicio YA le mandaba

@@ -1,0 +1,60 @@
+/*
+ * La cabecera ordenable (#225). Hereda tipografía y color del `<th>` de la
+ * tabla donde cae: el botón no debe parecer otra cosa que la cabecera.
+ *
+ * La columna que manda se distingue por la FORMA del icono (flecha simple
+ * frente a doble) y por el texto en primario, no sólo por un color: CLAUDE.md no
+ * admite que el color sea el único portador de significado.
+ */
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  min-height: var(--vt-space-xl);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
+}
+
+.boton:hover {
+  color: var(--vt-sem-text-secondary);
+  text-decoration: underline;
+}
+
+.boton[data-manda] {
+  color: var(--vt-sem-text-primary);
+}
+
+.boton:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+  border-radius: var(--vt-radius-xs);
+}
+
+.icono {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/* En móvil la cabecera es una fila de controles sueltos: objetivo táctil de
+   44 px (el token vale eso bajo 768) y un borde para que se lea como control. */
+@media (max-width: 767px) {
+  .boton {
+    min-height: var(--vt-density-control);
+    width: auto;
+    padding: 0 var(--vt-space-sm);
+    border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+    border-radius: var(--vt-radius-sm);
+    background: var(--vt-sem-bg-surface);
+  }
+}

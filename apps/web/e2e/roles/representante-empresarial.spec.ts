@@ -1,403 +1,221 @@
 /**
- * E2E QA AGENT — Representante Empresarial (Rodrigo)
+ * Matriz rol × flujo — REPRESENTANTE EMPRESARIAL (Rodrigo Pérez, Agrícola Las
+ * Vegas Ltda.). Issue #234: «matriz rol × flujo publicada».
  *
- * Rol: representante_empresarial @ Agrícola Las Vegas Ltda.
- * Flujo:
- * 1. Login con Google
- * 2. Ver necesidades del contexto
- * 3. Crear necesidad (título, descripción, territorio, documentos)
- * 4. Ver sugerencias IA
- * 5. Aplicar sugerencias
- * 6. Ver auditoría
+ * ─── QUÉ HABÍA AQUÍ ANTES, Y POR QUÉ SE REESCRIBIÓ ENTERO ──────────────────
+ * Llegó con origin/main el 07-09-2026 y no corrió nunca: no estaba en
+ * `testMatch`, y la guardia de specs declarados sólo miraba la raíz de `e2e/`.
+ * Si hubiera corrido, tampoco habría medido nada, por tres motivos medidos al
+ * leerlo contra el producto de hoy:
  *
- * Requisitos:
- * - Tests REALES (no mocks) contra API real
- * - Usar credenciales del corpus: google-oauth2|rodrigo
- * - Validar RLS: Rodrigo NO ve datos de otras orgs
- * - Registrar evidencia: screenshot + API calls
+ *   · Entraba con `fixtures/mock-session.ts`, que hace `POST /test/session` SIN
+ *     la cabecera `x-vt-test-secret`. Sin secreto la ruta no existe (404) y con
+ *     secreto equivocado es 403; en los dos casos el fixture caía a una cookie
+ *     `mock-test-<fecha>` que el almacén rechaza por forma. Todas las pruebas
+ *     corrían sin sesión, y la mayoría lo aguantaba en verde.
+ *   · Casi todo iba dentro de `if (…) console.log("⚠️ …")`: si el botón no
+ *     estaba, se escribía un aviso y la prueba PASABA. Diez casos, dos
+ *     aserciones de verdad.
+ *   · Apuntaba a rutas que el API no tiene: `/auth/status` (es `/session`),
+ *     `/audit?subject_id=` (es `/audit/:tipo/:id`), y comprobaba RLS con
+ *     `need.organization_id`, un campo que el listado no devuelve: el
+ *     `forEach` sobre `undefined` no afirmaba nada.
+ *
+ * Y una expectativa contraria al producto: pedía que Rodrigo viera el panel de
+ * IA. La pantalla lo ofrece sólo a quien ESTRUCTURA (`canStructureNeed`,
+ * gestor institucional; C1 Brief L36). Aquí se afirma lo que el producto
+ * decide, por los dos lados.
+ *
+ * La sesión se acuña por fuera con `../sesion.ts`, como el resto de la suite:
+ * real, escrita por `SessionService`, sin `AUTH_DEV_LOGIN`. Lo que crea lleva el
+ * prefijo `VTQA-234-RE` y se borra al terminar.
  */
-
-import { test, expect } from "@playwright/test";
-import { createMockSession } from "../fixtures/mock-session";
-
-const APP_URL = "http://localhost:3000";
-const API_URL = "http://localhost:3001";
-
-const RODRIGO_CONFIG = {
-  userId: "google-oauth2|rodrigo",
-  displayName: "Rodrigo Pérez",
-  organizationId: "00000000-0000-4000-8000-000000000004", // ORG_AGRICOLA_LAS_VEGAS
-  organizationName: "Agrícola Las Vegas Ltda.",
-  role: "representante_empresarial",
-  membershipId: "00000000-0000-4000-8000-000000000014", // MEMBERSHIP_RODRIGO_AGRICOLA
-};
-
-test.describe("REPRESENTANTE EMPRESARIAL — Rodrigo Pérez (Agrícola Las Vegas)", () => {
-  test.beforeEach(async ({ page }) => {
-    // Inyectar sesión de Rodrigo
-    await createMockSession(page, RODRIGO_CONFIG);
-    // Navegar a home
-    await page.goto(APP_URL);
-    await page.waitForLoadState("networkidle");
-  });
-
-  test("1. Login exitoso — Rodrigo accede con sesión de Agrícola", async ({ page }) => {
-    console.log("\n📍 TEST 1: Login y acceso a home");
-
-    // Verificar que NO redirige a /login (indicaría fallo de sesión)
-    const url = page.url();
-    expect(url).not.toContain("/login");
-    console.log(`   ✅ Sesión inyectada: ${url}`);
-
-    // Verificar que el nombre de Rodrigo aparece en la UI (chip de contexto)
-    const contextChip = page.locator('[role="button"]', { hasText: /Rodrigo|Agrícola/i });
-    const isVisible = await contextChip.isVisible().catch(() => false);
-
-    if (isVisible) {
-      console.log(`   ✅ Chip de contexto visible: "Rodrigo @ Agrícola"`);
-    } else {
-      console.log(`   ⚠️  Chip de contexto no visible (UI diferente esperado)`);
-    }
-
-    // Screenshot de acceso
-    await page.screenshot({ path: `./e2e/screenshots/01-rodrigo-login.png` });
-    console.log(`   📸 Screenshot: 01-rodrigo-login.png`);
-  });
-
-  test("2. Validar RLS — Rodrigo NO ve necesidades de otras organizaciones", async ({ page }) => {
-    console.log("\n📍 TEST 2: RLS (Row-Level Security)");
-
-    // Navegar a needs list
-    await page.goto(`${APP_URL}/needs`);
-    await page.waitForLoadState("networkidle");
-
-    // Obtener lista de necesidades del API
-    const needsResponse = await page.request.get(`${API_URL}/api/v1/needs`, {
-      headers: {
-        Cookie: await getCookie(page, "vt_sid"),
-      },
-    });
-
-    console.log(`   📡 GET /api/v1/needs → ${needsResponse.status()}`);
-
-    if (needsResponse.ok()) {
-      const data = await needsResponse.json() as any;
-      const needs = Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : [];
-
-      console.log(`   ✅ Cantidad de necesidades en contexto: ${needs.length}`);
-
-      // Validar que TODAS las necesidades pertenecen a la org de Rodrigo
-      const allBelongToOrg = needs.every((n: any) =>
-        n.organization_id === RODRIGO_CONFIG.organizationId
-      );
-
-      if (allBelongToOrg) {
-        console.log(`   ✅ RLS validado: todas las necesidades pertenecen a Agrícola`);
-      } else {
-        console.log(`   ❌ RLS FALLO: hay necesidades de otras organizaciones`);
-        throw new Error("RLS violation detected");
-      }
-
-      // Screenshot de needs list
-      await page.screenshot({ path: `./e2e/screenshots/02-rodrigo-needs-list.png` });
-      console.log(`   📸 Screenshot: 02-rodrigo-needs-list.png`);
-    } else {
-      console.log(`   ⚠️  No se pudo obtener lista de necesidades (status: ${needsResponse.status()})`);
-    }
-  });
-
-  test("3. Crear necesidad — Rodrigo registra nueva necesidad en Agrícola", async ({ page }) => {
-    console.log("\n📍 TEST 3: Crear necesidad");
-
-    // Navegar a crear necesidad
-    await page.goto(`${APP_URL}/needs/new`);
-    await page.waitForLoadState("networkidle");
-
-    // Encontrar campos del formulario
-    const titleInput = page.locator('input[type="text"]').first();
-    const descriptionTextarea = page.locator('textarea').first();
-
-    const testNeed = {
-      title: `Trazabilidad de origen en miel — ${Date.now()}`,
-      description: "Necesitamos implementar un sistema que permita rastrear el origen de nuestra miel para garantizar autenticidad y cumplir regulaciones internacionales.",
-      territory: "Quillón",
-    };
-
-    // Llenar formulario
-    console.log(`   📝 Ingresando título: "${testNeed.title}"`);
-    await titleInput.fill(testNeed.title);
-
-    console.log(`   📝 Ingresando descripción: "${testNeed.description}"`);
-    await descriptionTextarea.fill(testNeed.description);
-
-    // Screenshot del formulario completo
-    await page.screenshot({ path: `./e2e/screenshots/03-rodrigo-crear-necesidad.png` });
-    console.log(`   📸 Screenshot: 03-rodrigo-crear-necesidad.png`);
-
-    // Buscar y hacer click en botón guardar
-    const saveButton = page.locator('button', { hasText: /Guardar|Save|Crear/i });
-    if (await saveButton.isVisible()) {
-      await saveButton.click();
-      await page.waitForLoadState("networkidle");
-      console.log(`   ✅ Necesidad guardada`);
-    } else {
-      console.log(`   ⚠️  Botón de guardar no encontrado`);
-    }
-
-    // Verificar redirección a detalles de la necesidad
-    const url = page.url();
-    expect(url).toContain("/needs/");
-    console.log(`   ✅ Redirección a detalles: ${url}`);
-
-    await page.screenshot({ path: `./e2e/screenshots/04-rodrigo-need-created.png` });
-    console.log(`   📸 Screenshot: 04-rodrigo-need-created.png`);
-  });
-
-  test("4. Ver sugerencias IA — Panel IA visible y funcional", async ({ page }) => {
-    console.log("\n📍 TEST 4: Sugerencias IA");
-
-    // Navegar a needs list
-    await page.goto(`${APP_URL}/needs`);
-    await page.waitForLoadState("networkidle");
-
-    // Encontrar la primera necesidad (Miel de Rodrigo)
-    const needLink = page.locator('[role="link"], a', { hasText: /Trazabilidad|miel/i });
-    const needLinkExists = await needLink.first().isVisible().catch(() => false);
-
-    if (needLinkExists) {
-      await needLink.first().click();
-      await page.waitForLoadState("networkidle");
-
-      // Buscar panel de IA
-      const iaPanel = page.locator('[class*="ai"], [data-testid*="ai"]').first();
-      const iaPanelVisible = await iaPanel.isVisible().catch(() => false);
-
-      if (iaPanelVisible) {
-        console.log(`   ✅ Panel IA visible`);
-
-        // Screenshot del panel IA
-        await page.screenshot({ path: `./e2e/screenshots/05-rodrigo-ia-suggestions.png` });
-        console.log(`   📸 Screenshot: 05-rodrigo-ia-suggestions.png`);
-      } else {
-        console.log(`   ⚠️  Panel IA no encontrado (puede estar colapsado o no disponible)`);
-      }
-    } else {
-      console.log(`   ℹ️  No hay necesidades para mostrar IA`);
-    }
-  });
-
-  test("5. Aplicar sugerencia IA — Rodrigo aplica cambios sugeridos", async ({ page }) => {
-    console.log("\n📍 TEST 5: Aplicar sugerencia IA");
-
-    // Navegar a needs list
-    await page.goto(`${APP_URL}/needs`);
-    await page.waitForLoadState("networkidle");
-
-    const needLink = page.locator('[role="link"], a', { hasText: /Trazabilidad|miel|frambuesa/i });
-    const needLinkExists = await needLink.first().isVisible().catch(() => false);
-
-    if (needLinkExists) {
-      await needLink.first().click();
-      await page.waitForLoadState("networkidle");
-
-      // Buscar botón "Aplicar" en el panel IA
-      const applyButton = page.locator('button', { hasText: /Aplicar|Apply|Usar/i });
-      const applyButtonExists = await applyButton.first().isVisible().catch(() => false);
-
-      if (applyButtonExists) {
-        console.log(`   ✅ Botón Aplicar encontrado`);
-        await applyButton.first().click();
-        await page.waitForLoadState("networkidle");
-        console.log(`   ✅ Sugerencia aplicada`);
-
-        // Verificar evento en auditoría
-        const auditResponse = await page.request.get(
-          `${API_URL}/api/v1/audit?subject_type=need`,
-          {
-            headers: {
-              Cookie: await getCookie(page, "vt_sid"),
-            },
-          }
-        );
-
-        if (auditResponse.ok()) {
-          const auditData = await auditResponse.json() as any;
-          const events = Array.isArray(auditData.data) ? auditData.data : [];
-          const aiApplied = events.some((e: any) => e.performed_by_ai);
-
-          if (aiApplied) {
-            console.log(`   ✅ Evento IA registrado en auditoría`);
-          }
-        }
-
-        await page.screenshot({ path: `./e2e/screenshots/06-rodrigo-ia-applied.png` });
-        console.log(`   📸 Screenshot: 06-rodrigo-ia-applied.png`);
-      } else {
-        console.log(`   ℹ️  Botón Aplicar no disponible`);
-      }
-    }
-  });
-
-  test("6. Ver auditoría — Historial de cambios en la necesidad", async ({ page }) => {
-    console.log("\n📍 TEST 6: Auditoría (Historial)");
-
-    // Navegar a needs list
-    await page.goto(`${APP_URL}/needs`);
-    await page.waitForLoadState("networkidle");
-
-    const needLink = page.locator('[role="link"], a', { hasText: /Trazabilidad|miel|frambuesa/i });
-    const needLinkExists = await needLink.first().isVisible().catch(() => false);
-
-    if (needLinkExists) {
-      await needLink.first().click();
-      await page.waitForLoadState("networkidle");
-
-      // Buscar pestaña o sección de auditoría
-      const auditTab = page.locator('button, [role="tab"]', { hasText: /Auditoría|Historia|Historial|Activity|History/i });
-      const auditTabExists = await auditTab.first().isVisible().catch(() => false);
-
-      if (auditTabExists) {
-        await auditTab.first().click();
-        await page.waitForLoadState("networkidle");
-        console.log(`   ✅ Pestaña de auditoría abierta`);
-      }
-
-      // Llamar al API de auditoría
-      const needId = page.url().split("/needs/")[1];
-      const auditResponse = await page.request.get(
-        `${API_URL}/api/v1/audit?subject_id=${needId}&subject_type=need`,
-        {
-          headers: {
-            Cookie: await getCookie(page, "vt_sid"),
-          },
-        }
-      );
-
-      console.log(`   📡 GET /api/v1/audit?subject_id=${needId} → ${auditResponse.status()}`);
-
-      if (auditResponse.ok()) {
-        const auditData = await auditResponse.json() as any;
-        const events = Array.isArray(auditData.data) ? auditData.data : [];
-
-        console.log(`   ✅ Eventos de auditoría: ${events.length}`);
-
-        events.forEach((event: any, idx: number) => {
-          console.log(`      ${idx + 1}. ${event.event_type} @ ${event.occurred_at} (por: ${event.actor_identity})`);
-        });
-
-        // Screenshot de auditoría
-        await page.screenshot({ path: `./e2e/screenshots/07-rodrigo-audit-trail.png` });
-        console.log(`   📸 Screenshot: 07-rodrigo-audit-trail.png`);
-      } else {
-        console.log(`   ⚠️  No se pudo obtener auditoría (status: ${auditResponse.status()})`);
-      }
-    }
-  });
-
-  test("7. API integrity — Validar estructura de respuestas API", async ({ page }) => {
-    console.log("\n📍 TEST 7: Integridad de API");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Test: GET /api/v1/auth/status
-    console.log(`   📡 GET /api/v1/auth/status`);
-    const statusResponse = await page.request.get(`${API_URL}/api/v1/auth/status`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    expect(statusResponse.status()).toBe(200);
-    const statusData = await statusResponse.json() as any;
-    expect(statusData.authenticated).toBe(true);
-    expect(statusData.session.displayName).toBe(RODRIGO_CONFIG.displayName);
-    expect(statusData.session.organizationId).toBe(RODRIGO_CONFIG.organizationId);
-    console.log(`   ✅ Status: ${statusData.authenticated}, org: ${statusData.session.organizationId}`);
-
-    // Test: GET /api/v1/contexts
-    console.log(`   📡 GET /api/v1/contexts`);
-    const contextsResponse = await page.request.get(`${API_URL}/api/v1/contexts`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    if (contextsResponse.ok()) {
-      const contextsData = await contextsResponse.json() as any;
-      const contexts = Array.isArray(contextsData.data) ? contextsData.data : [];
-      console.log(`   ✅ Contextos disponibles: ${contexts.length}`);
-
-      // Validar estructura
-      const allHaveOrgId = contexts.every((c: any) => c.organization_id && c.role);
-      expect(allHaveOrgId).toBe(true);
-      console.log(`   ✅ Estructura de contextos válida`);
-    }
-
-    // Test: GET /api/v1/needs (RLS check)
-    console.log(`   📡 GET /api/v1/needs`);
-    const needsResponse = await page.request.get(`${API_URL}/api/v1/needs`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    expect(needsResponse.status()).toBe(200);
-    const needsData = await needsResponse.json() as any;
-    const needs = Array.isArray(needsData.data) ? needsData.data : [];
-
-    // Validar RLS a nivel de API
-    needs.forEach((need: any) => {
-      expect(need.organization_id).toBe(RODRIGO_CONFIG.organizationId);
-    });
-    console.log(`   ✅ Needs RLS validado: ${needs.length} necesidades, todas de Agrícola`);
-
-    console.log(`\n📊 RESUMEN TEST 7:`);
-    console.log(`   ✅ Auth status: OK`);
-    console.log(`   ✅ Contexts: OK`);
-    console.log(`   ✅ Needs (RLS): OK`);
-  });
-
-  test("8. Error handling — Rodrigo recibe errores apropiados", async ({ page }) => {
-    console.log("\n📍 TEST 8: Manejo de errores");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Test: Intentar acceder a need de otra organización (IDs públicos del corpus)
-    const OTHER_ORG_NEED_ID = "ffffffff-ffff-4fff-bfff-ffffffffffff"; // Fake ID
-
-    console.log(`   📡 GET /api/v1/needs/${OTHER_ORG_NEED_ID} (acceso denegado esperado)`);
-    const response = await page.request.get(
-      `${API_URL}/api/v1/needs/${OTHER_ORG_NEED_ID}`,
-      {
-        headers: { Cookie: `vt_sid=${vt_sid}` },
-      }
-    );
-
-    // Debe ser 404 o 403 (RLS)
-    const isAuthError = [403, 404].includes(response.status());
-    expect(isAuthError).toBe(true);
-    console.log(`   ✅ Status ${response.status()}: acceso denegado por RLS`);
-
-    // Test: Request sin cookie
-    console.log(`   📡 GET /api/v1/needs (sin sesión)`);
-    const noAuthResponse = await page.request.get(
-      `${API_URL}/api/v1/needs`,
-      { headers: {} } // Sin cookie
-    );
-
-    expect(noAuthResponse.status()).toBe(401);
-    console.log(`   ✅ Status 401: sesión requerida`);
-
-    console.log(`\n✨ REPRESENTANTE EMPRESARIAL — Rodrigo Pérez`);
-    console.log(`   ✅ Login exitoso`);
-    console.log(`   ✅ RLS validado`);
-    console.log(`   ✅ Creación de necesidad`);
-    console.log(`   ✅ Sugerencias IA`);
-    console.log(`   ✅ Auditoría`);
-    console.log(`   ✅ API integrity`);
-    console.log(`   ✅ Error handling`);
-  });
+import { test, expect, type Page } from "@playwright/test";
+import { entrarComo, SEMILLA } from "../sesion";
+import { consultar, valor, lit } from "../oraculo";
+
+const AGRICOLA = SEMILLA.rodrigo.organizationId;
+const RODRIGO = SEMILLA.rodrigo.identityId;
+const MIEL = "Trazabilidad de origen en miel";
+const FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
+/** La necesidad de la UnACh que trae la semilla: ajena para Rodrigo. */
+const FRAMBUESA_ID = "00000000-0000-4000-8000-000000000051";
+const PREFIJO = "VTQA-234-RE";
+
+test.afterAll(() => {
+  const mias = `select id from need where title like ${lit(`${PREFIJO} %`)}`;
+  consultar(`delete from ai_interaction where subject_id in (${mias})`);
+  consultar(`delete from ai_suggestion where need_id in (${mias})`);
+  consultar(`delete from field_origin where subject_id in (${mias})`);
+  consultar(`delete from audit_event where subject_id in (${mias})`);
+  consultar(`delete from need where title like ${lit(`${PREFIJO} %`)}`);
 });
 
-/**
- * Helper: extraer cookie de sesión del navegador
- */
-async function getCookie(page: any, name: string): Promise<string> {
-  const cookies = await page.context().cookies();
-  const cookie = cookies.find((c: any) => c.name === name);
-  return cookie?.value || "";
+/** La pantalla montada de verdad, no el esqueleto. */
+async function montada(page: Page): Promise<string> {
+  await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+  return (await page.locator("main").innerText()).trim();
 }
+
+test.describe("Rol · representante empresarial (Rodrigo, Agrícola Las Vegas)", () => {
+  test("entra: el servidor lo reconoce en su contexto y la barra lo dice", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+    await montada(page);
+
+    const r = await page.request.get("/api/v1/session");
+    expect(r.status(), "la sesión acuñada no fue reconocida").toBe(200);
+    const sesion = await r.json();
+    expect(sesion.displayName).toBe("Rodrigo Pérez");
+    expect(sesion.contextState).toBe("ACTIVE");
+    expect(sesion.activeContext).toMatchObject({
+      organizationId: AGRICOLA,
+      role: "representante_empresarial",
+    });
+    expect(sesion.platformAdmin, "un representante no administra la plataforma").toBe(false);
+
+    await expect(
+      page.getByRole("button", { name: /^Contexto activo: Agrícola Las Vegas/ }),
+    ).toBeVisible();
+  });
+
+  test("la lista es la de SU organización: la miel sí, la frambuesa no", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/needs", { waitUntil: "networkidle" });
+    const lista = await montada(page);
+    expect(lista, "no vio la necesidad de su organización").toContain(MIEL);
+    expect(lista, "vio la necesidad de la UnACh").not.toContain(FRAMBUESA);
+
+    // Y por el API, con la base como oráculo: cada id devuelto es de Agrícola.
+    // El listado no expone la organización, así que no se le puede preguntar a
+    // él mismo sin que el oráculo sea circular.
+    const r = await page.request.get("/api/v1/needs?limit=100");
+    expect(r.status()).toBe(200);
+    const ids = ((await r.json()) as Array<{ id: string }>).map((n) => n.id);
+    expect(ids.length, "la lista vino vacía: no hay nada que comprobar").toBeGreaterThan(0);
+    const ajenas = valor(
+      `select count(*) from need
+        where id in (${ids.map(lit).join(",")}) and organization_id <> ${lit(AGRICOLA)}`,
+    );
+    expect(ajenas, "el listado le sirvió necesidades de otra organización").toBe("0");
+  });
+
+  test("una necesidad ajena no existe para él: 404 indistinguible y la ficha lo dice", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+
+    const ajena = await page.request.get(`/api/v1/needs/${FRAMBUESA_ID}`);
+    const inexistente = await page.request.get(
+      "/api/v1/needs/ffffffff-ffff-4fff-bfff-ffffffffffff",
+    );
+    expect(ajena.status(), "la necesidad de la UnACh no respondió 404").toBe(404);
+    expect(inexistente.status()).toBe(404);
+    // Indistinguible: ajena e inexistente dicen lo mismo, salvo la correlación.
+    const sinCorrelacion = async (res: typeof ajena) => {
+      const cuerpo = await res.json();
+      delete cuerpo?.error?.correlationId;
+      return cuerpo;
+    };
+    expect(await sinCorrelacion(ajena)).toEqual(await sinCorrelacion(inexistente));
+
+    await page.goto(`/needs/${FRAMBUESA_ID}`, { waitUntil: "networkidle" });
+    await expect(page.getByText("La necesidad no existe o no está disponible.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: FRAMBUESA })).toHaveCount(0);
+  });
+
+  test("registra una necesidad: queda en borrador, privada, y su historial lo cuenta", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    const titulo = `${PREFIJO} ${Date.now().toString(36)} trazabilidad de miel en Quillón`;
+
+    await page.goto("/needs/new", { waitUntil: "networkidle" });
+    await expect(page.getByText(/Guardar no publica/).first()).toBeVisible();
+    await page.getByRole("textbox", { name: "Título", exact: true }).fill(titulo);
+    await page
+      .getByRole("textbox", { name: "Descripción", exact: true })
+      .fill("Necesitamos rastrear el origen de cada lote de miel antes de exportar.");
+    // El territorio se elige del catálogo oficial (región → comuna), no se
+    // escribe a mano: así lo pide el formulario desde VT-06 (09aed41).
+    await page.getByRole("combobox", { name: "Región (opcional)" }).fill("Ñuble");
+    await page.getByRole("option", { name: "Ñuble", exact: true }).click();
+    await page.getByRole("combobox", { name: "Comuna (opcional)" }).fill("Quill");
+    await page.getByRole("option", { name: "Quillón", exact: true }).click();
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+
+    await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
+    const id = page.url().split("/needs/")[1]!;
+    await expect(page.getByRole("heading", { level: 1, name: titulo })).toBeVisible();
+    // Guardar ≠ publicar, en texto, en la ficha recién guardada.
+    await expect(page.getByText(/Guardar no publica/).first()).toBeVisible();
+
+    // La base es el oráculo: de quién es, quién la creó, y que no se publicó.
+    expect(
+      valor(
+        `select organization_id || '|' || created_by || '|' || status || '|' || visibility
+                || '|' || coalesce(territory, '')
+           from need where id = ${lit(id)}`,
+      ),
+    ).toBe(`${AGRICOLA}|${RODRIGO}|draft|private|Quillón`);
+
+    // El historial de la ficha, por el API y en la pantalla.
+    const h = await page.request.get(`/api/v1/audit/need/${id}`);
+    expect(h.status()).toBe(200);
+    const eventos = (await h.json()) as Array<{ eventType: string }>;
+    expect(eventos.map((e) => e.eventType)).toContain("NeedCreated");
+    await expect(
+      page.locator("section", { has: page.getByRole("heading", { name: "Historial" }) }),
+    ).toContainText("Necesidad creada");
+  });
+
+  test("revisa con el asistente: quien escribe la necesidad lo tiene en la ficha", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    const miel = valor(
+      `select id from need where title = ${lit(MIEL)} and organization_id = ${lit(AGRICOLA)}`,
+    );
+    await page.goto(`/needs/${miel}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1, name: MIEL })).toBeVisible();
+
+    // Lo que sí tiene: editar su borrador.
+    await expect(page.getByRole("button", { name: "Guardar borrador" })).toBeVisible();
+    // Y el asistente: `need.update` es suyo en el servidor (NEED_UPDATE_ROLES), y
+    // desde el 01-10-2026 la ficha se lo ofrece, como paso 2 y antes de convertir.
+    await expect(page.getByRole("heading", { name: /Revisa con el asistente/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pedir revisión al asistente" })).toBeVisible();
+    // El servidor está de acuerdo: recuperar sus sugerencias no es un 403.
+    const r = await page.request.get(`/api/v1/needs/${miel}/suggestions`);
+    expect(r.status()).toBe(200);
+  });
+
+  test("no administra membresías: la pantalla lo explica y el API dice 403", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1, name: "Acceso denegado" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Agregar membresía" })).toHaveCount(0);
+
+    const r = await page.request.get("/api/v1/admin/memberships");
+    expect(r.status()).toBe(403);
+    expect((await r.json())?.error?.code).toBe("VT_AUTH_FORBIDDEN");
+  });
+
+  test("sin sesión, el API no le contesta nada", async ({ request }) => {
+    const r = await request.get("/api/v1/needs");
+    expect(r.status()).toBe(401);
+    expect((await r.json())?.error?.code).toBe("VT_AUTH_REQUIRED");
+  });
+});

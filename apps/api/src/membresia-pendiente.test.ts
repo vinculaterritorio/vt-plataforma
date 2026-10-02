@@ -15,6 +15,7 @@ import { closePool } from "@vt/auth";
 import { concederMembresiasPendientes } from "./db/membresia-pendiente.repository";
 import { resolveOrProvisionIdentity } from "./db/identity.repository";
 import { registrarMembresiasPorInvitacion } from "./auth/auth.events";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -47,6 +48,14 @@ describe("0060: invitar por correo a quien todavia no ha entrado", () => {
    * CERO filas en silencio-- y luego el DELETE de la organizacion choca contra la
    * clave foranea con un error que parece de otra cosa.
    */
+  /*
+   * Desde 0073 (#254) membership se escribe sólo con el inquilino de su
+   * organización, también para vt_migrator: sin él, el INSERT lo rechaza WITH
+   * CHECK y el UPDATE/DELETE afectan a cero filas sin error.
+   */
+  const enOrg = (orgId: string, sql: string, params: unknown[]) =>
+    enOrganizacion(migrador, orgId, sql, params);
+
   const borrarEventosDe = async (orgId: string) => {
     const c = await migrador.connect();
     try {
@@ -77,9 +86,9 @@ describe("0060: invitar por correo a quien todavia no ha entrado", () => {
     await migrador.query(`DELETE FROM membership_pendiente WHERE organization_id = ANY($1)`, [
       [ORG, ORG_VIEJA],
     ]);
-    await migrador.query(`DELETE FROM membership WHERE organization_id = ANY($1)`, [
-      [ORG, ORG_VIEJA],
-    ]);
+    for (const org of [ORG, ORG_VIEJA]) {
+      await enOrg(org, `DELETE FROM membership WHERE organization_id = $1`, [org]);
+    }
     await migrador.query(
       `DELETE FROM authentication_identity WHERE subject LIKE 'prueba-0060-%'`,
     );
@@ -125,9 +134,12 @@ describe("0060: invitar por correo a quien todavia no ha entrado", () => {
     }
   });
 
+  // Con el inquilino de ORG: desde la 0075 (#263) `membership` tampoco se
+  // LEE sin autoridad, y sin ella esto devolvería siempre `undefined`.
   const membresia = async () =>
     (
-      await migrador.query(
+      await enOrg(
+        ORG,
         `SELECT status, valid_until FROM membership
           WHERE vt_identity_id = $1 AND organization_id = $2 AND role = $3`,
         [IDENTIDAD, ORG, ROL],
@@ -161,7 +173,8 @@ describe("0060: invitar por correo a quien todavia no ha entrado", () => {
   });
 
   it("reactiva una membresia REVOCADA en vez de tragarse la invitacion", async () => {
-    await migrador.query(
+    await enOrg(
+      ORG,
       `UPDATE membership SET status = 'revoked', valid_until = now()
         WHERE vt_identity_id = $1 AND organization_id = $2 AND role = $3`,
       [IDENTIDAD, ORG, ROL],
@@ -187,7 +200,8 @@ describe("0060: invitar por correo a quien todavia no ha entrado", () => {
      * otra que no tuvo nada que ver se encontraria un evento ajeno. Por eso existe
      * `registrarEventoDeOrganizacion`, al que se le DA la organizacion.
      */
-    await migrador.query(
+    await enOrg(
+      ORG_VIEJA,
       `INSERT INTO membership (vt_identity_id, organization_id, role, status, valid_from)
        VALUES ($1, $2, 'gestor_regional', 'active', '2020-01-01T00:00:00Z')`,
       [IDENTIDAD, ORG_VIEJA],

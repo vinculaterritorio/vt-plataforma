@@ -36,11 +36,21 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Select } from '@vt/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  RequiredLegend,
+  Select,
+} from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
 import { getRoleLabel } from '@/services/roles';
-import { organizationKindLabel } from '@/services/labels';
+import { COLUMNA_MEMBRESIAS, MembresiasDePersona } from '@/components/MembresiasDePersona';
 import {
   assignPersonToOrganization,
   deactivatePerson,
@@ -244,9 +254,9 @@ export default function PlatformUsersPage() {
                 <tr>
                   <th scope="col">Persona</th>
                   <th scope="col">Correo</th>
-                  <th scope="col">Organización</th>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">Rol</th>
+                  <th scope="col" className={COLUMNA_MEMBRESIAS}>
+                    Organizaciones y rol
+                  </th>
                   <th scope="col">Estado</th>
                   <th scope="col">Acciones</th>
                 </tr>
@@ -266,30 +276,17 @@ export default function PlatformUsersPage() {
                           </span>
                         )}
                       </td>
-                      <td data-label="Organización">
+                      {/* #230: una línea por fila. Organización y rol juntos en
+                          pastillas; lo que no cabe, tras «+N más», con el tipo. */}
+                      <td data-label="Organizaciones y rol" className={COLUMNA_MEMBRESIAS}>
                         {sinOrg ? (
                           <span className={listStyles.visibility}>Sin organización</span>
                         ) : (
-                          p.memberships.map((m) => (
-                            <div key={m.membershipId}>{m.organizationName}</div>
-                          ))
+                          <MembresiasDePersona
+                            membresias={p.memberships}
+                            persona={p.fullName}
+                          />
                         )}
-                      </td>
-                      <td data-label="Tipo">
-                        {sinOrg
-                          ? '—'
-                          : p.memberships.map((m) => (
-                              <div key={m.membershipId}>
-                                {organizationKindLabel(m.organizationKind)}
-                              </div>
-                            ))}
-                      </td>
-                      <td data-label="Rol">
-                        {sinOrg
-                          ? '—'
-                          : p.memberships.map((m) => (
-                              <div key={m.membershipId}>{getRoleLabel(m.role)}</div>
-                            ))}
                       </td>
                       <td data-label="Estado">
                         {p.deactivated
@@ -352,8 +349,10 @@ export default function PlatformUsersPage() {
               </p>
             ) : (
               <>
+                <RequiredLegend />
                 <Select
                   id="asignar-org"
+                  required
                   label="Organización"
                   value={orgElegida}
                   onChange={(e) => setOrgElegida(e.target.value)}
@@ -364,6 +363,7 @@ export default function PlatformUsersPage() {
                 />
                 <Select
                   id="asignar-rol"
+                  required
                   label="Rol con el que entra"
                   value={rolElegido}
                   onChange={(e) => setRolElegido(e.target.value)}

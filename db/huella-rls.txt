@@ -71,7 +71,15 @@ meeting|1|1
 # inquilino. Con RLS no podria hacer lo unico que hace.
 membership_pendiente|0|0
 membership_substitution|1|1
-membership|0|0
+#
+# membership (0073, #254): RLS SÍ desde el 29-09-2026, con las politicas
+# partidas por operacion como organization_cobertura. SELECT con USING (true):
+# es el plano de identidad (sesion, eleccion de contexto, proyectos
+# multi-institucionales, plataforma), y leerla por inquilino daria cero filas
+# y ningun error. INSERT, UPDATE y DELETE exigen vt_current_org(): hasta aqui
+# el runtime con el contexto de una organizacion modificaba membresias de otra.
+# El parrafo de membership_pendiente de arriba describe la postura anterior.
+membership|1|1
 milestone|1|1
 need|1|1
 organization|0|0

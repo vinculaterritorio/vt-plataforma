@@ -53,6 +53,45 @@ export interface MigradorConTenant {
     sql: string,
     params?: unknown[],
   ): Promise<QueryResult<T>>;
+  /**
+   * Escribe en `membership` en TODAS las organizaciones de las filas que
+   * elige `where` (sobre `membership`, con `$1`, `$2`… de `params`).
+   *
+   * Existe por la 0073 (#254): `membership` se ESCRIBE sólo en la
+   * organización del contexto, también para su dueño (y desde la 0075, #263,
+   * tampoco se lee sin una autoridad). Una
+   * limpieza que abarca varias organizaciones —«las membresías de esta
+   * persona»— hecha con `sinTenant` o con un solo tenant borra o actualiza
+   * CERO filas de las demás sin error, y deja residuos que tumban otra prueba.
+   * Aquí se leen las organizaciones afectadas y se repite la sentencia una vez
+   * por cada una, con su tenant.
+   *
+   * `accion` es la sentencia completa y debe filtrar por `organization_id =
+   * vt_current_org()` o por el mismo `where`: el tenant la acota igual, pero
+   * decirlo en el SQL deja claro qué se toca.
+   */
+  enCadaOrganizacionDe(where: string, params: unknown[], accion: string): Promise<number>;
+  /**
+   * Lee con el inquilino de CADA organización y junta las filas. Para los
+   * fixtures que buscan algo «en cualquier otra organización»: desde la 0075
+   * (#263) `membership` no se lee sin una autoridad, y la del inquilino es la
+   * única que un fixture tiene para organizaciones que no son la suya. El
+   * orden de las filas es el de las organizaciones: ordena tú si importa.
+   */
+  leerEnCadaOrganizacion<T extends QueryResultRow = QueryResultRow>(
+    sql: string,
+    params?: unknown[],
+  ): Promise<T[]>;
+  /**
+   * Consulta con la IDENTIDAD de una persona (`vt.identity_id`) y sin
+   * inquilino: la autoridad que abre «las membresías de esta persona» en todas
+   * sus organizaciones desde la 0075 (#263, ADR-077).
+   */
+  comoIdentidad<T extends QueryResultRow = QueryResultRow>(
+    identityId: string,
+    sql: string,
+    params?: unknown[],
+  ): Promise<QueryResult<T>>;
   end(): Promise<void>;
 }
 
@@ -66,12 +105,16 @@ export function migradorConTenant(
     org: string | null,
     sql: string,
     params?: unknown[],
+    identidad: string | null = null,
   ): Promise<QueryResult<T>> {
     const cliente = await pool.connect();
     try {
       await cliente.query("BEGIN");
       if (org !== null) {
         await cliente.query("SELECT set_config('vt.organization_id', $1, true)", [org]);
+      }
+      if (identidad !== null) {
+        await cliente.query("SELECT set_config('vt.identity_id', $1, true)", [identidad]);
       }
       const resultado = await cliente.query<T>(sql, params);
       await cliente.query("COMMIT");
@@ -88,6 +131,38 @@ export function migradorConTenant(
     query: (sql, params) => enTransaccion(organizationIdPorDefecto, sql, params),
     comoOrg: (organizationId, sql, params) => enTransaccion(organizationId, sql, params),
     sinTenant: (sql, params) => enTransaccion(null, sql, params),
+    enCadaOrganizacionDe: async (where, params, accion) => {
+      /*
+       * #263 (0075): hasta la 0074 esto buscaba las organizaciones afectadas
+       * con un `SELECT DISTINCT organization_id FROM membership` SIN
+       * inquilino. Desde la 0075 esa lectura devuelve cero filas, y la
+       * limpieza no hacía nada sin error —el mismo fallo mudo que esta
+       * función existe para evitar—. Se pregunta a cada organización, con su
+       * inquilino, si tiene filas que cumplan `where`.
+       */
+      const todas = await enTransaccion<{ id: string }>(null, `SELECT id FROM organization`, []);
+      let filas = 0;
+      for (const { id } of todas.rows) {
+        const hay = await enTransaccion(
+          id,
+          `SELECT 1 FROM membership WHERE organization_id = vt_current_org() AND (${where}) LIMIT 1`,
+          params,
+        );
+        if ((hay.rowCount ?? 0) === 0) continue;
+        const r = await enTransaccion(id, accion, params);
+        filas += r.rowCount ?? 0;
+      }
+      return filas;
+    },
+    leerEnCadaOrganizacion: async <T extends QueryResultRow>(sql: string, params?: unknown[]) => {
+      const todas = await enTransaccion<{ id: string }>(null, `SELECT id FROM organization`, []);
+      const filas: T[] = [];
+      for (const { id } of todas.rows) {
+        filas.push(...(await enTransaccion<T>(id, sql, params)).rows);
+      }
+      return filas;
+    },
+    comoIdentidad: (identityId, sql, params) => enTransaccion(null, sql, params, identityId),
     end: () => pool.end(),
   };
 }

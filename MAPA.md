@@ -99,7 +99,7 @@ F:\Code\VT/
 | `node scripts/check-trazabilidad.mjs` | 367 requisitos de ANX-01: citados / declarados / sin trazar (trinquete) |
 | `node scripts/check-migraciones-selladas.mjs` | Sellos de migraciones (lee el SHA **del índice**: `git add` y **luego** `--sellar`) |
 | `swagger-cli validate` | Contrato OpenAPI |
-| `pnpm docs:inventario` | Regenera `docs/architecture/generated/` desde código, migraciones y el catálogo de `vt_dev` |
+| `pnpm docs:inventario` | Regenera `docs/architecture/generated/` desde código, migraciones y el catálogo de `vt` |
 | `pnpm docs:check` | Documentación de arquitectura contra el inventario: links, endpoints, FK, nulabilidad, ≤12 nodos → estado |
 | `pnpm check:learning` | Lecciones de `docs/agent-memory/`: esquema, referencias, índice |
 

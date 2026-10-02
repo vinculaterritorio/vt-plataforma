@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav } from "./roles";
+import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed } from "./roles";
 
 describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   it("mapea los tres ids del catálogo", () => {
@@ -22,7 +22,10 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canRegisterNeed("gestor_institucional")).toBe(false);
     expect(canRegisterNeed("gestor_regional")).toBe(false);
     expect(canStructureNeed("gestor_institucional")).toBe(true);
-    expect(canStructureNeed("representante_empresarial")).toBe(false);
+    // Coincide con `NEED_UPDATE_ROLES` del servidor: quien escribe la necesidad
+    // también puede pedir asistencia (rediseño del 01-10-2026).
+    expect(canStructureNeed("representante_empresarial")).toBe(true);
+    expect(canStructureNeed("gestor_regional")).toBe(false);
     expect(canEditNeedDraft("gestor_regional")).toBe(false);
     expect(canManageMemberships("gestor_institucional")).toBe(true);
     expect(canManageMemberships("gestor_regional")).toBe(true);
@@ -150,5 +153,23 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canRegisterNeed(undefined)).toBe(false);
     expect(canRegisterNeed("gestor_institucional")).toBe(false);
     expect(canStructureNeed(undefined)).toBe(false);
+  });
+});
+
+describe("canConvertNeed — policy need.convert (#224)", () => {
+  /*
+   * En `policy.guard.ts` need.convert comparte conjunto con need.update
+   * (NEED_UPDATE_ROLES). De esto depende que /challenges vacía ofrezca el
+   * camino a convertir sólo a quien el API se lo va a aceptar.
+   */
+  it("convierten el representante empresarial y el gestor institucional", () => {
+    expect(canConvertNeed("representante_empresarial")).toBe(true);
+    expect(canConvertNeed("gestor_institucional")).toBe(true);
+  });
+
+  it("no convierten el gestor regional, un rol desconocido ni la ausencia de rol", () => {
+    expect(canConvertNeed("gestor_regional")).toBe(false);
+    expect(canConvertNeed("admin")).toBe(false);
+    expect(canConvertNeed(undefined)).toBe(false);
   });
 });

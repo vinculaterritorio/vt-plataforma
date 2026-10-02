@@ -17,9 +17,18 @@
  * correcto: decir «prohibido» confirmaría que esa brecha existe.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_NOMBRE_INSCRIPCION,
+  MIN_TITULO_BRECHA,
+  MIN_TITULO_GRUPO,
+  MIN_TITULO_OFERTA,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { esFecha } from "../../common/fecha";
+import { ES_UUID } from "../../common/uuid";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -59,18 +68,18 @@ const noEncontrado = (que: string): never => {
   throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.`);
 };
 
-/**
- * Una fecha ISO que además EXISTE. Sin esto, `completed_on = $2::date` con
- * "ayer" dentro devolvía 500 —«invalid input syntax for type date»— en vez del
- * 400 que corresponde a un dato mal escrito por quien llama. Y el formato solo
- * no basta: "2026-02-31" pasa el patrón y no es un día del calendario.
+/*
+ * `esFecha` vivía aquí —la escribió este módulo tras un 500 con `completed_on =
+ * "ayer"`— y subió a `common/fecha.ts` con #284, porque proyectos y prácticas
+ * tenían el mismo agujero.
  */
-const esFecha = (valor: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
-  const [a, m, d] = valor.split("-").map(Number) as [number, number, number];
-  const t = new Date(Date.UTC(a, m - 1, d));
-  return t.getUTCFullYear() === a && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
-};
+
+/*
+ * Los catálogos que el CHECK de 0021 ya impone, dichos antes de llegar a él.
+ * Sin esto `priority: "urgente"` o `visibility: "publica"` reventaban el CHECK
+ * y salían como 500 con el nombre de la restricción en el log (H-71-05, #284).
+ */
+export const PRIORIDADES = ["baja", "media", "alta"] as const;
 
 /**
  * El control que faltaba (defecto 2). `clusterable` protege a quien REGISTRA la
@@ -104,7 +113,9 @@ export const crearBrecha = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
-    if (title.length < 3) validacion("La brecha necesita un título.");
+    if (title.length < MIN_TITULO_BRECHA) {
+      validacion(`La brecha necesita un título de al menos ${MIN_TITULO_BRECHA} caracteres.`);
+    }
 
     const scopeType = input.scopeType ?? "empresa";
     if (!(AMBITOS as readonly string[]).includes(scopeType)) {
@@ -116,9 +127,17 @@ export const crearBrecha = async (
       validacion(`Visibilidad inválida. Válidas: ${VISIBILIDADES.join(", ")}.`);
     }
 
+    const priority = input.priority ?? "media";
+    if (!(PRIORIDADES as readonly string[]).includes(priority)) {
+      validacion(`Prioridad inválida. Elige una de: ${PRIORIDADES.join(", ")}.`);
+    }
+
     // El CHECK de la base ya lo impide, pero reventaría con el nombre de la
     // restricción dentro. Aquí se dice qué falta y por qué importa.
     const org = input.scopeOrganizationId ?? null;
+    if (org !== null && !ES_UUID.test(String(org))) {
+      validacion("La organización de la brecha no es válida: elígela de la lista.");
+    }
     const etiqueta = String(input.scopeLabel ?? "").trim() || null;
     if (scopeType === "empresa") {
       if (!org || etiqueta) {
@@ -159,7 +178,7 @@ export const crearBrecha = async (
           org,
           etiqueta,
           headcount,
-          input.priority ?? "media",
+          priority,
           visibility,
         ],
       ),
@@ -342,7 +361,9 @@ export const crearGrupo = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
-    if (title.length < 3) validacion("El grupo necesita un título.");
+    if (title.length < MIN_TITULO_GRUPO) {
+      validacion(`El grupo necesita un título de al menos ${MIN_TITULO_GRUPO} caracteres.`);
+    }
     const fila = rows(
       await t.query(
         `INSERT INTO training_gap_cluster (organization_id, created_by, title, rationale)
@@ -509,11 +530,20 @@ export const crearOferta = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const title = String(input.title ?? "").trim();
-    if (title.length < 3) validacion("La oferta necesita un título.");
+    if (title.length < MIN_TITULO_OFERTA) {
+      validacion(`La oferta necesita un título de al menos ${MIN_TITULO_OFERTA} caracteres.`);
+    }
 
     const modality = input.modality ?? "presencial";
     if (!(MODALIDADES as readonly string[]).includes(modality)) {
       validacion(`Modalidad inválida. Válidas: ${MODALIDADES.join(", ")}.`);
+    }
+
+    // Por defecto «ecosistema», como hasta ahora; lo nuevo es decirlo antes del
+    // CHECK de 0021, que lo convertía en 500 (H-71-05, #284).
+    const visibility = input.visibility ?? "ecosistema";
+    if (!(VISIBILIDADES as readonly string[]).includes(visibility)) {
+      validacion(`Visibilidad inválida. Elige una de: ${VISIBILIDADES.join(", ")}.`);
     }
 
     const hours = input.hours == null ? null : Number(input.hours);
@@ -550,7 +580,7 @@ export const crearOferta = async (
           input.level ?? null,
           input.startsOn ?? null,
           input.endsOn ?? null,
-          input.visibility ?? "ecosistema",
+          visibility,
         ],
       ),
     )[0]!;
@@ -712,7 +742,11 @@ export const inscribir = async (
     if (!oferta) noEncontrado("Esa oferta");
 
     const label = String(input.personLabel ?? "").trim();
-    if (label.length < 2) validacion("Hace falta a nombre de quién va la inscripción.");
+    if (label.length < MIN_NOMBRE_INSCRIPCION) {
+      validacion(
+        `Hace falta a nombre de quién va la inscripción (al menos ${MIN_NOMBRE_INSCRIPCION} caracteres).`,
+      );
+    }
 
     const fila = rows(
       await t.query(

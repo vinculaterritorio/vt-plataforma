@@ -1,482 +1,355 @@
 /**
- * E2E QA AGENT — Gestor Institucional (María)
+ * Matriz rol × flujo — GESTOR INSTITUCIONAL (María Fuentes, Universidad
+ * Adventista de Chile). Issue #234: «matriz rol × flujo publicada».
  *
- * Rol: gestor_institucional @ UnACh (Universidad Adventista de Chile)
- * Membresía adicional: gestor_regional @ Secretaría Técnica Ñuble
- * Membresía revocada: gestor_institucional @ Consultora Andes SpA (no seleccionable)
+ * María es la persona del corpus con más forma: gestora institucional en la
+ * UnACh, representante empresarial en la MISMA UnACh, gestora regional en la
+ * Secretaría Técnica Ñuble y una membresía REVOCADA en Consultora Andes SpA
+ * (`db/seed-dev.sql`). Eso la hace la única con la que se puede medir que
+ * cambiar de contexto recalcula permisos y no los otorga.
  *
- * Flujo:
- * 1. Login con Google
- * 2. Cambiar contexto a UnACh
- * 3. Ver/editar necesidad propia de UnACh
- * 4. Intentar editar necesidad de otra org (RLS)
- * 5. Validar estructura
- * 6. Convertir necesidad a desafío
+ * ─── QUÉ HABÍA AQUÍ ANTES, Y POR QUÉ SE REESCRIBIÓ ENTERO ──────────────────
+ * Llegó con origin/main el 07-09-2026 y no corrió nunca (fuera de `testMatch`,
+ * e invisible para una guardia que sólo miraba la raíz de `e2e/`). Si hubiera
+ * corrido, no habría medido:
  *
- * Requisitos:
- * - Tests REALES contra API real
- * - Usar credenciales del corpus: google-oauth2|123456
- * - Validar cambio de contexto y revalidación de permisos
- * - Validar RLS: María ve solo datos de su contexto
- * - Membresía revocada no aparece en selector
+ *   · entraba con `fixtures/mock-session.ts`, que sin la cabecera del secreto
+ *     recibe 404/403 y cae a una cookie que el almacén rechaza por forma;
+ *   · activaba contexto en `POST /contexts/:id/activate` —la ruta es
+ *     `POST /contexts/actions/activate` con `membershipId` en el cuerpo— y leía
+ *     `/auth/status`, que no existe; los dos fallos acababan en
+ *     `console.log("⚠️ …")` y la prueba pasaba;
+ *   · «Membresía revocada: 403 esperado» imprimía el estado y no afirmaba nada;
+ *   · «Convertir a desafío» buscaba un botón «Convertir»; la conversión es un
+ *     asistente de siete pasos (`ConvertStepper`, S-007) y el botón no existe:
+ *     rama `else`, aviso, verde.
+ *
+ * Aquí cada flujo se afirma por la pantalla y se contrasta con PostgreSQL como
+ * oráculo externo. Lo que crea lleva el prefijo `VTQA-234-GI` y se borra.
  */
-
-import { test, expect } from "@playwright/test";
-import { createMockSession } from "../fixtures/mock-session";
-
-const APP_URL = "http://localhost:3000";
-const API_URL = "http://localhost:3001";
-
-const MARIA_CONFIG = {
-  userId: "google-oauth2|123456",
-  displayName: "María Fuentes",
-  organizationId: "00000000-0000-4000-8000-000000000001", // ORG_UNACH
-  organizationName: "Universidad Adventista de Chile",
-  role: "gestor_institucional",
-  membershipId: "00000000-0000-4000-8000-000000000011", // MEMBERSHIP_MARIA_UNACH
-};
-
-const MARIA_ALTERNATE_ORG = {
-  organizationId: "00000000-0000-4000-8000-000000000002", // ORG_STN
-  organizationName: "Secretaría Técnica Ñuble",
-  role: "gestor_regional",
-};
-
-const MARIA_REVOKED_ORG = {
-  organizationId: "00000000-0000-4000-8000-000000000003", // ORG_ANDES (revocada)
-  organizationName: "Consultora Andes SpA",
-  role: "gestor_institucional",
-  status: "revoked",
-};
-
-const RODRIGO_NEED_ID = "ffffffff-0000-4000-8000-000000000001"; // ID ficticio para cross-org test
-
-test.describe("GESTOR INSTITUCIONAL — María Fuentes (UnACh + STN)", () => {
-  test.beforeEach(async ({ page }) => {
-    // Inyectar sesión de María
-    await createMockSession(page, MARIA_CONFIG);
-    // Navegar a home
-    await page.goto(APP_URL);
-    await page.waitForLoadState("networkidle");
-  });
-
-  test("1. Login exitoso — María accede como gestor institucional", async ({ page }) => {
-    console.log("\n📍 TEST 1: Login María");
-
-    const url = page.url();
-    expect(url).not.toContain("/login");
-    console.log(`   ✅ Sesión inyectada: ${url}`);
-
-    // Verificar que el nombre y org aparecen
-    const contextChip = page.locator('[role="button"]', { hasText: /María|UnACh|Universidad/i });
-    const isVisible = await contextChip.isVisible().catch(() => false);
-
-    if (isVisible) {
-      console.log(`   ✅ Chip de contexto: "María @ UnACh"`);
-    } else {
-      console.log(`   ⚠️  Chip no visible (UI diferente)`);
-    }
-
-    await page.screenshot({ path: `./e2e/screenshots/10-maria-login.png` });
-    console.log(`   📸 Screenshot: 10-maria-login.png`);
-  });
-
-  test("2. Multi-membresía — María ve contextos disponibles correctamente", async ({ page }) => {
-    console.log("\n📍 TEST 2: Multi-membresía y contextos");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Llamar a API de contextos
-    console.log(`   📡 GET /api/v1/contexts`);
-    const contextsResponse = await page.request.get(`${API_URL}/api/v1/contexts`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    expect(contextsResponse.ok()).toBe(true);
-    const contextsData = await contextsResponse.json() as any;
-    const contexts = Array.isArray(contextsData.data) ? contextsData.data : [];
-
-    console.log(`   ✅ María tiene ${contexts.length} membresías activas`);
-
-    // Validar que hay al menos UnACh y STN
-    const hasUnach = contexts.some((c: any) => c.organization_id === MARIA_CONFIG.organizationId);
-    const hasStn = contexts.some((c: any) => c.organization_id === MARIA_ALTERNATE_ORG.organizationId);
-
-    expect(hasUnach).toBe(true);
-    console.log(`   ✅ Contexto UnACh disponible`);
-
-    if (hasStn) {
-      console.log(`   ✅ Contexto STN disponible`);
-    }
-
-    // Validar que NO hay membresía revocada
-    const hasAndes = contexts.some((c: any) => c.organization_id === MARIA_REVOKED_ORG.organizationId);
-    expect(hasAndes).toBe(false);
-    console.log(`   ✅ Membresía revocada (Andes) NO aparece`);
-
-    contexts.forEach((ctx: any, idx: number) => {
-      console.log(`      ${idx + 1}. ${ctx.organization_name} (${ctx.role})`);
-    });
-
-    await page.screenshot({ path: `./e2e/screenshots/11-maria-contexts.png` });
-    console.log(`   📸 Screenshot: 11-maria-contexts.png`);
-  });
-
-  test("3. Cambiar contexto — María cambia de UnACh a STN", async ({ page }) => {
-    console.log("\n📍 TEST 3: Cambiar contexto");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Obtener el ID de membresía de STN
-    const contextsResponse = await page.request.get(`${API_URL}/api/v1/contexts`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    const contextsData = await contextsResponse.json() as any;
-    const contexts = Array.isArray(contextsData.data) ? contextsData.data : [];
-    const stnContext = contexts.find((c: any) => c.organization_name?.includes("Secretaría Técnica"));
-
-    if (stnContext) {
-      const membershipId = stnContext.membership_id;
-
-      // Cambiar contexto (POST al endpoint de cambio)
-      console.log(`   📡 POST /api/v1/contexts/${membershipId}/activate`);
-      const switchResponse = await page.request.post(
-        `${API_URL}/api/v1/contexts/${membershipId}/activate`,
-        {
-          headers: { Cookie: `vt_sid=${vt_sid}` },
-        }
-      );
-
-      if (switchResponse.ok()) {
-        console.log(`   ✅ Contexto cambiado a STN`);
-
-        // Verificar que el contexto activo cambió
-        const statusResponse = await page.request.get(`${API_URL}/api/v1/auth/status`, {
-          headers: { Cookie: `vt_sid=${vt_sid}` },
-        });
-
-        const statusData = await statusResponse.json() as any;
-        const newOrgId = statusData.session?.organizationId;
-
-        if (newOrgId === MARIA_ALTERNATE_ORG.organizationId) {
-          console.log(`   ✅ Contexto activo confirmado: STN`);
-        } else {
-          console.log(`   ⚠️  Contexto no cambió en el servidor`);
-        }
-      } else {
-        console.log(`   ⚠️  Error al cambiar contexto: ${switchResponse.status()}`);
-      }
-    } else {
-      console.log(`   ℹ️  Contexto STN no encontrado en membresías`);
-    }
-
-    await page.screenshot({ path: `./e2e/screenshots/12-maria-context-switched.png` });
-    console.log(`   📸 Screenshot: 12-maria-context-switched.png`);
-  });
-
-  test("4. Editar necesidad propia — María edita su necesidad en UnACh", async ({ page }) => {
-    console.log("\n📍 TEST 4: Editar necesidad propia");
-
-    // Volver a contexto UnACh
-    const vt_sid = await getCookie(page, "vt_sid");
-    const contextsResponse = await page.request.get(`${API_URL}/api/v1/contexts`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    const contextsData = await contextsResponse.json() as any;
-    const contexts = Array.isArray(contextsData.data) ? contextsData.data : [];
-    const unachContext = contexts.find((c: any) => c.organization_id === MARIA_CONFIG.organizationId);
-
-    if (unachContext) {
-      // Cambiar a UnACh si no estamos ya
-      if (unachContext.membership_id !== MARIA_CONFIG.membershipId) {
-        await page.request.post(
-          `${API_URL}/api/v1/contexts/${unachContext.membership_id}/activate`,
-          { headers: { Cookie: `vt_sid=${vt_sid}` } }
-        );
-      }
-    }
-
-    // Navegar a needs list
-    await page.goto(`${APP_URL}/needs`);
-    await page.waitForLoadState("networkidle");
-
-    // Encontrar necesidad de Frambuesa (de María)
-    const needLink = page.locator('[role="link"], a', { hasText: /Pérdidas|frambuesa/i });
-    const needLinkExists = await needLink.first().isVisible().catch(() => false);
-
-    if (needLinkExists) {
-      await needLink.first().click();
-      await page.waitForLoadState("networkidle");
-
-      // Buscar botón editar
-      const editButton = page.locator('button', { hasText: /Editar|Edit/i });
-      const editButtonExists = await editButton.isVisible().catch(() => false);
-
-      if (editButtonExists) {
-        await editButton.click();
-        await page.waitForLoadState("networkidle");
-
-        // Modificar descripción
-        const descriptionField = page.locator('textarea').first();
-        const newText = `Actualizado: Los productores pierden fruta porque no alcanzan a enfriarla. Urgencia: ALTA. [${Date.now()}]`;
-
-        await descriptionField.clear();
-        await descriptionField.fill(newText);
-
-        // Guardar
-        const saveButton = page.locator('button', { hasText: /Guardar|Save/i });
-        if (await saveButton.isVisible()) {
-          await saveButton.click();
-          await page.waitForLoadState("networkidle");
-          console.log(`   ✅ Necesidad actualizada por María`);
-        }
-
-        await page.screenshot({ path: `./e2e/screenshots/13-maria-edit-need.png` });
-        console.log(`   📸 Screenshot: 13-maria-edit-need.png`);
-      } else {
-        console.log(`   ℹ️  Modo edición no disponible (need en estado read-only)`);
-      }
-    } else {
-      console.log(`   ℹ️  Necesidad de Frambuesa no encontrada en lista`);
-    }
-  });
-
-  test("5. Validar RLS — María NO ve necesidades de otras organizaciones", async ({ page }) => {
-    console.log("\n📍 TEST 5: RLS (Row-Level Security)");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Llamar a API de needs
-    const needsResponse = await page.request.get(`${API_URL}/api/v1/needs`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    expect(needsResponse.ok()).toBe(true);
-    const needsData = await needsResponse.json() as any;
-    const needs = Array.isArray(needsData.data) ? needsData.data : [];
-
-    console.log(`   ✅ María ve ${needs.length} necesidades en UnACh`);
-
-    // Validar que TODAS pertenecen a UnACh
-    needs.forEach((need: any) => {
-      expect(need.organization_id).toBe(MARIA_CONFIG.organizationId);
-    });
-    console.log(`   ✅ RLS validado: todas las necesidades son de UnACh`);
-
-    // Intentar acceder a need de Rodrigo (Agrícola)
-    console.log(`   📡 Intentar acceder a need de otra org (RLS esperado)`);
-    const otherNeedResponse = await page.request.get(
-      `${API_URL}/api/v1/needs/${RODRIGO_NEED_ID}`,
-      { headers: { Cookie: `vt_sid=${vt_sid}` } }
-    );
-
-    const isDenied = [403, 404].includes(otherNeedResponse.status());
-    expect(isDenied).toBe(true);
-    console.log(`   ✅ Acceso denegado: status ${otherNeedResponse.status()}`);
-  });
-
-  test("6. Intentar activar membresía revocada — 403 esperado", async ({ page }) => {
-    console.log("\n📍 TEST 6: Membresía revocada");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // ID de la membresía revocada de María en Andes (fabricado para este test)
-    const REVOKED_MEMBERSHIP_ID = "00000000-0000-4000-8000-000000000013";
-
-    console.log(`   📡 POST /api/v1/contexts/${REVOKED_MEMBERSHIP_ID}/activate (revocada)`);
-    const switchResponse = await page.request.post(
-      `${API_URL}/api/v1/contexts/${REVOKED_MEMBERSHIP_ID}/activate`,
-      { headers: { Cookie: `vt_sid=${vt_sid}` } }
-    );
-
-    const isForbidden = [403, 400].includes(switchResponse.status());
-    if (isForbidden) {
-      console.log(`   ✅ Status ${switchResponse.status()}: acceso denegado a contexto revocado`);
-    } else {
-      console.log(`   ⚠️  Respuesta inesperada: ${switchResponse.status()}`);
-    }
-  });
-
-  test("7. Convertir necesidad a desafío — María convierte borrador a desafío", async ({ page }) => {
-    console.log("\n📍 TEST 7: Convertir Necesidad → Desafío");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Obtener necesidad de María
-    const needsResponse = await page.request.get(`${API_URL}/api/v1/needs`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    const needsData = await needsResponse.json() as any;
-    const needs = Array.isArray(needsData.data) ? needsData.data : [];
-
-    if (needs.length > 0) {
-      const needId = needs[0].id;
-
-      // Navegar a la página de detalle
-      await page.goto(`${APP_URL}/needs/${needId}`);
-      await page.waitForLoadState("networkidle");
-
-      // Buscar botón "Convertir a desafío"
-      const convertButton = page.locator('button', { hasText: /Convertir|Convert|Desafío/i });
-      const convertButtonExists = await convertButton.isVisible().catch(() => false);
-
-      if (convertButtonExists) {
-        console.log(`   ✅ Botón Convertir encontrado`);
-
-        // Screenshot antes de convertir
-        await page.screenshot({ path: `./e2e/screenshots/14-maria-before-convert.png` });
-
-        await convertButton.click();
-        await page.waitForLoadState("networkidle");
-
-        // Confirmar en modal si aparece
-        const confirmButton = page.locator('button', { hasText: /Confirmar|Sí|Aceptar|Yes/i });
-        if (await confirmButton.isVisible()) {
-          await confirmButton.click();
-          await page.waitForLoadState("networkidle");
-        }
-
-        console.log(`   ✅ Necesidad convertida a desafío`);
-
-        // Screenshot después de convertir
-        await page.screenshot({ path: `./e2e/screenshots/15-maria-after-convert.png` });
-
-        // Verificar que aparece en challenges
-        await page.goto(`${APP_URL}/challenges`);
-        await page.waitForLoadState("networkidle");
-
-        // `hasText` con una cadena ya busca subcadena sin distinguir mayúsculas:
-        // el `new RegExp(titulo, "i")` no añadía nada y sí rompía con cualquier
-        // título que trajera un carácter con significado en una expresión
-        // regular —un paréntesis basta—, que es texto que escribe una persona.
-        const challengesList = page.locator('[role="link"], a').filter({ hasText: needs[0].title });
-        if (await challengesList.first().isVisible().catch(() => false)) {
-          console.log(`   ✅ Desafío aparece en lista de desafíos`);
-        }
-      } else {
-        console.log(`   ℹ️  Botón Convertir no disponible`);
-      }
-    } else {
-      console.log(`   ℹ️  No hay necesidades para convertir`);
-    }
-  });
-
-  test("8. Auditoría de contexto — Evento ContextSwitched registrado", async ({ page }) => {
-    console.log("\n📍 TEST 8: Auditoría de cambio de contexto");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Obtener auditoría
-    const auditResponse = await page.request.get(
-      `${API_URL}/api/v1/audit?event_type=ContextSwitched`,
-      { headers: { Cookie: `vt_sid=${vt_sid}` } }
-    );
-
-    if (auditResponse.ok()) {
-      const auditData = await auditResponse.json() as any;
-      const events = Array.isArray(auditData.data) ? auditData.data : [];
-
-      if (events.length > 0) {
-        console.log(`   ✅ Eventos de cambio de contexto encontrados: ${events.length}`);
-        events.slice(0, 3).forEach((event: any, idx: number) => {
-          console.log(`      ${idx + 1}. ${event.event_type} @ ${event.occurred_at}`);
-        });
-      } else {
-        console.log(`   ℹ️  No hay eventos ContextSwitched en auditoría`);
-      }
-    }
-  });
-
-  test("9. API integrity — María accede solo a datos de su organización", async ({ page }) => {
-    console.log("\n📍 TEST 9: Integridad de API con multi-membresía");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Verificar status
-    console.log(`   📡 GET /api/v1/auth/status`);
-    const statusResponse = await page.request.get(`${API_URL}/api/v1/auth/status`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    expect(statusResponse.ok()).toBe(true);
-    const statusData = await statusResponse.json() as any;
-    expect(statusData.session.displayName).toBe(MARIA_CONFIG.displayName);
-    console.log(`   ✅ Sesión: ${statusData.session.displayName} @ ${statusData.session.organizationName}`);
-
-    // Obtener challenges
-    console.log(`   📡 GET /api/v1/challenges`);
-    const challengesResponse = await page.request.get(`${API_URL}/api/v1/challenges`, {
-      headers: { Cookie: `vt_sid=${vt_sid}` },
-    });
-
-    if (challengesResponse.ok()) {
-      const challengesData = await challengesResponse.json() as any;
-      const challenges = Array.isArray(challengesData.data) ? challengesData.data : [];
-
-      // Validar RLS en challenges también
-      challenges.forEach((ch: any) => {
-        expect(ch.organization_id).toBe(statusData.session.organizationId);
-      });
-
-      console.log(`   ✅ Challenges RLS validado: ${challenges.length} desafíos`);
-    }
-
-    console.log(`\n📊 RESUMEN TEST 9:`);
-    console.log(`   ✅ Auth status: OK`);
-    console.log(`   ✅ Challenges (RLS): OK`);
-    console.log(`   ✅ Multi-membresía: OK`);
-  });
-
-  test("10. Error handling — Errores apropiados para intentos inválidos", async ({ page }) => {
-    console.log("\n📍 TEST 10: Manejo de errores");
-
-    const vt_sid = await getCookie(page, "vt_sid");
-
-    // Test: Cambiar contexto con ID inválido
-    console.log(`   📡 POST /api/v1/contexts/invalid-id/activate`);
-    const invalidContextResponse = await page.request.post(
-      `${API_URL}/api/v1/contexts/invalid-id/activate`,
-      { headers: { Cookie: `vt_sid=${vt_sid}` } }
-    );
-
-    expect(invalidContextResponse.status()).toBeGreaterThanOrEqual(400);
-    console.log(`   ✅ Status ${invalidContextResponse.status()}: ID inválido rechazado`);
-
-    // Test: POST a need sin datos requeridos
-    console.log(`   📡 POST /api/v1/needs (sin título)`);
-    const emptyNeedResponse = await page.request.post(
-      `${API_URL}/api/v1/needs`,
-      {
-        headers: { Cookie: `vt_sid=${vt_sid}` },
-        data: { description: "Sin título" },
-      }
-    );
-
-    expect(emptyNeedResponse.status()).toBeGreaterThanOrEqual(400);
-    console.log(`   ✅ Status ${emptyNeedResponse.status()}: validación de campos requeridos`);
-
-    console.log(`\n✨ GESTOR INSTITUCIONAL — María Fuentes`);
-    console.log(`   ✅ Login exitoso`);
-    console.log(`   ✅ Multi-membresía`);
-    console.log(`   ✅ Cambio de contexto`);
-    console.log(`   ✅ Edición de necesidad`);
-    console.log(`   ✅ RLS validado`);
-    console.log(`   ✅ Membresía revocada rechazada`);
-    console.log(`   ✅ Conversión a desafío`);
-    console.log(`   ✅ Auditoría`);
-    console.log(`   ✅ API integrity`);
-    console.log(`   ✅ Error handling`);
-  });
+import { test, expect, type Page } from "@playwright/test";
+import { entrarComo, SEMILLA } from "../sesion";
+import { consultar, valor, lit } from "../oraculo";
+
+const UNACH = SEMILLA.maria.organizationId;
+const STN = SEMILLA.mariaRegional.organizationId;
+const MARIA = SEMILLA.maria.identityId;
+const FRAMBUESA = "Pérdidas post-cosecha en productores de frambuesa";
+const MIEL = "Trazabilidad de origen en miel";
+
+/** Membresías del corpus (`db/seed-dev.sql`). */
+const M_UNACH_GESTORA = "00000000-0000-4000-8000-000000000011";
+const M_STN_REGIONAL = "00000000-0000-4000-8000-000000000012";
+const M_ANDES_REVOCADA = "00000000-0000-4000-8000-000000000013";
+const M_UNACH_INDUSTRIA = "00000000-0000-4000-8000-000000000016";
+
+const PREFIJO = "VTQA-234-GI";
+
+test.afterAll(() => {
+  const mias = `select id from need where title like ${lit(`${PREFIJO} %`)}`;
+  const susDesafios = `select id from challenge where need_id in (${mias})`;
+  consultar(`delete from ai_interaction where subject_id in (${mias})`);
+  consultar(`delete from ai_suggestion where need_id in (${mias})`);
+  consultar(`delete from field_origin where subject_id in (${mias})`);
+  consultar(`delete from field_origin where subject_id in (${susDesafios})`);
+  consultar(`delete from audit_event where subject_id in (${susDesafios})`);
+  consultar(`delete from audit_event where subject_id in (${mias})`);
+  consultar(`delete from challenge where need_id in (${mias})`);
+  consultar(`delete from need where title like ${lit(`${PREFIJO} %`)}`);
 });
 
 /**
- * Helper: extraer cookie de sesión
+ * Una necesidad propia de la UnACh para un caso. Se siembra por SQL y no por la
+ * pantalla porque `need.create` es de la industria: una gestora institucional
+ * estructura lo ingresado, no lo origina (el caso «no origina» lo afirma).
  */
-async function getCookie(page: any, name: string): Promise<string> {
-  const cookies = await page.context().cookies();
-  const cookie = cookies.find((c: any) => c.name === name);
-  return cookie?.value || "";
+function necesidadDeLaUnach(sufijo: string): { id: string; titulo: string; original: string } {
+  const titulo = `${PREFIJO} ${sufijo} ${Date.now().toString(36)}`;
+  const original = `Texto original de ${titulo}. Los productores pierden fruta en la cosecha.`;
+  const id = valor(
+    `with nueva as (
+       insert into need (organization_id, created_by, title, description, original_text, territory)
+       values (${lit(UNACH)}, ${lit(MARIA)}, ${lit(titulo)}, ${lit(original)}, ${lit(original)}, 'San Carlos')
+       returning id)
+     select id from nueva;`,
+    { org: UNACH },
+  );
+  expect(id, "la necesidad de prueba no se creó").toMatch(/^[0-9a-f-]{36}$/);
+  return { id, titulo, original };
 }
+
+async function montada(page: Page): Promise<string> {
+  await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+  return (await page.locator("main").innerText()).trim();
+}
+
+/** El contexto activo según el SERVIDOR, no según lo que pinta la barra. */
+async function contextoDelServidor(page: Page) {
+  const r = await page.request.get("/api/v1/session");
+  expect(r.status()).toBe(200);
+  return (await r.json()).activeContext as {
+    membershipId: string;
+    organizationId: string;
+    role: string;
+  } | null;
+}
+
+test.describe("Rol · gestor institucional (María, UnACh)", () => {
+  test("entra y sus contextos son los vigentes: la revocada no se ofrece", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+    await montada(page);
+
+    const activo = await contextoDelServidor(page);
+    expect(activo).toMatchObject({
+      membershipId: M_UNACH_GESTORA,
+      organizationId: UNACH,
+      role: "gestor_institucional",
+    });
+
+    const r = await page.request.get("/api/v1/contexts");
+    expect(r.status()).toBe(200);
+    const ids = ((await r.json()) as Array<{ membershipId: string }>).map((c) => c.membershipId);
+    expect(ids).toEqual(
+      expect.arrayContaining([M_UNACH_GESTORA, M_UNACH_INDUSTRIA, M_STN_REGIONAL]),
+    );
+    expect(ids, "le ofreció la membresía revocada de Consultora Andes").not.toContain(
+      M_ANDES_REVOCADA,
+    );
+
+    // Y la pantalla de elegir contexto tampoco la pinta.
+    await page.getByRole("button", { name: /^Contexto activo:/ }).click();
+    const dialogo = page.getByRole("dialog", { name: "Cambiar contexto" });
+    await expect(dialogo).toBeVisible();
+    // Mientras llega la lista, el diálogo NO puede decirle que no tiene ninguna
+    // (defecto medido aquí el 29-09-2026: lo decía durante más de cinco segundos).
+    await expect(dialogo.getByText(/No tienes organizaciones asignadas/)).toHaveCount(0);
+    await expect(
+      dialogo.getByRole("button", {
+        name: "Secretaría Técnica Ñuble, Gestor regional",
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(dialogo.getByText(/No tienes organizaciones asignadas/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Consultora Andes/ })).toHaveCount(0);
+  });
+
+  test("una membresía revocada no se activa ni pidiéndola a mano, y la sesión no cambia", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+
+    const r = await page.request.post("/api/v1/contexts/actions/activate", {
+      data: { membershipId: M_ANDES_REVOCADA },
+    });
+    expect(r.status(), "activó una membresía revocada").toBe(403);
+    expect((await r.json())?.error?.code).toBe("VT_CONTEXT_INVALID");
+
+    const activo = await contextoDelServidor(page);
+    expect(activo?.membershipId, "el intento fallido le movió el contexto").toBe(M_UNACH_GESTORA);
+  });
+
+  test("la lista es la de la UnACh: la frambuesa sí, la miel no", async ({ page, context }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/needs", { waitUntil: "networkidle" });
+    const lista = await montada(page);
+    expect(lista).toContain(FRAMBUESA);
+    expect(lista, "vio la necesidad de Agrícola Las Vegas").not.toContain(MIEL);
+
+    const r = await page.request.get("/api/v1/needs?limit=100");
+    expect(r.status()).toBe(200);
+    const ids = ((await r.json()) as Array<{ id: string }>).map((n) => n.id);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(
+      valor(
+        `select count(*) from need
+          where id in (${ids.map(lit).join(",")}) and organization_id <> ${lit(UNACH)}`,
+      ),
+      "el listado le sirvió necesidades de otra organización",
+    ).toBe("0");
+  });
+
+  test("cambiar de contexto por la barra recalcula lo que ve y con qué rol", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/needs", { waitUntil: "networkidle" });
+    expect(await montada(page)).toContain(FRAMBUESA);
+
+    const cambiosAntes = Number(
+      valor(
+        `select count(*) from audit_event
+          where event_type = 'ContextSwitched' and actor_identity = ${lit(MARIA)}`,
+      ),
+    );
+
+    await page.getByRole("button", { name: /^Contexto activo:/ }).click();
+    await page
+      .getByRole("button", { name: "Secretaría Técnica Ñuble, Gestor regional", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: /^Contexto activo: Secretaría Técnica Ñuble/ }),
+    ).toBeVisible();
+
+    // La lista se revalida contra el servidor: la frambuesa se va sin recargar.
+    await expect(page.getByText(FRAMBUESA)).toHaveCount(0);
+
+    const activo = await contextoDelServidor(page);
+    expect(activo).toMatchObject({
+      membershipId: M_STN_REGIONAL,
+      organizationId: STN,
+      role: "gestor_regional",
+    });
+    // Y el servidor dejó constancia del cambio.
+    expect(
+      Number(
+        valor(
+          `select count(*) from audit_event
+            where event_type = 'ContextSwitched' and actor_identity = ${lit(MARIA)}`,
+        ),
+      ),
+      "cambiar de contexto no dejó evento de auditoría",
+    ).toBeGreaterThan(cambiosAntes);
+  });
+
+  test("no origina necesidades: la pantalla no ofrece formulario y el API dice 403", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/needs/new", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: "Registrar necesidad" })).toBeVisible();
+    await expect(page.getByText(/Las necesidades territoriales las registra/)).toBeVisible();
+    await expect(page.getByLabel("Título"), "le ofreció el formulario").toHaveCount(0);
+
+    const titulo = `${PREFIJO} no-debe-existir ${Date.now().toString(36)}`;
+    const r = await page.request.post("/api/v1/needs", {
+      data: { title: titulo, description: "Intento de ingreso por una gestora." },
+    });
+    expect(r.status()).toBe(403);
+    expect((await r.json())?.error?.code).toBe("VT_AUTH_FORBIDDEN");
+    expect(valor(`select count(*) from need where title = ${lit(titulo)}`)).toBe("0");
+  });
+
+  test("estructura con IA y aplica SU versión: se guarda lo editado y queda dicho", async ({
+    page,
+    context,
+  }) => {
+    const necesidad = necesidadDeLaUnach("ia");
+    await entrarComo(context, "maria");
+    await page.goto(`/needs/${necesidad.id}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1, name: necesidad.titulo })).toBeVisible();
+
+    await page.getByRole("button", { name: "Pedir revisión al asistente" }).click();
+    const aplicar = page.getByRole("button", { name: "Aplicar", exact: true });
+    await expect(aplicar).toBeVisible({ timeout: 20_000 });
+
+    // Nada entra sin acción de la persona: con la sugerencia en pantalla, la
+    // necesidad sigue igual en la base.
+    expect(valor(`select description from need where id = ${lit(necesidad.id)}`)).toBe(
+      necesidad.original,
+    );
+
+    // El cuadro de edición sólo aparece cuando ella lo pide.
+    await expect(page.locator('textarea[id^="edit-"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Editar antes de aplicar" }).click();
+    const editor = page.getByRole("textbox", { name: "Tu edición de la propuesta" });
+    const propuesto = await editor.inputValue();
+    expect(propuesto.length, "no llegó ninguna sugerencia").toBeGreaterThan(0);
+    const editado = `${propuesto} Ajuste de la gestora: acopio en frío en San Carlos.`;
+    await editor.fill(editado);
+    await page.getByRole("button", { name: "Aplicar con mi edición" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: /sugerencia aplicada/i }),
+    ).toBeVisible();
+
+    // «Aplicar» toma el texto TAL COMO QUEDÓ, no el que propuso el modelo.
+    expect(valor(`select description from need where id = ${lit(necesidad.id)}`)).toBe(editado);
+    expect(
+      valor(`select original_text from need where id = ${lit(necesidad.id)}`),
+      "aplicar tocó el texto original",
+    ).toBe(necesidad.original);
+    expect(
+      valor(
+        `select event_type || '|' || performed_by_ai::text from audit_event
+          where subject_id = ${lit(necesidad.id)} and event_type like 'Suggestion%'
+          order by occurred_at desc limit 1`,
+      ),
+    ).toBe("SuggestionAppliedWithEdits|true");
+    expect(
+      valor(
+        `select origin from field_origin
+          where subject_id = ${lit(necesidad.id)} and field = 'description'
+          order by decided_at desc limit 1`,
+      ),
+    ).toBe("ia_editado");
+  });
+
+  test("convierte una necesidad en desafío por los siete pasos: nace en borrador y privado", async ({
+    page,
+    context,
+  }) => {
+    const necesidad = necesidadDeLaUnach("convertir");
+    await entrarComo(context, "maria");
+    await page.goto(`/needs/${necesidad.id}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: /Convierte en desafío/ })).toBeVisible();
+    // El paso 3 arranca recogido: el stepper se abre cuando ella lo pide.
+    await page.getByRole("button", { name: "Empezar la conversión" }).click();
+
+    const objetivo = "Reducir la pérdida de fruta en el acopio a la mitad en dos temporadas.";
+    // Paso 1 → 2: el problema viene del título; el objetivo lo escribe ella.
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByRole("textbox", { name: "Objetivo" }).fill(objetivo);
+    for (let paso = 2; paso < 7; paso += 1) {
+      await page.getByRole("button", { name: "Continuar" }).click();
+    }
+    await page.getByRole("button", { name: "Revisar y confirmar" }).click();
+    await page.getByRole("button", { name: "Crear desafío en borrador" }).click();
+
+    await expect(
+      page.getByText("Desafío creado en borrador. No está publicado. La necesidad quedó convertida."),
+    ).toBeVisible({ timeout: 20_000 });
+
+    expect(valor(`select status from need where id = ${lit(necesidad.id)}`)).toBe("converted");
+    expect(
+      valor(
+        `select organization_id || '|' || status || '|' || visibility || '|' || coalesce(objective,'')
+           from challenge where need_id = ${lit(necesidad.id)}`,
+      ),
+    ).toBe(`${UNACH}|draft|private|${objetivo}`);
+
+    // Y la ficha convertida ya no ofrece editar ni volver a convertir.
+    await expect(page.getByRole("button", { name: "Guardar borrador" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /Convierte en desafío/ })).toHaveCount(0);
+  });
+
+  test("administra las membresías de SU organización, y sólo esas", async ({ page, context }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Administración de membresías" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Agregar membresía" })).toBeVisible();
+
+    const r = await page.request.get("/api/v1/admin/memberships");
+    expect(r.status()).toBe(200);
+    const servidas = ((await r.json()) as Array<{ membershipId: string }>)
+      .map((m) => m.membershipId)
+      .sort();
+    const deLaUnach = valor(
+      `select coalesce(string_agg(id::text, ',' order by id::text), '')
+         from membership where organization_id = ${lit(UNACH)}`,
+    )
+      .split(",")
+      .filter(Boolean)
+      .sort();
+    expect(servidas, "no son exactamente las membresías de la UnACh").toEqual(deLaUnach);
+    expect(servidas).not.toContain(M_STN_REGIONAL);
+  });
+});

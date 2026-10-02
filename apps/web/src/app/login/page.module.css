@@ -75,31 +75,35 @@
   overflow: hidden;
 }
 
+/*
+ * El panel de marca son dos piezas apiladas: la fotografía a sangre arriba y la
+ * promesa abajo, sobre el lienzo. La foto se queda con el alto que sobra —es lo
+ * único elástico— y la promesa nunca va encima de ella (ver el TSX).
+ */
 .marcaPanel {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--vt-space-2xl);
-  padding: var(--vt-space-3xl);
   border-right: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
 }
 
-.marca {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--vt-space-sm);
-  font-size: var(--vt-type-lead);
-  font-weight: 700;
-  color: var(--vt-sem-text-primary);
+.foto {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 220px;
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
 }
 
-/* Marca provisional: un cuadro solido del color interactivo. No hay logotipo
-   licenciado todavia y un glifo inventado seria peor que una forma neutra. */
-.marcaCuadro {
-  width: 22px;
-  height: 22px;
-  border-radius: var(--vt-radius-xs);
-  background: var(--vt-sem-int-rest);
+/* El encuadre de la landing (center 62%): la cumbre y el lago, no el cielo. */
+.fotoImagen {
+  object-fit: cover;
+  object-position: center 62%;
+}
+
+.marcaContenido {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-2xl);
+  padding: var(--vt-space-3xl);
 }
 
 .promesa {
@@ -296,6 +300,17 @@
   .marcaPanel {
     border-right: none;
     border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  }
+
+  /* Apilado, la foto deja de ser elástica y pasa a franja: reconocible, sin
+     empujar la puerta hacia abajo. */
+  .foto {
+    flex: 0 0 auto;
+    height: 160px;
+    min-height: 0;
+  }
+
+  .marcaContenido {
     padding: var(--vt-space-2xl);
     gap: var(--vt-space-xl);
   }
@@ -317,9 +332,16 @@
     justify-content: flex-start;
   }
 
-  .marcaPanel,
+  .marcaContenido,
   .acceso {
     padding: var(--vt-space-xl);
+  }
+
+  /* 120px a 390: con el aviso arriba, «Continuar con Google» sigue sobre el
+     pliegue (medido en 390×844). Ocultarla del todo rompería justo lo que se
+     pidió: que se reconozca la landing también en el móvil. */
+  .foto {
+    height: 120px;
   }
 
   .promesaTitulo {

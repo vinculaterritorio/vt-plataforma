@@ -1,0 +1,103 @@
+{
+  "m08_antes": {
+    "numerador": 0,
+    "denominador": 0,
+    "valor": null,
+    "desglose": [
+      {
+        "disposicion": "applied",
+        "numerador": 0,
+        "valor": null
+      },
+      {
+        "disposicion": "applied_edited",
+        "numerador": 0,
+        "valor": null
+      },
+      {
+        "disposicion": "discarded",
+        "numerador": 0,
+        "valor": null
+      }
+    ]
+  },
+  "necesidades": [
+    {
+      "caso": "aplicar-y-descartar",
+      "crear": {
+        "status": 201,
+        "id": "d4d73f14-394a-4c9d-8d23-e6220d31ef69",
+        "estado": "draft"
+      },
+      "ia": {
+        "status": 503,
+        "ms": 430,
+        "intentos": 2,
+        "primer503": "VT_AI_PROVIDER_UNAVAILABLE"
+      },
+      "sugerencias": [],
+      "necesidadDespues": {
+        "status": 200,
+        "estado": "draft",
+        "descripcionEmpieza": "Tenemos un problema grave en la comuna de San Carlos: los pequeños productores de frambues",
+        "descripcionCambio": false
+      }
+    },
+    {
+      "caso": "aplicar-con-edicion",
+      "crear": {
+        "status": 201,
+        "id": "f090de92-d10e-44f2-a16d-08124c0ea147",
+        "estado": "draft"
+      },
+      "ia": {
+        "status": 503,
+        "ms": 673,
+        "intentos": 2,
+        "primer503": "VT_AI_PROVIDER_UNAVAILABLE"
+      },
+      "sugerencias": [],
+      "necesidadDespues": {
+        "status": 200,
+        "estado": "draft",
+        "descripcionEmpieza": "Tenemos un problema grave en la comuna de San Carlos: los pequeños productores de frambues",
+        "descripcionCambio": false
+      }
+    }
+  ],
+  "degradacion": {
+    "id": "a2374c76-5f9d-4794-82f3-d7122d3ead29",
+    "ia": {
+      "status": 503,
+      "code": "VT_AI_PROVIDER_UNAVAILABLE",
+      "mensaje": "La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.",
+      "ms": 42
+    },
+    "guardarDespues": {
+      "status": 200,
+      "guardo": true
+    }
+  },
+  "m08_despues": {
+    "numerador": 0,
+    "denominador": 0,
+    "valor": null,
+    "desglose": [
+      {
+        "disposicion": "applied",
+        "numerador": 0,
+        "valor": null
+      },
+      {
+        "disposicion": "applied_edited",
+        "numerador": 0,
+        "valor": null
+      },
+      {
+        "disposicion": "discarded",
+        "numerador": 0,
+        "valor": null
+      }
+    ]
+  }
+}

@@ -39,6 +39,11 @@
 
 .input {
   flex: 1;
+  /* El destino que se pulsa es el <input>, no el marco: sin estirarlo medía
+     18 px de alto dentro de un marco de 44 y caía bajo el mínimo de 24x24
+     (WCAG 2.5.8), y bajo los 44 px que pide el producto por debajo de 768.
+     Medido en /needs/new a 390 px (issue 234, accesibilidad.spec.ts; sin almohadilla: el guardia de literales de color la leería como un hex). */
+  align-self: stretch;
   min-width: 0;
   border: none;
   background: transparent;

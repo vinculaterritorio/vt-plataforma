@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { InternshipsList } from "./InternshipsList";
+import { esperaObligatorio, leyendaEn } from "@/__tests__/obligatorio";
 import { listOpportunities, listApplications } from "@/services/internships";
 
 vi.mock("@/services/internships", () => ({
@@ -111,6 +112,24 @@ describe("InternshipsList", () => {
     expect(within(fila).queryByRole("button", { name: /postular/i })).toBeNull();
   });
 
+  it("el plazo se pinta como el día guardado, también al oeste de UTC (#285)", async () => {
+    // El API manda `applicationsCloseOn: "2020-01-01"` desde #285; `new Date`
+    // lo pintaba «31-12-2019» en Chile. El huso se fija para no depender de la máquina.
+    const antes = process.env.TZ;
+    process.env.TZ = "America/Santiago";
+    try {
+      oportunidades.mockResolvedValue({ oportunidades: [
+        op({ id: "vieja", organizationId: "org-Z", applicationsCloseOn: "2020-01-01" }) as never,
+      ], total: 1 });
+      render(<InternshipsList organizationId={MI_ORG} />);
+      const fila = await screen.findByTestId("op-vieja");
+      expect(fila.textContent).toContain("cerró el 01-01-2020");
+    } finally {
+      if (antes === undefined) delete process.env.TZ;
+      else process.env.TZ = antes;
+    }
+  });
+
   it("seleccionar sólo se ofrece a quien publicó (RF-006)", async () => {
     // Quien acompaña a la postulante la VE —eso es RF-009— y no elige por la
     // empresa. Ofrecer el botón enseñaría lo contrario.
@@ -204,5 +223,15 @@ describe("InternshipsList — las postulaciones no se callan al fallar", () => {
       screen.queryByTestId("post-fallo-op-1"),
       "avisa de un fallo que no hubo",
     ).toBeNull();
+  });
+});
+
+describe("#223 — obligatorio en el alta de oportunidad", () => {
+  it("el nombre sí (internship.service «La oportunidad necesita un título»), con la leyenda", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
+    render(<InternshipsList organizationId={MI_ORG} />);
+    const nombre = await screen.findByLabelText("Nombre de la oportunidad");
+    esperaObligatorio(nombre);
+    expect(leyendaEn(nombre.closest("section")!)).not.toBeNull();
   });
 });

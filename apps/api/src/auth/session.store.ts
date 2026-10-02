@@ -13,10 +13,19 @@
  *    exista el pool no haya que reescribir el flujo, no para afirmar que funciona.
  */
 import { crearSid, hashHex } from "./pkce";
-import { consultar, hayBaseDeDatos } from "../db/pool";
+import { consultar, enTransaccion, hayBaseDeDatos } from "../db/pool";
 
 /** Ejecuta SQL y devuelve filas. Se inyecta para poder probar sin base. */
 export type EjecutarSql = <T = any>(sql: string, params?: unknown[]) => Promise<T[]>;
+
+/**
+ * Ejecuta `fn` en UNA transacción y le entrega un `EjecutarSql` atado a ella.
+ * Hace falta para escribir `membership` desde #254 (0073): su RLS exige
+ * `vt.organization_id`, y `set_config(..., true)` sólo vive dentro de una
+ * transacción —suelto sobre el pool, la siguiente consulta puede salir por otra
+ * conexión—.
+ */
+export type EnTransaccionSql = <R>(fn: (consultar: EjecutarSql) => Promise<R>) => Promise<R>;
 
 export interface VtSession {
   sid: string;
@@ -303,12 +312,78 @@ const PROYECCION = `
   LEFT JOIN active_membership m ON m.id = s.active_membership_id
   LEFT JOIN organization      o ON o.id = s.organization_id`;
 
+/*
+ * #263 (0075, ADR-077): `membership` ya no se lee sin autoridad. La proyección
+ * necesita dos lecturas de membresías —el rol de la activa y la última
+ * organización recordada, que puede estar en OTRA de las membresías de la
+ * persona— y sin inquilino la única autoridad que las cubre es «las propias»:
+ * `vt.identity_id`.
+ *
+ * La identidad se toma de la PROPIA fila de sesión, por el hash del sid que ya
+ * calculó el servidor: ni la da el cliente ni la da el código que llama. Si el
+ * sid no existe, el GUC queda vacío y la sentencia siguiente no devuelve nada,
+ * que es lo que ya pasaba.
+ *
+ * Va en una transacción porque `set_config(..., true)` muere con ella
+ * (LEARN-007). No cambia el orden de bloqueos: este SELECT no bloquea nada y la
+ * sentencia que sigue es la misma de antes, con el mismo único bloqueo de fila
+ * sobre `vt_session`. Lo usan `crear` y `fijarContexto`, que ya abrían
+ * transacción o son raros; `obtener` va en línea (ver abajo).
+ */
+/*
+ * La misma autoridad, pero para `obtener`, que corre en CADA petición.
+ *
+ * Con `FIJAR_IDENTIDAD_DE_LA_SESION` dentro de una transacción la resolución
+ * de sesión pasaba de UNA ida y vuelta a CUATRO (BEGIN · set_config · sentencia
+ * · COMMIT), cada una ocupando una conexión del pool y la última alargando el
+ * bloqueo de la fila de `vt_session`. Medido en #263: T-STRESS-L1 (50
+ * peticiones en paralelo) subió un 50 %.
+ *
+ * Aquí las dos sentencias viajan en UN mensaje del protocolo simple. PostgreSQL
+ * ejecuta las sentencias de un mismo mensaje como una transacción implícita:
+ * el `set_config(..., true)` de la primera vale para la segunda y muere al
+ * terminar el mensaje; si algo falla, la transacción implícita se deshace y la
+ * conexión vuelve limpia al pool (medido: tras un error, el GUC sale vacío y la
+ * siguiente consulta de la conexión no ve membresías). El orden está
+ * garantizado porque son dos sentencias, no dos partes de una.
+ *
+ * El protocolo simple no admite parámetros, así que el hash va escrito en la
+ * sentencia. Es seguro por construcción y además se comprueba: es el SHA-256
+ * en hexadecimal que calcula `hashHex` en el servidor (64 caracteres
+ * [0-9a-f]), nunca el valor de la cookie. Cualquier otra forma lanza antes de
+ * tocar la base.
+ */
+const HASH_DE_SESION = /^[0-9a-f]{64}$/;
+
+function identidadDeLaSesionEnLinea(hash: string): string {
+  if (!HASH_DE_SESION.test(hash)) {
+    throw new Error("hash de sesión con forma inesperada");
+  }
+  return `SELECT set_config('vt.identity_id',
+           COALESCE((SELECT vt_identity_id::text FROM vt_session WHERE sid_hash = '${hash}'), ''),
+           true)`;
+}
+
+const FIJAR_IDENTIDAD_DE_LA_SESION = `
+  SELECT set_config('vt.identity_id',
+           COALESCE((SELECT vt_identity_id::text FROM vt_session WHERE sid_hash = $1), ''),
+           true) AS _ctx_set`;
+
 export class PostgresSessionStore implements SessionStore {
-  constructor(private readonly consultar: EjecutarSql) {}
+  constructor(
+    private readonly consultar: EjecutarSql,
+    private readonly transaccion: EnTransaccionSql,
+  ) {}
 
   async crear(entrada: NuevaSesion, ttl: TtlSesion): Promise<VtSession> {
     const sid = crearSid();
-    const filas = await this.consultar<FilaSql>(
+    // La identidad de una sesión que se CREA es la que el servidor ya
+    // autenticó (login, rotación, desarrollo): la misma que va a la fila.
+    const filas = await this.transaccion(async (consultar) => {
+      await consultar("SELECT set_config('vt.identity_id', $1::text, true) AS _ctx_set", [
+        entrada.identityId,
+      ]);
+      return consultar<FilaSql>(
       `WITH fila AS (
          INSERT INTO vt_session
            (sid_hash, vt_identity_id, active_membership_id, organization_id, connection,
@@ -328,7 +403,8 @@ export class PostgresSessionStore implements SessionStore {
         String(ttl.idleSeconds),
         String(ttl.absoluteSeconds),
       ],
-    );
+      );
+    });
     const fila = filas[0];
     if (!fila) throw new Error("No se pudo abrir la sesión");
     return this.aSesion(sid, fila);
@@ -337,12 +413,19 @@ export class PostgresSessionStore implements SessionStore {
   async obtener(sid: string): Promise<VtSession | null> {
     // La condición de vigencia va en el UPDATE, no en el código: una sesión caducada
     // no puede refrescarse ni por una carrera entre dos peticiones simultáneas.
+    //
+    // #263: UNA ida y vuelta, no una transacción de cuatro. Ver
+    // `identidadDeLaSesionEnLinea`: el GUC de identidad y la sentencia van en
+    // el mismo mensaje, que PostgreSQL ejecuta como una sola transacción
+    // implícita.
+    const hash = hashHex(sid);
     const filas = await this.consultar<FilaSql>(
-      `WITH fila AS (
+      `${identidadDeLaSesionEnLinea(hash)};
+       WITH fila AS (
          UPDATE vt_session
             SET last_seen_at = now(),
                 idle_expires_at = LEAST(now() + (idle_expires_at - created_at), absolute_expires_at)
-          WHERE sid_hash = $1
+          WHERE sid_hash = '${hash}'
             AND revoked_at IS NULL
             AND idle_expires_at > now()
             AND absolute_expires_at > now()
@@ -363,7 +446,6 @@ export class PostgresSessionStore implements SessionStore {
           RETURNING *
        )
        SELECT ${PROYECCION}`,
-      [hashHex(sid)],
     );
     const fila = filas[0];
     return fila ? this.aSesion(sid, fila) : null;
@@ -388,27 +470,46 @@ export class PostgresSessionStore implements SessionStore {
    * la próxima apertura mandara a la persona a una organización en la que no
    * entró.
    *
-   * `membership` NO está bajo RLS: es plano de identidad (ADR-045), y
-   * `vt_app_runtime` tiene UPDATE sobre ella desde la migración 0005. Si
-   * estuviera bajo RLS, este UPDATE afectaría a cero filas SIN ERROR y la
-   * funcionalidad quedaría muerta sin que nada se quejara.
+   * `membership` tiene RLS desde la 0073 (#254, ADR-076): se ESCRIBE sólo en
+   * la organización de `vt.organization_id` (y desde la 0075, #263, se lee con
+   * una autoridad explícita: inquilino o identidad de la sesión).
+   * Sin fijarlo, este UPDATE afectaría a cero filas SIN ERROR y la memoria de
+   * contexto quedaría muerta sin que nada se quejara —lo que este párrafo ya
+   * avisaba antes de que hubiera RLS—. Por eso va en una transacción con el
+   * inquilino del contexto que se ACTIVA: la organización de la membresía que
+   * el controlador ya validó contra la identidad de la sesión, nunca un dato
+   * del cliente (ADR-026). La FK `vt_session_membresia_de_su_org` (0011)
+   * garantiza además que membresía y organización son del mismo par.
+   *
+   * No cambia el orden de bloqueos: sigue siendo UNA sentencia que toma la
+   * fila de `vt_session` y la de `membership`; sólo se antepone un `set_config`,
+   * que no bloquea nada.
    */
   async fijarContexto(sid: string, contexto: ContextoActivo): Promise<VtSession | null> {
-    const filas = await this.consultar<FilaSql>(
-      `WITH fila AS (
-         UPDATE vt_session
-            SET active_membership_id = $2, organization_id = $3
-          WHERE sid_hash = $1 AND revoked_at IS NULL AND absolute_expires_at > now()
-          RETURNING *
-       ), recordada AS (
-         UPDATE membership
-            SET last_organization_id = $3, last_used_at = now()
-          WHERE id = $2 AND EXISTS (SELECT 1 FROM fila)
-          RETURNING id
-       )
-       SELECT ${PROYECCION}`,
-      [hashHex(sid), contexto.membershipId, contexto.organizationId],
-    );
+    const filas = await this.transaccion(async (consultar) => {
+      await consultar("SELECT set_config('vt.organization_id', $1, true)", [
+        contexto.organizationId,
+      ]);
+      // #263: la proyección lee también las OTRAS membresías de la persona
+      // (última organización). Sin esto saldría sólo la del contexto nuevo;
+      // hoy se corrige a mano más abajo, pero no hay por qué depender de eso.
+      await consultar(FIJAR_IDENTIDAD_DE_LA_SESION, [hashHex(sid)]);
+      return consultar<FilaSql>(
+        `WITH fila AS (
+           UPDATE vt_session
+              SET active_membership_id = $2, organization_id = $3
+            WHERE sid_hash = $1 AND revoked_at IS NULL AND absolute_expires_at > now()
+            RETURNING *
+         ), recordada AS (
+           UPDATE membership
+              SET last_organization_id = $3, last_used_at = now()
+            WHERE id = $2 AND EXISTS (SELECT 1 FROM fila)
+            RETURNING id
+         )
+         SELECT ${PROYECCION}`,
+        [hashHex(sid), contexto.membershipId, contexto.organizationId],
+      );
+    });
     const fila = filas[0];
     if (!fila) return null;
     /*
@@ -487,7 +588,13 @@ let almacen: SessionStore | null = null;
 
 function elegido(): SessionStore {
   if (!almacen) {
-    almacen = hayBaseDeDatos() ? new PostgresSessionStore(consultar) : new InMemorySessionStore();
+    almacen = hayBaseDeDatos()
+      ? new PostgresSessionStore(consultar, (fn) =>
+          enTransaccion((tx) =>
+            fn(<T = any>(sql: string, params?: unknown[]) => tx.query(sql, params) as Promise<T[]>),
+          ),
+        )
+      : new InMemorySessionStore();
   }
   return almacen;
 }

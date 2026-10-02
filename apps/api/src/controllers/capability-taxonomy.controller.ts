@@ -12,13 +12,23 @@
  * entre organizaciones, y dejar que cada una añada sus categorías lo convertiría
  * en trece taxonomías con nombres parecidos, que es exactamente lo contrario de
  * lo que RF-002 pide.
+ *
+ * Los dos ejes van separados (LEARN-003; #286, H-71-07). LEER pide contexto
+ * (`capability.view` es una policy de dominio). ESCRIBIR pide el puesto y nada
+ * más: la tabla no lleva `organization_id` ni RLS, así que crear o trasladar un
+ * nodo no depende de en qué organización esté parada quien lo hace. Hasta el
+ * 01-10-2026 las dos escrituras llamaban además a `exigirContexto` y devolvían
+ * 403 `VT_CONTEXT_INVALID` a quien administra la plataforma sin organización
+ * elegida. Lo prueba `plataforma-sin-contexto-http.test.ts`.
  */
 import { Controller, Get, Post, Patch, Body, Param, Req, HttpCode } from "@nestjs/common";
 import { Request } from "express";
 import * as taxonomia from "../modules/capabilities/taxonomy.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+import { enPlataforma } from "./plataforma";
 import { RequirePolicy } from "../guards/policy.guard";
+import { IdDeRuta } from "../common/uuid";
 
 type Row = Record<string, unknown>;
 
@@ -44,23 +54,19 @@ export class CapabilityTaxonomyController {
   @HttpCode(201)
   @RequirePolicy("platform.admin")
   async crear(@Body() body: taxonomia.NodoInput, @Req() req: Request) {
-    const ctx = exigirContexto(req);
-    exigirBaseDeDatos(req);
-    return comoNodo(await enTransaccion((tx) => taxonomia.crearNodo(tx, ctx, body ?? {})));
+    return comoNodo(await enPlataforma(req, (tx, ctx) => taxonomia.crearNodo(tx, ctx, body ?? {})));
   }
 
   /** Reorganizar el árbol. El servicio impide los ciclos; la base no puede. */
   @Patch(":id/parent")
   @RequirePolicy("platform.admin")
   async mover(
-    @Param("id") id: string,
+    @Param("id", IdDeRuta) id: string,
     @Body() body: { parentId?: string | null },
     @Req() req: Request,
   ) {
-    const ctx = exigirContexto(req);
-    exigirBaseDeDatos(req);
     return comoNodo(
-      await enTransaccion((tx) => taxonomia.moverNodo(tx, ctx, id, body?.parentId ?? null)),
+      await enPlataforma(req, (tx, ctx) => taxonomia.moverNodo(tx, ctx, id, body?.parentId ?? null)),
     );
   }
 }

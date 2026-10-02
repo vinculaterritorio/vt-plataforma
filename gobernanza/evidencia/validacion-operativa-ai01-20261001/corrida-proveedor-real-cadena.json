@@ -1,0 +1,215 @@
+{
+  "m08_antes": {
+    "numerador": 0,
+    "denominador": 0,
+    "valor": null,
+    "desglose": [
+      {
+        "disposicion": "applied",
+        "numerador": 0,
+        "valor": null
+      },
+      {
+        "disposicion": "applied_edited",
+        "numerador": 0,
+        "valor": null
+      },
+      {
+        "disposicion": "discarded",
+        "numerador": 0,
+        "valor": null
+      }
+    ]
+  },
+  "necesidades": [
+    {
+      "caso": "aplicar-y-descartar",
+      "crear": {
+        "status": 201,
+        "id": "64f9978c-ff48-455e-b7b1-be80a07ee562",
+        "estado": "draft"
+      },
+      "ia": {
+        "status": 200,
+        "ms": 6470,
+        "intentos": 1
+      },
+      "sugerencias": [
+        {
+          "id": "sug-1",
+          "kind": "Síntesis del problema",
+          "destino": {
+            "entidad": "need",
+            "campo": "description"
+          },
+          "texto": "Productores de frambuesa en San Carlos enfrentan pérdidas de hasta un 35% en sus cosechas debido a la ausencia de transporte con cadena de frío móvil y de infraestructura para el traslado hacia centros de acopio en días de alta temperatura."
+        },
+        {
+          "id": "sug-2",
+          "kind": "Objetivo esperado",
+          "destino": {
+            "entidad": "challenge",
+            "campo": "objective"
+          },
+          "texto": "Disminuir el porcentaje de pérdida de cosecha de frambuesas mediante la implementación o adaptación de soluciones de conservación y transporte en frío."
+        },
+        {
+          "id": "sug-3",
+          "kind": "Capacidad potencialmente necesaria",
+          "destino": null,
+          "texto": "Competencias en ingeniería en refrigeración, diseño de logística de transporte agrícola y tecnologías de conservación postcosecha."
+        },
+        {
+          "id": "sug-4",
+          "kind": "Antecedente faltante",
+          "destino": null,
+          "texto": "Falta detallar la cantidad de pequeños productores o beneficiarios directos e indirectos afectados en la comuna de San Carlos."
+        },
+        {
+          "id": "sug-5",
+          "kind": "Antecedente faltante",
+          "destino": null,
+          "texto": "Falta definir el alcance técnico específico, tales como distancias a los centros de acopio, capacidad de carga requerida o límites operacionales de la solución."
+        }
+      ],
+      "aplicar": {
+        "status": 200,
+        "respuesta": [
+          "id",
+          "title",
+          "description",
+          "originalText",
+          "territory",
+          "status",
+          "visibility",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ]
+      },
+      "descartar": {
+        "status": 200,
+        "kind": "Capacidad potencialmente necesaria",
+        "respuesta": [
+          "id",
+          "title",
+          "description",
+          "originalText",
+          "territory",
+          "status",
+          "visibility",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ]
+      },
+      "necesidadDespues": {
+        "status": 200,
+        "estado": "draft",
+        "descripcionEmpieza": "Productores de frambuesa en San Carlos enfrentan pérdidas de hasta un 35% en sus cosechas ",
+        "descripcionCambio": true
+      }
+    },
+    {
+      "caso": "aplicar-con-edicion",
+      "crear": {
+        "status": 201,
+        "id": "22d59922-3932-4302-80ff-d4dd70880907",
+        "estado": "draft"
+      },
+      "ia": {
+        "status": 200,
+        "ms": 12401,
+        "intentos": 1
+      },
+      "sugerencias": [
+        {
+          "id": "sug-1",
+          "kind": "Síntesis del problema",
+          "destino": {
+            "entidad": "need",
+            "campo": "description"
+          },
+          "texto": "Los pequeños productores de frambuesa en la comuna de San Carlos pierden hasta un 35% de la cosecha debido a la falta de cadena de frío móvil e infraestructura para el traslado a centros de acopio en periodos de calor."
+        },
+        {
+          "id": "sug-2",
+          "kind": "Objetivo esperado",
+          "destino": {
+            "entidad": "challenge",
+            "campo": "objective"
+          },
+          "texto": "Disminuir la pérdida de cosecha de frambuesa mediante la implementación de soluciones de frío y logística de transporte adecuadas para la comuna de San Carlos."
+        },
+        {
+          "id": "sug-3",
+          "kind": "Capacidad potencialmente necesaria",
+          "destino": null,
+          "texto": "Competencias técnicas en refrigeración móvil, logística de transporte agrícola e infraestructura de acopio temporal."
+        },
+        {
+          "id": "sug-4",
+          "kind": "Antecedente faltante",
+          "destino": null,
+          "texto": "Falta detallar el alcance técnico y las condiciones operacionales específicas del entorno de transporte en la comuna de San Carlos."
+        }
+      ],
+      "aplicarEditada": {
+        "status": 200,
+        "respuesta": [
+          "id",
+          "title",
+          "description",
+          "originalText",
+          "territory",
+          "status",
+          "visibility",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ]
+      },
+      "necesidadDespues": {
+        "status": 200,
+        "estado": "draft",
+        "descripcionEmpieza": "Los pequeños productores de frambuesa en la comuna de San Carlos pierden hasta un 35% de l",
+        "descripcionCambio": true
+      }
+    }
+  ],
+  "degradacion": {
+    "id": "41f201e0-c3ab-4463-ad2e-f48879457757",
+    "ia": {
+      "status": 503,
+      "code": "VT_AI_PROVIDER_UNAVAILABLE",
+      "mensaje": "La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.",
+      "ms": 18
+    },
+    "guardarDespues": {
+      "status": 200,
+      "guardo": true
+    }
+  },
+  "m08_despues": {
+    "numerador": 3,
+    "denominador": 9,
+    "valor": 33.3,
+    "desglose": [
+      {
+        "disposicion": "applied",
+        "numerador": 1,
+        "valor": 11.1
+      },
+      {
+        "disposicion": "applied_edited",
+        "numerador": 1,
+        "valor": 11.1
+      },
+      {
+        "disposicion": "discarded",
+        "numerador": 1,
+        "valor": 11.1
+      }
+    ]
+  }
+}

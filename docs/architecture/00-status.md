@@ -6,7 +6,7 @@
 
 Lo decide la puerta, no este texto: `pnpm docs:check` → 0 fallos duros, 0 avisos. No llega a `VERIFIED_AS_IS` por dos bloqueos que **no son de documentación**, ambos del contrato:
 
-1. 168 rutas de producción fuera de `openapi.yaml` (DD-004, #71).
+1. ~~168 rutas de producción fuera de `openapi.yaml`~~ — resuelto por #71: 0 fuera del contrato (medido el 01-10-2026; DD-004).
 2. 1 operación del contrato sin implementación (DD-004).
 
 ## INVENTARIO — denominadores
@@ -15,7 +15,7 @@ Cada cifra sale de `generated/summary.json` (`pnpm docs:inventario`). «Explicad
 
 | Área | Descubierto | Inventariado | Explicado a mano | Sin resolver | Drift |
 |---|---|---|---|---|---|
-| API — rutas | 211 (210 en producción) | 211 | 36 (flujos y hallazgos) | 0 sin persistencia resuelta (207 trazadas a tablas, 4 verificadas sin tablas) · 0 abiertas sin justificar | 0 duplicadas (1 retirada en #209); 168 fuera de OpenAPI; 1 en OpenAPI sin implementar |
+| API — rutas | 212 (211 en producción) | 212 | 36 (flujos y hallazgos) | 0 sin persistencia resuelta (207 trazadas a tablas, 4 verificadas sin tablas) · 0 abiertas sin justificar | 0 duplicadas (1 retirada en #209); 168 fuera de OpenAPI; 1 en OpenAPI sin implementar |
 | API — políticas | 42 en uso (42 en el catálogo del guard) | 42 | 42 (matriz en 08) | 0 | `organization.create` retirada con el alta duplicada de `organizations.controller.ts` (#257); `internship.view` que escribe (NEEDS_DECISION) |
 | BD — tablas | 73 | 73 (fichas en ATLAS) | 73 (MER 05/06, RLS 07) | 1 sin uso HTTP ni lector: `internship_requirement` (UNKNOWN si se usa) | 0 |
 | BD — FK | 155 | 155 (aristas con cardinalidad deducida) | por clúster en MER | 0 | — |
@@ -41,7 +41,7 @@ Funciones y triggers suben de 13/11 a 15/13 respecto del primer inventario: son 
 | Autenticación | `auth.controller.ts`, `packages/auth`, middleware | 12 transiciones | VERIFIED_CODE | runtime con Google real |
 | Dominio | servicios + DDL | 17 entidades | VERIFIED_CODE + VERIFIED_DB | — |
 | Front | `apps/web/src/app`, `services/` | 33 páginas | VERIFIED_CODE; alcance INFERRED_STATIC | qué proxy atiende en producción |
-| Contrato | `specs/001-vs01/contracts/openapi.yaml` | 43 operaciones (42 implementadas) | comparación método+ruta | esquemas no comparados |
+| Contrato | `specs/001-vs01/contracts/openapi.yaml` | 212 operaciones (211 implementadas; falta `GET /auth/login/google`, #287) | comparación método+ruta | esquemas no comparados |
 | Infraestructura | `docker-compose.yml`, `vercel.json` | 3 contenedores locales | VERIFIED_CODE | producción |
 
 ## DOCUMENTOS

@@ -1,0 +1,181 @@
+/**
+ * Paso 2 · «Revisa con el asistente» — sólo tokens semánticos. El cobre de IA es
+ * `--vt-sem-ai-*`. Cero literales de color y cero --vt-p-*.
+ */
+
+.paso {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--vt-type-h2);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--vt-sem-text-primary);
+}
+
+.numero {
+  display: block;
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vt-sem-text-secondary);
+}
+
+.intro {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: 1.55;
+  color: var(--vt-sem-text-secondary);
+}
+
+.pedir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-sm) var(--vt-space-md);
+}
+
+.nota {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+}
+
+.estado {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: 1.5;
+  color: var(--vt-sem-text-primary);
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.subtitulo {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+}
+
+/* Lo actual y lo propuesto, lado a lado para poder compararlos de un vistazo. */
+.comparacion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--vt-space-md);
+}
+
+.actual,
+.sugerida {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  padding: var(--vt-space-md);
+  border-radius: var(--vt-radius-md);
+  min-width: 0;
+}
+
+/* Lo de la persona: superficie hundida, borde continuo, texto sin subrayar. */
+.actual {
+  background: var(--vt-sem-bg-sunken);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-strong);
+}
+
+/* Lo del asistente: superficie de IA, borde DISCONTINUO y texto con subrayado
+   punteado. Tres señales además del color. */
+.sugerida {
+  background: var(--vt-sem-ai-surface);
+  border: var(--vt-border-thick) dashed var(--vt-sem-ai-border);
+}
+
+.rotulo,
+.rotuloIa {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rotulo {
+  color: var(--vt-sem-text-secondary);
+}
+
+.rotuloIa {
+  color: var(--vt-sem-ai-text);
+}
+
+.texto,
+.textoSugerido {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  line-height: 1.6;
+  color: var(--vt-sem-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.textoSugerido,
+.edicion {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: var(--vt-space-xs);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-sm) 0 var(--vt-space-sm) var(--vt-space-md);
+  border-left: var(--vt-border-thick) dashed var(--vt-sem-ai-border);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.itemTexto {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--vt-type-body);
+  line-height: 1.55;
+  color: var(--vt-sem-text-primary);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .comparacion {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .item {
+    flex-direction: column;
+    gap: var(--vt-space-xs);
+  }
+}

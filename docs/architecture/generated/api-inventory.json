@@ -1,18 +1,18 @@
 {
   "summary": {
     "controllers_with_decorator": 36,
-    "routes_total": 211,
-    "routes_registered_prod": 210,
+    "routes_total": 212,
+    "routes_registered_prod": 211,
     "routes_test_only": 1,
     "routes_not_registered": 0,
     "by_method": {
-      "GET": 95,
+      "GET": 96,
       "POST": 93,
       "DELETE": 6,
       "PATCH": 16,
       "PUT": 1
     },
-    "with_policy": 196,
+    "with_policy": 197,
     "public_by_design": 14,
     "checked_in_controller": 0,
     "open_unjustified": [],
@@ -61,17 +61,17 @@
       "unit.manage",
       "unit.view"
     ],
-    "openapi_ops": 43,
-    "implemented_documented": 42,
-    "implemented_undocumented": 168,
+    "openapi_ops": 212,
+    "implemented_documented": 211,
+    "implemented_undocumented": 0,
     "documented_not_implemented": [
       "GET /api/v1/auth/login/google"
     ],
-    "persistence_traced": 207,
+    "persistence_traced": 208,
     "persistence_unknown": 4,
     "writes_audit_traced": 93,
-    "referenced_in_tests": 192,
-    "used_by_web": 182,
+    "referenced_in_tests": 196,
+    "used_by_web": 184,
     "web_calls_without_route": []
   },
   "routes": [
@@ -81,7 +81,7 @@
       "controller": "AdminMembershipsController",
       "handler": "listMemberships",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 91,
+      "line": 107,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -104,8 +104,7 @@
         "requireCtx@support.ts",
         "resolveIdentity@identity.repository.ts",
         "rows@admin-membership.repository.ts",
-        "splitSub@identity.repository.ts",
-        "withTx@db.ts"
+        "splitSub@identity.repository.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -119,7 +118,7 @@
       "controller": "AdminMembershipsController",
       "handler": "createMembership",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 103,
+      "line": 119,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -156,8 +155,7 @@
         "setMembershipStatus@admin-membership.repository.ts",
         "splitSub@identity.repository.ts",
         "validarDetalle@detalle.ts",
-        "withTenantContext@db-context.ts",
-        "withTx@db.ts"
+        "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -171,7 +169,7 @@
       "controller": "AdminMembershipsController",
       "handler": "revokeMembership",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 186,
+      "line": 202,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -196,7 +194,7 @@
         "cid@admin-memberships.controller.ts",
         "correlationId@support.ts",
         "domainCtx@support.ts",
-        "filas@incident.service.ts",
+        "filas@incident.service.ts|conciliar-territorio.ts",
         "findMembershipInOrg@admin-membership.repository.ts",
         "getPool@db.ts",
         "isUuid@membership.repository.ts",
@@ -210,8 +208,7 @@
         "setMembershipStatus@admin-membership.repository.ts",
         "splitSub@identity.repository.ts",
         "validarDetalle@detalle.ts",
-        "withTenantContext@db-context.ts",
-        "withTx@db.ts"
+        "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -225,7 +222,7 @@
       "controller": "AdminMembershipsController",
       "handler": "replaceMembership",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 237,
+      "line": 253,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -255,7 +252,7 @@
         "RequirePolicy@policy.guard.ts",
         "correlationId@support.ts",
         "domainCtx@support.ts",
-        "filas@incident.service.ts",
+        "filas@incident.service.ts|conciliar-territorio.ts",
         "getPool@db.ts",
         "isUuid@membership.repository.ts",
         "noEncontrado@agreement-document.service.ts|agreement.service.ts|funding-document.service.ts|funding.service.ts|internship.service.ts|knowledge.service.ts|match.service.ts|project.service.ts|training.service.ts",
@@ -269,12 +266,11 @@
         "sustituirOperador@substitution.service.ts",
         "validacion@agreement-document.service.ts|agreement.service.ts|incident.service.ts|capability.service.ts|taxonomy.service.ts|funding-document.service.ts|funding.service.ts|indicator.service.ts|internship.service.ts|knowledge.service.ts|match.service.ts|meeting.service.ts|project.service.ts|training.service.ts",
         "validarDetalle@detalle.ts",
-        "withTenantContext@db-context.ts",
-        "withTx@db.ts"
+        "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
-      "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "referenced_in_tests": true,
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -284,7 +280,7 @@
       "controller": "AdminMembershipsController",
       "handler": "invitar",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 270,
+      "line": 286,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -317,12 +313,11 @@
         "resolveIdentity@identity.repository.ts",
         "splitSub@identity.repository.ts",
         "validarDetalle@detalle.ts",
-        "withTenantContext@db-context.ts",
-        "withTx@db.ts"
+        "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -332,7 +327,7 @@
       "controller": "AdminMembershipsController",
       "handler": "invitaciones",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 379,
+      "line": 398,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -354,12 +349,11 @@
         "listarPendientes@membresia-pendiente.repository.ts",
         "requireCtx@support.ts",
         "resolveIdentity@identity.repository.ts",
-        "splitSub@identity.repository.ts",
-        "withTx@db.ts"
+        "splitSub@identity.repository.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -369,7 +363,7 @@
       "controller": "AdminMembershipsController",
       "handler": "retirarInvitacion",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 394,
+      "line": 413,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -392,7 +386,7 @@
         "cid@admin-memberships.controller.ts",
         "correlationId@support.ts",
         "domainCtx@support.ts",
-        "filas@incident.service.ts",
+        "filas@incident.service.ts|conciliar-territorio.ts",
         "getPool@db.ts",
         "isUuid@membership.repository.ts",
         "rechaza@detalle.ts",
@@ -402,12 +396,11 @@
         "retirar@membresia-pendiente.repository.ts",
         "splitSub@identity.repository.ts",
         "validarDetalle@detalle.ts",
-        "withTenantContext@db-context.ts",
-        "withTx@db.ts"
+        "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -417,7 +410,7 @@
       "controller": "AdminMembershipsController",
       "handler": "substitutions",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 422,
+      "line": 441,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -441,12 +434,11 @@
         "resolveIdentity@identity.repository.ts",
         "rows@substitution.service.ts",
         "splitSub@identity.repository.ts",
-        "withTenantContext@db-context.ts",
-        "withTx@db.ts"
+        "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -456,7 +448,7 @@
       "controller": "AdminMembershipsController",
       "handler": "changeRole",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 444,
+      "line": 463,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -491,8 +483,7 @@
         "splitSub@identity.repository.ts",
         "updateMembershipRole@platform-admin.repository.ts",
         "validarDetalle@detalle.ts",
-        "withTenantContext@db-context.ts",
-        "withTx@db.ts"
+        "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -506,7 +497,7 @@
       "controller": "AdminMembershipsController",
       "handler": "reactivateMembership",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 515,
+      "line": 534,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -541,8 +532,7 @@
         "setMembershipStatus@admin-membership.repository.ts",
         "splitSub@identity.repository.ts",
         "validarDetalle@detalle.ts",
-        "withTenantContext@db-context.ts",
-        "withTx@db.ts"
+        "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -556,7 +546,7 @@
       "controller": "AdminMembershipsController",
       "handler": "listPersons",
       "source_file": "apps/api/src/controllers/admin-memberships.controller.ts",
-      "line": 552,
+      "line": 571,
       "registered": "app.module",
       "policy": "membership.manage",
       "auth": "sesión + política",
@@ -596,7 +586,7 @@
       "controller": "AgreementsController",
       "handler": "crear",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 110,
+      "line": 115,
       "registered": "app.module",
       "policy": "agreement.manage",
       "auth": "sesión + política",
@@ -614,6 +604,7 @@
       "calls": [
         "RequirePolicy@policy.guard.ts",
         "comoConvenio@agreements.controller.ts",
+        "comoDia@pendiente.ts",
         "comoTx@pool.ts",
         "crearConvenio@agreement.service.ts",
         "dia@agreement.service.ts",
@@ -633,7 +624,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -643,7 +634,7 @@
       "controller": "AgreementsController",
       "handler": "listar",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 130,
+      "line": 135,
       "registered": "app.module",
       "policy": "agreement.view",
       "auth": "sesión + política",
@@ -671,7 +662,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -681,7 +672,7 @@
       "controller": "AgreementsController",
       "handler": "porVencer",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 160,
+      "line": 165,
       "registered": "app.module",
       "policy": "agreement.view",
       "auth": "sesión + política",
@@ -708,7 +699,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -718,7 +709,7 @@
       "controller": "AgreementsController",
       "handler": "activar",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 172,
+      "line": 177,
       "registered": "app.module",
       "policy": "agreement.manage",
       "auth": "sesión + política",
@@ -737,6 +728,7 @@
         "RequirePolicy@policy.guard.ts",
         "activarConvenio@agreement.service.ts",
         "comoConvenio@agreements.controller.ts",
+        "comoDia@pendiente.ts",
         "comoTx@pool.ts",
         "dia@agreement.service.ts",
         "diaEnChile@agreement.service.ts",
@@ -758,7 +750,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -768,7 +760,7 @@
       "controller": "AgreementsController",
       "handler": "terminar",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 187,
+      "line": 192,
       "registered": "app.module",
       "policy": "agreement.manage",
       "auth": "sesión + política",
@@ -786,6 +778,7 @@
       "calls": [
         "RequirePolicy@policy.guard.ts",
         "comoConvenio@agreements.controller.ts",
+        "comoDia@pendiente.ts",
         "comoTx@pool.ts",
         "dia@agreement.service.ts",
         "diaEnChile@agreement.service.ts",
@@ -809,7 +802,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -819,7 +812,7 @@
       "controller": "AgreementsController",
       "handler": "sumarParte",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 205,
+      "line": 210,
       "registered": "app.module",
       "policy": "agreement.manage",
       "auth": "sesión + política",
@@ -842,10 +835,12 @@
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
+        "exigirIdDelCuerpo@uuid.ts",
         "hayBaseDeDatos@pool.ts",
         "isUuid@membership.repository.ts",
         "leerConvenio@agreement.service.ts",
         "listarPartes@agreement.service.ts",
+        "n@admin.service.ts|snapshot.service.ts",
         "noEncontrado@agreement.service.ts",
         "obtenerPool@pool.ts",
         "rechaza@detalle.ts",
@@ -858,7 +853,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -868,7 +863,7 @@
       "controller": "AgreementsController",
       "handler": "partes",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 231,
+      "line": 236,
       "registered": "app.module",
       "policy": "agreement.view",
       "auth": "sesión + política",
@@ -898,7 +893,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -908,7 +903,7 @@
       "controller": "AgreementsController",
       "handler": "desligarParte",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 251,
+      "line": 256,
       "registered": "app.module",
       "policy": "agreement.manage",
       "auth": "sesión + política",
@@ -946,7 +941,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -956,7 +951,7 @@
       "controller": "AgreementsController",
       "handler": "relacionarProyecto",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 271,
+      "line": 276,
       "registered": "app.module",
       "policy": "agreement.manage",
       "auth": "sesión + política",
@@ -977,6 +972,7 @@
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
+        "exigirIdDelCuerpo@uuid.ts",
         "hayBaseDeDatos@pool.ts",
         "isUuid@membership.repository.ts",
         "leerConvenio@agreement.service.ts",
@@ -988,7 +984,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -998,7 +994,7 @@
       "controller": "AgreementsController",
       "handler": "desligarProyecto",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 292,
+      "line": 297,
       "registered": "app.module",
       "policy": "agreement.manage",
       "auth": "sesión + política",
@@ -1029,7 +1025,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1039,7 +1035,7 @@
       "controller": "AgreementsController",
       "handler": "proyectos",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 309,
+      "line": 314,
       "registered": "app.module",
       "policy": "agreement.view",
       "auth": "sesión + política",
@@ -1069,7 +1065,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1079,7 +1075,7 @@
       "controller": "AgreementsController",
       "handler": "adjuntar",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 333,
+      "line": 338,
       "registered": "app.module",
       "policy": "agreement.manage",
       "auth": "sesión + política",
@@ -1099,10 +1095,15 @@
         "RequirePolicy@policy.guard.ts",
         "adjuntarDocumento@agreement-document.service.ts",
         "analizarArchivo@analisis.ts",
+        "campo@errores-pg.ts",
         "comoMeta@agreement-document.service.ts",
         "comoTx@pool.ts",
         "empiezaPor@analisis.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "exigirConvenioVisible@agreement.service.ts",
@@ -1116,14 +1117,16 @@
         "rechaza@detalle.ts",
         "registrarEvento@audit.service.ts",
         "rows@agreement.service.ts",
+        "sinPrefijoDeUrl@sanitize.ts",
         "validacion@agreement-document.service.ts",
         "validarArchivo@agreement-document.service.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -1133,7 +1136,7 @@
       "controller": "AgreementsController",
       "handler": "documentos",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 348,
+      "line": 353,
       "registered": "app.module",
       "policy": "agreement.view",
       "auth": "sesión + política",
@@ -1163,7 +1166,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1173,7 +1176,7 @@
       "controller": "AgreementsController",
       "handler": "descargar",
       "source_file": "apps/api/src/controllers/agreements.controller.ts",
-      "line": 357,
+      "line": 362,
       "registered": "app.module",
       "policy": "agreement.view",
       "auth": "sesión + política",
@@ -1203,7 +1206,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1279,7 +1282,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1320,7 +1323,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -1365,7 +1368,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1410,7 +1413,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1462,7 +1465,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1507,7 +1510,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1517,7 +1520,7 @@
       "controller": "CapabilitiesController",
       "handler": "obtener",
       "source_file": "apps/api/src/controllers/capabilities.controller.ts",
-      "line": 101,
+      "line": 110,
       "registered": "app.module",
       "policy": "capability.view",
       "auth": "sesión + política",
@@ -1548,7 +1551,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1558,7 +1561,7 @@
       "controller": "CapabilitiesController",
       "handler": "validar",
       "source_file": "apps/api/src/controllers/capabilities.controller.ts",
-      "line": 110,
+      "line": 119,
       "registered": "app.module",
       "policy": "capability.update",
       "auth": "sesión + política",
@@ -1599,7 +1602,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1609,7 +1612,7 @@
       "controller": "CapabilitiesController",
       "handler": "cambiarVisibilidad",
       "source_file": "apps/api/src/controllers/capabilities.controller.ts",
-      "line": 126,
+      "line": 135,
       "registered": "app.module",
       "policy": "capability.update",
       "auth": "sesión + política",
@@ -1649,7 +1652,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1659,7 +1662,7 @@
       "controller": "CapabilityTaxonomyController",
       "handler": "listar",
       "source_file": "apps/api/src/controllers/capability-taxonomy.controller.ts",
-      "line": 36,
+      "line": 46,
       "registered": "app.module",
       "policy": "capability.view",
       "auth": "sesión + política",
@@ -1683,7 +1686,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1693,13 +1696,16 @@
       "controller": "CapabilityTaxonomyController",
       "handler": "crear",
       "source_file": "apps/api/src/controllers/capability-taxonomy.controller.ts",
-      "line": 46,
+      "line": 56,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": "201",
       "tables": [
-        "capability_taxonomy"
+        "authentication_identity",
+        "capability_taxonomy",
+        "person",
+        "vt_identity"
       ],
       "writes": [
         "capability_taxonomy"
@@ -1710,18 +1716,27 @@
         "RequirePolicy@policy.guard.ts",
         "comoNodo@capability-taxonomy.controller.ts",
         "comoTx@pool.ts",
+        "correlationId@support.ts",
         "crearNodo@taxonomy.service.ts",
+        "domainCtx@support.ts",
+        "enPlataforma@plataforma.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
-        "exigirContexto@needs.controller.ts",
+        "exigirPadre@taxonomy.service.ts",
+        "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "obtenerPool@pool.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
         "rows@taxonomy.service.ts",
-        "validacion@taxonomy.service.ts"
+        "splitSub@identity.repository.ts",
+        "validacion@taxonomy.service.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -1731,13 +1746,16 @@
       "controller": "CapabilityTaxonomyController",
       "handler": "mover",
       "source_file": "apps/api/src/controllers/capability-taxonomy.controller.ts",
-      "line": 55,
+      "line": 63,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
-        "capability_taxonomy"
+        "authentication_identity",
+        "capability_taxonomy",
+        "person",
+        "vt_identity"
       ],
       "writes": [
         "capability_taxonomy"
@@ -1747,19 +1765,28 @@
       "calls": [
         "comoNodo@capability-taxonomy.controller.ts",
         "comoTx@pool.ts",
+        "correlationId@support.ts",
         "desciendeDe@taxonomy.service.ts",
+        "domainCtx@support.ts",
+        "enPlataforma@plataforma.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
-        "exigirContexto@needs.controller.ts",
+        "exigirPadre@taxonomy.service.ts",
+        "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "moverNodo@taxonomy.service.ts",
         "obtenerPool@pool.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
         "rows@taxonomy.service.ts",
-        "validacion@taxonomy.service.ts"
+        "splitSub@identity.repository.ts",
+        "validacion@taxonomy.service.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts"
       ],
       "ambiguous_calls": [],
-      "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "referenced_in_tests": true,
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -1790,16 +1817,23 @@
         "comoTx@pool.ts",
         "crearDesafio@challenge.service.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
         "obtenerPool@pool.ts",
         "rows@challenge.service.ts",
+        "validarCampoDeTexto@sanitize.ts",
+        "validarCamposDeTexto@sanitize.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1825,6 +1859,7 @@
         "acotarDesplazamiento@tope.ts",
         "acotarLimite@tope.ts",
         "comoTx@pool.ts",
+        "contarDesafios@challenge.service.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
@@ -1846,7 +1881,7 @@
       "controller": "ChallengesController",
       "handler": "getChallenge",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 139,
+      "line": 145,
       "registered": "app.module",
       "policy": "challenge.view",
       "auth": "sesión + política",
@@ -1883,7 +1918,7 @@
       "controller": "ChallengesController",
       "handler": "updateChallengeDraft",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 148,
+      "line": 154,
       "registered": "app.module",
       "policy": "challenge.create",
       "auth": "sesión + política",
@@ -1905,6 +1940,10 @@
         "comoTx@pool.ts",
         "editarBorrador@challenge.service.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
@@ -1913,7 +1952,10 @@
         "obtenerPool@pool.ts",
         "rechaza@detalle.ts",
         "rows@challenge.service.ts",
+        "validarCampoDeTexto@sanitize.ts",
+        "validarCamposDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
@@ -1928,7 +1970,7 @@
       "controller": "ChallengesController",
       "handler": "submitChallenge",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 165,
+      "line": 171,
       "registered": "app.module",
       "policy": "challenge.create",
       "auth": "sesión + política",
@@ -1966,7 +2008,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -1976,7 +2018,7 @@
       "controller": "ChallengesController",
       "handler": "reviewChallenge",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 180,
+      "line": 186,
       "registered": "app.module",
       "policy": "challenge.review",
       "auth": "sesión + política",
@@ -2014,7 +2056,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2024,7 +2066,7 @@
       "controller": "ChallengesController",
       "handler": "sendToMatching",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 201,
+      "line": 207,
       "registered": "app.module",
       "policy": "challenge.create",
       "auth": "sesión + política",
@@ -2062,7 +2104,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2072,7 +2114,7 @@
       "controller": "ChallengesController",
       "handler": "closeChallenge",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 211,
+      "line": 217,
       "registered": "app.module",
       "policy": "challenge.create",
       "auth": "sesión + política",
@@ -2110,7 +2152,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2120,7 +2162,7 @@
       "controller": "ChallengesController",
       "handler": "setPriority",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 229,
+      "line": 235,
       "registered": "app.module",
       "policy": "challenge.create",
       "auth": "sesión + política",
@@ -2157,7 +2199,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2167,7 +2209,7 @@
       "controller": "ChallengesController",
       "handler": "listTaxonomies",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 244,
+      "line": 250,
       "registered": "app.module",
       "policy": "challenge.view",
       "auth": "sesión + política",
@@ -2196,7 +2238,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2206,7 +2248,7 @@
       "controller": "ChallengesController",
       "handler": "addTaxonomy",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 254,
+      "line": 260,
       "registered": "app.module",
       "policy": "challenge.create",
       "auth": "sesión + política",
@@ -2244,7 +2286,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2254,7 +2296,7 @@
       "controller": "ChallengesController",
       "handler": "removeTaxonomy",
       "source_file": "apps/api/src/controllers/challenges.controller.ts",
-      "line": 269,
+      "line": 275,
       "registered": "app.module",
       "policy": "challenge.create",
       "auth": "sesión + política",
@@ -2291,7 +2333,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2301,7 +2343,7 @@
       "controller": "ContextController",
       "handler": "listContexts",
       "source_file": "apps/api/src/controllers/context.controller.ts",
-      "line": 146,
+      "line": 154,
       "registered": "app.module",
       "policy": null,
       "auth": "pública por diseño",
@@ -2314,11 +2356,12 @@
       "writes_audit": false,
       "tenant_context": false,
       "calls": [
-        "consultar@pool.ts",
         "exigirSesion@context.controller.ts",
+        "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "membresiasVigentes@context.controller.ts",
-        "obtenerPool@pool.ts"
+        "withIdentityContext@db-context.ts",
+        "withTx@db.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -2332,7 +2375,7 @@
       "controller": "ContextController",
       "handler": "activateContext",
       "source_file": "apps/api/src/controllers/context.controller.ts",
-      "line": 153,
+      "line": 161,
       "registered": "app.module",
       "policy": null,
       "auth": "pública por diseño",
@@ -2365,14 +2408,18 @@
         "PostgresSessionStore.rotar",
         "almacenEnMemoria@session.store.ts",
         "buscarIdentidadDeDesarrollo@context.controller.ts",
+        "codigoDeError@codigo-de-error.ts",
+        "comoTx@pool.ts",
         "consultar@pool.ts",
         "cookieDeSesion@cookies.ts",
         "crearSid@pkce.ts",
         "elegido@session.store.ts",
         "enSegundos@session.store.ts",
+        "enTransaccion@pool.ts",
         "getPool@db.ts",
         "hashHex@pkce.ts",
         "hayBaseDeDatos@pool.ts",
+        "identidadDeLaSesionEnLinea@session.store.ts",
         "isPlatformAdmin@platform-admin.repository.ts",
         "isUuid@membership.repository.ts",
         "loginDeDesarrolloHabilitado@context.controller.ts",
@@ -2384,6 +2431,7 @@
         "reiniciarAlmacen@session.store.ts",
         "rotarYFijar@context.controller.ts",
         "validarDetalle@detalle.ts",
+        "withIdentityContext@db-context.ts",
         "withTenantContext@db-context.ts",
         "withTx@db.ts"
       ],
@@ -2436,11 +2484,12 @@
         "obtenerPool@pool.ts",
         "recortar@datos-personales.service.ts",
         "reunirDatosPersonales@datos-personales.service.ts",
+        "withIdentityContext@db-context.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -2450,7 +2499,7 @@
       "controller": "DocumentsController",
       "handler": "attachDocument",
       "source_file": "apps/api/src/controllers/documents.controller.ts",
-      "line": 129,
+      "line": 130,
       "registered": "app.module",
       "policy": "need.update",
       "auth": "sesión + política",
@@ -2472,9 +2521,14 @@
       "calls": [
         "RequirePolicy@policy.guard.ts",
         "analizarArchivo@analisis.ts",
+        "campo@errores-pg.ts",
         "correlationId@support.ts",
         "domainCtx@support.ts",
         "empiezaPor@analisis.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "getPool@db.ts",
         "insertFileAsset@file-asset.repository.ts",
         "isUuid@membership.repository.ts",
@@ -2487,9 +2541,11 @@
         "requireCtx@support.ts",
         "resolveIdentity@identity.repository.ts",
         "rows@file-asset.repository.ts",
+        "sinPrefijoDeUrl@sanitize.ts",
         "splitSub@identity.repository.ts",
         "toMetaDto@file-asset.repository.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "validationError@documents.controller.ts",
         "withTenantContext@db-context.ts",
         "withTx@db.ts"
@@ -2506,7 +2562,7 @@
       "controller": "DocumentsController",
       "handler": "listDocuments",
       "source_file": "apps/api/src/controllers/documents.controller.ts",
-      "line": 163,
+      "line": 164,
       "registered": "app.module",
       "policy": "need.view",
       "auth": "sesión + política",
@@ -2549,7 +2605,7 @@
       "controller": "DocumentsController",
       "handler": "downloadDocument",
       "source_file": "apps/api/src/controllers/documents.controller.ts",
-      "line": 175,
+      "line": 176,
       "registered": "app.module",
       "policy": "need.view",
       "auth": "sesión + política",
@@ -2599,7 +2655,9 @@
       "http_code": null,
       "tables": [
         "audit_event",
-        "need"
+        "comuna",
+        "need",
+        "region"
       ],
       "writes": [
         "audit_event"
@@ -2630,7 +2688,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -2674,7 +2732,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -2684,7 +2742,7 @@
       "controller": "FundingController",
       "handler": "fuentes",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 236,
+      "line": 241,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -2710,7 +2768,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2720,7 +2778,7 @@
       "controller": "FundingController",
       "handler": "crearFuente",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 246,
+      "line": 251,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -2764,7 +2822,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2774,7 +2832,7 @@
       "controller": "FundingController",
       "handler": "editarFuente",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 256,
+      "line": 261,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -2819,7 +2877,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2829,7 +2887,7 @@
       "controller": "FundingController",
       "handler": "instrumentos",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 270,
+      "line": 275,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -2855,7 +2913,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2865,7 +2923,7 @@
       "controller": "FundingController",
       "handler": "crearInstrumento",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 282,
+      "line": 287,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -2911,7 +2969,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -2921,7 +2979,7 @@
       "controller": "FundingController",
       "handler": "editarInstrumento",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 296,
+      "line": 301,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -2966,7 +3024,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -2976,7 +3034,7 @@
       "controller": "FundingController",
       "handler": "crearConvocatoria",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 311,
+      "line": 316,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3026,7 +3084,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3036,7 +3094,7 @@
       "controller": "FundingController",
       "handler": "editarConvocatoria",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 325,
+      "line": 330,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3086,7 +3144,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3096,7 +3154,7 @@
       "controller": "FundingController",
       "handler": "convocatorias",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 347,
+      "line": 352,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -3127,7 +3185,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3137,7 +3195,7 @@
       "controller": "FundingController",
       "handler": "preEvaluar",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 378,
+      "line": 383,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3177,7 +3235,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3187,7 +3245,7 @@
       "controller": "FundingController",
       "handler": "listarPreEvaluaciones",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 392,
+      "line": 397,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -3214,7 +3272,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3224,7 +3282,7 @@
       "controller": "FundingController",
       "handler": "criterios",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 407,
+      "line": 412,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -3249,7 +3307,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3259,7 +3317,7 @@
       "controller": "FundingController",
       "handler": "crearPostulacion",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 418,
+      "line": 423,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3298,7 +3356,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3308,7 +3366,7 @@
       "controller": "FundingController",
       "handler": "postulaciones",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 432,
+      "line": 437,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -3335,7 +3393,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3345,7 +3403,7 @@
       "controller": "FundingController",
       "handler": "presentar",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 445,
+      "line": 450,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3382,7 +3440,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3392,7 +3450,7 @@
       "controller": "FundingController",
       "handler": "resultado",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 461,
+      "line": 466,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3429,7 +3487,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3439,7 +3497,7 @@
       "controller": "FundingController",
       "handler": "agregarItem",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 479,
+      "line": 484,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3470,7 +3528,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3480,7 +3538,7 @@
       "controller": "FundingController",
       "handler": "items",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 495,
+      "line": 500,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -3510,7 +3568,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3520,7 +3578,7 @@
       "controller": "FundingController",
       "handler": "marcarItem",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 512,
+      "line": 517,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3550,7 +3608,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3560,7 +3618,7 @@
       "controller": "FundingController",
       "handler": "adjuntarDocumentoDeItem",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 546,
+      "line": 551,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3582,10 +3640,15 @@
         "RequirePolicy@policy.guard.ts",
         "adjuntarDocumento@funding-document.service.ts",
         "analizarArchivo@analisis.ts",
+        "campo@errores-pg.ts",
         "comoDocumento@funding-document.service.ts",
         "comoTx@pool.ts",
         "empiezaPor@analisis.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "exigirItem@funding-document.service.ts",
@@ -3598,14 +3661,16 @@
         "rechaza@detalle.ts",
         "registrarEvento@audit.service.ts",
         "rows@funding-document.service.ts",
+        "sinPrefijoDeUrl@sanitize.ts",
         "validacion@funding-document.service.ts",
         "validarArchivo@funding-document.service.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3615,7 +3680,7 @@
       "controller": "FundingController",
       "handler": "descargarDocumentoDeItem",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 565,
+      "line": 570,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -3646,7 +3711,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3656,7 +3721,7 @@
       "controller": "FundingController",
       "handler": "sumarParte",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 587,
+      "line": 592,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3688,7 +3753,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3698,7 +3763,7 @@
       "controller": "FundingController",
       "handler": "partes",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 613,
+      "line": 618,
       "registered": "app.module",
       "policy": "funding.view",
       "auth": "sesión + política",
@@ -3727,7 +3792,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3737,7 +3802,7 @@
       "controller": "FundingController",
       "handler": "quitarParte",
       "source_file": "apps/api/src/controllers/funding.controller.ts",
-      "line": 629,
+      "line": 634,
       "registered": "app.module",
       "policy": "funding.manage",
       "auth": "sesión + política",
@@ -3766,7 +3831,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3776,7 +3841,7 @@
       "controller": "HealthController",
       "handler": "live",
       "source_file": "apps/api/src/controllers/health.controller.ts",
-      "line": 71,
+      "line": 92,
       "registered": "app.module",
       "policy": null,
       "auth": "pública por diseño",
@@ -3788,7 +3853,7 @@
       "calls": [],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "UNKNOWN"
     },
@@ -3798,7 +3863,7 @@
       "controller": "HealthController",
       "handler": "ready",
       "source_file": "apps/api/src/controllers/health.controller.ts",
-      "line": 76,
+      "line": 97,
       "registered": "app.module",
       "policy": null,
       "auth": "pública por diseño",
@@ -3808,6 +3873,8 @@
       "writes_audit": false,
       "tenant_context": false,
       "calls": [
+        "commitDeBuild@identidad-de-build.ts",
+        "comoSha@identidad-de-build.ts",
         "consultar@pool.ts",
         "evaluarEsquema@esquema-minimo.ts",
         "hayBaseDeDatos@pool.ts",
@@ -3816,7 +3883,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "UNKNOWN"
     },
@@ -3826,7 +3893,7 @@
       "controller": "HealthController",
       "handler": "raiz",
       "source_file": "apps/api/src/controllers/health.controller.ts",
-      "line": 132,
+      "line": 154,
       "registered": "app.module",
       "policy": null,
       "auth": "pública por diseño",
@@ -3836,6 +3903,8 @@
       "writes_audit": false,
       "tenant_context": false,
       "calls": [
+        "commitDeBuild@identidad-de-build.ts",
+        "comoSha@identidad-de-build.ts",
         "consultar@pool.ts",
         "evaluarEsquema@esquema-minimo.ts",
         "hayBaseDeDatos@pool.ts",
@@ -3854,13 +3923,16 @@
       "controller": "IncidentsController",
       "handler": "registrar",
       "source_file": "apps/api/src/controllers/incidents.controller.ts",
-      "line": 54,
+      "line": 62,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": "201",
       "tables": [
-        "security_incident"
+        "authentication_identity",
+        "person",
+        "security_incident",
+        "vt_identity"
       ],
       "writes": [
         "security_incident"
@@ -3871,19 +3943,27 @@
         "RequirePolicy@policy.guard.ts",
         "comoIncidente@incidents.controller.ts",
         "comoTx@pool.ts",
+        "correlationId@support.ts",
+        "domainCtx@support.ts",
+        "enPlataforma@plataforma.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
-        "exigirContexto@needs.controller.ts",
         "filas@incident.service.ts",
+        "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "obtenerPool@pool.ts",
         "registrarIncidente@incident.service.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
+        "splitSub@identity.repository.ts",
         "texto@incident.service.ts",
-        "validacion@incident.service.ts"
+        "validacion@incident.service.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -3893,13 +3973,16 @@
       "controller": "IncidentsController",
       "handler": "listar",
       "source_file": "apps/api/src/controllers/incidents.controller.ts",
-      "line": 64,
+      "line": 70,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
-        "security_incident"
+        "authentication_identity",
+        "person",
+        "security_incident",
+        "vt_identity"
       ],
       "writes": [],
       "writes_audit": false,
@@ -3907,17 +3990,25 @@
       "calls": [
         "RequirePolicy@policy.guard.ts",
         "comoTx@pool.ts",
+        "correlationId@support.ts",
+        "domainCtx@support.ts",
+        "enPlataforma@plataforma.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
-        "exigirContexto@needs.controller.ts",
         "filas@incident.service.ts",
+        "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "listarIncidentes@incident.service.ts",
-        "obtenerPool@pool.ts"
+        "obtenerPool@pool.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
+        "splitSub@identity.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -3927,13 +4018,16 @@
       "controller": "IncidentsController",
       "handler": "decidirNotificacion",
       "source_file": "apps/api/src/controllers/incidents.controller.ts",
-      "line": 85,
+      "line": 89,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": "200",
       "tables": [
-        "security_incident"
+        "authentication_identity",
+        "person",
+        "security_incident",
+        "vt_identity"
       ],
       "writes": [
         "security_incident"
@@ -3945,19 +4039,27 @@
         "comoIncidente@incidents.controller.ts",
         "comoTx@pool.ts",
         "conTraduccion@incident.service.ts",
+        "correlationId@support.ts",
         "decidirNotificacion@incident.service.ts",
+        "domainCtx@support.ts",
+        "enPlataforma@plataforma.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
-        "exigirContexto@needs.controller.ts",
         "filas@incident.service.ts",
+        "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "obtenerPool@pool.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
+        "splitSub@identity.repository.ts",
         "texto@incident.service.ts",
-        "validacion@incident.service.ts"
+        "validacion@incident.service.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -3967,13 +4069,16 @@
       "controller": "IncidentsController",
       "handler": "cambiarEstado",
       "source_file": "apps/api/src/controllers/incidents.controller.ts",
-      "line": 108,
+      "line": 110,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": "200",
       "tables": [
-        "security_incident"
+        "authentication_identity",
+        "person",
+        "security_incident",
+        "vt_identity"
       ],
       "writes": [
         "security_incident"
@@ -3985,18 +4090,26 @@
         "comoIncidente@incidents.controller.ts",
         "comoTx@pool.ts",
         "conTraduccion@incident.service.ts",
+        "correlationId@support.ts",
+        "domainCtx@support.ts",
+        "enPlataforma@plataforma.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
-        "exigirContexto@needs.controller.ts",
         "filas@incident.service.ts",
+        "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "obtenerPool@pool.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
+        "splitSub@identity.repository.ts",
         "texto@incident.service.ts",
-        "validacion@incident.service.ts"
+        "validacion@incident.service.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -4006,7 +4119,7 @@
       "controller": "IndicatorsM10Controller",
       "handler": "definiciones",
       "source_file": "apps/api/src/controllers/indicators-m10.controller.ts",
-      "line": 57,
+      "line": 59,
       "registered": "app.module",
       "policy": "indicator.view",
       "auth": "sesión + política",
@@ -4031,7 +4144,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4041,37 +4154,47 @@
       "controller": "IndicatorsM10Controller",
       "handler": "firmar",
       "source_file": "apps/api/src/controllers/indicators-m10.controller.ts",
-      "line": 71,
+      "line": 79,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": "200",
       "tables": [
-        "indicator_definition"
+        "authentication_identity",
+        "indicator_definition",
+        "person",
+        "vt_identity"
       ],
       "writes": [
         "indicator_definition"
       ],
       "writes_audit": false,
-      "tenant_context": true,
+      "tenant_context": false,
       "calls": [
         "RequirePolicy@policy.guard.ts",
         "comoDefinicion@indicators-m10.controller.ts",
         "comoTx@pool.ts",
+        "correlationId@support.ts",
+        "domainCtx@support.ts",
+        "enPlataforma@plataforma.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
-        "exigirContexto@needs.controller.ts",
         "firmarDefinicion@indicator.service.ts",
+        "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "leerDefinicion@indicator.service.ts",
         "obtenerPool@pool.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
         "rows@indicator.service.ts",
+        "splitSub@identity.repository.ts",
         "validacion@indicator.service.ts",
-        "withTenantContext@db-context.ts"
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -4081,7 +4204,7 @@
       "controller": "IndicatorsM10Controller",
       "handler": "registrar",
       "source_file": "apps/api/src/controllers/indicators-m10.controller.ts",
-      "line": 83,
+      "line": 89,
       "registered": "app.module",
       "policy": "indicator.record",
       "auth": "sesión + política",
@@ -4097,9 +4220,13 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "campo@errores-pg.ts",
+        "codigoPg@errores-pg.ts",
+        "comoDia@pendiente.ts",
         "comoMedicion@indicators-m10.controller.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
+        "esFecha@fecha.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
@@ -4107,12 +4234,13 @@
         "obtenerPool@pool.ts",
         "registrarMedicion@indicator.service.ts",
         "rows@indicator.service.ts",
+        "traducirRestricciones@errores-pg.ts",
         "validacion@indicator.service.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4122,7 +4250,7 @@
       "controller": "IndicatorsM10Controller",
       "handler": "serie",
       "source_file": "apps/api/src/controllers/indicators-m10.controller.ts",
-      "line": 93,
+      "line": 99,
       "registered": "app.module",
       "policy": "indicator.view",
       "auth": "sesión + política",
@@ -4149,7 +4277,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4159,7 +4287,7 @@
       "controller": "IndicatorsM10Controller",
       "handler": "agregado",
       "source_file": "apps/api/src/controllers/indicators-m10.controller.ts",
-      "line": 112,
+      "line": 118,
       "registered": "app.module",
       "policy": "indicator.view",
       "auth": "sesión + política",
@@ -4191,7 +4319,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4201,7 +4329,7 @@
       "controller": "IndicatorsM10Controller",
       "handler": "comparacion",
       "source_file": "apps/api/src/controllers/indicators-m10.controller.ts",
-      "line": 130,
+      "line": 136,
       "registered": "app.module",
       "policy": "indicator.view",
       "auth": "sesión + política",
@@ -4223,12 +4351,12 @@
         "hayBaseDeDatos@pool.ts",
         "obtenerPool@pool.ts",
         "rows@indicator.service.ts",
-        "umbralSmallN@indicator.service.ts",
+        "umbralSmallN@small-n.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4244,9 +4372,11 @@
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
+        "ai_suggestion",
         "audit_event",
         "authentication_identity",
         "challenge",
+        "comuna",
         "need",
         "person",
         "vt_identity"
@@ -4255,16 +4385,19 @@
       "writes_audit": false,
       "tenant_context": true,
       "calls": [
+        "agruparBajoUmbral@small-n.ts",
         "correlationId@support.ts",
         "domainCtx@support.ts",
         "getPool@db.ts",
         "monthUtc@snapshot.service.ts",
         "n@snapshot.service.ts",
+        "porcentaje@snapshot.service.ts",
         "requireCtx@support.ts",
         "resolveIdentity@identity.repository.ts",
         "rows@snapshot.service.ts",
         "snapshotOperacional@snapshot.service.ts",
         "splitSub@identity.repository.ts",
+        "umbralSmallN@small-n.ts",
         "withTenantContext@db-context.ts",
         "withTx@db.ts"
       ],
@@ -4280,7 +4413,7 @@
       "controller": "InternshipsController",
       "handler": "crear",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 72,
+      "line": 74,
       "registered": "app.module",
       "policy": "internship.manage",
       "auth": "sesión + política",
@@ -4297,6 +4430,7 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoDia@pendiente.ts",
         "comoOportunidad@internships.controller.ts",
         "comoTx@pool.ts",
         "crearOportunidad@internship.service.ts",
@@ -4314,7 +4448,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4324,7 +4458,7 @@
       "controller": "InternshipsController",
       "handler": "listar",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 90,
+      "line": 92,
       "registered": "app.module",
       "policy": "internship.view",
       "auth": "sesión + política",
@@ -4353,7 +4487,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4363,7 +4497,7 @@
       "controller": "InternshipsController",
       "handler": "publicar",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 117,
+      "line": 119,
       "registered": "app.module",
       "policy": "internship.manage",
       "auth": "sesión + política",
@@ -4380,6 +4514,7 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoDia@pendiente.ts",
         "comoOportunidad@internships.controller.ts",
         "comoTx@pool.ts",
         "dia@internship.service.ts",
@@ -4400,7 +4535,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4410,7 +4545,7 @@
       "controller": "InternshipsController",
       "handler": "postular",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 133,
+      "line": 135,
       "registered": "app.module",
       "policy": "internship.apply",
       "auth": "sesión + política",
@@ -4445,7 +4580,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4455,7 +4590,7 @@
       "controller": "InternshipsController",
       "handler": "postulaciones",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 148,
+      "line": 150,
       "registered": "app.module",
       "policy": "internship.view",
       "auth": "sesión + política",
@@ -4482,7 +4617,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4492,7 +4627,7 @@
       "controller": "InternshipsController",
       "handler": "seleccionar",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 159,
+      "line": 161,
       "registered": "app.module",
       "policy": "internship.manage",
       "auth": "sesión + política",
@@ -4528,7 +4663,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4538,7 +4673,7 @@
       "controller": "InternshipsController",
       "handler": "descartar",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 170,
+      "line": 172,
       "registered": "app.module",
       "policy": "internship.manage",
       "auth": "sesión + política",
@@ -4569,8 +4704,8 @@
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
-      "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "referenced_in_tests": true,
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4580,7 +4715,7 @@
       "controller": "InternshipsController",
       "handler": "asignar",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 188,
+      "line": 190,
       "registered": "app.module",
       "policy": "internship.manage",
       "auth": "sesión + política",
@@ -4599,10 +4734,15 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "campo@errores-pg.ts",
+        "codigoPg@errores-pg.ts",
         "comoAsignacion@internships.controller.ts",
+        "comoDia@pendiente.ts",
         "comoTx@pool.ts",
         "crearAsignacion@internship.service.ts",
         "enTransaccion@pool.ts",
+        "esFecha@fecha.ts",
+        "esFechaOVacia@fecha.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "exigirPostulacionDeMiOportunidad@internship.service.ts",
@@ -4612,13 +4752,14 @@
         "rechaza@detalle.ts",
         "registrarEvento@audit.service.ts",
         "rows@internship.service.ts",
+        "traducirRestricciones@errores-pg.ts",
         "validacion@internship.service.ts",
         "validarDetalle@detalle.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4628,7 +4769,7 @@
       "controller": "InternshipsController",
       "handler": "asignaciones",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 202,
+      "line": 204,
       "registered": "app.module",
       "policy": "internship.view",
       "auth": "sesión + política",
@@ -4656,7 +4797,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4666,7 +4807,7 @@
       "controller": "InternshipsController",
       "handler": "seguimiento",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 213,
+      "line": 215,
       "registered": "app.module",
       "policy": "internship.view",
       "auth": "sesión + política",
@@ -4682,8 +4823,10 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoDia@pendiente.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
+        "esFecha@fecha.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
@@ -4697,7 +4840,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -4707,7 +4850,7 @@
       "controller": "InternshipsController",
       "handler": "listarSeguimiento",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 228,
+      "line": 230,
       "registered": "app.module",
       "policy": "internship.view",
       "auth": "sesión + política",
@@ -4720,6 +4863,7 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoDia@pendiente.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
@@ -4732,7 +4876,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -4742,7 +4886,7 @@
       "controller": "InternshipsController",
       "handler": "cerrar",
       "source_file": "apps/api/src/controllers/internships.controller.ts",
-      "line": 244,
+      "line": 246,
       "registered": "app.module",
       "policy": "internship.manage",
       "auth": "sesión + política",
@@ -4758,6 +4902,7 @@
       "calls": [
         "cerrarAsignacion@internship.service.ts",
         "comoAsignacion@internships.controller.ts",
+        "comoDia@pendiente.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
@@ -4772,7 +4917,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -4782,7 +4927,7 @@
       "controller": "KnowledgeController",
       "handler": "crear",
       "source_file": "apps/api/src/controllers/knowledge.controller.ts",
-      "line": 69,
+      "line": 70,
       "registered": "app.module",
       "policy": "knowledge.manage",
       "auth": "sesión + política",
@@ -4817,7 +4962,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4827,7 +4972,7 @@
       "controller": "KnowledgeController",
       "handler": "listar",
       "source_file": "apps/api/src/controllers/knowledge.controller.ts",
-      "line": 87,
+      "line": 88,
       "registered": "app.module",
       "policy": "knowledge.view",
       "auth": "sesión + política",
@@ -4857,7 +5002,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4867,7 +5012,7 @@
       "controller": "KnowledgeController",
       "handler": "obtener",
       "source_file": "apps/api/src/controllers/knowledge.controller.ts",
-      "line": 116,
+      "line": 117,
       "registered": "app.module",
       "policy": "knowledge.view",
       "auth": "sesión + política",
@@ -4895,7 +5040,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -4905,7 +5050,7 @@
       "controller": "KnowledgeController",
       "handler": "actualizar",
       "source_file": "apps/api/src/controllers/knowledge.controller.ts",
-      "line": 126,
+      "line": 127,
       "registered": "app.module",
       "policy": "knowledge.manage",
       "auth": "sesión + política",
@@ -4937,7 +5082,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -4947,7 +5092,7 @@
       "controller": "KnowledgeController",
       "handler": "publicar",
       "source_file": "apps/api/src/controllers/knowledge.controller.ts",
-      "line": 142,
+      "line": 143,
       "registered": "app.module",
       "policy": "knowledge.publish",
       "auth": "sesión + política",
@@ -4983,7 +5128,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -4993,7 +5138,7 @@
       "controller": "KnowledgeController",
       "handler": "retirar",
       "source_file": "apps/api/src/controllers/knowledge.controller.ts",
-      "line": 157,
+      "line": 158,
       "registered": "app.module",
       "policy": "knowledge.publish",
       "auth": "sesión + política",
@@ -5029,7 +5174,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5039,7 +5184,7 @@
       "controller": "KnowledgeController",
       "handler": "aprender",
       "source_file": "apps/api/src/controllers/knowledge.controller.ts",
-      "line": 175,
+      "line": 176,
       "registered": "app.module",
       "policy": "knowledge.manage",
       "auth": "sesión + política",
@@ -5071,7 +5216,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5081,7 +5226,7 @@
       "controller": "KnowledgeController",
       "handler": "aprendizajes",
       "source_file": "apps/api/src/controllers/knowledge.controller.ts",
-      "line": 189,
+      "line": 190,
       "registered": "app.module",
       "policy": "knowledge.view",
       "auth": "sesión + política",
@@ -5105,7 +5250,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5115,7 +5260,7 @@
       "controller": "MatchingController",
       "handler": "compatibles",
       "source_file": "apps/api/src/controllers/matching.controller.ts",
-      "line": 66,
+      "line": 68,
       "registered": "app.module",
       "policy": "match.view",
       "auth": "sesión + política",
@@ -5124,8 +5269,11 @@
         "capability",
         "capability_taxonomy",
         "challenge",
+        "challenge_taxonomy",
         "match_candidate",
-        "organization"
+        "need",
+        "organization",
+        "organization_cobertura"
       ],
       "writes": [],
       "writes_audit": false,
@@ -5145,7 +5293,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5155,7 +5303,7 @@
       "controller": "MatchingController",
       "handler": "proponer",
       "source_file": "apps/api/src/controllers/matching.controller.ts",
-      "line": 84,
+      "line": 87,
       "registered": "app.module",
       "policy": "match.manage",
       "auth": "sesión + política",
@@ -5174,6 +5322,8 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "campo@errores-pg.ts",
+        "codigoPg@errores-pg.ts",
         "comoCandidato@matching.controller.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
@@ -5186,13 +5336,14 @@
         "rechaza@detalle.ts",
         "registrarEvento@audit.service.ts",
         "rows@match.service.ts",
+        "traducirRestricciones@errores-pg.ts",
         "validacion@match.service.ts",
         "validarDetalle@detalle.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5202,7 +5353,7 @@
       "controller": "MatchingController",
       "handler": "listar",
       "source_file": "apps/api/src/controllers/matching.controller.ts",
-      "line": 103,
+      "line": 114,
       "registered": "app.module",
       "policy": "match.view",
       "auth": "sesión + política",
@@ -5231,7 +5382,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5241,7 +5392,7 @@
       "controller": "MatchItemsController",
       "handler": "shortlist",
       "source_file": "apps/api/src/controllers/matching.controller.ts",
-      "line": 121,
+      "line": 132,
       "registered": "app.module",
       "policy": "match.manage",
       "auth": "sesión + política",
@@ -5276,7 +5427,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5286,7 +5437,7 @@
       "controller": "MatchItemsController",
       "handler": "descartar",
       "source_file": "apps/api/src/controllers/matching.controller.ts",
-      "line": 132,
+      "line": 143,
       "registered": "app.module",
       "policy": "match.manage",
       "auth": "sesión + política",
@@ -5323,7 +5474,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5333,7 +5484,7 @@
       "controller": "MatchItemsController",
       "handler": "invitar",
       "source_file": "apps/api/src/controllers/matching.controller.ts",
-      "line": 150,
+      "line": 161,
       "registered": "app.module",
       "policy": "match.manage",
       "auth": "sesión + política",
@@ -5369,7 +5520,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5379,7 +5530,7 @@
       "controller": "MatchItemsController",
       "handler": "responder",
       "source_file": "apps/api/src/controllers/matching.controller.ts",
-      "line": 171,
+      "line": 182,
       "registered": "app.module",
       "policy": "match.manage",
       "auth": "sesión + política",
@@ -5415,7 +5566,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5425,7 +5576,7 @@
       "controller": "MatchItemsController",
       "handler": "caducar",
       "source_file": "apps/api/src/controllers/matching.controller.ts",
-      "line": 193,
+      "line": 204,
       "registered": "app.module",
       "policy": "match.manage",
       "auth": "sesión + política",
@@ -5451,7 +5602,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5497,7 +5648,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5541,7 +5692,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5592,7 +5743,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5636,7 +5787,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5688,7 +5839,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5730,7 +5881,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5781,7 +5932,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5822,7 +5973,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5873,7 +6024,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -5883,13 +6034,15 @@
       "controller": "NeedsController",
       "handler": "listNeeds",
       "source_file": "apps/api/src/controllers/needs.controller.ts",
-      "line": 257,
+      "line": 270,
       "registered": "app.module",
       "policy": "need.view",
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
-        "need"
+        "comuna",
+        "need",
+        "region"
       ],
       "writes": [],
       "writes_audit": false,
@@ -5924,15 +6077,17 @@
       "controller": "NeedsController",
       "handler": "createNeed",
       "source_file": "apps/api/src/controllers/needs.controller.ts",
-      "line": 287,
+      "line": 302,
       "registered": "app.module",
       "policy": "need.create",
       "auth": "sesión + política",
       "http_code": "201",
       "tables": [
         "audit_event",
+        "comuna",
         "field_origin",
-        "need"
+        "need",
+        "region"
       ],
       "writes": [
         "audit_event",
@@ -5947,16 +6102,26 @@
         "camposMandados@needs.controller.ts",
         "comoNecesidad@needs.controller.ts",
         "comoTx@pool.ts",
+        "comunaDelCatalogo@need.service.ts",
+        "comunaPedida@need.service.ts",
         "crearNecesidad@need.service.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeComuna@need.service.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
+        "mandado@need.service.ts",
         "marcarOrigen@origen-del-dato.ts",
         "obtenerPool@pool.ts",
         "rechaza@detalle.ts",
         "rows@need.service.ts",
+        "territorioComoNombre@need.service.ts",
+        "validarCampoDeNecesidad@sanitize.ts",
+        "validarCampoDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
+        "validarTextosDeNecesidad@need.service.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
@@ -5971,7 +6136,7 @@
       "controller": "NeedsController",
       "handler": "aiUsage",
       "source_file": "apps/api/src/controllers/needs.controller.ts",
-      "line": 319,
+      "line": 334,
       "registered": "app.module",
       "policy": "audit.view",
       "auth": "sesión + política",
@@ -5996,7 +6161,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": false,
       "persistence": "INFERRED_STATIC"
     },
@@ -6006,14 +6171,16 @@
       "controller": "NeedsController",
       "handler": "getNeed",
       "source_file": "apps/api/src/controllers/needs.controller.ts",
-      "line": 351,
+      "line": 366,
       "registered": "app.module",
       "policy": "need.view",
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
+        "comuna",
         "field_origin",
-        "need"
+        "need",
+        "region"
       ],
       "writes": [],
       "writes_audit": false,
@@ -6031,6 +6198,7 @@
         "obtenerPool@pool.ts",
         "origenesDe@origen-del-dato.ts",
         "rows@need.service.ts",
+        "validarAccesoATenant@tenant-access.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
@@ -6045,15 +6213,17 @@
       "controller": "NeedsController",
       "handler": "updateNeedDraft",
       "source_file": "apps/api/src/controllers/needs.controller.ts",
-      "line": 366,
+      "line": 381,
       "registered": "app.module",
       "policy": "need.update",
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
         "audit_event",
+        "comuna",
         "field_origin",
-        "need"
+        "need",
+        "region"
       ],
       "writes": [
         "audit_event",
@@ -6068,7 +6238,11 @@
         "camposMandados@needs.controller.ts",
         "comoNecesidad@needs.controller.ts",
         "comoTx@pool.ts",
+        "comunaDelCatalogo@need.service.ts",
+        "comunaPedida@need.service.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeComuna@need.service.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "guardarBorrador@need.service.ts",
@@ -6079,7 +6253,14 @@
         "obtenerPool@pool.ts",
         "rechaza@detalle.ts",
         "rows@need.service.ts",
+        "territorioComoNombre@need.service.ts",
+        "validarAccesoATenant@tenant-access.ts",
+        "validarActualizacionAhora@tenant-access.ts",
+        "validarCampoDeNecesidad@sanitize.ts",
+        "validarCampoDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
+        "validarTextosDeNecesidad@need.service.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
@@ -6094,7 +6275,7 @@
       "controller": "NeedsController",
       "handler": "structureWithAi",
       "source_file": "apps/api/src/controllers/needs.controller.ts",
-      "line": 408,
+      "line": 423,
       "registered": "app.module",
       "policy": "need.update",
       "auth": "sesión + política",
@@ -6104,8 +6285,10 @@
         "ai_interaction",
         "ai_suggestion",
         "audit_event",
+        "comuna",
         "file_asset",
-        "need"
+        "need",
+        "region"
       ],
       "writes": [
         "ai_interaction",
@@ -6116,6 +6299,7 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "adaptadorDePruebasPermitido@ai.registry.ts",
         "auditar@need.service.ts",
         "cacheDeAgentes@agentes.service.ts",
         "caidaSimuladaPedida@needs.controller.ts",
@@ -6125,6 +6309,7 @@
         "construir@ai.registry.ts",
         "enTransaccion@pool.ts",
         "esCodigoDeAgente@agentes.catalogo.ts",
+        "esSeguro@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "guardarSugerencias@sugerencias.repo.ts",
@@ -6132,17 +6317,66 @@
         "iso@file-asset.repository.ts",
         "killSwitchActivo@ai.registry.ts",
         "listNeedDocumentsWithContent@file-asset.repository.ts",
+        "modelosDeRespaldo@ai.registry.ts",
         "noExiste@need.service.ts",
         "obtenerAgente@agentes.service.ts",
         "obtenerAsistentePara@ai.registry.ts",
         "obtenerNecesidad@need.service.ts",
         "obtenerPool@pool.ts",
+        "presupuestoDeRazonamiento@ai.registry.ts",
         "rechaza@detalle.ts",
         "registrarInteraccion@usage.service.ts",
         "resolver@ai.registry.ts",
         "rows@need.service.ts",
+        "sinPrefijoDeUrl@sanitize.ts",
+        "sugerenciasSinMarcas@sugerencias.repo.ts",
         "toMetaDto@file-asset.repository.ts",
+        "validarAccesoATenant@tenant-access.ts",
         "validarDetalle@detalle.ts",
+        "withTenantContext@db-context.ts"
+      ],
+      "ambiguous_calls": [],
+      "referenced_in_tests": true,
+      "openapi": "IMPLEMENTED_DOCUMENTED",
+      "used_by_web": true,
+      "persistence": "INFERRED_STATIC"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/needs/:id/suggestions",
+      "controller": "NeedsController",
+      "handler": "listSuggestions",
+      "source_file": "apps/api/src/controllers/needs.controller.ts",
+      "line": 619,
+      "registered": "app.module",
+      "policy": "need.update",
+      "auth": "sesión + política",
+      "http_code": null,
+      "tables": [
+        "ai_suggestion",
+        "audit_event",
+        "comuna",
+        "need",
+        "region"
+      ],
+      "writes": [],
+      "writes_audit": false,
+      "tenant_context": true,
+      "calls": [
+        "RequirePolicy@policy.guard.ts",
+        "campoDeLaClase@ai.port.ts",
+        "comoTx@pool.ts",
+        "destinoDeLaClase@ai.port.ts",
+        "enTransaccion@pool.ts",
+        "exigirBaseDeDatos@needs.controller.ts",
+        "exigirContexto@needs.controller.ts",
+        "hayBaseDeDatos@pool.ts",
+        "noExiste@need.service.ts",
+        "obtenerNecesidad@need.service.ts",
+        "obtenerPool@pool.ts",
+        "rows@need.service.ts",
+        "sugerenciasVigentes@sugerencias.repo.ts",
+        "validarAccesoATenant@tenant-access.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
@@ -6157,7 +6391,7 @@
       "controller": "NeedsController",
       "handler": "applySuggestion",
       "source_file": "apps/api/src/controllers/needs.controller.ts",
-      "line": 568,
+      "line": 643,
       "registered": "app.module",
       "policy": "need.update",
       "auth": "sesión + política",
@@ -6165,8 +6399,10 @@
       "tables": [
         "ai_suggestion",
         "audit_event",
+        "comuna",
         "field_origin",
-        "need"
+        "need",
+        "region"
       ],
       "writes": [
         "audit_event",
@@ -6181,9 +6417,13 @@
         "campoDeLaClase@ai.port.ts",
         "comoNecesidad@needs.controller.ts",
         "comoTx@pool.ts",
+        "comunaDelCatalogo@need.service.ts",
+        "comunaPedida@need.service.ts",
         "destinoDeLaClase@ai.port.ts",
         "disposicionMedida@sugerencias.repo.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeComuna@need.service.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "guardarBorrador@need.service.ts",
@@ -6197,7 +6437,14 @@
         "rechaza@detalle.ts",
         "rows@need.service.ts",
         "sugerenciaGuardada@sugerencias.repo.ts",
+        "territorioComoNombre@need.service.ts",
+        "validarAccesoATenant@tenant-access.ts",
+        "validarActualizacionAhora@tenant-access.ts",
+        "validarCampoDeNecesidad@sanitize.ts",
+        "validarCampoDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
+        "validarTextosDeNecesidad@need.service.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
@@ -6212,7 +6459,7 @@
       "controller": "NeedsController",
       "handler": "convertToChallenge",
       "source_file": "apps/api/src/controllers/needs.controller.ts",
-      "line": 672,
+      "line": 755,
       "registered": "app.module",
       "policy": "need.convert",
       "auth": "sesión + política",
@@ -6234,6 +6481,10 @@
         "comoTx@pool.ts",
         "convertirEnDesafio@need.service.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
@@ -6241,7 +6492,10 @@
         "obtenerPool@pool.ts",
         "rechaza@detalle.ts",
         "rows@need.service.ts",
+        "validarCampoDeTexto@sanitize.ts",
+        "validarCamposDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
@@ -6275,22 +6529,26 @@
       "writes_audit": false,
       "tenant_context": true,
       "calls": [
+        "NORMALIZA@network.service.ts",
+        "celdaPublicable@small-n.ts",
         "comoTx@pool.ts",
         "contarPorRegion@network.service.ts",
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
-        "filas@incident.service.ts",
+        "filas@incident.service.ts|conciliar-territorio.ts",
         "hayBaseDeDatos@pool.ts",
         "maxVinculos@network.service.ts",
         "obtenerPool@pool.ts",
         "realzaCoberturaEnLaRed@alcance.ts",
         "redDelContexto@network.service.ts",
+        "suprimirConComplemento@small-n.ts",
+        "umbralSmallN@small-n.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -6333,7 +6591,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -6372,7 +6630,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -6417,7 +6675,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -6442,7 +6700,7 @@
         "RequirePolicy@policy.guard.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
-        "filas@incident.service.ts",
+        "filas@incident.service.ts|conciliar-territorio.ts",
         "getPool@db.ts",
         "hayBaseDeDatos@pool.ts",
         "leerCobertura@cobertura.repository.ts",
@@ -6451,7 +6709,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -6495,7 +6753,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -6505,7 +6763,7 @@
       "controller": "PlatformAdminController",
       "handler": "platformStatus",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 168,
+      "line": 184,
       "registered": "app.module",
       "policy": null,
       "auth": "pública por diseño",
@@ -6541,12 +6799,13 @@
       "controller": "PlatformAdminController",
       "handler": "claim",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 182,
+      "line": 198,
       "registered": "app.module",
       "policy": null,
       "auth": "pública por diseño",
       "http_code": "200",
       "tables": [
+        "auth_event",
         "authentication_identity",
         "membership",
         "organization",
@@ -6555,6 +6814,7 @@
         "vt_identity"
       ],
       "writes": [
+        "auth_event",
         "platform_admin"
       ],
       "writes_audit": false,
@@ -6563,18 +6823,22 @@
         "RequirePolicy@policy.guard.ts",
         "cid@platform-admin.controller.ts",
         "claimPlatformAdmin@platform-admin.repository.ts",
+        "comoLaIdentidad@membership.repository.ts",
         "correlationId@support.ts",
         "findActiveMembership@membership.repository.ts",
         "findOrganization@platform-admin.repository.ts",
         "getPool@db.ts",
         "isUuid@membership.repository.ts",
         "listActiveMemberships@membership.repository.ts",
+        "registrarOtorgamiento@platform-admin.repository.ts",
         "requireCtx@support.ts",
         "resolveIdentity@identity.repository.ts",
         "sessionWire@support.ts",
         "splitSub@identity.repository.ts",
         "toContextOption@membership.repository.ts",
-        "toMembership@membership.repository.ts"
+        "toMembership@membership.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withTx@db.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -6588,7 +6852,7 @@
       "controller": "PlatformAdminController",
       "handler": "organizations",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 221,
+      "line": 237,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6617,7 +6881,7 @@
       "controller": "PlatformAdminController",
       "handler": "security",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 255,
+      "line": 271,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6659,7 +6923,7 @@
       "controller": "PlatformAdminController",
       "handler": "createOrg",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 326,
+      "line": 342,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6709,7 +6973,7 @@
       "controller": "PlatformAdminController",
       "handler": "importarOrgs",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 425,
+      "line": 441,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6758,7 +7022,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -6768,7 +7032,7 @@
       "controller": "PlatformAdminController",
       "handler": "updateOrg",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 508,
+      "line": 524,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6808,7 +7072,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -6818,7 +7082,7 @@
       "controller": "PlatformAdminController",
       "handler": "actAs",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 606,
+      "line": 622,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6851,7 +7115,7 @@
       "controller": "PlatformAdminController",
       "handler": "directory",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 654,
+      "line": 671,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6868,8 +7132,16 @@
       "tenant_context": false,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoPlataforma@platform-admin.controller.ts",
+        "correlationId@support.ts",
+        "domainCtx@support.ts",
         "getPool@db.ts",
         "listPersonsAll@platform-admin.repository.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
+        "splitSub@identity.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts",
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
@@ -6884,7 +7156,7 @@
       "controller": "PlatformAdminController",
       "handler": "assignOrganization",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 691,
+      "line": 708,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6935,7 +7207,7 @@
       "controller": "PlatformAdminController",
       "handler": "deactivate",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 789,
+      "line": 811,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6955,6 +7227,7 @@
       "calls": [
         "RequirePolicy@policy.guard.ts",
         "cid@platform-admin.controller.ts",
+        "comoPlataforma@platform-admin.controller.ts",
         "correlationId@support.ts",
         "domainCtx@support.ts",
         "getPool@db.ts",
@@ -6964,6 +7237,8 @@
         "resolveIdentity@identity.repository.ts",
         "setPersonDeactivated@platform-admin.repository.ts",
         "splitSub@identity.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts",
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
@@ -6978,7 +7253,7 @@
       "controller": "PlatformAdminController",
       "handler": "reactivate",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 796,
+      "line": 818,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
@@ -6998,6 +7273,7 @@
       "calls": [
         "RequirePolicy@policy.guard.ts",
         "cid@platform-admin.controller.ts",
+        "comoPlataforma@platform-admin.controller.ts",
         "correlationId@support.ts",
         "domainCtx@support.ts",
         "getPool@db.ts",
@@ -7007,6 +7283,8 @@
         "resolveIdentity@identity.repository.ts",
         "setPersonDeactivated@platform-admin.repository.ts",
         "splitSub@identity.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts",
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
@@ -7021,16 +7299,19 @@
       "controller": "PlatformAdminController",
       "handler": "metrics",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 817,
+      "line": 839,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
+        "authentication_identity",
         "challenge",
         "membership",
         "need",
-        "organization"
+        "organization",
+        "person",
+        "vt_identity"
       ],
       "writes": [],
       "writes_audit": false,
@@ -7038,14 +7319,22 @@
       "calls": [
         "RequirePolicy@policy.guard.ts",
         "calculatePlatformMetrics@admin.service.ts",
+        "comoPlataforma@platform-admin.controller.ts",
+        "correlationId@support.ts",
+        "domainCtx@support.ts",
         "getPool@db.ts",
         "n@admin.service.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
         "rows@admin.service.ts",
+        "splitSub@identity.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts",
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7055,30 +7344,41 @@
       "controller": "PlatformAdminController",
       "handler": "organizationsAudit",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 824,
+      "line": 846,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
+        "authentication_identity",
         "membership",
         "need",
-        "organization"
+        "organization",
+        "person",
+        "vt_identity"
       ],
       "writes": [],
       "writes_audit": false,
       "tenant_context": false,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoPlataforma@platform-admin.controller.ts",
+        "correlationId@support.ts",
+        "domainCtx@support.ts",
         "getPool@db.ts",
         "listOrganizationsAdmin@admin.service.ts",
         "n@admin.service.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
         "rows@admin.service.ts",
+        "splitSub@identity.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts",
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7088,12 +7388,13 @@
       "controller": "PlatformAdminController",
       "handler": "membershipsAudit",
       "source_file": "apps/api/src/controllers/platform-admin.controller.ts",
-      "line": 831,
+      "line": 853,
       "registered": "app.module",
       "policy": "platform.admin",
       "auth": "sesión + política",
       "http_code": null,
       "tables": [
+        "authentication_identity",
         "membership",
         "organization",
         "person",
@@ -7104,14 +7405,22 @@
       "tenant_context": false,
       "calls": [
         "auditMemberships@admin.service.ts",
+        "comoPlataforma@platform-admin.controller.ts",
+        "correlationId@support.ts",
+        "domainCtx@support.ts",
         "getPool@db.ts",
         "n@admin.service.ts",
+        "requireCtx@support.ts",
+        "resolveIdentity@identity.repository.ts",
         "rows@admin.service.ts",
+        "splitSub@identity.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withPlatformContext@db-context.ts",
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7139,7 +7448,7 @@
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
-        "filas@incident.service.ts",
+        "filas@incident.service.ts|conciliar-territorio.ts",
         "hayBaseDeDatos@pool.ts",
         "identificadorSeguro@portabilidad.service.ts",
         "obtenerPool@pool.ts",
@@ -7161,7 +7470,7 @@
       "controller": "ProjectsController",
       "handler": "crear",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 107,
+      "line": 108,
       "registered": "app.module",
       "policy": "project.create",
       "auth": "sesión + política",
@@ -7183,6 +7492,10 @@
         "comoTx@pool.ts",
         "crearProyecto@project.service.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
@@ -7192,12 +7505,15 @@
         "rows@project.service.ts",
         "soloFecha@projects.controller.ts",
         "validacion@project.service.ts",
+        "validarCampoDeTexto@sanitize.ts",
+        "validarCamposDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7207,7 +7523,7 @@
       "controller": "ProjectsController",
       "handler": "listar",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 130,
+      "line": 131,
       "registered": "app.module",
       "policy": "project.view",
       "auth": "sesión + política",
@@ -7240,7 +7556,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7250,7 +7566,7 @@
       "controller": "ProjectsController",
       "handler": "obtener",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 154,
+      "line": 155,
       "registered": "app.module",
       "policy": "project.view",
       "auth": "sesión + política",
@@ -7279,7 +7595,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7289,7 +7605,7 @@
       "controller": "ProjectsController",
       "handler": "cambiarEstado",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 163,
+      "line": 164,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7327,7 +7643,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7337,7 +7653,7 @@
       "controller": "ProjectsController",
       "handler": "cerrar",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 180,
+      "line": 181,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7374,7 +7690,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7384,7 +7700,7 @@
       "controller": "ProjectsController",
       "handler": "agregarMiembro",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 197,
+      "line": 198,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7410,6 +7726,7 @@
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
+        "exigirIdDelCuerpo@uuid.ts",
         "hayBaseDeDatos@pool.ts",
         "leerProyecto@project.service.ts",
         "marcarActividad@project.service.ts",
@@ -7424,7 +7741,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7458,9 +7775,11 @@
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
+        "exigirIdDelCuerpo@uuid.ts",
         "hayBaseDeDatos@pool.ts",
         "leerProyecto@project.service.ts",
         "marcarActividad@project.service.ts",
+        "n@admin.service.ts|snapshot.service.ts",
         "noEncontrado@project.service.ts",
         "obtenerPool@pool.ts",
         "rechaza@detalle.ts",
@@ -7473,7 +7792,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7483,7 +7802,7 @@
       "controller": "ProjectsController",
       "handler": "listarOrganizaciones",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 246,
+      "line": 245,
       "registered": "app.module",
       "policy": "project.view",
       "auth": "sesión + política",
@@ -7513,7 +7832,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7523,7 +7842,7 @@
       "controller": "ProjectsController",
       "handler": "listarMiembros",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 263,
+      "line": 262,
       "registered": "app.module",
       "policy": "project.view",
       "auth": "sesión + política",
@@ -7556,7 +7875,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7566,7 +7885,7 @@
       "controller": "ProjectsController",
       "handler": "listarCandidatos",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 280,
+      "line": 279,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7599,7 +7918,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7609,7 +7928,7 @@
       "controller": "ProjectsController",
       "handler": "crearHito",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 300,
+      "line": 299,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7632,6 +7951,11 @@
         "comoTx@pool.ts",
         "crearHito@project.service.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esFecha@fecha.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "exigirProyecto@project.service.ts",
@@ -7645,12 +7969,15 @@
         "rows@project.service.ts",
         "soloFecha@projects.controller.ts",
         "validacion@project.service.ts",
+        "validarCampoDeTexto@sanitize.ts",
+        "validarCamposDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7660,7 +7987,7 @@
       "controller": "ProjectsController",
       "handler": "listarHitos",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 314,
+      "line": 313,
       "registered": "app.module",
       "policy": "project.view",
       "auth": "sesión + política",
@@ -7689,7 +8016,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7699,7 +8026,7 @@
       "controller": "ProjectsController",
       "handler": "crearEntregable",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 324,
+      "line": 323,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7722,6 +8049,10 @@
         "comoTx@pool.ts",
         "crearEntregable@project.service.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "exigirProyecto@project.service.ts",
@@ -7734,12 +8065,15 @@
         "registrarEvento@audit.service.ts",
         "rows@project.service.ts",
         "validacion@project.service.ts",
+        "validarCampoDeTexto@sanitize.ts",
+        "validarCamposDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7749,7 +8083,7 @@
       "controller": "ProjectsController",
       "handler": "listarEntregables",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 338,
+      "line": 337,
       "registered": "app.module",
       "policy": "project.view",
       "auth": "sesión + política",
@@ -7778,7 +8112,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7788,7 +8122,7 @@
       "controller": "ProjectsController",
       "handler": "registrarRiesgo",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 350,
+      "line": 349,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7810,6 +8144,10 @@
         "comoRiesgo@projects.controller.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
+        "error@sanitize.ts",
+        "errorDeMarcas@sanitize.ts",
+        "esSeguro@sanitize.ts",
+        "etiqueta@sanitize.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "exigirProyecto@project.service.ts",
@@ -7823,12 +8161,15 @@
         "registrarRiesgo@project.service.ts",
         "rows@project.service.ts",
         "validacion@project.service.ts",
+        "validarCampoDeTexto@sanitize.ts",
+        "validarCamposDeTexto@sanitize.ts",
         "validarDetalle@detalle.ts",
+        "validarTextoLibre@sanitize.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7838,7 +8179,7 @@
       "controller": "ProjectsController",
       "handler": "listarRiesgos",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 364,
+      "line": 363,
       "registered": "app.module",
       "policy": "project.view",
       "auth": "sesión + política",
@@ -7866,7 +8207,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7876,7 +8217,7 @@
       "controller": "ProjectItemsController",
       "handler": "cumplirHito",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 385,
+      "line": 384,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7899,6 +8240,7 @@
         "comoTx@pool.ts",
         "cumplirHito@project.service.ts",
         "enTransaccion@pool.ts",
+        "esFecha@fecha.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
@@ -7908,12 +8250,13 @@
         "registrarEvento@audit.service.ts",
         "rows@project.service.ts",
         "soloFecha@projects.controller.ts",
+        "validacion@project.service.ts",
         "validarDetalle@detalle.ts",
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7923,7 +8266,7 @@
       "controller": "ProjectItemsController",
       "handler": "entregar",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 401,
+      "line": 400,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -7960,7 +8303,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -7970,7 +8313,7 @@
       "controller": "ProjectItemsController",
       "handler": "cambiarEstadoRiesgo",
       "source_file": "apps/api/src/controllers/projects.controller.ts",
-      "line": 418,
+      "line": 417,
       "registered": "app.module",
       "policy": "project.update",
       "auth": "sesión + política",
@@ -8006,7 +8349,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8032,6 +8375,7 @@
       "writes_audit": false,
       "tenant_context": false,
       "calls": [
+        "comoLaIdentidad@membership.repository.ts",
         "findActiveMembership@membership.repository.ts",
         "findOrganization@platform-admin.repository.ts",
         "getPool@db.ts",
@@ -8041,7 +8385,9 @@
         "sessionWire@support.ts",
         "splitSub@identity.repository.ts",
         "toContextOption@membership.repository.ts",
-        "toMembership@membership.repository.ts"
+        "toMembership@membership.repository.ts",
+        "withIdentityContext@db-context.ts",
+        "withTx@db.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -8072,14 +8418,14 @@
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
-        "filas@incident.service.ts",
+        "filas@incident.service.ts|conciliar-territorio.ts",
         "hayBaseDeDatos@pool.ts",
         "listarRegiones@territorio.service.ts",
         "obtenerPool@pool.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8106,15 +8452,15 @@
         "enTransaccion@pool.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
-        "filas@incident.service.ts",
+        "filas@incident.service.ts|conciliar-territorio.ts",
         "hayBaseDeDatos@pool.ts",
         "listarComunas@territorio.service.ts",
         "obtenerPool@pool.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
-      "used_by_web": false,
+      "openapi": "IMPLEMENTED_DOCUMENTED",
+      "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
     {
@@ -8155,7 +8501,7 @@
       "controller": "TrainingController",
       "handler": "crearBrecha",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 87,
+      "line": 89,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8189,7 +8535,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8199,7 +8545,7 @@
       "controller": "TrainingController",
       "handler": "listarBrechas",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 104,
+      "line": 106,
       "registered": "app.module",
       "policy": "training.view",
       "auth": "sesión + política",
@@ -8228,7 +8574,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8238,7 +8584,7 @@
       "controller": "TrainingController",
       "handler": "compartirBrecha",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 131,
+      "line": 133,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8273,7 +8619,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8283,7 +8629,7 @@
       "controller": "TrainingController",
       "handler": "retirarBrecha",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 148,
+      "line": 150,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8319,7 +8665,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8329,7 +8675,7 @@
       "controller": "TrainingController",
       "handler": "crearGrupo",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 161,
+      "line": 163,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8363,7 +8709,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8373,7 +8719,7 @@
       "controller": "TrainingController",
       "handler": "listarGrupos",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 172,
+      "line": 174,
       "registered": "app.module",
       "policy": "training.view",
       "auth": "sesión + política",
@@ -8399,7 +8745,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8409,7 +8755,7 @@
       "controller": "TrainingController",
       "handler": "agrupar",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 182,
+      "line": 184,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8445,7 +8791,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8455,7 +8801,7 @@
       "controller": "TrainingController",
       "handler": "miembros",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 201,
+      "line": 203,
       "registered": "app.module",
       "policy": "training.view",
       "auth": "sesión + política",
@@ -8484,7 +8830,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8494,7 +8840,7 @@
       "controller": "TrainingController",
       "handler": "desagrupar",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 211,
+      "line": 213,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8528,7 +8874,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8538,7 +8884,7 @@
       "controller": "TrainingController",
       "handler": "crearOferta",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 226,
+      "line": 228,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8555,11 +8901,12 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoDia@pendiente.ts",
         "comoOferta@training.controller.ts",
         "comoTx@pool.ts",
         "crearOferta@training.service.ts",
         "enTransaccion@pool.ts",
-        "esFecha@training.service.ts",
+        "esFecha@fecha.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "fecha@tiempos.ts",
@@ -8574,7 +8921,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8584,7 +8931,7 @@
       "controller": "TrainingController",
       "handler": "buscarOfertas",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 243,
+      "line": 245,
       "registered": "app.module",
       "policy": "training.view",
       "auth": "sesión + política",
@@ -8614,7 +8961,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8624,7 +8971,7 @@
       "controller": "TrainingController",
       "handler": "publicarOferta",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 268,
+      "line": 270,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8641,6 +8988,7 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoDia@pendiente.ts",
         "comoOferta@training.controller.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
@@ -8658,7 +9006,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8668,7 +9016,7 @@
       "controller": "TrainingController",
       "handler": "vincular",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 278,
+      "line": 280,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8703,7 +9051,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8713,7 +9061,7 @@
       "controller": "TrainingController",
       "handler": "inscribir",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 295,
+      "line": 297,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8731,6 +9079,7 @@
       "tenant_context": true,
       "calls": [
         "RequirePolicy@policy.guard.ts",
+        "comoDia@pendiente.ts",
         "comoParticipacion@training.controller.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
@@ -8738,6 +9087,7 @@
         "exigirContexto@needs.controller.ts",
         "hayBaseDeDatos@pool.ts",
         "inscribir@training.service.ts",
+        "n@admin.service.ts|snapshot.service.ts",
         "noEncontrado@training.service.ts",
         "obtenerPool@pool.ts",
         "rechaza@detalle.ts",
@@ -8749,7 +9099,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8759,7 +9109,7 @@
       "controller": "TrainingController",
       "handler": "participaciones",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 309,
+      "line": 311,
       "registered": "app.module",
       "policy": "training.view",
       "auth": "sesión + política",
@@ -8784,7 +9134,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8794,7 +9144,7 @@
       "controller": "TrainingController",
       "handler": "finalizar",
       "source_file": "apps/api/src/controllers/training.controller.ts",
-      "line": 320,
+      "line": 322,
       "registered": "app.module",
       "policy": "training.manage",
       "auth": "sesión + política",
@@ -8810,10 +9160,11 @@
       "writes_audit": true,
       "tenant_context": true,
       "calls": [
+        "comoDia@pendiente.ts",
         "comoParticipacion@training.controller.ts",
         "comoTx@pool.ts",
         "enTransaccion@pool.ts",
-        "esFecha@training.service.ts",
+        "esFecha@fecha.ts",
         "exigirBaseDeDatos@needs.controller.ts",
         "exigirContexto@needs.controller.ts",
         "fecha@tiempos.ts",
@@ -8830,7 +9181,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8840,7 +9191,7 @@
       "controller": "UnitsController",
       "handler": "listar",
       "source_file": "apps/api/src/controllers/units.controller.ts",
-      "line": 36,
+      "line": 37,
       "registered": "app.module",
       "policy": "unit.view",
       "auth": "sesión + política",
@@ -8865,7 +9216,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8875,7 +9226,7 @@
       "controller": "UnitsController",
       "handler": "crear",
       "source_file": "apps/api/src/controllers/units.controller.ts",
-      "line": 46,
+      "line": 47,
       "registered": "app.module",
       "policy": "unit.manage",
       "auth": "sesión + política",
@@ -8911,7 +9262,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": false,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8921,11 +9272,11 @@
       "controller": "UnitsController",
       "handler": "desactivar",
       "source_file": "apps/api/src/controllers/units.controller.ts",
-      "line": 54,
+      "line": 60,
       "registered": "app.module",
       "policy": "unit.manage",
       "auth": "sesión + política",
-      "http_code": null,
+      "http_code": "200",
       "tables": [
         "audit_event",
         "unit"
@@ -8955,7 +9306,7 @@
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
-      "openapi": "IMPLEMENTED_UNDOCUMENTED",
+      "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
     },
@@ -8965,7 +9316,7 @@
       "controller": "AuthController",
       "handler": "providers",
       "source_file": "apps/api/src/modules/auth/auth.controller.ts",
-      "line": 279,
+      "line": 284,
       "registered": "via AuthModule",
       "policy": null,
       "auth": "pública por diseño",
@@ -8996,7 +9347,7 @@
       "controller": "AuthController",
       "handler": "login",
       "source_file": "apps/api/src/modules/auth/auth.controller.ts",
-      "line": 297,
+      "line": 302,
       "registered": "via AuthModule",
       "policy": null,
       "auth": "pública por diseño",
@@ -9013,6 +9364,8 @@
         "OAuthService.buildAuthorizeUrl",
         "OAuthService.generatePKCE",
         "baseDeLaAplicacion@oidc.config.ts",
+        "codigoDeError@codigo-de-error.ts|meeting.service.ts",
+        "conReintentosIdempotente@reintentos.ts",
         "esRutaPropia@auth.controller.ts",
         "getPool@db.ts",
         "guardarTransaccionLogin@auth-transaction.repository.ts",
@@ -9020,6 +9373,7 @@
         "ingresoFallido@auth.controller.ts",
         "isLocalMockIssuer@oauth.service.ts",
         "isLoopbackHost@oidc.config.ts",
+        "mereceOtroIntento@reintentos.ts",
         "normalizeBaseUrl@oidc.config.ts",
         "normalizeOidcDomain@oidc.config.ts",
         "oidcIsLocalMock@oidc.config.ts",
@@ -9040,7 +9394,7 @@
       "controller": "AuthController",
       "handler": "callback",
       "source_file": "apps/api/src/modules/auth/auth.controller.ts",
-      "line": 385,
+      "line": 392,
       "registered": "via AuthModule",
       "policy": null,
       "auth": "pública por diseño",
@@ -9048,6 +9402,7 @@
       "tables": [
         "active_membership",
         "audit_event",
+        "auth_event",
         "auth_transaction",
         "authentication_identity",
         "membership",
@@ -9060,6 +9415,7 @@
       ],
       "writes": [
         "audit_event",
+        "auth_event",
         "auth_transaction",
         "authentication_identity",
         "membership",
@@ -9077,38 +9433,54 @@
         "OAuthService.verifyIdToken",
         "SessionService.createSession",
         "baseDeLaAplicacion@oidc.config.ts",
+        "codigoDeError@codigo-de-error.ts",
+        "codigoDeError@codigo-de-error.ts|meeting.service.ts",
+        "conReintentosIdempotente@reintentos.ts",
+        "conReintentosSoloSinRespuesta@reintentos.ts",
         "concederMembresiasPendientes@membresia-pendiente.repository.ts",
         "concederPlataformaPendiente@platform-admin.repository.ts",
         "consumirTransaccionLogin@auth-transaction.repository.ts",
         "esRutaPropia@auth.controller.ts",
+        "esSeguro@sanitize.ts",
         "getPool@db.ts",
         "hash@auth-transaction.repository.ts",
         "hashSid@session.service.ts",
         "ingresoFallido@auth.controller.ts",
+        "invitacionesVivasDe@membresia-pendiente.repository.ts",
         "isInfraDbError@auth.controller.ts",
         "isJitProvisioningEnabled@jit.ts",
         "isLoopbackHost@oidc.config.ts",
         "isUuid@membership.repository.ts",
+        "mereceOtroIntento@reintentos.ts",
+        "nombreVisibleSeguro@sanitize.ts",
         "normalizeBaseUrl@oidc.config.ts",
         "normalizeOidcDomain@oidc.config.ts",
+        "obtenerPool@pool.ts",
         "oidcIsLocalMock@oidc.config.ts",
         "olvidarPkce@auth.controller.ts",
+        "otorgamientoPlataformaVivo@platform-admin.repository.ts",
         "parsePkceCookie@auth.controller.ts",
         "preautorizada@identity.repository.ts",
         "provisionIdentity@identity.repository.ts",
         "rechaza@detalle.ts",
+        "registrarAuthEvent@auth.events.ts",
         "registrarEventoDeOrganizacion@audit.service.ts",
         "registrarEventoSesion@audit.service.ts",
+        "registrarInvitacionesNoAplicadas@auth.events.ts",
         "registrarMembresiasPorInvitacion@auth.events.ts",
+        "registrarOtorgamiento@platform-admin.repository.ts",
+        "registrarPlataformaNoAplicada@auth.events.ts",
         "registrarSesionIniciada@auth.events.ts",
         "resolveIdentity@identity.repository.ts",
         "resolveOidcConfig@oidc.config.ts",
         "resolveOrProvisionIdentity@identity.repository.ts",
         "resolveRedirectUri@oidc.config.ts",
         "rows@audit.service.ts",
+        "sinPrefijoDeUrl@sanitize.ts",
         "splitSub@identity.repository.ts",
         "tomarPkce@auth.controller.ts",
         "validarDetalle@detalle.ts",
+        "withIdentityContext@db-context.ts",
         "withTenantContext@db-context.ts",
         "withTx@db.ts"
       ],
@@ -9124,7 +9496,7 @@
       "controller": "AuthController",
       "handler": "logoutPost",
       "source_file": "apps/api/src/modules/auth/auth.controller.ts",
-      "line": 632,
+      "line": 679,
       "registered": "via AuthModule",
       "policy": null,
       "auth": "pública por diseño",
@@ -9157,7 +9529,7 @@
       "controller": "AuthController",
       "handler": "logout",
       "source_file": "apps/api/src/modules/auth/auth.controller.ts",
-      "line": 675,
+      "line": 722,
       "registered": "via AuthModule",
       "policy": null,
       "auth": "pública por diseño",
@@ -9190,7 +9562,7 @@
       "controller": "AuthController",
       "handler": "status",
       "source_file": "apps/api/src/modules/auth/auth.controller.ts",
-      "line": 680,
+      "line": 727,
       "registered": "via AuthModule",
       "policy": null,
       "auth": "pública por diseño",
@@ -9211,6 +9583,7 @@
       "tenant_context": false,
       "calls": [
         "SessionService.getSession",
+        "comoLaIdentidad@membership.repository.ts",
         "findActiveMembership@membership.repository.ts",
         "findOrganization@platform-admin.repository.ts",
         "getPool@db.ts",
@@ -9221,7 +9594,9 @@
         "splitSub@identity.repository.ts",
         "toContextOption@membership.repository.ts",
         "toMembership@membership.repository.ts",
-        "toSession@session.service.ts"
+        "toSession@session.service.ts",
+        "withIdentityContext@db-context.ts",
+        "withTx@db.ts"
       ],
       "ambiguous_calls": [],
       "referenced_in_tests": true,
@@ -9313,6 +9688,10 @@
         "path": "/api/v1/needs/{id}/actions/structure-with-ai"
       },
       {
+        "method": "GET",
+        "path": "/api/v1/needs/{id}/suggestions"
+      },
+      {
         "method": "POST",
         "path": "/api/v1/needs/{id}/actions/apply-suggestion"
       },
@@ -9334,6 +9713,10 @@
       },
       {
         "method": "GET",
+        "path": "/api/v1/challenges"
+      },
+      {
+        "method": "POST",
         "path": "/api/v1/challenges"
       },
       {
@@ -9419,6 +9802,674 @@
       {
         "method": "GET",
         "path": "/api/v1/audit/{subjectType}/{subjectId}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{id}"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/projects/{id}/status"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{id}/actions/close"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{id}/members"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{id}/members"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{id}/candidate-members"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{id}/organizations"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{id}/organizations"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{id}/milestones"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{id}/milestones"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{id}/deliverables"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{id}/deliverables"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/projects/{id}/risks"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/projects/{id}/risks"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/milestones/{id}/actions/meet"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/deliverables/{id}/actions/deliver"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/risks/{id}/status"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/agreements"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/agreements"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/agreements/expiring"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/agreements/{id}/actions/activate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/agreements/{id}/actions/terminate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/agreements/{id}/organizations"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/agreements/{id}/organizations"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/v1/agreements/{id}/organizations/{organizationId}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/agreements/{id}/projects"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/agreements/{id}/projects"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/v1/agreements/{id}/projects/{projectId}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/agreements/{id}/documents"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/agreements/{id}/documents"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/agreements/{id}/documents/{docId}/content"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/sources"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/sources"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/funding/sources/{id}"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/instruments"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/sources/{id}/instruments"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/funding/instruments/{id}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/instruments/{id}/calls"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/funding/calls/{id}"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/calls"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/calls/{id}/prescreens"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/prescreens"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/prescreens/{id}/criteria"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/calls/{id}/applications"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/applications"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/applications/{id}/actions/submit"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/applications/{id}/actions/record-result"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/applications/{id}/items"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/applications/{id}/items"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/funding/applications/{id}/items/{itemId}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/applications/{id}/items/{itemId}/document"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/applications/{id}/items/{itemId}/document"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/funding/applications/{id}/parties"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/funding/applications/{id}/parties"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/v1/funding/applications/{id}/parties/{organizationId}/{role}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/internships/opportunities"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/internships/opportunities"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/internships/opportunities/{id}/actions/publish"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/internships/opportunities/{id}/applications"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/internships/opportunities/{id}/applications"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/internships/applications/{id}/actions/select"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/internships/applications/{id}/actions/discard"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/internships/applications/{id}/assignment"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/internships/assignments"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/internships/assignments/{id}/checkpoints"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/internships/assignments/{id}/checkpoints"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/internships/assignments/{id}/actions/close"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/gaps"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/training/gaps"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/gaps/{id}/actions/share"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/gaps/{id}/actions/withdraw"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/clusters"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/training/clusters"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/clusters/{id}/members"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/training/clusters/{id}/members"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/v1/training/clusters/{id}/members/{gapId}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/offers"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/training/offers"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/offers/{id}/actions/publish"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/offers/{id}/gaps"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/offers/{id}/enrollments"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/training/offers/{id}/enrollments"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/training/enrollments/{id}/actions/complete"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/meetings"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/meetings"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/meetings/{id}/participants"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/meetings/{id}/participants"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/meetings/{id}/agreements"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/meetings/{id}/agreements"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/meetings/{id}/minutes"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/meetings/{id}/minutes"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/meeting-agreements/{id}/actions/close"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/knowledge/assets"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/knowledge/assets"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/knowledge/assets/{id}"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/knowledge/assets/{id}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/knowledge/assets/{id}/actions/publish"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/knowledge/assets/{id}/actions/retire"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/knowledge/assets/{id}/lessons"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/knowledge/assets/{id}/lessons"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/capabilities"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/capabilities"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/capabilities/{id}"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/capabilities/{id}/validation"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/capabilities/{id}/visibility"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/capability-taxonomy"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/capability-taxonomy"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/capability-taxonomy/{id}/parent"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/challenges/{id}/compatible-capabilities"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/challenges/{id}/candidates"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/challenges/{id}/candidates"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/match-candidates/{id}/actions/shortlist"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/match-candidates/{id}/actions/discard"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/match-candidates/{id}/actions/invite"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/collaboration-invitations/{id}/actions/respond"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/collaboration-invitations/actions/expire-overdue"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/challenges/{id}/actions/submit"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/challenges/{id}/actions/review"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/challenges/{id}/actions/send-to-matching"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/challenges/{id}/actions/close"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/challenges/{id}/priority"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/challenges/{id}/taxonomies"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/challenges/{id}/taxonomies"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/v1/challenges/{id}/taxonomies/{taxonomyId}"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/units"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/units"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/units/{id}/actions/deactivate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/search"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/network"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/work-queue"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/territorio/regiones"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/territorio/comunas"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/exports/needs.csv"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/exports/challenges.csv"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/indicators/definitions"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/indicators/definitions/{code}/actions/sign"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/indicators/measurements"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/indicators/definitions/{code}/series"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/indicators/definitions/{code}/aggregate"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/indicators/definitions/{code}/comparison"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/audit/{subjectType}/{subjectId}/times"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/audit/exports"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/needs/ai/usage"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/mis-datos-personales"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/organizations"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/organizations/{id}"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/organizations/mine"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/organizations/mine/cobertura"
+      },
+      {
+        "method": "PUT",
+        "path": "/api/v1/organizations/mine/cobertura"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/admin/memberships/{id}/actions/replace"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/admin/memberships/substitutions"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/admin/memberships/invitations"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/admin/memberships/invitations"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/v1/admin/memberships/invitations/{id}"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/admin/metrics"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/admin/organizations/audit"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/admin/memberships/audit"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/v1/admin/organizations/{id}"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/admin/organizations/import"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/admin/incidents"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/admin/incidents"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/admin/incidents/{id}/actions/decide-notification"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/admin/incidents/{id}/actions/set-status"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/health/live"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/health/ready"
       }
     ]
   }

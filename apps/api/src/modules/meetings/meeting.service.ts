@@ -25,7 +25,13 @@
  */
 import { comoDia } from "../../bandeja/pendiente";
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_ACTA,
+  MIN_ACUERDO,
+  MIN_ETIQUETA_PARTICIPANTE,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { isUuid } from "../../db/membership.repository";
@@ -61,8 +67,10 @@ const TABLA_DE_SUJETO: Record<string, string> = {
   project: "project",
 };
 
-const MIN_ACUERDO = 10;
-const MIN_ACTA = 10;
+/*
+ * Los mínimos del acuerdo, del acta y del nombre de un participante sin
+ * membresía viven en `@vt/contracts` (#280).
+ */
 
 export interface ReunionInput {
   title?: string;
@@ -277,10 +285,10 @@ export const agregarParticipante = async (
           "persona es como se duplican los registros.",
       );
     }
-    if (!tieneMembresia && etiqueta.length < 2) {
+    if (!tieneMembresia && etiqueta.length < MIN_ETIQUETA_PARTICIPANTE) {
       validacion(
-        "Cada participante se identifica por su membresía o por su nombre. Un acta " +
-          "que no dice quién estuvo no sirve de acta.",
+        "Cada participante se identifica por su membresía o por su nombre, de al menos " +
+          `${MIN_ETIQUETA_PARTICIPANTE} caracteres. Un acta que no dice quién estuvo no sirve de acta.`,
       );
     }
 
@@ -292,15 +300,24 @@ export const agregarParticipante = async (
     const reunion = await exigirReunion(t, ctx, meetingId);
 
     if (tieneMembresia) {
-      // Se lee SIN filtro de tenant —`membership` no tiene RLS— y por eso hay
-      // que comprobar a mano que ya era alcanzable. Ver EL CONTROL.
+      // Desde la 0075 (#263, ADR-077) la base sólo deja ver membresías del
+      // tenant o de organizaciones que participan en un proyecto suyo; una sin
+      // relación sale como inexistente. El control de abajo sigue haciendo
+      // falta: una co-ejecutora de OTRO proyecto también es visible, y no vale
+      // para ESTA reunión. Ver EL CONTROL.
       if (!isUuid(String(input.membershipId))) noEncontrada("Esa membresía");
       const membresia = rows(
         await t.query(`SELECT organization_id FROM membership WHERE id = $1`, [
           input.membershipId,
         ]),
       )[0];
-      if (!membresia) noEncontrada("Esa membresía");
+      if (!membresia) {
+        throw new DomainError(
+          ErrorCodes.NOT_FOUND,
+          "Esa membresía no existe o no es de una organización de esta reunión. " +
+            "Si la persona estuvo presente, anótala por su nombre.",
+        );
+      }
 
       const permitidas = await organizacionesAlcanzables(t, ctx, reunion);
       if (!permitidas.has(String(membresia!.organization_id))) {
@@ -484,7 +501,9 @@ export const emitirActa = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const texto = String(contenido ?? "").trim();
-    if (texto.length < MIN_ACTA) validacion("El acta necesita contenido.");
+    if (texto.length < MIN_ACTA) {
+      validacion(`El acta necesita contenido: al menos ${MIN_ACTA} caracteres.`);
+    }
 
     await exigirReunion(t, ctx, meetingId);
 

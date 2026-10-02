@@ -306,27 +306,42 @@
   margin-bottom: var(--vt-space-md);
 }
 
-.sortButton {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--vt-sem-text-tertiary);
-  font-size: var(--vt-type-caption);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
-  text-align: left;
-  width: 100%;
-}
+/*
+ * CABECERAS ORDENABLES EN MÓVIL (#225).
+ *
+ * Bajo 768 px la tabla se apila en tarjetas y el `<thead>` se esconde. Con
+ * columnas ordenables eso dejaba el teléfono sin forma de ordenar. Cuando el
+ * `<thead>` trae alguna cabecera `data-ordenable` (ver `TablaOrdenable.tsx`),
+ * se queda visible como una fila de controles, y sólo con ésas: las demás
+ * cabeceras no hacen nada en una tarjeta que ya rotula cada dato.
+ *
+ * `:has` limita la regla a las tablas que ordenan; las veinte pantallas que
+ * comparten esta hoja con cabeceras estáticas no cambian.
+ */
+@media (max-width: 767px) {
+  .table thead:has(th[data-ordenable]) {
+    display: block;
+    background: transparent;
+    border-bottom: 0;
+    margin-bottom: var(--vt-space-md);
+  }
 
-.sortButton:hover {
-  color: var(--vt-sem-text-secondary);
-}
+  .table thead:has(th[data-ordenable]) tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vt-space-sm);
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+  }
 
-.sortButton:focus-visible {
-  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
-  outline-offset: var(--vt-ring-offset);
-  border-radius: var(--vt-radius-xs);
+  .table thead:has(th[data-ordenable]) th {
+    padding: 0;
+  }
+
+  .table thead:has(th[data-ordenable]) th:not([data-ordenable]) {
+    display: none;
+  }
 }

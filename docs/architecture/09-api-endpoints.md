@@ -95,12 +95,12 @@ Reparto por política y roles: [08 §C](08-auth-authz.md).
 
 ## CONTRASTE CON EL CONTRATO
 
-Contrato: `specs/001-vs01/contracts/openapi.yaml` (43 operaciones).
+Contrato: `specs/001-vs01/contracts/openapi.yaml` (212 operaciones desde #71, 29-09-2026; medido el 01-10-2026).
 
 | Clase | Cantidad | Detalle |
 |---|---|---|
-| IMPLEMENTED_AND_DOCUMENTED | 42 | ninguna diferencia de método/ruta; **esquemas de cuerpo no comparados** (UNKNOWN) |
-| IMPLEMENTED_NOT_DOCUMENTED | **168** | 23 de 35 controladores sin una sola operación en el contrato (financiamiento, proyectos, formación, convenios, prácticas…) |
+| IMPLEMENTED_AND_DOCUMENTED | 211 | ninguna diferencia de método/ruta; el cuerpo se compara con el esquema en 24 de 212 (#312) |
+| IMPLEMENTED_NOT_DOCUMENTED | **0** | eran 168 el 23-09-2026, antes de que #71 completara el contrato; `POST /test/session` sólo existe en pruebas |
 | DOCUMENTED_NOT_IMPLEMENTED | 1 | la operación GET sobre `/auth/login/google` (detalle en DD-004) |
 | CONTRACT_MISMATCH | UNKNOWN | requiere comparar esquemas; no hecho |
 

@@ -1,0 +1,209 @@
+{
+  "m08_antes": {
+    "numerador": 0,
+    "denominador": 4,
+    "valor": 0,
+    "desglose": [
+      {
+        "disposicion": "applied",
+        "numerador": 0,
+        "valor": 0
+      },
+      {
+        "disposicion": "applied_edited",
+        "numerador": 0,
+        "valor": 0
+      },
+      {
+        "disposicion": "discarded",
+        "numerador": 0,
+        "valor": 0
+      }
+    ]
+  },
+  "necesidades": [
+    {
+      "caso": "aplicar-y-descartar",
+      "crear": {
+        "status": 201,
+        "id": "2ce6b772-5945-4e09-9619-8b92402a6cb8",
+        "estado": "draft"
+      },
+      "ia": {
+        "status": 200,
+        "ms": 140,
+        "intentos": 1
+      },
+      "sugerencias": [
+        {
+          "id": "sug-1",
+          "kind": "Síntesis del problema",
+          "destino": {
+            "entidad": "need",
+            "campo": "description"
+          },
+          "texto": "Tenemos un problema grave en la comuna de San Carlos: los pequeños productores de frambuesa están perdiendo hasta un 35% de la cosecha porque no cuentan con cadena de frío móvil ni infraestructura para llegar a tiempo a los centros de acopio durante los picos de calor."
+        },
+        {
+          "id": "sug-2",
+          "kind": "Objetivo esperado",
+          "destino": {
+            "entidad": "challenge",
+            "campo": "objective"
+          },
+          "texto": "Definir un resultado medible para «Pérdida de frambuesa por falta de frío (validación AI-01)» y el plazo en que se espera alcanzarlo."
+        },
+        {
+          "id": "sug-3",
+          "kind": "Antecedente faltante",
+          "destino": null,
+          "texto": "No se indica magnitud (volumen, frecuencia) ni cuántas personas u organizaciones se ven afectadas."
+        },
+        {
+          "id": "sug-4",
+          "kind": "Capacidad potencialmente necesaria",
+          "destino": null,
+          "texto": "Por precisar con el equipo técnico según la descripción. (No ejecuta matching todavía.)"
+        }
+      ],
+      "aplicar": {
+        "status": 200,
+        "respuesta": [
+          "id",
+          "title",
+          "description",
+          "originalText",
+          "territory",
+          "status",
+          "visibility",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ]
+      },
+      "descartar": {
+        "status": 200,
+        "kind": "Antecedente faltante",
+        "respuesta": [
+          "id",
+          "title",
+          "description",
+          "originalText",
+          "territory",
+          "status",
+          "visibility",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ]
+      },
+      "necesidadDespues": {
+        "status": 200,
+        "estado": "draft",
+        "descripcionEmpieza": "Tenemos un problema grave en la comuna de San Carlos: los pequeños productores de frambues",
+        "descripcionCambio": false
+      }
+    },
+    {
+      "caso": "aplicar-con-edicion",
+      "crear": {
+        "status": 201,
+        "id": "181a9f32-525d-46a0-bf63-2c9a6226365b",
+        "estado": "draft"
+      },
+      "ia": {
+        "status": 200,
+        "ms": 109,
+        "intentos": 1
+      },
+      "sugerencias": [
+        {
+          "id": "sug-1",
+          "kind": "Síntesis del problema",
+          "destino": {
+            "entidad": "need",
+            "campo": "description"
+          },
+          "texto": "Tenemos un problema grave en la comuna de San Carlos: los pequeños productores de frambuesa están perdiendo hasta un 35% de la cosecha porque no cuentan con cadena de frío móvil ni infraestructura para llegar a tiempo a los centros de acopio durante los picos de calor."
+        },
+        {
+          "id": "sug-2",
+          "kind": "Objetivo esperado",
+          "destino": {
+            "entidad": "challenge",
+            "campo": "objective"
+          },
+          "texto": "Definir un resultado medible para «Pérdida de frambuesa por falta de frío (validación AI-01)» y el plazo en que se espera alcanzarlo."
+        },
+        {
+          "id": "sug-3",
+          "kind": "Antecedente faltante",
+          "destino": null,
+          "texto": "No se indica magnitud (volumen, frecuencia) ni cuántas personas u organizaciones se ven afectadas."
+        },
+        {
+          "id": "sug-4",
+          "kind": "Capacidad potencialmente necesaria",
+          "destino": null,
+          "texto": "Por precisar con el equipo técnico según la descripción. (No ejecuta matching todavía.)"
+        }
+      ],
+      "aplicarEditada": {
+        "status": 200,
+        "respuesta": [
+          "id",
+          "title",
+          "description",
+          "originalText",
+          "territory",
+          "status",
+          "visibility",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ]
+      },
+      "necesidadDespues": {
+        "status": 200,
+        "estado": "draft",
+        "descripcionEmpieza": "Tenemos un problema grave en la comuna de San Carlos: los pequeños productores de frambues",
+        "descripcionCambio": true
+      }
+    }
+  ],
+  "degradacion": {
+    "id": "72b3e30f-5021-4aae-a5df-01b41d4664db",
+    "ia": {
+      "status": 503,
+      "code": "VT_AI_PROVIDER_UNAVAILABLE",
+      "mensaje": "La asistencia de IA no está disponible en este momento. Puedes seguir trabajando y guardar con normalidad.",
+      "ms": 36
+    },
+    "guardarDespues": {
+      "status": 200,
+      "guardo": true
+    }
+  },
+  "m08_despues": {
+    "numerador": 3,
+    "denominador": 12,
+    "valor": 25,
+    "desglose": [
+      {
+        "disposicion": "applied",
+        "numerador": 1,
+        "valor": 8.3
+      },
+      {
+        "disposicion": "applied_edited",
+        "numerador": 1,
+        "valor": 8.3
+      },
+      {
+        "disposicion": "discarded",
+        "numerador": 1,
+        "valor": 8.3
+      }
+    ]
+  }
+}

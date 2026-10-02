@@ -42,7 +42,7 @@ flowchart TB
 | Hecho | Nivel | Evidencia |
 |---|---|---|
 | Web Next.js en `apps/web`, API NestJS en `apps/api`, PostgreSQL 18 | VERIFIED_CODE | `apps/*/package.json`, `docker-compose.yml` |
-| Local: `vt_postgres` en `127.0.0.1:55432` (base `vt_dev`), API en 3001, web en 3000 | VERIFIED_CODE | `docker-compose.yml:7, 82` |
+| Local: `vt_postgres` en `127.0.0.1:55432` (base `vt`), API en 3001, web en 3000 | VERIFIED_CODE | `docker-compose.yml:7, 82` |
 | Producción: web en Vercel, API en Railway, base `vt` | documentado en `CLAUDE.md`; **no verificado** en esta reconstrucción | — |
 | Un único proveedor de identidad: Google OIDC por discovery; en local puede ser un mock | VERIFIED_CODE | `apps/api/src/modules/auth/oidc.config.ts:2-19, 154`; `auth.controller.ts:279-290` |
 | Las variables `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` configuran **Google** (nombre heredado) | VERIFIED_CODE | `oidc.config.ts:4` (DD-005) |

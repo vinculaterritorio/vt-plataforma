@@ -51,16 +51,27 @@ export interface PaginatedResponse<T> {
  * Acceso: PLATFORM_ADMIN solamente.
  */
 export async function calculatePlatformMetrics(tx: Tx): Promise<PlatformMetrics> {
-  const needCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM need`))[0];
-  const challengeCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM challenge`))[0];
+  // `need` y `challenge` tienen FORCE RLS por organización: contadas sin contexto
+  // daban 0 (#286, H-71-08; lo destapó el e2e de roles de #234). Se cuenta
+  // organización por organización con el inquilino fijado sólo en esta
+  // transacción (set_config(..., true), LEARN-007), sin saltarse la RLS, y
+  // filtrando por organization_id para no sumar dos veces una fila compartida.
+  const orgIds = rows(await tx.query(`SELECT id FROM organization`)).map((o) => String(o.id));
+  let needs = 0;
+  let challenges = 0;
+  for (const orgId of orgIds) {
+    await tx.query(`SELECT set_config('vt.organization_id', $1, true)`, [orgId]);
+    needs += n(rows(await tx.query(`SELECT COUNT(*)::int AS n FROM need WHERE organization_id = $1`, [orgId]))[0]?.n);
+    challenges += n(rows(await tx.query(`SELECT COUNT(*)::int AS n FROM challenge WHERE organization_id = $1`, [orgId]))[0]?.n);
+  }
+  await tx.query(`SELECT set_config('vt.organization_id', '', true)`);
   const userCount = rows(await tx.query(`SELECT COUNT(DISTINCT vt_identity_id)::int AS n FROM membership`))[0];
-  const orgCount = rows(await tx.query(`SELECT COUNT(*)::int AS n FROM organization`))[0];
 
   return {
-    totalNeeds: n(needCount?.n),
-    totalChallenges: n(challengeCount?.n),
+    totalNeeds: needs,
+    totalChallenges: challenges,
     totalUsers: n(userCount?.n),
-    totalOrganizations: n(orgCount?.n),
+    totalOrganizations: orgIds.length,
   };
 }
 
@@ -86,24 +97,36 @@ export async function listOrganizationsAdmin(
        o.id,
        o.legal_name,
        o.kind,
-       COUNT(DISTINCT m.id) FILTER (WHERE m.status = 'active')::int AS total_members,
-       COUNT(DISTINCT n.id)::int AS total_needs
+       COUNT(DISTINCT m.id) FILTER (WHERE m.status = 'active')::int AS total_members
      FROM organization o
      LEFT JOIN membership m ON m.organization_id = o.id
-     LEFT JOIN need n ON n.organization_id = o.id
      GROUP BY o.id
      ORDER BY o.legal_name
      LIMIT $1 OFFSET $2`,
     [limit, offset],
   );
 
-  const data = rows(orgsRes).map((r) => ({
-    organizationId: String(r.id),
-    organizationName: String(r.legal_name),
-    kind: String(r.kind),
-    totalMembers: n(r.total_members),
-    totalNeeds: n(r.total_needs),
-  }));
+  // `need` lleva FORCE RLS por organización: unida aquí sin inquilino, cada fila
+  // salía con 0 necesidades aunque las tuviera (#286, H-71-08; medido el
+  // 01-10-2026: suma 0 con 55 en la base). Mismo arreglo que
+  // `calculatePlatformMetrics`: se cuenta organización por organización con el
+  // inquilino fijado sólo en esta transacción, sin saltarse la RLS.
+  const data: AdminOrgDto[] = [];
+  for (const r of rows(orgsRes)) {
+    const orgId = String(r.id);
+    await tx.query(`SELECT set_config('vt.organization_id', $1, true)`, [orgId]);
+    const needs = rows(
+      await tx.query(`SELECT COUNT(*)::int AS n FROM need WHERE organization_id = $1`, [orgId]),
+    )[0];
+    data.push({
+      organizationId: orgId,
+      organizationName: String(r.legal_name),
+      kind: String(r.kind),
+      totalMembers: n(r.total_members),
+      totalNeeds: n(needs?.n),
+    });
+  }
+  await tx.query(`SELECT set_config('vt.organization_id', '', true)`);
 
   return {
     data,

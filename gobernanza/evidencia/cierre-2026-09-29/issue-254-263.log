@@ -1,0 +1,18 @@
+ANTES (esquema de main ceec07b, suite db/tests/membership-rls.sql de la rama de #263, juez scripts/juzgar-suite-sql.mjs):
+membership-rls.sql: 16 PASA, 15 FALLA — 15 problema(s)
+    · FALLA 263-01 (inquilino …001 lee 1 membresías de …004)
+    · FALLA 263-01b (inquilino …001 sin filtro ve 7 membresías)
+    · FALLA 263-02 (sin autoridad se leen 7 membresías)
+    · FALLA 263-03 (identidad …032 ve 7 membresías, no sólo la suya)
+    · FALLA 263-04 (inquilino + identidad ven 7 membresías)
+    · FALLA 263-05b (el proyecto abrió 1 membresías de una organización que no participa)
+    · FALLA 263-05c (la co-ejecutora lee 3 membresías del dueño)
+    · FALLA 263-05d (un tercero lee 1 membresías de una co-ejecutora de otro)
+    · FALLA 263-06a (la consola de plataforma ve 7 membresías; esperaba 6)
+    · FALLA 263-06b (vt.alcance sin platform_admin abrió 7 membresías)
+    · FALLA 263-06c (vt.alcance a secas abrió 7 membresías)
+    · FALLA 263-06d (platform_admin sin alcance ve 7 membresías)
+    · FALLA 263-06e (un admin deshabilitado ve 7 membresías)
+    · FALLA 254-11b (sin autoridad, la sesión sigue leyendo el rol)
+    · FALLA 254-13a (R09: el mantenedor ve 3 membresías; esperaba 2)
+exit=1

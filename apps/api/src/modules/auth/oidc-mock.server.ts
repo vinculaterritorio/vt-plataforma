@@ -147,8 +147,12 @@ ${tokensCss}
 
 /**
  * Inicia servidor OIDC mock en puerto 9090 (o el indicado; 0 = efímero).
+ *
+ * `host`: las pruebas pasan `127.0.0.1`, que es a donde apuntan AUTH0_DOMAIN.
+ * Sin dirección escucha en `::`, que no reserva 127.0.0.1 en ese puerto y deja
+ * que otro proceso se quede con las peticiones (#266). Sin `host`, como antes.
  */
-export function startOIDCMockServer(port: number = 9090): http.Server {
+export function startOIDCMockServer(port: number = 9090, host?: string): http.Server {
   const tokensCss = loadTokensCss();
 
   const server = http.createServer((req, res) => {
@@ -350,9 +354,11 @@ export function startOIDCMockServer(port: number = 9090): http.Server {
     }
   });
 
-  server.listen(port, () => {
+  const alEscuchar = () => {
     console.log(`✓ Mock OIDC server (RS256, kid=${MOCK_KID}) on http://localhost:${port}`);
-  });
+  };
+  if (host) server.listen(port, host, alEscuchar);
+  else server.listen(port, alEscuchar);
 
   return server;
 }

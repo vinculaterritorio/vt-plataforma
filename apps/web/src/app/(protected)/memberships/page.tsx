@@ -8,6 +8,19 @@
  * Dialog y sus cinco piezas en las lineas 37-42. Y hay pruebas de navegador que
  * dependen de esta pantalla: dialogo.spec.ts, m01-sustitucion.spec.ts,
  * context-switch.spec.ts, accesibilidad.spec.ts y pantallas.spec.ts.
+ *
+ * #255 — lo que QA midió aquí y cómo queda:
+ *  · «Revocar» revocaba al primer clic, sin confirmar. Ahora pide confirmación
+ *    con `RevokeConfirmModal`, el mismo que `/admin/memberships`.
+ *  · El título «Membresías activas» encabezaba una tabla con revocadas. Ahora
+ *    dice lo que lista.
+ *  · «Revocar» aparecía en la fila propia aunque el API lo rechaza con 409.
+ *  · Tras una acción el aviso quedaba fuera de la vista y el foco en `BODY`:
+ *    ahora el foco va al aviso (`useAvisoConFoco`).
+ *  · Los errores eran `err.message` tal cual, «Error interno del servidor.»
+ *    con un 500: ahora dicen qué pasó y qué hacer.
+ *  · Si otorgar fallaba, el error se pintaba en la página, DETRÁS del modal:
+ *    ahora sale dentro del modal, que sigue abierto para corregir.
  */
 
 'use client';
@@ -49,6 +62,9 @@ import {
 import { listarExportaciones, type Exportacion } from '@/services/audit';
 import { membershipStatusLabel } from '@/services/labels';
 import { SubstituteMembership } from '@/components/SubstituteMembership';
+import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal';
+import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAvisoConFoco';
+import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
 import styles from './page.module.css';
 import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
 
@@ -107,6 +123,21 @@ export default function MembershipsPage() {
 
   // Validación
   const [searchError, setSearchError] = useState<string | null>(null);
+  /** El error de otorgar va DENTRO del modal: la página detrás está inerte. */
+  const [errorOtorgar, setErrorOtorgar] = useState<string | null>(null);
+
+  /** La membresía cuya revocación se está confirmando. */
+  const [porRevocar, setPorRevocar] = useState<AdminMembership | null>(null);
+  const [revocando, setRevocando] = useState(false);
+  const disparadorRevocarRef = useRef<HTMLElement | null>(null);
+  const otorgarRef = useRef<HTMLButtonElement | null>(null);
+  const alCerrarRevocar = useRef<(() => void) | null>(null);
+  const { avisoRef, enfocarAviso } = useAvisoConFoco();
+  /**
+   * La membresía con la que trabaja quien mira. El API rechaza revocarla o
+   * cambiarle el rol con 409 («te quedarías sin acceso»); la tabla no lo ofrece.
+   */
+  const propia = org?.membershipId ?? null;
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = 'grant-membership-title';
@@ -160,11 +191,7 @@ export default function MembershipsPage() {
         await reload();
         setError(null);
       } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron cargar las membresías.',
-        );
+        setError(mensajeDeErrorDeMembresia(err, 'cargar'));
       } finally {
         setLoading(false);
       }
@@ -200,18 +227,19 @@ export default function MembershipsPage() {
   async function onGrant(e: FormEvent) {
     e.preventDefault();
 
-    // Validaciones
+    // Validaciones: dentro del modal, que es donde está la persona.
     if (!picked) {
-      setError('Busca y elige a la persona antes de otorgar la membresía.');
+      setErrorOtorgar('Busca y elige a la persona antes de otorgar la membresía.');
       return;
     }
 
     if (!newRole) {
-      setError('Selecciona un rol para otorgar.');
+      setErrorOtorgar('Selecciona un rol para otorgar.');
       return;
     }
 
     setSaving(true);
+    setErrorOtorgar(null);
     setError(null);
     setNotice(null);
 
@@ -230,10 +258,9 @@ export default function MembershipsPage() {
       setNewRole('representante_empresarial');
       setSearchError(null);
       setModalOpen(false);
+      enfocarAviso();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo otorgar la membresía.',
-      );
+      setErrorOtorgar(mensajeDeErrorDeMembresia(err, 'otorgar'));
     } finally {
       setSaving(false);
     }
@@ -241,6 +268,7 @@ export default function MembershipsPage() {
 
   function openModal() {
     setModalOpen(true);
+    setErrorOtorgar(null);
     setError(null);
     setSearchError(null);
     setPicked(null);
@@ -250,23 +278,58 @@ export default function MembershipsPage() {
 
   function closeModal() {
     setModalOpen(false);
-    setError(null);
+    setErrorOtorgar(null);
     setSearchError(null);
     setPicked(null);
     setHits([]);
     setQ('');
   }
 
-  async function onRevoke(id: string) {
+  /*
+   * Revocar pasa por una confirmación (#255). Hasta entonces esta pantalla
+   * revocaba al primer clic: lo que la persona afectada no puede deshacer no
+   * se hace sin preguntar.
+   */
+  function pedirRevocar(m: AdminMembership, disparador: HTMLElement) {
+    disparadorRevocarRef.current = disparador;
+    setPorRevocar(m);
+  }
+
+  /*
+   * El foco se mueve DESPUÉS de que el `<dialog>` se cierre: el efecto del
+   * Dialog (hijo) corre antes que éste (padre), y mientras está abierto lo de
+   * fuera es inerte.
+   */
+  useEffect(() => {
+    if (porRevocar) return;
+    const accion = alCerrarRevocar.current;
+    alCerrarRevocar.current = null;
+    accion?.();
+  }, [porRevocar]);
+
+  function cerrarRevocar(despues: () => void) {
+    alCerrarRevocar.current = despues;
+    setPorRevocar(null);
+  }
+
+  async function confirmarRevocar() {
+    if (!porRevocar) return;
+    const nombre = porRevocar.fullName;
+    setRevocando(true);
     setError(null);
     setNotice(null);
     try {
-      await revokeMembership(id);
+      await revokeMembership(porRevocar.membershipId);
       await reload();
-      setNotice('Membresía revocada. La persona pierde este contexto.');
+      setNotice(
+        `Membresía de ${nombre} revocada. Ya no puede elegir ${orgName} como contexto; se puede reactivar desde esta tabla.`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo revocar.');
+      setError(mensajeDeErrorDeMembresia(err, 'revocar'));
+    } finally {
+      setRevocando(false);
     }
+    cerrarRevocar(enfocarAviso);
   }
 
   async function alSustituir(mensaje: string) {
@@ -274,6 +337,7 @@ export default function MembershipsPage() {
     setError(null);
     await reload();
     setNotice(mensaje);
+    enfocarAviso();
   }
 
   async function onChangeRole(id: string, nextRole: string) {
@@ -284,20 +348,24 @@ export default function MembershipsPage() {
       await reload();
       setNotice('Rol actualizado. El catálogo sigue siendo de tres roles; no se inventan GORE ni CORFO.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cambiar el rol.');
+      setError(mensajeDeErrorDeMembresia(err, 'cambiar el rol de'));
     }
+    enfocarAviso();
   }
 
-  async function onReactivate(id: string) {
+  async function onReactivate(id: string, nombre: string) {
     setError(null);
     setNotice(null);
     try {
       await reactivateMembership(id);
       await reload();
-      setNotice('Membresía reactivada. La persona puede volver a elegir este contexto.');
+      setNotice(
+        `Membresía de ${nombre} reactivada. Puede volver a elegir ${orgName} como contexto.`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo reactivar.');
+      setError(mensajeDeErrorDeMembresia(err, 'reactivar'));
     }
+    enfocarAviso();
   }
 
   /*
@@ -317,10 +385,9 @@ export default function MembershipsPage() {
       setNotice(
         'Invitación creada. Avísale tú: la membresía aparecerá sola la primera vez que entre con ese correo, pero nadie le manda un aviso.',
       );
+      enfocarAviso();
     } catch (err) {
-      setErrorInvitacion(
-        err instanceof Error ? err.message : 'No se pudo crear la invitación.',
-      );
+      setErrorInvitacion(mensajeDeErrorDeMembresia(err, 'invitar'));
     } finally {
       setInvitando(false);
     }
@@ -333,10 +400,9 @@ export default function MembershipsPage() {
       await withdrawInvitation(id);
       setInvitaciones(await listInvitations());
       setNotice('Invitación retirada. Ese correo ya no dará acceso.');
+      enfocarAviso();
     } catch (err) {
-      setErrorInvitacion(
-        err instanceof Error ? err.message : 'No se pudo retirar la invitación.',
-      );
+      setErrorInvitacion(mensajeDeErrorDeMembresia(err, 'retirar la invitación de'));
     }
   }
 
@@ -389,23 +455,42 @@ export default function MembershipsPage() {
       <div className={styles.header}>
         <p className={styles.breadcrumb}>{`${orgName} · Membresías`}</p>
         <h1 className={styles.title}>Membresías</h1>
+        {/*
+          * «No puedes otorgarte ni revocarte a ti mismo» decía más de lo que el
+          * API hace: rechaza otorgarte cualquier membresía, pero revocar y
+          * cambiar el rol sólo los rechaza sobre la membresía con la que
+          * trabajas ahora (`admin-memberships.controller.ts`). Se dice eso.
+          */}
         <p className={styles.caption}>
-          Solo de {orgName}. No puedes otorgarte ni revocarte a ti mismo. GORE,
-          CORFO y SERCOTEC no se dan de alta aquí (P-26).
+          Solo de {orgName}. No puedes otorgarte membresías, ni revocar o cambiar
+          el rol de la membresía con la que estás trabajando ahora: eso lo hace
+          otra persona gestora. Estos cambios los ven quienes administran
+          membresías aquí y la persona afectada; no se publica nada. GORE, CORFO y
+          SERCOTEC no se dan de alta aquí (P-26).
         </p>
       </div>
 
-      {error && (
-        <div className={styles.error} role="alert" aria-live="assertive">
-          {error}
+      {/*
+        * Avisos (#255). El contenedor está SIEMPRE, con `tabIndex={-1}`, y el
+        * foco se lleva a él tras cada acción: así el aviso nunca queda 567 px
+        * por encima de la vista. La región `status` también está siempre, para
+        * que el lector de pantalla anuncie el cambio y no un nodo recién nacido.
+        */}
+      <div
+        ref={avisoRef}
+        tabIndex={-1}
+        className={styles.avisos}
+        data-testid="avisos-membresias"
+      >
+        {error && (
+          <div className={styles.error} role="alert">
+            {error}
+          </div>
+        )}
+        <div role="status" aria-live="polite">
+          {notice && <p className={styles.notice}>{notice}</p>}
         </div>
-      )}
-
-      {notice && (
-        <div className={styles.notice} role="status" aria-live="polite">
-          {notice}
-        </div>
-      )}
+      </div>
 
       {(ROLES_QUE_SE_LA_LLEVAN as readonly string[]).includes(role ?? '') && (
         <section className={styles.notice} aria-labelledby="portabilidad-titulo">
@@ -438,6 +523,7 @@ export default function MembershipsPage() {
       )}
 
       <Button
+        ref={otorgarRef}
         variant="primary"
         onClick={openModal}
         aria-label="Abrir diálogo para otorgar membresía"
@@ -496,6 +582,11 @@ export default function MembershipsPage() {
               {searchError && (
                 <div className={styles.errorMessage} role="alert">
                   {searchError}
+                </div>
+              )}
+              {errorOtorgar && (
+                <div className={styles.errorMessage} role="alert">
+                  {errorOtorgar}
                 </div>
               )}
               <p className={styles.helpText}>
@@ -592,9 +683,17 @@ export default function MembershipsPage() {
 
       {/* Tabla de membresías */}
       <div className={styles.tableContainer}>
-        <h2 style={{ marginBottom: 'var(--vt-space-md)', fontSize: '18px', fontWeight: '600' }}>
-          Membresías activas
+        {/*
+          * Decía «Membresías activas» y la tabla lista también las revocadas
+          * (`GET /admin/memberships` devuelve las dos, y reactivar necesita
+          * verlas). El título dice lo que hay debajo (#255).
+          */}
+        <h2 id="membresias-titulo" className={styles.historialTitulo}>
+          Membresías de {orgName}
         </h2>
+        <p className={styles.caption}>
+          Activas y revocadas; la columna Estado dice cuál es cada una.
+        </p>
 
         {loading ? (
           <div className={styles.loading}>Cargando membresías…</div>
@@ -608,7 +707,7 @@ export default function MembershipsPage() {
             </p>
           </div>
         ) : (
-          <table className={styles.table}>
+          <table className={styles.table} aria-labelledby="membresias-titulo">
             <thead>
               <tr>
                 <th scope="col">Persona</th>
@@ -630,8 +729,13 @@ export default function MembershipsPage() {
                       size="compact"
                       value={m.role}
                       options={ROLE_OPTIONS}
+                      disabled={m.membershipId === propia}
                       onChange={(e) => onChangeRole(m.membershipId, e.target.value)}
-                      aria-label={`Cambiar rol de ${m.fullName}`}
+                      aria-label={
+                        m.membershipId === propia
+                          ? `Rol de ${m.fullName}: es tu membresía en este contexto y no se puede cambiar desde aquí`
+                          : `Cambiar rol de ${m.fullName}`
+                      }
                     />
                   </td>
                   <td data-label="Estado" className={styles.status}>
@@ -643,7 +747,7 @@ export default function MembershipsPage() {
                         type="button"
                         variant="secondary"
                         size="compact"
-                        onClick={() => onReactivate(m.membershipId)}
+                        onClick={() => onReactivate(m.membershipId, m.fullName)}
                         aria-label={`Reactivar membresía de ${m.fullName}`}
                       >
                         Reactivar
@@ -664,15 +768,21 @@ export default function MembershipsPage() {
                         >
                           Sustituir
                         </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="compact"
-                          onClick={() => onRevoke(m.membershipId)}
-                          aria-label={`Revocar membresía de ${m.fullName}`}
-                        >
-                          Revocar
-                        </Button>
+                        {m.membershipId === propia ? (
+                          <span className={styles.caption}>
+                            Tu membresía en este contexto
+                          </span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="compact"
+                            onClick={(e) => pedirRevocar(m, e.currentTarget)}
+                            aria-label={`Revocar membresía de ${m.fullName}`}
+                          >
+                            Revocar
+                          </Button>
+                        )}
                       </>
                     )}
                   </td>
@@ -836,6 +946,20 @@ export default function MembershipsPage() {
           </ul>
         )}
       </div>
+
+      <RevokeConfirmModal
+        open={porRevocar !== null}
+        personName={porRevocar?.fullName ?? ''}
+        organizationName={orgName}
+        loading={revocando}
+        ofreceSustituir
+        onConfirm={confirmarRevocar}
+        onCancel={() =>
+          cerrarRevocar(() =>
+            devolverFoco(disparadorRevocarRef.current, otorgarRef.current),
+          )
+        }
+      />
 
       {sustituyendo && (
         <SubstituteMembership

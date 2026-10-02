@@ -28,22 +28,93 @@ export async function countPlatformAdmins(): Promise<number> {
   return Number(res.rows[0]?.n ?? 0);
 }
 
+/**
+ * Por qué vía se obtuvo la capacidad (`platform_admin.origen`, 0076). Catálogo
+ * cerrado y el mismo que el CHECK de la base: una vía nueva es una migración.
+ */
+export const ORIGEN_PENDIENTE = "pendiente";
+export const ORIGEN_RECLAMO = "reclamo";
+export type OrigenDePlataforma = typeof ORIGEN_PENDIENTE | typeof ORIGEN_RECLAMO;
+
+/** El código que lleva el evento por cada vía (`auth_event.outcome_code`). */
+export const CODIGO_OTORGADA_POR_PENDIENTE = "VT_PLATFORM_GRANT_PENDIENTE";
+export const CODIGO_OTORGADA_POR_RECLAMO = "VT_PLATFORM_GRANT_RECLAMO";
+
+/** Lo mínimo de un cliente de pg con una transacción abierta. */
+interface ClienteEnTransaccion {
+  query(texto: string, valores?: unknown[]): Promise<unknown>;
+}
+
+/**
+ * `PlatformAdminGranted` — el evento de un otorgamiento de plataforma (#295,
+ * H-295-01, migración 0076).
+ *
+ * Va en `auth_event` y no en `audit_event`: la capacidad de plataforma no
+ * pertenece a ninguna organización y `audit_event` exige una (NOT NULL, FORCE
+ * RLS). Lleva a quién, quién y la vía: identificadores y un código, nunca el
+ * correo (data/privacidad.md §2).
+ *
+ * Se escribe CON EL CLIENTE de la concesión, dentro de su transacción, y por
+ * eso no pasa por `registrarAuthEvent`, que usa otra conexión y nunca rechaza.
+ * Aquí es al revés a propósito: si la constancia no entra, la capacidad tampoco.
+ * Un otorgamiento de plataforma sin rastro es justo lo que H-295-01 cierra.
+ *
+ * `actor` es NULL sólo cuando no hay registro de quién: un pendiente anterior a
+ * la 0076 o registrado sin actor. El evento se escribe igual.
+ */
+async function registrarOtorgamiento(
+  client: ClienteEnTransaccion,
+  vtIdentityId: string,
+  actor: string | null,
+  origen: OrigenDePlataforma,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO auth_event (event_type, vt_identity_id, actor_identity, outcome_code)
+     VALUES ('PlatformAdminGranted', $1, $2, $3)`,
+    [
+      vtIdentityId,
+      actor,
+      origen === ORIGEN_RECLAMO ? CODIGO_OTORGADA_POR_RECLAMO : CODIGO_OTORGADA_POR_PENDIENTE,
+    ],
+  );
+}
+
 /** Candado de sesión para el claim (evita carrera entre dos identidades). */
 const CLAIM_LOCK_KEY = 160916;
 
+/**
+ * El reclamo del primer administrador: sólo con la tabla vacía.
+ *
+ * Desde la 0076 deja `origen = 'reclamo'`, `granted_by` = la propia identidad y
+ * el evento, en una transacción. El actor es ella misma y no NULL porque el
+ * reclamo ES un acto suyo —nadie se lo otorga—, y así NULL en `granted_by`
+ * significa una sola cosa: «no hay registro de quién». La base lo exige
+ * (`platform_admin_reclamo_es_propio`).
+ */
 export async function claimPlatformAdmin(vtIdentityId: string): Promise<boolean> {
   if (!isUuid(vtIdentityId)) return false;
   const client = await getPool().connect();
   try {
     await client.query("SELECT pg_advisory_lock($1)", [CLAIM_LOCK_KEY]);
-    const res = await client.query(
-      `INSERT INTO platform_admin (vt_identity_id)
-       SELECT $1
-        WHERE NOT EXISTS (SELECT 1 FROM platform_admin)
-       RETURNING vt_identity_id`,
-      [vtIdentityId],
-    );
-    return (res.rowCount ?? 0) > 0;
+    try {
+      await client.query("BEGIN");
+      const res = await client.query(
+        `INSERT INTO platform_admin (vt_identity_id, granted_by, origen)
+         SELECT $1::uuid, $1::uuid, $2
+          WHERE NOT EXISTS (SELECT 1 FROM platform_admin)
+         RETURNING vt_identity_id`,
+        [vtIdentityId, ORIGEN_RECLAMO],
+      );
+      const reclamado = (res.rowCount ?? 0) > 0;
+      if (reclamado) {
+        await registrarOtorgamiento(client, vtIdentityId, vtIdentityId, ORIGEN_RECLAMO);
+      }
+      await client.query("COMMIT");
+      return reclamado;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    }
   } finally {
     try {
       await client.query("SELECT pg_advisory_unlock($1)", [CLAIM_LOCK_KEY]);
@@ -62,6 +133,15 @@ export async function claimPlatformAdmin(vtIdentityId: string): Promise<boolean>
  * consumida con quién y cuándo. Sin verificación no se otorga nada: un correo
  * sin verificar no prueba que la persona controle esa dirección.
  *
+ * Desde la 0076 (#295, H-295-01), y en la MISMA transacción: quien registró el
+ * pendiente (`registrada_por`) pasa a `platform_admin.granted_by`, el origen
+ * queda en `pendiente` y se escribe `PlatformAdminGranted`. Un pendiente sin
+ * actor —anterior a la 0076— concede igual, con `granted_by` NULL y su evento.
+ *
+ * Si la identidad YA tenía la capacidad, el pendiente se consume y no hay ni
+ * fila nueva ni evento: no se otorgó nada, y la fila vigente conserva quién se
+ * la dio de verdad.
+ *
  * Devuelve true solo si ESTA llamada consumió un otorgamiento.
  */
 export async function concederPlataformaPendiente(
@@ -76,7 +156,7 @@ export async function concederPlataformaPendiente(
   try {
     await client.query("BEGIN");
     const pendiente = await client.query(
-      `SELECT email FROM platform_admin_pendiente
+      `SELECT registrada_por FROM platform_admin_pendiente
         WHERE email = $1 AND concedida_a IS NULL
         FOR UPDATE`,
       [correo],
@@ -85,11 +165,17 @@ export async function concederPlataformaPendiente(
       await client.query("ROLLBACK");
       return false;
     }
-    await client.query(
-      `INSERT INTO platform_admin (vt_identity_id) VALUES ($1)
-       ON CONFLICT (vt_identity_id) DO NOTHING`,
-      [vtIdentityId],
+    const registradaPor: unknown = pendiente.rows[0]?.registrada_por;
+    const otorgadaPor = registradaPor == null ? null : String(registradaPor);
+    const concedida = await client.query(
+      `INSERT INTO platform_admin (vt_identity_id, granted_by, origen) VALUES ($1, $2, $3)
+       ON CONFLICT (vt_identity_id) DO NOTHING
+       RETURNING vt_identity_id`,
+      [vtIdentityId, otorgadaPor, ORIGEN_PENDIENTE],
     );
+    if ((concedida.rowCount ?? 0) > 0) {
+      await registrarOtorgamiento(client, vtIdentityId, otorgadaPor, ORIGEN_PENDIENTE);
+    }
     await client.query(
       `UPDATE platform_admin_pendiente
           SET concedida_a = $2, concedida_en = now()
@@ -106,7 +192,31 @@ export async function concederPlataformaPendiente(
   }
 }
 
-export const ORG_KINDS = ["universidad", "empresa", "estado", "operador"] as const;
+/**
+ * ¿Hay un otorgamiento de plataforma VIVO para este correo? — #267.
+ *
+ * Para decidir, cuando `concederPlataformaPendiente` falla, si hay algo de lo
+ * que dejar constancia y avisar: a quien no tenía ninguno no se le habla de un
+ * permiso de plataforma. Mismas condiciones que la concesión (sin correo
+ * verificado no iba a conceder nada). Lee FUERA de la transacción que falló
+ * —esa ya se deshizo— y sin `FOR UPDATE`: sólo mira, no consume. Puede
+ * rechazar: quien la llama trata ese caso como «no se pudo comprobar».
+ */
+export async function otorgamientoPlataformaVivo(
+  email: string | null | undefined,
+  emailVerified: boolean,
+): Promise<boolean> {
+  if (!emailVerified) return false;
+  const correo = email?.trim().toLowerCase();
+  if (!correo) return false;
+  const res = await getPool().query(
+    `SELECT 1 FROM platform_admin_pendiente WHERE email = $1 AND concedida_a IS NULL`,
+    [correo],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+export const ORG_KINDS =["universidad", "empresa", "estado", "operador"] as const;
 export type OrgKind = (typeof ORG_KINDS)[number];
 
 export function isOrgKind(value: string): value is OrgKind {

@@ -25,6 +25,7 @@ import {
   MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
   ORG_UNACH,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID = "1de00000-0000-4000-8000-00000000d001";
@@ -66,7 +67,7 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);

@@ -47,6 +47,9 @@ const ctx = {
  * mide la prueba sí corre por el camino de la aplicación: `withTx`.
  */
 let migrador: MigradorConTenant;
+// Sin inquilino ni identidad. Desde la 0075 (#263) NO sirve para leer
+// `membership`: las comprobaciones de estado van por `migrador.query`, con el
+// inquilino de la UnACh, que es donde vive la membresía saliente.
 const sql = (texto: string, params: unknown[] = []) => getPool().query(texto, params);
 const sessionService = new SessionService();
 const sids: string[] = [];
@@ -66,7 +69,10 @@ async function sembrar() {
       persona,
     ]);
   }
-  await sql(
+  // Con el inquilino de UnACh: desde 0073 (#254) membership se escribe sólo en
+  // la organización del contexto, y `sql` va por el pool del runtime sin él.
+  await migrador.comoOrg(
+    ORG_UNACH,
     `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
      VALUES ($1, $2, $3, $4, 'active')
      ON CONFLICT (id) DO UPDATE SET status = 'active', valid_until = NULL`,
@@ -96,9 +102,14 @@ async function limpiar() {
       WHERE vt_identity_id = ANY($1::uuid[])`,
     [[IDENT_SALIENTE, IDENT_SUCESORA, IDENT_AJENA]],
   );
-  await migrador.sinTenant(`DELETE FROM membership WHERE vt_identity_id = ANY($1::uuid[])`, [
-    [IDENT_SALIENTE, IDENT_SUCESORA, IDENT_AJENA],
-  ]);
+  // Una vez por organización (0073, #254): con `sinTenant` este DELETE borraba
+  // cero filas en silencio.
+  await migrador.enCadaOrganizacionDe(
+    "vt_identity_id = ANY($1::uuid[])",
+    [[IDENT_SALIENTE, IDENT_SUCESORA, IDENT_AJENA]],
+    `DELETE FROM membership
+      WHERE vt_identity_id = ANY($1::uuid[]) AND organization_id = vt_current_org()`,
+  );
   if (sids.length > 0) {
     await sql(
       `UPDATE vt_session SET revoked_at = now(), revoked_reason = 'admin'
@@ -155,7 +166,7 @@ describe("VT-US-0014 · lo que NO se puede hacer, que es lo que protege la conti
         String(reason),
       ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
     }
-    const m = await sql(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
+    const m = await migrador.query(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
     expect(m.rows[0].status, "se revocó al saliente sin llegar a designar sucesor").toBe("active");
   });
 
@@ -163,7 +174,7 @@ describe("VT-US-0014 · lo que NO se puede hacer, que es lo que protege la conti
     await expect(sustituir({ reason: "prueba sin sucesor" })).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
-    const m = await sql(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
+    const m = await migrador.query(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
     expect(m.rows[0].status).toBe("active");
   });
 
@@ -171,7 +182,7 @@ describe("VT-US-0014 · lo que NO se puede hacer, que es lo que protege la conti
     await expect(
       sustituir({ successorIdentityId: P("99"), reason: "prueba fantasma" }),
     ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
-    const m = await sql(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
+    const m = await migrador.query(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
     expect(m.rows[0].status, "revocó al saliente designando a nadie").toBe("active");
   });
 
@@ -182,7 +193,8 @@ describe("VT-US-0014 · lo que NO se puede hacer, que es lo que protege la conti
   });
 
   it("una membresía de otra organización es 404 y no 403 (B3 §33)", async () => {
-    await sql(
+    await migrador.comoOrg(
+      "00000000-0000-4000-8000-000000000004",
       `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
        VALUES ($1, $2, $3, 'representante_empresarial', 'active')
        ON CONFLICT (id) DO NOTHING`,

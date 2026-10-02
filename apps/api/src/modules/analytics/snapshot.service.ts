@@ -1,10 +1,20 @@
 /**
  * Snapshot operacional del tenant — no es warehouse M10 (VT-INT-BI-001).
  * Métricas: data/metricas.md. Fórmulas PROPUESTA (P-03). Sin comparación
- * interinstitucional (P-16). Sin M-07 (no hay evento de emisión IA).
+ * interinstitucional: todo es del contexto activo, así que el umbral small-N
+ * (P-16) no suprime ningún indicador aquí —no hay celda de otra organización
+ * que proteger—: `suprimidoSmallN` sólo avisa de que `nCelda` está bajo k. La
+ * única vista territorial, `porTerritorio`, sí agrupa bajo k (`common/small-n.ts`).
+ * Sin M-07 (no hay evento de emisión IA).
+ *
+ * M-08 y M-12 según las definiciones que el dueño fijó el 28-09-2026 (P-03,
+ * #244; aplicadas en #264): M-08 es PORCENTAJE sobre las sugerencias emitidas
+ * (`ai_suggestion`), y M-12 es la mediana de espera de revisión
+ * `ChallengeSubmitted → reviewed_at` con decisión admisible.
  */
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
+import { agruparBajoUmbral, umbralSmallN } from "../../common/small-n";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -13,10 +23,25 @@ const n = (v: unknown): number => {
   return Number.isFinite(x) ? x : 0;
 };
 
+/** Una disposición de M-08 con su parte sobre las emitidas. */
+export interface DesgloseDisposicion {
+  disposicion: "applied" | "applied_edited" | "discarded";
+  numerador: number;
+  /** Porcentaje sobre las emitidas; `null` si no se emitió ninguna. */
+  valor: number | null;
+}
+
 export interface IndicatorWire {
   id: string;
   numerador: number;
   denominador: number | null;
+  /**
+   * El valor del indicador tal como lo define el diccionario, cuando no es el
+   * numerador a secas: el porcentaje de M-08, los días de M-12. `null` = SIN
+   * VALOR (denominador cero, ningún caso), que no es lo mismo que 0 % ni 0 días.
+   */
+  valor?: number | null;
+  desglose?: DesgloseDisposicion[];
   denominadorExplicito?: string;
   ventana: { tipo: "mes"; desde: string; hasta: string };
   frescura: { corte: string; modo: "live" };
@@ -28,6 +53,11 @@ export interface IndicatorWire {
   nCelda: number;
   estado: "CALCULABLE-VS01";
   predicado: string;
+  /**
+   * `nCelda` está bajo k. Es un AVISO: aquí la cifra se publica igual, porque es
+   * del propio contexto y no hay celda ajena que proteger (cabecera del fichero).
+   */
+  suprimidoSmallN?: boolean;
 }
 
 export interface SnapshotWire {
@@ -36,12 +66,32 @@ export interface SnapshotWire {
   aviso: string;
   ventana: { tipo: "mes"; desde: string; hasta: string };
   indicators: IndicatorWire[];
+  /**
+   * Necesidades del mes por territorio. Bajo k se agrupan (P-16); el grupo sale
+   * con `total: null` cuando ni agrupado alcanza k.
+   */
+  porTerritorio: { territorio: string; total: number | null }[];
 }
+
+/**
+ * Nombre del grupo que reúne los territorios bajo el umbral. No lleva el «< 5»
+ * que traía: k sale de `common/small-n.ts` y puede ser mayor, y el grupo puede
+ * incluir un territorio que sí alcanza k (supresión complementaria).
+ */
+export const OTROS_TERRITORIOS = "Otros territorios (agrupados)";
 
 function monthUtc(now = new Date()): { desde: Date; hasta: Date } {
   const desde = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   return { desde, hasta: now };
 }
+
+/**
+ * Porcentaje con un decimal, o `null` si el denominador es cero. Un 0 % sobre
+ * cero emitidas afirmaría que la IA propuso y nadie aceptó nada, cuando lo
+ * cierto es que no propuso nada: no hay tasa que calcular.
+ */
+export const porcentaje = (parte: number, total: number): number | null =>
+  total > 0 ? Math.round((parte / total) * 1000) / 10 : null;
 
 const aviso =
   "Lectura de operación del contexto activo. No es warehouse M10 ni resultado atribuible. Fórmulas PROPUESTA (P-03).";
@@ -49,6 +99,7 @@ const aviso =
 export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<SnapshotWire> {
   return withTenantContext(tx, ctx, async (t) => {
     const { desde, hasta } = monthUtc();
+    const k = umbralSmallN(process.env);
     const desdeIso = desde.toISOString();
     const hastaIso = hasta.toISOString();
     const ventana = { tipo: "mes" as const, desde: desdeIso, hasta: hastaIso };
@@ -127,21 +178,140 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
       ),
     )[0];
 
-    const disp = rows(
+    /*
+     * M-08 — P-03 del 28-09-2026: «Nº de sugerencias por disposición / total de
+     * sugerencias emitidas». Hasta el 29-09 se servía el CONTEO de eventos de
+     * disposición del mes, sin denominador, porque no había registro de lo
+     * emitido; desde la 0055 lo hay en `ai_suggestion`.
+     *
+     * La población es una COHORTE por emisión, como M-05: las sugerencias
+     * emitidas en la ventana, y cada una clasificada por su ÚLTIMA disposición.
+     * No se cuentan eventos de disposición del mes contra emitidas del mes, y
+     * no por gusto: la misma sugerencia se puede aplicar dos veces (dos eventos)
+     * y una disposición del mes puede ser de una sugerencia de otro mes, así que
+     * aquel cociente pasa del 100 %. Contando SUGERENCIAS, cada una cae en una
+     * sola disposición o en ninguna, y el porcentaje no puede superar 100.
+     *
+     * El cruce es por (necesidad, `ref`) y exige que el evento sea POSTERIOR a
+     * la emisión: `ref` se repite en cada petición («sug-1», «sug-2»…), y sin
+     * esa condición la disposición de un juego anterior se atribuiría al vigente.
+     *
+     * Límite de la fuente, dicho: `ai_suggestion` guarda sólo el juego VIGENTE de
+     * cada necesidad —pedir asistencia otra vez borra el anterior (0055)— y se
+     * borra en cascada con la necesidad. Un juego reemplazado sale del
+     * denominador y, por el cruce, también del numerador: el cociente sigue
+     * siendo coherente, pero no cubre lo reemplazado. Va en `exclusiones`.
+     */
+    const m08 = rows(
       await t.query(
-        `SELECT event_type, count(*)::int AS n
-           FROM audit_event
-          WHERE occurred_at >= $1 AND occurred_at <= $2
-            AND event_type IN ('SuggestionApplied', 'SuggestionAppliedWithEdits', 'SuggestionDiscarded')
-          GROUP BY event_type`,
+        `SELECT count(*)::int AS emitidas,
+                count(*) FILTER (WHERE d.event_type = 'SuggestionApplied')::int          AS applied,
+                count(*) FILTER (WHERE d.event_type = 'SuggestionAppliedWithEdits')::int AS applied_edited,
+                count(*) FILTER (WHERE d.event_type = 'SuggestionDiscarded')::int        AS discarded
+           FROM ai_suggestion s
+           LEFT JOIN LATERAL (
+             SELECT e.event_type
+               FROM audit_event e
+              WHERE e.subject_type = 'need'
+                AND e.subject_id = s.need_id
+                AND e.event_type IN ('SuggestionApplied', 'SuggestionAppliedWithEdits', 'SuggestionDiscarded')
+                AND e.detail->>'suggestionId' = s.ref
+                AND e.occurred_at >= s.created_at
+              ORDER BY e.occurred_at DESC, e.id DESC
+              LIMIT 1
+           ) d ON true
+          WHERE s.created_at >= $1 AND s.created_at <= $2`,
+        [desde, hasta],
+      ),
+    )[0];
+    const emitidas = n(m08?.emitidas);
+    const applied = n(m08?.applied);
+    const edited = n(m08?.applied_edited);
+    const discarded = n(m08?.discarded);
+    const dispuestas = applied + edited + discarded;
+
+    /*
+     * M-12 — P-03 del 28-09-2026: mediana de días entre ENVIAR a revisión y
+     * declarar admisible. Mide sólo la espera de revisión; `reviewed_at −
+     * created_at` sumaría el tiempo de redacción y no es esta métrica.
+     *
+     * · El fin es `challenge.reviewed_at` de los desafíos con decisión
+     *   ADMISIBLE, que la bitácora acredita con `ChallengeAdmitted`. Pedir
+     *   antecedentes también escribe `reviewed_at`, pero sin ese evento; y tras
+     *   admitir no hay transición que lo reescriba (0036), así que para un
+     *   admitido `reviewed_at` es el momento de la admisión.
+     * · El inicio es el ÚLTIMO `ChallengeSubmitted` anterior a esa revisión: si
+     *   se devolvió por antecedentes y se reenvió, la espera que cuenta es la
+     *   del reenvío, no la de la primera vez.
+     * · Ventana: desafíos ADMITIDOS en el mes (`reviewed_at`).
+     *
+     * Un desafío admitido sin `ChallengeSubmitted` en la bitácora no forma par y
+     * no entra: no se inventa su inicio.
+     */
+    const m12 = rows(
+      await t.query(
+        `SELECT percentile_cont(0.5) WITHIN GROUP (
+                  ORDER BY EXTRACT(EPOCH FROM (c.reviewed_at - s.enviado)) / 86400.0
+                ) AS dias,
+                count(*)::int AS casos
+           FROM challenge c
+           JOIN LATERAL (
+             SELECT max(e.occurred_at) AS enviado
+               FROM audit_event e
+              WHERE e.subject_type = 'challenge'
+                AND e.subject_id = c.id
+                AND e.event_type = 'ChallengeSubmitted'
+                AND e.occurred_at <= c.reviewed_at
+           ) s ON s.enviado IS NOT NULL
+          WHERE c.reviewed_at >= $1 AND c.reviewed_at <= $2
+            AND EXISTS (
+              SELECT 1 FROM audit_event a
+               WHERE a.subject_type = 'challenge'
+                 AND a.subject_id = c.id
+                 AND a.event_type = 'ChallengeAdmitted'
+            )`,
+        [desde, hasta],
+      ),
+    )[0];
+    const casosM12 = n(m12?.casos);
+    const diasM12 =
+      casosM12 === 0 || m12?.dias == null ? null : Math.round(n(m12.dias) * 10) / 10;
+
+    // Agregación territorial con small-N (P-16, data/privacidad.md §3): k y la
+    // regla de agrupación salen de common/small-n.ts.
+    //
+    // La celda es la COMUNA cuando la necesidad la tiene (#296): se agrupa por
+    // el nombre oficial que da el catálogo para `commune_cut`, no por lo que
+    // alguien escribió en `territory`. «Chillán» y «Chillan» con el mismo CUT
+    // son una celda; antes eran dos, y cada una podía quedar bajo k por una
+    // tilde. La necesidad sin comuna sigue agrupándose por su texto, como
+    // siempre, y si ese texto es letra por letra el nombre oficial cae en la
+    // misma celda —dos filas con la misma etiqueta no se podrían leer—. No se
+    // normaliza nada más aquí: casar textos con comunas es de la conciliación
+    // (`tools/conciliar-territorio`), que lo hace una vez y deja constancia.
+    //
+    // El desempate por nombre hace el orden determinista: `agruparBajoUmbral`
+    // elige por posición cuando hay empate.
+    const terrRows = rows(
+      await t.query(
+        `SELECT COALESCE(c.nombre, NULLIF(TRIM(n.territory), ''), 'Sin territorio') AS territorio,
+                count(*)::int AS total
+           FROM need n
+           LEFT JOIN comuna c ON c.cut = n.commune_cut
+          WHERE n.created_at >= $1 AND n.created_at <= $2
+          GROUP BY 1
+          ORDER BY total DESC, territorio`,
         [desde, hasta],
       ),
     );
-    const byType = Object.fromEntries(disp.map((r) => [String(r.event_type), n(r.n)]));
-    const applied = n(byType.SuggestionApplied);
-    const edited = n(byType.SuggestionAppliedWithEdits);
-    const discarded = n(byType.SuggestionDiscarded);
-    const dispTotal = applied + edited + discarded;
+    const grupos = agruparBajoUmbral(
+      terrRows.map((r) => ({ territorio: String(r.territorio), total: n(r.total) })),
+      k,
+    );
+    const porTerritorio: SnapshotWire["porTerritorio"] = [
+      ...grupos.visibles,
+      ...(grupos.resto ? [{ territorio: OTROS_TERRITORIOS, total: grupos.resto.total }] : []),
+    ];
 
     const m03 = n(needRow?.mes);
     const m03Activas = n(needRow?.mes_sin_archivadas);
@@ -162,6 +332,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need",
         nCelda: m03,
         predicado: `need.created_at en el mes; activas_sin_archivadas=${m03Activas}`,
+        suprimidoSmallN: m03 < k,
       },
       {
         ...base,
@@ -173,6 +344,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "challenge",
         nCelda: m04,
         predicado: "challenge.created_at en el mes",
+        suprimidoSmallN: m04 < k,
       },
       {
         ...base,
@@ -183,6 +355,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         fuente: "need+challenge.need_id",
         nCelda: creadas,
         predicado: "needs creadas en ventana con EXISTS challenge.need_id / needs creadas en ventana",
+        suprimidoSmallN: creadas < k,
       },
       {
         ...base,
@@ -190,29 +363,56 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
         numerador: dias ?? 0,
         denominador: null,
         denominadorExplicito: "conteo",
+        // Sin pares en el mes no hay mediana: `valor` va en null. El numerador
+        // sigue en 0 porque el contrato lo exige numérico, pero un «0 días» es
+        // una conversión instantánea y aquí no hubo ninguna. Igual que M-12.
+        valor: dias,
         exclusiones: "Pares sin need_id. Umbral >90 días no firmado: mediana cruda, sin recorte.",
         fuente: "need+challenge",
-        // El merge del 07-09-2026 traía aquí `n(median?.pares)`, que calcula lo
-        // mismo pero recalculándolo en el sitio. Se queda `paresMediana`, la
-        // constante de arriba, porque es la que también usa el umbral small-N:
-        // con dos expresiones separadas, cambiar una y olvidar la otra deja el
-        // umbral juzgando una población distinta de la que se publica.
         nCelda: paresMediana,
         predicado: "mediana en días de challenge.created_at − need.created_at (pares del mes)",
+        suprimidoSmallN: paresMediana < k,
       },
       {
         ...base,
         id: "M-08",
-        numerador: dispTotal,
+        numerador: dispuestas,
+        denominador: emitidas,
+        valor: porcentaje(dispuestas, emitidas),
+        desglose: [
+          { disposicion: "applied", numerador: applied, valor: porcentaje(applied, emitidas) },
+          { disposicion: "applied_edited", numerador: edited, valor: porcentaje(edited, emitidas) },
+          { disposicion: "discarded", numerador: discarded, valor: porcentaje(discarded, emitidas) },
+        ],
+        exclusiones:
+          "Cohorte por emisión: sugerencias emitidas en el mes, cada una con su última disposición. " +
+          "Sin emitidas no hay porcentaje (valor nulo, no 0 %). ai_suggestion guarda sólo el juego " +
+          "vigente de cada necesidad: un juego reemplazado al volver a pedir asistencia no cuenta.",
+        fuente:
+          "ai_suggestion (emitidas) + audit_event SuggestionApplied|SuggestionAppliedWithEdits|SuggestionDiscarded (última por sugerencia)",
+        nCelda: emitidas,
+        suprimidoSmallN: emitidas < k,
+        predicado: "sugerencias por disposición / sugerencias emitidas en el mes (P-03, 28-09-2026)",
+      },
+      {
+        ...base,
+        id: "M-12",
+        // Igual que M-06: el numerador es la cifra; `valor` dice si EXISTE.
+        numerador: diasM12 ?? 0,
         denominador: null,
         denominadorExplicito: "conteo",
-        exclusiones: `No es tasa sobre emitidas (ese evento no existe). applied=${applied}; withEdits=${edited}; discarded=${discarded}`,
-        fuente: "audit_event event_type SuggestionApplied|SuggestionAppliedWithEdits|SuggestionDiscarded",
-        nCelda: dispTotal,
-        predicado: "conteos de disposición HITL en el mes; prohibido % sobre emitidas",
+        valor: diasM12,
+        exclusiones:
+          "Sólo desafíos admitidos en el mes con envío en la bitácora. Mide la espera de revisión, " +
+          "no la redacción: no es reviewed_at − created_at.",
+        fuente:
+          "audit_event ChallengeSubmitted (último antes de la revisión) → challenge.reviewed_at con ChallengeAdmitted",
+        nCelda: casosM12,
+        suprimidoSmallN: casosM12 < k,
+        predicado: "mediana en días de reviewed_at − último ChallengeSubmitted, desafíos admitidos en el mes",
       },
     ];
 
-    return { kind: "operacional", propuesta: true, aviso, ventana, indicators };
+    return { kind: "operacional", propuesta: true, aviso, ventana, indicators, porTerritorio };
   });
 }

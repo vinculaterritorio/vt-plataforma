@@ -21,10 +21,16 @@
  */
 import { comoDia } from "../../bandeja/pendiente";
 import { aConsulta } from "../../busqueda/consulta";
+import { esFecha } from "../../common/fecha";
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_NOTA_CIERRE_PROYECTO,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { validarCamposDeTexto } from "../../common/sanitize";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -48,7 +54,7 @@ export const ESTADOS_DE_PROYECTO = [
 
 export const PAPELES_DE_MIEMBRO = ["responsable", "participante", "tutor", "contraparte"] as const;
 
-const MIN_NOTA_CIERRE = 10;
+/* El mínimo de la nota de cierre vive en `@vt/contracts` (#280). */
 
 export interface ProyectoInput {
   title?: string;
@@ -94,6 +100,8 @@ export const crearProyecto = async (
   input: ProyectoInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    // #219: texto o nada. Una lista llegaba aquí y `String()` la unía con comas.
+    validarCamposDeTexto(input, ["title", "summary"]);
     const title = String(input.title ?? "").trim();
     if (!title) validacion("El proyecto necesita un título.");
 
@@ -279,26 +287,39 @@ export const cerrarProyecto = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const limpia = String(nota ?? "").trim();
-    if (limpia.length < MIN_NOTA_CIERRE) {
+    if (limpia.length < MIN_NOTA_CIERRE_PROYECTO) {
       validacion(
-        `El cierre necesita una nota de al menos ${MIN_NOTA_CIERRE} caracteres que explique cómo terminó.`,
+        `El cierre necesita una nota de al menos ${MIN_NOTA_CIERRE_PROYECTO} caracteres que explique cómo terminó.`,
       );
     }
 
     const actual = (await leerProyecto(t, id)) ?? noEncontrado();
-    if (actual.closed_at != null) {
-      throw new DomainError(ErrorCodes.CONFLICT, "Ese proyecto ya está cerrado.");
-    }
+    const yaCerrado = (): never => {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Ese proyecto ya está cerrado. Recarga la ficha para ver su nota de cierre.",
+      );
+    };
+    if (actual.closed_at != null) yaCerrado();
 
+    /*
+     * `AND closed_at IS NULL` y no sólo la lectura de arriba (QA de #229; #284).
+     * Medido: con un doble clic, las dos peticiones leían «abierto» antes de que
+     * la primera confirmara, las dos hacían el UPDATE y salían DOS 200 y DOS
+     * ProjectClosed en la bitácora. Con la condición en el UPDATE, la segunda
+     * espera el candado de fila de la primera, reevalúa el WHERE sobre la fila
+     * ya cerrada y actualiza cero filas: 409, y sin evento.
+     */
     const fila = rows(
       await t.query(
         `UPDATE project
             SET status = $2, closed_at = now(), closure_note = $3, updated_at = now()
-          WHERE id = $1
+          WHERE id = $1 AND closed_at IS NULL
         RETURNING *`,
         [id, "cierre", limpia],
       ),
     )[0];
+    if (!fila) yaCerrado();
 
     await registrarEvento(t, ctx, {
       eventType: "ProjectClosed",
@@ -329,13 +350,21 @@ export const agregarMiembro = async (
 
     const proyecto = (await leerProyecto(t, projectId)) ?? noEncontrado();
 
-    // La membresía se lee SIN el filtro del tenant activo: puede ser de una
-    // co-ejecutora, que por definición es otra organización.
+    // La membresía puede ser de una co-ejecutora, que por definición es otra
+    // organización. Desde la 0075 (#263, ADR-077) la base sólo deja verla si
+    // es del tenant o de una organización que participa en un proyecto de él:
+    // una membresía de una organización sin relación sale como inexistente
+    // (404), igual que una que no existe. Antes salía 422, y esa diferencia
+    // confirmaba a cualquier tenant que el uuid existía en otra parte.
     const membresia = rows(
       await t.query(`SELECT organization_id FROM membership WHERE id = $1`, [membershipId]),
     )[0];
     if (!membresia) {
-      throw new DomainError(ErrorCodes.NOT_FOUND, "Esa membresía no existe.");
+      throw new DomainError(
+        ErrorCodes.NOT_FOUND,
+        "Esa membresía no existe o no es de una organización del proyecto. " +
+          "Si la persona es de otra institución, súmala primero como organización participante.",
+      );
     }
 
     const coejecutoras = rows(
@@ -428,10 +457,15 @@ export const crearHito = async (
   input: HitoInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["title"]);
     const title = String(input.title ?? "").trim();
     if (!title) validacion("El hito necesita un título.");
     if (!input.plannedOn) {
       validacion("El hito necesita la fecha en la que se compromete.");
+    }
+    // Sin esto «mañana» llegaba a PostgreSQL y salía 500 (H-71-05, #284).
+    if (!esFecha(String(input.plannedOn))) {
+      validacion("La fecha comprometida del hito no es una fecha: escríbela como aaaa-mm-dd.");
     }
     await exigirProyecto(t, projectId);
 
@@ -463,6 +497,11 @@ export const cumplirHito = async (
   metOn?: string,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    // Vacío es «hoy» (el COALESCE de abajo); lo que no se acepta es una fecha
+    // que no lo es, que el `::date` convertía en 500 (H-71-05, #284).
+    if (metOn != null && metOn !== "" && !esFecha(String(metOn))) {
+      validacion("La fecha de cumplimiento no es una fecha: escríbela como aaaa-mm-dd o déjala vacía para hoy.");
+    }
     const actual = rows(await t.query(`SELECT * FROM milestone WHERE id = $1`, [hitoId]))[0];
     if (!actual) {
       throw new DomainError(ErrorCodes.NOT_FOUND, "Ese hito no existe o no está disponible.");
@@ -474,7 +513,7 @@ export const cumplirHito = async (
     const fila = rows(
       await t.query(
         `UPDATE milestone SET met_on = COALESCE($2::date, CURRENT_DATE) WHERE id = $1 RETURNING *`,
-        [hitoId, metOn ?? null],
+        [hitoId, metOn || null],
       ),
     )[0];
 
@@ -509,6 +548,7 @@ export const crearEntregable = async (
   input: EntregableInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["title", "description"]);
     const title = String(input.title ?? "").trim();
     if (!title) validacion("El entregable necesita un título.");
     await exigirProyecto(t, projectId);
@@ -609,6 +649,7 @@ export const registrarRiesgo = async (
   input: RiesgoInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    validarCamposDeTexto(input, ["description", "mitigation"]);
     const description = String(input.description ?? "").trim();
     if (!description) validacion("El riesgo necesita una descripción.");
     if (!(PROBABILIDADES as readonly string[]).includes(String(input.likelihood))) {
@@ -778,8 +819,8 @@ export const listarOrganizaciones = async (
   });
 
 /**
- * RF-004, lado lectura. `membership`, `person` y `organization` no están bajo
- * RLS: la puerta es `project_member`, que sí lo está. Es decir, sólo se ve el
+ * RF-004, lado lectura. `person` y `organization` no están bajo RLS, y `membership` deja ver las de co-ejecutoras de proyectos del tenant (0075, ADR-077):
+ * la puerta es `project_member`, que sí lo está. Es decir, sólo se ve el
  * equipo de un proyecto que ya se puede ver, y entonces sí se muestran los
  * nombres de las personas de co-ejecutoras de otro tenant —que es exactamente
  * lo que un proyecto multi-institucional necesita.

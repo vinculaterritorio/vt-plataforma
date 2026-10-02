@@ -6,7 +6,7 @@
 
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Input, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Textarea } from '@vt/ui';
 import { createProject } from '@/services/projects';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
@@ -80,8 +80,10 @@ export default function NewProjectPage() {
       )}
 
       <form className={styles.form} onSubmit={onSubmit} noValidate>
+        <RequiredLegend />
         <Input
           id="project-title"
+          required
           label="Título"
           value={title}
           maxLength={300}

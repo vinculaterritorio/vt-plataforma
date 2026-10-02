@@ -36,6 +36,7 @@ process.env.VT_LIMITE_AUTH_POR_MINUTO = "30";
 const LIMITE_POR_IDENTIDAD = limitePorIdentidad();
 const LIMITE_POR_IP = limitePorIp();
 import { MARIA_VT_IDENTITY, MEMBERSHIP_MARIA_UNACH, ORG_UNACH } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID = "11m00000-0000-4000-8000-00000000c001".replace("11m", "11a");
@@ -101,7 +102,7 @@ describe("VT-INT-API-002 · límite de peticiones", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });

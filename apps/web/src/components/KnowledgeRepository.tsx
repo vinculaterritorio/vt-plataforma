@@ -21,6 +21,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { MIN_TITULO_ACTIVO } from '@vt/contracts';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, EmptyState, Input, Select } from '@vt/ui';
@@ -30,9 +31,10 @@ import {
   createAsset,
   publishAsset,
   retireAsset,
-  MIN_RAZON,
   type KnowledgeAsset,
 } from '@/services/knowledge';
+import { MIN_RAZON_ACTIVO } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import { knowledgeKindLabel, knowledgeStatusLabel, provenanceLabel } from '@/services/labels';
 import { Badge } from './Badge';
 import { ListFilters } from './ListFilters';
@@ -114,6 +116,12 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
 
   if (loading) return <div className={styles.loading}>Cargando activos…</div>;
 
+  /*
+   * El mismo mínimo que el API (#274), leído del contrato compartido: con el
+   * botón encendido desde el primer carácter, «ab» viajaba y volvía en 400.
+   */
+  const tituloCorto = titulo.trim().length < MIN_TITULO_ACTIVO;
+
   return (
     <div>
       {error && (
@@ -152,6 +160,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
          * llamado deja dos acciones primarias para lo mismo.
          */
         <EmptyState
+          headingLevel={2}
           icon={<BookOpen aria-hidden="true" focusable="false" />}
           title={
             tema
@@ -218,54 +227,98 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                 </span>
 
                 {publicando === a.id && (
-                  <span className={propio.formulario}>
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (esCorto(razon, MIN_RAZON_ACTIVO)) {
+                        setError(avisoDelMinimo('La razón de la publicación', MIN_RAZON_ACTIVO));
+                        return;
+                      }
+                      void accion(async () => {
+                        await publishAsset(a.id, {
+                          rationale: razon,
+                          visibility: 'ecosistema',
+                        });
+                        setPublicando(null);
+                        setRazon('');
+                      });
+                    }}
+                  >
                     <Input
                       id={`razon-${a.id}`}
+                      required
                       label="Por qué se publica"
                       size="compact"
                       value={razon}
                       onChange={(e) => setRazon(e.target.value)}
+                      aria-describedby={
+                        esCorto(razon, MIN_RAZON_ACTIVO) ? `razon-${a.id}-motivo` : undefined
+                      }
                     />
+                    {esCorto(razon, MIN_RAZON_ACTIVO) && (
+                      <NotaDelMinimo
+                        id={`razon-${a.id}-motivo`}
+                        minimo={MIN_RAZON_ACTIVO}
+                        para="publicar el activo"
+                      />
+                    )}
                     {/* Deshabilitado hasta que la razón exista de verdad: el API
                         pide el mismo mínimo y descubrirlo por un 400 enseñaría
                         que es un trámite. */}
                     <Button
+                      type="submit"
                       variant="secondary"
-                      disabled={razon.trim().length < MIN_RAZON}
-                      onClick={() =>
-                        accion(async () => {
-                          await publishAsset(a.id, {
-                            rationale: razon,
-                            visibility: 'ecosistema',
-                          });
-                          setPublicando(null);
-                          setRazon('');
-                        })
+                      disabled={esCorto(razon, MIN_RAZON_ACTIVO)}
+                      aria-describedby={
+                        esCorto(razon, MIN_RAZON_ACTIVO) ? `razon-${a.id}-motivo` : undefined
                       }
                     >
                       Publicar este activo
                     </Button>
-                  </span>
+                  </form>
                 )}
 
                 {retirando === a.id && (
-                  <span className={propio.formulario}>
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (esCorto(motivoRetiro, MIN_RAZON_ACTIVO)) {
+                        setError(avisoDelMinimo('El motivo del retiro', MIN_RAZON_ACTIVO));
+                        return;
+                      }
+                      void accion(async () => {
+                        await retireAsset(a.id, motivoRetiro.trim());
+                        setRetirando(null);
+                        setMotivoRetiro('');
+                      });
+                    }}
+                  >
                     <Input
                       id={`retiro-${a.id}`}
+                      required
                       label="Por qué se retira"
                       size="compact"
                       value={motivoRetiro}
                       onChange={(e) => setMotivoRetiro(e.target.value)}
+                      aria-describedby={
+                        esCorto(motivoRetiro, MIN_RAZON_ACTIVO) ? `retiro-${a.id}-motivo` : undefined
+                      }
                     />
+                    {esCorto(motivoRetiro, MIN_RAZON_ACTIVO) && (
+                      <NotaDelMinimo
+                        id={`retiro-${a.id}-motivo`}
+                        minimo={MIN_RAZON_ACTIVO}
+                        para="retirar el activo"
+                      />
+                    )}
                     <Button
+                      type="submit"
                       variant="secondary"
-                      disabled={motivoRetiro.trim().length < MIN_RAZON}
-                      onClick={() =>
-                        accion(async () => {
-                          await retireAsset(a.id, motivoRetiro.trim());
-                          setRetirando(null);
-                          setMotivoRetiro('');
-                        })
+                      disabled={esCorto(motivoRetiro, MIN_RAZON_ACTIVO)}
+                      aria-describedby={
+                        esCorto(motivoRetiro, MIN_RAZON_ACTIVO) ? `retiro-${a.id}-motivo` : undefined
                       }
                     >
                       Retirar este activo
@@ -279,7 +332,7 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                     >
                       Dejarlo publicado
                     </Button>
-                  </span>
+                  </form>
                 )}
               </li>
             );
@@ -289,19 +342,29 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
       )}
 
       <BloqueAlta
+        obligatorios
         titulo="Nuevo activo de conocimiento"
         descripcion="Nace en borrador y sólo lo ve tu organización. Publicarlo es un paso aparte que pide decir quién autorizó y qué se revisó."
         onSubmit={(e) => {
           e.preventDefault();
+          // Si llega aquí por debajo del mínimo (el botón está apagado, pero un
+          // envío puede llegar por otro camino), se dice qué hacer y no se viaja.
+          if (tituloCorto) {
+            setError(
+              `El título necesita al menos ${MIN_TITULO_ACTIVO} caracteres. Escríbelo más largo y vuelve a guardar.`,
+            );
+            return;
+          }
           void accion(async () => {
             await createAsset({ kind: tipo, title: titulo.trim() });
             setTitulo('');
           });
         }}
         nota={
-          !titulo.trim() && (
+          tituloCorto && (
             <p id="k-crear-motivo">
-              Escribe el título del activo para poder guardarlo.
+              Escribe un título de al menos {MIN_TITULO_ACTIVO} caracteres para poder
+              guardar el activo.
             </p>
           )
         }
@@ -309,8 +372,8 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
           <Button
             type="submit"
             variant="primary"
-            disabled={!titulo.trim()}
-            aria-describedby={!titulo.trim() ? 'k-crear-motivo' : undefined}
+            disabled={tituloCorto}
+            aria-describedby={tituloCorto ? 'k-crear-motivo' : undefined}
           >
             Guardar activo
           </Button>
@@ -318,7 +381,11 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
       >
         <Input
           id="k-titulo"
+          required
           label="Título"
+          // La nota del mínimo se ata también al CAMPO (#276), no sólo al botón:
+          // quien llega al campo con lector de pantalla la oye antes de escribir.
+          aria-describedby={tituloCorto ? 'k-crear-motivo' : undefined}
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
         />

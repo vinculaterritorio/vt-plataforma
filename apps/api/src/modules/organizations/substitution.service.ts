@@ -32,6 +32,7 @@ import type { Tx } from "@vt/auth";
 import { withTenantContext } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { retirarInvitacionesDelPuesto } from "../../db/membresia-pendiente.repository";
+import { ES_UUID } from "../../common/uuid";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -82,7 +83,7 @@ export const sustituirOperador = async (
     const successorIdentityId = String(input.successorIdentityId ?? "").trim();
     if (!successorIdentityId) validacion("Designa a quien sucede antes de sustituir.");
 
-    // 1 · El saliente. `membership` no está bajo RLS —es el plano de identidad—,
+    // 1 · El saliente. `membership` se LEE sin RLS —es el plano de identidad, ADR-076—,
     // así que la organización se comprueba aquí y a mano.
     const saliente = rows(
       await t.query(
@@ -101,7 +102,9 @@ export const sustituirOperador = async (
       conflicto("El sucesor no puede ser la misma persona a la que sustituye.");
     }
 
-    // 2 · La identidad del sucesor tiene que existir de verdad.
+    // 2 · La identidad del sucesor tiene que existir de verdad. Una que no es un
+    // uuid no puede existir: el mismo 404, y no el 500 del 22P02 (H-71-09, #284).
+    if (!ES_UUID.test(successorIdentityId)) noEncontrado("Esa persona");
     const identidad = rows(
       await t.query(`SELECT id FROM vt_identity WHERE id = $1`, [successorIdentityId]),
     )[0];

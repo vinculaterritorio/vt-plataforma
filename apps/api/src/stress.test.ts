@@ -26,6 +26,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import {
   ORG_AGRICOLA_LAS_VEGAS,
   ORG_UNACH,
@@ -33,6 +34,7 @@ import {
   RODRIGO_VT_IDENTITY,
   MARIA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const RUN = `stress-${Date.now().toString(36)}`;
 type Row = Record<string, unknown>;
@@ -105,7 +107,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
 
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
@@ -114,7 +116,10 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
 
     // Evita depender de un ID fijo del seed: requiere membresía ACTIVA con
     // permiso de ingreso para need.create.
-    const membershipRow = await getPool().query<{ id: string }>(
+    // Con el inquilino de UnACh (0075, #263): sin autoridad, cero filas.
+    const membershipRow = await enOrganizacion<{ id: string }>(
+      getPool(),
+      ORG_UNACH,
       `SELECT id
          FROM active_membership
         WHERE vt_identity_id = $1
@@ -127,7 +132,11 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
     if (membershipRow.rows[0]?.id) {
       mariaRepresentativeMembershipId = membershipRow.rows[0].id;
     } else {
-      const inserted = await getPool().query<{ id: string }>(
+      // Con el inquilino de UnACh (0073, #254): membership se escribe sólo en la
+      // organización del contexto.
+      const inserted = await enOrganizacion<{ id: string }>(
+        getPool(),
+        ORG_UNACH,
         `INSERT INTO membership (vt_identity_id, organization_id, role, status)
          VALUES ($1, $2, 'representante_empresarial', 'active')
          RETURNING id`,

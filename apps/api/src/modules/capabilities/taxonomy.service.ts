@@ -13,6 +13,7 @@
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import type { Tx } from "@vt/auth";
+import { ES_UUID } from "../../common/uuid";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -61,6 +62,22 @@ const desciendeDe = async (tx: Tx, candidato: string, posibleHijo: string): Prom
   return false;
 };
 
+/**
+ * El padre existe, o 404 con qué hacer. Un id que no es uuid no puede existir y
+ * se responde igual: sin el guardián, el 22P02 era un 500 (#284).
+ */
+const exigirPadre = async (tx: Tx, parentId: string): Promise<void> => {
+  const existe =
+    ES_UUID.test(parentId) &&
+    rows(await tx.query(`SELECT 1 FROM capability_taxonomy WHERE id = $1`, [parentId])).length > 0;
+  if (!existe) {
+    throw new DomainError(
+      ErrorCodes.NOT_FOUND,
+      "Esa categoría padre no existe. Elige otra del árbol o créala primero.",
+    );
+  }
+};
+
 export const crearNodo = async (
   tx: Tx,
   _ctx: RequestContext,
@@ -75,14 +92,7 @@ export const crearNodo = async (
   }
   if (!label) validacion("La categoría necesita una etiqueta legible.");
 
-  if (input.parentId) {
-    const padre = rows(
-      await tx.query(`SELECT 1 FROM capability_taxonomy WHERE id = $1`, [input.parentId]),
-    );
-    if (padre.length === 0) {
-      throw new DomainError(ErrorCodes.NOT_FOUND, "Esa categoría padre no existe.");
-    }
-  }
+  if (input.parentId) await exigirPadre(tx, String(input.parentId));
 
   const yaEsta = rows(
     await tx.query(`SELECT 1 FROM capability_taxonomy WHERE code = $1`, [code]),
@@ -119,6 +129,9 @@ export const moverNodo = async (
     if (parentId === id) {
       validacion("Una categoría no puede colgar de sí misma.");
     }
+    // Sin esto, un padre inexistente llegaba al UPDATE y la clave foránea salía
+    // como 500 (H-71-06, #284). El mismo 404 que ya daba `crearNodo`.
+    await exigirPadre(tx, parentId);
     if (await desciendeDe(tx, id, parentId)) {
       validacion(
         "No se puede colgar una categoría de una de sus propias descendientes: " +

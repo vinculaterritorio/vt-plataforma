@@ -15,6 +15,8 @@ Instrucciones permanentes para cualquier agente o persona que trabaje en este re
 
 **Verifica antes de afirmar:** `pnpm verify` + `pnpm check:learning` + tests.
 
+**Regla de oro del dueño — el entorno antes que las pruebas (LEARN-050):** antes de lanzar cualquier suite, `pnpm preflight` (stack Docker: base, API `/health`, web), `--e2e` (3000/3001/9090 libres, `vt`) o `--gate`; además mide la carga (CPU y conexiones de otras corridas). **Sólo LISTO permite probar**; `pnpm e2e` y `pnpm gate` ya lo ejecutan y se niegan si no. NO LISTO se arregla antes, no se reintenta. **WIP=1 también para agentes:** una suite pesada a la vez; el 29-09 diez agentes en paralelo dieron CPU al 99 %, un e2e de 73 min con 28/30 fallos de ruido y Docker caído dos horas.
+
 Referencia completa: `docs/agent-memory/README.md` (SCHEMA.md para validadores).
 
 ---
@@ -52,6 +54,7 @@ bash docker-setup.sh               # Linux/Mac/Git Bash
 ```
 
 Acceso: http://localhost:3000 · API: http://localhost:3001/api/v1  
+Base local: **`vt`** en `localhost:55432`. **Se llama igual que la de producción** (Railway); son instancias distintas, así que antes de operar sobre una base `vt` confirma host y puerto.  
 Comandos: `docker-compose logs -f` · `docker-compose down`  
 Guía completa: `docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md` (`DOCKER_SETUP.md` no existe desde el aplanado; corregido 13-09-2026, L-115)
 
@@ -173,6 +176,8 @@ propio, no llama al proveedor.
 
 **Instancia crítica:** El usuario ha insistido múltiples veces. Esta es una regla PERMANENTE.
 
+**GitHub — regla de oro del dueño (LEARN-049):** todo `gh` sobre `vinculaterritorio/vt-plataforma` y su Project va con **`GITHUB_TOKEN_CLASIC` de este `.env`** como `GH_TOKEN`, nunca con la cuenta activa de `gh`: `bash scripts/gh-vt.sh <orden gh>`, que exporta el token sin imprimirlo, exige la identidad `vinculaterritorio` y se detiene si no coincide. «No tengo acceso al tablero» sin haber usado esa credencial es un error de memoria, no un NO MEDIDO.
+
 ## Estado actual (rama `main`, reconciliado contra el árbol el 17-09-2026)
 
 > Esta tabla declaraba pendientes tres cosas que estaban hechas —S-005, Tanda 2 y
@@ -191,12 +196,23 @@ propio, no llama al proveedor.
 | **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
 | **Tanda 2 UI** | ✅ Completado | Combobox, Alert, Toast, Card, Skeleton, Empty State — los seis en `packages/ui/src/components/` |
 | **CODE-03** | ✅ Completado | 29 controladores en `apps/api/src/controllers/`, `policy.guard.ts`, 1192 pruebas en 93 ficheros. Gate G-CODE-03 cerrado (L-051) |
-| **E2E Tests** | ⚠️ Suite completa sin re-medir | Los 6 de **#168** y los 10 que arrastraban: **25/25 en dos corridas seguidas** (23-09, rama `fix/209-168-alta-organizacion`, con #209). Requiere `vt_dev` sembrada y **`api`/`web` de Docker detenidos**: Playwright levanta los suyos en 3000/3001. La suite completa (181 + 6 del 17-09) no se volvió a medir |
+| **E2E Tests** | ⚠️ Suite completa sin re-medir | Los 6 de **#168** y los 10 que arrastraban: **25/25 en dos corridas seguidas** (23-09, rama `fix/209-168-alta-organizacion`, con #209). Requiere `vt` sembrada y **`api`/`web` de Docker detenidos**: Playwright levanta los suyos en 3000/3001. La suite completa (181 + 6 del 17-09) no se volvió a medir |
 | **Tokens** | ✅ Verificado | 56/56 contraste AA (medido 14-09-2026), `tokens.css` centralizado. Escala tipográfica `--vt-type-*` publicada (#102); tema y densidad conmutables (#103, cerrada 17-09) |
 | **Producción** | ✅ Persistencia demostrada | Auditoría del 17-09: cadena escritura → fila → lectura → auditoría acreditada en PostgreSQL **y** en el log del API; RLS verificada bajo `vt_app_runtime` (sin tenant → 0 filas). Acta: `gobernanza/evidencia/AUDITORIA_PERSISTENCIA_PRODUCCION_2026-09-17.md` |
 
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
+
+### Retomar aquí (01-10-2026) — asistente AI-01 y datos
+
+`main` lleva `pnpm gate` 28/28 (L-164..L-168). Cerradas con evidencia: #264, #265, #284, #285, #286 y #288. Abierta: #290.
+
+- **Asistente:** se mide con `pnpm smoke:ia` (catálogo → registro → adaptador, sin modelo de repuesto; falla si resuelve el mock). El adaptador va con `thinkingBudget: 0` (`GEMINI_THINKING_BUDGET` lo cede): sin eso no cabía en el reloj de 20 s (LEARN-051). Sólo `AI-01` está habilitado e implementado.
+- **La cuota gratuita de Gemini se agota en un día de pruebas** (429 el 01-10): el producto responde 503 `VT_AI_PROVIDER_UNAVAILABLE` y deja guardar. **No se pone `provider = mock` en `ai_agent` para «arreglarlo»:** la pantalla mostraría texto fijo como si fuera de IA. Calidad con datos reales: P-27 (#14).
+- **Datos:** el umbral small-N vive sólo en `apps/api/src/common/small-n.ts` (k = 5 como suelo). M-06, M-08 y M-12 llevan `valor: null` cuando no hay dato, nunca 0. Las rutas `platform.admin` pasan por `enPlataforma` y no exigen contexto.
+- **Entorno:** `pnpm preflight` mide `esquema` (recibos de la base del API contra `db/migrations`). `pnpm e2e` detiene `vt_api` y `vt_web` mientras corre: avisar al dueño antes. **Una sola sesión corriendo suites a la vez**: el 01-10 dos sesiones contaminaron dos corridas de e2e (240 de 243, sin medir en limpio).
+- **Sin decidir (dueño):** base local única (`vt`) o dos; `02a290c` declara `vt` pero el `.env` sigue en `vt_dev`. #281, #283. Desplegar el API: producción sigue en `e243c6e`.
+- Antes de empezar, mirar `git branch --no-merged main` y `git worktree list`: el 01-10 había dos trabajos con QA sin integrar desde hacía días.
 
 ### Retomar aquí (28-09-2026) — cierre V1.0 readiness
 
@@ -284,7 +300,7 @@ migración **y luego** `--sellar`; al revés, sella el contenido viejo.
 - `definicion/` es baseline congelado: **no se edita jamás**; discrepancias → `gobernanza/CONCILIACIONES.md`.
 - El código y la evidencia viven **en la raíz** (L-004). Los ADR están en `docs/adr/`. Hasta el 08-09-2026 todo esto colgaba de `vinculaterritorio-repo/`; ese directorio ya no existe. Se subió a la raíz porque **GitHub Actions solo lee `.github/workflows/` de la raíz** y los cinco workflows de dentro no se ejecutaron nunca.
 - **La puerta de verificación es `scripts/verificacion-autoritativa.sh` (`pnpm gate`), no `pnpm verify`**: la segunda no corre las suites SQL ni comprueba que las migraciones apliquen sobre una base vacía. Desde el 15-09-2026 `pnpm verify` **sí** corre el lint, el `pnpm audit` y el build del front, que antes sólo existían en Actions. El arnés de demo (`apps/api/src/demo`) no es producción.
-- **CI/CD: LOCAL-FIRST desde el 15-09-2026.** `.github/workflows/` **no existe**: los cinco workflows se retiraron al agotarse la cuota de Actions (L-129). GitHub queda como repositorio —ramas, commits, PR, issues— y ningún push, PR ni `schedule` arranca un *runner*. Todo lo que comprobaban corre en local: `pnpm verify:quick` mientras se trabaja, `pnpm verify` antes de empujar, `pnpm gate` y `pnpm e2e` antes de dar algo por terminado, `pnpm vigilar` tras cada merge a `main`. **Cuidado con `pnpm e2e`:** los 6 fallos de #168 están resueltos en la rama `fix/209-168-alta-organizacion` (la suite completa no se volvió a medir), y estuvo dos días **sin coleccionar** —abortaba entera por un título duplicado y no corría ni una prueba— sin que nada lo dijera. Una puerta que no arranca no informa de lo que no midió: comprueba siempre cuántas corrieron, no sólo el color. Equivalencias workflow por workflow y lo que se pierde: `docs/operaciones/CI-LOCAL.md`. **No se crean workflows nuevos ni runners propios sin decisión del dueño.**
+- **CI/CD: LOCAL-FIRST desde el 15-09-2026.** `.github/workflows/` **no existe**: los cinco workflows se retiraron al agotarse la cuota de Actions (L-129). GitHub queda como repositorio —ramas, commits, PR, issues— y ningún push, PR ni `schedule` arranca un *runner*. Todo lo que comprobaban corre en local: `pnpm verify:quick` mientras se trabaja, `pnpm verify` antes de empujar, `pnpm gate` y `pnpm e2e` antes de dar algo por terminado, `pnpm vigilar` tras cada merge a `main`. **Cuidado con `pnpm e2e`:** los 6 fallos de #168 están resueltos en la rama `fix/209-168-alta-organizacion` (la suite completa no se volvió a medir), y estuvo dos días **sin coleccionar** —abortaba entera por un título duplicado y no corría ni una prueba— sin que nada lo dijera. Una puerta que no arranca no informa de lo que no midió: comprueba siempre cuántas corrieron, no sólo el color. Equivalencias workflow por workflow y lo que se pierde: `docs/operaciones/CI-LOCAL.md`. **No se crean workflows nuevos ni runners propios sin decisión del dueño.** Excepción autorizada (E10, L-148): `verify.yml` (#238, PR #262, sin mezclar). Su primera corrida **no arrancó** por facturación de la cuenta («recent account payments have failed or your spending limit needs to be increased»); regularizarla es del dueño. Su secuencia, ensayada en local sobre PostgreSQL 18 efímero, da 16/16. Desde el 29-09, `pnpm verify` y `pnpm gate` imprimen cuántas pruebas corrieron también en verde, y `pnpm vigilar` incluye `check-cierres` (#240): ninguna issue `readiness-v1` cerrada sin `## Evidencia`.
 - Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`); las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
 - Specs vigentes: `specs/` (S-### citan VT-*). Modelo de datos destilado: `data/`. Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
 - El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md`. En **Cursor**, Claude Design entra por `.cursor/mcp.json` + skill `claude-design-vt` + comando `/design` (ver `gobernanza/MCP_SETUP.md`). En Claude Code, DesignSync. Los HTML de C1 no son freeze visual; pantallas hi-fi: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.

@@ -14,7 +14,17 @@ export interface Need {
   description: string;
   /** Inmutable desde que existe — la IA nunca lo sobrescribe (VT-AI-01-001). */
   originalText: string | null;
+  /**
+   * Texto que se muestra. Con comuna (`communeCut`) es SIEMPRE el nombre oficial
+   * del catálogo; sin ella, el texto libre de las necesidades anteriores a #296.
+   */
   territory: string | null;
+  /** CUT de la comuna (5 dígitos, catálogo `comuna`), o null. #296, DDL 0069. */
+  communeCut: string | null;
+  /** Derivados del catálogo a partir de `communeCut`; null si no hay comuna. */
+  communeName: string | null;
+  regionCode: string | null;
+  regionName: string | null;
   status: NeedStatus;
   visibility: Visibility;
   createdAt: string;
@@ -27,6 +37,12 @@ export interface NeedDraftInput {
   title?: string;
   description?: string;
   territory?: string | null;
+  /**
+   * CUT de la comuna (#296). Si viene, MANDA sobre `territory`: el servidor
+   * guarda el código y deriva el nombre del catálogo. `null` quita la comuna;
+   * ausente no la toca.
+   */
+  communeCut?: string | null;
   /** B-06: precondición optimista (opcional en VS-01). */
   expectedVersion?: number;
 }
@@ -67,11 +83,19 @@ export const ErrorCodes = {
 } as const;
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];
 
-/** Error de dominio: viaja al envelope sin stack ni SQL (B3 §32). */
+/**
+ * Error de dominio: viaja al envelope sin stack ni SQL (B3 §32).
+ *
+ * `details` va al `error.details` del envelope (el contrato ya lo declara como
+ * lista de objetos). Sólo códigos y nombres de campo —`{ field: "territory" }`—,
+ * nunca el valor rechazado: devolverlo sería darle al ataque un sitio donde
+ * pintarse. Lo usa la pantalla para marcar el campo culpable (#219).
+ */
 export class DomainError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
+    readonly details: ReadonlyArray<Record<string, string>> = [],
   ) {
     super(message);
     this.name = "DomainError";

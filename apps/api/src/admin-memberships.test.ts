@@ -16,6 +16,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool, withTx, withTenantContext } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { enOrganizacion } from "./pruebas/en-organizacion";
 import {
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
@@ -25,6 +26,7 @@ import {
   RODRIGO_VT_IDENTITY,
   CARLA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 /**
  * La limpieza conecta con privilegios. Estaba codificada a mano y SIN
@@ -56,7 +58,7 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
     sessionService = app.get(SessionService);
@@ -92,8 +94,12 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
         connectionString: URL_MIGRADOR,
         max: 1,
       });
+      // Con el inquilino de UnACh (0073, #254): sin él este DELETE borraba CERO
+      // filas en silencio y la siguiente corrida chocaba con un 409.
       try {
-        await migrator.query(`DELETE FROM membership WHERE id = $1`, [createdMembershipId]);
+        await enOrganizacion(migrator, ORG_UNACH, `DELETE FROM membership WHERE id = $1`, [
+          createdMembershipId,
+        ]);
       } finally {
         await migrator.end();
       }

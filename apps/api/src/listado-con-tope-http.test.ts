@@ -30,6 +30,7 @@ import {
   MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
   ORG_UNACH,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_GESTORA = "70pe0000-0000-4000-8000-00000000e001".replace("70p", "70a");
@@ -76,7 +77,7 @@ describe("El listado tiene tope, y el permiso de exportar vuelve a significar al
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);

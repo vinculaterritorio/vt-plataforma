@@ -1,0 +1,111 @@
+DESPUÉS 3 (main 5cc603e) · comando: pnpm gate
+
+> vinculaterritorio@ gate F:\Code\VT
+> node scripts/preflight-entorno.mjs --gate && node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh
+
+✓ base: vt_postgres healthy, select 1 → 1
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 68% (tope 85%)
+
+entorno (gate): LISTO
+════ Verificación autoritativa ════
+  bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
+  psql   : docker exec -i d769675100f34873a478f824e1ab52f116116894e50186a1956bd2591e80e100 psql  (psql dentro del contenedor)
+  app→db : 127.0.0.1:55432
+
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 66 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         ok  · 73 tablas y 3 vistas
+▸ huella RLS del esquema                   ok  · 73 tablas, huella RLS sin cambios
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     ok  · 19 suites, todas en verde
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 25 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   ok  · ℹ duration_ms 23765.4093
+    │ ℹ tests 304
+    │ ℹ pass 304
+    │ ℹ fail 0
+▸ memoria de aprendizaje                   ok  · Status: 48 active lessons
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      ok  · 3 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 10 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               ok  · 38 tabla(s) de organización (35 servidas, 3 omitidas con motivo) · 12 colgada(s) de segundo nivel (12 servidas) · 1 columna(s) excluida(s) con motivo
+▸ sin credenciales dentro                  ok  · Sin credenciales: 1721 archivos versionados revisados.
+▸ migraciones selladas                     ok  · 66 migraciones selladas y sin cambios.
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 281 citados en el código · 86 declarados con motivo · 0 sin trazar (tope 0) · P0: 125/156 citados · 1093 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato declara cada una en su operación; elegir una sigue abierto
+▸ rutas sin pantalla                       ok  · 205 rutas servidas · 4 declaradas sin pantalla · 0 huérfanas (tope 0).
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            ok  · Severity: 3 low | 12 moderate
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 540 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      FALLÓ
+    │ @vt/api:test: [90mstdout[2m | src/practicas-http.test.ts[2m > [22m[2mM07: prácticas por HTTP[2m > [22m[2masignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:40.764Z","correlationId":"713ee6d0-0165-4d94-9edc-ef38b2c29a88","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":400,"latencyMs":9,"errorCode":"VT_VALIDATION_FAILED"}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/practicas-http.test.ts[2m > [22m[2mM07: prácticas por HTTP[2m > [22m[2masignar, evaluar y cerrar, con la base impidiendo los atajos (RF-007, RF-008)
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:40.801Z","correlationId":"ee61474d-6a21-4209-b5aa-43755a90638a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/assignments/:id/actions/close","status":200,"latencyMs":10,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/practicas-http.test.ts[2m > [22m[2mM07: prácticas por HTTP[2m > [22m[2mno se postula fuera de plazo (RF-005)
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:40.878Z","correlationId":"78596f7e-ef17-419b-849d-b9d0e3e79d3e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":19,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/practicas-http.test.ts[2m > [22m[2mM07: prácticas por HTTP[2m > [22m[2mno se postula fuera de plazo (RF-005)
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:40.914Z","correlationId":"c26ced91-31d7-427b-9d2e-9c830f8418b3","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":409,"latencyMs":7,"errorCode":"VT_CONFLICT"}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/practicas-http.test.ts[2m > [22m[2mM07: prácticas por HTTP[2m > [22m[2mel listado de oportunidades dice CUANTAS hay, no solo las que caben
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:40.946Z","correlationId":"0969edee-c201-4a2e-936c-b413d5d89fc6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities","status":200,"latencyMs":9,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test:  [32m✓[39m src/practicas-http.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1241[2mms[22m[39m
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts
+    │ @vt/api:test: [22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+    │ @vt/api:test:   - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+    │ @vt/api:test:   - NODE_ENV: test
+    │ @vt/api:test: 
+    │ @vt/api:test: (node:17812) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+    │ @vt/api:test: (Use `node --trace-deprecation ...` to show where the warning was created)
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mrecorrer todas las páginas devuelve el universo exacto, sin repetidos
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.021Z","correlationId":"35f2660c-b2e3-4c87-8fea-b0a5236c15a8","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":16,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mrecorrer todas las páginas devuelve el universo exacto, sin repetidos
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.054Z","correlationId":"6d098aaa-fd2e-4242-8e80-73521f48293f","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":7,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mrecorrer todas las páginas devuelve el universo exacto, sin repetidos
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.078Z","correlationId":"7465695f-9424-4125-8aa9-40f672a56d27","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":8,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mrecorrer todas las páginas devuelve el universo exacto, sin repetidos
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.120Z","correlationId":"69b988a8-b8f0-4331-b3b7-73ecb0a42530","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":6,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mrecorrer todas las páginas devuelve el universo exacto, sin repetidos
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.149Z","correlationId":"6ac7a1c0-69ac-410f-a539-5d05bb8caf50","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":6,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mrecorrer todas las páginas devuelve el universo exacto, sin repetidos
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.206Z","correlationId":"424649f0-c863-48dc-aaa8-9744a222f26a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":6,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mrecorrer todas las páginas devuelve el universo exacto, sin repetidos
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.223Z","correlationId":"1c158291-d817-47f8-b8c2-e4d4c896ebeb","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":6,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mla misma página pedida dos veces devuelve lo mismo
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.259Z","correlationId":"33f2e722-1a81-47a1-9500-ed0f301e98d1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":6,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: [90mstdout[2m | src/paginacion-determinista.test.ts[2m > [22m[2m#98 · paginar no repite ni pierde filas[2m > [22m[2mla misma página pedida dos veces devuelve lo mismo
+    │ @vt/api:test: [22m[39m{"timestamp":"2026-09-29T20:45:44.290Z","correlationId":"6010b82d-7c2a-4e58-8361-be8f3272e349","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/capabilities","status":200,"latencyMs":8,"errorCode":null}
+    │ @vt/api:test: 
+    │ @vt/api:test:  [32m✓[39m src/paginacion-determinista.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 1498[2mms[22m[39m
+    │ @vt/api:test:  ELIFECYCLE  Test failed. See above for more details.
+    │ @vt/api#test:  ERROR  command (F:\Code\VT\apps\api) C:\Program Files\nodejs\pnpm.CMD run test exited (1)
+    │ 
+    │  Tasks:    15 successful, 16 total
+    │ Cached:    0 cached, 16 total
+    │   Time:    3m30.558s 
+    │ Failed:    @vt/api#test
+    │ 
+    │  ERROR  run failed: command  exited (1)
+    └ salida completa: /tmp/vt-puerta-2584/tests--tipos-y-lint.log
+▸ la suite corrió contra ESTA base        ok  · 261 eventos nuevos
+▸ build del front                          ok  ·   Time:    8.479s 
+
+════ 1 comprobación(es) fallida(s) ════
+ ELIFECYCLE  Command failed with exit code 1.

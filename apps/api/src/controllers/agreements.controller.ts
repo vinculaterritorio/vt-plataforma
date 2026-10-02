@@ -24,11 +24,13 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { Request, Response } from "express";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { DomainError, ErrorCodes } from "@vt/contracts";
+import { validarTextoLibre } from "../common/sanitize";
 import * as convenios from "../modules/agreements/agreement.service";
 import * as papeles from "../modules/agreements/agreement-document.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
+import { comoDia } from "../bandeja/pendiente";
 
 /**
  * Corte duro de multer, por encima del tope de negocio. Un archivo de entre 10
@@ -61,8 +63,11 @@ function extraerArchivo(
   cuerpo: CuerpoJson | undefined,
 ): { fileName: string; mimeType: string; content: Buffer } {
   if (archivo?.buffer) {
+    const fileName = String(archivo.originalname ?? "");
+    // El nombre multipart no pasa por el pipe global de cuerpos (#219).
+    validarTextoLibre("fileName", fileName);
     return {
-      fileName: String(archivo.originalname ?? ""),
+      fileName,
       mimeType: String(archivo.mimetype ?? ""),
       content: archivo.buffer,
     };
@@ -87,16 +92,16 @@ const comoConvenio = (f: Row) => ({
   title: f.title,
   kind: f.kind,
   summary: f.summary ?? null,
-  signedOn: f.signed_on ?? null,
-  validFrom: f.valid_from ?? null,
-  validUntil: f.valid_until ?? null,
+  signedOn: comoDia(f.signed_on),
+  validFrom: comoDia(f.valid_from),
+  validUntil: comoDia(f.valid_until),
   status: f.status,
   // Se calcula al responder. Ver la cabecera del servicio.
   effectiveStatus: convenios.estadoEfectivo(
     { status: String(f.status), valid_from: f.valid_from, valid_until: f.valid_until },
     new Date(),
   ),
-  terminatedOn: f.terminated_on ?? null,
+  terminatedOn: comoDia(f.terminated_on),
   terminationNote: f.termination_note ?? null,
   createdAt: f.created_at,
 });

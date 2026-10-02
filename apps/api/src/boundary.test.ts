@@ -28,6 +28,7 @@ import {
   RODRIGO_VT_IDENTITY,
   CARLA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const RUN = `boundary-${Date.now().toString(36)}`;
 type Row = Record<string, unknown>;
@@ -64,7 +65,7 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
 
     const address = app.getHttpServer().address() as { port: number };
     baseUrl = `http://127.0.0.1:${address.port}`;
@@ -138,45 +139,35 @@ describe("T-BOUNDARY — Validación de límites y edge cases", () => {
       expect([200, 201, 400]).toContain(res.status);
     });
 
-    it("B-SIZE-2: title 500 chars (válido, bajo límite) → 201", async () => {
-      const longTitle = "A".repeat(500);
-      const res = await fetch(`${baseUrl}/api/v1/needs`, {
+    // El contrato fija `NeedDraftInput.title maxLength: 300`. Hasta el 01-10-2026
+    // estas dos pruebas afirmaban lo contrario —500 caracteres «válido», y 5.000
+    // «puede aceptar o rechazar»— y nada en el servidor lo acotaba (dictamen BE, H-01).
+    const postTitulo = (title: string) =>
+      fetch(`${baseUrl}/api/v1/needs`, {
         method: "POST",
         headers: {
           cookie: "vt_sid=33333333-3333-4333-8333-333333333333",
           "content-type": "application/json",
         },
-        body: JSON.stringify({
-          title: longTitle,
-          description: "Title de 500 chars",
-        }),
+        body: JSON.stringify({ title, description: "Límite del título" }),
       });
+
+    it("B-SIZE-2: title de 300 caracteres (el tope del contrato) → 201, guardado entero", async () => {
+      const enElLimite = "A".repeat(300);
+      const res = await postTitulo(enElLimite);
       expect(res.status).toBe(201);
       const body = (await res.json()) as any;
-      if (body.id) {
-        createdNeeds.push({ id: body.id, orgId: ORG_AGRICOLA_LAS_VEGAS });
-      }
-      expect(body.title).toBe(longTitle);
+      if (body.id) createdNeeds.push({ id: body.id, orgId: ORG_AGRICOLA_LAS_VEGAS });
+      expect(body.title).toBe(enElLimite);
     });
 
-    it("B-SIZE-3: title 5000 chars (muy largo) → puede rechazar o aceptar según DDL", async () => {
-      const veryLongTitle = "X".repeat(5000);
-      const res = await fetch(`${baseUrl}/api/v1/needs`, {
-        method: "POST",
-        headers: {
-          cookie: "vt_sid=33333333-3333-4333-8333-333333333333",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          title: veryLongTitle,
-          description: "Prueba de título muy largo",
-        }),
-      });
-      // DDL: text sin límite en PostgreSQL, pero lógica puede validar
-      expect([201, 400, 413]).toContain(res.status);
-      if (res.status === 201) {
-        const body = (await res.json()) as any;
-        createdNeeds.push({ id: body.id, orgId: ORG_AGRICOLA_LAS_VEGAS });
+    it("B-SIZE-3: title de 301 y de 5000 caracteres → 400 con el campo, y no se crea nada", async () => {
+      for (const largo of [301, 5000]) {
+        const res = await postTitulo("X".repeat(largo));
+        expect(res.status, `título de ${largo}`).toBe(400);
+        const body = (await res.json()) as { error: { code: string; details?: { field?: string }[] } };
+        expect(body.error.code).toBe("VT_VALIDATION_FAILED");
+        expect(body.error.details?.[0]?.field).toBe("title");
       }
     });
 

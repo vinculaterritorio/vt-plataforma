@@ -1,0 +1,148 @@
+# pnpm gate · #244/#245 · intento 3 · sobre main 18520ba · 2026-09-29
+# 26/28: tipos y build del front sin @testing-library/user-event ni jest-axe. #255 los añadió al lockfile y esta máquina no los tenía instalados (pnpm install --frozen-lockfile). Es entorno, no código.
+
+
+> vinculaterritorio@ gate /Users/mikha/Code/vt-plataforma
+> node scripts/correr-bash.mjs scripts/verificacion-autoritativa.sh
+
+════ Verificación autoritativa ════
+  bases  : vt_ci · vt_ci_modulos · vt_ci_tenants
+  psql   : docker exec -i vt_postgres psql  (entorno)
+  app→db : 127.0.0.1:55432
+
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 64 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         ok  · 73 tablas y 3 vistas
+▸ huella RLS del esquema                   ok  · 73 tablas, huella RLS sin cambios
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     ok  · 19 suites, todas en verde
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 25 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   ok  · # duration_ms 18433.64925
+▸ memoria de aprendizaje                   ok  · Status: 45 active lessons
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      ok  · 3 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 10 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               ok  · 38 tabla(s) de organización (35 servidas, 3 omitidas con motivo) · 12 colgada(s) de segundo nivel (12 servidas) · 1 columna(s) excluida(s) con motivo
+▸ sin credenciales dentro                  ok  · Sin credenciales: 1616 archivos versionados revisados.
+▸ migraciones selladas                     ok  · 64 migraciones selladas y sin cambios.
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 281 citados en el código · 86 declarados con motivo · 0 sin trazar (tope 0) · P0: 125/156 citados · 1034 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato no declara ninguna, y esa deriva sigue abierta
+▸ rutas sin pantalla                       ok  · 205 rutas servidas · 4 declaradas sin pantalla · 0 huérfanas (tope 0).
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            ok  · Severity: 3 low | 12 moderate
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 501 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      FALLÓ
+    │ @vt/web:typecheck: src/app/(protected)/memberships/page.test.tsx(20,23): error TS2307: Cannot find module '@testing-library/user-event' or its corresponding type declarations.
+    │ @vt/web:typecheck: src/app/(protected)/memberships/page.test.tsx(21,41): error TS2307: Cannot find module 'jest-axe' or its corresponding type declarations.
+    │ @vt/web:typecheck: src/app/(protected)/memberships/page.test.tsx(251,34): error TS2339: Property 'toHaveNoViolations' does not exist on type 'Assertion<any>'.
+    │ @vt/web:typecheck: src/app/(protected)/memberships/page.test.tsx(260,34): error TS2339: Property 'toHaveNoViolations' does not exist on type 'Assertion<any>'.
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > las versiones son el orden de carga, y una carga NO reemplaza (RF-004)
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.404Z","correlationId":"4e8bf91c-2db5-4c4d-af9f-bda9f2166e75","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements/baf0b466-cd0a-41cf-99ff-7b3dd02dcd9c/documents","status":201,"latencyMs":11,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > las versiones son el orden de carga, y una carga NO reemplaza (RF-004)
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.443Z","correlationId":"e4536df0-d2cc-43e0-9976-201d9a6efe1c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements/baf0b466-cd0a-41cf-99ff-7b3dd02dcd9c/documents","status":201,"latencyMs":29,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > las versiones son el orden de carga, y una carga NO reemplaza (RF-004)
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.481Z","correlationId":"5b27ae97-ee4c-483c-a919-e55a423d3c23","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/agreements/baf0b466-cd0a-41cf-99ff-7b3dd02dcd9c/documents","status":200,"latencyMs":22,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/web:typecheck:  ELIFECYCLE  Command failed with exit code 2.
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > y el camino que usa el navegador: multipart, no JSON
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.519Z","correlationId":"0f51f0f9-e506-4b47-a2d9-321055b4583b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements","status":201,"latencyMs":18,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > y el camino que usa el navegador: multipart, no JSON
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.574Z","correlationId":"34a7ae9b-81f0-48ce-841f-e210287df035","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements/c07a31c5-a042-4cb0-bd6c-1db32166c94f/documents","status":201,"latencyMs":29,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > un tipo de archivo no admitido es 400, no un 500 al leerlo
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.609Z","correlationId":"759668b9-e7ad-4a48-a6f6-c8771147f488","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements","status":201,"latencyMs":4,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > un tipo de archivo no admitido es 400, no un 500 al leerlo
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.621Z","correlationId":"cfcdfba4-3ca6-42fe-9fe5-992f9da1f273","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements/ecd8e7db-87ed-4c35-b822-e5781472463e/documents","status":400,"latencyMs":6,"errorMessage":"Tipo de archivo no admitido. Usa PDF, texto plano, Markdown, PNG o JPEG (application/pdf, text/plain, text/markdown, image/png, image/jpeg)."}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > los documentos de un convenio ajeno no se ven ni se tocan
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.634Z","correlationId":"a9d6584e-b7cc-43ce-ad72-14c45d490a6d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements","status":201,"latencyMs":5,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/web:test:  ✓ src/services/ai.test.ts (11 tests) 8ms
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > los documentos de un convenio ajeno no se ven ni se tocan
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.662Z","correlationId":"f8122a7f-b27a-41c0-8d23-373cd3279f2b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements/fe372318-0d6d-427f-8420-d2504e630069/documents","status":201,"latencyMs":17,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > los documentos de un convenio ajeno no se ven ni se tocan
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.683Z","correlationId":"4768c45e-9877-498f-9b5a-391d3f3cdc44","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/agreements/fe372318-0d6d-427f-8420-d2504e630069/documents","status":404,"latencyMs":9,"errorMessage":"Ese convenio no existe o no está disponible."}
+    │ @vt/api:test: 
+    │ @vt/web:test:  ✓ src/__tests__/security-headers.test.ts (1 test) 2ms
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > los documentos de un convenio ajeno no se ven ni se tocan
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.703Z","correlationId":"f354af41-ca9c-493b-9645-d41072b2b5f2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/agreements/fe372318-0d6d-427f-8420-d2504e630069/documents/bcf66c98-1221-4d50-9518-e33f842eb673/content","status":404,"latencyMs":9,"errorMessage":"Ese convenio no existe o no está disponible."}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > los documentos de un convenio ajeno no se ven ni se tocan
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.719Z","correlationId":"b8ee5de9-8599-423a-9c40-cf83bba992af","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/agreements/fe372318-0d6d-427f-8420-d2504e630069/documents","status":404,"latencyMs":6,"errorMessage":"Ese convenio no existe o no está disponible."}
+    │ @vt/api:test: 
+    │ @vt/web:test:  ✓ src/lib/regionesChile.test.ts (5 tests) 6ms
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > un documento de OTRO convenio no se descarga por la ruta de este
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.745Z","correlationId":"134f8c0c-6f5a-4600-ba10-71558130a42e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements","status":201,"latencyMs":16,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/api:test: stdout | src/convenios-http.test.ts > M06: convenios por HTTP > un documento de OTRO convenio no se descarga por la ruta de este
+    │ @vt/api:test: {"timestamp":"2026-09-29T15:09:29.774Z","correlationId":"178ea2ff-b738-4755-8040-e4eadd43938c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/agreements","status":201,"latencyMs":19,"errorMessage":null}
+    │ @vt/api:test: 
+    │ @vt/api:test:  ELIFECYCLE  Test failed. See above for more details.
+    │ @vt/web:test:  ELIFECYCLE  Test failed. See above for more details.
+    │ @vt/web#typecheck:  ERROR  command (/Users/mikha/Code/vt-plataforma/apps/web) /Users/mikha/.nvm/versions/node/v22.21.0/bin/pnpm run typecheck exited (2)
+    │ 
+    │  Tasks:    13 successful, 16 total
+    │ Cached:    0 cached, 16 total
+    │   Time:    55.608s 
+    │ Failed:    @vt/web#typecheck
+    │ 
+    │  ERROR  run failed: command  exited (2)
+    └ salida completa: /var/folders/t9/9tjzjhmd63n42ljytlr6p1g40000gn/T//vt-puerta-2594/tests--tipos-y-lint.log
+▸ la suite corrió contra ESTA base        ok  · 85 eventos nuevos
+▸ build del front                          FALLÓ
+    │ • turbo 2.10.12
+    │ 
+    │    • Packages in scope: @vt/web
+    │    • Running build in 1 packages
+    │    • Remote caching disabled
+    │ 
+    │ @vt/web:build: cache bypass, force executing a2c279a773714ade
+    │ @vt/web:build: 
+    │ @vt/web:build: > @vt/web@0.1.0 build /Users/mikha/Code/vt-plataforma/apps/web
+    │ @vt/web:build: > next build
+    │ @vt/web:build: 
+    │ @vt/web:build: ▲ Next.js 16.3.4 (Turbopack)
+    │ @vt/web:build: ✓ Running next.config.js took 12ms
+    │ @vt/web:build: 
+    │ @vt/web:build: ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+    │ @vt/web:build: 
+    │ @vt/web:build:   To migrate automatically, run:
+    │ @vt/web:build:   npx @next/codemod@canary middleware-to-proxy .
+    │ @vt/web:build: 
+    │ @vt/web:build:   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+    │ @vt/web:build:   Creating an optimized production build ...
+    │ @vt/web:build: ✓ Compiled successfully in 1854ms
+    │ @vt/web:build:   Running TypeScript ...
+    │ @vt/web:build: src/app/(protected)/admin/memberships/page.test.tsx(24,23): error TS2307: Cannot find module '@testing-library/user-event' or its corresponding type declarations.
+    │ @vt/web:build: src/app/(protected)/admin/memberships/page.test.tsx(25,41): error TS2307: Cannot find module 'jest-axe' or its corresponding type declarations.
+    │ @vt/web:build: src/app/(protected)/admin/memberships/page.test.tsx(257,34): error TS2339: Property 'toHaveNoViolations' does not exist on type 'Assertion<any>'.
+    │ @vt/web:build: src/app/(protected)/admin/memberships/page.test.tsx(266,34): error TS2339: Property 'toHaveNoViolations' does not exist on type 'Assertion<any>'.
+    │ @vt/web:build: src/app/(protected)/memberships/page.test.tsx(20,23): error TS2307: Cannot find module '@testing-library/user-event' or its corresponding type declarations.
+    │ @vt/web:build: src/app/(protected)/memberships/page.test.tsx(21,41): error TS2307: Cannot find module 'jest-axe' or its corresponding type declarations.
+    │ @vt/web:build: src/app/(protected)/memberships/page.test.tsx(251,34): error TS2339: Property 'toHaveNoViolations' does not exist on type 'Assertion<any>'.
+    │ @vt/web:build: src/app/(protected)/memberships/page.test.tsx(260,34): error TS2339: Property 'toHaveNoViolations' does not exist on type 'Assertion<any>'.
+    │ @vt/web:build: Failed to type check.
+    │ @vt/web:build: 
+    │ @vt/web:build:  ELIFECYCLE  Command failed with exit code 1.
+    │ @vt/web#build:  ERROR  command (/Users/mikha/Code/vt-plataforma/apps/web) /Users/mikha/.nvm/versions/node/v22.21.0/bin/pnpm run build exited (1)
+    │ 
+    │  Tasks:    0 successful, 1 total
+    │ Cached:    0 cached, 1 total
+    │   Time:    7.49s 
+    │ Failed:    @vt/web#build
+    │ 
+    │  ERROR  run failed: command  exited (1)
+    └ salida completa: /var/folders/t9/9tjzjhmd63n42ljytlr6p1g40000gn/T//vt-puerta-2594/build-del-front.log
+
+════ 2 comprobación(es) fallida(s) ════
+ ELIFECYCLE  Command failed with exit code 2.
+EXIT=2

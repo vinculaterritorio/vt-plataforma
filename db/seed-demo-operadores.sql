@@ -174,21 +174,37 @@ ON CONFLICT (id) DO NOTHING;
 -- (gestor_institucional · gestor_regional · representante_empresarial). No hay
 -- rol de «administrador»: la capacidad de plataforma es otra cosa y vive en
 -- `platform_admin` (data/roles.md §1, C-16).
+--
+-- Desde 0073 (#254) `membership` se ESCRIBE sólo en la organización del
+-- contexto, también para su dueño (FORCE). Por eso el deseo va a una tabla
+-- temporal y se inserta una organización cada vez, con su set_config delante.
 -- ─────────────────────────────────────────────────────────────────────────────
-INSERT INTO membership (vt_identity_id, organization_id, role, status)
-SELECT vi.id, deseo.organizacion, deseo.rol, 'active'
-  FROM (VALUES
+CREATE TEMP TABLE deseo_membresia ON COMMIT DROP AS
+SELECT * FROM (VALUES
     (:'correo_a', 'de300000-0000-4000-8000-000000000001'::uuid, 'gestor_institucional'),
     (:'correo_b', 'de300000-0000-4000-8000-000000000002'::uuid, 'gestor_regional'),
     (:'correo_b', 'de300000-0000-4000-8000-000000000001'::uuid, 'gestor_institucional'),
     (:'correo_c', 'de300000-0000-4000-8000-000000000001'::uuid, 'gestor_institucional'),
     (:'correo_c', :'org_empresa'::uuid,                          'representante_empresarial')
-  ) AS deseo(correo, organizacion, rol)
-  JOIN authentication_identity ai
-    ON lower(btrim(ai.email)) = lower(btrim(deseo.correo))
-   AND ai.email_verified
-  JOIN vt_identity vi ON vi.id = ai.vt_identity_id
-ON CONFLICT (vt_identity_id, organization_id, role) DO NOTHING;
+  ) AS deseo(correo, organizacion, rol);
+
+DO $membresias$
+DECLARE org uuid;
+BEGIN
+  FOR org IN SELECT DISTINCT organizacion FROM deseo_membresia LOOP
+    PERFORM set_config('vt.organization_id', org::text, true);
+    INSERT INTO membership (vt_identity_id, organization_id, role, status)
+    SELECT vi.id, deseo.organizacion, deseo.rol, 'active'
+      FROM deseo_membresia deseo
+      JOIN authentication_identity ai
+        ON lower(btrim(ai.email)) = lower(btrim(deseo.correo))
+       AND ai.email_verified
+      JOIN vt_identity vi ON vi.id = ai.vt_identity_id
+     WHERE deseo.organizacion = org
+    ON CONFLICT (vt_identity_id, organization_id, role) DO NOTHING;
+  END LOOP;
+END
+$membresias$;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────

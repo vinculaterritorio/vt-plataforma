@@ -138,12 +138,12 @@ Write-Host ""
 Write-Host "5️⃣  POSTGRESQL" -ForegroundColor Yellow
 
 try {
-  $pgTest = docker-compose exec -T postgres pg_isready -U vt_migrator -d vt_dev 2>&1
+  $pgTest = docker-compose exec -T postgres pg_isready -U vt_migrator -d vt 2>&1
 
   if ($pgTest -like "*accepting*") {
     Write-Host "   ✅ PostgreSQL 18 activo" -ForegroundColor Green
     Write-Host "      Host: localhost:55432" -ForegroundColor Gray
-    Write-Host "      Database: vt_dev" -ForegroundColor Gray
+    Write-Host "      Database: vt" -ForegroundColor Gray
     Write-Host "      User: vt_migrator" -ForegroundColor Gray
   } else {
     Write-Host "   ⚠️  PostgreSQL — Status: $pgTest" -ForegroundColor Yellow
@@ -158,7 +158,7 @@ Write-Host ""
 Write-Host "6️⃣  MIGRACIONES" -ForegroundColor Yellow
 
 try {
-  $tables = docker-compose exec -T postgres psql -U vt_migrator -d vt_dev -c "\dt" 2>&1
+  $tables = docker-compose exec -T postgres psql -U vt_migrator -d vt -c "\dt" 2>&1
 
   if ($tables -like "*person*" -and $tables -like "*vt_identity*") {
     Write-Host "   ✅ Migraciones aplicadas" -ForegroundColor Green

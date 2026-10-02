@@ -35,6 +35,7 @@ import {
   ORG_UNACH,
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_PRIMERA = "b0400000-0000-4000-8000-00000000b001";
@@ -70,7 +71,7 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
@@ -78,11 +79,9 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
     // La memoria es del corpus compartido, así que se parte de cero A PROPÓSITO:
     // si otra suite dejó una organización recordada, la primera comprobación
     // pasaría sin que este código hubiera hecho nada.
-    await migrador.query(
-      `UPDATE membership SET last_organization_id = NULL, last_used_at = NULL
-        WHERE vt_identity_id = $1`,
-      [MARIA_VT_IDENTITY],
-    );
+    // En TODAS sus organizaciones: desde 0073 (#254) membership se escribe sólo
+    // con el tenant de cada una, y con el de UnACh la de …002 quedaba recordada.
+    await olvidarContextos();
 
     // Dos sesiones SIN contexto: la segunda hace de «reabrir la aplicación».
     // Sin `organizationId` ni `membershipId`, que van juntos o no van:
@@ -96,12 +95,16 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
     }
   });
 
-  afterAll(async () => {
-    await migrador.query(
-      `UPDATE membership SET last_organization_id = NULL, last_used_at = NULL
-        WHERE vt_identity_id = $1`,
+  const olvidarContextos = () =>
+    migrador.enCadaOrganizacionDe(
+      "vt_identity_id = $1",
       [MARIA_VT_IDENTITY],
+      `UPDATE membership SET last_organization_id = NULL, last_used_at = NULL
+        WHERE vt_identity_id = $1 AND organization_id = vt_current_org()`,
     );
+
+  afterAll(async () => {
+    await olvidarContextos();
     await migrador.end();
     await app.close();
     await closePool();
@@ -167,7 +170,11 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
 
     // Y la de UnACh dejó de ser la última: se comprueba por el lado que debe
     // fallar, no sólo por el que debe pasar.
-    const cuantas = await migrador.query<{ n: string }>(
+    // Con la identidad (0075, #263): el máximo es sobre TODAS sus membresías;
+    // con el inquilino de la UnACh sólo vería las de la UnACh y el cero no
+    // mediría nada.
+    const cuantas = await migrador.comoIdentidad<{ n: string }>(
+      MARIA_VT_IDENTITY,
       `SELECT count(*)::text AS n FROM membership
         WHERE vt_identity_id = $1 AND last_organization_id = $2
           AND last_used_at = (SELECT max(last_used_at) FROM membership WHERE vt_identity_id = $1)`,

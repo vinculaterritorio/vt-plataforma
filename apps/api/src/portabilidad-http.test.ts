@@ -10,9 +10,10 @@
  *     posible para que el contenido cambie, que es el tenant. Es el mismo
  *     razonamiento que en `exportaciones-http.test.ts`.
  *
- *  2. Que las tablas SIN RLS también quedan acotadas. `membership` no tiene
- *     política —medido en `pg_class`—, así que el aislamiento ahí no lo hace el
- *     motor: lo hace el `WHERE organization_id = $1` explícito del servicio. Un
+ *  2. Que las membresías ajenas no entran. Desde la 0075 (#263) el motor acota
+ *     la lectura de `membership`, pero con el inquilino deja ver también las de
+ *     co-ejecutoras de un proyecto propio: el que las deja fuera del archivo es
+ *     el `WHERE organization_id = $1` explícito del servicio. Un
  *     `tx` falso no tiene RLS y por tanto no distingue las dos cosas: si esta
  *     prueba corriera contra un doble, pasaría con el filtro y sin él.
  *
@@ -44,6 +45,7 @@ import {
   ORG_UNACH,
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -164,7 +166,7 @@ describe("Portabilidad de la organización por HTTP", () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix("api/v1");
     await app.init();
-    await app.listen(0);
+    await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
@@ -358,17 +360,23 @@ describe("Portabilidad de la organización por HTTP", () => {
     expect(titulosUnach).not.toContain("Sólo de la Secretaría Técnica");
   });
 
-  it("las tablas SIN RLS también quedan acotadas — lo hace el WHERE, no el motor", async () => {
-    // `membership` no tiene política de fila. El aislamiento aquí depende del
-    // filtro explícito del servicio, y por eso se comprueba aparte: quitarlo
-    // dejaría las demás pruebas en verde y entregaría las membresías de toda la
-    // plataforma dentro del archivo de un cliente.
-    const sinRls = await migrador.query(
-      `SELECT relrowsecurity FROM pg_class WHERE relname = 'membership'`,
+  it("membership ajena no entra en el archivo — ni por el motor ni por el WHERE", async () => {
+    // Hasta la 0075 (#263, ADR-077) la política de LECTURA de `membership` era
+    // `USING (true)` y esta prueba lo comprobaba, porque el aislamiento al leer
+    // dependía sólo del filtro del servicio. Ya no: la lectura exige una
+    // autoridad explícita. Pero el filtro SIGUE haciendo falta: con el
+    // inquilino puesto, la base deja ver también las membresías de las
+    // co-ejecutoras de un proyecto propio (RF-004), que no son de este cliente
+    // y no pueden salir en su archivo.
+    const lecturaAbierta = await migrador.query(
+      `SELECT count(*)::int AS n FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'membership'
+          AND cmd = 'SELECT' AND qual = 'true'`,
     );
-    expect(sinRls.rows[0]?.relrowsecurity, "si membership ya tiene RLS, revisa este test").toBe(
-      false,
-    );
+    expect(
+      lecturaAbierta.rows[0]?.n,
+      "la lectura de membership volvió a USING (true): revisa #263 y ADR-077",
+    ).toBe(0);
 
     const a = (await (await pedir(SID_GESTORA)).json()) as Archivo;
     const ajenas = a.datos.membership!.filter((m) => m.organization_id !== ORG_UNACH);

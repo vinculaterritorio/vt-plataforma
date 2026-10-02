@@ -53,6 +53,7 @@
  */
 
 import { comprobarCierres, issuesCerradas } from './check-cierres.mjs';
+import { entornoGh } from './gh-credencial.mjs';
 import { execFile, exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve, join, dirname } from 'node:path';
@@ -538,7 +539,7 @@ export const consultasReales = {
     return { status: r.status, location: r.headers.get('location') };
   },
   async shaMain() {
-    const { stdout } = await ejecutar('gh', ['api', `repos/${REPO}/commits/main`, '--jq', '.sha'], PLAZO_PROCESO);
+    const { stdout } = await ejecutar('gh', ['api', `repos/${REPO}/commits/main`, '--jq', '.sha'], { ...PLAZO_PROCESO, env: entornoGh() });
     return stdout;
   },
   async estadoVercel(sha) {
@@ -547,7 +548,7 @@ export const consultasReales = {
       `repos/${REPO}/commits/${sha}/status`,
       '--jq',
       '[.statuses[] | select(.context=="Vercel")][0].state // "sin-estado"',
-    ], PLAZO_PROCESO);
+    ], { ...PLAZO_PROCESO, env: entornoGh() });
     return stdout;
   },
   /*

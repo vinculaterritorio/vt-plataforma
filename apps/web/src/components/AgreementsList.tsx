@@ -25,7 +25,7 @@
 import { useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import {
   listAgreements,
   listExpiring,
@@ -50,11 +50,14 @@ import { listOrganizationDirectory, type OrganizationOption } from '@/services/o
 import { listProjects as listAllProjects } from '@/services/projects';
 import { agreementStatusLabel, agreementKindLabel } from '@/services/labels';
 import { EmptyState } from '@vt/ui';
+import { MIN_MOTIVO_TERMINO_CONVENIO } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import { Badge } from './Badge';
 import { BloqueAlta, BLOQUE_ANCHO } from './BloqueAlta';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import detalleStyles from './AgreementsList.module.css';
+import { fechaDeCalendario } from '@/lib/fechaDeCalendario';
 
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
@@ -241,7 +244,7 @@ export function AgreementsList() {
                 (a) =>
                   `${a.title} — ${
                     a.effectiveStatus === 'vencido' ? 'venció' : 'vence'
-                  } el ${fecha(a.validUntil)}`,
+                  } el ${fechaDeCalendario(a.validUntil)}`,
               )
               .join(' · ')}
           </p>
@@ -250,6 +253,7 @@ export function AgreementsList() {
 
       {convenios.length === 0 ? (
         <EmptyState
+          headingLevel={2}
           title="No hay convenios registrados"
           description="Un convenio ampara lo que un proyecto puede hacer con otra institución. Se registra primero y se pone en vigencia después, con sus fechas."
         />
@@ -267,9 +271,9 @@ export function AgreementsList() {
                   {/* Sólo se prometen fechas cuando las hay. Un borrador sin
                       vigencia no dice «hasta». */}
                   {c.validFrom && c.validUntil
-                    ? `Del ${fecha(c.validFrom)} al ${fecha(c.validUntil)}`
+                    ? `Del ${fechaDeCalendario(c.validFrom)} al ${fechaDeCalendario(c.validUntil)}`
                     : 'Sin vigencia definida'}
-                  {c.signedOn ? ` · firmado el ${fecha(c.signedOn)}` : ''}
+                  {c.signedOn ? ` · firmado el ${fechaDeCalendario(c.signedOn)}` : ''}
                 </span>
                 {c.summary && <span className={propio.fundamento}>{c.summary}</span>}
                 {c.terminationNote && (
@@ -310,8 +314,12 @@ export function AgreementsList() {
 
               {activando === c.id && (
                 <span className={propio.formulario}>
+                  {/* #223 (reparo de QA): cada bloque con obligatorios lleva su
+                      leyenda; la del alta queda lejos y no la ve quien llega aquí. */}
+                  <RequiredLegend />
                   <Input
                     id={`desde-${c.id}`}
+                    required
                     label="Vigente desde"
                     type="date"
                     size="compact"
@@ -320,6 +328,7 @@ export function AgreementsList() {
                   />
                   <Input
                     id={`hasta-${c.id}`}
+                    required
                     label="Hasta"
                     type="date"
                     size="compact"
@@ -351,24 +360,54 @@ export function AgreementsList() {
                 * registro del convenio. Se pide aquí, con la misma forma que la
                 * puesta en vigencia que tiene justo encima.
                 */}
+              {/* #280: el mínimo es el del API (`MIN_MOTIVO_TERMINO_CONVENIO`,
+                  10). Hasta el 29-09-2026 el botón se encendía desde el tercer
+                  carácter y un motivo de 3 a 9 volvía en 400. */}
               {terminando === c.id && (
-                <span className={propio.formulario}>
+                <form
+                  className={propio.formulario}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO)) {
+                      setError(avisoDelMinimo('El motivo del término', MIN_MOTIVO_TERMINO_CONVENIO));
+                      return;
+                    }
+                    void accion(async () => {
+                      await terminateAgreement(c.id, motivoTermino.trim());
+                      setTerminando(null);
+                      setMotivoTermino('');
+                    });
+                  }}
+                >
+                  <RequiredLegend />
                   <Input
                     id={`termino-${c.id}`}
+                    required
                     label="Por qué se termina"
                     size="compact"
                     value={motivoTermino}
                     onChange={(e) => setMotivoTermino(e.target.value)}
+                    aria-describedby={
+                      esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO)
+                        ? `termino-${c.id}-motivo`
+                        : undefined
+                    }
                   />
+                  {esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO) && (
+                    <NotaDelMinimo
+                      id={`termino-${c.id}-motivo`}
+                      minimo={MIN_MOTIVO_TERMINO_CONVENIO}
+                      para="terminar el convenio"
+                    />
+                  )}
                   <Button
+                    type="submit"
                     variant="secondary"
-                    disabled={motivoTermino.trim().length < 3}
-                    onClick={() =>
-                      accion(async () => {
-                        await terminateAgreement(c.id, motivoTermino.trim());
-                        setTerminando(null);
-                        setMotivoTermino('');
-                      })
+                    disabled={esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO)}
+                    aria-describedby={
+                      esCorto(motivoTermino, MIN_MOTIVO_TERMINO_CONVENIO)
+                        ? `termino-${c.id}-motivo`
+                        : undefined
                     }
                   >
                     Terminar este convenio
@@ -382,7 +421,7 @@ export function AgreementsList() {
                   >
                     Dejarlo vigente
                   </Button>
-                </span>
+                </form>
               )}
 
               {abierto === c.id && (
@@ -427,9 +466,11 @@ export function AgreementsList() {
                       </ul>
                     )}
 
+                    <RequiredLegend />
                     <div className={detalleStyles.alta}>
                       <Select
                         id={`parte-org-${c.id}`}
+                        required
                         label="Organización"
                         size="compact"
                         placeholder="Elige una organización"
@@ -491,9 +532,11 @@ export function AgreementsList() {
                       </ul>
                     )}
 
+                    <RequiredLegend />
                     <div className={detalleStyles.alta}>
                       <Select
                         id={`proyecto-${c.id}`}
+                        required
                         label="Proyecto"
                         size="compact"
                         placeholder="Elige un proyecto"
@@ -624,6 +667,7 @@ export function AgreementsList() {
         * envoltorio, que es lo único que la rejilla mira.
         */}
       <BloqueAlta
+        obligatorios
         titulo="Nuevo convenio"
         descripcion="Se registra en borrador: hasta que no lo pongas en vigencia, sólo lo ve tu organización. La fecha de firma y el resumen se piden aquí porque después no hay edición."
         onSubmit={(e) => {
@@ -664,6 +708,7 @@ export function AgreementsList() {
       >
         <Input
           id="conv-titulo"
+          required
           label="Nombre del convenio"
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}

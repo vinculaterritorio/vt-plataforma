@@ -27,15 +27,22 @@ export interface EmptyStateProps {
   children?: React.ReactNode;
   size?: "comfortable" | "compact";
   /**
-   * Nivel del encabezado. Por defecto 3.
+   * Nivel del encabezado. OBLIGATORIO desde la issue 279 (29-09-2026).
    *
    * Estaba clavado en `<h3>`, y eso no es una decision del componente sino del
    * documento donde cae. Un vacio que va justo debajo del `<h1>` de la pagina
    * —el caso de `/mi-trabajo` sin contexto— producia h1 → h3: un salto de nivel
    * que axe marca como `heading-order` y que, para quien navega por
    * encabezados, anuncia un nivel de anidamiento que no existe.
+   *
+   * Tuvo un valor por defecto de 3, y el defecto era el caso raro: de doce
+   * vacíos del producto, diez caían justo bajo el `<h1>` de la página y sólo
+   * los dos de `/training` bajo un `<h2>` de sección. `/funding` vacío era
+   * h1 → h3 y axe lo marcaba (issue 279). Sin valor por defecto, quien pone el vacío
+   * tiene que mirar qué encabezado tiene encima, y el compilador se lo recuerda:
+   * 2 bajo el `<h1>`, 3 bajo un `<h2>` de sección.
    */
-  headingLevel?: 2 | 3 | 4;
+  headingLevel: 2 | 3 | 4;
   /**
    * Linea de cierre en tono terciario, debajo de la accion.
    *
@@ -57,7 +64,7 @@ export const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
       action,
       children,
       size = "comfortable",
-      headingLevel = 3,
+      headingLevel,
       nota,
     },
     ref

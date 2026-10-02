@@ -10,8 +10,15 @@
  * Las reglas vienen de `data/dimensiones.md` §2 y no se inventan aquí.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  MIN_FUENTE_MEDICION,
+} from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
+import { esFecha } from "../../common/fecha";
+import { traducirRestricciones } from "../../common/errores-pg";
+import { K_SMALL_N } from "../../common/small-n";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -210,24 +217,12 @@ export function agregar(mediciones: Row[]): Agregado {
 }
 
 /**
- * Umbral small-N. **No tiene valor por defecto y es deliberado.**
- *
- * `data/privacidad.md` §3 lo deja `[VACÍO]` y lo registra como **P-16**: «B4 §90
- * exige umbral según indicador y contexto — fijarlos es decisión, no
- * destilación». Elegir un 5 aquí sería decidir por el dueño una cifra que
- * protege a personas identificables, y hacerlo en silencio.
- *
- * Un valor absurdo —0, negativo, no numérico— se trata como NO configurado y no
- * como cero: un umbral de 0 desactivaría la protección pareciendo configurada,
- * que es peor que no tenerla.
+ * Umbral small-N: se reexporta desde `common/small-n.ts`, que es la única
+ * fuente de `k` del API (P-16, decidida el 28-09-2026: k = 5). Vive allí y no
+ * aquí porque `/network.byRegion` aplica el MISMO umbral, y dos copias serían
+ * dos umbrales.
  */
-export function umbralSmallN(env: Record<string, string | undefined>): number | undefined {
-  const crudo = env.VT_SMALL_N_THRESHOLD;
-  if (!crudo) return undefined;
-  const n = Number(crudo);
-  if (!Number.isInteger(n) || n < 1) return undefined;
-  return n;
-}
+export { umbralSmallN } from "../../common/small-n";
 
 const leerDefinicion = async (t: Tx, code: string): Promise<Row> => {
   const fila = rows(
@@ -257,14 +252,22 @@ export const registrarMedicion = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const source = String(input.source ?? "").trim();
-    if (source.length < 3) {
+    if (source.length < MIN_FUENTE_MEDICION) {
       validacion(
-        "Toda medición necesita decir de dónde sale. Una cifra sin fuente no se " +
-          "puede auditar ni rehacer.",
+        `Toda medición necesita decir de dónde sale, en al menos ${MIN_FUENTE_MEDICION} ` +
+          "caracteres. Una cifra sin fuente no se puede auditar ni rehacer.",
       );
     }
     if (!input.periodStart || !input.periodEnd) {
       validacion("La medición necesita la ventana que cubre.");
+    }
+    // Una fecha que no lo es, o una ventana al revés, llegaban al `::date` y al
+    // CHECK `ventana_coherente` y salían 500 (#284).
+    if (!esFecha(String(input.periodStart)) || !esFecha(String(input.periodEnd))) {
+      validacion("Las fechas de la ventana se escriben como aaaa-mm-dd.");
+    }
+    if (String(input.periodEnd) < String(input.periodStart)) {
+      validacion("La ventana termina antes de empezar: revisa las fechas de inicio y de término.");
     }
     if (typeof input.value !== "number" || Number.isNaN(input.value)) {
       validacion("La medición necesita un valor numérico.");
@@ -298,25 +301,42 @@ export const registrarMedicion = async (
       );
     }
 
+    // Una medición por indicador, organización y ventana: la UNIQUE de 0015
+    // existe para que el tablero no sume dos veces el mismo mes. Registrar dos
+    // veces desde la pantalla salía 500 (QA de #223; #284).
     return rows(
-      await t.query(
-        `INSERT INTO indicator_measurement
-           (definition_id, scope_level, organization_id, period_start, period_end,
-            value, denominator, sample_size, source, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING *`,
-        [
-          def.id,
-          nivel,
-          nivel === "organizacion" ? ctx.organizationId : null,
-          input.periodStart,
-          input.periodEnd,
-          input.value,
-          input.denominator ?? null,
-          input.sampleSize ?? null,
-          source,
-          ctx.identityId,
-        ],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO indicator_measurement
+               (definition_id, scope_level, organization_id, period_start, period_end,
+                value, denominator, sample_size, source, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+             RETURNING *`,
+            [
+              def.id,
+              nivel,
+              nivel === "organizacion" ? ctx.organizationId : null,
+              input.periodStart,
+              input.periodEnd,
+              input.value,
+              input.denominator ?? null,
+              input.sampleSize ?? null,
+              source,
+              ctx.identityId,
+            ],
+          ),
+        {
+          indicator_measurement_unica: {
+            mensaje:
+              "Ese indicador ya tiene una medición registrada para esa misma ventana. " +
+              "Si la cifra cambió, registra otra ventana o pide que se retire la anterior; " +
+              "no se guardan dos cifras para el mismo periodo.",
+          },
+          indicator_measurement_muestra_no_negativa: {
+            mensaje: "El tamaño de la muestra no puede ser negativo.",
+          },
+        },
       ),
     )[0]!;
   });
@@ -353,39 +373,46 @@ export const serie = async (
     );
   });
 
-/** RF-001. Firmar es un acto con nombre y fecha. */
+/**
+ * RF-001. Firmar es un acto con nombre y fecha.
+ *
+ * NO va dentro de `withTenantContext`, a diferencia del resto del servicio: es
+ * un acto de plataforma (#286, H-71-07). `indicator_definition` no lleva
+ * `organization_id` ni RLS, y quien firma puede no tener organización activa.
+ * El alcance lo declara quien llama (`enPlataforma`); de `ctx` sólo se toma la
+ * identidad.
+ */
 export const firmarDefinicion = async (
   tx: Tx,
   ctx: RequestContext,
   code: string,
-): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
-    const def = await leerDefinicion(t, code);
-    if (def.status === "firmada") {
-      throw new DomainError(ErrorCodes.CONFLICT, "Ese indicador ya está firmado.");
-    }
-    // El CHECK de la base ya lo impide, pero reventaría con el nombre de la
-    // restricción dentro (B3 §32). Aquí se dice qué falta.
-    if (!def.formula_numerator) {
-      validacion(
-        "No se firma una fórmula sin numerador: sin él dos personas calcularían " +
-          "números distintos y ambas creerían tener razón.",
-      );
-    }
-    if (!def.window_label) {
-      validacion("No se firma una fórmula sin ventana: «12» no significa nada sin «al mes».");
-    }
+): Promise<Row> => {
+  const def = await leerDefinicion(tx, code);
+  if (def.status === "firmada") {
+    throw new DomainError(ErrorCodes.CONFLICT, "Ese indicador ya está firmado.");
+  }
+  // El CHECK de la base ya lo impide, pero reventaría con el nombre de la
+  // restricción dentro (B3 §32). Aquí se dice qué falta.
+  if (!def.formula_numerator) {
+    validacion(
+      "No se firma una fórmula sin numerador: sin él dos personas calcularían " +
+        "números distintos y ambas creerían tener razón.",
+    );
+  }
+  if (!def.window_label) {
+    validacion("No se firma una fórmula sin ventana: «12» no significa nada sin «al mes».");
+  }
 
-    return rows(
-      await t.query(
-        `UPDATE indicator_definition
-            SET status = 'firmada', signed_by = $2, signed_at = now(), updated_at = now()
-          WHERE code = $1
-        RETURNING *`,
-        [code, ctx.identityId],
-      ),
-    )[0]!;
-  });
+  return rows(
+    await tx.query(
+      `UPDATE indicator_definition
+          SET status = 'firmada', signed_by = $2, signed_at = now(), updated_at = now()
+        WHERE code = $1
+      RETURNING *`,
+      [code, ctx.identityId],
+    ),
+  )[0]!;
+};
 
 export interface FilaComparada {
   organizationId: string;
@@ -427,27 +454,20 @@ export const compararEntreOrganizaciones = async (
   periodEnd: string,
   opciones: { umbral?: number | undefined } = {},
 ): Promise<Comparacion> => {
-  const umbral = opciones.umbral;
-  if (umbral === undefined) {
-    // Denegar por defecto (ADR-027). El umbral está [VACÍO] y registrado como
-    // P-16; inventarlo aquí escondería la decisión en vez de dejarla a la vista.
-    //
-    // Y VT-AI-07-001 (P0), «la narrativa analítica se basa sólo en datos
-    // autorizados y disponibles»: autorizados lo garantiza RLS, y disponibles es
-    // esto mismo —sin umbral acordado no hay comparación, en vez de una cifra
-    // que parezca un dato—.
-    //
-    // Esto es VT-PRIV-AGG-001, «diseñar agregación o anonimización para reducir
-    // razonablemente el riesgo de identificación». El diseño está: la
-    // comparación entre organizaciones no sale sin un mínimo de casos por celda.
-    // Lo que falta es el NÚMERO, y es del dueño; mientras no esté, no se compara.
-    throw new DomainError(
-      ErrorCodes.VALIDATION_FAILED,
-      "Las comparaciones entre organizaciones necesitan un umbral mínimo de casos " +
-        "para no identificar a personas, y todavía no está fijado (decisión P-16, " +
-        "data/privacidad.md §3). Configura VT_SMALL_N_THRESHOLD cuando esté acordado.",
-    );
-  }
+  // VT-PRIV-AGG-001, «diseñar agregación o anonimización para reducir
+  // razonablemente el riesgo de identificación»: la comparación entre
+  // organizaciones no sale sin un mínimo de casos por celda.
+  //
+  // Hasta el 29-09-2026, sin umbral se denegaba con 400 nombrando P-16, porque
+  // el número estaba [VACÍO]. El dueño lo fijó (k = 5, #245), así que ahora el
+  // suelo es ése y el llamante sólo puede ENDURECERLO: un `umbral` menor que 5
+  // —de una prueba, de un llamante nuevo que se equivoque— no lo rebaja.
+  //
+  // Y VT-AI-07-001 (P0), «la narrativa analítica se basa sólo en datos
+  // autorizados y disponibles»: autorizados lo garantiza RLS, y disponibles es
+  // esto mismo —una celda bajo k no está disponible, y se cuenta como escondida
+  // (`hiddenBySmallN`) en vez de aparecer como dato—.
+  const umbral = Math.max(K_SMALL_N, opciones.umbral ?? K_SMALL_N);
 
   return withTenantContext(tx, ctx, async (t) => {
     const todas = rows(

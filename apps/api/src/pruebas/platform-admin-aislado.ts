@@ -36,6 +36,9 @@ interface EjecutorSql {
 interface FilaAdmin {
   vt_identity_id: string;
   granted_at: Date;
+  /** 0076: quién otorgó y por qué vía. Se reponen: borrarlos sería perder el rastro. */
+  granted_by: string | null;
+  origen: string | null;
 }
 
 /** El mismo número que ya usaban las dos suites que lo hacían bien. */
@@ -55,8 +58,9 @@ export async function aislarPlatformAdmin(
 
   let previas: FilaAdmin[];
   try {
-    previas = (await migrador.query(`SELECT vt_identity_id, granted_at FROM platform_admin`))
-      .rows as FilaAdmin[];
+    previas = (
+      await migrador.query(`SELECT vt_identity_id, granted_at, granted_by, origen FROM platform_admin`)
+    ).rows as FilaAdmin[];
     await migrador.query(`DELETE FROM platform_admin`);
     for (const identidad of administradores) {
       await migrador.query(
@@ -76,9 +80,10 @@ export async function aislarPlatformAdmin(
       await migrador.query(`DELETE FROM platform_admin`);
       for (const fila of previas) {
         await migrador.query(
-          `INSERT INTO platform_admin (vt_identity_id, granted_at) VALUES ($1, $2)
+          `INSERT INTO platform_admin (vt_identity_id, granted_at, granted_by, origen)
+           VALUES ($1, $2, $3, $4)
            ON CONFLICT (vt_identity_id) DO NOTHING`,
-          [fila.vt_identity_id, fila.granted_at],
+          [fila.vt_identity_id, fila.granted_at, fila.granted_by, fila.origen],
         );
       }
     } finally {

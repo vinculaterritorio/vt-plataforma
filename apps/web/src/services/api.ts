@@ -187,6 +187,64 @@ function claveDeIdempotencia(): string {
   return 'k' + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
+/*
+ * ───────────────────────────────── LO QUE LA PERSONA LEE CUANDO ALGO FALLA
+ *
+ * Regla del producto: un error dice QUÉ PASÓ y QUÉ HACER, nunca un mensaje del
+ * motor. Hasta el 01-10-2026 este cliente dejaba pasar dos (dictamen UI/UX,
+ * H-01), y como todas las pantallas pintan `err.message`, se veían tal cual:
+ *
+ *  · sin red, o con el API caído, `fetch` rechaza con «Failed to fetch»;
+ *  · un 502/504 de un proxy trae HTML, y `response.json()` revienta con
+ *    «Unexpected token '<'…».
+ *
+ * Se resuelven AQUÍ, en el único sitio por el que pasan todas las llamadas, y no
+ * pantalla por pantalla. Los errores que el API sí explica (4xx con su
+ * `error.message`) pasan intactos: ya vienen redactados para la persona.
+ */
+const SIN_CONEXION =
+  'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo; lo que no se guardó sigue en pantalla.';
+const SERVIDOR_NO_RESPONDE =
+  'El servidor no pudo atender la solicitud en este momento. Espera un momento e inténtalo de nuevo.';
+const RESPUESTA_ILEGIBLE =
+  'El servidor respondió algo que no se pudo leer. Inténtalo de nuevo en un momento.';
+
+/** `fetch` que no deja escapar el mensaje del motor cuando no hay red. */
+async function pedirSinFugas(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (causa) {
+    // Una petición cancelada a propósito (AbortController) no es un fallo de red.
+    if ((causa as { name?: string })?.name === 'AbortError') throw causa;
+    const error = new Error(SIN_CONEXION);
+    (error as { code?: string; status?: number }).code = 'VT_SIN_CONEXION';
+    (error as { code?: string; status?: number }).status = 0;
+    throw error;
+  }
+}
+
+/** El error de una respuesta no-OK, legible aunque el cuerpo no sea el del API. */
+async function errorDeRespuesta(response: Response): Promise<Error> {
+  let datos: ApiError | null;
+  try {
+    datos = (await response.json()) as ApiError;
+  } catch {
+    datos = null;
+  }
+  const mensaje =
+    typeof datos?.error?.message === 'string' && datos.error.message.trim() !== ''
+      ? datos.error.message
+      : response.status >= 500
+        ? SERVIDOR_NO_RESPONDE
+        : RESPUESTA_ILEGIBLE;
+  const error = new Error(mensaje);
+  (error as { code?: string }).code = datos?.error?.code ?? 'VT_RESPUESTA_ILEGIBLE';
+  (error as { status?: number }).status = response.status;
+  // Qué campo rechazó el servidor (`{ field }`), para marcarlo en pantalla (#219).
+  (error as { details?: unknown }).details = datos?.error?.details ?? [];
+  return error;
+}
+
 class ApiClient {
   private baseUrl = API_BASE;
 
@@ -208,7 +266,7 @@ class ApiClient {
     yaReintentada = false,
   ): Promise<{ cuerpo: T; respuesta: Response }> {
     const url = `${this.baseUrl}${path}`;
-    const response = await fetch(url, {
+    const response = await pedirSinFugas(url, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
@@ -218,10 +276,7 @@ class ApiClient {
     });
 
     if (!response.ok) {
-      const errorData = (await response.json()) as ApiError;
-      const error = new Error(errorData.error.message);
-      (error as any).code = errorData.error.code;
-      (error as any).status = response.status;
+      const error = await errorDeRespuesta(response);
 
       // Un 401 en cualquier punto significa lo mismo: la sesión ya no vale. En vez de
       // dejar el error suelto para que cada pantalla lo interprete a su manera, se
@@ -343,19 +398,13 @@ class ApiClient {
   }
 
   async postForm<T>(path: string, form: FormData): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
+    const response = await pedirSinFugas(`${this.baseUrl}${path}`, {
       method: 'POST',
       body: form,
       credentials: 'include',
       headers: { 'Idempotency-Key': claveDeIdempotencia() },
     });
-    if (!response.ok) {
-      const errorData = (await response.json()) as ApiError;
-      const error = new Error(errorData.error.message);
-      (error as { code?: string; status?: number }).code = errorData.error.code;
-      (error as { code?: string; status?: number }).status = response.status;
-      throw error;
-    }
+    if (!response.ok) throw await errorDeRespuesta(response);
     return response.json() as Promise<T>;
   }
 

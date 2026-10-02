@@ -39,6 +39,8 @@ import {
 import { Badge } from './Badge';
 import { ListaCortada } from './ListaCortada';
 import { ListFilters } from './ListFilters';
+import { MIN_FUNDAMENTO_CANDIDATO, MIN_MOTIVO_DESCARTE_CANDIDATO } from '@vt/contracts';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 
@@ -275,24 +277,52 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   )}
               </span>
 
+              {/* #280: el 3 era de esta pantalla sola; el API pedía «no
+                  vacío». Ahora los dos leen `MIN_MOTIVO_DESCARTE_CANDIDATO`. */}
               {descartando === c.id && (
-                <span className={propio.formulario}>
+                <form
+                  className={propio.formulario}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (esCorto(motivoDescarte, MIN_MOTIVO_DESCARTE_CANDIDATO)) {
+                      setError(avisoDelMinimo('El motivo del descarte', MIN_MOTIVO_DESCARTE_CANDIDATO));
+                      return;
+                    }
+                    void accion(async () => {
+                      await discardCandidate(c.id, motivoDescarte.trim());
+                      setDescartando(null);
+                      setMotivoDescarte('');
+                    }, 'Descartado.');
+                  }}
+                >
                   <Input
                     id={`descarte-${c.id}`}
+                    required
                     label="Por qué se descarta"
                     size="compact"
                     value={motivoDescarte}
                     onChange={(e) => setMotivoDescarte(e.target.value)}
+                    aria-describedby={
+                      esCorto(motivoDescarte, MIN_MOTIVO_DESCARTE_CANDIDATO)
+                        ? `descarte-${c.id}-motivo`
+                        : undefined
+                    }
                   />
+                  {esCorto(motivoDescarte, MIN_MOTIVO_DESCARTE_CANDIDATO) && (
+                    <NotaDelMinimo
+                      id={`descarte-${c.id}-motivo`}
+                      minimo={MIN_MOTIVO_DESCARTE_CANDIDATO}
+                      para="descartar el candidato"
+                    />
+                  )}
                   <Button
+                    type="submit"
                     variant="secondary"
-                    disabled={enVuelo || motivoDescarte.trim().length < 3}
-                    onClick={() =>
-                      accion(async () => {
-                        await discardCandidate(c.id, motivoDescarte.trim());
-                        setDescartando(null);
-                        setMotivoDescarte('');
-                      }, 'Descartado.')
+                    disabled={enVuelo || esCorto(motivoDescarte, MIN_MOTIVO_DESCARTE_CANDIDATO)}
+                    aria-describedby={
+                      esCorto(motivoDescarte, MIN_MOTIVO_DESCARTE_CANDIDATO)
+                        ? `descarte-${c.id}-motivo`
+                        : undefined
                     }
                   >
                     Descartar este candidato
@@ -306,7 +336,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   >
                     Dejarlo como está
                   </Button>
-                </span>
+                </form>
               )}
 
               {rechazando === c.id && (
@@ -390,33 +420,62 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
               </span>
               <span className={propio.acciones}>
                 {proponiendo === cap.capabilityId ? (
-                  <span className={propio.formulario}>
+                  /* #280: el API pide `MIN_FUNDAMENTO_CANDIDATO` (20) y esta
+                     pantalla no lo decía: «Proponer» se encendía vacío y el
+                     fundamento corto volvía en 400. */
+                  <form
+                    className={propio.formulario}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (esCorto(fundamento, MIN_FUNDAMENTO_CANDIDATO)) {
+                        setError(avisoDelMinimo('El fundamento', MIN_FUNDAMENTO_CANDIDATO));
+                        return;
+                      }
+                      void accion(async () => {
+                        await proposeCandidate(challengeId, {
+                          capabilityId: cap.capabilityId,
+                          origin: 'manual',
+                          rationale: fundamento,
+                        });
+                        setProponiendo(null);
+                        setFundamento('');
+                        setCompatibles([]);
+                      }, 'Candidato propuesto. Todavía no está en la lista corta.');
+                    }}
+                  >
                     <Textarea
                       id={`fundamento-${cap.capabilityId}`}
+                      required
                       label="Por qué esta capacidad sirve"
                       rows={2}
                       value={fundamento}
                       onChange={(e) => setFundamento(e.target.value)}
+                      aria-describedby={
+                        esCorto(fundamento, MIN_FUNDAMENTO_CANDIDATO)
+                          ? `fundamento-${cap.capabilityId}-motivo`
+                          : undefined
+                      }
                     />
+                    {esCorto(fundamento, MIN_FUNDAMENTO_CANDIDATO) && (
+                      <NotaDelMinimo
+                        id={`fundamento-${cap.capabilityId}-motivo`}
+                        minimo={MIN_FUNDAMENTO_CANDIDATO}
+                        para="proponer la capacidad"
+                      />
+                    )}
                     <Button
+                      type="submit"
                       variant="secondary"
-                      disabled={enVuelo}
-                      onClick={() =>
-                        accion(async () => {
-                          await proposeCandidate(challengeId, {
-                            capabilityId: cap.capabilityId,
-                            origin: 'manual',
-                            rationale: fundamento,
-                          });
-                          setProponiendo(null);
-                          setFundamento('');
-                          setCompatibles([]);
-                        }, 'Candidato propuesto. Todavía no está en la lista corta.')
+                      disabled={enVuelo || esCorto(fundamento, MIN_FUNDAMENTO_CANDIDATO)}
+                      aria-describedby={
+                        esCorto(fundamento, MIN_FUNDAMENTO_CANDIDATO)
+                          ? `fundamento-${cap.capabilityId}-motivo`
+                          : undefined
                       }
                     >
                       Proponer
                     </Button>
-                  </span>
+                  </form>
                 ) : (
                   <Button
                     variant="tertiary"

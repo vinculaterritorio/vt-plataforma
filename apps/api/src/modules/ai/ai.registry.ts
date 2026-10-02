@@ -29,13 +29,19 @@
  *    existía el global, así que apagar la estructuración de necesidades
  *    apagaba también todo lo demás — que no es lo que ADR-006 §5 pide.
  *
- * El adaptador por defecto es el mock. Que aparezca un proveedor real exige
- * configurarlo a propósito; ninguna variable ausente enciende nada.
+ * SIN PROVEEDOR CONFIGURADO NO HAY ASISTENCIA (#292, orden del dueño del
+ * 01-10-2026: «no se usa mock, se espera realidad»). Hasta ese día una variable
+ * ausente —o `ai_agent.provider = 'mock'`— devolvía texto fijo que la pantalla
+ * presentaba como sugerencias de IA, con su linaje y todo. Ocurrió: tras dos
+ * 429 de Gemini alguien puso `mock` en el catálogo y registró el ciclo como «en
+ * vivo». Ahora el adaptador de pruebas sólo existe dentro de las suites
+ * automáticas; en cualquier otro proceso, pedirlo es una configuración rota y
+ * la respuesta es la misma que con el proveedor caído: asistencia no disponible.
  */
 import type { AsistenteDeEstructuracion } from "./ai.port";
 import { AiNoDisponible } from "./ai.port";
 import { AsistenteMock } from "./mock.adapter";
-import { AsistenteGemini } from "./gemini.adapter";
+import { AsistenteGemini, olvidarEstadoDeModelos } from "./gemini.adapter";
 import { GeminiRateLimiter } from "./rate-limiter.service";
 import type { AgenteConfigurado } from "./agentes.service";
 
@@ -87,6 +93,45 @@ export function killSwitchActivo(): boolean {
 const clave = (provider: string | null, model: string | null) =>
   `${provider ?? "(entorno)"}|${model ?? "(entorno)"}`;
 
+/**
+ * `GEMINI_THINKING_BUDGET`: ausente o ilegible = 0 (razonamiento apagado, que es
+ * lo que cabe en el reloj de la llamada); `auto` = no se envía y decide el
+ * modelo; un entero >= 0 = ese presupuesto.
+ */
+/**
+ * `GEMINI_FALLBACK_MODELS`: modelos reales de Gemini, separados por coma, a los
+ * que se pasa cuando el principal responde 429, 503 o 404. Ausente = sin cadena.
+ * Aquí no cabe otro proveedor ni el simulado: son nombres de modelo de Gemini.
+ */
+function modelosDeRespaldo(): string[] {
+  return (process.env.GEMINI_FALLBACK_MODELS ?? "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter((m) => /^gemini-[a-z0-9.-]+$/i.test(m));
+}
+
+function presupuestoDeRazonamiento(): number | null {
+  const crudo = process.env.GEMINI_THINKING_BUDGET?.trim().toLowerCase();
+  if (crudo === "auto") return null;
+  const n = Number(crudo);
+  return crudo && Number.isInteger(n) && n >= 0 ? n : 0;
+}
+
+/**
+ * ¿Puede este proceso usar el adaptador de pruebas?
+ *
+ * Sólo las suites: vitest corre con `NODE_ENV=test`, y el arnés de Playwright
+ * levanta su API declarando `VT_ARNES_DE_PRUEBAS=true`. En producción nunca,
+ * diga lo que diga la otra variable: no hay combinación de entorno que haga
+ * que producción sirva texto fijo como si fuera de un modelo.
+ */
+export function adaptadorDePruebasPermitido(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.NODE_ENV === "production") return false;
+  return env.NODE_ENV === "test" || env.VT_ARNES_DE_PRUEBAS === "true";
+}
+
 function construir(provider: string | null, model: string | null): AsistenteDeEstructuracion {
   // Una sola variable decide el proveedor. Hubo dos —este registro leia
   // AI_PROVIDER y structure.adapter leia VT_AI_PROVIDER— y el entorno real
@@ -107,7 +152,13 @@ function construir(provider: string | null, model: string | null): AsistenteDeEs
   // Y el catálogo manda sobre el entorno: si la fila del agente dice con qué
   // proveedor corre, el entorno pasa a ser sólo el valor por defecto de los
   // agentes que no lo dicen (VT-M12-RF-003).
-  const proveedor = (provider || process.env.AI_PROVIDER || "mock").trim().toLowerCase();
+  const proveedor = (provider || process.env.AI_PROVIDER || "").trim().toLowerCase();
+
+  if (proveedor === "") {
+    throw new Error(
+      "AI_PROVIDER no está configurado: sin proveedor no hay asistencia (no se sustituye por uno simulado).",
+    );
+  }
 
   if (proveedor === "gemini") {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -115,10 +166,12 @@ function construir(provider: string | null, model: string | null): AsistenteDeEs
     return new AsistenteGemini(
       {
         apiKey,
-        model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash",
+        model: model?.trim() || process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash",
         tier: process.env.GEMINI_TIER === "paid" ? "paid" : "free",
         aceptoUsoDeDatos: process.env.GEMINI_ACEPTO_USO_DE_DATOS === "true",
         timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 20_000,
+        presupuestoDeRazonamiento: presupuestoDeRazonamiento(),
+        modelosDeRespaldo: modelosDeRespaldo(),
       },
       rateLimiter, // P-27: inyectar rate limiter
     );
@@ -126,6 +179,13 @@ function construir(provider: string | null, model: string | null): AsistenteDeEs
 
   if (proveedor !== "mock") {
     throw new Error(`Proveedor de IA no registrado: "${proveedor}".`);
+  }
+
+  if (!adaptadorDePruebasPermitido()) {
+    throw new Error(
+      'El adaptador de pruebas ("mock") sólo existe dentro de las suites automáticas. ' +
+        "Fuera de ellas no se presenta texto fijo como asistencia: configura un proveedor real.",
+    );
   }
 
   return new AsistenteMock();
@@ -190,6 +250,7 @@ export function obtenerAsistentePara(agente: AgenteConfigurado): AsistenteDeEstr
 export function reiniciarAsistente(): void {
   asistentes.clear();
   erroresDeConfiguracion.clear();
+  olvidarEstadoDeModelos();
   avisadaVariableVieja = false;
   avisadoKillSwitchRaro = null;
 }
