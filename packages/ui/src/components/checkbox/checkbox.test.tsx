@@ -214,3 +214,72 @@ describe('Checkbox — las dos densidades (H-004)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+/* #276, lo que quedó fuera: Checkbox repartía las props DESPUÉS de fijar
+   `aria-describedby`, así que el del consumidor pisaba el del error y el de la
+   ayuda (el mismo defecto que tenían Textarea y Select). Con una nota de la
+   pantalla atada al control, el mensaje de error dejaba de anunciarse. */
+describe('Checkbox · aria-describedby del consumidor (#276)', () => {
+  const nota = <p id="nota-pantalla">Nota de la pantalla.</p>;
+  const campo = (extra: Record<string, unknown> = {}) => (
+    <>
+      {nota}
+      <Checkbox id="campo" label="Acepto las condiciones" aria-describedby="nota-pantalla" {...extra} />
+    </>
+  );
+  const describedBy = (c: HTMLElement) =>
+    (c.querySelector('#campo') as HTMLElement).getAttribute('aria-describedby');
+
+  it('sin error ni ayuda conserva el id del consumidor', () => {
+    const { container } = render(campo());
+    expect(describedBy(container)).toBe('nota-pantalla');
+  });
+
+  it('con error une el del consumidor y el del error, en ese orden', () => {
+    const { container } = render(campo({ error: 'Falta marcarlo.' }));
+    expect(describedBy(container)).toBe('nota-pantalla campo-error');
+    expect(container.querySelector('#campo-error')).not.toBeNull();
+  });
+
+  it('con ayuda propia une el del consumidor y el de la ayuda', () => {
+    const { container } = render(campo({ helperText: 'Puedes cambiarlo después.' }));
+    expect(describedBy(container)).toBe('nota-pantalla campo-helper');
+    expect(container.querySelector('#campo-helper')).not.toBeNull();
+  });
+
+  it('no duplica un id que el consumidor ya apunta', () => {
+    const { container } = render(
+      campo({
+        error: 'Falta marcarlo.',
+        'aria-describedby': 'nota-pantalla campo-error nota-pantalla',
+      }),
+    );
+    expect(describedBy(container)).toBe('nota-pantalla campo-error');
+  });
+
+  it('sin nada que describir no pinta el atributo', () => {
+    const { container } = render(<Checkbox id="campo" label="Acepto las condiciones" />);
+    expect(describedBy(container)).toBeNull();
+  });
+
+  for (const size of ['comfortable', 'compact'] as const) {
+    for (const tema of ['light', 'dark'] as const) {
+      it(`axe sin violaciones con nota y error · ${size} · ${tema}`, async () => {
+        const { container } = render(
+          <div data-vt-theme={tema}>
+            {nota}
+            <Checkbox
+              id="campo"
+              label="Acepto las condiciones"
+              size={size}
+              error="Falta marcarlo."
+              aria-describedby="nota-pantalla"
+            />
+          </div>,
+        );
+        expect(describedBy(container)).toBe('nota-pantalla campo-error');
+        expect(await axe(container)).toHaveNoViolations();
+      });
+    }
+  }
+});
