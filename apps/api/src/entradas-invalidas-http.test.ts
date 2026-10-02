@@ -722,6 +722,15 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
       expect(nodo.status, await nodo.clone().text()).toBe(201);
       creados.nodo = ((await nodo.json()) as { id: string }).id;
 
+      // El listado se pide AQUÍ, con el nodo recién creado. Antes sólo lo pedía
+      // el smoke, sin crear nada: que llegara con ítems dependía de lo que otra
+      // suite hubiera dejado en la base en ese instante, y sobre la base limpia
+      // de `pnpm gate` llegaba vacío. El trinquete de forma (#312) medía 190 en
+      // desarrollo y 189 en la puerta.
+      const listado = await pedir("/capability-taxonomy", SID_MARIA);
+      expect(listado.status).toBe(200);
+      expect(await listado.text()).toContain(creados.nodo);
+
       for (const parentId of [randomUUID(), NO_UUID]) {
         const res = await pedir(`/capability-taxonomy/${creados.nodo}/parent`, SID_MARIA, {
           method: "PATCH",
