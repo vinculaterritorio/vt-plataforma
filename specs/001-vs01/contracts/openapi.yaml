@@ -339,7 +339,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.update"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: Conflicto de concurrencia (B-06/B3 §50), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_CONFLICT, por dos causas que se distinguen en details: la necesidad ya no es editable (converted o archived; sin details), o expectedVersion no es la versión vigente porque alguien la guardó después de la lectura (B-06/B3 §50, #316; details[0].field = expectedVersion). En los dos casos no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -377,13 +377,14 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [suggestionId, finalText, disposition], properties: {suggestionId: {type: string}, finalText: {type: string, description: "Texto tal como quedó tras la edición humana"}, disposition: {type: string, enum: [applied, applied_edited, discarded]}}}}}
+        content: {application/json: {schema: {type: object, required: [suggestionId, finalText, disposition], properties: {suggestionId: {type: string}, finalText: {type: string, description: "Texto tal como quedó tras la edición humana"}, disposition: {type: string, enum: [applied, applied_edited, discarded]}, expectedVersion: {type: integer, minimum: 0, description: "Precondición optimista (B-06, #316), opcional: la version de la necesidad que devolvió la última lectura. Sólo se compara al aplicar (applied, applied_edited), que es lo que escribe; descartar no escribe y la ignora"}}}}}
       responses:
         "200": {description: Registrada, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.update"}
         "404": {description: "La necesidad no existe o no es visible, o no hay una sugerencia vigente con ese suggestionId para ESTA necesidad — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_CONFLICT al aplicar: la necesidad ya no es editable (converted o archived; sin details), o expectedVersion no es la versión vigente (#316; details[0].field = expectedVersion). El API ya respondía el primero y el contrato no lo declaraba. No se escribe nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -401,7 +402,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: "Sin contexto activo (VT_CONTEXT_INVALID) o rol sin need.convert (VT_AUTH_FORBIDDEN)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: VT_NEED_ALREADY_CONVERTED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_NEED_ALREADY_CONVERTED si ya estaba convertida; VT_CONFLICT con details[0].field = expectedVersion si la necesidad cambió después de la lectura (#316). No se crea el desafío", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -534,7 +535,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: "El desafío ya no está en borrador: sólo un borrador se edita — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_CONFLICT, por dos causas que se distinguen en details: el desafío ya no está en borrador (sólo un borrador se edita; sin details), o expectedVersion no es la versión vigente porque alguien lo guardó después de la lectura (B-06, #316; details[0].field = expectedVersion). No se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -6550,7 +6551,7 @@ components:
         description: {type: string}
         territory: {type: string, nullable: true, description: "Texto libre, sólo para el cliente que aún no manda communeCut. Si viene communeCut, este campo se IGNORA: el servidor guarda el nombre oficial de la comuna (#296)."}
         communeCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna (catálogo GET /territorio/comunas). Con un código: se valida contra el catálogo (inexistente o mal formado → 400 VT_VALIDATION_FAILED con details[0].field = communeCut), se guarda y territory pasa a ser el nombre oficial. null (o cadena vacía): quita la comuna; si la necesidad la tenía, territory queda en null salvo que se mande otro texto. Ausente: no se toca. #296, need.commune_cut (0069)."}
-        expectedVersion: {type: integer, description: Precondición optimista (B-06); opcional en VS-01}
+        expectedVersion: {type: integer, minimum: 0, description: "Precondición optimista (B-06), opcional: la version que devolvió la última lectura. Si ya no es la vigente → 409 VT_CONFLICT con details[0].field = expectedVersion y no se guarda nada; si no es un entero → 400 VT_VALIDATION_FAILED con el mismo field (#316). Ausente: el último que escribe gana. POST /needs la ignora (no hay fila que comparar)"}
     Need:
       type: object
       required: [id, title, status, visibility, createdAt, version]
@@ -6583,7 +6584,7 @@ components:
         title: {type: string}
         objective: {type: string}
         scope: {type: string}
-        expectedVersion: {type: integer, description: Precondición optimista (B-06); opcional en VS-01}
+        expectedVersion: {type: integer, minimum: 0, description: "Precondición optimista (B-06), opcional. En PATCH /challenges/{id} es la version del DESAFÍO que devolvió la última lectura; en POST /needs/{id}/actions/convert es la version de la NECESIDAD que se convierte (lo único que existe entonces). Si ya no es la vigente → 409 VT_CONFLICT con details[0].field = expectedVersion; si no es un entero → 400 VT_VALIDATION_FAILED con el mismo field (#316). POST /challenges la ignora (no hay fila que comparar)"}
     Challenge:
       type: object
       required: [id, title, status, visibility, createdAt, version]

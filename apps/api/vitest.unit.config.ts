@@ -31,6 +31,8 @@ export default defineConfig({
       "src/app.test.ts",
       // Estática: lee el contrato y nada más (#316).
       "src/contrato-identificador-y-sesion.test.ts",
+      // Estática: lee el contrato y los tipos de la web como texto (#316).
+      "src/contrato-tipos-de-la-web.test.ts",
     ],
   },
 });

@@ -53,6 +53,18 @@ export interface Incidente {
   detectedAt: string;
   severity: 'baja' | 'media' | 'alta' | 'critica';
   title: string;
+  /*
+   * #316. Los cinco campos siguientes los sirve el API y el contrato los marca
+   * obligatorios; el tipo no los declaraba, así que la pantalla no podía
+   * leerlos sin saltarse el tipado. Declararlos no los pinta: qué se muestra de
+   * un incidente lo sigue decidiendo la pantalla.
+   */
+  scope: string;
+  impact: string;
+  actions: string;
+  /** Identificadores de organización, nunca nombres. */
+  affectedOrganizations: string[];
+  createdAt: string;
   status: 'abierto' | 'contenido' | 'cerrado';
   closedAt: string | null;
   /**

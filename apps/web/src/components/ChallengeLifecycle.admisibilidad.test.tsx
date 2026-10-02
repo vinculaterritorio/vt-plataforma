@@ -72,6 +72,7 @@ const desafio = (over: Partial<Challenge> = {}): Challenge => ({
   createdAt: '2026-10-01T10:00:00.000Z',
   organizationName: EMPRESA,
   ownedByActiveOrganization: true,
+  version: 0,
   ...over,
 });
 

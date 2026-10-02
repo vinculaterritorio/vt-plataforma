@@ -24,6 +24,12 @@ export interface Need {
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601
   /**
+   * B-06 (#316). La versión que se leyó: sube en uno con cada guardado. Es lo
+   * que se manda como `expectedVersion` al escribir, para que el servidor
+   * rechace el guardado si otra persona cambió la necesidad entretanto.
+   */
+  version: number;
+  /**
    * 0081, sólo en la lectura de UNA necesidad. `false` cuando es de otra
    * organización y se lee por ser el origen de un desafío enviado a la revisión
    * de admisibilidad de la organización activa, o por estar convertida y
@@ -43,7 +49,11 @@ export interface NeedDraftInput {
   territory?: string | null;
   /** Con código, el servidor valida contra el catálogo y deriva `territory` (#296). */
   communeCut?: string | null;
-  expectedVersion?: number; // Optimistic locking (B-06)
+  /**
+   * B-06. La `version` de la última lectura. Si ya no es la vigente el servidor
+   * responde 409 y no guarda: ver `conflicto-de-version.ts`.
+   */
+  expectedVersion?: number;
 }
 
 /**
@@ -206,12 +216,18 @@ export async function applySuggestion(
    * ignora lo que diga — antes le creía, y la bitácora podía afirmar «aplicada
    * sin editar» sobre un texto que la IA nunca escribió.
    */
-  disposition: 'applied' | 'applied_edited' | 'discarded'
+  disposition: 'applied' | 'applied_edited' | 'discarded',
+  /**
+   * B-06 (#316). Aplicar reemplaza un campo entero de la necesidad: lleva la
+   * `version` leída, igual que guardar. Descartar no escribe y no la manda.
+   */
+  expectedVersion?: number,
 ): Promise<Need> {
   return apiClient.post<Need>(`/needs/${id}/actions/apply-suggestion`, {
     suggestionId,
     finalText,
     disposition,
+    ...(expectedVersion === undefined ? {} : { expectedVersion }),
   });
 }
 
@@ -220,7 +236,12 @@ export async function applySuggestion(
  */
 export async function convertNeedToChallenge(
   id: string,
-  challengeInput?: { title?: string; objective?: string; scope?: string }
+  /**
+   * `expectedVersion` es aquí la `version` de la NECESIDAD que se convierte
+   * (#316): si otra persona la cambió después de la lectura, el desafío nacería
+   * de un texto que quien convierte no leyó, y el servidor responde 409.
+   */
+  challengeInput?: { title?: string; objective?: string; scope?: string; expectedVersion?: number }
 ): Promise<Challenge> {
   return apiClient.post<Challenge>(`/needs/${id}/actions/convert`, challengeInput);
 }
@@ -234,4 +255,6 @@ export interface Challenge {
   status: 'draft' | 'submitted' | 'admissible' | 'published' | 'closed';
   visibility: NeedVisibility;
   createdAt: string;
+  /** B-06: la versión del desafío recién creado. */
+  version: number;
 }

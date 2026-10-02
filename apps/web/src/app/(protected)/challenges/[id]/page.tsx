@@ -38,6 +38,12 @@ import { ChallengeMatching } from '@/components/ChallengeMatching';
 import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
+import {
+  ConflictoDeVersion,
+  type DiferenciaGuardada,
+  type FaseDelConflicto,
+} from '@/components/ConflictoDeVersion';
+import { esConflictoDeVersion } from '@/services/conflicto-de-version';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
 import { challengeStatusLabel, quienVeElDesafio, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
@@ -61,6 +67,16 @@ export default function ChallengeDetailPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /*
+   * B-06 (#316). Otra persona guardó este borrador después de que se leyera:
+   * el servidor rechazó el guardado. `aviso` = se le dijo a la persona;
+   * `cargada` = ya se leyó la versión vigente (y `row.version` es la nueva),
+   * con los campos intactos. `n` cuenta los conflictos: uno nuevo vuelve a
+   * montar el aviso y a llevarle el foco.
+   */
+  const [conflicto, setConflicto] = useState<{ fase: FaseDelConflicto; n: number } | null>(null);
+  const [cargandoVigente, setCargandoVigente] = useState(false);
+  const [falloDeVigente, setFalloDeVigente] = useState<string | null>(null);
   // Proyectos que ya nacieron de este desafío. Se consultan para no ofrecer
   // «crear» a ciegas: un desafío puede dar más de un proyecto, pero quien mira
   // tiene que ver los que ya existen antes de decidir.
@@ -165,12 +181,23 @@ export default function ChallengeDetailPage() {
         title,
         objective: objective || null,
         scope: scope || null,
+        // B-06: sobre qué versión se escribe. Si ya no es la vigente, el
+        // servidor no guarda y responde el conflicto de abajo.
+        expectedVersion: row.version,
       });
       await reload();
+      setConflicto(null);
       setNotice(
         `Borrador guardado. Sigue siendo ${visibilityLabel(row.visibility).toLowerCase()}. Nadie fuera de ${orgName} lo ve. Guardar no publica.`,
       );
     } catch (err) {
+      // Otra persona guardó antes (#316): no se toca lo escrito; se dice qué
+      // pasó y se ofrece leer la versión vigente.
+      if (esConflictoDeVersion(err)) {
+        setFalloDeVigente(null);
+        setConflicto((previo) => ({ fase: 'aviso', n: (previo?.n ?? 0) + 1 }));
+        return;
+      }
       setError(
         err instanceof Error
           ? err.message
@@ -180,6 +207,47 @@ export default function ChallengeDetailPage() {
       setSaving(false);
     }
   }
+
+  /*
+   * Lee la versión vigente SIN tocar los campos: lo escrito sigue ahí. Cambia
+   * `row` —y con él `row.version`, que es la que irá en el próximo guardado— y
+   * el aviso pasa a enseñar lo que quedó guardado.
+   */
+  async function cargarVigente() {
+    setCargandoVigente(true);
+    setFalloDeVigente(null);
+    try {
+      setRow(await getChallenge(params.id));
+      setConflicto((previo) => (previo ? { ...previo, fase: 'cargada' } : previo));
+    } catch (err) {
+      setFalloDeVigente(err instanceof Error ? err.message : 'Inténtalo de nuevo.');
+    } finally {
+      setCargandoVigente(false);
+    }
+  }
+
+  /** La persona elige lo guardado: los campos pasan a ser la versión vigente. */
+  function usarGuardada() {
+    if (!row) return;
+    setTitle(row.title ?? '');
+    setObjective(row.objective ?? '');
+    setScope(row.scope ?? '');
+    setConflicto(null);
+    setNotice('Se cargó la versión guardada en el formulario. Tu texto se descartó.');
+    // El botón pulsado desaparece con el aviso: el foco va al primer campo, no a BODY.
+    document.getElementById('ch-title')?.focus();
+  }
+
+  /** Lo guardado que difiere de lo que hay en los campos (fase `cargada`). */
+  const diferenciasGuardadas: DiferenciaGuardada[] = row
+    ? [
+        { campo: 'title', rotulo: 'Título', guardado: row.title ?? '', mio: title },
+        { campo: 'objective', rotulo: 'Objetivo', guardado: row.objective ?? '', mio: objective },
+        { campo: 'scope', rotulo: 'Alcance', guardado: row.scope ?? '', mio: scope },
+      ]
+        .filter((d) => d.guardado !== d.mio)
+        .map(({ campo, rotulo, guardado }) => ({ campo, rotulo, guardado }))
+    : [];
 
   if (loading) {
     return <Cargando>Cargando desafío…</Cargando>;
@@ -382,6 +450,19 @@ export default function ChallengeDetailPage() {
         <p className={styles.notice} role="status">
           {notice}
         </p>
+      )}
+      {conflicto && (
+        <ConflictoDeVersion
+          key={conflicto.n}
+          que="desafío"
+          fase={conflicto.fase}
+          cargando={cargandoVigente}
+          fallo={falloDeVigente}
+          diferencias={diferenciasGuardadas}
+          bloqueada={locked}
+          onCargar={() => void cargarVigente()}
+          onUsarGuardada={usarGuardada}
+        />
       )}
 
       <form className={styles.form} onSubmit={onSave} noValidate>

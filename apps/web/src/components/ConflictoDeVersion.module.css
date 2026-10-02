@@ -1,0 +1,59 @@
+/**
+ * ConflictoDeVersion (#316) — sólo tokens semánticos. Cero literales de color y
+ * cero --vt-p-*. La superficie, el borde y el icono los pone `Alert`
+ * (variante warning); aquí va lo que cuelga dentro, con el texto de esa misma
+ * variante, que es el par que `check:contrast` vigila.
+ */
+
+.contenedor {
+  min-width: 0;
+}
+
+/* El foco llega por programa: el anillo no se suprime. */
+.contenedor:focus-visible {
+  outline: var(--vt-border-thick) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-space-hair);
+  border-radius: var(--vt-radius-md);
+}
+
+.texto {
+  margin: var(--vt-space-sm) 0 0;
+  font-size: var(--vt-type-ui);
+  line-height: 1.5;
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.diferencias {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  margin: var(--vt-space-sm) 0 0;
+}
+
+.diferencia {
+  padding-left: var(--vt-space-md);
+  border-left: var(--vt-border-thick) solid var(--vt-sem-fb-warning-border);
+}
+
+.rotulo {
+  font-size: var(--vt-type-caption);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.valor {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: 1.5;
+  color: var(--vt-sem-fb-warning-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+  margin-top: var(--vt-space-md);
+}

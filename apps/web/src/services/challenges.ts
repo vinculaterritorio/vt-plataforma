@@ -29,6 +29,12 @@ export interface Challenge {
   createdAt: string;
   updatedAt?: string;
   /**
+   * B-06 (#316). La versión que se leyó: sube en uno con cada guardado del
+   * borrador. Es lo que se manda como `expectedVersion` al guardar. Los actos
+   * del ciclo (enviar, revisar, cerrar, priorizar) no la cambian.
+   */
+  version: number;
+  /**
    * 0081. Quién lo presenta, y si es de la organización activa. `false` sólo
    * cuando el desafío es de OTRA organización y se lee porque ésta lo envió a
    * la revisión de admisibilidad de la activa: entonces se puede leer y
@@ -42,6 +48,11 @@ export interface ChallengeDraftInput {
   title?: string;
   objective?: string | null;
   scope?: string | null;
+  /**
+   * B-06. La `version` de la última lectura. Si ya no es la vigente el servidor
+   * responde 409 y no guarda: ver `conflicto-de-version.ts`.
+   */
+  expectedVersion?: number;
 }
 
 /** RF-006. La categoría con la que está clasificado un desafío. */

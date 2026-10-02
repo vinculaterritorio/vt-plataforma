@@ -93,6 +93,8 @@ const necesidad = {
   visibility: 'private',
   createdAt: '2026-09-29T00:00:00.000Z',
   updatedAt: '2026-09-29T00:00:00.000Z',
+  // B-06 (#316): la lectura trae la versión, y aplicar una sugerencia la manda.
+  version: 3,
 };
 
 const REDACCION = 'Los productores de San Carlos pierden agua por riego tendido.';
@@ -400,7 +402,7 @@ describe('paso 2 · sugerencias', () => {
     await fichaConSugerencias();
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     await waitFor(() =>
-      expect(applySuggestion).toHaveBeenCalledWith('need-219', 'sug-1', REDACCION, 'applied'),
+      expect(applySuggestion).toHaveBeenCalledWith('need-219', 'sug-1', REDACCION, 'applied', 3),
     );
     await waitFor(() =>
       expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toBe(REDACCION),
@@ -431,7 +433,13 @@ describe('paso 2 · sugerencias', () => {
     fireEvent.change(editor, { target: { value: editado } });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar con mi edición' }));
     await waitFor(() =>
-      expect(applySuggestion).toHaveBeenCalledWith('need-219', 'sug-1', editado, 'applied_edited'),
+      expect(applySuggestion).toHaveBeenCalledWith(
+        'need-219',
+        'sug-1',
+        editado,
+        'applied_edited',
+        3,
+      ),
     );
     await waitFor(() =>
       expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toBe(editado),
@@ -677,6 +685,7 @@ describe('accesibilidad', () => {
         'sug-1',
         `${REDACCION} Fin.`,
         'applied_edited',
+        3,
       ),
     );
   });

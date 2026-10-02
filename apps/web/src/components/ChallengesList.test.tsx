@@ -41,6 +41,7 @@ const fila = (over: Partial<Challenge>): Challenge => ({
   closedAt: null,
   closureReason: null,
   createdAt: '2026-09-01T10:00:00.000Z',
+  version: 0,
   ...over,
 });
 
