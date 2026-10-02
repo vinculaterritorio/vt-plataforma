@@ -19,6 +19,8 @@ export default defineConfig({
       "src/modules/ai/structure.adapter.test.ts",
       "src/modules/needs/need.service.test.ts",
       "src/app.test.ts",
+      // Estática: lee el contrato y nada más (#316).
+      "src/contrato-identificador-y-sesion.test.ts",
     ],
   },
 });

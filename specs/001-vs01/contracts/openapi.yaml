@@ -120,6 +120,7 @@ paths:
   /auth/providers:
     get:
       tags: [session]
+      operationId: getAuthProviders
       security: []
       summary: Modo del IdP (google | mock) para la pantalla de ingreso — sin secretos
       responses:
@@ -148,6 +149,7 @@ paths:
   /auth/login:
     get:
       tags: [session]
+      operationId: startLogin
       security: []
       summary: Inicia el flujo OAuth2 PKCE (S-001) — redirige al proveedor OIDC
       parameters:
@@ -170,6 +172,7 @@ paths:
   /auth/login/google:
     get:
       tags: [session]
+      operationId: startGoogleLogin
       security: []
       summary: Inicia el acceso directamente con Google
       description: >
@@ -197,6 +200,7 @@ paths:
   /auth/callback:
     get:
       tags: [session]
+      operationId: handleLoginCallback
       security: []
       summary: Callback OIDC — canjea code+PKCE, crea sesión server-side y setea cookie vt_sid
       parameters:
@@ -230,6 +234,7 @@ paths:
   /auth/logout:
     get:
       tags: [session]
+      operationId: logoutByNavigation
       security: [{}, {vtSession: []}]
       summary: Destruye la sesión server-side y borra la cookie vt_sid (navegación directa)
       responses:
@@ -237,6 +242,7 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [session]
+      operationId: logout
       # Restaurado el 07-09-2026. El merge dejó sólo el GET, y el que usa el
       # producto es el POST: apps/web/src/services/session.ts llama
       # `apiClient.post<{ logoutUrl: string }>('/auth/logout')` y navega con lo
@@ -259,6 +265,7 @@ paths:
   /auth/status:
     get:
       tags: [session]
+      operationId: getAuthStatus
       summary: Sesión actual para el cliente BFF (equivalente a GET /session)
       responses:
         "200":
@@ -269,6 +276,7 @@ paths:
   /session:
     get:
       tags: [session]
+      operationId: getSession
       summary: Sesión actual e identidad canónica
       responses:
         "200":
@@ -279,6 +287,7 @@ paths:
   /contexts:
     get:
       tags: [context]
+      operationId: listContexts
       summary: Membresías activas y vigentes del usuario (vista active_membership)
       responses:
         "200":
@@ -289,6 +298,7 @@ paths:
   /contexts/actions/activate:
     post:
       tags: [context]
+      operationId: activateContext
       summary: Activar contexto (revalida membresía server-side; audita ContextSwitched)
       requestBody:
         required: true
@@ -304,6 +314,7 @@ paths:
   /needs:
     get:
       tags: [needs]
+      operationId: listNeeds
       summary: Necesidades del contexto activo (RLS; solo tenant propio)
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [draft, structured, converted, archived]}}
@@ -316,6 +327,7 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [needs]
+      operationId: createNeed
       summary: Crear necesidad en borrador (organización derivada del contexto; privada por defecto)
       requestBody:
         required: true
@@ -333,6 +345,7 @@ paths:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
       tags: [needs]
+      operationId: getNeed
       summary: Detalle (404 si no existe o no es visible — política B3 §33)
       responses:
         "200": {description: Detalle, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
@@ -342,6 +355,7 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
     patch:
       tags: [needs]
+      operationId: updateNeed
       summary: Guardado progresivo del borrador (no publica; original_text inmutable)
       requestBody:
         content: {application/json: {schema: {$ref: "#/components/schemas/NeedDraftInput"}}}
@@ -358,6 +372,7 @@ paths:
   /needs/{id}/actions/structure-with-ai:
     post:
       tags: [needs]
+      operationId: structureNeedWithAi
       summary: Solicitar sugerencias de estructuración (AI-01; HITL — no persiste nada por sí sola)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
@@ -383,6 +398,7 @@ paths:
   /needs/{id}/actions/apply-suggestion:
     post:
       tags: [needs]
+      operationId: applyNeedSuggestion
       summary: Aplicar una sugerencia (texto final decidido por la persona — UI-06; audita con performed_by_ai)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
@@ -400,6 +416,7 @@ paths:
   /needs/{id}/actions/convert:
     post:
       tags: [needs]
+      operationId: convertNeedToChallenge
       summary: Convertir en desafío (transaccional; conserva la Need y el vínculo)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
@@ -418,6 +435,7 @@ paths:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     post:
       tags: [needs]
+      operationId: attachNeedDocument
       summary: "Adjuntar documento a la necesidad (GD-1a, orden del dueño 01-09). Almacenamiento PostgreSQL bytea bajo RLS del tenant (0007); APPEND-ONLY en VS-01 (sin update/delete — retiro/versionado es decisión futura del dueño). Alimenta la estructuración IA (GD-1b)"
       requestBody:
         required: true
@@ -448,6 +466,7 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
     get:
       tags: [needs]
+      operationId: listNeedDocuments
       summary: Documentos de la necesidad (metadatos; jamás content)
       responses:
         "200": {description: Lista cronológica, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/FileAssetMeta"}}}}}
@@ -458,6 +477,7 @@ paths:
   /needs/{id}/documents/{docId}/content:
     get:
       tags: [needs]
+      operationId: downloadNeedDocument
       summary: "Descarga de los bytes del documento (Content-Disposition attachment; valida pertenencia doc→need). Doc ajeno/inexistente → 404 indistinguible (B3 §33)"
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -478,6 +498,7 @@ paths:
   /challenges:
     get:
       tags: [challenges]
+      operationId: listChallenges
       summary: Desafíos del contexto activo
       # Desde #285 (H-71-10) manda X-Total-Count como el resto de los listados;
       # antes aceptaba limit/offset y callaba el total.
@@ -520,6 +541,7 @@ paths:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     get:
       tags: [challenges]
+      operationId: getChallenge
       responses:
         "200": {description: Detalle con need de origen, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -528,6 +550,7 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
     patch:
       tags: [challenges]
+      operationId: updateChallenge
       summary: Editar borrador (no publica)
       requestBody:
         content: {application/json: {schema: {$ref: "#/components/schemas/ChallengeDraftInput"}}}
@@ -544,6 +567,7 @@ paths:
   /admin/memberships:
     get:
       tags: [admin]
+      operationId: listMemberships
       summary: Membresías (activas Y revocadas) de la organización del contexto activo — nunca de otra
       responses:
         "200": {description: "Lista. fullName (PII) visible SOLO para administradores de la propia org — PROPUESTA R-2 pendiente de ratificación", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AdminMembership"}}}}}
@@ -552,6 +576,7 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [admin]
+      operationId: createMembership
       summary: Alta de membresía activa (org derivada del contexto, ADR-026). Revocada del mismo rol → se REACTIVA (200), no se duplica (UNIQUE identidad-org-rol)
       requestBody:
         required: true
@@ -570,6 +595,7 @@ paths:
   /admin/memberships/{id}/actions/revoke:
     post:
       tags: [admin]
+      operationId: revokeMembership
       summary: Revocar (status→revoked; jamás DELETE). Audita MembershipRevoked
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
@@ -582,6 +608,7 @@ paths:
   /admin/memberships/{id}/actions/reactivate:
     post:
       tags: [admin]
+      operationId: reactivateMembership
       summary: Reactivar una revocada/suspendida (misma pertenencia a la org del contexto). Audita MembershipReactivated
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
@@ -594,6 +621,7 @@ paths:
   /admin/persons:
     get:
       tags: [admin]
+      operationId: searchPersons
       summary: "Búsqueda de personas para el alta (LIMIT 10). PROPUESTA CB3-2 pendiente de ratificación: directorio global de full_name visible solo bajo membership.manage"
       parameters:
         - {name: q, in: query, required: true, schema: {type: string, minLength: 2}}
@@ -606,6 +634,7 @@ paths:
   /admin/memberships/{id}/role:
     patch:
       tags: [admin]
+      operationId: setMembershipRole
       summary: Cambiar role (catálogo de 3). UNIQUE identidad-org-rol → 409. No se inventan roles (P-26)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
@@ -623,6 +652,7 @@ paths:
   /admin/platform:
     get:
       tags: [admin]
+      operationId: getPlatformStatus
       summary: Estado del puesto de plataforma (claimed / youAreAdmin). Sesión requerida; sin PII
       responses:
         "200": {description: Estado, content: {application/json: {schema: {type: object, required: [claimed, youAreAdmin, count], properties: {claimed: {type: boolean}, youAreAdmin: {type: boolean}, count: {type: integer}}}}}}
@@ -631,6 +661,7 @@ paths:
   /admin/platform/actions/claim:
     post:
       tags: [admin]
+      operationId: claimPlatformAdmin
       summary: Si la tabla está vacía, esta identidad reclama el puesto (C-16). No merge por email
       responses:
         "200": {description: Sesión con platformAdmin true, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
@@ -640,6 +671,7 @@ paths:
   /admin/organizations:
     get:
       tags: [admin]
+      operationId: listOrganizationsAsAdmin
       summary: Organizaciones para act-as (solo platform.admin)
       responses:
         "200": {description: Lista id + nombre + kind, content: {application/json: {schema: {type: array, items: {type: object, required: [organizationId, organizationName, kind], properties: {organizationId: {type: string, format: uuid}, organizationName: {type: string}, kind: {type: string}}}}}}}
@@ -648,6 +680,7 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [admin]
+      operationId: createOrganization
       summary: Alta de organización (R-3 residual). Solo platform.admin. No siembra GORE/CORFO/SERCOTEC
       requestBody:
         required: true
@@ -681,6 +714,7 @@ paths:
   /admin/organizations/{id}/actions/act-as:
     post:
       tags: [admin]
+      operationId: actAsOrganization
       summary: Actuar en una org sin inventar membership.role. Org resuelta en servidor (ADR-026)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
@@ -692,6 +726,7 @@ paths:
   /admin/persons/directory:
     get:
       tags: [admin]
+      operationId: listPersonsDirectory
       summary: Directorio de personas (incl. deshabilitadas) — platform.admin
       responses:
         "200": {description: "Persona con su correo (de authentication_identity, nunca duplicado en person) y sus membresias vigentes. memberships vacio = sin organizacion, que es un estado valido", content: {application/json: {schema: {type: array, items: {type: object, required: [personId, vtIdentityId, fullName, deactivated, email, memberships], properties: {personId: {type: string, format: uuid}, vtIdentityId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}, email: {type: string, nullable: true, description: "El del proveedor OIDC. Se muestra para distinguir personas; jamas autoriza"}, memberships: {type: array, items: {type: object, required: [membershipId, organizationId, organizationName, organizationKind, role], properties: {membershipId: {type: string, format: uuid}, organizationId: {type: string, format: uuid}, organizationName: {type: string}, organizationKind: {type: string, enum: [universidad, empresa, estado, operador]}, role: {type: string}}}}}}}}}}
@@ -701,6 +736,7 @@ paths:
   /admin/persons/{id}/actions/assign-organization:
     post:
       tags: [admin]
+      operationId: assignPersonToOrganization
       summary: "Da a una persona una membresia en una organizacion existente — platform.admin. SUMA: no toca las membresias que ya tuviera"
       description: "La identidad se resuelve desde el id de persona de la ruta; el cliente no manda vtIdentityId (ADR-026). El rol es obligatorio y lo elige quien administra: el modelo lo exige y no hay valor por defecto (P-05 abierta). Idempotente por membership_unique: repetir devuelve ya_existia sin duplicar. Una revocada del mismo trio se reactiva en vez de crearse de nuevo."
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
@@ -719,6 +755,7 @@ paths:
   /admin/persons/{id}/actions/deactivate:
     post:
       tags: [admin]
+      operationId: deactivatePerson
       summary: Deshabilitar una persona (no a sí mismo). Bloquea login
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
@@ -730,6 +767,7 @@ paths:
   /admin/persons/{id}/actions/reactivate:
     post:
       tags: [admin]
+      operationId: reactivatePerson
       summary: Volver a habilitar una persona
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
@@ -741,6 +779,7 @@ paths:
   /admin/security:
     get:
       tags: [admin]
+      operationId: getSecurityPosture
       summary: "Postura de seguridad del despliegue (platform.admin). NUNCA afirma que el segundo factor esté activo: dice lo que el servidor puede respaldar y lo que no puede saber"
       description: >-
         No emite credenciales. Del proveedor sólo sale el HOST del emisor y, cuando falta configuración,
@@ -795,6 +834,7 @@ paths:
   /mi-organizacion/datos:
     get:
       tags: [portabilidad]
+      operationId: exportMyOrganizationData
       summary: Copia completa de lo que la plataforma guarda de la organizacion activa
       description: >-
         Portabilidad del cliente. La organizacion sale del CONTEXTO de la sesion:
@@ -866,6 +906,7 @@ paths:
   /indicators/snapshot:
     get:
       tags: [indicators]
+      operationId: getIndicatorsSnapshot
       summary: Snapshot operacional del contexto activo — no warehouse (VT-INT-BI-001)
       responses:
         "200":
@@ -952,6 +993,7 @@ paths:
   /audit/{subjectType}/{subjectId}:
     get:
       tags: [audit]
+      operationId: listAuditEvents
       summary: Historial de negocio de un objeto (WF-10; append-only; sin logs técnicos)
       parameters:
         - {name: subjectType, in: path, required: true, schema: {type: string, enum: [need, challenge, project]}, description: "project añadido el 29-09-2026 (#71): audit.controller.ts lo acepta desde M05; otro valor da 400"}
