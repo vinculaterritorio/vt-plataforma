@@ -72,6 +72,43 @@ describe("GET /organizations con filtro territorial · umbral small-N (#281, int
   const enRegion = (codigo: string) =>
     enLaBase(`SELECT count(*)::int AS n FROM organization WHERE left(comuna_cut, 2) = $1`, [codigo]);
 
+  /**
+   * Corre `cuerpo` sobre una foto QUIETA de las organizaciones de Ñuble.
+   *
+   * Dos pruebas de aquí comparan lo que sirve el API con un conteo de TODA la
+   * región, y la suite completa corre otros ficheros a la vez sobre la misma
+   * base, que insertan y retiran organizaciones. Medido el 02-10-2026: 9 de 9 a
+   * solas y 2 fallos dentro de `pnpm verify`, por filas ajenas aparecidas entre
+   * el conteo y la lectura. No es un defecto del umbral: la foto se movió. Si
+   * la huella de la región cambia mientras se mide, la medición se repite; si
+   * no se aquieta en cinco intentos, falla.
+   */
+  const huellaDeNuble = async (): Promise<string> =>
+    (
+      await migrador.query<{ h: string }>(
+        `SELECT coalesce(md5(string_agg(id::text || ':' || coalesce(comuna_cut, ''), ',' ORDER BY id)), '') AS h
+           FROM organization WHERE left(comuna_cut, 2) = '16'`,
+      )
+    ).rows[0]!.h;
+  const conNubleQuieta = async (cuerpo: () => Promise<void>): Promise<void> => {
+    let ultimo: unknown = new Error("las organizaciones de Ñuble no se aquietaron en cinco intentos");
+    for (let intento = 0; intento < 5; intento += 1) {
+      const antes = await huellaDeNuble();
+      let fallo: unknown = null;
+      try {
+        await cuerpo();
+      } catch (e) {
+        fallo = e;
+      }
+      if ((await huellaDeNuble()) === antes) {
+        if (fallo) throw fallo;
+        return;
+      }
+      ultimo = fallo ?? ultimo;
+    }
+    throw ultimo;
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -152,15 +189,17 @@ describe("GET /organizations con filtro territorial · umbral small-N (#281, int
   });
 
   it("una región con k o más se sirve entera, con su total", async () => {
-    const hay = await enRegion("16");
-    expect(hay).toBeGreaterThanOrEqual(20);
+    await conNubleQuieta(async () => {
+      const hay = await enRegion("16");
+      expect(hay).toBeGreaterThanOrEqual(20);
 
-    const r = await leer("region=16&limit=200");
+      const r = await leer("region=16&limit=200");
 
-    expect(r.suprimido, "sobre k no se calla nada").toBeNull();
-    expect(r.total).toBe(String(hay));
-    expect(r.filas.length).toBe(hay);
-    for (const f of r.filas) expect(f.alcance).toBe("domicilio");
+      expect(r.suprimido, "sobre k no se calla nada").toBeNull();
+      expect(r.total).toBe(String(hay));
+      expect(r.filas.length).toBe(hay);
+      for (const f of r.filas) expect(f.alcance).toBe("domicilio");
+    });
   });
 
   it("a grano de comuna rige lo mismo: Chillán sale, y Chillán Viejo no se deduce restando", async () => {
@@ -180,19 +219,21 @@ describe("GET /organizations con filtro territorial · umbral small-N (#281, int
      * dentro de la región lo escondido reúne dos comunas o más que suman k, o
      * la región entera deja de servirse por comuna.
      */
-    const comunas = (
-      await migrador.query<{ cut: string; n: number }>(
-        `SELECT comuna_cut AS cut, count(*)::int AS n FROM organization
-          WHERE left(comuna_cut, 2) = '16' GROUP BY 1`,
-      )
-    ).rows;
-    const escondidas: number[] = [];
-    for (const c of comunas) {
-      const r = await leer(`comuna=${c.cut}`);
-      if (r.suprimido === "true") escondidas.push(Number(c.n));
-    }
-    expect(escondidas.length, "Chillán Viejo sola se deduciría por diferencia").toBeGreaterThanOrEqual(2);
-    expect(escondidas.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(K_SMALL_N);
+    await conNubleQuieta(async () => {
+      const comunas = (
+        await migrador.query<{ cut: string; n: number }>(
+          `SELECT comuna_cut AS cut, count(*)::int AS n FROM organization
+            WHERE left(comuna_cut, 2) = '16' GROUP BY 1`,
+        )
+      ).rows;
+      const escondidas: number[] = [];
+      for (const c of comunas) {
+        const r = await leer(`comuna=${c.cut}`);
+        if (r.suprimido === "true") escondidas.push(Number(c.n));
+      }
+      expect(escondidas.length, "Chillán Viejo sola se deduciría por diferencia").toBeGreaterThanOrEqual(2);
+      expect(escondidas.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(K_SMALL_N);
+    });
   });
 
   it("región y comuna en desacuerdo: tampoco se dice «cero»", async () => {
