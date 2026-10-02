@@ -1,11 +1,13 @@
 /**
  * El diálogo modal, medido donde el modal existe de verdad.
  *
- * `packages/ui/src/components/dialog/dialog.test.tsx` tiene siete pruebas y las
- * siete están en `it.skip` desde el commit `7aadfd4`, cuyo mensaje sólo dice
- * «desactivar Dialog tests» y no da el motivo. El motivo, medido volviéndolas a
- * encender en una copia: jsdom no implementa `HTMLDialogElement.showModal` ni
- * `.close`, y las siete mueren con «dialog.showModal is not a function».
+ * `packages/ui/src/components/dialog/dialog.test.tsx` tuvo siete pruebas en
+ * `it.skip` desde el commit `7aadfd4`, cuyo mensaje sólo dice «desactivar Dialog
+ * tests» y no da el motivo. El motivo, medido volviéndolas a encender en una
+ * copia: jsdom no implementa `HTMLDialogElement.showModal` ni `.close`, y las
+ * siete morían con «dialog.showModal is not a function». Desde el 02-10-2026
+ * ese fichero mide sólo el contrato del componente (qué llama y qué atributos
+ * pone), con espías que no emulan un modal; lo de abajo sigue siendo de aquí.
  *
  * La salida fácil habría sido un polyfill en el arranque de vitest. Eso las
  * pone verdes midiendo un modal de mentira: el foco que entra al abrir, el

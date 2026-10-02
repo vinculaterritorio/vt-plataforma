@@ -5,19 +5,18 @@
  * Accesibilidad: role=dialog, aria-labelledby, aria-describedby,
  * ::backdrop scrim, Esc cierra, focus trap
  *
- * ─── Dónde se prueba, y por qué no aquí ─────────────────────────────────────
- * En `apps/web/e2e/dialogo.spec.ts`, contra el navegador.
+ * ─── Dónde se prueba cada cosa ──────────────────────────────────────────────
+ * El MODAL —el foco que entra, el fondo inerte, el `::backdrop` y el foco que
+ * vuelve al cerrar— en `apps/web/e2e/dialogo.spec.ts`, contra el navegador:
+ * jsdom no implementa `HTMLDialogElement.showModal` ni `.close` y no puede
+ * emular nada de eso. Un polyfill lo pondría verde midiendo un modal de mentira.
  *
- * Este directorio tuvo un `dialog.test.tsx` con siete pruebas, y las siete
- * estaban en `it.skip` desde el commit `7aadfd4`. El motivo, medido al volver a
- * encenderlas: jsdom no implementa `HTMLDialogElement.showModal` ni `.close`, y
- * las siete morían con «dialog.showModal is not a function». Un polyfill las
- * habría puesto verdes midiendo un modal de mentira —el foco que entra, el
- * fondo inerte, el `::backdrop` y el foco que vuelve al cerrar son justo lo que
- * jsdom no puede emular—, así que se borró y se midió donde el modal existe.
- *
- * Que eso no es teoría: el saboteo de cambiar `showModal()` por `show()` deja
- * el diálogo idéntico a la vista y pone tres de esas pruebas en rojo.
+ * El CONTRATO del componente —que pide `showModal()` y no otra cosa, qué hace
+ * con Escape, con `cancel`, con el clic fuera, sus atributos ARIA y el botón de
+ * cerrar— en `dialog.test.tsx`, con dos espías en lugar de `showModal`/`close`
+ * que no emulan nada. Ese fichero tuvo siete pruebas en `it.skip` desde
+ * `7aadfd4` (morían con «dialog.showModal is not a function»); se reescribieron
+ * el 02-10-2026 (T-05 de la épica 4) para medir sólo lo que jsdom sí ve.
  */
 
 import {
@@ -157,14 +156,20 @@ export const DialogClose = forwardRef<
   HTMLButtonElement,
   ButtonHTMLAttributes<HTMLButtonElement> & { children?: ReactNode }
 >(({ children, className, ...props }, ref) => (
+  // `type="button"` por defecto: sin él es `submit`, y los diálogos del
+  // producto llevan formularios que la X no debe enviar. Va antes de las props
+  // para que quien lo use pueda cambiarlo.
   <button
     ref={ref}
+    type="button"
     className={`${styles.close} ${className || ''}`}
     aria-label="Cerrar diálogo"
     {...props}
   >
     {children || (
       <svg
+        aria-hidden="true"
+        focusable="false"
         width="24"
         height="24"
         viewBox="0 0 24 24"

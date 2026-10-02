@@ -1,11 +1,27 @@
 /**
- * Dialog accessibility and interaction tests
+ * Dialog — lo que SÍ se puede comprobar en jsdom, y nada más.
+ *
+ * Este fichero tuvo siete pruebas en `it.skip` (T-05 de #4). Se saltaron en
+ * `7aadfd4` sin motivo escrito; el motivo, medido: jsdom no implementa
+ * `HTMLDialogElement.showModal`, `.show` ni `.close`, y las siete morían con
+ * «dialog.showModal is not a function».
+ *
+ * Qué se hace aquí: `showModal` y `close` se sustituyen por dos ESPÍAS que sólo
+ * ponen y quitan el atributo `open`. No son un polyfill y no emulan un modal:
+ * sirven para comprobar el CONTRATO del componente con el navegador —que llama
+ * a `showModal()` y no a otra cosa, que cierra con `close()`, y qué hace con
+ * Escape, con `cancel`, con el clic en el fondo y con sus atributos ARIA—.
+ *
+ * Qué NO se mide aquí, porque jsdom no lo puede emular y un verde sería
+ * mentira: que el foco entre al abrir, que el fondo quede inerte, que el
+ * `::backdrop` reciba el clic y que el foco vuelva al disparador al cerrar.
+ * Eso se mide contra un navegador en `apps/web/e2e/dialogo.spec.ts`.
  */
 
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import userEvent from '@testing-library/user-event';
-import { vi, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Dialog,
   DialogClose,
@@ -17,131 +33,255 @@ import {
 
 expect.extend(toHaveNoViolations);
 
+type Proto = {
+  showModal?: (this: HTMLDialogElement) => void;
+  close?: (this: HTMLDialogElement) => void;
+};
+const proto = HTMLDialogElement.prototype as unknown as Proto;
+const originales: Proto = { showModal: proto.showModal, close: proto.close };
+
+const showModal = vi.fn(function (this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+});
+const close = vi.fn(function (this: HTMLDialogElement) {
+  this.removeAttribute('open');
+});
+
+beforeEach(() => {
+  showModal.mockClear();
+  close.mockClear();
+  proto.showModal = showModal;
+  proto.close = close;
+});
+
+afterEach(() => {
+  proto.showModal = originales.showModal;
+  proto.close = originales.close;
+});
+
+/** El `<dialog>`, esté abierto o no (cerrado no sale por rol). */
+const elDialogo = (c: HTMLElement) => c.querySelector('dialog') as HTMLDialogElement;
+
+/** jsdom no maqueta: sin esto el rectángulo es 0×0 y «fuera» no existe. */
+function conRectangulo(dialogo: HTMLDialogElement) {
+  dialogo.getBoundingClientRect = () =>
+    ({ left: 100, top: 100, right: 300, bottom: 300, width: 200, height: 200, x: 100, y: 100 }) as DOMRect;
+}
+
 describe('Dialog', () => {
-  it.skip('should open and close via dialog prop', async () => {
-    const { rerender } = render(
+  it('abre con showModal() y cierra con close(), siguiendo la prop open', () => {
+    const cuerpo = (
+      <>
+        <DialogTitle>Título</DialogTitle>
+        <DialogContent>Contenido</DialogContent>
+      </>
+    );
+    const { container, rerender } = render(
       <Dialog open={false} onClose={() => {}}>
-        <DialogTitle>Test Title</DialogTitle>
-        <DialogContent>Test content</DialogContent>
-      </Dialog>
+        {cuerpo}
+      </Dialog>,
     );
 
-    // Initially closed
-    expect(screen.queryByText('Test Title')).not.toBeVisible();
+    // Cerrado: no se abrió nada y el diálogo no está expuesto.
+    expect(showModal).not.toHaveBeenCalled();
+    expect(elDialogo(container)).not.toHaveAttribute('open');
+    expect(screen.queryByRole('dialog')).toBeNull();
 
-    // Open dialog
     rerender(
       <Dialog open={true} onClose={() => {}}>
-        <DialogTitle>Test Title</DialogTitle>
-        <DialogContent>Test content</DialogContent>
-      </Dialog>
+        {cuerpo}
+      </Dialog>,
     );
+    // `showModal()`, no el atributo `open` ni `show()`: es lo que hace inerte
+    // el fondo en el navegador. Aquí sólo se comprueba que se pide.
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(showModal.mock.instances[0]).toBe(elDialogo(container));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByText('Test Title')).toBeVisible();
-    });
+    close.mockClear();
+    rerender(
+      <Dialog open={false} onClose={() => {}}>
+        {cuerpo}
+      </Dialog>,
+    );
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it.skip('should close on Escape key', async () => {
-    const handleClose = vi.fn();
+  it('Escape avisa a onClose; otra tecla no', () => {
+    const alCerrar = vi.fn();
     render(
-      <Dialog open={true} onClose={handleClose}>
-        <DialogTitle>Test</DialogTitle>
-        <DialogContent>Content</DialogContent>
-      </Dialog>
+      <Dialog open={true} onClose={alCerrar}>
+        <DialogTitle>Título</DialogTitle>
+        <DialogContent>Contenido</DialogContent>
+      </Dialog>,
     );
+    const dialogo = screen.getByRole('dialog');
 
-    const dialog = screen.getByRole('dialog');
-    fireEvent.keyDown(dialog, { key: 'Escape' });
+    fireEvent.keyDown(dialogo, { key: 'Enter' });
+    fireEvent.keyDown(dialogo, { key: 'a' });
+    expect(alCerrar).not.toHaveBeenCalled();
 
-    expect(handleClose).toHaveBeenCalled();
+    fireEvent.keyDown(dialogo, { key: 'Escape' });
+    expect(alCerrar).toHaveBeenCalledTimes(1);
   });
 
-  it.skip('should close on backdrop click', async () => {
-    const handleClose = vi.fn();
-    const { container } = render(
-      <Dialog open={true} onClose={handleClose}>
-        <DialogTitle>Test</DialogTitle>
-        <DialogContent>Content</DialogContent>
-      </Dialog>
-    );
-
-    const dialog = container.querySelector('dialog')!;
-    fireEvent.click(dialog, { clientX: 0, clientY: 0 });
-
-    expect(handleClose).toHaveBeenCalled();
-  });
-
-  it.skip('should have accessibility attributes', () => {
+  it('el evento cancel no cierra por su cuenta: se anula y decide onClose', () => {
+    // Si el navegador cerrara el <dialog> sin pasar por quien lo controla, la
+    // prop `open` seguiría en true con el diálogo cerrado.
+    const alCerrar = vi.fn();
     render(
-      <Dialog open={true} onClose={() => {}} titleId="title" descriptionId="desc">
-        <DialogTitle id="title">Title</DialogTitle>
-        <DialogContent id="desc">Content</DialogContent>
-      </Dialog>
+      <Dialog open={true} onClose={alCerrar}>
+        <DialogTitle>Título</DialogTitle>
+      </Dialog>,
     );
+    const cancel = new Event('cancel', { cancelable: true });
+    screen.getByRole('dialog').dispatchEvent(cancel);
 
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveAttribute('aria-labelledby', 'title');
-    expect(dialog).toHaveAttribute('aria-describedby', 'desc');
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(alCerrar).toHaveBeenCalledTimes(1);
   });
 
-  it.skip('should pass axe accessibility checks', async () => {
+  it('el clic fuera del rectángulo cierra; el clic dentro, no', () => {
+    const alCerrar = vi.fn();
+    render(
+      <Dialog open={true} onClose={alCerrar}>
+        <DialogTitle>Título</DialogTitle>
+        <DialogContent>Contenido</DialogContent>
+      </Dialog>,
+    );
+    const dialogo = screen.getByRole('dialog') as HTMLDialogElement;
+    conRectangulo(dialogo);
+
+    // Dentro: en un hijo y en el propio diálogo. Un componente que cerrara con
+    // cualquier clic pasaría la otra mitad y sería inservible.
+    fireEvent.click(screen.getByText('Contenido'), { clientX: 150, clientY: 150 });
+    fireEvent.click(dialogo, { clientX: 299, clientY: 101 });
+    expect(alCerrar).not.toHaveBeenCalled();
+
+    // Fuera, por cada lado.
+    fireEvent.click(dialogo, { clientX: 5, clientY: 150 });
+    fireEvent.click(dialogo, { clientX: 350, clientY: 150 });
+    fireEvent.click(dialogo, { clientX: 150, clientY: 5 });
+    fireEvent.click(dialogo, { clientX: 150, clientY: 350 });
+    expect(alCerrar).toHaveBeenCalledTimes(4);
+  });
+
+  it('titleId y descriptionId dan nombre y descripción que resuelven a texto', () => {
+    render(
+      <Dialog open={true} onClose={() => {}} titleId="titulo" descriptionId="desc">
+        <DialogTitle id="titulo">Revocar membresía</DialogTitle>
+        <DialogContent id="desc">Esta acción no se puede deshacer.</DialogContent>
+      </Dialog>,
+    );
+    // Por nombre accesible, no por atributo: `aria-labelledby` apuntando a un
+    // id que no existe deja el atributo puesto y el diálogo sin nombre.
+    const dialogo = screen.getByRole('dialog', { name: 'Revocar membresía' });
+    expect(dialogo).toHaveAccessibleDescription('Esta acción no se puede deshacer.');
+    expect(screen.getByRole('heading', { level: 2, name: 'Revocar membresía' })).toBeInTheDocument();
+  });
+
+  it('sin titleId ni descriptionId no pinta atributos ARIA vacíos', () => {
+    render(
+      <Dialog open={true} onClose={() => {}}>
+        <DialogTitle>Título</DialogTitle>
+      </Dialog>,
+    );
+    const dialogo = screen.getByRole('dialog');
+    expect(dialogo).not.toHaveAttribute('aria-labelledby');
+    expect(dialogo).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('pasa axe abierto, con cabecera, cuerpo y pie', async () => {
     const { container } = render(
-      <Dialog open={true} onClose={() => {}} titleId="title">
+      <Dialog open={true} onClose={() => {}} titleId="titulo" descriptionId="desc">
         <DialogHeader>
-          <DialogTitle id="title">Test Dialog</DialogTitle>
+          <DialogTitle id="titulo">Revocar membresía</DialogTitle>
           <DialogClose />
         </DialogHeader>
-        <DialogContent>
-          <p>This is test content for accessibility checks.</p>
+        <DialogContent id="desc">
+          <p>Esta acción no se puede deshacer.</p>
         </DialogContent>
         <DialogFooter>
-          <button>Cancel</button>
-          <button>Confirm</button>
+          <button type="button">Cancelar</button>
+          <button type="button">Revocar</button>
         </DialogFooter>
-      </Dialog>
+      </Dialog>,
     );
 
-    const results = await axe(container);
-    expect(results).toHaveNoViolations();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
   });
 
-  it.skip('DialogClose button should be keyboard accessible', async () => {
-    const handleClose = vi.fn();
-    const user = userEvent.setup();
-
-    render(
-      <Dialog open={true} onClose={handleClose}>
-        <DialogHeader>
-          <DialogTitle>Test</DialogTitle>
-          <DialogClose onClick={handleClose} />
-        </DialogHeader>
-      </Dialog>
-    );
-
-    const closeButton = screen.getByLabelText('Cerrar diálogo');
-    await user.tab();
-    expect(closeButton).toHaveFocus();
-
-    await user.keyboard('{Enter}');
-    expect(handleClose).toHaveBeenCalled();
-  });
-
-  it.skip('should handle multiple sections', () => {
+  it('cabecera, cuerpo y pie salen en el orden en que se escriben', () => {
     render(
       <Dialog open={true} onClose={() => {}}>
         <DialogHeader>
-          <DialogTitle>Title</DialogTitle>
+          <DialogTitle>Título</DialogTitle>
         </DialogHeader>
-        <DialogContent>Content here</DialogContent>
+        <DialogContent>Contenido</DialogContent>
         <DialogFooter>
-          <button>Action</button>
+          <button type="button">Acción</button>
         </DialogFooter>
-      </Dialog>
+      </Dialog>,
+    );
+    const dialogo = screen.getByRole('dialog');
+    const texto = dialogo.textContent ?? '';
+    expect(texto.indexOf('Título')).toBeGreaterThanOrEqual(0);
+    expect(texto.indexOf('Título')).toBeLessThan(texto.indexOf('Contenido'));
+    expect(texto.indexOf('Contenido')).toBeLessThan(texto.indexOf('Acción'));
+  });
+});
+
+describe('DialogClose', () => {
+  it('se alcanza con Tab y se activa con Enter y con Espacio', async () => {
+    const alCerrar = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Dialog open={true} onClose={() => {}}>
+        <DialogHeader>
+          <DialogTitle>Título</DialogTitle>
+          <DialogClose onClick={alCerrar} />
+        </DialogHeader>
+      </Dialog>,
     );
 
-    expect(screen.getByText('Title')).toBeInTheDocument();
-    expect(screen.getByText('Content here')).toBeInTheDocument();
-    expect(screen.getByText('Action')).toBeInTheDocument();
+    const cerrar = screen.getByRole('button', { name: 'Cerrar diálogo' });
+    await user.tab();
+    expect(cerrar).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+    await user.keyboard(' ');
+    expect(alCerrar).toHaveBeenCalledTimes(2);
+  });
+
+  it('dentro de un formulario no lo envía: es type="button"', async () => {
+    // Un <button> sin `type` es `submit`. Los diálogos del producto llevan
+    // formularios: cerrar con la X no puede enviarlos.
+    const alEnviar = vi.fn((e: React.FormEvent) => e.preventDefault());
+    const user = userEvent.setup();
+    render(
+      <Dialog open={true} onClose={() => {}}>
+        <form onSubmit={alEnviar}>
+          <DialogClose />
+        </form>
+      </Dialog>,
+    );
+
+    const cerrar = screen.getByRole('button', { name: 'Cerrar diálogo' });
+    expect(cerrar).toHaveAttribute('type', 'button');
+    await user.click(cerrar);
+    expect(alEnviar).not.toHaveBeenCalled();
+  });
+
+  it('el icono es decorativo y el nombre lo puede cambiar quien lo usa', () => {
+    render(
+      <Dialog open={true} onClose={() => {}}>
+        <DialogClose aria-label="Cerrar" />
+      </Dialog>,
+    );
+    const cerrar = screen.getByRole('button', { name: 'Cerrar' });
+    expect(cerrar.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 });
