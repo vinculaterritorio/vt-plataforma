@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ListaCortada } from '../ListaCortada';
+import { Cargando } from '../Cargando';
 import { Dialog, Input, Select, Button } from '@vt/ui';
 import { createMembership, searchPersons, TOPE_DE_PERSONAS, type PersonOption } from '@/services/memberships';
 import styles from './AddMembershipModal.module.css';
@@ -174,8 +175,12 @@ export function AddMembershipModal({
               aria-expanded={showPersonsList && persons.length > 0}
               disabled={submitting}
             />
+            {/* #311: el envoltorio sólo coloca; quien dice «espera» a un lector
+                de pantalla es `Cargando`, como en el resto del producto. */}
             {searchLoading && (
-              <div className={styles.searching}>Buscando…</div>
+              <div className={styles.searching}>
+                <Cargando variante="linea">Buscando…</Cargando>
+              </div>
             )}
           </div>
 

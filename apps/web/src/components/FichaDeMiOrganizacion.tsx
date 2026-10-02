@@ -30,6 +30,7 @@ import {
   type OrganizationFicha,
 } from '@/services/organizations';
 import { getComunas } from '@/services/territorio';
+import { Cargando } from './Cargando';
 
 interface Props {
   ficha: OrganizationFicha;
@@ -160,7 +161,7 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
       />
 
       {catalogo === 'cargando' ? (
-        <p>Cargando el catálogo de comunas…</p>
+        <Cargando variante="linea">Cargando el catálogo de comunas…</Cargando>
       ) : catalogo === 'listo' && comunas.length > 0 ? (
         <Select
           id="ficha-comuna"

@@ -133,10 +133,6 @@
 }
 
 /* ── Estados ──────────────────────────────────────────────────────────────── */
-.cargando {
-  padding: var(--vt-space-xl);
-  color: var(--vt-sem-text-secondary);
-}
 .error {
   padding: var(--vt-space-lg);
   color: var(--vt-sem-fb-danger-text);

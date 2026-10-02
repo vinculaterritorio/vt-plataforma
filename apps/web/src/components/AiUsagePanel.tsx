@@ -48,6 +48,7 @@ import {
 } from '@/services/ai';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
+import { Cargando } from './Cargando';
 
 const numero = (n: number) => n.toLocaleString('es-CL');
 
@@ -111,7 +112,7 @@ export function AiUsagePanel() {
     })();
   }, []);
 
-  if (loading) return <div className={styles.loading}>Cargando consumo…</div>;
+  if (loading) return <Cargando>Cargando consumo…</Cargando>;
 
   if (error) {
     return (
