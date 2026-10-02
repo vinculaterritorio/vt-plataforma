@@ -96,14 +96,41 @@ export function lecturaDeQuienRevisa(
   return desafios !== null && listaCompleta ? "no" : "sin-saber";
 }
 
+/*
+ * ─────────────────────── QUIÉN LEE UNA NECESIDAD CONVERTIDA
+ *
+ * Decisión del dueño del 02-10-2026: la necesidad CONVERTIDA de una EMPRESA la
+ * pueden leer las universidades, con sus documentos y sin poder cambiarla,
+ * aunque el desafío siga en borrador. El desafío no: sigue siendo de su
+ * organización hasta que lo envía.
+ *
+ * La pantalla no sabe de qué tipo es la organización activa —la sesión no lo
+ * trae—, así que lo dice con la condición escrita: «si es una empresa». Es más
+ * largo que afirmarlo y es verdad para cualquiera que lo lea; prometer «solo tu
+ * organización» de una necesidad convertida no lo sería.
+ */
+
+/** Lo que se le anuncia a la persona ANTES de convertir. */
+export const AVISO_LECTURA_AL_CONVERTIR =
+  "Al convertirla, si tu organización es una empresa, las universidades podrán leer la " +
+  "necesidad y sus documentos, sin poder cambiarlos.";
+
 /** Quién lee una necesidad de la organización activa. */
 export function quienVeLaNecesidad(
-  necesidad: { visibility: string },
+  necesidad: { visibility: string; status?: string },
   lectura: LecturaDeQuienRevisa,
 ): string {
-  if (necesidad.visibility !== "private" || lectura === "no") {
-    return visibilityLabel(necesidad.visibility);
+  if (necesidad.visibility !== "private") return visibilityLabel(necesidad.visibility);
+  if (necesidad.status === "converted") {
+    if (lectura === "si") {
+      return "Tu organización, la Secretaría Técnica y, si es una empresa, las universidades, que la leen sin poder cambiarla";
+    }
+    if (lectura === "no") {
+      return "Tu organización y, si es una empresa, las universidades, que la leen sin poder cambiarla";
+    }
+    return "Tu organización y, si es una empresa, las universidades; también la Secretaría Técnica si su desafío ya no está en borrador";
   }
+  if (lectura === "no") return visibilityLabel(necesidad.visibility);
   if (lectura === "si") {
     return "Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla";
   }

@@ -26,10 +26,15 @@ export interface Need {
   /**
    * 0081, sólo en la lectura de UNA necesidad. `false` cuando es de otra
    * organización y se lee por ser el origen de un desafío enviado a la revisión
-   * de admisibilidad de la organización activa: sólo lectura. Ausente = propia.
+   * de admisibilidad de la organización activa, o por estar convertida y
+   * leerla una universidad (decisión del dueño del 02-10-2026): sólo lectura.
+   * Ausente = propia.
    */
   organizationName?: string | null;
   ownedByActiveOrganization?: boolean;
+  /** Desafío nacido de esta necesidad, si quien lee puede verlo; si no, nulo. */
+  challengeId?: string | null;
+  challengeStatus?: 'draft' | 'submitted' | 'admissible' | 'published' | 'closed' | null;
 }
 
 export interface NeedDraftInput {

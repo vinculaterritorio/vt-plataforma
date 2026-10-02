@@ -10,8 +10,9 @@
  * pintar una necesidad era `NeedForm`, que es un formulario: habla de guardar,
  * de adjuntar y de «sólo tu organización lo ve», que aquí sería falso.
  *
- * Úsalo cuando la persona mira una necesidad de OTRA organización que le
- * llegó por un desafío enviado a su revisión.
+ * Úsalo cuando la persona mira una necesidad de OTRA organización: la que le
+ * llegó por un desafío enviado a su revisión o, si es de una universidad, la
+ * que una empresa ya convirtió (decisión del dueño del 02-10-2026).
  * No lo uses para la necesidad de la propia organización: ésa se trabaja con
  * `NeedForm`, aunque esté bloqueada.
  *

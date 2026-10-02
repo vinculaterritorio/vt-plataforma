@@ -13,6 +13,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Input, Textarea } from '@vt/ui';
 import type { Need } from '@/services/needs';
+import { AVISO_LECTURA_AL_CONVERTIR } from '@/services/labels';
 import styles from './ConvertStepper.module.css';
 
 const STEPS = ['Problema', 'Objetivo', 'Alcance', 'Revisión'] as const;
@@ -215,6 +216,11 @@ export function ConvertStepper({
             <div>
               <dt>Visibilidad</dt>
               <dd>Privado · no publicado</dd>
+            </div>
+            {/* El desafío nace privado; la necesidad convertida no queda igual. */}
+            <div>
+              <dt>Necesidad de origen</dt>
+              <dd>{AVISO_LECTURA_AL_CONVERTIR}</dd>
             </div>
           </dl>
           {confirming && (
