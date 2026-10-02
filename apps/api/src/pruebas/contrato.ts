@@ -86,6 +86,13 @@ export interface Revisor {
   esPublica(operacion: string): boolean;
   /** Los estados que la operación declara (`"200"`, `"404"`, `"default"`…). */
   estadosDeclarados(operacion: string): string[];
+  /**
+   * Qué hay que comparar en la respuesta de éxito de la operación, según el
+   * contrato: un esquema JSON, nada (204), otro tipo de contenido (una
+   * descarga) o ningún 2xx declarado (una redirección). «Validada» no pesa lo
+   * mismo en las cuatro: sólo la primera compara la forma de un cuerpo.
+   */
+  exitoDeclarado(operacion: string): "esquema" | "sin-cuerpo" | "otro-tipo" | "sin-2xx";
   /** Los parámetros de la operación (ruta, query, cabecera): los de la ruta y los suyos. */
   parametros(operacion: string): Parametro[];
   /**
@@ -455,6 +462,15 @@ export function crearRevisor(documento: DocumentoOpenApi): Revisor {
     estadosDeclarados: (operacion) => {
       const [verbo, plantilla] = partir(operacion);
       return Object.keys(paths[plantilla]?.[verbo]?.responses ?? {});
+    },
+    exitoDeclarado: (operacion) => {
+      const [verbo, plantilla] = partir(operacion);
+      const exitos = Object.entries(paths[plantilla]?.[verbo]?.responses ?? {})
+        .filter(([estado]) => /^2\d\d$/.test(estado))
+        .map(([, respuesta]) => resolver(respuesta)?.content as Record<string, Nodo> | undefined);
+      if (exitos.length === 0) return "sin-2xx";
+      if (exitos.some((contenido) => contenido?.[JSON_MIME]?.schema)) return "esquema";
+      return exitos.some((contenido) => contenido) ? "otro-tipo" : "sin-cuerpo";
     },
     parametros: (operacion) => {
       const [verbo, plantilla] = partir(operacion);

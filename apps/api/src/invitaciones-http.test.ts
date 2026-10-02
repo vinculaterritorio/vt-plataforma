@@ -199,12 +199,23 @@ describe("invitaciones por correo (HTTP)", () => {
       role: "representante_empresarial",
     });
     expect(r.status).toBe(201);
-    const creada = (await r.json()) as { id: string; email: string; organizationId: string };
+    const creada = (await r.json()) as {
+      id: string;
+      email: string;
+      organizationId: string;
+      creadaEn: string;
+    };
     expect(creada.email).toBe("nueva" + MARCA);
     expect(creada.organizationId).toBe(ORG_UNACH);
+    // #312: la fecha sale en ISO 8601, que es lo que promete el contrato y lo
+    // único que `new Date()` lee igual en todos los navegadores. Salía como
+    // `Date.toString()`, con la zona y el idioma del servidor dentro.
+    expect(creada.creadaEn).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 
-    const lista = (await (await listar(SID_MARIA)).json()) as { id: string }[];
-    expect(lista.some((i) => i.id === creada.id)).toBe(true);
+    const lista = (await (await listar(SID_MARIA)).json()) as { id: string; creadaEn: string }[];
+    const enLista = lista.find((i) => i.id === creada.id);
+    expect(enLista, "la invitación tiene que aparecer en la lista").toBeTruthy();
+    expect(enLista!.creadaEn, "y con la misma fecha, en el mismo formato").toBe(creada.creadaEn);
 
     // Y dejó constancia: la invitación es una promesa de acceso.
     const c = await migrador.connect();
