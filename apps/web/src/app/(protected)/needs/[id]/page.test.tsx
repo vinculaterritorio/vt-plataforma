@@ -27,6 +27,7 @@ import {
 } from '@/services/needs';
 import { attachNeedDocument, listNeedDocuments } from '@/services/documents';
 import { getAuditLog } from '@/services/audit';
+import { listChallenges } from '@/services/challenges';
 
 expect.extend(toHaveNoViolations);
 
@@ -47,6 +48,9 @@ vi.mock('@/services/needs', () => ({
 }));
 
 vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn(async () => []) }));
+// Sólo se pregunta por los desafíos de una necesidad convertida: su estado
+// decide si la Secretaría Técnica la lee.
+vi.mock('@/services/challenges', () => ({ listChallenges: vi.fn(async () => []) }));
 vi.mock('@/services/documents', () => ({
   attachNeedDocument: vi.fn(),
   downloadNeedDocument: vi.fn(),
@@ -147,6 +151,7 @@ beforeEach(() => {
   vi.mocked(applySuggestion).mockReset().mockResolvedValue(necesidad as never);
   vi.mocked(requestAiSuggestions).mockReset().mockResolvedValue({ suggestions: [] });
   vi.mocked(getNeedSuggestions).mockReset().mockResolvedValue({ suggestions: [] });
+  vi.mocked(listChallenges).mockReset().mockResolvedValue([]);
 });
 
 /** La ficha montada, con las cuatro sugerencias pendientes ya recuperadas. */
@@ -902,5 +907,64 @@ describe('necesidad de otra organización, leída por quien revisa su desafío (
     const { container } = render(<NeedDetailPage />);
     await screen.findByRole('button', { name: 'Descargar informe.pdf' });
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/*
+ * La cabecera decía «Visibilidad: Privada · solo tu organización» de toda
+ * necesidad propia. Desde que enviar un desafío a revisión lo comparte con la
+ * Secretaría Técnica, ella lee también la necesidad de la que nació —y la sigue
+ * leyendo después de decidir—: la ficha de la dueña tiene que decirlo.
+ */
+describe('la dueña lee quién puede ver su necesidad', () => {
+  const convertida = { ...necesidad, status: 'converted' };
+  const desafio = (status: string) =>
+    [{ id: 'ch-1', needId: 'need-219', status, visibility: 'private' }] as never;
+  const pagina = async () => {
+    const { container } = render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    return (container.textContent ?? '').replace(/\s+/g, ' ');
+  };
+
+  it('sin convertir: sólo su organización, y no pregunta por los desafíos', async () => {
+    expect(await pagina()).toContain(
+      'Visibilidad: Privada · solo tu organización. Guardar no publica.',
+    );
+    expect(listChallenges).not.toHaveBeenCalled();
+  });
+
+  it('convertida, con el desafío enviado a revisión: también la lee la Secretaría Técnica', async () => {
+    vi.mocked(getNeed).mockResolvedValue(convertida as never);
+    vi.mocked(listChallenges).mockResolvedValue(desafio('submitted'));
+    const texto = await pagina();
+    expect(texto).toContain(
+      'Visibilidad: Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla.',
+    );
+    expect(texto).not.toMatch(/solo tu organización/i);
+  });
+
+  it('la sigue leyendo cuando el desafío ya se revisó', async () => {
+    vi.mocked(getNeed).mockResolvedValue(convertida as never);
+    vi.mocked(listChallenges).mockResolvedValue(desafio('admissible'));
+    expect(await pagina()).toContain(
+      'Visibilidad: Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla.',
+    );
+  });
+
+  it('convertida, con el desafío todavía en borrador: sólo su organización', async () => {
+    vi.mocked(getNeed).mockResolvedValue(convertida as never);
+    vi.mocked(listChallenges).mockResolvedValue(desafio('draft'));
+    expect(await pagina()).toContain('Visibilidad: Privada · solo tu organización.');
+    expect(listChallenges).toHaveBeenCalledTimes(1);
+  });
+
+  it('si los desafíos no se pueden leer, la ficha carga igual y no promete privacidad', async () => {
+    vi.mocked(getNeed).mockResolvedValue(convertida as never);
+    vi.mocked(listChallenges).mockRejectedValue(new Error('caído'));
+    const texto = await pagina();
+    expect(texto).toContain(
+      'Visibilidad: Tu organización; también la Secretaría Técnica si su desafío ya no está en borrador.',
+    );
+    expect(texto).not.toMatch(/solo tu organización/i);
   });
 });

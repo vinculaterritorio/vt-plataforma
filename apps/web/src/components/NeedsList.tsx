@@ -9,7 +9,8 @@ import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need, TipoDeTerritorio } from '@/services/needs';
-import { needStatusLabel, visibilityLabel } from '@/services/labels';
+import { listChallenges, type Challenge } from '@/services/challenges';
+import { lecturaDeQuienRevisa, needStatusLabel, quienVeLaNecesidad } from '@/services/labels';
 import { SegmentedFilter } from '@vt/ui';
 import { Download } from 'lucide-react';
 import { EnlaceAccion } from './EnlaceAccion';
@@ -119,6 +120,13 @@ export function NeedsList({
   const [territorio, setTerritorio] = useState<TipoDeTerritorio | undefined>(undefined);
   const [needs, setNeeds] = useState<Need[]>([]);
   /**
+   * Los desafíos de la organización, para decir quién lee cada necesidad
+   * convertida: si su desafío ya no es un borrador, la lee también la
+   * Secretaría Técnica. `null` = no se pidieron o no se pudieron leer, que no
+   * es «no hay»: entonces la celda dice de qué depende, no promete privacidad.
+   */
+  const [desafios, setDesafios] = useState<Challenge[] | null>(null);
+  /**
    * Cuántas hay EN TOTAL, no cuántas se ven. `null` significa «no lo sé» —el API
    * no mandó la cabecera—, y entonces no se afirma ningún número.
    */
@@ -138,6 +146,20 @@ export function NeedsList({
         const { items, total: cuantas } = territorio
           ? await listNeeds(estado, { territorio })
           : await listNeeds(estado);
+        /*
+         * Sólo se pregunta si alguna pudo dar origen a un desafío, y ANTES de
+         * pintar: la celda «Quién puede verlo» no debe cambiar de texto con la
+         * tabla ya a la vista. Que falle no tumba la lista.
+         */
+        let deLaOrganizacion: Challenge[] | null = null;
+        if (items.some((n) => n.status === 'converted' || n.status === 'archived')) {
+          try {
+            deLaOrganizacion = await listChallenges();
+          } catch {
+            deLaOrganizacion = null;
+          }
+        }
+        setDesafios(deLaOrganizacion);
         setNeeds(items);
         setTotal(cuantas);
         setError(null);
@@ -410,7 +432,15 @@ export function NeedsList({
                 })}
               </td>
               <td data-label="Quién puede verlo" className={styles.visibility}>
-                {visibilityLabel(need.visibility)}
+                {/* No el valor guardado, sino quién la lee de verdad. */}
+                {quienVeLaNecesidad(
+                  need,
+                  lecturaDeQuienRevisa(
+                    need,
+                    desafios,
+                    desafios !== null && desafios.length < TOPE_DEL_LISTADO,
+                  ),
+                )}
               </td>
             </tr>
           ))}

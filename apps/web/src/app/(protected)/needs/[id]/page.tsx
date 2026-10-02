@@ -50,7 +50,15 @@ import {
   type NeedDocument,
 } from '@/services/documents';
 import { recogerAdjuntosFallidos, type AdjuntoFallido } from '@/lib/adjuntos';
-import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/labels';
+import { listChallenges } from '@/services/challenges';
+import { TOPE_DEL_LISTADO } from '@/services/listado';
+import {
+  auditEventLabel,
+  lecturaDeQuienRevisa,
+  needStatusLabel,
+  quienVeLaNecesidad,
+  type LecturaDeQuienRevisa,
+} from '@/services/labels';
 import { Badge } from '@/components/Badge';
 import { PageHeader } from '@/components/PageHeader';
 import { ConvertStepper } from '@/components/ConvertStepper';
@@ -82,6 +90,12 @@ export default function NeedDetailPage() {
   const claveDeContexto = useClaveDeContexto();
   const [need, setNeed] = useState<Need | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
+  /*
+   * ¿La lee también la Secretaría Técnica? Sí en cuanto el desafío que nació de
+   * ella deja de ser un borrador, y lo sigue haciendo después de decidir. Se
+   * deduce del estado de ese desafío; `sin-saber` cuando no se pudo leer.
+   */
+  const [lectura, setLectura] = useState<LecturaDeQuienRevisa>('no');
   const [valores, setValores] = useState<ValoresDeNecesidad>({
     title: '',
     description: '',
@@ -175,6 +189,28 @@ export default function NeedDetailPage() {
       // `undefined` cuando la necesidad aún guarda texto libre sin código.
       communeCut: needData.communeCut ?? undefined,
     });
+    /*
+     * Sólo una necesidad propia y ya convertida puede tener desafío. Que la
+     * lista de desafíos falle no tumba la ficha: la cabecera dice de qué depende.
+     */
+    let desafios: Awaited<ReturnType<typeof listChallenges>> | null = null;
+    if (
+      needData.ownedByActiveOrganization !== false &&
+      (needData.status === 'converted' || needData.status === 'archived')
+    ) {
+      try {
+        desafios = await listChallenges();
+      } catch {
+        desafios = null;
+      }
+    }
+    setLectura(
+      lecturaDeQuienRevisa(
+        needData,
+        desafios,
+        desafios !== null && desafios.length < TOPE_DEL_LISTADO,
+      ),
+    );
     // De otra organización (0081): su historial no se abre a quien revisa, y
     // pedirlo daría un 404 que tumbaría la carga entera de la ficha.
     if (needData.ownedByActiveOrganization === false) {
@@ -381,7 +417,7 @@ export default function NeedDetailPage() {
         titulo={need.title || 'Sin título'}
         bajada={
           <>
-            Visibilidad: <strong>{visibilityLabel(need.visibility)}</strong>.{' '}
+            Visibilidad: <strong>{quienVeLaNecesidad(need, lectura)}</strong>.{' '}
             <strong>Guardar no publica.</strong>
           </>
         }
