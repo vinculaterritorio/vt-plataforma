@@ -26,6 +26,8 @@ import { ImportarOrganizaciones } from '@/components/ImportarOrganizaciones';
 import { Building2 } from 'lucide-react';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { NotaDelMinimo, avisoDelMinimo, esCorto } from '@/components/NotaDelMinimo';
+import { MIN_NOMBRE_LEGAL_ORGANIZACION } from '@vt/contracts';
 import styles from '../../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../../needs/[id]/page.module.css';
@@ -104,13 +106,22 @@ export default function PlatformOrganizationsPage() {
     );
   }, [rows, busqueda]);
 
+  /** Recortado, como lo mide `POST /admin/organizations`. */
+  const nombreCorto = esCorto(legalName, MIN_NOMBRE_LEGAL_ORGANIZACION);
+
   async function onCreateOrganization(e: React.FormEvent) {
     e.preventDefault();
+    // El botón está apagado por debajo del mínimo; si el envío llega igual (uno
+    // programático), se dice qué falta y no se viaja al API por un 400 seguro (#280).
+    if (nombreCorto) {
+      setError(avisoDelMinimo('El nombre legal', MIN_NOMBRE_LEGAL_ORGANIZACION));
+      return;
+    }
     setCreando(true);
     setError(null);
     try {
       const created = await createOrganization({
-        legalName,
+        legalName: legalName.trim(),
         kind,
         comunaCut: comunaCut || null,
       });
@@ -275,8 +286,9 @@ export default function PlatformOrganizationsPage() {
       >
         <h2 className={styles.title}>Dar de alta organización</h2>
         <p className={formStyles.caption}>
-          Nombre legal (2-200 caracteres), tipo (universidad, empresa, estado, operador),
-          y opcionalmente la comuna donde está ubicada.
+          Nombre legal (entre {MIN_NOMBRE_LEGAL_ORGANIZACION} y 200 caracteres), tipo
+          (universidad, empresa, estado, operador), y opcionalmente la comuna donde está
+          ubicada.
         </p>
         <RequiredLegend />
 
@@ -287,7 +299,15 @@ export default function PlatformOrganizationsPage() {
           onChange={(e) => setLegalName(e.target.value)}
           maxLength={200}
           required
+          aria-describedby={nombreCorto ? 'org-legal-name-minimo' : undefined}
         />
+        {nombreCorto && (
+          <NotaDelMinimo
+            id="org-legal-name-minimo"
+            minimo={MIN_NOMBRE_LEGAL_ORGANIZACION}
+            para="dar de alta la organización"
+          />
+        )}
         <Select
           id="org-kind"
           label="Tipo"
@@ -327,7 +347,12 @@ export default function PlatformOrganizationsPage() {
         )}
 
         <div className={formStyles.actions}>
-          <Button type="submit" loading={creando}>
+          <Button
+            type="submit"
+            loading={creando}
+            disabled={nombreCorto}
+            aria-describedby={nombreCorto ? 'org-legal-name-minimo' : undefined}
+          >
             Dar de alta organización
           </Button>
         </div>

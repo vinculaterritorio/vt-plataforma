@@ -60,7 +60,9 @@ import {
 import { listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { getAuditLog, type AuditEvent } from '@/services/audit';
 import { auditEventLabel, challengeStatusLabel } from '@/services/labels';
+import { MIN_MOTIVO_DESAFIO } from '@vt/contracts';
 import { FalloDeCarga } from './FalloDeCarga';
+import { NotaDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './ChallengeLifecycle.module.css';
 
 interface Props {
@@ -95,8 +97,14 @@ interface Props {
   onChanged: (_actualizado: Challenge) => void;
 }
 
-/** Longitud mínima de un motivo, la misma que exige el motor. */
-const MINIMO_DE_MOTIVO = 10;
+/*
+ * La longitud mínima de un motivo es `MIN_MOTIVO_DESAFIO`, de `@vt/contracts`
+ * (#280). Aquí hubo una copia del número («la misma que exige el motor»), que
+ * sólo se usaba para el texto de ayuda: los botones seguían encendidos con el
+ * campo vacío y el 400 del API era quien avisaba.
+ */
+const NOTA_REVISION = 'ch-nota-revision-minimo';
+const NOTA_CIERRE = 'ch-motivo-cierre-minimo';
 
 /**
  * Lo que el historial guarda de cada evento y hay que enseñar en claro. Es la
@@ -196,6 +204,13 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
     }
   };
 
+  /**
+   * Sobre el texto recortado, igual que el API. «Declarar admisible» no mira
+   * la nota: es la única de las tres salidas que el motor acepta sin motivo.
+   */
+  const notaCorta = esCorto(nota, MIN_MOTIVO_DESAFIO);
+  const motivoCorto = esCorto(motivo, MIN_MOTIVO_DESAFIO);
+
   const opcionesDeCatalogo = (catalogo ?? [])
     .filter((n) => !(etiquetas ?? []).some((e) => e.taxonomyId === n.id))
     .map((n) => ({ value: n.id, label: n.label }));
@@ -259,11 +274,19 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
             <Textarea
               id="ch-nota-revision"
               label="Qué falta, o por qué no es admisible"
-              helpText={`Obligatorio salvo para declararlo admisible. Mínimo ${MINIMO_DE_MOTIVO} caracteres.`}
+              helpText="Obligatorio salvo para declararlo admisible."
               rows={3}
               value={nota}
               onChange={(e) => setNota(e.target.value)}
+              aria-describedby={notaCorta ? NOTA_REVISION : undefined}
             />
+            {notaCorta && (
+              <NotaDelMinimo
+                id={NOTA_REVISION}
+                minimo={MIN_MOTIVO_DESAFIO}
+                para="pedir antecedentes o declararlo inadmisible"
+              />
+            )}
             <div className={styles.acciones}>
               <Button
                 variant="secondary"
@@ -275,8 +298,10 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
               <Button
                 variant="secondary"
                 loading={ocupado === 'antecedentes'}
+                disabled={notaCorta}
+                aria-describedby={notaCorta ? NOTA_REVISION : undefined}
                 onClick={() =>
-                  ejecutar('antecedentes', () => reviewChallenge(id, 'antecedentes', nota))
+                  ejecutar('antecedentes', () => reviewChallenge(id, 'antecedentes', nota.trim()))
                 }
               >
                 Pedir antecedentes
@@ -284,8 +309,10 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
               <Button
                 variant="secondary"
                 loading={ocupado === 'inadmisible'}
+                disabled={notaCorta}
+                aria-describedby={notaCorta ? NOTA_REVISION : undefined}
                 onClick={() =>
-                  ejecutar('inadmisible', () => reviewChallenge(id, 'inadmisible', nota))
+                  ejecutar('inadmisible', () => reviewChallenge(id, 'inadmisible', nota.trim()))
                 }
               >
                 Declarar inadmisible
@@ -319,16 +346,26 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
               id="ch-motivo-cierre"
               required
               label="Motivo del cierre"
-              helpText={`Queda en el historial. Mínimo ${MINIMO_DE_MOTIVO} caracteres.`}
+              helpText="Queda en el historial."
               rows={2}
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
+              aria-describedby={motivoCorto ? NOTA_CIERRE : undefined}
             />
+            {motivoCorto && (
+              <NotaDelMinimo
+                id={NOTA_CIERRE}
+                minimo={MIN_MOTIVO_DESAFIO}
+                para="cerrar el desafío"
+              />
+            )}
             <div className={styles.acciones}>
               <Button
                 variant="tertiary"
                 loading={ocupado === 'close'}
-                onClick={() => ejecutar('close', () => closeChallenge(id, motivo))}
+                disabled={motivoCorto}
+                aria-describedby={motivoCorto ? NOTA_CIERRE : undefined}
+                onClick={() => ejecutar('close', () => closeChallenge(id, motivo.trim()))}
               >
                 Cerrar desafío
               </Button>

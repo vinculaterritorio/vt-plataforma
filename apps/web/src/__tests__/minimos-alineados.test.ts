@@ -19,8 +19,18 @@
  * «al menos N caracteres» con el número escrito y `minLength={N}`: la nota tiene
  * que leer la constante, o dice un número que puede no ser el del API. Y los
  * servicios de la web (`services/*.ts`) ya no pueden declarar su propio mínimo.
+ *
+ * Segunda pasada de #280 (02-10-2026): quedaban dos fuera porque no se llamaban
+ * `MIN_*` ni vivían en uno de esos nueve servicios. `MINIMO_DE_MOTIVO = 10` de
+ * challenge.service.ts, que ChallengeLifecycle copiaba a mano y con los botones
+ * encendidos desde el campo vacío; y el `2` del nombre legal en
+ * platform-admin.controller.ts, con «Dar de alta organización» encendido desde
+ * el primer carácter. El API no se tocó en esa pasada, así que no importa la
+ * constante: son ESPEJOS, y aquí se comprueba que el número que el API tiene
+ * escrito sea el del contrato. Si uno cambia sin el otro, esto se pone rojo.
  */
 import { describe, it, expect } from 'vitest';
+import * as contrato from '@vt/contracts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -70,6 +80,34 @@ const PANTALLAS: Array<{ ruta: string; constantes: string[] }> = [
   { ruta: 'components/ProjectMeetings.tsx', constantes: ['MIN_ACUERDO', 'MIN_ACTA'] },
   { ruta: 'components/IndicatorCatalog.tsx', constantes: ['MIN_FUENTE_MEDICION'] },
   { ruta: 'app/(protected)/projects/[id]/page.tsx', constantes: ['MIN_NOTA_CIERRE_PROYECTO'] },
+  // #280, segunda pasada: los dos espejos.
+  { ruta: 'components/ChallengeLifecycle.tsx', constantes: ['MIN_MOTIVO_DESAFIO'] },
+  {
+    ruta: 'app/(protected)/admin/organizations/page.tsx',
+    constantes: ['MIN_NOMBRE_LEGAL_ORGANIZACION'],
+  },
+];
+
+/**
+ * Mínimos que el API todavía declara en su propio fichero. `numero` saca de la
+ * fuente del API cada número contra el que compara; `veces` es cuántas
+ * comparaciones hay, para que una nueva con otro número no pase sin verse.
+ */
+const ESPEJOS: Array<{ constante: string; fuente: string; numero: RegExp; veces: number }> = [
+  {
+    constante: 'MIN_MOTIVO_DESAFIO',
+    fuente: API('challenges/challenge.service.ts'),
+    // Una declaración: las dos comparaciones (revisar y cerrar) la leen.
+    numero: /const MINIMO_DE_MOTIVO = (\d+);/g,
+    veces: 1,
+  },
+  {
+    constante: 'MIN_NOMBRE_LEGAL_ORGANIZACION',
+    fuente: API('../controllers/platform-admin.controller.ts'),
+    // Dos números sueltos: el alta y la corrección de la ficha.
+    numero: /\b(?:legalName|v)\.length < (\d+) \|\| (?:legalName|v)\.length > 200/g,
+    veces: 2,
+  },
 ];
 
 /**
@@ -93,13 +131,13 @@ const importados = (fuente: string) =>
  */
 const NUMERO_SUELTO = /\.length\s*<=?\s*\d/;
 /** Un mínimo declarado localmente con su número: `const MIN_ETIQUETA = 3;`. */
-const MINIMO_LOCAL = /\bconst\s+MIN_[A-Z_]+\s*=\s*\d/;
+const MINIMO_LOCAL = /\bconst\s+MIN(?:IMO)?_[A-Z_]+\s*=\s*\d/;
 /**
  * En pantalla, el número escrito en la nota o en el atributo nativo: «en al
  * menos 10 caracteres» (projects/[id] hasta #280) o `minLength={3}`
  * (IndicatorCatalog hasta #280).
  */
-const NOTA_A_MANO = /al menos \d+\s+caracteres|minLength=\{\d/;
+const NOTA_A_MANO = /al menos \d+\s+caracteres|minLength=\{\d|\(\d+-\d+ caracteres\)/;
 
 const CASOS: Array<{ servicio: keyof typeof FUENTE; constante: string; mensaje: string }> = [
   { servicio: 'knowledge', constante: 'MIN_TITULO_ACTIVO', mensaje: 'El activo necesita un título' },
@@ -222,9 +260,23 @@ describe('#274/#277 · el API mide con la constante compartida', () => {
     const nombres = [...contrato.matchAll(/export const (MIN_[A-Z_]+) =/g)].map((m) => m[1]!);
     expect(nombres.length).toBeGreaterThanOrEqual(21);
     const todo = Object.values(FUENTE).join('\n');
-    const sinUso = nombres.filter((n) => !todo.includes(`.length < ${n}`));
+    const espejos = ESPEJOS.map((e) => e.constante);
+    const sinUso = nombres.filter((n) => !espejos.includes(n) && !todo.includes(`.length < ${n}`));
     expect(sinUso).toEqual([]);
   });
+});
+
+describe('#280 · los mínimos que el API aún declara por su cuenta son los del contrato', () => {
+  for (const { constante, fuente, numero, veces } of ESPEJOS) {
+    it(`${constante} vale lo que el API compara`, () => {
+      const delContrato = (contrato as Record<string, unknown>)[constante];
+      expect(typeof delContrato).toBe('number');
+      // Si el API cambia de forma (p. ej. pasa a importar la constante), esto
+      // deja de casar: entonces el espejo se muda a CASOS y se borra de aquí.
+      const delApi = [...fuente.matchAll(numero)].map((m) => Number(m[1]));
+      expect(delApi).toEqual(Array.from({ length: veces }, () => delContrato));
+    });
+  }
 });
 
 describe('#277 · la pantalla lee el mismo número, no uno propio', () => {
@@ -262,6 +314,11 @@ describe('#277 · la regla del número suelto muerde', () => {
   it('detecta un mínimo declarado con su número', () => {
     expect(MINIMO_LOCAL.test('const MIN_ETIQUETA = 3;')).toBe(true);
     expect(MINIMO_LOCAL.test('export const MIN_FUNDAMENTO = 20;')).toBe(true);
+    // El que se escapó a la primera pasada: no se llamaba `MIN_`.
+    expect(MINIMO_LOCAL.test('const MINIMO_DE_MOTIVO = 10;')).toBe(true);
+  });
+  it('detecta el rango escrito en la leyenda del formulario', () => {
+    expect(NOTA_A_MANO.test('Nombre legal (2-200 caracteres), tipo')).toBe(true);
   });
   it.each(['Cómo terminó el proyecto, en al menos 10 caracteres.', 'minLength={3}'])(
     'detecta la nota o el atributo con el número escrito: «%s»',

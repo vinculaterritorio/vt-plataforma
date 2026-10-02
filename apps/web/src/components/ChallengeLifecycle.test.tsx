@@ -19,16 +19,22 @@
  *     etiquetas la pantalla enseña «ChallengeClosed».
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { axe, toHaveNoViolations } from 'jest-axe';
+import { MIN_MOTIVO_DESAFIO } from '@vt/contracts';
 import { ChallengeLifecycle } from './ChallengeLifecycle';
 import { esperaObligatorio, esperaOpcional } from '@/__tests__/obligatorio';
 import {
+  closeChallenge,
   listChallengeTaxonomies,
+  reviewChallenge,
   setChallengePriority,
   type Challenge,
 } from '@/services/challenges';
 import { listTaxonomy } from '@/services/capabilities';
 import { getAuditLog } from '@/services/audit';
+
+expect.extend(toHaveNoViolations);
 
 vi.mock('@/services/capabilities', () => ({ listTaxonomy: vi.fn() }));
 vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn() }));
@@ -400,5 +406,103 @@ describe('#223 · el motivo del cierre es obligatorio; la nota de revisión, con
     // no es «admisible»: eso lo dice el helpText, no un asterisco.
     esperaObligatorio(screen.getByLabelText('Motivo del cierre'));
     esperaOpcional(screen.getByLabelText('Qué falta, o por qué no es admisible'));
+  });
+});
+
+/**
+ * #280 (patrón de #274) — el motor exige 10 caracteres en el motivo de «pedir
+ * antecedentes», «declarar inadmisible» y «cerrar». Hasta el 02-10-2026 la
+ * pantalla tenía su propio `MINIMO_DE_MOTIVO = 10` y los tres botones
+ * encendidos con el campo vacío: la persona pulsaba y recibía un 400 que la
+ * pantalla pudo evitar. Aquí no hay `<form>`: son botones sueltos, así que no
+ * existe «envío forzado» y lo que se mide es el botón, la nota y el servicio.
+ */
+describe('#280 · el motivo de revisar y de cerrar pide el mínimo del API', () => {
+  const ids = (el: Element) =>
+    (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+
+  /** La nota «al menos N caracteres» a la que apunta el botón; la misma del campo. */
+  const notaDe = (boton: HTMLElement, campo: HTMLElement) => {
+    const notas = ids(boton)
+      .map((id) => document.getElementById(id))
+      .filter(
+        (n): n is HTMLElement =>
+          !!n && n.textContent!.includes(`al menos ${MIN_MOTIVO_DESAFIO} caracteres`),
+      );
+    expect(notas).toHaveLength(1);
+    expect(ids(campo)).toContain(notas[0]!.id);
+    return notas[0]!;
+  };
+
+  const corto = () => 'x'.repeat(MIN_MOTIVO_DESAFIO - 1);
+  const justo = () => 'x'.repeat(MIN_MOTIVO_DESAFIO);
+
+  it('revisar: antecedentes e inadmisible apagados por debajo; admisible no depende de la nota', async () => {
+    vi.mocked(reviewChallenge).mockReset().mockResolvedValue(desafio({ status: 'draft' }));
+    await pintar(desafio({ status: 'submitted' }));
+    const campo = screen.getByLabelText(/qué falta, o por qué no es admisible/i);
+    const boton = (nombre: RegExp) =>
+      screen.getByRole('button', { name: nombre }) as HTMLButtonElement;
+
+    // Vacío: las dos salidas que exigen motivo están apagadas y dicen por qué.
+    expect(boton(/pedir antecedentes/i).disabled).toBe(true);
+    expect(boton(/declarar inadmisible/i).disabled).toBe(true);
+    expect(boton(/declarar admisible/i).disabled).toBe(false);
+    const nota = notaDe(boton(/pedir antecedentes/i), campo);
+    expect(ids(boton(/declarar inadmisible/i))).toContain(nota.id);
+    expect(ids(boton(/declarar admisible/i))).not.toContain(nota.id);
+
+    // Un carácter menos, y con espacios alrededor: el API recorta antes de medir.
+    fireEvent.change(campo, { target: { value: `   ${corto()}   ` } });
+    expect(boton(/pedir antecedentes/i).disabled).toBe(true);
+    expect(boton(/declarar inadmisible/i).disabled).toBe(true);
+    fireEvent.click(boton(/pedir antecedentes/i));
+    expect(reviewChallenge).not.toHaveBeenCalled();
+
+    // En el mínimo: encendidos, sin nota, y el servicio recibe el texto.
+    fireEvent.change(campo, { target: { value: justo() } });
+    expect(boton(/pedir antecedentes/i).disabled).toBe(false);
+    expect(boton(/declarar inadmisible/i).disabled).toBe(false);
+    expect(document.getElementById(nota.id)).toBeNull();
+    expect(ids(campo)).not.toContain(nota.id);
+    fireEvent.click(boton(/pedir antecedentes/i));
+    await waitFor(() =>
+      expect(reviewChallenge).toHaveBeenCalledWith('ch-77', 'antecedentes', justo()),
+    );
+  });
+
+  it('cerrar: apagado por debajo, nota atada al campo y al botón; en el mínimo, sí', async () => {
+    vi.mocked(closeChallenge).mockReset().mockResolvedValue(desafio({ status: 'closed' }));
+    await pintar(desafio({ status: 'draft' }));
+    const campo = screen.getByLabelText(/motivo del cierre/i);
+    const boton = () =>
+      screen.getByRole('button', { name: /cerrar desafío/i }) as HTMLButtonElement;
+
+    expect(boton().disabled).toBe(true);
+    const nota = notaDe(boton(), campo);
+
+    fireEvent.change(campo, { target: { value: `  ${corto()}  ` } });
+    expect(boton().disabled).toBe(true);
+    fireEvent.click(boton());
+    expect(closeChallenge).not.toHaveBeenCalled();
+
+    fireEvent.change(campo, { target: { value: justo() } });
+    expect(boton().disabled).toBe(false);
+    expect(document.getElementById(nota.id)).toBeNull();
+    fireEvent.click(boton());
+    await waitFor(() => expect(closeChallenge).toHaveBeenCalledWith('ch-77', justo()));
+  });
+
+  it('pasa axe con los dos motivos por debajo del mínimo', async () => {
+    const { container } = render(
+      <ChallengeLifecycle
+        challenge={desafio({ status: 'submitted' })}
+        canAct
+        canReview
+        onChanged={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(listChallengeTaxonomies).toHaveBeenCalled());
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
