@@ -816,6 +816,39 @@ describe('#311 · el selector de archivo es del producto, no del navegador', () 
 });
 
 /**
+ * El recorrido que se midió en el navegador el 02-10-2026: la empresa crea la
+ * necesidad y el gestor de la universidad abre esa misma ficha.
+ *
+ * `data/roles.md` §2 y la 0081: sin un desafío enviado a la revisión de la
+ * Secretaría Técnica, la necesidad ajena es 404. La universidad no la
+ * estructura ni la autoriza. La pantalla no puede abrir el flujo.
+ */
+describe('la universidad abre una necesidad que acaba de crear la empresa', () => {
+  it('el 404 no ofrece guardar, estructurar ni convertir', async () => {
+    // El espía es del módulo y las pruebas de arriba ya lo llamaron: se cuenta desde aquí.
+    vi.mocked(getAuditLog).mockClear();
+    sesion.role = 'gestor_institucional';
+    vi.mocked(getNeed).mockRejectedValue(
+      Object.assign(new Error('La necesidad no existe o no está disponible.'), {
+        code: 'VT_NOT_FOUND',
+        status: 404,
+      }),
+    );
+
+    render(<NeedDetailPage />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'La necesidad no existe o no está disponible.',
+    );
+    expect(screen.queryByLabelText('Título')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull();
+    expect(screen.queryByRole('region', { name: /Paso 2/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: /Paso 3/ })).toBeNull();
+    expect(getAuditLog).not.toHaveBeenCalled();
+  });
+});
+
+/**
  * 0081 — la necesidad de OTRA organización, leída por ser el origen de un
  * desafío enviado a la revisión de admisibilidad de la activa (decisión
  * interina del 02-10-2026). No hay flujo: sólo lectura.
