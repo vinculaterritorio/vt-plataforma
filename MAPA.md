@@ -105,6 +105,8 @@ F:\Code\VT/
 
 `pnpm verify` **no** es la puerta: corre lint, auditoría, tests y builds, pero no aplica las migraciones sobre una base vacía ni corre las suites SQL. No hay CI remoto desde el 15-09-2026 (`.github/workflows/` no existe; ver `docs/operaciones/CI-LOCAL.md`).
 
+`pnpm informe` **tampoco** es una puerta: arma el informe de avance del rango (frentes por épica, entregables, gasto, fricciones, tablero) desde el Project, `git` y las sesiones de Claude Code. Qué mide y qué no: `docs/operaciones/INFORME-INTELIGENTE.md`.
+
 ---
 
 ## Conflictos & Arbitraje

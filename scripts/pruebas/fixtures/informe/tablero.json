@@ -1,0 +1,12 @@
+{
+  "_nota": "DATO DE PRUEBA INVENTADO. Forma de `gh project item-list 1 --owner … --format json`.",
+  "items": [
+    {"id": "PVTI_prueba_1", "title": "[ÉPICA] Frente uno (dato de prueba inventado)", "status": "In progress", "estado": "En curso", "labels": ["type:epic"], "content": {"type": "Issue", "number": 1, "title": "[ÉPICA] Frente uno (dato de prueba inventado)", "repository": "vinculaterritorio/vt-plataforma"}},
+    {"id": "PVTI_prueba_2", "title": "[ÉPICA] Frente dos (dato de prueba inventado)", "status": "Todo", "estado": "Backlog", "labels": ["type:epic"], "content": {"type": "Issue", "number": 2, "title": "[ÉPICA] Frente dos (dato de prueba inventado)", "repository": "vinculaterritorio/vt-plataforma"}},
+    {"id": "PVTI_prueba_10", "title": "Tarea cerrada con evidencia", "status": "Done", "estado": "Hecho", "content": {"type": "Issue", "number": 10, "title": "Tarea cerrada con evidencia", "repository": "vinculaterritorio/vt-plataforma"}},
+    {"id": "PVTI_prueba_11", "title": "Tarea abierta sin movimiento", "status": "Todo", "content": {"type": "Issue", "number": 11, "title": "Tarea abierta sin movimiento", "repository": "vinculaterritorio/vt-plataforma"}},
+    {"id": "PVTI_prueba_12", "title": "Decisión que espera al dueño", "status": "Todo", "estado": "Bloqueada", "labels": ["decision-humana"], "content": {"type": "Issue", "number": 12, "title": "Decisión que espera al dueño", "repository": "vinculaterritorio/vt-plataforma"}},
+    {"id": "PVTI_prueba_90", "title": "PR inventado", "status": "Done", "content": {"type": "PullRequest", "number": 90, "title": "PR inventado", "repository": "vinculaterritorio/vt-plataforma"}}
+  ],
+  "totalCount": 6
+}

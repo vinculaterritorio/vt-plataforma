@@ -1,0 +1,30 @@
+{
+  "_aviso": "Tabla de precios del informe inteligente. La rellena el DUEÑO con los precios de su contrato; ningún agente escribe aquí precios de memoria. Mientras un valor sea null, el coste en dinero de lo que use ese modelo sale como «NO MEDIDO (sin tabla de precios)». Los tokens se muestran siempre.",
+  "_unidad": "Precio por MILLÓN de tokens de cada clase, en la moneda indicada en «moneda».",
+  "_clases": {
+    "entrada": "tokens de entrada sin caché (usage.input_tokens)",
+    "salida": "tokens de salida, razonamiento incluido (usage.output_tokens)",
+    "cache_escritura_5m": "escritura de caché de 5 minutos (usage.cache_creation.ephemeral_5m_input_tokens)",
+    "cache_escritura_1h": "escritura de caché de 1 hora (usage.cache_creation.ephemeral_1h_input_tokens)",
+    "cache_lectura": "lectura de caché (usage.cache_read_input_tokens)"
+  },
+  "moneda": null,
+  "vigente_desde": null,
+  "fuente": null,
+  "modelos": {
+    "claude-opus-5-5": {
+      "entrada": null,
+      "salida": null,
+      "cache_escritura_5m": null,
+      "cache_escritura_1h": null,
+      "cache_lectura": null
+    },
+    "claude-opus-4-8": {
+      "entrada": null,
+      "salida": null,
+      "cache_escritura_5m": null,
+      "cache_escritura_1h": null,
+      "cache_lectura": null
+    }
+  }
+}

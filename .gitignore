@@ -107,3 +107,7 @@ apps/api/.vt-commit
 
 # Candado de suite pesada (#301): lo crea y lo borra scripts/candado-suite.mjs.
 .vt-suite.lock
+
+# Informes de avance de `pnpm informe`: el detalle (HTML, JSON, capturas del
+# tablero) es local; lo que se publica es el Markdown, a mano o con --publicar.
+.informes/
