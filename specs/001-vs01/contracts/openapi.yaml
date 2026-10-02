@@ -4225,6 +4225,11 @@ paths:
       tags: [capabilities]
       operationId: listCapabilityTaxonomy
       summary: Taxonomía común de capacidades (árbol plano con parentId)
+      description: >-
+        La lee cualquier membresía activa (`capability.view`) y, además, quien
+        administra la plataforma aunque no tenga contexto de organización: es
+        quien crea y traslada los nodos, y sus ids sólo salen de este listado.
+        El 403 es para quien no tiene ni contexto ni ese puesto.
       x-vt-policy: capability.view
       responses:
         "200":

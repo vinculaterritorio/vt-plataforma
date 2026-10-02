@@ -289,6 +289,23 @@ describe("#286 · H-71-07: plataforma sin contexto de organización", () => {
       expect(noExiste.cuerpo.error?.code).toBe("VT_NOT_FOUND");
     });
 
+    /*
+     * La octava ruta, que el inventario de #286 no traía porque su policy no es
+     * `platform.admin`. Crear y trasladar piden ids de nodos (`parentId`, `:id`),
+     * y esos ids sólo salen de este listado: quien podía escribir el árbol sin
+     * contexto no podía verlo (403 VT_CONTEXT_INVALID, medido el 02-10-2026).
+     */
+    it("taxonomía: quien escribe el árbol sin contexto también lo LEE (200), con lo que acaba de crear", async () => {
+      const lista = await pedir("GET", "/capability-taxonomy", SID_PLATAFORMA);
+      expect(lista.status, lista.texto).toBe(200);
+      const nodos = lista.cuerpo as unknown as { id: string; code: string; parentId: string | null }[];
+      const raiz = nodos.find((n) => n.code === `${MARCA}.raiz`);
+      const hoja = nodos.find((n) => n.code === `${MARCA}.hoja`);
+      expect(raiz, lista.texto).toBeDefined();
+      // El traslado del caso anterior se ve desde aquí: es el mismo árbol.
+      expect(hoja?.parentId).toBe(raiz?.id);
+    });
+
     it("indicador: firma (200) y la firma lleva la identidad de la sesión; repetir es 409", async () => {
       const firma = await pedir(
         "POST",
@@ -359,6 +376,33 @@ describe("#286 · H-71-07: plataforma sin contexto de organización", () => {
         expect(res.status, `${r.nombre} → ${res.texto}`).toBe(401);
         expect(res.cuerpo.error?.code, r.nombre).toBe("VT_AUTH_REQUIRED");
       }
+    });
+
+    /*
+     * LEER la taxonomía no es de plataforma: es de quien tiene contexto, O de
+     * quien administra la plataforma. Abrirla a la autoridad no la abrió a nadie
+     * más, y no se la quitó a quien ya la tenía.
+     */
+    it("leer la taxonomía: con contexto 200 como siempre; sin contexto ni plataforma, 403 VT_CONTEXT_INVALID; sin sesión, 401", async () => {
+      const conContexto = await pedir("GET", "/capability-taxonomy", SID_CON_CONTEXTO);
+      expect(conContexto.status, conContexto.texto).toBe(200);
+      expect(Array.isArray(conContexto.cuerpo)).toBe(true);
+
+      const sinNada = await pedir("GET", "/capability-taxonomy", SID_SIN_NADA);
+      expect(sinNada.status, sinNada.texto).toBe(403);
+      expect(sinNada.cuerpo.error?.code).toBe("VT_CONTEXT_INVALID");
+
+      const sinSesion = await pedir("GET", "/capability-taxonomy", null);
+      expect(sinSesion.status, sinSesion.texto).toBe(401);
+      expect(sinSesion.cuerpo.error?.code).toBe("VT_AUTH_REQUIRED");
+    });
+
+    it("la puerta se abrió para ESA ruta, no para la policy: las capacidades siguen pidiendo contexto", async () => {
+      // `GET /capabilities` lleva la misma policy (`capability.view`) y sí es de
+      // inquilino: si el arreglo hubiera ido a la policy, esto daría 200.
+      const res = await pedir("GET", "/capabilities", SID_PLATAFORMA);
+      expect(res.status, res.texto).toBe(403);
+      expect(res.cuerpo.error?.code).toBe("VT_CONTEXT_INVALID");
     });
 
     it("nada de lo denegado dejó fila", async () => {
