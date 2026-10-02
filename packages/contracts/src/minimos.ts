@@ -142,3 +142,27 @@ export const MIN_NOTA_CIERRE_PROYECTO = 10;
  * `0015_indicadores.sql` (`source >= 3`). Pantalla: IndicatorCatalog.
  */
 export const MIN_FUENTE_MEDICION = 3;
+
+/*
+ * #280, segunda pasada (02-10-2026) — ESPEJOS. Estos dos el API todavía los
+ * declara en su propio fichero: la pasada que los trajo aquí sólo tocaba la
+ * pantalla. Mientras el API no los importe, `minimos-alineados.test.ts` lee el
+ * número de la fuente del API y falla si no es éste. Cuando el API los importe,
+ * dejan de ser espejos y pasan a la tabla de CASOS de esa prueba.
+ */
+
+/**
+ * challenge.service.ts · `MINIMO_DE_MOTIVO`: la nota de «pedir antecedentes» o
+ * «declarar inadmisible» (`registrarRevision`) y el motivo del cierre
+ * (`cerrarDesafio`). Pantalla: ChallengeLifecycle, que hasta el 02-10-2026
+ * llevaba su copia del número y los tres botones encendidos con el campo vacío.
+ */
+export const MIN_MOTIVO_DESAFIO = 10;
+
+/**
+ * platform-admin.controller.ts · nombre legal de una organización, al darla de
+ * alta y al corregir su ficha (`legalName.length < 2`). Pantalla:
+ * /admin/organizations, que hasta el 02-10-2026 ofrecía el alta desde el primer
+ * carácter.
+ */
+export const MIN_NOMBRE_LEGAL_ORGANIZACION = 2;

@@ -9,6 +9,9 @@ import { render, screen, within } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import PlatformOrganizationsPage from './page';
 import { esperaObligatorio, esperaOpcional, leyendaEn } from '@/__tests__/obligatorio';
+import { comprobarMinimo } from '@/__tests__/minimo';
+import { MIN_NOMBRE_LEGAL_ORGANIZACION } from '@vt/contracts';
+import { createOrganization } from '@/services/platform';
 
 expect.extend(toHaveNoViolations);
 
@@ -141,5 +144,37 @@ describe('#273 · el listado no afirma un estado que no consulta', () => {
     const { container } = render(<PlatformOrganizationsPage />);
     await screen.findByRole('table');
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/**
+ * #280 (patrón de #274) — `POST /admin/organizations` rechaza un nombre legal
+ * de menos de 2 caracteres (platform-admin.controller.ts). Hasta el 02-10-2026
+ * «Dar de alta organización» estaba encendido siempre y el «2» sólo aparecía
+ * escrito a mano en la leyenda: con un carácter, el alta volvía en 400.
+ */
+describe('#280 · el nombre legal pide el mínimo del API', () => {
+  beforeEach(() => {
+    sessionContext = { session: { platformAdmin: true }, loading: false };
+    vi.mocked(createOrganization).mockClear();
+  });
+
+  it('apagado por debajo, nota atada al campo y al botón, alerta sin viaje; en el mínimo, sí', async () => {
+    render(<PlatformOrganizationsPage />);
+    await screen.findByRole('table');
+    await comprobarMinimo({
+      campo: () => screen.getByLabelText('Nombre legal'),
+      boton: () => screen.getByRole('button', { name: 'Dar de alta organización' }),
+      minimo: MIN_NOMBRE_LEGAL_ORGANIZACION,
+      servicio: vi.mocked(createOrganization),
+    });
+  });
+
+  it('la leyenda dice el mínimo del contrato, no un número propio', async () => {
+    render(<PlatformOrganizationsPage />);
+    const form = screen.getByLabelText('Nombre legal').closest('form')!;
+    expect(form.textContent).toContain(
+      `entre ${MIN_NOMBRE_LEGAL_ORGANIZACION} y 200 caracteres`,
+    );
   });
 });

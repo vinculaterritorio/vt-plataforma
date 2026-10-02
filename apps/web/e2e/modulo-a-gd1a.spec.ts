@@ -621,21 +621,28 @@ test.describe("Módulo A · alta de organización", () => {
     await expect(page.getByRole("row").filter({ hasText: `${marca} Una` })).toBeVisible();
   });
 
-  test("un nombre legal de un carácter lo rechaza el servidor, y no se crea nada", async ({
+  test("un nombre legal de un carácter: la pantalla no lo ofrece y el servidor lo rechaza", async ({
     page,
     context,
   }) => {
-    // El otro lado del control. `required` y `maxLength` son del navegador y no
-    // cubren el mínimo: un solo carácter pasa la pantalla y tiene que morir en
-    // el servidor, que es donde el control cuenta.
+    // Dos controles, y se miden los dos. Desde #280 la pantalla apaga el botón
+    // por debajo del mínimo y dice por qué; antes un solo carácter pasaba y
+    // volvía en 400. Pero el control que cuenta sigue siendo el del servidor,
+    // así que se le manda el cuerpo directamente, sin pasar por el botón.
     await entrarComo(context, "carla");
     await page.goto("/admin/organizations", { waitUntil: "networkidle" });
 
     const antes = valor("select count(*)::text from organization");
     await page.getByLabel("Nombre legal").fill("X");
-    await page.getByRole("button", { name: "Dar de alta organización" }).click();
+    await expect(page.getByRole("button", { name: "Dar de alta organización" })).toBeDisabled();
+    await expect(page.getByText("Escribe al menos 2 caracteres para poder dar de alta")).toBeVisible();
 
-    await expect(avisoDeError(page)).toContainText("entre 2 y 200 caracteres");
+
+    const respuesta = await page.request.post("/api/v1/admin/organizations", {
+      data: { legalName: "X", kind: "empresa" },
+    });
+    expect(respuesta.status()).toBe(400);
+    expect((await respuesta.json()).error.message).toContain("entre 2 y 200 caracteres");
     expect(
       valor("select count(*)::text from organization"),
       "el servidor la rechazó por la boca y la creó igual",
